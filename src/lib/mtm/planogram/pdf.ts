@@ -13,7 +13,8 @@ import { planogramWords, shelfName, type PlanogramLocale } from "@/lib/mtm/plano
 const PICTURE_WIDTH_PX = 1500
 const MAX_PICTURE_HEIGHT_PX = 2400
 
-async function rackPicture(shelves: readonly VersionShelf[], widthMm: number, images: ReadonlyMap<string, Buffer>) {
+/** The shelf as a picture: in the PDF, and on the phone with a visit. */
+export async function rackPicture(shelves: readonly VersionShelf[], widthMm: number, images: ReadonlyMap<string, Buffer>) {
   const layout = rackLayout(shelves, widthMm, versionSizes(shelves))
   const scale = Math.min(PICTURE_WIDTH_PX / layout.width, MAX_PICTURE_HEIGHT_PX / layout.height)
   const px = (mm: number) => Math.round(mm * scale)

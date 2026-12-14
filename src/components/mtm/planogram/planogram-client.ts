@@ -1,4 +1,4 @@
-import type { Shelf, VersionShelf } from "@/lib/mtm/planogram/shelf"
+import type { Marks, Shelf, VersionShelf } from "@/lib/mtm/planogram/shelf"
 
 /** What the planogram screens read, and how they speak to the server. */
 
@@ -45,12 +45,16 @@ export type WaitingPhoto = {
   photoId: string
   photoUrl: string
   photoAt: string
+  /** The agent's own answer from the shelf; null — he did not check it himself. */
+  agentPercent?: number | null
 }
 
 export type CheckItem = WaitingPhoto & {
   visitId: string
   version: { id: string; number: number; name: string; widthMm: number; shelves: VersionShelf[] }
-  photos: { id: string; url: string; createdAt: string }[]
+  /** Set on a photo he took from «Planoqram»: the shelf as he found it, or after he set it right. */
+  photos: { id: string; url: string; createdAt: string; stage?: "BEFORE" | "AFTER" | null }[]
+  agentMarks?: Marks | null
   lines: number[]
   previous: { percent: number; at: string } | null
 }

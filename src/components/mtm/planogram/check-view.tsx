@@ -103,7 +103,8 @@ function Check({ item, position, total, onNext, onDone, onGone }: { item: CheckI
   const [photoId, setPhotoId] = useState(item.photoId)
   const [frame, setFrame] = useState<PhotoFrame | null>(null)
   const [adjusting, setAdjusting] = useState(false)
-  const [marks, setMarks] = useState<Marks>({})
+  // Where the agent checked the shelf himself, the office starts from his answer.
+  const [marks, setMarks] = useState<Marks>(item.agentMarks ?? {})
   const [selected, setSelected] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [fixing, setFixing] = useState(false)
@@ -200,8 +201,9 @@ function Check({ item, position, total, onNext, onDone, onGone }: { item: CheckI
               <h3 className="text-sm font-medium">{t("visitPhotos", { count: item.photos.length })}</h3>
               <div className="mt-2 flex flex-wrap gap-2">
                 {item.photos.map((row, number) => (
-                  <button key={row.id} type="button" aria-pressed={row.id === photo.id} aria-label={t("photoNumber", { number: number + 1 })} onClick={() => { setPhotoId(row.id); setFrame(null); setAdjusting(false); setMissing(false) }} className={`overflow-hidden rounded-md border-2 ${row.id === photo.id ? "border-foreground" : "border-transparent"}`}>
+                  <button key={row.id} type="button" aria-pressed={row.id === photo.id} aria-label={[t("photoNumber", { number: number + 1 }), row.stage ? t(`stage.${row.stage}`) : ""].filter(Boolean).join(", ")} onClick={() => { setPhotoId(row.id); setFrame(null); setAdjusting(false); setMissing(false) }} className={`overflow-hidden rounded-md border-2 ${row.id === photo.id ? "border-foreground" : "border-transparent"}`}>
                     <PhotoThumbnailImg src={mtmPhotoThumbnailUrl(row.url, 240)} alt="" className="h-16 w-14 bg-muted object-cover" />
+                    {row.stage ? <span className="block bg-card py-0.5 text-center text-xs font-medium">{t(`stage.${row.stage}`)}</span> : null}
                   </button>
                 ))}
               </div>
@@ -247,6 +249,7 @@ function Check({ item, position, total, onNext, onDone, onGone }: { item: CheckI
             <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-4xl font-bold tabular-nums">{score.percent} %</span>{item.previous ? <span className="text-sm text-muted-foreground">{t("before", { percent: item.previous.percent })}</span> : null}</p>
             <p className="mt-1 text-sm text-muted-foreground tabular-nums">{t("facingsPresent", { present: score.present, expected: score.expected })}</p>
             <PercentBar percent={score.percent} className="mt-2" />
+            {item.agentPercent != null ? <p className="mt-2 text-sm">{t("agentSaid", { name: item.agentName, percent: item.agentPercent })}</p> : null}
           </div>
           {marked.length ? (
             <ul className="space-y-2 text-sm">

@@ -182,6 +182,8 @@ export interface MtmPrismaMock {
   mtmPlanogramVersion: ModelMock
   mtmPlanogramTarget: ModelMock
   mtmPlanogramCheck: ModelMock
+  mtmPlanogramPhoto: ModelMock
+  mtmPlanogramReport: ModelMock
   mtmPresentationSession: ModelMock
   mtmHrmRequest: ModelMock
   mtmRoute: ModelMock
@@ -411,6 +413,8 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmPlanogramVersion: makeModel(),
     mtmPlanogramTarget: makeModel(),
     mtmPlanogramCheck: makeModel(),
+    mtmPlanogramPhoto: makeModel(),
+    mtmPlanogramReport: makeModel(),
     mtmPresentationSession: makeModel(),
     mtmHrmRequest: makeModel(),
     mtmRoute: makeModel(),

@@ -28,6 +28,8 @@ const PHOTO_REASONS: readonly string[] = ["PHOTO_DARK", "SHELF_CUT"]
 
 type PhotoRow = {
   id: string
+  /** Taken from «Planoqram» on the phone: of this shelf, not of another one. */
+  planogramPhoto: { planogramId: string } | null
   url: string
   createdAt: Date
   visit: { id: string; agentId: string; customer: Store & { name: string; address: string | null }; agent: { id: string; name: string } } | null
@@ -45,6 +47,9 @@ export type QueueItem = {
   photoId: string
   photoUrl: string
   photoAt: Date
+  /** What the agent said himself, from the shelf: the office starts from it, the week never counts it. */
+  agentPercent: number | null
+  agentMarks: unknown
 }
 
 type LivePlanogram = {
@@ -75,7 +80,7 @@ export async function checkQueue(
   const planograms = await livePlanograms(ctx.orgId, only.planogramId)
   const targets = planograms.flatMap((planogram) => planogram.targets)
   if (!targets.length) return []
-  const [photos, seen] = await Promise.all([
+  const [photos, seen, reports] = await Promise.all([
     prisma.mtmPhoto.findMany({
       where: {
         AND: [
@@ -94,6 +99,7 @@ export async function checkQueue(
         id: true,
         url: true,
         createdAt: true,
+        planogramPhoto: { select: { planogramId: true } },
         visit: {
           select: {
             id: true,
@@ -109,25 +115,41 @@ export async function checkQueue(
       where: { organizationId: ctx.orgId, planogramId: { in: planograms.map((planogram) => planogram.id) } },
       _max: { checkedAt: true },
     }) as unknown as Promise<{ planogramId: string; customerId: string; _max: { checkedAt: Date | null } }[]>,
+    prisma.mtmPlanogramReport.findMany({
+      where: { organizationId: ctx.orgId, planogramId: { in: planograms.map((planogram) => planogram.id) }, createdAt: { gte: new Date(now.getTime() - QUEUE_DAYS * 86_400_000) } },
+      select: { planogramId: true, visitId: true, versionId: true, marks: true, presentFacings: true, expectedFacings: true },
+    }) as Promise<{ planogramId: string; visitId: string; versionId: string; marks: unknown; presentFacings: number; expectedFacings: number }[]>,
   ])
-  const newest = new Map<string, PhotoRow & { visit: NonNullable<PhotoRow["visit"]> }>()
+  const byStore = new Map<string, (PhotoRow & { visit: NonNullable<PhotoRow["visit"]> })[]>()
   for (const photo of photos) {
-    if (photo.visit && !newest.has(photo.visit.customer.id)) newest.set(photo.visit.customer.id, { ...photo, visit: photo.visit })
+    if (!photo.visit) continue
+    const rows = byStore.get(photo.visit.customer.id)
+    if (rows) rows.push({ ...photo, visit: photo.visit })
+    else byStore.set(photo.visit.customer.id, [{ ...photo, visit: photo.visit }])
   }
+  const reported = new Map(reports.map((row) => [`${row.planogramId}:${row.visitId}`, row]))
   const lookedAt = new Map(seen.map((row) => [`${row.planogramId}:${row.customerId}`, row._max.checkedAt]))
   const items: QueueItem[] = []
   for (const planogram of planograms) {
-    for (const photo of newest.values()) {
-      const { customer, agent, id: visitId } = photo.visit
+    for (const rows of byStore.values()) {
+      const { customer } = rows[0].visit
       if (!targetMatches(planogram.targets, customer)) continue
-      // Against the shelf the agent was told that day, not one published since.
-      const version = planogram.versions.find((row) => row.publishedAt <= photo.createdAt)
+      // A photo of another shelf says nothing of this one. On his latest visit the
+      // photo he took of this very shelf speaks before any other taken beside it.
+      const ours = rows.filter((row) => !row.planogramPhoto || row.planogramPhoto.planogramId === planogram.id)
+      const photo = ours.find((row) => row.planogramPhoto && row.visit.id === ours[0].visit.id) ?? ours[0]
+      if (!photo) continue
+      const { agent, id: visitId } = photo.visit
+      const report = reported.get(`${planogram.id}:${visitId}`) ?? null
+      // Against the shelf the agent had before him, else the one told that day — not one published since.
+      const version = planogram.versions.find((row) => (report ? row.id === report.versionId : row.publishedAt <= photo.createdAt))
       const looked = lookedAt.get(`${planogram.id}:${customer.id}`)
       if (!version || (looked && looked >= photo.createdAt)) continue
       items.push({
         planogramId: planogram.id, planogramName: planogram.name, versionId: version.id,
         customerId: customer.id, customerName: customer.name, agentId: agent.id, agentName: agent.name,
         visitId, photoId: photo.id, photoUrl: photo.url, photoAt: photo.createdAt,
+        agentPercent: report ? percentOf(report.presentFacings, report.expectedFacings) : null, agentMarks: report?.marks ?? null,
       })
     }
   }
@@ -147,8 +169,8 @@ export async function checkItem(ctx: Pick<PlanogramContext, "orgId" | "scope">, 
       where: { organizationId: ctx.orgId, visitId: item.visitId, status: { not: "REJECTED" } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: VISIT_PHOTO_LIMIT,
-      select: { id: true, url: true, createdAt: true },
-    }) as Promise<{ id: string; url: string; createdAt: Date }[]>,
+      select: { id: true, url: true, createdAt: true, planogramPhoto: { select: { planogramId: true, stage: true } } },
+    }) as Promise<{ id: string; url: string; createdAt: Date; planogramPhoto: { planogramId: string; stage: string } | null }[]>,
     prisma.mtmPlanogramCheck.findMany({
       where: { organizationId: ctx.orgId, planogramId, versionId: item.versionId, frame: { not: Prisma.DbNull } },
       orderBy: { checkedAt: "desc" },
@@ -168,8 +190,11 @@ export async function checkItem(ctx: Pick<PlanogramContext, "orgId" | "scope">, 
   const lines = (known && readPhotoFrame(known.frame, shelves.length)?.lines) ?? drawnLines(shelves)
   return {
     ...item,
+    agentMarks: item.agentMarks === null ? null : readMarks(item.agentMarks, shelves),
     version: { id: version.id, number: version.number, name: version.name, widthMm: version.widthMm, shelves },
-    photos,
+    // Photos of another shelf stay with that shelf's own check.
+    photos: photos.filter((photo) => !photo.planogramPhoto || photo.planogramPhoto.planogramId === planogramId)
+      .map(({ planogramPhoto, ...photo }) => ({ ...photo, stage: planogramPhoto?.stage ?? null })),
     lines,
     previous: last ? { percent: percentOf(last.presentFacings, last.expectedFacings), at: last.checkedAt } : null,
   }

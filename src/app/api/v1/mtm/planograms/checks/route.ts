@@ -7,7 +7,7 @@ import { CheckSaveInput, readInput } from "@/lib/mtm/planogram/inputs"
 
 export const GET = withRouteFieldWebRlsAuth("read", planogramDesk(async (_req, ctx) => {
   const queue = await checkQueue(ctx)
-  return NextResponse.json({ success: true, data: { queue: queue.slice(0, 200), waiting: queue.length } })
+  return NextResponse.json({ success: true, data: { queue: queue.slice(0, 200).map(({ agentMarks: _marks, ...item }) => item), waiting: queue.length } })
 }))
 
 const REFUSALS = { NOT_WAITING: 409, MARKS_INVALID: 400, FRAME_INVALID: 400, PHOTO_INVALID: 409, NOTHING_TO_FIX: 400 } as const

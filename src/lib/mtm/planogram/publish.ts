@@ -114,7 +114,7 @@ export async function audience(ctx: Scoped, choice: StoreChoice, now = new Date(
   return { stores, agents: agents.length }
 }
 
-async function shelfImages(orgId: string, ids: string[]): Promise<Map<string, Buffer>> {
+export async function shelfImages(orgId: string, ids: string[]): Promise<Map<string, Buffer>> {
   const rows: { id: string; data: Uint8Array }[] = ids.length
     ? await prisma.mtmShelfImage.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, data: true } })
     : []

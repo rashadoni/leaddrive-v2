@@ -62,6 +62,10 @@ vi.mock("@/lib/tenant-capability-access", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/tenant-capability-access")>(),
   requireTenantCapabilityAccessResponse: async () => null,
 }))
+vi.mock("@/lib/runtime-paths", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/runtime-paths")>(),
+  runtimePublicUploadDirectory: (name: string) => path.join(files.root, name),
+}))
 vi.mock("@/lib/mtm/mobile-document", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/mtm/mobile-document")>(),
   mobileDocumentStorageRoot: () => files.root,
@@ -72,7 +76,8 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270208090000_mtm_planograms/migration.sql"), "utf8")
 const SPACE_MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270213100000_planogram_shelf_space/migration.sql"), "utf8")
-const TABLES = ["mtm_planogram_checks", "mtm_planogram_targets", "mtm_planogram_versions", "mtm_planograms", "mtm_shelf_products", "mtm_shelf_images"]
+const VISIT_MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270214090000_planogram_visit_report/migration.sql"), "utf8")
+const TABLES = ["mtm_planogram_reports", "mtm_planogram_photos", "mtm_planogram_checks", "mtm_planogram_targets", "mtm_planogram_versions", "mtm_planograms", "mtm_shelf_products", "mtm_shelf_images"]
 const BASE = "http://localhost:3000/api/v1/mtm"
 const ORG = "org-planogram"
 const OTHER = "org-planogram-elsewhere"
@@ -123,6 +128,10 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     results: () => import("@/app/api/v1/mtm/planograms/results/route"),
     sample: () => import("@/app/api/v1/mtm/planograms/sample/route"),
     phone: () => import("@/app/api/v1/mtm/mobile/products/route"),
+    phoneShelves: () => import("@/app/api/v1/mtm/mobile/planograms/route"),
+    phonePicture: () => import("@/app/api/v1/mtm/mobile/planograms/pictures/[versionId]/route"),
+    phoneReport: () => import("@/app/api/v1/mtm/mobile/planograms/reports/route"),
+    phonePhoto: () => import("@/app/api/v1/mtm/photos/route"),
     phoneFile: () => import("@/app/api/v1/mtm/mobile/documents/[documentId]/download/route"),
     catalog: () => import("@/app/api/v1/mtm/products/route"),
     groups: () => import("@/app/api/v1/mtm/product-groups/route"),
@@ -136,6 +145,7 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     sql(scratch!.adminDb, `${TABLES.map((table) => `DROP TABLE "${table}" CASCADE;`).join("")} DROP TYPE "MtmPlanogramCheckStatus"; ALTER TABLE "mtm_product_groups" DROP COLUMN "systemKey";`)
     sql(scratch!.adminDb, MIGRATION)
     sql(scratch!.adminDb, SPACE_MIGRATION)
+    sql(scratch!.adminDb, VISIT_MIGRATION)
     sql(scratch!.adminDb, OTHER_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
     prisma = (await import("@/lib/prisma")).prisma
@@ -370,6 +380,69 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     expect((await bypass(() => prisma.mtmPhoto.findUnique({ where: { id: "photo-two" } })))!.status).toBe("APPROVED")
   })
 
+  it("opens the store's shelf inside a visit, and the office starts from what the agent marked", async () => {
+    const visit = (id: string, over: Json = {}) => bypass(() => prisma.mtmVisit.create({ data: { id, organizationId: ORG, agentId: ELVIN, customerId: SUNNY, checkInAt: new Date(Date.now() - 600_000), ...over } }))
+    await visit("visit-button")
+    asPhone(ELVIN)
+    const [shelf, ...others] = (await call(route.phoneShelves, "GET", "/mobile/planograms")).body.data.planograms
+    expect(others).toEqual([])
+    expect(shelf).toMatchObject({ id: ids.plan, section: "Baxım şöbəsi", shelves: [{ items: [{ key: "0:0", name: "Maye sabun 300 ml", facings: 3 }] }, { items: [{ key: "1:0" }, { key: "1:1" }] }] })
+    // The store in his own app; another agent's store of the same category is not his to see.
+    expect(shelf.stores).toEqual([SUNNY])
+    expect(shelf.shelves[1].top).toBeGreaterThanOrEqual(shelf.shelves[0].bottom)
+    const picture = await raw(route.phonePicture, "GET", "", undefined, { versionId: shelf.versionId })
+    const size = await sharp(Buffer.from(await picture.arrayBuffer())).metadata()
+    expect(size.format).toBe("jpeg")
+    expect(Math.abs(size.width! / size.height! - shelf.picture.ratio)).toBeLessThan(0.02)
+
+    const jpeg = async (shade: number) => sharp({ create: { width: 60, height: 80, channels: 3, background: { r: shade, g: 90, b: 90 } } }).jpeg().toBuffer()
+    const shoot = async (key: string, over: Record<string, string> = {}) => {
+      const form = new FormData()
+      form.set("file", new File([new Uint8Array(await jpeg(Number(key.replace(/\D/g, "")) || 1))], "photo.jpg", { type: "image/jpeg" }))
+      for (const [name, value] of Object.entries({ agentId: ELVIN, visitId: "visit-button", clientPhotoId: `client-photo-${key}`, category: "PLANOGRAM", planogramId: ids.plan, planogramStage: "AFTER", takenAt: new Date().toISOString(), ...over })) form.set(name, value)
+      return call(route.phonePhoto, "POST", "/photos", form)
+    }
+    expect((await shoot("1", { planogramStage: "BEFORE" })).status).toBe(201)
+    const after = await shoot("2")
+    expect(after.status).toBe(201)
+    // The same shot sent again after a lost answer is the same photo.
+    expect((await shoot("2")).body).toMatchObject({ idempotent: true, data: { id: after.body.data.id } })
+    // A photo of the door, taken last: it is not this shelf.
+    expect((await shoot("3", { planogramId: "", planogramStage: "", category: "VISIT" })).status).toBe(201)
+
+    const answer = (marks: Json, madeAt = new Date(), over: Json = {}) => call(route.phoneReport, "POST", "/mobile/planograms/reports", { visitId: "visit-button", planogramId: ids.plan, versionId: shelf.versionId, marks, madeAt: madeAt.toISOString(), ...over })
+    const later = new Date()
+    expect((await answer({ "1:0": { type: "MISSING", present: 0 } }, later)).body.data.percent).toBe(67)
+    // Two answers that waited for coverage arrive in the wrong order: the later word stays.
+    expect((await answer({}, new Date(later.getTime() - 60_000))).status).toBe(200)
+    expect((await answer({ "9:9": { type: "MISSING", present: 0 } })).body.code).toBe("MTM_PLANOGRAM_REPORT_MARKS_INVALID")
+    expect((await answer({}, later, { visitId: "visit-not-sent-yet" })).status).toBe(404)
+    await visit("visit-last-week", { status: "CHECKED_OUT", checkInAt: new Date(Date.now() - 8 * 86_400_000), checkOutAt: new Date(Date.now() - 7 * 86_400_000) })
+    expect((await answer({}, later, { visitId: "visit-last-week" })).body.code).toBe("MTM_PLANOGRAM_REPORT_VISIT_OVER")
+    asPhone(AYSEL)
+    expect((await answer({})).status).toBe(404)
+
+    asAdmin()
+    const waiting = (await call(route.checks, "GET", "/planograms/checks")).body.data.queue.find((row: Json) => row.customerId === SUNNY)
+    expect(waiting).toMatchObject({ photoId: after.body.data.id, agentPercent: 67, visitId: "visit-button" })
+    const item = (await call(route.item, "GET", `/planograms/checks/item?planogramId=${ids.plan}&customerId=${SUNNY}`)).body.data
+    expect(item.agentMarks).toEqual({ "1:0": { type: "MISSING", present: 0 } })
+    expect(item.photos.map((row: Json) => row.stage)).toEqual([null, "AFTER", "BEFORE"])
+    const accepted = await call(route.checks, "POST", "", { planogramId: ids.plan, customerId: SUNNY, versionId: item.version.id, visitId: item.visitId, newestPhotoId: item.photoId, photoId: item.photoId, requestKey: "press-after-agent", marks: {}, action: "ACCEPT" })
+    expect(accepted.body.data.percent).toBe(100)
+
+    // No coverage in the shop: the check-out travels first, the visit's own photo is still taken; one shot later is not.
+    await visit("visit-offline", { status: "CHECKED_OUT", checkInAt: new Date(Date.now() - 3_600_000), checkOutAt: new Date(Date.now() - 1_800_000) })
+    asPhone(ELVIN)
+    const inside = new Date(Date.now() - 2_400_000).toISOString()
+    expect((await shoot("4", { visitId: "visit-offline", takenAt: inside })).status).toBe(201)
+    expect((await shoot("5", { visitId: "visit-offline" })).body.code).toBe("MTM_VISIT_NOT_ACTIVE")
+    expect((await shoot("6", { visitId: "visit-offline", takenAt: inside, clientPhotoId: "" })).body.code).toBe("MTM_VISIT_NOT_ACTIVE")
+    expect((await bypass(() => prisma.mtmVisit.findUnique({ where: { id: "visit-offline" } })))!.status).toBe("CHECKED_OUT")
+    await bypass(() => prisma.mtmVisit.delete({ where: { id: "visit-offline" } }))
+    expect((await call(route.phone, "GET", "/mobile/products?planograms=0")).body.data.products).toEqual([])
+  })
+
   it("shows a manager his team's photos only", async () => {
     await photo("photo-star", STAR, AYSEL)
     asUser("user-lead", "manager")
@@ -421,7 +494,7 @@ pgDescribe("planograms on a real Postgres, under the tenant policy", () => {
     expect((await call(route.one, "DELETE", "", undefined, { id: ids.plan })).status).toBe(200)
     asPhone(ELVIN)
     expect((await call(route.phone, "GET", "/mobile/products")).body.data.products).toEqual([])
-    expect(await bypass(() => prisma.mtmPlanogramCheck.count({ where: { organizationId: ORG } }))).toBe(4)
+    expect(await bypass(() => prisma.mtmPlanogramCheck.count({ where: { organizationId: ORG } }))).toBe(5)
   })
 
   it("offers an example to show, and takes it away without touching own work", async () => {

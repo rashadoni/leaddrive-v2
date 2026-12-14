@@ -299,6 +299,8 @@ model Organization {
   mtmPlanogramVersions                   MtmPlanogramVersion[]
   mtmPlanogramTargets                    MtmPlanogramTarget[]
   mtmPlanogramChecks                     MtmPlanogramCheck[]
+  mtmPlanogramPhotos                     MtmPlanogramPhoto[]
+  mtmPlanogramReports                    MtmPlanogramReport[]
   mtmMediaObjects                     MtmMediaObject[]
   mtmHrmRequests                      MtmHrmRequest[]
   workforcePolicies                   WorkforcePolicy[]
@@ -7508,6 +7510,7 @@ model MtmAgent {
   productViews                         MtmProductViewer[]
   presentationSessions                 MtmPresentationSession[]
   planogramChecks                      MtmPlanogramCheck[]
+  planogramReports                     MtmPlanogramReport[]
 
   onboarding MtmOnboarding?
 
@@ -8913,6 +8916,7 @@ model MtmVisit {
   pharmacyPromotionExecutions MtmPharmacyPromotionExecution[]
   presentationSessions        MtmPresentationSession[]
   planogramChecks             MtmPlanogramCheck[]
+  planogramReports            MtmPlanogramReport[]
 
   @@index([organizationId, locationRequestId])
   @@unique([organizationId, id])
@@ -10120,6 +10124,8 @@ model MtmPlanogram {
   versions MtmPlanogramVersion[]
   targets  MtmPlanogramTarget[]
   checks   MtmPlanogramCheck[]
+  photos   MtmPlanogramPhoto[]
+  reports  MtmPlanogramReport[]
 
   @@unique([organizationId, id])
   @@index([organizationId, archivedAt])
@@ -10148,7 +10154,8 @@ model MtmPlanogramVersion {
   publishedByUserId String?
   publishedAt       DateTime     @default(now())
 
-  checks MtmPlanogramCheck[]
+  checks  MtmPlanogramCheck[]
+  reports MtmPlanogramReport[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, planogramId, number])
@@ -10233,6 +10240,50 @@ model MtmPlanogramCheck {
   @@index([photoId])
   @@index([taskId])
   @@map("mtm_planogram_checks")
+}
+
+/// Which shelf a visit's photo is of: the agent took it from «Planoqram», before
+/// or after he set the shelf right. A photo without a row is any photo of a visit.
+model MtmPlanogramPhoto {
+  photoId        String       @id
+  photo          MtmPhoto     @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId    String
+  planogram      MtmPlanogram @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  /// BEFORE | AFTER (CHECK in the migration).
+  stage          String
+
+  @@index([organizationId, planogramId])
+  @@map("mtm_planogram_photos")
+}
+
+/// What the agent himself marked on a shelf: one row per shelf of a visit, the
+/// latest word wins. Never counted in the week — the office looks and decides.
+model MtmPlanogramReport {
+  id              String              @id @default(cuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId     String
+  planogram       MtmPlanogram        @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  versionId       String
+  version         MtmPlanogramVersion @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade)
+  visitId         String
+  visit           MtmVisit            @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  agentId         String
+  agent           MtmAgent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  /// As in MtmPlanogramCheck: only what differs from the planogram.
+  marks           Json
+  expectedFacings Int
+  presentFacings  Int
+  /// By the phone: an answer that waited for coverage must not undo a later one.
+  madeAt          DateTime
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@unique([visitId, planogramId])
+  @@index([organizationId, planogramId])
+  @@map("mtm_planogram_reports")
 }
 
 model MtmMessage {
@@ -11538,6 +11589,8 @@ model MtmPhoto {
   factEvidenceFor    MtmCommitmentFulfillment[] @relation("MtmCommitmentFactEvidence")
   pharmacyPromotionEvidence MtmPharmacyPromotionEvidence[] @relation("MtmPharmacyEvidencePhoto")
   planogramChecks           MtmPlanogramCheck[]
+  /// The shelf this photo is of, when it was taken from «Planoqram» on a visit.
+  planogramPhoto            MtmPlanogramPhoto?
 
   @@unique([organizationId, agentId, clientPhotoId])
   @@unique([organizationId, id])
