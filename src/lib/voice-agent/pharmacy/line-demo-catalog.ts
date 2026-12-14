@@ -60,7 +60,10 @@ export function demoCatalogPayload(payload: Uint8Array, organizationId: string):
   if (!Array.isArray(goods) || !goods.length) throw new Error("demo_catalog_source_invalid")
   for (const row of goods as Array<Record<string, unknown> | null>) {
     if (!row || typeof row !== "object") continue
-    const guid = (row["Номенклатура"] as { Guid?: unknown } | null)?.Guid
+    const product = row["Номенклатура"] as { Guid?: unknown; МассивСроков?: unknown } | null
+    const guid = product?.Guid
+    // The batches carry the real client's stock (since 2026-12-14).
+    if (product && typeof product === "object") delete product.МассивСроков
     const seed = seedOf(organizationId, typeof guid === "string" ? guid : "")
     row["Цена"] = demoPrice(row["Цена"], seed)
     if (row["РеферентЦена"] !== undefined) row["РеферентЦена"] = demoPrice(row["РеферентЦена"], seed)
