@@ -455,6 +455,8 @@ export const DELETE = withRlsSessionAuth(async (_req: NextRequest, authResult, {
         where: { organizationId: orgId, userId: id, phone: { not: null } },
         data: { phone: null },
       })
+      // Their conversations with Da Vinci were theirs alone (src/lib/ai/conversations.ts): nobody inherits them.
+      await tx.davinciConversation.deleteMany({ where: { organizationId: orgId, userId: id } })
       // Получатель — администратор, выполняющий удаление. Линии подчинения в
       // модели нет (у User нет ни managerId, ни divisionId), вычислить
       // «руководителя» не из чего, а придумывать его — гадание.

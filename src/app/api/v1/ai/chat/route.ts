@@ -39,6 +39,7 @@ import {
 } from "@/lib/ai/chat-analytics-executor"
 import { renderChatAnalyticsEvidence } from "@/lib/ai/chat-analytics-renderer"
 import { replyLocale } from "@/lib/ai/reply-language"
+import { isConversationId, keepTurn, type StoredAnswer } from "@/lib/ai/conversations"
 import { ADVISORY_GROUNDING_RULES, advisoryGroundingTool } from "@/lib/ai/chat-advisory"
 import {
   CURRENT_STATE_GROUNDING_RULES,
@@ -115,8 +116,9 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     return NextResponse.json({ error: "Too many Da Vinci requests. Please try again later." }, { status: 429 })
   }
 
-  const { message, context, history, locale: screenLocale, previousAgentId, sessionId, stream } = await req.json()
+  const { message, context, history, locale: screenLocale, previousAgentId, sessionId, stream, conversationId } = await req.json()
   if (!message) return NextResponse.json({ error: "Message required" }, { status: 400 })
+  const askedAt = new Date()
   // The language of the question, not of the screen (src/lib/ai/reply-language.ts).
   const locale = replyLocale(message, history, screenLocale)
 
@@ -142,7 +144,7 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     }
     // Started here, inside the request's tenant scope, so every query of the
     // turn keeps its RLS context (src/lib/rls-context.ts).
-    const result = answer((unmask) => new LiveReply(push, unmask))
+    const result = answerAndKeep((unmask) => new LiveReply(push, unmask))
     void result.then((response) => timing.finish(response.status, true), () => timing.finish(500, true))
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -165,10 +167,27 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
       },
     })
   }
-  const reply = await answer(null)
+  const reply = await answerAndKeep(null)
   timing.firstText()
   timing.finish(reply.status, false)
   return reply
+
+  // The panel names the conversation: the question and its answer are kept in it, whether or not the panel is still
+  // open by then (src/lib/ai/conversations.ts). An answer that could not be kept is still an answer.
+  async function answerAndKeep(openLive: Parameters<typeof answer>[0]): Promise<NextResponse> {
+    const response = await answer(openLive)
+    if (!response.ok || !userId || !isConversationId(conversationId) || typeof message !== "string") return response
+    const body = await response.json() as { success?: boolean; data?: StoredAnswer & Record<string, unknown> }
+    if (typeof body.data?.reply === "string") {
+      try {
+        const conversation = await keepTurn({ orgId, userId }, { conversationId, question: message, askedAt, answer: body.data })
+        if (conversation) body.data.conversation = conversation
+      } catch (error) {
+        console.error("[davinci] the conversation was not kept:", error instanceof Error ? error.message : "unknown error")
+      }
+    }
+    return NextResponse.json(body, { status: response.status })
+  }
 
   // Context enrichment: deal prediction + next actions when on deal page.
   async function dealInsightsContext(orgRead: ReturnType<typeof getOrgModuleContext>): Promise<string> {

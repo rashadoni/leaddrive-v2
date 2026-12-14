@@ -87,6 +87,8 @@ model Organization {
   teamThreadMembers     TeamThreadMember[]
   teamMessages          TeamMessage[]
   teamMessageFiles      TeamMessageFile[]
+  davinciConversations  DavinciConversation[]
+  davinciTurns          DavinciTurn[]
   dealChangeApprovals   DealChangeApproval[]
   productCosts          ProductCost[]
   companies             Company[]
@@ -915,6 +917,7 @@ model User {
   teamThreadMembers    TeamThreadMember[]
   teamMessages         TeamMessage[]
   teamMessageFiles     TeamMessageFile[]
+  davinciConversations DavinciConversation[]
   managedProjects      Project[]               @relation("ProjectManager")
   assignedProjectTasks ProjectTask[]           @relation("ProjectTaskAssignee")
   digestSubscriptions  DigestSubscription[]
@@ -26898,6 +26901,46 @@ model TeamMessageFile {
   @@index([threadId])
   @@index([messageId])
   @@map("team_message_files")
+}
+
+/// A person's conversation with Da Vinci (src/lib/ai/conversations.ts). Theirs alone: nobody else in the
+/// organization reads it, an administrator neither.
+model DavinciConversation {
+  /// Made by the browser, so the first question and its answer already belong somewhere.
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The beginning of the first question, sealed.
+  title          String
+  createdAt      DateTime     @default(now())
+  /// When the last answer came: the order of the list.
+  lastAt         DateTime     @default(now())
+
+  turns DavinciTurn[]
+
+  @@index([organizationId, userId, lastAt])
+  @@map("davinci_conversations")
+}
+
+/// One question with its answer.
+model DavinciTurn {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   DavinciConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// Sealed.
+  question       String
+  /// Sealed JSON: the text, the table and the action cards that stood under it.
+  answer         String
+  askedAt        DateTime
+  createdAt      DateTime            @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([organizationId])
+  @@map("davinci_turns")
 }
 
 /// The platform administration's own sign-in (src/lib/platform-admin): not a tenant's table — the only

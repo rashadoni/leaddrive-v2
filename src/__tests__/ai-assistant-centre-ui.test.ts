@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-/** Da Vinci's window: in the centre when it is opened, at the side when a record is opened out of an answer. */
+/** Da Vinci's window: in the centre when it is opened, at the side when a record is opened out of an answer; the past
+ *  conversations on its left, and an answer that lands in its own conversation whichever one is open. */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -14,6 +15,19 @@ import { AiAssistantPanel } from "@/components/ai-assistant-panel"
 let root: Root
 let host: HTMLDivElement
 const asked: Array<Record<string, unknown>> = []
+const OLD = "33333333-3333-4333-8333-333333333333"
+/** The server's side of the list. */
+let past: Array<{ id: string; title: string; lastAt: string }> = []
+let turns: Record<string, unknown[]> = {}
+const deleted: string[] = []
+let hold: Promise<void> | null = null
+const shown = () => host.querySelector('[data-testid="ai-conversations"]')
+const press = async (label: string, within: ParentNode = host) => {
+  const button = [...within.querySelectorAll("button")].find((one) => one.textContent === label || one.getAttribute("aria-label") === label)
+  if (!button) throw new Error(`no button «${label}» in: ${host.textContent}`)
+  await act(async () => { button.click() })
+  await flush()
+}
 const place = () => host.querySelector('[data-testid="ai-assistant-frame"]')?.getAttribute("data-place")
 const flush = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((done) => setTimeout(done, 20)) }) }
 
@@ -24,9 +38,20 @@ beforeEach(async () => {
   Element.prototype.scrollIntoView = () => {}
   asked.length = 0
   push.mockClear()
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
-    asked.push(JSON.parse(String(init.body)))
+  past = [{ id: OLD, title: "Gəlirə görə ən yaxşı müştərilər", lastAt: new Date().toISOString() }]
+  turns = { [OLD]: [{ id: "t1", question: "Gəlirə görə ən yaxşı müştərilər", reply: "Birinci — Nur Klinikası.", askedAt: "2026-12-10T08:00:00Z", answeredAt: "2026-12-10T08:00:09Z" }] }
+  deleted.length = 0
+  hold = null
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const id = url.startsWith("/api/v1/ai/conversations/") ? url.split("/").at(-1)! : null
+    if (id && init?.method === "DELETE") { deleted.push(id); return Response.json({ success: true }) }
+    if (id) return turns[id] ? Response.json({ data: { id, turns: turns[id] } }) : Response.json({ error: "Conversation not found" }, { status: 404 })
+    if (url.startsWith("/api/v1/ai/conversations")) return Response.json({ data: { conversations: past, more: false } })
+    const body = JSON.parse(String(init!.body))
+    asked.push(body)
+    await hold
     return Response.json({ data: {
+      conversation: { id: body.conversationId, title: body.message, lastAt: new Date().toISOString() },
       reply: "Üç açıq sövdələşmə var.\n\n---\n\n**Nə edilib**",
       queryResult: { entityType: "deals", columns: [{ key: "name", label: "Ad", labelKey: "name", type: "text" }], rows: [{ id: "d1", href: "/deals/d1", cells: { name: "Nur Klinikası" } }], total: 1, returned: 1, truncated: false },
     } })
@@ -67,5 +92,66 @@ describe("Da Vinci's window", () => {
     expect(asked.map((body) => body.message)).toEqual(["Which deals are at risk?"])
     await act(async () => { host.querySelector('[data-testid="ai-assistant-frame"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })) })
     expect(host.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it("stands the past conversations on the left; one of them opens as it was and goes on", async () => {
+    await act(async () => { window.dispatchEvent(new CustomEvent("davinci:open")) })
+    await flush()
+    expect(shown()!.textContent).toContain("Today")
+    await press("Gəlirə görə ən yaxşı müştərilər", shown()!)
+    expect(host.querySelector('[data-testid="ai-answer"]')!.textContent).toContain("Birinci — Nur Klinikası.")
+    expect(host.querySelector('[aria-current="true"]')!.textContent).toBe("Gəlirə görə ən yaxşı müştərilər")
+    // Asked another day: the day is named, not only the hour.
+    expect(host.querySelector("time")!.textContent).toMatch(/10/)
+
+    await act(async () => { window.dispatchEvent(new CustomEvent("davinci:open", { detail: { query: "Yeni sual" } })) })
+    await flush()
+    // The home page opens its own conversation: nothing of the old one goes with the question.
+    expect(asked.at(-1)).toMatchObject({ message: "Yeni sual", history: [] })
+    expect(asked.at(-1)!.conversationId).not.toBe(OLD)
+    expect([...shown()!.querySelectorAll("li")].map((row) => row.textContent)).toEqual(["Yeni sual", "Gəlirə görə ən yaxşı müştərilər"])
+  })
+
+  it("puts an answer into the conversation it was asked in, whichever is open when it comes", async () => {
+    let come = () => {}
+    hold = new Promise((done) => { come = () => done() })
+    await act(async () => { window.dispatchEvent(new CustomEvent("davinci:open", { detail: { query: "Uzun sual" } })) })
+    await flush()
+    const asking = String(asked[0].conversationId)
+    await press("Gəlirə görə ən yaxşı müştərilər", shown()!)
+    come()
+    await flush()
+    expect(host.querySelectorAll('[data-testid="ai-answer"]')).toHaveLength(1)
+    expect(host.querySelector('[data-testid="ai-answer"]')!.textContent).toContain("Birinci — Nur Klinikası.")
+    turns[asking] = [{ id: "t2", question: "Uzun sual", reply: "Üç açıq sövdələşmə var.", askedAt: new Date().toISOString(), answeredAt: new Date().toISOString() }]
+    await press("Uzun sual", shown()!)
+    expect(host.querySelector('[data-testid="ai-answer"]')!.textContent).toContain("Üç açıq sövdələşmə var.")
+  })
+
+  it("deletes a conversation only after it was asked again, and says when one did not open", async () => {
+    past.push({ id: "gone", title: "Köhnə", lastAt: "2026-11-01T08:00:00Z" })
+    await act(async () => { window.dispatchEvent(new CustomEvent("davinci:open")) })
+    await flush()
+    await press("Köhnə", shown()!)
+    expect(host.textContent).toContain("This conversation did not open.")
+    await press("Delete conversation: Köhnə", shown()!)
+    expect(deleted).toEqual([])
+    await press("Delete", shown()!)
+    expect(deleted).toEqual(["gone"])
+    expect(shown()!.textContent).not.toContain("Köhnə")
+    expect(host.textContent).toContain("What would you like to know about your CRM?")
+  })
+
+  it("on a phone shows the list in the conversation's place, and the conversation again after a choice", async () => {
+    window.matchMedia = (() => ({ matches: false })) as never
+    await act(async () => root.render(createElement("div")))
+    await act(async () => root.render(createElement(AiAssistantPanel, { showFloatingLauncher: false })))
+    await act(async () => { window.dispatchEvent(new CustomEvent("davinci:open")) })
+    await flush()
+    expect(shown()).toBeNull()
+    await press("Conversations")
+    await press("Gəlirə görə ən yaxşı müştərilər", shown()!)
+    expect(shown()).toBeNull()
+    expect(host.querySelector('[data-testid="ai-answer"]')!.textContent).toContain("Nur Klinikası")
   })
 })

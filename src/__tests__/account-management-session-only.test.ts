@@ -72,6 +72,7 @@ vi.mock("@/lib/prisma", () => ({
     socialConversation: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     webChatSession: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     mtmAgent: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    davinciConversation: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   },
 }))
 
