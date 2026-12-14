@@ -196,7 +196,7 @@ describe("what the restricted user's menu shows", () => {
 
   it("can leave a marketing person with the boards alone, and the boards-only workspace follows", () => {
     const everythingElse = USER_HIDEABLE_MODULE_IDS.filter((id) => id !== "boards")
-    expect(pagesFor([...everythingElse])).toEqual(["/boards", "/settings/task-templates"])
+    expect(pagesFor([...everythingElse])).toEqual(["/boards", "/boards/my-time", "/settings/task-templates"])
     expect(isBoardsOnlyWorkspace({ ...masked({ ...allOn, mtm: true }, [...everythingElse]), role: "sales" })).toBe(true)
   })
 
