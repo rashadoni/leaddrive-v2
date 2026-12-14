@@ -10660,7 +10660,7 @@
       "title": "Bank Accounts"
     },
     "notif": {
-      "advanceDesc": "Get notified about upcoming deadlines",
+      "advanceDesc": "Once a day, in the morning: the bills and invoices due soon",
       "advanceWarning": "Advance warning",
       "billPayments": "Bill payments",
       "billPaymentsDesc": "Notifications when a bill payment is recorded",
@@ -10676,7 +10676,7 @@
       "inAppDesc": "Show in notification center",
       "notifyOverdue": "Notify on overdue",
       "oneDay": "1 day",
-      "overdueDesc": "Get notified about overdue payments",
+      "overdueDesc": "Once a day, in the morning: the bills and invoices newly past their due date",
       "overduePayments": "Overdue payments",
       "paymentNotifications": "Payment notifications",
       "paymentOrders": "Payment orders",

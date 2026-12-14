@@ -14,6 +14,8 @@ import type { FinanceLetterText, FinanceLetterWords, NoticeText } from "@/lib/no
 
 const milestone = { ticket: "T-1", name: null, type: "first_response" }
 
+const due = { number: "B-1", party: "Nur", amount: 900, currency: "AZN", dueDate: "2026-12-05" }
+
 /** One of each — and what must be read in it in every language. A notice with several wordings stands here once per wording. */
 const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   newLeadNotice: [[notices.newLeadNotice({ name: "Kamran", company: "Nur", source: "tiktok" }), ["Kamran", "Nur", "tiktok"]]],
@@ -47,7 +49,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   invoicePaidNotice: [[notices.invoicePaidNotice({ number: "INV-1" }), ["INV-1"]]],
   invoiceOverdueNotice: [[notices.invoiceOverdueNotice({ number: "INV-1" }), ["INV-1"]]],
   quoteStatusNotice: (["sent", "accepted", "rejected"] as const).map((status) => [notices.quoteStatusNotice({ number: "Q-7", status }), ["Q-7"]]),
-  overduePaymentsNotice: (["bills", "invoices"] as const).map((of) => [notices.overduePaymentsNotice({ of, count: 2, total: 900, currency: "AZN" }), ["2", "900 AZN"]]),
+  overduePaymentsNotice: (["bills", "invoices"] as const).map((of) => [notices.overduePaymentsNotice({ of, rows: [{ ...due, amount: 830 }, { ...due, amount: 70 }] }), ["2", "900 AZN"]]),
   upcomingDeadlinesNotice: [[notices.upcomingDeadlinesNotice({ toPay: 2, awaiting: 3 }), ["2", "3"]]],
   paymentOrderNotice: (["executed", "pending"] as const).map((state) => [notices.paymentOrderNotice({ number: "PO-1", counterparty: "Nur", amount: 900, currency: "AZN", state }), ["PO-1", "Nur", "900 AZN"]]),
   billPaymentNotice: [0, 70].map((remaining) => [notices.billPaymentNotice({ number: "B-1", paid: 900, remaining, currency: "AZN" }), ["B-1", "900 AZN", remaining ? "70 AZN" : ""]]),
@@ -89,19 +91,17 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   recordFiledNotice: (["claim", "patient", "outage", "subscriber", "publicCase"] as const).map((record) => [notices.recordFiledNotice(record), []]),
 }
 
-const due = { number: "B-1", party: "Nur", amount: 900, dueDate: "2026-12-05" }
 const order = { number: "PO-1", counterparty: "Nur", amount: 900, currency: "AZN", purpose: "AC-12" }
 
 /** What the organization's finance chat and its finance letter say (finance/telegram-notify, cron/finance-deadline-job). */
 const LETTERS: Record<string, Array<[FinanceLetterText, string[]]>> = {
   overduePaymentsLetter: [
-    ...(["bills", "invoices"] as const).map((of): [FinanceLetterText, string[]] => [notices.overduePaymentsLetter({ of, rows: [due], currency: "AZN" }), ["B-1", "Nur", "900 AZN", "2026"]]),
-    [notices.overduePaymentsLetter({ of: "bills", rows: Array.from({ length: 13 }, () => due), currency: "AZN" }), ["13", "3"]],
+    ...(["bills", "invoices"] as const).map((of): [FinanceLetterText, string[]] => [notices.overduePaymentsLetter({ of, rows: [due] }), ["B-1", "Nur", "900 AZN", "2026"]]),
+    [notices.overduePaymentsLetter({ of: "bills", rows: Array.from({ length: 13 }, () => due) }), ["13", "3"]],
   ],
-  upcomingDeadlinesLetter: [[notices.upcomingDeadlinesLetter({ toPay: [due], awaiting: [{ ...due, number: "INV-1", amount: 70 }], days: 7, currency: "AZN" }), ["B-1", "INV-1", "900 AZN", "70 AZN", "7"]]],
+  upcomingDeadlinesLetter: [[notices.upcomingDeadlinesLetter({ toPay: [due], awaiting: [{ ...due, number: "INV-1", amount: 70 }], days: 7 }), ["B-1", "INV-1", "900 AZN", "70 AZN", "7"]]],
   paymentOrderLetter: (["executed", "pending"] as const).map((state) => [notices.paymentOrderLetter({ ...order, state }), ["PO-1", "Nur", "900 AZN", "AC-12"]]),
   billPaymentLetter: [0, 70].map((remaining) => [notices.billPaymentLetter({ number: "B-1", vendor: "Nur", paid: 900, remaining, currency: "AZN" }), ["B-1", "Nur", "900 AZN", remaining ? "70 AZN" : ""]]),
-  newlyOverdueLetter: [[notices.newlyOverdueLetter({ bills: 2, invoices: 3 }), ["2", "3"]]],
   contractsExpiredLetter: [[notices.contractsExpiredLetter({ count: 4 }), ["4"]]],
   financeChatConnectedLetter: [[notices.financeChatConnectedLetter(), []]],
 }
@@ -140,6 +140,15 @@ describe("the CRM's notices in three languages", () => {
     expect([paid("az", 12500), paid("ru", 1234567.5), paid("en", 12500.05)]).toEqual([
       "B-1: 12 500 AZN. Tam ödənilib", "B-1: 1 234 567,50 AZN. Оплачен полностью", "B-1: 12,500.05 AZN. Fully paid",
     ])
+  })
+
+  it("what is owed in two currencies is two totals, and a row without a name has no dash", () => {
+    const rows = [due, { ...due, number: "B-2", amount: 0.1, currency: "USD" }, { ...due, number: "B-3", party: "", amount: 0.2, currency: "USD" }]
+    const { title, groups } = notices.overduePaymentsLetter({ of: "bills", rows })("ru")
+    expect(title).toBe("Просроченные платежи: 3, на сумму 900 AZN, 0,30 USD")
+    expect(groups[0].lines.map((line) => `${line.text}${line.sum}`)).toEqual(["B-1 — Nur: 900 AZN", "B-2 — Nur: 0,10 USD", "B-3: 0,20 USD"])
+    expect(notices.overduePaymentsNotice({ of: "bills", rows })("en").message).toBe("3 bill(s) for 900 AZN, 0.30 USD")
+    expect(notices.upcomingDeadlinesLetter({ toPay: rows, awaiting: [], days: 3 })("az").groups.map((group) => group.heading)).toEqual(["Ödənilməli: 3, 900 AZN, 0,30 USD"])
   })
 
   it.each(Object.entries(SAMPLES))("%s", (_name, wordings) => {

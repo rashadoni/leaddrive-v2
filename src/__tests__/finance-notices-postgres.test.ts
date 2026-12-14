@@ -7,13 +7,14 @@
  * organization.
  *
  * The real routes run under the tenant policy for three organizations — Azerbaijani, English, and one that never chose
- * a language (the application default, Russian): a payment order is submitted and executed, a bill is paid, the deadlines
- * are checked, the nightly job runs. What is read is what people get:
+ * a language (the application default, Russian): a payment order is submitted and executed, a bill is paid, the finance job
+ * runs. What is read is what people get:
  *  - the bell itself — `GET /api/v1/notifications` as the administrator, and as colleagues who must not see it;
  *  - the messages that leave for api.telegram.org, and the letters handed to `sendEmail` — in the organization's language,
  *    while the bell is in the administrator's own;
  *  - the push, and that a person switches one kind off in their settings.
- * Who receives an organization's Telegram is finance-telegram-recipient-postgres.
+ * Who receives an organization's Telegram is finance-telegram-recipient-postgres; when the job tells of a bill, and that it
+ * does so once, is finance-due-notices-postgres.
  *
  * Runs on FINANCE_TELEGRAM_TEST_DATABASE_URL, in the same CI step as that gate.
  */
@@ -99,24 +100,24 @@ const BELL: Record<Locale, Record<string, [title: string, message: string]>> = {
     pending: ["Ödəniş tapşırığı təsdiq gözləyir", "PO-1: 12 500 AZN — Nur <Group> & Co"],
     executed: ["Ödəniş tapşırığı icra olundu", "PO-1: 12 500 AZN — Nur <Group> & Co"],
     paid: ["Hesabın ödənişi qeyd edildi", "B-1: 99,50 AZN. Qalıq: 1 100,50 AZN"],
-    overdueBills: ["Gecikmiş ödənişlər", "Sayı: 1, cəmi 1 500 ₼"],
-    overdueInvoices: ["Gecikmiş hesab-fakturalar", "Sayı: 1, cəmi 700 ₼"],
+    overdueBills: ["Gecikmiş ödənişlər", "Sayı: 1, cəmi 1 500 AZN"],
+    overdueInvoices: ["Gecikmiş hesab-fakturalar", "Sayı: 1, cəmi 700 AZN"],
     deadlines: ["Yaxınlaşan ödəniş tarixləri", "ödənilməli: 1, ödəniş gözlənilir: 1"],
   },
   ru: {
     pending: ["Платёжное поручение ждёт согласования", "PO-1: 12 500 AZN — Nur <Group> & Co"],
     executed: ["Платёжное поручение исполнено", "PO-1: 12 500 AZN — Nur <Group> & Co"],
     paid: ["Оплата входящего счёта записана", "B-1: 99,50 AZN. Осталось: 1 100,50 AZN"],
-    overdueBills: ["Просроченные платежи", "Счетов: 1, на сумму 1 500 ₼"],
-    overdueInvoices: ["Просроченные счета", "Счетов: 1, на сумму 700 ₼"],
+    overdueBills: ["Просроченные платежи", "Счетов: 1, на сумму 1 500 AZN"],
+    overdueInvoices: ["Просроченные счета", "Счетов: 1, на сумму 700 AZN"],
     deadlines: ["Приближаются сроки оплаты", "к оплате: 1, ждём оплаты: 1"],
   },
   en: {
     pending: ["Payment order pending", "PO-1: 12,500 AZN — Nur <Group> & Co"],
     executed: ["Payment order executed", "PO-1: 12,500 AZN — Nur <Group> & Co"],
     paid: ["Bill payment recorded", "B-1: 99.50 AZN. Remaining: 1,100.50 AZN"],
-    overdueBills: ["Overdue payments", "1 bill(s) for 1,500 ₼"],
-    overdueInvoices: ["Overdue invoices", "1 invoice(s) for 700 ₼"],
+    overdueBills: ["Overdue payments", "1 bill(s) for 1,500 AZN"],
+    overdueInvoices: ["Overdue invoices", "1 invoice(s) for 700 AZN"],
     deadlines: ["Upcoming deadlines", "to pay: 1, awaiting payment: 1"],
   },
 }
@@ -127,25 +128,25 @@ const SENT: Record<Locale, Record<string, string>> = {
     open: "CRM-də aç", decide: "Təsdiqlə və ya rədd et", order: "12 500 AZN",
     pending: "Ödəniş tapşırığı təsdiq gözləyir", executed: "Ödəniş tapşırığı icra olundu",
     paid: "Hesabın ödənişi qeyd edildi", paidSubject: "Hesabın ödənişi qeyd edildi: B-1 — 99,50 AZN", paidLines: "💰 Ödənilib: <b>99,50 AZN</b>\n📊 Qalıq: 1 100,50 AZN",
-    overdueBills: "Gecikmiş ödənişlər: 1, cəmi 1 500 ₼", overdueBill: "<b>1 500 ₼</b> (son tarix 5 dek 2026)", overdueInvoices: "Gecikmiş hesab-fakturalar: 1, cəmi 700 ₼",
-    deadlines: "Yaxınlaşan ödəniş tarixləri (7 gün)", deadlinesSubject: "Yaxınlaşan ödəniş tarixləri — ödənilməli: 1, ödəniş gözlənilir: 1", toPay: "Ödənilməli: 1, 300 ₼", awaiting: "Ödəniş gözlənilir: 1, 80,25 ₼",
-    nightly: "Avtomatik yoxlama: yeni gecikmələr", nightlyLines: "• Gecikmiş ödənişlər: 1\n• Gecikmiş hesab-fakturalar: 0", contracts: "Müddəti bitmiş müqavilələr: 1", connected: "Maliyyə bildirişləri bu çata qoşulub",
+    overdueBills: "Gecikmiş ödənişlər: 1, cəmi 1 500 AZN", overdueBill: "<b>1 500 AZN</b> (son tarix 5 dek 2026)", overdueInvoices: "Gecikmiş hesab-fakturalar: 1, cəmi 700 AZN",
+    deadlines: "Yaxınlaşan ödəniş tarixləri (7 gün)", deadlinesSubject: "Yaxınlaşan ödəniş tarixləri — ödənilməli: 1, ödəniş gözlənilir: 1", toPay: "Ödənilməli: 1, 300 AZN", awaiting: "Ödəniş gözlənilir: 1, 80,25 AZN",
+    contracts: "Müddəti bitmiş müqavilələr: 1", connected: "Maliyyə bildirişləri bu çata qoşulub",
   },
   ru: {
     open: "Открыть в CRM", decide: "Согласовать или отклонить", order: "12 500 AZN",
     pending: "Платёжное поручение ждёт согласования", executed: "Платёжное поручение исполнено",
     paid: "Оплата входящего счёта записана", paidSubject: "Оплата входящего счёта записана: B-1 — 99,50 AZN", paidLines: "💰 Оплачено: <b>99,50 AZN</b>\n📊 Осталось: 1 100,50 AZN",
-    overdueBills: "Просроченные платежи: 1, на сумму 1 500 ₼", overdueBill: "<b>1 500 ₼</b> (срок 5 дек. 2026 г.)", overdueInvoices: "Просроченные счета: 1, на сумму 700 ₼",
-    deadlines: "Приближаются сроки оплаты (7 дней)", deadlinesSubject: "Приближаются сроки оплаты — к оплате: 1, ждём оплаты: 1", toPay: "К оплате: 1, 300 ₼", awaiting: "Ждём оплаты: 1, 80,25 ₼",
-    nightly: "Автопроверка: новые просрочки", nightlyLines: "• Просроченные платежи: 1\n• Просроченные счета: 0", contracts: "Истёк срок договоров: 1", connected: "Финансовые уведомления подключены к этому чату",
+    overdueBills: "Просроченные платежи: 1, на сумму 1 500 AZN", overdueBill: "<b>1 500 AZN</b> (срок 5 дек. 2026 г.)", overdueInvoices: "Просроченные счета: 1, на сумму 700 AZN",
+    deadlines: "Приближаются сроки оплаты (7 дней)", deadlinesSubject: "Приближаются сроки оплаты — к оплате: 1, ждём оплаты: 1", toPay: "К оплате: 1, 300 AZN", awaiting: "Ждём оплаты: 1, 80,25 AZN",
+    contracts: "Истёк срок договоров: 1", connected: "Финансовые уведомления подключены к этому чату",
   },
   en: {
     open: "Open in the CRM", decide: "Approve or reject", order: "12,500 AZN",
     pending: "Payment order pending", executed: "Payment order executed",
     paid: "Bill payment recorded", paidSubject: "Bill payment recorded: B-1 — 99.50 AZN", paidLines: "💰 Paid: <b>99.50 AZN</b>\n📊 Remaining: 1,100.50 AZN",
-    overdueBills: "Overdue payments: 1, 1,500 ₼ in total", overdueBill: "<b>1,500 ₼</b> (due Dec 5, 2026)", overdueInvoices: "Overdue invoices: 1, 700 ₼ in total",
-    deadlines: "Upcoming deadlines (7 days)", deadlinesSubject: "Upcoming deadlines — to pay: 1, awaiting payment: 1", toPay: "To pay: 1, 300 ₼", awaiting: "Awaiting payment: 1, 80.25 ₼",
-    nightly: "Automatic check: newly overdue", nightlyLines: "• Overdue payments: 1\n• Overdue invoices: 0", contracts: "Contracts that expired: 1", connected: "Finance notifications are connected to this chat",
+    overdueBills: "Overdue payments: 1, 1,500 AZN in total", overdueBill: "<b>1,500 AZN</b> (due Dec 5, 2026)", overdueInvoices: "Overdue invoices: 1, 700 AZN in total",
+    deadlines: "Upcoming deadlines (7 days)", deadlinesSubject: "Upcoming deadlines — to pay: 1, awaiting payment: 1", toPay: "To pay: 1, 300 AZN", awaiting: "Awaiting payment: 1, 80.25 AZN",
+    contracts: "Contracts that expired: 1", connected: "Finance notifications are connected to this chat",
   },
 }
 
@@ -208,7 +209,13 @@ const SENT: Record<Locale, Record<string, string>> = {
     data: { organizationId: orgId(language), invoiceNumber, title: "Services", recipientName: "Kamran", status: "sent", totalAmount: amount, balanceDue: amount, dueDate },
   }))
   const LATE = new Date("2026-12-05T00:00:00.000Z")
-  const inThreeDays = () => new Date(Date.now() + 3 * 86_400_000)
+  /** The job's morning run, the one of the day that tells: 09:05 in Baku. */
+  const MORNING = new Date("2026-12-14T05:05:00.000Z")
+  const SOON = new Date("2026-12-17T00:00:00.000Z")
+  async function runFinanceJob() {
+    const { runFinanceDeadlineJob } = await import("@/lib/cron/finance-deadline-job")
+    expect(await runFinanceDeadlineJob(MORNING)).toMatchObject({ status: "completed", value: { failedOrganizations: 0 } })
+  }
 
   beforeAll(async () => {
     sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
@@ -319,14 +326,11 @@ const SENT: Record<Locale, Record<string, string>> = {
     })
 
     it("what is overdue, and what is due within the week", async () => {
-      const { POST } = await import("@/app/api/finance/payment-orders/check-deadlines/route")
       await bill(language, "B-1", "1500", LATE)
       await invoice(language, "INV-1", "700", LATE)
-      await bill(language, "B-2", "300", inThreeDays())
-      await invoice(language, "INV-2", "80.25", inThreeDays())
-      signIn(language, "manager")
-      const response = await POST(request("/api/finance/payment-orders/check-deadlines", "POST"))
-      expect(response.status, await response.clone().text()).toBe(200)
+      await bill(language, "B-2", "300", SOON)
+      await invoice(language, "INV-2", "80.25", SOON)
+      await runFinanceJob()
 
       const rows = await bell(language)
       expect(rows.map((row) => [row.entityType, row.type, row.url, row.title, row.message])).toEqual([
@@ -344,16 +348,13 @@ const SENT: Record<Locale, Record<string, string>> = {
       expect(letters().map((letter) => letter.subject)).toEqual([says.overdueBills, says.overdueInvoices, says.deadlinesSubject])
     })
 
-    it("the nightly check's message and the test message", async () => {
-      await bill(language, "B-1", "1500", LATE)
+    it("the job's message about contracts, and the test message", async () => {
       await bypass(() => prisma.contract.create({
         data: { organizationId: orgId(language), contractNumber: "C-1", title: "Lease", status: "active", endDate: LATE },
       }))
-      const { runFinanceDeadlineJob } = await import("@/lib/cron/finance-deadline-job")
-      await runFinanceDeadlineJob()
+      await runFinanceJob()
       const says = SENT[language]
       expect(telegram.map((message) => message.text)).toEqual([
-        `🔴 <b>${says.nightly}</b>\n\n${says.nightlyLines}\n\n📎 <a href="${APP_URL}/finance">${says.open}</a>`,
         `📋 <b>${says.contracts}</b>\n\n📎 <a href="${APP_URL}/contracts">${says.open}</a>`,
       ])
 

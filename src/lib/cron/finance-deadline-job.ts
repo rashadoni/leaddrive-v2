@@ -5,7 +5,8 @@ import { APP_URL } from "@/lib/domains"
 import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/notification-settings"
 import { financeTelegramText } from "@/lib/finance/notice-letter"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
-import { contractsExpiredLetter, newlyOverdueLetter } from "@/lib/notifications/crm-notice-text"
+import { sendDueNotices } from "@/lib/finance/due-notices"
+import { contractsExpiredLetter } from "@/lib/notifications/crm-notice-text"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { expireEndedContracts } from "@/lib/contract-lifecycle/expire-ended"
 import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-ended"
@@ -24,12 +25,14 @@ export interface FinanceDeadlineSummary {
   autoRenewedContracts: number
   /** Monthly invoices of contracts' price protocols, made as drafts (src/lib/clm/contract-billing.ts). */
   monthlyContractInvoices: number
+  /** Bills and invoices the organizations were told of in this run (src/lib/finance/due-notices.ts). */
+  toldOverdue: number
+  toldDueSoon: number
   /** Organizations whose passes stopped on an error; the others were done all the same. */
   failedOrganizations: number
 }
 
-async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
-  const now = new Date()
+async function executeFinanceDeadlineJob(now: Date): Promise<FinanceDeadlineSummary> {
   const orgs = await prisma.organization.findMany({ select: { id: true, settings: true, plan: true, addons: true, features: true, modules: true } })
   const summary: FinanceDeadlineSummary = {
     overdueBills: 0,
@@ -39,6 +42,8 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     terminatedContracts: 0,
     autoRenewedContracts: 0,
     monthlyContractInvoices: 0,
+    toldOverdue: 0,
+    toldDueSoon: 0,
     failedOrganizations: 0,
   }
 
@@ -54,7 +59,7 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
   }
 
   console.log(
-    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, expiring contracts=${summary.expiringContracts}, failed organizations=${summary.failedOrganizations}`,
+    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, expiring contracts=${summary.expiringContracts}, told overdue=${summary.toldOverdue}, told due soon=${summary.toldDueSoon}, failed organizations=${summary.failedOrganizations}`,
   )
   return summary
 }
@@ -121,29 +126,28 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
   const telegram = notif.overdue.enabled && notif.overdue.channels.includes("telegram")
     ? financeTelegramTarget(notif)
     : null
-  if (!telegram) return
-  const locale = organizationLocale(org.settings)
-
-  if (bills.count > 0 || invoices.count > 0) {
+  if (telegram && expiredContracts.count > 0) {
     await sendFinanceTelegram(
       telegram,
-      financeTelegramText(newlyOverdueLetter({ bills: bills.count, invoices: invoices.count })(locale), "🔴", `${APP_URL}/finance`),
+      financeTelegramText(contractsExpiredLetter({ count: expiredContracts.count })(organizationLocale(org.settings)), "📋", `${APP_URL}/contracts`),
     )
   }
 
-  if (expiredContracts.count > 0) {
-    await sendFinanceTelegram(
-      telegram,
-      financeTelegramText(contractsExpiredLetter({ count: expiredContracts.count })(locale), "📋", `${APP_URL}/contracts`),
-    )
+  // Which bills and invoices went overdue and which are coming due: once a day, in the morning, each told of once.
+  // Not tied to the two updates above — the Finance overview moves a bill to «overdue» as well. The module's own: a
+  // company without Finance could not open what it was told of.
+  if (orgFieldsHaveModule(org, "finance")) {
+    const told = await sendDueNotices(org, now)
+    summary.toldOverdue += told.overdue
+    summary.toldDueSoon += told.dueSoon
   }
 }
 
-export function runFinanceDeadlineJob() {
+export function runFinanceDeadlineJob(now: Date = new Date()) {
   return runWithRlsBypass(() =>
     withJobLease(
       { name: "finance-deadlines", ttlMs: 15 * 60_000 },
-      executeFinanceDeadlineJob,
+      () => executeFinanceDeadlineJob(now),
     ),
   )
 }

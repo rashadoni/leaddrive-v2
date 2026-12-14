@@ -51,10 +51,14 @@ export default function financenotificationsHelpAz() {
             bot və yalnız bu çata göndərir; hər iki sahə doldurulmayana qədər Telegram-a heç nə getmir.
           </HelpDef>
           <HelpDef term="Gecikmiş ödənişlər">
-            Vaxtı keçmiş ödənişlər haqqında bildiriş kateqoriyası.
+            Ödənişin son günü keçmiş hesabların siyahısı: nömrə, qarşı tərəf, məbləğ və son tarix. Gündə bir
+            dəfə, səhər gəlir; sizə gələn hesablar və müştərilərə yazdığınız hesab-fakturalar — iki ayrı mesajda. Hər
+            hesab haqqında bir dəfə yazılır, yeni heç nə yoxdursa, mesaj gəlmir.
           </HelpDef>
           <HelpDef term="Əvvəlcədən xəbərdarlıq">
-            Yaxınlaşan son tarixlər haqqında bildiriş; neçə gün qabaqdan xəbər verəcəyini özünüz seçirsiniz.
+            Ödəniş tarixi yaxınlaşan hesabların siyahısı — səhər bir mesajda: siz nə ödəməlisiniz və müştərilərdən nə
+            gözləyirsiniz. Neçə gün qabaqcadan xəbər veriləcəyini özünüz seçirsiniz. Hər hesab haqqında bir dəfə
+            yazılır; bir də yalnız son tarixi dəyişəndə. Müxtəlif valyutalardakı məbləğlər ayrıca göstərilir.
           </HelpDef>
           <HelpDef term="Ödəniş tapşırıqları">
             Ödəniş tapşırığının göndərilməsi və icrası zamanı bildiriş kateqoriyası.

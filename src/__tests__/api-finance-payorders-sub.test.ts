@@ -50,10 +50,6 @@ vi.mock("@/lib/api-auth", () => {
 vi.mock("@/lib/finance/telegram-notify", () => ({
   notifyPaymentOrderPending: vi.fn(),
   notifyPaymentOrderExecuted: vi.fn(),
-  notifyOverdueBills: vi.fn(),
-  notifyOverdueInvoices: vi.fn(),
-  notifyUpcomingDeadlines: vi.fn(),
-  getAdvanceDays: vi.fn().mockResolvedValue(7),
 }))
 
 import { prisma } from "@/lib/prisma"
@@ -257,7 +253,7 @@ describe("POST /api/finance/payment-orders/[id]/execute", () => {
 /* ================================================================== */
 /*  check-deadlines                                                    */
 /* ================================================================== */
-import { GET as deadlinesGet, POST as deadlinesPost } from "@/app/api/finance/payment-orders/check-deadlines/route"
+import { GET as deadlinesGet } from "@/app/api/finance/payment-orders/check-deadlines/route"
 
 describe("GET /api/finance/payment-orders/check-deadlines", () => {
   it("returns 401 when unauthenticated", async () => {
