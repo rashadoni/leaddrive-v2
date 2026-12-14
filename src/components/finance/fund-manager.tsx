@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { formatDate } from "@/lib/format-date"
-import { useFunds, useCreateFund, useDeleteFund, useFundTransactions, useCreateFundTransaction, useFundRules, useCreateFundRule, useDeleteFundRule, useFinanceDashboard, useFinanceAccess, useFundBalanceSource, useSetFundBalanceSource } from "@/lib/finance/hooks"
+import { useFunds, useCreateFund, useDeleteFund, useFundTransactions, useCreateFundTransaction, useFundRules, useCreateFundRule, useDeleteFundRule, useFinanceAccess, useFundBalanceSource, useSetFundBalanceSource } from "@/lib/finance/hooks"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -11,9 +11,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
-import { Plus, Trash2, ArrowDownToLine, ArrowUpFromLine, History, Settings2, PiggyBank, AlertTriangle, Check, Clock, Info } from "lucide-react"
+import { Plus, Trash2, ArrowDownToLine, ArrowUpFromLine, History, Settings2, PiggyBank, Check, Clock, Info } from "lucide-react"
 import { Hint } from "@/components/hint"
 import type { Fund } from "@/lib/finance/types"
+import { bucketByCurrency, formatBucket } from "@/lib/deal-money"
 import { useOrgCurrencySymbol } from "@/lib/use-org-default-currency"
 
 function fmt(n: number): string {
@@ -26,7 +27,6 @@ export function FundManager() {
   const t = useTranslations("finance.funds")
   const cur = useOrgCurrencySymbol()
   const { data: funds, isLoading } = useFunds()
-  const { data: dashboard } = useFinanceDashboard(new Date().getFullYear())
   const createFund = useCreateFund()
   const deleteFund = useDeleteFund()
   const { canWrite, canDelete } = useFinanceAccess()
@@ -42,10 +42,9 @@ export function FundManager() {
 
   if (isLoading) return <div className="p-8 text-center text-muted-foreground">{t("loading")}</div>
 
-  const totalBalance = (funds || []).reduce((s, f) => s + f.currentBalance, 0)
-  const cashBalance = dashboard?.kpis?.cashBalance?.current || 0
-  const fundCoverage = cashBalance > 0 ? Math.round((cashBalance / totalBalance) * 100) : 0
-  const isFundOverCash = totalBalance > 0 && cashBalance < totalBalance
+  // Each currency on its own. What the funds are covered by is not said: CRM has no cash balance to hold them against
+  // (lib/finance/overview) — the warning that stood here compared them with a figure that was always 0.
+  const totals = bucketByCurrency((funds || []).map((fund) => ({ valueAmount: fund.currentBalance, currency: fund.currency })))
 
   return (
     <div className="space-y-6">
@@ -53,7 +52,7 @@ export function FundManager() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground">{t("totalBalance")}</p>
-          <p className="text-2xl font-bold tabular-nums">{fmt(totalBalance)} {cur}</p>
+          <p className="text-2xl font-bold tabular-nums">{totals.length > 0 ? totals.map(formatBucket).join(" + ") : `0 ${cur}`}</p>
         </div>
         <div className="flex items-center gap-3">
           {kafkaAvailable && canWrite && (
@@ -89,19 +88,6 @@ export function FundManager() {
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Info className="w-4 h-4 shrink-0" /> {t("balanceFromKafkaNotice")}
         </p>
-      )}
-
-      {/* Fund Coverage Warning */}
-      {isFundOverCash && (
-        <div className="flex items-center gap-3 p-4 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-          <div className="text-sm">
-            <p className="font-medium text-amber-800 dark:text-amber-400">{t("coverageWarning")}</p>
-            <p className="text-amber-700 dark:text-amber-500">
-              {t("coverageDetail", { reserved: fmt(totalBalance), available: fmt(cashBalance), percent: fundCoverage })}
-            </p>
-          </div>
-        </div>
       )}
 
       {/* Fund Cards */}
@@ -256,7 +242,6 @@ function TransactionDialog({ fundId, onClose }: { fundId: string; onClose: () =>
   const [type, setType] = useState("deposit")
   const [amount, setAmount] = useState("")
   const [desc, setDesc] = useState("")
-  const [txWarning, setTxWarning] = useState("")
   const [txError, setTxError] = useState("")
   // Keep the key after a transport/server error so a manual retry cannot
   // double-apply a command whose first response was lost.
@@ -269,16 +254,14 @@ function TransactionDialog({ fundId, onClose }: { fundId: string; onClose: () =>
 
   const handleAdd = () => {
     if (!amount) return
-    setTxWarning("")
     setTxError("")
     createTx.mutate(
       { fundId, type, amount, description: desc || undefined, idempotencyKey },
       {
-        onSuccess: (_data: any) => {
+        onSuccess: () => {
           setAmount("")
           setDesc("")
           setIdempotencyKey(crypto.randomUUID())
-          if (_data?.warning) setTxWarning(_data.warning)
         },
         onError: (err: any) => {
           setTxError(err?.message || t("errorFallback"))
@@ -313,13 +296,6 @@ function TransactionDialog({ fundId, onClose }: { fundId: string; onClose: () =>
             {txError}
           </div>
         )}
-        {txWarning && (
-          <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/30">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <p className="text-sm text-amber-700 dark:text-amber-400">{txWarning}</p>
-          </div>
-        )}
-
         {/* Transaction history */}
         <div className="max-h-[300px] overflow-y-auto space-y-1">
           {isLoading && <p className="text-sm text-muted-foreground text-center py-4">{t("loading")}</p>}

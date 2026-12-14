@@ -4,36 +4,24 @@ import { useState } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { formatDate } from "@/lib/format-date"
 import { useFinanceDashboard } from "@/lib/finance/hooks"
+import { CurrencySwitch, fmt, money, useAgingLabel } from "./finance-shared"
 import { FinanceKpiCard } from "./finance-kpi-card"
 import { FinanceAlerts } from "./finance-alerts"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  TrendingUp, TrendingDown, DollarSign, Wallet, FileText,
-  CreditCard,
+  TrendingUp, TrendingDown, DollarSign, FileText,
+  CreditCard, Info,
 } from "lucide-react"
 import {
   ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, PieChart, Pie, Cell, BarChart,
 } from "recharts"
-import { useOrgCurrencySymbol } from "@/lib/use-org-default-currency"
-
-function fmt(n: number): string {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
-}
-
-// Maps the API's English aging-bucket labels to stable i18n slugs.
-const AGING_LABEL_KEYS: Record<string, string> = {
-  "Current": "aging.current",
-  "1-30 days": "aging.d1_30",
-  "31-60 days": "aging.d31_60",
-  "61-90 days": "aging.d61_90",
-  "90+": "aging.d90plus",
-}
 
 export function FinanceDashboard() {
   const t = useTranslations("finance.dash")
-  const cur = useOrgCurrencySymbol()
+  const agingLabel = useAgingLabel()
   const locale = useLocale()
+  const [asked, setAsked] = useState<string | null>(null)
   const [year, setYear] = useState(new Date().getFullYear())
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
@@ -42,6 +30,7 @@ export function FinanceDashboard() {
   const { data, isLoading, error } = useFinanceDashboard(
     year,
     hasCustomRange ? { dateFrom, dateTo } : undefined,
+    asked,
   )
 
   const clearRange = () => { setDateFrom(""); setDateTo("") }
@@ -50,19 +39,15 @@ export function FinanceDashboard() {
   if (error) return <div className="p-8 text-center text-red-500">{t("error")}: {(error as Error).message}</div>
   if (!data) return <div className="p-8 text-center text-muted-foreground">{t("noData")}</div>
 
-  const { kpis, revenueTrend, expenseBreakdown, arAging, alerts } = data
+  const { kpis, currency, currencies, undated, trend, expenseBreakdown, arAging, alerts } = data
   const displayYear = data.year ?? year
-  // Localise the server-provided aging-bucket labels (e.g. "1-30 days") for the chart.
-  const arAgingData = arAging.map((b) => ({
-    ...b,
-    label: AGING_LABEL_KEYS[b.label] ? t(AGING_LABEL_KEYS[b.label]) : b.label,
-  }))
-  // Localise the X-axis month labels from the server-provided month index (1-12);
-  // the API's English `label` (e.g. "Jan") stays as a fallback for invalid dates.
-  const revenueTrendData = revenueTrend.map((m) => ({
+  const arAgingData = arAging.map((b) => ({ ...b, label: agingLabel(b.label) }))
+  const trendData = trend.map((m) => ({
     ...m,
-    label: formatDate(new Date(Date.UTC(m.year, m.month - 1, 1)), locale, { month: "short", timeZone: "UTC" }) || m.label,
+    label: formatDate(new Date(Date.UTC(m.year, m.month - 1, 1)), locale, { month: "short", timeZone: "UTC" }),
   }))
+  const hasPlan = trend.some((m) => m.plan !== null)
+  const trendNames: Record<string, string> = { received: t("received"), paid: t("paidOut"), net: t("difference"), plan: t("salesPlan") }
   // Localise the generic "Other" overflow bucket; real category names are left untouched.
   const expenseBreakdownData = expenseBreakdown.map((e) => ({
     ...e,
@@ -82,6 +67,7 @@ export function FinanceDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <CurrencySwitch currencies={currencies} value={currency} onChange={setAsked} />
           <select
             value={year}
             onChange={(e) => { setYear(Number(e.target.value)); clearRange() }}
@@ -130,41 +116,38 @@ export function FinanceDashboard() {
       <FinanceAlerts alerts={alerts} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <FinanceKpiCard
-          title={t("revenue")}
-          value={kpis.revenue.fact}
-          plan={kpis.revenue.plan}
-          planLabel={t("plan")}
-          variancePct={kpis.revenue.variancePct}
+          title={t("received")}
+          value={kpis.received.fact}
+          currency={currency}
+          plan={kpis.received.plan}
+          planLabel={t("salesPlan")}
+          variancePct={kpis.received.variancePct}
+          sub={t("receivedSub")}
           icon={<TrendingUp className="w-5 h-5" />}
           color="#22c55e"
         />
         <FinanceKpiCard
-          title={t("expenses")}
-          value={kpis.expenses.fact}
-          plan={kpis.expenses.plan}
-          planLabel={t("plan")}
-          variancePct={kpis.expenses.variancePct}
+          title={t("paidOut")}
+          value={kpis.paid.fact}
+          currency={currency}
+          sub={t("paidOutSub")}
           icon={<TrendingDown className="w-5 h-5" />}
           color="#ef4444"
-          invertVariance
         />
         <FinanceKpiCard
-          title={t("netProfit")}
-          value={kpis.netProfit.fact}
+          title={t("difference")}
+          value={kpis.net.fact}
+          currency={currency}
+          sub={t("differenceSub")}
           icon={<DollarSign className="w-5 h-5" />}
-          color={kpis.netProfit.fact >= 0 ? "#22c55e" : "#ef4444"}
-        />
-        <FinanceKpiCard
-          title={t("cashBalance")}
-          value={kpis.cashBalance.current}
-          icon={<Wallet className="w-5 h-5" />}
-          color={kpis.cashBalance.current >= 0 ? "#3b82f6" : "#ef4444"}
+          color={kpis.net.fact >= 0 ? "#22c55e" : "#ef4444"}
         />
         <FinanceKpiCard
           title={t("arTotal")}
           value={kpis.arTotal.amount}
+          currency={currency}
           sub={kpis.arTotal.overdueCount > 0 ? `${kpis.arTotal.overdueCount} ${t("overdue")}` : undefined}
           icon={<FileText className="w-5 h-5" />}
           color="#f59e0b"
@@ -172,34 +155,60 @@ export function FinanceDashboard() {
         <FinanceKpiCard
           title={t("apTotal")}
           value={kpis.apTotal.amount}
+          currency={currency}
           sub={kpis.apTotal.overdueCount > 0 ? `${kpis.apTotal.overdueCount} ${t("overdue")}` : undefined}
           icon={<CreditCard className="w-5 h-5" />}
           color="#8b5cf6"
         />
       </div>
 
-      {/* Charts Row 1: Revenue Trend + Expense Breakdown */}
+      {/* Money nobody wrote the day of: said, not hidden in a month it may not belong to */}
+      {(undated.received.count > 0 || undated.paid.count > 0) && (
+        <div className="space-y-1 text-sm text-muted-foreground" data-testid="undated-money">
+          {undated.received.count > 0 && (
+            <p className="flex items-start gap-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{t("undatedReceived", { count: undated.received.count, amount: money(undated.received.amount, currency) })}</span>
+            </p>
+          )}
+          {undated.paid.count > 0 && (
+            <p className="flex items-start gap-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{t("undatedPaid", { count: undated.paid.count, amount: money(undated.paid.amount, currency) })}</span>
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Money by month + what it went on */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Revenue & Expense Trend */}
+        {/* Money by month */}
         <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">{t("trendTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={280}>
-              <ComposedChart data={revenueTrendData}>
+              <ComposedChart data={trendData}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}K` : v} />
                 <Tooltip
-                  formatter={((value: number, name: string) => [fmt(value) + ` ${cur}`, name === "revenue" ? t("revenue") : name === "expenses" ? t("expenses") : t("netProfit")]) as any}
+                  formatter={((value: number, name: string) => [money(value, currency), trendNames[name] ?? name]) as any}
                   labelFormatter={(label) => hasCustomRange ? `${label} (${dateFrom?.slice(0, 7)} – ${dateTo?.slice(0, 7)})` : `${label} ${displayYear}`}
                 />
-                <Bar dataKey="revenue" fill="#22c55e" opacity={0.8} radius={[4, 4, 0, 0]} name="revenue" />
-                <Bar dataKey="expenses" fill="#ef4444" opacity={0.8} radius={[4, 4, 0, 0]} name="expenses" />
+                <Bar dataKey="received" fill="#22c55e" opacity={0.8} radius={[4, 4, 0, 0]} name="received" />
+                <Bar dataKey="paid" fill="#ef4444" opacity={0.8} radius={[4, 4, 0, 0]} name="paid" />
                 <Line type="monotone" dataKey="net" stroke="#3b82f6" strokeWidth={2} dot={false} name="net" />
+                {hasPlan && <Line type="monotone" dataKey="plan" stroke="#94a3b8" strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls name="plan" />}
               </ComposedChart>
             </ResponsiveContainer>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <LegendItem color="#22c55e" label={t("received")} />
+              <LegendItem color="#ef4444" label={t("paidOut")} />
+              <LegendItem color="#3b82f6" label={t("difference")} />
+              {hasPlan && <LegendItem color="#94a3b8" label={t("salesPlan")} />}
+            </div>
           </CardContent>
         </Card>
 
@@ -226,7 +235,7 @@ export function FinanceDashboard() {
                         <Cell key={i} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={((value: number) => fmt(value) + ` ${cur}`) as any} />
+                    <Tooltip formatter={((value: number) => money(value, currency)) as any} />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="space-y-1 mt-2">
@@ -260,8 +269,8 @@ export function FinanceDashboard() {
                 <BarChart data={arAgingData} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                   <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={(v) => fmt(v)} />
-                  <YAxis type="category" dataKey="label" tick={{ fontSize: 11 }} width={50} />
-                  <Tooltip formatter={((value: number) => fmt(value) + ` ${cur}`) as any} />
+                  <YAxis type="category" dataKey="label" tick={{ fontSize: 11 }} width={96} />
+                  <Tooltip formatter={((value: number) => money(value, currency)) as any} />
                   <Bar dataKey="amount" radius={[0, 4, 4, 0]}>
                     {arAgingData.map((_, i) => (
                       <Cell key={i} fill={["#3b82f6", "#22c55e", "#f59e0b", "#f97316", "#ef4444"][i % 5]} />
@@ -282,17 +291,14 @@ export function FinanceDashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              <SummaryRow label={t("revenuePlan")} value={kpis.revenue.plan} color="#22c55e" />
-              <SummaryRow label={t("revenueFact")} value={kpis.revenue.fact} color="#16a34a" />
-              <SummaryRow label={t("expensesPlan")} value={kpis.expenses.plan} color="#f59e0b" />
-              <SummaryRow label={t("expensesFact")} value={kpis.expenses.fact} color="#ef4444" />
+              {kpis.received.plan !== null && <SummaryRow label={t("salesPlan")} value={kpis.received.plan} currency={currency} color="#94a3b8" />}
+              <SummaryRow label={t("received")} value={kpis.received.fact} currency={currency} color="#16a34a" />
+              <SummaryRow label={t("paidOut")} value={kpis.paid.fact} currency={currency} color="#ef4444" />
+              <SummaryRow label={t("difference")} value={kpis.net.fact} currency={currency} color={kpis.net.fact >= 0 ? "#22c55e" : "#ef4444"} bold />
               <div className="border-t pt-2" />
-              <SummaryRow label={t("netProfitLabel")} value={kpis.netProfit.fact} color={kpis.netProfit.fact >= 0 ? "#22c55e" : "#ef4444"} bold />
-              <SummaryRow label={t("cashBalanceLabel")} value={kpis.cashBalance.current} color="#3b82f6" bold />
-              <div className="border-t pt-2" />
-              <SummaryRow label={t("arLabel")} value={kpis.arTotal.amount} color="#f59e0b" />
-              <SummaryRow label={t("apLabel")} value={kpis.apTotal.amount} color="#8b5cf6" />
-              <SummaryRow label={t("netPosition")} value={kpis.arTotal.amount - kpis.apTotal.amount} color="#3b82f6" bold />
+              <SummaryRow label={t("arLabel")} value={kpis.arTotal.amount} currency={currency} color="#f59e0b" />
+              <SummaryRow label={t("apLabel")} value={kpis.apTotal.amount} currency={currency} color="#8b5cf6" />
+              <SummaryRow label={t("netPosition")} value={kpis.arTotal.amount - kpis.apTotal.amount} currency={currency} color="#3b82f6" bold />
             </div>
           </CardContent>
         </Card>
@@ -301,16 +307,20 @@ export function FinanceDashboard() {
   )
 }
 
-// A null value is "there is none" (the expense plan, since 2026-10-07): a dash,
-// not a crash of the whole overview and not a misleading 0.
-function SummaryRow({ label, value, color, bold }: { label: string; value: number | null; color: string; bold?: boolean }) {
-  const cur = useOrgCurrencySymbol()
+function LegendItem({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
+      {label}
+    </span>
+  )
+}
+
+function SummaryRow({ label, value, currency, color, bold }: { label: string; value: number; currency: string; color: string; bold?: boolean }) {
   return (
     <div className="flex items-center justify-between">
       <span className={`text-xs ${bold ? "font-semibold" : "text-muted-foreground"}`}>{label}</span>
-      <span className={`text-sm tabular-nums ${bold ? "font-bold" : "font-medium"}`} style={{ color: value == null ? undefined : color }}>
-        {value == null ? "—" : `${fmt(value)} ${cur}`}
-      </span>
+      <span className={`text-sm tabular-nums ${bold ? "font-bold" : "font-medium"}`} style={{ color }}>{money(value, currency)}</span>
     </div>
   )
 }
@@ -322,8 +332,8 @@ function DashboardSkeleton() {
         <div className="h-8 w-48" />
         <div className="h-8 w-24" />
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {Array.from({ length: 6 }).map((_, i) => (
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="h-[100px] rounded-xl" />
         ))}
       </div>

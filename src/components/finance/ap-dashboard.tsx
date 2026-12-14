@@ -17,15 +17,11 @@ import {
 } from "recharts"
 import { Plus, DollarSign, AlertTriangle, Clock, CreditCard, Trash2, ArrowRight, XCircle } from "lucide-react"
 import type { Bill } from "@/lib/finance/types"
-import { useOrgCurrencySymbol } from "@/lib/use-org-default-currency"
+import { CurrencySwitch, fmt, money, useAgingLabel } from "./finance-shared"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 
 type CreateBillMutation = ReturnType<typeof useCreateBill>
 type CreateBillPaymentMutation = ReturnType<typeof useCreateBillPayment>
-
-function fmt(n: number): string {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
-}
 
 const STATUS_COLORS: Record<string, string> = {
   draft: "bg-muted text-foreground/70",
@@ -38,7 +34,8 @@ const STATUS_COLORS: Record<string, string> = {
 
 export function APDashboard() {
   const t = useTranslations("finance.ap")
-  const cur = useOrgCurrencySymbol()
+  const agingLabel = useAgingLabel()
+  const [asked, setAsked] = useState<string | null>(null)
   const locale = useLocale()
   const searchParams = useSearchParams()
   const [dateFrom, setDateFrom] = useState("")
@@ -48,6 +45,7 @@ export function APDashboard() {
   const { data: bills, isLoading: billsLoading } = usePayables()
   const { data: stats, isLoading: statsLoading } = usePayablesStats(
     hasCustomRange ? { dateFrom, dateTo } : undefined,
+    asked,
   )
   const createBill = useCreateBill()
   const updateBill = useUpdateBill()
@@ -93,12 +91,19 @@ export function APDashboard() {
   const canBulkPending = selectedBills.some((b: Bill) => b.status === "draft" || b.status === "overdue")
   const canBulkCancel = selectedBills.some((b: Bill) => !["paid", "cancelled"].includes(b.status))
 
-  const AGING_COLORS = ["#22c55e", "#f59e0b", "#f97316", "#ef4444"]
+  const currency = stats?.currency ?? ""
+  // Not yet due first: it used to share a bar with what is up to a month late.
+  const AGING_COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#f97316", "#ef4444"]
+  const agingData = (stats?.aging ?? []).map((bucket) => ({ ...bucket, label: agingLabel(bucket.label) }))
+  // The due day itself is still in time, as on the server.
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 
   return (
     <div className="space-y-6">
       {/* Date range filter */}
       <div className="flex items-center gap-2 flex-wrap">
+        {stats && <CurrencySwitch currencies={stats.currencies} value={stats.currency} onChange={setAsked} />}
         <input
           type="date"
           value={dateFrom}
@@ -125,8 +130,8 @@ export function APDashboard() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <SummaryCard title={t("totalPayables")} value={`${fmt(stats?.total || 0)} ${cur}`} icon={<CreditCard className="w-5 h-5" />} color="#8b5cf6" />
-        <SummaryCard title={t("overdueTotal")} value={`${fmt(stats?.overdueTotal || 0)} ${cur}`} icon={<AlertTriangle className="w-5 h-5" />} color="#ef4444" />
+        <SummaryCard title={t("totalPayables")} value={money(stats?.total || 0, currency)} icon={<CreditCard className="w-5 h-5" />} color="#8b5cf6" />
+        <SummaryCard title={t("overdueTotal")} value={money(stats?.overdueTotal || 0, currency)} icon={<AlertTriangle className="w-5 h-5" />} color="#ef4444" />
         <SummaryCard title={t("overdueCount")} value={String(stats?.overdueCount || 0)} icon={<Clock className="w-5 h-5" />} color="#f59e0b" />
       </div>
 
@@ -146,15 +151,15 @@ export function APDashboard() {
             <CardTitle className="text-sm font-semibold">{t("agingTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
-            {stats?.aging?.some((b) => b.amount > 0) ? (
+            {agingData.some((b) => b.amount > 0) ? (
               <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={stats.aging}>
+                <BarChart data={agingData}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                   <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => fmt(v)} />
-                  <Tooltip formatter={(value) => [`${fmt(Number(value ?? 0))} ${cur}`, t("tooltipAmount")]} />
+                  <Tooltip formatter={(value) => [money(Number(value ?? 0), currency), t("tooltipAmount")]} />
                   <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
-                    {stats.aging.map((_, i) => (
+                    {agingData.map((_, i) => (
                       <Cell key={i} fill={AGING_COLORS[i]} />
                     ))}
                   </Bar>
@@ -183,7 +188,7 @@ export function APDashboard() {
                         <p className="text-xs text-muted-foreground">{t("billCount", { count: v.billCount })}</p>
                       </div>
                     </div>
-                    <p className="text-sm font-bold tabular-nums">{fmt(v.amount)} {cur}</p>
+                    <p className="text-sm font-bold tabular-nums">{money(v.amount, currency)}</p>
                   </div>
                 ))}
               </div>
@@ -249,7 +254,7 @@ export function APDashboard() {
                 </thead>
                 <tbody>
                   {bills.map((bill: Bill) => {
-                    const isOverdue = bill.status === "overdue" || (bill.dueDate && new Date(bill.dueDate) < new Date() && bill.balanceDue > 0 && !["paid", "cancelled"].includes(bill.status))
+                    const isOverdue = bill.status === "overdue" || (bill.dueDate && bill.dueDate.slice(0, 10) < today && bill.balanceDue > 0 && !["paid", "cancelled"].includes(bill.status))
                     const isFocused = focusedBill?.id === bill.id
                     return (
                     <tr key={bill.id} className={`border-b last:border-0 hover:bg-muted/50 ${isOverdue ? "bg-red-50/50 dark:bg-red-950/20" : ""} ${selected.has(bill.id) ? "bg-blue-50/50 dark:bg-blue-950/20" : ""} ${isFocused ? "outline outline-1 outline-primary/40" : ""}`}>
@@ -266,8 +271,8 @@ export function APDashboard() {
                           {{ draft: t("statusDraft"), pending: t("statusPending"), partially_paid: t("statusPartial"), paid: t("statusPaid"), overdue: t("statusOverdue"), cancelled: t("statusCancelled") }[bill.status] || bill.status}
                         </span>
                       </td>
-                      <td className="py-2 px-2 text-right tabular-nums">{fmt(bill.totalAmount)}</td>
-                      <td className="py-2 px-2 text-right tabular-nums font-bold">{fmt(bill.balanceDue)}</td>
+                      <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{money(bill.totalAmount, bill.currency)}</td>
+                      <td className="py-2 px-2 text-right tabular-nums font-bold whitespace-nowrap">{money(bill.balanceDue, bill.currency)}</td>
                       <td className="py-2 px-2 text-right text-xs text-muted-foreground">
                         {bill.dueDate ? formatDate(bill.dueDate, locale) : "—"}
                       </td>

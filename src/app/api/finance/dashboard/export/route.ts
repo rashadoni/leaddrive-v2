@@ -2,7 +2,9 @@ import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
-import { parseOptionalDateRange } from "@/lib/finance/date-range"
+import { parseOverviewRange } from "@/lib/finance/date-range"
+import { daysOverdue, openBillsWhere, openInvoicesWhere } from "@/lib/finance/open-items"
+import { loadFinanceOverview } from "@/lib/finance/overview-store"
 import ExcelJS from "exceljs"
 
 // ── Palette ──────────────────────────────────────────────────────────────────
@@ -19,10 +21,8 @@ const CURRENCY_FMT = '#,##0.00'
 
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-type InvoiceRow = { id: string; invoiceNumber: string | null; totalAmount: unknown; balanceDue: unknown; dueDate: Date | null; issueDate: Date | null; status: string }
-type BillRow = { id: string; billNumber: string; vendorName: string; totalAmount: unknown; balanceDue: unknown; dueDate: Date | null; issueDate: Date | null; status: string; category: string | null }
-type CashFlowRow = { month: number; entryType: string; amount: number }
-type SalesForecastRow = { month: number; amount: number | null }
+type InvoiceRow = { invoiceNumber: string; totalAmount: unknown; balanceDue: unknown; currency: string; dueDate: Date | null; status: string }
+type BillRow = { billNumber: string; vendorName: string; totalAmount: unknown; balanceDue: unknown; currency: string; dueDate: Date | null; status: string }
 
 function hdrStyle(argb: string = TEAL): Partial<ExcelJS.Style> {
   return {
@@ -55,74 +55,24 @@ function setMoney(cell: ExcelJS.Cell, value: number): void {
   cell.alignment = { horizontal: "right", vertical: "middle" }
 }
 
+/** GET — the overview as an Excel file: the screen's own figures (lib/finance/overview), one row a currency. */
 export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
-  // Shared date range parser (same validation as dashboard + receivables)
-  const rangeResult = parseOptionalDateRange(req)
-  if (rangeResult.errorResponse) return rangeResult.errorResponse
-
-  let year: number
-  let dateRangeFilter: { gte: Date; lte: Date } | undefined
-  let startMonth: number
-  let endMonth: number
-
-  if (rangeResult.hasDateRange) {
-    dateRangeFilter = rangeResult.dateRangeFilter
-    year = rangeResult.year
-    startMonth = rangeResult.startMonth
-    endMonth = rangeResult.endMonth
-  } else {
-    year = parseInt(req.nextUrl.searchParams.get("year") || new Date().getFullYear().toString())
-    startMonth = 1
-    endMonth = 12
-  }
+  const range = parseOverviewRange(req)
+  if (range.errorResponse) return range.errorResponse
 
   // Build a safe filename suffix (YYYY-MM-DD sliced, no colons for Windows)
-  const dateFromStr = req.nextUrl.searchParams.get("dateFrom")
-  const dateToStr = req.nextUrl.searchParams.get("dateTo")
-  const filenameSuffix = rangeResult.hasDateRange
-    ? `${dateFromStr!.slice(0, 10)}_${dateToStr!.slice(0, 10)}`
-    : String(year)
+  const filenameSuffix = range.days
+    ? `${isoDate(range.days.gte)}_${isoDate(range.days.lte)}`
+    : String(range.year)
 
   const now = new Date()
-
-  // Parallel queries (mirrors dashboard route)
-  // Mirrors the dashboard route: plan/fact used to come from the removed
-  // budgeting module, so both now derive from invoices, bills and the sales
-  // forecast — see the comment there for the full mapping.
-  const yearRange = { gte: new Date(Date.UTC(year, 0, 1)), lte: new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999)) }
-  const [invoices, bills, cashFlowEntries, salesForecasts] = await Promise.all([
-    prisma.invoice.findMany({
-      where: {
-        organizationId: orgId,
-        status: { notIn: ["draft", "cancelled"] },
-        issueDate: dateRangeFilter ?? yearRange,
-      },
-      select: { id: true, invoiceNumber: true, totalAmount: true, balanceDue: true, dueDate: true, issueDate: true, status: true },
-      orderBy: { dueDate: "asc" },
-    }),
-    prisma.bill.findMany({
-      where: {
-        organizationId: orgId,
-        status: { notIn: ["draft", "cancelled"] },
-        issueDate: dateRangeFilter ?? yearRange,
-      },
-      select: { id: true, billNumber: true, vendorName: true, totalAmount: true, balanceDue: true, dueDate: true, issueDate: true, status: true, category: true },
-      orderBy: { dueDate: "asc" },
-    }),
-    prisma.cashFlowEntry.findMany({
-      where: { organizationId: orgId, year, ...(rangeResult.hasDateRange && { month: { gte: startMonth, lte: endMonth } }) },
-      select: { month: true, entryType: true, amount: true },
-    }),
-    prisma.salesForecast.findMany({
-      where: { organizationId: orgId, year, ...(rangeResult.hasDateRange && { month: { gte: startMonth, lte: endMonth } }) },
-      select: { month: true, amount: true },
-    }),
+  const owed = { totalAmount: true, balanceDue: true, currency: true, dueDate: true, status: true }
+  const [overview, invoices, bills] = await Promise.all([
+    loadFinanceOverview(orgId, range, now),
+    prisma.invoice.findMany({ where: openInvoicesWhere(orgId, range.days), select: { invoiceNumber: true, ...owed }, orderBy: { dueDate: "asc" } }),
+    prisma.bill.findMany({ where: openBillsWhere(orgId, range.days), select: { billNumber: true, vendorName: true, ...owed }, orderBy: { dueDate: "asc" } }),
   ])
-
-  const collected = (row: { totalAmount: unknown; balanceDue: unknown }): number =>
-    decimalToNumber(row.totalAmount) - decimalToNumber(row.balanceDue)
-  const invoiceRows = invoices as InvoiceRow[]
-  const billRows = bills as BillRow[]
+  const { figures, today } = overview
 
   // === Build workbook ===========================================================
   const wb = new ExcelJS.Workbook()
@@ -133,7 +83,8 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
   {
     const ws = wb.addWorksheet("KPI Summary")
     ws.columns = [
-      { header: "Metric", key: "metric", width: 28 },
+      { header: "Metric", key: "metric", width: 34 },
+      { header: "Currency", key: "currency", width: 12 },
       { header: "Plan", key: "plan", width: 18 },
       { header: "Actual", key: "actual", width: 18 },
       { header: "Variance", key: "variance", width: 18 },
@@ -142,69 +93,54 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     ws.getRow(1).eachCell((cell) => { cell.style = hdrStyle() })
     ws.getRow(1).height = 22
 
-    const revPlan = (salesForecasts as SalesForecastRow[]).reduce((s, f) => s + (f.amount || 0), 0)
-    const revFact = invoiceRows.reduce((s, i) => s + collected(i), 0)
-    const expPlan = 0 // no expense plan exists any more — the budgeting module was its only source
-    const expFact = billRows.reduce((s, b) => s + collected(b), 0)
-    const netProfit = revFact - expFact
-    const totalInflows = (cashFlowEntries as CashFlowRow[]).filter((e) => e.entryType === "inflow").reduce((s, e) => s + e.amount, 0)
-    const totalOutflows = (cashFlowEntries as CashFlowRow[]).filter((e) => e.entryType === "outflow").reduce((s, e) => s + e.amount, 0)
-    const cashBalance = totalInflows - totalOutflows
-    const arTotal = (invoices as InvoiceRow[]).reduce((s, i) => s + decimalToNumber(i.balanceDue), 0)
-    const apTotal = (bills as BillRow[]).reduce((s, b) => s + decimalToNumber(b.balanceDue), 0)
-    const safeDiv = (a: number, b: number) => (b === 0 ? 0 : Math.round(((a - b) / b) * 100))
-
-    const dataRows = [
-      { label: "Revenue",         plan: revPlan,     actual: revFact,     variance: revFact - revPlan,     variancePct: safeDiv(revFact, revPlan) },
-      { label: "Expenses",        plan: expPlan,     actual: expFact,     variance: expFact - expPlan,     variancePct: safeDiv(expFact, expPlan) },
-      { label: "Net Profit",      plan: null,        actual: netProfit,   variance: null,                  variancePct: null },
-      { label: "Cash Balance",    plan: null,        actual: cashBalance, variance: null,                  variancePct: null },
-      { label: "A/R Outstanding", plan: null,        actual: arTotal,     variance: null,                  variancePct: null },
-      { label: "A/P Outstanding", plan: null,        actual: apTotal,     variance: null,                  variancePct: null },
-    ]
-    dataRows.forEach(({ label, plan, actual, variance, variancePct }) => {
-      const row = ws.addRow([label, null, null, null, null])
-      row.getCell(1).alignment = { vertical: "middle" }
-      row.getCell(1).border = { bottom: { style: "hair", color: { argb: GRAY_BORDER } } }
-      if (plan !== null) setMoney(row.getCell(2), plan)
-      setMoney(row.getCell(3), actual)
-      if (variance !== null) setMoney(row.getCell(4), variance)
-      if (variancePct !== null) {
-        row.getCell(5).value = variancePct / 100
-        row.getCell(5).numFmt = "+0%;-0%;0%"
-        row.getCell(5).alignment = { horizontal: "center", vertical: "middle" }
-      }
-    })
+    for (const one of figures) {
+      const dataRows = [
+        { label: "Received", plan: one.plan, actual: one.received },
+        { label: "  of it without a payment date", plan: null, actual: one.undated.received.amount },
+        { label: "Paid out", plan: null, actual: one.paid },
+        { label: "  of it without a payment date", plan: null, actual: one.undated.paid.amount },
+        { label: "Received minus paid out", plan: null, actual: one.net },
+        { label: "A/R Outstanding", plan: null, actual: one.receivables.total },
+        { label: "A/P Outstanding", plan: null, actual: one.payables.total },
+      ]
+      dataRows.forEach(({ label, plan, actual }) => {
+        const row = ws.addRow([label, one.currency, null, null, null, null])
+        row.getCell(1).alignment = { vertical: "middle" }
+        row.getCell(1).border = { bottom: { style: "hair", color: { argb: GRAY_BORDER } } }
+        setMoney(row.getCell(4), actual)
+        if (plan !== null) {
+          setMoney(row.getCell(3), plan)
+          setMoney(row.getCell(5), actual - plan)
+          row.getCell(6).value = (actual - plan) / plan
+          row.getCell(6).numFmt = "+0%;-0%;0%"
+          row.getCell(6).alignment = { horizontal: "center", vertical: "middle" }
+        }
+      })
+    }
   }
 
-  // ── Sheet 2: Revenue Trend ────────────────────────────────────────────────────
+  // ── Sheet 2: Money by month ───────────────────────────────────────────────────
   {
-    const ws = wb.addWorksheet("Revenue Trend")
+    const ws = wb.addWorksheet("Money by Month")
     ws.columns = [
       { header: "Month", key: "month", width: 14 },
-      { header: "Revenue (actual)", key: "revenue", width: 22 },
-      { header: "Revenue (forecast)", key: "forecast", width: 22 },
-      { header: "Expenses (actual)", key: "expenses", width: 22 },
+      { header: "Currency", key: "currency", width: 12 },
+      { header: "Received", key: "received", width: 20 },
+      { header: "Sales forecast", key: "forecast", width: 20 },
+      { header: "Paid out", key: "paid", width: 20 },
       { header: "Net", key: "net", width: 18 },
     ]
     ws.getRow(1).eachCell((cell) => { cell.style = hdrStyle() })
     ws.getRow(1).height = 22
 
-    for (let m = startMonth; m <= endMonth; m++) {
-      // Use UTC month to match the UTC day-boundary filter used when fetching rows
-      const rev = invoiceRows
-        .filter((i) => i.issueDate && i.issueDate.getUTCMonth() + 1 === m)
-        .reduce((s, i) => s + collected(i), 0)
-      const exp = billRows
-        .filter((b) => b.issueDate && b.issueDate.getUTCMonth() + 1 === m)
-        .reduce((s, b) => s + collected(b), 0)
-      const fore = (salesForecasts as SalesForecastRow[]).filter((f) => f.month === m).reduce((s, f) => s + (f.amount || 0), 0)
-      const net = (rev || fore) - exp
-      const row = ws.addRow([`${MONTH_NAMES[m - 1]} ${year}`, null, null, null, null])
-      setMoney(row.getCell(2), rev)
-      setMoney(row.getCell(3), fore)
-      setMoney(row.getCell(4), exp)
-      setMoney(row.getCell(5), net)
+    for (const one of figures) {
+      for (const month of one.months) {
+        const row = ws.addRow([`${MONTH_NAMES[month.month - 1]} ${month.year}`, one.currency, null, null, null, null])
+        setMoney(row.getCell(3), month.received)
+        if (month.plan !== null) setMoney(row.getCell(4), month.plan)
+        setMoney(row.getCell(5), month.paid)
+        setMoney(row.getCell(6), month.net)
+      }
     }
   }
 
@@ -213,33 +149,29 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     const ws = wb.addWorksheet("Expense Breakdown")
     ws.columns = [
       { header: "Category", key: "category", width: 28 },
-      { header: "Actual Amount", key: "amount", width: 20 },
+      { header: "Currency", key: "currency", width: 12 },
+      { header: "Paid out", key: "amount", width: 20 },
       { header: "% of Total", key: "pct", width: 14 },
     ]
     ws.getRow(1).eachCell((cell) => { cell.style = hdrStyle(AMBER) })
     ws.getRow(1).height = 22
 
-    const catMap: Record<string, number> = {}
-    billRows.forEach((b) => {
-      const cat = b.category || b.vendorName || "Other"
-      catMap[cat] = (catMap[cat] || 0) + collected(b)
-    })
-    const grandTotal = Object.values(catMap).reduce((s, v) => s + v, 0) || 1
-    Object.entries(catMap).sort((a, b) => b[1] - a[1]).forEach(([cat, amt]) => {
-      const row = ws.addRow([cat, null, null])
-      setMoney(row.getCell(2), amt)
-      row.getCell(3).value = amt / grandTotal
-      row.getCell(3).numFmt = "0.0%"
-      row.getCell(3).alignment = { horizontal: "center", vertical: "middle" }
-    })
-    const totalRow = ws.addRow(["TOTAL", null, null])
-    totalRow.getCell(1).style = totalStyle()
-    totalRow.getCell(2).style = totalStyle()
-    totalRow.getCell(3).style = totalStyle()
-    setMoney(totalRow.getCell(2), grandTotal)
-    totalRow.getCell(3).value = 1
-    totalRow.getCell(3).numFmt = "0%"
-    totalRow.getCell(3).alignment = { horizontal: "center", vertical: "middle" }
+    for (const one of figures) {
+      if (one.categories.length === 0) continue
+      for (const { category, amount } of one.categories) {
+        const row = ws.addRow([category ?? "Other", one.currency, null, null])
+        setMoney(row.getCell(3), amount)
+        row.getCell(4).value = one.paid > 0 ? amount / one.paid : 0
+        row.getCell(4).numFmt = "0.0%"
+        row.getCell(4).alignment = { horizontal: "center", vertical: "middle" }
+      }
+      const totalRow = ws.addRow(["TOTAL", one.currency, null, null])
+      for (let cell = 1; cell <= 4; cell++) totalRow.getCell(cell).style = totalStyle()
+      setMoney(totalRow.getCell(3), one.paid)
+      totalRow.getCell(4).value = 1
+      totalRow.getCell(4).numFmt = "0%"
+      totalRow.getCell(4).alignment = { horizontal: "center", vertical: "middle" }
+    }
   }
 
   // ── Sheet 4: A/R Outstanding ──────────────────────────────────────────────────
@@ -247,6 +179,7 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     const ws = wb.addWorksheet("AR Outstanding")
     ws.columns = [
       { header: "Invoice #", key: "invoiceNumber", width: 18 },
+      { header: "Currency", key: "currency", width: 12 },
       { header: "Total", key: "totalAmount", width: 18 },
       { header: "Balance Due", key: "balanceDue", width: 18 },
       { header: "Due Date", key: "dueDate", width: 15 },
@@ -256,11 +189,9 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     ws.getRow(1).eachCell((cell) => { cell.style = hdrStyle(GREEN) })
     ws.getRow(1).height = 22
     ;(invoices as InvoiceRow[]).forEach((inv) => {
-      const balance = decimalToNumber(inv.balanceDue)
-      const daysOverdue = inv.dueDate ? Math.max(0, Math.floor((now.getTime() - new Date(inv.dueDate).getTime()) / 86400000)) : 0
-      const row = ws.addRow([inv.invoiceNumber || "", null, null, isoDate(inv.dueDate), inv.status, daysOverdue > 0 ? daysOverdue : ""])
-      setMoney(row.getCell(2), decimalToNumber(inv.totalAmount))
-      setMoney(row.getCell(3), balance)
+      const row = ws.addRow([inv.invoiceNumber || "", inv.currency, null, null, isoDate(inv.dueDate), inv.status, daysOverdue(inv.dueDate, today) || ""])
+      setMoney(row.getCell(3), decimalToNumber(inv.totalAmount))
+      setMoney(row.getCell(4), decimalToNumber(inv.balanceDue))
     })
   }
 
@@ -270,17 +201,19 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     ws.columns = [
       { header: "Bill #", key: "billNumber", width: 18 },
       { header: "Vendor", key: "vendorName", width: 24 },
+      { header: "Currency", key: "currency", width: 12 },
       { header: "Total", key: "totalAmount", width: 18 },
       { header: "Balance Due", key: "balanceDue", width: 18 },
       { header: "Due Date", key: "dueDate", width: 15 },
       { header: "Status", key: "status", width: 16 },
+      { header: "Days Overdue", key: "daysOverdue", width: 14 },
     ]
     ws.getRow(1).eachCell((cell) => { cell.style = hdrStyle(RED) })
     ws.getRow(1).height = 22
     ;(bills as BillRow[]).forEach((b) => {
-      const row = ws.addRow([b.billNumber, b.vendorName, null, null, isoDate(b.dueDate), b.status])
-      setMoney(row.getCell(3), decimalToNumber(b.totalAmount))
-      setMoney(row.getCell(4), decimalToNumber(b.balanceDue))
+      const row = ws.addRow([b.billNumber, b.vendorName, b.currency, null, null, isoDate(b.dueDate), b.status, daysOverdue(b.dueDate, today) || ""])
+      setMoney(row.getCell(4), decimalToNumber(b.totalAmount))
+      setMoney(row.getCell(5), decimalToNumber(b.balanceDue))
     })
   }
 

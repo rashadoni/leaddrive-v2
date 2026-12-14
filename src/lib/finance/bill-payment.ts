@@ -56,7 +56,8 @@ export interface BillPaymentInput {
   organizationId: string
   billId: string
   amount: Prisma.Decimal
-  currency: string
+  /** Null: the bill's own. A bill in dollars paid from the Payables tab used to be recorded in the host's default. */
+  currency: string | null
   paymentMethod: string
   paymentDate: Date
   reference: string | null
@@ -97,7 +98,7 @@ export async function applyBillPayment(
 ): Promise<AppliedBillPayment> {
   const bill = await tx.bill.findFirst({
     where: { id: input.billId, organizationId: input.organizationId },
-    select: { id: true, billNumber: true, vendorName: true, vendorId: true, category: true },
+    select: { id: true, billNumber: true, vendorName: true, vendorId: true, category: true, currency: true },
   })
   if (!bill) throw new BillNotFoundError()
 
@@ -106,7 +107,7 @@ export async function applyBillPayment(
       organizationId: input.organizationId,
       billId: bill.id,
       amount: input.amount,
-      currency: input.currency,
+      currency: input.currency ?? bill.currency,
       paymentMethod: input.paymentMethod,
       paymentDate: input.paymentDate,
       reference: input.reference,

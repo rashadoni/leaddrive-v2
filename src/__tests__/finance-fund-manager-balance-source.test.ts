@@ -36,7 +36,6 @@ vi.mock("@/lib/finance/hooks", () => {
       { id: "f-2", name: "Налоги", currency: "AZN", currentBalance: 5500, isActive: true, createdAt: "", balanceSource: "kafka-catching-up" },
       { id: "f-3", name: "Старый", currency: "AZN", currentBalance: 10, isActive: true, createdAt: "", balanceSource: "crm" },
     ] }),
-    useFinanceDashboard: () => ({ data: undefined }),
     useFinanceAccess: () => ({ canWrite: state.canWrite, canDelete: false }),
     useFundBalanceSource: () => ({ data: state.source }),
     useSetFundBalanceSource: () => ({ mutate: state.mutate, isPending: false }),

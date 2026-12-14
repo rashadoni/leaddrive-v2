@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
+import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { cents, codeOf, currenciesOf } from "@/lib/finance/open-items"
+
+type CurrencySum = { direction: string; currency: string | null; _sum: { amount: number | null } }
 
 // GET — payment registry with filters and stats
 export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
@@ -25,7 +29,7 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
     if (dateTo) where.paymentDate.lte = new Date(dateTo + "T23:59:59Z")
   }
 
-  const [entries, total, incomingAgg, outgoingAgg, pendingOrders] = await Promise.all([
+  const [entries, total, sums, own, pendingOrders] = await Promise.all([
     prisma.paymentRegistryEntry.findMany({
       where,
       orderBy: { paymentDate: "desc" },
@@ -33,28 +37,27 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
       take: limit,
     }),
     prisma.paymentRegistryEntry.count({ where }),
-    prisma.paymentRegistryEntry.aggregate({
-      where: { organizationId: orgId, direction: "incoming" },
-      _sum: { amount: true },
-    }),
-    prisma.paymentRegistryEntry.aggregate({
-      where: { organizationId: orgId, direction: "outgoing" },
-      _sum: { amount: true },
-    }),
+    prisma.paymentRegistryEntry.groupBy({ by: ["direction", "currency"], where: { organizationId: orgId }, _sum: { amount: true } }) as unknown as Promise<CurrencySum[]>,
+    resolveOrgDefaultCurrency(orgId),
     prisma.paymentOrder.count({
       where: { organizationId: orgId, status: { in: ["pending_approval", "approved"] } },
     }),
   ])
 
-  const totalIncoming = incomingAgg._sum.amount || 0
-  const totalOutgoing = outgoingAgg._sum.amount || 0
+  // One row a currency: manats and dollars in one total are a sum of nothing.
+  const byCurrency = currenciesOf(sums, own).map((currency) => {
+    const moved = (direction: string) => cents(sums
+      .filter((row) => row.direction === direction && codeOf(row, own) === currency)
+      .reduce((all, row) => all + (row._sum.amount ?? 0), 0))
+    const incoming = moved("incoming")
+    const outgoing = moved("outgoing")
+    return { currency, incoming, outgoing, net: cents(incoming - outgoing) }
+  })
 
   return NextResponse.json({
     data: entries,
     stats: {
-      totalIncoming,
-      totalOutgoing,
-      netFlow: totalIncoming - totalOutgoing,
+      byCurrency,
       pendingOrdersCount: pendingOrders,
     },
     total,
