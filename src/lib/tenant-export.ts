@@ -47,12 +47,16 @@ export async function exportTenantData(orgId: string): Promise<ExportResult> {
     products,
     projects,
     auditLogs,
+    workdays,
+    workdayMarks,
+    attendanceRequests,
+    timeCorrections,
   ] = await Promise.all([
     prisma.user.findMany({
       where: { organizationId: orgId },
       select: {
         id: true, name: true, email: true, role: true, isActive: true,
-        phone: true, position: true, department: true, createdAt: true, lastLogin: true,
+        phone: true, department: true, createdAt: true, lastLogin: true,
         // Exclude: passwordHash, totpSecret
       },
     }),
@@ -114,6 +118,12 @@ export async function exportTenantData(orgId: string): Promise<ExportResult> {
       take: PAGE_SIZE.AUDIT_LOG,
       orderBy: { createdAt: "desc" },
     }),
+    // Worked time: the one thing a permanent deletion asks about separately, so
+    // the copy taken before it has to hold it.
+    prisma.mtmAgentWorkday.findMany({ where: { organizationId: orgId } }),
+    prisma.mtmAgentWorkdayEvent.findMany({ where: { organizationId: orgId } }),
+    prisma.mtmHrmRequest.findMany({ where: { organizationId: orgId } }),
+    prisma.workforceTimeCorrection.findMany({ where: { organizationId: orgId } }),
   ])
 
   const exportedAt = new Date().toISOString()
@@ -168,6 +178,10 @@ export async function exportTenantData(orgId: string): Promise<ExportResult> {
       products,
       projects,
       auditLogs,
+      workdays,
+      workdayMarks,
+      attendanceRequests,
+      timeCorrections,
     }) as Record<string, unknown>,
     filename: `leaddrive-export-${slug}-${exportedAt.replace(/[:.]/g, "-")}.json`,
     orgName: org.name,

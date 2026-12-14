@@ -17242,6 +17242,66 @@
       "revoked": "Revoked",
       "legacyInboxScope": "needs read:social"
     },
+    "tenantActions": {
+      "marked": "The client is switched off and marked for deletion ({date}). It will not delete itself: when you decide, press “Delete for good”.",
+      "keep": "Keep the client",
+      "download": "Download data",
+      "cancel": "Cancel",
+      "close": "Close",
+      "typeToConfirm": "To confirm, type <code>{slug}</code>",
+      "off": {
+        "button": "Switch off",
+        "title": "Switch off {name}?",
+        "text": "The client's people will not be able to sign in. The data stays."
+      },
+      "on": {
+        "button": "Switch on",
+        "title": "Switch on {name}?",
+        "text": "The client's people will be able to sign in again."
+      },
+      "mark": {
+        "button": "Mark for deletion",
+        "title": "Mark {name} for deletion?",
+        "text": "Sign-in closes at once, the data stays. The client's administrators get an email saying it will be deleted in 30 days. Changed your mind? Press “Keep the client”.",
+        "confirm": "Mark"
+      },
+      "erase": {
+        "button": "Delete for good",
+        "title": "Delete {name} for good?",
+        "text": "Everything the client has will be erased. It cannot be brought back. The client's administrators get an email saying the deletion is finished.",
+        "copy": "No copy is kept automatically. If you need one, close this window first and press “Download data”.",
+        "counting": "Checking for a history of worked time…",
+        "countFailed": "Could not check the history of worked time.",
+        "countAgain": "Check again",
+        "historyTitle": "The history of worked time will be erased with the client:",
+        "history": {
+          "workdays": "{count, plural, one {# workday} other {# workdays}}",
+          "marks": "{count, plural, one {# arrival, leaving or break mark} other {# arrival, leaving and break marks}}",
+          "requests": "{count, plural, one {# employee request} other {# employee requests}}",
+          "corrections": "{count, plural, one {# time correction} other {# time corrections}}",
+          "locations": "{count, plural, one {# point on the map} other {# points on the map}}"
+        },
+        "historyTick": "Erase the history of worked time too",
+        "confirm": "Delete for good"
+      },
+      "clear": {
+        "button": "Clear data",
+        "title": "Clear the data of {name}?",
+        "text": "All the client's working data will be erased: companies, contacts, deals, invoices, tickets and section settings. Real records and the example cannot be told apart, both go.",
+        "kept": "What stays: people and sign-in, branding, modules, billing, connections and the journal.",
+        "done": "The data is cleared.",
+        "confirm": "Clear"
+      },
+      "errors": {
+        "SLUG_MISMATCH": "The name does not match. Nothing was deleted.",
+        "WORKFORCE_RETENTION_BLOCKED": "The client has a history of worked time. Nothing was deleted: tick the box to erase it too.",
+        "download": "Could not download the data. Try again.",
+        "WORK_HISTORY_HELD": "This client's records of worked time must not be deleted. Nothing was deleted.",
+        "failed": "Could not delete. Try again.",
+        "schedule": "Could not mark. Try again.",
+        "clear": "Could not clear. Try again."
+      }
+    },
     "modulesCard": {
       "title": "What the client has",
       "hint": "Each press saves at once. The client does not see what is off, and their data stays. Made a mistake? “Undo” appears at the bottom.",
