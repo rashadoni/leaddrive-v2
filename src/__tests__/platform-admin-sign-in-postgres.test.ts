@@ -132,7 +132,8 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
   let createdDb = false
   let createdRole = false
 
-  const bypass = <T,>(fn: () => Promise<T>): Promise<T> => rls.runWithRlsBypass(fn) as Promise<T>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the app's prisma is untyped, so are its rows
+  const bypass = (fn: () => Promise<any>): Promise<any> => rls.runWithRlsBypass(fn)
   let address = 0 // each browser from its own: the per-address minute limit is not what these cases are about
   const mac = () => new Browser(new SoftAuthenticator(ORIGIN, RP), MAC, `198.51.100.${++address}`)
   /** The letters' own limits are one case's business; everywhere else a minute has passed. */
@@ -555,8 +556,8 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
     await expect(bypass(() => prisma.platformEvent.update({ where: { id: event!.id }, data: { kind: "signed_out" } }))).rejects.toThrow()
     await expect(bypass(() => prisma.platformEvent.deleteMany({}))).rejects.toThrow()
     for (const table of TABLES) {
-      const all = await bypass(() => prisma.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*) AS n FROM "${table}"`))
-      const tenant = await rls.runWithTenant(ORG, async () => await prisma.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*) AS n FROM "${table}"`))
+      const all = await bypass(() => prisma.$queryRawUnsafe(`SELECT count(*) AS n FROM "${table}"`))
+      const tenant = await rls.runWithTenant(ORG, async () => await prisma.$queryRawUnsafe(`SELECT count(*) AS n FROM "${table}"`))
       if (!["platform_recovery_codes", "platform_visits"].includes(table)) expect(Number(all[0].n), table).toBeGreaterThan(0)
       expect(Number(tenant[0].n), table).toBe(0)
     }

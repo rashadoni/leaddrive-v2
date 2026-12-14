@@ -103,7 +103,7 @@ export async function startNewFinger(user: { id: string; email: string; name: st
     userDisplayName: user.name,
     attestationType: "none",
     timeout: CHALLENGE_MS,
-    excludeCredentials: known.map((key) => ({ id: key.credentialId, transports: key.transports as AuthenticatorTransport[] })),
+    excludeCredentials: known.map((key: { credentialId: string; transports: string[] }) => ({ id: key.credentialId, transports: key.transports as AuthenticatorTransport[] })),
     authenticatorSelection: {
       residentKey: "required",
       userVerification: "required",

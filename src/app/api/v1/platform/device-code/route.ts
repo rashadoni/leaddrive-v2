@@ -12,7 +12,10 @@ export const POST = platformOpenRoute(async ({ req, origin }) => {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return platformRefusal("INVALID", 400)
   const result = await sendDeviceCode(parsed.data.setup ?? null, origin)
-  if (!result.ok) return platformRefusal(...REFUSALS[result.reason])
+  if (!result.ok) {
+    const [code, status] = REFUSALS[result.reason]
+    return platformRefusal(code, status)
+  }
   await recordPlatformEvent({ kind: "device_code_sent", userId: result.userId, origin })
   if (!parsed.data.setup) void alertPlatformAdmin(result.userId, "кто-то просит код для нового устройства", origin)
   const response = platformAnswer({ ok: true })
