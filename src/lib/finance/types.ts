@@ -1,14 +1,5 @@
 // Finance module types
 
-export interface FinanceKPI {
-  label: string
-  /** null where there is no plan: the expense plan has none since 2026-10-07. */
-  plan: number | null
-  fact: number
-  variance: number | null
-  variancePct: number | null
-}
-
 export interface AgingBucket {
   label: string
   amount: number
@@ -17,7 +8,7 @@ export interface AgingBucket {
 
 export interface FinanceAlert {
   id: string
-  type: "overdue_invoice" | "low_cash" | "budget_overspend" | "upcoming_payment"
+  type: "overdue_invoice" | "upcoming_payment"
   severity: "warning" | "critical" | "info"
   /** English fallback string; UI prefers `messageKey` + `params` via next-intl. */
   message: string
@@ -26,16 +17,16 @@ export interface FinanceAlert {
   /** Interpolation values (counts + pre-formatted currency strings) for `messageKey`. */
   params?: Record<string, string | number>
   link?: string
-  amount?: number
 }
 
 export interface MonthlyTrend {
   month: number
   year: number
-  label: string
-  revenue: number
-  expenses: number
+  received: number
+  paid: number
   net: number
+  /** The sales forecast of the month, drawn beside the money; null without one. */
+  plan: number | null
 }
 
 export interface ExpenseBreakdown {
@@ -47,16 +38,26 @@ export interface ExpenseBreakdown {
   color: string
 }
 
+/** Money known from a document marked «paid» with no payment recorded: how much of a figure has no known day. */
+export interface UndatedMoney {
+  amount: number
+  count: number
+}
+
+/** The overview in one currency; what each figure counts is written in lib/finance/overview. */
 export interface FinanceDashboardData {
+  currency: string
+  /** Every currency the organization has figures in, the shown one among them. */
+  currencies: string[]
   kpis: {
-    revenue: FinanceKPI
-    expenses: FinanceKPI
-    netProfit: { fact: number; prevMonth: number; changePct: number }
-    cashBalance: { current: number; projected: number }
+    received: { plan: number | null; fact: number; variance: number | null; variancePct: number | null }
+    paid: { fact: number }
+    net: { fact: number }
     arTotal: { amount: number; overdueAmount: number; overdueCount: number }
     apTotal: { amount: number; overdueAmount: number; overdueCount: number }
   }
-  revenueTrend: MonthlyTrend[]
+  undated: { received: UndatedMoney; paid: UndatedMoney }
+  trend: MonthlyTrend[]
   expenseBreakdown: ExpenseBreakdown[]
   arAging: AgingBucket[]
   alerts: FinanceAlert[]
@@ -150,7 +151,6 @@ export interface FundTransactionMutationResult extends FundTransaction {
   balanceExact: string
   eventId: string
   aggregateVersion: number
-  warning?: string
 }
 
 export interface FundRule {
@@ -192,6 +192,8 @@ export interface CreateFundRuleInput {
 
 // Receivables types
 export interface ReceivablesData {
+  currency: string
+  currencies: string[]
   total: number
   overdueTotal: number
   overdueCount: number
@@ -202,12 +204,13 @@ export interface ReceivablesData {
 
 // Payables stats
 export interface PayablesStats {
+  currency: string
+  currencies: string[]
   total: number
   overdueTotal: number
   overdueCount: number
   aging: AgingBucket[]
   topVendors: { vendorName: string; vendorId?: string; amount: number; billCount: number }[]
-  upcomingPayments: Bill[]
 }
 
 // Payment Registry types
@@ -243,9 +246,8 @@ export interface PaymentRegistryFilters {
 }
 
 export interface PaymentRegistryStats {
-  totalIncoming: number
-  totalOutgoing: number
-  netFlow: number
+  /** One row a currency, the organization's own first: amounts are never added across currencies. */
+  byCurrency: Array<{ currency: string; incoming: number; outgoing: number; net: number }>
   pendingOrdersCount: number
 }
 

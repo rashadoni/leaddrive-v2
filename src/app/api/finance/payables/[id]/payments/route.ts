@@ -10,7 +10,6 @@ import {
   BillNotFoundError,
   type AppliedBillPayment,
 } from "@/lib/finance/bill-payment"
-import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { normalizeBillPaymentRow } from "@/lib/prisma-decimal"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -69,7 +68,6 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
   if (Number.isNaN(paymentDate.getTime())) {
     return NextResponse.json({ error: "paymentDate is not a valid date" }, { status: 400 })
   }
-  const currency = data.currency || DEFAULT_CURRENCY
 
   // The payment row, the bill's totals and the registry entry are one fact
   // written in three places. They used to be three separate writes, so a
@@ -81,7 +79,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
         organizationId: orgId,
         billId,
         amount,
-        currency,
+        currency: data.currency || null,
         paymentMethod: data.paymentMethod || "bank_transfer",
         paymentDate,
         reference: data.reference || null,
@@ -96,7 +94,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
           direction: "outgoing",
           // The registry column is still a Float; the exact figure lives on the payment row.
           amount: amount.toNumber(),
-          currency,
+          currency: result.payment.currency,
           counterpartyName: result.bill.vendorName,
           counterpartyId: result.bill.vendorId,
           sourceType: "bill_payment",
@@ -123,7 +121,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
     vendorName: applied.bill.vendorName,
     paymentAmount: amount.toNumber(),
     remainingBalance: applied.balanceDue.toNumber(),
-    currency,
+    currency: applied.payment.currency,
   }, orgId)
 
   return NextResponse.json({ data: normalizeBillPaymentRow(applied.payment) }, { status: 201 })

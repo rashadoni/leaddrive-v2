@@ -6,6 +6,8 @@ import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/n
 import { financeTelegramText } from "@/lib/finance/notice-letter"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
 import { sendDueNotices } from "@/lib/finance/due-notices"
+import { markOverdue } from "@/lib/finance/mark-overdue"
+import { organizationToday } from "@/lib/finance/today"
 import { contractsExpiredLetter } from "@/lib/notifications/crm-notice-text"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { expireEndedContracts } from "@/lib/contract-lifecycle/expire-ended"
@@ -67,28 +69,9 @@ async function executeFinanceDeadlineJob(now: Date): Promise<FinanceDeadlineSumm
 type JobOrganization = { id: string; settings: unknown; plan: string | null; addons: unknown; features: unknown; modules: unknown }
 
 async function runOrganization(org: JobOrganization, now: Date, summary: FinanceDeadlineSummary): Promise<void> {
-  const [bills, invoices] = await Promise.all([
-    prisma.bill.updateMany({
-      where: {
-        organizationId: org.id,
-        dueDate: { lt: now },
-        status: { in: ["pending", "partially_paid"] },
-        balanceDue: { gt: 0 },
-      },
-      data: { status: "overdue" },
-    }),
-    prisma.invoice.updateMany({
-      where: {
-        organizationId: org.id,
-        dueDate: { lt: now },
-        status: { in: ["sent", "viewed", "partially_paid"] },
-        balanceDue: { gt: 0 },
-      },
-      data: { status: "overdue" },
-    }),
-  ])
-  summary.overdueBills += bills.count
-  summary.overdueInvoices += invoices.count
+  const overdue = await markOverdue(org.id, organizationToday(org.settings, now).today)
+  summary.overdueBills += overdue.bills
+  summary.overdueInvoices += overdue.invoices
 
   // A contract terminated from a later day is «Расторгнут» once that day comes
   // (src/lib/contract-lifecycle/terminate-scheduled.ts) — before the expiry pass.

@@ -4,7 +4,7 @@
  * Finance — Maliyyə icmalı (Overview tab) help article (Azerbaijani).
  * Köhnə birgə "budgeting" məqaləsindən ayrılıb: yalnız
  * Maliyyə → İcmal tabını əhatə edir (il/dövr seçimi, Excel ixracı,
- * xəbərdarlıqlar, 6 KPI kartı, trend/struktur/yaş qrafikləri,
+ * xəbərdarlıqlar, 5 kart, trend/struktur/yaş qrafikləri,
  * maliyyə xülasəsi). Debitor/Kreditor/Fondlar/Ödənişlər tabları
  * AYRI səhifələrdir və bura DAXİL DEYİL.
  */
@@ -22,7 +22,7 @@ export default function FinanceoverviewHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Maliyyəçi, biznes sahibi və ya rəhbərsiniz"
-        goal="Bir ekranda şirkətin gəlir, xərc, mənfəət, nağd qalıq, debitor və kreditor mənzərəsini görmək və problemli yerləri tez tutmaq"
+        goal="Bir ekranda nə qədər pul gəldiyini və getdiyini, sizə kimin, sizin kimə borclu olduğunuzu görmək və gecikmələri tez tutmaq"
       >
         Səhifəyə soldakı menyudan <HelpKey>Maliyyə</HelpKey> bölməsini açıb{" "}
         <HelpKey>İcmal</HelpKey> tabında qalmaqla çatırsınız (səhifə həmişə bu tabla açılır). Bütün
@@ -39,27 +39,24 @@ export default function FinanceoverviewHelpAz() {
           <HelpKey>Ödənişlər</HelpKey>. Bu məqalə yalnız <strong>İcmal</strong> tabını izah edir.
           İcmal tabının yuxarısında <strong>Maliyyə icmalı</strong> başlığı və seçilmiş dövr (məs.
           «2026 ili üçün əsas göstəricilər» və ya tarix aralığı) yazılır; sağda dövr idarəetmələri və{" "}
-          <HelpKey>Excel ixrac</HelpKey> düyməsi var. Altda — varsa — xəbərdarlıqlar zolağı, sonra altı
-          KPI kartı, sonra qrafiklər və maliyyə xülasəsi gəlir.
+          <HelpKey>Excel ixrac</HelpKey> düyməsi var. Altda — varsa — xəbərdarlıqlar zolağı, sonra beş
+          kart, qrafiklər və maliyyə xülasəsi gəlir.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Gəlir">Seçilmiş dövr üzrə daxil olan gəlir; kartda fakt rəqəmi, altında «Plan» və plana nisbətən faiz fərqi göstərilir.</HelpDef>
-          <HelpDef term="Xərclər">Dövr üzrə xərclər; planı aşmaq pis sayılır, ona görə fərq əksinə rənglənir (plandan az = yaşıl).</HelpDef>
-          <HelpDef term="Xalis mənfəət">Gəlir mənfi xərc; müsbətdə yaşıl, mənfidə qırmızı.</HelpDef>
-          <HelpDef term="Nağd qalıq">Cari nağd qalıq; mənfidirsə qırmızı göstərilir.</HelpDef>
+          <HelpDef term="Daxil olub">Seçilmiş dövrdə müştərilərin ödənişləri — hesabın tarixinə görə yox, ödəniş gününə görə. Satış proqnozu doldurulubsa, rəqəmin altında «Satış planı» görünür.</HelpDef>
+          <HelpDef term="Ödənilib">Təchizatçı hesablarının ödənişləri və icra olunmuş ödəniş tapşırıqları — bunlar da ödəniş gününə görə.</HelpDef>
+          <HelpDef term="Fərq">Daxil olan minus ödənilən. Bu, mənfəət yox, pulun hərəkətidir.</HelpDef>
           <HelpDef term="Debitor (A/R)">Sizə borclu məbləğ; gecikmiş faktura varsa kartın altında sayı yazılır.</HelpDef>
           <HelpDef term="Kreditor (A/P)">Sizin borclu olduğunuz məbləğ; gecikmiş ödəniş varsa sayı göstərilir.</HelpDef>
-          <HelpDef term="Plan / fakt">Plan — büdcəyə qoyulmuş hədəf; fakt — real baş verən. Kartdakı faiz bu ikisinin fərqidir.</HelpDef>
-          <HelpDef term="Debitor yaşı">Sizə borcun nə qədər köhnə olduğunu göstərən bölgü: Cari, 1-30 gün, 31-60 gün, 61-90 gün və 90+.</HelpDef>
+          <HelpDef term="Satış planı">Satış proqnozundakı məbləğ. Pulun yanında duran plandır: ödəniş olmayan ay sıfır göstərir.</HelpDef>
+          <HelpDef term="Debitor yaşı">Sizə borcun nə qədər köhnə olduğunu göstərən bölgü: vaxtı keçməyib, 1-30 gün, 31-60 gün, 61-90 gün və 90+.</HelpDef>
           <HelpDef term="Netto mövqe">Debitor mənfi Kreditor — kimə nə qədər borclu olduğunuzun ümumi balansı.</HelpDef>
+          <HelpDef term="Valyuta">CRM-də məzənnə yoxdur, ona görə fərqli valyutalar toplanmır. Bir neçə valyutanız varsa, yuxarıda seçim çıxır: bütün kartlar və qrafiklər bir valyutanı göstərir.</HelpDef>
         </dl>
         <p>
-          Hər KPI kartının yuxarı kənarında rəngli zolaq, başlıq, böyük rəqəm və valyuta nişanı olur;
-          Gəlir və Xərclər kartlarında əlavə olaraq plan və yuxarı/aşağı ox ilə faiz fərqi görünür.
-          Aşağıda iki sıra qrafik durur: birinci sırada solda enli <strong>Gəlir və xərc trendi</strong>{" "}
-          (sütun + xətt), sağda dairəvi <strong>Xərc strukturu</strong>; ikinci sırada solda{" "}
-          <strong>Debitor yaşı</strong> üfüqi sütun qrafiki, sağda isə bütün rəqəmlərin sətir-sətir
-          toplandığı <strong>Maliyyə xülasəsi</strong> kartı.
+          Aşağıda iki sıra qrafik durur: birincidə solda <strong>Aylar üzrə pul</strong>, sağda dairəvi{" "}
+          <strong>Pul nəyə gedib</strong>; ikincidə solda <strong>Debitor yaşı</strong>, sağda isə bütün
+          rəqəmlərin sətir-sətir toplandığı <strong>Maliyyə xülasəsi</strong> kartı.
         </p>
       </HelpSection>
 
@@ -70,8 +67,8 @@ export default function FinanceoverviewHelpAz() {
             verilir).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Başlıq altındakı izah «&lt;seçilmiş il&gt; ili üçün əsas göstəricilər»ə dəyişir və bütün KPI
-            kartları, qrafiklər və xülasə həmin ilin rəqəmləri ilə yenidən yüklənir.
+            Başlıq altındakı izah «&lt;seçilmiş il&gt; ili üçün əsas göstəricilər»ə dəyişir və bütün
+            kartlar, qrafiklər və xülasə həmin ilin rəqəmləri ilə yenidən yüklənir.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -97,14 +94,19 @@ export default function FinanceoverviewHelpAz() {
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Altı KPI kartını oxuyun: hər kartda böyük fakt rəqəmi, valyuta nişanı, lazım olduqda «Plan»
-            sətri və faiz fərqi var.
+            Beş kartı oxuyun: daxil olub, ödənilib, fərq, debitor və kreditor.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Faiz fərqi yaşıl yuxarı ox (yaxşı), qırmızı aşağı ox (pis) və ya boz tire (fərq yoxdur) ilə
-            işarələnir. Xərclər kartında məntiq əksdir — plandan az xərc yaşıl, çox xərc qırmızıdır.
-            Debitor və Kreditor kartlarında gecikmiş sənəd varsa, kartın altında «&lt;say&gt; gecikmiş»
-            qeydi çıxır.
+            Plan varsa, «Daxil olub» altında satış planı və ona nisbətən faiz görünür. Gecikmiş sənəd varsa,
+            Debitor və Kreditor altında «&lt;say&gt; gecikmiş» yazılır; son ödəniş günü hələ gecikmə sayılmır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>Kartların altında «ödəniş tarixi məlum deyil» sətri varsa, onu oxuyun.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Bu, hesab ödənilmiş kimi qeyd olunub, ödənişin özü isə yazılmayanda çıxır: CRM pulun gəldiyini
+            bilir, amma nə vaxt gəldiyini bilmir və onu hesabın ayında göstərir. Ayın rəqəmi dəqiq olsun deyə
+            ödənişi hesabın özündə qeyd edin.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -112,13 +114,13 @@ export default function FinanceoverviewHelpAz() {
       <HelpSection title="Addım-addım: xəbərdarlıqları yoxla">
         <HelpStep n={1}>
           <p>
-            KPI kartlarının üstündəki <HelpKey>Xəbərdarlıqlar</HelpKey> zolağına baxın (problem yoxdursa
+            Kartların üstündəki <HelpKey>Xəbərdarlıqlar</HelpKey> zolağına baxın (problem yoxdursa
             bu zolaq ümumiyyətlə görünmür).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Hər xəbərdarlıq rəngli zolaq kimi çıxır: qırmızı (kritik), narıncı (xəbərdarlıq) və ya mavi
-            (məlumat) — yanında uyğun ikona. Mətnlər tipik olaraq gecikmiş fakturalar, mənfi nağd qalıq,
-            büdcə artıqlaması, gecikmiş ödənişlər və ya fond təminatı barədə olur.
+            (məlumat) — yanında uyğun ikona. Xəbərdarlıq müştərilərin gecikmiş hesabları və ya
+            sizin gecikmiş ödənişləriniz barədədir — hansı valyutanı seçməyinizdən asılı olmayaraq, hamısı üzrə.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -135,29 +137,29 @@ export default function FinanceoverviewHelpAz() {
       <HelpSection title="Addım-addım: qrafikləri və xülasəni oxu">
         <HelpStep n={1}>
           <p>
-            Sol enli <HelpKey>Gəlir və xərc trendi</HelpKey> qrafikinə baxın — aylar üzrə gəlir (yaşıl
-            sütun), xərc (qırmızı sütun) və xalis (mavi xətt).
+            Soldakı enli <HelpKey>Aylar üzrə pul</HelpKey> qrafikinə baxın: daxil olub (yaşıl sütun),
+            ödənilib (qırmızı sütun), fərq (mavi xətt) və varsa, satış planı (boz qırıq xətt).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sütun və ya xətt üzərinə kursoru aparanda kiçik pəncərə açılır və həmin ayın gəlir, xərc və
-            xalis məbləğini valyuta ilə göstərir. Ay adları seçdiyiniz dilə uyğun yazılır.
+            Kursoru üzərinə aparanda kiçik pəncərə həmin ayın rəqəmlərini seçilmiş valyutada göstərir. Ay
+            adları sizin dilinizdə yazılır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Sağdakı <HelpKey>Xərc strukturu</HelpKey> dairəvi qrafikinə baxın — xərclərin kateqoriyalar
-            üzrə bölgüsü.
+            Sağdakı <HelpKey>Pul nəyə gedib</HelpKey> dairəvi qrafikinə baxın — ödənişlər hesabın
+            kateqoriyası üzrə, kateqoriya yoxdursa, kimə ödənildiyinə görə bölünür.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Dairənin altında hər kateqoriya rəngli nöqtə, ad və faizlə sadalanır; ən böyük artıq
-            kateqoriyalar «Digər» altında toplanır. Xərc məlumatı yoxdursa, «Xərc məlumatı yoxdur» yazısı
-            çıxır.
+            kateqoriyalar «Digər» altında toplanır. Ödəniş olmayıbsa, «Bu dövrdə ödəniş olmayıb»
+            yazılır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
             <HelpKey>Debitor yaşı</HelpKey> üfüqi sütun qrafikinə baxın — sizə borcun nə qədər köhnə
-            olduğu (Cari, 1-30, 31-60, 61-90, 90+ gün).
+            olduğu (vaxtı keçməyib, 1-30, 31-60, 61-90, 90+ gün).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Hər yaş zolağı ayrı rənglə göstərilir; sütun üzərinə kursoru aparanda məbləğ valyuta ilə
@@ -170,9 +172,8 @@ export default function FinanceoverviewHelpAz() {
             siyahısı.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Gəlir (plan/fakt), Xərclər (plan/fakt), Xalis mənfəət, Nağd qalıq, Debitor, Kreditor və{" "}
-            <strong>Netto mövqe (A/R – A/P)</strong> sətir-sətir məbləğlərlə düzülür; əsas sətirlər qalın
-            şriftlə fərqlənir.
+            Satış planı, daxil olub, ödənilib, fərq, debitor, kreditor və{" "}
+            <strong>Netto mövqe (A/R – A/P)</strong> — sətir-sətir, məbləğlərlə.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -185,7 +186,7 @@ export default function FinanceoverviewHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Cari görünüşün — seçdiyiniz il və ya tarix aralığının — maliyyə hesabatı Excel faylı kimi
             endirilir. Düyməyə basanda hər hansı dövr seçimi onsuz da nəzərə alınır, ona görə əvvəlcə
-            istədiyiniz ili/aralığı seçin, sonra ixrac edin.
+            istədiyiniz ili/aralığı seçin. Faylda bütün valyutalar var, hər biri öz sətrində.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -200,10 +201,10 @@ export default function FinanceoverviewHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          İcmal tabı yalnız mövcud məlumatı oxuyur — burada faktura, ödəniş və ya büdcə{" "}
-          <strong>dəyişdirilmir</strong>. «Plan» rəqəmləri büdcədən, «fakt» rəqəmləri real
-          faktura/ödənişlərdən gəlir, ona görə kartlar boş və ya sıfır görünürsə, problem İcmalda yox,
-          mənbə məlumatın (büdcə, fakturalar, ödənişlər) doldurulmamasındadır.
+          İcmal tabı yalnız mövcud məlumatı oxuyur — burada faktura və ya ödəniş{" "}
+          <strong>dəyişdirilmir</strong>. Hesablardakı pul qalığı burada yoxdur: CRM əvvəldə nə qədər pul
+          olduğunu bilmir və bank çıxarışını oxumur. Kart sıfır göstərirsə, bu dövrdə qeyd olunmuş ödəniş
+          yoxdur.
         </p>
       </HelpCallout>
 

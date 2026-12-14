@@ -4,7 +4,6 @@ import { NextResponse } from "next/server"
 import { z, ZodError } from "zod"
 import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE, getCurrencySymbol } from "@/lib/constants"
-import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { decimalToNumber, normalizeFundTransactionRow } from "@/lib/prisma-decimal"
 import { withRlsAuth } from "@/lib/with-rls"
 import {
@@ -132,7 +131,6 @@ export const POST = withRlsAuth<RouteContext>(
     }
     const commandId = randomUUID()
     const correlationId = randomUUID()
-    const currencySign = getCurrencySymbol(await resolveOrgDefaultCurrency(auth.orgId))
 
     try {
       const response = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -243,41 +241,6 @@ export const POST = withRlsAuth<RouteContext>(
           throw new Error(`Fund projection invariant failed: expected one active row, found ${projection.count}`)
         }
 
-        let warning: string | undefined
-        if (isCredit) {
-          const [allFunds, cashFlowEntries] = await Promise.all([
-            tx.fund.findMany({
-              where: { organizationId: auth.orgId, isActive: true },
-              select: { currentBalance: true },
-            }),
-            tx.cashFlowEntry.findMany({
-              where: { organizationId: auth.orgId },
-              select: { entryType: true, amount: true },
-            }),
-          ])
-          const totalFunds = allFunds.reduce(
-            (sum: Prisma.Decimal, row: { currentBalance: unknown }) => sum.plus(String(row.currentBalance)),
-            new Prisma.Decimal(0),
-          )
-          const totalInflows = cashFlowEntries
-            .filter((entry: { entryType: string }) => entry.entryType === "inflow")
-            .reduce(
-              (sum: Prisma.Decimal, entry: { amount: unknown }) => sum.plus(String(entry.amount)),
-              new Prisma.Decimal(0),
-            )
-          const totalOutflows = cashFlowEntries
-            .filter((entry: { entryType: string }) => entry.entryType === "outflow")
-            .reduce(
-              (sum: Prisma.Decimal, entry: { amount: unknown }) => sum.plus(String(entry.amount)),
-              new Prisma.Decimal(0),
-            )
-          const cashBalance = totalInflows.minus(totalOutflows)
-          if (totalFunds.gt(cashBalance) && cashBalance.gt(0)) {
-            const coverage = cashBalance.div(totalFunds).mul(100).round().toNumber()
-            warning = `Warning: after deposit, total funds (${totalFunds.toFixed(4)} ${currencySign}) will exceed cash balance (${cashBalance.toFixed(4)} ${currencySign}). Coverage: ${coverage}%`
-          }
-        }
-
         const balance = decimalToNumber(updatedFund.currentBalance)
         const balanceExact = new Prisma.Decimal(updatedFund.currentBalance).toFixed(4)
         const aggregateVersion = Number(appended.aggregateVersion)
@@ -291,7 +254,6 @@ export const POST = withRlsAuth<RouteContext>(
           balanceExact,
           eventId: appended.eventId,
           aggregateVersion,
-          ...(warning ? { warning } : {}),
         }
         const responseBody = {
           data: responseData,
@@ -301,7 +263,6 @@ export const POST = withRlsAuth<RouteContext>(
           balanceExact,
           eventId: appended.eventId,
           aggregateVersion,
-          ...(warning ? { warning } : {}),
         }
         return storeCommandReceipt(tx, {
           ...receiptIdentity,

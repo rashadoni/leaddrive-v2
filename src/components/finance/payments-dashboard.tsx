@@ -18,6 +18,7 @@ import {
   useBankAccounts,
   useFinanceAccess,
 } from "@/lib/finance/hooks"
+import { CurrencySwitch } from "./finance-shared"
 import { FinanceKpiCard } from "./finance-kpi-card"
 import { BankAccountsManager } from "./bank-accounts"
 import { Card, CardContent } from "@/components/ui/card"
@@ -84,28 +85,36 @@ export function PaymentsDashboard() {
   const updateOrder = useUpdatePaymentOrder()
 
   const registryStats = registryData?.stats
+  const [asked, setAsked] = useState<string | null>(null)
+  const moved = registryStats?.byCurrency.find((row) => row.currency === asked) ?? registryStats?.byCurrency[0]
   const focusedPaymentOrderId = searchParams.get("paymentOrderId")
   const focusedPaymentOrder = orders?.find((order: PaymentOrder) => order.id === focusedPaymentOrderId) || null
 
   return (
     <div className="space-y-6">
       {/* KPI Cards */}
+      {registryStats && moved && (
+        <CurrencySwitch currencies={registryStats.byCurrency.map((row) => row.currency)} value={moved.currency} onChange={setAsked} />
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <FinanceKpiCard
           title={t("incomingPayments")}
-          value={registryStats?.totalIncoming || 0}
+          value={moved?.incoming ?? 0}
+          currency={moved?.currency ?? ""}
           icon={<ArrowDownLeft className="w-5 h-5" />}
           color="#22c55e"
         />
         <FinanceKpiCard
           title={t("outgoingPayments")}
-          value={registryStats?.totalOutgoing || 0}
+          value={moved?.outgoing ?? 0}
+          currency={moved?.currency ?? ""}
           icon={<ArrowUpRight className="w-5 h-5" />}
           color="#8b5cf6"
         />
         <FinanceKpiCard
           title={t("netFlow")}
-          value={registryStats?.netFlow || 0}
+          value={moved?.net ?? 0}
+          currency={moved?.currency ?? ""}
           icon={<Activity className="w-5 h-5" />}
           color="#3b82f6"
         />

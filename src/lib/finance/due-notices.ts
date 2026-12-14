@@ -21,11 +21,8 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { financeTelegramTarget, readFinanceNotifSettings, type FinanceNotifCategory, type FinanceNotifSettings } from "@/lib/finance/notification-settings"
 import { notifyOverdueBills, notifyOverdueInvoices, notifyUpcomingDeadlines } from "@/lib/finance/telegram-notify"
 import type { FinanceDue } from "@/lib/notifications/crm-notice-text"
-import { zoneDay } from "@/lib/sequence-touch-digest"
-import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { organizationToday } from "@/lib/finance/today"
 
-/** Most of the platform's organizations work in Baku, and no zone is set on the production host. */
-const DEFAULT_ZONE = "Asia/Baku"
 /** Six hours, as long as the job's own step: whatever the zone and the season, exactly one run of the day falls in. */
 const FIRST_HOUR = 8
 const LAST_HOUR = 14
@@ -104,13 +101,10 @@ async function takeInvoices(told: Told, orgId: string, window: Window): Promise<
 export interface DueNoticesTold { overdue: number; dueSoon: number }
 
 export async function sendDueNotices(org: { id: string; settings: unknown }, now: Date): Promise<DueNoticesTold> {
-  const { day, hour } = zoneDay(now, organizationTimezone(org.settings) ?? DEFAULT_ZONE)
+  const { today, hour } = organizationToday(org.settings, now)
   const told: DueNoticesTold = { overdue: 0, dueSoon: 0 }
   if (hour < FIRST_HOUR || hour >= LAST_HOUR) return told
 
-  // A due date is a day typed into a form, kept as midnight UTC. The due day itself is still in time: overdue is what
-  // was due before the organization's own today.
-  const today = new Date(`${day}T00:00:00.000Z`)
   const settings = readFinanceNotifSettings(org.settings)
 
   if (reachesSomebody(settings, settings.overdue)) {

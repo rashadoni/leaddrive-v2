@@ -77,34 +77,40 @@ async function apiFetch<T>(url: string, orgId: string, options?: RequestInit): P
 
 // ─── Finance Dashboard ─────────────────────────────────────────────────────
 
-export function useFinanceDashboard(year: number, dateRange?: { dateFrom?: string; dateTo?: string }) {
+// `currency`: the figures are of one at a time; null is the organization's own. While another one loads, the previous
+// figures stay — they carry their own currency, so nothing on the screen is mislabelled meanwhile.
+export function useFinanceDashboard(year: number, dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
   const orgId = useOrgId()
   return useQuery({
-    queryKey: ["finance", "dashboard", year, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, orgId],
+    queryKey: ["finance", "dashboard", year, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency, orgId],
     queryFn: () => {
       const qs = new URLSearchParams({ year: year.toString() })
       if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
       if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
+      if (currency) qs.set("currency", currency)
       return apiFetch<FinanceDashboardData>(`/api/finance/dashboard?${qs}`, orgId)
     },
     enabled: !!orgId,
+    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
   })
 }
 
 // ─── Receivables (A/R) ─────────────────────────────────────────────────────
 
-export function useReceivables(dateRange?: { dateFrom?: string; dateTo?: string }) {
+export function useReceivables(dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
   const orgId = useOrgId()
   return useQuery({
-    queryKey: ["finance", "receivables", dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, orgId],
+    queryKey: ["finance", "receivables", orgId, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency],
     queryFn: () => {
       const qs = new URLSearchParams()
       if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
       if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
+      if (currency) qs.set("currency", currency)
       const suffix = qs.toString() ? `?${qs}` : ""
       return apiFetch<ReceivablesData>(`/api/finance/receivables${suffix}`, orgId)
     },
     enabled: !!orgId,
+    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
   })
 }
 
@@ -119,18 +125,20 @@ export function usePayables() {
   })
 }
 
-export function usePayablesStats(dateRange?: { dateFrom?: string; dateTo?: string }) {
+export function usePayablesStats(dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
   const orgId = useOrgId()
   return useQuery({
-    queryKey: ["finance", "payables-stats", dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, orgId],
+    queryKey: ["finance", "payables-stats", orgId, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency],
     queryFn: () => {
       const qs = new URLSearchParams()
       if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
       if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
+      if (currency) qs.set("currency", currency)
       const suffix = qs.toString() ? `?${qs}` : ""
       return apiFetch<PayablesStats>(`/api/finance/payables/stats${suffix}`, orgId)
     },
     enabled: !!orgId,
+    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
   })
 }
 
