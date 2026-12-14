@@ -40,9 +40,10 @@ vi.mock("@/lib/prisma", () => {
     }),
   }
   const mtmAgent = { updateMany: vi.fn(async () => ({ count: 0 })) }
+  const davinciConversation = { deleteMany: vi.fn(async () => ({ count: 0 })) }
   return {
     logAudit: vi.fn(),
-    prisma: { user, $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({ user, mtmAgent })) },
+    prisma: { user, $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({ user, mtmAgent, davinciConversation })) },
   }
 })
 

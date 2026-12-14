@@ -49,6 +49,8 @@ export interface SearchUiText {
   noResults: string
   queryFailed: string
   columns: Record<string, string>
+  /** What the rows are, by `entityType`. */
+  entities: Record<string, string>
 }
 
 const ENTITY_ICONS: Record<string, LucideIcon> = {
@@ -118,7 +120,7 @@ export function QueryResultCard({
   // Empty state — no table chrome, just the icon + message.
   if (result.rows.length === 0) {
     return (
-      <div className="rounded-2xl rounded-bl-md border border-[hsl(var(--ai-from))]/15 bg-[hsl(var(--ai-from))]/5 px-3 py-4 text-center">
+      <div className="rounded-xl border bg-card px-3 py-4 text-center">
         <Icon className="mx-auto h-5 w-5 text-muted-foreground/60" />
         <p className="mt-1.5 text-xs text-muted-foreground">{search.noResults}</p>
       </div>
@@ -126,27 +128,27 @@ export function QueryResultCard({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl rounded-bl-md border border-[hsl(var(--ai-from))]/15 bg-[hsl(var(--ai-from))]/5">
+    <div className="overflow-hidden rounded-xl border bg-card">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-[hsl(var(--ai-from))]/10 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
         <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-          <Icon className="h-3.5 w-3.5 text-[hsl(var(--ai-from))]" />
-          <span className="capitalize">{result.entityType}</span>
+          <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>{search.entities[result.entityType] ?? result.entityType}</span>
         </div>
         <span className="text-[10px] font-medium text-muted-foreground">{countLabel}</span>
       </div>
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-xs">
+        <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-[hsl(var(--ai-from))]/10">
+            <tr className="border-b">
               {result.columns.map((col) => (
                 <th
                   key={col.key}
                   className="px-2.5 py-1.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground"
                 >
-                  <span className="block truncate">{search.columns[col.labelKey] || col.label}</span>
+                  <span className="block whitespace-nowrap">{search.columns[col.labelKey] || col.label}</span>
                 </th>
               ))}
             </tr>
@@ -170,13 +172,14 @@ export function QueryResultCard({
                         }
                       : undefined
                   }
-                  className={`border-b border-[hsl(var(--ai-from))]/5 last:border-0 ${
-                    clickable ? "cursor-pointer hover:bg-[hsl(var(--ai-from))]/10" : ""
+                  className={`border-b last:border-0 ${
+                    clickable ? "cursor-pointer hover:bg-muted/60" : ""
                   }`}
                 >
                   {result.columns.map((col) => (
                     <td key={col.key} className="px-2.5 py-1.5 align-middle">
-                      <span className="block truncate" title={String(row.cells[col.key] ?? "")}>
+                      {/* A sum or a date cut in half says nothing: only words are shortened, the table scrolls. */}
+                      <span className={`block ${col.type === "text" ? "max-w-[240px] truncate" : "whitespace-nowrap"}`} title={String(row.cells[col.key] ?? "")}>
                         {formatCell(col, row, locale)}
                       </span>
                     </td>
@@ -190,14 +193,14 @@ export function QueryResultCard({
 
       {/* Footer — only when the full count exceeds the returned rows */}
       {result.truncated && (
-        <div className="flex items-center justify-between gap-2 border-t border-[hsl(var(--ai-from))]/10 px-3 py-1.5">
+        <div className="flex items-center justify-between gap-2 border-t px-3 py-1.5">
           <span className="text-[10px] text-muted-foreground">
             {search.showingOf.replace("{shown}", String(result.returned)).replace("{total}", String(result.total))}
           </span>
           {result.listHref && (
             <button
               onClick={() => onNavigate(result.listHref!)}
-              className="flex items-center gap-0.5 text-[10px] font-medium text-[hsl(var(--ai-from))] hover:underline"
+              className="flex items-center gap-0.5 text-[10px] font-medium text-primary hover:underline"
             >
               {search.openFullList}
               <ArrowUpRight className="h-3 w-3" />

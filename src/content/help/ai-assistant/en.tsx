@@ -83,7 +83,8 @@ export default function AiAssistantHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="?">Open this guide.</HelpDef>
           <HelpDef term="Move to the side">Keep the conversation on the right while you work in the CRM. The same button opens it in the centre again.</HelpDef>
-          <HelpDef term="New conversation">Remove the visible conversation and start a new one. It does not delete CRM records.</HelpDef>
+          <HelpDef term="New conversation">Start a new one. The previous one stays in the list.</HelpDef>
+          <HelpDef term="Conversations">Your past conversations: on the left of the centred window, behind the “Conversations” button on a phone and at the side. The one you choose opens and goes on. Only you see them; the bin deletes a conversation for good and changes no CRM records.</HelpDef>
           <HelpDef term="Close">Hide the window. Escape or a click outside it closes it too.</HelpDef>
         </dl>
       </HelpSection>

@@ -83,7 +83,8 @@ export default function AiAssistantHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="?">Bu təlimatı açmaq.</HelpDef>
           <HelpDef term="Yana keçir">Söhbəti sağda saxlayıb CRM ilə işləmək. Eyni düymə onu yenidən mərkəzdə açır.</HelpDef>
-          <HelpDef term="Yeni söhbət">Görünən söhbəti silib yenisinə başlamaq. CRM qeydləri silinmir.</HelpDef>
+          <HelpDef term="Yeni söhbət">Yenisinə başlamaq. Əvvəlki söhbət siyahıda qalır.</HelpDef>
+          <HelpDef term="Söhbətlər">Əvvəlki söhbətləriniz: ekranın mərkəzində solda, telefonda və yanda isə «Söhbətlər» düyməsi ilə. Seçdiyiniz söhbət açılır və davam edir. Onları yalnız siz görürsünüz; zibil qutusu söhbəti birdəfəlik silir, CRM qeydlərinə toxunmur.</HelpDef>
           <HelpDef term="Bağla">Pəncərəni gizlətmək. Escape düyməsi və ya pəncərədən kənara klik də onu bağlayır.</HelpDef>
         </dl>
       </HelpSection>

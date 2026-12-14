@@ -4,9 +4,11 @@ import { useCallback, useState, useRef, useEffect } from "react"
 import { isAiRefusalText } from "@/lib/ai/gateway/refusal-text"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { X, ArrowUp, Loader2, SquarePen, Brain, CheckCircle2, XCircle, Clock, PanelRight, Maximize2 } from "lucide-react"
+import { X, ArrowUp, Loader2, SquarePen, Brain, CheckCircle2, XCircle, Clock, PanelRight, Maximize2, History } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { QueryResultCard, type QueryResult, type SearchUiText } from "@/components/ai/query-result-card"
+import { ConversationList, conversationGroup, type ConversationHead } from "@/components/ai/conversation-list"
+import { formatDateTime } from "@/lib/format-date"
 import { markdownToHtml } from "@/lib/simple-markdown"
 import { sanitizeRichHtml } from "@/lib/sanitize"
 import { HelpButton } from "@/components/help/help-button"
@@ -34,7 +36,7 @@ interface Message {
 
 // Tool labels are locale-keyed inside UI_TEXT.toolLabels
 
-const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: string; suggestions: string[]; approve: string; reject: string; approved: string; rejected: string; executed: string; failed: string; pending: string; connectionError: string; noAnswerInTime: string; capabilityDisabled: string; tooManyRequests: string; configurationMissing: string; noResponse: string; collapse: string; expand: string; clear: string; close: string; send: string; recipient: string; fields: string; unknownAction: string; toolLabels: Record<string, string>; search: SearchUiText }> = {
+const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: string; suggestions: string[]; approve: string; reject: string; approved: string; rejected: string; executed: string; failed: string; pending: string; connectionError: string; noAnswerInTime: string; capabilityDisabled: string; tooManyRequests: string; configurationMissing: string; noResponse: string; collapse: string; expand: string; clear: string; past: string; openFailed: string; again: string; close: string; send: string; recipient: string; fields: string; unknownAction: string; toolLabels: Record<string, string>; search: SearchUiText }> = {
   en: {
     title: "Da Vinci",
     greeting: "What would you like to know about your CRM?",
@@ -56,6 +58,9 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
     collapse: "Move to the side",
     expand: "Open in the centre",
     clear: "New conversation",
+    past: "Conversations",
+    openFailed: "This conversation did not open. Please try again.",
+    again: "Try again",
     close: "Close Da Vinci",
     send: "Send message",
     recipient: "To",
@@ -69,6 +74,7 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
       noResults: "No matching records",
       queryFailed: "Couldn't run that search",
       columns: { number: "Number", name: "Name", title: "Title", subject: "Subject", status: "Status", priority: "Priority", amount: "Amount", date: "Date", closeDate: "Close date", dueDate: "Due", email: "Email", phone: "Phone", category: "Category", stage: "Stage" },
+      entities: { invoice: "Invoices", deal: "Deals", task: "Tasks", ticket: "Tickets", contact: "Contacts" },
     },
   },
   ru: {
@@ -92,6 +98,9 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
     collapse: "Поставить сбоку",
     expand: "Открыть по центру",
     clear: "Новый разговор",
+    past: "Разговоры",
+    openFailed: "Разговор не открылся. Попробуйте ещё раз.",
+    again: "Попробовать снова",
     close: "Закрыть Da Vinci",
     send: "Отправить сообщение",
     recipient: "Кому",
@@ -105,6 +114,7 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
       noResults: "Нет подходящих записей",
       queryFailed: "Не удалось выполнить поиск",
       columns: { number: "Номер", name: "Название", title: "Заголовок", subject: "Тема", status: "Статус", priority: "Приоритет", amount: "Сумма", date: "Дата", closeDate: "Закрытие", dueDate: "Срок", email: "Email", phone: "Телефон", category: "Категория", stage: "Этап" },
+      entities: { invoice: "Счета", deal: "Сделки", task: "Задачи", ticket: "Тикеты", contact: "Контакты" },
     },
   },
   az: {
@@ -128,6 +138,9 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
     collapse: "Yana keçir",
     expand: "Mərkəzdə aç",
     clear: "Yeni söhbət",
+    past: "Söhbətlər",
+    openFailed: "Söhbət açılmadı. Yenidən yoxlayın.",
+    again: "Yenidən yoxla",
     close: "Da Vinci-ni bağla",
     send: "Mesajı göndər",
     recipient: "Kimə",
@@ -141,6 +154,7 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
       noResults: "Uyğun qeyd yoxdur",
       queryFailed: "Axtarış alınmadı",
       columns: { number: "Nömrə", name: "Ad", title: "Başlıq", subject: "Mövzu", status: "Status", priority: "Prioritet", amount: "Məbləğ", date: "Tarix", closeDate: "Bağlanma", dueDate: "Son tarix", email: "Email", phone: "Telefon", category: "Kateqoriya", stage: "Mərhələ" },
+      entities: { invoice: "Hesab-fakturalar", deal: "Sövdələşmələr", task: "Tapşırıqlar", ticket: "Biletlər", contact: "Kontaktlar" },
     },
   },
 }
@@ -180,6 +194,16 @@ function displayAiError(raw: unknown, uiText: typeof UI_TEXT["ru"]) {
   if (/Unauthorized/i.test(message)) return uiText.connectionError
   return uiText.connectionError
 }
+
+/** A conversation as the server kept it (src/lib/ai/conversations.ts). */
+interface KeptTurn { id: string; question: string; askedAt: string; answeredAt: string; reply: string; actions?: AiAction[]; queryResult?: QueryResult; queryError?: string }
+const turnMessages = (turn: KeptTurn): Message[] => [
+  { id: `${turn.id}-q`, role: "user", content: turn.question, timestamp: new Date(turn.askedAt) },
+  { id: turn.id, role: "assistant", content: turn.reply, timestamp: new Date(turn.answeredAt), actions: turn.actions, queryResult: turn.queryResult, queryError: turn.queryError },
+]
+
+/** The list stands beside the conversation from this width on; below it they take turns. */
+const WIDE = "(min-width: 860px)"
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -252,6 +276,22 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
   const [liveId, setLiveId] = useState<string | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [locale, setLocale] = useState("ru")
+  const [past, setPast] = useState<ConversationHead[]>([])
+  const [pastState, setPastState] = useState<"loading" | "ready" | "failed">("loading")
+  const [pastMore, setPastMore] = useState(false)
+  // Phone and side window: the list is shown instead of the conversation.
+  const [pastShown, setPastShown] = useState(false)
+  const [opening, setOpening] = useState(false)
+  const [openFailed, setOpenFailed] = useState(false)
+  const [wide, setWide] = useState(true)
+  const [chatId, setChatId] = useState<string | null>(null)
+  // The conversation on the screen, readable after an await: an answer that arrives later must not land in another.
+  const chatRef = useRef<string | null>(null)
+  // Questions still being answered, by conversation.
+  const flights = useRef(new Map<string, Message>())
+  // Deleted while a question in them was still being answered: the answer must not bring them back.
+  const removed = useRef(new Set<string>())
+  const jump = useRef(false)
   const launcherRef = useRef<HTMLButtonElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -263,12 +303,87 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    bottomRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" })
+    bottomRef.current?.scrollIntoView({ behavior: reduced || jump.current ? "auto" : "smooth" })
+    jump.current = false
   }, [messages])
 
   useEffect(() => {
     if (open) inputRef.current?.focus()
   }, [open])
+
+  useEffect(() => {
+    const query = window.matchMedia(WIDE)
+    const read = () => setWide(query.matches)
+    read()
+    query.addEventListener?.("change", read)
+    return () => query.removeEventListener?.("change", read)
+  }, [])
+
+  const loadPast = useCallback(async (before?: string) => {
+    if (!before) setPastState("loading")
+    try {
+      const res = await fetch(`/api/v1/ai/conversations${before ? `?before=${before}` : ""}`)
+      const json = await res.json() as { data?: { conversations?: ConversationHead[]; more?: boolean } }
+      const rows = json.data?.conversations
+      if (!res.ok || !rows) throw new Error("conversations")
+      setPast(prev => before ? [...prev, ...rows.filter(row => !prev.some(known => known.id === row.id))] : rows)
+      setPastMore(Boolean(json.data?.more))
+      setPastState("ready")
+    } catch {
+      setPastState("failed")
+    }
+  }, [])
+  useEffect(() => { if (open) void loadPast() }, [open, loadPast])
+
+  const show = (id: string | null) => {
+    chatRef.current = id
+    setChatId(id)
+    setLiveId(null)
+    setOpenFailed(false)
+    setPastShown(false)
+    setLoading(Boolean(id && flights.current.has(id)))
+  }
+  const startNew = () => {
+    show(null)
+    setOpening(false)
+    setMessages([])
+    inputRef.current?.focus()
+  }
+  const openPast = async (id: string) => {
+    if (id === chatRef.current && !openFailed) { setPastShown(false); return }
+    show(id)
+    setMessages([])
+    setOpening(true)
+    try {
+      for (;;) {
+        const asked = flights.current.get(id)
+        const res = await fetch(`/api/v1/ai/conversations/${id}`)
+        const json = await res.json() as { data?: { turns?: KeptTurn[] } }
+        if (chatRef.current !== id) return
+        // Answered while this was being read: the answer may have missed the read.
+        if (asked && !flights.current.has(id)) continue
+        const turns = json.data?.turns
+        // A conversation whose first question is still being answered is not kept yet.
+        if (!turns && !(res.status === 404 && asked)) throw new Error("conversation")
+        jump.current = true
+        setMessages([...(turns ?? []).flatMap(turnMessages), ...(asked ? [asked] : [])])
+        break
+      }
+    } catch {
+      if (chatRef.current === id) setOpenFailed(true)
+    }
+    if (chatRef.current === id) { setOpening(false); inputRef.current?.focus() }
+  }
+  const removePast = async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/v1/ai/conversations/${id}`, { method: "DELETE" })
+      if (!res.ok && res.status !== 404) return false
+    } catch { return false }
+    removed.current.add(id)
+    setPast(prev => prev.filter(row => row.id !== id))
+    if (chatRef.current === id) { show(null); setOpening(false); setMessages([]) }
+    return true
+  }
 
   const closePanel = useCallback(() => {
     setOpen(false)
@@ -281,7 +396,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
       if (event.key === "Escape") { closePanel(); return }
       // The centred window covers the page, so Tab stays inside it.
       if (event.key !== "Tab" || docked || !panelRef.current) return
-      const stops = [...panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), textarea, [tabindex='0']")]
+      const stops = [...panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), textarea, [tabindex='0']")].filter(stop => !stop.closest("[hidden]"))
       const first = stops[0]
       const last = stops.at(-1)
       const inside = panelRef.current.contains(document.activeElement)
@@ -325,9 +440,15 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
     // `override` lets the header AI-search box (and suggestion chips) send a
     // query directly. onClick passes a MouseEvent, so guard with typeof.
     const text = (typeof override === "string" ? override : input).trim()
-    if (!text || loading) return
+    if (!text || loading || opening || openFailed) return
 
     const userMsg: Message = { id: Date.now().toString(), role: "user", content: text, timestamp: new Date() }
+    const chat = chatRef.current ?? crypto.randomUUID()
+    if (chatRef.current !== chat) { chatRef.current = chat; setChatId(chat) }
+    flights.current.set(chat, userMsg)
+    // The person may have opened another conversation before the answer came.
+    const here = () => chatRef.current === chat
+    setPastShown(false)
     setMessages(prev => [...prev, userMsg])
     setInput("")
     setLoading(true)
@@ -342,20 +463,21 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
       const res = await fetch("/api/v1/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, context: pageContext, history: messages.slice(-6), locale, stream: true }),
+        body: JSON.stringify({ message: text, context: pageContext, history: messages.slice(-6).map(({ role, content }) => ({ role, content })), locale, stream: true, conversationId: chat }),
       })
       // The server streams the answer as it is written (src/lib/ai/chat-live-reply.ts)
       // and ends with the same JSON body it otherwise returns; a plain JSON
       // reply (an error, or a user whose phones are hidden) is read as before.
-      let json: { data?: { reply?: string; actions?: AiAction[]; queryResult?: QueryResult; queryError?: string }; error?: string }
+      let json: { data?: { reply?: string; actions?: AiAction[]; queryResult?: QueryResult; queryError?: string; conversation?: ConversationHead }; error?: string }
       if (res.body && res.headers.get("content-type")?.includes("text/event-stream")) {
         json = {}
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ""
         let shown = ""
-        const show = (content: string) => {
+        const write = (content: string) => {
           shown = content
+          if (!here()) return
           setLiveId(content ? answerId : null)
           setMessages(prev => {
             const others = prev.filter(m => m.id !== answerId)
@@ -368,16 +490,19 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
           const parsed = parseSseChunk(done ? `${buffer}\n\n` : buffer)
           buffer = parsed.rest
           for (const event of parsed.events) {
-            if (event.type === "delta") show(shown + event.text)
-            else if (event.type === "reset") show("")
+            if (event.type === "delta") write(shown + event.text)
+            else if (event.type === "reset") write("")
             else if (event.type === "done") json = (event.body ?? {}) as typeof json
           }
           if (done) break
         }
-        setLiveId(null)
+        if (here()) setLiveId(null)
       } else {
         json = await res.json()
       }
+      const kept = json.data?.conversation
+      if (kept && removed.current.has(kept.id)) void fetch(`/api/v1/ai/conversations/${kept.id}`, { method: "DELETE" }).catch(() => {})
+      else if (kept) setPast(prev => [kept, ...prev.filter(row => row.id !== kept.id)])
 
       const aiMsg: Message = {
         id: answerId,
@@ -388,15 +513,18 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
         queryResult: json.data?.queryResult,
         queryError: json.data?.queryError,
       }
-      setMessages(prev => [...prev.filter(m => m.id !== answerId), aiMsg])
+      flights.current.delete(chat)
+      if (here()) setMessages(prev => [...prev.filter(m => m.id !== answerId), aiMsg])
     } catch {
+      flights.current.delete(chat)
+      if (!here()) return
       setLiveId(null)
       setMessages(prev => [...prev.filter(m => m.id !== answerId), {
         id: (Date.now() + 1).toString(), role: "assistant",
         content: uiText.connectionError, timestamp: new Date(),
       }])
     } finally {
-      setLoading(false)
+      if (here()) setLoading(false)
     }
   }
 
@@ -413,6 +541,8 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
   // the latest sendMessage (fresh locale/messages) without re-binding.
   const sendMessageRef = useRef(sendMessage)
   sendMessageRef.current = sendMessage
+  const startNewRef = useRef(startNew)
+  startNewRef.current = startNew
   useEffect(() => {
     function onDaVinciOpen(e: Event) {
       setOpen(true)
@@ -421,6 +551,8 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
       const q = (e as CustomEvent).detail?.query
       const text = typeof q === "string" ? q.trim() : ""
       if (text) {
+        // A question from the home page opens its own conversation; the one before it stays in the list.
+        startNewRef.current()
         setInput(text)
         setTimeout(() => sendMessageRef.current(text), 60)
       }
@@ -428,6 +560,26 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
     window.addEventListener("davinci:open", onDaVinciOpen as EventListener)
     return () => window.removeEventListener("davinci:open", onDaVinciOpen as EventListener)
   }, [])
+
+  const beside = wide && !docked
+  const listShown = !beside && pastShown
+  const list = (
+    <ConversationList
+      conversations={past}
+      currentId={chatId}
+      locale={locale}
+      state={pastState}
+      more={pastMore}
+      onStart={startNew}
+      onOpen={openPast}
+      onMore={() => void loadPast(past.at(-1)?.id)}
+      onAgain={() => void loadPast()}
+      onRemove={removePast}
+    />
+  )
+  const timeOf = (at: Date) => conversationGroup(at.toISOString()) === "today"
+    ? at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+    : formatDateTime(at, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 
   return (
     <>
@@ -460,23 +612,29 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
           aria-label={uiText.title}
           className={`flex max-w-full flex-col ${docked
             ? "fixed bottom-0 right-0 top-0 z-50 w-full border-l bg-background shadow-lg sm:w-[420px]"
-            : "h-full w-full overflow-hidden bg-background shadow-lg sm:h-[min(820px,100%)] sm:max-w-[940px] sm:rounded-2xl sm:border"}`}
+            : `h-full w-full overflow-hidden bg-background shadow-lg sm:h-[min(820px,100%)] sm:rounded-2xl sm:border ${wide ? "sm:max-w-[1140px]" : "sm:max-w-[940px]"}`}`}
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 py-2 pl-5 pr-2">
             <h3 className="text-sm font-semibold">{uiText.title}</h3>
             <div className="flex gap-1">
+              {!beside && (
+                <Button type="button" variant="ghost" aria-pressed={pastShown} className="h-11 gap-2 px-3 text-sm text-muted-foreground sm:h-9"
+                  onClick={() => setPastShown(shown => !shown)}>
+                  <History className="h-4 w-4" />
+                  {uiText.past}
+                </Button>
+              )}
               <HelpButton
                 slug="ai-assistant"
                 className="h-11 w-11 bg-transparent text-muted-foreground ring-0 hover:bg-muted hover:text-foreground sm:h-9 sm:w-9"
                 onOpenChange={setHelpOpen}
               />
-              {messages.length > 0 && (
+              {!beside && !listShown && messages.length > 0 && (
                 <Button type="button" variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground sm:h-9 sm:w-9"
                   aria-label={uiText.clear}
                   title={uiText.clear}
-                  disabled={loading}
-                  onClick={() => { setMessages([]); inputRef.current?.focus() }}>
+                  onClick={startNew}>
                   <SquarePen className="h-4 w-4" />
                 </Button>
               )}
@@ -495,10 +653,22 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
             </div>
           </div>
 
+          <div className="flex min-h-0 flex-1">
+          {beside && <div className="w-72 shrink-0 border-r border-t bg-muted/30">{list}</div>}
+          {listShown && <div className="min-w-0 flex-1 border-t">{list}</div>}
+          {/* Hidden, not removed, while the list is in its place: the typed question stays. */}
+          <div hidden={listShown} className={listShown ? "hidden" : `flex min-w-0 flex-1 flex-col ${beside ? "border-t" : ""}`}>
           {/* Messages */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-live="polite">
             <div className={`mx-auto flex min-h-full w-full max-w-[720px] flex-col ${docked ? "px-4 py-3" : "px-5 py-4"}`}>
-            {messages.length === 0 && (
+            {opening && <Loader2 className="mx-auto my-auto h-5 w-5 animate-spin text-muted-foreground motion-reduce:animate-none" />}
+            {openFailed && (
+              <div className="my-auto space-y-3 text-center text-sm">
+                <p>{uiText.openFailed}</p>
+                <Button type="button" variant="outline" onClick={() => { if (chatId) void openPast(chatId) }}>{uiText.again}</Button>
+              </div>
+            )}
+            {messages.length === 0 && !opening && !openFailed && (
               <div className="my-auto py-6">
                 <p className={`text-balance font-semibold ${docked ? "text-base" : "text-xl"}`}>{uiText.greeting}</p>
                 <div className="mt-5 flex flex-wrap gap-2">
@@ -518,7 +688,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
 
             {messages.map(msg => msg.role === "user" ? (
               <div key={msg.id} data-testid="ai-question" className="mb-5 mt-3 flex flex-col items-end">
-                <time className="mb-1 text-xs tabular-nums text-muted-foreground">{msg.timestamp.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
+                <time className="mb-1 text-xs tabular-nums text-muted-foreground">{timeOf(msg.timestamp)}</time>
                 <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-primary/15 px-4 py-2.5 text-[15px] leading-relaxed text-foreground">{msg.content}</p>
               </div>
             ) : (
@@ -592,11 +762,13 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
                 aria-label={uiText.send}
                 className="h-11 w-11 shrink-0 rounded-xl"
                 onClick={() => sendMessage()}
-                disabled={loading || !input.trim()}
+                disabled={loading || opening || openFailed || !input.trim()}
               >
                 <ArrowUp className="h-5 w-5" />
               </Button>
             </div>
+          </div>
+          </div>
           </div>
         </aside>
         </div>
