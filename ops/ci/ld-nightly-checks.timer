@@ -1,0 +1,13 @@
+# Installed by scripts/ci/install-nightly-checks-timer.sh.
+[Unit]
+Description=Every night at 01:20 UTC: module checks of leaddrive-v2 on main
+
+[Timer]
+OnCalendar=*-*-* 01:20:00 UTC
+AccuracySec=1min
+# Not Persistent: a box that was off at night must not start the set by day;
+# GitHub's own late schedule covers that night.
+Unit=ld-nightly-checks.service
+
+[Install]
+WantedBy=timers.target
