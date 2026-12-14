@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       })
       for (const booking of due) {
         if (!booking.phone) { counted.skipped += 1; continue }
-        const outcome = await runWithTenant(organization.id, () => sendReminder({ organizationId: organization.id, booking, kind, now }))
+        const outcome = await runWithTenant(organization.id, () => sendReminder({ organizationId: organization.id, booking, kind }))
         if (outcome === "sent") {
           counted.sent += 1
           const mark = kind === "day" ? { remindedDayAt: now } : { remindedHourAt: now }
