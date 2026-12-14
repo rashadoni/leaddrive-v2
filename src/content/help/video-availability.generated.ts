@@ -9,6 +9,7 @@ export const HELP_VIDEO_AVAILABILITY: Readonly<Record<string, readonly HelpVideo
   "board-view": ["az", "en", "ru"],
   "boards": ["az", "en", "ru"],
   "boards-mine": ["az", "en", "ru"],
+  "boards-my-time": ["az", "en", "ru"],
   "boards-teams": ["az", "en", "ru"],
   "contract-analytics": ["az", "en", "ru"],
   "contract-approval-rules": ["az", "en", "ru"],
@@ -82,6 +83,9 @@ export const HELP_VIDEO_AVAILABILITY: Readonly<Record<string, readonly HelpVideo
 
 // Seconds of each film (`slug.locale`), read from the master when it is on disk; the playlist shows them.
 export const HELP_VIDEO_DURATIONS: Readonly<Record<string, number>> = {
+  "boards-my-time.az": 107,
+  "boards-my-time.en": 110,
+  "boards-my-time.ru": 132,
   "contract-analytics.az": 33,
   "contract-analytics.en": 36,
   "contract-analytics.ru": 35,

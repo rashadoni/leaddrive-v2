@@ -45,6 +45,7 @@ describe("help video availability", () => {
       expect(getHelpVideoForPath("/boards/cmubq9n8t002hkprvdiia2a8i", locale)?.slug).toBe("board-view")
       expect(getHelpVideoForPath("/boards/cmubq9n8t002hkprvdiia2a8i/settings", locale)?.slug).toBe("board-view")
       expect(getHelpVideoForPath("/boards/mine", locale)?.slug).toBe("boards-mine")
+      for (const path of ["/boards/my-time", "/boards/time"]) expect(getHelpVideoForPath(path, locale)?.slug).toBe("boards-my-time")
       expect(getHelpVideoForPath("/boards/teams", locale)?.slug).toBe("boards-teams")
       expect(getHelpVideoForPath("/boards/team/cmx6msa81002nkpn6mqkeyuev", locale)?.slug).toBe("boards-teams")
       // Contracts: the list, the wizard, one contract (and its documents), the templates and one template's sheet, the
