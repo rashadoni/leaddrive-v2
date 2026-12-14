@@ -69,15 +69,16 @@ export function Header({ orgName, userName, userAvatar, onOpenLauncher, sessionL
     <header
       data-testid="global-header"
       data-session-ready={orgName && userName ? "true" : "false"}
-      className="flex h-14 min-w-0 items-center justify-between gap-2 border-b border-zinc-200/40 bg-card px-3 shadow-[0_1px_3px_rgba(0,0,0,0.04)] backdrop-blur-xl dark:border-zinc-700/40 sm:px-4 lg:px-6"
+      className="@container/header flex h-14 min-w-0 items-center justify-between gap-2 border-b border-zinc-200/40 bg-card px-3 shadow-[0_1px_3px_rgba(0,0,0,0.04)] backdrop-blur-xl dark:border-zinc-700/40 sm:px-4 lg:px-6"
     >
       <div className="flex min-w-0 items-center gap-2 overflow-x-clip sm:gap-4">
         {/* Below sm the organisation name moves into the user menu: next to
             the phone's sidebar rail there is no room for it, and it was one of
             the things pushing the avatar — the only way into the profile — off
-            the right edge of the screen. */}
+            the right edge of the screen. The same beside an open side panel:
+            the header is then too narrow for it, and it shrank to «L.». */}
         {orgName ? (
-          <span className="hidden max-w-24 truncate text-sm font-semibold text-foreground sm:inline sm:max-w-32 xl:max-w-none">{orgName}</span>
+          <span className="hidden max-w-24 truncate text-sm font-semibold text-foreground sm:inline sm:max-w-32 xl:hidden xl:max-w-none xl:@min-[52rem]/header:inline">{orgName}</span>
         ) : !sessionLoaded ? (
           <span className="hidden h-4 w-28 rounded bg-foreground/10 animate-pulse sm:inline-block" aria-hidden="true" />
         ) : null}
