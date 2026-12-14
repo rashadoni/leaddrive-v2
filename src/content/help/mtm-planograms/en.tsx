@@ -23,12 +23,18 @@ export default function MtmPlanogramsHelpEn() {
       </HelpSection>
 
       <HelpSection title="Send it to stores">
-        <p><HelpKey>Publish</HelpKey> asks for stores: a whole category or a single store. The agents who serve them are notified, and the planogram opens in the visit’s <HelpKey>Presentation</HelpKey> list.</p>
+        <p><HelpKey>Publish</HelpKey> asks for stores: a whole category or a single store. The agents who serve them are notified, and the planogram opens in a store visit with the <HelpKey>Planogram</HelpKey> button.</p>
         <p>If you change something later, agents keep seeing the old layout until you press <HelpKey>Publish</HelpKey> again.</p>
       </HelpSection>
 
+      <HelpSection title="What the agent does on the phone">
+        <p>They start the visit in the store and press <HelpKey>Planogram</HelpKey>. Then three steps: a photo of the shelf as it is, arranging it like the picture, and one more photo after.</p>
+        <p>Next to a product the store does not have they press <HelpKey>Missing</HelpKey>, and if there are not enough, <HelpKey>Too few</HelpKey>; the rest counts as in place. <HelpKey>Done</HelpKey> sends the photos and marks to the office. Without internet they go by themselves later.</p>
+        <HelpCallout kind="tip">The button is in LeadDrive Route Field 3.13.0 and newer.</HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Check a photo">
-        <p>Agents take visit photos as usual. On the <HelpKey>Check</HelpKey> tab the photo stands beside the planogram. Press the product that is not in its place: <HelpKey>Missing</HelpKey>, <HelpKey>Too few</HelpKey> or <HelpKey>Another product</HelpKey>.</p>
+        <p>On the <HelpKey>Check</HelpKey> tab the photo stands beside the planogram. The agent’s marks are already there; change them if they are wrong. The <HelpKey>Before</HelpKey> and <HelpKey>After</HelpKey> photos show what the agent fixed. Press the product that is not in its place: <HelpKey>Missing</HelpKey>, <HelpKey>Too few</HelpKey> or <HelpKey>Another product</HelpKey>.</p>
         <p><HelpKey>Accept</HelpKey> records the result. <HelpKey>Ask for a fix</HelpKey> sends the agent a task. A dark photo or a shelf cut off does not count in the results.</p>
         <HelpCallout kind="tip">If products are hard to find on the photo, press <HelpKey>Lay the planogram over the photo</HelpKey> and pull the four points to the shelf’s corners.</HelpCallout>
       </HelpSection>
@@ -39,7 +45,7 @@ export default function MtmPlanogramsHelpEn() {
 
       <HelpSection title="The week">
         <p><HelpKey>Results</HelpKey> takes each store’s last checked photo, starts with the weakest and shows what is missing most often. <HelpKey>Give a task</HelpKey> sends a task to the agent of every store where the product is missing.</p>
-        <HelpCallout kind="warning">The percentage comes from your marks: the system does not recognise products on a photo by itself.</HelpCallout>
+        <HelpCallout kind="warning">The percentage comes from the agent’s marks and yours: the system does not recognise products on a photo by itself.</HelpCallout>
       </HelpSection>
     </div>
   )

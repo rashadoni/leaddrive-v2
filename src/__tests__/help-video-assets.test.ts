@@ -228,10 +228,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261214-my-time",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261214-planogram",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261214-my-time",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261214-planogram",
     )
   })
 
