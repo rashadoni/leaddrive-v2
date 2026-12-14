@@ -40,6 +40,8 @@ import {
 import { acceptedLineOf, spawnContractFromQuote } from "@/lib/cpq/accept-quote"
 import { quoteHistory } from "@/lib/cpq/client-link"
 import { QUOTE_CUSTOMER_INCLUDE, resolveQuoteCustomer } from "@/lib/cpq/quote-customer"
+import { saysTheSameToDeal } from "@/lib/cpq/deal-from-quote"
+import { updateDealFromQuote } from "@/lib/cpq/deal-from-quote-store"
 import { checkPermission } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import {
@@ -379,6 +381,15 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId,
           ),
         }
       : null
+
+    // A quote the customer already has and its deal say the same (src/lib/cpq/deal-from-quote.ts): when it is
+    // marked sent or accepted, tied to a deal, or its offer changed. A save of anything else — the notes —
+    // leaves the deal as its people made it.
+    const now = updated.reloaded
+    if (now?.dealId && ["sent", "viewed", "accepted"].includes(now.status)
+      && (now.status !== existing.status || now.dealId !== existing.dealId || !saysTheSameToDeal(existing, now))) {
+      await updateDealFromQuote({ orgId, userId: userId ?? null, quoteId: id })
+    }
 
     // Phase 2a — best-effort notification on quote status transitions.
     // Fires after persistence; never blocks the response.

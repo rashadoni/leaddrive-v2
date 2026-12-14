@@ -28523,6 +28523,13 @@
     "acceptedBanner": "Müştəri {date} razılaşıb.",
     "acceptedBannerBy": "Müştəri {date} razılaşıb — {who}.",
     "send": {
+      "error_DEAL_NOT_FOUND": "Bu sövdələşmə artıq açıq deyil. Başqasını seçin və ya sövdələşməsiz göndərin.",
+      "dealUpdated": "«{name}» sövdələşməsi yeniləndi",
+      "dealNoneHint": "Seçməsəniz, sövdələşmədə heç nə dəyişməyəcək.",
+      "dealHint": "Göndərəndə sövdələşmə özü yenilənəcək: məhsullar, məbləğ, son tarix və mərhələ bu təklifdən götürüləcək.",
+      "dealNone": "Sövdələşməsiz göndər",
+      "dealLabel": "Hansı sövdələşmənin təklifidir",
+      "dealFollows": "«{name}» sövdələşməsi də özü yenilənəcək: məhsullar, məbləğ, son tarix və mərhələ bu təklifdən götürüləcək.",
       "languageHint": "Məktub, PDF və müştərinin səhifəsi bu dildə olacaq.",
       "language_en": "EN",
       "language_ru": "RU",
@@ -40338,6 +40345,11 @@
     "exampleResults": "Göndərişdən sonra kim açdı, keçid etdi və aldı — «Nəticələr» bölməsində."
   },
   "stageSteps": {
+    "kindQuoteSent": "Təklif müştəriyə göndəriləndə özü",
+    "quoteSentWaits": "— təklifin göndərilməsini gözləyir",
+    "quoteSentOpen": "Təklifləri aç",
+    "quoteSentDone": "— göndərilib",
+    "field_quoteSent": "Kommersiya təklifi göndərilib",
     "onStage": "«{stage}» mərhələsində",
     "doneOf": "{total} addımdan {done} edilib",
     "filled": "— doldurulub",

@@ -304,6 +304,11 @@ export default function quotedetailHelpAz() {
             verməsə, CRM sizə bir dəfə xatırladır. Məktub getməyibsə, təklif göndərilmiş sayılmır
             və panel bunu deyir.
           </HelpCallout>
+          <p>
+            Təklif sövdələşməyə aiddirsə, göndərəndə <strong>sövdələşmə özü yenilənir</strong>: məhsullar,
+            məbləğ (ƏDV-siz, aylıq xidmətlər 12 ay üçün), son tarix və mərhələ. Sövdələşmə seçilməyibsə,
+            panel bu müştərinin açıq sövdələşmələrini təklif edir.
+          </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>

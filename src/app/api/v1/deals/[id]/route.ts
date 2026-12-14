@@ -78,6 +78,9 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
       filteredDeal.assignedToName = userMap[filteredDeal.assignedTo].name
     }
 
+    // «The quote has gone to the customer» — what a stage step can wait for (src/lib/deals/stage-steps.ts).
+    filteredDeal.quoteSent = (await prisma.quote.count({ where: { organizationId: orgId, dealId: id, sentAt: { not: null } } })) > 0
+
     return NextResponse.json({ success: true, data: filteredDeal })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message?.substring(0, 300) || "Internal server error" }, { status: 500 })

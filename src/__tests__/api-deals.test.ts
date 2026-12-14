@@ -25,6 +25,7 @@ vi.mock("@/lib/prisma", () => ({
     contact: { findMany: vi.fn(), findFirst: vi.fn() },
     company: { findFirst: vi.fn() },
     campaign: { findFirst: vi.fn() },
+    quote: { count: vi.fn(async () => 0) },
     dealContactRole: { findMany: vi.fn() },
     task: { count: vi.fn(), updateMany: vi.fn() },
     activity: { createMany: vi.fn() },

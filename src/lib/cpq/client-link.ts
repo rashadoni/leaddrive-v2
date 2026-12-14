@@ -52,6 +52,7 @@ import {
   type QuoteSendChannel,
   type QuoteSendRefusal,
 } from "@/lib/cpq/client-quote"
+import { dealsForQuote, tieQuoteToDeal, updateDealFromQuote, type QuoteDeal } from "@/lib/cpq/deal-from-quote-store"
 import { QUOTE_CUSTOMER_INCLUDE, quoteBuyerName, quoteRecipientContactId } from "@/lib/cpq/quote-customer"
 
 export function appBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
@@ -363,6 +364,7 @@ export async function answerClientQuote(token: string, answer: ClientAnswer, now
       oldValue: { status: quote.status },
       newValue: { status: "accepted", by: "customer", name: answer.name, title: answer.title, contract: contract.contractNumber },
     })
+    await updateDealFromQuote({ orgId, userId: sender?.id ?? null, quoteId: quote.id })
     await tellSender({
       organizationId: orgId,
       quoteId: quote.id,
@@ -393,6 +395,10 @@ export interface QuoteSendForm {
   message: string
   whatsappMessage: string
   refusal: QuoteSendRefusal | null
+  /** The quote's deal: sending makes it say what the quote says. */
+  deal: QuoteDeal | null
+  /** No deal yet: the open deals of this customer the sender may tie the quote to. */
+  deals: QuoteDeal[]
 }
 
 async function quoteToSend(orgId: string, quoteId: string, now: Date) {
@@ -415,7 +421,7 @@ async function quoteToSend(orgId: string, quoteId: string, now: Date) {
 }
 
 /** What the send panel opens with: the link, who to write to, and the words in the customer's language. */
-export async function quoteSendForm(input: { orgId: string; quoteId: string; mayReadContacts: boolean; locale?: ClientLocale | null; now?: Date }): Promise<QuoteSendForm | null> {
+export async function quoteSendForm(input: { orgId: string; quoteId: string; mayReadContacts: boolean; dealScope?: Record<string, unknown> | null; locale?: ClientLocale | null; now?: Date }): Promise<QuoteSendForm | null> {
   const found = await quoteToSend(input.orgId, input.quoteId, input.now ?? new Date())
   if (!found) return null
   const { quote, token } = found
@@ -440,12 +446,14 @@ export async function quoteSendForm(input: { orgId: string; quoteId: string; may
     message: words.message(quote.quoteNumber, firstName),
     whatsappMessage: words.whatsapp(quote.quoteNumber, seller, firstName, link),
     refusal: found.refusal,
+    deal: input.dealScope && quote.dealId && quote.deal ? { id: quote.dealId, name: quote.deal.name } : null,
+    deals: input.dealScope ? await dealsForQuote(input.orgId, quote, input.dealScope) : [],
   }
 }
 
 export type QuoteSendResult =
-  | { ok: true; link: string; whatsappUrl: string | null }
-  | { ok: false; code: "NOT_FOUND" | QuoteSendRefusal | "EMAIL_INVALID" | "PHONE_INVALID" | "EMAIL_FAILED"; detail?: string }
+  | { ok: true; link: string; whatsappUrl: string | null; deal: QuoteDeal | null }
+  | { ok: false; code: "NOT_FOUND" | QuoteSendRefusal | "DEAL_NOT_FOUND" | "EMAIL_INVALID" | "PHONE_INVALID" | "EMAIL_FAILED"; detail?: string }
 
 export async function sendQuoteToClient(input: {
   orgId: string
@@ -458,12 +466,23 @@ export async function sendQuoteToClient(input: {
   attachPdf?: boolean
   /** The letter's, the PDF's and the customer page's language; without one, the organization's. */
   locale?: ClientLocale | null
+  /** Tie a quote that has no deal to this one — an open deal of the same customer within `dealScope`. */
+  dealId?: string | null
+  dealScope?: Record<string, unknown> | null
   now?: Date
 }): Promise<QuoteSendResult> {
   const now = input.now ?? new Date()
-  const found = await quoteToSend(input.orgId, input.quoteId, now)
+  let found = await quoteToSend(input.orgId, input.quoteId, now)
   if (!found) return { ok: false, code: "NOT_FOUND" }
   if (found.refusal) return { ok: false, code: found.refusal }
+  if (input.dealId && !found.quote.dealId) {
+    const offered = input.dealScope ? await dealsForQuote(input.orgId, found.quote, input.dealScope) : []
+    if (!offered.some((deal) => deal.id === input.dealId)) return { ok: false, code: "DEAL_NOT_FOUND" }
+    // Before the letter is written: its PDF and the customer's page name the same buyer.
+    await tieQuoteToDeal(input.orgId, found.quote, input.dealId)
+    found = await quoteToSend(input.orgId, input.quoteId, now)
+    if (!found) return { ok: false, code: "NOT_FOUND" }
+  }
   const { quote, token } = found
   const locale = input.locale ?? localeOf(quote.organization.settings)
   const words = LETTER_WORDS[locale]
@@ -528,6 +547,8 @@ export async function sendQuoteToClient(input: {
       data: { organizationId: input.orgId, quoteId: quote.id, kind: "sent", channel: input.channel, recipient, userId: input.userId, createdAt: now },
     })
   })
+  // The deal says what the customer has just been offered (src/lib/cpq/deal-from-quote.ts).
+  const deal = await updateDealFromQuote({ orgId: input.orgId, userId: input.userId, quoteId: quote.id })
   // A sequence that starts when a deal's quote goes to the client (SalesSequence.autoStartOnQuote).
   if (quote.dealId) {
     await autoStartDealSequences({ organizationId: input.orgId, actorUserId: input.userId, dealId: quote.dealId, trigger: { kind: "quote" } })
@@ -537,7 +558,7 @@ export async function sendQuoteToClient(input: {
     newValue: { status: quote.status === "draft" ? "sent" : quote.status, channel: input.channel },
     userId: input.userId,
   })
-  return { ok: true, link, whatsappUrl }
+  return { ok: true, link, whatsappUrl, deal }
 }
 
 // ── The manager answers the customer's question (owner 2026-12-11: «первый вариант») ────────────────────

@@ -112,6 +112,8 @@ interface Deal {
   customFields?: unknown
   /** Steps of a stage ticked by hand (src/lib/deals/stage-steps.ts). */
   stageStepTicks?: unknown
+  /** A quote of this deal has gone to the customer (a stage step can wait for it). */
+  quoteSent?: boolean
   /** «Код и название сделки» (src/lib/deals/deal-naming.ts): the code, and the note that ends a name assembled by the rule. */
   code?: string | null
   nameNote?: string | null
@@ -687,6 +689,7 @@ export default function DealDetailPage() {
         {
           contactId: deal.contactId, companyId: deal.company?.id ?? null, valueAmount: deal.valueAmount,
           expectedClose: deal.expectedClose, customFields: (deal.customFields ?? {}) as Record<string, unknown>,
+          quoteSent: deal.quoteSent,
         },
         readStepTicks(deal.stageStepTicks),
       )
@@ -714,6 +717,7 @@ export default function DealDetailPage() {
   const fillStepField = (field: string) => {
     if (ownStepField(field) !== null) openSection("sale", "ownFields")
     else if (field === "contactId") openForm("contact:set")
+    else if (field === "quoteSent") openSection("sale", "quotes")
     else setEditOpen(true)
   }
   const stageBadge = timing.closed
