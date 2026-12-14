@@ -915,7 +915,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     // PII unmask — restore original values in AI response
     // A verified report is already the server's own text, its addresses included.
     textReply = analyticsEvidence ? piiMasker.unmask(textReply) : links.resolve(textReply, (text) => piiMasker.unmask(text))
-    const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale)]
+    const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale, textReply)]
 
     // Log interaction
     try {

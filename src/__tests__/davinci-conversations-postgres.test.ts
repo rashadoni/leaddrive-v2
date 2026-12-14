@@ -361,7 +361,10 @@ function schemaBeforeMigration(): string {
       expect(overdue.byName.overdueTasks.rows).toHaveLength(1)
       expect(leads.byName.waitingLeads.rows[0]).toMatchObject({ source: "website", owner: null, daysSinceItCame: 6 })
       expect(tickets.byName.openTickets.rows[0]).toMatchObject({ number: "T-5", daysOpen: 4 })
+      // It named none of them: the sections of everything it read.
       expect(body.data.links).toHaveLength(3)
+      reads([{ name: "get_overdue" }], (results) => `Ödənilməyib: [INV-7](${results.match(/INV-7[^}]*?(r\d+)/)![1]}).`)
+      expect((await ask(LEYLA, "Nə ödənilməyib?")).body.data.links).toEqual([{ href: "/invoices", label: "Bütün hesab-fakturalar" }])
     })
 
     it("names nothing of a module the company does not have, nor of records with a field hidden from the role", async () => {

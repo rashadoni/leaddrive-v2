@@ -59,6 +59,13 @@ describe("chat analytics tool routing", () => {
     expect(requiredChatAnalyticsTool(message)).toBe(tool)
   })
 
+  it.each([
+    "Какие самые большие сделки сейчас?", "Какая сделка больше всего стоит?", "Hansı sövdələşmə ən çox dayanıb?", "Ən böyük sövdələşmələr hansılardır?",
+    "У кого просрочены задачи?", "Open quotes: who has not answered yet?", "Кто из клиентов больше всего должен?", "Which are the oldest tickets?",
+  ])("leaves a question about records to the model, which reads them by name: %s", (message) => {
+    expect(requiredChatAnalyticsTool(message)).toBeNull()
+  })
+
   it("does not force analytics for ordinary CRM help", () => {
     expect(requiredChatAnalyticsTool("Как создать новую сделку?")).toBeNull()
   })

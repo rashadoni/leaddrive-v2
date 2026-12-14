@@ -273,9 +273,11 @@ const SECTION: Record<SectionKey, { href: string } & Record<ReplyLocale, string>
   quote: { href: "/quotes", az: "Bütün kommersiya təklifləri", ru: "Все предложения", en: "All quotes" },
   contact: { href: "/contacts", az: "Bütün kontaktlar", ru: "Все контакты", en: "All contacts" },
 }
-export async function sectionLinks(reader: RecordReader, families: Iterable<SectionKey>, locale: ReplyLocale): Promise<SectionLink[]> {
+/** The sections of the records the answer names; of everything that was read when it names none. */
+export async function sectionLinks(reader: RecordReader, families: readonly SectionKey[], locale: ReplyLocale, reply = ""): Promise<SectionLink[]> {
+  const named = [...reply.matchAll(/\]\((\/[a-z]+)\//g)].flatMap(([, href]) => (Object.keys(SECTION) as SectionKey[]).filter((key) => SECTION[key].href === href))
   const links: SectionLink[] = []
-  for (const family of new Set(families)) {
+  for (const family of new Set(named.length > 0 ? named : families)) {
     if (links.length === 3) break
     if (canAccessVoiceRecord(reader.role, reader.org, family)) links.push({ href: SECTION[family].href, label: SECTION[family][locale] })
   }
