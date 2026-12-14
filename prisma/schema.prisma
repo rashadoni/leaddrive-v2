@@ -174,6 +174,7 @@ model Organization {
   bills                      Bill[]
   eQaimeInvoices             EQaimeInvoice[]
   billPayments               BillPayment[]
+  billFiles                  BillFile[]
   funds                      Fund[]
   fundTransactions           FundTransaction[]
   fundRules                  FundRule[]
@@ -6315,12 +6316,33 @@ model Bill {
   updatedAt      DateTime     @updatedAt
 
   payments BillPayment[]
+  files    BillFile[]
 
-  @@unique([organizationId, billNumber])
+  /// One number a supplier a year — kept by src/lib/finance/bill-store.ts under the organization's row lock.
   @@index([organizationId])
   @@index([organizationId, status])
   @@index([organizationId, vendorId])
   @@map("bills")
+}
+
+/// The bill as the supplier sent it (src/lib/finance/bill-files.ts).
+model BillFile {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  billId         String
+  bill           Bill         @relation(fields: [billId], references: [id], onDelete: Cascade)
+  fileName       String
+  /// `bill-files/<orgId>/<hex>.<ext>`, sealed.
+  fileKey        String
+  fileSize       Int
+  mimeType       String
+  uploadedBy     String?
+  createdAt      DateTime     @default(now())
+
+  @@index([billId])
+  @@index([organizationId])
+  @@map("bill_files")
 }
 
 model BillPayment {

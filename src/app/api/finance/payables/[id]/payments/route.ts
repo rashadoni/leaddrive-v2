@@ -10,6 +10,7 @@ import {
   BillNotFoundError,
   type AppliedBillPayment,
 } from "@/lib/finance/bill-payment"
+import { billPaymentDescription } from "@/lib/finance/bill-store"
 import { normalizeBillPaymentRow } from "@/lib/prisma-decimal"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -102,7 +103,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
           billId: result.bill.id,
           category: result.bill.category || "vendor_payment",
           paymentDate,
-          description: `Оплата по счёту ${result.bill.billNumber}`,
+          description: billPaymentDescription(result.bill.billNumber),
           createdBy: auth.userId || null,
         },
       })

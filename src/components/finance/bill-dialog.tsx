@@ -1,0 +1,405 @@
+"use client"
+
+/**
+ * A supplier's bill: one window to enter it and to correct it (owner 2026-12-14, «Да, начни»). Until then a bill could
+ * only be entered — as text, without a currency, a date or the bill itself — and a mistake in it was for ever.
+ *
+ * What is missing or refused is said at the field, and the button always answers. A new bill is saved first and its
+ * files go after it: when a file is not taken, the window stays on the bill already saved and says which file.
+ */
+import { useRef, useState } from "react"
+import { useLocale, useTranslations } from "next-intl"
+import { ExternalLink, FileText, Paperclip, Trash2 } from "lucide-react"
+import { toast } from "sonner"
+import { CompanyPicker } from "@/components/companies/company-picker"
+import { FieldProblem, PROBLEM_FIELD, jumpToProblem } from "@/components/contracts/field-problem"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { typedNumber } from "@/lib/clm/contract-documents"
+import { CURRENCY_SYMBOLS } from "@/lib/currency"
+import { BILL_FILE_ACCEPT, BILL_FILES_MAX, REFUSED_FIELD, billFileRefusal, type BillRefusal } from "@/lib/finance/bills"
+import { FinanceApiError, useAddBillFile, useCreateBill, useCreateBillPayment, useRemoveBillFile, useUpdateBill } from "@/lib/finance/hooks"
+import type { Bill, BillFile, BillInput } from "@/lib/finance/types"
+import { formatDate } from "@/lib/format-date"
+import { formatFileSize } from "@/lib/format-file-size"
+import { useCurrencyField } from "@/lib/use-org-default-currency"
+import { money } from "./finance-shared"
+
+type Field = "vendor" | "billNumber" | "title" | "totalAmount" | "currency" | "issueDate" | "dueDate"
+const FIELD_ORDER: Field[] = ["vendor", "billNumber", "title", "totalAmount", "currency", "issueDate", "dueDate"]
+const fieldId = (field: Field) => `bill-${field}`
+
+/** Today in the person's own calendar, as a date field holds it. */
+export const localDay = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+const dayOf = (value?: string | null) => value?.slice(0, 10) ?? ""
+
+function formOf(bill: Bill | null) {
+  return {
+    vendorId: bill?.vendorId ?? null,
+    vendorName: bill?.vendorName ?? "",
+    billNumber: bill?.billNumber ?? "",
+    title: bill?.title ?? "",
+    totalAmount: bill ? String(bill.totalAmount) : "",
+    issueDate: bill ? dayOf(bill.issueDate) : localDay(),
+    dueDate: dayOf(bill?.dueDate),
+    category: bill?.category ?? "",
+    notes: bill?.notes ?? "",
+  }
+}
+
+export const billFileUrl = (billId: string, fileId: string) => `/api/finance/payables/${billId}/files/${fileId}`
+
+export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose }: {
+  /** The bill as the list has it now; null — a new one. */
+  bill: Bill | null
+  readOnly: boolean
+  /** A file already stored goes only by the hand of who may delete in «Finance». */
+  mayRemoveFiles: boolean
+  /** Categories already used: «Аренда» and «аренда » would be two slices of the overview. */
+  categories: string[]
+  onClose: () => void
+}) {
+  const t = useTranslations("finance.ap")
+  const locale = useLocale()
+  const create = useCreateBill()
+  const update = useUpdateBill()
+  const addFile = useAddBillFile()
+  const removeFile = useRemoveBillFile()
+  const { currency, setCurrency } = useCurrencyField(bill?.currency)
+
+  const [start, setStart] = useState(() => formOf(bill))
+  const [form, setForm] = useState(start)
+  const [startCurrency, setStartCurrency] = useState<string | null>(bill?.currency ?? null)
+  /** The bill this window saves to: the one opened, or the one it has just created. */
+  const [billId, setBillId] = useState<string | null>(bill?.id ?? null)
+  const [files, setFiles] = useState<BillFile[]>(bill?.files ?? [])
+  const [queue, setQueue] = useState<Array<{ file: File; problem?: string }>>([])
+  const [tried, setTried] = useState(false)
+  const [refused, setRefused] = useState<{ field: Field | null; text: string } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+
+  const paid = bill?.paidAmount ?? 0
+  const set = (changes: Partial<typeof form>) => {
+    setForm((now) => ({ ...now, ...changes }))
+    setRefused(null)
+  }
+  const total = typedNumber(form.totalAmount)
+  const changed = JSON.stringify(form) !== JSON.stringify(start) || (startCurrency !== null && currency !== startCurrency) || queue.length > 0
+
+  const problems: Partial<Record<Field, string>> = {}
+  if (tried) {
+    if (!form.vendorName.trim()) problems.vendor = t("needVendor")
+    if (!form.billNumber.trim()) problems.billNumber = t("needNumber")
+    if (!form.title.trim()) problems.title = t("needTitle")
+    if (total === null || Number.isNaN(total) || total <= 0) problems.totalAmount = t("needAmount")
+    if (!form.issueDate) problems.issueDate = t("needIssueDate")
+  }
+  // A sum that is not a number is said at once, not after the button.
+  if (total !== null && Number.isNaN(total)) problems.totalAmount = t("needAmount")
+  if (refused?.field) problems[refused.field] = refused.text
+
+  const refusalText = (error: unknown): { field: Field | null; text: string } => {
+    const code = error instanceof FinanceApiError ? (error.code as BillRefusal | undefined) : undefined
+    const field = (code && REFUSED_FIELD[code]) ?? null
+    if (code === "NUMBER_TAKEN") return { field, text: t("refusedNumber") }
+    if (code === "CURRENCY_HAS_PAYMENTS") return { field, text: t("currencyLocked", { currency: startCurrency ?? "" }) }
+    if (code === "TOTAL_BELOW_PAID") return { field, text: t("refusedTotal", { paid: money(paid, startCurrency ?? currency) }) }
+    if (code === "AMOUNT_INVALID") return { field, text: t("needAmount") }
+    if (code === "SUPPLIER_NOT_FOUND") return { field, text: t("refusedSupplier") }
+    if (code === "DATE_INVALID") return { field, text: t("refusedDate") }
+    return { field: null, text: t("saveFailed") }
+  }
+  const fileProblem = (code: string | undefined) => (
+    code === "FILE_TYPE" ? t("fileType") : code === "FILE_TOO_BIG" ? t("fileTooBig") : code === "FILE_EMPTY" || code === "FILE_CONTENT" ? t("fileBroken")
+      : code === "TOO_MANY_FILES" ? t("fileTooMany", { count: BILL_FILES_MAX }) : t("fileFailed")
+  )
+
+  const choose = (chosen: FileList | null) => {
+    if (!chosen) return
+    const free = BILL_FILES_MAX - files.length - queue.length
+    const added = [...chosen].map((file, index) => {
+      const problem = index >= free ? "TOO_MANY_FILES" : billFileRefusal(file)
+      return problem ? { file, problem: fileProblem(problem) } : { file }
+    })
+    setQueue((now) => [...now, ...added])
+  }
+
+  const asInput = (): BillInput => ({
+    vendorId: form.vendorId, vendorName: form.vendorName.trim(), billNumber: form.billNumber.trim(), title: form.title.trim(),
+    totalAmount: total ?? 0, currency, issueDate: form.issueDate, dueDate: form.dueDate || null,
+    category: form.category.trim() || null, notes: form.notes.trim() || null,
+  })
+
+  const save = async () => {
+    setTried(true)
+    setRefused(null)
+    const missing = FIELD_ORDER.find((field) => (
+      field === "vendor" ? !form.vendorName.trim() : field === "billNumber" ? !form.billNumber.trim() : field === "title" ? !form.title.trim()
+        : field === "totalAmount" ? total === null || Number.isNaN(total) || total <= 0 : field === "issueDate" ? !form.issueDate : false
+    ))
+    if (missing) { jumpToProblem(fieldId(missing)); return }
+
+    setSaving(true)
+    try {
+      let id = billId
+      const now = asInput()
+      if (!id) {
+        id = (await create.mutateAsync(now)).id
+        setBillId(id)
+      } else {
+        // Only what was changed is sent: the rest may have been corrected by somebody else meanwhile.
+        const changes: Partial<BillInput> = {}
+        if (form.vendorName !== start.vendorName || form.vendorId !== start.vendorId) Object.assign(changes, { vendorName: now.vendorName, vendorId: now.vendorId })
+        if (currency !== startCurrency) changes.currency = currency
+        for (const key of ["billNumber", "title", "totalAmount", "issueDate", "dueDate", "category", "notes"] as const) {
+          if (form[key] !== start[key]) Object.assign(changes, { [key]: now[key] })
+        }
+        if (Object.keys(changes).length > 0) await update.mutateAsync({ id, ...changes })
+      }
+      setStart(form)
+      setStartCurrency(currency)
+
+      const left: typeof queue = []
+      for (const item of queue) {
+        // A file already refused by its type or size stays refused; one the network dropped is sent again.
+        const problem = billFileRefusal(item.file)
+        if (problem) { left.push({ file: item.file, problem: fileProblem(problem) }); continue }
+        try {
+          const stored = await addFile.mutateAsync({ billId: id, file: item.file })
+          setFiles((list) => [...list, stored])
+        } catch (error) {
+          left.push({ file: item.file, problem: fileProblem(error instanceof FinanceApiError ? error.code : undefined) })
+        }
+      }
+      setQueue(left)
+      if (left.length > 0) { toast.error(t("savedWithoutFiles", { count: left.length })); return }
+      toast.success(t(bill ? "saved" : "created"))
+      onClose()
+    } catch (error) {
+      const refusal = refusalText(error)
+      setRefused(refusal)
+      if (refusal.field) jumpToProblem(fieldId(refusal.field))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const close = () => {
+    if (saving) return
+    if (!readOnly && changed && !confirm(t("closeUnsaved"))) return
+    onClose()
+  }
+
+  const field = (name: Field) => ({ id: fieldId(name), "aria-invalid": Boolean(problems[name]), className: problems[name] ? PROBLEM_FIELD : undefined })
+  const problem = (name: Field) => problems[name] && <FieldProblem text={problems[name]} testId={`bill-problem-${name}`} />
+  const payments = bill?.payments ?? []
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) close() }} widthClassName="max-w-[42rem]" maxHeightClassName="max-h-[92vh]">
+      <DialogHeader><DialogTitle>{bill ? t("billTitleOf", { number: bill.billNumber }) : t("newBillTitle")}</DialogTitle></DialogHeader>
+      <DialogContent>
+        <fieldset disabled={readOnly || saving} className="grid gap-4">
+          <div>
+            <Label htmlFor={fieldId("vendor")}>{t("vendor")} *</Label>
+            <div className={problems.vendor ? `mt-1 rounded-md ${PROBLEM_FIELD}` : "mt-1"}>
+              <CompanyPicker
+                id={fieldId("vendor")}
+                source="/api/finance/payables/suppliers"
+                selected={form.vendorId ? { id: form.vendorId, name: form.vendorName } : null}
+                onSelect={(company) => set(company ? { vendorId: company.id, vendorName: company.name } : { vendorId: null })}
+                text={form.vendorName}
+                onTextChange={(vendorName) => set({ vendorName })}
+                placeholder={t("vendorPlaceholder")}
+                unlinkedHint={t("vendorUnlinked")}
+                disabled={readOnly || saving}
+                allowCreate
+              />
+            </div>
+            {problem("vendor")}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor={fieldId("billNumber")}>{t("billNumber")} *</Label>
+              <Input {...field("billNumber")} value={form.billNumber} maxLength={50} onChange={(e) => set({ billNumber: e.target.value })} />
+              {problem("billNumber")}
+            </div>
+            <div>
+              <Label htmlFor={fieldId("title")}>{t("billTitle")} *</Label>
+              <Input {...field("title")} value={form.title} maxLength={300} placeholder={t("billTitlePlaceholder")} onChange={(e) => set({ title: e.target.value })} />
+              {problem("title")}
+            </div>
+            <div>
+              <Label htmlFor={fieldId("totalAmount")}>{t("amount")} *</Label>
+              <div className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <Input {...field("totalAmount")} inputMode="decimal" value={form.totalAmount} onChange={(e) => set({ totalAmount: e.target.value })} />
+                </div>
+                <Select
+                  id={fieldId("currency")}
+                  aria-label={t("currency")}
+                  className={`w-28 ${problems.currency ? PROBLEM_FIELD : ""}`}
+                  value={currency}
+                  disabled={paid > 0}
+                  onChange={(e) => { setCurrency(e.target.value); setRefused(null) }}
+                >
+                  {Object.entries(CURRENCY_SYMBOLS).map(([code, sign]) => <option key={code} value={code}>{code} {sign}</option>)}
+                </Select>
+              </div>
+              {problem("totalAmount")}
+              {problem("currency")}
+              {paid > 0 && !readOnly && <p className="mt-1 text-xs text-muted-foreground">{t("currencyLocked", { currency })}</p>}
+            </div>
+            <div>
+              <Label htmlFor="bill-category">{t("category")}</Label>
+              <Input id="bill-category" list="bill-categories" value={form.category} maxLength={100} placeholder={t("categoryPlaceholder")} onChange={(e) => set({ category: e.target.value })} />
+              <datalist id="bill-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist>
+            </div>
+            <div>
+              <Label htmlFor={fieldId("issueDate")}>{t("issueDate")} *</Label>
+              <Input {...field("issueDate")} type="date" value={form.issueDate} onChange={(e) => set({ issueDate: e.target.value })} />
+              {problem("issueDate")}
+            </div>
+            <div>
+              <Label htmlFor={fieldId("dueDate")}>{t("dueDate")}</Label>
+              <Input {...field("dueDate")} type="date" value={form.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+              {problem("dueDate")}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="bill-notes">{t("notes")}</Label>
+            <Textarea id="bill-notes" className="min-h-[56px]" value={form.notes} maxLength={2000} onChange={(e) => set({ notes: e.target.value })} />
+          </div>
+        </fieldset>
+
+        <section className="mt-4" aria-label={t("files")}>
+          <p className="text-sm font-medium">{t("files")}</p>
+          <ul className="mt-2 space-y-1.5" data-testid="bill-files">
+            {files.map((file) => (
+              <li key={file.id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm">
+                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <a href={billFileUrl(billId ?? "", file.id)} target="_blank" rel="noreferrer" className="inline-flex min-w-0 flex-1 items-center gap-1.5 hover:underline">
+                  <span className="truncate">{file.fileName}</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                </a>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatFileSize(file.fileSize, locale)}</span>
+                {mayRemoveFiles && (
+                  <Button
+                    type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-600" disabled={removeFile.isPending}
+                    onClick={() => {
+                      if (!billId || !confirm(t("confirmRemoveFile", { name: file.fileName }))) return
+                      removeFile.mutate({ billId, fileId: file.id }, {
+                        onSuccess: () => setFiles((list) => list.filter((one) => one.id !== file.id)),
+                        onError: () => toast.error(t("fileFailed")),
+                      })
+                    }}
+                  >
+                    <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("removeFile")}
+                  </Button>
+                )}
+              </li>
+            ))}
+            {queue.map((item, index) => (
+              <li key={`${item.file.name}-${index}`} className={`rounded-md border px-3 py-2 text-sm ${item.problem ? "border-destructive" : "border-dashed border-border"}`}>
+                <div className="flex items-center gap-2">
+                  <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{item.file.name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{formatFileSize(item.file.size, locale)}</span>
+                  <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={saving} onClick={() => setQueue((now) => now.filter((_, i) => i !== index))}>{t("removeFile")}</Button>
+                </div>
+                {item.problem && <FieldProblem text={item.problem} testId="bill-file-problem" />}
+              </li>
+            ))}
+          </ul>
+          {readOnly ? files.length === 0 && <p className="mt-1 text-sm text-muted-foreground">{t("noFiles")}</p> : (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => picker.current?.click()}>
+                <Paperclip className="mr-1.5 h-3.5 w-3.5" /> {t("addFile")}
+              </Button>
+              <span className="text-xs text-muted-foreground">{t("fileHint")}</span>
+              <input
+                ref={picker} type="file" multiple hidden accept={BILL_FILE_ACCEPT} data-testid="bill-file-input"
+                onChange={(e) => { choose(e.target.files); e.target.value = "" }}
+              />
+            </div>
+          )}
+        </section>
+
+        {payments.length > 0 && (
+          <section className="mt-4" aria-label={t("payments")}>
+            <p className="text-sm font-medium">{t("payments")}</p>
+            <ul className="mt-2 divide-y divide-border text-sm" data-testid="bill-payments">
+              {payments.map((payment) => (
+                <li key={payment.id} className="flex items-center gap-3 py-1.5">
+                  <span className="w-24 shrink-0 text-muted-foreground">{formatDate(payment.paymentDate, locale, { timeZone: "UTC" })}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">{payment.reference}</span>
+                  <span className="shrink-0 font-medium tabular-nums">{money(payment.amount, payment.currency)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {refused && !refused.field && <div className="mt-4"><FieldProblem text={refused.text} testId="bill-refused" /></div>}
+      </DialogContent>
+      <DialogFooter>
+        <Button variant="outline" onClick={close} disabled={saving}>{readOnly ? t("close") : t("cancel")}</Button>
+        {!readOnly && <Button onClick={() => void save()} disabled={saving}>{saving ? t("saving") : billId ? t("save") : t("createBill")}</Button>}
+      </DialogFooter>
+    </Dialog>
+  )
+}
+
+/** One payment on a bill: what is left of it and today, until the person says otherwise. */
+export function BillPaymentDialog({ bill, onClose }: { bill: Bill; onClose: () => void }) {
+  const t = useTranslations("finance.ap")
+  const pay = useCreateBillPayment()
+  const [amount, setAmount] = useState(String(bill.balanceDue))
+  const [day, setDay] = useState(localDay)
+  const [reference, setReference] = useState("")
+  const [tried, setTried] = useState(false)
+  const value = typedNumber(amount)
+  const wrong = value === null || Number.isNaN(value) || value <= 0
+
+  const submit = () => {
+    setTried(true)
+    if (wrong) { jumpToProblem("bill-payment-amount"); return }
+    if (!day) { jumpToProblem("bill-payment-day"); return }
+    pay.mutate({ billId: bill.id, amount: value, paymentDate: day, reference: reference.trim() || undefined }, {
+      onSuccess: () => { toast.success(t("paymentSaved")); onClose() },
+    })
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogHeader><DialogTitle>{t("addPayment")}</DialogTitle></DialogHeader>
+      <DialogContent>
+        <p className="mb-4 text-sm text-muted-foreground">{t("paymentOf", { number: bill.billNumber, vendor: bill.vendorName, left: money(bill.balanceDue, bill.currency) })}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="bill-payment-amount">{t("paymentAmount", { currency: bill.currency })} *</Label>
+            <Input id="bill-payment-amount" inputMode="decimal" value={amount} className={tried && wrong ? PROBLEM_FIELD : undefined} onChange={(e) => setAmount(e.target.value)} />
+            {tried && wrong ? <FieldProblem text={t("needAmount")} /> : !wrong && value > bill.balanceDue && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("paymentOver")}</p>}
+          </div>
+          <div>
+            <Label htmlFor="bill-payment-day">{t("paymentDay")} *</Label>
+            <Input id="bill-payment-day" type="date" value={day} className={tried && !day ? PROBLEM_FIELD : undefined} onChange={(e) => setDay(e.target.value)} />
+            {tried && !day && <FieldProblem text={t("needPaymentDay")} />}
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="bill-payment-reference">{t("paymentReference")}</Label>
+            <Input id="bill-payment-reference" value={reference} maxLength={200} placeholder={t("paymentRefPlaceholder")} onChange={(e) => setReference(e.target.value)} />
+          </div>
+        </div>
+        {pay.isError && <div className="mt-3"><FieldProblem text={t("saveFailed")} testId="payment-refused" /></div>}
+      </DialogContent>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>{t("cancel")}</Button>
+        <Button onClick={submit} disabled={pay.isPending}>{pay.isPending ? t("paying") : t("recordPayment")}</Button>
+      </DialogFooter>
+    </Dialog>
+  )
+}

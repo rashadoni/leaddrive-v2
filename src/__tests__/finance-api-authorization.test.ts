@@ -648,6 +648,8 @@ function seedBill(overrides: Record<string, unknown> = {}) {
     balanceDue: new Prisma.Decimal("100"),
     currency: "AZN",
     paidAt: null,
+    issueDate: new Date("2026-03-01"),
+    dueDate: null,
     ...overrides,
   }
   ;(fake.state.tables.bill ??= []).push(bill)
