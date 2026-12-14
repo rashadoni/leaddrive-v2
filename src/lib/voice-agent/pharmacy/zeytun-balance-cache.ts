@@ -1,6 +1,6 @@
 import { PharmacyOrderError } from "./contracts"
 import { ZeytunAvailableBalances } from "./zeytun-available-balances"
-import { fetchZeytunAvailableBalances, parseZeytunBalanceConfig, zeytunBalanceScopeKey } from "./zeytun-balance-client"
+import { fetchZeytunAvailableBalances, ZeytunBalanceReadError, parseZeytunBalanceConfig, zeytunBalanceScopeKey } from "./zeytun-balance-client"
 import { nextArrived } from "./zeytun-arrived-items"
 import { nextDeparted } from "./zeytun-departed-items"
 import { shrunkAnswer } from "./zeytun-shrunk-answer"
@@ -112,6 +112,7 @@ export class ZeytunBalanceCache {
         try {
           const downloaded = await this.fetchFeed(this.config)
           const summary = downloaded.feed.summary(this.config.organizationId)
+          if (summary.leftOutRowCount) console.warn("[zeytun-catalog] rows left out", JSON.stringify({ rows: summary.leftOutRowCount, items: summary.itemCount }))
           if (downloaded.scopeKey !== this.scopeKey || summary.source !== "live" || Date.parse(summary.observedAt) > this.clock()) {
             throw new PharmacyOrderError("invalid_catalog")
           }
@@ -132,6 +133,9 @@ export class ZeytunBalanceCache {
           this.storageError = false
           return this.result("updated")
         } catch (error) {
+          // Our own code of the failure, never 1C's words: «read_failed» alone hid for hours that 1C had answered.
+          console.error("[zeytun-catalog] not refreshed", JSON.stringify({
+            reason: error instanceof ZeytunBalanceReadError || error instanceof PharmacyOrderError ? error.code : error instanceof Error ? error.name : "unknown" }))
           this.attempt = { scopeKey: this.scopeKey, attemptedAt: now, nextAttemptAt: this.clock() + delay, failures,
             lastError: error instanceof ZeytunSnapshotStoreError ? "storage_failed" : "read_failed" }
           await this.store.saveAttempt(this.attempt)

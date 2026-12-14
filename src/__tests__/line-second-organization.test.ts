@@ -178,6 +178,15 @@ describe("a demo line's catalog", () => {
     expect((await readFile(join(cache, `${SOURCE.scopeKey}.snapshot`))).equals(before)).toBe(true)
   })
 
+  it("carries none of the real client's batches, and stays readable when 1C writes a row per batch (2026-12-14)", async () => {
+    const batch = (quantity: number) => ({ ...products[0], Количество: quantity, Номенклатура: { ...products[0].Номенклатура,
+      МассивСроков: [{ Количество: 1, СрокГодности: "2028-02-01T00:00:00" }, { Количество: 4386, СрокГодности: "2029-02-01T00:00:00" }] } })
+    const made = demoCatalogPayload(Buffer.from(payload([batch(1), batch(100)])), "org-demo")
+    expect(made.toString("utf8")).not.toMatch(/МассивСроков|4386/)
+    const feed = await ZeytunAvailableBalances.build(made, { organizationId: "org-demo", observedAt: "2026-12-14T08:00:00Z", source: "live" })
+    expect(feed.summary("org-demo")).toMatchObject({ itemCount: 1, leftOutRowCount: 0 })
+  })
+
   it("is made again only when the source was observed anew or the demo one is getting old", async () => {
     await sourceSnapshot("2026-12-13T08:00:00.000Z")
     await lineFolder("avromed", { "inbound-grant.json": grant("org-demo", DEMO), [DEMO_CATALOG_FILE]: { version: 1, source: SOURCE } })
