@@ -1,6 +1,9 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { headers } from "next/headers"
 import { isSuperAdminSession } from "@/lib/superadmin-guard"
+import { isPlatformRequest } from "@/lib/platform-admin/route"
+import { OpenCrm } from "@/components/platform-admin/open-crm"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { notFound, redirect } from "next/navigation"
 import { Card } from "@/components/ui/card"
@@ -50,6 +53,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
   const { id } = await params
   const t = await getTranslations("admin")
+  const platform = isPlatformRequest(await headers())
 
   // RLS: cross-tenant inspection (users relation + _count hit tenant tables
   // under any org) → bypass scope (server component → .run() form).
@@ -58,11 +62,12 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       where: { id },
       include: {
         users: {
+          where: { platformSupport: false },
           select: { id: true, name: true, email: true, role: true, isActive: true, lastLogin: true, createdAt: true },
           orderBy: { createdAt: "asc" },
         },
         _count: {
-          select: { users: true, contacts: true, deals: true, companies: true, leads: true },
+          select: { users: { where: { platformSupport: false } }, contacts: true, deals: true, companies: true, leads: true },
         },
         // API-ключи тенанта: суперадмину нужно видеть их scope'ы, не заходя в
         // CRM клиента под его админом. keyHash НЕ выбираем — секрет наружу не
@@ -117,12 +122,14 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
               {t("edit")}
             </Button>
           </Link>
-          <a href={tenantUrl} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm">
-              <ExternalLink className="w-4 h-4 mr-1" />
-              {t("openCrm")}
-            </Button>
-          </a>
+          {platform ? <OpenCrm organizationId={tenant.id} name={tenant.name} /> : (
+            <a href={tenantUrl} target="_blank" rel="noopener noreferrer">
+              <Button variant="outline" size="sm">
+                <ExternalLink className="w-4 h-4 mr-1" />
+                {t("openCrm")}
+              </Button>
+            </a>
+          )}
         </div>
       </div>
 

@@ -20,6 +20,7 @@ import { redactOpaquePathSegments } from "@/lib/opaque-path-redaction"
 import { demoAssistantVoiceEnabled } from "@/lib/demo-center/assistant-voice-switch"
 import { REVIEWER_ROLE, reviewerRequestDenial, reviewerUploadScope } from "@/lib/reviewer-access"
 import { heldSectionsForPath } from "@/lib/settings-sections"
+import { decidePlatformHostRequest, isPlatformAdminHost, PLATFORM_ADMIN_HEADER, PLATFORM_ADMIN_ORIGIN, PLATFORM_SESSION_COOKIE, platformCookieHeader } from "@/lib/platform-admin/host"
 
 type SessionModuleGateUser = {
   role?: string
@@ -420,6 +421,7 @@ function trustedRequestHeaders(req: NextRequest, tenantSlug: string | null): Hea
     "x-user-role",
     "x-organization-id",
     "x-nonce",
+    PLATFORM_ADMIN_HEADER,
   ]) headers.delete(name)
   headers.set("x-request-pathname", req.nextUrl.pathname)
   if (tenantSlug) headers.set("x-tenant-slug", tenantSlug)
@@ -1225,10 +1227,43 @@ const authMiddleware = auth(async (req) => {
 }) as unknown as (req: NextRequest, ...rest: unknown[]) => NextResponse
 
 /**
+ * The administration's own address (lib/platform-admin/host.ts). It is answered before the CRM's
+ * sign-in is looked at: no CRM session is read here, and none of its cookies go further.
+ */
+function platformAdminProxy(req: NextRequest): NextResponse {
+  const { pathname } = req.nextUrl
+  const nonce = crypto.randomUUID()
+  const finish = (response: NextResponse) => {
+    withCspHeaders(response, nonce, false, pathname)
+    if (!pathname.startsWith("/_next/")) response.headers.set("Cache-Control", "no-store")
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+    response.headers.set("Cross-Origin-Opener-Policy", "same-origin")
+    return response
+  }
+  // The browser's own reports, which a page sends wherever it is open.
+  if (req.method === "POST" && (pathname === CSP_REPORT_URI || pathname === WEB_VITALS_URI || pathname === CLIENT_ERROR_URI)) {
+    return finish(new NextResponse(null, { status: 204 }))
+  }
+  const decision = decidePlatformHostRequest(pathname, req.cookies.has(PLATFORM_SESSION_COOKIE))
+  if (decision.kind === "no_crm_session") return finish(NextResponse.json(null))
+  if (decision.kind === "not_found") return finish(new NextResponse(null, { status: 404 }))
+  if (decision.kind === "redirect") return finish(NextResponse.redirect(new URL(decision.to, PLATFORM_ADMIN_ORIGIN)))
+  const headers = trustedRequestHeaders(req, null)
+  headers.set(PLATFORM_ADMIN_HEADER, "1")
+  headers.set("x-nonce", nonce)
+  headers.set("cookie", platformCookieHeader(req.headers.get("cookie")))
+  const locale = pathname.startsWith("/demo-open") ? "az" : req.cookies.get("NEXT_LOCALE")?.value
+  if (locale) headers.set("x-locale", locale)
+  return finish(NextResponse.next({ request: { headers } }))
+}
+
+/**
  * API calls resolve the session from the cookie here and leave the database refresh to the route,
  * which runs it anyway (lib/auth-refresh-scope). Pages and auth endpoints keep the full refresh.
  */
 export default function proxy(req: NextRequest, ...rest: unknown[]) {
+  if (isPlatformAdminHost(req.headers.get("host"))) return platformAdminProxy(req)
   return proxyDefersSessionRefresh(req.nextUrl.pathname)
     ? withSessionRefreshDeferred(() => authMiddleware(req, ...rest))
     : authMiddleware(req, ...rest)

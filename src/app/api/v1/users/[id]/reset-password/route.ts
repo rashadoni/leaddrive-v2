@@ -54,13 +54,14 @@ export const POST = withRlsSessionAuth(
           email: true,
           role: true,
           isActive: true,
+          platformSupport: true,
           passwordChangedAt: true,
         },
       })
       if (!target) {
         return NextResponse.json({ error: "User not found" }, { status: 404 })
       }
-      if (!mayManageAccount(auth.role, target.role)) {
+      if (!mayManageAccount(auth.role, target.role, target)) {
         return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
       }
 

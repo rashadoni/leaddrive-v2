@@ -60,6 +60,7 @@ model Organization {
 
   // Relations
   users                 User[]
+  platformVisits PlatformVisit[]
   aiCredentials         TenantAiCredential[]
   aiUsage               AiUsage[]
   inboxLearnedItems     InboxLearnedItem[]
@@ -811,6 +812,10 @@ model User {
   lastLogin         DateTime?
   loginCount        Int          @default(0)
   isActive          Boolean      @default(true)
+  /// The platform's own visitor in this company (lib/platform-admin/visits): always inactive, never with a
+  /// password (CHECK), opened only by an open visit.
+  platformSupport   Boolean      @default(false)
+  platformVisits    PlatformVisit[] @relation("PlatformVisitor")
 
   /// Надгробие. Пользователя нельзя удалить физически: на него ссылаются
   /// журналы соответствия, снимки прогнозов и переходы этапов сделок —
@@ -969,6 +974,9 @@ model User {
 
   // Telegram bot for employees (task 8): the user's linked Telegram account.
   telegramStaffLink       TelegramStaffLink?
+  platformAdmin           PlatformAdmin?       @relation("PlatformAdminUser")
+  platformAlertsFor       PlatformAdmin[]      @relation("PlatformAdminAlerts")
+  platformSignInSteps     PlatformSignInStep[]
   telegramStaffLinkTokens TelegramStaffLinkToken[]
 
   preferredByContacts Contact[] @relation("ContactPreferredHost")
@@ -26879,4 +26887,137 @@ model TeamMessageFile {
   @@index([threadId])
   @@index([messageId])
   @@map("team_message_files")
+}
+
+/// The platform administration's own sign-in (src/lib/platform-admin): not a tenant's table — the only
+/// policy on these six is the RLS bypass.
+model PlatformAdmin {
+  userId              String    @id
+  user                User      @relation("PlatformAdminUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// Whose Telegram link hears about every sign-in; chosen, never found by e-mail.
+  alertUserId         String?
+  alertUser           User?     @relation("PlatformAdminAlerts", fields: [alertUserId], references: [id], onDelete: SetNull)
+  /// The password no longer opens the administration since then.
+  passwordSignInOffAt DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  passkeys      PlatformPasskey[]
+  sessions      PlatformSession[]
+  recoveryCodes PlatformRecoveryCode[]
+  visits        PlatformVisit[]
+
+  @@map("platform_admins")
+}
+
+model PlatformPasskey {
+  id           String        @id @default(cuid())
+  userId       String
+  admin        PlatformAdmin @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  credentialId String        @unique
+  publicKey    Bytes
+  counter      BigInt        @default(0)
+  transports   String[]      @default([])
+  label        String
+  createdAt    DateTime      @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+
+  sessions PlatformSession[]
+
+  @@index([userId])
+  @@map("platform_passkeys")
+}
+
+model PlatformSession {
+  id         String           @id @default(cuid())
+  tokenHash  String           @unique
+  userId     String
+  admin      PlatformAdmin    @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  /// Null: opened by a paper code — it can add a device and nothing else.
+  passkeyId  String?
+  passkey    PlatformPasskey? @relation(fields: [passkeyId], references: [id], onDelete: Cascade)
+  ip         String?
+  device     String?
+  createdAt  DateTime         @default(now())
+  lastSeenAt DateTime         @default(now())
+  verifiedAt DateTime         @default(now())
+  expiresAt  DateTime
+  endedAt    DateTime?
+
+  visits PlatformVisit[]
+
+  @@index([userId])
+  @@index([passkeyId])
+  @@map("platform_sessions")
+}
+
+/// «Открыть CRM» of a client: who, whose, why, for how long (lib/platform-admin/visits.ts).
+model PlatformVisit {
+  id                String          @id @default(cuid())
+  adminUserId       String
+  admin             PlatformAdmin   @relation(fields: [adminUserId], references: [userId], onDelete: Cascade)
+  platformSessionId String
+  session           PlatformSession @relation(fields: [platformSessionId], references: [id], onDelete: Cascade)
+  organizationId    String
+  organization      Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supportUserId     String
+  supportUser       User            @relation("PlatformVisitor", fields: [supportUserId], references: [id], onDelete: Cascade)
+  reason            String
+  ticketHash        String          @unique
+  ticketUsedAt      DateTime?
+  createdAt         DateTime        @default(now())
+  expiresAt         DateTime
+  endedAt           DateTime?
+
+  @@index([organizationId])
+  @@index([platformSessionId])
+  @@map("platform_visits")
+}
+
+model PlatformSignInStep {
+  id             String    @id @default(cuid())
+  secretHash     String    @unique
+  /// sign_in, register, new_device or setup (CHECK in the migration).
+  purpose        String
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge      String?
+  mailCodeHash   String?
+  mailSentAt     DateTime?
+  mailVerifiedAt DateTime?
+  tries          Int       @default(0)
+  ip             String?
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+  usedAt         DateTime?
+
+  @@index([expiresAt])
+  @@map("platform_sign_in_steps")
+}
+
+model PlatformRecoveryCode {
+  id        String        @id @default(cuid())
+  userId    String
+  admin     PlatformAdmin @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  codeHash  String
+  createdAt DateTime      @default(now())
+  usedAt    DateTime?
+
+  @@unique([userId, codeHash])
+  @@map("platform_recovery_codes")
+}
+
+/// Append-only (trigger): it outlives the account, the devices and the sessions it tells about.
+model PlatformEvent {
+  id     String   @id @default(cuid())
+  at     DateTime @default(now())
+  userId String?
+  kind   String
+  detail Json?
+  ip     String?
+  device String?
+
+  @@index([at(sort: Desc)])
+  @@map("platform_events")
 }

@@ -45,6 +45,7 @@
     "@radix-ui/react-tooltip": "^1.2.8",
     "@sentry/nextjs": "^10.47.0",
     "@serwist/next": "^9.5.12",
+    "@simplewebauthn/server": "14.1.0",
     "@tanstack/react-query": "^5.91.0",
     "@tiptap/extension-highlight": "^3.26.0",
     "@tiptap/extension-image": "^3.26.0",
@@ -131,6 +132,7 @@
     "vitest": "^4.1.2"
   },
   "overrides": {
+    "@simplewebauthn/server": "$@simplewebauthn/server",
     "fast-uri": "^3.1.4",
     "micromatch": {
       "picomatch": "^2.3.2"

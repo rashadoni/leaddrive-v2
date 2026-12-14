@@ -132,7 +132,7 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       where: { id, organizationId: orgId },
     })
     if (!existing) return NextResponse.json({ error: "User not found" }, { status: 404 })
-    if (!mayManageAccount(authResult.role, existing.role)) {
+    if (!mayManageAccount(authResult.role, existing.role, existing)) {
       return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
     }
     // A name is not an e-mail address (src/lib/user-name.ts). Only a CHANGED name is refused: a card whose
@@ -414,7 +414,7 @@ export const DELETE = withRlsSessionAuth(async (_req: NextRequest, authResult, {
     })
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
     if (user.anonymizedAt) return NextResponse.json({ error: "User not found" }, { status: 404 })
-    if (!mayManageAccount(authResult.role, user.role)) {
+    if (!mayManageAccount(authResult.role, user.role, user)) {
       return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
     }
     // Deleting is anonymizing, and it cannot be undone: an administrator who
