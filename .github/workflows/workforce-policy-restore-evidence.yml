@@ -58,7 +58,8 @@ jobs:
       LEADDRIVE_DISABLE_SERVICE_WORKER: "1"
       WF_POLICY_RESTORE_POSTGRES: "1"
       WF_POLICY_RESTORE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      WF_POLICY_RESTORE_BASE_SHA: ${{ github.event.pull_request.base.sha || 'c735c1be23cf19a4a948aed4b855e6070b084187' }}
+      # Empty when started by hand or at night: the first step takes the parent of the checked commit.
+      WF_POLICY_RESTORE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       WF_POLICY_RESTORE_OUTPUT_DIR: artifacts/workforce-policy-restore
     services:
       postgres:
@@ -84,6 +85,12 @@ jobs:
           set -euo pipefail
           test -n "$PG_PORT"
           [[ "$WF_POLICY_RESTORE_HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          # A fixed old base (2026-10-04) stopped the first night: its schema
+          # has no booking tables, and the alignment below expects a recent one.
+          if [ -z "$WF_POLICY_RESTORE_BASE_SHA" ]; then
+            WF_POLICY_RESTORE_BASE_SHA="$(git rev-parse HEAD^1)"
+            echo "WF_POLICY_RESTORE_BASE_SHA=$WF_POLICY_RESTORE_BASE_SHA" >> "$GITHUB_ENV"
+          fi
           [[ "$WF_POLICY_RESTORE_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
           WF_RESTORE_PASSWORD="$(openssl rand -hex 24)"
           WF_READ_PASSWORD="$(openssl rand -hex 24)"
