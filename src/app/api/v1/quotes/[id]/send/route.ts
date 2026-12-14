@@ -14,7 +14,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
-import { checkPermission } from "@/lib/permissions"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { clientLocaleOf, quoteSendForm, sendQuoteToClient } from "@/lib/cpq/client-link"
@@ -32,7 +32,7 @@ const sendSchema = z.object({
 })
 
 /** The deals this person sees in the deals list; null — their role reads none. */
-async function dealScopeOf(orgId: string, userId: string | null | undefined, role: string): Promise<Record<string, unknown> | null> {
+async function dealScopeOf(orgId: string, userId: string | null | undefined, role: Role): Promise<Record<string, unknown> | null> {
   if (!checkPermission(role, "deals", "read", orgRoleAccess(orgId))) return null
   return applyRecordFilter(orgId, userId ?? "", role, "deal", { organizationId: orgId })
 }
