@@ -809,6 +809,30 @@ pgDescribe("online booking on a real Postgres", () => {
     expect((await view("no-such-page")).status).toBe(404)
   })
 
+  it("a link knows the language of its organization: the page, a closed page and the customer's cancel link", async () => {
+    // Who asks and when — booking-link-language.test.ts; here, what the rows answer under the tenant policies.
+    const { bookingLinkLocale } = await import("@/lib/booking/link-locale")
+    const settingsOf = (id: string) => bypass(() => prisma.organization.findUniqueOrThrow({ where: { id }, select: { settings: true } })).then((row) => row.settings as GeneratedPrisma.InputJsonObject)
+    const write = (id: string, settings: GeneratedPrisma.InputJsonObject) => bypass(() => prisma.organization.update({ where: { id }, data: { settings } }))
+    const [own, other] = [await settingsOf(ORG), await settingsOf(OTHER_ORG)]
+    const slug = await newPage()
+    const closed = await newPage({ isActive: false })
+    const { data } = await (await book(slug, await someSlot(slug, 26))).json()
+    const cancelLink = new URL(data.cancelUrl).pathname
+    try {
+      // Nobody set a language: the application default, as before.
+      expect(await bookingLinkLocale(`/book/${slug}`)).toBe("ru")
+      await write(ORG, { ...own, language: "az" })
+      await write(OTHER_ORG, { ...other, language: "en" })
+      for (const link of [`/book/${slug}`, `/book/${closed}`, cancelLink]) expect(await bookingLinkLocale(link), link).toBe("az")
+      expect(await bookingLinkLocale("/book/no-such-page")).toBeNull()
+      expect(await bookingLinkLocale("/book/cancel/no-such-token")).toBeNull()
+    } finally {
+      await write(ORG, own)
+      await write(OTHER_ORG, other)
+    }
+  })
+
   it("settings: a link is unique across organizations, hosts must be the organization's, hours must make sense", async () => {
     const slug = await newPage()
     signIn("admin", OTHER_ORG)
