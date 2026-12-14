@@ -1466,15 +1466,30 @@ pgDescribe("online booking on a real Postgres", () => {
   }
 
   /** A WhatsApp conversation with one inbound message, as the webhook leaves it. */
-  async function conversationWith(waPhone: string, name: string, body: string) {
+  async function conversationWith(waPhone: string, name: string, body: string, channelConfigId: string | null = null) {
     const conversation = await bypass(() => prisma.socialConversation.create({ data: {
       organizationId: ORG, platform: "whatsapp", externalId: `wa-${randomUUID()}`, contactName: name,
     } }))
     await bypass(() => prisma.channelMessage.create({ data: {
       organizationId: ORG, channelType: "whatsapp", direction: "inbound", from: name, to: "system",
-      body, status: "delivered", conversationId: conversation.id, metadata: { waPhone },
+      body, status: "delivered", conversationId: conversation.id, channelConfigId, metadata: { waPhone },
     } }))
     return conversation.id
+  }
+
+  /** The number that takes bookings and the company's other line: Meta counts its 24 hours on each apart. */
+  const BOOKING_NUMBER = "wa-number-booking"
+  const OTHER_NUMBER = "wa-number-other"
+  async function withTwoNumbers(run: () => Promise<void>) {
+    await bypass(() => prisma.channelConfig.createMany({ data: [[BOOKING_NUMBER, "2026-01-01"], [OTHER_NUMBER, "2026-06-01"]].map(([id, createdAt]) => ({
+      id, organizationId: ORG, channelType: "whatsapp", configName: id, isActive: true,
+      phoneNumberId: `pn-${id}`, accessToken: "synthetic-token", createdAt: new Date(createdAt),
+    })) }))
+    try {
+      await run()
+    } finally {
+      await bypass(() => prisma.channelConfig.deleteMany({ where: { id: { in: [BOOKING_NUMBER, OTHER_NUMBER] } } }))
+    }
   }
 
   const offersOf = (conversationId: string, status?: string) => bypass(() => prisma.bookingOffer.findMany({
@@ -2259,7 +2274,7 @@ pgDescribe("online booking on a real Postgres", () => {
   })
 
   it("WhatsApp: the day-before reminder goes out once, with three buttons, and «coming» is recorded", async () => {
-    await withWhatsAppBooking(async () => {
+    await withTwoNumbers(() => withWhatsAppBooking(async () => {
       const slug = await newPage({ title: "Manikür", durationMinutes: 30, maxDaysAhead: 2 })
       // A meeting a day out, booked the ordinary way — the database refuses a
       // row written around its canonical event, and the client's own message
@@ -2268,8 +2283,17 @@ pgDescribe("online booking on a real Postgres", () => {
       expect((await book(slug, startsAt, "Günel")).status).toBe(201)
       // By this scenario's own page — never by the time alone (see the move scenario below).
       const booking = await bypass(() => prisma.booking.findFirstOrThrow({ where: { organizationId: ORG, bookingPage: { slug }, startsAt: new Date(startsAt) } }))
-      const conversation = await conversationWith(phoneDigitsOf(booking.phone), "Günel", "Sabah manikür?")
+      const remindedHere = () => whatsapp.buttons.some((message) => message.buttons.some((button) => button.id === `rm:confirm:${booking.id}`))
 
+      // Written today, but to the company's other number: on this one Meta's window is shut, an
+      // ordinary message would come back undelivered (LeadDrive Inc., 2026-12-14), and this
+      // organization has named no template — so nothing goes out and nothing is marked as sent.
+      await conversationWith(phoneDigitsOf(booking.phone), "Günel", "Salam", OTHER_NUMBER)
+      expect((await remindersPost(cronJson())).status).toBe(200)
+      expect(remindedHere()).toBe(false)
+      expect(await bypass(() => prisma.bookingReminder.findUnique({ where: { bookingId: booking.id } }))).toBeNull()
+
+      const conversation = await conversationWith(phoneDigitsOf(booking.phone), "Günel", "Sabah manikür?", BOOKING_NUMBER)
       expect((await remindersPost(cronJson())).status).toBe(200)
       // This meeting's reminder, not whichever one the cron sent last: the run
       // reminds every meeting that is due, and another test's chair can be due
@@ -2298,7 +2322,7 @@ pgDescribe("online booking on a real Postgres", () => {
       // Another client's phone cannot answer for this meeting.
       expect(await turnIn(conversation, { waPhone: "994500000001", replyId: `rm:cancel:${booking.id}`, text: "Ləğv" })).toEqual({ handled: false })
       expect((await bypass(() => prisma.booking.findUniqueOrThrow({ where: { id: booking.id } }))).status).toBe("confirmed")
-    })
+    }))
   })
 
   it("WhatsApp: the salon's own hours decide which meetings are due, and a reminder switched off is never sent", async () => {
@@ -2319,31 +2343,33 @@ pgDescribe("online booking on a real Postgres", () => {
       // The client's own message keeps Meta's 24-hour window open, so an
       // ordinary message with buttons could go out: nothing but the schedule
       // is standing in the way.
-      await conversationWith(phoneDigitsOf(booking.phone), name, "Salam")
+      await conversationWith(phoneDigitsOf(booking.phone), name, "Salam", BOOKING_NUMBER)
       return booking
     }
     const remindedHere = (bookingId: string) =>
       whatsapp.buttons.some((message) => message.buttons.some((button) => button.id === `rm:confirm:${bookingId}`))
 
-    // The first reminder switched off: silence, and no mark either — a
-    // meeting recorded as reminded would never be reminded again.
-    await withWhatsAppBooking(async () => {
-      const booking = await meetingADayOut("Pedikür", "Leyla")
-      whatsapp.buttons = []
-      expect((await remindersPost(cronJson())).status).toBe(200)
-      expect(remindedHere(booking.id)).toBe(false)
-      expect(await bypass(() => prisma.bookingReminder.findUnique({ where: { bookingId: booking.id } }))).toBeNull()
-    }, { bookingWhatsApp: { reminders: { firstHours: null, secondHours: 2 } } })
+    await withTwoNumbers(async () => {
+      // The first reminder switched off: silence, and no mark either — a
+      // meeting recorded as reminded would never be reminded again.
+      await withWhatsAppBooking(async () => {
+        const booking = await meetingADayOut("Pedikür", "Leyla")
+        whatsapp.buttons = []
+        expect((await remindersPost(cronJson())).status).toBe(200)
+        expect(remindedHere(booking.id)).toBe(false)
+        expect(await bypass(() => prisma.bookingReminder.findUnique({ where: { bookingId: booking.id } }))).toBeNull()
+      }, { bookingWhatsApp: { reminders: { firstHours: null, secondHours: 2 } } })
 
-    // Two days ahead instead of one: the same meeting is no longer due, and
-    // the run that would have reminded it by default says nothing.
-    await withWhatsAppBooking(async () => {
-      const booking = await meetingADayOut("Saç düzümü", "Nigar")
-      whatsapp.buttons = []
-      expect((await remindersPost(cronJson())).status).toBe(200)
-      expect(remindedHere(booking.id)).toBe(false)
-      expect(await bypass(() => prisma.bookingReminder.findUnique({ where: { bookingId: booking.id } }))).toBeNull()
-    }, { bookingWhatsApp: { reminders: { firstHours: 48, secondHours: null } } })
+      // Two days ahead instead of one: the same meeting is no longer due, and
+      // the run that would have reminded it by default says nothing.
+      await withWhatsAppBooking(async () => {
+        const booking = await meetingADayOut("Saç düzümü", "Nigar")
+        whatsapp.buttons = []
+        expect((await remindersPost(cronJson())).status).toBe(200)
+        expect(remindedHere(booking.id)).toBe(false)
+        expect(await bypass(() => prisma.bookingReminder.findUnique({ where: { bookingId: booking.id } }))).toBeNull()
+      }, { bookingWhatsApp: { reminders: { firstHours: 48, secondHours: null } } })
+    })
   })
 
   it("WhatsApp: «Ləğv etmək» frees the chair at once, and «vaxtı dəyişmək» moves the meeting only when a new time is taken", async () => {
