@@ -131,7 +131,7 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
         count={null}
         testId="sidebar-my-time-link"
       />
-      {(teams.length > 0 || canManageTeams) && (
+      {(teams.length > 0 || (canManageTeams && boardsShown)) && (
         <div data-testid="sidebar-teams">
           <div className="flex min-h-7 items-center gap-1.5 pl-2 pr-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-white/40">
             <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
               testId="sidebar-team-link"
             />
           ))}
-          <div className="pl-2 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-white/40">{t("boards")}</div>
+          {boardsShown && <div className="pl-2 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-white/40">{t("boards")}</div>}
         </div>
       )}
       {tree.map((node) => {
