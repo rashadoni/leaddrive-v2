@@ -260,7 +260,7 @@ export const navItems: NavItem[] = [
   { module: "sales", href: "/ai-scoring", icon: Target, tKey: "aiScoring", searchKeys: ["aiScoringFormer"], group: "Sales" },
   { module: "sales", href: "/deals", icon: Handshake, tKey: "deals", group: "Sales" },
   // Owner, 2026-10-26: phone orders are sales («продажи»), not field work; rights as deals.
-  { module: "sales", feature: "pharmacy_phone_orders", href: "/orders", icon: PhoneIncoming, tKey: "pharmacyPhoneOrders", group: "Sales", permissionScope: "deals" },
+  { module: "sales", feature: "pharmacy_phone_orders", href: "/orders", icon: PhoneIncoming, tKey: "pharmacyPhoneOrders", searchKeys: ["pharmacyPhoneOrdersFormer"], group: "Sales", permissionScope: "deals" },
   { module: "sales", href: "/quotes", icon: FileBadge, tKey: "quotes", group: "Sales" },
   // What a quote is written from stands next to the quotes (owner 2026-12-05: «переместить его в
   // модуль продажи»). Without Sales it stays in CRM, as it was — `homeFallback`.

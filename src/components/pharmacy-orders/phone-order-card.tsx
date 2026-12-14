@@ -27,10 +27,13 @@ type Line = {
 type Order = {
   id: string; label: string; status: PhoneOrderStatusValue; revision: number; createdAt: string; callStartedAt: string
   callerPhone: string; callerPhoneMasked: string
-  /** phone | whatsapp; a WhatsApp order has the conversation it was written in, a call's — the one its list was sent to. */
+  /** phone | whatsapp | agent; a WhatsApp order has the conversation it was written in, a call's — the one its list was sent to. */
   source?: string; conversationId?: string | null
+  /** A field agent took it on his phone: who, and the store of his visit. */
+  agentName?: string | null; storeName?: string | null
   pharmacy: OrderPharmacyValue & { guid: string | null }
-  catalog: { version: string; observedAt: string }
+  /** `from1c: false` — the organization has no 1C: the products are its own. */
+  catalog: { version: string; observedAt: string; from1c?: boolean }
   total: string; currency: string
   confirmedAt: string | null; confirmedBy: string | null; rejectedAt: string | null; rejectedBy: string | null; rejectReason: string | null
   managerNotice: { status?: string; at?: string; error?: string } | null
@@ -118,6 +121,9 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
   const pending = order.status === "pending_review"
   // Written in WhatsApp (whatsapp-orders/agent.ts), not taken on a call.
   const chat = order.source === "whatsapp"
+  // Taken by a field agent on his phone (agent-orders.ts): nobody called, and there is no number to ring.
+  const byAgent = order.source === "agent"
+  const own = order.catalog.from1c === false
   const found = order.lines.filter(line => line.status === "resolved").length
   const missing = order.lines.length - found
   const testCall = order.pharmacy.identification === "test_call"
@@ -143,7 +149,8 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
             <h1 className="text-[22px] font-bold tracking-tight">{order.label}</h1>
             <PhoneOrderStatus status={order.status} label={t(`status.${order.status}`)} />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{t(chat ? "metaWhatsApp" : "meta", { date: formatOrderDate(order.callStartedAt, locale) })}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{byAgent ? t("metaAgent", { date: formatOrderDate(order.callStartedAt, locale), name: order.agentName ?? t("sourceAgent") })
+            : t(chat ? "metaWhatsApp" : "meta", { date: formatOrderDate(order.callStartedAt, locale) })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:pt-4">
           <Button asChild variant="outline"><a href={`/api/v1/pharmacy-orders/${order.id}/export`}>{t("export")}</a></Button>
@@ -153,18 +160,18 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
           {order.conversationId ? (
             <Button asChild variant="outline"><Link href={`/inbox?conversation=${encodeURIComponent(order.conversationId)}`}>{t("openChat")}</Link></Button>
           ) : null}
-          <Button asChild variant="outline"><a href={`tel:${order.callerPhone}`}>{t("call")}</a></Button>
+          {byAgent ? null : <Button asChild variant="outline"><a href={`tel:${order.callerPhone}`}>{t("call")}</a></Button>}
           {pending ? (
             <>
               <Button variant="outline" className="text-red-600" disabled={busy || erpWaiting} onClick={() => setRejecting(true)}>{t("reject")}</Button>
-              <Hint text={confirmBlock ? t(confirmBlock) : erpWaiting ? t("confirmHintErpRetry") : erpOn ? t("confirmHintErp") : t("confirmHint")}
+              <Hint text={confirmBlock ? t(confirmBlock) : erpWaiting ? t("confirmHintErpRetry") : erpOn ? t(byAgent ? "confirmHintErpAgent" : "confirmHintErp") : t(own ? "confirmHintOwn" : "confirmHint")}
                 wrap={Boolean(confirmBlock) || erpOn}>
                 <Button disabled={busy || Boolean(confirmBlock)} onClick={async () => {
                   setConfirming(true)
                   // After an answer that was not clear the click is the manager's word: send it again (orders.ts).
                   try { await act(order.erp.state === "unknown" ? { action: "confirm", erp: "resend" } : { action: "confirm" }) } finally { setConfirming(false) }
                 }}>
-                  {confirming && erpOn ? t("confirmSending") : erpWaiting ? t("confirmRetry") : t("confirm")}
+                  {confirming && erpOn ? t("confirmSending") : erpWaiting ? t("confirmRetry") : t(own ? "confirmOwn" : "confirm")}
                 </Button>
               </Hint>
             </>
@@ -187,7 +194,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
           <span className={cn("h-1.5 w-1.5 rounded-full", testCall ? "bg-zinc-400" : "bg-emerald-500")} />
           {t(`identification.${order.pharmacy.identification}`)}
         </span>}>{pharmacyName}</Kpi>
-        <Kpi title={t(chat ? "kpiWrote" : "kpiCall")} sub={order.callerPhoneMasked}>{formatOrderDate(order.callStartedAt, locale, "time")}</Kpi>
+        <Kpi title={t(byAgent ? "kpiTaken" : chat ? "kpiWrote" : "kpiCall")} sub={byAgent ? order.agentName ?? "" : order.callerPhoneMasked}>{formatOrderDate(order.callStartedAt, locale, "time")}</Kpi>
       </div>
 
       <section className={cn(CARD, "overflow-hidden")}>
@@ -201,7 +208,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
               <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                 <th className="w-8 py-2 pl-4 font-medium">#</th>
                 <th className="py-2 font-medium">{t("colProduct")}</th>
-                <th className="py-2 font-medium">{t("colSpoken")}</th>
+                {byAgent ? null : <th className="py-2 font-medium">{t("colSpoken")}</th>}
                 <th className="py-2 pr-5 text-right font-medium">{t("colQty")}</th>
                 <th className="py-2 text-right font-medium">{t("colPrice")}</th>
                 <th className="py-2 pr-4 text-right font-medium">{t("colAmount")}</th>
@@ -219,7 +226,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
                       {unresolved ? (
                         <>
                           <div className="font-semibold text-amber-700 dark:text-amber-500">{t("notFound")}</div>
-                          <div className="text-[11px] text-muted-foreground">{t("notFoundHint")}</div>
+                          <div className="text-[11px] text-muted-foreground">{byAgent ? t("notFoundAgent", { name: line.spokenText }) : t("notFoundHint")}</div>
                         </>
                       ) : (
                         <>
@@ -228,7 +235,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
                         </>
                       )}
                     </td>
-                    <td className="py-2 pr-3 italic text-muted-foreground">«{line.spokenText}»</td>
+                    {byAgent ? null : <td className="py-2 pr-3 italic text-muted-foreground">«{line.spokenText}»</td>}
                     <td className="py-2 pr-5 text-right">
                       {isEditing ? (
                         <span className="inline-flex items-center gap-1.5">
@@ -261,7 +268,7 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
               })}
               <tr className="border-t border-border bg-muted/40">
                 <td />
-                <td className="py-2.5 font-semibold" colSpan={4}>
+                <td className="py-2.5 font-semibold" colSpan={byAgent ? 3 : 4}>
                   {missing ? t("totalRowMissing", { count: found, missing }) : t("totalRow", { count: found })}
                 </td>
                 <td className="py-2.5 pr-4 text-right text-base font-bold">{formatMoney(order.total, locale)} {order.currency}</td>
@@ -281,15 +288,17 @@ export function PhoneOrderCard({ orderId }: { orderId: string }) {
             onSet={companyId => act({ action: "set_pharmacy", companyId })} />
         </section>
         <section className={cn(CARD, "px-4 py-3")}>
-          <h2 className="text-sm font-semibold">{t("historyTitle")}</h2>
+          <h2 className="text-sm font-semibold">{t(byAgent ? "historyTitleAgent" : "historyTitle")}</h2>
           {order.call ? (
             <div className="mt-2">
               <CallRecordingPlayer url={order.call.recordingPlaybackUrl} callDurationSeconds={order.call.duration} callLabel={order.label} />
             </div>
           ) : null}
           <ol className="mt-2 space-y-1 text-sm">
-            <HistoryRow at={order.callStartedAt} locale={locale}>{t(chat ? "historyWrote" : "historyCalled")}</HistoryRow>
-            <HistoryRow at={order.createdAt} locale={locale}>{t("historySaved")}</HistoryRow>
+            <HistoryRow at={order.callStartedAt} locale={locale}>{byAgent
+              ? order.storeName ? t("historyAgentVisit", { name: order.agentName ?? t("sourceAgent"), store: order.storeName }) : t("historyAgent", { name: order.agentName ?? t("sourceAgent") })
+              : t(chat ? "historyWrote" : "historyCalled")}</HistoryRow>
+            <HistoryRow at={order.createdAt} locale={locale}>{t(byAgent ? "historyAgentSent" : "historySaved")}</HistoryRow>
             {noticeStatus === "sent" ? <HistoryRow at={order.managerNotice?.at} locale={locale}><span className="text-emerald-600">{t("historyNoticeSent")}</span></HistoryRow> : null}
             {noticeStatus === "failed" ? <HistoryRow at={order.managerNotice?.at} locale={locale}><span className="text-red-600">{t("historyNoticeFailed")}</span><FailureReason error={order.managerNotice?.error} /></HistoryRow> : null}
             {noticeStatus === "no_recipient" ? <HistoryRow at={order.managerNotice?.at} locale={locale}><span className="text-muted-foreground">{t("historyNoticeNoRecipient")}</span></HistoryRow> : null}
@@ -400,6 +409,7 @@ function PharmacyNoticeRow({ notice, locale }: { notice: Order["pharmacyNotice"]
   const rejected = notice.kind === "rejected"
   const [text, colour] = notice.status === "sent" ? [t(rejected ? "historyPharmacyRejectedSent" : "historyPharmacyConfirmedSent"), "text-emerald-600"]
     : notice.status === "failed" ? [t("historyPharmacyFailed"), "text-red-600"]
+    : notice.status === "agent" ? [t("historyAgentTold"), "text-emerald-600"]
     : notice.status === "no_number" ? [t("historyPharmacyNoNumber"), "text-muted-foreground"]
     : [t("historyPharmacyOff"), "text-muted-foreground"]
   return <HistoryRow at={notice.at} locale={locale}><span className={colour}>{text}</span><DeliveryFormat message={notice} />

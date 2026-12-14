@@ -70,6 +70,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case "sign_document":  return `/signatures/${entityId}`
     case "approval_request": return `/requests/${entityId}`
     // Procurement — the order or request card itself.
+    case "phone_order":      return `/orders/${entityId}`
     case "purchase_order":   return `/procurement/orders/${entityId}`
     case "purchase_request": return `/procurement/requests/${entityId}`
     case "production_order": return `/manufacturing/orders/${entityId}`

@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs"
 
 type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
+vi.mock("@/hooks/use-agent-sections", () => ({ useAgentSections: () => ({ planograms: true, orders: true }) }))
 vi.mock("next-intl", () => ({
   useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
     const node = (ru[namespace] as Messages | undefined)?.[key]
@@ -224,7 +225,7 @@ describe("«Что может агент»", () => {
   it("offers names only where the grant lives on the employee card", async () => {
     await open({ attendanceEnabled: true })
     const withNames = AGENT_PERMISSION_ROWS.filter((item) => row(item.id).querySelector('input[type="checkbox"]')).map((item) => item.id)
-    expect(withNames).toEqual(["routePlanOwn", "routeSelfPublish"])
+    expect(withNames).toEqual(["routePlanOwn", "routeSelfPublish", "planogramOwnShelf", "orderTake"])
   })
 
   it("writes one setting when a switch is pressed and shows what the server now holds", async () => {

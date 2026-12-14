@@ -73,6 +73,8 @@ export const AgentCreateSchema = z.object({
   role: MtmAgentRole.optional(),
   canPlanOwnRoutes: z.boolean().optional(),
   canSelfPublishRoutes: z.boolean().optional(),
+  canTakeOrders: z.boolean().optional(),
+  canUsePlanograms: z.boolean().optional(),
   managerId: cuid.optional().nullable(),
   userId: cuid.optional().nullable(),
   // Only the outer bound, so a huge body is refused before anything reads it.

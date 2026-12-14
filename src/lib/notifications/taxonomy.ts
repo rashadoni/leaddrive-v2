@@ -115,6 +115,8 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // Unmapped until 2026-12-04, every procurement notice — the hourly «order is late»
   // included — was written to the table and shown to nobody: the bell filtered it out
   // and the push gate refused it.
+  // An order a field agent took on his phone (src/lib/pharmacy-orders/agent-orders.ts): «Sifarişlər», read with the deals right.
+  phone_order:      "deals",
   purchase_order:   "procurement",
   purchase_request: "purchase-requests",
   // Production (src/lib/manufacturing/notify.ts). An order opens its card; a stage — the
@@ -232,6 +234,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // Sales sequences («Сценарии продаж»): the 9 o'clock line, and a deal starting one by itself.
     { kind: "sequence.touchesToday", entityType: "sequence_touches" },
     { kind: "sequence.autoStarted",  entityType: "deal" },
+    { kind: "phone_order.from_agent", entityType: "phone_order" },
     { kind: "lead.created",     entityType: "lead" },
     { kind: "lead.converted",   entityType: "lead" },
     { kind: "lead.status",      entityType: "lead" },

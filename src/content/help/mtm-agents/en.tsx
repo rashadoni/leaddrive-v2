@@ -154,6 +154,18 @@ export default function MtmAgentsHelpEn() {
           accountable.
         </p>
       </HelpCallout>
+
+      <HelpSection title="What is on their phone">
+        <p>
+          Besides routes and visits, two more sections can be opened for an agent — one by one, with ticks on the card
+          (or for everybody at once in “Access and permissions” → “What an agent may do”).
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Planogram">During a visit the agent checks the shelf against the planogram and photographs it. Whoever had the section keeps the tick.</HelpDef>
+          <HelpDef term="Orders">The agent takes an order: during a visit the client is already chosen, without one — “More” → “Orders” → “New order”. Products, prices and stock come from 1C, or from “Products and services” in a company without 1C. The order lands in “Sales” → “Orders” and waits for a manager to confirm it; the agent gets the answer. Without internet the order waits on the phone and goes by itself.</HelpDef>
+        </dl>
+        <p>The ticks are there only when the company has the section.</p>
+      </HelpSection>
     </div>
   )
 }

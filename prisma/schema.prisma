@@ -7410,6 +7410,11 @@ model MtmAgent {
   /// Whether this field agent may publish their own route drafts.
   /// This grant is the whole rule: the organization-wide routeSelfPublish switch was removed on 2026-10-06.
   canSelfPublishRoutes Boolean   @default(false)
+  /// «Sifariş» on the agent's card: he takes orders from clients on the phone (src/lib/pharmacy-orders/agent-orders.ts).
+  canTakeOrders        Boolean   @default(false)
+  /// «Planoqram» on the agent's card: he sees the planograms of his stores (src/lib/mtm/planogram/phone.ts).
+  canUsePlanograms     Boolean   @default(true)
+  pharmacyOrders       PharmacyPhoneOrder[]
   avatar         String?
   /// Labels («метки») a manager puts on the card: free text, at most 10 of 24 characters,
   /// normalized and validated by src/lib/mtm/agent-tags.ts. The managers' own notes about
@@ -7648,6 +7653,7 @@ model MtmOnboarding {
 
 // MTM Customer — field customers (stores, pharmacies, outlets)
 model MtmCustomer {
+  pharmacyOrders PharmacyPhoneOrder[]
   id                     String                @id @default(cuid())
   organizationId         String
   organization           Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -8879,6 +8885,7 @@ model MtmRoutePoint {
 
 // MTM Visit — actual visit to a customer
 model MtmVisit {
+  pharmacyOrders PharmacyPhoneOrder[]
   id              String             @id @default(cuid())
   organizationId  String
   organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -25909,7 +25916,7 @@ model PharmacyPhoneOrder {
   callStartedAt          DateTime
   /// Tenant-bound ciphertext of the caller's number.
   callerPhone            String
-  /// test_call | phone_unique | phone_shared | named_on_call | unidentified | manager_selected
+  /// test_call | phone_unique | phone_shared | named_matched | named_on_call | unidentified | manager_selected | agent_selected
   pharmacyIdentification String
   /// The pharmacy's company card, once it is known (from 1C by the call, or picked by a manager).
   companyId              String?
@@ -25958,10 +25965,18 @@ model PharmacyPhoneOrder {
   erpResult              Json?
   /// Every change a manager made after the call: [{ action, at, by, position?, from?, to? }].
   managerEdits           Json?
-  /// phone | whatsapp: where the pharmacy gave the order (owner 2026-11-28: orders written in WhatsApp).
+  /// phone | whatsapp | agent: where the order was given (owner 2026-11-28: orders written in WhatsApp;
+  /// 2026-12-14: orders a field agent takes on his phone).
   source                 String       @default("phone")
   /// The inbox conversation a WhatsApp order was written in (SocialConversation id); null for a call.
   conversationId         String?
+  /// The field agent who took the order, his visit and the store of that visit; null for a call or a chat.
+  agentId                String?
+  agent                  MtmAgent?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  visitId                String?
+  visit                  MtmVisit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  mtmCustomerId          String?
+  mtmCustomer            MtmCustomer? @relation(fields: [mtmCustomerId], references: [id], onDelete: SetNull)
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
@@ -25969,6 +25984,9 @@ model PharmacyPhoneOrder {
   waitlistItems PharmacyWaitlistItem[]
 
   @@index([organizationId, companyId, createdAt])
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, mtmCustomerId, createdAt], map: "pharmacy_phone_orders_organizationId_mtmCustomerId_idx")
+  @@index([visitId])
   @@unique([organizationId, number])
   @@unique([organizationId, providerCallId])
   @@index([organizationId, status, createdAt])

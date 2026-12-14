@@ -9,15 +9,14 @@ import {
   type ErpConnection, type ErpDocument, type ErpError, type ErpOutcome,
 } from "@/lib/pharmacy-orders/erp-order"
 import { notifyPharmacyOfDecision } from "@/lib/pharmacy-orders/manager-notice"
+import { CRM_PRODUCTS_SOURCE, orderCatalog, type PickedItem } from "@/lib/pharmacy-orders/order-catalog"
+import { PhoneOrderError } from "@/lib/pharmacy-orders/order-error"
 import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { PHONE_ORDERS_TABLE, PHONE_ORDER_MAX_LINES, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
+import { PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
 import { customerTurnsFromTranscript } from "@/lib/voice-agent/post-call"
-import { ZeytunAvailableBalances } from "@/lib/voice-agent/pharmacy/zeytun-available-balances"
-import { orderPrice } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { pharmacyNeedsManagerCheck } from "./pharmacy-identity-trust"
-import { ZeytunSnapshotStore } from "@/lib/voice-agent/pharmacy/zeytun-snapshot-store"
 
 /** Organization feature flag (Organization.features) that opens phone orders. */
 export const PHONE_ORDERS_FEATURE = "pharmacy_phone_orders"
@@ -29,15 +28,7 @@ export async function phoneOrdersEnabled(orgId: string): Promise<boolean> {
 
 type OrderDb = Pick<PrismaClient, "pharmacyPhoneOrder">
 
-export class PhoneOrderError extends Error {
-  constructor(readonly code: "not_found" | "stale_revision" | "not_pending" | "invalid" | "catalog_unavailable" | "call_in_progress"
-    // 1C: a send is under way or got no clear answer; a line not in 1C's base unit; no 1C pharmacy; no usable connection.
-    | "erp_pending" | "erp_unit" | "erp_pharmacy" | "erp_unavailable" | "erp_same_sum"
-    // The pharmacy was only named on the call: a manager confirms it first (pharmacy-identity-trust.ts).
-    | "pharmacy_unconfirmed", readonly status: number) {
-    super(code)
-  }
-}
+export { PhoneOrderError }
 
 const money = (value: Prisma.Decimal | null) => value === null ? null : value.toFixed(2)
 
@@ -96,7 +87,7 @@ export async function listPhoneOrders(orgId: string, query: PhoneOrderListQuery 
       ...phoneOrderSearchWhere(query.search) },
     orderBy: phoneOrderListOrder(query.sort ?? "date", query.direction ?? "desc"),
     take: PHONE_ORDER_LIST_LIMIT + 1,
-    include: { lines: { select: { status: true } }, company: { select: { name: true } } },
+    include: { lines: { select: { status: true } }, company: { select: { name: true } }, agent: { select: { name: true } } },
   })
   const orders = found.slice(0, PHONE_ORDER_LIST_LIMIT)
   return { more: found.length > PHONE_ORDER_LIST_LIMIT, orders: orders.map(order => ({
@@ -104,17 +95,19 @@ export async function listPhoneOrders(orgId: string, query: PhoneOrderListQuery 
     callStartedAt: order.callStartedAt.toISOString(), pharmacyName: order.company?.name ?? order.pharmacyName,
     pharmacyIdentification: order.pharmacyIdentification, total: money(order.totalAmount), currency: order.currency,
     lineCount: order.lines.length, notFoundCount: order.lines.filter(line => line.status === "not_found").length,
-    source: order.source,
+    source: order.source, agentName: order.agent?.name ?? null,
   })) }
 }
 
 export async function getPhoneOrder(orgId: string, id: string) {
   const order = await prisma.pharmacyPhoneOrder.findFirst({
     where: { id, organizationId: orgId },
-    include: { lines: { orderBy: { position: "asc" } }, company: { select: { id: true, name: true, address: true, city: true } } },
+    include: { lines: { orderBy: { position: "asc" } }, company: { select: { id: true, name: true, address: true, city: true } },
+      agent: { select: { name: true } }, mtmCustomer: { select: { name: true } } },
   })
   if (!order) throw new PhoneOrderError("not_found", 404)
-  const phone = decryptForTenantBound(orgId, PHONE_ORDERS_TABLE, "callerPhone", order.callerPhone)
+  // An agent's order has no caller.
+  const phone = order.source === "agent" ? "" : decryptForTenantBound(orgId, PHONE_ORDERS_TABLE, "callerPhone", order.callerPhone)
   const people = [order.confirmedById, order.rejectedById].filter((value): value is string => Boolean(value))
   const users = people.length
     ? await prisma.user.findMany({ where: { organizationId: orgId, id: { in: people } }, select: { id: true, name: true } })
@@ -140,12 +133,14 @@ export async function getPhoneOrder(orgId: string, id: string) {
     callStartedAt: order.callStartedAt.toISOString(),
     // Written in WhatsApp: the chat it was written in, where a call has its recording.
     source: order.source, conversationId: order.conversationId,
+    // Taken by a field agent: who, and the store of the visit he was in.
+    agentName: order.agent?.name ?? null, storeName: order.mtmCustomer?.name ?? null,
     // `callerPhone` is masked for operators by withCustomerPhonePrivacy when the
     // organization hides customer phones; the masked twin is for display.
-    callerPhone: phone, callerPhoneMasked: maskPhone(phone),
+    callerPhone: phone, callerPhoneMasked: phone ? maskPhone(phone) : "",
     pharmacy: { identification: order.pharmacyIdentification, guid: order.pharmacyGuid, name: order.pharmacyName, address: order.pharmacyAddress,
       company: order.company },
-    catalog: { version: order.catalogVersion, observedAt: order.catalogObservedAt.toISOString() },
+    catalog: { version: order.catalogVersion, observedAt: order.catalogObservedAt.toISOString(), from1c: order.catalogSource !== CRM_PRODUCTS_SOURCE },
     total: money(order.totalAmount), currency: order.currency,
     confirmedAt: order.confirmedAt?.toISOString() ?? null, confirmedBy: nameOf(order.confirmedById),
     rejectedAt: order.rejectedAt?.toISOString() ?? null, rejectedBy: nameOf(order.rejectedById), rejectReason: order.rejectReason,
@@ -167,49 +162,22 @@ export async function getPhoneOrder(orgId: string, id: string) {
 
 /* ─── Catalog for the manager's product picker ─────────────────────── */
 
-type CatalogHandle = { version: string; observedAt: string; feed: ZeytunAvailableBalances; source: string }
-const catalogCache = new Map<string, { at: number; value: Promise<CatalogHandle> }>()
-
-/** The newest snapshot of the order's catalog, parsed once per 10 minutes. */
-async function orderCatalog(source: string, scopeKey: string): Promise<CatalogHandle> {
-  const root = process.env.ZEYTUN_CACHE_DIR ?? ""
-  if (!root) throw new PhoneOrderError("catalog_unavailable", 503)
-  const key = `${source}:${scopeKey}`
-  const cached = catalogCache.get(key)
-  if (cached && Date.now() - cached.at < 10 * 60_000) return cached.value
-  const value = (async () => {
-    const snapshot = await new ZeytunSnapshotStore(root, source, scopeKey).load()
-    if (!snapshot) throw new PhoneOrderError("catalog_unavailable", 503)
-    return { version: snapshot.version, observedAt: snapshot.context.observedAt, source,
-      feed: await ZeytunAvailableBalances.build(snapshot.payload, snapshot.context) }
-  })()
-  catalogCache.set(key, { at: Date.now(), value })
-  value.catch(() => catalogCache.delete(key))
-  return value
-}
-
-export type PickedItem = { externalId: string; itemCode: string; name: string; sourceName: string; price: { amount: string; per: string } | null }
-
-function project(catalog: CatalogHandle, item: { externalId: string; itemCode: string; name: string; nameAz: string | null
-  priceAsReported?: unknown; baseUnitAsReported?: unknown }): PickedItem {
-  return { externalId: item.externalId, itemCode: item.itemCode, name: item.nameAz?.trim() || item.name, sourceName: item.name,
-    price: orderPrice(item, catalog.observedAt) }
-}
+export type { PickedItem }
 
 export async function searchPhoneOrderCatalog(orgId: string, id: string, text: string) {
   const order = await prisma.pharmacyPhoneOrder.findFirst({ where: { id, organizationId: orgId },
     select: { catalogSource: true, catalogScopeKey: true } })
   if (!order) throw new PhoneOrderError("not_found", 404)
-  const catalog = await orderCatalog(order.catalogSource, order.catalogScopeKey)
-  const result = catalog.feed.search(catalog.source, { text: text.slice(0, 240) })
-  return { observedAt: catalog.observedAt, items: result.candidates.slice(0, 8).map(item => project(catalog, item)) }
+  const catalog = await orderCatalog(orgId, order.catalogSource, order.catalogScopeKey)
+  return { observedAt: catalog.observedAt, items: (await catalog.search(text)).map(picked) }
 }
 
-async function pickedItem(source: string, scopeKey: string, externalId: string): Promise<PickedItem> {
-  const catalog = await orderCatalog(source, scopeKey)
-  const item = catalog.feed.search(catalog.source, { externalId }).candidates.find(candidate => candidate.externalId === externalId)
+const picked = ({ externalId, itemCode, name, sourceName, price }: PickedItem): PickedItem => ({ externalId, itemCode, name, sourceName, price })
+
+async function pickedItem(orgId: string, source: string, scopeKey: string, externalId: string): Promise<PickedItem> {
+  const item = (await (await orderCatalog(orgId, source, scopeKey)).find([externalId])).get(externalId)
   if (!item) throw new PhoneOrderError("invalid", 400)
-  return project(catalog, item)
+  return picked(item)
 }
 
 /** The catalog product an order's line would get, as the order's own catalog knows it now. */
@@ -218,11 +186,13 @@ export async function phoneOrderCatalogItem(db: OrderDb | Prisma.TransactionClie
   const order = await db.pharmacyPhoneOrder.findFirst({ where: { id, organizationId: orgId },
     select: { catalogSource: true, catalogScopeKey: true } })
   if (!order) throw new PhoneOrderError("not_found", 404)
-  return pickedItem(order.catalogSource, order.catalogScopeKey, externalId)
+  return pickedItem(orgId, order.catalogSource, order.catalogScopeKey, externalId)
 }
 
 /* ─── Manager actions ──────────────────────────────────────────────── */
 
+/** A 1C GUID, or the id of one of the organization's own products: the catalog decides whether it knows it. */
+const productId = z.string().regex(/^[A-Za-z0-9-]{1,64}$/u)
 const unit = z.string().trim().toLowerCase().min(1).max(24)
 export const phoneOrderActionSchema = z.discriminatedUnion("action", [
   // `erp`: the manager's word after 1C gave no clear answer — send the order again, or it is in 1C already.
@@ -231,8 +201,8 @@ export const phoneOrderActionSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("set_quantity"), revision: z.number().int().positive(), lineId: z.string().min(1).max(64),
     quantity: z.number().int().min(1).max(100_000) }),
   z.strictObject({ action: z.literal("pick_product"), revision: z.number().int().positive(), lineId: z.string().min(1).max(64),
-    externalId: z.uuid() }),
-  z.strictObject({ action: z.literal("add_line"), revision: z.number().int().positive(), externalId: z.uuid(),
+    externalId: productId }),
+  z.strictObject({ action: z.literal("add_line"), revision: z.number().int().positive(), externalId: productId,
     quantity: z.number().int().min(1).max(100_000), unit }),
   z.strictObject({ action: z.literal("remove_line"), revision: z.number().int().positive(), lineId: z.string().min(1).max(64) }),
 ])
@@ -243,6 +213,9 @@ function priced(item: PickedItem, quantity: number) {
   const price = item.price ? new Prisma.Decimal(item.price.amount) : null
   return { unitPrice: price, lineTotal: price ? price.mul(quantity).toDecimalPlaces(2) : null }
 }
+
+/** An order on a card: an agent's list is longer than one a call dictates (PHONE_ORDER_MAX_LINES). */
+const ORDER_MAX_LINES = 100
 
 /** A call this old is over even if its end was never reported (the line's ceiling is 15 minutes). */
 const CALL_RUNNING_MAX_MS = 20 * 60_000
@@ -454,7 +427,7 @@ export async function applyPhoneOrderActionInTx(tx: Prisma.TransactionClient, or
       made = edit({ action: "pick_product", position: line!.position, from: line!.externalId, to: item!.externalId })
       break
     case "add_line": {
-      if (lines.length >= PHONE_ORDER_MAX_LINES) throw new PhoneOrderError("invalid", 400)
+      if (lines.length >= ORDER_MAX_LINES) throw new PhoneOrderError("invalid", 400)
       const position = (lines.at(-1)?.position ?? 0) + 1
       await tx.pharmacyPhoneOrderLine.create({ data: { organizationId: orgId, orderId: id, position, status: "resolved",
         externalId: item!.externalId, itemCode: item!.itemCode, productName: item!.name, sourceName: item!.sourceName, spokenText: "—",
@@ -495,7 +468,7 @@ export async function applyPhoneOrderAction(orgId: string, userId: string, id: s
   }
   // The catalog is read before the transaction: parsing it never holds a row lock.
   const item = action.action === "pick_product" || action.action === "add_line"
-    ? await pickedItem(head.catalogSource, head.catalogScopeKey, action.externalId) : null
+    ? await pickedItem(orgId, head.catalogSource, head.catalogScopeKey, action.externalId) : null
   await prisma.$transaction(tx => applyPhoneOrderActionInTx(tx, orgId, userId, id, action, item),
     { isolationLevel: "ReadCommitted", maxWait: 2000, timeout: 5000 })
   // The pharmacy hears the decision on WhatsApp; the manager does not wait for it.

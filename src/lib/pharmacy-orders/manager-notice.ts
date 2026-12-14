@@ -4,6 +4,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { decryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
+import { tellAgentOfDecision } from "@/lib/pharmacy-orders/agent-order-decision"
 import { phoneOrderPdf, type OrderPdfInput } from "@/lib/pharmacy-orders/order-pdf"
 import { orderLineText, orderListOneLine, orderReceiptText, type OrderTextLine } from "@/lib/pharmacy-orders/order-text"
 import { ensurePhoneOrderTemplates, GRAPH_API_BASE, listTemplateBody, PHARMACY_DECISION_TEMPLATES, PHARMACY_LIST_TEMPLATE_LINES,
@@ -478,7 +479,8 @@ export async function sendPharmacyReceipt(db: PrismaClient, orgId: string, order
 export type PharmacyNotice =
   | { status: "sent"; kind: "confirmed" | "rejected"; at: string; messageId: string | null; format?: "pdf"; pdfSkipped?: string }
   | { status: "failed"; kind: "confirmed" | "rejected"; at: string; error: string; pdfSkipped?: string }
-  | { status: "not_connected" | "no_number"; kind: "confirmed" | "rejected"; at: string }
+  /** agent — an order a field agent took: the agent was told in his app. */
+  | { status: "not_connected" | "no_number" | "agent"; kind: "confirmed" | "rejected"; at: string }
 
 /** A template text parameter: one line, no tabs or runs of spaces (Meta refuses them), at most `max` characters. */
 function oneLine(text: string, max: number) {
@@ -496,7 +498,7 @@ export async function notifyPharmacyOfDecision(db: PrismaClient, orgId: string, 
   return runWithTenant(orgId, async () => {
     const order = await db.pharmacyPhoneOrder.findFirst({ where: { id: orderId, organizationId: orgId },
       select: { number: true, status: true, totalAmount: true, rejectReason: true, callerPhone: true, callStartedAt: true, confirmedAt: true,
-        pharmacyName: true, company: { select: { name: true } },
+        source: true, agentId: true, erpState: true, pharmacyName: true, company: { select: { name: true } },
         lines: { orderBy: { position: "asc" }, select: { status: true, productName: true, sourceName: true, spokenText: true, quantity: true,
           unit: true, unitPrice: true, lineTotal: true } } } })
     if (!order || (order.status !== "confirmed" && order.status !== "rejected")) return null
@@ -511,6 +513,13 @@ export async function notifyPharmacyOfDecision(db: PrismaClient, orgId: string, 
       return notice
     }
     const at = () => now().toISOString()
+    // An agent's order: the client gave no number and wrote to nobody — the one waiting for the answer is the agent.
+    if (order.source === "agent") {
+      if (!order.agentId) return record({ status: "no_number", kind, at: at() })
+      await tellAgentOfDecision(orgId, order.agentId, { id: orderId, label: phoneOrderLabel(order.number), client: order.company?.name ?? order.pharmacyName ?? "",
+        decision: kind, in1c: order.erpState === "created", reason: order.rejectReason })
+      return record({ status: "agent", kind, at: at() })
+    }
     const phone = decryptForTenantBound(orgId, PHONE_ORDERS_TABLE, "callerPhone", order.callerPhone)
     if (!/^\+[1-9]\d{7,14}$/u.test(phone)) return record({ status: "no_number", kind, at: at() })
     const sender = await (deps.sender ?? ((id: string) => phoneOrderSender(id, db)))(orgId)

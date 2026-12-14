@@ -284,7 +284,8 @@ export class ZeytunAvailableBalances {
    * `typed`: the text was written, not said (name-search.ts SearchOptions).
    */
   search(organizationId: string, query: unknown, now = Date.now(),
-    options: { assortment?: { ordered: readonly string[] } | null; within?: number; margin?: number; typed?: boolean } = {}) {
+    /** `limit`: candidates returned — five for the line's ear, more for a list read on a screen. */
+    options: { assortment?: { ordered: readonly string[] } | null; within?: number; margin?: number; typed?: boolean; limit?: number } = {}) {
     this.assertScope(organizationId)
     const parsed = zeytunBalanceQuerySchema.safeParse(query)
     if (!parsed.success) throw new PharmacyOrderError("invalid_request")
@@ -307,7 +308,7 @@ export class ZeytunAvailableBalances {
       sourceGeneratedAt: null, coverage: "unverified" as const,
       status: ids.length ? "candidates_only" as const : "not_found_in_snapshot" as const,
       candidateCount: ids.length,
-      candidates: ids.slice(0, 5).map((id) => structuredClone(this.items.get(id)!)),
+      candidates: ids.slice(0, options.limit ?? 5).map((id) => structuredClone(this.items.get(id)!)),
       // Only when the pharmacy's list adds something: otherwise the result has no such field.
       ...(extra.length ? { preferredExtra: extra.map((id) => structuredClone(this.items.get(id)!)) } : {}),
       canResolveIdentity: false as const, canSubmitTo1c: false as const,
