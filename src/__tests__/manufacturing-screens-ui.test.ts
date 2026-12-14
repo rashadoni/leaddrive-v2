@@ -348,6 +348,27 @@ describe("what a product is made of", () => {
     } })
   })
 
+  it("counts the piece again as soon as the hour has a price", async () => {
+    let rate: number | null = null
+    answers["GET /settings"] = () => good({ hourlyRate: rate, currency: "AZN", mayEdit: true })
+    answers["GET /specs/s-1"] = () => good({ spec: SPEC, hourlyRate: rate })
+    answers["PUT /settings"] = (body) => { rate = body?.hourlyRate as number; return good({ hourlyRate: rate, currency: "AZN", mayEdit: true }) }
+    await show(createElement(SpecsPage))
+    expect(text()).not.toContain("Bir ədədin maya dəyəri")
+    await press("Bir saat iş: yazılmayıb")
+    await type(container.ownerDocument.querySelector<HTMLInputElement>("[role=dialog] input"), "12")
+    await press("Yadda saxla")
+    expect(text()).toContain("Bir ədədin maya dəyəri 73,00 AZN")
+  })
+
+  it("the very first product is written without an empty «not found» beside it", async () => {
+    answers["GET /specs"] = () => good({ specs: [] })
+    nav.search = new URLSearchParams("new=1")
+    await show(createElement(SpecsPage))
+    expect(container.querySelector("[data-testid=spec-editor]")).not.toBeNull()
+    expect([...container.querySelectorAll("div.hidden")].some((node) => node.textContent?.includes("Belə məhsul tapılmadı"))).toBe(true)
+  })
+
   it("asks before throwing away what is typed", async () => {
     const confirm = vi.fn(() => false)
     vi.stubGlobal("confirm", confirm)

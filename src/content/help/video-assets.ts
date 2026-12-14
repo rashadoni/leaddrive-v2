@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261214-signatures-requests"
+const HELP_VIDEO_ASSET_VERSION = "20261214-manufacturing"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -190,6 +190,18 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "procurement-suppliers", routes: ["/procurement/suppliers"] },
   { slug: "procurement-reports", routes: ["/procurement/reports"] },
   { slug: "procurement-settings", routes: ["/procurement/settings"] },
+  // Production (filmed 2026-12-14 on a local stand of the released build, owner: «видео гайды с реальными примерами и
+  // действиями»): one furniture workshop, one restaurant's chairs from the recipe to the hand-over. The menu's first
+  // screen plays the whole path.
+  {
+    slug: "manufacturing-orders",
+    routes: ["/manufacturing/orders", "/manufacturing/orders/*"],
+    tour: true,
+    more: ["manufacturing-specs", "manufacturing-my-work", "manufacturing-reports"],
+  },
+  { slug: "manufacturing-specs", routes: ["/manufacturing/specs"] },
+  { slug: "manufacturing-my-work", routes: ["/manufacturing/my-work"] },
+  { slug: "manufacturing-reports", routes: ["/manufacturing/reports"] },
   { slug: "reports", routes: ["/reports"] },
   { slug: "report-builder", routes: ["/reports/builder"] },
   { slug: "ai-command-center", routes: ["/ai-command-center"] },

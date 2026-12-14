@@ -38791,6 +38791,7 @@
     },
     "deal": {
       "tab": "Production",
+      "inSection": "production",
       "toProduction": "To production",
       "toProductionMore": "One more order",
       "open": "Open the order",

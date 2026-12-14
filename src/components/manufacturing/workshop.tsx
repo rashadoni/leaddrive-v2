@@ -88,8 +88,9 @@ export interface Drawing { url: string; image: boolean }
 
 /** The drawing or a photo; a PDF opens by its link. */
 export function DrawingPicture({ drawing, name, className }: { drawing: Drawing | null; name: string; className?: string }) {
+  // A flex box, not a grid: a grid row grows to the picture's own height, and the box then cuts it top and bottom.
   return (
-    <span className={cn("grid place-items-center overflow-hidden bg-muted/40 text-muted-foreground", className)}>
+    <span className={cn("flex items-center justify-center overflow-hidden bg-muted/40 text-muted-foreground", className)}>
       {drawing?.image
         // A sealed file behind the session: the image optimizer cannot read it.
         // eslint-disable-next-line @next/next/no-img-element
