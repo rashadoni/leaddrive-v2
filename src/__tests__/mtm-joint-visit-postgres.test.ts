@@ -1225,4 +1225,30 @@ pgDescribe("joint visit on a real Postgres", () => {
       expect(await bypass(() => prisma.mtmCustomer.count({ where: { organizationId: ORG, name: { contains: "saylı Şəhər" } } }))).toBe(1)
     })
   })
+
+  describe("the activity journal", () => {
+    it("has the photo the manager checked, and not who looked at the map", async () => {
+      const PHOTO = "photo-joint-checked"
+      await bypass(async () => {
+        await prisma.user.create({ data: { id: "user-joint-office", organizationId: ORG, email: "office@example.test", name: "Office", passwordHash: "-", role: "admin" } })
+        await prisma.mtmPhoto.create({ data: { id: PHOTO, organizationId: ORG, agentId: ELVIN, url: "/uploads/mtm/shelf.jpg", category: "shelf" } })
+        // What the live map and the week view leave behind each time somebody opens them.
+        for (const action of ["GPS_HISTORY_VIEW", "WEEK_GPS_LATEST_READ"]) {
+          await prisma.mtmAuditLog.create({ data: { organizationId: ORG, agentId: ELVIN, action, entity: "location" } })
+        }
+      })
+
+      browserOf("user-joint-office", "admin")
+      const { PATCH } = await import("@/app/api/v1/mtm/photos/[id]/route")
+      const checked = await call(PATCH, `${BASE}/photos/${PHOTO}`, "PATCH", { status: "APPROVED" }, params(PHOTO))
+      expect(checked.status, JSON.stringify(checked.body)).toBe(200)
+
+      const { GET } = await import("@/app/api/v1/mtm/activity/route")
+      const journal = await call(GET, `${BASE}/activity?period=all&agentId=${ELVIN}&limit=100`)
+      expect(journal.status, JSON.stringify(journal.body)).toBe(200)
+      const logs = journal.body.data.logs as Array<{ action: string; entityId: string | null }>
+      expect(logs.filter((log) => log.action === "PHOTO_REVIEW").map((log) => log.entityId)).toEqual([PHOTO])
+      expect(logs.filter((log) => /_(READ|VIEW)$/.test(log.action))).toEqual([])
+    })
+  })
 })

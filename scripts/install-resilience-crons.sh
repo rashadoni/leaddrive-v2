@@ -51,6 +51,7 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   /cron-trigger\.sh \/api\/cron\/social-monitoring-sources/ { next }
   /cron-trigger\.sh \/api\/cron\/social-monitoring-run-jobs/ { next }
   /cron-trigger\.sh \/api\/cron\/social-relevance-judge/ { next }
+  /cron-trigger\.sh (\/api\/cron\/)?social-negative-spikes([ ?]|$)/ { next }
   /cron-trigger\.sh \/api\/v1\/social\/cron\/reconcile-providers/ { next }
   /cron-trigger\.sh \/api\/v1\/social\/cron\/process-media/ { next }
   /cron-trigger\.sh \/api\/v1\/social\/cron\/purge-observations/ { next }
@@ -337,6 +338,11 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   # - the queue drain, outbound replies and media worker found work in a
   #   handful of ticks out of thousands; every five minutes is enough for a
   #   module nobody waits on. Provider reconciliation saw no run all week.
+  # - social-negative-spikes (owner, 2026-12-14: «Да, поставь»): «Всплеск
+  #   негатива», the managers' alarm. No schedule a deploy installs had ever
+  #   called it. It collects nothing and reads only organizations with a
+  #   negative mention this hour. Half-hourly at 26/56: among the few minutes
+  #   of the day with fourteen starts, and after the collection of 24/54.
   # The durable queue drain is required for user-started jobs and is safe to
   # run independently. Keep the legacy marker and all other social workers
   # behind their existing opt-in state. Retaining the marker also ensures an
@@ -345,12 +351,14 @@ awk -v begin="$BEGIN_MARKER" -v end="$END_MARKER" -v social_disabled="$SOCIAL_DI
   if [ "$SOCIAL_CRONS_DISABLED" = true ]; then
     printf '%s\n' "$SOCIAL_DISABLED_MARKER"
     printf '%s\n' "# 4-59/5 * * * * $TRIGGER /api/cron/social-monitoring-sources >> $LOG 2>&1"
+    printf '%s\n' "# 26,56 * * * * $TRIGGER /api/cron/social-negative-spikes >> $LOG 2>&1"
     printf '%s\n' "# 10-59/15 * * * * $TRIGGER /api/v1/social/cron/reconcile-providers >> $LOG 2>&1"
     printf '%s\n' "# 4-59/5 * * * * $TRIGGER /api/v1/social/cron/process-media >> $LOG 2>&1"
     printf '%s\n' "# 25 3 * * * $TRIGGER /api/v1/social/cron/purge-observations >> $LOG 2>&1"
     printf '%s\n' "# 4-59/5 * * * * $TRIGGER /api/v1/social/cron/process-outbound >> $LOG 2>&1"
   else
     printf '%s\n' "4-59/5 * * * * $TRIGGER /api/cron/social-monitoring-sources >> $LOG 2>&1"
+    printf '%s\n' "26,56 * * * * $TRIGGER /api/cron/social-negative-spikes >> $LOG 2>&1"
     printf '%s\n' "10-59/15 * * * * $TRIGGER /api/v1/social/cron/reconcile-providers >> $LOG 2>&1"
     printf '%s\n' "4-59/5 * * * * $TRIGGER /api/v1/social/cron/process-media >> $LOG 2>&1"
     printf '%s\n' "25 3 * * * $TRIGGER /api/v1/social/cron/purge-observations >> $LOG 2>&1"

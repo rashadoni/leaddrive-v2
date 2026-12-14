@@ -935,6 +935,11 @@ TCP-поток, и стандартный отправитель ядра (CUBIC
   нельзя ни в одну сторону, сверяйся с CI-логом конкретного PR.
 - i18n: `node scripts/check-translations.js` — en.json источник истины,
   ru/az обязаны иметь все ключи (рус. плюралы: one/few/many/other).
+- **`_` и `%` в `startsWith` / `endsWith` / `contains` — «любой знак», а не буква** (2026-12-13): Prisma не экранирует их
+  для LIKE. `not: { startsWith: "__" }` выбрасывал все упоминания до одного, и сигнал «Всплеск негатива» не сработал ни у
+  одной организации; `NOT endsWith "_VIEW"` прятал из журнала MTM `PHOTO_REVIEW`. Служебную строку исключать по точному
+  имени, в шаблоне писать `\\_`, слово из поиска — через `containsInsensitive`. Моки Prisma этого не видят: случаи — в
+  `crm-notices-language-postgres.test.ts` и `mtm-joint-visit-postgres.test.ts`.
 - Конвенции тестов роутов: моки `@/lib/prisma` + `@/lib/api-auth`, реальные
   RLS-обёртки; Next 15 params — `Promise.resolve({id})`; образцы:
   `src/__tests__/s3-sequences.test.ts`, `s3-cadence.test.ts`.

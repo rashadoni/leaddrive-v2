@@ -14,6 +14,10 @@
  * The second table is what the first pass left: notices written in English or in Azerbaijani for every organization
  * (a paid invoice, a quote, a new message, a promise to a customer, what the AI did by itself…).
  *
+ * The last block is social monitoring's alarm, «Всплеск негатива». It never rang: `startsWith: "__"` is `LIKE '__%'`, and
+ * `_` there is any character, so every mention was taken for the poller's own row and the count was always 0. Only a
+ * database shows it — with Prisma mocked the alarm was green.
+ *
  * More places are checked where their own tests already stand: lib-ai-autoreply, conversation-actions,
  * lib-social-coverage-alerts, lib-social-spike-alerts, api-tiktok-business-webhook, lib-notify-recipients,
  * api-ai-delivery-ssrf. That every notice there is has words in all three languages — lib-crm-notice-text.
@@ -26,7 +30,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import type { Locale } from "@/i18n/routing"
 
 const adminUrl = process.env.CRM_LIST_VIEW_TEST_DATABASE_URL
@@ -67,7 +71,7 @@ vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: vi.fn(async () => {}
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
-const RLS_TABLES = ["users", "notifications", "leads", "deals", "companies", "contacts", "tickets", "social_conversations", "channel_configs", "mtm_agents", "pipelines", "invoices", "quotes", "campaigns", "surveys", "tasks", "call_logs", "ai_shadow_actions", "loyalty_tiers"]
+const RLS_TABLES = ["users", "notifications", "leads", "deals", "companies", "contacts", "tickets", "social_conversations", "channel_configs", "mtm_agents", "pipelines", "invoices", "quotes", "campaigns", "surveys", "tasks", "call_logs", "ai_shadow_actions", "loyalty_tiers", "social_mentions", "audit_logs"]
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -138,6 +142,7 @@ const ALSO_SAID: Record<Locale, Record<string, string>> = {
     hotLead: "🔥 İsti lid: Kamran", done: "AI əməliyyatı icra olundu", doneWhat: "lid başqa əməkdaşa verildi",
     credit: "💳 Kredit limiti: Nur MMC", creditMessage: "Borc 900 AZN — kredit limitinin 90 faizi",
     digest: "🧪 Test: Gündəlik AI icmalı", bills: "Gecikmiş ödənişlər",
+    wave: "Mənfi rəylər kəskin artıb", waveMessage: "Son bir saatda mənfi rəy: 5 (adətən saatda 0.1).",
   },
   ru: {
     paid: "Счёт оплачен", paidMessage: "Счёт INV-1 оплачен полностью", overdue: "Счёт просрочен",
@@ -152,6 +157,7 @@ const ALSO_SAID: Record<Locale, Record<string, string>> = {
     hotLead: "🔥 Горячий лид: Kamran", done: "Действие AI выполнено", doneWhat: "лид передан другому сотруднику",
     credit: "💳 Кредитный лимит: Nur MMC", creditMessage: "Долг 900 AZN — это 90% кредитного лимита",
     digest: "🧪 Тест: Ежедневная AI-сводка", bills: "Просроченные платежи",
+    wave: "Всплеск негатива", waveMessage: "Негативных упоминаний за последний час: 5 (обычно 0.1 в час).",
   },
   en: {
     paid: "Invoice paid", paidMessage: "Invoice INV-1 is paid in full", overdue: "Invoice overdue",
@@ -166,6 +172,7 @@ const ALSO_SAID: Record<Locale, Record<string, string>> = {
     hotLead: "🔥 Hot lead: Kamran", done: "AI action executed", doneWhat: "a lead was reassigned",
     credit: "💳 Credit limit: Nur MMC", creditMessage: "Outstanding 900 AZN is 90% of the credit limit",
     digest: "🧪 Test: Daily AI Briefing", bills: "Overdue payments",
+    wave: "Negative sentiment spike", waveMessage: "5 negative mentions in the last hour (baseline 0.1/h).",
   },
 }
 
@@ -613,6 +620,97 @@ const ORGS: Array<{ language: Locale; settings: Record<string, unknown>; own: Lo
       await bypass(() => prisma.organization.update({ where: { id: organizationId }, data: { settings: { ...settings, financeNotifications: { overdue: { enabled: true, channels: ["inApp"] } } } } }))
       await within(language, () => notifyOverdueBills([{ billNumber: "B-1", vendorName: "Təchizat", amount: 120, dueDate: new Date() }], organizationId))
       expect(await bypass(() => prisma.notification.findMany({ where: { organizationId, entityType: "bill" }, select: { userId: true, title: true } }))).toEqual([{ userId: person("admin", language), title: says.bills }])
+    })
+  })
+
+  describe("a wave of negative mentions", () => {
+    // Only the date is fixed: the alarm rings once per clock hour, and the hour must not turn between two passes.
+    const NOON = new Date("2026-12-13T12:30:00Z")
+    const at = (minutes: number) => new Date(NOON.getTime() + minutes * 60_000)
+    const clock = (now: Date) => vi.useFakeTimers({ toFake: ["Date"], now })
+    afterEach(() => { vi.useRealTimers() })
+
+    /** A mention as a collector stores it. */
+    const negative = (organizationId: string, platform: string, externalId: string, publishedAt: Date) => (
+      { organizationId, platform, externalId, publishedAt, sentiment: "negative", text: "Qapı açılmır" }
+    )
+    const monitored = async (organizationId: string, settings: object, people: Array<[who: string, role: string, preferredLanguage: Locale | null]>) => {
+      await prisma.organization.create({ data: { id: organizationId, name: organizationId, slug: organizationId, settings, modules: { social: true } } })
+      for (const [who, role, preferredLanguage] of people) {
+        await prisma.user.create({ data: { id: `${who}-${organizationId}`, organizationId, email: `${who}@${organizationId}.test`, name: who, passwordHash: "-", role, preferredLanguage } })
+      }
+    }
+    /** The scheduled pass itself, over every organization. */
+    const pass = async (organizationId: string): Promise<Array<{ hourCount: number; baseline: number }>> => {
+      const { POST } = await import("@/app/api/cron/social-negative-spikes/route")
+      const response = await POST(new NextRequest("http://localhost:3000/api/cron/social-negative-spikes", { method: "POST", headers: { "x-cron-secret": "crm-notices-language-cron" } }))
+      const body = await response.json()
+      expect(response.status, JSON.stringify(body)).toBe(200)
+      return body.data.spikes
+        .filter((spike: { orgId: string }) => spike.orgId === organizationId)
+        .map(({ hourCount, baseline }: { hourCount: number; baseline: number }) => ({ hourCount, baseline }))
+    }
+    /** What this person's own bell lists, through the route the bell asks. */
+    const reads = async (who: string, role: string, organizationId: string): Promise<Array<{ title: string; message: string }>> => {
+      const { GET } = await import("@/app/api/v1/notifications/route")
+      session.current = { user: { id: `${who}-${organizationId}`, organizationId, role, email: `${who}@${organizationId}.test`, name: who } }
+      const response = await GET(new NextRequest("http://localhost:3000/api/v1/notifications"), { params: Promise.resolve({}) } as never)
+      const body = await response.json()
+      expect(response.status, JSON.stringify(body)).toBe(200)
+      return body.data.notifications.map(({ title, message }: { title: string; message: string }) => ({ title, message }))
+    }
+
+    it.each(ORGS)("organization language $language: the managers are told once an hour, and the poller's own row is not a mention", async ({ language, settings, own }) => {
+      const organizationId = `org-wave-${language}`
+      const cursor = { organizationId_platform_externalId: { organizationId, platform: "telegram", externalId: "__tg_offset__" } }
+      await bypass(async () => {
+        await monitored(organizationId, settings, [["admin", "admin", null], ["manager", "manager", own], ["seller", "sales", null]])
+        await prisma.socialMention.createMany({ data: [
+          negative(organizationId, "youtube", "UgxEarlier1", at(-2 * 60)),
+          negative(organizationId, "youtube", "UgxEarlier2", at(-5 * 60)),
+          negative(organizationId, "youtube", "UgxEarlier3", at(-20 * 60)),
+          negative(organizationId, "youtube", "UgxFresh1", at(-50)),
+          negative(organizationId, "tiktok", "provider:7301", at(-40)),
+          negative(organizationId, "web", "google-alerts:ab12", at(-30)),
+          // A video whose own id starts with two underscores is a mention like any other.
+          negative(organizationId, "youtube", "__x7Kp2LmQw", at(-20)),
+          // The Telegram poller used to keep its offset in a row of this name.
+          negative(organizationId, "telegram", "__tg_offset__", at(-10)),
+        ] })
+      })
+
+      clock(at(0))
+      expect(await pass(organizationId)).toEqual([]) // four mentions, not five
+
+      await bypass(async () => {
+        await prisma.socialMention.create({ data: negative(organizationId, "youtube", "UgxFresh2", at(5)) })
+        await prisma.socialMention.update({ where: cursor, data: { publishedAt: at(-3 * 60) } })
+      })
+      clock(at(6))
+      expect(await pass(organizationId)).toEqual([{ hourCount: 5, baseline: 3 / 23 }])
+
+      await bypass(() => prisma.socialMention.create({ data: negative(organizationId, "youtube", "UgxFresh3", at(8)) }))
+      clock(at(9))
+      expect(await pass(organizationId)).toEqual([])
+
+      const told = (words: Record<string, string>) => [{ title: words.wave, message: words.waveMessage }]
+      expect(await reads("admin", "admin", organizationId)).toEqual(told(ALSO_SAID[language]))
+      expect(await reads("manager", "manager", organizationId)).toEqual(told(ALSO_SAID[own]))
+      expect(await reads("seller", "sales", organizationId)).toEqual([])
+    })
+
+    it("an organization that gets three an hour every day hears nothing about six", async () => {
+      const organizationId = "org-wave-busy"
+      await bypass(async () => {
+        await monitored(organizationId, {}, [["admin", "admin", null]])
+        await prisma.socialMention.createMany({ data: [
+          ...Array.from({ length: 69 }, (_, index) => negative(organizationId, "tiktok", `usual-${index}`, at(-65 - index * 19))),
+          ...Array.from({ length: 6 }, (_, index) => negative(organizationId, "tiktok", `now-${index}`, at(-5 - index))),
+        ] })
+      })
+      clock(at(0))
+      expect(await pass(organizationId)).toEqual([])
+      expect(await reads("admin", "admin", organizationId)).toEqual([])
     })
   })
 })

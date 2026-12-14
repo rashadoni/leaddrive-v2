@@ -16,6 +16,13 @@ import { withSocialMonitoringTenantCollectionFence } from "@/lib/social/monitori
 const DEFAULT_MIN = 5
 const DEFAULT_MULT = 3
 
+/**
+ * The Telegram poller once kept its offset among the mentions, in a row of this name; it is not a mention. Excluded by
+ * the exact name, as everywhere else in the module, never by `startsWith: "__"`: Prisma does not escape `_`, which is
+ * «any character» in LIKE, so that condition dropped every mention and the alarm never rang (2026-12-13).
+ */
+const POLLER_CURSOR_ROW = "__tg_offset__"
+
 interface SpikeConfig {
   minAbsolute: number
   multiplier: number
@@ -39,13 +46,16 @@ function readConfig(settings: unknown): SpikeConfig {
 }
 
 export async function detectNegativeSpikes(organizationId?: string): Promise<Array<{ orgId: string; hourCount: number; baseline: number }>> {
-  const orgs = organizationId
-    ? await prisma.organization.findMany({ where: { id: organizationId }, select: { id: true, settings: true } })
-    : await prisma.organization.findMany({ where: { isActive: true }, select: { id: true, settings: true } })
-
   const now = new Date()
   const hourAgo = new Date(now.getTime() - 60 * 60 * 1000)
   const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+  // The scheduled pass opens a fence only for organizations with something negative this hour — most passes, none.
+  const orgs = await prisma.organization.findMany({
+    where: organizationId
+      ? { id: organizationId }
+      : { isActive: true, socialMentions: { some: { sentiment: "negative", publishedAt: { gt: hourAgo } } } },
+    select: { id: true, settings: true },
+  })
   const alerts: Array<{ orgId: string; hourCount: number; baseline: number }> = []
 
   for (const org of orgs) {
@@ -56,7 +66,7 @@ export async function detectNegativeSpikes(organizationId?: string): Promise<Arr
           organizationId: org.id,
           sentiment: "negative",
           publishedAt: { gt: hourAgo },
-          externalId: { not: { startsWith: "__" } },
+          externalId: { not: POLLER_CURSOR_ROW },
           purgedAt: null,
           deletedAtSource: null,
         },
@@ -68,7 +78,7 @@ export async function detectNegativeSpikes(organizationId?: string): Promise<Arr
           organizationId: org.id,
           sentiment: "negative",
           publishedAt: { gt: dayAgo, lte: hourAgo },
-          externalId: { not: { startsWith: "__" } },
+          externalId: { not: POLLER_CURSOR_ROW },
           purgedAt: null,
           deletedAtSource: null,
         },
