@@ -28316,6 +28316,8 @@
       "created": "Created"
     },
     "dialog": {
+      "linesOtherCurrency": "The deal’s products are priced in {currency}, so they will not be added. Add them on the quote’s own page.",
+      "linesFromDeal": "The deal’s products ({count}) will be added to the quote with their prices. You can change them on the quote’s own page.",
       "linesNext": "You add the lines on the next screen — there they go into the «Every month» and «Once» blocks by themselves.",
       "title": "New Quote",
       "quoteNumber": "Quote number",
@@ -28531,6 +28533,13 @@
     "acceptedBanner": "The customer agreed on {date}.",
     "acceptedBannerBy": "The customer agreed on {date} — {who}.",
     "send": {
+      "error_DEAL_NOT_FOUND": "This deal is no longer open. Choose another one or send without a deal.",
+      "dealUpdated": "The deal «{name}» was updated",
+      "dealNoneHint": "Without a choice nothing changes in your deals.",
+      "dealHint": "When you send it, the deal updates itself: products, amount, close date and stage are taken from this quote.",
+      "dealNone": "Send without a deal",
+      "dealLabel": "Which deal this quote is for",
+      "dealFollows": "The deal «{name}» will update itself: products, amount, close date and stage are taken from this quote.",
       "languageHint": "The letter, the PDF and the customer's page will be in this language.",
       "language_en": "EN",
       "language_ru": "RU",
@@ -38886,6 +38895,8 @@
     "note": "Note"
   },
   "dealPage": {
+    "createQuoteHint": "A new quote for this deal: the customer and the products come from the deal.",
+    "createQuote": "Create a quote",
     "actionFailed": "Could not do this. Try again.",
     "add": "Add",
     "addContact": "Add contact",
@@ -40346,6 +40357,11 @@
     "exampleResults": "Who opened, followed the link and bought after the campaign — on the «Results» tab."
   },
   "stageSteps": {
+    "kindQuoteSent": "By itself, when the quote goes to the customer",
+    "quoteSentWaits": "— waits for the quote to be sent",
+    "quoteSentOpen": "Open the quotes",
+    "quoteSentDone": "— sent",
+    "field_quoteSent": "Quote sent",
     "onStage": "On the stage «{stage}»",
     "doneOf": "done {done} of {total}",
     "filled": "— filled",
