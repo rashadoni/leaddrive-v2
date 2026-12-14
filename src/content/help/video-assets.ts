@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261214-clients-card"
+const HELP_VIDEO_ASSET_VERSION = "20261214-my-time"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -35,7 +35,10 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // a board's configuration, one board, the teams page with a team's own page, and «Mənim işlərim».
   { slug: "boards", routes: ["/boards"], helpSlugs: ["board-settings"] },
   { slug: "board-view", routes: ["/boards/*"] },
-  { slug: "boards-mine", routes: ["/boards/mine", "/boards/my-time"] },
+  { slug: "boards-mine", routes: ["/boards/mine"] },
+  // One's own hours and the report over everybody's (filmed 2026-12-14, owner: «полноценный с примерами»): a designer's
+  // week — timer, a cell, a forgotten timer — and what her director reads out of it. One film for both screens.
+  { slug: "boards-my-time", routes: ["/boards/my-time", "/boards/time"] },
   { slug: "boards-teams", routes: ["/boards/teams", "/boards/team/*"] },
   { slug: "products", routes: ["/products"] },
   { slug: "notifications", routes: ["/notifications"] },
@@ -259,6 +262,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   sequences: "Sales Sequences",
   "board-view": "Board",
   "boards-mine": "My Work",
+  "boards-my-time": "My Time",
   "boards-teams": "Teams & Users",
   "contract-analytics": "Contract Analytics",
   "contract-approval-rules": "Approval Rules & Delegates",
@@ -478,6 +482,7 @@ function isHelpVideoPathBlocked(pathname: string) {
  * English title until theirs are written.
  */
 const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, string>>> = {
+  "boards-my-time": { az: "Vaxtım", ru: "Моё время" },
   contracts: { az: "Müqavilələr", ru: "Договоры" },
   "contract-new": { az: "Yeni müqavilə", ru: "Новый договор" },
   "contract-detail": { az: "Müqavilə kartı", ru: "Карточка договора" },

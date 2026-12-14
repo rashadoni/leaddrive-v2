@@ -109,7 +109,9 @@ export async function loadMyWeek(orgId: string, userId: string, anyDay: string |
         organizationId: orgId, userId, task: { deletedAt: null }, minutes: { not: null },
         startedAt: { gte: startOf(from, zone), lt: startOf(addDays(to, 1), zone) },
       },
-      orderBy: { startedAt: "asc" },
+      // Time written by hand for a past day all stands at that day's noon: without a second key the
+      // week's rows changed places after every save (seen while filming the help video, 2026-12-14).
+      orderBy: [{ startedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       select: { id: true, taskId: true, startedAt: true, minutes: true, note: true, source: true },
     }),
     prisma.taskTimeEntry.aggregate({
