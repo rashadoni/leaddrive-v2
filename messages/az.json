@@ -6767,7 +6767,19 @@
     "toAgents": "agentlərə",
     "sessionsLast7Days": "Son 7 gün sessiyalar",
     "searchSessions": "Sessiyalarda axtar...",
-    "interactionLogs": "Qarşılıqlı əlaqə logları",
+    "interactionLogs": "AI jurnalı",
+    "logKind": {
+      "customers": "Müştərilərlə",
+      "staff": "Əməkdaşların sualları",
+      "system": "Avtomatik işlər"
+    },
+    "logKindHint": {
+      "customers": "AI-ın müştərilərə yazdığı cavablar: WhatsApp, Instagram, sayt, portal.",
+      "staff": "Əməkdaşların Da Vinci-yə verdiyi suallar. Burada yalnız vaxt və xərc var: sualın mətnini ancaq onu verən görür.",
+      "system": "AI-ın özü gördüyü işlər: çeşidləmə, qiymətləndirmə, gündəlik xülasə."
+    },
+    "staffQuestion": "Da Vinci-yə sual",
+    "staffQuestionHidden": "Mətn gizlidir: onu yalnız sualı verən əməkdaş görür.",
     "entriesCount": "{count} qeyd",
     "noLogs": "Log yoxdur",
     "sessionTrace": "Sessiya izləmə #{num}",

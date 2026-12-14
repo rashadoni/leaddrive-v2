@@ -330,6 +330,8 @@ async function checkAndCreateAlerts(
   const recentLogs = await prisma.aiInteractionLog.findMany({
     where: {
       organizationId,
+      // Conversations with customers only: a staff question to Da Vinci carries far more tokens.
+      sessionId: { not: null },
       createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
     },
     select: { promptTokens: true, completionTokens: true },

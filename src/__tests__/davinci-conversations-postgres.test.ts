@@ -9,6 +9,7 @@
  *  - An action card tells how it ended, not how it stood when it was written.
  *  - Phones hidden from a person are hidden in the conversation read later too.
  *  - Deleting a conversation, or the person, takes the questions with it.
+ *  - The AI journal of the «Da Vinci Center» keeps staff questions apart and without their words, old rows included.
  *
  * Set DAVINCI_CONVERSATIONS_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -56,7 +57,7 @@ vi.mock("@anthropic-ai/sdk", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   default: function MockAnthropic() { return { messages: { create: model.create, stream: vi.fn() } } },
 }))
-vi.mock("@/lib/ai/agent-router", () => ({ routeToAgent: async () => ({ agent: null, intent: "general", confidence: 1, isHandoff: false }) }))
+vi.mock("@/lib/ai/agent-router", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), routeToAgent: async () => ({ agent: null, intent: "general", confidence: 1, isHandoff: false }) }))
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -102,6 +103,8 @@ function schemaBeforeMigration(): string {
   let list!: typeof import("@/app/api/v1/ai/conversations/route")
   let one!: typeof import("@/app/api/v1/ai/conversations/[id]/route")
   let user!: typeof import("@/app/api/v1/users/[id]/route")
+  let journal!: typeof import("@/app/api/v1/ai-interaction-logs/route")
+  let entry!: typeof import("@/app/api/v1/ai-interaction-logs/[id]/route")
   let createdDb = false
   let createdRole = false
 
@@ -138,6 +141,8 @@ function schemaBeforeMigration(): string {
     list = await import("@/app/api/v1/ai/conversations/route")
     one = await import("@/app/api/v1/ai/conversations/[id]/route")
     user = await import("@/app/api/v1/users/[id]/route")
+    journal = await import("@/app/api/v1/ai-interaction-logs/route")
+    entry = await import("@/app/api/v1/ai-interaction-logs/[id]/route")
     await bypass(async () => {
       const modules = { ai: true, crm: true, sales: true, settings: true }
       await prisma.organization.create({ data: { id: ORG, name: "Fanum", slug: ORG, modules, settings: { language: "az" } } })
@@ -245,6 +250,44 @@ function schemaBeforeMigration(): string {
     expect(status).toBe(200)
     expect(body.data.turns[0].reply).toContain("Əvvəl direktora zəng edin")
     expect(JSON.stringify(body)).not.toContain("123 45 67")
+  })
+
+  it("keeps staff questions apart in the AI journal, and never shows their words", async () => {
+    await bypass(() => prisma.aiInteractionLog.deleteMany({}))
+    await ask(NIGAR, QUESTION)
+    const write = (id: string, userMessage: string, extra: Record<string, unknown> = {}, organizationId = ORG) =>
+      prisma.aiInteractionLog.create({ data: { id, organizationId, userMessage, aiResponse: `cavab: ${userMessage}`, ...extra } })
+    await bypass(async () => {
+      // Written before the journal was split: by a Da Vinci agent, and by the plain one that had no type at all.
+      await write("old-agent", "Maaşlar necədir?", { agentType: "general" })
+      await write("old-plain", "Kim işdən çıxır?")
+      await write("old-colon", "salam: müqaviləni göstər")
+      await write("bot", "Hesab neçəyədir?", { agentType: "telegram_staff" })
+      await write("wa", "Qiymət nə qədərdir?", { sessionId: "s1" })
+      await write("ig", "Çatdırılma var?", { agentType: "social_monitoring" })
+      await write("triage", "triage:cm123")
+      await write("clause", "[contract-extract] contract:cm1")
+      await write("draft", "Salam", { agentType: "inbox_learning" })
+      await write("foreign", "Başqa şirkət", { sessionId: "s2" }, OTHER)
+    })
+    const part = async (kind: string) => { as(ADMIN); return (await answer(await journal.GET(request(`/api/v1/ai-interaction-logs?limit=50${kind && `&kind=${kind}`}`)))).body.data }
+    const customers = await part("customers")
+    expect(customers.counts).toEqual({ customers: 2, staff: 5, system: 3 })
+    expect(customers.total).toBe(2)
+    expect(customers.logs.map((row: { id: string }) => row.id).sort()).toEqual(["ig", "wa"])
+    expect(customers.logs.find((row: { id: string }) => row.id === "wa")).toMatchObject({ userMessage: "Qiymət nə qədərdir?", kind: "customers" })
+    expect((await part("system")).logs.map((row: { id: string }) => row.id).sort()).toEqual(["clause", "draft", "triage"])
+    const staff = await part("staff")
+    expect(staff.logs).toHaveLength(5)
+    for (const row of staff.logs) expect(row).toMatchObject({ kind: "staff", userMessage: "", aiResponse: "" })
+    for (const words of ["Klinika", "Maaşlar", "işdən", "müqaviləni", "Hesab", "Başqa"]) expect(JSON.stringify(await part(""))).not.toContain(words)
+    // The new row does not have the words at all, whoever reads the table.
+    const [fresh] = await bypass(() => prisma.aiInteractionLog.findMany({ where: { agentType: "davinci_chat" } }))
+    expect(fresh).toMatchObject({ userMessage: "", aiResponse: "", promptTokens: 10, completionTokens: 5 })
+
+    const open = async (id: string) => { as(ADMIN); return (await entry.GET(request(`/api/v1/ai-interaction-logs/${id}`), { params: Promise.resolve({ id }) })).status }
+    expect(await open("wa")).toBe(200)
+    for (const id of ["old-agent", "old-plain", "bot", fresh.id, "foreign"]) expect(await open(id)).toBe(404)
   })
 
   it("goes with its person, and whenever they delete it", async () => {

@@ -3,7 +3,7 @@
 /**
  * Da Vinci Command Center — help article (English).
  * Video-script format mirroring az.tsx: covers the /ai-command-center page —
- * the Dashboard (KPIs, alerts, sessions, interaction logs, trace modal) and
+ * the Dashboard (KPIs, alerts, sessions, the AI journal, trace modal) and
  * the Agent Constructor (agent cards, new/edit form, handoffs, intent
  * distribution, rules & restrictions).
  */
@@ -33,7 +33,7 @@ export default function aicommandcenterHelpEn() {
       <HelpSection title="What's on the page">
         <p>
           You switch between two tabs. <strong>Dashboard</strong> is read-only analytics: KPI cards,
-          alerts, recent sessions and interaction logs. <strong>Agent Constructor</strong> is where you
+          alerts, recent sessions and the AI journal. <strong>Agent Constructor</strong> is where you
           create, edit and set rules for agents. On the Dashboard the top row holds four big KPI cards
           (<strong>Total Sessions</strong>, <strong>Deflection Rate</strong>, <strong>CSAT</strong>,{" "}
           <strong>FCR Rate</strong>), followed by six round-icon cards (<strong>Avg. Resolution</strong>,{" "}
@@ -48,12 +48,12 @@ export default function aicommandcenterHelpEn() {
           <HelpDef term="FCR Rate">First-contact resolution rate.</HelpDef>
           <HelpDef term="Escalation">Handing a chat from the agent to a live operator; controlled by rules in the Constructor.</HelpDef>
           <HelpDef term="Alert">An automatic signal — such as a token spike or high latency; the unread count shows in a red badge.</HelpDef>
-          <HelpDef term="Interaction log">A record of each answer to a question — with model, latency, cost, token count and its trace.</HelpDef>
+          <HelpDef term="AI journal">A record of each answer to a question — with model, latency, cost, token count and its trace.</HelpDef>
           <HelpDef term="Rule / guardrail">A protective rule describing what the agent is not allowed to do.</HelpDef>
         </dl>
         <p>
           Lower on the Dashboard sits the <strong>Alerts</strong> block (bell icon), then the{" "}
-          <strong>Sessions (7 days)</strong> table and the <strong>Interaction logs</strong> list. The
+          <strong>Sessions (7 days)</strong> table and the <strong>AI journal</strong> list. The
           Constructor tab instead has agent cards, <strong>Agent Handoffs</strong>,{" "}
           <strong>Intent Distribution</strong>, the <strong>Rules and restrictions</strong> block, and at
           the very bottom a "Create configuration by description" panel.
@@ -112,8 +112,11 @@ export default function aicommandcenterHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            In the <HelpKey>Interaction logs</HelpKey> list below, click any row (the header shows the total
+            In the <HelpKey>AI journal</HelpKey> list below, click any row (the header shows the total
             count in parentheses).
+          </p>
+          <p>
+            The journal has three parts: conversations with customers, staff questions to Da Vinci, and the work AI does by itself. The words of a staff question are not here: only the person who asked sees them.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Each row shows a number, the start of the user's question, a model badge, latency (seconds — slow

@@ -235,17 +235,7 @@ describe("GET /api/v1/ai-interaction-logs", () => {
     expect(res.status).toBe(401)
   })
 
-  it("returns paginated logs", async () => {
-    vi.mocked(prisma.aiInteractionLog.findMany).mockResolvedValue([{ id: "l1" }] as any)
-    vi.mocked(prisma.aiInteractionLog.count).mockResolvedValue(1)
-
-    const res = await GET_INTERACTION_LOGS(makeReq("http://localhost:3000/api/v1/ai-interaction-logs?page=1&limit=10"))
-    expect(res.status).toBe(200)
-    const json = await res.json()
-    expect(json.data.logs).toHaveLength(1)
-    expect(json.data.total).toBe(1)
-    expect(json.data.page).toBe(1)
-  })
+  // What it returns, part by part, is checked on Postgres: davinci-conversations-postgres.test.ts.
 })
 
 /* ═══════════════════════════════════════════════════════════════════

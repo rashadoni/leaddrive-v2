@@ -3,7 +3,7 @@
 /**
  * Da Vinci İdarəetmə Mərkəzi — help article (Azerbaijani).
  * Video-skript formatında: /ai-command-center səhifəsini əhatə edir —
- * İdarə paneli (KPI-lar, xəbərdarlıqlar, sessiyalar, qarşılıqlı əlaqə logları,
+ * İdarə paneli (KPI-lar, xəbərdarlıqlar, sessiyalar, AI jurnalı,
  * iz/trace modalı) və Agent konstruktoru (agent kartları, yeni/redaktə forması,
  * ötürmələr, niyyət bölgüsü, qaydalar/məhdudiyyətlər).
  */
@@ -33,7 +33,7 @@ export default function aicommandcenterHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           İki tab arasında keçid edirsiniz. <strong>İdarə paneli</strong> — yalnız oxumaq üçün analitika:
-          KPI kartları, xəbərdarlıqlar, son sessiyalar və qarşılıqlı əlaqə logları.{" "}
+          KPI kartları, xəbərdarlıqlar, son sessiyalar və AI jurnalı.{" "}
           <strong>Agent konstruktoru</strong> — agentləri yaratdığınız, redaktə etdiyiniz və qaydalar təyin
           etdiyiniz iş yeri. İdarə panelində yuxarıda dörd böyük KPI kartı (<strong>Cəmi sessiyalar</strong>,{" "}
           <strong>Yönləndirmə</strong>, <strong>CSAT</strong>, <strong>FCR</strong>), altında altı
@@ -49,12 +49,12 @@ export default function aicommandcenterHelpAz() {
           <HelpDef term="FCR">İlk təmasda həll faizi (first contact resolution).</HelpDef>
           <HelpDef term="Eskalasiya">Söhbətin agentdən canlı operatora ötürülməsi; konstruktorda qaydalarla idarə olunur.</HelpDef>
           <HelpDef term="Xəbərdarlıq">Avtomatik siqnal — məsələn token sıçrayışı və ya yüksək gecikmə; oxunmamışların sayı qırmızı nişanda görünür.</HelpDef>
-          <HelpDef term="Qarşılıqlı əlaqə logu (log)">Bir suala verilən hər bir cavabın qeydi — model, gecikmə, xərc, token sayı və izi (trace) ilə.</HelpDef>
+          <HelpDef term="AI jurnalı">Bir suala verilən hər bir cavabın qeydi — model, gecikmə, xərc, token sayı və izi (trace) ilə.</HelpDef>
           <HelpDef term="Qayda / məhdudiyyət (guardrail)">Agentin nə etməsinin qadağan olduğunu təsvir edən qoruyucu qayda.</HelpDef>
         </dl>
         <p>
           İdarə panelinin aşağısında <strong>Xəbərdarlıqlar</strong> bloku (zınqırov ikonası), ardınca{" "}
-          <strong>Son 7 gün sessiyalar</strong> cədvəli və <strong>Qarşılıqlı əlaqə logları</strong> siyahısı
+          <strong>Son 7 gün sessiyalar</strong> cədvəli və <strong>AI jurnalı</strong> siyahısı
           gəlir. Konstruktor tabında isə agent kartları, <strong>Agent ötürmələri</strong>,{" "}
           <strong>Niyyət bölgüsü</strong>, <strong>Qaydalar və məhdudiyyətlər</strong> bloku və ən altda
           «Təsvirlə konfiqurasiya yarat» paneli var.
@@ -114,8 +114,11 @@ export default function aicommandcenterHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Aşağıdakı <HelpKey>Qarşılıqlı əlaqə logları</HelpKey> siyahısında istənilən sətirə klikləyin
+            Aşağıdakı <HelpKey>AI jurnalı</HelpKey> siyahısında istənilən sətirə klikləyin
             (başlıqda mötərizədə ümumi say göstərilir).
+          </p>
+          <p>
+            Jurnal üç hissədir: müştərilərlə söhbətlər, əməkdaşların Da Vinci-yə sualları və AI-ın özü gördüyü işlər. Əməkdaşın sualının mətni burada görünmür: onu yalnız sualı verən görür.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Hər sətirdə nömrə, istifadəçi sualının əvvəli, model nişanı, gecikmə (saniyə — yavaşlar qırmızı,

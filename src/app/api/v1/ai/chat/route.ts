@@ -38,6 +38,7 @@ import {
   loadChatAnalyticsTimezone,
 } from "@/lib/ai/chat-analytics-executor"
 import { renderChatAnalyticsEvidence } from "@/lib/ai/chat-analytics-renderer"
+import { STAFF_CHAT_LOG } from "@/lib/ai/interaction-log"
 import { replyLocale } from "@/lib/ai/reply-language"
 import { isConversationId, keepTurn, type StoredAnswer } from "@/lib/ai/conversations"
 import { ADVISORY_GROUNDING_RULES, advisoryGroundingTool } from "@/lib/ai/chat-advisory"
@@ -303,7 +304,7 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
             fromAgentId: previousAgentId,
             toAgentId: agentConfig.id,
             reason: `Intent: ${intent} (confidence: ${confidence})`,
-            context: { lastMessages: (history || []).slice(-3) },
+            context: {},
           },
         })
       } catch { /* ignore handoff logging errors */ }
@@ -884,8 +885,9 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
       await prisma.aiInteractionLog.create({
         data: {
           organizationId: orgId,
-          userMessage: message.slice(0, 500),
-          aiResponse: textReply.slice(0, 1000),
+          // No words: the question is its author's alone (src/lib/ai/interaction-log.ts).
+          userMessage: "",
+          aiResponse: "",
           model: resolveAiModel(agentConfig?.model),
           latencyMs: latency,
           // The whole prompt, cached or not, as before caching.
@@ -897,7 +899,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
           }),
           toolsCalled,
           agentConfigId: agentConfig?.id,
-          agentType: agentConfig?.agentType,
+          agentType: STAFF_CHAT_LOG,
         },
       })
     } catch (err) { console.error(err) }
