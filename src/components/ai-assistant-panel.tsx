@@ -4,7 +4,7 @@ import { useCallback, useState, useRef, useEffect } from "react"
 import { isAiRefusalText } from "@/lib/ai/gateway/refusal-text"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Bot, X, Send, Loader2, Sparkles, Trash2, Brain, CheckCircle2, XCircle, Clock, Maximize2, Minimize2 } from "lucide-react"
+import { X, ArrowUp, Loader2, SquarePen, Brain, CheckCircle2, XCircle, Clock, PanelRight, Maximize2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { QueryResultCard, type QueryResult, type SearchUiText } from "@/components/ai/query-result-card"
 import { markdownToHtml } from "@/lib/simple-markdown"
@@ -34,11 +34,10 @@ interface Message {
 
 // Tool labels are locale-keyed inside UI_TEXT.toolLabels
 
-const UI_TEXT: Record<string, { title: string; subtitle: string; greeting: string; placeholder: string; suggestions: string[]; approve: string; reject: string; approved: string; rejected: string; executed: string; failed: string; pending: string; connectionError: string; noAnswerInTime: string; capabilityDisabled: string; tooManyRequests: string; configurationMissing: string; noResponse: string; collapse: string; expand: string; clear: string; close: string; send: string; recipient: string; fields: string; unknownAction: string; toolLabels: Record<string, string>; search: SearchUiText }> = {
+const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: string; suggestions: string[]; approve: string; reject: string; approved: string; rejected: string; executed: string; failed: string; pending: string; connectionError: string; noAnswerInTime: string; capabilityDisabled: string; tooManyRequests: string; configurationMissing: string; noResponse: string; collapse: string; expand: string; clear: string; close: string; send: string; recipient: string; fields: string; unknownAction: string; toolLabels: Record<string, string>; search: SearchUiText }> = {
   en: {
     title: "Da Vinci",
-    subtitle: "Da Vinci AI",
-    greeting: "Ask me anything about your CRM data, deals, clients, or get help with analysis.",
+    greeting: "What would you like to know about your CRM?",
     placeholder: "Ask Da Vinci...",
     suggestions: ["Summarize my sales pipeline", "Which deals are at risk?", "Top clients by revenue"],
     approve: "Approve",
@@ -54,9 +53,9 @@ const UI_TEXT: Record<string, { title: string; subtitle: string; greeting: strin
     tooManyRequests: "Too many Da Vinci requests. Please try again in a minute.",
     configurationMissing: "Da Vinci is not configured for this organization yet. Ask an admin to check AI settings.",
     noResponse: "No response",
-    collapse: "Collapse panel",
-    expand: "Expand panel",
-    clear: "Clear conversation",
+    collapse: "Move to the side",
+    expand: "Open in the centre",
+    clear: "New conversation",
     close: "Close Da Vinci",
     send: "Send message",
     recipient: "To",
@@ -74,8 +73,7 @@ const UI_TEXT: Record<string, { title: string; subtitle: string; greeting: strin
   },
   ru: {
     title: "Da Vinci",
-    subtitle: "Da Vinci",
-    greeting: "Спроси меня о данных CRM, сделках, клиентах, или получи помощь с аналитикой.",
+    greeting: "Что узнать в вашей CRM?",
     placeholder: "Спросить Da Vinci...",
     suggestions: ["Сводка по воронке продаж", "Какие сделки под угрозой?", "Топ клиенты по выручке"],
     approve: "Одобрить",
@@ -91,9 +89,9 @@ const UI_TEXT: Record<string, { title: string; subtitle: string; greeting: strin
     tooManyRequests: "Слишком много запросов к Da Vinci. Попробуйте еще раз через минуту.",
     configurationMissing: "Da Vinci еще не настроен для этой организации. Попросите администратора проверить AI-настройки.",
     noResponse: "Нет ответа",
-    collapse: "Свернуть панель",
-    expand: "Развернуть панель",
-    clear: "Очистить диалог",
+    collapse: "Поставить сбоку",
+    expand: "Открыть по центру",
+    clear: "Новый разговор",
     close: "Закрыть Da Vinci",
     send: "Отправить сообщение",
     recipient: "Кому",
@@ -111,10 +109,9 @@ const UI_TEXT: Record<string, { title: string; subtitle: string; greeting: strin
   },
   az: {
     title: "Da Vinci",
-    subtitle: "Da Vinci",
-    greeting: "CRM məlumatları, sövdələşmələr, müştərilər haqqında soruş və ya analitikada kömək al.",
+    greeting: "CRM-də nəyi öyrənmək istəyirsiniz?",
     placeholder: "Da Vinci-dan soruş...",
-    suggestions: ["Proses axınını ümumiləşdir", "Hansı sövdələşmələr risk altındadır?", "Gəlirə görə ən yaxşı müştərilər"],
+    suggestions: ["Satışlarda vəziyyət necədir?", "Hansı sövdələşmələr risk altındadır?", "Gəlirə görə ən yaxşı müştərilər"],
     approve: "Təsdiq et",
     reject: "İmtina et",
     approved: "Təsdiqləndi",
@@ -128,9 +125,9 @@ const UI_TEXT: Record<string, { title: string; subtitle: string; greeting: strin
     tooManyRequests: "Da Vinci üçün çox sorğu göndərildi. Bir dəqiqə sonra yenidən cəhd edin.",
     configurationMissing: "Da Vinci bu təşkilat üçün hələ qurulmayıb. Admin AI ayarlarını yoxlamalıdır.",
     noResponse: "Cavab yoxdur",
-    collapse: "Paneli yığ",
-    expand: "Paneli genişləndir",
-    clear: "Söhbəti təmizlə",
+    collapse: "Yana keçir",
+    expand: "Mərkəzdə aç",
+    clear: "Yeni söhbət",
     close: "Da Vinci-ni bağla",
     send: "Mesajı göndər",
     recipient: "Kimə",
@@ -147,6 +144,18 @@ const UI_TEXT: Record<string, { title: string; subtitle: string; greeting: strin
     },
   },
 }
+
+/** An answer reads as a page of text, not as a bubble. The blank lines between blocks come from the margins, so the
+ *  `<br>` the markdown leaves for them is not drawn: with both, an answer stood half empty. */
+const ANSWER_TEXT = [
+  "min-w-0 break-words text-[15px] leading-relaxed text-foreground [&>*:first-child]:mt-0 [&_br]:hidden [&_hr]:my-4",
+  "[&_p]:my-2 [&_strong]:font-semibold [&_h3]:mb-1 [&_h3]:mt-5 [&_h3]:text-base [&_h3]:font-semibold [&_h4]:mb-1 [&_h4]:mt-4 [&_h4]:text-[15px] [&_h4]:font-semibold",
+  "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_li]:marker:text-muted-foreground",
+  "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-sm",
+  // A table wider than the column scrolls inside it instead of running over its edge.
+  "[&_table]:my-3 [&_table]:block [&_table]:w-fit [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:text-sm [&_table]:tabular-nums",
+  "[&_th]:border-b [&_th]:py-2 [&_th]:pr-5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-semibold [&_td]:whitespace-nowrap [&_td]:border-b [&_td]:py-2 [&_td]:pr-5 [&_td]:align-top",
+].join(" ")
 
 function getLocale(): string {
   if (typeof document === "undefined") return "ru"
@@ -233,9 +242,9 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
   const t = useTranslations("ai")
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  // Wide mode for rich answers (summaries / result tables). Toggled in the
-  // header; collapse or ✕ gets the panel out of the way for CRM work.
-  const [expanded, setExpanded] = useState(false)
+  // The conversation opens in the middle of the screen (owner, 2026-12-14: «чтоб был по центру»). It stands at the
+  // side only while the person works on a record next to it: by the header button or after opening one from an answer.
+  const [docked, setDocked] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
@@ -246,6 +255,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
   const launcherRef = useRef<HTMLButtonElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
 
   useEffect(() => { setLocale(getLocale()) }, [open])
 
@@ -268,11 +278,21 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
   useEffect(() => {
     if (!open || helpOpen) return
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePanel()
+      if (event.key === "Escape") { closePanel(); return }
+      // The centred window covers the page, so Tab stays inside it.
+      if (event.key !== "Tab" || docked || !panelRef.current) return
+      const stops = [...panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), textarea, [tabindex='0']")]
+      const first = stops[0]
+      const last = stops.at(-1)
+      const inside = panelRef.current.contains(document.activeElement)
+      if (event.shiftKey ? (!inside || document.activeElement === first) : (!inside || document.activeElement === last)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first)?.focus()
+      }
     }
     window.addEventListener("keydown", handleEscape)
     return () => window.removeEventListener("keydown", handleEscape)
-  }, [closePanel, helpOpen, open])
+  }, [closePanel, docked, helpOpen, open])
 
   const handleApproveAction = async (msgId: string, actionIndex: number, decision: "approve" | "reject") => {
     const msg = messages.find(m => m.id === msgId)
@@ -369,9 +389,6 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
         queryError: json.data?.queryError,
       }
       setMessages(prev => [...prev.filter(m => m.id !== answerId), aiMsg])
-      // A result table is cramped at 380px — auto-widen the panel when a search
-      // returns one. The user can collapse it again via the header toggle or ✕.
-      if (json.data?.queryResult) setExpanded(true)
     } catch {
       setLiveId(null)
       setMessages(prev => [...prev.filter(m => m.id !== answerId), {
@@ -383,6 +400,14 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
     }
   }
 
+  // The question box grows with what is typed, up to about six lines.
+  useEffect(() => {
+    const box = inputRef.current
+    if (!box) return
+    box.style.height = "auto"
+    box.style.height = `${Math.min(box.scrollHeight, 160)}px`
+  }, [input, open, docked])
+
   // Header AI-search box dispatches "davinci:open" → open the panel and, if a
   // query was typed, run it as a smart search. Ref keeps the listener calling
   // the latest sendMessage (fresh locale/messages) without re-binding.
@@ -391,6 +416,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
   useEffect(() => {
     function onDaVinciOpen(e: Event) {
       setOpen(true)
+      setDocked(false)
       setLocale(getLocale())
       const q = (e as CustomEvent).detail?.query
       const text = typeof q === "string" ? q.trim() : ""
@@ -410,7 +436,7 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
         <button
           ref={launcherRef}
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => { setDocked(false); setOpen(true) }}
           data-testid="ai-assistant-launcher"
           aria-label={uiText.title}
           className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none" data-crm-button="default"
@@ -421,44 +447,48 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
 
       {/* Panel */}
       {open && (
+        <div
+          data-testid="ai-assistant-frame"
+          data-place={docked ? "side" : "centre"}
+          className={docked ? "contents" : "fixed inset-0 z-50 flex items-center justify-center bg-black/50 sm:p-6"}
+          onMouseDown={event => { if (!docked && event.target === event.currentTarget) closePanel() }}
+        >
         <aside
+          ref={panelRef}
           role="dialog"
-          aria-modal="false"
+          aria-modal={!docked}
           aria-label={uiText.title}
-          className={`fixed bottom-0 right-0 top-0 z-50 flex max-w-full flex-col border-l bg-background shadow-lg transition-[width] motion-reduce:transition-none ${expanded ? "w-[min(760px,94vw)]" : "w-[380px]"}`}
+          className={`flex max-w-full flex-col ${docked
+            ? "fixed bottom-0 right-0 top-0 z-50 w-full border-l bg-background shadow-lg sm:w-[420px]"
+            : "h-full w-full overflow-hidden bg-background shadow-lg sm:h-[min(820px,100%)] sm:max-w-[940px] sm:rounded-2xl sm:border"}`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b bg-muted/40 px-3 py-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <Bot className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold">{uiText.title}</h3>
-                <p className="text-xs text-muted-foreground">{uiText.subtitle}</p>
-              </div>
-            </div>
+          <div className="flex items-center justify-between gap-2 py-2 pl-5 pr-2">
+            <h3 className="text-sm font-semibold">{uiText.title}</h3>
             <div className="flex gap-1">
               <HelpButton
                 slug="ai-assistant"
                 className="h-11 w-11 bg-transparent text-muted-foreground ring-0 hover:bg-muted hover:text-foreground sm:h-9 sm:w-9"
                 onOpenChange={setHelpOpen}
               />
-              <Button type="button" variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground sm:h-9 sm:w-9"
-                onClick={() => setExpanded(e => !e)}
-                aria-label={expanded ? uiText.collapse : uiText.expand}
-                title={expanded ? uiText.collapse : uiText.expand}>
-                {expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-              </Button>
               {messages.length > 0 && (
                 <Button type="button" variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground sm:h-9 sm:w-9"
                   aria-label={uiText.clear}
-                  onClick={() => setMessages([])}>
-                  <Trash2 className="h-3.5 w-3.5" />
+                  title={uiText.clear}
+                  disabled={loading}
+                  onClick={() => { setMessages([]); inputRef.current?.focus() }}>
+                  <SquarePen className="h-4 w-4" />
                 </Button>
               )}
+              <Button type="button" variant="ghost" size="icon" className="hidden text-muted-foreground sm:inline-flex sm:h-9 sm:w-9"
+                onClick={() => setDocked(side => !side)}
+                aria-label={docked ? uiText.expand : uiText.collapse}
+                title={docked ? uiText.expand : uiText.collapse}>
+                {docked ? <Maximize2 className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
+              </Button>
               <Button type="button" variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground sm:h-9 sm:w-9"
                 aria-label={uiText.close}
+                title={uiText.close}
                 onClick={closePanel}>
                 <X className="h-4 w-4" />
               </Button>
@@ -466,21 +496,18 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-live="polite">
+            <div className={`mx-auto flex min-h-full w-full max-w-[720px] flex-col ${docked ? "px-4 py-3" : "px-5 py-4"}`}>
             {messages.length === 0 && (
-              <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-muted text-primary">
-                  <Sparkles className="h-7 w-7" />
-                </div>
-                <h4 className="mb-1 text-sm font-semibold">{uiText.title}</h4>
-                <p className="text-xs text-muted-foreground mb-4">{uiText.greeting}</p>
-                <div className="space-y-2 w-full">
+              <div className="my-auto py-6">
+                <p className={`text-balance font-semibold ${docked ? "text-base" : "text-xl"}`}>{uiText.greeting}</p>
+                <div className="mt-5 flex flex-wrap gap-2">
                   {uiText.suggestions.map(q => (
                     <button
                       key={q}
                       type="button"
-                      onClick={() => { setInput(q); setTimeout(sendMessage, 100) }}
-                      className="min-h-11 w-full rounded-lg border px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                      onClick={() => sendMessage(q)}
+                      className="min-h-11 rounded-full border px-4 py-2 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                     >
                       {q}
                     </button>
@@ -489,98 +516,90 @@ export function AiAssistantPanel({ showFloatingLauncher = true }: AiAssistantPan
               </div>
             )}
 
-            {messages.map(msg => (
-              <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div className={`${msg.queryResult ? "max-w-[94%] w-full" : "max-w-[85%]"} space-y-2`}>
-                  <div className={`rounded-2xl px-3.5 py-2.5 text-sm ${
-                    msg.role === "user"
-                      ? "bg-primary text-primary-foreground rounded-br-md"
-                      : "rounded-bl-md border bg-card"
-                  }`}>
-                    {msg.role === "user" ? (
-                      <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                    ) : (
-                      <div
-                        className="text-sm leading-relaxed text-foreground [&_strong]:font-semibold [&_strong]:text-foreground [&_h3]:mb-1.5 [&_h3]:mt-3 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-foreground [&_h4]:mt-2 [&_h4]:text-sm [&_h4]:font-semibold [&_h4]:text-foreground [&_ul]:my-1.5 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_li]:marker:text-primary [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs [&_code]:text-foreground [&_table]:my-2 [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_th]:border-b [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold [&_th]:text-foreground [&_td]:border-b [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_td]:text-foreground"
-                        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(markdownToHtml(msg.content)) }}
-                      />
-                    )}
-                    <p className={`mt-1 text-xs ${msg.role === "user" ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
-                      {msg.timestamp.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
-                    </p>
+            {messages.map(msg => msg.role === "user" ? (
+              <div key={msg.id} data-testid="ai-question" className="mb-5 mt-3 flex flex-col items-end">
+                <time className="mb-1 text-xs tabular-nums text-muted-foreground">{msg.timestamp.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</time>
+                <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-primary/15 px-4 py-2.5 text-[15px] leading-relaxed text-foreground">{msg.content}</p>
+              </div>
+            ) : (
+              <div key={msg.id} data-testid="ai-answer" className="mb-6 min-w-0 space-y-3">
+                <div
+                  className={ANSWER_TEXT}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(markdownToHtml(msg.content)) }}
+                />
+                {/* Smart AI Search — read-only result table (navigation only) */}
+                {msg.queryError && (
+                  <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-3 py-2.5 text-sm text-red-700 dark:text-red-400">
+                    {uiText.search.queryFailed}
                   </div>
-                  {/* Smart AI Search — read-only result table (navigation only) */}
-                  {msg.queryError && (
-                    <div className="rounded-2xl rounded-bl-md border border-red-500/20 bg-red-500/10 px-3 py-2.5 text-xs text-red-700 dark:text-red-400">
-                      {uiText.search.queryFailed}
-                    </div>
-                  )}
-                  {msg.queryResult && (
-                    <QueryResultCard
-                      result={msg.queryResult}
-                      search={uiText.search}
-                      locale={locale}
-                      onNavigate={(href) => { setOpen(false); router.push(href) }}
-                    />
-                  )}
-                  {/* Actions */}
-                  {msg.actions && msg.actions.length > 0 && (
-                    <div className="space-y-1.5 ml-1">
-                      {msg.actions.map((action, idx) => (
-                        <ActionCard
-                          key={idx}
-                          action={action}
-                          t={uiText}
-                          onApprove={() => handleApproveAction(msg.id, idx, "approve")}
-                          onReject={() => handleApproveAction(msg.id, idx, "reject")}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
+                )}
+                {msg.queryResult && (
+                  <QueryResultCard
+                    result={msg.queryResult}
+                    search={uiText.search}
+                    locale={locale}
+                    onNavigate={(href) => {
+                      // The record opens and the conversation goes on beside it; a phone has room for one of them.
+                      if (window.matchMedia("(min-width: 1024px)").matches) setDocked(true)
+                      else setOpen(false)
+                      router.push(href)
+                    }}
+                  />
+                )}
+                {/* Actions */}
+                {msg.actions && msg.actions.length > 0 && (
+                  <div className="space-y-1.5">
+                    {msg.actions.map((action, idx) => (
+                      <ActionCard
+                        key={idx}
+                        action={action}
+                        t={uiText}
+                        onApprove={() => handleApproveAction(msg.id, idx, "approve")}
+                        onReject={() => handleApproveAction(msg.id, idx, "reject")}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
 
             {loading && !liveId && (
-              <div className="flex justify-start">
-                <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary motion-reduce:animate-none" />
-                    <span className="text-xs text-muted-foreground">{t("thinking")}</span>
-                  </div>
-                </div>
+              <div className="flex items-center gap-2 pb-4 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-primary motion-reduce:animate-none" />
+                {t("thinking")}
               </div>
             )}
             <div ref={bottomRef} />
+            </div>
           </div>
 
           {/* Input */}
-          <div className="border-t p-3">
-            <div className="flex gap-2">
+          <div className={`mx-auto w-full max-w-[720px] ${docked ? "p-3" : "px-5 pb-5 pt-2"}`}>
+            <div className="flex items-end gap-2 rounded-2xl border bg-card p-2 pl-4 transition-colors focus-within:border-primary motion-reduce:transition-none">
               <textarea
                 ref={inputRef}
                 value={input}
                 onChange={e => setInput(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage() } }}
+                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage() } }}
                 placeholder={uiText.placeholder}
                 aria-label={uiText.placeholder}
                 rows={1}
-                className="min-h-11 flex-1 resize-none rounded-xl border bg-muted/30 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                disabled={loading}
+                className="min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-relaxed placeholder:text-muted-foreground focus:outline-none"
               />
               <Button
                 size="icon"
                 type="button"
                 aria-label={uiText.send}
-                className="h-11 w-11 rounded-full"
+                className="h-11 w-11 shrink-0 rounded-xl"
                 onClick={() => sendMessage()}
                 disabled={loading || !input.trim()}
               >
-                <Send className="h-4 w-4" />
+                <ArrowUp className="h-5 w-5" />
               </Button>
             </div>
           </div>
         </aside>
+        </div>
       )}
     </>
   )

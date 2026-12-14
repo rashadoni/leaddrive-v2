@@ -282,4 +282,22 @@ describe("Da Vinci's preparation", () => {
       expect(typeof line[key], key).toBe("number")
     }
   })
+
+  it("orders the language of the question, not of the screen", async () => {
+    // Owner, 2026-12-14: an Azerbaijani question on an English screen was answered in English.
+    const from = async (message: string, locale: string, history: unknown[] = []) => {
+      anthropicCreate.mockClear()
+      anthropicCreate.mockResolvedValue(reply("ok"))
+      await POST_CHAT(new NextRequest(new URL("http://localhost:3000/api/v1/ai/chat"), {
+        method: "POST",
+        body: JSON.stringify({ message, locale, history, context: { url: "/dashboard", title: "CRM" } }),
+      }))
+      return call(0).system[0].text?.match(/The user wrote in (\w+)/)?.[1]
+    }
+    expect(await from("Müştərilərə nə yazım?", "en")).toBe("Azerbaijani")
+    expect(await from("Что написать клиентам?", "en")).toBe("Russian")
+    expect(await from("What should I write to them?", "az")).toBe("English")
+    expect(await from("Acme?", "en", [{ role: "user", content: "Müştərilərə nə yazım?" }])).toBe("Azerbaijani")
+    expect(await from("Acme?", "en")).toBe("English")
+  })
 })

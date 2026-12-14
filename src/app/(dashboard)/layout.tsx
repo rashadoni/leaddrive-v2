@@ -249,7 +249,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 userName={user?.name}
                 className={`font-dashboard ${dashboardFont.variable}`}
               />
-              <AiAssistantPanel showFloatingLauncher={showFloatingAiLauncher} />
+              <div className={`font-dashboard contents ${dashboardFont.variable}`}>
+                <AiAssistantPanel showFloatingLauncher={showFloatingAiLauncher} />
+              </div>
               {/* The voice orb renders nothing unless the pilot gate allows
                   this user. MTM moves its control into the in-flow AI bar so
                   it cannot intercept bottom/sticky operational actions. */}
