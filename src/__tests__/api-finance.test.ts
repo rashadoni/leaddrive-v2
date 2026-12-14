@@ -50,7 +50,6 @@ vi.mock("@/lib/prisma", () => ({
     paymentRegistryEntry: {
       findMany: vi.fn(),
     },
-    $transaction: vi.fn(),
     $executeRaw: vi.fn(async () => 1),
     $queryRaw: vi.fn(async () => []),
     salesForecast: {
