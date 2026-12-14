@@ -96,6 +96,8 @@ type InboundPilotCatalogItem = { externalId: string; itemCode: string; name: str
   expiryAsReported?: unknown }
 export type InboundPilotCatalog = {
   organizationId: string; scopeKey: string; version: string; observedAt: string; source: "live" | "attachment"
+  /** Since when 1C has been sending this very list; null — unknown. */
+  unchangedSince?: string | null
   /** `assortment`: the calling pharmacy's products (zeytun-assortment-ranking.ts), for a name search; the line only.
    * `typed`: written words (orders in WhatsApp), name-search.ts SearchOptions. */
   search: (query: z.infer<typeof zeytunBalanceQuerySchema>, options?: { assortment?: { ordered: readonly string[] } | null; typed?: boolean }) => {
@@ -914,7 +916,14 @@ export async function rehearseInboundSession(config: InboundPilotConfig, depende
   }
 }
 
-export type LineHealth = { ok: boolean; checks: { grant: boolean; catalog: boolean; database: boolean }; station: StationState }
+export type LineHealth = { ok: boolean; checks: { grant: boolean; catalog: boolean; database: boolean }; station: StationState
+  /** The catalog the line serves: "late" — 1C gave no full list for CATALOG_LATE_MS; "frozen" — it answers, and
+   * with the same list for CATALOG_FROZEN_MS; null — nothing is served. Calls are taken in either. */
+  stock: "ok" | "late" | "frozen" | null }
+/** The longest planned gap between catalog reads is three hours, at night (zeytun-1c-schedule.ts). */
+export const CATALOG_LATE_MS = 4 * 60 * 60_000
+/** Of the reads of 2026-10-25…12-08 the longest without a single change was twelve hours, over a weekend night. */
+export const CATALOG_FROZEN_MS = 24 * 60 * 60_000
 /**
  * Whether the line would take a call now (owner, 2026-10-28: «сторож линии с
  * сообщением в Telegram»): the same three things a call needs before the agent
@@ -930,6 +939,7 @@ export function createLineHealthCheck(dependencies: Pick<InboundPilotDependencie
   let last: { at: number; value: Promise<LineHealth> } | null = null
   const check = async (): Promise<LineHealth> => {
     const checks = { grant: false, catalog: false, database: false }
+    let stock: LineHealth["stock"] = null
     try {
       const parsed = inboundPilotConfigSchema.safeParse(await dependencies.loadConfig())
       const config = parsed.success ? parsed.data : null
@@ -937,13 +947,18 @@ export function createLineHealthCheck(dependencies: Pick<InboundPilotDependencie
       if (config && checks.grant) {
         const [catalog, call] = await Promise.allSettled([dependencies.loadCatalog(config), dependencies.loadCall(config, randomUUID())])
         checks.catalog = catalog.status === "fulfilled" && catalogServes(catalog.value, config, clock())
+        if (checks.catalog && catalog.status === "fulfilled") {
+          const { observedAt, unchangedSince } = catalog.value
+          stock = clock() - Date.parse(observedAt) >= CATALOG_LATE_MS ? "late"
+            : unchangedSince && Date.parse(observedAt) - Date.parse(unchangedSince) >= CATALOG_FROZEN_MS ? "frozen" : "ok"
+        }
         checks.database = call.status === "fulfilled"
       }
     } catch { /* a check that threw stays false */ }
     // A report that cannot be read is a station nobody can vouch for.
     const station = dependencies.loadStation
       ? await dependencies.loadStation().then(report => stationState(report, clock()), (): StationState => "silent") : null
-    return { ok: checks.grant && checks.catalog && checks.database, checks, station }
+    return { ok: checks.grant && checks.catalog && checks.database, checks, station, stock }
   }
   return () => {
     if (!last || clock() - last.at >= 10_000) last = { at: clock(), value: check() }

@@ -8,7 +8,7 @@ import { ZeytunAvailableBalances } from "@/lib/voice-agent/pharmacy/zeytun-avail
 import { ZeytunBalanceCache } from "@/lib/voice-agent/pharmacy/zeytun-balance-cache"
 import { zeytunBalanceScopeKey } from "@/lib/voice-agent/pharmacy/zeytun-balance-client"
 import { ZeytunSnapshotStore, ZeytunSnapshotStoreError } from "@/lib/voice-agent/pharmacy/zeytun-snapshot-store"
-import { guid, secondGuid, payload } from "./fixtures/zeytun-balances"
+import { guid, secondGuid, payload, row } from "./fixtures/zeytun-balances"
 
 const config = {
   organizationId: "tenant-test", endpoint: "https://inventory.example/AvailableBalances",
@@ -207,5 +207,57 @@ describe("background refresh and network-free search", () => {
     fetchFeed.mockResolvedValue({ ...downloaded(), scopeKey: "a".repeat(64) })
     expect(await cache.refresh()).toMatchObject({ outcome: "failed", itemCount: 1 })
     expect(await readFile(join(root, `${scopeKey}.snapshot`))).toEqual(before)
+  })
+  // 2026-12-14, 14:00 Baku: 1C answered `success` with 5 products of 8 978, and the line told a pharmacy
+  // «hazırda yoxdur» about everything the warehouse had (call 6d3da690, TS-1018).
+  it("keeps the full catalog, and forgets no product, when 1C answers with a cut-off one", async () => {
+    const goods = (count: number) => Array.from({ length: count }, (_, i) => {
+      const item = row(); item.Номенклатура.Guid = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+      item.Номенклатура.Номер = `SN-${i}`; item.Номенклатура.Наименование = `Тестмедин ${i + 1} мг`; return item
+    })
+    const answer = (count: number) => {
+      const bytes = Buffer.from(payload(goods(count)))
+      return { payload: bytes, scopeKey, feed: new ZeytunAvailableBalances(bytes, {
+        organizationId: config.organizationId, observedAt: new Date(now).toISOString(), source: "live" as const }) }
+    }
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const { cache, disk, fetchFeed } = setup(vi.fn(async () => answer(100)))
+    expect(await cache.refresh()).toMatchObject({ outcome: "updated", itemCount: 100 })
+    const before = await readFile(join(root, `${scopeKey}.snapshot`)), goodAt = cache.status().observedAt
+    now += 3_600_000
+    fetchFeed.mockImplementation(async () => answer(5))
+    // A new worker, as every cron tick is: the last good copy comes from the disk.
+    const tick = setup(fetchFeed).cache
+    expect(await tick.refresh()).toMatchObject({ outcome: "failed", itemCount: 100, observedAt: goodAt, lastError: "read_failed" })
+    expect(await readFile(join(root, `${scopeKey}.snapshot`))).toEqual(before)
+    expect(await disk.loadDeparted()).toEqual([])
+    expect(said.mock.calls[0]).toEqual(["[zeytun-catalog] cut-off answer refused", JSON.stringify({ had: 100, got: 5 })])
+    // An ordinary day's sales are not a fault.
+    now += 4 * 3_600_000
+    fetchFeed.mockImplementation(async () => answer(85))
+    expect(await tick.refresh()).toMatchObject({ outcome: "updated", itemCount: 85 })
+    expect(await disk.loadDeparted()).toHaveLength(15)
+    said.mockRestore()
+  })
+  it("remembers since when 1C has been sending the same catalog, across workers", async () => {
+    const first = setup()
+    const bytes = Buffer.from(payload()), version = createHash("sha256").update(bytes).digest("hex"), since = new Date(now).toISOString()
+    await first.cache.refresh()
+    now += 30 * 3_600_000
+    expect(await setup().cache.refresh()).toMatchObject({ outcome: "updated", observedAt: new Date(now).toISOString() })
+    expect(await first.disk.loadUnchangedSince(version)).toBe(since)
+    // A copy saved before this was remembered: known at least since it was last seen.
+    await rm(join(root, `${scopeKey}.changed`))
+    const seen = new Date(now).toISOString()
+    now += 3_600_000
+    await setup().cache.refresh()
+    expect(await first.disk.loadUnchangedSince(version)).toBe(seen)
+    const other = row(); other.Количество = 7
+    const next = Buffer.from(payload([other]))
+    now += 3_600_000
+    await setup(vi.fn(async () => ({ payload: next, scopeKey, feed: new ZeytunAvailableBalances(next, {
+      organizationId: config.organizationId, observedAt: new Date(now).toISOString(), source: "live" as const }) }))).cache.refresh()
+    expect(await first.disk.loadUnchangedSince(version)).toBeNull()
+    expect(await first.disk.loadUnchangedSince(createHash("sha256").update(next).digest("hex"))).toBe(new Date(now).toISOString())
   })
 })

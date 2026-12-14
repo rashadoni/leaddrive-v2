@@ -1,5 +1,6 @@
 import { fetchZeytunClientsSoap, parseZeytunClientsConfig, zeytunClientsScopeKey } from "./zeytun-clients-client"
 import { ZeytunClientsDirectory, ZeytunClientsDirectoryError } from "./zeytun-clients-directory"
+import { shrunkAnswer } from "./zeytun-shrunk-answer"
 import { ZeytunSnapshotStore, ZeytunSnapshotStoreError, type ZeytunRefreshAttempt } from "./zeytun-snapshot-store"
 
 const INTERVAL = 3_600_000
@@ -76,6 +77,11 @@ export class ZeytunClientsCache {
               read.context.source !== "live" || Date.parse(read.context.observedAt) > this.clock()) throw new Error()
           const next = new ZeytunClientsDirectory(read.payload, read.context)
           const summary = next.summary(this.config.organizationId)
+          const had = this.directory?.summary(this.config.organizationId).clientCount ?? 0
+          if (shrunkAnswer(had, summary.clientCount)) {
+            console.error("[zeytun-pharmacies] cut-off answer refused", JSON.stringify({ had, got: summary.clientCount }))
+            throw new Error()
+          }
           await this.store.save({ payload: read.payload, version: summary.version, context: read.context })
           const attempt = { scopeKey: this.scopeKey, attemptedAt: now, nextAttemptAt: this.nextRefreshAt?.(this.clock()) ?? this.clock() + INTERVAL, failures: 0, lastError: null }
           await this.store.saveAttempt(attempt)
