@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest } from "next/server"
 
 vi.mock("@/lib/prisma", () => ({
+  logAudit: vi.fn(),
   prisma: {
     bill: {
       findMany: vi.fn(),
@@ -49,6 +50,8 @@ vi.mock("@/lib/prisma", () => ({
     paymentRegistryEntry: {
       findMany: vi.fn(),
     },
+    $executeRaw: vi.fn(async () => 1),
+    $queryRaw: vi.fn(async () => []),
     salesForecast: {
       findMany: vi.fn(),
     },
@@ -103,6 +106,7 @@ function makeParams(id: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
+  vi.mocked(prisma.$transaction).mockImplementation(async (callback: any) => callback(prisma))
   // No payment recorded unless a test says so; what is counted from them is proved on a real Postgres
   // (finance-open-items-postgres.test.ts).
   vi.mocked(prisma.invoicePayment.findMany).mockResolvedValue([])
@@ -423,14 +427,14 @@ describe("POST /api/finance/payables", () => {
 
     const res = await POST_PAYABLE(makeRequest("/api/finance/payables", {
       method: "POST",
-      body: JSON.stringify({ vendorName: "AWS", title: "Cloud hosting", totalAmount: 3000 }),
+      body: JSON.stringify({ billNumber: "AWS-1", vendorName: "AWS", title: "Cloud hosting", totalAmount: 3000 }),
     }))
     const json = await res.json()
 
     expect(res.status).toBe(201)
     expect(json.data).toEqual(bill)
     const createCall = vi.mocked(prisma.bill.create).mock.calls[0][0]
-    expect(createCall.data.balanceDue).toBe(3000)
+    expect(String(createCall.data.balanceDue)).toBe("3000")
     expect(createCall.data.status).toBe("pending")
   })
 })

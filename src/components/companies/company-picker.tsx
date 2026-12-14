@@ -44,6 +44,11 @@ interface CompanyPickerProps {
    * VÖEN of an invoice or a quote). Not called for the company the form opens with.
    */
   onDetails?: (card: PickedCompanyCard) => void
+  /**
+   * Another route to search (`?search=` → `{ data: { companies } }`) and to create (`POST { name }` → `{ data }`) with:
+   * a screen of a module that works without the CRM one cannot ask `/api/v1/companies`.
+   */
+  source?: string
 }
 
 /**
@@ -54,7 +59,7 @@ interface CompanyPickerProps {
  * The list is drawn under the field, not floating over it: the field lives inside dialogs whose body
  * scrolls, and a floating list there is cut by the scroll box.
  */
-export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint, allowCreate, onDetails }: CompanyPickerProps) {
+export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint, allowCreate, onDetails, source }: CompanyPickerProps) {
   const t = useTranslations("companyPicker")
   const [open, setOpen] = useState(false)
   const [found, setFound] = useState<FoundCompany[]>([])
@@ -94,7 +99,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
     setCreating(true)
     setCreateError("")
     try {
-      const res = await fetch("/api/v1/companies", {
+      const res = await fetch(source ?? "/api/v1/companies", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {}) },
         body: JSON.stringify({ name }),
@@ -124,7 +129,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
       // screens), and a contact or deal at a partner is ordinary.
       const q = new URLSearchParams({ view: "list", limit: "8", category: "all" })
       if (text.trim()) q.set("search", text.trim())
-      fetch(`/api/v1/companies?${q.toString()}`, { headers: orgId ? { "x-organization-id": String(orgId) } : {} })
+      fetch(`${source ?? "/api/v1/companies"}?${q.toString()}`, { headers: orgId ? { "x-organization-id": String(orgId) } : {} })
         .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
         .then(({ ok, body }) => {
           if (mine !== seq.current) return
@@ -135,7 +140,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
         .finally(() => { if (mine === seq.current) setLoading(false) })
     }, 250)
     return () => clearTimeout(timer)
-  }, [searching, text, orgId])
+  }, [searching, text, orgId, source])
 
   if (selected) {
     const shownName = selected.name || (resolved?.id === selected.id ? resolved.name : "…")
