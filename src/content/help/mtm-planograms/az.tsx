@@ -23,12 +23,18 @@ export default function MtmPlanogramsHelpAz() {
       </HelpSection>
 
       <HelpSection title="Mağazalara göndərmək">
-        <p><HelpKey>Dərc et</HelpKey> mağazaları soruşur: bütöv kateqoriya və ya ayrıca mağaza. Həmin mağazalara təhkim edilmiş agentlərə bildiriş gedir, planoqram ziyarətdə <HelpKey>Təqdimat</HelpKey> siyahısında açılır.</p>
+        <p><HelpKey>Dərc et</HelpKey> mağazaları soruşur: bütöv kateqoriya və ya ayrıca mağaza. Həmin mağazalara təhkim edilmiş agentlərə bildiriş gedir, planoqram mağazadakı ziyarətdə <HelpKey>Planoqram</HelpKey> düyməsi ilə açılır.</p>
         <p>Sonra nəyisə dəyişsəniz, agentlər köhnəsini görür, siz yenidən <HelpKey>Dərc et</HelpKey> basana qədər.</p>
       </HelpSection>
 
+      <HelpSection title="Agent telefonda nə edir">
+        <p>Mağazada ziyarətə başlayır və <HelpKey>Planoqram</HelpKey> düyməsini basır. Sonra üç addım: rəfi olduğu kimi çəkir, şəkildəki kimi düzür, düzəldəndən sonra yenə çəkir.</p>
+        <p>Mağazada olmayan məhsulun yanında <HelpKey>Yoxdur</HelpKey>, az olanın yanında <HelpKey>Azdır</HelpKey> basır; qalanı yerində sayılır. <HelpKey>Hazırdır</HelpKey> basanda fotolar və işarələr ofisə gedir. İnternet yoxdursa, sonra özü göndərilir.</p>
+        <HelpCallout kind="tip">Düymə LeadDrive Route Field tətbiqinin 3.13.0 və daha yeni versiyasında var.</HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Fotonu yoxlamaq">
-        <p>Agent ziyarətdə adi qaydada foto çəkir. <HelpKey>Yoxlama</HelpKey> bölməsində foto ilə planoqram yan-yana durur. Yerində olmayan məhsulu planoqramda basın: <HelpKey>Yoxdur</HelpKey>, <HelpKey>Azdır</HelpKey> və ya <HelpKey>Başqa məhsul</HelpKey>.</p>
+        <p><HelpKey>Yoxlama</HelpKey> bölməsində foto ilə planoqram yan-yana durur. Agentin işarələri artıq qoyulub; düz deyilsə, dəyişin. <HelpKey>Əvvəl</HelpKey> və <HelpKey>Sonra</HelpKey> fotoları agentin nəyi düzəltdiyini göstərir. Yerində olmayan məhsulu planoqramda basın: <HelpKey>Yoxdur</HelpKey>, <HelpKey>Azdır</HelpKey> və ya <HelpKey>Başqa məhsul</HelpKey>.</p>
         <p><HelpKey>Qəbul et</HelpKey> nəticəni yazır. <HelpKey>Düzəliş istə</HelpKey> agentə tapşırıq göndərir. Foto qaranlıqdırsa və ya rəf tam görünmürsə, o foto nəticələrə düşmür.</p>
         <HelpCallout kind="tip">Fotoda məhsulları tapmaq çətindirsə, <HelpKey>Planoqramı fotonun üstünə qoy</HelpKey> basın və dörd nöqtəni rəfin künclərinə çəkin.</HelpCallout>
       </HelpSection>
@@ -39,7 +45,7 @@ export default function MtmPlanogramsHelpAz() {
 
       <HelpSection title="Həftənin nəticəsi">
         <p><HelpKey>Nəticələr</HelpKey> hər mağazanın son yoxlanmış fotosunu götürür, ən zəif mağazadan başlayır və ən çox çatmayan məhsulları göstərir. <HelpKey>Tapşırıq ver</HelpKey> məhsul olmayan hər mağazanın agentinə tapşırıq göndərir.</p>
-        <HelpCallout kind="warning">Faizi siz qoyduğunuz işarələr verir: sistem fotodakı məhsulu özü tanımır.</HelpCallout>
+        <HelpCallout kind="warning">Faizi agentin və sizin qoyduğunuz işarələr verir: sistem fotodakı məhsulu özü tanımır.</HelpCallout>
       </HelpSection>
     </div>
   )

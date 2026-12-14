@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261214-manufacturing"
+const HELP_VIDEO_ASSET_VERSION = "20261214-planogram"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -210,6 +210,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "mtm-routes", routes: ["/mtm/routes"], helpSlugs: ["mtm-routes"] },
   { slug: "mtm-visits", routes: ["/mtm/visits"], helpSlugs: ["mtm-visits"] },
   { slug: "mtm-tasks", routes: ["/mtm/tasks"], helpSlugs: ["mtm-tasks"] },
+  // Filmed 2026-12-14 for real: the shelf is laid out in the office, checked on the phone (the published app on an
+  // emulator, scripts/e2e/planogram_visit.py in leaddrive-mtm) and the photo it sent is accepted in the office.
+  { slug: "mtm-planograms", routes: ["/mtm/planograms", "/mtm/planograms/*"], helpSlugs: ["mtm-planograms"] },
   { slug: "mtm-customers", routes: ["/mtm/customers"], helpSlugs: ["mtm-customers"] },
   { slug: "mtm-photos", routes: ["/mtm/photos"], helpSlugs: ["mtm-photos"] },
   { slug: "mtm-alerts", routes: ["/mtm/alerts"], helpSlugs: ["mtm-alerts"] },
@@ -303,6 +306,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "mtm-map": "MTM Map",
   "mtm-overview": "MTM Overview",
   "mtm-photos": "MTM Photos",
+  "mtm-planograms": "MTM Planograms",
   "mtm-reports": "MTM Reports",
   "mtm-routes": "MTM Routes",
   "mtm-settings": "MTM Settings",
