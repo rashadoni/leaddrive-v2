@@ -11,7 +11,7 @@
  * `GROUP_ROWS_MAX`, above which the answer says so (`capped`).
  */
 import type { OwnFieldDef } from "@/lib/custom-fields/own-fields"
-import { ownGroupKey, type ListColumnSpecs } from "@/lib/list-filters"
+import { ownGroupKeys, type ListColumnSpecs } from "@/lib/list-filters"
 import { ownColumnField } from "@/lib/list-columns"
 
 export const GROUP_ROWS_MAX = 20_000
@@ -50,12 +50,15 @@ export async function countListGroups(input: {
   } else {
     const rows = await input.readOwn(GROUP_ROWS_MAX + 1)
     capped = rows.length > GROUP_ROWS_MAX
-    for (const row of rows.slice(0, GROUP_ROWS_MAX)) add(ownGroupKey(((row.customFields ?? {}) as Record<string, unknown>)[own]), 1)
+    // A record of a «several values» field counts in the group of each value it holds.
+    for (const row of rows.slice(0, GROUP_ROWS_MAX)) {
+      for (const key of ownGroupKeys(((row.customFields ?? {}) as Record<string, unknown>)[own])) add(key, 1)
+    }
   }
 
   const keys = [...counts.keys()]
   const labels = (await input.labelsOf?.(groupBy, keys.filter(Boolean))) ?? new Map<string, string>()
-  const options = own === null ? null : ownFields.find((field) => field.fieldName === own && field.fieldType === "select")?.options ?? null
+  const options = own === null ? null : ownFields.find((field) => field.fieldName === own && (field.fieldType === "select" || field.fieldType === "multiselect"))?.options ?? null
   const collator = new Intl.Collator(input.locale, { numeric: true, sensitivity: "base" })
   // An own list in the order of its options, everything else alphabetically, «not set» last.
   const rank = (key: string): number => {

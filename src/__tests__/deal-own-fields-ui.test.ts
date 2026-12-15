@@ -62,6 +62,10 @@ let root: Root
 let sent: Array<{ method: string; url: string; body: Record<string, unknown> }>
 let ownFieldsAnswer: OwnFieldsAccess
 let saveAnswer: { status: number; body: Record<string, unknown> }
+let usersAnswer: Array<{ id: string; name: string; email: string }>
+let linesAnswer: Array<{ name: string }> | null
+const LEAD_STAGE = { id: "s1", name: "LEAD", displayName: "Лид", probability: 10, isWon: false, isLost: false, sortOrder: 0 }
+let stagesAnswer: Array<typeof LEAD_STAGE>
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 const flush = async () => { for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve() }) }
@@ -89,6 +93,9 @@ beforeEach(() => {
   sent = []
   ownFieldsAnswer = access()
   saveAnswer = { status: 200, body: { success: true, data: {} } }
+  usersAnswer = []
+  linesAnswer = null
+  stagesAnswer = [LEAD_STAGE]
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method || "GET"
@@ -97,7 +104,9 @@ beforeEach(() => {
       return json(saveAnswer.body, saveAnswer.status)
     }
     if (url === "/api/v1/deals/own-fields") return json({ success: true, data: ownFieldsAnswer })
-    if (url === "/api/v1/pipelines") return json({ success: true, data: [{ id: "p1", name: "Продажи", isDefault: true, stages: [{ id: "s1", name: "LEAD", displayName: "Лид", probability: 10, isWon: false, isLost: false, sortOrder: 0 }] }] })
+    if (url === "/api/v1/pipelines") return json({ success: true, data: [{ id: "p1", name: "Продажи", isDefault: true, stages: stagesAnswer }] })
+    if (url.startsWith("/api/v1/users")) return json({ success: true, data: { users: usersAnswer } })
+    if (/^\/api\/v1\/deals\/[^/]+\/line-items$/.test(url)) return linesAnswer ? json({ success: true, data: { lines: linesAnswer } }) : json({ error: "x" }, 404)
     if (url.startsWith("/api/v1/companies")) return json({ success: true, data: { companies: [] } })
     if (url.startsWith("/api/v1/campaigns")) return json({ success: true, data: { campaigns: [] } })
     if (url.startsWith("/api/v1/contacts")) return json({ success: true, data: { contacts: [] } })
@@ -377,5 +386,171 @@ describe("defining a field", () => {
     await flush()
     expect(sent[0]).toMatchObject({ method: "PUT", url: "/api/v1/custom-fields/f-1" })
     expect(sent[0].body).toMatchObject({ fieldName: "project_type", isRequired: false, isRecommended: false, adminOnly: true })
+  })
+})
+
+describe("«several values» — a second product is one more press", () => {
+  const PRODUCTS = def("product", "Məhsul", "multiselect", { options: ["Visitor Analytics", "CRM", "Kassa"], isRecommended: true })
+  const option = (name: string) => document.querySelector<HTMLButtonElement>(`[data-own-multi-option="${name}"]`)!
+  const submit = async () => {
+    await act(async () => { document.querySelector<HTMLFormElement>("#deal-form")!.requestSubmit() })
+    await flush()
+  }
+
+  it("a value saved while the field was one choice opens ticked, and the second is added beside it", async () => {
+    ownFieldsAnswer = access({ fields: [PRODUCTS] })
+    await render(createElement(DealForm, {
+      open: true, onOpenChange: () => {}, onSaved: () => {}, orgId: "org-1",
+      initialData: { id: "deal-1", name: "Fanumsec", pipelineId: "p1", stage: "LEAD", valueAmount: 500, currency: "AZN", probability: 50, customFields: { product: "Visitor Analytics" } },
+    }))
+    expect(option("Visitor Analytics").getAttribute("aria-pressed")).toBe("true")
+    expect(option("CRM").getAttribute("aria-pressed")).toBe("false")
+    expect(field("product").textContent).toContain("Выбрано: 1")
+
+    await click(option("Kassa"))
+    await click(option("CRM"))
+    expect(field("product").textContent).toContain("Выбрано: 3")
+    // Taken off again — and the order sent is the field's, not the order of the presses.
+    await click(option("Kassa"))
+    await submit()
+    const put = sent.find((s) => s.url === "/api/v1/deals/deal-1")!
+    expect(put.body.customFields).toEqual({ product: ["Visitor Analytics", "CRM"] })
+  })
+
+  it("the card shows the chosen values, and «Изменить поля» saves them as one list", async () => {
+    const saves: Array<Record<string, unknown>> = []
+    await render(createElement(OwnFieldsPanel, {
+      ...access({ fields: [PRODUCTS] }),
+      values: { product: ["Visitor Analytics", "CRM"] },
+      canWrite: true, idPrefix: "t", onSaved: () => {},
+      save: async (patch: Record<string, unknown>) => { saves.push(patch); return { ok: true } },
+    }))
+    expect(field("product").querySelector("dd")!.textContent).toBe("Visitor AnalyticsCRM")
+    await click(button(copy.edit))
+    await click(option("CRM"))
+    await act(async () => { document.querySelector<HTMLFormElement>("[data-own-fields-edit]")!.requestSubmit() })
+    await flush()
+    expect(saves).toEqual([{ product: ["Visitor Analytics"] }])
+  })
+
+  it("nothing chosen in a field worth filling is asked about, like an empty text", async () => {
+    ownFieldsAnswer = access({ fields: [PRODUCTS] })
+    await render(createElement(DealForm, { open: true, onOpenChange: () => {}, onSaved: () => {}, orgId: "org-1" }))
+    await type(document.querySelector<HTMLInputElement>("#name")!, "Yeni")
+    await submit()
+    expect(document.querySelector("[data-own-worth-warning]")!.textContent).toContain("Не заполнено «Məhsul».")
+  })
+})
+
+describe("the edit window does what the deal's page does", () => {
+  const td = ru.dealEdit as Record<string, string>
+  const dp = ru.dealPage as Record<string, string> & { lostReasons: Record<string, string> }
+  const DEAL = {
+    id: "deal-1", name: "Fanumsec", pipelineId: "p1", stage: "LEAD", valueAmount: 500, currency: "AZN", probability: 10,
+    companyId: "c-1", company: { id: "c-1", name: "Fanumsec" }, contactId: "ct-1", contact: { id: "ct-1", fullName: "Rəşad" },
+    campaignId: "camp-1", expectedClose: "2026-12-29T00:00:00.000Z", notes: "Zəng et", assignedTo: "u-1", assignedToName: "Satış",
+  }
+  const open = async (data: Record<string, unknown> = DEAL) => {
+    ownFieldsAnswer = access({ fields: [] })
+    await render(createElement(DealForm, { open: true, onOpenChange: () => {}, onSaved: () => {}, orgId: "org-1", initialData: data }))
+  }
+  const submit = async () => {
+    await act(async () => { document.querySelector<HTMLFormElement>("#deal-form")!.requestSubmit() })
+    await flush()
+  }
+  const put = () => sent.filter((s) => s.url === "/api/v1/deals/deal-1")
+
+  it("a note and a close date taken off are sent as taken off; untouched ones are not sent", async () => {
+    await open()
+    await type(document.querySelector<HTMLTextAreaElement>("#notes")!, "")
+    await type(document.querySelector<HTMLInputElement>("#expectedClose")!, "")
+    await submit()
+    expect(put()).toHaveLength(1)
+    expect(put()[0].body).toMatchObject({ notes: "", expectedClose: null })
+    // The contact, the company and the campaign were not touched: sent as they are, never as null.
+    expect(put()[0].body).toMatchObject({ companyId: "c-1", contactId: "ct-1", campaignId: "camp-1" })
+    expect(put()[0].body).not.toHaveProperty("assignedTo")
+  })
+
+  it("the owner is chosen here; the current one is named even outside Sales", async () => {
+    usersAnswer = [{ id: "u-2", name: "Leyla", email: "leyla@x.az" }]
+    await open()
+    const owner = document.querySelector<HTMLSelectElement>("#deal-form-owner")!
+    expect(document.querySelector("label[for=deal-form-owner]")!.textContent).toBe(td.owner)
+    expect(Array.from(owner.options).map((o) => o.textContent)).toEqual(["Satış", "Leyla"])
+    expect(owner.value).toBe("u-1")
+    await type(owner, "u-2")
+    await submit()
+    expect(put()[0].body).toMatchObject({ assignedTo: "u-2" })
+  })
+
+  it("moving the deal to a lost stage asks why first, as the page does", async () => {
+    stagesAnswer = [LEAD_STAGE, { id: "s9", name: "LOST", displayName: "Uduzuldu", probability: 0, isWon: false, isLost: true, sortOrder: 9 }]
+    await open()
+    expect(document.querySelector("[data-deal-form-lost]")).toBeNull()
+    await type(document.querySelector<HTMLSelectElement>("#deal-form-stage")!, "LOST")
+    expect(document.querySelector("[data-deal-form-lost]")!.textContent).toContain(dp.lostAsk)
+    await submit()
+    expect(put()).toEqual([])
+    expect(document.querySelector("[data-deal-form-lost]")!.textContent).toContain(dp.errReason)
+
+    await click(button(dp.lostReasons.price))
+    await type(document.querySelector<HTMLInputElement>("#deal-form-lost-note")!, "Bahalı oldu")
+    await submit()
+    expect(put()[0].body).toMatchObject({ stage: "LOST", lostReason: `${dp.lostReasons.price}. Bahalı oldu` })
+  })
+
+  it("a stage whose rules refuse it is said beside the stage, in the rules' own words", async () => {
+    saveAnswer = { status: 422, body: { success: false, error: "Stage transition blocked by validation rules", validationErrors: [{ field: "contactId", message: "Kontakt seçin" }] } }
+    await open()
+    await submit()
+    const guard = document.querySelector("[data-deal-form-stage-guard]")!
+    expect(guard.textContent).toContain("Kontakt seçin")
+    expect(document.querySelector("#deal-form")!.textContent).not.toContain("Stage transition blocked")
+  })
+
+  it("the products are the deal's lines: named, the amount follows them, and the list links to the deal", async () => {
+    linesAnswer = [{ name: "Visitor Analytics" }, { name: "CRM" }]
+    await open()
+    const lines = document.querySelector("[data-deal-form-lines]")!
+    expect(lines.textContent).toContain("Visitor Analytics, CRM")
+    expect(lines.textContent).toContain(td.linesWhere)
+    expect(lines.querySelector("a")!.getAttribute("href")).toBe("/deals/deal-1")
+    expect(document.querySelector<HTMLInputElement>("#valueAmount")!.disabled).toBe(true)
+  })
+})
+
+describe("a «list» field turned into «several values» in Settings", () => {
+  const forms = ru.forms as Record<string, string>
+  const typeSelect = () => document.querySelector<HTMLSelectElement>("#fieldType")!
+  const edit = (fieldType: string, entityType = "deal") => createElement(CustomFieldForm, {
+    open: true, onOpenChange: () => {}, onSaved: () => {}, orgId: "org-1",
+    initialData: { id: "f-1", fieldName: "product", fieldLabel: "Məhsul", entityType, fieldType, options: "Visitor Analytics, CRM" },
+  })
+
+  it("a one-choice list may become «several», and the form says the values stay", async () => {
+    await render(edit("select"))
+    expect(Array.from(typeSelect().options).map((o) => o.value)).toContain("multiselect")
+    await type(typeSelect(), "multiselect")
+    expect(document.querySelector("[data-field-type-hint]")!.textContent).toBe(forms.toMultiHint)
+    await act(async () => { document.querySelector<HTMLFormElement>("form")!.requestSubmit() })
+    await flush()
+    expect(sent[0].body).toMatchObject({ fieldType: "multiselect", options: ["Visitor Analytics", "CRM"] })
+  })
+
+  it("only a one-choice list leads there, and «several» leads back only to it", async () => {
+    await render(edit("text"))
+    expect(Array.from(typeSelect().options).map((o) => o.value)).not.toContain("multiselect")
+    await render(edit("multiselect"))
+    expect(Array.from(typeSelect().options).map((o) => o.value)).toEqual(["select", "multiselect"])
+  })
+
+  it("going back while a record holds two is refused in words, with how many", async () => {
+    saveAnswer = { status: 409, body: { error: "x", code: "SEVERAL_VALUES_HELD", count: 3 } }
+    await render(edit("multiselect"))
+    await type(typeSelect(), "select")
+    await act(async () => { document.querySelector<HTMLFormElement>("form")!.requestSubmit() })
+    await flush()
+    expect(document.body.textContent).toContain("В 3 записях выбрано больше одного значения")
   })
 })

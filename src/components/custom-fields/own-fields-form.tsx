@@ -16,7 +16,7 @@ import {
   applyOwnFieldPatch, ownFieldDefaults, type OwnFieldDef, type OwnFieldProblem, type OwnFieldValue,
 } from "@/lib/custom-fields/own-fields"
 import {
-  OwnFieldInputs, emptyRecommendedFields, ownFieldDraft, ownFieldPatch, useOwnFieldProblemText, type OwnFieldDraft,
+  OwnFieldInputs, emptyRecommendedFields, ownFieldDraft, ownFieldPatch, sameDraftValue, useOwnFieldProblemText, type OwnFieldDraft,
 } from "./own-field-inputs"
 import { NO_OWN_FIELDS, readOwnFieldsAccess, type OwnFieldsAccess } from "./own-fields-panel"
 
@@ -73,10 +73,10 @@ export function useOwnFieldsForm({ open, api, recordId, stored, orgId, idPrefix 
   /** Whether anything differs from what the form opened with. */
   const touched = useMemo(() => {
     const first = ownFieldDraft(access.fields, recordId ? stored : ownFieldDefaults(access.fields))
-    return access.fields.some((def) => draft[def.fieldName] !== undefined && draft[def.fieldName] !== first[def.fieldName])
+    return access.fields.some((def) => draft[def.fieldName] !== undefined && !sameDraftValue(draft[def.fieldName], first[def.fieldName]))
   }, [access.fields, draft, recordId, stored])
 
-  const change = useCallback((field: string, value: string | boolean) => {
+  const change = useCallback((field: string, value: string | boolean | string[]) => {
     setDraft((current) => ({ ...current, [field]: value }))
     setWorth([])
   }, [])

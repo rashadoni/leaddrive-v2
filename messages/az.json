@@ -9095,6 +9095,13 @@
     }
   },
   "forms": {
+    "fieldTypeMultiselect": "Siyahı — bir neçə seçim",
+    "fieldTypeMultiselectHint": "Hər qeyddə siyahıdan bir neçə dəyər seçmək olar — məsələn, sövdələşmədəki bütün məhsullar.",
+    "toMultiHint": "Seçilmiş dəyərlər saxlanılır: hər qeyddəki dəyər yeni siyahıda seçilmiş qalır, əlavələrini sonra seçmək olar.",
+    "toSelectHint": "Yalnız heç bir qeyddə birdən çox dəyər seçilməyibsə, bir seçimə qaytarmaq olar.",
+    "multiBackRefused": "{count} qeyddə birdən çox dəyər seçilib. Bir seçimə qaytarmaq üçün əvvəlcə onlarda bir dəyər saxlayın.",
+    "typeChangeRefused": "Bu sahənin növünü belə dəyişmək olmaz — saxlanmış dəyərlər itər.",
+    "multiNotForEntity": "Tapşırıqlarda bir neçə seçimli siyahı yoxdur.",
     "newDealName": "yeni sövdələşmə",
     "entityTask": "Tapşırıq",
     "reporter": "Tapşırığı verən",
@@ -40356,6 +40363,11 @@
     "open": "Aç"
   },
   "ownFields": {
+    "multiHint": "Bir neçəsini seçə bilərsiniz",
+    "multiChosen": "Seçilib: {count}",
+    "multiNoOptions": "Siyahı boşdur — seçimləri administrator sahənin ayarlarında əlavə edir.",
+    "multiRemovedOption": "Bu seçim siyahıdan çıxarılıb; götürmək üçün basın.",
+    "multiChangeOf": "«{label}» dəyiş",
     "title": "Xüsusi sahələr",
     "formHeading": "Şirkətin xüsusi sahələri",
     "required": "Məcburi sahə",
@@ -41480,5 +41492,15 @@
     "andMore": "və daha {count}",
     "sevenDays": "Son 7 gün",
     "whoSees": "Bu hesabatı «Hesabatlar» açıq olan istifadəçilər görür — yalnız öz lövhələri üzrə. Qalanları yalnız öz vaxtını «Mənim işlərim → Vaxtım» bölməsində görür."
+  },
+  "dealEdit": {
+    "owner": "Məsul şəxs",
+    "ownerHint": "Sövdələşmə üzrə bildirişləri o alır.",
+    "ownerNone": "Təyin edilməyib",
+    "ownerMe": "Mən",
+    "stageRefused": "«{stage}» mərhələsinə hələ keçmək olmaz:",
+    "linesWhere": "Məhsulları sövdələşmə səhifəsində, «Satış» bölməsinin «Məhsullar» hissəsində əlavə edin və dəyişin — məbləğ onlardan hesablanır.",
+    "linesNone": "Bir neçə məhsul satılırsa, onları sövdələşmə səhifəsində «Satış» → «Məhsullar» hissəsində əlavə edin — məbləğ özü hesablanacaq.",
+    "openDeal": "Sövdələşməni aç"
   }
 }

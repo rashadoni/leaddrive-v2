@@ -135,7 +135,7 @@ export function formatDealCode(code: Pick<DealNaming["code"], "prefix" | "digits
 
 /**
  * An own field's value as it reads inside a name: a date as «03.2027», «да / нет» as the field's
- * own label when on and nothing when off, anything else as written.
+ * own label when on and nothing when off, several values between commas, anything else as written.
  */
 export function ownFieldNameText(def: Pick<OwnFieldDef, "fieldType" | "fieldLabel">, value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null
@@ -145,6 +145,8 @@ export function ownFieldNameText(def: Pick<OwnFieldDef, "fieldType" | "fieldLabe
     return match ? `${match[2]}.${match[1]}` : value
   }
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : null
+  // Several values — «Visitor Analytics, CRM».
+  if (Array.isArray(value)) return value.filter((item) => typeof item === "string" && item.trim()).join(", ") || null
   return typeof value === "string" ? value.trim() || null : null
 }
 

@@ -7,6 +7,7 @@
  * gives the cells of its standard columns, the name and the actions of a row.
  */
 
+import { OwnMultiCell, OwnMultiChips, chosenOf } from "@/components/custom-fields/own-multi-choice"
 import { useState, type ReactNode } from "react"
 import { CheckSquare, ListFilter, Loader2, Lock, MinusSquare, Square } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
@@ -119,7 +120,13 @@ export function OwnFieldCell({ def, row, access, onSave }: {
   const valueText = useOwnValueText()
   const value = row.customFields?.[def.fieldName] ?? null
   const mayChange = !!onSave && access.editable && (!def.adminOnly || access.mayChangeLocked)
-  if (!mayChange) return <span className="text-muted-foreground">{valueText(def, value as OwnFieldValue | null) ?? "—"}</span>
+  if (!mayChange) {
+    if (def.fieldType === "multiselect") return <OwnMultiChips value={chosenOf(value)} />
+    return <span className="text-muted-foreground">{valueText(def, value as OwnFieldValue | null) ?? "—"}</span>
+  }
+  if (def.fieldType === "multiselect") {
+    return <OwnMultiCell fieldName={def.fieldName} label={def.fieldLabel} options={def.options} value={value} onSave={onSave} />
+  }
   if (def.fieldType === "date") {
     // «completed»: a day of the organisation's own is a fact, not a deadline — never red.
     return <InlineDateCell value={typeof value === "string" ? value : null} status="completed" text={valueText(def, value as OwnFieldValue | null)} onSave={onSave} />
