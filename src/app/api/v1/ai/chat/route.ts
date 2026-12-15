@@ -6,6 +6,7 @@ import { anthropicAccess, aiUnavailableText, isAiUnavailable } from "@/lib/ai/ga
 import { ModelStreamStalledError, streamRoundGuarded } from "@/lib/ai/model-stream-guard"
 import { calculateAiCost, resolveAiModel } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
+import { markUncheckedNumbers, uncheckedNumbers } from "@/lib/ai/number-check"
 import { COUNT_RECORDS_TOOL, countEntityModule, executeCountRecords } from "@/lib/ai/count-records"
 import { ACTIVITIES_TOOL, RECORD_HISTORY_TOOL, executeActivities, executeRecordHistory, historyEntityModule } from "@/lib/ai/record-history"
 import { TOOL_META, filterToolsByTenantModules, getEnabledTools, type RiskLevel } from "@/lib/ai/tools"
@@ -475,6 +476,8 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     const links = new RecordLinks(historyEntries.map((h) => (typeof h.content === "string" ? h.content : "")).join("\n"))
     const reader: RecordReader = { orgId, userId, role: session.role, org: orgCtx, timezone: analyticsTimezone, now: requestNow, links }
     const families: SectionKey[] = []
+    // Everything the tools told the model this turn: a figure of the answer outside it is marked unchecked.
+    const evidence: string[] = []
     let guideLink: SectionLink | undefined
 
     // PII masking — load known names from CRM, mask messages + system prompt
@@ -870,6 +873,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         { role: "assistant" as const, content: response.content },
         { role: "user" as const, content: toolResults },
       ]
+      for (const result of toolResults) if (typeof result.content === "string" && !result.is_error) evidence.push(piiMasker.unmask(result.content))
 
       // Reset text for final reply (we want Claude's summary after tool use)
       if (round < maxRounds - 1) {
@@ -959,6 +963,9 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     // PII unmask — restore original values in AI response
     // A verified report is already the server's own text, its addresses included.
     textReply = analyticsEvidence ? piiMasker.unmask(textReply) : links.resolve(textReply, (text) => piiMasker.unmask(text))
+    // The model's own prose only: a verified report and a refusal are the server's text.
+    const unchecked = analyticsEvidence || queryError ? [] : uncheckedNumbers(textReply, evidence, String(message))
+    textReply = markUncheckedNumbers(textReply, unchecked, locale)
     const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale, textReply)]
 
     // Log interaction
@@ -994,6 +1001,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         queryError,
         links: sections.length > 0 ? sections : undefined,
         analyticsEvidence,
+        uncheckedNumbers: unchecked.length > 0 ? unchecked : undefined,
         agentId: agentConfig?.id,
         agentName: agentConfig?.configName,
         agentType: agentConfig?.agentType,
