@@ -223,6 +223,14 @@ export function requiredChatAnalyticsTool(message: string): ChatAnalyticsToolNam
   const resolvedPeriodIntent = explicitPeriodFromMessage(analyticsMatchText(text), "2000-01-01") !== null
   const unsupportedPriorPeriod = /(?:(?:прошл|предыдущ)\p{L}*\s+(?:недел\p{L}*|квартал\p{L}*|год\p{L}*)|(?:last|previous|past)\s+(?:week|quarter|year)|(?:keçən|əvvəlki)\s+(?:həftə\p{L}*|rüb\p{L}*|il\p{L}*))/u.test(text)
   const reportIntent = explicitCalendarDate || resolvedPeriodIntent || unsupportedPriorPeriod || /(сколько|количеств|число|итог|всего|сводк|отч[её]т|статистик|сегодня|вчера|выруч|доход|сумм|средн|процент|конверси|динамик|тренд|сравн|за\s+прошл\p{L}*\s+недел\p{L}*|(?:^|\s)(?:с|по)\s+\d{1,4}|\bq[1-4]\b|\b[iv]{1,3}\s+квартал|\b20\d{2}\b|\bytd\b|\bmtd\b|\bwtd\b|\bqtd\b|с\s+начала\s+(?:года|месяца|недели|квартала)|how\s+many|\bcount\b|number\s+of|\btotal\b|summary|report|statistic|today|yesterday|revenue|amount|average|percent|rate|conversion|trend|growth|compare|versus|last\s+week|year\s+to\s+date|month\s+to\s+date|week\s+to\s+date|quarter\s+to\s+date|neçə|\bsay\b|cəmi|ümumi|xülasə|icmal|hesabat|statistika|gəlir|məbləğ|orta|faiz|müqayisə|bu\s+gün|dünən)/u.test(text)
+  // «Сколько открытых сделок», «просроченные задачи», «лиды по источникам» ask about records as they stand now, not
+  // about what happened in a period: forced onto the period report they were answered «created in all time» or asked
+  // for a period (asked of the live model, 2026-12-15). Without a stated period they go to the model, which counts them
+  // with count_records by the CRM's own rules.
+  const stateIntent = /(открыт|просроч|неоплач|не\s+оплач|текущ|сейчас|ждут|ожида|в\s+работе|по\s+(?:источник|этап|стади|статус|менеджер|сотрудник|воронк)|у\s+кого|\bopen\b|overdue|unpaid|outstanding|\bnow\b|current|waiting|pending|by\s+(?:source|stage|status|owner|pipeline)|açıq|gecik|ödənilməmiş|hazırda|indi|gözləy|mənbə|mərhələ|status(?:a|u)?\s+görə|kimdə|kimin)/u.test(text)
+  // «cəmi», «всего», «total» resolve to all time; for a question about now that is the word «in total», not a period.
+  const statedPeriod = explicitPeriodFromMessage(analyticsMatchText(text), "2000-01-01")
+  if (stateIntent && !explicitCalendarDate && (!statedPeriod || statedPeriod.period === "all_time")) return null
   if (crmEntity && reportIntent) return "get_crm_period_report"
 
   return null

@@ -980,7 +980,11 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     // A verified report is already the server's own text, its addresses included.
     textReply = analyticsEvidence ? piiMasker.unmask(textReply) : links.resolve(textReply, (text) => piiMasker.unmask(text))
     // The model's own prose only: a verified report and a refusal are the server's text.
-    const unchecked = analyticsEvidence || queryError ? [] : uncheckedNumbers(textReply, evidence, String(message))
+    // Today, yesterday and tomorrow on the reporting calendar are known to the model from the clock it is given.
+    // Only the day and the year: a month number would let every small figure through.
+    const calendar = [-1, 0, 1].map((days) => dateInputValueInTimezone(new Date(requestNow.getTime() + days * 86_400_000), analyticsTimezone))
+      .map((day) => `${day.slice(0, 4)} ${day.slice(8, 10)}`)
+    const unchecked = analyticsEvidence || queryError ? [] : uncheckedNumbers(textReply, [...evidence, ...calendar], String(message))
     textReply = markUncheckedNumbers(textReply, unchecked, locale)
     const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale, textReply)]
 
