@@ -657,6 +657,8 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
             : await executeCountRecords(toolBlock.input, { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow })
           if (counted.success) {
             readEvidenceObserved = true
+            // A count by the CRM's own rules is evidence for a question about the state of things too.
+            if (stateGrounding) stateEvidenceObserved = true
             families.push(entity as SectionKey)
           }
           toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: piiMasker.mask(JSON.stringify(counted)), ...(counted.success ? {} : { is_error: true }) })
@@ -889,7 +891,9 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
       currentMessages = [
         ...currentMessages,
         { role: "assistant" as const, content: response.content },
-        { role: "user" as const, content: toolResults },
+        // The tool results are English JSON; the reminder keeps the answer in the question's language (live check
+        // 2026-12-15: a Russian question about a deal's history was answered in English).
+        { role: "user" as const, content: [...toolResults, { type: "text" as const, text: `(Answer in ${forceLang}; name stages and statuses as the CRM shows them.)` }] },
       ]
       for (const result of toolResults) if (typeof result.content === "string" && !result.is_error) evidence.push(piiMasker.unmask(result.content))
 

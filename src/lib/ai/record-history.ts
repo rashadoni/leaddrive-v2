@@ -125,9 +125,15 @@ export async function executeRecordHistory(input: unknown, ctx: Ctx): Promise<To
       : Promise.resolve([]),
   ])
   const names = await peopleNames(ctx.orgId, [...audits.map((a) => a.userId), ...moves.map((m) => m.actorUserId), ...quoteEvents.map((q) => q.userId)])
+  // Stages as the board names them («Təklif»), not as they are stored («PROPOSAL»).
+  const stageRows = moves.length > 0
+    ? await prisma.pipelineStage.findMany({ where: { organizationId: ctx.orgId }, select: { name: true, displayName: true } }) as Array<{ name: string; displayName: string | null }>
+    : []
+  const shown = new Map(stageRows.flatMap((row) => (row.displayName ? [[row.name, row.displayName] as const] : [])))
+  const stage = (name: string | null) => (name ? shown.get(name) ?? name : null)
   const who = (userId: string | null) => (userId ? names.get(userId) ?? null : null)
   const events = [
-    ...moves.map((move) => ({ at: move.transitionedAt.toISOString(), kind: `stage_${move.transitionType}`, from: move.fromStage, to: move.toStage, amount: { currency: move.currency, amount: decimalToNumber(move.toAmount as never) }, who: who(move.actorUserId) })),
+    ...moves.map((move) => ({ at: move.transitionedAt.toISOString(), kind: `stage_${move.transitionType}`, from: stage(move.fromStage), to: stage(move.toStage), amount: { currency: move.currency, amount: decimalToNumber(move.toAmount as never) }, who: who(move.actorUserId) })),
     ...quoteEvents.map((event) => ({ at: event.createdAt.toISOString(), kind: `quote_${event.kind}`, channel: event.channel, who: who(event.userId) })),
     ...audits.map((audit) => ({ at: audit.createdAt.toISOString(), kind: audit.action, fields: changedFields(audit.newValue), who: who(audit.userId) })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_EVENTS)

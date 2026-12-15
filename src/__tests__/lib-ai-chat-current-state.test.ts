@@ -81,3 +81,13 @@ describe("currentStateInputMatches", () => {
     expect(currentStateInputMatches(leads, {})).toBe(true)
   })
 })
+
+describe("a breakdown is not a snapshot question", () => {
+  it("leaves «by source», «by stage» to the counter", async () => {
+    const { currentStateGrounding } = await import("@/lib/ai/chat-current-state")
+    for (const message of ["Лиды по источникам — сколько откуда?", "How many deals by stage?", "Lidlər mənbəyə görə neçədir?"]) {
+      expect(currentStateGrounding(message), message).toBeNull()
+    }
+    expect(currentStateGrounding("Сколько у нас лидов?")).toEqual({ tool: "get_leads_summary" })
+  })
+})

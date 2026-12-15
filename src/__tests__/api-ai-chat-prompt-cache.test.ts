@@ -215,7 +215,9 @@ describe("Da Vinci's prompt cache", () => {
     // ... with the marker on the tool result, not left on the question.
     expect(markers(round1)).toBe(2)
     const toolResult = round1.messages.at(-1)!.content as Block[]
-    expect(toolResult.at(-1)!.type).toBe("tool_result")
+    expect(toolResult.at(-2)!.type).toBe("tool_result")
+    // After the results, the language reminder: the marker sits on the very end of the turn.
+    expect(toolResult.at(-1)!.type).toBe("text")
     expect(toolResult.at(-1)!.cache_control).toEqual({ type: "ephemeral" })
     // The tool's customer data went to the model masked, as before.
     expect(JSON.stringify(round1.messages)).not.toContain("Aysel")
