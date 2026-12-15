@@ -29,6 +29,11 @@ import type {
   BankAccount,
   CreateBankAccountInput,
   FundBalanceSourceState,
+  BankCandidate,
+  BankColumnRole,
+  BankData,
+  BankDecision,
+  BankUploadResult,
 } from "./types"
 
 function useOrgId() {
@@ -684,5 +689,89 @@ export function useEQaimeInvoices(filters: Record<string, string | number | unde
     },
     enabled: !!orgId,
     placeholderData: (previous) => previous,
+  })
+}
+
+// ─── Bank statements ─────────────────────────────────────────────────────────
+
+/** Everything a decision on the bank moves: the invoices, bills and orders it pays, the overview's money. */
+function useRefreshFinance() {
+  const qc = useQueryClient()
+  return () => {
+    qc.invalidateQueries({ queryKey: ["finance"] })
+    qc.invalidateQueries({ queryKey: ["invoices"] })
+  }
+}
+
+export function useBank(view: "todo" | "done", account: string | null) {
+  const orgId = useOrgId()
+  const params = new URLSearchParams({ view })
+  if (account) params.set("account", account)
+  return useQuery({
+    queryKey: ["finance", "bank", orgId, view, account],
+    queryFn: () => apiFetch<BankData>(`/api/finance/bank?${params}`, orgId),
+    enabled: !!orgId,
+  })
+}
+
+export function useUploadStatement() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: ({ bankAccountId, file, columns }: { bankAccountId: string; file: File; columns?: Partial<Record<BankColumnRole, number>> }) => {
+      const body = new FormData()
+      body.append("bankAccountId", bankAccountId)
+      body.append("file", file)
+      if (columns) body.append("columns", JSON.stringify(columns))
+      return apiFetch<BankUploadResult>("/api/finance/bank/statements", orgId, { method: "POST", body })
+    },
+    onSuccess: (result) => { if (result.kind === "imported") refresh() },
+  })
+}
+
+export function useDeleteStatement() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`/api/finance/bank/statements/${id}`, orgId, { method: "DELETE" }),
+    onSuccess: refresh,
+  })
+}
+
+export function useDecideBankLine() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: ({ lineId, decision }: { lineId: string; decision: BankDecision }) =>
+      apiFetch<void>(`/api/finance/bank/lines/${lineId}`, orgId, { method: "POST", body: JSON.stringify(decision) }),
+    onSettled: refresh,
+  })
+}
+
+export function useUndoBankLine() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (lineId: string) => apiFetch<void>(`/api/finance/bank/lines/${lineId}`, orgId, { method: "DELETE" }),
+    onSettled: refresh,
+  })
+}
+
+export function useConfirmSureLines() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (lineIds: string[]) =>
+      apiFetch<{ done: number; skipped: string[] }>("/api/finance/bank/lines/sure", orgId, { method: "POST", body: JSON.stringify({ lineIds }) }),
+    onSettled: refresh,
+  })
+}
+
+export function useBankLineChoices(lineId: string | null) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "bank-choices", orgId, lineId],
+    queryFn: () => apiFetch<BankCandidate[]>(`/api/finance/bank/lines/${lineId}/choices`, orgId),
+    enabled: !!orgId && !!lineId,
   })
 }

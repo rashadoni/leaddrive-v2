@@ -14,7 +14,7 @@
 import { Prisma, type Bill } from "@prisma/client"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { logAudit, prisma } from "@/lib/prisma"
-import { InvalidMoneyAmountError, parseMoneyAmount } from "@/lib/finance/bill-payment"
+import { applyBillPayment, InvalidMoneyAmountError, parseMoneyAmount } from "@/lib/finance/bill-payment"
 import { billStatus, type BillRefusal } from "@/lib/finance/bills"
 import { organizationToday } from "@/lib/finance/today"
 
@@ -171,4 +171,65 @@ export async function updateBill(orgId: string, userId: string | null, billId: s
     }
     return bill
   })
+}
+
+export interface BillPaymentRecord {
+  billId: string
+  amount: Prisma.Decimal
+  currency: string | null
+  paymentMethod: string
+  paymentDate: Date
+  reference: string | null
+  notes: string | null
+  createdBy: string | null
+}
+
+/** A payment on a supplier's bill with its row in the payment registry — one fact in two places, in one transaction. */
+export async function recordBillPaymentInTx(tx: Prisma.TransactionClient, orgId: string, input: BillPaymentRecord) {
+  const result = await applyBillPayment(tx, { organizationId: orgId, ...input })
+  await tx.paymentRegistryEntry.create({
+    data: {
+      organizationId: orgId,
+      direction: "outgoing",
+      // The registry column is still a Float; the exact figure lives on the payment row.
+      amount: input.amount.toNumber(),
+      currency: result.payment.currency,
+      counterpartyName: result.bill.vendorName,
+      counterpartyId: result.bill.vendorId,
+      sourceType: "bill_payment",
+      sourceId: result.payment.id,
+      billId: result.bill.id,
+      category: result.bill.category || "vendor_payment",
+      paymentDate: input.paymentDate,
+      description: billPaymentDescription(result.bill.billNumber),
+      createdBy: input.createdBy,
+    },
+  })
+  return result
+}
+
+/**
+ * Taking a payment off a supplier's bill: the payment, its registry row, and the bill's paid sum, balance and status.
+ * The bill's row is locked first, as a payment being recorded locks it. Null — no such payment.
+ */
+export async function removeBillPaymentInTx(tx: Prisma.TransactionClient, orgId: string, paymentId: string) {
+  const payment = await tx.billPayment.findFirst({ where: { id: paymentId, organizationId: orgId }, select: { id: true, billId: true, amount: true } })
+  if (!payment) return null
+  await tx.$executeRaw`SELECT 1 FROM "bills" WHERE "id" = ${payment.billId} AND "organizationId" = ${orgId} FOR NO KEY UPDATE`
+  const bill = await tx.bill.findFirst({ where: { id: payment.billId, organizationId: orgId } })
+  if (!bill) return null
+  await tx.billPayment.delete({ where: { id: payment.id } })
+  await tx.paymentRegistryEntry.deleteMany({ where: { organizationId: orgId, sourceType: "bill_payment", sourceId: payment.id } })
+
+  const total = new Prisma.Decimal(String(bill.totalAmount))
+  const left = new Prisma.Decimal(String(bill.paidAmount)).minus(String(payment.amount))
+  const paid = left.lt(0) ? new Prisma.Decimal(0) : left
+  const org = await tx.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+  const kept = bill.status === "draft" || bill.status === "cancelled" ? bill.status : "pending"
+  const status = billStatus({ status: kept, total: total.toNumber(), paid: paid.toNumber(), dueDate: bill.dueDate }, organizationToday(org?.settings, new Date()).today)
+  await tx.bill.update({
+    where: { id: bill.id },
+    data: { paidAmount: paid, balanceDue: total.minus(paid).lt(0) ? new Prisma.Decimal(0) : total.minus(paid), status, paidAt: status === "paid" ? bill.paidAt : null },
+  })
+  return { billId: bill.id }
 }

@@ -566,7 +566,7 @@ jobs:
         # balance), any issue year, and a «paid» one counts as collected revenue.
         # The second file is a supplier's bill being corrected: what was paid on
         # it stays, one number is one bill of a supplier, its file is sealed.
-        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts
+        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts
         env:
           FINANCE_OPEN_ITEMS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           FINANCE_OPEN_ITEMS_DB_GATE: required

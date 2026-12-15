@@ -181,6 +181,8 @@ model Organization {
   paymentRegistryEntries     PaymentRegistryEntry[]
   paymentOrders              PaymentOrder[]
   bankAccounts               BankAccount[]
+  bankStatements             BankStatement[]
+  bankStatementLines         BankStatementLine[]
   pipelines                  Pipeline[]
   ticketMacros               TicketMacro[]
   ticketCategories           TicketCategory[]
@@ -5552,6 +5554,7 @@ model InvoicePayment {
   notes          String?
   createdBy      String?
   createdAt      DateTime     @default(now())
+  bankLine         BankStatementLine?
 
   @@index([invoiceId])
   @@index([organizationId])
@@ -6360,6 +6363,7 @@ model BillPayment {
   notes          String?
   createdBy      String?
   createdAt      DateTime     @default(now())
+  bankLine         BankStatementLine?
 
   @@index([billId])
   @@index([organizationId])
@@ -6536,12 +6540,92 @@ model BankAccount {
   currency      String  @default("AZN")
   isDefault     Boolean @default(false)
   isActive      Boolean @default(true)
+  /// The columns a person named for this bank's Excel statement: `{ signature, columns }` (lib/finance/bank-statement/columns.ts).
+  statementColumns Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  statements     BankStatement[]
+  statementLines BankStatementLine[]
+
   @@index([organizationId])
   @@map("bank_accounts")
+}
+
+/// One uploaded bank statement (lib/finance/bank-statement). Its file is kept sealed under `bank-statements/<org>/`.
+model BankStatement {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccountId  String
+  bankAccount    BankAccount  @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  fileName       String
+  fileKey        String
+  /// mt940 | 1c | table
+  format         String
+  currency       String
+  periodFrom     DateTime?
+  periodTo       DateTime?
+  /// As the bank wrote them; null — the file does not say.
+  openingBalance Decimal?     @db.Decimal(18, 4)
+  closingBalance Decimal?     @db.Decimal(18, 4)
+  lineCount      Int
+  /// Lines that were not in an earlier statement of the account.
+  addedCount     Int
+  uploadedBy     String?
+  createdAt      DateTime     @default(now())
+
+  lines BankStatementLine[]
+
+  @@index([organizationId])
+  @@index([bankAccountId, periodTo])
+  @@map("bank_statements")
+}
+
+/// One movement on a bank account, and what it was found to be.
+model BankStatementLine {
+  id                  String                @id @default(cuid())
+  organizationId      String
+  organization        Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccountId       String
+  bankAccount         BankAccount           @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  statementId         String
+  statement           BankStatement         @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  /// The same movement in the next, overlapping statement has the same key (model.ts `lineKeys`).
+  lineKey             String
+  bookedAt            DateTime              @db.Date
+  /// in | out
+  direction           String
+  amount              Decimal               @db.Decimal(18, 4)
+  currency            String
+  counterpartyName    String?
+  counterpartyTaxId   String?
+  counterpartyAccount String?
+  purpose             String?
+  bankReference       String?
+  /// new | done | ignored — a «done» line whose payment was deleted elsewhere is «new» again (trigger of the migration).
+  status              String                @default("new")
+  /// invoice_payment | bill_payment | order | linked_invoice_payment | linked_bill_payment | linked_order | other
+  outcome             String?
+  invoicePaymentId    String?               @unique
+  invoicePayment      InvoicePayment?       @relation(fields: [invoicePaymentId], references: [id], onDelete: SetNull)
+  billPaymentId       String?               @unique
+  billPayment         BillPayment?          @relation(fields: [billPaymentId], references: [id], onDelete: SetNull)
+  paymentOrderId      String?               @unique
+  paymentOrder        PaymentOrder?         @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull)
+  registryEntryId     String?               @unique
+  registryEntry       PaymentRegistryEntry? @relation(fields: [registryEntryId], references: [id], onDelete: SetNull)
+  /// What an «other» line is: fee | salary | tax | transfer | refund | income | expense.
+  category            String?
+  decidedBy           String?
+  decidedAt           DateTime?
+  createdAt           DateTime              @default(now())
+
+  @@unique([bankAccountId, lineKey])
+  @@index([organizationId, status])
+  @@index([statementId])
+  @@map("bank_statement_lines")
 }
 
 // ============================================================
@@ -6573,6 +6657,7 @@ model PaymentRegistryEntry {
 
   createdBy String?
   createdAt DateTime @default(now())
+  bankLine         BankStatementLine?
 
   @@index([organizationId])
   @@index([organizationId, direction])
@@ -6610,6 +6695,7 @@ model PaymentOrder {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  bankLine         BankStatementLine?
 
   @@unique([organizationId, orderNumber])
   @@index([organizationId])

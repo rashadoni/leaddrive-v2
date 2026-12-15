@@ -38,6 +38,12 @@ export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
       apTotal: { amount: shown.payables.total, overdueAmount: shown.payables.overdueTotal, overdueCount: shown.payables.overdueCount },
     },
     undated: shown.undated,
+    cash: shown.cash && {
+      amount: shown.cash.amount,
+      on: shown.cash.on?.toISOString().slice(0, 10) ?? null,
+      accounts: shown.cash.accounts.map((row) => ({ account: row.account, amount: row.amount, on: row.on?.toISOString().slice(0, 10) ?? null })),
+      unknown: shown.cash.unknown,
+    },
     trend: shown.months,
     expenseBreakdown: breakdownOf(shown),
     arAging: shown.receivables.aging,

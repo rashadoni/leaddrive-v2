@@ -4,6 +4,7 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { openBillsWhere, openInvoicesWhere } from "@/lib/finance/open-items"
 import { buildOverview, type Movement, type OverviewPeriod } from "@/lib/finance/overview"
 import { organizationToday } from "@/lib/finance/today"
+import { BANK_LINE_SOURCE } from "@/lib/finance/bank-statement/sources"
 
 /** A sum smaller than this is the rounding of a partly paid invoice, not money without a date. */
 const CENT = 0.005
@@ -36,7 +37,7 @@ export async function loadFinanceOverview(orgId: string, range: OverviewRange, n
   const settledSelect = { status: true, totalAmount: true, balanceDue: true, currency: true, issueDate: true, payments: { select: { amount: true } } }
   const owedSelect = { balanceDue: true, dueDate: true, currency: true }
 
-  const [own, org, invoicePayments, invoices, billPayments, bills, orders, openInvoices, openBills, forecast] = await Promise.all([
+  const [own, org, invoicePayments, invoices, billPayments, bills, orders, openInvoices, openBills, forecast, bankLines, accounts] = await Promise.all([
     resolveOrgDefaultCurrency(orgId),
     prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
     prisma.invoicePayment.findMany({
@@ -66,6 +67,19 @@ export async function loadFinanceOverview(orgId: string, range: OverviewRange, n
       where: { organizationId: orgId, year: range.year, month: { gte: range.startMonth, lte: range.endMonth } },
       select: { month: true, amount: true },
     }),
+    // A statement's lines a person named: a fee, salaries, taxes… A transfer between own accounts is neither in nor out.
+    prisma.paymentRegistryEntry.findMany({
+      where: { organizationId: orgId, sourceType: BANK_LINE_SOURCE, paymentDate: within, category: { not: "bank:transfer" } },
+      select: { amount: true, currency: true, paymentDate: true, direction: true, category: true },
+    }),
+    // The money on each account is the closing balance of its latest statement — now, whatever period is shown.
+    prisma.bankAccount.findMany({
+      where: { organizationId: orgId, isActive: true },
+      select: {
+        accountName: true, currency: true,
+        statements: { where: { closingBalance: { not: null } }, orderBy: [{ periodTo: "desc" }, { createdAt: "desc" }], take: 1, select: { closingBalance: true, periodTo: true, createdAt: true } },
+      },
+    }),
   ])
 
   // A bill can be deleted after its order was carried out: its payment goes with it, the money does not come back.
@@ -74,6 +88,7 @@ export async function loadFinanceOverview(orgId: string, range: OverviewRange, n
   const billed = new Set(alive.map((bill: { id: string }) => bill.id))
 
   type Payment = { amount: unknown; currency: string | null; paymentDate: Date }
+  type BankRow = Payment & { direction: string; category: string | null }
   const moved = (row: Payment, category?: string | null): Movement => ({ on: row.paymentDate, amount: decimalToNumber(row.amount), currency: row.currency, category })
   const owed = (row: { balanceDue: unknown; dueDate: Date | null; currency: string | null }) => ({ balance: decimalToNumber(row.balanceDue), dueDate: row.dueDate, currency: row.currency })
   const { today } = organizationToday(org?.settings, now)
@@ -84,6 +99,7 @@ export async function loadFinanceOverview(orgId: string, range: OverviewRange, n
       received: [
         ...invoicePayments.map((row: Payment) => moved(row)),
         ...invoices.flatMap((row: Settled) => undatedPart(row)),
+        ...bankLines.filter((row: BankRow) => row.direction === "incoming").map((row: BankRow) => moved(row, row.category)),
       ],
       paid: [
         ...billPayments.map((row: Payment & { bill: { category: string | null; vendorName: string } }) => moved(row, row.bill.category || row.bill.vendorName)),
@@ -91,10 +107,15 @@ export async function loadFinanceOverview(orgId: string, range: OverviewRange, n
         ...orders
           .filter((row: { billId: string | null }) => !row.billId || !billed.has(row.billId))
           .map((row: Payment & { counterpartyName: string }) => moved(row, row.counterpartyName)),
+        ...bankLines.filter((row: BankRow) => row.direction === "outgoing").map((row: BankRow) => moved(row, row.category)),
       ],
       receivables: openInvoices.map(owed),
       payables: openBills.map(owed),
       forecast: forecast.map((row: { month: number; amount: number | null }) => ({ month: row.month, amount: row.amount ?? 0 })),
+      balances: accounts.map((account: { accountName: string; currency: string; statements: Array<{ closingBalance: unknown; periodTo: Date | null; createdAt: Date }> }) => {
+        const last = account.statements[0]
+        return { account: account.accountName, currency: account.currency, amount: last ? decimalToNumber(last.closingBalance) : null, on: last ? last.periodTo ?? last.createdAt : null }
+      }),
     }, range, own, today),
   }
 }

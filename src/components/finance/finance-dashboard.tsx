@@ -7,10 +7,11 @@ import { useFinanceDashboard } from "@/lib/finance/hooks"
 import { CurrencySwitch, fmt, money, useAgingLabel } from "./finance-shared"
 import { FinanceKpiCard } from "./finance-kpi-card"
 import { FinanceAlerts } from "./finance-alerts"
+import type { FinanceDashboardData } from "@/lib/finance/types"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   TrendingUp, TrendingDown, DollarSign, FileText,
-  CreditCard, Info,
+  CreditCard, Info, Landmark,
 } from "lucide-react"
 import {
   ResponsiveContainer, ComposedChart, Line, Bar, XAxis, YAxis,
@@ -19,6 +20,7 @@ import {
 
 export function FinanceDashboard() {
   const t = useTranslations("finance.dash")
+  const tb = useTranslations("finance.bank")
   const agingLabel = useAgingLabel()
   const locale = useLocale()
   const [asked, setAsked] = useState<string | null>(null)
@@ -39,7 +41,7 @@ export function FinanceDashboard() {
   if (error) return <div className="p-8 text-center text-red-500">{t("error")}: {(error as Error).message}</div>
   if (!data) return <div className="p-8 text-center text-muted-foreground">{t("noData")}</div>
 
-  const { kpis, currency, currencies, undated, trend, expenseBreakdown, arAging, alerts } = data
+  const { kpis, currency, currencies, undated, cash, trend, expenseBreakdown, arAging, alerts } = data
   const displayYear = data.year ?? year
   const arAgingData = arAging.map((b) => ({ ...b, label: agingLabel(b.label) }))
   const trendData = trend.map((m) => ({
@@ -51,7 +53,8 @@ export function FinanceDashboard() {
   // Localise the generic "Other" overflow bucket; real category names are left untouched.
   const expenseBreakdownData = expenseBreakdown.map((e) => ({
     ...e,
-    category: e.isOther ? t("expenseOther") : e.category,
+    // A bank line named by a person carries its word as `bank:<what>` (lib/finance/bank-statement).
+    category: e.isOther ? t("expenseOther") : e.category.startsWith("bank:") ? tb(`categories.${e.category.slice(5)}`) : e.category,
   }))
 
   return (
@@ -161,6 +164,9 @@ export function FinanceDashboard() {
           color="#8b5cf6"
         />
       </div>
+
+      {/* Money on the accounts: what the bank's latest statement said, or how to let the CRM know it */}
+      <CashLine cash={cash} currency={currency} />
 
       {/* Money nobody wrote the day of: said, not hidden in a month it may not belong to */}
       {(undated.received.count > 0 || undated.paid.count > 0) && (
@@ -313,6 +319,33 @@ function LegendItem({ color, label }: { color: string; label: string }) {
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
       {label}
     </span>
+  )
+}
+
+/** One line under the cards: the money on the accounts, by the banks' statements. Never a guess. */
+function CashLine({ cash, currency }: { cash: FinanceDashboardData["cash"]; currency: string }) {
+  const t = useTranslations("finance.dash")
+  const locale = useLocale()
+  const toBank = <a href="/finance?tab=bank" className="font-medium text-primary hover:underline">{t("cashOpenBank")}</a>
+  if (!cash || cash.amount === null) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground" data-testid="cash-line">
+        <Landmark className="h-4 w-4 shrink-0" />
+        <span>{t("cashUnknown")}</span>
+        {toBank}
+      </p>
+    )
+  }
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" data-testid="cash-line">
+      <Landmark className="h-4 w-4 shrink-0 text-primary" />
+      <span className="font-medium">{t("cashOnAccounts")}</span>
+      <span className="text-base font-semibold tabular-nums">{money(cash.amount, currency)}</span>
+      {cash.on && <span className="text-muted-foreground">{t("cashOn", { day: formatDate(cash.on, locale, { timeZone: "UTC" }) })}</span>}
+      {cash.accounts.length > 1 && <span className="text-muted-foreground">· {cash.accounts.map((row) => `${row.account} ${money(row.amount, currency)}`).join(" · ")}</span>}
+      {cash.unknown.length > 0 && <span className="text-amber-700 dark:text-amber-400">· {t("cashMissing", { accounts: cash.unknown.join(", ") })}</span>}
+      {toBank}
+    </p>
   )
 }
 

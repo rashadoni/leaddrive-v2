@@ -138,6 +138,41 @@ export async function recordInvoicePaymentInTx(
 }
 
 /**
+ * Taking a payment off an invoice: the payment, its registry row and the invoice's totals, inside the caller's
+ * transaction under the same invoice lock as recording one. Null — no such payment on this invoice. After commit the
+ * caller reverses loyalty points when `newBalanceDue > 0` (`reverseAutoEarn`).
+ */
+export async function removeInvoicePaymentInTx(tx: Prisma.TransactionClient, orgId: string, invoiceId: string, paymentId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${invoiceId} AND "organizationId" = ${orgId} FOR UPDATE`
+  const invoice = await tx.invoice.findFirst({ where: { id: invoiceId, organizationId: orgId } })
+  if (!invoice) return null
+  const payment = await tx.invoicePayment.findFirst({ where: { id: paymentId, invoiceId, organizationId: orgId } })
+  if (!payment) return null
+
+  await tx.invoicePayment.delete({ where: { id: paymentId } })
+  // The registry row written with the payment has no foreign key to it, so
+  // nothing takes it out but this. Left behind, it kept the payment listed
+  // as received and counted in the registry's totals.
+  await tx.paymentRegistryEntry.deleteMany({ where: { organizationId: orgId, sourceType: "invoice_payment", sourceId: paymentId } })
+  const newPaidAmount = decimalToNumber(invoice.paidAmount) - decimalToNumber(payment.amount)
+  const newBalanceDue = calculateBalance(decimalToNumber(invoice.totalAmount), newPaidAmount)
+  const remainsFullyPaid = newBalanceDue <= 0
+  const newStatus = remainsFullyPaid ? "paid" : newPaidAmount <= 0 ? "sent" : "partially_paid"
+
+  const updated = await tx.invoice.updateMany({
+    where: { id: invoiceId, organizationId: orgId },
+    data: {
+      paidAmount: Math.max(0, newPaidAmount),
+      balanceDue: Math.max(0, newBalanceDue),
+      status: newStatus,
+      paidAt: remainsFullyPaid ? (invoice.paidAt ?? new Date()) : null,
+    },
+  })
+  if (updated.count !== 1) throw new Error("Invoice changed during payment deletion")
+  return { invoice, newBalanceDue }
+}
+
+/**
  * Best-effort follow-ups once the payment has committed. Runs under the same
  * tenant scope as the transaction.
  */

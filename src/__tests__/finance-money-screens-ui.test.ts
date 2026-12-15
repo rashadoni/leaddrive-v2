@@ -16,7 +16,7 @@ const overviewIn = (currency: string, changed: Partial<FinanceDashboardData> = {
   },
   undated: { received: { amount: 0, count: 0 }, paid: { amount: 0, count: 0 } },
   trend: [{ year: 2026, month: 2, received: 0, paid: 0, net: 0, plan: 1000 }, { year: 2026, month: 3, received: 800, paid: 300, net: 500, plan: null }],
-  expenseBreakdown: [], arAging: [], alerts: [], ...changed,
+  expenseBreakdown: [], arAging: [], alerts: [], cash: null, ...changed,
 })
 const aging = [0, 1, 2, 3, 4].map((i) => ({ label: ["Current", "1-30 days", "31-60 days", "61-90 days", "90+"][i], amount: i === 0 ? 70 : 0, count: 0 }))
 
@@ -118,7 +118,7 @@ const currencies = () => [...container.querySelectorAll<HTMLButtonElement>('[dat
 const press = async (code: string) => { await act(async () => { currencies().find((button) => button.textContent === code)!.click() }) }
 
 describe("«İcmal»", () => {
-  it("says what came in, what went out and the difference, with the plan beside it — and no cash balance", async () => {
+  it("says what came in, what went out and the difference, with the plan beside it — and no cash balance made up", async () => {
     const text = await show(FinanceDashboard)
     for (const words of ["Daxil olub", "Ödənilib", "Fərq", "Satış planı", "Aylar üzrə pul"]) expect(text).toContain(words)
     expect(text).toContain("1,000 ₼")
@@ -153,6 +153,21 @@ describe("«İcmal»", () => {
     const said = container.querySelector('[data-testid="undated-money"]')?.textContent ?? ""
     expect(said).toContain("600 ₼ из «Получено» — без даты оплаты: 3 счёта отмечены оплаченными")
     expect(said).toContain("50 ₼ из «Оплачено» — без даты оплаты: 1 счёт отмечен оплаченным")
+  })
+
+  it("says the money on the accounts only from the bank's statement, and which account has none", async () => {
+    state.locale = "ru"
+    await show(FinanceDashboard)
+    expect(container.querySelector('[data-testid="cash-line"]')!.textContent).toBe("Остаток на счетах CRM узнает из выписки банка.Открыть «Банк»")
+    state.overview = overviewIn("AZN", { cash: {
+      amount: 48250.4, on: "2026-12-12",
+      accounts: [{ account: "Əsas hesab", amount: 45000, on: "2026-12-12" }, { account: "Kassa hesabı", amount: 3250.4, on: "2026-12-10" }],
+      unknown: ["Depozit"],
+    } })
+    await show(FinanceDashboard)
+    expect(container.querySelector('[data-testid="cash-line"]')!.textContent)
+      .toBe("На счетах:48,250 ₼по выписке на 12.12.2026· Əsas hesab 45,000 ₼ · Kassa hesabı 3,250 ₼· нет выписки: DepozitОткрыть «Банк»")
+    expect(container.querySelector('[data-testid="cash-line"] a')!.getAttribute("href")).toBe("/finance?tab=bank")
   })
 })
 

@@ -5,12 +5,11 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { notifyBillPaymentRecorded } from "@/lib/finance/telegram-notify"
 import {
-  applyBillPayment,
   parseMoneyAmount,
   BillNotFoundError,
   type AppliedBillPayment,
 } from "@/lib/finance/bill-payment"
-import { billPaymentDescription } from "@/lib/finance/bill-store"
+import { recordBillPaymentInTx } from "@/lib/finance/bill-store"
 import { normalizeBillPaymentRow } from "@/lib/prisma-decimal"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -76,8 +75,7 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
   let applied: AppliedBillPayment
   try {
     applied = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const result = await applyBillPayment(tx, {
-        organizationId: orgId,
+      const result = await recordBillPaymentInTx(tx, orgId, {
         billId,
         amount,
         currency: data.currency || null,
@@ -86,26 +84,6 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
         reference: data.reference || null,
         notes: data.notes || null,
         createdBy: auth.userId || null,
-      })
-
-      // Payment registry entry for the audit trail
-      await tx.paymentRegistryEntry.create({
-        data: {
-          organizationId: orgId,
-          direction: "outgoing",
-          // The registry column is still a Float; the exact figure lives on the payment row.
-          amount: amount.toNumber(),
-          currency: result.payment.currency,
-          counterpartyName: result.bill.vendorName,
-          counterpartyId: result.bill.vendorId,
-          sourceType: "bill_payment",
-          sourceId: result.payment.id,
-          billId: result.bill.id,
-          category: result.bill.category || "vendor_payment",
-          paymentDate,
-          description: billPaymentDescription(result.bill.billNumber),
-          createdBy: auth.userId || null,
-        },
       })
 
       return result

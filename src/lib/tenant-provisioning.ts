@@ -8,6 +8,7 @@ import fs from "fs"
 import path from "path"
 import { deleteDnsRecord, isCloudflareConfigured } from "@/lib/cloudflare-dns"
 import { removeAllBillFiles } from "@/lib/finance/bill-files"
+import { removeAllStatementFiles } from "@/lib/finance/bank-statement/files"
 import { ADDON_MODULES, withRequiredModules } from "@/lib/modules"
 import { WORKFORCE_DEFAULT_PROFILE_VERSION } from "@/lib/workforce/default-profile"
 import type { Prisma, TenantProvisioningStep } from "@prisma/client"
@@ -737,6 +738,7 @@ export async function hardDeleteTenant(
   await deleteTenantFiles(fileNames)
   // Supplier bills stand in a private directory of the organization's own: it goes whole.
   await removeAllBillFiles(orgId).catch((error) => console.error(`[TENANT] bill files of ${orgId}:`, error))
+  await removeAllStatementFiles(orgId).catch((error) => console.error(`[TENANT] bank statements of ${orgId}:`, error))
 
   // Remove from registry
   removeFromRegistry(org.slug)
