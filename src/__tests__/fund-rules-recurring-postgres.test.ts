@@ -243,7 +243,7 @@ function fundGuards(): string {
       await run()
       expect(await balance("fund-tax")).toBe(223.46)
       // Somebody spends 150 from the fund by hand: the screen's own route, the same ledger.
-      const spent = await read(txRoute.POST(req("/api/finance/funds/fund-tax/transactions", "POST", { type: "withdrawal", amount: 150 }, { "idempotency-key": "spend-150-xyz" }), p({ id: "fund-tax" })))
+      const spent = await read(txRoute.POST(req("/api/finance/funds/fund-tax/transactions", "POST", { type: "withdrawal", amount: 150 }, { "idempotency-key": "aaaaaaaaaaaa" }), p({ id: "fund-tax" })))
       expect(spent.status).toBe(201)
       expect(await balance("fund-tax")).toBe(73.46)
 
