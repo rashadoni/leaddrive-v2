@@ -92,10 +92,10 @@ export async function anthropicAccess(
 /**
  * The platform's own Claude, for work that belongs to no client organization:
  * the public demo (the prospect is not a tenant; its cost is recorded on the
- * demo's own events). Never for anything a tenant does.
+ * demo's own events), and the model probe on made-up data (lib/ai/model-probe.ts). Never for anything a tenant does.
  */
 export function platformAnthropic(
-  purpose: "demo",
+  purpose: "demo" | "probe",
   options: Omit<AnthropicForOptions, "agentId" | "skipBudget"> = {},
 ): Anthropic {
   void purpose

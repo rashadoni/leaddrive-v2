@@ -6,9 +6,11 @@ import { anthropicAccess, aiUnavailableText, isAiUnavailable } from "@/lib/ai/ga
 import { ModelStreamStalledError, streamRoundGuarded } from "@/lib/ai/model-stream-guard"
 import { calculateAiCost, resolveAiModel } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
-import { aiWriteToolOffered } from "@/lib/ai/tool-permissions"
-import { TOOL_META, filterToolsByTenantModules, getEnabledTools, getEnabledToolsForAgent, type RiskLevel } from "@/lib/ai/tools"
-import { READ_TOOLS, READ_TOOL_NAMES, READ_TOOL_MODULE, READ_TOOL_PERMISSION, type ReadResultData } from "@/lib/ai/read-tools"
+import { markUncheckedNumbers, uncheckedNumbers } from "@/lib/ai/number-check"
+import { COUNT_RECORDS_TOOL, countEntityModule, executeCountRecords } from "@/lib/ai/count-records"
+import { ACTIVITIES_TOOL, RECORD_HISTORY_TOOL, executeActivities, executeRecordHistory, historyEntityModule } from "@/lib/ai/record-history"
+import { TOOL_META, filterToolsByTenantModules, getEnabledTools, type RiskLevel } from "@/lib/ai/tools"
+import { READ_TOOLS, READ_TOOL_MODULE, READ_TOOL_PERMISSION, type ReadResultData } from "@/lib/ai/read-tools"
 import { VOICE_SUMMARY_TOOLS, type VoiceToolName } from "@/lib/ai/voice/read-tools"
 import { voiceTools } from "@/lib/ai/voice/realtime-tool-contract"
 import { executeVoiceReadTool } from "@/lib/ai/voice/execute-read-tool"
@@ -356,18 +358,13 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     timing.mark("read")
     const localDate = dateInputValueInTimezone(requestNow, analyticsTimezone)
 
-    // Get tools from the routed agent's own config (write/CRM tools).
-    let tools = agentConfig ? getEnabledToolsForAgent(agentConfig) : getEnabledTools([])
-    // Reading is NOT a per-agent toolsEnabled setting: search must work on any
-    // active (or default) agent without each agent listing the read tools. So
-    // strip any read tools the agent config happened to include, then re-add
-    // the ones the caller's role and the tenant's modules allow.
-    // Tenant scoping still holds (RLS + organizationId in every read builder).
-    tools = tools.filter((t) => !READ_TOOL_NAMES.includes(t.name))
-    // Пишущие действия — только те, на которые у роли есть право
-    // (src/lib/ai/tool-permissions.ts). Исполнитель проверяет то же самое ещё
-    // раз на каждом вызове; здесь — чтобы модель не предлагала недоступное.
-    tools = tools.filter((t) => aiWriteToolOffered(session.role, t.name))
+    // The routed agent's own tools were write actions; Da Vinci offers none (below).
+    let tools = getEnabledTools([])
+    // Da Vinci only reads (owner, 2026-12-15, «Да, по рекомендациям»: no change to any data at this stage). No write
+    // action is offered, whatever the agent's own settings list, and one the model names anyway is refused below,
+    // before any card or record. Reading is not a per-agent setting: the lists the caller's role and the tenant's
+    // modules allow are added here, on any agent. Tenant scoping still holds (RLS + organizationId in every builder).
+    tools = []
     const allowedReadTools = READ_TOOLS.filter((t) => {
       const mod = READ_TOOL_MODULE[t.name]
       const permission = READ_TOOL_PERMISSION[t.name]
@@ -375,6 +372,9 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
         && (!mod || hasModule(orgCtx, mod))
     })
     tools = [...tools, ...allowedReadTools]
+    // count_records counts only what the same person's lists show: offered when one of its entities is.
+    // record_history and list_activities read only a record the same person may open (their own list's rule).
+    if (allowedReadTools.length > 0) tools = [...tools, COUNT_RECORDS_TOOL, RECORD_HISTORY_TOOL, ACTIVITIES_TOOL]
     // The voice assistant's read tools, verbatim. For months the two surfaces
     // answered the same question differently because they had different tools;
     // now chat carries the voice set - briefings, pipeline, overdue, workload,
@@ -476,6 +476,8 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     const links = new RecordLinks(historyEntries.map((h) => (typeof h.content === "string" ? h.content : "")).join("\n"))
     const reader: RecordReader = { orgId, userId, role: session.role, org: orgCtx, timezone: analyticsTimezone, now: requestNow, links }
     const families: SectionKey[] = []
+    // Everything the tools told the model this turn: a figure of the answer outside it is marked unchecked.
+    const evidence: string[] = []
     let guideLink: SectionLink | undefined
 
     // PII masking — load known names from CRM, mask messages + system prompt
@@ -629,6 +631,47 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         // Only a tool this caller was offered runs: a name the model produced
         // for a summary it was not given (a salesperson naming the pipeline)
         // falls through to the ordinary unknown-tool path.
+        if (toolBlock.name === COUNT_RECORDS_TOOL.name) {
+          const entity = String((toolBlock.input as { entity?: unknown } | null)?.entity ?? "")
+          const entityModule = countEntityModule(entity as never)
+          const counted = entityModule && !hasModule(orgCtx, entityModule)
+            ? { success: false, error: `The ${entityModule} module is not enabled for this organization.` }
+            : await executeCountRecords(toolBlock.input, { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow })
+          if (counted.success) {
+            readEvidenceObserved = true
+            families.push(entity as SectionKey)
+          }
+          toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: piiMasker.mask(JSON.stringify(counted)), ...(counted.success ? {} : { is_error: true }) })
+          continue
+        }
+        if (toolBlock.name === RECORD_HISTORY_TOOL.name || toolBlock.name === ACTIVITIES_TOOL.name) {
+          const entity = (toolBlock.input as { entity?: unknown } | null)?.entity
+          const entityModule = typeof entity === "string" ? historyEntityModule(entity as never) : undefined
+          const ctx = { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow }
+          const read = entityModule && !hasModule(orgCtx, entityModule)
+            ? { success: false, error: `The ${entityModule} module is not enabled for this organization.` }
+            : toolBlock.name === RECORD_HISTORY_TOOL.name
+              ? await executeRecordHistory(toolBlock.input, ctx)
+              : await executeActivities(toolBlock.input, ctx)
+          let shown: unknown = read
+          if (read.success) {
+            readEvidenceObserved = true
+            // The model gets a mark for each page, never a path it could alter (RecordLinks).
+            const data = read.data as { href?: string | null; activities?: Array<{ href: string | null }> }
+            shown = { success: true, data: {
+              ...data,
+              ...(data.href ? { href: undefined, link: links.mark(data.href) } : {}),
+              ...(data.activities ? { activities: data.activities.map(({ href, ...rest }) => ({ ...rest, ...(href ? { link: links.mark(href) } : {}) })) } : {}),
+            } }
+          }
+          toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: piiMasker.mask(JSON.stringify(shown)), ...(read.success ? {} : { is_error: true }) })
+          continue
+        }
+        if (!isAnalyticsTool && meta?.category !== "read" && !voiceChatTools.some((tool) => tool.name === toolBlock.name)) {
+          // A write the model named although none was offered: refused before any card or record.
+          toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: JSON.stringify({ success: false, error: "Da Vinci only reads the CRM: changes are made on the CRM's own screens." }), is_error: true })
+          continue
+        }
         const isVoiceReadTool = voiceChatTools.some((tool) => tool.name === toolBlock.name)
         if (isVoiceReadTool) {
           const out = await executeVoiceReadTool({
@@ -754,7 +797,11 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
                   entityType: queryResult?.entityType,
                   total: queryResult?.total,
                   returned: queryResult?.returned,
-                  rows: queryResult?.rows.map(({ id, href, cells }) => ({ id, ...cells, ...(href ? { link: links.mark(href) } : {}) })),
+                  // The table shows phones and e-mails to the person; the model does not need them to answer.
+                  rows: queryResult?.rows.map(({ id, href, cells }) => {
+                    const { phone: _phone, email: _email, ...said } = cells
+                    return { id, ...said, ...(href ? { link: links.mark(href) } : {}) }
+                  }),
                 }),
               ),
             })
@@ -826,6 +873,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         { role: "assistant" as const, content: response.content },
         { role: "user" as const, content: toolResults },
       ]
+      for (const result of toolResults) if (typeof result.content === "string" && !result.is_error) evidence.push(piiMasker.unmask(result.content))
 
       // Reset text for final reply (we want Claude's summary after tool use)
       if (round < maxRounds - 1) {
@@ -915,6 +963,9 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     // PII unmask — restore original values in AI response
     // A verified report is already the server's own text, its addresses included.
     textReply = analyticsEvidence ? piiMasker.unmask(textReply) : links.resolve(textReply, (text) => piiMasker.unmask(text))
+    // The model's own prose only: a verified report and a refusal are the server's text.
+    const unchecked = analyticsEvidence || queryError ? [] : uncheckedNumbers(textReply, evidence, String(message))
+    textReply = markUncheckedNumbers(textReply, unchecked, locale)
     const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale, textReply)]
 
     // Log interaction
@@ -950,6 +1001,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         queryError,
         links: sections.length > 0 ? sections : undefined,
         analyticsEvidence,
+        uncheckedNumbers: unchecked.length > 0 ? unchecked : undefined,
         agentId: agentConfig?.id,
         agentName: agentConfig?.configName,
         agentType: agentConfig?.agentType,

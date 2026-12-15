@@ -266,7 +266,7 @@ export async function periodRecordLines(reader: RecordReader, evidence: Record<s
 
 /** The button under an answer: the section where the rest of these records are. */
 export interface SectionLink { href: string; label: string }
-export type SectionKey = RecordFamily | "contact"
+export type SectionKey = RecordFamily | "contact" | "company"
 const SECTION: Record<SectionKey, { href: string } & Record<ReplyLocale, string>> = {
   deal: { href: "/deals", az: "Bütün sövdələşmələr", ru: "Все сделки", en: "All deals" },
   invoice: { href: "/invoices", az: "Bütün hesab-fakturalar", ru: "Все счета", en: "All invoices" },
@@ -275,6 +275,7 @@ const SECTION: Record<SectionKey, { href: string } & Record<ReplyLocale, string>
   ticket: { href: "/tickets", az: "Bütün müraciətlər", ru: "Все обращения", en: "All tickets" },
   quote: { href: "/quotes", az: "Bütün kommersiya təklifləri", ru: "Все предложения", en: "All quotes" },
   contact: { href: "/contacts", az: "Bütün kontaktlar", ru: "Все контакты", en: "All contacts" },
+  company: { href: "/companies", az: "Bütün şirkətlər", ru: "Все компании", en: "All companies" },
 }
 /** The sections of the records the answer names; of everything that was read when it names none. */
 export async function sectionLinks(reader: RecordReader, families: readonly SectionKey[], locale: ReplyLocale, reply = ""): Promise<SectionLink[]> {

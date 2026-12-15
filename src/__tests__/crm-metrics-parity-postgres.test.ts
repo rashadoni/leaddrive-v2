@@ -50,6 +50,7 @@ const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js
 const ORG = "org-metrics"
 const OTHER = "org-metrics-other"
 const ADMIN = "user-metrics-admin"
+const SALES = "user-metrics-sales"
 const DAY = 86_400_000
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
@@ -153,4 +154,67 @@ function schemaWithoutVectors(): string {
     expect(sold.wonCount).toBe(1)
     expect([screen.pipeline.wonThisMonth, screen.pipeline.wonValue]).toEqual([1, 2000])
   })
+
+  it("Da Vinci's lists and count_records count by the same rules, and only what the person's own list shows", async () => {
+    const { executeCountRecords } = await import("@/lib/ai/count-records")
+    const { executeReadTool } = await import("@/lib/ai/read-tool-executor")
+    const admin = { orgId: ORG, userId: ADMIN, role: "admin" as const, timezone: "Asia/Baku", now }
+    const count = (input: unknown, ctx: typeof admin | { orgId: string; userId: string; role: "sales"; timezone: string; now: Date } = admin) =>
+      rls.runWithTenant(ORG, () => executeCountRecords(input, ctx)) as Promise<{ success: boolean; data?: any; error?: string }>
+
+    const open = await count({ entity: "deal", filter: { state: "open" } })
+    expect([open.data.count, open.data.amounts]).toEqual([2, [{ currency: "AZN", amount: 1500 }]])
+    const won = await count({ entity: "deal", filter: { state: "won" } })
+    expect(won.data.count).toBe(2) // WON and its alias CLOSED_WON
+    expect((await count({ entity: "task", filter: { state: "overdue" } })).data.count).toBe(2)
+    const owed = await count({ entity: "invoice", filter: { state: "overdue" } })
+    expect([owed.data.count, owed.data.amounts]).toEqual([2, [{ currency: "AZN", amount: 1500 }]])
+    expect((await count({ entity: "ticket", filter: { state: "open" } })).data.count).toBe(4)
+    const byStage = await count({ entity: "deal", groupBy: "stage" })
+    expect(Object.fromEntries(byStage.data.groups.map((group: { key: string; count: number }) => [group.key, group.count]))).toEqual({ NEW: 2, WON: 1, CLOSED_WON: 1, LOST: 1 })
+
+    // The list says the same as the count.
+    const listed = await rls.runWithTenant(ORG, () => executeReadTool("list_deals", { state: "open" }, ORG, ADMIN, "admin", "Asia/Baku")) as { data: { total: number; rows: Array<{ id: string }> } }
+    expect([listed.data.total, listed.data.rows.map((row) => row.id).sort()]).toEqual([2, ["d-open-1", "d-open-2"]])
+
+    // A salesperson counts what their own deal list shows: their deal, not a colleague's.
+    await bypass(async () => {
+      await prisma.user.create({ data: { id: SALES, organizationId: ORG, email: "sales@example.test", name: "Sales", passwordHash: "x", role: "sales" } })
+      await prisma.deal.updateMany({ where: { organizationId: ORG }, data: { assignedTo: ADMIN } })
+      await prisma.deal.update({ where: { id: "d-open-1" }, data: { assignedTo: SALES } })
+    })
+    const own = await count({ entity: "deal", filter: { state: "open" } }, { orgId: ORG, userId: SALES, role: "sales", timezone: "Asia/Baku", now })
+    expect([own.data.count, own.data.amounts]).toEqual([1, [{ currency: "AZN", amount: 1000 }]])
+
+    // A filter the list does not know, and a grouping the entity has not, are refused before any query.
+    expect((await count({ entity: "deal", filter: { organizationId: OTHER } })).success).toBe(false)
+    expect((await count({ entity: "task", groupBy: "stage" })).success).toBe(false)
+  })
+
+  it("tells the history and the activities of a record only to someone who may open it", async () => {
+    const { executeRecordHistory, executeActivities } = await import("@/lib/ai/record-history")
+    await bypass(async () => {
+      await prisma.pipelineStageTransition.create({ data: { organizationId: ORG, dealId: "d-open-1", fromStage: "LEAD", toStage: "NEW", transitionType: "forward", toAmount: 1000, currency: "AZN", actorUserId: SALES, transitionedAt: new Date(now.getTime() - DAY) } as never })
+      await prisma.auditLog.create({ data: { organizationId: ORG, userId: ADMIN, action: "update", entityType: "deal", entityId: "d-open-1", newValue: { valueAmount: 1000, stage: "NEW" } } })
+      await prisma.activity.create({ data: { organizationId: ORG, type: "call", subject: "Called about the offer", relatedType: "deal", relatedId: "d-open-1", createdBy: SALES } })
+      await prisma.activity.create({ data: { organizationId: ORG, type: "meeting", subject: "Board meeting", relatedType: "deal", relatedId: "d-open-2", createdBy: ADMIN } })
+    })
+    const sales = { orgId: ORG, userId: SALES, role: "sales" as const, timezone: "Asia/Baku", now }
+    const asSales = <T,>(fn: () => Promise<T>) => rls.runWithTenant(ORG, fn) as Promise<T>
+
+    const history = await asSales(() => executeRecordHistory({ entity: "deal", id: "d-open-1" }, sales)) as { success: boolean; data: { events: Array<{ kind: string; who: string | null; fields?: string[] }> } }
+    expect(history.success).toBe(true)
+    expect(history.data.events.map((event) => [event.kind, event.who])).toEqual([["update", "Admin"], ["stage_forward", "Sales"]])
+    expect(history.data.events[0].fields?.sort()).toEqual(["stage", "valueAmount"]) // which fields, never their values
+    // A colleague's deal: not found, the same as one that does not exist.
+    expect(await asSales(() => executeRecordHistory({ entity: "deal", id: "d-open-2" }, sales))).toEqual({ success: false, error: "RECORD_NOT_FOUND" })
+    expect(await asSales(() => executeActivities({ entity: "deal", id: "d-open-2" }, sales))).toEqual({ success: false, error: "RECORD_NOT_FOUND" })
+
+    // Without a record a salesperson sees what they recorded; a manager sees the organization's.
+    const own = await asSales(() => executeActivities({}, sales)) as { data: { activities: Array<{ subject: string; href: string }> } }
+    expect(own.data.activities.map((activity) => [activity.subject, activity.href])).toEqual([["Called about the offer", "/deals/d-open-1"]])
+    const all = await asSales(() => executeActivities({}, { ...sales, userId: ADMIN, role: "admin" as never })) as { data: { total: number } }
+    expect(all.data.total).toBe(2)
+  })
 })
+
