@@ -29105,7 +29105,7 @@
       "openedYes": "Bəli",
       "openedTimes": "{count} dəfə, sonuncu — {when}",
       "answer": "Müştərinin cavabı",
-      "waiting": "Gözləyirik — 3 gün cavab olmasa, sizə xatırladacağıq",
+      "waiting": "Müştəri hələ cavab verməyib — 3 gün keçsə, sizə xatırladacağıq",
       "waitingReminded": "Hələ cavab yoxdur — sizə xatırlatma göndərilib",
       "clientPage": "Müştərinin səhifəsi",
       "sendAgain": "Yenidən göndər"

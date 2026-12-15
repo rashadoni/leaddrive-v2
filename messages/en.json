@@ -29109,7 +29109,7 @@
       "openedYes": "Yes",
       "openedTimes": "{count, plural, one {# time} other {# times}}, last — {when}",
       "answer": "The customer's answer",
-      "waiting": "Waiting — we will remind you after 3 days of silence",
+      "waiting": "The customer has not answered yet — we will remind you after 3 days",
       "waitingReminded": "No answer yet — you have been reminded",
       "clientPage": "The customer's page",
       "sendAgain": "Send again"
