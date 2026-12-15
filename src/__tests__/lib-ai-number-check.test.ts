@@ -22,6 +22,10 @@ describe("numbers in Da Vinci's answer that the CRM did not give", () => {
     expect(uncheckedNumbers(reply, EVIDENCE, "Neçə sövdələşmə var?")).toEqual(["2 749,6", "37"])
   })
 
+  it("reads a short date as a date", () => {
+    expect(uncheckedNumbers("Срок — 15.12, приоритет высокий.", EVIDENCE, "Создай задачу")).toEqual([])
+  })
+
   it("does not read a table's row numbers as figures", () => {
     const reply = "| # | Sövdələşmə | Dəyər |\n|---|---|---|\n| 1 | Nümunə | 1 500 AZN |\n| 2 | Delta | 12 AZN |"
     expect(uncheckedNumbers(reply, EVIDENCE, "Sövdələşmələri göstər")).toEqual([])

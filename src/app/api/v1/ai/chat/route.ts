@@ -409,7 +409,9 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     // the caller's role and the metric's paid module before touching data.
     tools = [...tools, ...CHAT_ANALYTICS_TOOLS, ...(voiceChatTools as typeof tools)]
     // A question the server binds to an evidence tool keeps every tool; otherwise a sure Jev narrows the choice.
-    const routed = requiredAnalyticsTool ? null : await routeRead
+    // A state or advisory question is grounded on its own snapshot tool: narrowing must not take that tool away (live
+    // check 2026-12-15: «open tickets» and «leads by source» lost theirs and were refused as unverifiable).
+    const routed = requiredAnalyticsTool || stateGrounding || advisoryTool ? null : await routeRead
     tools = toolsForRoute(tools, routed)
 
     const aiInsightsContext = await insightsRead
