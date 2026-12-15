@@ -11,7 +11,8 @@
  *  - Deleting a conversation, or the person, takes the questions with it.
  *  - A question about sales is answered with the records by name: links only to those the person may open, the buttons
  *    of their sections, and all of it as it stood when the conversation is opened again.
- *  - The AI journal of the «Da Vinci Center» keeps staff questions apart and without their words, old rows included.
+ *  - The AI journal of the «Da Vinci Center» keeps staff questions apart and without their words, old rows included;
+ *    the migration that wipes those words takes the staff rows of every organization and nothing else.
  *
  * Set DAVINCI_CONVERSATIONS_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -64,6 +65,7 @@ vi.mock("@/lib/ai/agent-router", async (importOriginal) => ({ ...(await importOr
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = readFileSync(path.join(ROOT, "prisma/migrations/20270217090000_davinci_conversations/migration.sql"), "utf8")
+const WIPE = readFileSync(path.join(ROOT, "prisma/migrations/20270221090000_ai_journal_staff_words_wiped/migration.sql"), "utf8")
 
 const ORG = "org-davinci"
 const OTHER = "org-davinci-other"
@@ -290,6 +292,18 @@ function schemaBeforeMigration(): string {
     const open = async (id: string) => { as(ADMIN); return (await entry.GET(request(`/api/v1/ai-interaction-logs/${id}`), { params: Promise.resolve({ id }) })).status }
     expect(await open("wa")).toBe(200)
     for (const id of ["old-agent", "old-plain", "bot", fresh.id, "foreign"]) expect(await open(id)).toBe(404)
+
+    // The words of old rows go from the table itself, in every organization; nothing else changes, nor which part a row is in.
+    await bypass(() => write("foreign-staff", "Gizli sual", { agentType: "general" }, OTHER))
+    const before = await bypass(() => prisma.aiInteractionLog.findMany({ orderBy: { id: "asc" } }))
+    sql(scratch!.adminDb, WIPE)
+    const after = await bypass(() => prisma.aiInteractionLog.findMany({ orderBy: { id: "asc" } }))
+    const words = (rows: typeof before) => Object.fromEntries(rows.map((row: { id: string; userMessage: string; aiResponse: string }) => [row.id, [row.userMessage, row.aiResponse]]))
+    const wiped = ["old-agent", "old-plain", "old-colon", "bot", "foreign-staff", fresh.id]
+    expect(words(after)).toEqual({ ...words(before), ...Object.fromEntries(wiped.map((id) => [id, ["", ""]])) })
+    expect(after.map(({ userMessage, aiResponse, ...rest }: Record<string, unknown>) => rest)).toEqual(before.map(({ userMessage, aiResponse, ...rest }: Record<string, unknown>) => rest))
+    expect((await part("customers")).counts).toEqual(customers.counts)
+    sql(scratch!.adminDb, WIPE)
   })
 
   describe("records by name", () => {

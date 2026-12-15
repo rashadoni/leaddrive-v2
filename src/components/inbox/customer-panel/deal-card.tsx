@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { SquareKanban } from "lucide-react"
 import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { dealStageBar } from "@/lib/inbox/deal-stage-bar"
-import { DEFAULT_CURRENCY, getCurrencySymbol } from "@/lib/currency"
+import { getCurrencySymbol } from "@/lib/currency"
 import { cn } from "@/lib/utils"
 import { PanelCard } from "./panel-card"
 
@@ -81,7 +81,7 @@ export function DealCard({ contactId, headers, refreshKey }: { contactId: string
           ) : null}
         </span>
         {amount > 0 ? (
-          <span className="shrink-0 text-base font-extrabold text-foreground">{amount.toLocaleString(locale, { maximumFractionDigits: 2 })} {getCurrencySymbol(deal.currency || DEFAULT_CURRENCY)}</span>
+          <span className="shrink-0 text-base font-extrabold text-foreground">{amount.toLocaleString(locale, { maximumFractionDigits: 2 })} {getCurrencySymbol(deal.currency || undefined)}</span>
         ) : null}
       </Link>
       {bar.length > 0 ? (

@@ -116,6 +116,8 @@ import { checkRateLimit } from "@/lib/rate-limit"
 import { generateNextBestActions } from "@/lib/ai/next-best-action"
 import { predictDealWin } from "@/lib/ai/predictive"
 import { executeChatAnalyticsTool, loadChatAnalyticsTimezone } from "@/lib/ai/chat-analytics-executor"
+import { executeTool } from "@/lib/ai/tool-executor"
+import { getEnabledTools } from "@/lib/ai/tools"
 
 const SESSION = {
   orgId: "org-1",
@@ -419,6 +421,55 @@ describe("POST /api/v1/ai/chat", () => {
       expect(anthropicCreate.mock.calls[0][0]).toMatchObject({
         tool_choice: { type: "tool", name: "get_crm_period_report" },
       })
+    } finally {
+      process.env.ANTHROPIC_API_KEY = originalKey
+    }
+  })
+
+  it("answers on Haiku 5.5, and finishes on Sonnet when Anthropic refuses Haiku the request", async () => {
+    const originalKey = process.env.ANTHROPIC_API_KEY
+    process.env.ANTHROPIC_API_KEY = "test-key"
+    anthropicCreate
+      .mockRejectedValueOnce(Object.assign(new Error("invalid_request_error"), { status: 400 }))
+      .mockResolvedValueOnce({ content: [{ type: "text", text: "Salam!" }], usage: { input_tokens: 10, output_tokens: 3 } })
+    try {
+      const res = await POST_CHAT(makeRequest("http://localhost:3000/api/v1/ai/chat", { method: "POST", body: JSON.stringify({ message: "Salam", locale: "az" }) }))
+      expect(res.status).toBe(200)
+      expect((await res.json()).data.reply).toBe("Salam!")
+      const [first, second] = anthropicCreate.mock.calls.map((call) => call[0])
+      expect(first).toMatchObject({ model: "claude-haiku-5-5", thinking: { type: "disabled" } })
+      expect(first).not.toHaveProperty("temperature")
+      expect(second).toMatchObject({ model: "claude-sonnet-4-6", temperature: 0.2 })
+      expect(second).not.toHaveProperty("thinking")
+    } finally {
+      process.env.ANTHROPIC_API_KEY = originalKey
+    }
+  })
+
+  it("offers no action that changes data, and refuses one the model names anyway", async () => {
+    // Owner 2026-12-15, «Да, по рекомендациям»: at this stage Da Vinci only reads.
+    const originalKey = process.env.ANTHROPIC_API_KEY
+    process.env.ANTHROPIC_API_KEY = "test-key"
+    vi.mocked(getEnabledTools).mockReturnValueOnce([{ name: "create_task", description: "Create a task", input_schema: { type: "object", properties: {} } }] as never)
+    anthropicCreate
+      .mockResolvedValueOnce({
+        content: [{ type: "tool_use", id: "tool-1", name: "create_task", input: { title: "Call Aynur" } }],
+        usage: { input_tokens: 20, output_tokens: 10 },
+      })
+      .mockResolvedValueOnce({ content: [{ type: "text", text: "Tapşırığı CRM-də özünüz yarada bilərsiniz." }], usage: { input_tokens: 30, output_tokens: 10 } })
+    try {
+      const res = await POST_CHAT(makeRequest("http://localhost:3000/api/v1/ai/chat", {
+        method: "POST",
+        body: JSON.stringify({ message: "Aynur üçün tapşırıq yarat", locale: "az" }),
+      }))
+      expect(res.status).toBe(200)
+      const offered = (anthropicCreate.mock.calls[0][0].tools ?? []).map((tool: { name: string }) => tool.name)
+      expect(offered).not.toContain("create_task")
+      expect(offered).toContain("count_records")
+      expect(executeTool).not.toHaveBeenCalled()
+      const refusal = JSON.stringify(anthropicCreate.mock.calls[1][0].messages)
+      expect(refusal).toContain("Da Vinci only reads the CRM")
+      expect((await res.json()).data.actions ?? []).toEqual([])
     } finally {
       process.env.ANTHROPIC_API_KEY = originalKey
     }

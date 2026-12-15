@@ -4,6 +4,8 @@ import type { Session } from "next-auth"
 import { SessionProvider } from "next-auth/react"
 import { createContext, useContext } from "react"
 import { SessionSeedGate } from "@/components/session-seed-gate"
+import { rememberOrgCurrency } from "@/lib/currency"
+import { seedOrgDefaultCurrency } from "@/lib/use-org-default-currency"
 
 // CSP nonce bridge. The root layout (a server component) reads the per-request
 // x-nonce header and passes it down; client components that SSR inline
@@ -16,7 +18,13 @@ export function useCspNonce(): string | undefined {
   return useContext(NonceContext)
 }
 
-export function Providers({ children, nonce, session }: { children: React.ReactNode; nonce?: string; session?: Session | null }) {
+export function Providers({ children, nonce, session, orgCurrency }: { children: React.ReactNode; nonce?: string; session?: Session | null; orgCurrency?: string | null }) {
+  // Before any page renders: the organisation's currency came with the document (lib/currency.ts). In the
+  // browser only — the call does nothing on the server, which renders documents for every organisation.
+  if (orgCurrency) {
+    rememberOrgCurrency(orgCurrency)
+    seedOrgDefaultCurrency((session?.user as { organizationId?: string } | undefined)?.organizationId ?? "", orgCurrency)
+  }
   // A 15-min interval keeps `session.user.modules` fresh so a superadmin's
   // per-tenant module toggle propagates to affected users without a re-login
   // (the JWT callback re-materialises `features`→`modules` on each session read).

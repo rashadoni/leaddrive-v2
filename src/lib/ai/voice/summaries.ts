@@ -16,6 +16,8 @@ import {
 } from "./booking-read"
 import { SPOKEN_ROW_LIMIT } from "./read-tools"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { dealStageRule, openLeadWhere, openTicketWhere, overdueInvoiceWhere, TASK_DONE_STATUSES } from "@/lib/crm-metrics"
+import { organizationToday } from "@/lib/finance/today"
 import type { AdvisorDomainKey } from "@/lib/ai/advisor/types"
 import { buildTaskListWhere, type TaskListFilters } from "@/lib/tasks/list-query"
 import { resolveLaneKey } from "@/lib/tasks/board-columns"
@@ -322,7 +324,8 @@ type StageDef = {
 }
 
 export async function buildPipelineSummary(orgId: string): Promise<PipelineSummary> {
-  const [grouped, stageDefs] = await Promise.all([
+  // Won and lost in every spelling the organization has, as the deals screen counts them (lib/crm-metrics).
+  const [grouped, stageDefs, rule] = await Promise.all([
     prisma.deal.groupBy({
       by: ["stage", "currency"],
       where: voiceScopedWhere(orgId),
@@ -338,6 +341,7 @@ export async function buildPipelineSummary(orgId: string): Promise<PipelineSumma
       select: { name: true, displayName: true, isWon: true, isLost: true, sortOrder: true },
       orderBy: { sortOrder: "asc" },
     }) as Promise<StageDef[]>,
+    dealStageRule(orgId),
   ])
 
   // Dominant currency = the one carrying the most deals, not the most money:
@@ -361,8 +365,8 @@ export async function buildPipelineSummary(orgId: string): Promise<PipelineSumma
       label: def?.displayName || g.stage,
       deals: 0,
       amount: 0,
-      isWon: def?.isWon ?? false,
-      isLost: def?.isLost ?? false,
+      isWon: rule.isWon(g.stage),
+      isLost: rule.isLost(g.stage),
     }
     row.deals += g._count._all
     row.amount += Math.round(Number(g._sum.valueAmount ?? 0))
@@ -424,24 +428,20 @@ export async function buildSalesByManager(orgId: string): Promise<SalesByManager
     _count: { _all: number }
     _sum: { valueAmount: unknown }
   }
-  const [grouped, stageDefs] = await Promise.all([
+  const [grouped, rule] = await Promise.all([
     prisma.deal.groupBy({
       by: ["assignedTo", "currency", "stage"],
       where: voiceScopedWhere(orgId),
       _count: { _all: true },
       _sum: { valueAmount: true },
     }) as unknown as Promise<ManagerGroup[]>,
-    prisma.pipelineStage.findMany({
-      where: voiceScopedWhere(orgId, { isActive: true }),
-      select: { name: true, displayName: true, isWon: true, isLost: true, sortOrder: true },
-    }) as Promise<StageDef[]>,
+    dealStageRule(orgId),
   ])
 
   const perCurrency = new Map<string, number>()
   for (const g of grouped) perCurrency.set(g.currency, (perCurrency.get(g.currency) ?? 0) + g._count._all)
   const currency = [...perCurrency.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "AZN"
 
-  const defByName = new Map(stageDefs.map((s) => [s.name, s]))
   const ids = [...new Set(grouped.map((g) => g.assignedTo).filter((v): v is string => !!v))]
   const users = ids.length
     ? ((await prisma.user.findMany({
@@ -456,9 +456,8 @@ export async function buildSalesByManager(orgId: string): Promise<SalesByManager
 
   for (const g of grouped) {
     if (g.currency !== currency) continue
-    const def = defByName.get(g.stage)
-    const isWon = def?.isWon ?? false
-    const isLost = def?.isLost ?? false
+    const isWon = rule.isWon(g.stage)
+    const isLost = rule.isLost(g.stage)
     const name = g.assignedTo ? nameById.get(g.assignedTo) : undefined
 
     if (!name) {
@@ -517,22 +516,23 @@ export async function buildOverdueSummary(
   now: Date,
   context: VoiceTaskScopeContext,
 ): Promise<OverdueSummary> {
-  const stageDefs = (await prisma.pipelineStage.findMany({
-    where: voiceScopedWhere(orgId, { isActive: true }),
-    select: { name: true, displayName: true, isWon: true, isLost: true, sortOrder: true },
-  })) as StageDef[]
-  const closedStages = stageDefs.filter((s) => s.isWon || s.isLost).map((s) => s.name)
+  const [{ closed: closedStages }, organization] = await Promise.all([
+    dealStageRule(orgId),
+    prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } }) as Promise<{ settings: unknown } | null>,
+  ])
+  // Late after the due day of the organization's own calendar, as «Finance» counts it.
+  const { today } = organizationToday(organization?.settings, now)
   const taskWhere = await buildVoiceTaskWhere(orgId, context)
 
   const [overdueTasks, invoices, dealsPastExpectedClose] = await Promise.all([
     prisma.task.count({
       where: narrowVoiceTaskWhere(taskWhere, {
         dueDate: { lt: now },
-        status: { notIn: ["done", "completed", "cancelled"] },
+        status: { notIn: [...TASK_DONE_STATUSES] },
       }),
     }),
     prisma.invoice.findMany({
-      where: voiceScopedWhere(orgId, { dueDate: { lt: now }, balanceDue: { gt: 0 } }),
+      where: voiceScopedWhere(orgId, overdueInvoiceWhere(today)),
       select: { balanceDue: true, currency: true },
     }) as Promise<{ balanceDue: unknown; currency: string }[]>,
     prisma.deal.count({
@@ -1168,21 +1168,11 @@ export async function buildForecastSummary(
   }
   const quarter = Math.floor((month - 1) / 3) + 1
 
-  const stageDefs = (await prisma.pipelineStage.findMany({
-    where: voiceScopedWhere(orgId, { isActive: true }),
-    select: { name: true, displayName: true, isWon: true, isLost: true, sortOrder: true },
-  })) as StageDef[]
-  const wonStages = stageDefs.filter((s) => s.isWon).map((s) => s.name)
-  const closedStages = stageDefs.filter((s) => s.isWon || s.isLost).map((s) => s.name)
+  const rule = await dealStageRule(orgId)
+  const wonStages = [...rule.won]
+  const closedStages = [...rule.closed]
   if (wonStages.length === 0) {
     throw new Error("Forecast unavailable: no active won stage")
-  }
-
-  type DealGroup = {
-    stage: string
-    currency: string
-    _count: { _all: number }
-    _sum: { valueAmount: unknown }
   }
 
   const [quotas, wonTransitions, wonDealsWithoutHistory, openGrouped] = await Promise.all([
@@ -1216,8 +1206,8 @@ export async function buildForecastSummary(
         stageTransitions: { none: { transitionType: "won" } },
       }),
     }),
-    prisma.deal.groupBy({
-      by: ["stage", "currency"],
+    // Weighted by each deal's own probability, as the deals screen weighs its pipeline (lib/crm-metrics).
+    prisma.deal.findMany({
       where: voiceScopedWhere(orgId, {
         ...(closedStages.length ? { stage: { notIn: closedStages } } : {}),
         // This is a CURRENT-QUARTER forecast, not the whole open pipeline.
@@ -1226,29 +1216,19 @@ export async function buildForecastSummary(
         // deliberately excluded because no verified period attribution exists.
         expectedClose: { gte: quarterRange.from, lt: pipelineToExclusive },
       }),
-      _count: { _all: true },
-      _sum: { valueAmount: true },
-    }) as unknown as Promise<DealGroup[]>,
+      select: { currency: true, valueAmount: true, probability: true },
+    }) as Promise<Array<{ currency: string; valueAmount: unknown; probability: number | null }>>,
   ])
 
   const uniqueWonTransitions = latestTransitionPerDeal(wonTransitions)
   const perCurrency = new Map<string, number>()
-  for (const g of openGrouped) perCurrency.set(g.currency, (perCurrency.get(g.currency) ?? 0) + g._count._all)
+  for (const g of openGrouped) perCurrency.set(g.currency, (perCurrency.get(g.currency) ?? 0) + 1)
   for (const transition of uniqueWonTransitions) {
     const transitionCurrency = transition.currency || "AZN"
     perCurrency.set(transitionCurrency, (perCurrency.get(transitionCurrency) ?? 0) + 1)
   }
   for (const q of quotas) perCurrency.set(q.currency, perCurrency.get(q.currency) ?? 0)
   const currency = [...perCurrency.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "AZN"
-
-  const probByStage = new Map(
-    stageDefs.map((s) => [s.name, 0]),
-  )
-  const stageProb = (await prisma.pipelineStage.findMany({
-    where: voiceScopedWhere(orgId, { isActive: true }),
-    select: { name: true, probability: true },
-  })) as { name: string; probability: number }[]
-  for (const s of stageProb) probByStage.set(s.name, s.probability)
 
   const relevantQuotas = quotas.filter((q) => q.currency === currency)
   const openRows = openGrouped.filter((g) => g.currency === currency)
@@ -1265,11 +1245,11 @@ export async function buildForecastSummary(
     ),
     openWeighted: Math.round(
       openRows.reduce(
-        (n, g) => n + Number(g._sum.valueAmount ?? 0) * ((probByStage.get(g.stage) ?? 0) / 100),
+        (n, g) => n + Number(g.valueAmount ?? 0) * ((g.probability ?? 0) / 100),
         0,
       ),
     ),
-    openTotal: Math.round(openRows.reduce((n, g) => n + Number(g._sum.valueAmount ?? 0), 0)),
+    openTotal: Math.round(openRows.reduce((n, g) => n + Number(g.valueAmount ?? 0), 0)),
     quotaSet: relevantQuotas.length > 0,
     mixedCurrencies: perCurrency.size > 1,
     wonDealsWithoutHistory,
@@ -1326,7 +1306,7 @@ export async function buildBoardsSummary(
   now: Date,
   context: VoiceTaskScopeContext,
 ): Promise<BoardsSummary> {
-  const DONE = ["done", "completed", "cancelled"]
+  const DONE = [...TASK_DONE_STATUSES]
   const [taskWhere, accessibleDivisions] = await Promise.all([
     buildVoiceTaskWhere(orgId, context),
     getVoiceAccessibleDivisionIds(orgId, context),
@@ -1526,18 +1506,12 @@ export async function buildWorkloadSummary(
   // server cannot be read out by mistake. Asked "who is late", the agent gets
   // tasks and nothing else, so there is no funnel to wander into.
   const want = (k: WorkloadFocus) => focus === "all" || focus === k
-  const DONE_TASK = ["done", "completed", "cancelled"]
-  const CLOSED_TICKET = ["closed", "resolved"]
-  const OPEN_LEAD = ["new", "contacted", "qualified"]
+  const DONE_TASK = [...TASK_DONE_STATUSES]
 
   type G = { assignedTo: string | null; _count: { _all: number } }
   type DG = { assignedTo: string | null; currency: string; _count: { _all: number }; _sum: { valueAmount: unknown } }
 
-  const stageDefs = (await prisma.pipelineStage.findMany({
-    where: voiceScopedWhere(orgId, { isActive: true }),
-    select: { name: true, displayName: true, isWon: true, isLost: true, sortOrder: true },
-  })) as StageDef[]
-  const closedStages = stageDefs.filter((s) => s.isWon || s.isLost).map((s) => s.name)
+  const closedStages = [...(await dealStageRule(orgId)).closed]
   const taskWhere = want("tasks") ? await buildVoiceTaskWhere(orgId, context) : null
 
   const none = Promise.resolve([] as G[])
@@ -1562,14 +1536,14 @@ export async function buildWorkloadSummary(
     want("leads")
       ? (prisma.lead.groupBy({
           by: ["assignedTo"],
-          where: voiceScopedWhere(orgId, { status: { in: OPEN_LEAD } }),
+          where: voiceScopedWhere(orgId, openLeadWhere()),
           _count: { _all: true },
         }) as unknown as Promise<G[]>)
       : none,
     want("tickets")
       ? (prisma.ticket.groupBy({
           by: ["assignedTo"],
-          where: voiceScopedWhere(orgId, { status: { notIn: CLOSED_TICKET } }),
+          where: voiceScopedWhere(orgId, openTicketWhere()),
           _count: { _all: true },
         }) as unknown as Promise<G[]>)
       : none,

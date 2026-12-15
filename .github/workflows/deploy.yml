@@ -896,13 +896,16 @@ jobs:
         # Same gate as in pr-checks: colleagues' talk in a deal's and a contract's
         # card is read only by who opens the record (see the test's header).
         # And a person's conversations with Da Vinci: kept sealed, read and deleted
-        # by that person alone.
-        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts
+        # by that person alone. And the dashboard and Da Vinci giving one number for
+        # each figure (lib/crm-metrics).
+        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts
         env:
           RECORD_DISCUSSION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           RECORD_DISCUSSION_DB_GATE: required
           DAVINCI_CONVERSATIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DAVINCI_CONVERSATIONS_DB_GATE: required
+          CRM_METRICS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CRM_METRICS_DB_GATE: required
 
       - name: Contract safety database gate
         # Same gate as in pr-checks: a signed contract is not deleted, approved

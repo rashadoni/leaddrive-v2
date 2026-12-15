@@ -23,6 +23,7 @@ import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
 import { productsAsSaid } from "./zeytun-said-product"
+import { withoutRepeats } from "./zeytun-line-repeats"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
 
 const id = z.string().trim().min(1).max(128)
@@ -1149,25 +1150,30 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const orderOrganizationId = config.orderOrganizationId
         if (!orderOrganizationId || !dependencies.saveOrder) return searchResponse({ status: "orders_disabled" })
         const orderCatalog = phoneOrderCatalog(catalog)
+        // A wording the list already has is the same line (zeytun-line-repeats.ts): call e92a3909, TS-1019, 26 lines for 13.
+        const asked = withoutRepeats(input.lines, (externalId) => orderCatalog.find(externalId)?.name ?? null)
+        if (asked.length !== input.lines.length) {
+          console.log("[zeytun-line] repeated lines", JSON.stringify({ call: input.callId, sent: input.lines.length, kept: asked.length }))
+        }
         // A sold-out product the caller still wants (owner's client, 2026-11-06): the order keeps it as
         // a line nobody resolved, as before; the waiting list keeps its 1C id (zeytun-waitlist.ts).
         const byId = catalog.departed?.byId
-        const waiting = isLineGrant(config) && byId ? input.lines.flatMap((line): WaitlistLine[] => {
+        const waiting = isLineGrant(config) && byId ? asked.flatMap((line): WaitlistLine[] => {
           if (!line.externalId || orderCatalog.find(line.externalId)) return []
           const gone = byId(line.externalId)
           return gone ? [{ externalId: gone.externalId, itemCode: gone.itemCode, productName: gone.nameAz?.trim() || gone.name,
             spokenText: line.spoken, quantity: line.quantity, unit: line.unit.trim().toLowerCase() }] : []
         }) : undefined
         // Plan task 17: the final save takes what the second reader read and the voice model's list lacks.
-        let lines = input.lines
+        let lines = asked
         if (input.final && isLineGrant(config) && dependencies.liveReader && finalCall.endedAt === null) {
           const read = await dependencies.liveReader.lines(input.callId, FINAL_READ_WAIT_MS).catch(() => null)
-          const merged = read?.length ? recoveredOrderLines(input.lines.map((line) => ({ spokenText: line.spoken,
+          const merged = read?.length ? recoveredOrderLines(asked.map((line) => ({ spokenText: line.spoken,
             productName: line.externalId ? orderCatalog.find(line.externalId)?.name ?? null : null, externalId: line.externalId ?? null,
             quantity: line.quantity, unit: line.unit })), read, (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null) : null
           if (merged) lines = merged
           console.log("[zeytun-line] reader final", JSON.stringify({ call: input.callId, read: read?.length ?? null,
-            added: lines.length - input.lines.length, resolved: lines.slice(input.lines.length).filter((line) => line.externalId).length }))
+            added: lines.length - asked.length, resolved: lines.slice(asked.length).filter((line) => line.externalId).length }))
         }
         // A line the model saved in words alone carries its product (zeytun-line-products.ts): call bc4985f9, TS-1017 —
         // eight products looked up and found, and an order of eight wordings without a price. The second reader's own

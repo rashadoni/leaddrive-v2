@@ -32,7 +32,7 @@ import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { useLocale } from "next-intl"
 import { formatDate, formatDateTime } from "@/lib/format-date"
 import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
-import { cn } from "@/lib/utils"
+import { cn, fmtAmount } from "@/lib/utils"
 import { InfoHint } from "@/components/info-hint"
 import { InteractionTimeline } from "@/components/interaction-timeline"
 import { ClickToCallButton } from "@/components/call-widget"
@@ -1044,7 +1044,7 @@ export default function LeadDetailPage() {
         {isVisible("estimatedValue") && (
           <ColorStatCard
             label={t("modalEstimatedValue")}
-            value={lead.estimatedValue ? `$${lead.estimatedValue.toLocaleString()}` : "---"}
+            value={lead.estimatedValue ? fmtAmount(lead.estimatedValue) : "---"}
             icon={<DollarSign className="h-4 w-4" />}
            
           />

@@ -76,8 +76,8 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
       openFullList: "Open full list",
       noResults: "No matching records",
       queryFailed: "Couldn't run that search",
-      columns: { number: "Number", name: "Name", title: "Title", subject: "Subject", status: "Status", priority: "Priority", amount: "Amount", date: "Date", closeDate: "Close date", dueDate: "Due", email: "Email", phone: "Phone", category: "Category", stage: "Stage" },
-      entities: { invoice: "Invoices", deal: "Deals", task: "Tasks", ticket: "Tickets", contact: "Contacts" },
+      columns: { number: "Number", name: "Name", title: "Title", subject: "Subject", status: "Status", priority: "Priority", amount: "Amount", date: "Date", closeDate: "Close date", dueDate: "Due", email: "Email", phone: "Phone", category: "Category", stage: "Stage", company: "Company", industry: "Industry", city: "City" },
+      entities: { invoice: "Invoices", deal: "Deals", task: "Tasks", ticket: "Tickets", contact: "Contacts", lead: "Leads", quote: "Quotes", company: "Companies" },
     },
   },
   ru: {
@@ -116,8 +116,8 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
       openFullList: "Открыть весь список",
       noResults: "Нет подходящих записей",
       queryFailed: "Не удалось выполнить поиск",
-      columns: { number: "Номер", name: "Название", title: "Заголовок", subject: "Тема", status: "Статус", priority: "Приоритет", amount: "Сумма", date: "Дата", closeDate: "Закрытие", dueDate: "Срок", email: "Email", phone: "Телефон", category: "Категория", stage: "Этап" },
-      entities: { invoice: "Счета", deal: "Сделки", task: "Задачи", ticket: "Тикеты", contact: "Контакты" },
+      columns: { number: "Номер", name: "Название", title: "Заголовок", subject: "Тема", status: "Статус", priority: "Приоритет", amount: "Сумма", date: "Дата", closeDate: "Закрытие", dueDate: "Срок", email: "Email", phone: "Телефон", category: "Категория", stage: "Этап", company: "Компания", industry: "Отрасль", city: "Город" },
+      entities: { invoice: "Счета", deal: "Сделки", task: "Задачи", ticket: "Тикеты", contact: "Контакты", lead: "Лиды", quote: "Предложения", company: "Компании" },
     },
   },
   az: {
@@ -156,8 +156,8 @@ const UI_TEXT: Record<string, { title: string; greeting: string; placeholder: st
       openFullList: "Tam siyahını aç",
       noResults: "Uyğun qeyd yoxdur",
       queryFailed: "Axtarış alınmadı",
-      columns: { number: "Nömrə", name: "Ad", title: "Başlıq", subject: "Mövzu", status: "Status", priority: "Prioritet", amount: "Məbləğ", date: "Tarix", closeDate: "Bağlanma", dueDate: "Son tarix", email: "Email", phone: "Telefon", category: "Kateqoriya", stage: "Mərhələ" },
-      entities: { invoice: "Hesab-fakturalar", deal: "Sövdələşmələr", task: "Tapşırıqlar", ticket: "Biletlər", contact: "Kontaktlar" },
+      columns: { number: "Nömrə", name: "Ad", title: "Başlıq", subject: "Mövzu", status: "Status", priority: "Prioritet", amount: "Məbləğ", date: "Tarix", closeDate: "Bağlanma", dueDate: "Son tarix", email: "Email", phone: "Telefon", category: "Kateqoriya", stage: "Mərhələ", company: "Şirkət", industry: "Sahə", city: "Şəhər" },
+      entities: { invoice: "Hesab-fakturalar", deal: "Sövdələşmələr", task: "Tapşırıqlar", ticket: "Biletlər", contact: "Kontaktlar", lead: "Lidlər", quote: "Kommersiya təklifləri", company: "Şirkətlər" },
     },
   },
 }
