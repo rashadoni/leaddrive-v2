@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261214-planogram-still"
+const HELP_VIDEO_ASSET_VERSION = "20261215-loyalty-card"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -135,12 +135,17 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // sets up the programme (quick start, a reward, a promo code, card protection, the points rate), the till records two
   // real purchases — a new customer and one paying with a promo code and points — and hands over a reward, the
   // dashboard reads the day. Each example stays on the demo stand. Azerbaijani was voiced with the paid voice, Russian and English with the free one.
+  //
+  // How a customer gets the card (2026-12-13, owner: «Да, ставь»): the builder — the module's first menu item — opens on
+  // it, then plays its own film; the till has it second. The customer's phone and Google Wallet in it are drawn. There
+  // is no English take, so in English the builder keeps its own film alone.
+  { slug: "loyalty-card", routes: ["/loyalty/builder"], more: ["loyalty-builder"] },
   { slug: "loyalty-builder", routes: ["/loyalty/builder"] },
   { slug: "loyalty-dashboard", routes: ["/loyalty/dashboard"] },
   { slug: "loyalty-tiers", routes: ["/loyalty/tiers"] },
   { slug: "loyalty-earn-rules", routes: ["/loyalty/earn-rules"] },
   { slug: "loyalty-promo-codes", routes: ["/loyalty/promo-codes"] },
-  { slug: "loyalty-pos", routes: ["/loyalty/pos"] },
+  { slug: "loyalty-pos", routes: ["/loyalty/pos"], more: ["loyalty-card"] },
   { slug: "email-templates", routes: ["/email-templates"] },
   { slug: "email-log", routes: ["/email-log"] },
   { slug: "attribution-models", routes: ["/attribution/models"] },
@@ -292,6 +297,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
   "loyalty-builder": "Loyalty Builder",
+  "loyalty-card": "How a Customer Gets the Card",
   "loyalty-dashboard": "Loyalty Dashboard",
   "loyalty-earn-rules": "Loyalty Earn Rules",
   "loyalty-pos": "Loyalty POS",
@@ -376,8 +382,9 @@ export function resolveHelpVideoRouteEntry(
   // tour of /meetings instead — the very thing splitting the section into four
   // screens was meant to end (owner, 2026-11-10). Silence is the honest answer
   // until that screen has its own film.
-  const own = matches.find((entry) => entry.routes.includes(cleanPath))
-  if (own) return isEligible(own) ? own : null
+  // Two films may own one screen: the first recorded in this language opens it.
+  const own = matches.filter((entry) => entry.routes.includes(cleanPath))
+  if (own.length > 0) return own.find(isEligible) ?? null
 
   // The same holds for a screen's own sub-pages: /contracts/counterparties/company/<id> is the counterparties'
   // screen, not a contract — before 2026-12-04 «/contracts/*» answered for it and for /contracts/requisites with the
@@ -498,6 +505,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-counterparties": { az: "Qarşı tərəflər", ru: "Контрагенты" },
   "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
   "contract-new-person": { az: "Fiziki şəxslə müqavilə", ru: "Договор с физлицом" },
+  "loyalty-card": { az: "Müştəri kartı necə alır", ru: "Как клиент получает карту" },
   "contract-from-word": { az: "Hazır müqavilə Word faylından", ru: "Свой договор из Word" },
   "contract-signing": { az: "İmza", ru: "Подпись" },
   "contract-documents": { az: "Sənədlər və pul", ru: "Документы и деньги" },
