@@ -1308,7 +1308,8 @@ export default function InvoiceDetailPage() {
                       <th className="pb-2 font-medium text-muted-foreground text-right">
                         {t("amount")}
                       </th>
-                      <th className="pb-2 font-medium text-muted-foreground">
+                      {/* the amount stands right, the method left: without the gap they read «MəbləğMetod» */}
+                      <th className="pb-2 pl-6 font-medium text-muted-foreground">
                         {t("method")}
                       </th>
                       <th className="pb-2 font-medium text-muted-foreground">
@@ -1344,7 +1345,7 @@ export default function InvoiceDetailPage() {
                             {payment.amount.toLocaleString()}{" "}
                             {invoice.currency}
                           </td>
-                          <td className="py-2.5">
+                          <td className="py-2.5 pl-6">
                             <Badge variant="outline">
                               {t(`paymentMethod_${payment.paymentMethod}`)}
                             </Badge>
