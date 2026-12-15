@@ -32,13 +32,20 @@ export const LOYALTY_TEMPLATE_KINDS = ["earned", "spent", "card"] as const
  * keeps three texts, and the job's «are all texts approved» does not wait on it.
  */
 export const REWARD_REMINDER_KIND = "reward_ready" as const
-export type LoyaltyTemplateKind = (typeof LOYALTY_TEMPLATE_KINDS)[number] | typeof REWARD_REMINDER_KIND
+/**
+ * «Отправить ссылку» on the wallet (owner 2026-12-15, Google opened Google
+ * Wallet to every phone): submitted only when a company first invites, like
+ * the reminder.
+ */
+export const WALLET_INVITE_KIND = "wallet_invite" as const
+export type LoyaltyTemplateKind = (typeof LOYALTY_TEMPLATE_KINDS)[number] | typeof REWARD_REMINDER_KIND | typeof WALLET_INVITE_KIND
 
 export const LOYALTY_TEMPLATE_NAMES: Record<LoyaltyTemplateKind, string> = {
   earned: "ld_loyalty_points_added",
   spent: "ld_loyalty_points_spent",
   card: "ld_loyalty_card",
   reward_ready: "ld_loyalty_reward_ready",
+  wallet_invite: "ld_loyalty_wallet_invite",
 }
 
 /** Meta's language code for the organization's language. */
@@ -59,6 +66,7 @@ const WORDING: Record<Locale, Wording> = {
       spent: "Salam! «{{1}}» bonus proqramı: hesabınızdan {{2}} xal çıxıldı, balansınız {{3}} xaldır. Kartınız və hədiyyələr — aşağıdakı düymədə.",
       card: "Salam! «{{1}}» bonus kartınız: balansınız {{2}} xaldır. Kassada kartdakı kodu göstərin.",
       reward_ready: "Salam! «{{1}}» bonus proqramı: balansınız {{2}} xaldır, bu «{{3}}» hədiyyəsi üçün kifayətdir. Kassada kartdakı kodu göstərin.",
+      wallet_invite: "Salam! «{{1}}» bonus kartınızı indi telefonun cüzdanında, bank kartlarınızın yanında saxlaya bilərsiniz. Balansınız {{2}} xaldır. Aşağıdakı düymə ilə kartı açın və cüzdana əlavə edin.",
     },
     button: "Kartımı aç",
     footer: "Dayandırmaq üçün STOP yazın",
@@ -69,6 +77,7 @@ const WORDING: Record<Locale, Wording> = {
       spent: "Здравствуйте! Бонусная программа «{{1}}»: списано баллов — {{2}}, на счёте сейчас — {{3}}. Карта и подарки — по кнопке ниже.",
       card: "Здравствуйте! Ваша карта бонусной программы «{{1}}»: на счёте сейчас — {{2}}. Покажите код из карты на кассе.",
       reward_ready: "Здравствуйте! Бонусная программа «{{1}}»: на счёте сейчас — {{2}}, этого хватает на подарок «{{3}}». Покажите код из карты на кассе.",
+      wallet_invite: "Здравствуйте! Карту бонусной программы «{{1}}» теперь можно хранить в кошельке телефона, рядом с банковскими картами. На счёте сейчас — {{2}}. Откройте карту по кнопке ниже и добавьте её в кошелёк.",
     },
     button: "Открыть карту",
     footer: "Чтобы отписаться, напишите STOP",
@@ -79,6 +88,7 @@ const WORDING: Record<Locale, Wording> = {
       spent: "Hello! «{{1}}» rewards: {{2}} points used, your balance is now {{3}} points. Your card and rewards are behind the button below.",
       card: "Hello! Your «{{1}}» rewards card: your balance is {{2}} points. Show the code on your card at the till.",
       reward_ready: "Hello! «{{1}}» rewards: your balance is {{2}} points, enough for «{{3}}». Show the code on your card at the till.",
+      wallet_invite: "Hello! Your «{{1}}» rewards card can now live in your phone's wallet, next to your bank cards. Your balance is {{2}} points. Open the card below and add it to your wallet.",
     },
     button: "Open my card",
     footer: "Reply STOP to unsubscribe",
@@ -90,6 +100,7 @@ const EXAMPLE: Record<LoyaltyTemplateKind, string[]> = {
   spent: ["Kofe Bağı", "150", "170"],
   card: ["Kofe Bağı", "170"],
   reward_ready: ["Kofe Bağı", "240", "Pulsuz kofe"],
+  wallet_invite: ["Kofe Bağı", "240"],
 }
 
 export function loyaltyTemplateWording(locale: Locale): Wording {
@@ -131,6 +142,7 @@ const TEMPLATE_VARIABLES: Record<LoyaltyTemplateKind, string[]> = {
   spent: ["1", "2", "3"],
   card: ["1", "2"],
   reward_ready: ["1", "2", "3"],
+  wallet_invite: ["1", "2"],
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {

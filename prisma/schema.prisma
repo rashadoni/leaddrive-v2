@@ -15468,6 +15468,8 @@ model LoyaltyAccount {
   whatsappNoticeSentAt   DateTime?
   /// Last «Напомнить в WhatsApp» about a reward this member can take (claimed before the send).
   rewardReminderAt       DateTime?
+  /// Last «Отправить ссылку» on the wallet to this member (claimed before the send).
+  walletInviteAt         DateTime?
 
   transactions     LoyaltyTransaction[]
   whatsappMessages LoyaltyWhatsAppMessage[]
@@ -15645,7 +15647,7 @@ model LoyaltyWhatsAppMessage {
   organization     Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   loyaltyAccountId String
   loyaltyAccount   LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
-  /// earned | spent | card | reward_ready (DB CHECK).
+  /// earned | spent | card | reward_ready | wallet_invite (DB CHECK).
   kind             String
   /// Points this message is about (0 for the card).
   points           Int            @default(0)

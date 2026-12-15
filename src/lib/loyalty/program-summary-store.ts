@@ -4,6 +4,7 @@
  */
 import { TILL_CANCEL_BACK_REASON, TILL_CANCEL_REASON, TILL_POINTS_REASON } from "@/lib/loyalty/display-text"
 import { prisma } from "@/lib/prisma"
+import { walletOffered } from "./wallet-invites"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import {
@@ -32,7 +33,7 @@ export async function loadProgramSummary(orgId: string, days: SummaryPeriod, now
   const [organization, currency, accountRows, visitRows, firstLast, rewardRows, cheapest, waiting]: [
     { settings: unknown } | null,
     string,
-    Array<{ id: string; contactId: string; tier: string | null; points: number; createdAt: Date; selfJoinedAt: Date | null }>,
+    Array<{ id: string; contactId: string; tier: string | null; points: number; createdAt: Date; selfJoinedAt: Date | null; walletGoogleAt: Date | null; walletAppleAt: Date | null }>,
     Array<{ loyaltyAccountId: string; createdAt: Date; purchaseAmount: unknown; purchaseCurrency: string | null; createdBy: string | null }>,
     Array<{ loyaltyAccountId: string; _min: { createdAt: Date | null }; _max: { createdAt: Date | null } }>,
     Array<{ issuedAt: Date | null; createdAt: Date; pointsSpent: number; confirmation: string | null }>,
@@ -43,7 +44,7 @@ export async function loadProgramSummary(orgId: string, days: SummaryPeriod, now
     resolveOrgDefaultCurrency(orgId),
     prisma.loyaltyAccount.findMany({
       where: { organizationId: orgId },
-      select: { id: true, contactId: true, tier: true, points: true, createdAt: true, selfJoinedAt: true },
+      select: { id: true, contactId: true, tier: true, points: true, createdAt: true, selfJoinedAt: true, walletGoogleAt: true, walletAppleAt: true },
     }),
     prisma.loyaltyTransaction.findMany({
       where: { organizationId: orgId, ...STAFF_EARN, createdAt: { gte: since } },
@@ -85,6 +86,7 @@ export async function loadProgramSummary(orgId: string, days: SummaryPeriod, now
     selfJoinedAt: row.selfJoinedAt,
     firstVisitAt: visitsOf.get(row.id)?._min.createdAt ?? null,
     lastVisitAt: visitsOf.get(row.id)?._max.createdAt ?? null,
+    inWallet: !!row.walletGoogleAt || !!row.walletAppleAt,
   }))
   const visits: VisitRow[] = visitRows.map((row) => ({
     accountId: row.loyaltyAccountId,
@@ -108,6 +110,7 @@ export async function loadProgramSummary(orgId: string, days: SummaryPeriod, now
     visits,
     rewardsGiven,
     cheapestReward: cheapest ? { name: cheapest.name, cost: cheapest.pointsCost } : null,
+    walletOffered: walletOffered(),
     waitingClaims: waiting,
   })
   // Who credited a busy card, by name.

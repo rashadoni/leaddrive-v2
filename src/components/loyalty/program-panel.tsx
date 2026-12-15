@@ -20,7 +20,7 @@ import type { ProgramEvent } from "@/lib/loyalty/program-summary-store"
 import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 import { tillMoney } from "@/components/loyalty/till-money"
 import { formatDate, formatDateTime } from "@/lib/format-date"
-import { AwayAction, RemindAction } from "@/components/loyalty/panel-actions"
+import { AwayAction, RemindAction, WalletInviteAction } from "@/components/loyalty/panel-actions"
 
 type Summary = ProgramSummary & { events: ProgramEvent[]; mayRemind?: boolean }
 
@@ -121,6 +121,15 @@ export function ProgramPanel() {
     })
   }
   if (data && data.todo.away > 0) todo.push({ key: "away", text: t("todoAway", { count: data.todo.away }), href: null, action: null, control: <AwayAction /> })
+  if (data && data.todo.notInWallet) {
+    todo.push({
+      key: "notInWallet",
+      text: t("todoNotInWallet", { count: data.todo.notInWallet }),
+      href: null,
+      action: null,
+      control: data.mayRemind ? <WalletInviteAction /> : undefined,
+    })
+  }
 
   return (
     <div className="space-y-4" data-testid="loyalty-program-panel">
