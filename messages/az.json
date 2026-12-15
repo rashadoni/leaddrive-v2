@@ -3418,6 +3418,19 @@
     "fullControlsSaveHint": "Status və ya agent seçin, sonra uyğun saxlama düyməsini basın. Bu sahələr sürətli əməliyyatlarla eyni müraciəti dəyişir."
   },
   "contracts": {
+    "actions": {
+      "viewDocumentSub": "Müqavilənin mətni, PDF",
+      "letterSub": "Uzatmamaq, xitam, iddia",
+      "renewSub": "Yeni müddətə qaralama",
+      "editorSub": "Müqavilənin mətnini dəyişin",
+      "amendSub": "Dəyişiklik mətnin versiyası kimi",
+      "editSub": "Tərəflər, məbləğ, tarixlər — eyni addımlarla",
+      "createInvoiceSub": "Bu müqavilə üzrə hesab-faktura",
+      "viewInvoiceSub": "Yaradılmış hesab-fakturanı açır",
+      "terminateSub": "Səbəb və tarix soruşacaq",
+      "cancelSub": "Səbəb soruşacaq",
+      "deleteSub": "Əvvəlcə soruşacaq"
+    },
     "title": "Müqavilələr",
     "subtitle": "Müştəri müqavilələrini idarə et",
     "newContract": "Yeni müqavilə",
