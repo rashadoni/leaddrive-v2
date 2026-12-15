@@ -27,6 +27,9 @@ export interface Candidate {
   currency: string
   /** YYYY-MM-DD: when a payment was recorded, an order carried out. */
   day: string | null
+  /** An approved order that pays a supplier's bill: the bill, and its number the bank may name instead. */
+  billId?: string | null
+  billNumber?: string | null
 }
 
 export interface MatchLine {
@@ -90,7 +93,7 @@ export function scoreCandidate(line: MatchLine, candidate: Candidate): Suggestio
   const reasons: Reason[] = []
   let score = 0
   const text = `${line.purpose ?? ""} ${line.counterpartyName ?? ""}`
-  if (candidate.number && mentionsNumber(text, candidate.number)) { score += 50; reasons.push("number") }
+  if ((candidate.number && mentionsNumber(text, candidate.number)) || (candidate.billNumber && mentionsNumber(text, candidate.billNumber))) { score += 50; reasons.push("number") }
   if (line.counterpartyTaxId && candidate.partyTaxId && line.counterpartyTaxId === candidate.partyTaxId.replace(/\D/g, "")) { score += 40; reasons.push("taxId") }
   else if (line.counterpartyAccount && candidate.partyAccount && compact(line.counterpartyAccount) === compact(candidate.partyAccount)) { score += 40; reasons.push("account") }
   if (sameSum(line.amount, candidate.amount)) { score += 30; reasons.push("amount") }
@@ -105,9 +108,19 @@ export function scoreCandidate(line: MatchLine, candidate: Candidate): Suggestio
   return { kind: candidate.kind, id: candidate.id, score, reasons }
 }
 
+/**
+ * A bill an approved order pays is that order's: the line carries the order out, and the order pays the bill. Until
+ * 2026-12-15 the bill was offered beside it — and won when the bank named the bill and its VÖEN — so the line paid the
+ * bill directly and the approved order stayed approved, ready to pay it a second time.
+ */
+export function withoutBillsOfOrders<T extends Candidate>(candidates: readonly T[]): T[] {
+  const paidByOrder = new Set(candidates.flatMap((candidate) => (candidate.kind === "order" && candidate.billId ? [candidate.billId] : [])))
+  return candidates.filter((candidate) => !(candidate.kind === "bill" && paidByOrder.has(candidate.id)))
+}
+
 /** The three likeliest, best first; a recorded payment before a document of the same score. */
 export function suggestionsFor(line: MatchLine, candidates: readonly Candidate[]): Suggestion[] {
-  return candidates
+  return withoutBillsOfOrders(candidates)
     .map((candidate) => scoreCandidate(line, candidate))
     .filter((found): found is Suggestion => found !== null)
     .sort((a, b) => b.score - a.score || Number(PAID.includes(b.kind)) - Number(PAID.includes(a.kind)))

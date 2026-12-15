@@ -10,9 +10,11 @@ import {
   taxIdIn, taxIdOf, type ReadStatement, type StatementLine,
 } from "./model"
 
+// «Açılış qalığı», «Bağlanış qalığı», «Sona qalıq»: the balance word takes its ending in Azerbaijani (qalıq → qalığı),
+// and until 2026-12-15 only the bare word was read — a Kapital Bank style statement gave no balance at all.
 const OPENING = /acilis|ilkin|evvel|начальн|входящ|opening|beginning/
-const CLOSING = /baglanis|\bson\b|sonda|конечн|исходящ|closing|ending/
-const BALANCE = /qaliq|остаток|saldo|balance/
+const CLOSING = /baglanis|\bson\b|sonda|\bsona\b|конечн|исходящ|closing|ending/
+const BALANCE = /qaliq|qalig|остаток|saldo|balance/
 
 export interface TableShape {
   /** The header row, as the bank wrote it. */

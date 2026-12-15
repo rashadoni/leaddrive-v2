@@ -218,6 +218,8 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     expect(supplierLine.suggestions[0]).toMatchObject({ kind: "bill", id: "bill-77", reasons: ["account", "amount", "name"] })
     const orderLine = await lineWith("PO-2026-001")
     expect(orderLine.suggestions[0]).toMatchObject({ kind: "order", id: "po-1" })
+    // The bill this order pays is not offered beside it — paying it directly would leave the order to pay it again.
+    expect(orderLine.suggestions.some((one: Json) => one.kind === "bill" && one.id === "bill-ofis")).toBe(false)
 
     const done = await read(sure.POST(req("/api/finance/bank/lines/sure", "POST", { lineIds: [invoiceLine.id, supplierLine.id, orderLine.id] })))
     expect(done.data.done).toBe(3)
