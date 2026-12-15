@@ -62,10 +62,11 @@ export default function ContractDetailHelpEn() {
           At the top there's a document icon, the contract title, the contract number below it, and a
           colored <strong>status badge</strong> (e.g. <em>Draft</em>, <em>Pending Approval</em>,{" "}
           <em>In force</em>). If the contract was auto-spawned from an accepted quote, a green
-          "view source" chip appears under the number. Top-right holds the action buttons: when the
-          status fits, <HelpKey>Submit for Approval</HelpKey>; <HelpKey>Open editor</HelpKey> for
-          editing; <HelpKey>View document</HelpKey>; and a three-dot (<HelpKey>⋯</HelpKey>)
-          "More actions" menu.
+          "view source" chip appears under the number. Under the title is the actions bar: in the full view, when the status fits, the filled
+          <HelpKey>Submit for Approval</HelpKey>; big tiles <HelpKey>Discussion</HelpKey>,{" "}
+          <HelpKey>View document</HelpKey>, and for a contract in force <HelpKey>Letter to client</HelpKey> and{" "}
+          <HelpKey>Renew</HelpKey> — each says in a line what it is; the rare ones — editor, edit, amendment,
+          invoice, termination, cancelling, deleting — wait under <HelpKey>More</HelpKey>, each with a line of what it does.
         </p>
         <p>
           Below the title sit four stat cards: <strong>Days active</strong>, <strong>Value</strong>,{" "}
@@ -394,7 +395,7 @@ export default function ContractDetailHelpEn() {
       <HelpSection title="Step by step: amend the contract (new version)">
         <HelpStep n={1}>
           <p>
-            Open the three-dot <HelpKey>⋯</HelpKey> menu at top-right and choose <HelpKey>Amend</HelpKey>.
+            Press <HelpKey>More</HelpKey> under the title and choose <HelpKey>Amend</HelpKey>.
             (This option only shows in eligible statuses — draft, pending approval, approved, signed,
             in force.)
           </p>
@@ -516,14 +517,14 @@ export default function ContractDetailHelpEn() {
           panel: there you add a performance obligation (description, recognition method, period, and
           milestones if needed) with <HelpKey>Add obligation</HelpKey>, and refresh the schedule with{" "}
           <HelpKey>Recalculate allocation</HelpKey>. The same users get <HelpKey>Issue an invoice</HelpKey>{" "}
-          in the ⋯ menu and <HelpKey>Reindex for AI Search</HelpKey> in the{" "}
+          under «More» and <HelpKey>Reindex for AI Search</HelpKey> in the{" "}
           <strong>AI Search Index</strong> panel.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          <HelpKey>Delete Contract</HelpKey> in the ⋯ menu is there only for an unsigned draft, a rejected or a
+          <HelpKey>Delete Contract</HelpKey> under «More» is there only for an unsigned draft, a rejected or a
           cancelled contract, and deleting cannot be undone. A signed contract is not deleted: one in force is
           terminated (<HelpKey>Terminate contract</HelpKey>), and one that has not taken effect is cancelled
           (<HelpKey>Cancel contract</HelpKey>) — the reason stays in the history.

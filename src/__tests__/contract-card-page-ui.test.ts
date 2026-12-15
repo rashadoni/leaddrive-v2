@@ -162,7 +162,7 @@ describe("a button the server would refuse is not drawn", () => {
     // they are not told what «has to happen first» either: nothing is theirs to do
     expect(q("esign-wait")).toBeNull()
     // the document itself they may read
-    expect(button("viewDocument")).not.toBeNull()
+    expect(q("contract-view-document")?.textContent).toContain("viewDocument")
   })
 
   it("a manager edits a draft but is not offered «delete» — neither the button nor its lock", async () => {

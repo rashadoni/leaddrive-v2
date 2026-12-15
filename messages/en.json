@@ -3395,6 +3395,19 @@
     "fullControlsSaveHint": "Choose a status or agent, then press its save button. These controls update the same ticket as the quick actions."
   },
   "contracts": {
+    "actions": {
+      "viewDocumentSub": "The contract's text, PDF",
+      "letterSub": "Non-renewal, termination, claim",
+      "renewSub": "A draft for a new term",
+      "editorSub": "Change the contract's text",
+      "amendSub": "A change as a text version",
+      "editSub": "Parties, amount, dates — with the same steps",
+      "createInvoiceSub": "An invoice for this contract",
+      "viewInvoiceSub": "Opens the invoice made",
+      "terminateSub": "Asks for the reason and the date",
+      "cancelSub": "Asks for the reason",
+      "deleteSub": "Asks first"
+    },
     "title": "Contracts",
     "subtitle": "Manage client contracts",
     "newContract": "New Contract",
