@@ -2177,6 +2177,8 @@ pgDescribe("the voice assistant without a microphone, on a real Postgres", () =>
             organizationId: ORG,
             invoiceNumber: "INV-OVERDUE",
             title: "Gecikmiş hesab",
+            // Sent, not a draft: a draft was never sent, so it is owed by nobody (lib/crm-metrics).
+            status: "sent",
             dueDate: past,
             totalAmount: 250,
             balanceDue: 250,

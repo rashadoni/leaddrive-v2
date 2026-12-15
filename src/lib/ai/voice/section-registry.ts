@@ -143,7 +143,8 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
     model: "invoice",
     permission: "invoices", module: "finance",
     statusField: "status",
-    closedStatuses: ["paid", "cancelled", "refunded"],
+    // Owed = the finance screens' open statuses: a draft was never sent, so nobody owes it (lib/crm-metrics).
+    closedStatuses: ["draft", "paid", "cancelled", "refunded"],
     dueField: "dueDate",
     createdField: "createdAt",
     amountField: "totalAmount",

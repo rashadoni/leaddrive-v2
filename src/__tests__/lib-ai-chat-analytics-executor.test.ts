@@ -85,7 +85,7 @@ beforeEach(() => {
 })
 
 describe("chat analytics executor", () => {
-  it("resolves user timezone, then organization timezone, then UTC", async () => {
+  it("resolves user timezone, then organization timezone, then Baku", async () => {
     vi.mocked(prisma.user.findFirst).mockResolvedValue({ timezone: "Asia/Baku" } as never)
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { timezone: "Europe/Warsaw" } } as never)
     expect(await loadChatAnalyticsTimezone("org-1", "u-1")).toBe("Asia/Baku")
@@ -94,7 +94,8 @@ describe("chat analytics executor", () => {
     expect(await loadChatAnalyticsTimezone("org-1", "u-1")).toBe("Europe/Warsaw")
 
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as never)
-    expect(await loadChatAnalyticsTimezone("org-1", "u-1")).toBe("UTC")
+    // Neither set: Baku, as «Finance» counts its days (lib/crm-metrics).
+    expect(await loadChatAnalyticsTimezone("org-1", "u-1")).toBe("Asia/Baku")
   })
 
   it("does not silently change report boundaries to UTC when the timezone lookup fails", async () => {
