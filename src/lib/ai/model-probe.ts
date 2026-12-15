@@ -13,7 +13,8 @@ import { calculateAiCost } from "@/lib/ai/budget"
 import { platformAnthropic } from "@/lib/ai/gateway"
 import { languageOf, type ReplyLocale } from "@/lib/ai/reply-language"
 import { uncheckedNumbers } from "@/lib/ai/number-check"
-import { answerText, SMALL_TASK_THINKING_TOKENS } from "@/lib/ai/small-task"
+import { answerText } from "@/lib/ai/small-task"
+import { DAVINCI_MODEL, davinciRoundModel } from "@/lib/ai/davinci-model"
 
 export const ROUTES = {
   count_records: "How many or how much: a count or a sum of deals, leads, tasks, tickets, invoices or quotes, optionally split by stage, person, source or month.",
@@ -87,9 +88,8 @@ async function write(client: Anthropic, model: (typeof WRITERS)[number], probe: 
   const content: Anthropic.MessageParam[] = probe.tool === undefined
     ? [{ role: "user", content: probe.q }]
     : [{ role: "user", content: `${probe.q}\n\n<tool_result>${JSON.stringify(probe.tool)}</tool_result>` }]
-  const params = model === "claude-haiku-5-5"
-    ? { model, max_tokens: 700 + SMALL_TASK_THINKING_TOKENS, output_config: { effort: "low" as const }, system: SYSTEM, messages: content }
-    : { model, max_tokens: 700, system: SYSTEM, messages: content }
+  // The shape the chat itself sends (lib/ai/davinci-model.ts).
+  const params = { ...davinciRoundModel(model), max_tokens: 700, system: SYSTEM, messages: content }
   const done = await timed(() => client.messages.create(params as Anthropic.MessageCreateParamsNonStreaming))
   const message = done.value
   const text = message ? answerText(message.content) : ""
@@ -108,6 +108,18 @@ async function write(client: Anthropic, model: (typeof WRITERS)[number], probe: 
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b)
   return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null
+}
+
+/** Does the chat's model take the forced tool call the evidence paths send, in the chat's shape? */
+async function forcedToolCall(client: Anthropic) {
+  const done = await timed(() => client.messages.create({
+    ...davinciRoundModel(DAVINCI_MODEL),
+    max_tokens: 200,
+    tools: [{ name: "get_crm_period_report", description: "A verified CRM report for a period.", input_schema: { type: "object", properties: { period: { type: "string" } } } }],
+    tool_choice: { type: "tool", name: "get_crm_period_report" },
+    messages: [{ role: "user", content: "Bu ay neçə lid gəlib?" }],
+  } as Anthropic.MessageCreateParamsNonStreaming))
+  return { ok: Boolean(done.value?.content.some((block) => block.type === "tool_use")), ms: done.ms, error: done.error ?? null }
 }
 
 export async function runModelProbe() {
@@ -143,5 +155,5 @@ export async function runModelProbe() {
       }
     }),
   }
-  return { questions: PROBES.length, summary, rows }
+  return { questions: PROBES.length, forcedTool: await forcedToolCall(client), summary, rows }
 }
