@@ -11204,6 +11204,13 @@
       "txAmount": "Сумма",
       "txDescription": "Описание (необязательно)",
       "txEmpty": "Нет транзакций",
+      "txKinds": {
+        "deposit": "Внесено",
+        "withdrawal": "Списано",
+        "transfer_in": "Пришло из другого фонда",
+        "transfer_out": "Ушло в другой фонд",
+        "auto_allocation": "Внесено по правилу"
+      },
       "ruleName": "Название правила",
       "confirmDelete": "Удалить фонд «{name}»?",
       "targetLabel": "Цель:",

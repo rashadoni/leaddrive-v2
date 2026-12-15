@@ -11204,6 +11204,13 @@
       "txAmount": "Amount",
       "txDescription": "Description (optional)",
       "txEmpty": "No transactions",
+      "txKinds": {
+        "deposit": "Deposited",
+        "withdrawal": "Withdrawn",
+        "transfer_in": "Came from another fund",
+        "transfer_out": "Went to another fund",
+        "auto_allocation": "Deposited by a rule"
+      },
       "ruleName": "Rule name",
       "confirmDelete": "Delete fund \"{name}\"?",
       "targetLabel": "Target:",
