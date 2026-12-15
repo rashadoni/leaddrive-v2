@@ -395,7 +395,7 @@ export function useUpdateFundRule() {
   const orgId = useOrgId()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, fundId, ...input }: Partial<CreateFundRuleInput> & { id: string; fundId: string }) =>
+    mutationFn: ({ id, fundId, ...input }: Partial<CreateFundRuleInput> & { id: string; fundId: string; isActive?: boolean }) =>
       apiFetch<FundRule>(`/api/finance/funds/${fundId}/rules`, orgId, {
         method: "PUT",
         body: JSON.stringify({ id, ...input }),

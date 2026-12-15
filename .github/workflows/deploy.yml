@@ -645,7 +645,10 @@ jobs:
       - name: Finance open items database gate
         # Same gate as in pr-checks: the overview and the A/R and A/P tabs count
         # the same debt, and a supplier's bill is corrected (see the tests' headers).
-        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts
+        # The last file: a fund's rule takes its share of each customer payment once,
+        # under the fund ledger's own commit checks; a recurring invoice is made once
+        # a day, and only today's sends itself.
+        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts src/__tests__/fund-rules-recurring-postgres.test.ts
         env:
           FINANCE_OPEN_ITEMS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           FINANCE_OPEN_ITEMS_DB_GATE: required

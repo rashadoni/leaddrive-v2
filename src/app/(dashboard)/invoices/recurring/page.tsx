@@ -32,6 +32,7 @@ import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { HelpButton } from "@/components/help/help-button"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { FieldProblem } from "@/components/contracts/field-problem"
 
 interface RecurringInvoice {
   id: string
@@ -50,6 +51,8 @@ interface RecurringInvoice {
   taxRate: number
   paymentTerms: string | null
   recipientEmail: string | null
+  /** Each day's invoice goes to the customer by itself (src/lib/invoices/recurring-issue.ts). */
+  autoSend?: boolean
   notes: string | null
   companyId: string | null
   company?: { id: string; name: string }
@@ -84,6 +87,7 @@ const defaultForm = {
   taxRate: "0.18",
   paymentTerms: "",
   recipientEmail: "",
+  autoSend: false,
   notes: "",
 }
 
@@ -107,6 +111,7 @@ export default function RecurringInvoicesPage() {
   const [items, setItems] = useState<RecurringInvoiceItem[]>([emptyItem()])
   const [saving, setSaving] = useState(false)
   const [generating, setGenerating] = useState(false)
+  const [emailProblem, setEmailProblem] = useState<string | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -142,6 +147,12 @@ export default function RecurringInvoicesPage() {
   }, [session?.user?.id, session?.user?.organizationId, fetchRules])
 
   const handleCreate = async () => {
+    // Sending by itself needs somebody to send to: said at the field, not discovered on the day.
+    if (form.autoSend && !form.recipientEmail.trim()) {
+      setEmailProblem(t("autoSendNeedsEmail"))
+      return
+    }
+    setEmailProblem(null)
     setSaving(true)
     try {
       const body: Record<string, unknown> = {
@@ -160,6 +171,7 @@ export default function RecurringInvoicesPage() {
       if (form.maxOccurrences) body.maxOccurrences = Number(form.maxOccurrences)
       if (form.paymentTerms) body.paymentTerms = form.paymentTerms
       if (form.recipientEmail) body.recipientEmail = form.recipientEmail
+      body.autoSend = form.autoSend
       if (form.notes) body.notes = form.notes
 
       const res = await fetch("/api/v1/recurring-invoices", {
@@ -167,6 +179,10 @@ export default function RecurringInvoicesPage() {
         headers: headers(),
         body: JSON.stringify(body),
       })
+      if (!res.ok && res.status === 400) {
+        const refused = await res.json().catch(() => null)
+        if (refused?.code === "AUTO_SEND_NEEDS_EMAIL") setEmailProblem(t("autoSendNeedsEmail"))
+      }
       if (res.ok) {
         setDialogOpen(false)
         setForm(defaultForm)
@@ -326,7 +342,7 @@ export default function RecurringInvoicesPage() {
     <div className="-mx-6 -mt-6 min-h-screen bg-muted/30 pb-20">
       {/* Workspace header */}
       <div className="border-b border-border bg-card px-6 py-5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <Button variant="ghost" size="sm" onClick={() => router.push("/invoices")} className="text-muted-foreground hover:text-foreground hover:bg-muted">
               <ArrowLeft className="h-4 w-4 mr-1" /> {t("backToList")}
@@ -336,12 +352,12 @@ export default function RecurringInvoicesPage() {
               <p className="text-muted-foreground text-xs mt-0.5">{rules.length} {t("recurring").toLowerCase()}</p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" className="bg-card border-border text-foreground hover:bg-muted" onClick={handleGenerateNow} disabled={generating}>
-              <RefreshCw className={`h-4 w-4 mr-1 ${generating ? "animate-spin" : ""}`} /> Hazırla və göndər
+              <RefreshCw className={`h-4 w-4 mr-1 ${generating ? "animate-spin" : ""}`} /> {t("makeNowBtn")}
             </Button>
             <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-1" /> Yeni
+              <Plus className="h-4 w-4 mr-1" /> {t("newRecurring")}
             </Button>
           </div>
         </div>
@@ -380,6 +396,8 @@ export default function RecurringInvoicesPage() {
           </div>
         </div>
 
+        <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground" data-testid="recurring-auto-info">{t("autoInfo")}</p>
+
         {/* Bulk actions bar */}
         {selectedIds.size > 0 && (
           <div className="rounded-xl border border-border bg-card p-3 flex items-center justify-between">
@@ -409,7 +427,7 @@ export default function RecurringInvoicesPage() {
               {generateReport.map((r, i) => (
                 <div key={i} className={`flex justify-between py-1.5 px-3 rounded-lg text-xs ${r.status === "sent" ? "bg-green-100 text-green-800" : r.status === "send_failed" ? "bg-red-100 text-red-800" : "bg-card"}`}>
                   <span className="font-medium">{r.invoiceNumber} — {r.company || "?"}</span>
-                  <span>{r.status === "sent" ? t("statusSent") : r.status === "send_failed" ? (t("statusSendFailed") + ": " + (r.error || "").slice(0, 40)) : t("statusDraft")}</span>
+                  <span>{r.status === "sent" ? t("statusSent") : r.status === "send_failed" ? (t("statusSendFailed") + ": " + (r.error && t.has(`sendProblem.${r.error}`) ? t(`sendProblem.${r.error}`) : (r.error || "").slice(0, 40))) : t("statusDraft")}</span>
                 </div>
               ))}
             </div>
@@ -421,7 +439,7 @@ export default function RecurringInvoicesPage() {
           <div className="relative flex-1 max-w-sm">
             <input
               className="w-full h-9 pl-9 pr-3 text-sm border border-input rounded-lg bg-card focus:ring-2 focus:ring-ring focus:border-ring outline-none"
-              placeholder="Axtar... (şirkət, ad, email)"
+              placeholder={t("recurringSearch")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -434,7 +452,7 @@ export default function RecurringInvoicesPage() {
               onChange={toggleSelectAll}
               className="h-4 w-4 rounded border-input accent-primary"
             />
-            <span className="text-xs text-muted-foreground">Hamısı ({filteredRules.length})</span>
+            <span className="text-xs text-muted-foreground">{t("recurringAll", { count: filteredRules.length })}</span>
           </label>
         </div>
 
@@ -444,11 +462,11 @@ export default function RecurringInvoicesPage() {
             <thead>
               <tr className="border-b bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider">
                 <th className="w-10 px-3 py-2.5"></th>
-                <th className="px-3 py-2.5 text-left">Şirkət / Başlıq</th>
-                <th className="px-3 py-2.5 text-left">Email</th>
-                <th className="px-3 py-2.5 text-center">Status</th>
-                <th className="px-3 py-2.5 text-center">Növbəti</th>
-                <th className="px-3 py-2.5 text-center">Yaradılıb</th>
+                <th className="px-3 py-2.5 text-left">{t("colCompanyTitle")}</th>
+                <th className="hidden px-3 py-2.5 text-left md:table-cell">Email</th>
+                <th className="hidden px-3 py-2.5 text-center sm:table-cell">{t("colStatus")}</th>
+                <th className="px-3 py-2.5 text-center">{t("nextRun")}</th>
+                <th className="hidden px-3 py-2.5 text-center md:table-cell">{t("generated")}</th>
                 <th className="px-3 py-2.5 text-right w-24"></th>
               </tr>
             </thead>
@@ -463,11 +481,14 @@ export default function RecurringInvoicesPage() {
                   <td className="px-3 py-2.5">
                     <div className="font-medium text-sm">{rule.company?.name || rule.title}</div>
                     {rule.company && <div className="text-xs text-muted-foreground truncate max-w-[250px]">{rule.title}</div>}
+                    {/* On a phone the e-mail and a paused schedule's word stand here, under its name. */}
+                    {rule.recipientEmail && <div className="break-all text-xs text-muted-foreground md:hidden">{rule.recipientEmail}</div>}
+                    {!rule.isActive && <div className="text-xs font-medium text-orange-700 sm:hidden">{t("pausedLabel")}</div>}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="hidden px-3 py-2.5 md:table-cell">
                     <span className="text-xs text-muted-foreground">{rule.recipientEmail || "—"}</span>
                   </td>
-                  <td className="px-3 py-2.5 text-center">
+                  <td className="hidden px-3 py-2.5 text-center sm:table-cell">
                     {rule.isActive ? (
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 dark:bg-green-900 dark:text-green-300 px-2 py-0.5 rounded-full">
                         <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" /> {t("active")}
@@ -479,9 +500,14 @@ export default function RecurringInvoicesPage() {
                     )}
                   </td>
                   <td className="px-3 py-2.5 text-center">
-                    <span className="text-xs font-mono">{formatDate(rule.nextRunDate)}</span>
+                    <span className="block text-xs font-mono">{formatDate(rule.nextRunDate)}</span>
+                    {rule.isActive && rule.nextRunDate && (
+                      <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] ${rule.autoSend ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-muted text-muted-foreground"}`} data-testid="recurring-next-kind">
+                        {rule.autoSend ? t("sendsItself") : t("staysDraft")}
+                      </span>
+                    )}
                   </td>
-                  <td className="px-3 py-2.5 text-center">
+                  <td className="hidden px-3 py-2.5 text-center md:table-cell">
                     <span className="text-xs tabular-nums">{rule.totalGenerated}</span>
                   </td>
                   <td className="px-3 py-2.5 text-right">
@@ -498,7 +524,7 @@ export default function RecurringInvoicesPage() {
               ))}
               {filteredRules.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground text-sm">Nəticə tapılmadı</td>
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground text-sm">{t("recurringNone")}</td>
                 </tr>
               )}
             </tbody>
@@ -507,331 +533,351 @@ export default function RecurringInvoicesPage() {
       </div>
 
       {/* Create Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen} widthClassName="max-w-5xl" maxHeightClassName="max-h-[94vh]" mobileFullscreen>
         <DialogHeader>
           <DialogTitle>{t("newRecurring")}</DialogTitle>
         </DialogHeader>
         <DialogContent>
-          <div className="space-y-4">
-            {/* Title */}
-            <div className="space-y-1">
-              <Label>{t("titleField")} *</Label>
-              <Input
-                value={form.title}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setForm((f) => ({
-                    ...f,
-                    title: val,
-                    // Auto-fill template if user hasn't manually edited it
-                    titleTemplate: !f.titleTemplate || f.titleTemplate === `${f.title} — {month} {year}`
-                      ? `${val} — {month} {year}`
-                      : f.titleTemplate,
-                  }))
-                }}
-                placeholder={t("recurringTitlePlaceholder")}
-              />
-            </div>
-
-            {/* Title Template */}
-            <div className="space-y-1">
-              <Label>Title Template</Label>
-              <Input
-                value={form.titleTemplate}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, titleTemplate: e.target.value }))
-                }
-                placeholder="{title} — {month} {year}"
-              />
-              <p className="text-xs text-muted-foreground">
-                Variables: {"{month}"}, {"{year}"}, {"{number}"}. Leave empty to use static title.
-              </p>
-            </div>
-
-            {/* Company */}
-            <div className="space-y-1">
-              <Label htmlFor="recurring-company">{t("company")}</Label>
-              <CompanyPicker
-                id="recurring-company"
-                orgId={orgId}
-                selected={picked}
-                onSelect={(next) => { setPicked(next); setForm((f) => ({ ...f, companyId: next?.id ?? "" })) }}
-                text={companyText}
-                onTextChange={setCompanyText}
-                allowCreate
-              />
-            </div>
-
-            {/* Frequency + Interval */}
-            <div className="grid grid-cols-2 gap-4">
+          {/* Two columns on a wide screen — what is invoiced, and when and to whom — so the form fits without a
+              scroll of its own (owner: no inner scroll). */}
+          <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
+            <div className="space-y-4">
+              {/* Title */}
               <div className="space-y-1">
-                <Label>{t("frequency")}</Label>
-                <Select
-                  value={form.frequency}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, frequency: e.target.value }))
-                  }
-                >
-                  <option value="daily">{t("freqDaily")}</option>
-                  <option value="weekly">{t("freqWeekly")}</option>
-                  <option value="monthly">{t("freqMonthly")}</option>
-                  <option value="quarterly">
-                    {t("freqQuarterly")}
-                  </option>
-                  <option value="yearly">{t("freqYearly")}</option>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label>{t("intervalCount")}</Label>
+                <Label>{t("titleField")} *</Label>
                 <Input
-                  type="number"
-                  min={1}
-                  value={form.intervalCount}
-                  onChange={(e) =>
+                  value={form.title}
+                  onChange={(e) => {
+                    const val = e.target.value
                     setForm((f) => ({
                       ...f,
-                      intervalCount: Number(e.target.value) || 1,
+                      title: val,
+                      // Auto-fill template if user hasn't manually edited it
+                      titleTemplate: !f.titleTemplate || f.titleTemplate === `${f.title} — {month} {year}`
+                        ? `${val} — {month} {year}`
+                        : f.titleTemplate,
                     }))
-                  }
+                  }}
+                  placeholder={t("recurringTitlePlaceholder")}
                 />
               </div>
-            </div>
 
-            {/* Dates */}
-            <div className="grid grid-cols-2 gap-4">
+              {/* Title Template */}
               <div className="space-y-1">
-                <Label>{t("startDate")}</Label>
+                <Label>{t("titleTemplateLabel")}</Label>
                 <Input
-                  type="date"
-                  value={form.startDate}
+                  value={form.titleTemplate}
                   onChange={(e) =>
-                    setForm((f) => ({ ...f, startDate: e.target.value }))
+                    setForm((f) => ({ ...f, titleTemplate: e.target.value }))
                   }
+                  placeholder="{title} — {month} {year}"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("titleTemplateHint", { vars: "{month}, {year}, {number}" })}
+                </p>
+              </div>
+
+              {/* Company */}
+              <div className="space-y-1">
+                <Label htmlFor="recurring-company">{t("company")}</Label>
+                <CompanyPicker
+                  id="recurring-company"
+                  orgId={orgId}
+                  selected={picked}
+                  onSelect={(next) => { setPicked(next); setForm((f) => ({ ...f, companyId: next?.id ?? "" })) }}
+                  text={companyText}
+                  onTextChange={setCompanyText}
+                  allowCreate
                 />
               </div>
+
+              {/* Notes */}
               <div className="space-y-1">
-                <Label>{t("endDate")}</Label>
-                <Input
-                  type="date"
-                  value={form.endDate}
+                <Label>{t("notes")}</Label>
+                <Textarea
+                  value={form.notes}
                   onChange={(e) =>
-                    setForm((f) => ({ ...f, endDate: e.target.value }))
+                    setForm((f) => ({ ...f, notes: e.target.value }))
                   }
+                  rows={3}
                 />
               </div>
-            </div>
 
-            {/* Max Occurrences */}
-            <div className="space-y-1">
-              <Label>{t("maxOccurrences")}</Label>
-              <Input
-                type="number"
-                min={0}
-                value={form.maxOccurrences}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, maxOccurrences: e.target.value }))
-                }
-                placeholder={t("unlimited")}
-              />
-            </div>
-
-            {/* Currency + VAT */}
-            <div className="grid grid-cols-3 gap-4">
-              <div className="space-y-1">
-                <Label>{t("currency")}</Label>
-                <Select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
+              {/* Items */}
+              <div className="space-y-2">
+                <Label>{t("items")}</Label>
+                <div className="border border-border rounded-md overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted">
+                      <tr>
+                        <th className="text-left p-2 font-medium">
+                          {t("itemName")}
+                        </th>
+                        <th className="text-right p-2 font-medium w-20">
+                          {t("qty")}
+                        </th>
+                        <th className="text-right p-2 font-medium w-28">
+                          {t("unitPrice")}
+                        </th>
+                        <th className="text-right p-2 font-medium w-24">
+                          {t("discount")}
+                        </th>
+                        <th className="p-2 w-10" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((item, idx) => (
+                        <tr key={idx} className="border-t">
+                          <td className="p-1">
+                            <Input
+                              value={item.name}
+                              onChange={(e) =>
+                                updateItem(idx, "name", e.target.value)
+                              }
+                              className="h-8"
+                            />
+                          </td>
+                          <td className="p-1">
+                            <Input
+                              type="number"
+                              min={1}
+                              value={item.quantity}
+                              onChange={(e) =>
+                                updateItem(
+                                  idx,
+                                  "quantity",
+                                  Number(e.target.value) || 1
+                                )
+                              }
+                              className="h-8 text-right"
+                            />
+                          </td>
+                          <td className="p-1">
+                            <Input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={item.unitPrice}
+                              onChange={(e) =>
+                                updateItem(
+                                  idx,
+                                  "unitPrice",
+                                  Number(e.target.value) || 0
+                                )
+                              }
+                              className="h-8 text-right"
+                            />
+                          </td>
+                          <td className="p-1">
+                            <Input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={item.discount}
+                              onChange={(e) =>
+                                updateItem(
+                                  idx,
+                                  "discount",
+                                  Number(e.target.value) || 0
+                                )
+                              }
+                              className="h-8 text-right"
+                            />
+                          </td>
+                          <td className="p-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive"
+                              onClick={() => removeItem(idx)}
+                              disabled={items.length <= 1}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={addItem}
+                  type="button"
                 >
-                  {Object.entries(CURRENCY_SYMBOLS).map(([code, sym]) => (
-                    <option key={code} value={code}>{code} {sym}</option>
-                  ))}
-                </Select>
+                  <Plus className="h-3 w-3 mr-1" /> {t("addItem")}
+                </Button>
               </div>
-              <div className="space-y-1">
-                <Label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.includeVat}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, includeVat: e.target.checked }))
-                    }
-                    className="rounded border-input"
-                  />
-                  {t("includeVat")}
-                </Label>
-              </div>
-              {form.includeVat && (
+            </div>
+            <div className="space-y-4">
+              {/* Frequency + Interval */}
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label>{t("taxRate")}</Label>
+                  <Label>{t("frequency")}</Label>
+                  <Select
+                    value={form.frequency}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, frequency: e.target.value }))
+                    }
+                  >
+                    <option value="daily">{t("freqDaily")}</option>
+                    <option value="weekly">{t("freqWeekly")}</option>
+                    <option value="monthly">{t("freqMonthly")}</option>
+                    <option value="quarterly">
+                      {t("freqQuarterly")}
+                    </option>
+                    <option value="yearly">{t("freqYearly")}</option>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>{t("intervalCount")}</Label>
                   <Input
                     type="number"
-                    step="0.01"
-                    min={0}
-                    max={1}
-                    value={form.taxRate}
+                    min={1}
+                    value={form.intervalCount}
                     onChange={(e) =>
-                      setForm((f) => ({ ...f, taxRate: e.target.value }))
+                      setForm((f) => ({
+                        ...f,
+                        intervalCount: Number(e.target.value) || 1,
+                      }))
                     }
                   />
                 </div>
-              )}
-            </div>
-
-            {/* Payment Terms */}
-            <div className="space-y-1">
-              <Label>{t("paymentTerms")}</Label>
-              <Select
-                value={form.paymentTerms}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    paymentTerms: e.target.value,
-                  }))
-                }
-              >
-                <option value="">{t("selectPaymentTerms")}</option>
-                <option value="net_7">Net 7</option>
-                <option value="net_15">Net 15</option>
-                <option value="net_30">Net 30</option>
-                <option value="net_45">Net 45</option>
-                <option value="net_60">Net 60</option>
-                <option value="due_on_receipt">
-                  {t("dueOnReceipt")}
-                </option>
-              </Select>
-            </div>
-
-            {/* Recipient Email */}
-            <div className="space-y-1">
-              <Label>{t("recipientEmail")}</Label>
-              <Input
-                type="email"
-                value={form.recipientEmail}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, recipientEmail: e.target.value }))
-                }
-                placeholder="email@example.com"
-              />
-            </div>
-
-            {/* Notes */}
-            <div className="space-y-1">
-              <Label>{t("notes")}</Label>
-              <Textarea
-                value={form.notes}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, notes: e.target.value }))
-                }
-                rows={3}
-              />
-            </div>
-
-            {/* Items */}
-            <div className="space-y-2">
-              <Label>{t("items")}</Label>
-              <div className="border border-border rounded-md overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted">
-                    <tr>
-                      <th className="text-left p-2 font-medium">
-                        {t("itemName")}
-                      </th>
-                      <th className="text-right p-2 font-medium w-20">
-                        {t("qty")}
-                      </th>
-                      <th className="text-right p-2 font-medium w-28">
-                        {t("unitPrice")}
-                      </th>
-                      <th className="text-right p-2 font-medium w-24">
-                        {t("discount")}
-                      </th>
-                      <th className="p-2 w-10" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((item, idx) => (
-                      <tr key={idx} className="border-t">
-                        <td className="p-1">
-                          <Input
-                            value={item.name}
-                            onChange={(e) =>
-                              updateItem(idx, "name", e.target.value)
-                            }
-                            className="h-8"
-                          />
-                        </td>
-                        <td className="p-1">
-                          <Input
-                            type="number"
-                            min={1}
-                            value={item.quantity}
-                            onChange={(e) =>
-                              updateItem(
-                                idx,
-                                "quantity",
-                                Number(e.target.value) || 1
-                              )
-                            }
-                            className="h-8 text-right"
-                          />
-                        </td>
-                        <td className="p-1">
-                          <Input
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={item.unitPrice}
-                            onChange={(e) =>
-                              updateItem(
-                                idx,
-                                "unitPrice",
-                                Number(e.target.value) || 0
-                              )
-                            }
-                            className="h-8 text-right"
-                          />
-                        </td>
-                        <td className="p-1">
-                          <Input
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={item.discount}
-                            onChange={(e) =>
-                              updateItem(
-                                idx,
-                                "discount",
-                                Number(e.target.value) || 0
-                              )
-                            }
-                            className="h-8 text-right"
-                          />
-                        </td>
-                        <td className="p-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-destructive"
-                            onClick={() => removeItem(idx)}
-                            disabled={items.length <= 1}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={addItem}
-                type="button"
-              >
-                <Plus className="h-3 w-3 mr-1" /> {t("addItem")}
-              </Button>
+
+              {/* Dates */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <Label>{t("startDate")}</Label>
+                  <Input
+                    type="date"
+                    value={form.startDate}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, startDate: e.target.value }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>{t("endDate")}</Label>
+                  <Input
+                    type="date"
+                    value={form.endDate}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, endDate: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Max Occurrences */}
+              <div className="space-y-1">
+                <Label>{t("maxOccurrences")}</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={form.maxOccurrences}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, maxOccurrences: e.target.value }))
+                  }
+                  placeholder={t("unlimited")}
+                />
+              </div>
+
+              {/* Currency + VAT */}
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <Label>{t("currency")}</Label>
+                  <Select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                  >
+                    {Object.entries(CURRENCY_SYMBOLS).map(([code, sym]) => (
+                      <option key={code} value={code}>{code} {sym}</option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={form.includeVat}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, includeVat: e.target.checked }))
+                      }
+                      className="rounded border-input"
+                    />
+                    {t("includeVat")}
+                  </Label>
+                </div>
+                {form.includeVat && (
+                  <div className="space-y-1">
+                    <Label>{t("taxRate")}</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      max={1}
+                      value={form.taxRate}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, taxRate: e.target.value }))
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Payment Terms */}
+              <div className="space-y-1">
+                <Label>{t("paymentTerms")}</Label>
+                <Select
+                  value={form.paymentTerms}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      paymentTerms: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="">{t("selectPaymentTerms")}</option>
+                  {/* The spelling every invoice reads (invoice-calculations): «net_15» fell to 30 days. */}
+                  <option value="due_on_receipt">{t("dueOnReceipt")}</option>
+                  <option value="net15">{t("net15")}</option>
+                  <option value="net30">{t("net30")}</option>
+                  <option value="net45">{t("net45")}</option>
+                  <option value="net60">{t("net60")}</option>
+                </Select>
+              </div>
+
+              {/* Recipient Email */}
+              <div className="space-y-1">
+                <Label>{t("recipientEmail")}</Label>
+                <Input
+                  type="email"
+                  value={form.recipientEmail}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, recipientEmail: e.target.value }))
+                  }
+                  placeholder="email@example.com"
+                  aria-invalid={!!emailProblem}
+                />
+                {emailProblem && <FieldProblem text={emailProblem} testId="recurring-email-problem" />}
+              </div>
+
+              {/* Send each invoice at once, or leave it a draft (owner 2026-12-15: a choice of the schedule, off by default) */}
+              <label className="flex items-start gap-2 rounded-md border border-border p-3 text-sm" data-testid="recurring-auto-send">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                  checked={form.autoSend}
+                  onChange={(e) => { setForm((f) => ({ ...f, autoSend: e.target.checked })); setEmailProblem(null) }}
+                />
+                <span>
+                  <span className="font-medium">{t("autoSendLabel")}</span>
+                  <span className="block text-xs text-muted-foreground">{form.autoSend ? t("autoSendOnHint") : t("autoSendOffHint")}</span>
+                </span>
+              </label>
+
             </div>
           </div>
         </DialogContent>

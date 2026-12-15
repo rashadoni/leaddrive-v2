@@ -5487,6 +5487,9 @@ model Invoice {
   // Recurring
   recurringInvoiceId String?
   recurringInvoice   RecurringInvoice? @relation(fields: [recurringInvoiceId], references: [id])
+  /// The day of the recurring invoice's schedule this invoice is for (src/lib/invoices/recurring-issue.ts): one invoice a day of
+  /// a schedule, however many runs meet it.
+  recurringRunAt     DateTime?
 
   /// A contract's monthly invoice: the month it is for (`2026-12`); null — any other invoice. A cancelled
   /// or refunded one gives its month back (src/lib/clm/contract-billing.ts). DB CHECK on the form.
@@ -5507,6 +5510,7 @@ model Invoice {
   items    InvoiceItem[]
   payments InvoicePayment[]
 
+  @@unique([recurringInvoiceId, recurringRunAt], map: "invoices_recurring_run_key")
   @@unique([organizationId, invoiceNumber])
   @@index([organizationId])
   @@index([organizationId, status])
@@ -6515,6 +6519,9 @@ model FundRule {
   percentage     Float? // for revenue_percentage: 0.10 = 10%
   fixedAmount    Float? // for fixed_monthly
   isActive       Boolean      @default(true)
+  /// From when the rule counts (src/lib/finance/fund-rules.ts): payments recorded since, months from the next 1st. Set
+  /// again when a rule is turned back on — what came while it was off is not counted.
+  activeSince    DateTime     @default(now())
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
