@@ -1,0 +1,156 @@
+/**
+ * One figure, one rule (lib/crm-metrics.ts): the dashboard and Da Vinci, on the same rows of a real Postgres under the
+ * tenant policy, give the same open pipeline, overdue tasks, overdue invoices, open tickets and deals won this month
+ * (owner 2026-12-15, «Да, по рекомендациям» to the audit that found them counted differently).
+ *
+ * The rows are the ones that told the rules apart: a won deal under an alias of the won stage, a finished, a done and a
+ * cancelled task past their dates, a draft and a «paid» invoice that keep a balance, tickets «open» and «escalated».
+ *
+ * Set CRM_METRICS_TEST_DATABASE_URL to an admin connection, e.g.
+ *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
+ * Without it the suite is skipped. CI runs it in `static-checks` and in the deploy («Record discussion database gate»).
+ */
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { NextRequest } from "next/server"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
+const adminUrl = process.env.CRM_METRICS_TEST_DATABASE_URL
+if (!adminUrl && process.env.CRM_METRICS_DB_GATE === "required") {
+  throw new Error("CRM_METRICS_TEST_DATABASE_URL is required by the CRM metrics database gate")
+}
+
+const scratch = vi.hoisted(() => {
+  const admin = process.env.CRM_METRICS_TEST_DATABASE_URL
+  if (!admin) return null
+  const name = `crm_metrics_${process.pid}_${Date.now()}`
+  const role = `${name}_app`
+  const db = new URL(admin)
+  db.pathname = `/${name}`
+  const app = new URL(db)
+  app.username = role
+  app.password = "crm-metrics-fixture-only"
+  process.env.DATABASE_URL = app.toString()
+  process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
+  process.env.NEXTAUTH_SECRET = "crm-metrics-fixture-only"
+  return { name, role, adminDb: db.toString() }
+})
+
+const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
+vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
+vi.mock("@/lib/mobile-auth", async () => {
+  const { makeMobileAuthMock } = await import("./mocks/mobile-auth")
+  return makeMobileAuthMock()
+})
+
+const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
+const ORG = "org-metrics"
+const OTHER = "org-metrics-other"
+const ADMIN = "user-metrics-admin"
+const DAY = 86_400_000
+
+function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
+  const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
+  if (result.status !== 0) {
+    throw new Error(`prisma ${args[0]} failed: ${String(result.stderr || result.stdout || result.error).replace(/postgres(?:ql)?:\/\/[^\s]+/g, "[test database]")}`)
+  }
+}
+const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
+function schemaWithoutVectors(): string {
+  const schema = readFileSync(path.join(process.cwd(), "prisma/schema.prisma"), "utf8")
+    .split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n")
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "crm-metrics-schema-")), "schema.prisma")
+  writeFileSync(file, schema)
+  return file
+}
+
+;(scratch ? describe : describe.skip)("the dashboard and Da Vinci count alike, on a real Postgres", () => {
+  let prisma!: typeof import("@/lib/prisma").prisma
+  let rls!: typeof import("@/lib/rls-context")
+  let createdDb = false
+  let createdRole = false
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bypass = (fn: () => Promise<unknown>): Promise<any> => rls.runWithRlsBypass(fn) as Promise<any>
+  const now = new Date()
+
+  beforeAll(async () => {
+    sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'crm-metrics-fixture-only' NOSUPERUSER NOBYPASSRLS`)
+    createdRole = true
+    sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
+    createdDb = true
+    cli(["db", "push", "--schema", schemaWithoutVectors(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
+    sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
+    prisma = (await import("@/lib/prisma")).prisma
+    rls = await import("@/lib/rls-context")
+    await bypass(async () => {
+      for (const id of [ORG, OTHER]) {
+        await prisma.organization.create({ data: { id, name: id, slug: id, modules: { crm: true, sales: true, finance: true, support: true, ai: true } } })
+      }
+      await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@example.test", name: "Admin", passwordHash: "x", role: "admin" } })
+      await prisma.pipelineStage.createMany({ data: [["NEW", false, false], ["WON", true, false], ["LOST", false, true]].map(([name, isWon, isLost], sortOrder) => ({ organizationId: ORG, name: String(name), displayName: String(name), isWon: Boolean(isWon), isLost: Boolean(isLost), sortOrder })) })
+      const deal = (id: string, stage: string, valueAmount: number, organizationId = ORG) => prisma.deal.create({ data: { id, organizationId, name: id, stage, valueAmount, currency: "AZN", expectedClose: new Date(now.getTime() - 3 * DAY) } })
+      await deal("d-open-1", "NEW", 1000)
+      await deal("d-open-2", "NEW", 500)
+      await deal("d-won", "WON", 2000)
+      await deal("d-won-alias", "CLOSED_WON", 3000)
+      await deal("d-lost", "LOST", 700)
+      await deal("d-foreign", "NEW", 9000, OTHER)
+      await prisma.pipelineStageTransition.create({ data: { organizationId: ORG, dealId: "d-won", fromStage: "NEW", toStage: "WON", transitionType: "won", toAmount: 2000, currency: "AZN", transitionedAt: now } as never })
+      const task = (id: string, status: string, days: number) => prisma.task.create({ data: { id, organizationId: ORG, title: id, status, dueDate: new Date(now.getTime() + days * DAY), createdBy: ADMIN } })
+      await task("t-late", "todo", -2)
+      await task("t-late-progress", "in_progress", -2)
+      await task("t-done", "done", -2)
+      await task("t-completed", "completed", -2)
+      await task("t-cancelled", "cancelled", -2)
+      await task("t-later", "todo", 3)
+      const ticket = (id: string, status: string) => prisma.ticket.create({ data: { id, organizationId: ORG, ticketNumber: id, subject: id, status } })
+      for (const status of ["new", "open", "escalated", "waiting", "resolved", "closed"]) await ticket(`k-${status}`, status)
+      const invoice = (id: string, status: string, balanceDue: number) => prisma.invoice.create({ data: { id, organizationId: ORG, invoiceNumber: id, title: id, status, balanceDue, totalAmount: balanceDue, currency: "AZN", dueDate: new Date(now.getTime() - 9 * DAY) } as never })
+      await invoice("i-sent", "sent", 1200)
+      await invoice("i-partial", "partially_paid", 300)
+      await invoice("i-draft", "draft", 800)
+      await invoice("i-paid-by-status", "paid", 400)
+    })
+    session.current = { user: { id: ADMIN, organizationId: ORG, role: "admin", email: "admin@example.test", name: "Admin" } }
+  }, 300_000)
+
+  afterAll(async () => {
+    await prisma?.$disconnect()
+    if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
+    if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
+  }, 60_000)
+
+  it("gives one number for each figure, whoever asks", async () => {
+    const executive = await (await import("@/app/api/v1/dashboard/executive/route")).GET(new NextRequest("http://localhost/api/v1/dashboard/executive"), { params: Promise.resolve({}) } as never)
+    const screen = (await executive.json()).data
+    const plain = (await (await (await import("@/app/api/v1/dashboard/route")).GET(new NextRequest("http://localhost/api/v1/dashboard"), { params: Promise.resolve({}) } as never)).json()).data.stats
+
+    const summaries = await import("@/lib/ai/voice/summaries")
+    const { readSection } = await import("@/lib/ai/voice/section-reader")
+    const context = { userId: ADMIN, role: "admin" as const }
+    const [pipeline, overdue, tickets, sold] = await rls.runWithTenant(ORG, async () => [
+      await summaries.buildPipelineSummary(ORG),
+      await summaries.buildOverdueSummary(ORG, now, context),
+      await readSection(ORG, "tickets", now, "all", undefined, context),
+      await summaries.buildSalesPeriodSummary(ORG, new Date(now.getTime() - DAY), new Date(now.getTime() + DAY), "test"),
+    ] as const)
+
+    // Open pipeline: two deals, 1500 — the alias of the won stage is not open, nor is the other organization's deal.
+    expect([pipeline.openDeals, pipeline.openAmount]).toEqual([2, 1500])
+    expect([screen.pipeline.deals, screen.financial.pipelineValue, plain.activeDeals, plain.pipelineValue]).toEqual([2, 1500, 2, 1500])
+    // Overdue tasks: the two that are not finished — done, completed and cancelled are not late.
+    expect(overdue.overdueTasks).toBe(2)
+    expect([screen.tasks.overdue, plain.overdueTasks]).toEqual([2, 2])
+    // Overdue invoices: what «Finance» counts as owed — a draft was never sent, a «paid» one is paid.
+    expect([overdue.overdueInvoices, overdue.overdueInvoiceAmount]).toEqual([2, 1500])
+    // Open tickets: everything but resolved and closed, «open» and «escalated» included.
+    expect(tickets?.open).toBe(4)
+    expect([screen.operations.openTickets, plain.openTickets]).toEqual([4, 4])
+    // Won this month: the recorded win, the same function on both sides.
+    expect(sold.wonCount).toBe(1)
+    expect([screen.pipeline.wonThisMonth, screen.pipeline.wonValue]).toEqual([1, 2000])
+  })
+})

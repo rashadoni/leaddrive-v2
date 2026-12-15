@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { voiceScopedWhere } from "./scoped-where"
+import { dealStageRule } from "@/lib/crm-metrics"
 import { SECTION_DESCRIPTORS, type SectionDescriptor } from "./section-registry"
 import {
   buildVoiceTaskWhere,
@@ -80,8 +81,10 @@ export async function readSection(
   explicitRange?: ExplicitPeriodRange,
   taskContext?: VoiceTaskScopeContext,
 ): Promise<SectionReport | null> {
-  const d: SectionDescriptor | undefined = SECTION_DESCRIPTORS[section]
-  if (!d) return null
+  const described: SectionDescriptor | undefined = SECTION_DESCRIPTORS[section]
+  if (!described) return null
+  // A deal is closed in the organization's own won and lost stages, which no static list can name (lib/crm-metrics).
+  const d: SectionDescriptor = described.model === "deal" ? { ...described, closedStatuses: [...(await dealStageRule(orgId)).closed] } : described
 
   const model = (prisma as unknown as Record<string, Delegate>)[d.model]
   if (!model) return null

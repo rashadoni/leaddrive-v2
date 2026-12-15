@@ -3,6 +3,8 @@ import type { Role } from "@/lib/permissions"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { dateInputValueInTimezone } from "@/lib/timezone"
+import { overdueInvoiceWhere, openLeadWhere, openTicketWhere, TASK_DONE_STATUSES } from "@/lib/crm-metrics"
+import { organizationToday } from "@/lib/finance/today"
 import { quoteBuyerName } from "@/lib/cpq/quote-customer"
 import { canAccessVoiceRecord, type VoiceOrgModuleContext, type VoiceRecordType } from "@/lib/ai/voice/read-access"
 import { canUseVoiceDataFields } from "@/lib/ai/voice/field-access"
@@ -116,9 +118,10 @@ async function deals(reader: RecordReader, take: number): Promise<Row[]> {
 
 async function invoices(reader: RecordReader, take: number): Promise<Row[]> {
   const { orgId, now } = reader
-  // The same invoices the overdue total counts (buildOverdueSummary).
+  // The same invoices the overdue total and «Finance» count (lib/crm-metrics).
+  const organization = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } }) as { settings: unknown } | null
   const rows = await prisma.invoice.findMany({
-    where: { organizationId: orgId, dueDate: { lt: now }, balanceDue: { gt: 0 } }, orderBy: { balanceDue: "desc" }, take,
+    where: { organizationId: orgId, ...overdueInvoiceWhere(organizationToday(organization?.settings, now).today) }, orderBy: { balanceDue: "desc" }, take,
     select: { id: true, invoiceNumber: true, balanceDue: true, currency: true, dueDate: true, recipientName: true, company: { select: { name: true } }, contact: { select: { fullName: true } } },
   })
   return rows.map((invoice: (typeof rows)[number]) => ({
@@ -131,7 +134,7 @@ async function tasks(reader: RecordReader, take: number): Promise<Row[]> {
   const { orgId, userId, role, now } = reader
   const scope = await buildVoiceTaskWhere(orgId, { userId, role })
   const rows = await prisma.task.findMany({
-    where: { AND: [scope, { status: { notIn: ["done", "completed", "cancelled"] }, dueDate: { lt: now } }] }, orderBy: { dueDate: "asc" }, take,
+    where: { AND: [scope, { status: { notIn: [...TASK_DONE_STATUSES] }, dueDate: { lt: now } }] }, orderBy: { dueDate: "asc" }, take,
     select: { id: true, title: true, dueDate: true, priority: true, assignedTo: true },
   })
   const owners = await ownersOf(orgId, rows.map((task: { assignedTo: string | null }) => task.assignedTo))
@@ -142,7 +145,7 @@ async function tasks(reader: RecordReader, take: number): Promise<Row[]> {
 
 async function leads(reader: RecordReader, take: number): Promise<Row[]> {
   const { orgId, userId, role, now } = reader
-  const where = await applyRecordFilter(orgId, userId, role, "lead", { organizationId: orgId, status: { in: ["new", "contacted", "qualified"] } })
+  const where = await applyRecordFilter(orgId, userId, role, "lead", { organizationId: orgId, ...openLeadWhere() })
   const rows = await prisma.lead.findMany({
     where, orderBy: { createdAt: "asc" }, take, select: { id: true, contactName: true, companyName: true, source: true, status: true, score: true, assignedTo: true, createdAt: true },
   })
@@ -155,7 +158,7 @@ async function leads(reader: RecordReader, take: number): Promise<Row[]> {
 
 async function tickets(reader: RecordReader, take: number): Promise<Row[]> {
   const { orgId, userId, role, now } = reader
-  const where = await applyRecordFilter(orgId, userId, role, "ticket", { organizationId: orgId, status: { notIn: ["closed", "resolved"] } })
+  const where = await applyRecordFilter(orgId, userId, role, "ticket", { organizationId: orgId, ...openTicketWhere() })
   const rows = await prisma.ticket.findMany({
     where, orderBy: { createdAt: "asc" }, take,
     select: { id: true, ticketNumber: true, subject: true, status: true, priority: true, assignedTo: true, createdAt: true, slaDueAt: true, company: { select: { name: true } }, contact: { select: { fullName: true } } },
