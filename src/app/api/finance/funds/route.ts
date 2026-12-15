@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { DEFAULT_CURRENCY } from "@/lib/constants"
+import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { normalizeFundRow } from "@/lib/prisma-decimal"
 import { kafkaFundBalances, readFundBalanceSource, withBalanceOrigin } from "@/lib/finance/fund-balance-source"
 import {
@@ -25,7 +25,7 @@ const fundSchema = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(1000).optional(),
   targetAmount: z.union([z.string().min(1).max(64), z.number().min(0).max(999999999)]).optional(),
-  currency: z.string().trim().regex(/^[A-Z]{3}$/, "currency must be a 3-letter ISO code").default(DEFAULT_CURRENCY),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/, "currency must be a 3-letter ISO code").optional(),
   color: z.string().trim().max(20).optional(),
 }).strict()
 
@@ -82,7 +82,10 @@ export const POST = withRlsAuth(
     if (!parsed.success) {
       return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten().fieldErrors }, { status: 400 })
     }
-    const { name, description, targetAmount, currency, color } = parsed.data
+    const { name, description, targetAmount, color } = parsed.data
+    // A fund named without a currency is in the company's own: a % rule counts only payments in the fund's
+    // currency, and a fund that fell into dollars in a manat company took nothing from any payment.
+    const currency = parsed.data.currency ?? await resolveOrgDefaultCurrency(auth.orgId)
     let exactTarget: Prisma.Decimal | null
     try {
       exactTarget = exactOptionalMoney(targetAmount)

@@ -11184,6 +11184,8 @@
       "fundNamePlaceholder": "məs. Vergi ehtiyatı",
       "description": "Təsvir",
       "targetAmount": "Hədəf məbləğ",
+      "currency": "Valyuta",
+      "currencyHint": "Fondun qaydaları yalnız onun valyutasında gələn ödənişləri sayır.",
       "color": "Rəng",
       "cancel": "Ləğv et",
       "create": "Yarat",

@@ -597,6 +597,8 @@ export default function RecurringInvoicesPage() {
                   onSelect={(next) => { setPicked(next); setForm((f) => ({ ...f, companyId: next?.id ?? "" })) }}
                   text={companyText}
                   onTextChange={setCompanyText}
+                  // The company's own address goes in «E-mail» unless one is already written there.
+                  onDetails={(card) => setForm((f) => (f.recipientEmail || typeof card.email !== "string" ? f : { ...f, recipientEmail: card.email as string }))}
                   allowCreate
                 />
               </div>

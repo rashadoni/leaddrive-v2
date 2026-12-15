@@ -11167,6 +11167,8 @@
       "fundNamePlaceholder": "e.g. Tax Reserve",
       "description": "Description",
       "targetAmount": "Target amount",
+      "currency": "Currency",
+      "currencyHint": "The fund’s rules count only payments in its currency.",
       "color": "Color",
       "cancel": "Cancel",
       "create": "Create",

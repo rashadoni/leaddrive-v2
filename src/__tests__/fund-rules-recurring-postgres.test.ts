@@ -11,6 +11,7 @@
  *
  * Set FINANCE_OPEN_ITEMS_TEST_DATABASE_URL to an admin connection. CI runs it in «Finance open items database gate».
  */
+import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
@@ -96,6 +97,7 @@ function fundGuards(): string {
   let prisma!: Prisma
   let rls!: typeof import("@/lib/rls-context")
   let rulesRoute!: typeof import("@/app/api/finance/funds/[id]/rules/route")
+  let fundsRoute!: typeof import("@/app/api/finance/funds/route")
   let txRoute!: typeof import("@/app/api/finance/funds/[id]/transactions/route")
   let payRoute!: typeof import("@/app/api/v1/invoices/[id]/payments/route")
   let unpayRoute!: typeof import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route")
@@ -163,6 +165,7 @@ function fundGuards(): string {
     prisma = (await import("@/lib/prisma")).prisma
     rls = await import("@/lib/rls-context")
     rulesRoute = await import("@/app/api/finance/funds/[id]/rules/route")
+    fundsRoute = await import("@/app/api/finance/funds/route")
     txRoute = await import("@/app/api/finance/funds/[id]/transactions/route")
     payRoute = await import("@/app/api/v1/invoices/[id]/payments/route")
     unpayRoute = await import("@/app/api/v1/invoices/[id]/payments/[paymentId]/route")
@@ -211,7 +214,8 @@ function fundGuards(): string {
       as("admin")
       // A payment recorded before the rule is not counted: the rule counts from the moment it is on.
       await pay("inv-A", 200)
-      const created = await add({ name: "Vergi 10%", triggerType: "revenue_percentage", percentage: 0.1 })
+      // Exactly what «Add rule» on the screen sends: until 2026-12-15 it carried the fund's id and was refused.
+      const created = await add(fundRuleBody({ fundId: "fund-tax", name: "Vergi 10%", triggerType: "revenue_percentage", percentage: 0.1 }))
       expect(created.status).toBe(201)
       percentRule = created.data.id
       await settle()
@@ -284,6 +288,17 @@ function fundGuards(): string {
       await settle()
       await run()
       expect(await balance("fund-tax")).toBe(40)
+    })
+
+    it("a fund opened without a currency is in the company's own, so its rules count the company's payments", async () => {
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: { language: "ru", timezone: "Asia/Baku", smtp: { host: "smtp.example.test", user: "billing@example.test", fromEmail: "billing@example.test" }, invoice: { defaultCurrency: "AZN" } } } }))
+      const opened = await read(fundsRoute.POST(req("/api/finance/funds", "POST", { name: "Ehtiyat" }, { "idempotency-key": "fund-open-0001" })))
+      expect(opened.status).toBe(201)
+      const fund = await inOrg(() => prisma.fund.findFirst({ where: { organizationId: ORG, name: "Ehtiyat" }, select: { currency: true } }))
+      expect(fund?.currency).toBe("AZN")
+      const named = await read(fundsRoute.POST(req("/api/finance/funds", "POST", { name: "Dollar", currency: "USD" }, { "idempotency-key": "fund-open-0002" })))
+      expect(named.status).toBe(201)
+      expect((await inOrg(() => prisma.fund.findFirst({ where: { organizationId: ORG, name: "Dollar" }, select: { currency: true } })))?.currency).toBe("USD")
     })
 
     it("another organization neither sees nor runs them", async () => {

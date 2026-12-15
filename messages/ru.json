@@ -11167,6 +11167,8 @@
       "fundNamePlaceholder": "напр. Tax Reserve",
       "description": "Описание",
       "targetAmount": "Целевая сумма",
+      "currency": "Валюта",
+      "currencyHint": "Правила фонда считают только оплаты в его валюте.",
       "color": "Цвет",
       "cancel": "Отмена",
       "create": "Создать",
