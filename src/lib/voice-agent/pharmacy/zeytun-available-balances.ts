@@ -163,6 +163,16 @@ function sourceParts(label: string): string[] {
   return [...(groups.length >= 3 ? groups.slice(-2) : []), ...starred]
 }
 
+/**
+ * One product as several makers write it: the label without its maker and country ("Диклофенак 75мг 3 мл № 5
+ * (Ампулы)"), or null when the label names no maker.
+ */
+function productWithoutMaker(label: string): string | null {
+  const groups = [...label.matchAll(/\(([^()]*)\)/gu)]
+  if (groups.length < 3) return null
+  return label.slice(0, groups.at(-2)!.index).replace(/\s+/gu, " ").trim().toLowerCase() || null
+}
+
 function makersOf(item: { name: string; nameAz: string | null }) {
   return { name: sourceParts(item.name), nameAz: item.nameAz ? sourceParts(item.nameAz) : [] }
 }
@@ -190,6 +200,8 @@ export class ZeytunAvailableBalances {
   private readonly substances = new Map<string, Set<string>>()
   /** Items with a "buy N, get M" promotion, for `promotions:` only. */
   private readonly promotions = new ZeytunPromotions()
+  /** The same product from other makers, by productWithoutMaker: only products more than one maker sells. */
+  private readonly makers = new Map<string, string[]>()
 
   constructor(payload: string | Uint8Array, context: ZeytunBalancesContext, deferred?: typeof DEFERRED) {
     if (deferred === DEFERRED) return
@@ -266,8 +278,11 @@ export class ZeytunAvailableBalances {
       // They are searched only by an explicit substitute request.
       if (item.pharmacologicalName && innKey(item.pharmacologicalName)) this.addLookup(this.substances, innKey(item.pharmacologicalName), item.externalId)
       this.promotions.add(item, makersOf(item))
+      const one = productWithoutMaker(item.name)
+      if (one) this.makers.set(one, [...(this.makers.get(one) ?? []), item.externalId])
       yield
     }
+    for (const [one, ids] of this.makers) if (ids.length < 2) this.makers.delete(one)
   }
 
   summary(organizationId: string) {
@@ -326,10 +341,26 @@ export class ZeytunAvailableBalances {
       status: ids.length ? "candidates_only" as const : "not_found_in_snapshot" as const,
       candidateCount: ids.length,
       candidates: ids.slice(0, options.limit ?? 5).map((id) => structuredClone(this.items.get(id)!)),
+      // Call e92a3909 (TS-1019, 2026-12-15): «Dikloberl» returned Diclofenac ampoules from China and the Serbian
+      // gel, and the agent, asked «Hemofarm Serbiya var?», said the Serbian ampoule was not there — it was, one
+      // place lower. A returned product's other makers come after the five, so a list never hides that one exists.
+      ...this.otherMakers(ids, options.limit ?? 5),
       // Only when the pharmacy's list adds something: otherwise the result has no such field.
       ...(extra.length ? { preferredExtra: extra.map((id) => structuredClone(this.items.get(id)!)) } : {}),
       canResolveIdentity: false as const, canSubmitTo1c: false as const,
     }
+  }
+
+  /** The returned products' other makers the first `shown` lack, in the order the search ranks them; absent when none. */
+  private otherMakers(ids: readonly string[], shown: number): { otherMakers?: ZeytunBalanceCandidate[] } {
+    const first = ids.slice(0, shown), extra: string[] = []
+    for (const id of first) {
+      const one = productWithoutMaker(this.items.get(id)!.name)
+      for (const other of (one && this.makers.get(one)) || []) if (!first.includes(other) && !extra.includes(other)) extra.push(other)
+    }
+    const rank = new Map(ids.map((id, index) => [id, index]))
+    extra.sort((a, b) => (rank.get(a) ?? ids.length) - (rank.get(b) ?? ids.length))
+    return extra.length ? { otherMakers: extra.map((id) => structuredClone(this.items.get(id)!)) } : {}
   }
 
   /**

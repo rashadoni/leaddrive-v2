@@ -191,3 +191,40 @@ describe("the line's search offers a sold-out product by its name", () => {
     expect(preview.body.candidates?.map((item) => item.externalId) ?? []).not.toContain(ADEFA)
   })
 })
+
+// Call e92a3909 (TS-1019, 2026-12-15): «Dikloberl» returned the Chinese Diclofenac ampoule and the Serbian gel; asked
+// «Hemofarm Serbiya var?», the agent said the Serbian ampoule was not there. It was, sixth in the search.
+describe("the line's search names a returned product's other makers", () => {
+  afterEach(() => vi.restoreAllMocks())
+  const id = (n: number) => `cccccccc-00${String(n).padStart(2, "0")}-4111-8111-111111111111`
+  const rows = [
+    product(id(1), "Диклофенак 1% 40 гр (Гель) (Hemopharma) (Сербия)", "", 5),
+    product(id(2), "Диклофенак 100 мг № 10 (Свечи) (Farmaprim) (Молдова)", "", 5),
+    product(id(3), "Диклофенак 50 мг № 20 (Таблетки) (Hemopharma) (Сербия)", "", 5),
+    product(id(4), "Диклофенак ретард 100 мг № 20 (Таблетки) (Hemopharma) (Сербия)", "", 5),
+    product(id(5), "Диклофенак 75мг 3 мл № 5 (Ампулы) (Reyoung Pharmaceutical Co. Ltd.) (Китай)", "", 5),
+    product(id(6), "Диклофенак 75мг 3 мл № 5 (Ампулы) (Hemopharma) (Сербия)", "", 5),
+  ]
+
+  it("puts the Serbian ampoule beside the Chinese one, though the five lack it", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const feed = new ZeytunAvailableBalances(Buffer.from(payload(rows)), { organizationId: "x", observedAt: new Date(at).toISOString(), source: "live" })
+    const five = feed.search("x", { text: "Diklofenak" }).candidates.map((item) => item.externalId)
+    expect(five).toContain(id(5))
+    expect(five).not.toContain(id(6))
+    const { body } = await lineSearch("Diklofenak", { rows })
+    const ids = body.candidates.map((item) => item.externalId)
+    expect(ids.slice(0, 5)).toEqual(five)
+    expect(ids).toContain(id(6))
+    expect(ids.length).toBeLessThanOrEqual(7)
+  })
+
+  it("adds nothing when every maker is already shown, or the label names no maker", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const feed = new ZeytunAvailableBalances(Buffer.from(payload(rows)), { organizationId: "x", observedAt: new Date(at).toISOString(), source: "live" })
+    expect(feed.search("x", { text: "Diklofenak" }, undefined, { limit: 6 })).not.toHaveProperty("otherMakers")
+    const bare = [product(id(7), "Тестмедин 500 мг (Таблетки)", "", 5), product(id(8), "Тестмедин 500 мг (Капсулы)", "", 5)]
+    const plain = new ZeytunAvailableBalances(Buffer.from(payload(bare)), { organizationId: "x", observedAt: new Date(at).toISOString(), source: "live" })
+    expect(plain.search("x", { text: "Testmedin" }, undefined, { limit: 1 })).not.toHaveProperty("otherMakers")
+  })
+})

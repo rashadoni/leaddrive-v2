@@ -84,6 +84,16 @@ const CYRILLIC_LATIN: Record<string, string> = {
   щ: "ş", ъ: "", ы: "i", ь: "", э: "e", ю: "yu", я: "ya",
 }
 
+// Russian writes a foreign "u" after a consonant as «ю» and the name in its own case ending: «Люголя р-р» for
+// Lugol, «Арпефлю», «плюс». An Azerbaijani caller says "Lüqol" (pharmacy 443, call e92a3909, 2026-12-15: "Lugol"
+// and "Lüqol" found nothing, three times, and the pharmacy was told there was none). The catalog's word is also
+// found as its plain spelling — «ю» and «я» after a consonant as «у» and «а» — beside the word as written.
+const SOFT_AFTER_CONSONANT = /(?<=[бвгджзклмнпрстфхцчшщ])[юя]/gu
+function softVowelsPlain(word: string): string[] {
+  const plain = word.replace(SOFT_AFTER_CONSONANT, (vowel) => (vowel === "ю" ? "у" : "а"))
+  return plain === word ? [] : [plain]
+}
+
 // Recognizers write the same sound with different letters: "Moshpa" and
 // "Noşpa", "Ketenal", "Ushag" and "uşaq". Spelling slack is measured on this
 // folded form, where Azerbaijani letters and their digraphs are one letter.
@@ -228,8 +238,11 @@ export class PharmacyNameSearch {
       // Full feed names contain dose, brand and packaging in one long label.
       // Word entries improve discovery; they NEVER become approved aliases.
       for (const word of pharmacyWords(name)) {
-        labels.add(word)
-        if (!this.words.has(word)) this.addWord(word)
+        for (const label of [word, ...softVowelsPlain(word)]) {
+          labels.add(label)
+          if (label !== word && own?.has(word)) own.add(label)
+          if (!this.words.has(label)) this.addWord(label)
+        }
       }
     }
     for (const label of labels) {

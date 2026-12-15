@@ -106,6 +106,8 @@ export type InboundPilotCatalog = {
     candidates: Array<InboundPilotCatalogItem>
     /** The pharmacy's products to show after the five, when the five lack them; absent when none. */
     preferredExtra?: Array<InboundPilotCatalogItem>
+    /** The five's products from other makers the five lack (zeytun-available-balances.ts); absent when none. */
+    otherMakers?: Array<InboundPilotCatalogItem>
   }
   /** Products sold out lately, by name (zeytun-departed-items.ts); the line only. */
   departed?: Pick<DepartedSearch, "find"> & Partial<Pick<DepartedSearch, "byId">>
@@ -1378,18 +1380,23 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           identityVerified: false as const, stock }] : []
       })
       if (soldOut.length) console.log("[zeytun-line] sold out", JSON.stringify({ call: input.callId, found: soldOut.length }))
-      const heardShown = alsoHeard.slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length))
+      // The same product from another maker (call e92a3909): before Chirp's, in the station's seven.
+      const makers = (known ? [] : found.otherMakers ?? []).filter(item => !shown.some(own => own.externalId === item.externalId))
+        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length)).map(candidate)
+      const heardShown = alsoHeard.filter(item => !makers.some(own => own.externalId === item.externalId))
+        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length - makers.length))
       // The pharmacy's products the five lack, in the room the station's seven leave after Chirp's.
       const usual = [...(found.preferredExtra ?? []), ...heardUsual].filter((item, index, all) => all.findIndex(other => other.externalId === item.externalId) === index
         && !shown.some(own => own.externalId === item.externalId)
-        && !heardShown.some(own => own.externalId === item.externalId) && !soldOut.some(own => own.externalId === item.externalId))
-        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length - heardShown.length)).map(candidate)
-      const extra = soldOut.length + heardShown.length + usual.length
+        && !heardShown.some(own => own.externalId === item.externalId) && !soldOut.some(own => own.externalId === item.externalId)
+        && !makers.some(own => own.externalId === item.externalId))
+        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length - makers.length - heardShown.length)).map(candidate)
+      const extra = soldOut.length + makers.length + heardShown.length + usual.length
       // Nothing found by the model's words but something sold out or by Chirp's: there are candidates to offer.
       const status = !shown.length && extra ? "candidates_only" : result.status
       // Owner's queue 2026-11-06, task 11 (line stand: 6 of 10 products asked "ampula or həb?"): the one
       // variant of a name this pharmacy orders, among the returned ones, is marked usual; the agent writes it.
-      const marked = markUsualVariant([...shown.map(candidate), ...soldOut, ...heardShown, ...usual], assortment?.ordered ?? null)
+      const marked = markUsualVariant([...shown.map(candidate), ...makers, ...soldOut, ...heardShown, ...usual], assortment?.ordered ?? null)
       // The stand: with the flag alone the model still asked "tablet or ampula?". When the caller said no
       // form or strength and one variant of the name is this pharmacy's, it comes first and needs no narrowing.
       const chosen = input.query.text && !namesFormOrStrength(input.query.text) ? marked.filter(item => item.usual) : []
