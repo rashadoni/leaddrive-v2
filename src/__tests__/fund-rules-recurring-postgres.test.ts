@@ -326,8 +326,8 @@ function fundGuards(): string {
       await Promise.all([inOrg(() => recurring.issueRecurringInvoices(ORG, now)), inOrg(() => recurring.issueRecurringInvoices(ORG, now))])
       const made = await invoicesOf("rec-drafts")
       expect(made.map((invoice: Json) => [day(invoice.issueDate), day(invoice.dueDate), invoice.title, invoice.status, String(invoice.totalAmount)])).toEqual([
-        ["2026-10-31", "2026-11-15", "IT xidmətləri — Oktyabr 2026", "draft", "300"],
-        ["2026-11-30", "2026-12-15", "IT xidmətləri — Noyabr 2026", "draft", "300"],
+        ["2026-10-31", "2026-11-15", "IT xidmətləri — октябрь 2026", "draft", "300"],
+        ["2026-11-30", "2026-12-15", "IT xidmətləri — ноябрь 2026", "draft", "300"],
       ])
       const rec = await bypass(() => prisma.recurringInvoice.findUnique({ where: { id: "rec-drafts" } }))
       expect([day(rec!.nextRunDate), rec!.totalGenerated, rec!.isActive]).toEqual(["2026-12-31", 2, true])
