@@ -23,6 +23,7 @@
  * deploy («Finance open items database gate»), where
  * FINANCE_OPEN_ITEMS_DB_GATE=required turns a missing URL into a failure.
  */
+import { invoicePaymentBody } from "@/lib/invoices/payment-request"
 import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
@@ -333,5 +334,38 @@ pgDescribe("the overview and the A/R and A/P tabs count the same debt, on a real
       // Only what is still owed: a paid invoice used to stand on this sheet with its old balance.
       expect(rows("AR Outstanding").map((row) => [row[0], row[1]])).toEqual([["M-OWED-USD", "USD"]])
     })
+
+    it("«Record payment» on an invoice's page records what it sends — the way of paying with it", async () => {
+      const pay = (await import("@/app/api/v1/invoices/[id]/payments/route")).POST
+      await bypass(() => prisma.invoice.create({ data: { id: "M-CASH", organizationId: MONEY, invoiceNumber: "M-CASH", title: "Kassa", status: "sent", totalAmount: 60, balanceDue: 60, issueDate: on(2, 6), currency: "AZN" } }))
+      // Exactly the page's body: until 2026-12-15 it said `method`, and the strict route refused every payment.
+      const body = invoicePaymentBody({ amount: "60", method: "cash", paymentDate: day(2, 10), reference: "", notes: "" })
+      const answer = await pay(post("/api/v1/invoices/M-CASH/payments", body), params("M-CASH"))
+      expect(answer.status).toBeLessThan(300)
+      const stored = await bypass(() => prisma.invoicePayment.findFirst({ where: { invoiceId: "M-CASH" }, select: { amount: true, paymentMethod: true } }))
+      expect({ amount: Number(stored?.amount), method: stored?.paymentMethod }).toEqual({ amount: 60, method: "cash" })
+    })
+
+    it("the registry says who paid and for what: the invoice's company, the document by its number", async () => {
+      const { GET: registry } = await import("@/app/api/finance/registry/route")
+      await bypass(async () => {
+        await prisma.company.create({ data: { id: "M-CLIENT", organizationId: MONEY, name: "Bakı Logistika MMC" } })
+        await prisma.invoice.create({ data: { id: "M-NAMED", organizationId: MONEY, invoiceNumber: "M-NAMED", title: "Logistika", status: "sent", totalAmount: 120, balanceDue: 120, issueDate: on(2, 6), currency: "AZN", companyId: "M-CLIENT" } })
+        // A row as written before 2026-12-15: «Unknown» for an invoice that named no recipient.
+        await prisma.paymentRegistryEntry.updateMany({ where: { organizationId: MONEY, invoiceId: "M-FEB" }, data: { counterpartyName: "Unknown" } })
+      })
+      const pay = (await import("@/app/api/v1/invoices/[id]/payments/route")).POST
+      expect((await pay(post("/api/v1/invoices/M-NAMED/payments", { amount: 120, paymentDate: day(2, 9) }), params("M-NAMED"))).status).toBeLessThan(300)
+      const stored = await bypass(() => prisma.paymentRegistryEntry.findFirst({ where: { organizationId: MONEY, invoiceId: "M-NAMED" }, select: { counterpartyName: true } }))
+      expect(stored).toEqual({ counterpartyName: "Bakı Logistika MMC" })
+
+      const rows: Array<{ invoiceId: string | null; billId: string | null; sourceType: string; counterpartyName: string; about: { kind: string; number: string } | null }> =
+        (await (await registry(get("/api/finance/registry?limit=100"))).json()).data
+      expect(rows.find((row) => row.invoiceId === "M-NAMED")).toMatchObject({ counterpartyName: "Bakı Logistika MMC", about: { kind: "invoice", number: "M-NAMED" } })
+      expect(rows.find((row) => row.invoiceId === "M-FEB")).toMatchObject({ counterpartyName: "—", about: { kind: "invoice", number: "M-FEB" } })
+      expect(rows.find((row) => row.billId === "M-RENT" && row.sourceType === "bill_payment")).toMatchObject({ about: { kind: "bill", number: "M-RENT" } })
+      expect(rows.find((row) => row.sourceType === "payment_order" && row.billId === null)).toMatchObject({ about: { kind: "order", number: "PO-TAX" } })
+    })
+
   })
 })

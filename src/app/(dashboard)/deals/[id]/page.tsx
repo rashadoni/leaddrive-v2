@@ -1291,6 +1291,8 @@ export default function DealDetailPage() {
           companyId: deal.company?.id,
           company: deal.company,
           contactId: deal.contactId ?? deal.contact?.id,
+          // The campaign too, or the window shows «no campaign» on a deal that has one.
+          campaignId: (deal as { campaignId?: string | null }).campaignId ?? null,
           assignedTo: deal.assignedTo,
           assignedToName: deal.assignedToName,
           code: deal.code,

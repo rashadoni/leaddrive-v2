@@ -33,6 +33,7 @@ import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { HelpButton } from "@/components/help/help-button"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 import { FieldProblem } from "@/components/contracts/field-problem"
+import { checkPermission, type Role } from "@/lib/permissions"
 
 interface RecurringInvoice {
   id: string
@@ -93,6 +94,11 @@ const defaultForm = {
 
 export default function RecurringInvoicesPage() {
   const { data: session } = useSession()
+  // The server asks the role of every request here (with-rls, `invoices`); a button it would refuse is not drawn —
+  // this page does not show a refusal, a refused press would simply do nothing.
+  const role = ((session?.user as { role?: string } | undefined)?.role || "viewer") as Role
+  const canWrite = checkPermission(role, "invoices", "write")
+  const canDelete = checkPermission(role, "invoices", "delete")
   const t = useTranslations("invoices")
   const tc = useTranslations("common")
   const router = useRouter()
@@ -352,14 +358,18 @@ export default function RecurringInvoicesPage() {
               <p className="text-muted-foreground text-xs mt-0.5">{rules.length} {t("recurring").toLowerCase()}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" className="bg-card border-border text-foreground hover:bg-muted" onClick={handleGenerateNow} disabled={generating}>
-              <RefreshCw className={`h-4 w-4 mr-1 ${generating ? "animate-spin" : ""}`} /> {t("makeNowBtn")}
-            </Button>
-            <Button size="sm" onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-1" /> {t("newRecurring")}
-            </Button>
-          </div>
+          {canWrite ? (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" className="bg-card border-border text-foreground hover:bg-muted" onClick={handleGenerateNow} disabled={generating}>
+                <RefreshCw className={`h-4 w-4 mr-1 ${generating ? "animate-spin" : ""}`} /> {t("makeNowBtn")}
+              </Button>
+              <Button size="sm" onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-1" /> {t("newRecurring")}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground" data-testid="recurring-read-only">{t("recurringReadOnly")}</p>
+          )}
         </div>
       </div>
 
@@ -399,7 +409,7 @@ export default function RecurringInvoicesPage() {
         <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground" data-testid="recurring-auto-info">{t("autoInfo")}</p>
 
         {/* Bulk actions bar */}
-        {selectedIds.size > 0 && (
+        {canWrite && selectedIds.size > 0 && (
           <div className="rounded-xl border border-border bg-card p-3 flex items-center justify-between">
             <span className="text-sm font-semibold text-foreground">{t("selectedCount", { count: selectedIds.size })}</span>
             <div className="flex gap-2">
@@ -445,7 +455,7 @@ export default function RecurringInvoicesPage() {
             />
             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           </div>
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          {canWrite && <label className="flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={selectedIds.size === filteredRules.length && filteredRules.length > 0}
@@ -453,7 +463,7 @@ export default function RecurringInvoicesPage() {
               className="h-4 w-4 rounded border-input accent-primary"
             />
             <span className="text-xs text-muted-foreground">{t("recurringAll", { count: filteredRules.length })}</span>
-          </label>
+          </label>}
         </div>
 
         {/* Table */}
@@ -461,13 +471,13 @@ export default function RecurringInvoicesPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/40 text-xs text-muted-foreground uppercase tracking-wider">
-                <th className="w-10 px-3 py-2.5"></th>
+                {canWrite && <th className="w-10 px-3 py-2.5"></th>}
                 <th className="px-3 py-2.5 text-left">{t("colCompanyTitle")}</th>
                 <th className="hidden px-3 py-2.5 text-left md:table-cell">Email</th>
                 <th className="hidden px-3 py-2.5 text-center sm:table-cell">{t("colStatus")}</th>
                 <th className="px-3 py-2.5 text-center">{t("nextRun")}</th>
                 <th className="hidden px-3 py-2.5 text-center md:table-cell">{t("generated")}</th>
-                <th className="px-3 py-2.5 text-right w-24"></th>
+                {(canWrite || canDelete) && <th className="px-3 py-2.5 text-right w-24"></th>}
               </tr>
             </thead>
             <tbody>
@@ -475,9 +485,9 @@ export default function RecurringInvoicesPage() {
                 <tr key={rule.id}
                   className={`border-b transition-colors hover:bg-muted/50 ${i % 2 === 1 ? "bg-muted/20" : ""} ${selectedIds.has(rule.id) ? "bg-muted" : ""}`}
                 >
-                  <td className="px-3 py-2.5">
+                  {canWrite && <td className="px-3 py-2.5">
                     <input type="checkbox" checked={selectedIds.has(rule.id)} onChange={() => toggleSelect(rule.id)} className="h-4 w-4 rounded accent-primary" />
-                  </td>
+                  </td>}
                   <td className="px-3 py-2.5">
                     <div className="font-medium text-sm">{rule.company?.name || rule.title}</div>
                     {rule.company && <div className="text-xs text-muted-foreground truncate max-w-[250px]">{rule.title}</div>}
@@ -510,16 +520,16 @@ export default function RecurringInvoicesPage() {
                   <td className="hidden px-3 py-2.5 text-center md:table-cell">
                     <span className="text-xs tabular-nums">{rule.totalGenerated}</span>
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  {(canWrite || canDelete) && <td className="px-3 py-2.5 text-right">
                     <div className="flex items-center justify-end gap-0.5">
-                      <button onClick={() => handleToggleActive(rule)} className={`p-1.5 rounded-md transition-colors ${rule.isActive ? "hover:bg-orange-100 text-orange-600" : "hover:bg-green-100 text-green-600"}`} title={rule.isActive ? t("stopTooltip") : t("activateTooltip")}>
+                      {canWrite && <button onClick={() => handleToggleActive(rule)} className={`p-1.5 rounded-md transition-colors ${rule.isActive ? "hover:bg-orange-100 text-orange-600" : "hover:bg-green-100 text-green-600"}`} title={rule.isActive ? t("stopTooltip") : t("activateTooltip")}>
                         {rule.isActive ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                      </button>
-                      <button onClick={() => { setDeleteId(rule.id); setDeleteName(rule.title) }} className="p-1.5 rounded-md hover:bg-red-100 text-red-500 transition-colors" title={t("deleteTooltip")}>
+                      </button>}
+                      {canDelete && <button onClick={() => { setDeleteId(rule.id); setDeleteName(rule.title) }} className="p-1.5 rounded-md hover:bg-red-100 text-red-500 transition-colors" title={t("deleteTooltip")}>
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </button>}
                     </div>
-                  </td>
+                  </td>}
                 </tr>
               ))}
               {filteredRules.length === 0 && (
@@ -587,6 +597,8 @@ export default function RecurringInvoicesPage() {
                   onSelect={(next) => { setPicked(next); setForm((f) => ({ ...f, companyId: next?.id ?? "" })) }}
                   text={companyText}
                   onTextChange={setCompanyText}
+                  // The company's own address goes in «E-mail» unless one is already written there.
+                  onDetails={(card) => setForm((f) => (f.recipientEmail || typeof card.email !== "string" ? f : { ...f, recipientEmail: card.email as string }))}
                   allowCreate
                 />
               </div>

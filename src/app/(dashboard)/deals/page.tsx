@@ -1,5 +1,6 @@
 "use client"
 
+import { OwnMultiCell, OwnMultiChips, chosenOf } from "@/components/custom-fields/own-multi-choice"
 import { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
@@ -989,7 +990,17 @@ export default function DealsPage() {
             const mayChange = ownAccess.editable && (!def.adminOnly || ownAccess.mayChangeLocked)
             return (
               <td key={id} data-own-cell={def.fieldName} className={cn("px-4 py-3 text-sm", def.fieldType === "number" && "text-right tabular-nums")}>
-                {mayChange && def.fieldType === "date" ? (
+                {def.fieldType === "multiselect" ? (
+                  mayChange ? (
+                    <OwnMultiCell
+                      fieldName={def.fieldName}
+                      label={def.fieldLabel}
+                      options={def.options}
+                      value={value}
+                      onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v } })}
+                    />
+                  ) : <OwnMultiChips value={chosenOf(value)} />
+                ) : mayChange && def.fieldType === "date" ? (
                   // «completed»: a day of the organisation's own is a fact, not a deadline — never red.
                   <InlineDateCell
                     text={ownValueText(def, value as OwnFieldValue | null)}

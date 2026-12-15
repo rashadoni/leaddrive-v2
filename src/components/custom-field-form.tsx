@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
-import { OWN_FIELD_DESCRIPTION_MAX, requirementFlags, requirementOf, type OwnFieldRequirement } from "@/lib/custom-fields/own-fields"
+import { OWN_FIELD_DESCRIPTION_MAX, OWN_MULTI_ENTITIES, requirementFlags, requirementOf, type OwnFieldRequirement } from "@/lib/custom-fields/own-fields"
 import { fieldNameFromLabel } from "@/lib/list-columns"
 
 interface CustomFieldFormData {
@@ -65,6 +65,16 @@ export function CustomFieldForm({
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  // The type the field has today: «several values» is reached from a one-choice list and left only back to it.
+  const savedType = isEdit ? initialData?.fieldType || "text" : null
+  const multiAllowed = (OWN_MULTI_ENTITIES as readonly string[]).includes(form.entityType)
+  const typeOffered = (type: string): boolean => {
+    if (type === "multiselect" && !multiAllowed) return false
+    if (!savedType || savedType === type) return true
+    if (savedType === "multiselect") return type === "select"
+    if (type === "multiselect") return savedType === "select"
+    return true
+  }
 
   useEffect(() => {
     if (open) {
@@ -116,7 +126,13 @@ export function CustomFieldForm({
         }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "Failed to save")
+      if (!res.ok) {
+        // A change of type that would lose values is said in words, with how many records stand in the way.
+        if (json.code === "SEVERAL_VALUES_HELD") throw new Error(tf("multiBackRefused", { count: json.count ?? 0 }))
+        if (json.code === "TYPE_CHANGE_NOT_ALLOWED") throw new Error(tf("typeChangeRefused"))
+        if (json.code === "MULTI_NOT_FOR_ENTITY") throw new Error(tf("multiNotForEntity"))
+        throw new Error(json.error || "Failed to save")
+      }
       onSaved()
       onOpenChange(false)
     } catch (err) {
@@ -155,7 +171,15 @@ export function CustomFieldForm({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="entityType">{tf("entityType")}</Label>
-                <Select value={form.entityType} onChange={(e) => update("entityType", e.target.value)}>
+                <Select value={form.entityType} onChange={(e) => {
+                  const entityType = e.target.value
+                  // Tasks have no «several values» field: a list stays a one-choice list there.
+                  setForm((f) => ({
+                    ...f,
+                    entityType,
+                    fieldType: f.fieldType === "multiselect" && !(OWN_MULTI_ENTITIES as readonly string[]).includes(entityType) ? "select" : f.fieldType,
+                  }))
+                }}>
                   {entities.map((entity) => (
                     <option key={entity} value={entity}>{ENTITY_LABEL_KEYS[entity] ? tf(ENTITY_LABEL_KEYS[entity]) : entity}</option>
                   ))}
@@ -164,18 +188,24 @@ export function CustomFieldForm({
               </div>
               <div>
                 <Label htmlFor="fieldType">{tf("fieldType")}</Label>
-                <Select value={form.fieldType} onChange={(e) => update("fieldType", e.target.value)}>
-                  <option value="text">{tf("fieldTypeText")}</option>
-                  <option value="number">{tf("fieldTypeNumber")}</option>
-                  <option value="date">{tf("fieldTypeDate")}</option>
-                  <option value="select">{tf("fieldTypeSelect")}</option>
-                  <option value="boolean">{tf("fieldTypeBoolean")}</option>
-                  <option value="textarea">{tf("fieldTypeTextarea")}</option>
+                <Select id="fieldType" value={form.fieldType} onChange={(e) => update("fieldType", e.target.value)}>
+                  {([
+                    ["text", "fieldTypeText"], ["number", "fieldTypeNumber"], ["date", "fieldTypeDate"],
+                    ["select", "fieldTypeSelect"], ["multiselect", "fieldTypeMultiselect"],
+                    ["boolean", "fieldTypeBoolean"], ["textarea", "fieldTypeTextarea"],
+                  ] as const).filter(([type]) => typeOffered(type)).map(([type, key]) => (
+                    <option key={type} value={type}>{tf(key)}</option>
+                  ))}
                 </Select>
-                <p className="mt-1 text-xs text-muted-foreground">{tf("fieldTypeHint")}</p>
+                <p className="mt-1 text-xs text-muted-foreground" data-field-type-hint>
+                  {savedType === "select" && form.fieldType === "multiselect" ? tf("toMultiHint")
+                    : savedType === "multiselect" && form.fieldType === "select" ? tf("toSelectHint")
+                      : form.fieldType === "multiselect" ? tf("fieldTypeMultiselectHint")
+                        : tf("fieldTypeHint")}
+                </p>
               </div>
             </div>
-            {form.fieldType === "select" && (
+            {(form.fieldType === "select" || form.fieldType === "multiselect") && (
               <div>
                 <Label htmlFor="options">{tf("optionsCommaSeparated")}</Label>
                 <Textarea

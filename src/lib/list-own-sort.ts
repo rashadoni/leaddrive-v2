@@ -11,7 +11,7 @@
  *
  * Pure but for the read it is given.
  */
-import { isEmptyOwnValue, type OwnFieldDef } from "@/lib/custom-fields/own-fields"
+import { isEmptyOwnValue, normalizeOwnValue, type OwnFieldDef } from "@/lib/custom-fields/own-fields"
 
 export const OWN_SORT_ROWS_MAX = 20_000
 
@@ -33,8 +33,17 @@ function rank(def: SortDef, value: unknown): number | string | null {
   if (def.fieldType === "boolean") return typeof value === "boolean" ? Number(value) : null
   if (isEmptyOwnValue(value)) return null
   if (def.fieldType === "number") return typeof value === "number" ? value : null
+  if (def.fieldType === "multiselect") {
+    // By the options it holds, in the field's order: «A» before «A, B» before «B».
+    const held = normalizeOwnValue(def, value)
+    if (!Array.isArray(held)) return null
+    return held.map((item) => {
+      const at = def.options.indexOf(item)
+      return String(at < 0 ? def.options.length : at).padStart(4, "0")
+    }).join(".")
+  }
   if (def.fieldType === "select") {
-    const at = def.options.indexOf(String(value))
+    const at = def.options.indexOf(String(normalizeOwnValue(def, value) ?? ""))
     // A value whose option was removed since: after the options that exist.
     return at < 0 ? def.options.length : at
   }

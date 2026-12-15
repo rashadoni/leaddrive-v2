@@ -16,7 +16,7 @@ import {
   type ListWhere,
 } from "@/lib/list-filters"
 
-export { COLUMN_FILTER_VALUES_MAX, monthKey, ownGroupKey, readColumnFilters } from "@/lib/list-filters"
+export { COLUMN_FILTER_VALUES_MAX, monthKey, ownGroupKey, ownGroupKeys, readColumnFilters } from "@/lib/list-filters"
 export type { ColumnFilter, ColumnFilterKind } from "@/lib/list-filters"
 
 /** A stage, a sum, a probability and the moment of creation are always there. */

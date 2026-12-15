@@ -3,6 +3,7 @@ import { CrmCommandError } from "@/lib/crm-commands/errors"
 import {
   applyOwnFieldPatch,
   changesLockedOwnFields,
+  isChoiceField,
   ownFieldDefaults,
   ownFieldProblemMessage,
   type OwnFieldDef,
@@ -79,8 +80,9 @@ export async function newRecordOwnFields(
 
 /**
  * The own fields of a record made out of another one (a converted lead → its deal): the
- * defaults, and over them every field the two kinds share — the same name and the same type —
- * whose value the new record's field takes. Nothing here refuses the conversion: a value that
+ * defaults, and over them every field the two kinds share — the same name and the same type (a
+ * one-choice list and a «several values» list count as one: one choice is one item) — whose value
+ * the new record's field takes. Nothing here refuses the conversion: a value that
  * does not fit (an option the other list does not have) and a field locked for this role stay
  * on the source.
  */
@@ -98,7 +100,8 @@ export async function carriedOwnFields(
   for (const def of defs) {
     const value = held[def.fieldName]
     if (value === undefined || value === null || value === "") continue
-    if (!sources.some((source) => source.fieldName === def.fieldName && source.fieldType === def.fieldType)) continue
+    if (!sources.some((source) => source.fieldName === def.fieldName
+      && (source.fieldType === def.fieldType || (isChoiceField(source) && isChoiceField(def))))) continue
     const result = applyOwnFieldPatch({ defs, existing: values, patch: { [def.fieldName]: value }, mayChangeLocked })
     if (result.ok) values = { ...values, ...result.set }
   }
@@ -144,4 +147,23 @@ export async function mergeOwnFields(
     UPDATE ${Prisma.raw(OWN_FIELDS_TABLE[entityType])}
        SET "customFields" = (COALESCE("customFields", '{}'::jsonb) || ${JSON.stringify(patch.set)}::jsonb) - ${patch.remove}::text[]
      WHERE "id" = ${id} AND "organizationId" = ${organizationId}`
+}
+
+/**
+ * How many records of a kind hold more than one value in a «several values» field — what decides whether
+ * Settings may turn it back into a one-choice list. Read under the caller's tenant (RLS).
+ */
+export async function recordsHoldingSeveral(
+  db: Pick<Prisma.TransactionClient, "$queryRaw">,
+  entityType: string,
+  organizationId: string,
+  fieldName: string,
+): Promise<number> {
+  if (!Object.hasOwn(OWN_FIELDS_TABLE, entityType)) return 0
+  const rows = await db.$queryRaw<{ n: bigint | number }[]>`
+    SELECT COUNT(*) AS n FROM ${Prisma.raw(OWN_FIELDS_TABLE[entityType as keyof typeof OWN_FIELDS_TABLE])}
+     WHERE "organizationId" = ${organizationId}
+       AND CASE WHEN jsonb_typeof("customFields" -> ${fieldName}) = 'array'
+                THEN jsonb_array_length("customFields" -> ${fieldName}) ELSE 0 END > 1`
+  return Number(rows[0]?.n ?? 0)
 }

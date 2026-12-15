@@ -5,19 +5,20 @@ import { useTranslations, useLocale } from "next-intl"
 import { formatDate } from "@/lib/format-date"
 import { useFunds, useCreateFund, useDeleteFund, useFundTransactions, useCreateFundTransaction, useFundRules, useCreateFundRule, useUpdateFundRule, useDeleteFundRule, useFinanceAccess, useFundBalanceSource, useSetFundBalanceSource, FinanceApiError } from "@/lib/finance/hooks"
 import { FieldProblem } from "@/components/contracts/field-problem"
-import { getCurrencySymbol } from "@/lib/currency"
+import { CURRENCY_SYMBOLS, getCurrencySymbol } from "@/lib/currency"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Select } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { Plus, Trash2, ArrowDownToLine, ArrowUpFromLine, History, Settings2, PiggyBank, Check, Clock, Info } from "lucide-react"
 import { Hint } from "@/components/hint"
 import type { Fund } from "@/lib/finance/types"
 import { bucketByCurrency, formatBucket } from "@/lib/deal-money"
-import { useOrgCurrencySymbol } from "@/lib/use-org-default-currency"
+import { useCurrencyField, useOrgCurrencySymbol } from "@/lib/use-org-default-currency"
 
 function fmt(n: number): string {
   return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
@@ -194,6 +195,8 @@ export function FundManager() {
 function CreateFundDialog({ open, onClose, onCreate }: { open: boolean; onClose: () => void; onCreate: any }) {
   const t = useTranslations("finance.funds")
   const [form, setForm] = useState({ name: "", description: "", targetAmount: "", color: "#3b82f6" })
+  // The company's currency until someone picks another: the fund's rules count payments in this one only.
+  const { currency, setCurrency } = useCurrencyField(null)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
 
   const updateForm = (next: typeof form) => {
@@ -204,7 +207,7 @@ function CreateFundDialog({ open, onClose, onCreate }: { open: boolean; onClose:
   const handleSubmit = () => {
     if (!form.name) return
     onCreate.mutate(
-      { ...form, targetAmount: form.targetAmount || undefined, idempotencyKey },
+      { ...form, targetAmount: form.targetAmount || undefined, currency: currency || undefined, idempotencyKey },
       {
         onSuccess: () => {
           onClose()
@@ -223,9 +226,24 @@ function CreateFundDialog({ open, onClose, onCreate }: { open: boolean; onClose:
           <div><Label>{t("fundName")} *</Label><Input value={form.name} onChange={(e) => updateForm({ ...form, name: e.target.value })} placeholder={t("fundNamePlaceholder")} /></div>
           <div><Label>{t("description")}</Label><Input value={form.description} onChange={(e) => updateForm({ ...form, description: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><Label>{t("targetAmount")}</Label><Input type="number" step="0.0001" value={form.targetAmount} onChange={(e) => updateForm({ ...form, targetAmount: e.target.value })} placeholder="50000" /></div>
+            <div>
+              <Label htmlFor="fund-target">{t("targetAmount")}</Label>
+              <div className="flex gap-2">
+                <Input id="fund-target" className="min-w-0 flex-1" type="number" step="0.0001" value={form.targetAmount} onChange={(e) => updateForm({ ...form, targetAmount: e.target.value })} placeholder="50000" />
+                <Select
+                  id="fund-currency"
+                  aria-label={t("currency")}
+                  className="w-28"
+                  value={currency}
+                  onChange={(e) => { if (!onCreate.isPending) setIdempotencyKey(crypto.randomUUID()); setCurrency(e.target.value) }}
+                >
+                  {Object.entries(CURRENCY_SYMBOLS).map(([code, sign]) => <option key={code} value={code}>{code} {sign}</option>)}
+                </Select>
+              </div>
+            </div>
             <div><Label>{t("color")}</Label><Input type="color" value={form.color} onChange={(e) => updateForm({ ...form, color: e.target.value })} /></div>
           </div>
+          <p className="text-xs text-muted-foreground">{t("currencyHint")}</p>
         </div>
       </DialogContent>
       <DialogFooter>

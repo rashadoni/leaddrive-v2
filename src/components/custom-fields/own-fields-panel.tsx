@@ -34,6 +34,7 @@ import {
   useOwnFieldProblemText,
   type OwnFieldDraft,
 } from "./own-field-inputs"
+import { OwnMultiChips } from "./own-multi-choice"
 
 /** What the page that owns the card read from `/own-fields`. */
 export interface OwnFieldsAccess {
@@ -81,6 +82,8 @@ export function useOwnValueText(): (def: Pick<OwnFieldDef, "fieldType">, value: 
       return formatDate(`${value}T00:00:00Z`, locale, { timeZone: "UTC" }) || value
     }
     if (typeof value === "number") return new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(value)
+    // Several values — «Visitor Analytics, CRM».
+    if (Array.isArray(value)) return value.join(", ")
     return String(value)
   }
 }
@@ -184,12 +187,13 @@ export function OwnFieldsPanel({ record = "deal", fields, editable, mayChangeLoc
       <dl className="grid gap-x-8 md:grid-cols-2">
         {fields.map((def) => {
           const text = valueText(def, stored[def.fieldName])
+          const chosen = stored[def.fieldName]
           const level = requirementOf(def)
           return (
             <div
               key={def.id}
               data-own-field={def.fieldName}
-              className={cn("flex justify-between gap-4 border-b border-border py-2.5 text-sm", def.fieldType === "textarea" && "md:col-span-2")}
+              className={cn("flex justify-between gap-4 border-b border-border py-2.5 text-sm", (def.fieldType === "textarea" || Array.isArray(chosen)) && "md:col-span-2")}
             >
               <dt className="flex shrink-0 items-center gap-1 text-muted-foreground">
                 <span>{def.fieldLabel}<OwnFieldMark def={def} /></span>
@@ -199,11 +203,13 @@ export function OwnFieldsPanel({ record = "deal", fields, editable, mayChangeLoc
               <dd
                 className={cn(
                   "min-w-0 text-right",
-                  def.fieldType === "textarea" ? "whitespace-pre-wrap" : "truncate",
+                  def.fieldType === "textarea" ? "whitespace-pre-wrap" : Array.isArray(chosen) ? "" : "truncate",
                   text ? "font-medium" : level === "required" ? "text-red-600" : level === "recommended" ? "text-blue-600" : "text-muted-foreground",
                 )}
               >
-                {text ?? (level === "required" ? t("needsValue") : level === "recommended" ? t("worthFilling") : t("notSet"))}
+                {Array.isArray(chosen) && chosen.length > 0
+                  ? <OwnMultiChips value={chosen} max={8} />
+                  : text ?? (level === "required" ? t("needsValue") : level === "recommended" ? t("worthFilling") : t("notSet"))}
               </dd>
             </div>
           )

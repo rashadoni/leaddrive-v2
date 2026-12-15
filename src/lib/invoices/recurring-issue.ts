@@ -100,7 +100,6 @@ export function resumeDay(schedule: Schedule, today: Date): Date | null {
   return nextScheduleDay(schedule, new Date(utcDay(today).getTime() - DAY))
 }
 
-/** «IT Xidmətləri — {month} {year} №{number}» for the invoice of a day. */
 /**
  * A schedule's payment terms as an invoice's. Until 2026-12-15 the schedule form wrote «net_15» while every invoice
  * reads «net15», so its invoices fell to the default 30 days whatever was chosen; a schedule saved so is read here.
@@ -115,10 +114,17 @@ export function invoiceTerms(raw: string | null | undefined): { paymentTerms: st
 }
 
 
-export function invoiceTitle(template: string | null, title: string, day: Date, number: number): string {
+/**
+ * «IT xidmətləri — {month} {year} №{number}» for the invoice of a day, in the organization's language: until
+ * 2026-12-15 the month was always Azerbaijani and capitalised — «Logistika xidməti — Dekabr 2026» in a Russian
+ * company too. Mid-title a month is small in az and ru, as it is written there; English keeps its capital.
+ */
+export function invoiceTitle(template: string | null, title: string, day: Date, number: number, language = "az"): string {
   if (!template) return title
+  const lang = ["az", "ru", "en"].includes(language) ? language : "az"
   // The 15th: the same month on any server clock.
-  const [monthName, yearStr] = formatMonthYear(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 15)), "az").split(" ")
+  const [named, yearStr] = formatMonthYear(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 15)), lang).split(" ")
+  const monthName = lang === "en" ? named : named?.toLocaleLowerCase(lang === "az" ? "az" : "ru")
   return template
     .replace(/\{month\}/gi, monthName || "")
     .replace(/\{year\}/gi, yearStr || String(day.getUTCFullYear()))
@@ -141,6 +147,7 @@ export async function issueRecurringInvoices(orgId: string, now: Date = new Date
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
   if (!org) return []
   const today = organizationToday(org.settings, now).today
+  const language = String((org.settings as { language?: unknown } | null)?.language ?? "az")
   const due = await prisma.recurringInvoice.findMany({
     where: { organizationId: orgId, isActive: true, OR: [{ nextRunDate: { lte: today } }, { nextRunDate: null, startDate: { lte: today } }] },
     select: { id: true },
@@ -148,7 +155,7 @@ export async function issueRecurringInvoices(orgId: string, now: Date = new Date
   const issued: IssuedInvoice[] = []
   for (const { id } of due) {
     try {
-      issued.push(...await issueOne(orgId, id, today, now))
+      issued.push(...await issueOne(orgId, id, today, now, language))
     } catch (error) {
       // One schedule's error is its own: the others still get their invoices.
       console.error(`[recurring-invoices] ${orgId}/${id} failed:`, error)
@@ -157,7 +164,7 @@ export async function issueRecurringInvoices(orgId: string, now: Date = new Date
   return issued
 }
 
-async function issueOne(orgId: string, recurringId: string, today: Date, now: Date): Promise<IssuedInvoice[]> {
+async function issueOne(orgId: string, recurringId: string, today: Date, now: Date, language: string): Promise<IssuedInvoice[]> {
   const made = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT "id" FROM "recurring_invoices" WHERE "id" = ${recurringId} AND "organizationId" = ${orgId} FOR NO KEY UPDATE`
     const rec: Template | null = await tx.recurringInvoice.findFirst({ where: { id: recurringId, organizationId: orgId, isActive: true }, include: { items: true } })
@@ -186,7 +193,7 @@ async function issueOne(orgId: string, recurringId: string, today: Date, now: Da
         data: {
           organizationId: orgId,
           invoiceNumber: await generateInvoiceNumber(orgId, tx),
-          title: invoiceTitle(rec.titleTemplate, rec.title, day, number),
+          title: invoiceTitle(rec.titleTemplate, rec.title, day, number, language),
           recurringInvoiceId: rec.id,
           recurringRunAt: day,
           companyId: rec.companyId || undefined,

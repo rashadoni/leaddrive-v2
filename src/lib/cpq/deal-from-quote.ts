@@ -8,7 +8,7 @@
  *    sum, as for any deal with lines (src/lib/deals/line-items.ts): without VAT, monthly lines over 12 months;
  *  - the currency;
  *  - the close date — the quote's last day;
- *  - an own field of the kind «list» that names the product (`ownProductValues`);
+ *  - an own field of the kind «list» (one value or several) that names the products (`ownProductValues`);
  *  - the stage — forward to the pipeline's proposal stage, never back (the server part).
  *
  * Pure: the server part is deal-from-quote-store.ts.
@@ -16,7 +16,7 @@
 import { blockOf, toCents, type BlockLine } from "@/lib/cpq/blocks"
 import { quoteToProtocol } from "@/lib/cpq/quote-to-protocol"
 import type { BillingPeriod } from "@/lib/products/offer"
-import type { OwnFieldDef } from "@/lib/custom-fields/own-fields"
+import { normalizeOwnValue, type OwnFieldDef } from "@/lib/custom-fields/own-fields"
 
 type NumIn = number | string | { toString(): string } | null | undefined
 
@@ -99,19 +99,29 @@ const fold = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase()
 
 /**
  * Own fields that name the product: a «list» field one of whose options is called exactly like a product of
- * the quote. It takes the dearest such product; a value already naming one of the quote's products stays.
- * A field only the administrator changes is left alone.
+ * the quote. A one-choice list takes the dearest such product; a value already naming one of the quote's
+ * products stays. A «several values» list holds every product of the quote it has an option for, beside what
+ * it held. A field only the administrator changes is left alone.
  */
 export function ownProductValues(
   defs: readonly Pick<OwnFieldDef, "fieldName" | "fieldType" | "options" | "adminOnly">[],
   stored: Record<string, unknown>,
   lines: readonly DealLineFromQuote[],
-): Record<string, string> {
+): Record<string, string | string[]> {
   const worth = (line: DealLineFromQuote) => line.quantity * line.unitPrice * (1 - line.discountPct / 100)
   const names = [...lines].sort((a, b) => worth(b) - worth(a)).map((line) => fold(line.name))
-  const values: Record<string, string> = {}
+  const values: Record<string, string | string[]> = {}
   for (const def of defs) {
-    if (def.fieldType !== "select" || def.adminOnly) continue
+    if (def.adminOnly) continue
+    if (def.fieldType === "multiselect") {
+      const held = normalizeOwnValue(def, stored[def.fieldName])
+      const current = Array.isArray(held) ? held : []
+      const named = def.options.filter((option) => names.includes(fold(option)))
+      if (named.every((option) => current.includes(option))) continue
+      values[def.fieldName] = [...new Set([...current, ...named])]
+      continue
+    }
+    if (def.fieldType !== "select") continue
     const current = stored[def.fieldName]
     if (typeof current === "string" && names.includes(fold(current))) continue
     for (const name of names) {

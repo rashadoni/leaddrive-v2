@@ -409,7 +409,9 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     // the caller's role and the metric's paid module before touching data.
     tools = [...tools, ...CHAT_ANALYTICS_TOOLS, ...(voiceChatTools as typeof tools)]
     // A question the server binds to an evidence tool keeps every tool; otherwise a sure Jev narrows the choice.
-    const routed = requiredAnalyticsTool ? null : await routeRead
+    // A state or advisory question is grounded on its own snapshot tool: narrowing must not take that tool away (live
+    // check 2026-12-15: «open tickets» and «leads by source» lost theirs and were refused as unverifiable).
+    const routed = requiredAnalyticsTool || stateGrounding || advisoryTool ? null : await routeRead
     tools = toolsForRoute(tools, routed)
 
     const aiInsightsContext = await insightsRead
@@ -655,6 +657,8 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
             : await executeCountRecords(toolBlock.input, { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow })
           if (counted.success) {
             readEvidenceObserved = true
+            // A count by the CRM's own rules is evidence for a question about the state of things too.
+            if (stateGrounding) stateEvidenceObserved = true
             families.push(entity as SectionKey)
           }
           toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: piiMasker.mask(JSON.stringify(counted)), ...(counted.success ? {} : { is_error: true }) })
@@ -887,7 +891,9 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
       currentMessages = [
         ...currentMessages,
         { role: "assistant" as const, content: response.content },
-        { role: "user" as const, content: toolResults },
+        // The tool results are English JSON; the reminder keeps the answer in the question's language (live check
+        // 2026-12-15: a Russian question about a deal's history was answered in English).
+        { role: "user" as const, content: [...toolResults, { type: "text" as const, text: `(Answer in ${forceLang}; name stages and statuses as the CRM shows them.)` }] },
       ]
       for (const result of toolResults) if (typeof result.content === "string" && !result.is_error) evidence.push(piiMasker.unmask(result.content))
 

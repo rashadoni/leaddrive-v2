@@ -9,7 +9,7 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import type { OwnFieldDef } from "@/lib/custom-fields/own-fields"
 import { ownColumnField } from "@/lib/list-columns"
-import { monthKey, ownGroupKey } from "@/lib/deals/list-filters"
+import { monthKey, ownGroupKeys } from "@/lib/deals/list-filters"
 
 export interface DealListGroup {
   key: string
@@ -64,10 +64,11 @@ export async function dealListGroups(
     })
     capped = rows.length > GROUP_ROWS_MAX
     for (const row of rows.slice(0, GROUP_ROWS_MAX)) {
-      const key = own === null
-        ? monthKey(row.expectedClose)
-        : ownGroupKey(((row.customFields ?? {}) as Record<string, unknown>)[own])
-      add(key, row.currency, 1, decimalToNumber(row.valueAmount))
+      // A deal of a «several values» field stands in the group of each value it holds, with its whole sum.
+      const keys = own === null
+        ? [monthKey(row.expectedClose)]
+        : ownGroupKeys(((row.customFields ?? {}) as Record<string, unknown>)[own])
+      for (const key of keys) add(key, row.currency, 1, decimalToNumber(row.valueAmount))
     }
   }
 
@@ -85,7 +86,7 @@ export async function dealListGroups(
   const ownDef = ownFields.find((field) => field.fieldName === ownColumnField(groupBy))
   const rank = (key: string): [number, string] => {
     if (key === "") return [2, ""]
-    if (ownDef?.fieldType === "select") {
+    if (ownDef?.fieldType === "select" || ownDef?.fieldType === "multiselect") {
       const at = ownDef.options.indexOf(key)
       return [at < 0 ? 1 : 0, at < 0 ? key : String(at).padStart(4, "0")]
     }

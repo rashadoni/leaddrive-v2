@@ -105,6 +105,24 @@ describe("files", () => {
       .toEqual([["2026-12-02", "in", "1500", "Nümunə MMC", "1234567890", "77"], ["2026-12-03", "out", "2.5", null, null, null]])
   })
 
+  it("reads the balances as the bank writes them with their ending: «Açılış qalığı», «Bağlanış qalığı», «Sona qalıq»", async () => {
+    for (const [opening, closing] of [["Açılış qalığı", "Bağlanış qalığı"], ["Əvvələ qalıq", "Sona qalıq"]]) {
+      const book = new ExcelJS.Workbook()
+      const sheet = book.addWorksheet("Çıxarış")
+      sheet.addRow(["Kapital Bank ASC — Hesabdan çıxarış"])
+      sheet.addRow(["Hesab:", ours, "", "Valyuta:", "AZN"])
+      sheet.addRow([opening, "", "", "", "", "", "24350.00"])
+      sheet.addRow([])
+      sheet.addRow(["Tarix", "Sənəd №", "Qarşı tərəf", "VÖEN", "Hesab", "Təyinat", "Mədaxil", "Məxaric"])
+      sheet.addRow(["15.12.2026", "5501", "Bakı Logistika MMC", "1403216581", "", "INV-2026-00014", "1200.00", ""])
+      sheet.addRow([])
+      sheet.addRow([closing, "", "", "", "", "", "25550.00"])
+      const read = await readStatementFile({ fileName: "kapital.xlsx", bytes: Buffer.from(await book.xlsx.writeBuffer()) })
+      if (read.kind !== "read") throw new Error("not read")
+      expect([opening, read.statement.openingBalance, read.statement.closingBalance]).toEqual([opening, "24350", "25550"])
+    }
+  })
+
   it("asks for the columns it does not know, and reads with the person's answer", async () => {
     const text = "Gün;Açıqlama;Pul;Valyuta\n02.12.2026;Satış;1 500,00;AZN\n03.12.2026;Kira;-300,00;AZN\n"
     const asked = await readStatementFile({ fileName: "x.csv", bytes: Buffer.from(text) })

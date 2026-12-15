@@ -329,13 +329,13 @@ export async function updateDealCommand(
     delete parsed.data.valueAmount
   }
 
-  const deal = await withDealEvents(db, orgId, [id], async (tx) => { const written = await tx.deal.updateMany({
+  const deal = await withDealEvents(db, orgId, [id], async (tx) => {
     // The version check and the write are one statement when a reviewed
     // version was supplied: an edit in between is refused, not overwritten.
-    where: expectedDate
+    const target = expectedDate
       ? { id, organizationId: orgId, updatedAt: expectedDate }
-      : { id, organizationId: orgId },
-    data: {
+      : { id, organizationId: orgId }
+    const data = {
       // A save of own fields alone is still a change to the deal: the row is
       // written (and its version moves) even when no column of its own is.
       ...(ownFields && ownFields.changes.length > 0 && { updatedAt: new Date() }),
@@ -355,7 +355,8 @@ export async function updateDealCommand(
       ...(parsed.data.expectedClose !== undefined && { expectedClose: parsed.data.expectedClose ? new Date(parsed.data.expectedClose) : null }),
       ...(parsed.data.assignedTo && { assignedTo: parsed.data.assignedTo }),
       ...(parsed.data.lostReason && { lostReason: parsed.data.lostReason }),
-      ...(parsed.data.notes && { notes: parsed.data.notes }),
+      // An empty note clears it: the edit window had no way to take a note off a deal.
+      ...(parsed.data.notes !== undefined && { notes: parsed.data.notes.trim() ? parsed.data.notes : null }),
       ...(parsed.data.tags !== undefined && { tags: parsed.data.tags }),
       ...(parsed.data.confidenceLevel !== undefined && { confidenceLevel: parsed.data.confidenceLevel }),
       ...(parsed.data.contactId !== undefined && { contactId: parsed.data.contactId }),
@@ -367,8 +368,12 @@ export async function updateDealCommand(
           ? null
           : (parseMeddpicc(parsed.data.meddpicc) as unknown as Prisma.InputJsonValue),
       }),
-    } as Prisma.DealUpdateManyMutationInput,
-  })
+    } as Prisma.DealUpdateManyMutationInput
+    // A save that changes nothing (a form sending its own fields back as they were) writes nothing — and is
+    // still a save of a deal that exists, not «Deal not found»: Prisma answers an empty update with 0 rows.
+    const written = Object.keys(data).length === 0
+      ? { count: await tx.deal.count({ where: target }) }
+      : await tx.deal.updateMany({ where: target, data })
     // Own fields are merged key by key in the database, not written back as a
     // whole object: two people filling different fields of one deal — two cells
     // of the list, one after the other — must not undo each other.

@@ -1,4 +1,5 @@
 "use client"
+import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSession } from "next-auth/react"
 import { checkPermission, type Role } from "@/lib/permissions"
@@ -383,7 +384,7 @@ export function useCreateFundRule() {
     mutationFn: (input: CreateFundRuleInput) =>
       apiFetch<FundRule>(`/api/finance/funds/${input.fundId}/rules`, orgId, {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify(fundRuleBody(input)),
       }),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["finance", "fund-rules", vars.fundId, orgId] })

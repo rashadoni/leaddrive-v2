@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { z, ZodError } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
+import { nextOrderNumber, orderPrefix } from "@/lib/finance/payment-order-number"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { parseMoneyAmount } from "@/lib/finance/bill-payment"
 
@@ -53,14 +54,12 @@ export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId 
     return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid amount" }, { status: 400 })
   }
 
-  // Generate next order number
-  const last = await prisma.paymentOrder.findFirst({
-    where: { organizationId: orgId },
-    orderBy: { createdAt: "desc" },
-    select: { orderNumber: true },
-  })
-  const lastNum = last ? parseInt(last.orderNumber.replace(/\D/g, "")) || 0 : 0
-  const orderNumber = `ПП-${String(lastNum + 1).padStart(3, "0")}`
+  // The next number, in the organization's language: «ÖT-004», «ПП-004», «PO-004».
+  const [org, numbers] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+    prisma.paymentOrder.findMany({ where: { organizationId: orgId }, select: { orderNumber: true } }),
+  ])
+  const orderNumber = nextOrderNumber(orderPrefix(org?.settings), numbers.map((order: { orderNumber: string }) => order.orderNumber))
 
   const order = await prisma.paymentOrder.create({
     data: {

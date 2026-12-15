@@ -245,7 +245,7 @@ export interface PayablesStats {
 
 // Payment Registry types
 export type PaymentDirection = "incoming" | "outgoing"
-export type PaymentSourceType = "bill_payment" | "invoice_payment" | "fund_transaction" | "payment_order"
+export type PaymentSourceType = "bill_payment" | "invoice_payment" | "fund_transaction" | "payment_order" | "bank_line"
 
 export interface PaymentRegistryEntry {
   id: string
@@ -262,6 +262,8 @@ export interface PaymentRegistryEntry {
   category?: string | null
   paymentDate: string
   description?: string | null
+  /** What the row paid, named by the server: the screen says it in the reader's language. */
+  about?: { kind: "invoice" | "bill" | "order"; number: string } | null
   createdBy?: string | null
   createdAt: string
 }
