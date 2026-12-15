@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     paymentOrder: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    organization: { findUnique: vi.fn() },
   },
 }))
 // The routes are built with withRlsAuth, which asks `requireAuth` who is calling.
@@ -53,6 +54,8 @@ function makeBadJsonReq(): NextRequest {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
+  vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([])
 })
 
 describe("GET /api/finance/payment-orders", () => {
@@ -115,7 +118,8 @@ describe("POST /api/finance/payment-orders", () => {
 
   it("creates order with 201 and auto-generates first order number", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
+    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([])
     const created = { id: "po-1", orderNumber: "ПП-001" }
     vi.mocked(prisma.paymentOrder.create).mockResolvedValue(created as any)
 
@@ -136,13 +140,24 @@ describe("POST /api/finance/payment-orders", () => {
 
   it("increments order number from last existing order", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue({ orderNumber: "ПП-005" } as any)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
+    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([{ orderNumber: "ПП-005" }, { orderNumber: "ПП-002" }] as any)
     vi.mocked(prisma.paymentOrder.create).mockResolvedValue({ id: "po-2", orderNumber: "ПП-006" } as any)
 
     await POST(makeReq(undefined, validBody))
     expect(prisma.paymentOrder.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ orderNumber: "ПП-006" }),
     })
+  })
+
+  it("numbers in the company's language and goes on from the highest number whatever its prefix", async () => {
+    vi.mocked(getOrgId).mockResolvedValue("org-1")
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { language: "az" } } as any)
+    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([{ orderNumber: "ПП-011" }, { orderNumber: "ÖT-012" }] as any)
+    vi.mocked(prisma.paymentOrder.create).mockResolvedValue({ id: "po-3", orderNumber: "ÖT-013" } as any)
+
+    await POST(makeReq(undefined, validBody))
+    expect(prisma.paymentOrder.create).toHaveBeenCalledWith({ data: expect.objectContaining({ orderNumber: "ÖT-013" }) })
   })
 
   it("returns 400 when required field counterpartyName is missing", async () => {

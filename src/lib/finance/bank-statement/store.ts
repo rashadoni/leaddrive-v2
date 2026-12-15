@@ -19,7 +19,7 @@ import { recordInvoicePaymentInTx, removeInvoicePaymentInTx } from "@/lib/invoic
 import { fundRulesSoon } from "@/lib/finance/fund-rules"
 import { readSavedColumns, type ColumnMap } from "./columns"
 import { removeStatementFiles, storeStatementFile } from "./files"
-import { DAY_WINDOW, isSure, suggestionsFor, type Candidate, type CandidateKind, type MatchLine, type Suggestion } from "./match"
+import { DAY_WINDOW, isSure, suggestionsFor, type Candidate, type CandidateKind, type MatchLine, type Suggestion, withoutBillsOfOrders } from "./match"
 import { AZ_IBAN, compactAccount, lineKeys, StatementReadError } from "./model"
 import { readStatementFile } from "./read"
 
@@ -214,7 +214,7 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
         organizationId: orgId, currency: { in: currencies }, bankLine: { is: null },
         OR: [{ status: "approved" }, { status: "executed", executedAt: { gte: from, lt: to } }],
       },
-      select: { id: true, orderNumber: true, counterpartyName: true, counterpartyId: true, amount: true, currency: true, status: true, executedAt: true, bankDetails: true },
+      select: { id: true, orderNumber: true, counterpartyName: true, counterpartyId: true, amount: true, currency: true, status: true, executedAt: true, bankDetails: true, billId: true },
       take: 2000,
     }) : [],
   ])
@@ -228,6 +228,14 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
   }
 
   type Co = { name: string; voen: string | null; bankAccount: string | null } | null
+  // The bills the approved orders pay: their numbers and suppliers stand for the order (an order has no relation to read).
+  const orderBills = new Map<string, { billNumber: string; vendor: Co }>()
+  const billIds = [...new Set(orders.flatMap((order: { billId: string | null }) => order.billId ?? []))]
+  if (billIds.length > 0) {
+    for (const row of await prisma.bill.findMany({ where: { organizationId: orgId, id: { in: billIds } }, select: { id: true, billNumber: true, vendor: company } })) {
+      orderBills.set(row.id, row)
+    }
+  }
   const out: CandidateView[] = []
   for (const row of invoices as Array<{ id: string; invoiceNumber: string; recipientName: string | null; voen: string | null; balanceDue: unknown; currency: string; company: Co }>) {
     out.push({ kind: "invoice", id: row.id, number: row.invoiceNumber, party: row.company?.name ?? row.recipientName, partyTaxId: row.voen ?? row.company?.voen ?? null, partyAccount: row.company?.bankAccount ?? null, amount: toNumber(row.balanceDue), currency: row.currency, day: null, title: row.invoiceNumber })
@@ -241,12 +249,16 @@ export async function candidatesFor(orgId: string, lines: readonly LineRow[]): P
   for (const row of billPayments as Array<{ id: string; amount: unknown; currency: string; paymentDate: Date; bill: { billNumber: string; vendorName: string; vendor: Co } }>) {
     out.push({ kind: "billPayment", id: row.id, number: row.bill.billNumber, party: row.bill.vendorName, partyTaxId: row.bill.vendor?.voen ?? null, partyAccount: row.bill.vendor?.bankAccount ?? null, amount: toNumber(row.amount), currency: row.currency, day: day(row.paymentDate), title: row.bill.billNumber })
   }
-  for (const row of orders as Array<{ id: string; orderNumber: string; counterpartyName: string; counterpartyId: string | null; amount: number; currency: string; status: string; executedAt: Date | null; bankDetails: string | null }>) {
+  for (const row of orders as Array<{ id: string; orderNumber: string; counterpartyName: string; counterpartyId: string | null; amount: number; currency: string; status: string; executedAt: Date | null; bankDetails: string | null; billId: string | null }>) {
     const card = row.counterpartyId ? orderCompanies.get(row.counterpartyId) : undefined
+    const bill = row.billId ? orderBills.get(row.billId) : undefined
+    // An order for a bill knows its supplier through the bill when it names no company of its own.
+    const vendor = bill?.vendor ?? null
     out.push({
       kind: row.status === "approved" ? "order" : "executedOrder", id: row.id, number: row.orderNumber, party: row.counterpartyName,
-      partyTaxId: card?.voen ?? null, partyAccount: card?.bankAccount ?? AZ_IBAN.exec(compactAccount(row.bankDetails))?.[0] ?? null,
+      partyTaxId: card?.voen ?? vendor?.voen ?? null, partyAccount: card?.bankAccount ?? vendor?.bankAccount ?? AZ_IBAN.exec(compactAccount(row.bankDetails))?.[0] ?? null,
       amount: row.amount, currency: row.currency, day: row.executedAt ? day(row.executedAt) : null, title: row.orderNumber,
+      billId: row.billId, billNumber: bill?.billNumber ?? null,
     })
   }
   return out
@@ -360,10 +372,10 @@ export async function choicesFor(orgId: string, lineId: string) {
   if (!line) throw new BankError("LINE_NOT_FOUND")
   const sum = cents(toNumber(line.amount))
   // Only what the line can be: a document owing at least the sum, a payment or an order of exactly it.
-  const pool = (await candidatesFor(orgId, [line as LineRow])).filter((candidate) => (
+  const pool = withoutBillsOfOrders((await candidatesFor(orgId, [line as LineRow])).filter((candidate) => (
     candidate.currency === line.currency && (line.direction === "in") === (candidate.kind === "invoice" || candidate.kind === "invoicePayment")
     && (candidate.kind === "invoice" || candidate.kind === "bill" ? cents(candidate.amount) >= sum : cents(candidate.amount) === sum)
-  ))
+  )))
   const scores = new Map(suggestionsFor(matchLine(line as LineRow), pool).map((one) => [`${one.kind}:${one.id}`, one.score]))
   return pool
     .map((candidate) => ({ ...candidate, score: scores.get(`${candidate.kind}:${candidate.id}`) ?? 0 }))

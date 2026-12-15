@@ -4653,6 +4653,7 @@
     "hintColValidUntil": "Expiration date — after this the offer is no longer valid"
   },
   "invoices": {
+    "recurringReadOnly": "Schedules are changed by an administrator, a manager or finance — you can only view them.",
     "titleTemplateLabel": "Invoice title template",
     "titleTemplateHint": "Filled in by itself: {vars}. Left empty, every invoice has the same title.",
     "recurringSearch": "Search: company, title, e-mail",
@@ -10950,6 +10951,18 @@
       "purposePlaceholder": "Payment for contract #...",
       "registry": "Payment Registry",
       "registryEmpty": "No records in registry",
+      "registrySource": {
+        "invoice_payment": "Client invoice",
+        "bill_payment": "Supplier bill",
+        "payment_order": "Payment order",
+        "fund_transaction": "Fund",
+        "bank_line": "Bank statement"
+      },
+      "registryAbout": {
+        "invoice": "Payment of invoice {number}",
+        "bill": "Payment of supplier bill {number}",
+        "order": "Payment order {number}"
+      },
       "rejectBtn": "Reject",
       "rejectDialogTitle": "Reject payment order",
       "rejectReasonLabel": "Rejection reason",
@@ -11173,6 +11186,8 @@
       "fundNamePlaceholder": "e.g. Tax Reserve",
       "description": "Description",
       "targetAmount": "Target amount",
+      "currency": "Currency",
+      "currencyHint": "The fund’s rules count only payments in its currency.",
       "color": "Color",
       "cancel": "Cancel",
       "create": "Create",

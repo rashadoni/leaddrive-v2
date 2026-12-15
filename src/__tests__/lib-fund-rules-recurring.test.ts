@@ -74,7 +74,11 @@ describe("a recurring invoice's schedule", () => {
   })
 
   it("names the invoice of a day by its month", () => {
-    expect(invoiceTitle("IT xidmətləri — {month} {year} №{number}", "IT", d("2027-03-31"), 4)).toBe("IT xidmətləri — Mart 2027 №4")
+    expect(invoiceTitle("IT xidmətləri — {month} {year} №{number}", "IT", d("2027-03-31"), 4)).toBe("IT xidmətləri — mart 2027 №4")
+    // The organization's language, small mid-title in az and ru (until 2026-12-15 always «Mart» / «Dekabr»).
+    expect(invoiceTitle("Логистика — {month} {year}", "IT", d("2026-12-15"), 1, "ru")).toBe("Логистика — декабрь 2026")
+    expect(invoiceTitle("Logistics — {month} {year}", "IT", d("2026-12-15"), 1, "en")).toBe("Logistics — December 2026")
+    expect(invoiceTitle("İT — {month} {year}", "IT", d("2026-08-15"), 1, "az")).toBe("İT — avqust 2026")
     expect(invoiceTitle(null, "IT", d("2027-03-31"), 4)).toBe("IT")
   })
 })

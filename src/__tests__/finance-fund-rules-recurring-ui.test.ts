@@ -7,9 +7,11 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
 const state = vi.hoisted(() => ({
+  role: "admin",
   rules: [] as unknown[],
   create: vi.fn(),
   update: vi.fn(),
+  openFund: vi.fn(),
   posted: [] as Array<Record<string, unknown>>,
   postAnswer: { status: 201, body: { success: true, data: { id: "rec-1" } } as Record<string, unknown> },
 }))
@@ -36,14 +38,14 @@ vi.mock("@/lib/finance/hooks", () => {
     useFinanceAccess: () => ({ canWrite: true, canDelete: true }),
     useFundBalanceSource: () => ({ data: { available: false, source: "crm" } }),
     useSetFundBalanceSource: idle,
-    useCreateFund: idle, useDeleteFund: idle, useCreateFundTransaction: idle, useDeleteFundRule: idle,
+    useCreateFund: () => ({ mutate: state.openFund, isPending: false }), useDeleteFund: idle, useCreateFundTransaction: idle, useDeleteFundRule: idle,
     useCreateFundRule: () => ({ mutate: state.create, isPending: false }),
     useUpdateFundRule: () => ({ mutate: state.update, isPending: false }),
     useFundTransactions: () => ({ data: [] }),
     useFundRules: () => ({ data: state.rules, isLoading: false }),
   }
 })
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-1", organizationId: "org-1" } }, status: "authenticated" }) }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-1", organizationId: "org-1", role: state.role } }, status: "authenticated" }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/invoices/recurring", useSearchParams: () => new URLSearchParams() }))
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 
@@ -55,8 +57,10 @@ let root: Root
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   state.posted = []
+  state.role = "admin"
   state.create.mockReset()
   state.update.mockReset()
+  state.openFund.mockReset()
   state.postAnswer = { status: 201, body: { success: true, data: { id: "rec-1" } } }
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const address = String(url)
@@ -71,6 +75,8 @@ beforeEach(() => {
         { id: "r-2", title: "Abunə", frequency: "monthly", intervalCount: 1, currency: "AZN", total: 50, isActive: true, autoSend: false, nextRunDate: "2027-01-15", totalGenerated: 0, items: [] },
       ] }), { status: 200 })
     }
+    if (address.startsWith("/api/v1/companies?")) return new Response(JSON.stringify({ success: true, data: { companies: [{ id: "c-1", name: "Bakı Logistika MMC" }] } }), { status: 200 })
+    if (address === "/api/v1/companies/c-1") return new Response(JSON.stringify({ success: true, data: { id: "c-1", name: "Bakı Logistika MMC", email: "muhasibat@baki-logistika.az" } }), { status: 200 })
     return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 })
   }))
   vi.stubGlobal("confirm", () => true)
@@ -100,6 +106,28 @@ const type = async (input: HTMLInputElement | null, value: string) => {
     input!.dispatchEvent(new Event("input", { bubbles: true }))
   })
 }
+
+describe("a new fund", () => {
+  it("starts in the company's currency and sends the one chosen", async () => {
+    const { default: ru } = await import("../../messages/ru.json")
+    await act(async () => { root.render(createElement(FundManager)) })
+    await flush()
+    await press(byText(ru.finance.funds.newFund))
+    const currency = document.querySelector<HTMLSelectElement>("#fund-currency")
+    expect(currency?.value).toBe("AZN")
+    expect(document.body.textContent).toContain(ru.finance.funds.currencyHint)
+    await type(document.querySelector<HTMLInputElement>(`input[placeholder="${ru.finance.funds.fundNamePlaceholder}"]`), "Vergi")
+    await press(byText(ru.finance.funds.create))
+    expect(state.openFund).toHaveBeenCalledWith(expect.objectContaining({ name: "Vergi", currency: "AZN" }), expect.anything())
+
+    await act(async () => {
+      currency!.value = "USD"
+      currency!.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    await press(byText(ru.finance.funds.create))
+    expect(state.openFund).toHaveBeenLastCalledWith(expect.objectContaining({ currency: "USD" }), expect.anything())
+  })
+})
 
 describe("the fund's «Правила»", () => {
   const open = async () => {
@@ -177,5 +205,56 @@ describe("the recurring invoice's «Отправлять клиенту сраз
     await type(document.querySelector<HTMLInputElement>('input[type="email"]'), "client@example.test")
     await press(byText(ru.invoices.create))
     expect(state.posted).toEqual([expect.objectContaining({ title: "IT xidmətləri", autoSend: true, recipientEmail: "client@example.test" })])
+  })
+
+  const chooseCompany = async () => {
+    const company = document.querySelector<HTMLInputElement>("#recurring-company")
+    await act(async () => { company!.focus() })
+    await type(company, "Bakı")
+    await act(async () => { await new Promise((done) => setTimeout(done, 400)) })
+    await flush()
+    const option = document.querySelector<HTMLElement>('[data-testid="company-picker-option"]')
+    expect(option?.textContent).toContain("Bakı Logistika MMC")
+    await act(async () => { option!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })) })
+    await flush()
+  }
+
+  it("takes the chosen company's address for the invoice", async () => {
+    await open()
+    const { default: ru } = await import("../../messages/ru.json")
+    await press(byText(ru.invoices.newRecurring))
+    await chooseCompany()
+    expect(document.querySelector<HTMLInputElement>('input[type="email"]')?.value).toBe("muhasibat@baki-logistika.az")
+  })
+
+  it("keeps an address already written when a company is chosen", async () => {
+    await open()
+    const { default: ru } = await import("../../messages/ru.json")
+    await press(byText(ru.invoices.newRecurring))
+    await type(document.querySelector<HTMLInputElement>('input[type="email"]'), "kassa@example.test")
+    await chooseCompany()
+    expect(document.querySelector<HTMLInputElement>('input[type="email"]')?.value).toBe("kassa@example.test")
+  })
+
+  it("to a role that only reads invoices it draws no control, and says who changes schedules", async () => {
+    state.role = "sales"
+    await open()
+    const { default: ru } = await import("../../messages/ru.json")
+    expect(document.querySelector('[data-testid="recurring-read-only"]')?.textContent).toBe(ru.invoices.recurringReadOnly)
+    for (const word of [ru.invoices.newRecurring, ru.invoices.makeNowBtn]) expect(byText(word)).toBeUndefined()
+    expect(document.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
+    expect(document.querySelector(`[title="${ru.invoices.deleteTooltip}"]`)).toBeNull()
+    expect(document.querySelector(`[title="${ru.invoices.stopTooltip}"]`)).toBeNull()
+    // The schedules themselves are still there to read.
+    expect(document.querySelectorAll('[data-testid="recurring-next-kind"]')).toHaveLength(2)
+  })
+
+  it("to a manager it draws the changes but not the deleting", async () => {
+    state.role = "manager"
+    await open()
+    const { default: ru } = await import("../../messages/ru.json")
+    expect(byText(ru.invoices.newRecurring)).toBeTruthy()
+    expect(document.querySelector(`[title="${ru.invoices.stopTooltip}"]`)).not.toBeNull()
+    expect(document.querySelector(`[title="${ru.invoices.deleteTooltip}"]`)).toBeNull()
   })
 })

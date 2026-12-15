@@ -10,6 +10,7 @@
  * on it in the same transaction. What failed is picked up by the ten-minute tick (`runPendingOutcomes`).
  * An organization without the module gets nothing; the approved request and its PDF remain.
  */
+import { nextOrderNumber, orderPrefix } from "@/lib/finance/payment-order-number"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
@@ -46,9 +47,12 @@ interface Approved {
 }
 
 async function nextPaymentNumber(tx: Prisma.TransactionClient, orgId: string): Promise<string> {
-  // as POST /api/finance/payment-orders counts; a number taken meanwhile is tried again by the caller
-  const last = await tx.paymentOrder.findFirst({ where: { organizationId: orgId }, orderBy: { createdAt: "desc" }, select: { orderNumber: true } })
-  return `ПП-${String((last ? Number.parseInt(last.orderNumber.replace(/\D/g, ""), 10) || 0 : 0) + 1).padStart(3, "0")}`
+  // as POST /api/finance/payment-orders counts, in the organization's language; a number taken meanwhile is tried again by the caller
+  const [org, numbers] = await Promise.all([
+    tx.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+    tx.paymentOrder.findMany({ where: { organizationId: orgId }, select: { orderNumber: true } }),
+  ])
+  return nextOrderNumber(orderPrefix(org?.settings), numbers.map((order: { orderNumber: string }) => order.orderNumber))
 }
 
 type Prepared = { kind: "payment_order" | "purchase_request"; id: string; number: string; title: string; author: string }

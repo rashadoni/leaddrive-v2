@@ -101,7 +101,10 @@ export async function recordInvoicePaymentInTx(
       direction: "incoming",
       amount: input.amount,
       currency: paymentCurrency,
-      counterpartyName: invoice.recipientName || "Unknown",
+      // The company paid for, when the invoice names no recipient: «Unknown» stood in the registry until 2026-12-15.
+      counterpartyName: invoice.recipientName
+        || (invoice.companyId ? (await tx.company.findFirst({ where: { id: invoice.companyId, organizationId: orgId }, select: { name: true } }))?.name : null)
+        || "—",
       counterpartyId: invoice.companyId,
       sourceType: "invoice_payment",
       sourceId: payment.id,

@@ -56,6 +56,18 @@ describe("suggestions", () => {
     expect(isSure(found)).toBe(true)
   })
 
+  it("a bill an approved order pays is the order's: the bank naming the bill and its VÖEN carries the order out", () => {
+    const bill: Candidate = { kind: "bill", id: "b-om", number: "OM-2412", party: "Ofis Mebel MMC", partyTaxId: "1800556610", partyAccount: null, amount: 2400, currency: "AZN", day: null }
+    const order: Candidate = { kind: "order", id: "o-1", number: "ÖT-001", party: "Ofis Mebel MMC", partyTaxId: "1800556610", partyAccount: null, amount: 2400, currency: "AZN", day: null, billId: "b-om", billNumber: "OM-2412" }
+    const paid = line({ direction: "out", amount: 2400, counterpartyName: "Ofis Mebel MMC", counterpartyTaxId: "1800556610", counterpartyAccount: null, purpose: "OM-2412 hesabı üzrə ofis mebeli" })
+    const found = suggestionsFor(paid, [bill, order])
+    expect(found.map((one) => one.kind)).toEqual(["order"])
+    expect(found[0]).toMatchObject({ id: "o-1", reasons: ["number", "taxId", "amount", "name"] })
+    expect(isSure(found)).toBe(true)
+    // Without an approved order the bill is what was paid.
+    expect(suggestionsFor(paid, [bill])[0]).toMatchObject({ kind: "bill", id: "b-om" })
+  })
+
   it("is not sure when two documents fit as well", () => {
     const found = suggestionsFor(line({ purpose: "Ödəniş", counterpartyTaxId: "1234567890" }), [invoice(), invoice({ id: "i-14", number: "INV-2026-00014" })])
     expect(found.map((one) => one.score)).toEqual([90, 90])

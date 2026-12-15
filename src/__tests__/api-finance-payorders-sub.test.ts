@@ -283,7 +283,8 @@ import { GET as nextNumberGet } from "@/app/api/finance/payment-orders/next-numb
 describe("GET /api/finance/payment-orders/next-number", () => {
   it("returns ПП-001 when no orders exist", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
+    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([])
     const res = await nextNumberGet(makeReq("http://localhost/api/finance/payment-orders/next-number"))
     expect(res.status).toBe(200)
     const json = await res.json()
@@ -292,10 +293,11 @@ describe("GET /api/finance/payment-orders/next-number", () => {
 
   it("increments from the last order number", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue({ orderNumber: "ПП-005" } as any)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { language: "en" } } as any)
+    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([{ orderNumber: "ПП-005" }] as any)
     const res = await nextNumberGet(makeReq("http://localhost/api/finance/payment-orders/next-number"))
     const json = await res.json()
-    expect(json.data.nextNumber).toBe("ПП-006")
+    expect(json.data.nextNumber).toBe("PO-006")
   })
 })
 

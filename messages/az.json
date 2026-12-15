@@ -4653,6 +4653,7 @@
     "hintColValidUntil": "Son tarix — bundan sonra təklif etibarsızdır"
   },
   "invoices": {
+    "recurringReadOnly": "Cədvəlləri administrator, menecer və maliyyəçi dəyişir — siz yalnız baxırsınız.",
     "titleTemplateLabel": "Hesabın adı üçün şablon",
     "titleTemplateHint": "Özü yerinə qoyulur: {vars}. Boş qalsa, hər hesabın adı eyni olur.",
     "recurringSearch": "Axtar: şirkət, ad, e-poçt",
@@ -10946,6 +10947,18 @@
       "purposePlaceholder": "Müqavilə üzrə ödəniş №...",
       "registry": "Ödəniş reyestri",
       "registryEmpty": "Reyestrdə qeyd yoxdur",
+      "registrySource": {
+        "invoice_payment": "Müştəri hesabı",
+        "bill_payment": "Təchizatçı hesabı",
+        "payment_order": "Ödəniş tapşırığı",
+        "fund_transaction": "Fond",
+        "bank_line": "Bank çıxarışı"
+      },
+      "registryAbout": {
+        "invoice": "{number} hesabının ödənişi",
+        "bill": "Təchizatçının {number} hesabının ödənişi",
+        "order": "{number} ödəniş tapşırığı"
+      },
       "rejectBtn": "Rədd et",
       "rejectDialogTitle": "Ödəniş tapşırığını rədd et",
       "rejectReasonLabel": "Rədd səbəbi",
@@ -11190,6 +11203,8 @@
       "fundNamePlaceholder": "məs. Vergi ehtiyatı",
       "description": "Təsvir",
       "targetAmount": "Hədəf məbləğ",
+      "currency": "Valyuta",
+      "currencyHint": "Fondun qaydaları yalnız onun valyutasında gələn ödənişləri sayır.",
       "color": "Rəng",
       "cancel": "Ləğv et",
       "create": "Yarat",
