@@ -225,7 +225,9 @@ describe("Da Vinci's prompt cache", () => {
     const log = aiLogCreate.mock.calls[0][0].data
     expect(log.promptTokens).toBe(40 + 6000 + 5 + 90 + 6040)
     expect(log.completionTokens).toBe(35)
-    expect(log.costUsd).toBeCloseTo(calculateAiCost("claude-sonnet-4-6", 45, 35, { readTokens: 6040, writeTokens: 6090 }), 12)
+    // Da Vinci runs on Haiku 5.5 (lib/ai/davinci-model.ts).
+    expect(log.model).toBe("claude-haiku-5-5")
+    expect(log.costUsd).toBeCloseTo(calculateAiCost("claude-haiku-5-5", 45, 35, { readTokens: 6040, writeTokens: 6090 }), 12)
 
     // The timing line: numbers only.
     const line = JSON.parse(writes.find((chunk) => chunk.includes('"ai_chat_timing"'))!)

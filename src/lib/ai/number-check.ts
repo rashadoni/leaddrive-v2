@@ -4,7 +4,7 @@
  * the answer that no tool result of this turn carries — a sum the model added up, a rounded guess, a number from
  * nowhere — is told to the reader as unchecked, not silently believed.
  *
- * What is not a figure: link targets, clock times, phone numbers, the numbers of the question itself, list markers, and (when the
+ * What is not a figure: link targets, clock times, phone numbers, the numbers of the question itself, list markers and table row numbers, and (when the
  * model read nothing) single digits of ordinary prose. A number written «1 250,50», «1,250.50» or «1.250» is read
  * every way it could mean; it is checked when any of them is in the evidence, rounded as an answer rounds.
  */
@@ -55,6 +55,7 @@ export function uncheckedNumbers(reply: string, evidence: readonly string[], que
     .replace(/(?<![\p{L}\d])\(?0\d{2}\)?[ -]?\d{3}[ -]?\d{2}[ -]?\d{2}(?!\d)/gu, " ") // 050 123 45 67
     .replace(/(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{2,4})(?!\d)/g, "$1 $2 $3") // 15.12.2026
     .replace(/^\s*\d+[.)]\s/gm, " ") // list markers
+    .replace(/^(\s*\|\s*)\d+(\s*\|)/gm, "$1$2") // the row number of a table
   const unchecked: string[] = []
   for (const token of numbersIn(prose)) {
     const readings = readingsOf(token)

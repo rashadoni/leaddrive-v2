@@ -4,9 +4,11 @@ import { prisma } from "@/lib/prisma"
 import type Anthropic from "@anthropic-ai/sdk"
 import { anthropicAccess, aiUnavailableText, isAiUnavailable } from "@/lib/ai/gateway"
 import { ModelStreamStalledError, streamRoundGuarded } from "@/lib/ai/model-stream-guard"
-import { calculateAiCost, resolveAiModel } from "@/lib/ai/budget"
+import { calculateAiCost } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
 import { markUncheckedNumbers, uncheckedNumbers } from "@/lib/ai/number-check"
+import { DAVINCI_FALLBACK_MODEL, DAVINCI_MODEL, davinciRoundModel, refusesRequestShape } from "@/lib/ai/davinci-model"
+import { jevRoute, toolsForRoute } from "@/lib/ai/jev-router"
 import { COUNT_RECORDS_TOOL, countEntityModule, executeCountRecords } from "@/lib/ai/count-records"
 import { ACTIVITIES_TOOL, RECORD_HISTORY_TOOL, executeActivities, executeRecordHistory, historyEntityModule } from "@/lib/ai/record-history"
 import { TOOL_META, filterToolsByTenantModules, getEnabledTools, type RiskLevel } from "@/lib/ai/tools"
@@ -281,6 +283,8 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
       (timezone) => ({ ok: true as const, timezone }),
       (error: unknown) => ({ ok: false as const, error }),
     )
+    // Jev guesses which kind of tool answers; awaited only where the tools are chosen.
+    const routeRead = jevRoute(String(message))
     const knownNamesRead = Promise.all([
       prisma.contact.findMany({ where: { organizationId: orgId }, select: { fullName: true }, take: 200 }),
       prisma.company.findMany({ where: { organizationId: orgId }, select: { name: true }, take: 100 }),
@@ -404,6 +408,9 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     // not the hidden Smart Search rollout flag. Each executor call still checks
     // the caller's role and the metric's paid module before touching data.
     tools = [...tools, ...CHAT_ANALYTICS_TOOLS, ...(voiceChatTools as typeof tools)]
+    // A question the server binds to an evidence tool keeps every tool; otherwise a sure Jev narrows the choice.
+    const routed = requiredAnalyticsTool ? null : await routeRead
+    tools = toolsForRoute(tools, routed)
 
     const aiInsightsContext = await insightsRead
 
@@ -425,9 +432,9 @@ Rules:
 - Name the records, not only the totals. Tools return rows with a "link" mark such as r3 (in "byName", in "rows", in "matches"): the answer names the three to six that matter most and says about each what a person needs to act - the client, the amount, who is responsible, what is wrong and for how long. An owner of null means nobody is responsible: say so. These rows are a selection - the totals come from the summary, never from counting them
 - Write the name of every record you mention as a link with its own mark: the name itself in the brackets, [name](r3), never [r3](r3) or a mark after the name. Never write a mark any other way, never make one up, never write an address or an id
 - Format numbers with locale formatting
-- You have CRM tools available. Use them when the user asks to create tasks, log activities, update deals, etc.
-- For high-risk actions (sending emails, updating contacts), inform the user that approval will be required
-- Always confirm what you did after executing a tool
+- You only read the CRM: you cannot create, change or send anything. When asked to, say in one sentence that it is done on the CRM's own screen, and name the screen
+- Never mention tools, tool results, marks or field names; write dates as people do (18 dekabr / 18 декабря / 18 December) and statuses in words
+- For HOW MANY / HOW MUCH about records as they stand now (open deals, overdue tasks or invoices, leads by source, deals by stage), call count_records; for what happened to one record, record_history; for calls, e-mails and meetings, list_activities
 - When the user asks to SEE / LIST / FIND / FILTER records (invoices, deals, tasks, tickets, contacts), call the matching list_* read tool with ONLY the supported filter fields. After it returns, give a SHORT summary (counts, the notable ones by name) — do NOT re-print every row; a results table is shown to the user separately
 - If a list_* tool returns "Invalid filter", do not invent field names — ask the user to clarify what they meant
 - For HOW MANY / REPORT / STATISTICS / TODAY / WEEK / MONTH / CUSTOM DATE questions, call get_crm_period_report. For WHO DID MOST/LEAST/TOP/BOTTOM, call get_crm_ranking or get_kpi_arena. For questions about a CRM section, call explain_crm_section
@@ -526,11 +533,11 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     const live = openLive && !requiredAnalyticsTool && !groundedForcedTool && !stateGrounding
       ? openLive((text) => piiMasker.unmask(text))
       : null
+    let roundModel = DAVINCI_MODEL
     for (let round = 0; round < maxRounds; round++) {
       const roundParams: Anthropic.MessageCreateParamsNonStreaming = {
-        model: resolveAiModel(agentConfig?.model),
+        ...(davinciRoundModel(roundModel) as { model: string }),
         max_tokens: Math.max(agentConfig?.maxTokens || 0, ANSWER_TOKENS),
-        temperature: Math.min(1, Math.max(0, agentConfig?.temperature ?? 0.2)),
         system: maskedSystemPrompt,
         tools: tools.length > 0 ? tools : undefined,
         messages: withCachedTail(currentMessages),
@@ -538,15 +545,16 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
           ? { tool_choice: { type: "tool" as const, name: (requiredAnalyticsTool || groundedForcedTool)! } }
           : {}),
       }
-      let response: Anthropic.Message
+      let response!: Anthropic.Message
       timing.modelCall()
-      if (live) {
+      const ask = async (params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> => {
+        if (!live) return client.messages.create(params)
         live.startRound()
         // A stream that goes silent is cut off and asked once more
         // (src/lib/ai/model-stream-guard.ts).
         const liveRound = live
-        response = await streamRoundGuarded({
-          open: () => client.messages.stream(roundParams),
+        return streamRoundGuarded({
+          open: () => client.messages.stream(params),
           onEvent: (event: Anthropic.MessageStreamEvent) => {
             if (event.type === "content_block_start" && event.content_block.type === "tool_use") liveRound.toolUse()
             else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
@@ -555,10 +563,18 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
             }
           },
           onRetry: () => liveRound.restartRound(),
-          onStall: (attempt) => console.warn(JSON.stringify({ evt: "ai_model_stall", attempt, round, model: roundParams.model })),
+          onStall: (attempt) => console.warn(JSON.stringify({ evt: "ai_model_stall", attempt, round, model: params.model })),
         })
-      } else {
-        response = await client.messages.create(roundParams)
+      }
+      try {
+        response = await ask(roundParams)
+      } catch (error) {
+        if (roundModel !== DAVINCI_MODEL || !refusesRequestShape(error)) throw error
+        // Anthropic refused Haiku this request: the turn goes on, on the model it ran before (lib/ai/davinci-model.ts).
+        console.warn(JSON.stringify({ evt: "davinci_model_fallback", round, from: roundModel, to: DAVINCI_FALLBACK_MODEL }))
+        roundModel = DAVINCI_FALLBACK_MODEL
+        const { thinking: _haikuOnly, ...shared } = roundParams as Anthropic.MessageCreateParamsNonStreaming & { thinking?: unknown }
+        response = await ask({ ...shared, ...(davinciRoundModel(roundModel) as { model: string }) })
       }
 
       const usage = roundUsage(response.usage)
@@ -976,12 +992,12 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
           // No words: the question is its author's alone (src/lib/ai/interaction-log.ts).
           userMessage: "",
           aiResponse: "",
-          model: resolveAiModel(agentConfig?.model),
+          model: roundModel,
           latencyMs: latency,
           // The whole prompt, cached or not, as before caching.
           promptTokens: totalInputTokens + totalCacheReadTokens + totalCacheWriteTokens,
           completionTokens: totalOutputTokens,
-          costUsd: calculateAiCost(resolveAiModel(agentConfig?.model), totalInputTokens, totalOutputTokens, {
+          costUsd: calculateAiCost(roundModel, totalInputTokens, totalOutputTokens, {
             readTokens: totalCacheReadTokens,
             writeTokens: totalCacheWriteTokens,
           }),
