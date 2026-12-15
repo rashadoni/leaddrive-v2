@@ -22,6 +22,10 @@ describe("numbers in Da Vinci's answer that the CRM did not give", () => {
     expect(uncheckedNumbers(reply, EVIDENCE, "Neçə sövdələşmə var?")).toEqual(["2 749,6", "37"])
   })
 
+  it("does not read a phone number as figures", () => {
+    expect(uncheckedNumbers("Direktora zəng edin: +994 50 123 45 67 və ya 050 123 45 67.", EVIDENCE, "Kimə zəng edim?")).toEqual([])
+  })
+
   it("does not count the question's own numbers, link targets or list markers", () => {
     const reply = "1. [Aynur](/deals/c9x82kd1) — 2026-cı il üçün\n2. Son 30 gün"
     expect(uncheckedNumbers(reply, EVIDENCE, "Son 30 gündə nə oldu?")).toEqual([])
