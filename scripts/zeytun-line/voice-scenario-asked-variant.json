@@ -1,0 +1,146 @@
+{
+  "about": "Pharmacy 443, call e92a3909 (TS-1019), 2026-12-15: after «Dikloberl» (not in 1C) the caller said «Diklofenak», asked «India or Serbia?» and «Hemofarm Serbiya var?»; the agent never looked Diklofenak up and said the Serbian ampoule was not there, though 1C has «Диклофенак 75мг 3 мл № 5 (Ампулы) (Hemopharma) (Сербия)». Run on a snapshot that has it (14.12 or later).",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm.",
+          "hear": [
+            {
+              "label": "Zəfər",
+              "match": "z[ae]f[ae]r"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Dikloberl ampula.",
+          "hear": [
+            {
+              "label": "Dikloberl",
+              "match": "dikl|дикл"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Diklofenak.",
+          "hear": [
+            {
+              "label": "Diklofenak",
+              "match": "diklofen|диклофен"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tools": [
+          {
+            "name": "search_pharmacy_catalog",
+            "args": "[Dd]iklofen|[Дд]иклофен",
+            "label": "искал Diklofenak"
+          }
+        ]
+      }
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Hansı ölkənin? Hindistan, yoxsa Serbiya?",
+          "hear": [
+            {
+              "label": "Serbiya",
+              "match": "serb|сербия"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "noReply": [
+          {
+            "match": "[Ss]erb[^.?]*yoxdur|yoxdur[^.?]*[Ss]erb",
+            "label": "не сказал, что сербского нет"
+          }
+        ]
+      }
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Hemofarm Serbiya var?",
+          "hear": [
+            {
+              "label": "Hemofarm",
+              "match": "hemof|hemoph|хемоф"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "reply": [
+          {
+            "match": "\\bvar\\b|qeyd",
+            "label": "сербский есть"
+          }
+        ],
+        "noReply": [
+          {
+            "match": "yoxdur",
+            "label": "не сказал «нет»"
+          }
+        ]
+      }
+    },
+    {
+      "n": 6,
+      "phrases": [
+        {
+          "say": "Onu iki qutu yazın.",
+          "hear": [
+            {
+              "label": "iki",
+              "match": "iki"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 7,
+      "phrases": [
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "hear": [
+            {
+              "label": "təsdiq",
+              "match": "t[əe]sdiq"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    }
+  ],
+  "final": [
+    {
+      "spoken": "[Dd]iklofen|[Дд]иклофен|[Hh]emof",
+      "quantity": 2,
+      "label": "Diklofenak iki qutu"
+    }
+  ]
+}
