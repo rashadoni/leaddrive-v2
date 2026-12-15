@@ -6,9 +6,9 @@ import { anthropicAccess, aiUnavailableText, isAiUnavailable } from "@/lib/ai/ga
 import { ModelStreamStalledError, streamRoundGuarded } from "@/lib/ai/model-stream-guard"
 import { calculateAiCost, resolveAiModel } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
-import { aiWriteToolOffered } from "@/lib/ai/tool-permissions"
-import { TOOL_META, filterToolsByTenantModules, getEnabledTools, getEnabledToolsForAgent, type RiskLevel } from "@/lib/ai/tools"
-import { READ_TOOLS, READ_TOOL_NAMES, READ_TOOL_MODULE, READ_TOOL_PERMISSION, type ReadResultData } from "@/lib/ai/read-tools"
+import { COUNT_RECORDS_TOOL, countEntityModule, executeCountRecords } from "@/lib/ai/count-records"
+import { TOOL_META, filterToolsByTenantModules, getEnabledTools, type RiskLevel } from "@/lib/ai/tools"
+import { READ_TOOLS, READ_TOOL_MODULE, READ_TOOL_PERMISSION, type ReadResultData } from "@/lib/ai/read-tools"
 import { VOICE_SUMMARY_TOOLS, type VoiceToolName } from "@/lib/ai/voice/read-tools"
 import { voiceTools } from "@/lib/ai/voice/realtime-tool-contract"
 import { executeVoiceReadTool } from "@/lib/ai/voice/execute-read-tool"
@@ -356,18 +356,13 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     timing.mark("read")
     const localDate = dateInputValueInTimezone(requestNow, analyticsTimezone)
 
-    // Get tools from the routed agent's own config (write/CRM tools).
-    let tools = agentConfig ? getEnabledToolsForAgent(agentConfig) : getEnabledTools([])
-    // Reading is NOT a per-agent toolsEnabled setting: search must work on any
-    // active (or default) agent without each agent listing the read tools. So
-    // strip any read tools the agent config happened to include, then re-add
-    // the ones the caller's role and the tenant's modules allow.
-    // Tenant scoping still holds (RLS + organizationId in every read builder).
-    tools = tools.filter((t) => !READ_TOOL_NAMES.includes(t.name))
-    // Пишущие действия — только те, на которые у роли есть право
-    // (src/lib/ai/tool-permissions.ts). Исполнитель проверяет то же самое ещё
-    // раз на каждом вызове; здесь — чтобы модель не предлагала недоступное.
-    tools = tools.filter((t) => aiWriteToolOffered(session.role, t.name))
+    // The routed agent's own tools were write actions; Da Vinci offers none (below).
+    let tools = getEnabledTools([])
+    // Da Vinci only reads (owner, 2026-12-15, «Да, по рекомендациям»: no change to any data at this stage). No write
+    // action is offered, whatever the agent's own settings list, and one the model names anyway is refused below,
+    // before any card or record. Reading is not a per-agent setting: the lists the caller's role and the tenant's
+    // modules allow are added here, on any agent. Tenant scoping still holds (RLS + organizationId in every builder).
+    tools = []
     const allowedReadTools = READ_TOOLS.filter((t) => {
       const mod = READ_TOOL_MODULE[t.name]
       const permission = READ_TOOL_PERMISSION[t.name]
@@ -375,6 +370,8 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
         && (!mod || hasModule(orgCtx, mod))
     })
     tools = [...tools, ...allowedReadTools]
+    // count_records counts only what the same person's lists show: offered when one of its entities is.
+    if (allowedReadTools.length > 0) tools = [...tools, COUNT_RECORDS_TOOL]
     // The voice assistant's read tools, verbatim. For months the two surfaces
     // answered the same question differently because they had different tools;
     // now chat carries the voice set - briefings, pipeline, overdue, workload,
@@ -629,6 +626,24 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         // Only a tool this caller was offered runs: a name the model produced
         // for a summary it was not given (a salesperson naming the pipeline)
         // falls through to the ordinary unknown-tool path.
+        if (toolBlock.name === COUNT_RECORDS_TOOL.name) {
+          const entity = String((toolBlock.input as { entity?: unknown } | null)?.entity ?? "")
+          const entityModule = countEntityModule(entity as never)
+          const counted = entityModule && !hasModule(orgCtx, entityModule)
+            ? { success: false, error: `The ${entityModule} module is not enabled for this organization.` }
+            : await executeCountRecords(toolBlock.input, { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow })
+          if (counted.success) {
+            readEvidenceObserved = true
+            families.push(entity as SectionKey)
+          }
+          toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: piiMasker.mask(JSON.stringify(counted)), ...(counted.success ? {} : { is_error: true }) })
+          continue
+        }
+        if (!isAnalyticsTool && meta?.category !== "read" && !voiceChatTools.some((tool) => tool.name === toolBlock.name)) {
+          // A write the model named although none was offered: refused before any card or record.
+          toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: JSON.stringify({ success: false, error: "Da Vinci only reads the CRM: changes are made on the CRM's own screens." }), is_error: true })
+          continue
+        }
         const isVoiceReadTool = voiceChatTools.some((tool) => tool.name === toolBlock.name)
         if (isVoiceReadTool) {
           const out = await executeVoiceReadTool({
@@ -754,7 +769,11 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
                   entityType: queryResult?.entityType,
                   total: queryResult?.total,
                   returned: queryResult?.returned,
-                  rows: queryResult?.rows.map(({ id, href, cells }) => ({ id, ...cells, ...(href ? { link: links.mark(href) } : {}) })),
+                  // The table shows phones and e-mails to the person; the model does not need them to answer.
+                  rows: queryResult?.rows.map(({ id, href, cells }) => {
+                    const { phone: _phone, email: _email, ...said } = cells
+                    return { id, ...said, ...(href ? { link: links.mark(href) } : {}) }
+                  }),
                 }),
               ),
             })

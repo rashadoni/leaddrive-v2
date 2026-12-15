@@ -15,7 +15,7 @@ import type { ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
 import { formatCurrency } from "@/lib/utils"
 import { formatDate, formatDateTime } from "@/lib/format-date"
-import { FileText, Briefcase, CheckSquare, LifeBuoy, User, ArrowUpRight, Search, type LucideIcon } from "lucide-react"
+import { FileText, Briefcase, CheckSquare, LifeBuoy, User, ArrowUpRight, Search, Target, FileSignature, Building2, type LucideIcon } from "lucide-react"
 
 export type CellType = "text" | "number" | "currency" | "date" | "datetime" | "status" | "badge"
 
@@ -59,6 +59,9 @@ const ENTITY_ICONS: Record<string, LucideIcon> = {
   task: CheckSquare,
   ticket: LifeBuoy,
   contact: User,
+  lead: Target,
+  quote: FileSignature,
+  company: Building2,
 }
 
 type BadgeVariant = "success" | "warning" | "destructive" | "info" | "secondary" | "default"

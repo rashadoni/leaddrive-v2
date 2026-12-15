@@ -50,6 +50,7 @@ const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js
 const ORG = "org-metrics"
 const OTHER = "org-metrics-other"
 const ADMIN = "user-metrics-admin"
+const SALES = "user-metrics-sales"
 const DAY = 86_400_000
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
@@ -152,5 +153,41 @@ function schemaWithoutVectors(): string {
     // Won this month: the recorded win, the same function on both sides.
     expect(sold.wonCount).toBe(1)
     expect([screen.pipeline.wonThisMonth, screen.pipeline.wonValue]).toEqual([1, 2000])
+  })
+
+  it("Da Vinci's lists and count_records count by the same rules, and only what the person's own list shows", async () => {
+    const { executeCountRecords } = await import("@/lib/ai/count-records")
+    const { executeReadTool } = await import("@/lib/ai/read-tool-executor")
+    const admin = { orgId: ORG, userId: ADMIN, role: "admin" as const, timezone: "Asia/Baku", now }
+    const count = (input: unknown, ctx: typeof admin | { orgId: string; userId: string; role: "sales"; timezone: string; now: Date } = admin) =>
+      rls.runWithTenant(ORG, () => executeCountRecords(input, ctx)) as Promise<{ success: boolean; data?: any; error?: string }>
+
+    const open = await count({ entity: "deal", filter: { state: "open" } })
+    expect([open.data.count, open.data.amounts]).toEqual([2, [{ currency: "AZN", amount: 1500 }]])
+    const won = await count({ entity: "deal", filter: { state: "won" } })
+    expect(won.data.count).toBe(2) // WON and its alias CLOSED_WON
+    expect((await count({ entity: "task", filter: { state: "overdue" } })).data.count).toBe(2)
+    const owed = await count({ entity: "invoice", filter: { state: "overdue" } })
+    expect([owed.data.count, owed.data.amounts]).toEqual([2, [{ currency: "AZN", amount: 1500 }]])
+    expect((await count({ entity: "ticket", filter: { state: "open" } })).data.count).toBe(4)
+    const byStage = await count({ entity: "deal", groupBy: "stage" })
+    expect(Object.fromEntries(byStage.data.groups.map((group: { key: string; count: number }) => [group.key, group.count]))).toEqual({ NEW: 2, WON: 1, CLOSED_WON: 1, LOST: 1 })
+
+    // The list says the same as the count.
+    const listed = await rls.runWithTenant(ORG, () => executeReadTool("list_deals", { state: "open" }, ORG, ADMIN, "admin", "Asia/Baku")) as { data: { total: number; rows: Array<{ id: string }> } }
+    expect([listed.data.total, listed.data.rows.map((row) => row.id).sort()]).toEqual([2, ["d-open-1", "d-open-2"]])
+
+    // A salesperson counts what their own deal list shows: their deal, not a colleague's.
+    await bypass(async () => {
+      await prisma.user.create({ data: { id: SALES, organizationId: ORG, email: "sales@example.test", name: "Sales", passwordHash: "x", role: "sales" } })
+      await prisma.deal.updateMany({ where: { organizationId: ORG }, data: { assignedTo: ADMIN } })
+      await prisma.deal.update({ where: { id: "d-open-1" }, data: { assignedTo: SALES } })
+    })
+    const own = await count({ entity: "deal", filter: { state: "open" } }, { orgId: ORG, userId: SALES, role: "sales", timezone: "Asia/Baku", now })
+    expect([own.data.count, own.data.amounts]).toEqual([1, [{ currency: "AZN", amount: 1000 }]])
+
+    // A filter the list does not know, and a grouping the entity has not, are refused before any query.
+    expect((await count({ entity: "deal", filter: { organizationId: OTHER } })).success).toBe(false)
+    expect((await count({ entity: "task", groupBy: "stage" })).success).toBe(false)
   })
 })
