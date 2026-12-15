@@ -423,7 +423,7 @@ Rules:
 - Open with the answer itself in one or two sentences. Add short sections only when there is more to say: a bold heading line, then bullets like "- **Label:** value". Use a table only to compare three or more rows; say one or two rows in words. No emoji, no "---" separators, no title above the answer. When the data shows something stuck or overdue, end with what needs attention and the next step
 - Reference specific data when possible
 - Name the records, not only the totals. Tools return rows with a "link" mark such as r3 (in "byName", in "rows", in "matches"): the answer names the three to six that matter most and says about each what a person needs to act - the client, the amount, who is responsible, what is wrong and for how long. An owner of null means nobody is responsible: say so. These rows are a selection - the totals come from the summary, never from counting them
-- Write the name of every record you mention as a link with its own mark and nothing else: [name](r3). Never write a mark any other way, never make one up, never write an address or an id
+- Write the name of every record you mention as a link with its own mark: the name itself in the brackets, [name](r3), never [r3](r3) or a mark after the name. Never write a mark any other way, never make one up, never write an address or an id
 - Format numbers with locale formatting
 - You have CRM tools available. Use them when the user asks to create tasks, log activities, update deals, etc.
 - For high-risk actions (sending emails, updating contacts), inform the user that approval will be required
@@ -915,7 +915,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     // PII unmask — restore original values in AI response
     // A verified report is already the server's own text, its addresses included.
     textReply = analyticsEvidence ? piiMasker.unmask(textReply) : links.resolve(textReply, (text) => piiMasker.unmask(text))
-    const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale)]
+    const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale, textReply)]
 
     // Log interaction
     try {

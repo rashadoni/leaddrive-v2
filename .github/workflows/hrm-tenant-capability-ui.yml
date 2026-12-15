@@ -287,7 +287,8 @@ jobs:
         run: npm run build -- --webpack
         env:
           NODE_ENV: production
-          NODE_OPTIONS: --max-old-space-size=10240
+          # The same heap as the production build (deploy.yml). At 10 GiB it died twice on one green commit, 2026-12-14.
+          NODE_OPTIONS: --max-old-space-size=12288
           NEXT_WEBPACK_PARALLELISM: "1"
       - name: Verify build products and exact head receipt
         shell: bash
