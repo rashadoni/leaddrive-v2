@@ -112,6 +112,13 @@ export default async function RootLayout({
   )
   const nonce = hdrs.get("x-nonce") ?? undefined
   const session = await sessionRead
+  // The organisation's currency travels with the page too: an amount whose record names no currency (a lead's
+  // value, a forecast, a quota) is shown in it rather than in the build's dollar (lib/currency.ts).
+  const sessionOrgId = (session?.user as { organizationId?: string } | undefined)?.organizationId
+  // Loaded only with a session, like auth() in session-seed: the sign-in and portal pages never get this far.
+  const orgCurrency = sessionOrgId
+    ? await import("@/lib/org-default-currency").then((m) => m.readOrgCurrencyForDocument(sessionOrgId), () => null)
+    : null
   // Whose tiles the maps fall back to, as the running deployment says it now
   // — read here, on the server, so that changing it needs no build
   // (src/lib/mtm/basemap-provider.ts). Nothing is written while no backup is named.
@@ -136,7 +143,7 @@ export default async function RootLayout({
       <body className="font-sans antialiased">
         {/* src/i18n/request.ts only ever answers with one of the locales. */}
         <IntlCatalogProvider locale={locale as Locale} timeZone={timeZone} messages={messages}>
-          <Providers nonce={nonce} session={session}>{children}</Providers>
+          <Providers nonce={nonce} session={session} orgCurrency={orgCurrency}>{children}</Providers>
           {/* Below the 56-px header (header.tsx, h-14): a pop-up must never sit
               on the bell or the profile it is about (Zeytun, 2026-12-03). */}
           <Toaster richColors position="top-right" offset={{ top: 64 }} mobileOffset={{ top: 64 }} />

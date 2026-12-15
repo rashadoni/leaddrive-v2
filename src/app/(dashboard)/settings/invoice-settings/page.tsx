@@ -13,7 +13,8 @@ import { Save, Settings, Building2, FileSpreadsheet, Loader2, CheckCircle, Alert
 import { checkPermission, type Role } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { DEFAULT_EMAIL_TEMPLATES } from "@/lib/invoice-html"
-import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
+import { CURRENCY_SYMBOLS } from "@/lib/constants"
+import { defaultCurrencyCode } from "@/lib/currency"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
@@ -239,7 +240,7 @@ export default function InvoiceSettingsPage() {
     numberPrefix: "INV-",
     defaultPaymentTerms: "net30",
     defaultTaxRate: 0.18,
-    defaultCurrency: DEFAULT_CURRENCY,
+    defaultCurrency: defaultCurrencyCode(),
     bankName: "",
     bankCode: "",
     bankSwift: "",

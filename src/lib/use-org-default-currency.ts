@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useSession } from "next-auth/react"
-import { DEFAULT_CURRENCY, getCurrencySymbol } from "@/lib/currency"
+import { DEFAULT_CURRENCY, getCurrencySymbol, rememberOrgCurrency } from "@/lib/currency"
 
 /**
  * The currency new records start in for the signed-in organisation, from
@@ -28,6 +28,7 @@ function load(orgKey: string): Promise<string | null> {
         const code = json?.data?.defaultCurrency
         if (typeof code === "string" && /^[A-Z]{3}$/.test(code)) {
           loaded.set(orgKey, code)
+          rememberOrgCurrency(code)
           return code
         }
         pending.delete(orgKey)
@@ -40,6 +41,16 @@ function load(orgKey: string): Promise<string | null> {
     pending.set(orgKey, request)
   }
   return request
+}
+
+/**
+ * The answer the server sent with the document (root layout → Providers): forms start in it at once, and
+ * the request below is not made. Browser only, like the cache it fills.
+ */
+export function seedOrgDefaultCurrency(orgKey: string, code: string): void {
+  if (typeof window === "undefined" || !orgKey || !/^[A-Z]{3}$/.test(code) || loaded.has(orgKey)) return
+  loaded.set(orgKey, code)
+  pending.set(orgKey, Promise.resolve(code))
 }
 
 export function useOrgDefaultCurrency(): string | null {

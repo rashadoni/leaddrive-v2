@@ -13,7 +13,7 @@ import {
   CheckSquare, Square, Zap, ListOrdered, PhoneCall,
 } from "lucide-react"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
-import { cn } from "@/lib/utils"
+import { cn, fmtAmount } from "@/lib/utils"
 import { useLocale, useTranslations } from "next-intl"
 import { useCategoryLabel } from "@/lib/status-labels"
 import { formatDate } from "@/lib/format-date"
@@ -522,7 +522,7 @@ export default function LeadsPage() {
       </div>
       {lead.estimatedValue ? (
         <span className="text-xs text-muted-foreground">
-          ${lead.estimatedValue.toLocaleString()}
+          {fmtAmount(lead.estimatedValue)}
         </span>
       ) : null}
     </div>
@@ -722,7 +722,7 @@ export default function LeadsPage() {
               <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
                 <Building2 className="h-3 w-3 shrink-0" />
                 {lead.companyName}
-                {lead.estimatedValue ? <span className="ml-auto">${lead.estimatedValue.toLocaleString()}</span> : null}
+                {lead.estimatedValue ? <span className="ml-auto">{fmtAmount(lead.estimatedValue)}</span> : null}
               </div>
             )}
             <div className="mt-2 space-y-1 text-xs text-muted-foreground">
@@ -1148,7 +1148,7 @@ export default function LeadsPage() {
                               <span className="text-[11px] text-muted-foreground">{lead.score}/100</span>
                               {lead.estimatedValue ? (
                                 <span className="text-xs font-semibold text-foreground">
-                                  ${lead.estimatedValue.toLocaleString()}
+                                  {fmtAmount(lead.estimatedValue)}
                                 </span>
                               ) : null}
                             </div>

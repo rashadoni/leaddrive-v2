@@ -36,6 +36,7 @@ import {
   X,
   XCircle,
 } from "lucide-react"
+import { getCurrencySymbol } from "@/lib/currency"
 
 interface LatestRun {
   status: string
@@ -218,9 +219,9 @@ function CurvePreview({ points }: { points: { position: string; weight: string }
 
 function formatRevenue(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return "—"
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`
-  return `$${Math.round(n)}`
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M ${getCurrencySymbol()}`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K ${getCurrencySymbol()}`
+  return `${Math.round(n).toLocaleString()} ${getCurrencySymbol()}`
 }
 
 function formatDuration(ms: number | null): string {

@@ -24,6 +24,7 @@ import {
 } from "lucide-react"
 import { PromoteCompaniesDialog } from "@/components/account-engagement/promote-companies-dialog"
 import { AccountDetailDrawer } from "@/components/account-engagement/account-detail-drawer"
+import { getCurrencySymbol } from "@/lib/currency"
 
 interface Account {
   id: string
@@ -90,10 +91,10 @@ function formatRevenue(usd: string | null): string {
   if (!usd) return "—"
   const n = Number(usd)
   if (!Number.isFinite(n) || n <= 0) return "—"
-  if (n >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(1)}B`
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`
-  return `$${n}`
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B ${getCurrencySymbol()}`
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M ${getCurrencySymbol()}`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K ${getCurrencySymbol()}`
+  return `${n.toLocaleString()} ${getCurrencySymbol()}`
 }
 
 function formatRelative(

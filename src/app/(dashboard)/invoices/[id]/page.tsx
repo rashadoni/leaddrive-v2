@@ -53,7 +53,8 @@ import {
   Loader2,
   X,
 } from "lucide-react"
-import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
+import { CURRENCY_SYMBOLS } from "@/lib/constants"
+import { defaultCurrencyCode } from "@/lib/currency"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
@@ -741,7 +742,7 @@ export default function InvoiceDetailPage() {
       issueDate: invoice.issueDate ? invoice.issueDate.split("T")[0] : "",
       dueDate: invoice.dueDate ? invoice.dueDate.split("T")[0] : "",
       paymentTerms: invoice.paymentTerms || "",
-      currency: invoice.currency || DEFAULT_CURRENCY,
+      currency: invoice.currency || defaultCurrencyCode(),
       voen: invoice.recipientVoen || "",
       recipientEmail: invoice.recipientEmail || "",
       notes: invoice.notes || "",
