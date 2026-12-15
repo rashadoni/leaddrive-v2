@@ -1077,6 +1077,14 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(bridge.swap_due(), "below the threshold")
         bridge.add_usage({"promptTokenCount": 12000})
         self.assertTrue(bridge.swap_due())
+        # A lookup in flight delays the swap but keeps it wanted: the core keeps its spare through it.
+        with bridge.lock:
+            bridge.pending["lookup-1"] = object()
+        self.assertTrue(bridge.swap_wanted())
+        self.assertFalse(bridge.swap_due())
+        with bridge.lock:
+            bridge.pending.pop("lookup-1")
+        self.assertTrue(bridge.swap_due())
         # The last lookups with candidates go along (the variant still being chosen); promotions and empty ones do not.
         cand = {"externalId": "5e54fb5f-207e-11df-b70f-002163864387", "name": "Parasetamol 500 mq № 20"}
         for n in range(4):
@@ -1102,6 +1110,7 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(bridge.swap_done(), 1)
         # After a swap: a new save and a big pass again before the next one.
         self.assertFalse(bridge.swap_due())
+        self.assertFalse(bridge.swap_wanted())
         bridge.add_usage({"promptTokenCount": 12000})
         self.assertFalse(bridge.swap_due())
         # A final save never arms it: the call is ending.
@@ -4584,10 +4593,12 @@ class ResumeTests(unittest.TestCase):
         session_class = next(node for node in ast.parse(generated).body
                              if isinstance(node, ast.ClassDef) and node.name == "GeminiLiveSession")
         names = ("_pharmacy_swap", "_pharmacy_swap_turns", "_pharmacy_turn_settled_locked", "_pharmacy_drop_spare",
-                 "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked")
+                 "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked", "_pharmacy_swap_loop")
         methods = [node for node in session_class.body if isinstance(node, ast.FunctionDef) and node.name in names]
         logged = []
         scope = {"time": time, "CONTEXT_RESTORE_CUTOFF_MARKER": "[cut off]", "ZEYTUN_SWAP_SETUP_SECONDS": 3.0,
+                 "ZEYTUN_SWAP_QUIET_SECONDS": 0.3, "ZEYTUN_SWAP_SPARE_SECONDS": 60.0, "ZEYTUN_SWAP_PREPARE_GAP_SECONDS": 2.0,
+                 "ZEYTUN_SWAP_NOTE_UPDATE": bridge_module.ZEYTUN_SWAP_NOTE_UPDATE,
                  "latency": lambda event, call_id, **fields: logged.append((event, fields))}
         exec(compile(ast.Module(body=methods, type_ignores=[]), "isolated-swap", "exec"), scope)
 
@@ -4607,7 +4618,10 @@ class ResumeTests(unittest.TestCase):
                                   resumption_currently_available=True, call_id="c", opened=[], setups=[])
             for lock in ("reconnect_lock", "gemini_event_lock", "control_send_lock", "state_lock"):
                 setattr(obj, lock, threading.RLock())
-            obj.pharmacy_bridge = SimpleNamespace(swap_note=lambda: "NOTE", swap_done=lambda: 1)
+            obj.note = "NOTE"
+            obj.pharmacy_bridge = SimpleNamespace(swap_note=lambda: obj.note, swap_done=lambda: 1, swap_due=lambda: True,
+                                                  swap_wanted=lambda: True)
+            obj.fresh_recovery_episode_active, obj.wrapup_sent, obj.closing_response_seq = False, False, None
             obj._dialog_restore_state = lambda: {"turns": [
                 {"role": "agent", "text": "Salam, hansı aptekdən?", "partial": False, "opaque": None},
                 {"role": "customer", "text": "Zəfər aptekindən.", "partial": False, "opaque": None},
@@ -4658,7 +4672,22 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(seed["turns"][2]["parts"], [{"text": "Zəfər aptekindən."}])
         self.assertEqual(seed["turns"][-1]["parts"], [{"text": "Ketonal, 10 qutu. Daha?"}])
         self.assertEqual(logged[-1][0], "zeytun_swap")
-        self.assertEqual(logged[-1][1]["status"], "ok")
+        self.assertEqual((logged[-1][1]["status"], logged[-1][1]["note"]), ("ok", "rules"))
+        # A lookup or a save after the spare was set up: the switch gives it the note as it is now, opening the
+        # turns, and a later setup keeps that one. Pharmacy 443's dictation: every phrase is a lookup.
+        obj, old = session()
+        obj._pharmacy_prepare_spare()
+        spare = obj.pharmacy_swap_spare["ws"]
+        obj.note = "NOTE 2"
+        self.assertTrue(obj._pharmacy_swap())
+        self.assertIs(obj.ws, spare)
+        first = spare.sent[0]["clientContent"]["turns"][0]
+        self.assertEqual(first["role"], "user")
+        self.assertEqual(first["parts"][0], {"text": bridge_module.ZEYTUN_SWAP_NOTE_UPDATE + "NOTE 2]"})
+        self.assertEqual(first["parts"][1:], [{"text": "(call)"}])
+        self.assertTrue(bridge_module.ZEYTUN_SWAP_NOTE_UPDATE.startswith("[Phone app note, not the caller's speech: "))
+        self.assertEqual(obj.pharmacy_swap_context, "\n\nNOTE 2")
+        self.assertEqual((logged[-1][1]["status"], logged[-1][1]["note"]), ("ok", "turn"))
         # The caller is already talking: the spare is kept, unseeded, for the next quiet moment.
         for start, value in (("provider_activity_open", True), ("local_speech_active", True), ("response_active", True),
                              ("customer_turn_complete", False), ("interrupt_boundary_pending", True),
@@ -4703,6 +4732,35 @@ class ResumeTests(unittest.TestCase):
         self.assertFalse(obj._pharmacy_swap())
         self.assertIs(obj.ws, old)
         self.assertEqual(obj.pharmacy_swap_spare["ws"].sent, [])
+        # Said once for the spare, not every 0.1 s the watch asks again.
+        self.assertFalse(obj._pharmacy_swap())
+        self.assertEqual([fields["status"] for event, fields in logged[-2:]], ["spare", "no_cut"])
+
+        # Pharmacy 443's call e92a3909 (2026-12-15): the caller answers at once or talks over the reply, so the
+        # call is never silent after it — 35 spares, one swap. The watch swaps while the reply still plays (the
+        # station's own voice of text the session has finished), and never while the caller speaks.
+        def watch(obj, seconds):
+            runner = threading.Thread(target=obj._pharmacy_swap_loop, daemon=True)
+            runner.start()
+            time.sleep(seconds)
+            obj.hangup_started = True
+            runner.join(2)
+            self.assertFalse(runner.is_alive())
+
+        obj, old = session()
+        obj.playback_active, obj.output_queue = True, SimpleNamespace(empty=lambda: False)
+        obj._pharmacy_prepare_spare()
+        obj.note = "NOTE after a lookup"  # the watch keeps the spare it has
+        kept = obj.pharmacy_swap_spare["ws"]
+        watch(obj, 0.9)
+        self.assertIs(obj.ws, kept)
+        self.assertTrue(old.closed)
+        self.assertIn(("zeytun_swap", "ok"), [(event, fields["status"]) for event, fields in logged])
+        obj, old = session()
+        obj.playback_active, obj.local_speech_active = True, True
+        watch(obj, 0.9)
+        self.assertIs(obj.ws, old)
+        self.assertFalse(old.closed)
 
 
 class ArtifactTests(unittest.TestCase):

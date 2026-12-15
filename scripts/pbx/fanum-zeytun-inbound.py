@@ -755,6 +755,9 @@ ZEYTUN_SWAP_QUIET_SECONDS = 0.3
 ZEYTUN_SWAP_SETUP_SECONDS = 3.0
 ZEYTUN_SWAP_SPARE_SECONDS = 60.0  # a spare older than this is set up anew
 ZEYTUN_SWAP_PREPARE_GAP_SECONDS = 2.0  # at most one spare setup per this many seconds
+# The swap note as it is at the switch, when a lookup or a save came after the spare was set up: it opens the turns.
+ZEYTUN_SWAP_NOTE_UPDATE = ("[Phone app note, not the caller's speech: the call went on after your instructions were "
+                           "written; this note replaces the note about the order in them. ")
 
 
 # WhatsApp calls come through LeadDrive's relay (wa-sip.leaddrivecrm.org): the dialplan's
@@ -2530,14 +2533,21 @@ class ZeytunInboundBridge:
             return None
         return value
 
-    def swap_due(self):
-        """The core asks this while the call is quiet: swap now? Only after a save of the list since the
-        last swap (so the list it carries is the list), once a pass read swap_tokens, never on a call
-        that cancelled its order or has a tool in flight, at most SWAP_MAX times."""
+    def swap_wanted(self):
+        """The call should move to a fresh session at its next quiet moment: the core keeps a spare ready while
+        this holds. Only after a save of the list since the last swap (so the list it carries is the list), once a
+        pass read swap_tokens, never on a call that cancelled its order, at most SWAP_MAX times."""
         with self.lock:
             return bool(self.swap_tokens and self.agent_tools is None and self.swap_ready and not self.cancelled
-                        and not self.pending and self.swaps < self.SWAP_MAX
-                        and self.last_prompt_tokens >= self.swap_tokens)
+                        and self.swaps < self.SWAP_MAX and self.last_prompt_tokens >= self.swap_tokens)
+
+    def swap_due(self):
+        """The core asks this while the call is quiet: swap now? As swap_wanted, and no tool in flight. A lookup in
+        flight only delays the swap: pharmacy 443 dictates, and every phrase is a lookup — the spare thrown away on
+        each one was never there at the quiet moment (call e92a3909, 2026-12-15: 35 spares, one swap)."""
+        with self.lock:
+            pending = bool(self.pending)
+        return self.swap_wanted() and not pending
 
     # Line stand 2026-11-29: the model saves the list once, at the end, on most calls, so a swap that
     # waits for a save never came. Once the call is big enough and quiet, the station asks for one
