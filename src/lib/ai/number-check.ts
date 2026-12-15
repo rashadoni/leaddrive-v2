@@ -54,6 +54,7 @@ export function uncheckedNumbers(reply: string, evidence: readonly string[], que
     .replace(/(?<![\p{L}\d])\+\d[\d \-()\u00a0]{5,}\d/gu, " ") // phone numbers: +994 50 123 45 67
     .replace(/(?<![\p{L}\d])\(?0\d{2}\)?[ -]?\d{3}[ -]?\d{2}[ -]?\d{2}(?!\d)/gu, " ") // 050 123 45 67
     .replace(/(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{2,4})(?!\d)/g, "$1 $2 $3") // 15.12.2026
+    .replace(/(?<![\d.,])(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])(?!\d|[.,]\d)/g, "$1") // 16.12: the day; the month is a date's, not a figure
     .replace(/^\s*\d+[.)]\s/gm, " ") // list markers
     .replace(/^(\s*\|\s*)\d+(\s*\|)/gm, "$1$2") // the row number of a table
   const unchecked: string[] = []

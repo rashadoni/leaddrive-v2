@@ -183,7 +183,8 @@ export async function filterWhere(entity: ReadEntityType, input: any, ctx: ReadC
       return where
     }
     case "deal": {
-      if (input.stage) where.stage = input.stage
+      // A stage is named as the board shows it («Təklif») or as it is stored («PROPOSAL»): both find it.
+      if (input.stage) where.stage = { in: await stageSpellings(ctx.orgId, input.stage) }
       if (input.pipelineId) where.pipelineId = input.pipelineId
       if (input.companyId) where.companyId = input.companyId
       if (assignee) where.assignedTo = assignee
@@ -270,6 +271,14 @@ export async function filterWhere(entity: ReadEntityType, input: any, ctx: ReadC
       return where
     }
   }
+}
+
+async function stageSpellings(orgId: string, stage: string): Promise<string[]> {
+  const stages = await prisma.pipelineStage.findMany({
+    where: { organizationId: orgId, OR: [{ name: { equals: stage, mode: "insensitive" } }, { displayName: { equals: stage, mode: "insensitive" } }] },
+    select: { name: true },
+  }) as Array<{ name: string }>
+  return [...new Set([stage, ...stages.map((row) => row.name)])]
 }
 
 /** The filter as this person's own screen would apply it; null — the screen shows nothing. */
