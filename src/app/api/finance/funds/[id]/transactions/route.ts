@@ -9,13 +9,19 @@ import { withRlsAuth } from "@/lib/with-rls"
 import {
   AggregateVersionConflictError,
   IdempotencyConflictError,
-  appendDomainEvent,
-  eventProducerVersion,
   findCommandReceipt,
   hashCanonicalJson,
   isUniqueConstraintError,
   storeCommandReceipt,
 } from "@/lib/event-platform"
+import {
+  FundArchivedError,
+  FundChangedConcurrentlyError,
+  FundNotFoundError,
+  InsufficientFundBalanceError,
+  exactPositiveMoney,
+  recordFundMovementInTx,
+} from "@/lib/finance/fund-movement"
 
 const COMMAND_TYPE = "finance.RecordFundTransaction.v1"
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9][A-Za-z0-9._~-]{7,199}$/
@@ -27,33 +33,6 @@ const createTransactionSchema = z.object({
 }).strict()
 
 type RouteContext = { params: Promise<{ id: string }> }
-
-class FundNotFoundError extends Error {}
-class FundArchivedError extends Error {}
-class FundChangedConcurrentlyError extends Error {}
-class InsufficientFundBalanceError extends Error {
-  constructor(
-    readonly balance: string,
-    readonly requested: string,
-    readonly currency: string,
-  ) {
-    super("Insufficient fund balance")
-  }
-}
-
-function exactPositiveMoney(value: string | number): string {
-  let amount: Prisma.Decimal
-  try {
-    amount = new Prisma.Decimal(String(value))
-  } catch {
-    throw new TypeError("amount must be a decimal number")
-  }
-  if (!amount.isFinite() || !amount.gt(0) || amount.gt("999999999")) {
-    throw new RangeError("amount must be greater than zero and at most 999999999")
-  }
-  if (amount.decimalPlaces() > 4) throw new RangeError("amount supports at most 4 decimal places")
-  return amount.toFixed(4)
-}
 
 function receiptResponse(receipt: { responseBody: unknown; responseStatus: number }) {
   return NextResponse.json(receipt.responseBody, { status: receipt.responseStatus })
@@ -137,109 +116,20 @@ export const POST = withRlsAuth<RouteContext>(
         const existingReceipt = await findCommandReceipt(tx, receiptIdentity)
         if (existingReceipt) return existingReceipt
 
-        const fund = await tx.fund.findFirst({
-          where: { id: fundId, organizationId: auth.orgId },
-          select: { id: true, currency: true, currentBalance: true, isActive: true },
-        })
-        if (!fund) throw new FundNotFoundError()
-        if (!fund.isActive) throw new FundArchivedError()
-
-        const isCredit = data.type === "deposit"
-          || data.type === "transfer_in"
-          || data.type === "auto_allocation"
-        const signedDelta = isCredit ? amount : new Prisma.Decimal(amount).negated().toFixed(4)
-        if (!isCredit && new Prisma.Decimal(String(fund.currentBalance)).lt(amount)) {
-          throw new InsufficientFundBalanceError(
-            new Prisma.Decimal(String(fund.currentBalance)).toFixed(4),
-            amount,
-            fund.currency,
-          )
-        }
-
-        // These DB guards turn an accidental legacy write into a failed
-        // transaction. SET LOCAL cannot leak beyond this transaction.
-        await tx.$executeRawUnsafe("SET LOCAL app.event_source_write = 'on'")
-        await tx.$executeRawUnsafe("SET LOCAL app.event_projection_write = 'on'")
-
-        const updatedFunds = await tx.$queryRawUnsafe<Array<{
-          id: string
-          currency: string
-          currentBalance: Prisma.Decimal
-        }>>(
-          `UPDATE "funds"
-              SET "currentBalance" = "currentBalance" + $3::numeric,
-                  "updatedAt" = CURRENT_TIMESTAMP
-            WHERE "id" = $1
-              AND "organizationId" = $2
-              AND "isActive" = true
-              AND ($3::numeric >= 0 OR "currentBalance" >= -$3::numeric)
-          RETURNING "id", "currency", "currentBalance"`,
+        const moved = await recordFundMovementInTx(tx, {
+          orgId: auth.orgId,
           fundId,
-          auth.orgId,
-          signedDelta,
-        )
-        const updatedFund = updatedFunds[0]
-        if (!updatedFund) {
-          throw new FundChangedConcurrentlyError()
-        }
-
-        const transaction = await tx.fundTransaction.create({
-          data: {
-            organizationId: auth.orgId,
-            fundId,
-            type: data.type,
-            amount: new Prisma.Decimal(amount),
-            description: normalizedCommand.description,
-            relatedType: "manual",
-            createdBy: auth.userId,
-          },
-        })
-
-        const appended = await appendDomainEvent(tx, {
-          organizationId: auth.orgId,
-          domain: "finance",
-          aggregateType: "fund",
-          aggregateId: fundId,
-          eventType: "finance.fund-transaction-recorded.v1",
-          source: "urn:leaddrive:finance",
-          dataSchema: "urn:leaddrive:schema:finance.fund-transaction-recorded:v1",
-          classification: "confidential",
-          subjectRef: `fund/${fundId}`,
-          correlationId,
-          causationId: commandId,
+          type: data.type,
+          amount,
+          description: normalizedCommand.description,
+          relatedType: "manual",
+          createdBy: auth.userId,
           commandId,
-          producer: "finance-api",
-          producerVersion: eventProducerVersion(),
-          data: {
-            fundId,
-            transactionId: transaction.id,
-            transactionType: data.type,
-            amount,
-            signedDelta,
-            resultingBalance: new Prisma.Decimal(updatedFund.currentBalance).toFixed(4),
-            currency: updatedFund.currency,
-            relatedType: "manual",
-          },
-          occurredAt: transaction.createdAt,
+          correlationId,
         })
-
-        const projection = await tx.fundBalanceProjection.updateMany({
-          where: {
-            organizationId: auth.orgId,
-            fundId,
-            projectionVersion: 1,
-            status: "active",
-          },
-          data: {
-            balance: updatedFund.currentBalance,
-            aggregateVersion: appended.aggregateVersion,
-            lastEventId: appended.eventId,
-            evidence: { source: "live-command", eventId: appended.eventId },
-          },
-        })
-        if (projection.count !== 1) {
-          throw new Error(`Fund projection invariant failed: expected one active row, found ${projection.count}`)
-        }
+        const transaction = moved.transaction
+        const updatedFund = { currentBalance: moved.balance }
+        const appended = { eventId: moved.eventId, aggregateVersion: moved.aggregateVersion }
 
         const balance = decimalToNumber(updatedFund.currentBalance)
         const balanceExact = new Prisma.Decimal(updatedFund.currentBalance).toFixed(4)

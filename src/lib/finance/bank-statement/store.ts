@@ -16,6 +16,7 @@ import { recordBillPaymentInTx, removeBillPaymentInTx } from "@/lib/finance/bill
 import { OPEN_BILL_STATUSES, OPEN_INVOICE_STATUSES } from "@/lib/finance/open-items"
 import { executePaymentOrderInTx, OrderNoLongerApprovedError, unexecutePaymentOrderInTx } from "@/lib/finance/payment-order-execution"
 import { recordInvoicePaymentInTx, removeInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
+import { fundRulesSoon } from "@/lib/finance/fund-rules"
 import { readSavedColumns, type ColumnMap } from "./columns"
 import { removeStatementFiles, storeStatementFile } from "./files"
 import { DAY_WINDOW, isSure, suggestionsFor, type Candidate, type CandidateKind, type MatchLine, type Suggestion } from "./match"
@@ -521,6 +522,8 @@ export async function undoLine(orgId: string, userId: string | null, lineId: str
         const payment = line.invoicePaymentId ? await tx.invoicePayment.findFirst({ where: { id: line.invoicePaymentId, organizationId: orgId }, select: { invoiceId: true } }) : null
         if (payment) {
           const removed = await removeInvoicePaymentInTx(tx, orgId, payment.invoiceId, line.invoicePaymentId!)
+          // A fund's share of the payment goes back out (src/lib/finance/fund-rules.ts).
+          if (removed) after.push(async () => fundRulesSoon(orgId))
           if (removed && removed.newBalanceDue > 0) {
             after.push(async () => {
               const { reverseAutoEarn } = await import("@/lib/loyalty")

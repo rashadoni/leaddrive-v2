@@ -11,6 +11,7 @@
  */
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { fundRulesSoon } from "@/lib/finance/fund-rules"
 import { calculateBalance } from "@/lib/invoice-calculations"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
@@ -177,6 +178,8 @@ export async function removeInvoicePaymentInTx(tx: Prisma.TransactionClient, org
  * tenant scope as the transaction.
  */
 export function afterInvoicePaymentRecorded(orgId: string, invoice: InvoiceRow, newBalanceDue: number): void {
+  // A fund's share of every customer payment, part or whole (src/lib/finance/fund-rules.ts).
+  fundRulesSoon(orgId)
   if (newBalanceDue > 0) return
 
   // Org-wide (userId: "") so Finance-team members with access see it.

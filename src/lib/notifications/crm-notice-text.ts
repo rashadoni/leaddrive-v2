@@ -371,6 +371,44 @@ export function invoicePaidNotice(invoice: { number: string }): NoticeText {
   })
 }
 
+/** Why a recurring invoice that was to send itself stayed a draft (src/lib/invoices/recurring-issue.ts). */
+export type RecurringSendProblem = "held" | "smtp" | "failed" | "no_email"
+
+const RECURRING_WHY: Record<RecurringSendProblem, Record<Locale, string>> = {
+  held: { az: "müqavilə hələ qüvvəyə minməyib", ru: "договор ещё не вступил в силу", en: "the contract is not in force yet" },
+  smtp: { az: "hesablar üçün poçt qoşulmayıb", ru: "не настроена почта для счетов", en: "no mail is set up for invoices" },
+  failed: { az: "poçt serveri məktubu qəbul etmədi", ru: "почтовый сервер не принял письмо", en: "the mail server did not take the letter" },
+  no_email: { az: "şablonda müştərinin poçtu yoxdur", ru: "в шаблоне нет почты клиента", en: "the schedule has no customer e-mail" },
+}
+
+/** A recurring invoice made on its day: sent to the customer, or a draft to look at and send, and why. */
+export function recurringInvoiceNotice(input: { template: string; numbers: string[]; sent: boolean; problem?: RecurringSendProblem }): NoticeText {
+  const { template, numbers, sent, problem } = input
+  const newest = numbers.at(-1) ?? ""
+  const many = numbers.length > 1
+  const list = numbers.join(", ")
+  if (sent) {
+    return say({
+      az: { title: "Təkrarlanan hesab müştəriyə göndərildi", message: `«${template}»: ${newest} hesabı müştərinin poçtuna göndərildi${many ? `; ötürülmüş günlər üçün qaralamalar: ${numbers.slice(0, -1).join(", ")}` : ""}` },
+      ru: { title: "Регулярный счёт отправлен клиенту", message: `«${template}»: счёт ${newest} отправлен на почту клиента${many ? `; черновики за пропущенные даты: ${numbers.slice(0, -1).join(", ")}` : ""}` },
+      en: { title: "Recurring invoice sent to the customer", message: `«${template}»: invoice ${newest} was e-mailed to the customer${many ? `; drafts for the missed days: ${numbers.slice(0, -1).join(", ")}` : ""}` },
+    })
+  }
+  if (problem) {
+    const why = RECURRING_WHY[problem]
+    return say({
+      az: { title: "Təkrarlanan hesab göndərilmədi", message: `«${template}»: ${newest} hesabı müştəriyə getmədi — ${why.az}. Qaralama olaraq qalıb.` },
+      ru: { title: "Регулярный счёт не отправлен", message: `«${template}»: счёт ${newest} не ушёл клиенту — ${why.ru}. Он остался черновиком.` },
+      en: { title: "Recurring invoice not sent", message: `«${template}»: invoice ${newest} did not go to the customer — ${why.en}. It stays a draft.` },
+    })
+  }
+  return say({
+    az: { title: "Təkrarlanan hesab hazırdır", message: many ? `«${template}»: qaralamalar ${list} — yoxlayın və müştəriyə göndərin` : `«${template}»: ${newest} qaralaması — yoxlayın və müştəriyə göndərin` },
+    ru: { title: "Регулярный счёт готов", message: many ? `«${template}»: черновики ${list} — проверьте и отправьте клиенту` : `«${template}»: черновик ${newest} — проверьте и отправьте клиенту` },
+    en: { title: "Recurring invoice ready", message: many ? `«${template}»: drafts ${list} — check them and send them to the customer` : `«${template}»: draft ${newest} — check it and send it to the customer` },
+  })
+}
+
 export function invoiceOverdueNotice(invoice: { number: string }): NoticeText {
   return say({
     az: { title: "Hesab-fakturanın vaxtı keçib", message: `${invoice.number} nömrəli hesab-faktura vaxtında ödənilməyib` },

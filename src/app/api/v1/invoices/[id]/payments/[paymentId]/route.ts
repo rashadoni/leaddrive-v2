@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { removeInvoicePaymentInTx } from "@/lib/invoices/record-invoice-payment"
 import { withRlsAuth } from "@/lib/with-rls"
 import { reverseAutoEarn } from "@/lib/loyalty"
+import { fundRulesSoon } from "@/lib/finance/fund-rules"
 
 export const DELETE = withRlsAuth("invoices", "delete", async (_req, authResult, { params }: { params: Promise<{ id: string; paymentId: string }> }) => {
   const orgId = authResult.orgId
@@ -13,6 +14,8 @@ export const DELETE = withRlsAuth("invoices", "delete", async (_req, authResult,
 
     if (!outcome) return NextResponse.json({ error: "Payment not found" }, { status: 404 })
     const { invoice, newBalanceDue } = outcome
+    // A fund's share of this payment goes back out (src/lib/finance/fund-rules.ts).
+    fundRulesSoon(orgId)
 
     // Loyalty: if the invoice is no longer fully paid, the purchase no longer
     // stands → claw back the auto-earned redeemable points (fire-and-forget,

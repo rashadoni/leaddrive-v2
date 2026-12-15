@@ -36,6 +36,9 @@ const createSchema = z.object({
   notes: z.string().optional().nullable(),
   termsAndConditions: z.string().optional().nullable(),
   recipientEmail: z.string().optional().nullable(),
+  /** Send the invoice of each day to the customer at once (src/lib/invoices/recurring-issue.ts). */
+  autoSend: z.boolean().default(false),
+  dayOfMonth: z.number().int().min(1).max(31).optional().nullable(),
   items: z.array(itemSchema).default([]),
 })
 
@@ -53,15 +56,20 @@ export const GET = withRls(async (_req, { orgId }) => {
   }
 })
 
-export const POST = withRls(async (req, { orgId }) => {
+export const POST = withRls(async (req, { orgId, session }) => {
   const body = await req.json()
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
 
+  const d = parsed.data
+  // Sending by itself needs somebody to send to: refused here, not discovered on the day.
+  if (d.autoSend && !d.recipientEmail?.trim()) {
+    return NextResponse.json({ error: "AUTO_SEND_NEEDS_EMAIL", code: "AUTO_SEND_NEEDS_EMAIL" }, { status: 400 })
+  }
+
   try {
-    const d = parsed.data
     const startDate = new Date(d.startDate)
 
     const recurring = await prisma.recurringInvoice.create({
@@ -87,6 +95,10 @@ export const POST = withRls(async (req, { orgId }) => {
         notes: d.notes,
         termsAndConditions: d.termsAndConditions,
         recipientEmail: d.recipientEmail,
+        autoSend: d.autoSend,
+        dayOfMonth: d.dayOfMonth ?? null,
+        // Who is told when its invoices are made (src/lib/invoices/recurring-issue.ts).
+        createdBy: session?.userId ?? null,
         items: { create: d.items },
       },
       include: { items: true },

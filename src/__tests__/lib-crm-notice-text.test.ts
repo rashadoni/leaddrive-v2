@@ -48,6 +48,11 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   visitChangeNotice: (["assigned", "unassigned", "cancelled"] as const).map((change) => [notices.visitChangeNotice(change), []]),
   invoicePaidNotice: [[notices.invoicePaidNotice({ number: "INV-1" }), ["INV-1"]]],
   invoiceOverdueNotice: [[notices.invoiceOverdueNotice({ number: "INV-1" }), ["INV-1"]]],
+  recurringInvoiceNotice: [
+    [notices.recurringInvoiceNotice({ template: "IT", numbers: ["INV-1"], sent: false }), ["IT", "INV-1"]],
+    [notices.recurringInvoiceNotice({ template: "IT", numbers: ["INV-1", "INV-2"], sent: true }), ["IT", "INV-1", "INV-2"]],
+    ...(["held", "smtp", "failed", "no_email"] as const).map((problem): [NoticeText, string[]] => [notices.recurringInvoiceNotice({ template: "IT", numbers: ["INV-2"], sent: false, problem }), ["IT", "INV-2"]]),
+  ],
   quoteStatusNotice: (["sent", "accepted", "rejected"] as const).map((status) => [notices.quoteStatusNotice({ number: "Q-7", status }), ["Q-7"]]),
   overduePaymentsNotice: (["bills", "invoices"] as const).map((of) => [notices.overduePaymentsNotice({ of, rows: [{ ...due, amount: 830 }, { ...due, amount: 70 }] }), ["2", "900 AZN"]]),
   upcomingDeadlinesNotice: [[notices.upcomingDeadlinesNotice({ toPay: 2, awaiting: 3 }), ["2", "3"]]],

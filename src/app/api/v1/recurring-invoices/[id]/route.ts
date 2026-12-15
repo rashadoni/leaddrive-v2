@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
+import { nextScheduleDay, resumeDay } from "@/lib/invoices/recurring-issue"
+import { organizationToday } from "@/lib/finance/today"
 import { withRls } from "@/lib/with-rls"
 import { percentageSchema, taxRateSchema } from "@/lib/validation/numeric"
 
@@ -41,6 +43,8 @@ const updateSchema = z.object({
   notes: z.string().optional().nullable(),
   termsAndConditions: z.string().optional().nullable(),
   recipientEmail: z.string().optional().nullable(),
+  autoSend: z.boolean().optional(),
+  dayOfMonth: z.number().int().min(1).max(31).optional().nullable(),
   isActive: z.boolean().optional(),
   items: z.array(itemSchema).optional(),
 }).strict()
@@ -74,10 +78,34 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
       return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
     }
     const { items, startDate, endDate, ...rest } = parsed.data
+    const recipient = rest.recipientEmail !== undefined ? rest.recipientEmail : existing.recipientEmail
+    // Sending by itself needs somebody to send to: refused here, not discovered on the day.
+    if ((rest.autoSend ?? existing.autoSend) && !recipient?.trim()) {
+      return NextResponse.json({ error: "AUTO_SEND_NEEDS_EMAIL", code: "AUTO_SEND_NEEDS_EMAIL" }, { status: 400 })
+    }
 
     const updateData: Record<string, unknown> = { ...rest }
     if (startDate) updateData.startDate = new Date(startDate)
     if (endDate !== undefined) updateData.endDate = endDate ? new Date(endDate) : null
+
+    // When the next invoice is made (src/lib/invoices/recurring-issue.ts): a schedule that never made one starts from
+    // its (new) start; one turned back on resumes from today — what came while it was off is not owed.
+    const schedule = {
+      startDate: (updateData.startDate as Date | undefined) ?? existing.startDate,
+      frequency: rest.frequency ?? existing.frequency,
+      intervalCount: rest.intervalCount ?? existing.intervalCount,
+      dayOfMonth: rest.dayOfMonth !== undefined ? rest.dayOfMonth : existing.dayOfMonth,
+      endDate: endDate !== undefined ? (updateData.endDate as Date | null) : existing.endDate,
+    }
+    const scheduleChanged = startDate !== undefined || rest.frequency !== undefined || rest.intervalCount !== undefined || rest.dayOfMonth !== undefined
+    if (rest.isActive === true && !existing.isActive) {
+      const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+      updateData.nextRunDate = resumeDay(schedule, organizationToday(org?.settings, new Date()).today)
+    } else if (scheduleChanged && existing.totalGenerated === 0) {
+      updateData.nextRunDate = schedule.startDate
+    } else if (scheduleChanged && existing.lastRunDate) {
+      updateData.nextRunDate = nextScheduleDay(schedule, existing.lastRunDate)
+    }
 
     if (items) {
       await prisma.recurringInvoiceItem.deleteMany({ where: { recurringInvoiceId: id } })

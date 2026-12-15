@@ -180,9 +180,17 @@ export interface FundRule {
   fundId: string
   name: string
   triggerType: string
+  /** A share: 0.1 is 10%. */
   percentage?: number | null
   fixedAmount?: number | null
   isActive: boolean
+  /** Can it run at all (src/lib/finance/fund-rules.ts): an old «when an invoice is paid» rule never said how much. */
+  runs?: boolean
+  legacy?: boolean
+  /** A monthly rule's first 1st, YYYY-MM-DD. */
+  startsOn?: string | null
+  /** What it has put in so far. */
+  deposits?: { count: number; total: number; lastAt: string; lastAmount: number } | null
 }
 
 export interface CreateFundInput {

@@ -317,12 +317,23 @@ describe("GET /api/finance/funds/[id]/rules", () => {
   it("returns rules for the fund", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.fund.findFirst).mockResolvedValue({ id: "fund-1" } as any)
-    const rules = [{ id: "r1", name: "Auto-allocate" }]
+    const rules = [
+      { id: "r1", name: "Tax", triggerType: "revenue_percentage", percentage: 0.1, fixedAmount: null, activeSince: new Date("2026-12-15T09:00:00Z") },
+      { id: "r2", name: "Old", triggerType: "invoice_paid", percentage: null, fixedAmount: null, activeSince: new Date("2026-01-01T09:00:00Z") },
+    ]
     vi.mocked(prisma.fundRule.findMany).mockResolvedValue(rules as any)
+    vi.mocked(prisma.fundTransaction.findMany).mockResolvedValue([
+      { relatedId: "r1:pay-2", amount: 30, createdAt: new Date("2026-12-15T11:00:00Z") },
+      { relatedId: "r1:pay-1", amount: 12.5, createdAt: new Date("2026-12-15T10:00:00Z") },
+    ] as any)
     const res = await rulesGet(makeReq(), { params: params() })
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.data).toHaveLength(1)
+    // A rule says what it has put in; the old «when paid» says it never ran.
+    expect(json.data.map((rule: any) => [rule.id, rule.runs, rule.legacy, rule.deposits?.count ?? 0, rule.deposits?.total ?? 0, rule.deposits?.lastAmount ?? null])).toEqual([
+      ["r1", true, false, 2, 42.5, 30],
+      ["r2", false, true, 0, 0, null],
+    ])
   })
 })
 
@@ -337,15 +348,27 @@ describe("POST /api/finance/funds/[id]/rules", () => {
   it("creates a new fund rule", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.fund.findFirst).mockResolvedValue({ id: "fund-1" } as any)
-    const rule = { id: "r2", name: "Tax reserve", triggerType: "invoice_paid", percentage: 10 }
+    const rule = { id: "r2", name: "Tax reserve", triggerType: "revenue_percentage", percentage: 0.1 }
     vi.mocked(prisma.fundRule.create).mockResolvedValue(rule as any)
     const res = await rulesPost(
-      makeReq("http://localhost/x", "POST", { name: "Tax reserve", triggerType: "invoice_paid", percentage: 10 }),
+      makeReq("http://localhost/x", "POST", { name: "Tax reserve", triggerType: "revenue_percentage", percentage: 0.1 }),
       { params: params() },
     )
     expect(res.status).toBe(201)
     const json = await res.json()
     expect(json.data.name).toBe("Tax reserve")
+  })
+
+  it("refuses a rule that could never run, by name", async () => {
+    vi.mocked(getOrgId).mockResolvedValue("org-1")
+    vi.mocked(prisma.fund.findFirst).mockResolvedValue({ id: "fund-1" } as any)
+    const post = (body: object) => rulesPost(makeReq("http://localhost/x", "POST", body), { params: params() })
+    // The old «when an invoice is paid» never ran in any version: it is not written again.
+    expect(await (await post({ name: "Old", triggerType: "invoice_paid" })).json()).toEqual({ error: "KIND_UNKNOWN", code: "KIND_UNKNOWN" })
+    // 10 means 1000%: the share is a fraction, 0.1 is 10%.
+    expect((await (await post({ name: "Tax", triggerType: "revenue_percentage", percentage: 10 })).json()).code).toBe("PERCENT_INVALID")
+    expect((await (await post({ name: "Rent", triggerType: "fixed_monthly", fixedAmount: 0 })).json()).code).toBe("AMOUNT_INVALID")
+    expect(prisma.fundRule.create).not.toHaveBeenCalled()
   })
 
   it("rejects a fund from another organization", async () => {
