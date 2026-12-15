@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { ACCOUNT_LIFECYCLE_TRANSITIONS } from "@/lib/account-engagement/types"
 import { Activity, AlertTriangle, CalendarPlus, CheckCircle2, Loader2, TrendingUp } from "lucide-react"
+import { getCurrencySymbol } from "@/lib/currency"
 
 export interface DrawerAccount {
   id: string
@@ -41,10 +42,10 @@ function formatRevenue(usd: string | null): string {
   if (!usd) return "—"
   const n = Number(usd)
   if (!Number.isFinite(n) || n <= 0) return "—"
-  if (n >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(1)}B`
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`
-  return `$${n}`
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B ${getCurrencySymbol()}`
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M ${getCurrencySymbol()}`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K ${getCurrencySymbol()}`
+  return `${n.toLocaleString()} ${getCurrencySymbol()}`
 }
 
 interface Props {

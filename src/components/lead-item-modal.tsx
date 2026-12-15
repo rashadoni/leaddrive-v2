@@ -16,7 +16,7 @@ import {
 } from "lucide-react"
 import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
 import { modelConversionProbability } from "@/lib/leads/conversion-probability"
-import { cn } from "@/lib/utils"
+import { cn, fmtAmount } from "@/lib/utils"
 
 interface LeadItem {
   id: string
@@ -361,7 +361,7 @@ export function LeadItemModal({ open, onOpenChange, lead, orgId, onSaved, onConv
                 </div>
                 {displayLead.estimatedValue ? (
                   <div className="text-center mr-2 hidden sm:block">
-                    <div className="text-lg font-bold text-green-600">${displayLead.estimatedValue.toLocaleString()}</div>
+                    <div className="text-lg font-bold text-green-600">{fmtAmount(displayLead.estimatedValue)}</div>
                     <div className="text-[10px] text-muted-foreground">{t("modalCost")}</div>
                   </div>
                 ) : null}
@@ -587,7 +587,7 @@ export function LeadItemModal({ open, onOpenChange, lead, orgId, onSaved, onConv
                           <DollarSign className="h-3 w-3 text-muted-foreground" />
                           <span className="text-[10px] text-muted-foreground uppercase">{t("modalCost")}</span>
                         </div>
-                        <span className="text-sm font-medium">{displayLead.estimatedValue ? `$${displayLead.estimatedValue.toLocaleString()}` : "—"}</span>
+                        <span className="text-sm font-medium">{displayLead.estimatedValue ? fmtAmount(displayLead.estimatedValue) : "—"}</span>
                       </div>
                       <div className="p-3 bg-muted/30 rounded-lg">
                         <div className="flex items-center gap-1.5 mb-1">

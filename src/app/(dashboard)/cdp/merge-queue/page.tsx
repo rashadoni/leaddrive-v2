@@ -23,6 +23,7 @@ import {
   Phone,
   User,
 } from "lucide-react"
+import { fmtAmount } from "@/lib/utils"
 
 interface ProfileSide {
   id: string
@@ -138,7 +139,7 @@ function ProfileCard({
           <p className="text-muted-foreground">{labels.spent}</p>
           <p className="font-mono">
             {Number.isFinite(p.totalSpent) && p.totalSpent > 0
-              ? `$${Math.round(p.totalSpent)}`
+              ? fmtAmount(p.totalSpent)
               : "—"}
           </p>
         </div>
