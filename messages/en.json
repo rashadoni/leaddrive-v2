@@ -1,6 +1,6 @@
 {
   "recordActions": {
-    "nextStep": "Next step",
+    "nextStep": "Do this now",
     "more": "More",
     "newMark": "New",
     "docsHint": "Press a tile: its list opens below"
@@ -7584,8 +7584,8 @@
       "kpiDesc": "Amount, payment, owner and the next step. Each tile leads to where it is worked on.",
       "nextTitle": "What to do now",
       "nextDesc": "What is wrong with the deal and what the next stage asks for. Each step is done right here, and planned tasks are listed below.",
-      "quickTitle": "Reach and record",
-      "quickDesc": "Call or write to the customer, add a record, ask Da Vinci. Every call, letter and note feeds the forecast.",
+      "quickTitle": "The main thing and the frequent ones",
+      "quickDesc": "On the left, the one thing the deal waits for now: the button changes as the deal moves. Next to it, the team discussion, reaching the customer and Da Vinci; the rare actions wait under «More».",
       "sidebarTitle": "Details on demand",
       "sidebarDesc": "Customer, Sale, Money and History stay closed until you need them. Each says what is inside, and a click opens it in place."
     },

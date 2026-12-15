@@ -108,6 +108,7 @@ let world: {
   lines: Array<Record<string, unknown>>
   /** What the contact search finds instead of the usual person. */
   contacts: null | unknown[]
+  dealContracts: Array<{ id: string; contractNumber: string; title: string; status: string }>
 }
 let sent: Array<{ method: string; url: string; body: Record<string, unknown> }>
 let container: HTMLDivElement
@@ -121,7 +122,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 21, 15, 0, 0))
   Element.prototype.scrollIntoView = () => {}
   vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => { run(0); return 0 })
-  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null, steps: [], ticks: {}, quotes: [], contacts: null, lines: [
+  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null, steps: [], ticks: {}, quotes: [], contacts: null, dealContracts: [], lines: [
     { id: "l1", productId: "p1", name: "Visitor Analytics", sku: null, quantity: 8, unitPrice: 20, discountPct: 5, billingPeriod: "month", unit: "камера", priceTiers: null },
     { id: "l2", productId: null, name: "Интеграция", sku: null, quantity: 1, unitPrice: null, discountPct: 0, billingPeriod: null, unit: null, priceTiers: null },
   ] }
@@ -167,6 +168,8 @@ beforeEach(() => {
     if (url.startsWith("/api/v1/tasks?")) return url.includes("status=completed") ? json({ tasks: [], total: 0 }) : json({ tasks: world.tasks, total: world.tasks.length })
     if (url.startsWith("/api/v1/users")) return json({ users: [{ id: "u-nazrin", name: "Nazrin Shirinova", email: "n@x.az" }, { id: "u-leyla", name: "Leyla", email: "l@x.az" }] })
     if (url === "/api/v1/contacts" && method === "POST") return json({ id: "ct-new", fullName: body.fullName }, 201)
+    if (url.includes("/discussion")) return json({ unread: 0, total: 0, me: { id: "u-leyla", name: "Leyla" }, messages: [], older: false, firstUnreadId: null, following: false, followers: [] })
+    if (url.startsWith("/api/v1/contracts?")) return json({ contracts: world.dealContracts, total: world.dealContracts.length })
     if (url.startsWith("/api/v1/quotes?")) return new Response(JSON.stringify({ quotes: world.quotes, total: world.quotes.length }), { status: 200 })
     if (url === "/api/v1/quotes" && method === "POST") return new Response(JSON.stringify({ quote: { id: "q-new" } }), { status: 201 })
     if (url === "/api/v1/deals/deal-1/line-items") return json({ currency: "AZN", total: 1824, lines: world.lines })
@@ -399,7 +402,7 @@ describe("the details open on demand", () => {
 
   it("«reach out» without a contact says so and leads to adding one", async () => {
     await open()
-    await press(button(copy.reach))
+    await press(container.querySelector('[data-testid="deal-reach-open"]'))
     const panel = container.querySelector('[data-testid="deal-reach"]')!
     expect(panel.textContent).toContain(copy.reachNoContact)
     await press(button(copy.addContact, panel))
@@ -410,12 +413,110 @@ describe("the details open on demand", () => {
     expect(sent).toEqual([{ method: "PUT", url: "/api/v1/deals/deal-1", body: { contactId: "ct-aysel" } }])
 
     // With a contact who has a phone: a call, a letter, and WhatsApp opened with the reminder about this invoice.
-    await press(button(copy.reach))
+    await press(container.querySelector('[data-testid="deal-reach-open"]'))
     const reach = container.querySelector('[data-testid="deal-reach"]')!
     expect(reach.textContent).toContain("Aysel Mammadova")
     const link = reach.querySelector('a[href^="https://wa.me/"]') as HTMLAnchorElement
     expect(link.href.startsWith("https://wa.me/994501112233?text=")).toBe(true)
     expect(decodeURIComponent(link.href.split("?text=")[1])).toContain("INV-2026-00060 на 4,130 AZN")
+  })
+})
+
+describe("the top of the card: one next step, big tiles, the rest under «Ещё», the documents at once (owner 2026-12-15)", () => {
+  const ras = ru.recordActions as Record<string, string>
+  it("the owner's won and unpaid deal asks for the payment, and the button opens its form", async () => {
+    await open()
+    const bar = container.querySelector('[data-testid="record-actions"]')!
+    expect(bar.textContent).toContain(ras.nextStep)
+    const next = container.querySelector('[data-testid="deal-next-action"]')
+    expect(next?.textContent?.trim()).toBe(copy.recordPayment)
+    expect(bar.textContent).toContain("По INV-2026-00060 не оплачено 4,130 AZN.")
+    await press(next)
+    expect(todo().querySelector("form input[inputmode=\"decimal\"]"), "the payment form is open").not.toBeNull()
+  })
+
+  it("a draft quote is the thing to send, and the button leads to its sending", async () => {
+    world.deal.stage = "PROPOSAL"
+    world.quotes = [{ id: "q-1", quoteNumber: "KP-2026-004", status: "draft" }]
+    await open()
+    const next = container.querySelector('[data-testid="deal-next-action"]') as HTMLAnchorElement
+    expect(next.textContent?.trim()).toBe(copy.nextSendQuote)
+    expect(next.getAttribute("href")).toBe("/quotes/q-1?send=1")
+    expect(text('[data-testid="record-actions"]')).toContain("KP-2026-004 готово, но это черновик: клиент его ещё не видел.")
+  })
+
+  it("a quote with the customer asks for the answer; agreed, the contract comes next", async () => {
+    world.deal.stage = "PROPOSAL"
+    world.quotes = [{ id: "q-1", quoteNumber: "KP-2026-004", status: "sent" }]
+    await open()
+    expect(text('[data-testid="deal-next-action"]').trim()).toBe(copy.nextAskAnswer)
+    await press(container.querySelector('[data-testid="deal-next-action"]'))
+    expect(container.querySelector('[data-testid="deal-reach"]'), "the reach panel opens").not.toBeNull()
+
+    act(() => root.unmount())
+    root = createRoot(container)
+    world.quotes = [{ id: "q-1", quoteNumber: "KP-2026-004", status: "accepted" }]
+    await open()
+    expect(container.querySelector('[data-testid="deal-next-action"]')?.getAttribute("href")).toBe("/contracts/new?deal=deal-1")
+  })
+
+  it("the frequent actions are tiles that say what they are; the rare ones wait under «Ещё»", async () => {
+    await open()
+    const reach = container.querySelector('[data-testid="deal-reach-open"]')!
+    expect(reach.textContent).toContain(copy.reach)
+    expect(reach.textContent).toContain(copy.reachSub)
+    expect(container.querySelector('[data-testid="deal-ai-open"]')?.textContent).toContain(copy.aiSub)
+    expect(container.querySelector('[data-testid="discussion-open"]')?.textContent).toContain((ru.discussion as Messages & { tileSub: Record<string, string> }).tileSub.deal)
+
+    expect(container.querySelector('[data-testid="record-more-menu"]')).toBeNull()
+    await press(container.querySelector('[data-testid="record-more"]'))
+    const menu = container.querySelector('[data-testid="record-more-menu"]')!
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("data-testid"))).toEqual(["deal-add-record", "deal-edit-open", "deal-copy-open", "deal-delete-open"])
+    expect(menu.textContent).toContain(copy.deleteSub)
+    await press(container.querySelector('[data-testid="deal-add-record"]'))
+    expect(container.querySelector('[data-testid="record-more-menu"]')).toBeNull()
+    expect(container.querySelector('[role="tabpanel"] [data-stand-in="timeline"]'), "the feed opens").not.toBeNull()
+  })
+
+  it("«Новое» stands on the new tiles for two weeks and goes once pressed", async () => {
+    vi.setSystemTime(new Date(2026, 11, 16, 12))
+    localStorage.clear()
+    await open()
+    const discussion = container.querySelector('[data-testid="discussion-open"]')!
+    expect(discussion.querySelector('[data-testid="new-mark"]')?.textContent).toBe(ras.newMark)
+    expect(container.querySelector('[data-testid="deal-docs"] [data-testid="new-mark"]')).not.toBeNull()
+    await press(discussion)
+    expect(container.querySelector('[data-testid="discussion-open"] [data-testid="new-mark"]')).toBeNull()
+    await press(container.querySelector('[data-testid="doc-tile-files"]'))
+    expect(container.querySelector('[data-testid="new-mark"]')).toBeNull()
+
+    // A month later nobody is told it is new.
+    act(() => root.unmount())
+    root = createRoot(container)
+    localStorage.clear()
+    vi.setSystemTime(new Date(2027, 0, 20, 12))
+    await open()
+    expect(container.querySelector('[data-testid="new-mark"]')).toBeNull()
+    localStorage.clear()
+  })
+
+  it("the documents stand in tiles with their number, and a tile opens its list", async () => {
+    world.deal.stage = "PROPOSAL"
+    world.quotes = [{ id: "q-1", quoteNumber: "KP-2026-004", status: "draft" }]
+    world.dealContracts = [{ id: "ct-1", contractNumber: "2026-001", title: "Visitor Analytics", status: "draft" }]
+    await open()
+    const docs = container.querySelector('[data-testid="deal-docs"]')!
+    expect(docs.textContent).toContain(copy.docsTitle)
+    expect(text('[data-testid="doc-tile-quotes"]')).toContain("KP-2026-004 · Черновик")
+    expect(text('[data-testid="doc-tile-invoices"]')).toContain("Не оплачено: 4,130 AZN")
+    expect(text('[data-testid="doc-tile-contracts"]')).toContain("2026-001")
+    expect(text('[data-testid="doc-tile-files"]')).toContain(copy.docNone)
+    expect(container.querySelector('[data-testid="deal-create-invoice"]')?.getAttribute("href")).toBe("/invoices/create?dealId=deal-1")
+
+    await press(container.querySelector('[data-testid="doc-tile-invoices"]'))
+    expect(container.querySelector('[role="tabpanel"] [data-stand-in="invoices"]')).not.toBeNull()
+    await press(container.querySelector('[data-testid="doc-tile-files"]'))
+    expect(container.querySelector('[role="tabpanel"] [data-stand-in="files"]')).not.toBeNull()
   })
 })
 
@@ -476,12 +577,13 @@ describe("how long it stands, and a copy of it (the Dynamics 365 review, 2026-12
     expect(await readHint(stage("PROPOSAL"))).toBe("На этом этапе с 12.11.2026: 9 дн. Всего в работе: 249 дн.")
   })
 
-  it("«Создать КП» stands at the top of an open deal and opens the window already on this deal; a closed one has no such button (owner 2026-12-14)", async () => {
+  it("«Создать КП» is the next step of an open deal without one and opens the window already on this deal; a closed one has no such button (owner 2026-12-14, 2026-12-15)", async () => {
     world.deal.stage = "PROPOSAL"
     await open()
-    const create = container.querySelector('[data-testid="deal-create-quote"]')
-    expect(create?.textContent?.trim()).toBe(copy.createQuote)
-    await press(create)
+    const next = container.querySelector('[data-testid="deal-next-action"]')
+    expect(next?.textContent?.trim()).toBe(copy.createQuote)
+    expect(text('[data-testid="record-actions"]')).toContain(copy.nextCreateQuoteWhy)
+    await press(next)
     expect(document.querySelector('[data-testid="quote-customer-chosen"]'), "the window is open on the deal").not.toBeNull()
 
     act(() => root.unmount())
@@ -501,7 +603,8 @@ describe("how long it stands, and a copy of it (the Dynamics 365 review, 2026-12
   it("«Сделать копию» says what goes over and what stays, and opens the new deal", async () => {
     const push = vi.spyOn(stable.router, "push")
     await open()
-    await press(button(copy.copyDeal))
+    await press(container.querySelector('[data-testid="record-more"]'))
+    await press(container.querySelector('[data-testid="deal-copy-open"]'))
     const panel = container.querySelector('[data-testid="deal-copy"]')!
     expect(panel.textContent).toContain(copy.copyGoesLines)
     expect(panel.textContent).toContain(copy.copyStaysDocs)

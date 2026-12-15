@@ -1,6 +1,6 @@
 {
   "recordActions": {
-    "nextStep": "Növbəti addım",
+    "nextStep": "Əsas addım",
     "more": "Daha çox",
     "newMark": "Yeni",
     "docsHint": "Plitəyə basın: siyahı aşağıda açılır"
@@ -7584,8 +7584,8 @@
       "kpiDesc": "Məbləğ, ödəniş, məsul şəxs və növbəti addım. Hər plitə bununla işlənilən yerə aparır.",
       "nextTitle": "İndi nə etmək lazımdır",
       "nextDesc": "Sövdələşmədə nə düz deyil və növbəti mərhələ nə tələb edir. Hər addım elə burada edilir, aşağıda planlaşdırılmış tapşırıqlar durur.",
-      "quickTitle": "Əlaqə və qeyd",
-      "quickDesc": "Müştəriyə zəng edin və ya yazın, qeyd əlavə edin, Da Vinci-dən soruşun. Hər zəng, məktub və qeyd proqnozu qidalandırır.",
+      "quickTitle": "Əsas və tez-tez lazım olan",
+      "quickDesc": "Solda — sövdələşmənin indi gözlədiyi əsas iş: sövdələşmə irəlilədikcə düymə özü dəyişir. Yanında — komanda ilə müzakirə, müştəri ilə əlaqə və Da Vinci; nadir işlər — «Daha çox» altında.",
       "sidebarTitle": "Təfərrüatlar lazım olanda",
       "sidebarDesc": "Müştəri, Satış, Pul və Tarixçə lazım olana qədər bağlıdır. Hər bölmə içində nə olduğunu deyir, klik isə onu yerində açır."
     },

@@ -110,15 +110,15 @@ export const ActionTile = forwardRef<HTMLButtonElement, ActionTileProps>(functio
       aria-expanded={ariaExpanded}
       onClick={() => { mark.seen(); onClick?.() }}
       className={cn(
-        "relative flex min-h-16 min-w-0 flex-[1_1_calc(50%-6px)] items-start gap-3 rounded-xl border bg-card px-3 py-3 text-left transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-[0_1_210px]",
+        "relative flex min-h-16 min-w-0 flex-[1_1_calc(50%-6px)] items-start gap-2.5 rounded-xl border bg-card px-3 py-3 text-left transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-[0_1_210px]",
         active && "border-orange-500 ring-1 ring-inset ring-orange-500",
         className,
       )}
     >
-      <span aria-hidden className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-lg [&_svg]:h-5 [&_svg]:w-5", TINTS[tint])}>{icon}</span>
+      <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg sm:h-10 sm:w-10 [&_svg]:h-5 [&_svg]:w-5", TINTS[tint])}>{icon}</span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-center gap-1.5 text-[15px] font-semibold leading-tight text-foreground">
-          <span className="truncate">{title}</span>
+          <span className="min-w-0">{title}</span>
           {badge && badge.value > 0 && (
             <span
               data-testid={badge.testId}
