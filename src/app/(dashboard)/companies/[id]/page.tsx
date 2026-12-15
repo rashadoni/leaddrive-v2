@@ -15,8 +15,9 @@ import { CompanyContracts, useCompanyContracts } from "@/components/contracts/co
 import {
   ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users, Pencil,
   DollarSign, Loader2, ChevronDown, ChevronRight, Clock, Briefcase,
-  TicketCheck, TrendingUp, Activity, Handshake, MessageSquare, Plus
+  TicketCheck, TrendingUp, Activity, Handshake, MessageSquare, Plus, FileText
 } from "lucide-react"
+import { ActionTile, MoreActions, RecordActionBar, RecordDocTiles, type DocTile } from "@/components/record-actions/record-actions"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { CompanyForm } from "@/components/company-form"
@@ -136,6 +137,8 @@ export default function CompanyDetailPage() {
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
   const [dealOpen, setDealOpen] = useState(false)
+  // The tab a document tile opened; it counts only while the address asks for the same tab it was picked under.
+  const [picked, setPicked] = useState<{ tab: string; url: string | null } | null>(null)
   const [pricingProfile, setPricingProfile] = useState<any>(null)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingSales, setPricingSales] = useState<any[]>([])
@@ -227,6 +230,39 @@ export default function CompanyDetailPage() {
   const pipelineValue = pipelineText(activeDeals)
   const stageColor = (stage: string) => STAGE_COLORS[canonicalDealStage(stage)] || STAGE_COLORS[stage] || ""
   const urlTab = openTab && LINKABLE_TABS.includes(openTab) ? openTab : openTab === "contracts" && contractsAvailable ? "contracts" : null
+  const defaultTab = company.externalSource ? "phone-orders" : urlTab ?? "overview"
+  const tabValue = picked && picked.url === urlTab ? picked.tab : defaultTab
+  const openTab_ = (tab: string) => {
+    setPicked({ tab, url: urlTab })
+    requestAnimationFrame(() => document.querySelector('[data-tour-id="company-tabs"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" }))
+  }
+  const mayDeals = Boolean(role && checkPermission(role as Role, "deals", "write"))
+  const mayContracts = contractsAvailable && Boolean(role && checkPermission(role as Role, "contracts", "write"))
+  const docTiles: DocTile[] = [
+    {
+      id: "contacts", label: t("tabContacts"), count: company.contacts?.length ?? 0,
+      status: company.contacts?.length ? company.contacts.slice(0, 2).map(c => c.fullName).join(", ") : t("actions.none"),
+      onOpen: () => openTab_("contacts"),
+      create: mayWrite ? { label: t("actions.addContact"), onClick: () => openTab_("contacts"), testId: "company-doc-add-contact" } : undefined,
+    },
+    {
+      id: "deals", label: t("tabDeals"), count: company.deals?.length ?? 0,
+      status: activeDeals.length ? t("actions.activeDeals", { count: activeDeals.length, value: pipelineValue }) : t("actions.none"),
+      onOpen: () => openTab_("deals"),
+      create: mayDeals ? { label: t("newDeal"), onClick: () => setDealOpen(true), testId: "company-doc-new-deal" } : undefined,
+    },
+    ...(contractsAvailable ? [{
+      id: "contracts", label: tcc("tab"), count: contractRows?.length ?? null,
+      status: contractRows?.length ? t("actions.latest", { name: contractRows[0].contractNumber || contractRows[0].title || "—" }) : t("actions.none"),
+      onOpen: () => openTab_("contracts"),
+      create: mayContracts ? { label: t("actions.newContract"), href: `/contracts/new?company=${encodeURIComponent(company.id)}`, testId: "company-doc-new-contract" } : undefined,
+    }] : []),
+    ...(companyLeads ? [{
+      id: "leads", label: tlc("tab"), count: companyLeads.length,
+      status: companyLeads.length ? t("actions.latest", { name: companyLeads[0].contactName }) : t("actions.none"),
+      onOpen: () => openTab_("leads"),
+    }] : []),
+  ]
   /** Contacts and deals changed from this page show in the timeline too. */
   const refresh = async () => { await Promise.all([fetchCompany(), fetchTimeline()]) }
   const daysAsClient = Math.floor((Date.now() - new Date(company.createdAt).getTime()) / 86400000)
@@ -259,10 +295,23 @@ export default function CompanyDetailPage() {
             </div>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-          <Pencil className="h-3.5 w-3.5 mr-1.5" /> {tc("edit")}
-        </Button>
       </div>
+
+      {/* ── Under the title: the frequent action as a tile, the rare ones under «Daha çox», the company's
+          documents as tiles that open their tab (owner 2026-12-15, src/components/record-actions). ── */}
+      {(mayDeals || mayWrite) && (
+        <RecordActionBar tourId="company-actions">
+          {mayDeals && (
+            <ActionTile testId="company-action-deal" icon={<Handshake />} tint="orange" title={t("newDeal")} sub={t("actions.newDealSub")} onClick={() => setDealOpen(true)} />
+          )}
+          {mayContracts && (
+            <ActionTile testId="company-action-contract" icon={<FileText />} tint="blue" title={t("actions.newContract")} sub={t("actions.newContractSub")} onClick={() => router.push(`/contracts/new?company=${encodeURIComponent(company.id)}`)} />
+          )}
+          <MoreActions testId="company-more" items={mayWrite ? [{ id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: () => setEditOpen(true), testId: "company-edit-open" }] : []} />
+        </RecordActionBar>
+      )}
+
+      <RecordDocTiles title={t("actions.docsTitle")} tiles={docTiles} testId="company-docs" />
 
       {company.externalSource ? <PharmacySourceNote company={company} /> : null}
 
@@ -309,7 +358,7 @@ export default function CompanyDetailPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue={company.externalSource ? "phone-orders" : urlTab ?? "overview"} key={urlTab ?? "default"} className="space-y-4">
+      <Tabs value={tabValue} onValueChange={(tab) => setPicked({ tab, url: urlTab })} key={urlTab ?? "default"} className="space-y-4">
         <TabsList className="bg-muted/60 p-1 h-auto flex-wrap" data-tour-id="company-tabs">
           {company.externalSource ? <TabsTrigger value="phone-orders" className="rounded-md text-sm">{tp("companyTabOrders")}</TabsTrigger> : null}
           <TabsTrigger value="overview" className="rounded-md text-sm">{t("tabOverview")} <InfoHint text={t("hintTabOverview")} size={12} className="ml-1" /></TabsTrigger>

@@ -34,7 +34,9 @@ export default function CompanydetailHelpAz() {
         <p>
           Yuxarıda geriyə qayıt oxu (←), şirkət adının baş hərfi olan rəngli nişan, şirkətin{" "}
           <strong>adı</strong>, yanında sahə (sənaye) və <strong>status</strong> nişanı (məs. yaşıl{" "}
-          <em>active</em>), sağ küncdə isə <HelpKey>Redaktə et</HelpKey> düyməsi durur. Onun altında
+          <em>active</em>). Altında əməllər zolağı: <HelpKey>Yeni sövdələşmə</HelpKey> və <HelpKey>Yeni müqavilə</HelpKey>{" "}
+          plitələri, redaktə — <HelpKey>Daha çox</HelpKey> altında; daha aşağıda «Şirkətin sənədləri və adamları» plitələri —
+          kontaktlar, sövdələşmələr, müqavilələr, lidlər sayı ilə, basılan plitə öz tabını açır. Onun altında
           dörd rəngli KPI kartı, sonra əlaqə məlumatı sətri (veb-sayt, telefon, e-poçt, şəhər/ölkə),
           ən altda isə tablı bölmə gəlir.
         </p>
@@ -169,7 +171,7 @@ export default function CompanydetailHelpAz() {
         </p>
         <HelpStep n={1}>
           <p>
-            Sağ yuxarıdakı <HelpKey>Redaktə et</HelpKey> düyməsini (qələm ikonası) basın.
+            Adın altında <HelpKey>Daha çox</HelpKey> basın və <HelpKey>Redaktə et</HelpKey> seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Şirkəti redaktə et» başlıqlı pəncərə mövcud dəyərlərlə əvvəlcədən doldurulmuş halda açılır:{" "}

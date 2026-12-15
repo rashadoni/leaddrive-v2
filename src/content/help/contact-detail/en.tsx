@@ -35,8 +35,8 @@ export default function ContactdetailHelpEn() {
           contact's <strong>full name</strong> next to it, the position below, and after the word{" "}
           <HelpKey>at</HelpKey> the company name (a clickable link). Below that are the email and phone
           numbers, then the <strong>action buttons</strong> (a call/phone icon, an orange email icon, a
-          green WhatsApp icon) and any <strong>tags</strong>. Top-right is the <HelpKey>Edit</HelpKey>{" "}
-          button. A colored <strong>health-score</strong> badge may also appear next to the name.
+          green WhatsApp icon) and any <strong>tags</strong>. Under the header is the actions bar: tiles for adding an activity and a sales sequence,{" "}
+          editing under <HelpKey>More</HelpKey>. A colored <strong>health-score</strong> badge may also appear next to the name.
         </p>
         <p>
           Under the header are four <strong>KPI cards</strong>: <strong>Last Contact</strong> (how many
@@ -210,7 +210,7 @@ export default function ContactdetailHelpEn() {
       <HelpSection title="Step by step: edit the contact">
         <HelpStep n={1}>
           <p>
-            Click the <HelpKey>Edit</HelpKey> button (pencil icon) in the top-right of the header.
+            Click <HelpKey>More</HelpKey> under the header and choose <HelpKey>Edit</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             An «Edit» form opens, prefilled with the current values: <strong>Full Name *</strong>,{" "}

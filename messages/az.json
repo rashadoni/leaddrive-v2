@@ -1364,6 +1364,13 @@
     "or": "və ya"
   },
   "leads": {
+    "actions": {
+      "convertWhy": "Lid hazırdırsa — sövdələşmə yaradın: kontakt və şirkət keçəcək.",
+      "openDealWhy": "Bu lid artıq sövdələşməyə çevrilib.",
+      "sequenceSub": "Satış ssenarisi: toxunuşlar planla",
+      "editSub": "Ad, telefon, mənbə, qeydlər",
+      "deleteSub": "Əvvəlcə soruşacaq"
+    },
     "openDeal": "Sövdələşməni aç",
     "leadCreated": "«{name}» lidi yaradıldı",
     "title": "Lidlər",
@@ -1906,6 +1913,17 @@
     }
   },
   "companies": {
+    "actions": {
+      "newDealSub": "Bu şirkətlə yeni satış",
+      "newContract": "Yeni müqavilə",
+      "newContractSub": "Bu şirkətlə müqavilə hazırla",
+      "editSub": "Ad, VÖEN, ünvan, əlaqə",
+      "docsTitle": "Şirkətin sənədləri və adamları",
+      "none": "Hələ yoxdur",
+      "addContact": "Kontakt əlavə et",
+      "activeDeals": "İşdə {count}: {value}",
+      "latest": "Sonuncu: {name}"
+    },
     "newDeal": "Yeni sövdələşmə",
     "tabCalls": "Zənglər",
     "callHistory": "Zəng tarixçəsi",
@@ -2255,6 +2273,11 @@
     "quickAccessStripDesc": "Salamlamanın altındakı seçilmiş və son modulların sürüşən sırası"
   },
   "contacts": {
+    "actions": {
+      "activitySub": "Zəng, görüş və ya qeyd yazın",
+      "sequenceSub": "Satış ssenarisi: toxunuşlar planla",
+      "editSub": "Ad, telefon, şirkət, vəzifə"
+    },
     "title": "Kontaktlar",
     "subtitle": "Kontakt bazasını idarə et",
     "addContact": "Kontakt əlavə et",

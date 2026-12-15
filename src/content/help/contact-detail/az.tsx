@@ -36,8 +36,8 @@ export default function ContactdetailHelpAz() {
           kontaktın <strong>tam adı</strong>, altında vəzifəsi və{" "}
           <HelpKey>şirkətdə</HelpKey> sözündən sonra şirkət adı (basıla bilən keçid). Aşağıda e-poçt və
           telefon nömrələri, sonra <strong>əlaqə düymələri</strong> (zəng üçün telefon ikonası, narıncı
-          e-poçt ikonası, yaşıl WhatsApp ikonası) və varsa <strong>teqlər</strong> görünür. Sağ yuxarıda{" "}
-          <HelpKey>Redaktə et</HelpKey> düyməsi var. Adın yanında bəzən rəngli{" "}
+          e-poçt ikonası, yaşıl WhatsApp ikonası) və varsa <strong>teqlər</strong> görünür. Başlığın altında əməllər zolağı var:{" "}
+          <HelpKey>Fəaliyyət əlavə et</HelpKey> və ssenari plitələri, redaktə — <HelpKey>Daha çox</HelpKey> altında. Adın yanında bəzən rəngli{" "}
           <strong>sağlamlıq balı</strong> nişanı da çıxa bilər.
         </p>
         <p>
@@ -213,7 +213,7 @@ export default function ContactdetailHelpAz() {
       <HelpSection title="Addım-addım: kontaktı redaktə et">
         <HelpStep n={1}>
           <p>
-            Başlıqda sağ yuxarıdakı <HelpKey>Redaktə et</HelpKey> düyməsini (qələm ikonası) basın.
+            Başlığın altında <HelpKey>Daha çox</HelpKey> basın və <HelpKey>Redaktə et</HelpKey> seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Redaktə et» başlıqlı, mövcud dəyərlərlə əvvəlcədən doldurulmuş forma açılır:{" "}
