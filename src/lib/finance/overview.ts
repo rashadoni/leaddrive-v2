@@ -12,8 +12,9 @@
  *   but nobody knows its day. It stands on the document's own date, and the figures say how much of it there is.
  * - **One currency at a time**: there are no exchange rates.
  * - **The forecast is a plan beside the money, never instead of it.** It is kept in the organization's own currency.
- * - There is no cash balance: CRM knows no opening balance and reads no bank statement. Do not bring it back before
- *   one of the two exists.
+ * - **Money on the accounts is what the bank said** (2026-12-15): the closing balance of each account's latest statement
+ *   (lib/finance/bank-statement). An account without one is named, not counted as zero. A statement's own lines that a
+ *   person named («fee», «salaries», «taxes»…) are money in and out like payments; a transfer between own accounts is not.
  */
 import { cents, codeOf, currenciesOf, debtOf, type OpenItem } from "@/lib/finance/open-items"
 
@@ -33,6 +34,8 @@ export interface OverviewRecords {
   receivables: Array<OpenItem & { currency: string | null }>
   payables: Array<OpenItem & { currency: string | null }>
   forecast: Array<{ month: number; amount: number }>
+  /** Each account, with the balance of its latest statement; null — no statement says it yet. */
+  balances?: Array<{ account: string; currency: string; amount: number | null; on: Date | null }>
 }
 
 export interface OverviewPeriod { year: number; startMonth: number; endMonth: number }
@@ -46,7 +49,9 @@ function undatedOf(rows: readonly Movement[]) {
 
 export function buildOverview(records: OverviewRecords, { year, startMonth, endMonth }: OverviewPeriod, own: string, today: Date) {
   const planned = records.forecast.filter((row) => row.amount > 0).map(() => ({ currency: own }))
-  const currencies = currenciesOf([...records.received, ...records.paid, ...records.receivables, ...records.payables, ...planned], own)
+  const balances = records.balances ?? []
+  const known = balances.filter((row) => row.amount !== null)
+  const currencies = currenciesOf([...records.received, ...records.paid, ...records.receivables, ...records.payables, ...planned, ...known], own)
 
   const figures = currencies.map((currency) => {
     const inCurrency = <T extends { currency: string | null }>(rows: readonly T[]): T[] => rows.filter((row) => codeOf(row, own) === currency)
@@ -81,9 +86,23 @@ export function buildOverview(records: OverviewRecords, { year, startMonth, endM
       categories: [...categories].map(([category, amount]) => ({ category, amount: cents(amount) })).sort((a, b) => b.amount - a.amount),
       receivables: debtOf(inCurrency(records.receivables), today),
       payables: debtOf(inCurrency(records.payables), today),
+      cash: cashOf(inCurrency(balances)),
     }
   })
   return { currencies, figures }
+}
+
+/** Money on the accounts of one currency: the sum of the balances known, and the accounts no statement speaks for. */
+function cashOf(rows: NonNullable<OverviewRecords["balances"]>) {
+  if (rows.length === 0) return null
+  const known = rows.filter((row) => row.amount !== null)
+  const newest = known.reduce<Date | null>((last, row) => (row.on && (!last || row.on > last) ? row.on : last), null)
+  return {
+    amount: known.length === 0 ? null : cents(known.reduce((total, row) => total + (row.amount ?? 0), 0)),
+    on: newest,
+    accounts: known.map((row) => ({ account: row.account, amount: cents(row.amount ?? 0), on: row.on })),
+    unknown: rows.filter((row) => row.amount === null).map((row) => row.account),
+  }
 }
 
 export type FinanceOverview = ReturnType<typeof buildOverview>

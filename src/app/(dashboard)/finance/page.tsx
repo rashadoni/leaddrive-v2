@@ -7,10 +7,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FinanceDashboard } from "@/components/finance/finance-dashboard"
 import { ARDashboard } from "@/components/finance/ar-dashboard"
 import { APDashboard } from "@/components/finance/ap-dashboard"
+import { BankDashboard } from "@/components/finance/bank-dashboard"
 import { FundManager } from "@/components/finance/fund-manager"
 import { PaymentsDashboard } from "@/components/finance/payments-dashboard"
 import { EQaimeDashboard } from "@/components/finance/e-qaime-dashboard"
-import { LayoutDashboard, FileText, CreditCard, PiggyBank, Banknote, FileSpreadsheet } from "lucide-react"
+import { LayoutDashboard, FileText, CreditCard, PiggyBank, Banknote, FileSpreadsheet, Landmark } from "lucide-react"
 import { DidYouKnow } from "@/components/did-you-know"
 import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -28,6 +29,7 @@ export default function FinancePage() {
     { value: "overview", label: t("tabOverview"), icon: LayoutDashboard },
     { value: "receivables", label: t("tabAR"), icon: FileText },
     { value: "payables", label: t("tabAP"), icon: CreditCard },
+    { value: "bank", label: t("tabBank"), icon: Landmark },
     { value: "funds", label: t("tabFunds"), icon: PiggyBank },
     { value: "payments", label: t("tabPayments"), icon: Banknote },
     { value: "e-qaime", label: t("tabEqaime"), icon: FileSpreadsheet },
@@ -36,7 +38,7 @@ export default function FinancePage() {
   return (
     <div className="flex-1 space-y-6 p-4 md:p-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{tn("finance")} <TourReplayButton tourId="finance" /><HelpButton slug={activeTab === "payables" ? "finance-bills" : "finance-overview"} variant="label" /></h1>
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{tn("finance")} <TourReplayButton tourId="finance" /><HelpButton slug={activeTab === "payables" ? "finance-bills" : activeTab === "bank" ? "finance-bank" : "finance-overview"} variant="label" /></h1>
       </div>
       <DidYouKnow page="finance" className="mb-4" />
 
@@ -60,6 +62,10 @@ export default function FinancePage() {
 
         <TabsContent value="payables">
           <APDashboard />
+        </TabsContent>
+
+        <TabsContent value="bank">
+          <BankDashboard />
         </TabsContent>
 
         <TabsContent value="funds">

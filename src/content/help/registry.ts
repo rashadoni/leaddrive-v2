@@ -96,6 +96,7 @@ export type HelpSlug =
   | "subscriptions"
   | "finance-overview"
   | "finance-bills"
+  | "finance-bank"
   | "profitability"
   | "pricing"
   | "forecast"
@@ -1393,6 +1394,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./finance-bills/en")),
       ru: lazy(() => import("./finance-bills/ru")),
       az: lazy(() => import("./finance-bills/az")),
+    },
+  },
+  "finance-bank": {
+    title: { en: "Bank statements", ru: "Банковская выписка", az: "Bank çıxarışı" },
+    subtitle: {
+      en: "Upload the bank's statement, see the money on the accounts, sort out what was paid.",
+      ru: "Загрузите выписку банка, увидьте остаток на счетах, разберите оплаты.",
+      az: "Bank çıxarışını yükləyin, hesablardakı qalığı görün, ödənişlərə baxın.",
+    },
+    content: {
+      en: lazy(() => import("./finance-bank/en")),
+      ru: lazy(() => import("./finance-bank/ru")),
+      az: lazy(() => import("./finance-bank/az")),
     },
   },
   "finance-overview": {

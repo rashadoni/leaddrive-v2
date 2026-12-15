@@ -112,6 +112,8 @@ beforeEach(() => {
   vi.mocked(prisma.invoicePayment.findMany).mockResolvedValue([])
   vi.mocked(prisma.billPayment.findMany).mockResolvedValue([])
   vi.mocked(prisma.paymentRegistryEntry.findMany).mockResolvedValue([])
+  // No bank statement either: the money on the accounts is proved in bank-statements-postgres.test.ts.
+  vi.mocked(prisma.bankAccount.findMany).mockResolvedValue([])
 })
 
 // ─── FINANCE DASHBOARD ──────────────────────────────────────────────

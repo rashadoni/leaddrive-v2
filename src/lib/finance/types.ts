@@ -45,6 +45,15 @@ export interface UndatedMoney {
 }
 
 /** The overview in one currency; what each figure counts is written in lib/finance/overview. */
+export interface CashOnAccounts {
+  /** Null — no statement says it yet. */
+  amount: number | null
+  on: string | null
+  accounts: Array<{ account: string; amount: number; on: string | null }>
+  /** Accounts in this currency without a statement: named, never counted as zero. */
+  unknown: string[]
+}
+
 export interface FinanceDashboardData {
   currency: string
   /** Every currency the organization has figures in, the shown one among them. */
@@ -57,6 +66,8 @@ export interface FinanceDashboardData {
     apTotal: { amount: number; overdueAmount: number; overdueCount: number }
   }
   undated: { received: UndatedMoney; paid: UndatedMoney }
+  /** Money on the accounts in this currency, as the banks' latest statements say; null — no account in it. */
+  cash: CashOnAccounts | null
   trend: MonthlyTrend[]
   expenseBreakdown: ExpenseBreakdown[]
   arAging: AgingBucket[]
@@ -340,3 +351,60 @@ export interface FundBalanceSourceState {
   available: boolean
   source: "crm" | "kafka"
 }
+
+// ─── Bank statements (lib/finance/bank-statement) ─────────────────────────────
+
+export type BankCandidateKind = "invoice" | "invoicePayment" | "bill" | "billPayment" | "order" | "executedOrder"
+export type BankReason = "number" | "taxId" | "account" | "amount" | "name" | "day"
+
+export interface BankCandidate {
+  kind: BankCandidateKind
+  id: string
+  number: string | null
+  party: string | null
+  /** For an invoice or a bill: what is still owed; otherwise the sum paid. */
+  amount: number
+  currency: string
+  day: string | null
+  score?: number
+}
+
+export interface BankLine {
+  id: string
+  bankAccountId: string
+  bookedAt: string
+  direction: "in" | "out"
+  amount: number
+  currency: string
+  counterpartyName: string | null
+  counterpartyTaxId: string | null
+  counterpartyAccount: string | null
+  purpose: string | null
+  bankReference: string | null
+  status: "new" | "done" | "ignored"
+  outcome: string | null
+  category: string | null
+  decidedAt: string | null
+  /** The number of the invoice, bill or order a decided line became. */
+  decidedWith: string | null
+  sure: boolean
+  suggestions: Array<{ kind: BankCandidateKind; id: string; score: number; reasons: BankReason[]; candidate: BankCandidate }>
+}
+
+export interface BankData {
+  accounts: Array<{ id: string; accountName: string; bankName: string; accountNumber: string | null; currency: string; balance: number | null; balanceOn: string | null; waiting: number }>
+  statements: Array<{ id: string; bankAccountId: string; fileName: string; format: string; periodFrom: string | null; periodTo: string | null; lineCount: number; addedCount: number; uploadedAt: string; deletable: boolean }>
+  lines: BankLine[]
+}
+
+export type BankColumnRole = "date" | "credit" | "debit" | "amount" | "counterparty" | "taxId" | "account" | "purpose" | "reference"
+export interface BankTableShape { header: string[]; sample: string[][]; guess: Partial<Record<BankColumnRole, number>>; signature: string }
+
+export type BankUploadResult =
+  | { kind: "columns"; shape: BankTableShape }
+  | { kind: "imported"; statementId: string; lines: number; added: number; known: number; closingBalance: string | null; periodFrom: string | null; periodTo: string | null }
+
+export type BankDecision =
+  | { kind: BankCandidateKind; id: string }
+  | { kind: "other"; category: "fee" | "salary" | "tax" | "transfer" | "refund" | "income" | "expense" }
+  | { kind: "ignore" }
