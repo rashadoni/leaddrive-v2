@@ -385,5 +385,18 @@ function fundGuards(): string {
       expect(summary.status).toBe("completed")
       expect((await invoicesOf("rec-job")).map((invoice: Json) => day(invoice.recurringRunAt))).toEqual(["2026-12-01"])
     })
+
+    // Prod, 2026-12-15: the first run of the job refused all 59 of one organization's schedules — the next number was
+    // built from the first by text order («INV-2026-abc», «INV-2026-0042»), and it was taken.
+    it("numbers its invoices after the highest number, however other numbers are written", async () => {
+      const prefix = `INV-${new Date().getFullYear()}-`
+      await bypass(() => prisma.invoice.createMany({ data: ["abc", "0042", "00090", "9"].map((rest) => ({
+        id: `inv-odd-${rest}`, organizationId: ORG, invoiceNumber: `${prefix}${rest}`, title: "Old", status: "paid", totalAmount: 1, balanceDue: 0, currency: "AZN", issueDate: new Date("2026-06-01"),
+      })) }))
+      await template("rec-numbers", { startDate: new Date("2026-10-31"), nextRunDate: new Date("2026-10-31") })
+      const summary = await job.runFinanceDeadlineJob(new Date("2026-12-15T10:00:00Z"))
+      expect(summary.status).toBe("completed")
+      expect((await invoicesOf("rec-numbers")).map((invoice: Json) => invoice.invoiceNumber)).toEqual([`${prefix}00091`, `${prefix}00092`])
+    })
   })
 })
