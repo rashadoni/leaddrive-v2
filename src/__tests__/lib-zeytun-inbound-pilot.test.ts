@@ -273,6 +273,17 @@ describe("saving the agreed list from the rehearsal call", () => {
     expect(f.dependencies.claim).not.toHaveBeenCalled()
   })
 
+  // Call e92a3909 (TS-1019, 2026-12-15): thirteen lines with products and the same thirteen again in words — 26 in the order.
+  it("saves a line the list already has once, the one with its product", async () => {
+    const f = withOrders(), said = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const held = { ...(lines as Array<Record<string, unknown>>)[0] }, again = { ...held }
+    delete again.externalId
+    await f.handle(order([held, ...(lines as unknown[]).slice(1), again]))
+    expect(f.saveOrder.mock.calls[0]?.[3]).toEqual(lines)
+    expect(said.mock.calls.some(([tag]) => tag === "[zeytun-line] repeated lines")).toBe(true)
+    said.mockRestore()
+  })
+
   it("saves nothing without an order organization in the grant, or for a call without the claim", async () => {
     const f = fixture()
     const saveOrder = vi.fn()
