@@ -190,4 +190,31 @@ function schemaWithoutVectors(): string {
     expect((await count({ entity: "deal", filter: { organizationId: OTHER } })).success).toBe(false)
     expect((await count({ entity: "task", groupBy: "stage" })).success).toBe(false)
   })
+
+  it("tells the history and the activities of a record only to someone who may open it", async () => {
+    const { executeRecordHistory, executeActivities } = await import("@/lib/ai/record-history")
+    await bypass(async () => {
+      await prisma.pipelineStageTransition.create({ data: { organizationId: ORG, dealId: "d-open-1", fromStage: "LEAD", toStage: "NEW", transitionType: "forward", toAmount: 1000, currency: "AZN", actorUserId: SALES, transitionedAt: new Date(now.getTime() - DAY) } as never })
+      await prisma.auditLog.create({ data: { organizationId: ORG, userId: ADMIN, action: "update", entityType: "deal", entityId: "d-open-1", newValue: { valueAmount: 1000, stage: "NEW" } } })
+      await prisma.activity.create({ data: { organizationId: ORG, type: "call", subject: "Called about the offer", relatedType: "deal", relatedId: "d-open-1", createdBy: SALES } })
+      await prisma.activity.create({ data: { organizationId: ORG, type: "meeting", subject: "Board meeting", relatedType: "deal", relatedId: "d-open-2", createdBy: ADMIN } })
+    })
+    const sales = { orgId: ORG, userId: SALES, role: "sales" as const, timezone: "Asia/Baku", now }
+    const asSales = <T,>(fn: () => Promise<T>) => rls.runWithTenant(ORG, fn) as Promise<T>
+
+    const history = await asSales(() => executeRecordHistory({ entity: "deal", id: "d-open-1" }, sales)) as { success: boolean; data: { events: Array<{ kind: string; who: string | null; fields?: string[] }> } }
+    expect(history.success).toBe(true)
+    expect(history.data.events.map((event) => [event.kind, event.who])).toEqual([["update", "Admin"], ["stage_forward", "Sales"]])
+    expect(history.data.events[0].fields?.sort()).toEqual(["stage", "valueAmount"]) // which fields, never their values
+    // A colleague's deal: not found, the same as one that does not exist.
+    expect(await asSales(() => executeRecordHistory({ entity: "deal", id: "d-open-2" }, sales))).toEqual({ success: false, error: "RECORD_NOT_FOUND" })
+    expect(await asSales(() => executeActivities({ entity: "deal", id: "d-open-2" }, sales))).toEqual({ success: false, error: "RECORD_NOT_FOUND" })
+
+    // Without a record a salesperson sees what they recorded; a manager sees the organization's.
+    const own = await asSales(() => executeActivities({}, sales)) as { data: { activities: Array<{ subject: string; href: string }> } }
+    expect(own.data.activities.map((activity) => [activity.subject, activity.href])).toEqual([["Called about the offer", "/deals/d-open-1"]])
+    const all = await asSales(() => executeActivities({}, { ...sales, userId: ADMIN, role: "admin" as never })) as { data: { total: number } }
+    expect(all.data.total).toBe(2)
+  })
 })
+

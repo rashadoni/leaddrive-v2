@@ -7,6 +7,7 @@ import { ModelStreamStalledError, streamRoundGuarded } from "@/lib/ai/model-stre
 import { calculateAiCost, resolveAiModel } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
 import { COUNT_RECORDS_TOOL, countEntityModule, executeCountRecords } from "@/lib/ai/count-records"
+import { ACTIVITIES_TOOL, RECORD_HISTORY_TOOL, executeActivities, executeRecordHistory, historyEntityModule } from "@/lib/ai/record-history"
 import { TOOL_META, filterToolsByTenantModules, getEnabledTools, type RiskLevel } from "@/lib/ai/tools"
 import { READ_TOOLS, READ_TOOL_MODULE, READ_TOOL_PERMISSION, type ReadResultData } from "@/lib/ai/read-tools"
 import { VOICE_SUMMARY_TOOLS, type VoiceToolName } from "@/lib/ai/voice/read-tools"
@@ -371,7 +372,8 @@ export const POST = withRlsAuth("ai", "read", async (req, session) => {
     })
     tools = [...tools, ...allowedReadTools]
     // count_records counts only what the same person's lists show: offered when one of its entities is.
-    if (allowedReadTools.length > 0) tools = [...tools, COUNT_RECORDS_TOOL]
+    // record_history and list_activities read only a record the same person may open (their own list's rule).
+    if (allowedReadTools.length > 0) tools = [...tools, COUNT_RECORDS_TOOL, RECORD_HISTORY_TOOL, ACTIVITIES_TOOL]
     // The voice assistant's read tools, verbatim. For months the two surfaces
     // answered the same question differently because they had different tools;
     // now chat carries the voice set - briefings, pipeline, overdue, workload,
@@ -637,6 +639,29 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
             families.push(entity as SectionKey)
           }
           toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: piiMasker.mask(JSON.stringify(counted)), ...(counted.success ? {} : { is_error: true }) })
+          continue
+        }
+        if (toolBlock.name === RECORD_HISTORY_TOOL.name || toolBlock.name === ACTIVITIES_TOOL.name) {
+          const entity = (toolBlock.input as { entity?: unknown } | null)?.entity
+          const entityModule = typeof entity === "string" ? historyEntityModule(entity as never) : undefined
+          const ctx = { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow }
+          const read = entityModule && !hasModule(orgCtx, entityModule)
+            ? { success: false, error: `The ${entityModule} module is not enabled for this organization.` }
+            : toolBlock.name === RECORD_HISTORY_TOOL.name
+              ? await executeRecordHistory(toolBlock.input, ctx)
+              : await executeActivities(toolBlock.input, ctx)
+          let shown: unknown = read
+          if (read.success) {
+            readEvidenceObserved = true
+            // The model gets a mark for each page, never a path it could alter (RecordLinks).
+            const data = read.data as { href?: string | null; activities?: Array<{ href: string | null }> }
+            shown = { success: true, data: {
+              ...data,
+              ...(data.href ? { href: undefined, link: links.mark(data.href) } : {}),
+              ...(data.activities ? { activities: data.activities.map(({ href, ...rest }) => ({ ...rest, ...(href ? { link: links.mark(href) } : {}) })) } : {}),
+            } }
+          }
+          toolResults.push({ type: "tool_result", tool_use_id: toolBlock.id, content: piiMasker.mask(JSON.stringify(shown)), ...(read.success ? {} : { is_error: true }) })
           continue
         }
         if (!isAnalyticsTool && meta?.category !== "read" && !voiceChatTools.some((tool) => tool.name === toolBlock.name)) {
