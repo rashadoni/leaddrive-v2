@@ -36,6 +36,7 @@ import { toast } from "sonner"
 import { TaskMeetingNotice } from "./task-meeting-notice"
 import { filesFromPicker, sendTaskFiles, type TaskFileToSend } from "@/lib/tasks/task-file-upload"
 import { TASK_FILE_EXTENSIONS } from "@/lib/tasks/task-file-rules"
+import { LinkedText } from "@/components/ui/linked-text"
 
 interface ChecklistItem {
   id: string
@@ -678,7 +679,7 @@ function TaskCommentsSection({ taskId, orgId, comments, onRefresh }: {
                     <span className="text-sm font-medium">{comment.user?.name || "System"}</span>
                     <span className="text-[10px] text-muted-foreground">{formatTimeAgo(comment.createdAt, locale)}</span>
                   </div>
-                  <p className="text-sm text-foreground/80 whitespace-pre-wrap mt-0.5">{comment.content}</p>
+                  <p className="text-sm text-foreground/80 whitespace-pre-wrap mt-0.5"><LinkedText text={comment.content} /></p>
                 </div>
               </div>
             ))}
@@ -1245,7 +1246,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4 pb-4 pt-0">
-                <p className="text-sm whitespace-pre-wrap">{task.description}</p>
+                <p className="text-sm whitespace-pre-wrap"><LinkedText text={task.description} /></p>
               </CardContent>
             </Card>
           )}
