@@ -9,10 +9,9 @@ import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, MoreHorizontal, FileX, Ban, Lock, Mail } from "lucide-react"
+import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, FileX, Ban, Lock, Mail } from "lucide-react"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
-import { Hint } from "@/components/hint"
 import { RecordDiscussion } from "@/components/discussions/record-discussion"
 import { EsignSignatureSheet } from "@/components/contract-esign-signature-sheet"
 import { ContractPaperSignatureButton, ContractPaperSignatureRow, type PaperSignatureInfo } from "@/components/contracts/contract-paper-signature"
@@ -30,7 +29,7 @@ import {
 import { ContractLoadProblem } from "@/components/contracts/contract-load-problem"
 import { ApproverRoleSelect } from "@/components/contracts/approver-role-select"
 import { formatDate as formatDateIn } from "@/lib/format-date"
-import { ContractRenewButton, ContractRenewDialog, ContractRenewalBanner, canRenew, type RenewalContract } from "@/components/contracts/contract-renewal"
+import { ContractRenewDialog, ContractRenewalBanner, canRenew, type RenewalContract } from "@/components/contracts/contract-renewal"
 import { ContractCancelDialog, ContractClosingBanner, ContractReopenButton, ContractTerminateDialog, canCancel, canTerminate, type ContractClosingInfo } from "@/components/contracts/contract-closing"
 import { ContractDocumentsChain, type ChainSummary } from "@/components/contracts/contract-documents-chain"
 import { ContractDocumentPack, type PackMade } from "@/components/contracts/contract-document-pack"
@@ -54,7 +53,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from "@/components/ui/popover"
+import { ActionTile, MoreActions, NextStepAction, RecordActionBar, type MoreItem } from "@/components/record-actions/record-actions"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -1671,6 +1670,25 @@ export default function ContractDetailPage() {
         : deadlines.open > 0 ? { text: String(deadlines.open) }
           : null
 
+  // «Daha çox» of the card: what is done now and then, each with a line of what it does.
+  const contractMoreItems: MoreItem[] = [
+    ...(canWriteContracts ? [{ id: "editor", label: t("openEditor"), sub: t("actions.editorSub"), icon: <PenLine />, onClick: () => router.push(`/contracts/${contract.id}/editor`), testId: "contract-menu-editor" }] : []),
+    // the words of a signed contract are the administrator's to correct (contract-safety-rules.ts)
+    ...(canWriteContracts && canAmend && !signedTextRefusal({ status: contract.status, signedAt: contract.signedAt ?? null }, userRole ?? "")
+      ? [{ id: "amend", label: t("amendContract"), sub: t("actions.amendSub"), icon: <FilePen />, onClick: openAmendDialog, testId: "contract-menu-amend" }] : []),
+    ...(canWriteContracts ? [{ id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: () => router.push(contractEditHref({ id: contract.id, status: contract.status, signedAt: contract.signedAt ?? null })), testId: "contract-menu-edit" }] : []),
+    // Create / view the invoice — finance users of an organization with Finance.
+    ...(canInvoice ? [createdInvoiceId
+      ? { id: "invoice", label: t("viewInvoice"), sub: t("actions.viewInvoiceSub"), icon: <FileText />, onClick: () => router.push(`/invoices/${createdInvoiceId}`), testId: "contract-menu-invoice" }
+      : { id: "invoice", label: createInvoiceLoading ? t("createInvoiceCreating") : t("createInvoice"), sub: t("actions.createInvoiceSub"), icon: <Plus />, onClick: () => { if (!createInvoiceLoading) void handleCreateInvoice() }, testId: "contract-menu-invoice" }] : []),
+    ...(canWriteContracts && canTerminate(contract) ? [{ id: "terminate", label: t("closing.terminateMenu"), sub: t("actions.terminateSub"), icon: <FileX />, onClick: () => setTerminateOpen(true), danger: true, testId: "contract-terminate-open" }] : []),
+    ...(canWriteContracts && canCancel(contract) ? [{ id: "cancel", label: t("closing.cancelMenu"), sub: t("actions.cancelSub"), icon: <Ban />, onClick: () => setCancelOpen(true), danger: true, testId: "contract-cancel-open" }] : []),
+    ...(!canDeleteContracts ? [] : deleteRefusal({ status: contract.status, signedAt: contract.signedAt ?? null })
+      // A signed contract — or one ever in force — is terminated or cancelled, not deleted.
+      ? [{ id: "delete", label: tc("delete"), sub: t("safety.deleteLocked"), icon: <Lock />, onClick: () => toast.info(t("safety.deleteLocked")), testId: "contract-delete-locked" }]
+      : [{ id: "delete", label: tc("delete"), sub: t("actions.deleteSub"), icon: <Trash2 />, onClick: () => setDeleteOpen(true), danger: true, testId: "contract-menu-delete" }]),
+  ]
+
   return (
     <ContractSimpleTabs>
     {/* The simple view places its blocks by `order`: a flex column, not margins between siblings. */}
@@ -1734,179 +1752,70 @@ export default function ContractDetailPage() {
           </div>
         </div>
         </div>
-        {/* ── Header actions: 1 primary CTA + View Doc + ••• overflow ── */}
-        {/* Narrower buttons on a phone: «Yenilə», «Sənədə bax» and «…» fit one line of 302 px. */}
-        <div className={cn("flex flex-wrap items-center gap-2 sm:shrink-0", simple && "max-sm:order-3 max-sm:[&_button]:px-3")} data-testid="contract-header-actions">
-          {/* A contract in force or ended, with no renewal open, can be renewed. */}
-          {canWriteContracts && canRenew(contract as RenewalContract) && (
-            <ContractRenewButton onClick={() => setRenewOpen(true)} />
-          )}
-          {/* A rejected contract goes back to draft to be fixed and sent again. */}
-          {canWriteContracts && !simple && contract.status === "rejected" && (
-            <ContractReopenButton contractId={contract.id} onDone={() => { void fetchContract() }} />
-          )}
-          {/* Primary CTA — only "Submit for Approval" earns the filled slot.
-              In the simple view the one thing to do is the «what to do now» block below. */}
-          {canWriteContracts && canSubmitForApproval && !simple && (
-            <Button
-              variant="default"
-              onClick={() => {
-                // Step 5: block approval while the body still has unresolved {{vars}}.
-                const unresolved = findResidualVars(contract.renderedBody)
-                if (unresolved.length > 0) {
-                  toast.error(t("unresolvedVarsBlock", { vars: unresolved.slice(0, 5).join(", ") }))
-                  return
-                }
-                setApprovalOpen(true)
-                setApprovalError(null)
-              }}
-            >
-              <CheckSquare className="h-4 w-4 mr-1.5" /> {t("submitForApproval")}
-            </Button>
-          )}
-
-          {/* Open editor — top-level for editable statuses (audit 2026-06-10:
-              the core CLM action was buried in the ••• overflow while the
-              read-only viewer owned a button). Stays in ••• too. */}
-          {canWriteContracts && !simple && ["draft", "pending_approval", "approved", "active", "renewing"].includes(contract.status) && (
-            <Button variant="outline" onClick={() => router.push(`/contracts/${contract.id}/editor`)}>
-              <PenLine className="h-4 w-4 mr-1.5" /> {t("openEditor")}
-            </Button>
-          )}
-
-          {/* «Müzakirə»: what colleagues say about this contract; the other side never sees it. */}
-          <RecordDiscussion record="contract" size="default" recordId={contract.id} title={[contract.contractNumber, contract.title].filter(Boolean).join(" · ")} />
-
-          {/* View Document — always visible, secondary style */}
-          <Button variant="outline" onClick={() => setDocOpen(true)}>
-            <FileText className="h-4 w-4 mr-1.5" /> {t("viewDocument")}
-          </Button>
-
-          {/* «Письмо клиенту»: refusal to renew, termination, claim — only about a contract in force. */}
-          {canWriteContracts && letterInForce && (
-            <Button variant="outline" onClick={() => setLetterSeed({ kind: contract.endDate ? "non_renewal" : "claim" })} data-testid="contract-letter-open">
-              <Mail className="h-4 w-4 mr-1.5" /> {t("letterToClient")}
-            </Button>
-          )}
-
-          {/* ••• overflow: Edit, Amend, Invoice, Delete. Each item is drawn only for the person the server would
-              let do it (audit 2026-12-05); someone who may do none of them has no menu. */}
-          {(canWriteContracts || canInvoice || canDeleteContracts) && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t("moreActions")} data-testid="contract-menu-open">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-52 p-1.5">
-              {canWriteContracts && (
-              <PopoverClose asChild>
-                <button
-                  onClick={() => router.push(`/contracts/${contract.id}/editor`)}
-                  data-testid="contract-menu-editor"
-                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
-                >
-                  <PenLine className="h-4 w-4 text-muted-foreground" /> {t("openEditor")}
-                </button>
-              </PopoverClose>
-              )}
-              {/* the words of a signed contract are the administrator's to correct (contract-safety-rules.ts) */}
-              {canWriteContracts && canAmend && !signedTextRefusal({ status: contract.status, signedAt: contract.signedAt ?? null }, userRole ?? "") && (
-                <PopoverClose asChild>
-                  <button
-                    onClick={openAmendDialog}
-                    data-testid="contract-menu-amend"
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
-                  >
-                    <FilePen className="h-4 w-4 text-muted-foreground" /> {t("amendContract")}
-                  </button>
-                </PopoverClose>
-              )}
-              {canWriteContracts && (
-              <PopoverClose asChild>
-                <button
-                  onClick={() => router.push(contractEditHref({ id: contract.id, status: contract.status, signedAt: contract.signedAt ?? null }))}
-                  data-testid="contract-menu-edit"
-                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
-                >
-                  <Pencil className="h-4 w-4 text-muted-foreground" /> {tc("edit")}
-                </button>
-              </PopoverClose>
-              )}
-              {/* ── Create / View Invoice (finance users of an organization with Finance) ── */}
-              {canInvoice && (
-                createdInvoiceId ? (
-                  <PopoverClose asChild>
-                    <button
-                      onClick={() => router.push(`/invoices/${createdInvoiceId}`)}
-                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors"
-                    >
-                      <FileText className="h-4 w-4 text-muted-foreground" /> {t("viewInvoice")}
-                    </button>
-                  </PopoverClose>
-                ) : (
-                  <PopoverClose asChild>
-                    <button
-                      onClick={handleCreateInvoice}
-                      disabled={createInvoiceLoading}
-                      className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors disabled:opacity-50"
-                    >
-                      <Plus className="h-4 w-4 text-muted-foreground" />
-                      {createInvoiceLoading ? t("createInvoiceCreating") : t("createInvoice")}
-                    </button>
-                  </PopoverClose>
-                )
-              )}
-              {(canWriteContracts || canDeleteContracts) && <div className="my-1 h-px bg-border" />}
-              {canWriteContracts && canTerminate(contract) && (
-                <PopoverClose asChild>
-                  <button
-                    onClick={() => setTerminateOpen(true)}
-                    data-testid="contract-terminate-open"
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
-                  >
-                    <FileX className="h-4 w-4" /> {t("closing.terminateMenu")}
-                  </button>
-                </PopoverClose>
-              )}
-              {canWriteContracts && canCancel(contract) && (
-                <PopoverClose asChild>
-                  <button
-                    onClick={() => setCancelOpen(true)}
-                    data-testid="contract-cancel-open"
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
-                  >
-                    <Ban className="h-4 w-4" /> {t("closing.cancelMenu")}
-                  </button>
-                </PopoverClose>
-              )}
-              {!canDeleteContracts ? null : deleteRefusal({ status: contract.status, signedAt: contract.signedAt ?? null }) ? (
-                // A signed contract — or one ever in force — is terminated or cancelled, not deleted.
-                <Hint text={t("safety.deleteLocked")}>
-                  <button
-                    onClick={() => toast.info(t("safety.deleteLocked"))}
-                    data-testid="contract-delete-locked"
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-accent transition-colors"
-                  >
-                    <Lock className="h-4 w-4" /> {tc("delete")}
-                  </button>
-                </Hint>
-              ) : (
-                <PopoverClose asChild>
-                  <button
-                    onClick={() => setDeleteOpen(true)}
-                    data-testid="contract-menu-delete"
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors"
-                  >
-                    <Trash2 className="h-4 w-4" /> {tc("delete")}
-                  </button>
-                </PopoverClose>
-              )}
-            </PopoverContent>
-          </Popover>
-          )}
-        </div>
       </div>
+
+      {/* ── Under the title: the frequent actions as tiles, the rare ones under «Daha çox» (owner 2026-12-15,
+          src/components/record-actions). In the simple view the one thing to do is «what to do now» below;
+          on a phone this bar stands under the figures. ── */}
+      <RecordActionBar tourId="contract-actions" className={cn(simple && "max-sm:order-3")}>
+        {/* Primary CTA of the full view — only "Submit for Approval" earns the filled slot. */}
+        {canWriteContracts && canSubmitForApproval && !simple && (
+          <NextStepAction
+            label={t("submitForApproval")}
+            icon={<CheckSquare />}
+            testId="contract-submit-approval"
+            onClick={() => {
+              // Step 5: block approval while the body still has unresolved {{vars}}.
+              const unresolved = findResidualVars(contract.renderedBody)
+              if (unresolved.length > 0) {
+                toast.error(t("unresolvedVarsBlock", { vars: unresolved.slice(0, 5).join(", ") }))
+                return
+              }
+              setApprovalOpen(true)
+              setApprovalError(null)
+            }}
+          />
+        )}
+        {/* A rejected contract goes back to draft to be fixed and sent again. */}
+        {canWriteContracts && !simple && contract.status === "rejected" && (
+          <div className="flex items-center"><ContractReopenButton contractId={contract.id} onDone={() => { void fetchContract() }} /></div>
+        )}
+        {/* «Müzakirə»: what colleagues say about this contract; the other side never sees it. */}
+        <RecordDiscussion record="contract" look="tile" feature="contract.discussion" recordId={contract.id} title={[contract.contractNumber, contract.title].filter(Boolean).join(" · ")} />
+        <ActionTile
+          testId="contract-view-document"
+          icon={<FileText />}
+          tint="blue"
+          title={t("viewDocument")}
+          sub={t("actions.viewDocumentSub")}
+          onClick={() => setDocOpen(true)}
+        />
+        {/* «Письмо клиенту»: refusal to renew, termination, claim — only about a contract in force. */}
+        {canWriteContracts && letterInForce && (
+          <ActionTile
+            testId="contract-letter-open"
+            icon={<Mail />}
+            tint="green"
+            title={t("letterToClient")}
+            sub={t("actions.letterSub")}
+            onClick={() => setLetterSeed({ kind: contract.endDate ? "non_renewal" : "claim" })}
+          />
+        )}
+        {/* A contract in force or ended, with no renewal open, can be renewed. */}
+        {canWriteContracts && canRenew(contract as RenewalContract) && (
+          <ActionTile
+            testId="contract-renew-open"
+            icon={<RefreshCw />}
+            tint="orange"
+            title={t("renewal.renew")}
+            sub={t("actions.renewSub")}
+            hint={t("renewal.renewHint")}
+            onClick={() => setRenewOpen(true)}
+          />
+        )}
+        {/* «Daha çox»: each item drawn only for the person the server would let do it (audit 2026-12-05). */}
+        <MoreActions testId="contract-menu-open" items={contractMoreItems} />
+      </RecordActionBar>
 
       <ContractClosingBanner
         contractId={contract.id}
