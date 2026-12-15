@@ -9099,6 +9099,13 @@
     }
   },
   "forms": {
+    "fieldTypeMultiselect": "List — several choices",
+    "fieldTypeMultiselectHint": "Each record can hold several values from the list — for example, every product of a deal.",
+    "toMultiHint": "Chosen values are kept: each record keeps its value ticked, and more can be added later.",
+    "toSelectHint": "It can go back to one choice only while no record holds more than one value.",
+    "multiBackRefused": "{count} records hold more than one value. To go back to one choice, leave one value in each first.",
+    "typeChangeRefused": "This field’s type cannot change this way — the saved values would be lost.",
+    "multiNotForEntity": "Tasks have no list with several choices.",
     "newDealName": "new deal",
     "entityTask": "Task",
     "reporter": "Reporter",
@@ -40360,6 +40367,11 @@
     "open": "Open"
   },
   "ownFields": {
+    "multiHint": "You can choose several",
+    "multiChosen": "Chosen: {count}",
+    "multiNoOptions": "The list is empty — an administrator adds choices in the field’s settings.",
+    "multiRemovedOption": "This choice is no longer in the list; press to take it off.",
+    "multiChangeOf": "Change “{label}”",
     "title": "Custom fields",
     "formHeading": "Custom fields of your company",
     "required": "Required field",
@@ -41484,5 +41496,15 @@
     "andMore": "and {count} more",
     "sevenDays": "Last 7 days",
     "whoSees": "People whose board «Reports» are open see this report, on their own boards only. Everybody else sees just their own time in «My work → My time»."
+  },
+  "dealEdit": {
+    "owner": "Owner",
+    "ownerHint": "They get the deal’s notifications.",
+    "ownerNone": "Not assigned",
+    "ownerMe": "Me",
+    "stageRefused": "The deal cannot move to “{stage}” yet:",
+    "linesWhere": "Products are added and changed on the deal’s page, «Sale» → «Products» — the amount is counted from them.",
+    "linesNone": "Selling several products? Add them on the deal’s page in «Sale» → «Products» — the amount is counted by itself.",
+    "openDeal": "Open the deal"
   }
 }

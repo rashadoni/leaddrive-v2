@@ -2,7 +2,7 @@
  * The organisation's own fields as columns of an imported spreadsheet (owner 2026-12-13,
  * docs/module-plans/own-fields.md): a column goes to the field whose name its header is, and a
  * cell is read the way people write in Excel — «1 200,50», «05.03.2027», «bəli», an option in
- * any case. What the field then accepts is decided where it always is
+ * any case, several options between commas or semicolons. What the field then accepts is decided where it always is
  * (src/lib/custom-fields/own-fields.ts).
  *
  * An import is not a form: a required field left empty in the file does not stop the row, as it
@@ -11,7 +11,7 @@
  * Pure: no database.
  */
 import { typedNumber } from "@/lib/clm/contract-documents"
-import { coerceOwnFieldValue, type OwnFieldDef, type OwnFieldEntity, type OwnFieldValues } from "@/lib/custom-fields/own-fields"
+import { coerceOwnFieldValue, splitOwnChoices, type OwnFieldDef, type OwnFieldEntity, type OwnFieldValues } from "@/lib/custom-fields/own-fields"
 import { ownColumnField, ownColumnId } from "@/lib/list-columns"
 import type { ImportEntity } from "./entities"
 
@@ -52,6 +52,12 @@ function cellValue(def: Pick<OwnFieldDef, "fieldType" | "options">, text: string
       return day ? `${day[3]}-${day[2].padStart(2, "0")}-${day[1].padStart(2, "0")}` : text
     }
     case "select": return def.options.find((option) => folded(option) === folded(text)) ?? text
+    // «Visitor Analytics, CRM» or «crm; visitor analytics»: each piece is an option in any case.
+    case "multiselect": {
+      const exact = def.options.find((option) => folded(option) === folded(text))
+      if (exact) return [exact]
+      return splitOwnChoices(text, []).map((piece) => def.options.find((option) => folded(option) === folded(piece)) ?? piece)
+    }
     default: return text
   }
 }

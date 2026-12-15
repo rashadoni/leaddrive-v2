@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
-import { OWN_FIELD_DESCRIPTION_MAX } from "@/lib/custom-fields/own-fields"
+import { OWN_FIELD_DESCRIPTION_MAX, ownTypeChangeRefusal } from "@/lib/custom-fields/own-fields"
+import { recordsHoldingSeveral } from "@/lib/custom-fields/own-fields-store"
 
 const updateCustomFieldSchema = z.object({
   entityType: z.string().min(1).optional(),
@@ -39,6 +40,30 @@ export const PUT = withRls(async (req, { orgId }, { params }: { params: Promise<
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
   try {
+    // «Several values»: a one-choice list may become it, and go back only while no record holds two
+    // (src/lib/custom-fields/own-fields.ts). Stored values are not rewritten — each reads in the new type.
+    if (parsed.data.fieldType !== undefined || parsed.data.entityType !== undefined) {
+      const current = await prisma.customField.findFirst({
+        where: { id, organizationId: orgId },
+        select: { entityType: true, fieldType: true, fieldName: true },
+      })
+      if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 })
+      const entityType = parsed.data.entityType ?? current.entityType
+      const to = parsed.data.fieldType ?? current.fieldType
+      const heldMoreThanOne = current.fieldType === "multiselect" && to === "select"
+        ? await recordsHoldingSeveral(prisma, current.entityType, orgId, current.fieldName)
+        : 0
+      const refusal = ownTypeChangeRefusal({ entityType, from: current.fieldType, to, heldMoreThanOne })
+      if (refusal) {
+        return NextResponse.json({
+          error: refusal === "SEVERAL_VALUES_HELD"
+            ? `${heldMoreThanOne} records hold more than one value of this field`
+            : "This change of the field's type would lose its values",
+          code: refusal,
+          ...(refusal === "SEVERAL_VALUES_HELD" ? { count: heldMoreThanOne } : {}),
+        }, { status: refusal === "MULTI_NOT_FOR_ENTITY" ? 400 : 409 })
+      }
+    }
     // One level at a time (CHECK custom_fields_requirement_check): turning one
     // on turns the other off, whichever of the two the caller sent.
     const level = parsed.data.isRequired === true

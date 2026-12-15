@@ -6,8 +6,9 @@
  *
  * A filter belongs to a column of the list (src/lib/list-columns.ts) and reads as that
  * column does:
- *   - a choice (stage, owner, city, an own «list» or «yes/no» field): `{ values }`,
- *     `""` among them meaning «not set»;
+ *   - a choice (stage, owner, city, an own «list», «several values» or «yes/no» field):
+ *     `{ values }`, `""` among them meaning «not set»; a record of a «several values» field
+ *     matches when it holds any of the values, and stands in the group of each value it holds;
  *   - an amount or a date (sums, scores, dates, own numbers and dates): `{ min, max }`,
  *     both ends included, dates as calendar days `YYYY-MM-DD`;
  *   - text (phone, own text fields): `{ contains }`;
@@ -57,7 +58,7 @@ export function filterKindOf(specs: ListColumnSpecs, columnId: string, ownFields
   const def = ownFields.find((field) => field.fieldName === own)
   if (!def) return null
   switch (def.fieldType) {
-    case "select": case "boolean": return "values"
+    case "select": case "multiselect": case "boolean": return "values"
     case "number": return "number"
     case "date": return "date"
     case "text": case "textarea": case "email": case "phone": case "url": return "text"
@@ -172,6 +173,7 @@ function ownEmpty(name: string, fieldType: string, anyNull: unknown): Where {
   const parts: Where[] = [{ customFields: { path, equals: anyNull } }]
   if (fieldType === "boolean") parts.push({ customFields: { path, equals: false } })
   else parts.push({ customFields: { path, equals: "" } })
+  if (fieldType === "multiselect") parts.push({ customFields: { path, equals: [] } })
   return { OR: parts }
 }
 
@@ -184,7 +186,11 @@ function ownWhere(name: string, def: Pick<OwnFieldDef, "fieldType">, kind: Colum
     for (const value of filter.values) {
       if (value === "") parts.push(ownEmpty(name, def.fieldType, anyNull))
       else if (def.fieldType === "boolean") parts.push({ customFields: { path, equals: value === "true" } })
-      else parts.push({ customFields: { path, equals: value } })
+      else if (def.fieldType === "multiselect" || def.fieldType === "select") {
+        // Holds the value among others; or holds it alone as text, saved while the field was one choice —
+        // and a one-choice list holds a one-item list saved while it was «several».
+        parts.push({ OR: [{ customFields: { path, array_contains: [value] } }, { customFields: { path, equals: value } }] })
+      } else parts.push({ customFields: { path, equals: value } })
     }
     return parts.length === 0 ? null : parts.length === 1 ? parts[0] : { OR: parts }
   }
@@ -248,6 +254,18 @@ export function groupAsFilter(specs: ListColumnSpecs, column: string, key: strin
     return { min: `${key}-01`, max: `${key}-${String(last).padStart(2, "0")}` }
   }
   return { values: [key] }
+}
+
+/**
+ * The groups a record stands in by an own field: one for a one-value field; one for each value a
+ * «several values» field holds (a deal with two products is in both products' groups); «not set» for none.
+ */
+export function ownGroupKeys(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    const keys = [...new Set(value.map(ownGroupKey).filter(Boolean))]
+    return keys.length > 0 ? keys : [""]
+  }
+  return [ownGroupKey(value)]
 }
 
 /** The value a record holds for an own «list» or «yes/no» field, as a group key. */

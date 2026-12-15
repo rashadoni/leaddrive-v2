@@ -21,6 +21,8 @@ type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
 const own = ru.ownFields as Record<string, string>
 const common = ru.common as Record<string, string>
+// The close date is named as the deal's page names it (2026-12-15).
+const dealPage = ru.dealPage as Record<string, string>
 
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-1", role: "sales", organizationId: "org-1" } }, status: "authenticated" }) }))
 vi.mock("next-intl", async (importOriginal) => {
@@ -195,7 +197,7 @@ describe("closing the deal form with changes", () => {
     await click(document.querySelector<HTMLButtonElement>('button[aria-label="Закрыть"]'))
     expect(closed).toEqual([])
     expect(ask()?.textContent).toContain(own.unsavedTitle)
-    expect(ask()?.textContent).toContain(`Вы поменяли: ${common.amount}, ${common.dueDate}.`)
+    expect(ask()?.textContent).toContain(`Вы поменяли: ${common.amount}, ${dealPage.expectedClose}.`)
 
     await click(button(own.unsavedBack))
     expect(ask()).toBeNull()

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
-import { OWN_FIELD_DESCRIPTION_MAX } from "@/lib/custom-fields/own-fields"
+import { OWN_FIELD_DESCRIPTION_MAX, ownTypeChangeRefusal } from "@/lib/custom-fields/own-fields"
 import { fieldNameFromLabel } from "@/lib/list-columns"
 
 const createCustomFieldSchema = z.object({
@@ -51,6 +51,9 @@ export const POST = withRls(async (req, { orgId }) => {
   const body = await req.json()
   const parsed = createCustomFieldSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
+  // «Several values» lives on deals, companies, contacts and leads; tasks keep their fields elsewhere.
+  const typeRefusal = ownTypeChangeRefusal({ entityType: parsed.data.entityType, from: null, to: parsed.data.fieldType })
+  if (typeRefusal) return NextResponse.json({ error: "This kind of record has no «several values» field", code: typeRefusal }, { status: 400 })
 
   try {
     const fieldName = parsed.data.fieldName ?? fieldNameFromLabel(

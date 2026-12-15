@@ -150,6 +150,7 @@ export function CustomFieldsScreen({ entities, place }: {
       case "number": return tf("fieldTypeNumber")
       case "date": return tf("fieldTypeDate")
       case "select": return tf("fieldTypeSelect")
+      case "multiselect": return tf("fieldTypeMultiselect")
       case "boolean": return tf("fieldTypeBoolean")
       case "textarea": return tf("fieldTypeTextarea")
       default: return ft
@@ -264,7 +265,7 @@ export function CustomFieldsScreen({ entities, place }: {
                             </Badge>
                           )}
                         </div>
-                        {f.fieldType === "select" && f.options.length > 0 && (
+                        {(f.fieldType === "select" || f.fieldType === "multiselect") && f.options.length > 0 && (
                           <div className="flex gap-1 flex-wrap mt-2">
                             {f.options.slice(0, 8).map((o) => (
                               <span

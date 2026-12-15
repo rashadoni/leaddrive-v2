@@ -21,8 +21,24 @@
 export const OWN_FIELD_ENTITIES = ["deal", "company", "contact", "lead", "task"] as const
 export type OwnFieldEntity = (typeof OWN_FIELD_ENTITIES)[number]
 
-export const OWN_FIELD_TYPES = ["text", "textarea", "number", "date", "select", "boolean"] as const
+export const OWN_FIELD_TYPES = ["text", "textarea", "number", "date", "select", "multiselect", "boolean"] as const
 export type OwnFieldType = (typeof OWN_FIELD_TYPES)[number]
+
+/**
+ * «Список, несколько значений» (owner 2026-12-15: «я тут не могу выбрать ещё один продукт»). Stored as an array
+ * of the chosen options, in the order of the field's options: `["Visitor Analytics", "CRM"]`. A value stored by
+ * the field while it was a one-choice list (a plain string) reads as a one-item array everywhere — the form,
+ * the card, filters, groups and sorting — and the next save of the record writes it as an array, so an
+ * administrator turns a «list» into «several» without a rewrite of the records and without losing a value.
+ * Tasks keep their own fields elsewhere and do not offer it.
+ */
+export const OWN_MULTI_TYPE = "multiselect"
+export const OWN_MULTI_CHOICES_MAX = 50
+/** The kinds of record a «several values» field may be defined on. */
+export const OWN_MULTI_ENTITIES: readonly OwnFieldEntity[] = ["deal", "company", "contact", "lead"]
+/** A field whose value is one or several of its options. */
+export const isChoiceField = (def: Pick<OwnFieldDef, "fieldType">): boolean =>
+  def.fieldType === "select" || def.fieldType === OWN_MULTI_TYPE
 
 export const OWN_FIELD_TEXT_MAX = 500
 export const OWN_FIELD_LONG_TEXT_MAX = 5000
@@ -43,7 +59,7 @@ export interface OwnFieldDef {
   description?: string | null
 }
 
-export type OwnFieldValue = string | number | boolean
+export type OwnFieldValue = string | number | boolean | string[]
 export type OwnFieldValues = Record<string, OwnFieldValue>
 
 export type OwnFieldRequirement = "optional" | "recommended" | "required"
@@ -65,6 +81,45 @@ export function changesLockedOwnFields(role: string | null | undefined): boolean
 /** Nothing was entered. `false` and `0` are values. */
 export function isEmptyOwnValue(value: unknown): boolean {
   return value === undefined || value === null || (typeof value === "string" && value.trim() === "")
+    || (Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim() === ""))
+}
+
+/**
+ * Text typed for a «several values» field — a default in Settings, a cell of a spreadsheet — as the
+ * options it names: the whole text when it is one option (an option may hold a comma), else its
+ * pieces between commas, semicolons or line breaks.
+ */
+export function splitOwnChoices(text: string, options: readonly string[]): string[] {
+  const whole = text.trim()
+  if (options.includes(whole)) return [whole]
+  return whole.split(/[,;\n]/).map((piece) => piece.trim()).filter(Boolean)
+}
+
+/**
+ * A stored value as the field reads it today: a «several values» field holds an array (a plain
+ * string — saved while the field was one choice — becomes one item); a one-choice list stored as a
+ * one-item array (saved while it was «several») is that item. Anything that is no value is null.
+ */
+export function normalizeOwnValue(def: Pick<OwnFieldDef, "fieldType">, value: unknown): OwnFieldValue | null {
+  if (def.fieldType === OWN_MULTI_TYPE) {
+    const items = typeof value === "string" ? [value] : Array.isArray(value) ? value : null
+    if (!items) return null
+    const chosen = [...new Set(items.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))]
+    return chosen.length > 0 ? chosen : null
+  }
+  if (Array.isArray(value)) {
+    const items = value.filter((item): item is string => typeof item === "string" && item.trim() !== "")
+    return items.length === 1 && def.fieldType === "select" ? items[0] : null
+  }
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : null
+}
+
+/** Two values are one: arrays by their items in order. */
+export function sameOwnValue(a: OwnFieldValue | null, b: OwnFieldValue | null): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => item === b[index])
+  }
+  return a === b
 }
 
 export type OwnValueRefusal = "NOT_TEXT" | "TOO_LONG" | "NOT_A_NUMBER" | "NOT_A_DATE" | "NOT_AN_OPTION" | "NOT_A_BOOLEAN"
@@ -88,7 +143,12 @@ function realDay(text: string): boolean {
  * calendar day (`YYYY-MM-DD`), never a moment: «срок поставки 12 марта» must not
  * move with the reader's time zone.
  */
-export function coerceOwnFieldValue(def: Pick<OwnFieldDef, "fieldType" | "options">, raw: unknown): CoercedOwnValue {
+export function coerceOwnFieldValue(
+  def: Pick<OwnFieldDef, "fieldType" | "options">,
+  raw: unknown,
+  /** Choices the record already holds: an option removed since may stay, never be chosen anew. */
+  kept: readonly string[] = [],
+): CoercedOwnValue {
   if (isEmptyOwnValue(raw)) return { ok: true, value: null }
   switch (def.fieldType) {
     case "number": {
@@ -106,9 +166,23 @@ export function coerceOwnFieldValue(def: Pick<OwnFieldDef, "fieldType" | "option
       return realDay(day) ? { ok: true, value: day } : { ok: false, reason: "NOT_A_DATE" }
     }
     case "select": {
-      if (typeof raw !== "string") return { ok: false, reason: "NOT_AN_OPTION" }
-      const choice = raw.trim()
-      return def.options.includes(choice) ? { ok: true, value: choice } : { ok: false, reason: "NOT_AN_OPTION" }
+      // One item of an array is one choice: a value sent while the field was «several values».
+      const one = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw
+      if (typeof one !== "string") return { ok: false, reason: "NOT_AN_OPTION" }
+      const choice = one.trim()
+      return def.options.includes(choice) || kept.includes(choice) ? { ok: true, value: choice } : { ok: false, reason: "NOT_AN_OPTION" }
+    }
+    case OWN_MULTI_TYPE: {
+      const items = typeof raw === "string" ? [raw] : Array.isArray(raw) ? raw : null
+      if (!items || items.some((item) => typeof item !== "string")) return { ok: false, reason: "NOT_AN_OPTION" }
+      const chosen = new Set((items as string[]).map((item) => item.trim()).filter(Boolean))
+      if (chosen.size > OWN_MULTI_CHOICES_MAX) return { ok: false, reason: "TOO_LONG" }
+      for (const choice of chosen) {
+        if (!def.options.includes(choice) && !kept.includes(choice)) return { ok: false, reason: "NOT_AN_OPTION" }
+      }
+      // The field's order, whatever order they were ticked in; a kept removed option after them.
+      const ordered = [...def.options.filter((option) => chosen.has(option)), ...[...chosen].filter((choice) => !def.options.includes(choice))]
+      return { ok: true, value: ordered.length > 0 ? ordered : null }
     }
     default: {
       // text, textarea and any type this version does not know: kept as text.
@@ -137,9 +211,13 @@ export type OwnFieldPatchResult =
   | { ok: true; set: OwnFieldValues; remove: string[]; changes: OwnFieldChange[] }
   | { ok: false; problem: OwnFieldProblem }
 
-function storedValue(existing: Record<string, unknown>, field: string): OwnFieldValue | null {
-  const value = existing[field]
-  return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : null
+function storedValue(existing: Record<string, unknown>, def: Pick<OwnFieldDef, "fieldName" | "fieldType">): OwnFieldValue | null {
+  return normalizeOwnValue(def, existing[def.fieldName])
+}
+
+/** The choices a stored value holds, as `kept` for coercion. */
+function choicesOf(value: OwnFieldValue | null): string[] {
+  return Array.isArray(value) ? value : typeof value === "string" ? [value] : []
 }
 
 /**
@@ -173,14 +251,14 @@ export function applyOwnFieldPatch(input: {
   for (const [field, raw] of Object.entries(patch)) {
     const def = byName.get(field)
     if (!def) return { ok: false, problem: { code: "UNKNOWN_FIELD", field } }
-    const coerced = coerceOwnFieldValue(def, raw)
+    const from = storedValue(existing, def)
+    const coerced = coerceOwnFieldValue(def, raw, choicesOf(from))
     if (!coerced.ok) {
       return { ok: false, problem: { code: "INVALID_VALUE", field, label: def.fieldLabel, reason: coerced.reason } }
     }
-    const from = storedValue(existing, field)
     const to = coerced.value
     if (def.adminOnly && !mayChangeLocked) {
-      if (from === to) continue
+      if (sameOwnValue(from, to)) continue
       return { ok: false, problem: { code: "FIELD_LOCKED", field, label: def.fieldLabel } }
     }
     // Named and empty: refused even when it was empty before — a form that
@@ -188,7 +266,7 @@ export function applyOwnFieldPatch(input: {
     if (to === null && def.isRequired) {
       return { ok: false, problem: { code: "REQUIRED_FIELD", field, label: def.fieldLabel } }
     }
-    if (from === to) continue
+    if (sameOwnValue(from, to)) continue
     if (to === null) remove.push(field)
     else set[field] = to
     changes.push({ field, label: def.fieldLabel, from, to })
@@ -197,7 +275,7 @@ export function applyOwnFieldPatch(input: {
   if (input.requireAll) {
     for (const def of defs) {
       if (!def.isRequired || (def.adminOnly && !mayChangeLocked)) continue
-      const value = def.fieldName in set ? set[def.fieldName] : storedValue(existing, def.fieldName)
+      const value = def.fieldName in set ? set[def.fieldName] : storedValue(existing, def)
       if (isEmptyOwnValue(value)) {
         return { ok: false, problem: { code: "REQUIRED_FIELD", field: def.fieldName, label: def.fieldLabel } }
       }
@@ -212,7 +290,8 @@ export function ownFieldDefaults(defs: readonly OwnFieldDef[]): OwnFieldValues {
   const values: OwnFieldValues = {}
   for (const def of defs) {
     if (isEmptyOwnValue(def.defaultValue)) continue
-    const coerced = coerceOwnFieldValue(def, def.defaultValue)
+    const raw = def.fieldType === OWN_MULTI_TYPE ? splitOwnChoices(def.defaultValue!, def.options) : def.defaultValue
+    const coerced = coerceOwnFieldValue(def, raw)
     if (coerced.ok && coerced.value !== null) values[def.fieldName] = coerced.value
   }
   return values
@@ -221,7 +300,7 @@ export function ownFieldDefaults(defs: readonly OwnFieldDef[]): OwnFieldValues {
 /** Stored values of the fields that exist today, by field name; anything else on the record is left out. */
 export function readOwnFieldValues(defs: readonly OwnFieldDef[], stored: unknown): Record<string, OwnFieldValue | null> {
   const record = stored && typeof stored === "object" && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {}
-  return Object.fromEntries(defs.map((def) => [def.fieldName, storedValue(record, def.fieldName)]))
+  return Object.fromEntries(defs.map((def) => [def.fieldName, storedValue(record, def)]))
 }
 
 /** The fields of a record still waiting for a value, by level — what the card marks red and blue. */
@@ -229,6 +308,29 @@ export function unfilledOwnFields(defs: readonly OwnFieldDef[], stored: unknown)
   const values = readOwnFieldValues(defs, stored)
   const empty = defs.filter((def) => isEmptyOwnValue(values[def.fieldName]))
   return { required: empty.filter((def) => def.isRequired), recommended: empty.filter((def) => def.isRecommended && !def.isRequired) }
+}
+
+/**
+ * Whether Settings may change a field's type, where «several values» is concerned: a one-choice list becomes
+ * «several» (each stored choice reads as one item), and «several» goes back to one choice only when no record
+ * holds more than one (`heldMoreThanOne`, counted by the server). Every other change into or out of «several»
+ * would leave values the field cannot read — refused. Changes between the other types are as they always were.
+ */
+export type OwnTypeChangeRefusal = "TYPE_CHANGE_NOT_ALLOWED" | "SEVERAL_VALUES_HELD" | "MULTI_NOT_FOR_ENTITY"
+
+export function ownTypeChangeRefusal(input: {
+  entityType: string
+  from: string | null
+  to: string
+  heldMoreThanOne?: number
+}): OwnTypeChangeRefusal | null {
+  const { from, to } = input
+  if (to === OWN_MULTI_TYPE && !(OWN_MULTI_ENTITIES as readonly string[]).includes(input.entityType)) return "MULTI_NOT_FOR_ENTITY"
+  if (from === null || from === to) return null
+  if (from !== OWN_MULTI_TYPE && to !== OWN_MULTI_TYPE) return null
+  if (from === "select" && to === OWN_MULTI_TYPE) return null
+  if (from === OWN_MULTI_TYPE && to === "select") return (input.heldMoreThanOne ?? 0) > 0 ? "SEVERAL_VALUES_HELD" : null
+  return "TYPE_CHANGE_NOT_ALLOWED"
 }
 
 /** English, for the API's `error`; the screens read `problem` and say it in the person's language. */

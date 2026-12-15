@@ -18,6 +18,11 @@
  *  - A role the block is hidden from learns neither the fields nor the values, and its write of
  *    them is dropped like any other field it may not write.
  *  - Another organisation has none of this: not the fields, not the deal.
+ *  - «Several values» (owner 2026-12-15: «не могу выбрать ещё один продукт»): a «list» becomes it in
+ *    Settings and keeps every stored value; the deal holds the chosen options in their order; a filter
+ *    finds a deal by any value it holds, a group counts it under each; it goes back to one choice only
+ *    while no deal holds two, and into or out of it from another type not at all.
+ *  - The edit window takes a note and a close date off a deal.
  *
  * Set DEAL_OWN_FIELDS_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55512:5432 postgres:16
@@ -424,5 +429,118 @@ function statements(migration: string): string[] {
     const taken = await define({ entityType: "deal", fieldName: "chatdirilma_tarixi", fieldLabel: "Başqa", fieldType: "text" })
     expect(taken.status).toBe(409)
     expect(taken.body.code).toBe("FIELD_NAME_TAKEN")
+  })
+
+  // Read as the administrator, who sees every deal: what is asked here is the filter, not the record rules.
+  const list = async (params: Record<string, string>) => {
+    as(ADMIN, "admin")
+    return call(deals.GET(req(`/api/v1/deals?${new URLSearchParams({ view: "list", ...params })}`, "GET")))
+  }
+  const idsWith = async (column: string, values: string[]): Promise<string[]> =>
+    (await list({ cf: JSON.stringify({ [column]: { values } }) })).body.data.deals.map((row: { id: string }) => row.id)
+
+  // The values are written by the administrator, who may change every deal: the record rules are another test's.
+  it("a «list» becomes «several values» and keeps every stored value", async () => {
+    as(SALES, "sales")
+    expect((await stored(first)).customFields.project_type).toBe("Поддержка")
+    // Only an administrator changes a field's type.
+    expect((await redefine(fieldIds.project_type, { fieldType: "multiselect" })).status).toBe(403)
+
+    as(ADMIN, "admin")
+    const turned = await redefine(fieldIds.project_type, { fieldType: "multiselect", options: ["Внедрение", "Поддержка", "Обучение"] })
+    expect(turned.status).toBe(200)
+    expect(turned.body.data).toMatchObject({ fieldType: "multiselect" })
+    // Nothing is rewritten: the stored text reads as one chosen value.
+    expect((await stored(first)).customFields.project_type).toBe("Поддержка")
+    expect(await idsWith("own:project_type", ["Поддержка"])).toContain(first)
+
+    // The form sends it back as it reads it: not a change.
+    as(ADMIN, "admin")
+    const was = await stored(first)
+    expect((await patchDeal(first, { customFields: { project_type: ["Поддержка"] } })).status).toBe(200)
+    expect((await stored(first)).updatedAt.getTime()).toBe(was.updatedAt.getTime())
+
+    // A second product: stored in the field's order, whatever order it was ticked in.
+    expect((await patchDeal(first, { customFields: { project_type: ["Поддержка", "Внедрение"] } })).status).toBe(200)
+    expect((await stored(first)).customFields.project_type).toEqual(["Внедрение", "Поддержка"])
+    expect((await getDeal(first)).body.data.customFields.project_type).toEqual(["Внедрение", "Поддержка"])
+  })
+
+  it("a deal of several values is found by any of them and stands in the group of each", async () => {
+    as(ADMIN, "admin")
+    const one = await createDeal({ name: "Только обучение", customFields: { project_type: ["Обучение"] } })
+    expect(one.status).toBe(201)
+    expect((await stored(one.body.data.id)).customFields.project_type).toEqual(["Обучение"])
+
+    expect(await idsWith("own:project_type", ["Внедрение"])).toEqual([first])
+    expect((await idsWith("own:project_type", ["Обучение", "Поддержка"])).sort()).toEqual([first, one.body.data.id].sort())
+    // «Not set» finds the deal made without the form, not the ones that hold a value.
+    const empty = await idsWith("own:project_type", [""])
+    expect(empty).not.toContain(first)
+    expect(empty).not.toContain(one.body.data.id)
+    expect(empty.length).toBeGreaterThan(0)
+
+    const grouped = await list({ groupBy: "own:project_type" })
+    expect(grouped.status).toBe(200)
+    const counts = Object.fromEntries(grouped.body.data.groups.map((group: { key: string; count: number }) => [group.key, group.count]))
+    expect(counts).toMatchObject({ "Внедрение": 1, "Поддержка": 1, "Обучение": 1 })
+    // In the order of the field's options, «not set» last.
+    expect(grouped.body.data.groups.map((group: { key: string }) => group.key).slice(0, 3)).toEqual(["Внедрение", "Поддержка", "Обучение"])
+    expect(grouped.body.data.groups.at(-1).key).toBe("")
+    // One group's deals are the list with that group as a filter.
+    const inGroup = await list({ inGroup: "own:project_type", groupKey: "Поддержка" })
+    expect(inGroup.body.data.deals.map((row: { id: string }) => row.id)).toEqual([first])
+  })
+
+  it("a value of several is refused by name like any other, and a required one cannot be emptied", async () => {
+    as(ADMIN, "admin")
+    const was = (await stored(first)).customFields
+    const refusals: Array<[unknown, Record<string, unknown>]> = [
+      [["Внедрение", "Аренда"], { code: "INVALID_VALUE", field: "project_type", reason: "NOT_AN_OPTION" }],
+      [[1, 2], { code: "INVALID_VALUE", field: "project_type", reason: "NOT_AN_OPTION" }],
+      [[], { code: "REQUIRED_FIELD", field: "project_type" }],
+    ]
+    for (const [value, problem] of refusals) {
+      const res = await patchDeal(first, { customFields: { project_type: value } })
+      expect(res.status, JSON.stringify(value)).toBe(400)
+      expect(res.body.ownField, JSON.stringify(value)).toMatchObject(problem)
+    }
+    expect((await stored(first)).customFields).toEqual(was)
+  })
+
+  it("back to one choice only while no deal holds two; never into or out of another type", async () => {
+    as(ADMIN, "admin")
+    const held = await redefine(fieldIds.project_type, { fieldType: "select" })
+    expect(held.status).toBe(409)
+    expect(held.body).toMatchObject({ code: "SEVERAL_VALUES_HELD", count: 1 })
+    expect(await bypass(() => prisma.customField.findUniqueOrThrow({ where: { id: fieldIds.project_type } }))).toMatchObject({ fieldType: "multiselect" })
+
+    // Into or out of «several» from anything but a one-choice list would leave values it cannot read.
+    expect((await redefine(fieldIds.project_type, { fieldType: "text" })).body.code).toBe("TYPE_CHANGE_NOT_ALLOWED")
+    expect((await redefine(fieldIds.units, { fieldType: "multiselect" })).body.code).toBe("TYPE_CHANGE_NOT_ALLOWED")
+    // Tasks keep their fields elsewhere: no «several values» there.
+    const task = await define({ entityType: "task", fieldLabel: "Brendlər", fieldType: "multiselect", options: ["A", "B"] })
+    expect(task.status).toBe(400)
+    expect(task.body.code).toBe("MULTI_NOT_FOR_ENTITY")
+
+    // One value left: it may go back, and the one-item value reads as the choice.
+    as(ADMIN, "admin")
+    expect((await patchDeal(first, { customFields: { project_type: ["Поддержка"] } })).status).toBe(200)
+    as(ADMIN, "admin")
+    expect((await redefine(fieldIds.project_type, { fieldType: "select" })).status).toBe(200)
+    expect(await idsWith("own:project_type", ["Поддержка"])).toContain(first)
+    as(ADMIN, "admin")
+    const was = await stored(first)
+    expect((await patchDeal(first, { customFields: { project_type: "Поддержка" } })).status).toBe(200)
+    expect((await stored(first)).updatedAt.getTime()).toBe(was.updatedAt.getTime())
+  })
+
+  it("the edit window takes a note and a close date off a deal", async () => {
+    as(ADMIN, "admin")
+    expect((await patchDeal(first, { notes: "Позвонить после тендера", expectedClose: "2027-05-01" })).status).toBe(200)
+    expect((await getDeal(first)).body.data).toMatchObject({ notes: "Позвонить после тендера" })
+    expect((await patchDeal(first, { notes: "", expectedClose: null })).status).toBe(200)
+    const after = await bypass(() => prisma.deal.findUniqueOrThrow({ where: { id: first }, select: { notes: true, expectedClose: true } }))
+    expect(after).toEqual({ notes: null, expectedClose: null })
   })
 })
