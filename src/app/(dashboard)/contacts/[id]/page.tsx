@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { ArrowLeft, Mail, Phone, Building2, Pencil, Calendar, MessageSquare, Plus, X, Loader2, Sparkles, Star, DollarSign, Activity, Tag, CheckCircle2, Clock, Zap } from "lucide-react"
+import { ActionTile, MoreActions, RecordActionBar } from "@/components/record-actions/record-actions"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
 import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { ColorStatCard } from "@/components/color-stat-card"
@@ -455,17 +456,14 @@ export default function ContactDetailPage() {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" className="gap-1.5" onClick={() => setShowEnroll(true)}>
-            <Zap className="h-4 w-4" />
-            {t("addToSequence")}
-          </Button>
-          <Button variant="outline" onClick={openEdit}>
-            <Pencil className="h-4 w-4" />
-            {tc("edit")}
-          </Button>
-        </div>
       </div>
+      {/* ── Under the title: the frequent actions as tiles, the rare one under «Daha çox» (owner 2026-12-15,
+          src/components/record-actions). ── */}
+      <RecordActionBar tourId="contact-actions">
+        <ActionTile testId="contact-action-activity" icon={<MessageSquare />} tint="green" title={t("addActivity")} sub={t("actions.activitySub")} onClick={() => setShowAddActivity(true)} />
+        <ActionTile testId="contact-action-sequence" icon={<Zap />} tint="orange" title={t("addToSequence")} sub={t("actions.sequenceSub")} onClick={() => setShowEnroll(true)} />
+        <MoreActions testId="contact-more" items={[{ id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: openEdit, testId: "contact-edit-open" }]} />
+      </RecordActionBar>
       <EnrollInSequenceDialog
         open={showEnroll}
         onClose={() => setShowEnroll(false)}

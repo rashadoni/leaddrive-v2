@@ -35,9 +35,9 @@ export default function LeadDetailHelpAz() {
         <p>
           Ən yuxarıda geri (<HelpKey>←</HelpKey>) düyməsi, yanında lidin baş hərflərindən
           ibarət dəyirmi nişan, sonra lidin adı, status və prioritet nişanları durur.
-          Ad varsa, altında şirkət adı və e-poçt göstərilir. Sağ küncdə üç düymə var:{" "}
-          <HelpKey>Sövdələşməyə çevir</HelpKey> (yaşıl — yalnız lid hələ çevrilməyibsə görünür),{" "}
-          <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey>.
+          Ad varsa, altında şirkət adı və e-poçt göstərilir. Başlığın altında əməllər zolağı:{" "}
+          dolu <HelpKey>Sövdələşməyə çevir</HelpKey> düyməsi (lid çevrilənə qədər; sonra — sövdələşməni açır),{" "}
+          ssenari plitəsi, <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey> isə <HelpKey>Daha çox</HelpKey> altında.
         </p>
         <p>
           Altda <strong>status zolağı</strong> (pipeline) var — beş mərhələ:{" "}
@@ -277,7 +277,7 @@ export default function LeadDetailHelpAz() {
       <HelpSection title="Addım-addım: lidi çevir, redaktə et və ya sil">
         <HelpStep n={1}>
           <p>
-            Lid satışa hazırdırsa, sağ yuxarıdakı yaşıl <HelpKey>Sövdələşməyə çevir</HelpKey>{" "}
+            Lid satışa hazırdırsa, başlığın altındakı <HelpKey>Sövdələşməyə çevir</HelpKey>{" "}
             düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -287,7 +287,7 @@ export default function LeadDetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Bütün sahələri dəyişmək üçün <HelpKey>Redaktə et</HelpKey> (qələm ikonası) basın.
+            Bütün sahələri dəyişmək üçün <HelpKey>Daha çox</HelpKey> → <HelpKey>Redaktə et</HelpKey> basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Mövcud dəyərlərlə əvvəlcədən doldurulmuş lid forması açılır. Saxladıqdan sonra
@@ -296,7 +296,7 @@ export default function LeadDetailHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Lidi silmək üçün qırmızı <HelpKey>Sil</HelpKey> düyməsini basın.
+            Lidi silmək üçün <HelpKey>Daha çox</HelpKey> → <HelpKey>Sil</HelpKey> basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Lidin adını göstərən təsdiq pəncərəsi açılır. Təsdiqlədikdən sonra lid silinir və

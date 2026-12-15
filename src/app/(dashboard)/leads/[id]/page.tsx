@@ -27,6 +27,7 @@ import {
   Brain, Sparkles, Copy, Send, RefreshCw, CheckCircle,
   Activity as ActivityIcon, Plus, MessageSquare, Zap,
 } from "lucide-react"
+import { ActionTile, MoreActions, NextStepAction, RecordActionBar } from "@/components/record-actions/record-actions"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
 import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { useLocale } from "next-intl"
@@ -834,38 +835,21 @@ export default function LeadDetailPage() {
               <LeadBrowserCallAction leadId={lead.id} phone={lead.phone} />
             </>
           )}
-          {lead.convertedDeal && (
-            <Button asChild className="gap-1.5" data-testid="lead-open-deal">
-              <Link href={`/deals/${lead.convertedDeal.id}`}><ArrowRight className="h-4 w-4" />{t("openDeal")}</Link>
-            </Button>
-          )}
-          {lead.status !== "converted" && (
-            <Button
-              variant="outline"
-              className="gap-1.5 text-green-600 hover:text-green-700 hover:border-green-300"
-              onClick={() => setShowConvert(true)}
-            >
-              <ArrowRight className="h-4 w-4" />
-              {t("modalConvertToDeal")}
-            </Button>
-          )}
-          <Button variant="outline" className="gap-1.5" onClick={() => setShowEnroll(true)}>
-            <Zap className="h-4 w-4" />
-            {t("addToSequence")}
-          </Button>
-          <Button variant="outline" onClick={() => setShowForm(true)}>
-            <Pencil className="h-4 w-4" />
-            {tc("edit")}
-          </Button>
-          <Button
-            variant="ghost"
-            className="text-red-500 hover:text-red-700"
-            onClick={() => setShowDelete(true)}
-          >
-            <Trash2 className="h-4 w-4" />
-            {tc("delete")}
-          </Button>
         </div>
+        {/* ── The lead's one next thing, the frequent action as a tile, the rare ones under «Daha çox»
+            (owner 2026-12-15, src/components/record-actions). ── */}
+        <RecordActionBar tourId="lead-actions">
+          {lead.convertedDeal ? (
+            <NextStepAction label={t("openDeal")} why={t("actions.openDealWhy")} icon={<ArrowRight />} href={`/deals/${lead.convertedDeal.id}`} testId="lead-open-deal" />
+          ) : lead.status !== "converted" ? (
+            <NextStepAction label={t("modalConvertToDeal")} why={t("actions.convertWhy")} icon={<ArrowRight />} onClick={() => setShowConvert(true)} testId="lead-convert-open" />
+          ) : null}
+          <ActionTile testId="lead-action-sequence" icon={<Zap />} tint="orange" title={t("addToSequence")} sub={t("actions.sequenceSub")} onClick={() => setShowEnroll(true)} />
+          <MoreActions testId="lead-more" items={[
+            { id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: () => setShowForm(true), testId: "lead-edit-open" },
+            { id: "delete", label: tc("delete"), sub: t("actions.deleteSub"), icon: <Trash2 />, onClick: () => setShowDelete(true), danger: true, testId: "lead-delete-open" },
+          ]} />
+        </RecordActionBar>
       </div>
 
       {/* Status pipeline bar */}

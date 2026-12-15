@@ -1364,6 +1364,13 @@
     "or": "or"
   },
   "leads": {
+    "actions": {
+      "convertWhy": "The lead is ready — make a deal: the contact and company move into it.",
+      "openDealWhy": "This lead has already become a deal.",
+      "sequenceSub": "A sales sequence: planned touches",
+      "editSub": "Name, phone, source, notes",
+      "deleteSub": "Asks first"
+    },
     "openDeal": "Open the deal",
     "leadCreated": "Lead “{name}” created",
     "title": "Leads",
@@ -1906,6 +1913,17 @@
     }
   },
   "companies": {
+    "actions": {
+      "newDealSub": "A new sale to this company",
+      "newContract": "New contract",
+      "newContractSub": "Prepare a contract with the company",
+      "editSub": "Name, tax ID, address, contacts",
+      "docsTitle": "The company's documents and people",
+      "none": "None yet",
+      "addContact": "Add a contact",
+      "activeDeals": "{count} in progress: {value}",
+      "latest": "Latest: {name}"
+    },
     "newDeal": "New deal",
     "tabCalls": "Calls",
     "callHistory": "Call history",
@@ -2255,6 +2273,11 @@
     "quickAccessStripDesc": "The scrollable row of favourite and recent modules under the greeting"
   },
   "contacts": {
+    "actions": {
+      "activitySub": "A call, meeting or note",
+      "sequenceSub": "A sales sequence: planned touches",
+      "editSub": "Name, phone, company, position"
+    },
     "title": "Contacts",
     "subtitle": "Manage contact database",
     "addContact": "Add Contact",
