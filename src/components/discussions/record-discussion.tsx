@@ -11,6 +11,8 @@ import { Hint } from "@/components/hint"
 import { cn } from "@/lib/utils"
 import { DISCUSSION_PARAM, type DiscussionRecord } from "@/lib/discussions/model"
 import { SIDE_PANEL_ID, placeNow, type PanelPlace } from "@/components/side-panel"
+import { ActionTile } from "@/components/record-actions/record-actions"
+import type { NewFeature } from "@/lib/new-features"
 import { DiscussionPanel } from "./discussion-panel"
 import { useDiscussion } from "./use-discussion"
 
@@ -19,13 +21,17 @@ import { useDiscussion } from "./use-discussion"
  * otherwise — and the panel it opens. One line in a page: `<RecordDiscussion record="deal" recordId={id} title={name} />`.
  * `?talk=<message>` (a notification) opens the panel on that message.
  */
-export function RecordDiscussion({ record, recordId, title, size = "sm", className }: {
+export function RecordDiscussion({ record, recordId, title, size = "sm", className, look = "button", feature }: {
   record: DiscussionRecord
   recordId: string
   title: string
   /** As the buttons it stands among. */
   size?: "sm" | "default"
   className?: string
+  /** «tile» — a big tile among a card's actions (src/components/record-actions), with a line of what it is. */
+  look?: "button" | "tile"
+  /** «Yeni» on the tile while the feature is new (src/lib/new-features.ts). */
+  feature?: NewFeature
 }) {
   const t = useTranslations("discussion")
   const { data: session } = useSession()
@@ -81,8 +87,28 @@ export function RecordDiscussion({ record, recordId, title, size = "sm", classNa
   const { summary } = discussion
   const unread = open ? 0 : summary?.unread ?? 0
   const total = summary?.total ?? 0
+  const toggle = () => (open ? close() : show(null))
   return (
     <>
+      {look === "tile" ? (
+        <ActionTile
+          ref={button}
+          testId="discussion-open"
+          icon={<MessageCircle />}
+          tint="orange"
+          title={t("title")}
+          sub={t(`tileSub.${record}`)}
+          hint={t(`buttonHint.${record}`)}
+          feature={feature}
+          active={open}
+          ariaExpanded={open}
+          onClick={toggle}
+          className={className}
+          badge={unread > 0
+            ? { value: unread, tone: "new", label: t("unread", { count: unread }), testId: "discussion-unread" }
+            : total > 0 ? { value: total, tone: "count", testId: "discussion-total" } : undefined}
+        />
+      ) : (
       <Hint text={t(`buttonHint.${record}`)}>
         <Button
           ref={button}
@@ -90,7 +116,7 @@ export function RecordDiscussion({ record, recordId, title, size = "sm", classNa
           size={size}
           data-testid="discussion-open"
           aria-expanded={open}
-          onClick={() => (open ? close() : show(null))}
+          onClick={toggle}
           className={cn("h-9 gap-1.5", open && "border-primary ring-1 ring-inset ring-primary", className)}
         >
           <MessageCircle className="h-4 w-4" /> {t("title")}
@@ -101,6 +127,7 @@ export function RecordDiscussion({ record, recordId, title, size = "sm", classNa
           ) : null}
         </Button>
       </Hint>
+      )}
       {/* Closed, the panel stays where it is, hidden: a half-written message waits in it. */}
       {focus.at > 0 && createPortal(
         <DiscussionPanel record={record} title={title} place={place} open={open} focus={focus} discussion={discussion} onClose={close} />,

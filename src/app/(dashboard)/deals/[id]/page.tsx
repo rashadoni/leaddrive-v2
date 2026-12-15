@@ -12,7 +12,7 @@
  * the sections say what is inside. Da Vinci is a panel on the right, opened by
  * its button, not a third column.
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
@@ -24,8 +24,10 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import {
   FileText,
   ArrowLeft, Pencil, Trash2, AlertCircle, Tag, X, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
-  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy,
+  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy, Send, FilePlus2, Receipt, MessageSquareReply, NotebookPen,
 } from "lucide-react"
+import { ActionTile, MoreActions, NextStepAction, RecordActionBar, RecordDocTiles, type DocTile, type MoreItem } from "@/components/record-actions/record-actions"
+import { dealNextAction } from "@/lib/deals/deal-next-action"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
 import { DealForm } from "@/components/deal-form"
 import {
@@ -374,6 +376,8 @@ export default function DealDetailPage() {
   const ta = useTranslations("dealApprovals")
   const tof = useTranslations("ownFields")
   const tdq = useTranslations("dealQuotes")
+  const tqs = useTranslations("quotes.status")
+  const tct = useTranslations("contracts")
   // The «Purchasing» part exists only for a tenant with the procurement module
   // and a person who may read purchase requests — the gates of its API.
   const sessionUser = session?.user as { id?: string; role?: string; plan?: string; addons?: string[]; modules?: Record<string, boolean> } | undefined
@@ -411,6 +415,9 @@ export default function DealDetailPage() {
   // The newest of them: `undefined` until read, `null` — the deal has none.
   const [latestQuote, setLatestQuote] = useState<QuoteLike | null | undefined>(undefined)
   const [quoteOpen, setQuoteOpen] = useState(false)
+  // The deal's contracts and files, for their tiles: `null` — not read (or not readable).
+  const [contracts, setContracts] = useState<{ count: number; latest: { contractNumber: string; status: string } | null } | null>(null)
+  const [filesCount, setFilesCount] = useState<number | null>(null)
   const [invoices, setInvoices] = useState<InvoiceLike[]>([])
   const [tasks, setTasks] = useState<PlannedTask[]>([])
   const [completedTasks, setCompletedTasks] = useState(0)
@@ -477,7 +484,7 @@ export default function DealDetailPage() {
     const read = async (url: string) => {
       try { const res = await fetch(url, { headers }); return res.ok ? await res.json() : null } catch { return null }
     }
-    const [offersJson, quotesJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson] = await Promise.all([
+    const [offersJson, quotesJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson, contractsJson, filesJson] = await Promise.all([
       read(`/api/v1/deals/${id}/offers`),
       may("offers", "read") ? read(`/api/v1/quotes?dealId=${encodeURIComponent(id)}&limit=1`) : null,
       canSeeInvoices ? read(`/api/v1/invoices?dealId=${id}&limit=100`) : null,
@@ -485,7 +492,12 @@ export default function DealDetailPage() {
       read(`/api/v1/tasks?relatedType=deal&relatedId=${id}&status=completed&limit=1`),
       read(`/api/v1/deals/${id}/competitors`),
       read("/api/v1/deals/own-fields"),
+      may("contracts", "read") ? read(`/api/v1/contracts?dealId=${encodeURIComponent(id)}&limit=20`) : null,
+      read(`/api/v1/deals/${id}/files`),
     ])
+    const contractRows = Array.isArray(contractsJson?.data?.contracts) ? contractsJson.data.contracts as Array<{ contractNumber: string; status: string }> : null
+    setContracts(contractRows ? { count: typeof contractsJson?.data?.total === "number" ? contractsJson.data.total : contractRows.length, latest: contractRows[0] ?? null } : null)
+    setFilesCount(Array.isArray(filesJson?.data) ? filesJson.data.length : null)
     setOwnFields(readOwnFieldsAccess(ownFieldsJson))
     setOffersCount(Array.isArray(offersJson?.data) ? offersJson.data.length : offersJson?.data?.offers?.length || 0)
     setQuotesCount(typeof quotesJson?.total === "number" ? quotesJson.total : 0)
@@ -756,6 +768,69 @@ export default function DealDetailPage() {
     return days === 0 ? td("today") : days === 1 ? td("tomorrow") : dayMonth(iso, locale, now)
   }
 
+  // «Növbəti addım»: the one thing the deal waits for now (src/lib/deals/deal-next-action.ts).
+  const nextAction = dealNextAction({
+    kind, quote: latestQuote, invoices, contracts: contracts?.count ?? null,
+    may: { quotes: may("offers", "write"), contracts: may("contracts", "write"), invoices: may("invoices", "write") },
+  })
+  const nextActionView: { label: string; why: string; icon: ReactNode; hint?: string; onClick?: () => void; href?: string } | null = !nextAction ? null
+    : nextAction.kind === "createQuote" ? { label: td("createQuote"), why: td(nextAction.reason === "none" ? "nextCreateQuoteWhy" : "nextCreateQuoteAgainWhy"), icon: <FileText />, hint: td("createQuoteHint"), onClick: () => setQuoteOpen(true) }
+      : nextAction.kind === "sendQuote" ? { label: td("nextSendQuote"), why: td("nextSendQuoteWhy", { number: nextAction.quote.quoteNumber }), icon: <Send />, href: `/quotes/${nextAction.quote.id}?send=1` }
+        : nextAction.kind === "askAnswer" ? { label: td("nextAskAnswer"), why: td("nextAskAnswerWhy", { number: nextAction.quote.quoteNumber }), icon: <MessageSquareReply />, onClick: () => openInline({ kind: "reach" }) }
+          : nextAction.kind === "createContract" ? { label: td("nextCreateContract"), why: td("nextCreateContractWhy", { number: nextAction.quote.quoteNumber }), icon: <FilePlus2 />, href: `/contracts/new?deal=${encodeURIComponent(id)}` }
+            : nextAction.kind === "createInvoice" ? { label: td("nextCreateInvoice"), why: td(nextAction.after === "won" ? "nextCreateInvoiceWonWhy" : "nextCreateInvoiceAgreedWhy"), icon: <Receipt />, href: `/invoices/create?dealId=${encodeURIComponent(id)}` }
+              : { label: td("recordPayment"), why: td("nextRecordPaymentWhy", { number: nextAction.invoice.invoiceNumber, amount: money(nextAction.invoice.balanceDue, nextAction.invoice.currency) }), icon: <Banknote />, onClick: () => openForm(`pay:${nextAction.invoice.id}:record`) }
+
+  // «Daha çox»: what is done now and then.
+  const moreItems: MoreItem[] = [
+    { id: "note", label: td("addRecord"), sub: td("addRecordSub"), icon: <NotebookPen />, onClick: () => openSection("history", "feed"), testId: "deal-add-record" },
+    ...(canWrite ? [
+      { id: "edit", label: t("editDeal"), sub: td("editSub"), icon: <Pencil />, onClick: () => setEditOpen(true), testId: "deal-edit-open" },
+      { id: "copy", label: td("copyDeal"), sub: td("copySub"), icon: <Copy />, onClick: () => openInline({ kind: "copy" }), testId: "deal-copy-open" },
+    ] : []),
+    ...(may("deals", "delete") ? [{ id: "delete", label: t("deleteDeal"), sub: td("deleteSub"), icon: <Trash2 />, onClick: () => setDeleteOpen(true), danger: true, testId: "deal-delete-open" }] : []),
+  ]
+
+  // The deal's documents, seen at once instead of inside closed sections.
+  const contractStatus = (status: string) => {
+    const key = `status${status.split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("")}`
+    return tct.has(key as "statusDraft") ? tct(key as "statusDraft") : status
+  }
+  const quoteStatus = (status: string) => (tqs.has(status as "draft") ? tqs(status as "draft") : status)
+  const debt = summary.byCurrency.filter(row => row.due > 0)
+  const docTiles: DocTile[] = [
+    ...(may("offers", "read") ? [{
+      id: "quotes", label: tdq("part"), count: latestQuote === undefined ? null : quotesCount,
+      status: latestQuote ? td("docLatest", { number: latestQuote.quoteNumber, status: quoteStatus(latestQuote.status) }) : td("docNone"),
+      tone: latestQuote?.status === "accepted" ? "good" as const : latestQuote?.status === "draft" ? "warn" as const : "plain" as const,
+      hint: td("docQuotesHint"),
+      onOpen: () => openSection("sale", "quotes"),
+      create: kind === "open" && may("offers", "write") ? { label: td("docCreateQuote"), onClick: () => setQuoteOpen(true), testId: "deal-create-quote" } : undefined,
+    }] : []),
+    ...(canSeeInvoices && orgId ? [{
+      id: "invoices", label: tc("invoicesTitle"), count: summary.count,
+      status: summary.count === 0 ? td("docNone") : debt.length > 0 ? td("docInvoicesDebt", { amount: debt.map(row => money(row.due, row.currency)).join(" · ") }) : td("docInvoicesClear"),
+      tone: debt.length > 0 ? "warn" as const : summary.count > 0 ? "good" as const : "plain" as const,
+      hint: td("docInvoicesHint"),
+      onOpen: () => openSection("money", "invoices"),
+      create: may("invoices", "write") && kind !== "lost" ? { label: td("docCreateInvoice"), href: `/invoices/create?dealId=${encodeURIComponent(id)}`, testId: "deal-create-invoice" } : undefined,
+    }] : []),
+    ...(may("contracts", "read") ? [{
+      id: "contracts", label: tcw("dealPart"), count: contracts?.count ?? null,
+      status: contracts?.latest ? td("docLatest", { number: contracts.latest.contractNumber, status: contractStatus(contracts.latest.status) }) : td("docNone"),
+      hint: td("docContractsHint"),
+      onOpen: () => openSection("sale", "contracts"),
+      create: may("contracts", "write") && kind !== "lost" ? { label: td("docCreateContract"), href: `/contracts/new?deal=${encodeURIComponent(id)}`, testId: "deal-create-contract" } : undefined,
+    }] : []),
+    {
+      id: "files", label: tf("tab"), count: filesCount,
+      status: filesCount ? td("docFilesSome") : td("docNone"),
+      hint: td("docFilesHint"),
+      onOpen: () => openSection("history", "files"),
+      create: canWrite ? { label: td("docAddFile"), onClick: () => openSection("history", "files"), testId: "deal-add-file" } : undefined,
+    },
+  ]
+
   const sections: DealSection[] = [
     {
       id: "client",
@@ -969,59 +1044,36 @@ export default function DealDetailPage() {
             </span>
           </div>
         </div>
-        <div data-tour-id="deal-quick-actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          {/* The quote is what an open deal is for; it stood two presses below the fold (owner 2026-12-14). */}
-          {kind === "open" && may("offers", "write") && (
-            <Hint text={td("createQuoteHint")}>
-              <Button size="sm" data-testid="deal-create-quote" className="h-9 gap-1.5 max-sm:w-full" onClick={() => setQuoteOpen(true)}>
-                <FileText className="h-4 w-4" /> {td("createQuote")}
-              </Button>
-            </Hint>
-          )}
-          <RecordDiscussion record="deal" recordId={id} title={deal.name} className="max-sm:flex-1" />
-          <Hint text={td("reachHint")}>
-            <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:flex-1" onClick={() => openInline(inline?.kind === "reach" ? null : { kind: "reach" })}>
-              <Phone className="h-4 w-4" /> {td("reach")}
-            </Button>
-          </Hint>
-          <Hint text={td("addRecordHint")}>
-            <Button variant="outline" size="sm" className="h-9 gap-1.5" aria-label={td("addRecord")} onClick={() => openSection("history", "feed")}>
-              <Plus className="h-4 w-4" /> <span className="hidden sm:inline">{td("addRecord")}</span>
-            </Button>
-          </Hint>
-          <Hint text={td("aiHint")}>
-            <Button variant="outline" size="sm" className="h-9 gap-1.5" aria-label="Da Vinci" onClick={() => setAiOpen(true)}>
-              <Sparkles className="h-4 w-4 text-[hsl(var(--ai-from))]" /> <span className="hidden sm:inline">Da Vinci</span>
-            </Button>
-          </Hint>
-          {canWrite && (
-            <Hint text={td("editHint")}>
-              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} className="h-9 gap-1.5" aria-label={t("editDeal")}>
-                <Pencil className="h-4 w-4" /> <span className="hidden sm:inline">{t("editDeal")}</span>
-              </Button>
-            </Hint>
-          )}
-          {canWrite && (
-            <Hint text={td("copyHintButton")}>
-              <Button variant="outline" size="sm" data-testid="deal-copy-open" className="h-9 gap-1.5" aria-label={td("copyDeal")} onClick={() => openInline(inline?.kind === "copy" ? null : { kind: "copy" })}>
-                <Copy className="h-4 w-4" /> <span className="hidden sm:inline">{td("copyDeal")}</span>
-              </Button>
-            </Hint>
-          )}
-          {may("deals", "delete") && (
-            <Hint text={t("deleteDeal")}>
-              <Button
-                variant="outline" size="icon"
-                className="h-9 w-9 text-red-600 hover:border-red-300 hover:text-red-700"
-                aria-label={t("deleteDeal")}
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </Hint>
-          )}
-        </div>
       </div>
+
+      {/* ── What the deal waits for, the frequent actions as tiles, the rare ones under «Daha çox» (owner 2026-12-15) ── */}
+      <RecordActionBar tourId="deal-quick-actions">
+          {nextActionView && <NextStepAction {...nextActionView} testId="deal-next-action" />}
+          <RecordDiscussion record="deal" recordId={id} title={deal.name} look="tile" feature="deal.discussion" />
+          <ActionTile
+            testId="deal-reach-open"
+            icon={<Phone />}
+            tint="green"
+            title={td("reach")}
+            sub={td("reachSub")}
+            hint={td("reachHint")}
+            active={inline?.kind === "reach"}
+            ariaExpanded={inline?.kind === "reach"}
+            onClick={() => openInline(inline?.kind === "reach" ? null : { kind: "reach" })}
+          />
+          <ActionTile
+            testId="deal-ai-open"
+            icon={<Sparkles />}
+            tint="violet"
+            title="Da Vinci"
+            sub={td("aiSub")}
+            hint={td("aiHint")}
+            onClick={() => setAiOpen(true)}
+          />
+          <MoreActions items={moreItems} />
+      </RecordActionBar>
+
+      <RecordDocTiles title={td("docsTitle")} tiles={docTiles} feature="deal.documents" testId="deal-docs" />
 
       <QuoteCreateDialog
         open={quoteOpen}
