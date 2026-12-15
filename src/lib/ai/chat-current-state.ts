@@ -61,6 +61,7 @@ const RANKING_INTENT = new RegExp(
  * Past events need a window. "Сколько лидов создали" is not "сколько лидов" —
  * the first counts a flow, the second a stock, and only the second is a state.
  */
+const GROUPING_INTENT = /(?:по\s+(?:источник|этап|стади|статус|менеджер|сотрудник|воронк|месяц)\p{L}*|\bby\s+(?:source|stage|status|owner|pipeline|month)|(?:menbe|merhele|status|menecer)\p{L}*\s+gore)/u
 const EVENT_INTENT = new RegExp(
   [
     "создан", "создал", "завед[её]н", "поступил", "пришл[ои]", "закрыл", "выигра", "продал",
@@ -124,6 +125,9 @@ export function currentStateGrounding(message: string): CurrentStateGrounding | 
   if (RANKING_INTENT.test(text)) return null
   if (messageCarriesExplicitPeriod(message)) return null
   if (EVENT_INTENT.test(text)) return null
+  // «By source», «by stage», «whose»: a breakdown the summaries do not carry. count_records groups it (live check
+  // 2026-12-15: «Лиды по источникам» was grounded on the leads summary and refused).
+  if (GROUPING_INTENT.test(text)) return null
 
   const entity = ENTITY_RULES.find((rule) => rule.pattern.test(text))
   if (!entity) return null
