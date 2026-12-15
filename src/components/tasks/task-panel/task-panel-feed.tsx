@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { TaskFileBadge } from "@/components/tasks/task-panel/task-file-badge"
+import { LinkedText } from "@/components/ui/linked-text"
 import { AtSign, Bell, BellOff, Download, Loader2, Paperclip, Pencil, Send, Trash2, X } from "lucide-react"
 import { formatDate, formatTime } from "@/lib/format-date"
 import type { FeedItem, FeedPerson } from "@/lib/tasks/task-feed"
@@ -349,12 +350,12 @@ export function TaskPanelFeed({ taskId, people, statusLabel, reloadKey, onChange
 function MessageBody({ text, matched, removed }: { text: string; matched: ReadonlyArray<{ name: string; file: MessageFile | null }>; removed: ReadonlySet<string> }) {
   const t = useTranslations("taskPanel")
   const { body, names } = splitMessageFiles(text)
-  if (names.length === 0) return <>{text}</>
+  if (names.length === 0) return <LinkedText text={text} />
   const pictures = matched.filter((m) => m.file && isImageFile(m.file))
   const others = matched.filter((m) => !m.file || !isImageFile(m.file))
   return (
     <>
-      {body}
+      <LinkedText text={body} />
       {pictures.length > 0 && (
         <span className="mt-1.5 flex flex-wrap gap-1.5" data-testid="feed-message-pictures">
           {pictures.map(({ name, file }) => (

@@ -17,6 +17,8 @@ import StarterKit from "@tiptap/starter-kit"
 import { Bold, Italic, List, ListOrdered, Underline } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { descriptionTextOf, plainToDescriptionHtml } from "@/lib/tasks/rich-description"
+import { LinkedText } from "@/components/ui/linked-text"
+import { clickedDescriptionLink, DescriptionLinks } from "@/components/tasks/task-panel/description-links"
 
 export interface DescriptionLabels { bold: string; italic: string; underline: string; numbered: string; bulleted: string }
 
@@ -65,6 +67,8 @@ export default function TaskDescriptionEditor({ html, text, canEdit, title, plac
     extensions: [
       // Exactly what the server keeps (DESCRIPTION_TAGS): no headings, links, code or quotes to be lost on save.
       StarterKit.configure({ heading: false, blockquote: false, code: false, codeBlock: false, horizontalRule: false, strike: false, link: false }),
+      // Addresses in the text are shown as links without becoming part of it (description-links.ts).
+      DescriptionLinks,
     ],
     content: source,
     parseOptions: PARSE,
@@ -147,8 +151,17 @@ export default function TaskDescriptionEditor({ html, text, canEdit, title, plac
           )}
         </div>
       </div>
-      <div className="relative">
-        {editor ? <EditorContent editor={editor} /> : <div className={cn(DESCRIPTION_TEXT_CLASSES, "whitespace-pre-wrap")}>{text}</div>}
+      <div
+        className="relative"
+        // A link inside an editable field is not followed by the browser: open it here, in a new tab.
+        onClick={(e) => {
+          const href = clickedDescriptionLink(e.target)
+          if (!href) return
+          e.preventDefault()
+          window.open(href, href.startsWith("mailto:") ? "_self" : "_blank", "noopener,noreferrer")
+        }}
+      >
+        {editor ? <EditorContent editor={editor} /> : <div className={cn(DESCRIPTION_TEXT_CLASSES, "whitespace-pre-wrap")}><LinkedText text={text} /></div>}
         {/* Drawn over the empty field, where the first letter will stand (the field's own 1px edge and padding). */}
         {editor?.isEmpty && placeholder && (
           <span aria-hidden="true" data-testid="task-description-placeholder" className="pointer-events-none absolute left-[5px] top-[3px] text-sm leading-6 text-muted-foreground">{placeholder}</span>
