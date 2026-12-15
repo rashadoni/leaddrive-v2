@@ -1,4 +1,10 @@
 {
+  "recordActions": {
+    "nextStep": "Növbəti addım",
+    "more": "Daha çox",
+    "newMark": "Yeni",
+    "docsHint": "Plitəyə basın: siyahı aşağıda açılır"
+  },
   "contactPicker": {
     "placeholder": "Adını yazmağa başlayın",
     "searching": "Axtarılır…",
@@ -39357,6 +39363,38 @@
     "note": "Qeyd"
   },
   "dealPage": {
+    "docFilesHint": "Plan, PDF, müştərinin sifarişinin şəkli: «Tarixçə» bölməsində açılır",
+    "docContractsHint": "Bu sövdələşmənin müqavilələri: siyahı «Satış» bölməsində açılır",
+    "docInvoicesHint": "Hesab-fakturalar və ödənişlər: siyahı «Pul» bölməsində açılır",
+    "docQuotesHint": "Bu sövdələşmənin kommersiya təklifləri: siyahı «Satış» bölməsində açılır",
+    "docAddFile": "Fayl əlavə et",
+    "docCreateContract": "Müqavilə hazırla",
+    "docCreateInvoice": "Hesab yaz",
+    "docCreateQuote": "Təklif yarat",
+    "docFilesSome": "Bax və ya əlavə et",
+    "docInvoicesClear": "Borc yoxdur",
+    "docInvoicesDebt": "Ödənilməyib: {amount}",
+    "docLatest": "{number} · {status}",
+    "docNone": "Hələ yoxdur",
+    "docsTitle": "Bu sövdələşmənin sənədləri",
+    "deleteSub": "Əvvəlcə soruşacaq",
+    "copySub": "Eyni müştəri və məhsullarla yeni sövdələşmə",
+    "editSub": "Ad, məbləğ, satış hunisi, tarix",
+    "addRecordSub": "Qeyd, zəng və ya görüş yazın",
+    "aiSub": "Proqnoz, risklər və məsləhət",
+    "reachSub": "Zəng, WhatsApp, məktub",
+    "nextRecordPaymentWhy": "{number} üzrə {amount} hələ ödənilməyib.",
+    "nextCreateInvoiceWonWhy": "Sövdələşmə qazanılıb, hesab hələ yazılmayıb.",
+    "nextCreateInvoiceAgreedWhy": "Müştəri razılaşıb, hesab hələ yazılmayıb.",
+    "nextCreateInvoice": "Hesab-faktura yaz",
+    "nextCreateContractWhy": "Müştəri {number} təklifinə razılaşıb. Növbəti — müqavilə.",
+    "nextCreateContract": "Müqavilə hazırla",
+    "nextAskAnswerWhy": "{number} müştəridədir, cavab hələ yoxdur.",
+    "nextAskAnswer": "Müştəridən cavabı soruş",
+    "nextCreateQuoteAgainWhy": "Əvvəlki təklif rədd edilib və ya müddəti bitib. Yenisini hazırlayın.",
+    "nextCreateQuoteWhy": "Bu sövdələşmədə hələ kommersiya təklifi yoxdur. Müştəri və məhsullar sövdələşmədən götürüləcək.",
+    "nextSendQuoteWhy": "{number} hazırdır, amma qaralamadadır: müştəri onu hələ görməyib.",
+    "nextSendQuote": "Təklifi müştəriyə göndər",
     "openQuote": "Təklifi aç",
     "finishQuote": "Aç və göndər",
     "stepQuoteHint": "Bu sövdələşmə üzrə son kommersiya təklifi",
@@ -41298,6 +41336,10 @@
     }
   },
   "discussion": {
+    "tileSub": {
+      "deal": "Komanda ilə yazışma, müştəri görmür",
+      "contract": "Komanda ilə yazışma, qarşı tərəf görmür"
+    },
     "title": "Müzakirə",
     "buttonHint": {
       "deal": "Bu sövdələşmə barədə həmkarlarla yazışma. Müştəri görmür",

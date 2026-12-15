@@ -1,4 +1,10 @@
 {
+  "recordActions": {
+    "nextStep": "Next step",
+    "more": "More",
+    "newMark": "New",
+    "docsHint": "Press a tile: its list opens below"
+  },
   "contactPicker": {
     "placeholder": "Start typing a name",
     "searching": "Searching…",
@@ -39361,6 +39367,38 @@
     "note": "Note"
   },
   "dealPage": {
+    "docFilesHint": "Layouts, PDFs, a photo of the customer's order: opens in the «History» section",
+    "docContractsHint": "The deal's contracts: the list opens in the «Sale» section",
+    "docInvoicesHint": "Invoices and payments: the list opens in the «Money» section",
+    "docQuotesHint": "The deal's quotes: the list opens in the «Sale» section",
+    "docAddFile": "Add a file",
+    "docCreateContract": "Prepare a contract",
+    "docCreateInvoice": "Issue an invoice",
+    "docCreateQuote": "Create a quote",
+    "docFilesSome": "View or add",
+    "docInvoicesClear": "Nothing owed",
+    "docInvoicesDebt": "Unpaid: {amount}",
+    "docLatest": "{number} · {status}",
+    "docNone": "None yet",
+    "docsTitle": "This deal's documents",
+    "deleteSub": "Asks first",
+    "copySub": "A new deal with the same customer and products",
+    "editSub": "Name, amount, pipeline, date",
+    "addRecordSub": "A note, call or meeting",
+    "aiSub": "Forecast, risks and advice",
+    "reachSub": "Call, WhatsApp, email",
+    "nextRecordPaymentWhy": "{amount} on {number} is still unpaid.",
+    "nextCreateInvoiceWonWhy": "The deal is won; no invoice issued yet.",
+    "nextCreateInvoiceAgreedWhy": "The customer agreed; no invoice issued yet.",
+    "nextCreateInvoice": "Issue an invoice",
+    "nextCreateContractWhy": "The customer agreed to {number}. Next comes the contract.",
+    "nextCreateContract": "Prepare the contract",
+    "nextAskAnswerWhy": "{number} is with the customer, no answer yet.",
+    "nextAskAnswer": "Ask the customer for an answer",
+    "nextCreateQuoteAgainWhy": "The last quote was declined or expired. Prepare a new one.",
+    "nextCreateQuoteWhy": "The deal has no quote yet. The customer and products come from the deal.",
+    "nextSendQuoteWhy": "{number} is ready but still a draft: the customer has not seen it.",
+    "nextSendQuote": "Send the quote to the customer",
     "openQuote": "Open the quote",
     "finishQuote": "Open and send",
     "stepQuoteHint": "The latest quote of this deal",
@@ -41302,6 +41340,10 @@
     }
   },
   "discussion": {
+    "tileSub": {
+      "deal": "Team talk the customer never sees",
+      "contract": "Team talk the other party never sees"
+    },
     "title": "Discussion",
     "buttonHint": {
       "deal": "Talk with colleagues about this deal. The customer does not see it",
