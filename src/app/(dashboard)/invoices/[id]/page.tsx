@@ -1,5 +1,6 @@
 "use client"
 
+import { invoicePaymentBody } from "@/lib/invoices/payment-request"
 import { useEffect, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -75,7 +76,8 @@ interface InvoiceItem {
 interface Payment {
   id: string
   amount: number
-  method: string
+  /** As the server stores it. */
+  paymentMethod: string
   reference: string | null
   notes: string | null
   paymentDate: string
@@ -812,13 +814,7 @@ export default function InvoiceDetailPage() {
       const res = await fetch(`/api/v1/invoices/${invoiceId}/payments`, {
         method: "POST",
         headers,
-        body: JSON.stringify({
-          amount: Number(paymentForm.amount),
-          method: paymentForm.method,
-          paymentDate: paymentForm.paymentDate,
-          reference: paymentForm.reference || null,
-          notes: paymentForm.notes || null,
-        }),
+        body: JSON.stringify(invoicePaymentBody(paymentForm)),
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -1350,7 +1346,7 @@ export default function InvoiceDetailPage() {
                           </td>
                           <td className="py-2.5">
                             <Badge variant="outline">
-                              {t(`paymentMethod_${payment.method}`)}
+                              {t(`paymentMethod_${payment.paymentMethod}`)}
                             </Badge>
                           </td>
                           <td className="py-2.5 text-muted-foreground">
@@ -1422,7 +1418,7 @@ export default function InvoiceDetailPage() {
                     id: `payment-${p.id}`,
                     icon: <CreditCard className="h-3.5 w-3.5 text-green-500" />,
                     label: t("activityPaymentRecorded"),
-                    detail: `${p.amount.toLocaleString()} ${invoice.currency} — ${t(`paymentMethod_${p.method}`)}${p.reference ? ` (${p.reference})` : ""}`,
+                    detail: `${p.amount.toLocaleString()} ${invoice.currency} — ${t(`paymentMethod_${p.paymentMethod}`)}${p.reference ? ` (${p.reference})` : ""}`,
                     date: p.createdAt,
                   })
                 })
