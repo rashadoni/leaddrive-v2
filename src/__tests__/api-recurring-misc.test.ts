@@ -394,3 +394,44 @@ describe("POST /api/v1/contacts/bulk-delete", () => {
     expect(json.data.deleted).toBe(3)
   })
 })
+
+// ─── Who may change a schedule (owner 2026-12-15) ──────────────────────────
+// The role is asked by the wrapper (with-rls → `invoices`), not by each handler: a schedule is read by everyone who
+// reads invoices, changed and made now by those who write them, deleted by those who delete them.
+import { POST as GENERATE_RECURRING } from "@/app/api/v1/recurring-invoices/generate/route"
+import { getSession } from "@/lib/api-auth"
+
+describe("who may change recurring invoices", () => {
+  const as = (role: string) => vi.mocked(getSession).mockResolvedValue({ orgId: "org-1", userId: `u-${role}`, role, email: "x@example.test", name: role } as never)
+  const json = (url: string, method: string, body?: unknown) =>
+    makeReq(url, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+  const attempts = () => ({
+    create: () => POST_RECURRING(json("http://localhost/api/v1/recurring-invoices", "POST", { title: "IT", startDate: "2027-01-01", items: [] })),
+    change: () => PUT_RECURRING(json("http://localhost/api/v1/recurring-invoices/ri1", "PUT", { isActive: false }), makeParams("ri1")),
+    makeNow: () => GENERATE_RECURRING(json("http://localhost/api/v1/recurring-invoices/generate", "POST")),
+    remove: () => DELETE_RECURRING(json("http://localhost/api/v1/recurring-invoices/ri1", "DELETE"), makeParams("ri1")),
+  })
+
+  it.each(["sales", "support", "viewer"])("%s reads the schedules and changes none of them", async (role) => {
+    as(role)
+    vi.mocked(prisma.recurringInvoice.findMany).mockResolvedValue([] as never)
+    expect((await GET_RECURRING(makeReq("http://localhost/api/v1/recurring-invoices"))).status).toBe(200)
+    for (const attempt of Object.values(attempts())) expect((await attempt()).status).toBe(403)
+    expect(prisma.recurringInvoice.create).not.toHaveBeenCalled()
+    expect(prisma.recurringInvoice.update).not.toHaveBeenCalled()
+    expect(prisma.recurringInvoice.deleteMany).not.toHaveBeenCalled()
+  })
+
+  it.each(["manager", "finance"])("%s changes schedules but does not delete them", async (role) => {
+    as(role)
+    expect((await attempts().remove()).status).toBe(403)
+    expect(prisma.recurringInvoice.deleteMany).not.toHaveBeenCalled()
+  })
+
+  it("an administrator deletes one", async () => {
+    as("admin")
+    vi.mocked(prisma.recurringInvoice.deleteMany).mockResolvedValue({ count: 1 } as never)
+    expect((await attempts().remove()).status).toBe(200)
+    expect(prisma.recurringInvoice.deleteMany).toHaveBeenCalledWith({ where: { id: "ri1", organizationId: "org-1" } })
+  })
+})

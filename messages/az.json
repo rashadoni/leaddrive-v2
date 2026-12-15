@@ -4653,6 +4653,7 @@
     "hintColValidUntil": "Son tarix — bundan sonra təklif etibarsızdır"
   },
   "invoices": {
+    "recurringReadOnly": "Cədvəlləri administrator, menecer və maliyyəçi dəyişir — siz yalnız baxırsınız.",
     "titleTemplateLabel": "Hesabın adı üçün şablon",
     "titleTemplateHint": "Özü yerinə qoyulur: {vars}. Boş qalsa, hər hesabın adı eyni olur.",
     "recurringSearch": "Axtar: şirkət, ad, e-poçt",

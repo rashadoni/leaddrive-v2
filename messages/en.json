@@ -4653,6 +4653,7 @@
     "hintColValidUntil": "Expiration date — after this the offer is no longer valid"
   },
   "invoices": {
+    "recurringReadOnly": "Schedules are changed by an administrator, a manager or finance — you can only view them.",
     "titleTemplateLabel": "Invoice title template",
     "titleTemplateHint": "Filled in by itself: {vars}. Left empty, every invoice has the same title.",
     "recurringSearch": "Search: company, title, e-mail",

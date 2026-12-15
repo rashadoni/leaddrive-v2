@@ -7,6 +7,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 
 const state = vi.hoisted(() => ({
+  role: "admin",
   rules: [] as unknown[],
   create: vi.fn(),
   update: vi.fn(),
@@ -43,7 +44,7 @@ vi.mock("@/lib/finance/hooks", () => {
     useFundRules: () => ({ data: state.rules, isLoading: false }),
   }
 })
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-1", organizationId: "org-1" } }, status: "authenticated" }) }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u-1", organizationId: "org-1", role: state.role } }, status: "authenticated" }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/invoices/recurring", useSearchParams: () => new URLSearchParams() }))
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 
@@ -55,6 +56,7 @@ let root: Root
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   state.posted = []
+  state.role = "admin"
   state.create.mockReset()
   state.update.mockReset()
   state.postAnswer = { status: 201, body: { success: true, data: { id: "rec-1" } } }
@@ -177,5 +179,27 @@ describe("the recurring invoice's «Отправлять клиенту сраз
     await type(document.querySelector<HTMLInputElement>('input[type="email"]'), "client@example.test")
     await press(byText(ru.invoices.create))
     expect(state.posted).toEqual([expect.objectContaining({ title: "IT xidmətləri", autoSend: true, recipientEmail: "client@example.test" })])
+  })
+
+  it("to a role that only reads invoices it draws no control, and says who changes schedules", async () => {
+    state.role = "sales"
+    await open()
+    const { default: ru } = await import("../../messages/ru.json")
+    expect(document.querySelector('[data-testid="recurring-read-only"]')?.textContent).toBe(ru.invoices.recurringReadOnly)
+    for (const word of [ru.invoices.newRecurring, ru.invoices.makeNowBtn]) expect(byText(word)).toBeUndefined()
+    expect(document.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
+    expect(document.querySelector(`[title="${ru.invoices.deleteTooltip}"]`)).toBeNull()
+    expect(document.querySelector(`[title="${ru.invoices.stopTooltip}"]`)).toBeNull()
+    // The schedules themselves are still there to read.
+    expect(document.querySelectorAll('[data-testid="recurring-next-kind"]')).toHaveLength(2)
+  })
+
+  it("to a manager it draws the changes but not the deleting", async () => {
+    state.role = "manager"
+    await open()
+    const { default: ru } = await import("../../messages/ru.json")
+    expect(byText(ru.invoices.newRecurring)).toBeTruthy()
+    expect(document.querySelector(`[title="${ru.invoices.stopTooltip}"]`)).not.toBeNull()
+    expect(document.querySelector(`[title="${ru.invoices.deleteTooltip}"]`)).toBeNull()
   })
 })
