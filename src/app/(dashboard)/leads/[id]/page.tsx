@@ -32,11 +32,13 @@ import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { useLocale } from "next-intl"
 import { formatDate, formatDateTime } from "@/lib/format-date"
 import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
-import { cn } from "@/lib/utils"
+import { cn, fmtAmount } from "@/lib/utils"
 import { InfoHint } from "@/components/info-hint"
 import { InteractionTimeline } from "@/components/interaction-timeline"
 import { ClickToCallButton } from "@/components/call-widget"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
+import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { LeadOverview, LeadStatBoxes, LeadEvaluationCard, useLeadTimelineStats } from "@/components/leads/lead-overview"
@@ -86,6 +88,8 @@ interface Lead {
   score: number
   scoreDetails: any
   estimatedValue: number | null
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
   notes: string | null
   customerStage: string | null
   salesCallOutcomes: string[]
@@ -97,6 +101,8 @@ interface Lead {
   pipelineId: string | null
   pipeline: { name: string } | null
   convertedAt: string | null
+  /** The deal it became (src/lib/leads/converted-deal.ts); null when there is none the reader may open. */
+  convertedDeal?: { id: string; name: string } | null
   lastScoredAt: string | null
   createdAt: string
   updatedAt: string
@@ -186,6 +192,7 @@ export default function LeadDetailPage() {
   const { isVisible, isEditable } = useFieldPermissions("lead")
   const id = params.id as string
   const orgId = session?.user?.organizationId
+  const ownFields = useOwnFieldsAccess("/api/v1/leads", orgId ? String(orgId) : undefined)
   const timelineStats = useLeadTimelineStats(id, orgId ? String(orgId) : undefined)
   const locale = useLocale()
 
@@ -431,6 +438,8 @@ export default function LeadDetailPage() {
 
   const handleStatusChange = async (newStatus: string) => {
     if (!lead || lead.status === newStatus || updatingStatus) return
+    // «Converted» means the deal was made: the window that makes it opens, the status is not written bare.
+    if (newStatus === "converted") { setShowConvert(true); return }
     setUpdatingStatus(true)
     try {
       const res = await fetch(`/api/v1/leads/${id}`, {
@@ -748,6 +757,13 @@ export default function LeadDetailPage() {
   // the same set of roles that may override a sales report. A seller moving
   // their own lead off their plate is exactly what this must not allow.
   const canReassign = canOverrideSalesReport
+  const ownFieldsCard = isVisible("customFields") && (
+    <OwnFieldsCard
+      access={ownFields} record="lead" api="/api/v1/leads" recordId={id} values={lead.customFields}
+      canWrite={!role || checkPermission(role as Role, "leads", "write")}
+      orgId={orgId ? String(orgId) : undefined} onSaved={() => void fetchLead()}
+    />
+  )
 
   return (
     <div className="space-y-6">
@@ -817,6 +833,11 @@ export default function LeadDetailPage() {
               {/* Renders nothing until this organisation is in the rollout. */}
               <LeadBrowserCallAction leadId={lead.id} phone={lead.phone} />
             </>
+          )}
+          {lead.convertedDeal && (
+            <Button asChild className="gap-1.5" data-testid="lead-open-deal">
+              <Link href={`/deals/${lead.convertedDeal.id}`}><ArrowRight className="h-4 w-4" />{t("openDeal")}</Link>
+            </Button>
           )}
           {lead.status !== "converted" && (
             <Button
@@ -1003,6 +1024,8 @@ export default function LeadDetailPage() {
         <div className="space-y-6 [grid-area:main] min-w-0">
       {/* The sequence this lead is in, and the touch to do now — renders nothing when there is none. */}
       <PersonSequenceCard mode="entity" entityType="lead" entityId={id} reloadToken={sequenceReload} />
+      {/* The organisation's own fields stand over the tabs: they are what it keeps this card for. */}
+      {ownFields.fields.length > 0 && ownFieldsCard}
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <ColorStatCard
@@ -1021,7 +1044,7 @@ export default function LeadDetailPage() {
         {isVisible("estimatedValue") && (
           <ColorStatCard
             label={t("modalEstimatedValue")}
-            value={lead.estimatedValue ? `$${lead.estimatedValue.toLocaleString()}` : "---"}
+            value={lead.estimatedValue ? fmtAmount(lead.estimatedValue) : "---"}
             icon={<DollarSign className="h-4 w-4" />}
            
           />
@@ -1317,6 +1340,7 @@ export default function LeadDetailPage() {
           </div>
         </CardContent>
       </Card>
+      {ownFields.fields.length === 0 && ownFieldsCard}
       </div>
       )}
 
@@ -1775,9 +1799,10 @@ export default function LeadDetailPage() {
           onOpenChange={(open) => {
             if (!open) setShowConvert(false)
           }}
-          onConverted={() => {
+          onConverted={(deal) => {
             setShowConvert(false)
-            fetchLead()
+            if (deal) router.push(`/deals/${deal.id}`)
+            else fetchLead()
           }}
           lead={lead as any}
           orgId={orgId}

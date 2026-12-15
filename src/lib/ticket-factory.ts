@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma"
 import { autoAssignTicket } from "@/lib/auto-assign"
 import { fireWebhooks } from "@/lib/webhooks"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { newTicketNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { logAudit } from "@/lib/prisma"
 import { resolveTicketSla } from "@/lib/sla-resolver"
 import { trackContactEvent } from "@/lib/contact-events"
@@ -65,12 +66,11 @@ async function emitTicketCreatedSideEffects(ticket: Ticket): Promise<void> {
   }).catch(() => {})
 
   if (ticket.assignedTo) {
-    createNotification({
+    notifyInLanguage({
       organizationId: ticket.organizationId,
       userId: ticket.assignedTo,
       type: ticket.priority === "critical" ? "error" : ticket.priority === "high" ? "warning" : "info",
-      title: `Новый тикет ${ticket.ticketNumber}`,
-      message: `${ticket.subject}${ticket.priority === "critical" ? " (КРИТИЧЕСКИЙ)" : ""}`,
+      text: newTicketNotice({ number: ticket.ticketNumber, subject: ticket.subject, critical: ticket.priority === "critical" }),
       entityType: "ticket",
       entityId: ticket.id,
       push: true,

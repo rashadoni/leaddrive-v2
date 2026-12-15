@@ -148,7 +148,7 @@ describe("task card panel", () => {
     const status = [...container.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.text === "Completed"))!
     expect(status.value).toBe("in_progress")
     expect(text).toContain("#meta")
-    expect(text).toContain("потрачено 1:30")
+    expect(text).toContain("1 ч 30 мин")
     expect(text).toContain("pixel quraşdırılması")
     expect(text).toContain("Sabina Hasanova поставил(а) срок 12 мар. 2026 г.")
     expect(text).toContain("Sabina Hasanova completed the subtask: pixel quraşdırılması")
@@ -194,6 +194,23 @@ describe("task card panel", () => {
 
 // Zeytun's first day in the CRM (2026-11-12): «Burda elave etdiyim sekilleri gore bilmirem»,
 // «fayl elave etmek … mumkun deyil», «əlavə olunanları da silmək olmur».
+describe("links in the card's messages", () => {
+  it("an address in a message is a link to a new tab; the rest of the message stays text", async () => {
+    const was = FEED.items[1].text
+    FEED.items[1].text = "Hazırdır: https://drive.google.com/file/d/1AbC/view, bax"
+    try {
+      await open()
+      const link = container.querySelector('a[data-testid="text-link"]') as HTMLAnchorElement
+      expect(link.getAttribute("href")).toBe("https://drive.google.com/file/d/1AbC/view")
+      expect(link.getAttribute("target")).toBe("_blank")
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer")
+      expect(link.parentElement?.textContent).toContain("Hazırdır: https://drive.google.com/file/d/1AbC/view, bax")
+    } finally {
+      FEED.items[1].text = was
+    }
+  })
+})
+
 describe("files in the card, as in Bordio", () => {
   const PICS = [
     { id: "f1", fileName: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg", originalName: "11.11.26 Stories-1.jpg", mimeType: "image/jpeg" },
@@ -583,6 +600,45 @@ describe("the description's formatting", () => {
       await settle()
       expect(container.querySelector('[data-testid="task-description-placeholder"]')).toBeNull()
       expect(container.querySelector('[data-testid="task-panel-split-list"]')?.textContent).toContain("2")
+    })
+  })
+
+  // Client of Zeytun via the owner, 2026-12-15: «в задачах, которые пишут, при открытии не бывают гиперссылкой».
+  it("an address in the description is a link that opens in a new tab, and saving keeps the text as it was", async () => {
+    const opened: unknown[][] = []
+    vi.stubGlobal("open", (...args: unknown[]) => { opened.push(args); return null })
+    await withTask({
+      description: "Maket: https://www.figma.com/design/AbC/Banner?node-id=1-2.\nSayt zeytun.az",
+      descriptionHtml: "<p><strong>Maket:</strong> https://www.figma.com/design/AbC/Banner?node-id=1-2.</p><p>Sayt zeytun.az</p>",
+    }, async () => {
+      await openCard()
+      const shown = [...field().querySelectorAll('a[data-testid="text-link"]')]
+      expect(shown.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+        ["https://www.figma.com/design/AbC/Banner?node-id=1-2", "https://www.figma.com/design/AbC/Banner?node-id=1-2"],
+        ["zeytun.az", "https://zeytun.az"],
+      ])
+      // The sentence's full stop stays text, and the bold beside the link stays bold.
+      expect(field().querySelector("strong")?.textContent).toBe("Maket:")
+      await click(shown[0])
+      expect(opened).toEqual([["https://www.figma.com/design/AbC/Banner?node-id=1-2", "_blank", "noopener,noreferrer"]])
+      // A link is shown, not stored: an edit saves the same tags as before, without <a>.
+      await into()
+      await act(async () => { field().editor.commands.setTextSelection({ from: 1, to: 7 }) })
+      await click(container.querySelector('[data-testid="task-description-italic"]'))
+      await leave()
+      expect(patches()).toEqual([{
+        descriptionHtml: "<p><strong><em>Maket:</em></strong> https://www.figma.com/design/AbC/Banner?node-id=1-2.</p><p>Sayt zeytun.az</p>",
+        description: "Maket: https://www.figma.com/design/AbC/Banner?node-id=1-2.\nSayt zeytun.az",
+      }])
+    })
+  })
+
+  it("an address typed into the description becomes a link at once", async () => {
+    await withTask({ description: "", descriptionHtml: null }, async () => {
+      await openCard()
+      await into()
+      await act(async () => { field().editor.commands.insertContent("Baxın: www.pharmastore.az") })
+      expect([...field().querySelectorAll('a[data-testid="text-link"]')].map((a) => a.getAttribute("href"))).toEqual(["https://www.pharmastore.az"])
     })
   })
 

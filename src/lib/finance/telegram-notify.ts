@@ -6,254 +6,198 @@
  * Every channel is addressed from the organization's own settings. Telegram in
  * particular has no installation-wide chat to fall back on — see
  * `notification-settings.ts` for why.
+ *
+ * The chat and the letter belong to the organization and are written in its
+ * language; the bell and the push are each administrator's own and come in
+ * theirs. The words are in `notifications/crm-notice-text.ts`.
  */
 
 import { prisma } from "@/lib/prisma"
+import type { Locale } from "@/i18n/routing"
 import { sendEmail } from "@/lib/email"
 import { APP_URL } from "@/lib/domains"
-import { getCurrencySymbol } from "@/lib/constants"
-import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import {
-  FINANCE_NOTIF_DEFAULTS,
+  billPaymentLetter,
+  billPaymentNotice,
+  overduePaymentsLetter,
+  overduePaymentsNotice,
+  paymentOrderLetter,
+  paymentOrderNotice,
+  upcomingDeadlinesLetter,
+  upcomingDeadlinesNotice,
+  type FinanceDue,
+  type FinanceLetterText,
+  type NoticeText,
+} from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
+import {
   financeTelegramTarget,
   readFinanceNotifSettings,
   type FinanceNotifCategory,
   type FinanceNotifSettings,
 } from "@/lib/finance/notification-settings"
+import { financeEmailHtml, financeTelegramText } from "@/lib/finance/notice-letter"
+import { FINANCE_NOTICE_PATHS, type FinanceNoticeEntity } from "@/lib/finance/notice-paths"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
 
-/** Load notification settings for an organization */
-/** The organization's currency sign; the deployment's when there is no organization or it cannot be read. */
-async function financeNoticeCurrencySign(orgId?: string): Promise<string> {
-  if (!orgId) return getCurrencySymbol()
-  try {
-    return getCurrencySymbol(await resolveOrgDefaultCurrency(orgId))
-  } catch {
-    return getCurrencySymbol()
-  }
-}
-
-async function getNotifSettings(orgId?: string): Promise<FinanceNotifSettings> {
-  if (!orgId) return FINANCE_NOTIF_DEFAULTS
+/**
+ * Where the organization wants its finance notices, and the language its chat and its letter are written in. Null when
+ * that could not be read: the defaults ring the bell, and an organization may have switched it off.
+ */
+async function readNoticeSettings(orgId: string): Promise<{ settings: FinanceNotifSettings; locale: Locale } | null> {
   try {
     const org = await prisma.organization.findUnique({
       where: { id: orgId },
       select: { settings: true },
     })
-    return readFinanceNotifSettings(org?.settings)
-  } catch {
-    return FINANCE_NOTIF_DEFAULTS
+    return { settings: readFinanceNotifSettings(org?.settings), locale: organizationLocale(org?.settings) }
+  } catch (e) {
+    console.error("[Finance Notice] settings not read, nothing is sent:", e)
+    return null
   }
 }
 
-/** Send notification to all enabled channels for a category */
-async function sendToChannels(
-  category: FinanceNotifCategory,
-  settings: FinanceNotifSettings,
-  orgId: string | undefined,
-  telegramText: string,
-  emailSubject: string,
-  emailHtml: string,
-  inAppTitle: string,
-  inAppMessage: string,
-  entityType?: string,
-  entityId?: string,
-) {
+type FinanceNotice = {
+  category: (settings: FinanceNotifSettings) => FinanceNotifCategory
+  /** The chat and the letter: the same words, `icon` is the chat's. */
+  letter: FinanceLetterText
+  icon: string
+  /** The bell and the push. `kind` is what a person switches off in their notification settings. */
+  bell: {
+    text: NoticeText
+    type: "info" | "warning" | "success"
+    kind: string
+    entityType: FinanceNoticeEntity | "invoice"
+    entityId?: string
+  }
+  /** Where the link of the chat and of the letter leads. */
+  path: string
+}
+
+/** Send a notice to every channel its category has on. Never throws: a notice must not fail the payment it tells of. */
+async function sendToChannels(orgId: string, notice: FinanceNotice): Promise<void> {
+  const read = await readNoticeSettings(orgId)
+  if (!read) return
+  const { settings, locale } = read
+  const category = notice.category(settings)
   if (!category.enabled) return
 
-  const promises: Promise<any>[] = []
+  const words = notice.letter(locale)
+  const url = `${APP_URL}${notice.path}`
+  const promises: Promise<unknown>[] = []
 
   // Telegram — the organization's own bot and chat, or nothing at all
-  const telegram = orgId ? financeTelegramTarget(settings) : null
+  const telegram = financeTelegramTarget(settings)
   if (category.channels.includes("telegram") && telegram) {
-    promises.push(sendFinanceTelegram(telegram, telegramText))
+    promises.push(sendFinanceTelegram(telegram, financeTelegramText(words, notice.icon, url)))
   }
 
   // Email
-  if (category.channels.includes("email") && settings.recipientEmail && orgId) {
+  if (category.channels.includes("email") && settings.recipientEmail) {
     promises.push(
       sendEmail({
         to: settings.recipientEmail,
-        subject: emailSubject,
-        html: emailHtml,
+        subject: words.subject,
+        html: financeEmailHtml(words, url),
         organizationId: orgId,
       }).catch((e) => console.error("[Finance Email]", e))
     )
   }
 
-  // In-App notification — create for all admin users in org
-  if (category.channels.includes("inApp") && orgId) {
-    promises.push(
-      (async () => {
-        try {
-          const admins = await prisma.user.findMany({
-            where: { organizationId: orgId, role: "admin" },
-            select: { id: true },
-          })
-          // Fallback: if no admins found, get all users
-          const users = admins.length > 0 ? admins : await prisma.user.findMany({
-            where: { organizationId: orgId },
-            select: { id: true },
-            take: 5,
-          })
-          await prisma.notification.createMany({
-            data: users.map((u: any) => ({
-              organizationId: orgId!,
-              userId: u.id,
-              type: "finance",
-              title: inAppTitle,
-              message: inAppMessage,
-              entityType: entityType || "finance",
-              entityId: entityId || "",
-            })),
-          })
-        } catch (e) {
-          console.error("[Finance InApp]", e)
-        }
-      })()
-    )
+  // In-App — the organization's administrators who still work there
+  if (category.channels.includes("inApp")) {
+    promises.push(tellAdministrators(orgId, notice.bell).catch((e) => console.error("[Finance InApp]", e)))
   }
 
   await Promise.allSettled(promises)
 }
 
-/** Get advance warning days from org settings */
-export async function getAdvanceDays(orgId?: string): Promise<number> {
-  const settings = await getNotifSettings(orgId)
-  return settings.advance.daysBeforeDeadline
-}
-
-function fmt(n: number): string {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
-}
-
-function fmtDate(d: Date | string): string {
-  return new Date(d).toLocaleDateString(undefined)
+async function tellAdministrators(orgId: string, bell: FinanceNotice["bell"]): Promise<void> {
+  const admins: Array<{ id: string }> = await prisma.user.findMany({
+    where: { organizationId: orgId, role: "admin", isActive: true },
+    select: { id: true },
+  })
+  // Fallback: an organization without an administrator — a few of its people.
+  const people: Array<{ id: string }> = admins.length > 0 ? admins : await prisma.user.findMany({
+    where: { organizationId: orgId, isActive: true },
+    select: { id: true },
+    take: 5,
+  })
+  await notifyPeopleInLanguage({ organizationId: orgId, userIds: people.map((person) => person.id), push: true, ...bell })
 }
 
 // ─── Notification types ────────────────────────────────────────────────
 
-/** New overdue bills detected */
-export async function notifyOverdueBills(bills: { billNumber: string; vendorName: string; amount: number; dueDate: Date | string }[], orgId?: string) {
-  if (bills.length === 0) return
-  const settings = await getNotifSettings(orgId)
-  const total = bills.reduce((s, b) => s + b.amount, 0)
-  const cur = await financeNoticeCurrencySign(orgId)
-  const list = bills.slice(0, 10).map((b) => `${b.billNumber} — ${b.vendorName}: ${fmt(b.amount)} ${cur} (due ${fmtDate(b.dueDate)})`).join("\n")
-
-  let tgText = `🔴 <b>Overdue: ${bills.length} bill(s) for ${fmt(total)} ${cur}</b>\n\n`
-  bills.slice(0, 10).forEach((b) => { tgText += `• ${b.billNumber} — ${b.vendorName}: <b>${fmt(b.amount)} ${cur}</b> (due ${fmtDate(b.dueDate)})\n` })
-  if (bills.length > 10) tgText += `\n...and ${bills.length - 10} more\n`
-  tgText += `\n📎 <a href="${APP_URL}/finance?tab=payables">Open payables</a>`
-
-  const emailHtml = `<h2>Overdue: ${bills.length} bill(s) for ${fmt(total)} ${cur}</h2><ul>${bills.slice(0, 10).map((b) => `<li>${b.billNumber} — ${b.vendorName}: <b>${fmt(b.amount)} ${cur}</b></li>`).join("")}</ul><p><a href="${APP_URL}/finance?tab=payables">Open payables</a></p>`
-
-  await sendToChannels(settings.overdue, settings, orgId, tgText,
-    `Overdue: ${bills.length} bill(s) for ${fmt(total)} ${cur}`, emailHtml,
-    "Overdue payments", `${bills.length} bill(s) for ${fmt(total)} ${cur}`, "bill")
+/** Bills or invoices that went overdue. Which of them, and that each is told of once, is due-notices.ts. */
+async function notifyOverdue(of: "bills" | "invoices", rows: FinanceDue[], orgId: string) {
+  if (rows.length === 0) return
+  const bills = of === "bills"
+  await sendToChannels(orgId, {
+    category: (settings) => settings.overdue,
+    letter: overduePaymentsLetter({ of, rows }),
+    icon: "🔴",
+    path: bills ? FINANCE_NOTICE_PATHS.bill : "/finance?tab=receivables",
+    bell: {
+      text: overduePaymentsNotice({ of, rows }),
+      type: "warning", kind: bills ? "bill.overdue" : "invoice.overdue", entityType: bills ? "bill" : "invoice",
+    },
+  })
 }
 
-/** New overdue invoices detected */
-export async function notifyOverdueInvoices(invoices: { invoiceNumber: string; companyName: string; amount: number; dueDate: Date | string }[], orgId?: string) {
-  if (invoices.length === 0) return
-  const settings = await getNotifSettings(orgId)
-  const total = invoices.reduce((s, b) => s + b.amount, 0)
-
-  const cur = await financeNoticeCurrencySign(orgId)
-  let tgText = `🔴 <b>Overdue A/R: ${invoices.length} invoice(s) for ${fmt(total)} ${cur}</b>\n\n`
-  invoices.slice(0, 10).forEach((inv) => { tgText += `• ${inv.invoiceNumber} — ${inv.companyName}: <b>${fmt(inv.amount)} ${cur}</b>\n` })
-  tgText += `\n📎 <a href="${APP_URL}/finance?tab=receivables">Open receivables</a>`
-
-  const emailHtml = `<h2>Overdue A/R: ${invoices.length} invoice(s) for ${fmt(total)} ${cur}</h2><ul>${invoices.slice(0, 10).map((inv) => `<li>${inv.invoiceNumber} — ${inv.companyName}: <b>${fmt(inv.amount)} ${cur}</b></li>`).join("")}</ul><p><a href="${APP_URL}/finance?tab=receivables">Open receivables</a></p>`
-
-  await sendToChannels(settings.overdue, settings, orgId, tgText,
-    `Overdue A/R: ${invoices.length} invoice(s) for ${fmt(total)} ${cur}`, emailHtml,
-    "Overdue invoices", `${invoices.length} invoice(s) for ${fmt(total)} ${cur}`, "invoice")
-}
+export const notifyOverdueBills = (bills: FinanceDue[], orgId: string) => notifyOverdue("bills", bills, orgId)
+export const notifyOverdueInvoices = (invoices: FinanceDue[], orgId: string) => notifyOverdue("invoices", invoices, orgId)
 
 /** Upcoming deadlines */
-export async function notifyUpcomingDeadlines(
-  bills: { billNumber: string; vendorName: string; amount: number; dueDate: Date | string }[],
-  invoices: { invoiceNumber: string; companyName: string; amount: number; dueDate: Date | string }[],
-  daysAhead: number,
-  orgId?: string,
-) {
+export async function notifyUpcomingDeadlines(bills: FinanceDue[], invoices: FinanceDue[], daysAhead: number, orgId: string) {
   if (bills.length === 0 && invoices.length === 0) return
-  const settings = await getNotifSettings(orgId)
+  await sendToChannels(orgId, {
+    category: (settings) => settings.advance,
+    letter: upcomingDeadlinesLetter({ toPay: bills, awaiting: invoices, days: daysAhead }),
+    icon: "⏰",
+    path: FINANCE_NOTICE_PATHS.finance,
+    bell: {
+      text: upcomingDeadlinesNotice({ toPay: bills.length, awaiting: invoices.length }),
+      type: "info", kind: "finance.deadlines", entityType: "finance",
+    },
+  })
+}
 
-  const cur = await financeNoticeCurrencySign(orgId)
-  let tgText = `⏰ <b>Deadlines in the next ${daysAhead} day(s)</b>\n`
-  let emailHtml = `<h2>Deadlines in the next ${daysAhead} day(s)</h2>`
-  let summary = ""
+type PaymentOrderNotice = { id: string; orderNumber: string; counterpartyName: string; amount: number; currency: string; purpose: string }
 
-  if (bills.length > 0) {
-    const total = bills.reduce((s, b) => s + b.amount, 0)
-    tgText += `\n<b>📤 To pay (${bills.length}, ${fmt(total)} ${cur}):</b>\n`
-    emailHtml += `<h3>To pay (${bills.length}, ${fmt(total)} ${cur})</h3><ul>`
-    bills.slice(0, 5).forEach((b) => {
-      tgText += `• ${b.billNumber} — ${b.vendorName}: ${fmt(b.amount)} ${cur} (due ${fmtDate(b.dueDate)})\n`
-      emailHtml += `<li>${b.billNumber} — ${b.vendorName}: ${fmt(b.amount)} ${cur}</li>`
-    })
-    emailHtml += "</ul>"
-    summary += `${bills.length} to pay`
-  }
-  if (invoices.length > 0) {
-    const total = invoices.reduce((s, b) => s + b.amount, 0)
-    tgText += `\n<b>📥 Awaiting payment (${invoices.length}, ${fmt(total)} ${cur}):</b>\n`
-    emailHtml += `<h3>Awaiting payment (${invoices.length}, ${fmt(total)} ${cur})</h3><ul>`
-    invoices.slice(0, 5).forEach((inv) => {
-      tgText += `• ${inv.invoiceNumber} — ${inv.companyName}: ${fmt(inv.amount)} ${cur}\n`
-      emailHtml += `<li>${inv.invoiceNumber} — ${inv.companyName}: ${fmt(inv.amount)} ${cur}</li>`
-    })
-    emailHtml += "</ul>"
-    summary += `${summary ? ", " : ""}${invoices.length} awaiting`
-  }
-  tgText += `\n📎 <a href="${APP_URL}/finance?tab=payments">Open payments</a>`
-  emailHtml += `<p><a href="${APP_URL}/finance?tab=payments">Open payments</a></p>`
-
-  await sendToChannels(settings.advance, settings, orgId, tgText,
-    `Deadlines: ${summary}`, emailHtml,
-    "Upcoming deadlines", summary)
+async function notifyPaymentOrder(order: PaymentOrderNotice, state: "executed" | "pending", orgId: string) {
+  const words = { number: order.orderNumber, counterparty: order.counterpartyName, amount: order.amount, currency: order.currency, state }
+  await sendToChannels(orgId, {
+    category: (settings) => settings.paymentOrders,
+    letter: paymentOrderLetter({ ...words, purpose: order.purpose }),
+    icon: state === "executed" ? "✅" : "🔔",
+    path: FINANCE_NOTICE_PATHS.payment_order,
+    bell: {
+      text: paymentOrderNotice(words),
+      type: state === "executed" ? "success" : "info", kind: `payment_order.${state}`, entityType: "payment_order", entityId: order.id,
+    },
+  })
 }
 
 /** Payment order executed */
-export async function notifyPaymentOrderExecuted(order: {
-  orderNumber: string; counterpartyName: string; amount: number; currency: string; purpose: string
-}, orgId?: string) {
-  const settings = await getNotifSettings(orgId)
-  const tgText = `✅ <b>Payment order executed</b>\n\n📋 ${order.orderNumber}\n🏢 ${order.counterpartyName}\n💰 <b>${fmt(order.amount)} ${order.currency}</b>\n📝 ${order.purpose}\n\n📎 <a href="${APP_URL}/finance?tab=payments">Open payments</a>`
-  const emailHtml = `<h2>Payment order executed</h2><p><b>${order.orderNumber}</b> — ${order.counterpartyName}</p><p>Amount: <b>${fmt(order.amount)} ${order.currency}</b></p><p>${order.purpose}</p><p><a href="${APP_URL}/finance?tab=payments">Open payments</a></p>`
-
-  await sendToChannels(settings.paymentOrders, settings, orgId, tgText,
-    `PO ${order.orderNumber} executed — ${fmt(order.amount)} ${order.currency}`, emailHtml,
-    "Payment order executed", `${order.orderNumber}: ${fmt(order.amount)} ${order.currency} — ${order.counterpartyName}`, "payment_order")
-}
+export const notifyPaymentOrderExecuted = (order: PaymentOrderNotice, orgId: string) => notifyPaymentOrder(order, "executed", orgId)
 
 /** Payment order submitted for approval */
-export async function notifyPaymentOrderPending(order: {
-  orderNumber: string; counterpartyName: string; amount: number; currency: string; purpose: string
-}, orgId?: string) {
-  const settings = await getNotifSettings(orgId)
-  const tgText = `🔔 <b>Payment order pending approval</b>\n\n📋 ${order.orderNumber}\n🏢 ${order.counterpartyName}\n💰 <b>${fmt(order.amount)} ${order.currency}</b>\n📝 ${order.purpose}\n\n📎 <a href="${APP_URL}/finance?tab=payments">Approve / Reject</a>`
-  const emailHtml = `<h2>Payment order pending approval</h2><p><b>${order.orderNumber}</b> — ${order.counterpartyName}</p><p>Amount: <b>${fmt(order.amount)} ${order.currency}</b></p><p>${order.purpose}</p><p><a href="${APP_URL}/finance?tab=payments">Approve / Reject</a></p>`
-
-  await sendToChannels(settings.paymentOrders, settings, orgId, tgText,
-    `PO ${order.orderNumber} pending — ${fmt(order.amount)} ${order.currency}`, emailHtml,
-    "Payment order pending", `${order.orderNumber}: ${fmt(order.amount)} ${order.currency} — ${order.counterpartyName}`, "payment_order")
-}
+export const notifyPaymentOrderPending = (order: PaymentOrderNotice, orgId: string) => notifyPaymentOrder(order, "pending", orgId)
 
 /** Bill payment recorded */
 export async function notifyBillPaymentRecorded(bill: {
-  billNumber: string; vendorName: string; paymentAmount: number; remainingBalance: number; currency: string
-}, orgId?: string) {
-  const settings = await getNotifSettings(orgId)
-  const emoji = bill.remainingBalance <= 0 ? "✅" : "💸"
-  const status = bill.remainingBalance <= 0 ? "Fully paid" : `Remaining: ${fmt(bill.remainingBalance)} ${bill.currency}`
-
-  const tgText = `${emoji} <b>Bill payment recorded</b>\n\n📋 ${bill.billNumber} — ${bill.vendorName}\n💰 Paid: <b>${fmt(bill.paymentAmount)} ${bill.currency}</b>\n📊 ${status}\n\n📎 <a href="${APP_URL}/finance?tab=payables">Open payables</a>`
-  const emailHtml = `<h2>Bill payment: ${bill.billNumber}</h2><p>${bill.vendorName}</p><p>Paid: <b>${fmt(bill.paymentAmount)} ${bill.currency}</b></p><p>${status}</p><p><a href="${APP_URL}/finance?tab=payables">Open payables</a></p>`
-
-  await sendToChannels(settings.billPayments, settings, orgId, tgText,
-    `Payment: ${bill.billNumber} — ${fmt(bill.paymentAmount)} ${bill.currency}`, emailHtml,
-    "Bill payment recorded", `${bill.billNumber}: ${fmt(bill.paymentAmount)} ${bill.currency}. ${status}`, "bill")
+  id: string; billNumber: string; vendorName: string; paymentAmount: number; remainingBalance: number; currency: string
+}, orgId: string) {
+  const words = { number: bill.billNumber, paid: bill.paymentAmount, remaining: bill.remainingBalance, currency: bill.currency }
+  await sendToChannels(orgId, {
+    category: (settings) => settings.billPayments,
+    letter: billPaymentLetter({ ...words, vendor: bill.vendorName }),
+    icon: bill.remainingBalance <= 0 ? "✅" : "💸",
+    path: FINANCE_NOTICE_PATHS.bill,
+    bell: {
+      text: billPaymentNotice(words),
+      type: "success", kind: "bill.payment_recorded", entityType: "bill", entityId: bill.id,
+    },
+  })
 }

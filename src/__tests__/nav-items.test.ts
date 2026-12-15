@@ -233,8 +233,8 @@ describe("accessibleNavItems", () => {
 })
 
 describe("Personnel sidebar", () => {
-  // «İzahatlar» became the sixth on 2026-11-20 (owner: «нет отдельного блока izahatlar»).
-  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/people", "/mtm/attendance/explanations", "/mtm/attendance/reports", "/mtm/attendance/settings"]
+  // «İzahatlar» became the sixth on 2026-11-20 (owner: «нет отдельного блока izahatlar»), «Məzuniyyətlər» the seventh on 2026-12-13.
+  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/explanations", "/mtm/attendance/reports", "/mtm/attendance/settings"]
   const context = (role: string, attendanceEnabled?: boolean) => ({
     plan: "enterprise", role, modules: { "route-field": true, personnel: true },
     orgSettings: attendanceEnabled === undefined ? {} : { attendanceEnabled },
@@ -242,7 +242,7 @@ describe("Personnel sidebar", () => {
   const personnelItems = (org: Parameters<typeof accessibleNavItems>[0]) =>
     accessibleNavItems(org).filter(item => item.href === "/mtm/attendance" || item.href.startsWith("/mtm/attendance/"))
 
-  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly six destinations in its own section for %s", role => {
+  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly seven destinations in its own section for %s", role => {
     const items = personnelItems(context(role, true))
     expect(items.map(item => item.href)).toEqual(personnelHrefs)
     expect(items.every(item => item.group === "Personnel" && item.module === undefined
@@ -440,7 +440,7 @@ describe("nav grouping", () => {
     expect(crmIdx).toBeGreaterThanOrEqual(0)
     expect(boardsIdx).toBe(crmIdx + 1)
     expect(navItems.filter((i) => i.module === "boards").map((i) => [i.href, i.group]))
-      .toEqual([["/boards", "Boards"], ["/settings/task-templates", "Boards"]])
+      .toEqual([["/boards", "Boards"], ["/boards/my-time", "Boards"], ["/settings/task-templates", "Boards"]])
     // Booking is its own section since 2026-11-10 and stands above Sales: a
     // salon lives in it, and reaching it past leads and deals is the wrong way
     // round for them.
@@ -460,7 +460,7 @@ describe("admin sidebar catalog (derived — no drift from navItems)", () => {
     // real IA regression — a group silently added, removed, or reordered —
     // rather than just a bug in the catalog's own .map.
     expect(SIDEBAR_SECTIONS.map((s) => s.group)).toEqual([
-      "CRM", "Boards", "Booking", "Sales", "Contracts Control", "Marketing", "Loyalty Program", "Communication", "Social Monitoring", "VoIP", "Support", "Finance", "Procurement", "Analytics",
+      "CRM", "Boards", "Booking", "Sales", "Contracts Control", "Marketing", "Loyalty Program", "Communication", "Social Monitoring", "VoIP", "Support", "Finance", "Signatures & Requests", "Procurement", "Manufacturing", "Analytics",
       "Route & Field", "Health Cloud", "Insurance Cloud", "Public Sector",
       "Media Cloud", "Energy & Utilities", "Settings",
     ])

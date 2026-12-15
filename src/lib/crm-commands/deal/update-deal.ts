@@ -3,7 +3,8 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { cashbackDueNotice, dealStageNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { recordStageTransition } from "@/lib/revenue-intelligence/transition-recorder"
 import { wonStageNames, lostStageNames } from "@/lib/marketing-attribution/won-stages"
@@ -24,7 +25,7 @@ import { requireWritableFields } from "../field-permissions"
 import { updateDealCommandSchema, type UpdateDealCommandInput } from "../schemas/deal"
 import { withDealEvents } from "@/lib/deals/deal-events"
 import { applyOwnFieldPatch, changesLockedOwnFields, type OwnFieldPatchResult } from "@/lib/custom-fields/own-fields"
-import { loadOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
+import { loadOwnFields, mergeOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
 import { editTouchesDealName, type DealNameStandardPart } from "@/lib/deals/deal-naming"
 import { cleanDealNameNote, loadDealNaming, renameDealByRule } from "@/lib/deals/deal-naming-store"
 
@@ -328,13 +329,13 @@ export async function updateDealCommand(
     delete parsed.data.valueAmount
   }
 
-  const deal = await withDealEvents(db, orgId, [id], async (tx) => { const written = await tx.deal.updateMany({
+  const deal = await withDealEvents(db, orgId, [id], async (tx) => {
     // The version check and the write are one statement when a reviewed
     // version was supplied: an edit in between is refused, not overwritten.
-    where: expectedDate
+    const target = expectedDate
       ? { id, organizationId: orgId, updatedAt: expectedDate }
-      : { id, organizationId: orgId },
-    data: {
+      : { id, organizationId: orgId }
+    const data = {
       // A save of own fields alone is still a change to the deal: the row is
       // written (and its version moves) even when no column of its own is.
       ...(ownFields && ownFields.changes.length > 0 && { updatedAt: new Date() }),
@@ -354,7 +355,8 @@ export async function updateDealCommand(
       ...(parsed.data.expectedClose !== undefined && { expectedClose: parsed.data.expectedClose ? new Date(parsed.data.expectedClose) : null }),
       ...(parsed.data.assignedTo && { assignedTo: parsed.data.assignedTo }),
       ...(parsed.data.lostReason && { lostReason: parsed.data.lostReason }),
-      ...(parsed.data.notes && { notes: parsed.data.notes }),
+      // An empty note clears it: the edit window had no way to take a note off a deal.
+      ...(parsed.data.notes !== undefined && { notes: parsed.data.notes.trim() ? parsed.data.notes : null }),
       ...(parsed.data.tags !== undefined && { tags: parsed.data.tags }),
       ...(parsed.data.confidenceLevel !== undefined && { confidenceLevel: parsed.data.confidenceLevel }),
       ...(parsed.data.contactId !== undefined && { contactId: parsed.data.contactId }),
@@ -366,16 +368,17 @@ export async function updateDealCommand(
           ? null
           : (parseMeddpicc(parsed.data.meddpicc) as unknown as Prisma.InputJsonValue),
       }),
-    } as Prisma.DealUpdateManyMutationInput,
-  })
+    } as Prisma.DealUpdateManyMutationInput
+    // A save that changes nothing (a form sending its own fields back as they were) writes nothing — and is
+    // still a save of a deal that exists, not «Deal not found»: Prisma answers an empty update with 0 rows.
+    const written = Object.keys(data).length === 0
+      ? { count: await tx.deal.count({ where: target }) }
+      : await tx.deal.updateMany({ where: target, data })
     // Own fields are merged key by key in the database, not written back as a
     // whole object: two people filling different fields of one deal — two cells
     // of the list, one after the other — must not undo each other.
     if (written.count > 0 && ownFields && ownFields.changes.length > 0) {
-      await tx.$executeRaw`
-        UPDATE "deals"
-           SET "customFields" = (COALESCE("customFields", '{}'::jsonb) || ${JSON.stringify(ownFields.set)}::jsonb) - ${ownFields.remove}::text[]
-         WHERE "id" = ${id} AND "organizationId" = ${orgId}`
+      await mergeOwnFields(tx, "deal", orgId, id, ownFields)
     }
     // The name assembled again when an edit changed what it is made of — in the same
     // transaction, so the deal is never seen with a new company and its old name.
@@ -631,11 +634,10 @@ export async function updateDealCommand(
     // Notification for stage change
     if (parsed.data.stage && existing?.stage !== parsed.data.stage) {
       const isWon = isWonRequest
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         type: isWon ? "success" : isLostRequest ? "error" : "info",
-        title: isWon ? "Сделка выиграна!" : isLostRequest ? "Сделка проиграна" : "Смена стадии сделки",
-        message: `Сделка «${updated.name}»: ${existing?.stage} → ${parsed.data.stage}`,
+        text: dealStageNotice({ name: updated.name, from: existing?.stage, to: parsed.data.stage, outcome: isWon ? "won" : isLostRequest ? "lost" : null }),
         entityType: "deal",
         entityId: id,
         // Deal-won targets the owner (assignedTo) so the best-effort push
@@ -662,15 +664,10 @@ export async function updateDealCommand(
           )
 
           for (const r of rolesWithCashback) {
-            const name = contactMap[r.contactId] || "Контакт"
-            const amount = r.cashbackType === "percent"
-              ? `${r.cashbackValue}% от суммы сделки`
-              : `$${r.cashbackValue}`
-            createNotification({
+            notifyInLanguage({
               organizationId: orgId,
               type: "warning",
-              title: "💰 Кэшбек к выплате",
-              message: `Сделка «${updated.name}» выиграна — выплатить кэшбек ${amount} контакту ${name}`,
+              text: cashbackDueNotice({ deal: updated.name, contact: contactMap[r.contactId], type: r.cashbackType, value: r.cashbackValue }),
               entityType: "deal",
               entityId: id,
             }).catch(() => {})

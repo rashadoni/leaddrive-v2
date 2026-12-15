@@ -140,7 +140,7 @@ export default function AILeadScoringPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("scoringTitle")}</h1>
         <div className="animate-pulse"><div className="h-96 bg-muted rounded-lg" /></div>
       </div>
     )
@@ -155,7 +155,7 @@ export default function AILeadScoringPage() {
             <Brain className="h-6 w-6 text-muted-foreground" />
           </div>
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">{t("title")}<HelpButton slug="ai-scoring" variant="label" /></h1>
+            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">{t("scoringTitle")}<HelpButton slug="ai-scoring" variant="label" /></h1>
             <p className="text-sm text-muted-foreground">
               {t("subtitle")}
               {aiPowered && (

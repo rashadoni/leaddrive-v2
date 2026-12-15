@@ -23,12 +23,12 @@ import {
 } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { ArrowRight, ChevronDown, LayoutGrid, Search, Star, X } from "lucide-react"
+import { ArrowRight, ChevronDown, LayoutGrid, Search, SlidersHorizontal, Star, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { accessibleNavItems, isMenuEntry, type NavItem, type OrgNavContext } from "@/lib/nav-items"
 import {
   buildModuleWall, foldWallText, moduleIconSrc, WALL_SETTINGS_FIRST,
-  type WallModule, type WallSection,
+  type WallGroup, type WallModule, type WallSection,
 } from "@/lib/module-wall"
 import { useLauncherPrefs } from "@/contexts/launcher-prefs-context"
 import { useWallpaper } from "@/hooks/use-wallpaper"
@@ -241,7 +241,6 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
     return (
       <li key={item.href} className="mw-sec-row">
         <Link className="mw-sec" href={item.href} data-setup={setup} title={desc || undefined} onClick={(e) => onFollow(e, item.href)}>
-          <i className="mw-dot" aria-hidden="true" />
           <span className="mw-sec-text">
             <b>{sectionName(item)}</b>
             {desc ? <small>{desc}</small> : null}
@@ -251,8 +250,18 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
       </li>
     )
   }
+  /** A set-up page under the work it belongs to: one quiet line, what it is for is in the tooltip. */
+  const setupRow = ({ item }: WallSection) => (
+    <li key={item.href} className="mw-sec-row">
+      <Link className="mw-sec mw-sec-quiet" href={item.href} data-setup="true" title={sectionDesc(item) || undefined} onClick={(e) => onFollow(e, item.href)}>
+        {sectionName(item)}
+      </Link>
+      {pin(item.href)}
+    </li>
+  )
+  const setupHeading = <h5><SlidersHorizontal aria-hidden="true" />{tw("groupSetup")}</h5>
 
-  const panel = (id: string, name: string, desc: string, sections: WallSection[], home: NavItem) => {
+  const panel = (id: string, name: string, desc: string, sections: WallSection[], home: NavItem, groups: WallGroup[] = []) => {
     const work = sections.filter((s) => !s.setup)
     const setup = sections.filter((s) => s.setup)
     return (
@@ -265,33 +274,36 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
       >
         <span className="mw-caret" aria-hidden="true" />
         <div className="mw-about">
-          <span className="mw-ico"><ModuleIcon src={moduleIconSrc(id)} size={44} /></span>
+          <span className="mw-ico"><ModuleIcon src={moduleIconSrc(id)} size={40} /></span>
           <div className="mw-about-text">
             <h3>{name}</h3>
             {desc ? <p>{desc}</p> : null}
           </div>
           <div className="mw-acts">
+            <button type="button" className="mw-btn" onClick={() => setOpened(null)}>{tw("fold")}</button>
             <Link className="mw-btn mw-btn-main" href={home.href} onClick={(e) => onFollow(e, home.href)}>
               {tw("openModule")}
               <ArrowRight aria-hidden="true" />
             </Link>
-            <button type="button" className="mw-btn" onClick={() => setOpened(null)}>{tw("fold")}</button>
           </div>
         </div>
-        <div className="mw-secs">
-          {work.length > 0 ? (
-            <>
-              <h4>{tw("sections", { count: work.length })}</h4>
-              <ul className="mw-sec-list">{work.map(sectionRow)}</ul>
-            </>
-          ) : null}
-          {setup.length > 0 ? (
-            <>
-              <h4>{tw("setup", { count: setup.length })}</h4>
-              <ul className="mw-sec-list">{setup.map(sectionRow)}</ul>
-            </>
-          ) : null}
-        </div>
+        {groups.length > 1 ? (
+          <div className="mw-groups" style={{ "--mw-groups": groups.length } as CSSProperties}>
+            {groups.map((group) => (
+              <div key={group.id} className="mw-group" data-group={group.id}>
+                <h4>{tw(`groups.${id}.${group.id}`)}</h4>
+                <ul>{group.work.map(sectionRow)}</ul>
+                {group.setup.length > 0 ? <div className="mw-group-setup">{setupHeading}<ul>{group.setup.map(setupRow)}</ul></div> : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mw-secs">
+            {work.length > 0 ? <ul className="mw-sec-list">{work.map(sectionRow)}</ul> : null}
+            {setup.length > 0 && work.length > 0 ? setupHeading : null}
+            {setup.length > 0 ? <ul className="mw-sec-list">{setup.map(work.length > 0 ? setupRow : sectionRow)}</ul> : null}
+          </div>
+        )}
       </section>
     )
   }
@@ -461,7 +473,7 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
                               })}
                             </div>
                           </section>
-                          {unfolded ? panel(unfolded.id, moduleName(unfolded), moduleDesc(unfolded), unfolded.sections, unfolded.home) : null}
+                          {unfolded ? panel(unfolded.id, moduleName(unfolded), moduleDesc(unfolded), unfolded.sections, unfolded.home, unfolded.groups) : null}
                         </Fragment>
                       )
                     })}

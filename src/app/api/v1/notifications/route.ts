@@ -3,6 +3,7 @@ import { attendanceReminderWebFilter } from "@/lib/mtm/attendance-reminder-notif
 import { ATTENDANCE_REMINDER_ENTITY, ATTENDANCE_REMINDER_URL } from "@/lib/mtm/attendance-reminder-contract"
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_URL } from "@/lib/mtm/attendance-risk-notification"
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/attendance-request-notification"
+import { FINANCE_NOTICE_PATHS } from "@/lib/finance/notice-paths"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -19,10 +20,12 @@ import {
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
+import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
+import { discussionNoticeUrl } from "@/lib/discussions/model"
 
 /**
  * Entity-type allowlist filter, shared by GET (read-gate) and PATCH (mark-read
@@ -66,27 +69,36 @@ const notificationEntityUrls: Record<string, string> = {
   complaint: "/complaints",
   invoice: "/invoices",
   quote: "/quotes",
+  sign_document: "/signatures",
+  approval_request: "/requests",
+  phone_order: "/orders",
   purchase_order: "/procurement/orders",
   purchase_request: "/procurement/requests",
+  production_order: "/manufacturing/orders",
 }
 
 /** Entities that open a list, not a card of their own: the id is not part of the address. */
 const notificationListUrls: Record<string, string> = {
   [ATTENDANCE_REMINDER_ENTITY]: ATTENDANCE_REMINDER_URL,
+  production_stage: "/manufacturing/my-work",
   [MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY]: MTM_LOCATION_REQUEST_NOTIFICATION_URL,
   [MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL,
   [MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_RISK_NOTIFICATION_URL,
   [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL,
   [ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]: ATTENDANCE_EXPLANATION_NOTIFICATION_URL,
   [SEQUENCE_DIGEST_ENTITY]: SEQUENCE_DIGEST_URL,
+  ...FINANCE_NOTICE_PATHS,
 }
 
 function getNotificationUrl(notification: NotificationTarget) {
   if (!notification.entityType) return null
   if (notification.entityType === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(notification.entityId)
   if (notification.entityType === BOOKING_REQUEST_NOTIFICATION_ENTITY) return bookingRequestNotificationUrl()
+  if (notification.entityType === BOOKING_BIRTHDAY_NOTIFICATION_ENTITY) return bookingBirthdayNotificationUrl()
   if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   if (notification.entityType === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
+  const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
+  if (discussion) return discussion
   const list = notificationListUrls[notification.entityType]
   if (list) return list
   const base = notificationEntityUrls[notification.entityType]

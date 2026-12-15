@@ -28,21 +28,26 @@ export function bookingScope(access: BookingAccess, write = false): Prisma.Booki
   return { organizationId: access.orgId, ...(hosts === null ? {} : { hostUserId: { in: hosts } }) }
 }
 
+/** What one person may see and change, whoever asks: their own request, or a job that writes to them. */
+export async function bookingAccessOf(person: { orgId: string; userId: string; role: string; hideCustomerPhoneForOperators?: boolean }): Promise<BookingAccess> {
+  const administrator = person.role === "admin" || person.role === "superadmin"
+  const grants = administrator ? [] : await prisma.bookingCoordinatorGrant.findMany({
+    where: { organizationId: person.orgId, coordinatorUserId: person.userId },
+    select: { hostUserId: true, canManage: true },
+  })
+  return {
+    orgId: person.orgId,
+    userId: person.userId,
+    administrator,
+    hostIds: administrator ? null : [...new Set([person.userId, ...grants.map((row) => row.hostUserId)])],
+    writableHostIds: administrator ? null : [...new Set([person.userId, ...grants.filter((row) => row.canManage).map((row) => row.hostUserId)])],
+    phoneRestricted: !administrator && person.hideCustomerPhoneForOperators === true,
+  }
+}
+
 export async function bookingAccess(auth: AuthResult): Promise<BookingAccess | NextResponse> {
   if (!auth.userId || !isBookingOperator(auth.role, auth.principalType ?? "")) {
     return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 })
   }
-  const administrator = auth.role === "admin" || auth.role === "superadmin"
-  const grants = administrator ? [] : await prisma.bookingCoordinatorGrant.findMany({
-    where: { organizationId: auth.orgId, coordinatorUserId: auth.userId },
-    select: { hostUserId: true, canManage: true },
-  })
-  return {
-    orgId: auth.orgId,
-    userId: auth.userId,
-    administrator,
-    hostIds: administrator ? null : [...new Set([auth.userId, ...grants.map((row) => row.hostUserId)])],
-    writableHostIds: administrator ? null : [...new Set([auth.userId, ...grants.filter((row) => row.canManage).map((row) => row.hostUserId)])],
-    phoneRestricted: !administrator && auth.hideCustomerPhoneForOperators === true,
-  }
+  return bookingAccessOf({ orgId: auth.orgId, userId: auth.userId, role: auth.role, hideCustomerPhoneForOperators: auth.hideCustomerPhoneForOperators })
 }

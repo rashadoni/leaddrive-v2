@@ -17,7 +17,8 @@
  * it must never block (or fail) company creation.
  */
 import { findMatchingTerritories } from "./territory-rules"
-import { createNotification } from "./notifications"
+import { territoryCompanyNotice } from "./notifications/crm-notice-text"
+import { notifyInLanguage } from "./notifications/notify-in-language"
 
 export interface RouteCompanyInput {
   orgId: string
@@ -71,12 +72,11 @@ export async function routeNewCompanyToTerritories(
   for (const t of territories) {
     if (!matched.has(t.id)) continue
     for (const m of t.members as Array<{ userId: string }>) {
-      await createNotification({
+      await notifyInLanguage({
         organizationId: orgId,
         userId: m.userId,
         type: "info",
-        title: "Ərazinizdə yeni şirkət",
-        message: `«${company.name}» → ${t.name}`,
+        text: territoryCompanyNotice({ company: company.name, territory: t.name }),
         entityType: "company",
         entityId: company.id,
       })

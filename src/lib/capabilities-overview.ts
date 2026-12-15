@@ -32,6 +32,8 @@ export const CAPABILITIES_OVERVIEW_CATALOG: readonly OverviewDefinition[] = [
   { id: "contracts", module: "contracts", goal: "operations", openPath: "/contracts" },
   { id: "finance", module: "finance", goal: "operations" },
   { id: "procurement", module: "procurement", goal: "operations", openPath: "/procurement/suppliers" },
+  { id: "manufacturing", module: "manufacturing", goal: "operations", openPath: "/manufacturing/orders" },
+  { id: "approvals", module: "approvals", goal: "operations", openPath: "/requests" },
   { id: "analytics", module: "analytics", goal: "operations" },
   { id: "social", module: "social", goal: "operations", capabilityId: "brand-monitoring", openPath: "/social-monitoring" },
   { id: "ai", module: "ai", goal: "operations", capabilityId: "da-vinci-ai" },

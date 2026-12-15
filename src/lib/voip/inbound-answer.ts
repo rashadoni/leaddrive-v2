@@ -41,6 +41,24 @@ export function inboundRulesFitTransport(value: string): boolean {
 export const DEFAULT_INBOUND_GREETING =
   "Salam! Zənginiz üçün təşəkkür edirik. Mən virtual köməkçiyəm. Sizə necə kömək edə bilərəm?"
 
+export const MAX_OUTBOUND_GREETING_LENGTH = 500
+
+/**
+ * Spoken word for word when the customer picks up a call the AI placed and the
+ * organization has not written its own. Until 2026-12-14 these words were baked
+ * into the station and named one company for everybody; no screen could change
+ * them. The CRM now always sends them.
+ */
+export const DEFAULT_OUTBOUND_GREETING =
+  "Salam! Mən virtual köməkçiyəm, müraciətinizlə bağlı zəng edirəm. İndi bir-iki dəqiqə danışa bilərik?"
+
+/** The first words of the AI's outgoing call, from its VoIP channel's settings. */
+export function readOutboundGreeting(settingsValue: unknown): string {
+  const stored = record(settingsValue).voiceAgentOutboundGreeting
+  const greeting = typeof stored === "string" ? stored.trim().slice(0, MAX_OUTBOUND_GREETING_LENGTH) : ""
+  return greeting || DEFAULT_OUTBOUND_GREETING
+}
+
 /**
  * Appended to the AI's instructions for an inbound call. The org prompt is
  * usually written for outbound sales; this one paragraph is what keeps the

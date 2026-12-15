@@ -5,7 +5,7 @@ import type { PrismaClient } from "@prisma/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  bakuNight, HISTORY_DAYS, nextNightStart, REQUEST_GAP_MS, salesReadOpen,
+  AGREED_HOURS, bakuNight, HISTORY_DAYS, nextNightStart, REQUEST_GAP_MS, salesReadOpen,
   decodeSalesSoap, parseValueTable, productsOfSale, rankSalesProducts, refreshZeytunSalesHistory, salesFromSettlements,
   saleLines, seriesExpiry,
   popularSalesProducts, salesHistorySource, SalesHistoryStore, ZEYTUN_SALES_CONNECTION_FILE, type SalesFetch,
@@ -101,6 +101,40 @@ describe("Get_Sales answers", () => {
   })
 })
 
+describe("what 1C's answer may hold without being refused", () => {
+  // A stray control character in a comment or a name is not XML, and one of them refused the whole answer.
+  it("reads an answer with a control character in a text, raw or as a character reference", () => {
+    const withComment = (comment: string) => table(["Регистратор", "Период", "Комментарий"],
+      [value("Реализация товаров и услуг ZN000000001 от 1/1/2026 12:00:00 AM") + value("2026-11-01T10:00:00", "xs:dateTime") + value(comment)])
+    for (const comment of ["до\u000Bставка", "до&#x1;ставка", "до&#11;ставка", "до\uFFFEставка"]) {
+      expect(salesFromSettlements(parseValueTable(decodeSalesSoap(soap(withComment(comment)))))).toEqual([{ number: "ZN000000001", date: "2026-11-01" }])
+    }
+    // A tab and a line break are text like any other.
+    expect(parseValueTable(withComment("a&#9;b&#10;c")).rows[0][2]).toBe("a\tb\nc")
+  })
+
+  it("reads a value that holds a structure as an empty cell, and the rest of the row as it is", () => {
+    const xml = table(["Регистратор", "Период", "ДоговорКонтрагента"],
+      [value("Реализация товаров и услуг ZN000000001 от 1/1/2026 12:00:00 AM") + value("2026-11-01T10:00:00", "xs:dateTime")
+        + '<Value xsi:type="Structure"><Property name="Код"><Value xsi:type="xs:string">17</Value></Property></Value>'])
+    const parsed = parseValueTable(xml)
+    expect(parsed.rows[0][2]).toBeNull()
+    expect(salesFromSettlements(parsed)).toEqual([{ number: "ZN000000001", date: "2026-11-01" }])
+  })
+
+  it("says which check refused an answer, in its own words and 1C's tag names — never a value", () => {
+    const why = (run: () => unknown) => { try { run() } catch (error) { return (error as { detail?: string }).detail } return "read" }
+    expect(why(() => decodeSalesSoap(Buffer.from("")))).toBe("empty")
+    expect(why(() => decodeSalesSoap(Buffer.from([0xff, 0xfe, 0x00])))).toBe("not_utf8")
+    expect(why(() => decodeSalesSoap(Buffer.from("<a>секретный текст</b>")))).toBe("envelope_tag_0_a")
+    expect(why(() => decodeSalesSoap(Buffer.from('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultstring>Аптека «Тест»</faultstring></s:Fault></s:Body></s:Envelope>'))))
+      .toBe("envelope_tag_2_Fault")
+    expect(why(() => parseValueTable("<ТаблицаКлиента xmlns=\"http://v8.1c.ru/8.1/data/core\"/>"))).toBe("table_root_other")
+    expect(why(() => parseValueTable(table(["Регистратор"], [value("x & y")])))).toBe("table_xml")
+    expect(why(() => parseValueTable(table(["Регистратор"], ['<cell xmlns="http://v8.1c.ru/8.1/data/core">x</cell>'])))).toBe("table_tag_row_cell")
+  })
+})
+
 describe("a pharmacy's 1C sales history", () => {
   let root: string
   beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "zeytun-sales-test-")) })
@@ -185,7 +219,16 @@ describe("a pharmacy's 1C sales history", () => {
   describe("the job", () => {
     const instant = async () => {}
     const grantFile = () => join(root, "inbound-grant.json")
-    const db = (guids: string[]) => ({ pharmacyPhoneOrder: { findMany: vi.fn(async () => guids.map(pharmacyGuid => ({ pharmacyGuid }))) } }) as unknown as PrismaClient
+    // The line's orders live in the order organisation, not in the 1C source's: the mock answers only for the
+    // organisation asked, as row security does. Until 2026-12-13 it answered whoever asked, and the job asked the
+    // source's organisation — on prod no caller was ever read first.
+    const ORDERS = "order-org"
+    const db = (guids: string[], org = ORDERS) => ({ pharmacyPhoneOrder: {
+      findMany: vi.fn(async (query: { where: { organizationId: string } }) => query.where.organizationId === org ? guids.map(pharmacyGuid => ({ pharmacyGuid })) : []),
+    } }) as unknown as PrismaClient
+    const grant = (source = ORG) => writeFile(grantFile(), JSON.stringify({
+      version: 1, enabled: true, purpose: "zeytun_line", orderOrganizationId: ORDERS, approvedSource: { organizationId: source, scopeKey: "a".repeat(64) },
+    }), { mode: 0o600 })
     const config = { organizationId: ORG, endpoint: "http://1c.example/ztnmain/ws/Get_Sales.1cws", username: "synthetic-user", password: "synthetic-secret", allowPlainHttp: true }
     let listed: Array<[string, string]>
     const download = vi.fn<SalesFetch>(async (_url, options) => {
@@ -196,6 +239,7 @@ describe("a pharmacy's 1C sales history", () => {
     })
     beforeEach(async () => {
       await writeFile(join(root, ZEYTUN_SALES_CONNECTION_FILE), JSON.stringify(config), { mode: 0o600 })
+      await grant()
       await chmod(root, 0o700)
       listed = [["ZN000000001", "2026-11-01T10:00:00"], ["ZN000000002", "2026-11-10T10:00:00"], ["ZN000000009", "2025-01-01T10:00:00"]]
       download.mockClear()
@@ -262,6 +306,102 @@ describe("a pharmacy's 1C sales history", () => {
       expect((await new SalesHistoryStore(root, ORG).loadShipped()).seen).toEqual({ dated: 2, empty: 1, other: 1 })
     })
 
+    // 2026-12-13: the pilot pharmacy had no sales file on prod. The job looked for the line's callers among the
+    // 1C source organisation's orders — there are none; every order is the order organisation's.
+    it("takes the line's callers from the organisation that holds the orders", async () => {
+      const env = { grantFile: grantFile(), cacheDir: root }
+      // Orders under the source's own organisation are nobody's callers.
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY], ORG), env, now: () => NOW, download }))
+        .toMatchObject({ outcome: "done", pharmacies: 0, due: 0 })
+      expect(download).not.toHaveBeenCalled()
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW, download }))
+        .toMatchObject({ outcome: "done", pharmacies: 1, sales: 2 })
+      // A grant that sells from another 1C source says nothing about this one's callers.
+      await rm(join(root, (await readdir(root)).find(name => name.startsWith("sales-history-"))!), { recursive: true })
+      await grant("another-source")
+      download.mockClear()
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW, download }))
+        .toMatchObject({ outcome: "done", pharmacies: 0, due: 0 })
+      expect(download).not.toHaveBeenCalled()
+    })
+
+    // 2026-12-13: 190 pharmacies stood in the index as read with no file — one answer the reader refused threw
+    // away the pharmacy's whole history, every week again, and nothing said which answer or why.
+    it("loses one unreadable sale, not the pharmacy — writes down why, and does not ask for it again", async () => {
+      const env = { grantFile: grantFile(), cacheDir: root }
+      const answers = vi.fn<SalesFetch>(async (_url, options) => {
+        const code = /<g:CodeSales>([^<]*)</.exec(String(options.body))![1]
+        const bodyBytes = !code ? soap(settlements(listed))
+          : code === "ZN000000002" ? Buffer.from(soap(sale(code, [[A, "1"]])).toString().replace("m:SalesResponse", "m:Fault").replace("/m:SalesResponse", "/m:Fault"))
+          : soap(sale(code, [[A, "1"], [C, "3"]]))
+        return { ok: true, status: 200, bodyBytes } as unknown as Awaited<ReturnType<SalesFetch>>
+      })
+      const run = await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW, download: answers })
+      expect(run).toMatchObject({ outcome: "done", pharmacies: 1, sales: 2, failures: 0, unread: 1, why: { "sale:envelope_tag_2_Fault": 1 } })
+      // The sale that could be read is the pharmacy's history; the line gets its products.
+      expect([...(await new SalesHistoryStore(root, ORG).load(PHARMACY))!.keys()]).toEqual(["ZN000000001"])
+      expect(await salesHistorySource(root, () => NOW).products({ organizationId: ORDERS, sourceOrganizationId: ORG, catalogScopeKey: "x", pharmacy: { companyId: null, guid: PHARMACY } }))
+        .toEqual([A, C])
+      expect([...(await new SalesHistoryStore(root, ORG).loadUnread(PHARMACY))]).toEqual([["ZN000000002", "sale:envelope_tag_2_Fault"]])
+      // What is on disk names the check and the sale's number: no product, price or text of the answer.
+      const dir = (await readdir(root)).find(name => name.startsWith("sales-history-"))!
+      const { readFile } = await import("node:fs/promises")
+      expect(JSON.parse(await readFile(join(root, dir, `${PHARMACY}.unread.json`), "utf8")))
+        .toEqual({ format: 1, reader: 2, at: NOW, unread: { "sale:envelope_tag_2_Fault": ["ZN000000002"] } })
+
+      // Six hours on: 1C is asked for the list only. The refused sale is not asked again, and stays written down.
+      answers.mockClear()
+      const again = await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW + 6 * 3_600_000, download: answers })
+      expect(again).toMatchObject({ sales: 0, unread: 0 })
+      expect(again.why).toBeUndefined()
+      expect(answers).toHaveBeenCalledTimes(1)
+      expect((await new SalesHistoryStore(root, ORG).loadUnread(PHARMACY)).size).toBe(1)
+
+      // The next Saturday night 1C no longer lists it: nothing is remembered about it any more.
+      listed = [["ZN000000001", "2026-11-01T10:00:00"]]
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW + 7 * 24 * 3_600_000, download: answers }))
+        .toMatchObject({ outcome: "done", pharmacies: 1 })
+      expect((await new SalesHistoryStore(root, ORG).loadUnread(PHARMACY)).size).toBe(0)
+      expect((await readdir(join(root, dir))).filter(name => name.endsWith(".unread.json"))).toEqual([])
+    })
+
+    it("does not ask every week for a sale 1C lists and does not return", async () => {
+      const env = { grantFile: grantFile(), cacheDir: root }
+      const answers = vi.fn<SalesFetch>(async (_url, options) => {
+        const code = /<g:CodeSales>([^<]*)</.exec(String(options.body))![1]
+        // ZN…2 is listed, and its own answer holds another document.
+        return { ok: true, status: 200, bodyBytes: soap(!code ? settlements(listed) : sale(code === "ZN000000002" ? "ZN000000777" : code, [[A, "1"]])) } as unknown as Awaited<ReturnType<SalesFetch>>
+      })
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW, download: answers }))
+        .toMatchObject({ sales: 2, unread: 1, why: { "sale:absent": 1 } })
+      answers.mockClear()
+      await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW + 6 * 3_600_000, download: answers })
+      expect(answers).toHaveBeenCalledTimes(1)
+    })
+
+    it("writes down why a pharmacy's list was refused, keeps what it had, and asks again when next due", async () => {
+      const env = { grantFile: grantFile(), cacheDir: root }
+      await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW, download })
+      const broken = vi.fn<SalesFetch>(async () => ({ ok: true, status: 200, bodyBytes: soap("<Structure xmlns=\"http://v8.1c.ru/8.1/data/core\"/>") }) as unknown as Awaited<ReturnType<SalesFetch>>)
+      const later = NOW + 6 * 3_600_000
+      const run = await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => later, download: broken })
+      expect(run).toMatchObject({ outcome: "done", pharmacies: 0, failures: 1, why: { "list:table_root_Structure": 1 } })
+      expect(broken).toHaveBeenCalledTimes(1)
+      const dir = (await readdir(root)).find(name => name.startsWith("sales-history-"))!
+      const { readFile } = await import("node:fs/promises")
+      expect(JSON.parse(await readFile(join(root, dir, `${PHARMACY}.unread.json`), "utf8")))
+        .toEqual({ format: 1, reader: 2, at: later, why: "list:table_root_Structure", unread: {} })
+      // The history read before is still the line's.
+      expect([...(await new SalesHistoryStore(root, ORG).load(PHARMACY))!.keys()].sort()).toEqual(["ZN000000001", "ZN000000002"])
+      // Not due: not asked. Due again: asked, and a good answer clears the note.
+      broken.mockClear()
+      await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => later + 60_000, download: broken })
+      expect(broken).not.toHaveBeenCalled()
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => NOW + 7 * 24 * 3_600_000, download }))
+        .toMatchObject({ outcome: "done", pharmacies: 1, failures: 0 })
+      expect((await readdir(join(root, dir))).filter(name => name.endsWith(".unread.json"))).toEqual([])
+    })
+
     it("stops at its budget and finishes the pharmacy next tick", async () => {
       const env = { grantFile: grantFile(), cacheDir: root }
       let clock = NOW
@@ -320,6 +460,27 @@ describe("a pharmacy's 1C sales history", () => {
       // The list and one sale fit before 07:00; the next request would start after it.
       expect(late).toHaveBeenCalledTimes(2)
       expect(run).toMatchObject({ outcome: "done", sales: 1 })
+    })
+
+    // Owner 2026-12-13, with the 1C programmer's word: one hour, used the same night.
+    it("also reads in the one agreed hour, and stops when the hour ends", async () => {
+      for (const { from, until } of AGREED_HOURS) expect(Date.parse(until) - Date.parse(from)).toBeLessThanOrEqual(3_600_000)
+      expect(salesReadOpen(Date.parse("2026-12-13T22:15:59Z"))).toBe(false) // Monday 02:15:59 Baku
+      expect(salesReadOpen(Date.parse("2026-12-13T22:16:00Z"))).toBe(true) // 02:16
+      expect(salesReadOpen(Date.parse("2026-12-13T23:11:59Z"))).toBe(true)
+      expect(salesReadOpen(Date.parse("2026-12-13T23:12:00Z"))).toBe(false) // 03:12
+      expect(salesReadOpen(Date.parse("2026-12-14T21:30:00Z"))).toBe(false) // the next night, named first and not used: closed
+
+      const env = { grantFile: grantFile(), cacheDir: root }
+      let clock = Date.parse("2026-12-13T23:11:54Z")
+      listed = [["ZN000000001", "2026-12-10T10:00:00"], ["ZN000000002", "2026-12-11T10:00:00"]]
+      const late = vi.fn<SalesFetch>(async (url, options) => { clock += 1_000; return download(url, options) })
+      expect(await refreshZeytunSalesHistory({ sleep: async ms => { clock += ms }, db: db([PHARMACY]), env, now: () => clock, download: late }))
+        .toMatchObject({ outcome: "done", sales: 1 })
+      expect(late).toHaveBeenCalledTimes(2) // the list and one sale; the next request would start after 03:12
+      expect(await refreshZeytunSalesHistory({ sleep: instant, db: db([PHARMACY]), env, now: () => Date.parse("2026-12-13T23:15:00Z"), download: late }))
+        .toEqual({ outcome: "outside_hours" })
+      expect(late).toHaveBeenCalledTimes(2)
     })
 
     // Owner 2026-11-21: «завтра не рабочий день, включи с утра до вечера».

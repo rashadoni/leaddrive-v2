@@ -22,10 +22,12 @@ import { DEFAULT_VOICE_AGENT_PROMPT } from "@/lib/voice-agent/default-prompt"
 import { phoneAgentTextFits } from "@/lib/voice-agent/phone-agent/prompt"
 import {
   DEFAULT_INBOUND_GREETING,
+  DEFAULT_OUTBOUND_GREETING,
   DEFAULT_RINGS_BEFORE_AI,
   INBOUND_ANSWER_MODES,
   MAX_INBOUND_GREETING_LENGTH,
   MAX_INBOUND_RULES_LENGTH,
+  MAX_OUTBOUND_GREETING_LENGTH,
   MAX_RINGS_BEFORE_AI,
   MIN_RINGS_BEFORE_AI,
   clampRingsBeforeAi,
@@ -73,6 +75,7 @@ type ChannelSettings = {
   inboundAnswerMode?: InboundAnswerMode
   inboundAiAfterRings?: number
   voiceAgentInboundGreeting?: string
+  voiceAgentOutboundGreeting?: string
   voiceAgentInboundRules?: string
   aiCallLeadsEnabled?: boolean
   phoneBookingEnabled?: boolean
@@ -83,6 +86,7 @@ type ChannelConfig = {
   isActive?: boolean
   phoneNumber?: string
   settings?: ChannelSettings
+  orderLine?: { opening?: string } | null
 }
 
 type ChannelsResponse = {
@@ -160,6 +164,9 @@ export default function VoipSettingsPage() {
   const [phoneBooking, setPhoneBooking] = useState(false)
   const [inboundGreeting, setInboundGreeting] = useState("")
   const [inboundRules, setInboundRules] = useState("")
+  const [outboundGreeting, setOutboundGreeting] = useState("")
+  /** The phone order line stands on this channel: it speaks its own texts, not this page's. */
+  const [orderLine, setOrderLine] = useState<{ opening: string } | null>(null)
   const [voiceAgentPrompt, setVoiceAgentPrompt] = useState(DEFAULT_VOICE_AGENT_PROMPT)
   const [voiceAgentKnowledge, setVoiceAgentKnowledge] = useState("")
 
@@ -218,6 +225,8 @@ export default function VoipSettingsPage() {
         setPhoneBooking(s.phoneBookingEnabled === true)
         setInboundGreeting(s.voiceAgentInboundGreeting || "")
         setInboundRules(s.voiceAgentInboundRules || "")
+        setOutboundGreeting(s.voiceAgentOutboundGreeting || "")
+        setOrderLine(typeof config.orderLine?.opening === "string" ? { opening: config.orderLine.opening } : null)
         setVoiceAgentPrompt(s.voiceAgentPrompt || DEFAULT_VOICE_AGENT_PROMPT)
         setVoiceAgentKnowledge(s.voiceAgentKnowledge || "")
 
@@ -285,6 +294,8 @@ export default function VoipSettingsPage() {
   }, [provider, configId, loadThreeCxUrls])
 
   const voiceAgentPromptMissing = voiceAgentEnabled && !voiceAgentPrompt.trim()
+  // On the order line's channel only an outgoing call reads these texts. A missing one is still asked for.
+  const showAgentTexts = !orderLine || manualLeadAiCallsEnabled || inboundAnswerMode === "human" || voiceAgentPromptMissing
   // The server refuses the same text (phoneAgentTextFits): said here, before the save fails.
   const phoneBookingTextTooLong = !phoneAgentTextFits({
     provider: "asterisk", voiceAgentEnabled: true, inboundAnswerMode,
@@ -312,6 +323,7 @@ export default function VoipSettingsPage() {
       inboundAiAfterRings,
       voiceAgentInboundGreeting: inboundGreeting.trim(),
       voiceAgentInboundRules: inboundRules.trim(),
+      voiceAgentOutboundGreeting: outboundGreeting.trim(),
       aiCallLeadsEnabled: aiCallLeads,
       // Only a call the AI answers itself can be booked by it.
       phoneBookingEnabled: phoneBooking && effectiveInboundAnswerMode !== "human",
@@ -759,7 +771,19 @@ export default function VoipSettingsPage() {
                   </div>
                 )}
 
-                {voiceAgentEnabled && inboundAnswerMode !== "human" && (
+                {/* Calls of the phone order line read neither the greeting nor the switches below. */}
+                {orderLine && voiceAgentEnabled && inboundAnswerMode !== "human" && (
+                  <section className="space-y-2 rounded-lg border border-primary/40 bg-card p-3" data-testid="voip-order-line">
+                    <h3 className="text-sm font-medium">{t("orderLineTitle")}</h3>
+                    <p className="text-sm" lang="az">«{orderLine.opening}»</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{t("orderLineHint")}</p>
+                    <Button asChild size="sm">
+                      <Link href="/orders/speech">{t("orderLineEdit")}<ArrowRight className="ml-1 h-4 w-4" /></Link>
+                    </Button>
+                  </section>
+                )}
+
+                {!orderLine && voiceAgentEnabled && inboundAnswerMode !== "human" && (
                   <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
                     <div className="min-w-0 space-y-1">
                       <Label htmlFor="ai-call-leads" className="text-sm font-medium">
@@ -776,7 +800,7 @@ export default function VoipSettingsPage() {
                   </div>
                 )}
 
-                {voiceAgentEnabled && inboundAnswerMode !== "human" && (
+                {!orderLine && voiceAgentEnabled && inboundAnswerMode !== "human" && (
                   <div className="space-y-2 rounded-lg border p-3">
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0 space-y-1">
@@ -798,7 +822,7 @@ export default function VoipSettingsPage() {
                   </div>
                 )}
 
-                {voiceAgentEnabled && inboundAnswerMode !== "human" && (
+                {!orderLine && voiceAgentEnabled && inboundAnswerMode !== "human" && (
                   <section aria-labelledby="inbound-conversation-title" className="space-y-4 rounded-lg border p-3">
                     <div className="space-y-1">
                       <h3 id="inbound-conversation-title" className="text-sm font-medium">{t("inboundConversationTitle")}</h3>
@@ -863,6 +887,22 @@ export default function VoipSettingsPage() {
               />
             </div>
 
+            {manualLeadAiCallsEnabled && voiceAgentEnabled && provider === "asterisk" && (
+              <div className="grid gap-2 rounded-lg border p-3">
+                <Label htmlFor="outbound-greeting" className="text-sm font-medium">{t("outboundGreetingLabel")}</Label>
+                <Textarea
+                  id="outbound-greeting"
+                  value={outboundGreeting}
+                  onChange={event => setOutboundGreeting(event.target.value)}
+                  rows={3}
+                  maxLength={MAX_OUTBOUND_GREETING_LENGTH}
+                  placeholder={DEFAULT_OUTBOUND_GREETING}
+                  aria-describedby="outbound-greeting-hint"
+                />
+                <p id="outbound-greeting-hint" className="text-xs leading-relaxed text-muted-foreground">{t("outboundGreetingHint")}</p>
+              </div>
+            )}
+
             <div className="flex items-start justify-between gap-4 rounded-lg bg-muted/30 p-3">
               <div className="min-w-0 space-y-1">
                 <Label htmlFor="voice-call-queue-enabled" className="text-sm font-medium">
@@ -881,7 +921,7 @@ export default function VoipSettingsPage() {
               />
             </div>
 
-            <div className="grid gap-2">
+            {showAgentTexts && <div className="grid gap-2">
               <Label htmlFor="voice-agent-prompt">{t("voiceAgentRules")}</Label>
               <Textarea
                 id="voice-agent-prompt"
@@ -904,9 +944,9 @@ export default function VoipSettingsPage() {
                   {t("voiceAgentRulesRequired")}
                 </p>
               )}
-            </div>
+            </div>}
 
-            <div className="grid gap-2">
+            {showAgentTexts && <div className="grid gap-2">
               <Label htmlFor="voice-agent-knowledge">{t("voiceAgentKnowledge")}</Label>
               <Textarea
                 id="voice-agent-knowledge"
@@ -918,7 +958,7 @@ export default function VoipSettingsPage() {
                 placeholder={t("voiceAgentKnowledgePlaceholder")}
               />
               <p className="text-xs text-muted-foreground">{t("voiceAgentKnowledgeHint")}</p>
-            </div>
+            </div>}
 
             <section
               className="space-y-3 rounded-lg border border-dashed px-3 py-3"

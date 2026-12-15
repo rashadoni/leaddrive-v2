@@ -22,6 +22,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { useShellRefresh } from "@/components/shell-events-provider"
+import { calledInDiscussion } from "@/lib/discussions/model"
 import { deriveSection } from "@/lib/notifications/taxonomy"
 import { onNotificationPreferencesChanged } from "@/lib/notifications/preferences-changed"
 import {
@@ -33,6 +34,7 @@ import {
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
+import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { localizeTaskNotification, recogniseTaskNotification } from "@/lib/tasks/task-notification-text"
@@ -76,6 +78,7 @@ const entityUrls: Record<string, string> = {
   invoice:   "/invoices",
   purchase_order:   "/procurement/orders",
   purchase_request: "/procurement/requests",
+  production_order: "/manufacturing/orders",
 }
 
 function getEntityUrl(type?: string, id?: string) {
@@ -88,8 +91,10 @@ function getEntityUrl(type?: string, id?: string) {
   if (type === MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY) return MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL
   if (type === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(id)
   if (type === BOOKING_REQUEST_NOTIFICATION_ENTITY) return bookingRequestNotificationUrl()
+  if (type === BOOKING_BIRTHDAY_NOTIFICATION_ENTITY) return bookingBirthdayNotificationUrl()
   if (type === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   if (type === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
+  if (type === "production_stage") return "/manufacturing/my-work"
   if (!type || !id) return null
   const base = entityUrls[type]
   return base ? `${base}/${id}` : null
@@ -224,10 +229,12 @@ export function NotificationBell() {
                   : n.entityType === MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY ? MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND
                   : n.entityType === ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY ? ATTENDANCE_EXPLANATION_NOTIFICATION_KIND : null
                 const waitingAgent = urgentKind !== null
-                const prefAllows = waitingAgent
+                // Called with @ in a record's «Müzakirə»: somebody waits for this person's answer.
+                const calledKind = calledInDiscussion(n.entityType, n.entityId)
+                const prefAllows = waitingAgent || calledKind
                   // Not the section's switch (off by default for «Route & Field»): this
                   // one is shown until the person switches off this very kind.
-                  ? !kindsOff.current.has(urgentKind!)
+                  ? !kindsOff.current.has((urgentKind ?? calledKind)!)
                   : pushPrefs.current === null ||
                     (section !== null && (pushPrefs.current[section] ?? true))
                 if (prefAllows) {

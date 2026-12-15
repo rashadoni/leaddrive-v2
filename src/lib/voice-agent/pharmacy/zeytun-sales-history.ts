@@ -69,10 +69,25 @@ const configSchema = z.strictObject({
 export type ZeytunSalesConfig = z.infer<typeof configSchema>
 
 export class ZeytunSalesReadError extends Error {
-  constructor(readonly code: "invalid_configuration" | "https_required" | "authentication_required" | "upstream_unavailable" | "invalid_response") {
+  /**
+   * `detail`, for invalid_response: which check refused 1C's answer, as "<list|sale>:<check>". Our own words and
+   * 1C's tag names (Latin letters only) — never a value: the answer holds a customer's sales.
+   */
+  constructor(readonly code: "invalid_configuration" | "https_required" | "authentication_required" | "upstream_unavailable" | "invalid_response",
+    readonly detail = "") {
     super(code); this.name = "ZeytunSalesReadError"
   }
 }
+
+/** Why an answer was refused, in words that cannot hold a record. Anything else thrown while parsing reads as "xml". */
+class Refused extends Error { constructor(readonly why: string) { super("refused") } }
+const tagName = (local: string) => /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(local) ? local : "other"
+const refusedWhy = (error: unknown) => error instanceof Refused ? error.why : "xml"
+/**
+ * Characters XML 1.0 has no place for, raw or as a character reference. 1C writes a stray control character of a
+ * comment or a name as it is, and one such character made the whole answer unreadable.
+ */
+const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|&#(?:x0*(?:[0-8BCEF]|1[0-9A-F])|0*(?:[0-8]|1[124-9]|2[0-9]|3[01]));/gi
 
 export function parseZeytunSalesConfig(input: unknown): ZeytunSalesConfig {
   const result = configSchema.safeParse(input)
@@ -93,40 +108,46 @@ export type ValueTable = { columns: string[]; rows: Cell[][] }
 /** The `return` string of a GetSales SalesResponse; namespace-aware, no DTD or entities. */
 export function decodeSalesSoap(payload: Uint8Array): string {
   try {
-    if (!payload.byteLength || payload.byteLength > MAX_RESPONSE_BYTES) throw new Error()
-    const xml = new TextDecoder("utf-8", { fatal: true }).decode(payload)
-    if (/<!DOCTYPE|<!ENTITY/.test(xml)) throw new Error()
+    if (!payload.byteLength) throw new Refused("empty")
+    if (payload.byteLength > MAX_RESPONSE_BYTES) throw new Refused("too_large")
+    let xml: string
+    try { xml = new TextDecoder("utf-8", { fatal: true }).decode(payload) } catch { throw new Refused("not_utf8") }
+    xml = xml.replace(XML_FORBIDDEN, "")
+    if (/<!DOCTYPE|<!ENTITY/.test(xml)) throw new Refused("doctype")
     const parser = new SaxesParser({ xmlns: true })
     const expected = [[SOAP, "Envelope"], [SOAP, "Body"], [SERVICE, "SalesResponse"], [SERVICE, "return"]]
     let depth = 0, opened = 0
     const parts: string[] = []
-    parser.on("error", () => { throw new Error() })
-    parser.on("doctype", () => { throw new Error() })
-    parser.on("processinginstruction", () => { throw new Error() })
+    parser.on("error", () => { throw new Refused("xml") })
+    parser.on("doctype", () => { throw new Refused("doctype") })
+    parser.on("processinginstruction", () => { throw new Refused("instruction") })
     parser.on("opentag", (tag) => {
-      if (opened !== depth || depth >= expected.length || tag.uri !== expected[depth][0] || tag.local !== expected[depth][1]) throw new Error()
+      if (opened !== depth || depth >= expected.length || tag.uri !== expected[depth][0] || tag.local !== expected[depth][1]) {
+        throw new Refused(`envelope_tag_${depth}_${tagName(tag.local)}`)
+      }
       depth++; opened++
     })
     parser.on("closetag", () => { depth-- })
     const text = (value: string) => {
       if (depth === 4) parts.push(value)
-      else if (value.trim()) throw new Error()
+      else if (value.trim()) throw new Refused(`envelope_text_${depth}`)
     }
     parser.on("text", text)
     parser.on("cdata", text)
     parser.write(xml).close()
-    if (opened !== 4 || depth !== 0) throw new Error()
+    if (opened !== 4 || depth !== 0) throw new Refused("envelope_incomplete")
     return parts.join("")
-  } catch {
-    // An XML error can quote a customer's record: never propagate it.
-    throw new ZeytunSalesReadError("invalid_response")
+  } catch (error) {
+    // An XML error can quote a customer's record: never propagate it, only which check refused.
+    throw new ZeytunSalesReadError("invalid_response", refusedWhy(error))
   }
 }
 
 /** 1C's ValueTable XML (http://v8.1c.ru/8.1/data/core), nested tables included. */
-export function parseValueTable(xml: string): ValueTable {
+export function parseValueTable(input: string): ValueTable {
   try {
-    if (/<!DOCTYPE|<!ENTITY/.test(xml)) throw new Error()
+    const xml = input.replace(XML_FORBIDDEN, "")
+    if (/<!DOCTYPE|<!ENTITY/.test(xml)) throw new Refused("doctype")
     type Frame =
       | { kind: "table"; table: ValueTable; set?: (table: ValueTable) => void }
       | { kind: "column" | "row" | "skip" }
@@ -134,22 +155,24 @@ export function parseValueTable(xml: string): ValueTable {
     const stack: Frame[] = []
     let root: ValueTable | null = null
     const parser = new SaxesParser({ xmlns: true })
-    parser.on("error", () => { throw new Error() })
-    parser.on("doctype", () => { throw new Error() })
-    parser.on("processinginstruction", () => { throw new Error() })
+    parser.on("error", () => { throw new Refused("table_xml") })
+    parser.on("doctype", () => { throw new Refused("doctype") })
+    parser.on("processinginstruction", () => { throw new Refused("instruction") })
     parser.on("opentag", (tag) => {
       const top = stack.at(-1)
       if (!top) {
-        if (root || tag.uri !== CORE || tag.local !== "ValueTable") throw new Error()
+        if (root) throw new Refused("table_second_root")
+        if (tag.uri !== CORE || tag.local !== "ValueTable") throw new Refused(`table_root_${tagName(tag.local)}`)
         root = { columns: [], rows: [] }
         stack.push({ kind: "table", table: root })
         return
       }
-      if (top.kind === "skip" || top.kind === "name" || top.kind === "value") {
-        if (top.kind !== "skip") throw new Error()
-        stack.push({ kind: "skip" }); return
-      }
-      if (tag.uri !== CORE) throw new Error()
+      if (top.kind === "skip") { stack.push({ kind: "skip" }); return }
+      // A value that holds elements and is no table (a structure, a list): nothing this reader uses.
+      // It reads as an empty cell instead of refusing every row of the answer.
+      if (top.kind === "value") { top.nil = true; stack.push({ kind: "skip" }); return }
+      if (top.kind === "name") throw new Refused("table_name_holds_tag")
+      if (tag.uri !== CORE) throw new Refused(`table_foreign_${top.kind}_${tagName(tag.local)}`)
       if (top.kind === "table" && tag.local === "column") { stack.push({ kind: "column" }); return }
       if (top.kind === "table" && tag.local === "row") { top.table.rows.push([]); stack.push({ kind: "row" }); return }
       if (top.kind === "column" && tag.local === "Name") {
@@ -174,7 +197,7 @@ export function parseValueTable(xml: string): ValueTable {
         stack.push({ kind: "value", text: [], nil, set: (value) => { row[index] = value } })
         return
       }
-      throw new Error()
+      throw new Refused(`table_tag_${top.kind}_${tagName(tag.local)}`)
     })
     const text = (value: string) => {
       const top = stack.at(-1)
@@ -187,10 +210,10 @@ export function parseValueTable(xml: string): ValueTable {
       if (top && (top.kind === "name" || top.kind === "value")) top.set(top.nil ? null : top.text.join(""))
     })
     parser.write(xml).close()
-    if (!root || stack.length) throw new Error()
+    if (!root || stack.length) throw new Refused("table_incomplete")
     return root
-  } catch {
-    throw new ZeytunSalesReadError("invalid_response")
+  } catch (error) {
+    throw new ZeytunSalesReadError("invalid_response", refusedWhy(error))
   }
 }
 
@@ -287,7 +310,7 @@ function salesRequest(params: Array<[string, string]>) {
     `<soap:Envelope xmlns:soap="${SOAP}" xmlns:g="${SERVICE}"><soap:Body><g:Sales>${inner}</g:Sales></soap:Body></soap:Envelope>`
 }
 
-async function askSales(config: ZeytunSalesConfig, params: Array<[string, string]>, download: SalesFetch): Promise<ValueTable> {
+async function askSales(config: ZeytunSalesConfig, params: Array<[string, string]>, download: SalesFetch, asked: "list" | "sale"): Promise<ValueTable> {
   let response: Awaited<ReturnType<SalesFetch>>
   try {
     response = await download(config.endpoint, {
@@ -303,20 +326,24 @@ async function askSales(config: ZeytunSalesConfig, params: Array<[string, string
   } catch { throw new ZeytunSalesReadError("upstream_unavailable") }
   if (response.status === 401 || response.status === 403) throw new ZeytunSalesReadError("authentication_required")
   if (response.status !== 200) throw new ZeytunSalesReadError("upstream_unavailable")
-  return parseValueTable(decodeSalesSoap(response.bodyBytes))
+  try { return parseValueTable(decodeSalesSoap(response.bodyBytes)) } catch (error) {
+    // Which of the two questions the refused answer was to: the job writes it down per pharmacy.
+    if (error instanceof ZeytunSalesReadError && error.code === "invalid_response") throw new ZeytunSalesReadError("invalid_response", `${asked}:${error.detail || "xml"}`)
+    throw error
+  }
 }
 
 export function readSettlements(config: ZeytunSalesConfig, pharmacyGuid: string, download: SalesFetch = postOutboundResource) {
   if (!GUID.test(pharmacyGuid)) throw new ZeytunSalesReadError("invalid_configuration")
   return askSales(config, [["NodeCode", ""], ["GuidClient", pharmacyGuid], ["Date", "0001-01-01T00:00:00"],
-    ["CodeSales", ""], ["TypeOperation", "Взаиморасчеты"]], download).then(salesFromSettlements)
+    ["CodeSales", ""], ["TypeOperation", "Взаиморасчеты"]], download, "list").then(salesFromSettlements)
 }
 
 /** One sale: its products and the expiry dates of the series it shipped. The same single request readSale makes. */
 export function readSaleLines(config: ZeytunSalesConfig, pharmacyGuid: string, number: string, download: SalesFetch = postOutboundResource) {
   if (!GUID.test(pharmacyGuid) || !DOC_NUMBER.test(number)) throw new ZeytunSalesReadError("invalid_configuration")
   return askSales(config, [["NodeCode", ""], ["GuidClient", pharmacyGuid], ["Date", "0001-01-01T00:00:00"],
-    ["CodeSales", number], ["TypeOperation", "Реализация"]], download).then(table => saleLines(table, number))
+    ["CodeSales", number], ["TypeOperation", "Реализация"]], download, "sale").then(table => saleLines(table, number))
 }
 
 export function readSale(config: ZeytunSalesConfig, pharmacyGuid: string, number: string, download: SalesFetch = postOutboundResource) {
@@ -338,6 +365,24 @@ export type PharmacySales = Map<string, { date: string; products: string[] }>
 
 const indexSchema = z.record(z.string().regex(GUID), z.strictObject({ at: z.number().int().nonnegative(), complete: z.boolean() }))
 type HistoryIndex = z.infer<typeof indexSchema>
+
+/**
+ * What the job could not read of one pharmacy, in its own file `<guid>.unread.json` (2026-12-13: 190 pharmacies of
+ * 1169 — the pilot's among them, 74 of the 94 Pharma Store ones — stood in the index as read with no file at all,
+ * and nothing said why). `why` — the list itself was refused; `unread` — sales whose answer was refused or that 1C
+ * did not return, by reason. A sale listed here is not asked again by the same READER: 1C is asked once, not every
+ * week. Reasons are ZeytunSalesReadError.detail: which check, never a value.
+ */
+const WHY = z.string().regex(/^[A-Za-z0-9_:]{1,80}$/)
+const unreadSchema = z.strictObject({
+  format: z.literal(1), reader: z.number().int().positive(), at: z.number().int().nonnegative(),
+  why: WHY.optional(),
+  unread: z.record(WHY, z.array(z.string().regex(DOC_NUMBER)).max(MAX_DOCS)),
+})
+/** Raised when the reader learns to read what it refused: every remembered refusal is then asked once more. */
+export const READER = 2
+/** Sale number to the reason it stayed unread. */
+export type UnreadSales = Map<string, string>
 
 /**
  * What the read sales shipped, across every pharmacy: per product the expiry date of the series its latest read
@@ -382,6 +427,27 @@ export class SalesHistoryStore {
       }) })
     }
     await this.write(`${pharmacyGuid}.json`, JSON.stringify(stored))
+  }
+
+  /** The sales of this pharmacy the current READER already failed to read; empty when none or another reader's. */
+  async loadUnread(pharmacyGuid: string): Promise<UnreadSales> {
+    const unread: UnreadSales = new Map()
+    if (!GUID.test(pharmacyGuid)) return unread
+    try {
+      const stored = unreadSchema.parse(await readPrivate(join(this.root, `${pharmacyGuid}.unread.json`), MAX_FILE_BYTES))
+      if (stored.reader !== READER) return unread
+      for (const [why, numbers] of Object.entries(stored.unread)) for (const number of numbers) unread.set(number, why)
+    } catch { /* no file, or not ours to read: nothing is remembered */ }
+    return unread
+  }
+
+  /** Writes what stayed unread, or removes the file when everything was read. */
+  async saveUnread(pharmacyGuid: string, at: number, unread: UnreadSales, why?: string): Promise<void> {
+    const name = `${pharmacyGuid}.unread.json`
+    if (!why && !unread.size) { await unlink(join(this.root, name)).catch(() => undefined); return }
+    const byReason: Record<string, string[]> = {}
+    for (const [number, reason] of [...unread].slice(0, MAX_DOCS)) (byReason[reason] ??= []).push(number)
+    await this.write(name, JSON.stringify({ format: 1, reader: READER, at, ...(why ? { why } : {}), unread: byReason }))
   }
 
   /** Until when the job stands down (1C slow or failing); 0 when it does not. */
@@ -541,9 +607,22 @@ export function bakuNight(now: number): boolean {
 // Owner 2026-11-21: «завтра не рабочий день, включи с утра до вечера».
 export const QUIET_DAYS: ReadonlySet<string> = new Set(["2026-11-22"])
 
-/** May the job ask 1C at this moment: at night, or on a day the owner named. */
+/**
+ * Single hours outside the Saturday night, each agreed with Zeytun's 1C programmer through the owner and named by
+ * its exact start and end: same pace, same stand-down, the line's callers first. An hour that has passed stays
+ * closed for good; another one needs his word again.
+ */
+// Owner 2026-12-13: «сделай… чтоб не занимало больше часа», and on whether the 1C programmer agrees — «Согласен,
+// готовь»; then «сейчас читай а не завтра»: the hour was used the same night, Monday 2026-12-14, 02:16-03:12 Baku,
+// by a one-off run of this job. It gave the pilot pharmacy 443 its first list. The Tuesday hour named before is gone.
+export const AGREED_HOURS: readonly { from: string; until: string }[] = [
+  { from: "2026-12-13T22:16:00Z", until: "2026-12-13T23:12:00Z" },
+]
+
+/** May the job ask 1C at this moment: on the Saturday night, in an agreed hour, or on a day the owner named. */
 export function salesReadOpen(now: number): boolean {
-  return bakuNight(now) || QUIET_DAYS.has(new Date(now + BAKU_OFFSET_MS).toISOString().slice(0, 10))
+  return bakuNight(now) || AGREED_HOURS.some(({ from, until }) => now >= Date.parse(from) && now < Date.parse(until))
+    || QUIET_DAYS.has(new Date(now + BAKU_OFFSET_MS).toISOString().slice(0, 10))
 }
 
 /** The next Saturday 22:00 in Baku strictly after `now`. */
@@ -559,6 +638,8 @@ export type SalesHistoryRun = {
   outcome: "not_configured" | "outside_hours" | "paused" | "busy" | "done" | "stopped" | "failed"
   error?: ZeytunSalesReadError["code"] | "slow"
   pharmacies?: number; sales?: number; due?: number; failures?: number; until?: string
+  /** Sales this run asked for and could not read, and every refusal of the run by its reason (check names only). */
+  unread?: number; why?: Record<string, number>
   /** The lines of the sales this run read, by what their characteristic held: a date, nothing, something else. */
   shipped?: SeriesSeen
 }
@@ -568,7 +649,7 @@ let running = false
 /**
  * One tick: the due pharmacies, line callers first, then every other pharmacy
  * of 1C's directory, the longest unread first, until the budget or the night
- * runs out. Only on the Saturday night in Baku or on a QUIET_DAYS date, one request at a time with REQUEST_GAP_MS
+ * runs out. Only on the Saturday night in Baku, in AGREED_HOURS or on a QUIET_DAYS date, one request at a time with REQUEST_GAP_MS
  * between them: 1C is Zeytun's working system, shared with other clients. A
  * request slower than SLOW_REQUEST_MS, or 1C refusing or down, stands the job
  * down until the next Saturday night. A pharmacy cut off by the budget keeps what was
@@ -609,7 +690,8 @@ export async function refreshZeytunSalesHistory(input: {
     const going = () => !slow && now() + REQUEST_GAP_MS - started < budget && salesReadOpen(now() + REQUEST_GAP_MS)
     const standDown = async () => { await store.savePause(nextNightStart(now())) }
     const index = await store.loadIndex()
-    const callers = await lineCallers(input.db, config.organizationId, started)
+    const orders = await orderOrganization(env.grantFile, config.organizationId)
+    const callers = orders ? await lineCallers(input.db, orders, started) : []
     const others = await directoryPharmacies(env, config.organizationId)
     const due = (guid: string, every: number) => { const seen = index[guid]; return !seen || !seen.complete || started - seen.at >= every }
     const queue = [...new Set([
@@ -617,14 +699,20 @@ export async function refreshZeytunSalesHistory(input: {
       ...others.filter(guid => !callers.includes(guid) && due(guid, OTHER_EVERY_MS))
         .sort((a, b) => (index[a]?.at ?? 0) - (index[b]?.at ?? 0)),
     ])]
-    let pharmacies = 0, sales = 0, failures = 0
+    let pharmacies = 0, sales = 0, failures = 0, unread = 0
     const shipped: SeriesSeen = { dated: 0, empty: 0, other: 0 }
+    const why: Record<string, number> = {}
+    const count = (reason: string) => { why[reason] = (why[reason] ?? 0) + 1 }
+    const told = () => ({ pharmacies, sales, due: queue.length, failures, unread, ...(Object.keys(why).length ? { why } : {}), shipped })
     for (const guid of queue) {
       if (!going()) break
+      const remembered = await store.loadUnread(guid)
       try {
-        const read = await refreshPharmacy(config, store, guid, started, going, paced)
+        const read = await refreshPharmacy(config, store, guid, started, going, paced, remembered)
         sales += read.fetched
         for (const key of ["dated", "empty", "other"] as const) shipped[key] += read.seen[key]
+        for (const reason of read.refused.values()) { unread++; count(reason) }
+        await store.saveUnread(guid, started, read.unread).catch(() => undefined)
         index[guid] = { at: started, complete: read.complete }
         pharmacies++
       } catch (error) {
@@ -633,46 +721,84 @@ export async function refreshZeytunSalesHistory(input: {
         if (error instanceof ZeytunSalesReadError && error.code !== "invalid_response") {
           await store.saveIndex(index)
           await standDown()
-          return { outcome: "failed", error: error.code, pharmacies, sales, due: queue.length, failures, shipped }
+          return { outcome: "failed", error: error.code, ...told() }
         }
+        // The pharmacy's list was refused, or its file could not be written. It is asked again when next due,
+        // as before, and now the reason is on disk and in the run's answer instead of nowhere.
+        const reason = error instanceof ZeytunSalesReadError ? error.detail || "list:xml" : "store"
+        count(reason)
+        await store.saveUnread(guid, started, remembered, reason).catch(() => undefined)
         index[guid] = { at: started, complete: true }
       }
     }
     await store.saveIndex(index)
     if (slow) {
       await standDown()
-      return { outcome: "stopped", error: "slow", pharmacies, sales, due: queue.length, failures, shipped }
+      return { outcome: "stopped", error: "slow", ...told() }
     }
-    return { outcome: "done", pharmacies, sales, due: queue.length, failures, shipped }
+    return { outcome: "done", ...told() }
   } finally { running = false }
 }
 
 async function refreshPharmacy(config: ZeytunSalesConfig, store: SalesHistoryStore, guid: string, now: number,
-  inBudget: () => boolean, download?: SalesFetch): Promise<{ fetched: number; complete: boolean; seen: SeriesSeen }> {
+  inBudget: () => boolean, download: SalesFetch | undefined, remembered: UnreadSales,
+): Promise<{ fetched: number; complete: boolean; seen: SeriesSeen; unread: UnreadSales; refused: UnreadSales }> {
   const since = new Date(now - HISTORY_DAYS * DAY_MS).toISOString().slice(0, 10)
   const listed = (await readSettlements(config, guid, download)).filter(sale => sale.date >= since).slice(0, MAX_DOCS)
   const known = await store.load(guid) ?? new Map()
   // 1C's list is the truth: a sale no longer in it (unposted, deleted) goes.
   const kept: PharmacySales = new Map(listed.filter(sale => known.has(sale.number)).map(sale => [sale.number, { ...known.get(sale.number)!, date: sale.date }]))
+  // A sale this reader already failed to read stays unread while 1C lists it, and is not asked again.
+  const unread: UnreadSales = new Map(listed.filter(sale => remembered.has(sale.number) && !kept.has(sale.number))
+    .map(sale => [sale.number, remembered.get(sale.number)!]))
+  const refused: UnreadSales = new Map()
   let fetched = 0, complete = true
   const read: Array<{ soldAt: string; lines: SaleLines }> = [], seen: SeriesSeen = { dated: 0, empty: 0, other: 0 }
   try {
     for (const sale of listed) {
-      if (kept.has(sale.number)) continue
+      if (kept.has(sale.number) || unread.has(sale.number)) continue
       if (!inBudget()) { complete = false; break }
-      const lines = await readSaleLines(config, guid, sale.number, download)
+      let lines: SaleLines | null
+      try { lines = await readSaleLines(config, guid, sale.number, download) } catch (error) {
+        // One sale 1C answers in a way we cannot read costs that sale, not the pharmacy's whole history.
+        if (!(error instanceof ZeytunSalesReadError) || error.code !== "invalid_response") throw error
+        fetched++
+        refused.set(sale.number, error.detail || "sale:xml")
+        continue
+      }
       fetched++
-      if (!lines) continue
+      // 1C answered without that sale: until now it was asked again on every read, for ever.
+      if (!lines) { refused.set(sale.number, "sale:absent"); continue }
       kept.set(sale.number, { date: sale.date, products: lines.products })
       read.push({ soldAt: sale.date, lines })
       for (const key of ["dated", "empty", "other"] as const) seen[key] += lines.seen[key]
     }
+  } catch (error) {
+    // 1C went away mid-pharmacy: what was read is kept, so its sales are not asked of 1C again.
+    if (read.length) await store.save(guid, kept).catch(() => undefined)
+    throw error
   } finally {
-    // What was read is kept even when a later request fails: its sales are not asked of 1C again.
     if (read.length) await store.addShipped(read).catch(() => undefined)
   }
   await store.save(guid, kept)
-  return { fetched, complete, seen }
+  for (const [number, why] of refused) unread.set(number, why)
+  return { fetched, complete, seen, unread, refused }
+}
+
+/**
+ * The organisation whose phone orders say which pharmacies call the line: the line grant's, when it takes its
+ * orders from this 1C source. Until 2026-12-13 the callers were looked for in the 1C source's own organisation,
+ * which holds no orders, so no caller was ever read first: the pilot pharmacy waited its turn among 2 000.
+ */
+const orderGrantSchema = z.object({
+  orderOrganizationId: z.string().trim().min(1).max(128),
+  approvedSource: z.object({ organizationId: z.string().trim().min(1).max(128) }),
+})
+async function orderOrganization(grantFile: string, sourceOrganizationId: string): Promise<string | null> {
+  try {
+    const grant = orderGrantSchema.parse(await readPrivate(grantFile, 16_384))
+    return grant.approvedSource.organizationId === sourceOrganizationId ? grant.orderOrganizationId : null
+  } catch { return null }
 }
 
 /** The 1C pharmacies of the line's recent trusted calls, the latest first. */

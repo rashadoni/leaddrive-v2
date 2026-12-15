@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Building2, Plus, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 export interface PickedCompany {
   id: string
@@ -32,7 +34,9 @@ interface CompanyPickerProps {
   unlinkedHint?: string
   /**
    * Offer «Создать компанию «…»» for a typed name that no company has: the company is made
-   * (`POST /api/v1/companies`, the server's own rights) and chosen. For forms that keep only a link.
+   * (`POST /api/v1/companies`, the server's own rights) and chosen. The offer stays under the field after
+   * the person has left it, and the open list says it can be done before a letter is typed (owner
+   * 2026-12-14: «если нет компании в списке, чтоб предлагал создавать там же»).
    */
   allowCreate?: boolean
   /**
@@ -40,6 +44,11 @@ interface CompanyPickerProps {
    * VÖEN of an invoice or a quote). Not called for the company the form opens with.
    */
   onDetails?: (card: PickedCompanyCard) => void
+  /**
+   * Another route to search (`?search=` → `{ data: { companies } }`) and to create (`POST { name }` → `{ data }`) with:
+   * a screen of a module that works without the CRM one cannot ask `/api/v1/companies`.
+   */
+  source?: string
 }
 
 /**
@@ -50,7 +59,7 @@ interface CompanyPickerProps {
  * The list is drawn under the field, not floating over it: the field lives inside dialogs whose body
  * scrolls, and a floating list there is cut by the scroll box.
  */
-export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint, allowCreate, onDetails }: CompanyPickerProps) {
+export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChange, placeholder, disabled, unlinkedHint, allowCreate, onDetails, source }: CompanyPickerProps) {
   const t = useTranslations("companyPicker")
   const [open, setOpen] = useState(false)
   const [found, setFound] = useState<FoundCompany[]>([])
@@ -90,7 +99,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
     setCreating(true)
     setCreateError("")
     try {
-      const res = await fetch("/api/v1/companies", {
+      const res = await fetch(source ?? "/api/v1/companies", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {}) },
         body: JSON.stringify({ name }),
@@ -108,8 +117,11 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
     }
   }
 
+  // With «create» the search runs to its end after the field is left too: whether to offer a new company
+  // is known only once the typed name has been looked for.
+  const searching = !selected && (open || Boolean(allowCreate && text.trim()))
   useEffect(() => {
-    if (!open || selected) return
+    if (!searching) return
     const mine = ++seq.current
     setLoading(true)
     const timer = setTimeout(() => {
@@ -117,7 +129,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
       // screens), and a contact or deal at a partner is ordinary.
       const q = new URLSearchParams({ view: "list", limit: "8", category: "all" })
       if (text.trim()) q.set("search", text.trim())
-      fetch(`/api/v1/companies?${q.toString()}`, { headers: orgId ? { "x-organization-id": String(orgId) } : {} })
+      fetch(`${source ?? "/api/v1/companies"}?${q.toString()}`, { headers: orgId ? { "x-organization-id": String(orgId) } : {} })
         .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
         .then(({ ok, body }) => {
           if (mine !== seq.current) return
@@ -128,7 +140,7 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
         .finally(() => { if (mine === seq.current) setLoading(false) })
     }, 250)
     return () => clearTimeout(timer)
-  }, [open, selected, text, orgId])
+  }, [searching, text, orgId, source])
 
   if (selected) {
     const shownName = selected.name || (resolved?.id === selected.id ? resolved.name : "…")
@@ -156,7 +168,8 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
 
   const typed = text.trim()
   const exact = found.find((company) => company.name.trim().toLowerCase() === typed.toLowerCase())
-  const offerCreate = Boolean(allowCreate && typed && !exact && !loading)
+  const offerCreate = Boolean(allowCreate && typed && !exact && !loading && !disabled)
+  const createLabel = creating ? t("creating") : t("create", { name: typed })
 
   return (
     <div>
@@ -165,10 +178,18 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
         value={text}
         disabled={disabled}
         placeholder={placeholder ?? t("placeholder")}
-        autoComplete="off"
+        // «off» is not enough here: Chrome lays its saved addresses over the list.
+        autoComplete={NO_AUTOFILL}
         onChange={(event) => { onTextChange(event.target.value); setOpen(true) }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
+        onKeyDown={(event) => {
+          // Enter answers the list; it does not save the form with the company half chosen.
+          if (event.key !== "Enter" || !open || !typed || (!allowCreate && !exact)) return
+          event.preventDefault()
+          if (exact && !loading) choose({ id: exact.id, name: exact.name })
+          else if (offerCreate && found.length === 0 && !creating) void create(typed)
+        }}
       />
       {open && (
         <div className="mt-1 max-h-48 overflow-y-auto rounded-md border border-border bg-background shadow-sm" data-testid="company-picker-list">
@@ -204,8 +225,14 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
               onMouseDown={(event) => { event.preventDefault(); void create(typed) }}
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{creating ? t("creating") : t("create", { name: typed })}</span>
+              <span className="min-w-0 flex-1 break-words">{createLabel}</span>
             </button>
+          )}
+          {allowCreate && !typed && (
+            <p className="flex items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground" data-testid="company-picker-create-hint">
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              {t("createHint")}
+            </p>
           )}
         </div>
       )}
@@ -214,6 +241,12 @@ export function CompanyPicker({ id, orgId, selected, onSelect, text, onTextChang
         <p className="mt-1 text-xs text-muted-foreground" data-testid="company-picker-unlinked">
           {exact ? t("sameNameExists", { name: exact.name }) : unlinkedHint ?? (allowCreate ? t("notChosen") : t("notLinked"))}
         </p>
+      )}
+      {!open && offerCreate && (
+        <Button type="button" size="sm" variant="outline" className="mt-1.5 h-auto min-h-8 max-w-full gap-1.5 whitespace-normal py-1 text-left" data-testid="company-picker-create" disabled={creating} onClick={() => void create(typed)}>
+          <Plus className="h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 break-words">{createLabel}</span>
+        </Button>
       )}
     </div>
   )

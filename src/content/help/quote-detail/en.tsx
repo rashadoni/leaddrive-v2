@@ -313,6 +313,11 @@ export default function quotedetailHelpEn() {
             silent for three days, the CRM reminds you once. If the letter was not sent, the quote
             is not treated as sent, and the panel says so.
           </HelpCallout>
+          <p>
+            When the quote belongs to a deal, sending it <strong>updates the deal by itself</strong>: products,
+            amount (without VAT, monthly services over 12 months), close date and stage. With no deal
+            chosen, the panel offers this customer’s open deals.
+          </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>

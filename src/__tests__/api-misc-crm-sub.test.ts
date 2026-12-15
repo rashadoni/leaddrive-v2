@@ -9,6 +9,8 @@ vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
   loadDealNaming: async () => (await import("@/lib/deals/deal-naming")).DEAL_NAMING_DEFAULT,
   namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
 }))
+// The organisation's currency is read on Postgres too — lead-company-link-postgres.test.ts.
+vi.mock("@/lib/org-default-currency", () => ({ readOrgChosenCurrency: async () => null }))
 import { NextRequest } from "next/server"
 
 /* ── mocks ──────────────────────────────────────────────── */
@@ -528,6 +530,7 @@ describe("Lead Convert", () => {
         update: vi.fn(),
       },
       deal: { create: dealCreate },
+      customField: { findMany: vi.fn().mockResolvedValue([]) },
       // The deal's event reads rows by raw SQL (src/lib/deals/deal-events.ts); none here.
       $queryRawUnsafe: vi.fn().mockResolvedValue([]),
       $executeRawUnsafe: vi.fn().mockResolvedValue(0),

@@ -27,6 +27,7 @@ const cap = (call: string) => seen.push({ call, ctx: getRlsContext() })
 const ctxOf = (call: string) => seen.filter((s) => s.call === call).map((s) => s.ctx)
 
 const { superAdminMock } = vi.hoisted(() => ({ superAdminMock: vi.fn() }))
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }))
 vi.mock("@/lib/superadmin-guard", () => ({ isSuperAdminSession: superAdminMock }))
 
 const orgRow = {

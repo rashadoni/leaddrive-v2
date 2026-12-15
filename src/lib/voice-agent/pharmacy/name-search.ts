@@ -1,5 +1,5 @@
 import { normalizePharmacyLabel } from "./contracts"
-import { createSpokenForms, formScore, itemStrengths, spokenStrengths, type SpokenForms } from "./spoken-forms"
+import { createSpokenForms, formScore, itemFormOfKind, itemStrengths, spokenStrengths, type SpokenForms } from "./spoken-forms"
 
 function trigrams(text: string): Set<string> {
   const characters = Array.from(`  ${text} `)
@@ -82,6 +82,16 @@ const CYRILLIC_LATIN: Record<string, string> = {
   а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "o", ж: "j", з: "z", и: "i", й: "y", к: "k", л: "l",
   м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "x", ц: "s", ч: "ç", ш: "ş",
   щ: "ş", ъ: "", ы: "i", ь: "", э: "e", ю: "yu", я: "ya",
+}
+
+// Russian writes a foreign "u" after a consonant as «ю» and the name in its own case ending: «Люголя р-р» for
+// Lugol, «Арпефлю», «плюс». An Azerbaijani caller says "Lüqol" (pharmacy 443, call e92a3909, 2026-12-15: "Lugol"
+// and "Lüqol" found nothing, three times, and the pharmacy was told there was none). The catalog's word is also
+// found as its plain spelling — «ю» and «я» after a consonant as «у» and «а» — beside the word as written.
+const SOFT_AFTER_CONSONANT = /(?<=[бвгджзклмнпрстфхцчшщ])[юя]/gu
+function softVowelsPlain(word: string): string[] {
+  const plain = word.replace(SOFT_AFTER_CONSONANT, (vowel) => (vowel === "ю" ? "у" : "а"))
+  return plain === word ? [] : [plain]
 }
 
 // Recognizers write the same sound with different letters: "Moshpa" and
@@ -228,8 +238,11 @@ export class PharmacyNameSearch {
       // Full feed names contain dose, brand and packaging in one long label.
       // Word entries improve discovery; they NEVER become approved aliases.
       for (const word of pharmacyWords(name)) {
-        labels.add(word)
-        if (!this.words.has(word)) this.addWord(word)
+        for (const label of [word, ...softVowelsPlain(word)]) {
+          labels.add(label)
+          if (label !== word && own?.has(word)) own.add(label)
+          if (!this.words.has(label)) this.addWord(label)
+        }
       }
     }
     for (const label of labels) {
@@ -585,6 +598,22 @@ const SPOKEN = createSpokenForms((word) => foldSpelling(word).join(""))
 export function namesFormOrStrength(text: string): boolean {
   const words = text.match(/[\p{L}\p{M}]+|\d+/gu) ?? []
   return words.some((word) => /^\d+$/u.test(word) || SPOKEN.formOf(word) !== null)
+}
+
+/** The form a spoken word names ("həb" is a tablet), or null: the line's own vocabulary, for zeytun-said-product.ts. */
+export function spokenFormOf(word: string): string | null {
+  return SPOKEN.formOf(word)
+}
+
+/** The form a catalog label writes in brackets ("(Таблетки)", "(Şam)"), or null. */
+export function labelFormOf(label: string): string | null {
+  const lower = label.toLocaleLowerCase("az")
+  // 1C's own kind first («(Таблетки)», «(Пакет)»), then the Azerbaijani label's («(Həb)», «(Şam)»).
+  for (const [, group] of lower.matchAll(/\(([^()]*)\)/gu)) {
+    const form = itemFormOfKind(group)
+    if (form) return form
+  }
+  return SPOKEN.labelForm(lower)
 }
 
 /** Letter words of a normalized label, with hyphenated names also joined:

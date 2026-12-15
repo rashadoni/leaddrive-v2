@@ -15,10 +15,11 @@ const line = {
   approvalReference: "owner-2026-10-24", approvedSource: { organizationId: "inspection-test", scopeKey: "a".repeat(64) },
   orderOrganizationId: "org-zeytun",
 }
-function dependencies(overrides: { catalogAgeMs?: number; config?: unknown; call?: () => Promise<unknown> } = {}) {
+function dependencies(overrides: { catalogAgeMs?: number; unchangedSince?: string | null; config?: unknown; call?: () => Promise<unknown> } = {}) {
   const state = { now }
   const catalog = { organizationId: "inspection-test", scopeKey: "a".repeat(64), version: "e".repeat(64),
-    observedAt: new Date(now - (overrides.catalogAgeMs ?? 60_000)).toISOString(), source: "live" } as InboundPilotCatalog
+    observedAt: new Date(now - (overrides.catalogAgeMs ?? 60_000)).toISOString(), source: "live",
+    unchangedSince: overrides.unchangedSince } as InboundPilotCatalog
   return {
     state,
     loadConfig: vi.fn(async () => ("config" in overrides ? overrides.config : structuredClone(line))),
@@ -31,13 +32,13 @@ function dependencies(overrides: { catalogAgeMs?: number; config?: unknown; call
 describe("whether the line would take a call now", () => {
   it("is ready with an active grant, a fresh live catalog and a database that answers", async () => {
     const d = dependencies()
-    expect(await createLineHealthCheck(d)()).toEqual({ ok: true, checks: { grant: true, catalog: true, database: true }, station: null })
+    expect(await createLineHealthCheck(d)()).toEqual({ ok: true, checks: { grant: true, catalog: true, database: true }, station: null, stock: "ok" })
     // The call lookup ran with a call id nobody has.
     expect(d.loadCall.mock.calls[0]?.[1]).toMatch(/^[0-9a-f-]{36}$/)
   })
 
   it("names what is missing: no grant, a stale catalog, a database that fails", async () => {
-    expect(await createLineHealthCheck(dependencies({ config: null }))()).toEqual({ ok: false, checks: { grant: false, catalog: false, database: false }, station: null })
+    expect(await createLineHealthCheck(dependencies({ config: null }))()).toEqual({ ok: false, checks: { grant: false, catalog: false, database: false }, station: null, stock: null })
     expect((await createLineHealthCheck(dependencies({ catalogAgeMs: 25 * 3600_000 }))()).checks).toEqual({ grant: true, catalog: false, database: true })
     expect((await createLineHealthCheck(dependencies({ call: async () => { throw new Error("db") } }))()).checks)
       .toEqual({ grant: true, catalog: true, database: false })
@@ -45,6 +46,31 @@ describe("whether the line would take a call now", () => {
     const rehearsal = { ...line, purpose: "owner_inbound_preview", testPhoneE164: "+994500000001", expiresAt: new Date(now + 600_000).toISOString(),
       approvedSource: { ...line.approvedSource, catalogVersion: "e".repeat(64) } }
     expect((await createLineHealthCheck(dependencies({ config: rehearsal }))()).ok).toBe(false)
+  })
+
+  // 2026-12-14: 1C answered 5 products of 8 978, then nothing; the line must say so before its copy is a day old.
+  it("takes calls on a catalog 1C has not renewed for hours, and says it is late", async () => {
+    expect(await createLineHealthCheck(dependencies({ catalogAgeMs: 3.5 * 3600_000 }))()).toMatchObject({ ok: true, stock: "ok" })
+    const late = await createLineHealthCheck(dependencies({ catalogAgeMs: 5 * 3600_000 }))()
+    expect(late).toMatchObject({ ok: true, stock: "late" })
+    const told = (body: unknown) => watch.evaluate({ status: 200, body, ms: 100 }).map((p: { id: string; severity: string }) => [p.id, p.severity])
+    expect(told({ ...late, proc: "line" })).toEqual([["catalog-late", "warning"]])
+    // A copy over a day old is one message, the critical one; a release without the field says nothing.
+    const refused = await createLineHealthCheck(dependencies({ catalogAgeMs: 25 * 3600_000 }))()
+    expect(watch.evaluate({ status: 503, body: { ...refused, proc: "line" }, ms: 100 }).map((p: { id: string }) => p.id)).toEqual(["line-not-ready"])
+    expect(told({ ok: true, checks: { grant: true, catalog: true, database: true }, proc: "line" })).toEqual([])
+  })
+
+  // 2026-12-09…14: one and the same list for 130 hours, every read a success.
+  it("says the catalog is frozen when 1C repeats one list for over a day, not over a weekend night", async () => {
+    const since = (hours: number) => new Date(now - hours * 3600_000).toISOString()
+    for (const unchangedSince of [undefined, null, since(13)]) {
+      expect((await createLineHealthCheck(dependencies({ unchangedSince }))()).stock).toBe("ok")
+    }
+    const frozen = await createLineHealthCheck(dependencies({ unchangedSince: since(25) }))()
+    expect(frozen).toMatchObject({ ok: true, stock: "frozen" })
+    expect(watch.evaluate({ status: 200, body: { ...frozen, proc: "line" }, ms: 100 }).map((p: { id: string; severity: string }) => [p.id, p.severity]))
+      .toEqual([["catalog-frozen", "warning"]])
   })
 
   it("asks at most once in ten seconds, whoever asks", async () => {

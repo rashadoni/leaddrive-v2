@@ -2,12 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { ChevronDown, ChevronRight, Loader2, X } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { ColumnFilter, ColumnFilterKind } from "@/lib/deals/list-filters"
 
-/** A value a column offers to filter by: the key the server reads, the words, how many deals. */
+/** Which records a list holds: the counters name them. */
+export type ListNoun = "deals" | "companies" | "contacts" | "leads"
+
+/** A value a column offers to filter by: the key the server reads, the words, how many records. */
 export interface FilterOption { key: string; label: string; count: number }
 export interface GroupRow { key: string; label: string | null; count: number; sums: { currency: string; amount: number }[] | null }
 
@@ -39,11 +42,11 @@ export function FilterableHead({
 
 /**
  * The filter of one column, opened from its header. A choice offers the values the
- * deals hold (with their counts, from the server); an amount or a date — «from / to»;
+ * records hold (with their counts, from the server); an amount or a date — «from / to»;
  * text — «contains». «Сбросить» removes the filter, «Применить» sets it.
  */
 export function ColumnFilterPopover({
-  anchor, columnLabel, kind, current, loadOptions, canBeEmpty, onApply, onClose,
+  anchor, columnLabel, kind, current, loadOptions, canBeEmpty, money = false, onApply, onClose,
 }: {
   anchor: HTMLElement
   columnLabel: string
@@ -53,6 +56,8 @@ export function ColumnFilterPopover({
   loadOptions?: () => Promise<FilterOption[] | null>
   /** A date that may be unset offers «not set». */
   canBeEmpty: boolean
+  /** The column is an amount of money: say that currencies are not converted. */
+  money?: boolean
   onApply: (filter: ColumnFilter | null, labels?: Record<string, string>) => void
   onClose: () => void
 }) {
@@ -173,7 +178,7 @@ export function ColumnFilterPopover({
             <span className="text-[12px] text-muted-foreground">{t("to")}</span>
             <input data-filter-max type={kind === "date" ? "date" : "text"} inputMode={kind === "number" ? "decimal" : undefined} value={max} disabled={onlyEmpty} onChange={(event) => setMax(event.target.value)} className="h-8 rounded-lg border border-input bg-background px-2 text-[13px]" />
           </label>
-          {kind === "number" && <p className="col-span-2 text-[12px] text-muted-foreground">{t("noConversion")}</p>}
+          {kind === "number" && money && <p className="col-span-2 text-[12px] text-muted-foreground">{t("noConversion")}</p>}
         </div>
       )}
       {kind !== "values" && canBeEmpty && (
@@ -190,14 +195,15 @@ export function ColumnFilterPopover({
   )
 }
 
-/** The filters in force, one chip each, and how many deals they leave. */
+/** The filters in force, one chip each, and how many records they leave. */
 export function ActiveFilters({
-  chips, onRemove, onClear, total,
+  chips, onRemove, onClear, total, noun = "deals",
 }: {
   chips: { column: string; text: string }[]
   onRemove: (column: string) => void
   onClear: () => void
   total: number | null
+  noun?: ListNoun
 }) {
   const t = useTranslations("listFilters")
   if (chips.length === 0) return null
@@ -212,15 +218,40 @@ export function ActiveFilters({
         </span>
       ))}
       <button type="button" className="text-[12px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={onClear}>{t("clearAll")}</button>
-      {total !== null && <span data-filtered-total className="ml-auto text-[12px] text-muted-foreground">{t("dealsFound", { count: total })}</span>}
+      {total !== null && <span data-filtered-total className="ml-auto text-[12px] text-muted-foreground">{t(`${noun}Count`, { count: total })}</span>}
     </div>
   )
 }
 
-/** The header row of a group in the table: open/closed, its name, how many deals, their sums. */
+/** The arrows beside a column's name: click — ascending, again — descending. */
+export function SortButton({ name, direction, onSort, children }: {
+  name: string
+  /** How the list is sorted by this column now; null — by another one. */
+  direction: "asc" | "desc" | null
+  onSort: (direction: "asc" | "desc") => void
+  children?: React.ReactNode
+}) {
+  const t = useTranslations("listFilters")
+  const Icon = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ArrowUpDown
+  return (
+    <button
+      type="button"
+      data-sort-direction={direction ?? "none"}
+      aria-label={t("sortBy", { column: name })}
+      title={t("sortBy", { column: name })}
+      onClick={() => onSort(direction === "asc" ? "desc" : "asc")}
+      className={cn("inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground", direction && "font-semibold text-foreground")}
+    >
+      {children}
+      <Icon className={cn("h-3 w-3", direction ? "text-primary" : "opacity-50")} aria-hidden />
+    </button>
+  )
+}
+
+/** The header row of a group in the table: open/closed, its name, how many records, their sums. */
 export function GroupHeaderRow({
-  colSpan, label, count, sumsText, open, onToggle, groupKey,
-}: { colSpan: number; label: string; count: number; sumsText: string; open: boolean; onToggle: () => void; groupKey: string }) {
+  colSpan, label, count, sumsText, open, onToggle, groupKey, noun = "deals",
+}: { colSpan: number; label: string; count: number; sumsText: string; open: boolean; onToggle: () => void; groupKey: string; noun?: ListNoun }) {
   const t = useTranslations("listFilters")
   return (
     <tr className="border-b border-border bg-muted/40" data-group-row={groupKey}>
@@ -228,7 +259,7 @@ export function GroupHeaderRow({
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2.5 text-left hover:bg-muted/60">
           {open ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
           <span className="font-semibold">{label}</span>
-          <span className="text-[13px] text-muted-foreground">{t("dealsCount", { count })}</span>
+          <span className="text-[13px] text-muted-foreground">{t(`${noun}Count`, { count })}</span>
           {sumsText && <span data-group-sums className="ml-auto text-[13px] font-semibold tabular-nums">{sumsText}</span>}
         </button>
       </td>

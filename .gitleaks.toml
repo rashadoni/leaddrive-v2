@@ -135,3 +135,10 @@ regexes = [
   '''^0b7f6c1e-2a34-4d56-8e9f-0123456789ab$''',
   '''^0b7f6c1e2a344d568e9f0123456789ab$''',
 ]
+
+[[allowlists]]
+description = "Synthetic repeat key of one fund withdrawal in the fund rules test (an Idempotency-Key header, not a secret)"
+condition = "AND"
+paths = ['''^src/__tests__/fund-rules-recurring-postgres\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^spend-150-xyz$''']

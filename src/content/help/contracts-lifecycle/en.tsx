@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Contract Lifecycle — help article (English).
+ * Renewals and delays — help article (English).
  *
  * Split out of the old shared "contracts" article (which covered the
  * register, leaving the lifecycle dashboard with no real help). Covers
@@ -26,7 +26,7 @@ export default function ContractsLifecycleHelpEn() {
         persona="You're in sales ops or you manage contracts"
         goal="See which contracts are coming up for renewal and which are stuck pending approval — all on one screen — and approve or reject the stalled stages"
       >
-        This page is called <HelpKey>Contract Lifecycle</HelpKey>. It is not the
+        This page is called <HelpKey>Renewals and delays</HelpKey>. It is not the
         register — you don't create contracts here. It tracks two things:{" "}
         <strong>renewal reminders</strong> (contracts approaching expiry) and the{" "}
         <strong>approval queue</strong> (contracts waiting for approval). Data
@@ -37,7 +37,7 @@ export default function ContractsLifecycleHelpEn() {
       <HelpSection title="What's on the page">
         <p>
           The header shows a document icon with the title{" "}
-          <HelpKey>Contract Lifecycle</HelpKey> and a short subtitle below it.
+          <HelpKey>Renewals and delays</HelpKey> and a short subtitle below it.
           Under that are four KPI cards, then two columns: <strong>Renewal
           reminders</strong> on the left and the <strong>Approval queue</strong> on
           the right. Two explanatory footnotes sit at the very bottom. While

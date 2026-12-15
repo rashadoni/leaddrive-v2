@@ -31,7 +31,7 @@ export async function POST(
     // Notify admin users (best-effort)
     try {
       const adminUsers = await prisma.user.findMany({
-        where: { organizationId: id, role: "admin" },
+        where: { organizationId: id, role: "admin", platformSupport: false },
         select: { email: true },
       })
       const emailData = getDeletionCancelledEmail({ companyName: existing.name })

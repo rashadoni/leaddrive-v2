@@ -26,7 +26,8 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { validateReturnQuantities } from "@/lib/oms/return-quantity-validator"
-import { createNotification } from "@/lib/notifications"
+import { orderReturnNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import {
   RETURN_STATUSES,
   type ExistingReturnLine,
@@ -227,11 +228,10 @@ export const POST = withRlsAuth("commerce", "write", async (req: NextRequest, au
 
     // Phase 2c notification — org-wide in-app only (no specific recipient for BuyerOrder returns).
     // Best-effort: .catch() so it never blocks the response.
-    createNotification({
+    notifyInLanguage({
       organizationId: auth.orgId,
       type: "info",
-      title: "Order return filed",
-      message: `Return ${rmaNumber} filed for order ${parsed.data.orderId}`,
+      text: orderReturnNotice({ rma: rmaNumber, order: parsed.data.orderId }),
       entityType: "order",
       entityId: parsed.data.orderId,
       kind: "order.returned",

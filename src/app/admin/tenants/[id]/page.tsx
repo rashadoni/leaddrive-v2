@@ -1,6 +1,9 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { headers } from "next/headers"
 import { isSuperAdminSession } from "@/lib/superadmin-guard"
+import { isPlatformRequest } from "@/lib/platform-admin/route"
+import { OpenCrm } from "@/components/platform-admin/open-crm"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { notFound, redirect } from "next/navigation"
 import { Card } from "@/components/ui/card"
@@ -9,8 +12,11 @@ import { Button } from "@/components/ui/button"
 import { ArrowLeft, ExternalLink, Users, Contact, Briefcase, Building2, Pencil } from "lucide-react"
 import Link from "next/link"
 import { TenantActions } from "./tenant-actions"
-import { TenantCapabilitiesPanel } from "./tenant-capabilities-panel"
 import { TenantProvisioningPanel } from "./tenant-provisioning-panel"
+import { TenantModulesCard } from "./tenant-modules-card"
+import { readTenantAi } from "@/lib/tenant-ai-access"
+import { readTenantModules } from "@/lib/tenant-module-access"
+import { openTenantRequests } from "@/lib/tenant-requests"
 import { TenantAdminPasswordReset } from "./tenant-admin-password-reset"
 import { getTranslations } from "next-intl/server"
 import { usesLegacyInboxScope, isLegacyInboxScope } from "@/lib/admin/api-key-scopes"
@@ -48,6 +54,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
   const { id } = await params
   const t = await getTranslations("admin")
+  const platform = isPlatformRequest(await headers())
 
   // RLS: cross-tenant inspection (users relation + _count hit tenant tables
   // under any org) → bypass scope (server component → .run() form).
@@ -56,11 +63,12 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       where: { id },
       include: {
         users: {
+          where: { platformSupport: false },
           select: { id: true, name: true, email: true, role: true, isActive: true, lastLogin: true, createdAt: true },
           orderBy: { createdAt: "asc" },
         },
         _count: {
-          select: { users: true, contacts: true, deals: true, companies: true, leads: true },
+          select: { users: { where: { platformSupport: false } }, contacts: true, deals: true, companies: true, leads: true },
         },
         // API-ключи тенанта: суперадмину нужно видеть их scope'ы, не заходя в
         // CRM клиента под его админом. keyHash НЕ выбираем — секрет наружу не
@@ -115,12 +123,14 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
               {t("edit")}
             </Button>
           </Link>
-          <a href={tenantUrl} target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm">
-              <ExternalLink className="w-4 h-4 mr-1" />
-              {t("openCrm")}
-            </Button>
-          </a>
+          {platform ? <OpenCrm organizationId={tenant.id} name={tenant.name} /> : (
+            <a href={tenantUrl} target="_blank" rel="noopener noreferrer">
+              <Button variant="outline" size="sm">
+                <ExternalLink className="w-4 h-4 mr-1" />
+                {t("openCrm")}
+              </Button>
+            </a>
+          )}
         </div>
       </div>
 
@@ -133,9 +143,14 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
         deletionScheduledAt={tenant.deletionScheduledAt?.toISOString() || null}
       />
 
-      <TenantProvisioningPanel tenantId={tenant.id} />
-
-      <TenantCapabilitiesPanel tenantId={tenant.id} />
+      {/* Read the way the client's own menu reads it, so a switch never says «on» over a module the client does not have. */}
+      <TenantModulesCard
+        key={tenant.id}
+        tenantId={tenant.id}
+        initial={readTenantModules(tenant)}
+        initialAi={readTenantAi(tenant)}
+        requests={openTenantRequests(tenant)}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -284,6 +299,9 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           </div>
         </Card>
       </div>
+
+      {/* How the client was set up: rarely needed, so under the client's own data. */}
+      <TenantProvisioningPanel tenantId={tenant.id} />
     </div>
   )
 }

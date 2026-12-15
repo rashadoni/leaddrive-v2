@@ -146,7 +146,18 @@ export type NextStep =
   | { id: "paid"; kind: "paid"; done: true; urgent: false }
   | { id: "owner"; kind: "owner"; done: boolean; urgent: false }
   | { id: "contact"; kind: "contact"; done: boolean; urgent: false }
+  | { id: "quote"; kind: "quote"; done: boolean; urgent: false; quote: QuoteLike }
   | { id: string; kind: "rule"; done: boolean; urgent: false; rule: StageRule }
+
+/** The newest commercial offer (КП) of the deal. */
+export interface QuoteLike {
+  id: string
+  quoteNumber: string
+  status: string
+}
+
+/** A КП with the customer: sent, opened or agreed to. A refused or expired one asks for nothing by itself. */
+const QUOTE_WITH_CUSTOMER = new Set(["sent", "viewed", "accepted"])
 
 /** How many unpaid invoices get a row of their own; the rest are counted. */
 export const MAX_PAY_STEPS = 3
@@ -161,6 +172,11 @@ export interface NextStepsInput {
   /** Rules of the stage the deal moves to next; empty for a closed deal. */
   nextStageRules: readonly StageRule[]
   completedTasks: number
+  /**
+   * The newest КП; none — no step. A deal without a КП is not undone work: not every organization sells by
+   * quotes, and an eternal open step would hold back «the stage is ready». The page offers one by a button.
+   */
+  quote?: QuoteLike | null
   now: Date
 }
 
@@ -174,8 +190,8 @@ export interface NextSteps {
 
 /**
  * The steps of a deal, in the order they are shown: money owed first (overdue
- * before the rest), then who answers for the deal and whom to talk to, then
- * what the next stage asks for. A lost deal has none: there is nothing to do
+ * before the rest), then who answers for the deal and whom to talk to, then a
+ * КП that was made and not sent, then what the next stage asks for. A lost deal has none: there is nothing to do
  * on it but to take it back to work.
  */
 export function buildNextSteps(input: NextStepsInput): NextSteps {
@@ -200,6 +216,10 @@ export function buildNextSteps(input: NextStepsInput): NextSteps {
 
   steps.push({ id: "owner", kind: "owner", done: Boolean(input.deal.assignedTo), urgent: false })
   steps.push({ id: "contact", kind: "contact", done: Boolean(input.deal.contactId), urgent: false })
+
+  if (input.kind === "open" && input.quote && (input.quote.status === "draft" || QUOTE_WITH_CUSTOMER.has(input.quote.status))) {
+    steps.push({ id: "quote", kind: "quote", done: input.quote.status !== "draft", urgent: false, quote: input.quote })
+  }
 
   if (input.kind === "open") {
     const unmet = new Set(unmetRules(input.deal, input.nextStageRules, input.completedTasks))

@@ -1,5 +1,6 @@
 "use client"
 
+import { invoicePaymentBody } from "@/lib/invoices/payment-request"
 import { useEffect, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -53,7 +54,8 @@ import {
   Loader2,
   X,
 } from "lucide-react"
-import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
+import { CURRENCY_SYMBOLS } from "@/lib/constants"
+import { defaultCurrencyCode } from "@/lib/currency"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
@@ -74,7 +76,8 @@ interface InvoiceItem {
 interface Payment {
   id: string
   amount: number
-  method: string
+  /** As the server stores it. */
+  paymentMethod: string
   reference: string | null
   notes: string | null
   paymentDate: string
@@ -741,7 +744,7 @@ export default function InvoiceDetailPage() {
       issueDate: invoice.issueDate ? invoice.issueDate.split("T")[0] : "",
       dueDate: invoice.dueDate ? invoice.dueDate.split("T")[0] : "",
       paymentTerms: invoice.paymentTerms || "",
-      currency: invoice.currency || DEFAULT_CURRENCY,
+      currency: invoice.currency || defaultCurrencyCode(),
       voen: invoice.recipientVoen || "",
       recipientEmail: invoice.recipientEmail || "",
       notes: invoice.notes || "",
@@ -811,13 +814,7 @@ export default function InvoiceDetailPage() {
       const res = await fetch(`/api/v1/invoices/${invoiceId}/payments`, {
         method: "POST",
         headers,
-        body: JSON.stringify({
-          amount: Number(paymentForm.amount),
-          method: paymentForm.method,
-          paymentDate: paymentForm.paymentDate,
-          reference: paymentForm.reference || null,
-          notes: paymentForm.notes || null,
-        }),
+        body: JSON.stringify(invoicePaymentBody(paymentForm)),
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -1349,7 +1346,7 @@ export default function InvoiceDetailPage() {
                           </td>
                           <td className="py-2.5">
                             <Badge variant="outline">
-                              {t(`paymentMethod_${payment.method}`)}
+                              {t(`paymentMethod_${payment.paymentMethod}`)}
                             </Badge>
                           </td>
                           <td className="py-2.5 text-muted-foreground">
@@ -1421,7 +1418,7 @@ export default function InvoiceDetailPage() {
                     id: `payment-${p.id}`,
                     icon: <CreditCard className="h-3.5 w-3.5 text-green-500" />,
                     label: t("activityPaymentRecorded"),
-                    detail: `${p.amount.toLocaleString()} ${invoice.currency} — ${t(`paymentMethod_${p.method}`)}${p.reference ? ` (${p.reference})` : ""}`,
+                    detail: `${p.amount.toLocaleString()} ${invoice.currency} — ${t(`paymentMethod_${p.paymentMethod}`)}${p.reference ? ` (${p.reference})` : ""}`,
                     date: p.createdAt,
                   })
                 })

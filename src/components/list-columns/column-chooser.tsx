@@ -65,7 +65,7 @@ interface Props {
   /** The label of a standard column. */
   standardLabel: (id: string) => string
   /** The organisation's own fields the reader may see. */
-  ownFields: readonly OwnFieldDef[]
+  ownFields: readonly Pick<OwnFieldDef, "fieldName" | "fieldLabel">[]
   /** The record's name — always the first column. */
   nameLabel: string
   onClose: () => void
@@ -74,6 +74,9 @@ interface Props {
   /** After a field was made here: the page reads the fields again. */
   onFieldCreated?: () => Promise<void> | void
 }
+
+/** Where a field made here appears, in words; a deal is the plain one. */
+const CREATE_HINT: Partial<Record<OwnFieldEntity, string>> = { company: "createHintCompany", contact: "createHintContact", lead: "createHintLead" }
 
 export function ColumnChooserPanel({ columns, onChange, catalog, standardLabel, ownFields, nameLabel, onClose, defineFor, onFieldCreated }: Props) {
   const t = useTranslations("listColumns")
@@ -214,7 +217,7 @@ export function ColumnChooserPanel({ columns, onChange, catalog, standardLabel, 
                   </Select>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">{t("createHint")}</p>
+              <p className="text-xs text-muted-foreground">{t(CREATE_HINT[defineFor] ?? "createHint")}</p>
               {createError && <p role="alert" className="text-sm text-red-600">{createError}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="sm" variant="outline" disabled={busy || !draft.label.trim() || full}>{busy ? tc("saving") : t("createSubmit")}</Button>

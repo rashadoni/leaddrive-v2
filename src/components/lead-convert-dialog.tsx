@@ -56,7 +56,8 @@ const FALLBACK_STAGES: PipelineStage[] = [
 interface LeadConvertDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConverted: () => void
+  /** The deal that was made: the page opens it — the next thing done with a converted lead is its deal. */
+  onConverted: (deal: { id: string } | null) => void
   lead: {
     id: string
     contactName: string
@@ -67,22 +68,31 @@ interface LeadConvertDialogProps {
     phone?: string
     estimatedValue?: number
     source?: string
+    /** What the person asked for: with the customer's name it makes the deal's name. The table's rows do not carry it. */
+    interest?: string | null
     pipelineId?: string
   }
   orgId?: string
+}
+
+/** «Oyuncaq mağazası — Visitor Analytics»: a long description of the need is not a name. */
+function dealTitleOf(lead: LeadConvertDialogProps["lead"], newDeal: string): string {
+  const who = lead.company?.name || lead.companyName?.trim() || lead.contactName
+  const what = lead.interest?.trim() ?? ""
+  return `${who} — ${what && what.length <= 60 && !what.includes("\n") ? what : newDeal}`
 }
 
 export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId }: LeadConvertDialogProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
   const stageLabel = useStageLabel()
-  const [dealTitle, setDealTitle] = useState(`Deal from ${lead.contactName}`)
+  const [dealTitle, setDealTitle] = useState(() => dealTitleOf(lead, t("newDealName")))
   const [dealStage, setDealStage] = useState("QUALIFIED")
   const [dealValue, setDealValue] = useState(String(lead.estimatedValue || ""))
   // The deal's company: a chosen card, a typed name (found by that exact name or made), or none.
   const [company, setCompany] = useState<PickedCompany | null>(lead.company ?? null)
   const [companyText, setCompanyText] = useState(lead.company?.name ?? lead.companyName ?? "")
-  const [noCompany, setNoCompany] = useState(!lead.company && !lead.companyName)
+  const [noCompany, setNoCompany] = useState(false)
   const tl = useTranslations("leadCompany")
   const [pipelines, setPipelines] = useState<DealPipeline[]>([])
   const [pipelineId, setPipelineId] = useState("")
@@ -155,11 +165,11 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
         }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.code === "company_not_found" ? tl("companyGone") : json.error || "Failed to convert")
-      onConverted()
+      if (!res.ok) throw new Error(json.code === "company_not_found" ? tl("companyGone") : json.error || t("convertFailed"))
+      onConverted(typeof json.data?.deal?.id === "string" ? { id: json.data.deal.id } : null)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to convert")
+      setError(err instanceof Error ? err.message : t("convertFailed"))
     } finally {
       setSaving(false)
     }

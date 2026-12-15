@@ -152,6 +152,18 @@ export default function MtmAgentsHelpAz() {
           həmişə hesabatlıdır.
         </p>
       </HelpCallout>
+
+      <HelpSection title="Telefonunda nə görünür">
+        <p>
+          Marşrut və ziyarətlərdən başqa, agentə daha iki bölmə açmaq olar — hər birinə ayrıca, kartındakı işarələrlə
+          (və ya hamısına birdən: «Giriş və icazələr» → «Agent nə edə bilər»).
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Planoqram">Agent ziyarətdə rəfi planoqramla yoxlayır və şəklini çəkir. Bölmə əvvəldən kimdə vardısa, işarə qoyulub.</HelpDef>
+          <HelpDef term="Sifariş">Agent sifariş qəbul edir: ziyarətdə müştəri artıq seçilib, ziyarətsiz — «Daha çox» → «Sifarişlər» → «Yeni sifariş». Məhsullar, qiymətlər və anbar qalığı 1C-dən, 1C olmayan şirkətdə isə «Məhsul və xidmətlər»dən gəlir. Sifariş «Satış» → «Sifarişlər» bölməsinə düşür və menecer təsdiqləyənə qədər gözləyir; cavab agentə gəlir. İnternet yoxdursa, sifariş telefonda gözləyir və özü göndərilir.</HelpDef>
+        </dl>
+        <p>İşarələr yalnız bölmə şirkətdə varsa görünür.</p>
+      </HelpSection>
     </div>
   )
 }

@@ -42,6 +42,8 @@ export interface AccessCard {
   createdAt: string
   canPlanOwnRoutes?: boolean | null
   canSelfPublishRoutes?: boolean | null
+  canTakeOrders?: boolean | null
+  canUsePlanograms?: boolean | null
   /** The card this one reports to: who is in a manager's team. */
   managerId?: string | null
 }

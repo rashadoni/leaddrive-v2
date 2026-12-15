@@ -18,7 +18,8 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { recordPiiAccessFromRequest } from "@/lib/audit/compliance-audit"
-import { createNotification } from "@/lib/notifications"
+import { recordFiledNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import {
   encryptForTenantBound,
   softDecryptForTenantBound,
@@ -270,12 +271,11 @@ export const POST = withRlsAuth("media", "write", async (req, auth) => {
     })
 
     // Phase 2d notification — org-wide in-app only, PII-safe (no displayName/email in message).
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "info",
-      title: "New subscriber added",
-      message: "A new media subscriber has been added",
+      text: recordFiledNotice("subscriber"),
       entityType: "media_subscriber",
       entityId: subscriber.id,
       kind: "subscriber.created",

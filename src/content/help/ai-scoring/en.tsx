@@ -27,7 +27,7 @@ export default function AiScoringHelpEn() {
         persona="You're a sales manager or team lead"
         goal="Rank your leads by quality automatically — let Da Vinci compute which ones are likeliest to convert so you work the hottest leads first"
       >
-        The page opens under the <HelpKey>Da Vinci Command Center</HelpKey> heading. All leads and
+        The page opens under the <HelpKey>Lead ranking</HelpKey> heading. All leads and
         their scores belong to your organization only. Scoring is not automatic — you press the
         button; results are stored on each lead, so the page opens already sorted by score and the
         cards and rows refresh the moment a run finishes.
@@ -36,7 +36,7 @@ export default function AiScoringHelpEn() {
       <HelpSection title="What's on the page">
         <p>
           At the top is a header card with a brain icon: on the left the{" "}
-          <HelpKey>Da Vinci Command Center</HelpKey> title with the subtitle &ldquo;Da Vinci powered
+          <HelpKey>Lead ranking</HelpKey> title with the subtitle &ldquo;Da Vinci powered
           lead scoring: automatic evaluation of lead quality and conversion probability,&rdquo; and on
           the right the <HelpKey>Score All Leads</HelpKey> button. That same description is repeated
           once more in a separate description strip below the header.

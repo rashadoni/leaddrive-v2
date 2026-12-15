@@ -19,6 +19,7 @@ import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
 import { normalizeHiddenModules, parseHiddenModulesInput, roleIgnoresModuleMask } from "@/lib/user-module-access"
 import { effectiveSettingsSections, normalizeSettingsSections } from "@/lib/settings-sections"
 import { isWholePhoneNumber } from "@/lib/phone-countries"
+import { mayManageAccount, PLATFORM_ADMIN_PROTECTED } from "@/lib/platform-admin-protection"
 
 /**
  * The organization's other working administrators. A change that leaves none —
@@ -63,6 +64,8 @@ const updateUserSchema = z.object({
     .nullable()
     .optional(),
   department: z.string().max(100).nullable().optional(),
+  /** «Rəhbəri»: the first to decide this person's requests (lib/requests). */
+  managerId: z.string().min(1).max(64).nullable().optional(),
   isActive: z.boolean().optional(),
   resetTotp: z.boolean().optional(),
   resetSms: z.boolean().optional(),
@@ -129,6 +132,9 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       where: { id, organizationId: orgId },
     })
     if (!existing) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (!mayManageAccount(authResult.role, existing.role, existing)) {
+      return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
+    }
     // A name is not an e-mail address (src/lib/user-name.ts). Only a CHANGED name is refused: a card whose
     // name already is one can still be saved for its other fields — and given its real name back.
     if (parsed.data.name !== undefined && parsed.data.name !== existing.name && nameLooksLikeEmail(parsed.data.name)) {
@@ -183,12 +189,21 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       if (dup) return NextResponse.json({ error: "Email already in use", code: "EMAIL_TAKEN" }, { status: 409 })
     }
 
+    if (parsed.data.managerId && parsed.data.managerId !== existing.managerId) {
+      const manager = parsed.data.managerId === id ? null : await prisma.user.findFirst({
+        where: { id: parsed.data.managerId, organizationId: orgId, isActive: true, anonymizedAt: null, role: { not: "reviewer" } },
+        select: { id: true },
+      })
+      if (!manager) return NextResponse.json({ error: "Choose a working colleague as the manager", code: "MANAGER_INVALID" }, { status: 400 })
+    }
+
     const updateData: Prisma.UserUpdateInput = {}
     if (parsed.data.name !== undefined) updateData.name = parsed.data.name
     if (parsed.data.email !== undefined) updateData.email = parsed.data.email
     if (parsed.data.role !== undefined) updateData.role = parsed.data.role
     if (parsed.data.phone !== undefined) updateData.phone = parsed.data.phone
     if (parsed.data.department !== undefined) updateData.department = parsed.data.department
+    if (parsed.data.managerId !== undefined) updateData.manager = parsed.data.managerId ? { connect: { id: parsed.data.managerId } } : { disconnect: true }
     if (parsed.data.isActive !== undefined) updateData.isActive = parsed.data.isActive
     // Admin can reset user's 2FA
     if (parsed.data.resetTotp === true) {
@@ -399,6 +414,9 @@ export const DELETE = withRlsSessionAuth(async (_req: NextRequest, authResult, {
     })
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
     if (user.anonymizedAt) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (!mayManageAccount(authResult.role, user.role, user)) {
+      return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
+    }
     // Deleting is anonymizing, and it cannot be undone: an administrator who
     // clicks their own row would erase their own login and hand their work to
     // themselves.
@@ -437,6 +455,8 @@ export const DELETE = withRlsSessionAuth(async (_req: NextRequest, authResult, {
         where: { organizationId: orgId, userId: id, phone: { not: null } },
         data: { phone: null },
       })
+      // Their conversations with Da Vinci were theirs alone (src/lib/ai/conversations.ts): nobody inherits them.
+      await tx.davinciConversation.deleteMany({ where: { organizationId: orgId, userId: id } })
       // Получатель — администратор, выполняющий удаление. Линии подчинения в
       // модели нет (у User нет ни managerId, ни divisionId), вычислить
       // «руководителя» не из чего, а придумывать его — гадание.

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
 
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Record<string, Record<string, string>>
+vi.mock("@/hooks/use-agent-sections", () => ({ useAgentSections: () => ({ planograms: true, orders: true }) }))
 vi.mock("next-intl", () => ({
   useTranslations: (namespace: string) => (key: string) => ru[namespace]?.[key] ?? key,
 }))

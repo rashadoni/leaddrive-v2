@@ -14,7 +14,7 @@ import { TRANSCRIPT_LINE_MARK } from "@/lib/voice-agent/pharmacy/zeytun-transcri
 
 import { replyText, type ChatModel, type GeminiContent, type GeminiPart } from "./model"
 import { CHAT_ORDER_PHOTOS, type ChatOrderPhoto } from "./photo"
-import { acceptedText, CHAT_ORDER_RULES, CHAT_ORDER_TOOLS, CHAT_REVIEW_RULES, chatOrderContext, MANAGER_MARK, NO_ANSWER_TEXT, REVIEW_TEXT,
+import { acceptedText, CHAT_ORDER_TOOLS, CHAT_REVIEW_RULES, chatOrderRules, chatOrderContext, MANAGER_MARK, NO_ANSWER_TEXT, REVIEW_TEXT,
   type ContextLine } from "./prompt"
 import { recordPharmacyReview, reviewOrderWhere } from "./review"
 import { chatOrderKey, senderPhone } from "./setting"
@@ -60,6 +60,8 @@ export type ChatOrderHost = {
 export type ChatOrderAgentDeps = {
   db: PrismaClient
   host: ChatOrderHost
+  /** The company the agent speaks for (the line's «company name»); "" or absent — the code's own. */
+  company?: (organizationId: string) => Promise<string>
   /** The organization's model, or null when it may not use one now (no key, budget). */
   model: (organizationId: string) => Promise<ChatModel | null>
   /** Sends the agent's answer into the conversation; whether it went. */
@@ -83,7 +85,7 @@ type SessionRow = { id: string; conversationId: string; channelConfigId: string;
 export async function runChatOrders(deps: ChatOrderAgentDeps, options: { limit?: number } = {}) {
   const now = deps.now ?? Date.now
   const parsed = inboundPilotConfigSchema.safeParse(await deps.host.loadConfig().catch(() => null))
-  if (!parsed.success || !isLineGrant(parsed.data) || !parsed.data.orderOrganizationId) return { status: "not_configured" as const, turns: [] }
+  if (!parsed.success || !isLineGrant(parsed.data) || !parsed.data.orderOrganizationId) return { status: "not_configured" as const, turns: [], waiting: 0 }
   const config = parsed.data
   const orgId = config.orderOrganizationId!
   const quietSince = new Date(now() - CHAT_ORDER_QUIET_MS)
@@ -232,7 +234,8 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
       price: line.unitPrice ? `${line.unitPrice.toFixed(2)} AZN` : null }
   })
   const pharmacy = await pharmacyContext(deps.host, config, phone, order)
-  const system = `${CHAT_ORDER_RULES}${review ? `\n${CHAT_REVIEW_RULES}` : ""}\n\n${chatOrderContext({ pharmacy,
+  const company = await deps.company?.(orgId).catch(() => "") ?? ""
+  const system = `${chatOrderRules(company)}${review ? `\n${CHAT_REVIEW_RULES}` : ""}\n\n${chatOrderContext({ pharmacy,
     order: order ? { number: phoneOrderLabel(order.number), finished: Boolean(order.finishedOnCallAt), lines: contextLines, review: Boolean(review) } : null,
     today: new Date((deps.now ?? Date.now)()).toISOString().slice(0, 10) })}`
 
@@ -413,7 +416,7 @@ function chatContents(messages: Array<MessageRow & { leadId?: string | null }>, 
     // The words sent with the picture, if any: the placeholder is the webhook's, not the pharmacy's.
     const caption = picture && body !== PHOTO_PLACEHOLDER ? ` ${body}` : ""
     const text = picture ? `[${time}] ${photo ? "[photo]" : "[photo, not available]"}${caption}`
-      : message.direction === "inbound" ? `[${time}] ${body}` : role === "model" ? body : `[${time}, Zeytun's staff wrote] ${body}`
+      : message.direction === "inbound" ? `[${time}] ${body}` : role === "model" ? body : `[${time}, the company's staff wrote] ${body}`
     const parts: GeminiPart[] = photo ? [{ text }, { inlineData: photo }] : [{ text }]
     const last = contents.at(-1)
     if (last && last.role === role) last.parts.push(...parts)

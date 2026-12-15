@@ -11,6 +11,9 @@
  *  - Closing the deal stops it.
  *  - The person's card reads the sequence with every step's day; the menu's number counts the owner's
  *    touches due today; another organization sees nothing of it.
+ *  - «Что сейчас с клиентом?» (owner 2026-12-13): the deal offers the four ready plans without a sequence in the
+ *    company; starting one makes it the company's — once, for two presses together too — and nothing starts by
+ *    itself unless asked; each press leaves its mark, the person who made it takes it back, nobody else does.
  *  - The 9 o'clock line goes once a day to each person with touches due, only in the morning hours of
  *    the organization's day.
  *
@@ -133,6 +136,8 @@ CREATE POLICY tenant_isolation ON "${table}"
   let forEntity!: typeof import("@/app/api/v1/sequences/for-entity/route")
   let count!: typeof import("@/app/api/v1/sequences/touches/count/route")
   let complete!: typeof import("@/app/api/v1/sequences/enrollments/[enrollmentId]/complete-step/route")
+  let undo!: typeof import("@/app/api/v1/sequences/enrollments/[enrollmentId]/undo/route")
+  let enrollment!: typeof import("@/app/api/v1/sequences/[id]/enrollments/[enrollmentId]/route")
   let dealRoute!: typeof import("@/app/api/v1/deals/[id]/route")
   let sequences!: typeof import("@/app/api/v1/sequences/route")
   let quotes!: typeof import("@/lib/cpq/client-link")
@@ -184,6 +189,8 @@ CREATE POLICY tenant_isolation ON "${table}"
     forEntity = await import("@/app/api/v1/sequences/for-entity/route")
     count = await import("@/app/api/v1/sequences/touches/count/route")
     complete = await import("@/app/api/v1/sequences/enrollments/[enrollmentId]/complete-step/route")
+    undo = await import("@/app/api/v1/sequences/enrollments/[enrollmentId]/undo/route")
+    enrollment = await import("@/app/api/v1/sequences/[id]/enrollments/[enrollmentId]/route")
     dealRoute = await import("@/app/api/v1/deals/[id]/route")
     sequences = await import("@/app/api/v1/sequences/route")
     quotes = await import("@/lib/cpq/client-link")
@@ -226,6 +233,10 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(text).toMatch(/ALTER TABLE "sales_sequences" ADD COLUMN "autoStartStage" TEXT;/)
     expect(text).toMatch(/ALTER TABLE "sales_sequences" ADD COLUMN "autoStartOnQuote" BOOLEAN NOT NULL DEFAULT false;/)
     expect(text).toMatch(/ALTER TABLE "sequence_enrollments" ADD COLUMN "dealId" TEXT;/)
+    const plan = readFileSync(path.join(ROOT, "prisma/migrations/20270213090000_contact_plan_from_deal/migration.sql"), "utf8")
+    expect(plan).toMatch(/ALTER TABLE "sales_sequences" ADD COLUMN "templateKey" TEXT;/)
+    expect(plan).toMatch(/CREATE UNIQUE INDEX "sales_sequences_organizationId_templateKey_key" ON "sales_sequences"\("organizationId", "templateKey"\);/)
+    expect(plan).toMatch(/ALTER TABLE "sequence_enrollments" ADD COLUMN "stepLog" JSONB NOT NULL DEFAULT '\[\]';/)
   })
 
   let byHand = ""
@@ -346,6 +357,155 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ entityId: "ct-elvin", ownerId: ADMIN, dealId: "deal-quote" })
     expect(told.rows.find((row) => row.kind === "sequence.autoStarted")).toMatchObject({ userId: ADMIN, entityId: "deal-quote" })
+  })
+
+  describe("a company without sequences: the ready plans on the deal", () => {
+    const NEW = "org-seq-new"
+    const BOSS = "user-new-admin"
+    const SELLER = "user-new-sales"
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const view = async (dealId: string, locale = "az"): Promise<any> => (await call(forDeal.GET(req(`/api/v1/sequences/for-deal?dealId=${dealId}&tzOffset=-240&locale=${locale}`)))).body.data
+    const start = (body: Record<string, unknown>) => call(forDeal.POST(req("/api/v1/sequences/for-deal", "POST", { locale: "az", ...body })))
+    const press = (id: string, outcome: string) => call(complete.POST(req(`/api/v1/sequences/enrollments/${id}/complete-step`, "POST", { outcome }), { params: Promise.resolve({ enrollmentId: id }) }))
+    const back = (id: string) => call(undo.POST(req(`/api/v1/sequences/enrollments/${id}/undo`, "POST", {}), { params: Promise.resolve({ enrollmentId: id }) }))
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const companySequences = (): Promise<any[]> => bypass(() => prisma.salesSequence.findMany({ where: { organizationId: NEW }, include: { steps: true } }))
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const timeline = (contactId: string): Promise<any[]> => bypass(() => prisma.activity.findMany({ where: { organizationId: NEW, contactId } }))
+
+    beforeAll(async () => {
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: NEW, name: "Yeni şirkət", slug: NEW, modules: { crm: true }, settings: { language: "ru", timezone: "Asia/Baku" } } })
+        await prisma.user.create({ data: { id: BOSS, organizationId: NEW, email: "boss@new.test", name: "Rəşad", passwordHash: "x", role: "admin" } })
+        await prisma.user.create({ data: { id: SELLER, organizationId: NEW, email: "seller@new.test", name: "Aysel", passwordHash: "x", role: "sales" } })
+        await prisma.pipeline.create({ data: { id: "pl-new", organizationId: NEW, name: "Satış", isDefault: true } })
+        for (const n of [1, 2, 3]) {
+          await prisma.contact.create({ data: { id: `ct-new-${n}`, organizationId: NEW, fullName: `Kontakt ${n}` } })
+          await prisma.deal.create({ data: { id: `deal-new-${n}`, organizationId: NEW, name: `Sövdə ${n}`, pipelineId: "pl-new", stage: n === 2 ? "PROPOSAL" : "LEAD", contactId: `ct-new-${n}`, assignedTo: SELLER } })
+        }
+        await prisma.deal.create({ data: { id: "deal-new-empty", organizationId: NEW, name: "Kontaktsız", pipelineId: "pl-new", stage: "LEAD", assignedTo: SELLER } })
+      })
+    })
+
+    it("offers four plans in the language of the screen — not the company's — the one for the stage first", async () => {
+      as(BOSS, "admin", NEW)
+      const fresh = await view("deal-new-1")
+      expect(fresh.plans.map((p: { key: string }) => p.key)).toEqual(["website-lead", "after-quote", "cold-contact", "win-back"])
+      expect(fresh.plans[0]).toMatchObject({ fits: true, sequenceId: null, workdaysOnly: true, autoStartOnQuote: false })
+      expect(fresh.plans[0].steps[0].body).toMatch(/[əışçöğü]/i)
+      expect((await view("deal-new-1", "ru")).plans[0].steps[0].subject).toBe("Позвонить по заявке")
+      expect(fresh.timeZone).toBe("Asia/Baku")
+      expect((await view("deal-new-2")).plans[0]).toMatchObject({ key: "after-quote", fits: true })
+      // Reading creates nothing.
+      expect(await companySequences()).toHaveLength(0)
+    })
+
+    it("starting one makes it the company's sequence once; nothing starts by itself unless asked", async () => {
+      as(BOSS, "admin", NEW)
+      expect(await start({ dealId: "deal-new-empty", planKey: "after-quote" })).toMatchObject({ status: 422, body: { code: "DEAL_HAS_NO_CONTACT" } })
+      expect((await start({ dealId: "deal-new-1" })).status).toBe(400)
+      expect(await companySequences()).toHaveLength(0)
+
+      const both = await Promise.all([start({ dealId: "deal-new-1", planKey: "after-quote" }), start({ dealId: "deal-new-2", planKey: "after-quote" })])
+      expect(both.map((r) => r.status)).toEqual([201, 201])
+      const made = await companySequences()
+      expect(made).toHaveLength(1)
+      expect(made[0]).toMatchObject({ templateKey: "after-quote", autoStartOnQuote: false, autoEnrollSources: [], workdaysOnly: true, isActive: true, createdBy: BOSS })
+      expect(made[0].steps.length).toBeGreaterThan(1)
+      // Saved in the words the person read on the screen, in a company whose own language is another.
+      expect(made[0].name).toBe("Kommersiya təklifindən sonra")
+      const rows = await bypass(() => prisma.sequenceEnrollment.findMany({ where: { organizationId: NEW } }))
+      expect(rows.map((r: { ownerId: string }) => r.ownerId)).toEqual([SELLER, SELLER])
+
+      expect(await start({ dealId: "deal-new-1", planKey: "after-quote" })).toMatchObject({ status: 409, body: { code: "ALREADY_IN_PLAN" } })
+      // Where the company allows a person one sequence at a time, the refusal names the one they are in.
+      const settings = (over: Record<string, unknown>) => bypass(() => prisma.organization.update({ where: { id: NEW }, data: { settings: { language: "ru", timezone: "Asia/Baku", ...over } } }))
+      await settings({ sequenceSingleActiveEnrollment: true })
+      expect(await start({ dealId: "deal-new-1", planKey: "win-back" })).toMatchObject({ status: 409, body: { code: "IN_ANOTHER_SEQUENCE", name: made[0].name } })
+      await settings({})
+
+      // The company's own words stand on the next deal; switching the plan off takes it out of the choice.
+      await bypass(() => prisma.sequenceStep.updateMany({ where: { sequenceId: made[0].id, stepOrder: 1 }, data: { body: "Öz sözümüz" } }))
+      expect((await view("deal-new-3")).plans.find((p: { key: string }) => p.key === "after-quote")).toMatchObject({ sequenceId: made[0].id, steps: expect.arrayContaining([expect.objectContaining({ body: "Öz sözümüz" })]) })
+      await start({ dealId: "deal-new-3", planKey: "after-quote", autoStartOnQuote: true })
+      expect((await companySequences()).find((s) => s.templateKey === "after-quote")!.autoStartOnQuote).toBe(true)
+      await bypass(() => prisma.salesSequence.update({ where: { id: made[0].id }, data: { isActive: false } }))
+      expect((await view("deal-new-3")).plans.map((p: { key: string }) => p.key)).not.toContain("after-quote")
+      expect(await start({ dealId: "deal-new-3", planKey: "after-quote" })).toMatchObject({ status: 409, body: { code: "PLAN_SWITCHED_OFF" } })
+      await bypass(() => prisma.salesSequence.update({ where: { id: made[0].id }, data: { isActive: true } }))
+
+      // Another organization's deal is not there.
+      as(OTHER_ADMIN, "admin", OTHER)
+      expect((await start({ dealId: "deal-new-3", planKey: "win-back" })).status).toBe(404)
+      expect(await bypass(() => prisma.salesSequence.count({ where: { organizationId: OTHER } }))).toBe(0)
+    })
+
+    it("a press leaves how the step ended; whoever made it takes it back, with its row on the timeline", async () => {
+      as(SELLER, "sales", NEW)
+      const before = (await view("deal-new-1")).sequences[0]
+      const id = before.enrollmentId as string
+      expect(before).toMatchObject({ canUndo: false, currentStep: 0 })
+      expect((await back(id)).status).toBe(409)
+
+      expect((await press(id, "no_answer")).status).toBe(200)
+      const after = (await view("deal-new-1")).sequences[0]
+      expect(after).toMatchObject({ currentStep: 1, canUndo: true })
+      expect(after.steps[0]).toMatchObject({ state: "done", result: "no_answer" })
+      expect(await timeline("ct-new-1")).toHaveLength(1)
+
+      as(BOSS, "admin", NEW)
+      expect((await view("deal-new-1")).sequences[0].canUndo).toBe(false)
+      expect((await back(id)).status).toBe(409)
+      as(OTHER_ADMIN, "admin", OTHER)
+      expect((await back(id)).status).toBe(404)
+
+      as(SELLER, "sales", NEW)
+      const two = await Promise.all([back(id), back(id)])
+      expect(two.map((r) => r.status).sort()).toEqual([200, 409])
+      const returned = (await view("deal-new-1")).sequences[0]
+      expect(returned).toMatchObject({ currentStep: 0, status: "active", nextStepAt: before.nextStepAt, canUndo: false })
+      expect(await timeline("ct-new-1")).toHaveLength(0)
+    })
+
+    it("«Договорились» and «Клиент ответил» end the plan, and both can be taken back", async () => {
+      as(SELLER, "sales", NEW)
+      const seq = (await view("deal-new-1")).sequences[0]
+      const id = seq.enrollmentId as string
+      expect((await press(id, "agreed")).status).toBe(200)
+      let ended = (await view("deal-new-1")).sequences[0]
+      expect(ended).toMatchObject({ status: "stopped", exitReason: "agreed", canUndo: true })
+      expect(ended.endedAt).not.toBeNull()
+      expect(ended.steps.map((s: { state: string }) => s.state)).toEqual(["done", ...Array(seq.steps.length - 1).fill("off")])
+      expect((await back(id)).status).toBe(200)
+
+      const patch = (body: Record<string, unknown>) => call(enrollment.PATCH(req("/x", "PATCH", body), { params: Promise.resolve({ id: seq.sequenceId, enrollmentId: id }) }))
+      expect((await patch({ status: "stopped", reason: "replied" })).status).toBe(200)
+      let row = await bypass(() => prisma.sequenceEnrollment.findUnique({ where: { id } }))
+      expect(row).toMatchObject({ status: "stopped", exitReason: "replied" })
+      expect(row.repliedAt).not.toBeNull()
+      expect((await back(id)).status).toBe(200)
+      row = await bypass(() => prisma.sequenceEnrollment.findUnique({ where: { id } }))
+      expect(row).toMatchObject({ status: "active", repliedAt: null, exitReason: null, currentStep: 0 })
+
+      // The CRM itself stopped it after the press — the deal was closed: taking the press back must not restart it.
+      await press(id, "done")
+      await bypass(() => prisma.sequenceEnrollment.update({ where: { id }, data: { status: "stopped", exitReason: "deal_closed", nextStepAt: null } }))
+      expect((await view("deal-new-1")).sequences[0].canUndo).toBe(false)
+      expect((await back(id)).status).toBe(409)
+      await bypass(() => prisma.sequenceEnrollment.update({ where: { id }, data: { status: "active", exitReason: null, nextStepAt: new Date() } }))
+      expect((await back(id)).status).toBe(200)
+
+      // Too late: eleven minutes after the press it stays.
+      await press(id, "done")
+      await bypass(async () => {
+        const now = await prisma.sequenceEnrollment.findUnique({ where: { id } })
+        const log = (now!.stepLog as Array<Record<string, unknown>>).map((e) => ({ ...e, at: new Date(Date.now() - 11 * 60_000).toISOString() }))
+        await prisma.sequenceEnrollment.update({ where: { id }, data: { stepLog: log as never } })
+      })
+      ended = (await view("deal-new-1")).sequences[0]
+      expect(ended.canUndo).toBe(false)
+      expect((await back(id)).status).toBe(409)
+    })
   })
 
   it("the 9 o'clock line: once a day to each person with touches due, only in the morning of the organization", async () => {

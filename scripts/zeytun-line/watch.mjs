@@ -78,6 +78,15 @@ export function evaluate(answer) {
     problems.push({ id: 'line-on-web', severity: 'warning', title: 'Линия работает через запасной веб-процесс',
       detail: 'Процесс линии не принял соединение, станции отвечает основной веб. Звонки идут, но в начале минуты веб отвечает медленно — так 28.10 оборвался звонок.' })
   }
+  // Only a line that takes calls: a catalog older than a day is already «не примет звонок» above.
+  if (answer.body.stock === 'frozen') {
+    problems.push({ id: 'catalog-frozen', severity: 'warning', title: '1С Зейтуна отдаёт один и тот же каталог',
+      detail: 'Больше суток список товаров, цены и остатки не меняются ни на одну позицию, а обычно меняются каждый час (так было 9–14.12). Новых поступлений линия не видит, остатки неверные. Нужно написать программисту 1С.' })
+  }
+  if (answer.body.stock === 'late') {
+    problems.push({ id: 'catalog-late', severity: 'warning', title: '1С Зейтуна не отдаёт каталог',
+      detail: 'Больше 4 часов нет нового полного списка товаров: 1С не отвечает или отдаёт обрезанный список. Линия работает по последней полной копии, остатки и цены в ней старые; через сутки после неё линия перестанет принимать звонки. Нужно написать программисту 1С.' })
+  }
   const station = STATION[answer.body.station]
   if (station) problems.push({ ...station, severity: 'critical' })
   if (answer.ms > SLOW_MS) {

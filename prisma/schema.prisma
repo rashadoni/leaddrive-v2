@@ -60,6 +60,7 @@ model Organization {
 
   // Relations
   users                 User[]
+  platformVisits PlatformVisit[]
   aiCredentials         TenantAiCredential[]
   aiUsage               AiUsage[]
   inboxLearnedItems     InboxLearnedItem[]
@@ -75,7 +76,19 @@ model Organization {
   purchaseOrderItems    PurchaseOrderItem[]
   purchaseOrderApprovals PurchaseOrderApprovalStep[]
   purchaseOrderEvents   PurchaseOrderEvent[]
+  productionSpecs       ProductionSpec[]
+  productionSpecVersions ProductionSpecVersion[]
+  productionOrders      ProductionOrder[]
+  productionMaterials   ProductionOrderMaterial[]
+  productionStages      ProductionOrderStage[]
+  productionEvents      ProductionOrderEvent[]
   dealFiles             DealFile[]
+  teamThreads           TeamThread[]
+  teamThreadMembers     TeamThreadMember[]
+  teamMessages          TeamMessage[]
+  teamMessageFiles      TeamMessageFile[]
+  davinciConversations  DavinciConversation[]
+  davinciTurns          DavinciTurn[]
   dealChangeApprovals   DealChangeApproval[]
   productCosts          ProductCost[]
   companies             Company[]
@@ -116,6 +129,7 @@ model Organization {
   pharmacyPhoneOrders   PharmacyPhoneOrder[]
   pharmacyChatSessions  PharmacyChatSession[]
   voiceLineNumbers      VoiceLineNumber[]
+  voiceLineCallers      VoiceLineCaller[]
   pharmacyPhoneOrderLines PharmacyPhoneOrderLine[]
   pharmacyWaitlistItems PharmacyWaitlistItem[]
   reviewerAccessGrants  ReviewerAccessGrant[]
@@ -160,12 +174,15 @@ model Organization {
   bills                      Bill[]
   eQaimeInvoices             EQaimeInvoice[]
   billPayments               BillPayment[]
+  billFiles                  BillFile[]
   funds                      Fund[]
   fundTransactions           FundTransaction[]
   fundRules                  FundRule[]
   paymentRegistryEntries     PaymentRegistryEntry[]
   paymentOrders              PaymentOrder[]
   bankAccounts               BankAccount[]
+  bankStatements             BankStatement[]
+  bankStatementLines         BankStatementLine[]
   pipelines                  Pipeline[]
   ticketMacros               TicketMacro[]
   ticketCategories           TicketCategory[]
@@ -282,6 +299,14 @@ model Organization {
   mtmProducts                            MtmProduct[]
   mtmProductViewers                      MtmProductViewer[]
   mtmPresentationSessions                MtmPresentationSession[]
+  mtmShelfImages                         MtmShelfImage[]
+  mtmShelfProducts                       MtmShelfProduct[]
+  mtmPlanograms                          MtmPlanogram[]
+  mtmPlanogramVersions                   MtmPlanogramVersion[]
+  mtmPlanogramTargets                    MtmPlanogramTarget[]
+  mtmPlanogramChecks                     MtmPlanogramCheck[]
+  mtmPlanogramPhotos                     MtmPlanogramPhoto[]
+  mtmPlanogramReports                    MtmPlanogramReport[]
   mtmMediaObjects                     MtmMediaObject[]
   mtmHrmRequests                      MtmHrmRequest[]
   workforcePolicies                   WorkforcePolicy[]
@@ -308,6 +333,8 @@ model Organization {
   attendanceShiftMembers MtmAttendanceShiftMember[]
   attendanceLeavePolicies MtmAttendanceLeavePolicy[]
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
+  leaveEntitlements MtmLeaveEntitlement[]
+  leaveOrders MtmLeaveOrder[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -671,6 +698,13 @@ model Organization {
   callEvents                CallEvent[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
+  signTemplates SignTemplate[]
+  signDocuments SignDocument[]
+  approvalTypes ApprovalType[]
+  approvalRequests ApprovalRequest[]
+  approvalSteps ApprovalStep[]
+  approvalEvents ApprovalEvent[]
+  approvalFiles ApprovalFile[]
 
   @@index([plan])
   @@map("organizations")
@@ -764,6 +798,11 @@ model User {
   avatar            String?
   phone             String?
   department        String?
+  /// «Rəhbəri» — who this person answers to: the first to decide their requests
+  /// (src/lib/requests). Set by an admin on the user card; null — administrators.
+  managerId         String?
+  manager           User?        @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
+  reports           User[]       @relation("UserManager")
   totpSecret        String?
   totpEnabled       Boolean      @default(false)
   smsAuthEnabled    Boolean      @default(false) // SMS 2FA flag — when true, login requires SMS code after password
@@ -778,6 +817,10 @@ model User {
   lastLogin         DateTime?
   loginCount        Int          @default(0)
   isActive          Boolean      @default(true)
+  /// The platform's own visitor in this company (lib/platform-admin/visits): always inactive, never with a
+  /// password (CHECK), opened only by an open visit.
+  platformSupport   Boolean      @default(false)
+  platformVisits    PlatformVisit[] @relation("PlatformVisitor")
 
   /// Надгробие. Пользователя нельзя удалить физически: на него ссылаются
   /// журналы соответствия, снимки прогнозов и переходы этапов сделок —
@@ -837,6 +880,8 @@ model User {
   attendanceShiftPlansCreated MtmAttendanceShiftPlan[]
   attendanceLeavePoliciesCreated MtmAttendanceLeavePolicy[]
   attendanceLeaveProfilesCreated MtmAttendanceLeaveProfile[]
+  leaveEntitlementsCreated MtmLeaveEntitlement[]
+  leaveOrdersIssued MtmLeaveOrder[]
   mtmAttendanceBranchRevisionsCreated MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisionsCreated MtmAttendancePrimaryBranchRevision[]
   workforceSitesCreated               WorkforceSite[]                @relation("WorkforceSiteCreatedBy")
@@ -872,6 +917,10 @@ model User {
   // S6 CPQ — quotes created by this user (audit, NOT ownership).
   createdQuotes        Quote[]                 @relation("QuoteCreator")
   taskComments         TaskComment[]           @relation("TaskComments")
+  teamThreadMembers    TeamThreadMember[]
+  teamMessages         TeamMessage[]
+  teamMessageFiles     TeamMessageFile[]
+  davinciConversations DavinciConversation[]
   managedProjects      Project[]               @relation("ProjectManager")
   assignedProjectTasks ProjectTask[]           @relation("ProjectTaskAssignee")
   digestSubscriptions  DigestSubscription[]
@@ -931,7 +980,12 @@ model User {
 
   // Telegram bot for employees (task 8): the user's linked Telegram account.
   telegramStaffLink       TelegramStaffLink?
+  platformAdmin           PlatformAdmin?       @relation("PlatformAdminUser")
+  platformAlertsFor       PlatformAdmin[]      @relation("PlatformAdminAlerts")
+  platformSignInSteps     PlatformSignInStep[]
   telegramStaffLinkTokens TelegramStaffLinkToken[]
+
+  preferredByContacts Contact[] @relation("ContactPreferredHost")
 
   @@unique([organizationId, email])
   @@unique([organizationId, id])
@@ -1608,6 +1662,10 @@ model Company {
   externalSyncedAt  DateTime?
   /// Set when the company left the register's list; cleared when it returns.
   externalRemovedAt DateTime?
+  /// Values of the organisation's own fields (CustomField, entityType "company"):
+  /// { fieldName: string | number | boolean }. Written only through
+  /// src/lib/custom-fields/own-fields.ts, as on a deal — on a company from 1C too.
+  customFields    Json         @default("{}")
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -1636,6 +1694,8 @@ model Company {
   supplierQuotes SupplierQuote[]
   supplierPurchaseOrders PurchaseOrder[]
   suppliedProducts ProductCost[] @relation("ProductDefaultSupplier")
+  signDocuments SignDocument[]
+  approvalRequests ApprovalRequest[]
 
   @@unique([organizationId, externalSource, externalId])
   @@index([organizationId])
@@ -1657,6 +1717,14 @@ model Contact {
   department        String?
   avatar            String?
   dateOfBirth       DateTime? // D8 Loyalty — birthday auto-earn trigger (month+day matched by the loyalty-birthday cron)
+  // A birthday given without a year is stored under 1604 (src/lib/contacts/birthday.ts): never print the year of this column yourself.
+  /// When staff last wished this client a happy birthday from «Müştərilər» of Meetings.
+  birthdayGreetedAt DateTime?
+  instagram         String? // the handle, without «@» (src/lib/booking/client-details.ts)
+  heardFrom         String? // friend | instagram | facebook | tiktok | google | passing | other
+  /// The person this client prefers to be served by; offered first when they are booked.
+  preferredHostUserId String?
+  preferredHost     User?        @relation("ContactPreferredHost", fields: [preferredHostUserId], references: [id], onDelete: SetNull)
   source            String? // website, referral, cold_call, sms, email, social, event, other
   brand             String? // product brand the contact is associated with (TT §3.3)
   category          String? // contact category: vip, regular, partner, prospect, inactive (TT §3.3)
@@ -1671,6 +1739,10 @@ model Contact {
   engagementScore   Int          @default(0)
   lastActivityAt    DateTime?
   preferredLanguage String? // "ru" | "en" | "az" — null = use org default
+  /// Values of the organisation's own fields (CustomField, entityType "contact"):
+  /// { fieldName: string | number | boolean }. Written only through
+  /// src/lib/custom-fields/own-fields.ts, as on a deal.
+  customFields      Json         @default("{}")
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
@@ -1708,6 +1780,8 @@ model Contact {
 
   // T8 Cobrowse — sessions where this contact was the customer side.
   cobrowseSessions CobrowseSession[] @relation("CobrowseContact")
+  signDocuments SignDocument[]
+  approvalRequests ApprovalRequest[]
 
   @@index([organizationId])
   @@index([organizationId, companyId])
@@ -1875,9 +1949,13 @@ model Deal {
   // (src/lib/deals/line-items.ts).
   lineItems DealLineItem[]
   purchaseRequests PurchaseRequest[]
+  productionOrders ProductionOrder[]
   purchaseOrders PurchaseOrder[]
   files DealFile[]
+  /// «Müzakirə»: what colleagues say to each other about this deal (src/lib/discussions).
+  discussion TeamThread?
   changeApprovals DealChangeApproval[]
+  signDocuments SignDocument[]
 
   @@index([organizationId])
   @@index([organizationId, stage])
@@ -1989,6 +2067,9 @@ model Lead {
   /// browser's user agent. Read by src/lib/ad-conversions/*; copied to the
   /// deal's metadata when the lead is converted.
   adAttribution          Json?
+  /// Values of the organisation's own fields, { fieldName: value }
+  /// (src/lib/custom-fields/own-fields.ts). Merged key by key, never written whole.
+  customFields           Json             @default("{}")
   lastScoredAt           DateTime?
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
@@ -2199,8 +2280,6 @@ model TaskFollower {
   @@map("task_followers")
 }
 
-/// Time spent on a task (Bordio «Start timer» / «Log time»). A running timer is
-/// a row without `endedAt`; one per person (partial unique index in the migration).
 // The day a person plans to work on a task — their own, as in Bordio's
 // calendar, where each assignee places the same task on their own day (owner,
 // 2026-11-10: «Да, свой у каждого»). «Mənim işlərim → Təqvim» lays one's open
@@ -2228,6 +2307,8 @@ model TaskPlan {
   @@map("task_plans")
 }
 
+/// Time spent on a task (Bordio «Start timer» / «Log time»). A running timer is
+/// a row without `endedAt`; one per person (partial unique index in the migration).
 model TaskTimeEntry {
   id             String       @id @default(cuid())
   organizationId String
@@ -2242,8 +2323,12 @@ model TaskTimeEntry {
   minutes        Int?
   note           String?
   createdAt      DateTime     @default(now())
+  /// Who corrected the entry last, and when; null = as it was written.
+  editedAt       DateTime?
+  editedBy       String?
 
   @@index([organizationId, taskId])
+  @@index([organizationId, startedAt])
   @@index([userId, endedAt])
   @@map("task_time_entries")
 }
@@ -2718,6 +2803,8 @@ model Contract {
   spawnedFromQuoteId String? @unique(map: "contracts_spawned_from_quote_uniq")
 
   files                  ContractFile[]
+  /// «Müzakirə»: what colleagues say to each other about this contract (src/lib/discussions).
+  discussion             TeamThread?
   invoices               Invoice[]
   approvalStages         ContractApprovalStage[]
   escalationEvents       ContractApprovalEscalationEvent[]
@@ -5372,6 +5459,10 @@ model Invoice {
   viewedAt  DateTime?
   paidAt    DateTime?
 
+  /// The due date the finance notices already told of, as on Bill.
+  overdueToldFor DateTime?
+  dueSoonToldFor DateTime?
+
   // Payment terms
   paymentTerms     String @default("net30")
   paymentTermsDays Int?
@@ -5396,6 +5487,9 @@ model Invoice {
   // Recurring
   recurringInvoiceId String?
   recurringInvoice   RecurringInvoice? @relation(fields: [recurringInvoiceId], references: [id])
+  /// The day of the recurring invoice's schedule this invoice is for (src/lib/invoices/recurring-issue.ts): one invoice a day of
+  /// a schedule, however many runs meet it.
+  recurringRunAt     DateTime?
 
   /// A contract's monthly invoice: the month it is for (`2026-12`); null — any other invoice. A cancelled
   /// or refunded one gives its month back (src/lib/clm/contract-billing.ts). DB CHECK on the form.
@@ -5416,6 +5510,7 @@ model Invoice {
   items    InvoiceItem[]
   payments InvoicePayment[]
 
+  @@unique([recurringInvoiceId, recurringRunAt], map: "invoices_recurring_run_key")
   @@unique([organizationId, invoiceNumber])
   @@index([organizationId])
   @@index([organizationId, status])
@@ -5463,6 +5558,7 @@ model InvoicePayment {
   notes          String?
   createdBy      String?
   createdAt      DateTime     @default(now())
+  bankLine         BankStatementLine?
 
   @@index([invoiceId])
   @@index([organizationId])
@@ -6216,6 +6312,10 @@ model Bill {
   issueDate      DateTime     @default(now())
   dueDate        DateTime?
   paidAt         DateTime?
+  /// The due date the finance notices already told of (src/lib/finance/due-notices.ts): that it passed, and that it
+  /// was coming. Another due date is told again. Not a status: «overdue» is written by several writers.
+  overdueToldFor DateTime?
+  dueSoonToldFor DateTime?
   category       String? // "rent", "software", "services", "equipment"
   notes          String?
   createdBy      String?
@@ -6223,12 +6323,33 @@ model Bill {
   updatedAt      DateTime     @updatedAt
 
   payments BillPayment[]
+  files    BillFile[]
 
-  @@unique([organizationId, billNumber])
+  /// One number a supplier a year — kept by src/lib/finance/bill-store.ts under the organization's row lock.
   @@index([organizationId])
   @@index([organizationId, status])
   @@index([organizationId, vendorId])
   @@map("bills")
+}
+
+/// The bill as the supplier sent it (src/lib/finance/bill-files.ts).
+model BillFile {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  billId         String
+  bill           Bill         @relation(fields: [billId], references: [id], onDelete: Cascade)
+  fileName       String
+  /// `bill-files/<orgId>/<hex>.<ext>`, sealed.
+  fileKey        String
+  fileSize       Int
+  mimeType       String
+  uploadedBy     String?
+  createdAt      DateTime     @default(now())
+
+  @@index([billId])
+  @@index([organizationId])
+  @@map("bill_files")
 }
 
 model BillPayment {
@@ -6246,6 +6367,7 @@ model BillPayment {
   notes          String?
   createdBy      String?
   createdAt      DateTime     @default(now())
+  bankLine         BankStatementLine?
 
   @@index([billId])
   @@index([organizationId])
@@ -6397,6 +6519,9 @@ model FundRule {
   percentage     Float? // for revenue_percentage: 0.10 = 10%
   fixedAmount    Float? // for fixed_monthly
   isActive       Boolean      @default(true)
+  /// From when the rule counts (src/lib/finance/fund-rules.ts): payments recorded since, months from the next 1st. Set
+  /// again when a rule is turned back on — what came while it was off is not counted.
+  activeSince    DateTime     @default(now())
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -6422,12 +6547,92 @@ model BankAccount {
   currency      String  @default("AZN")
   isDefault     Boolean @default(false)
   isActive      Boolean @default(true)
+  /// The columns a person named for this bank's Excel statement: `{ signature, columns }` (lib/finance/bank-statement/columns.ts).
+  statementColumns Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  statements     BankStatement[]
+  statementLines BankStatementLine[]
+
   @@index([organizationId])
   @@map("bank_accounts")
+}
+
+/// One uploaded bank statement (lib/finance/bank-statement). Its file is kept sealed under `bank-statements/<org>/`.
+model BankStatement {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccountId  String
+  bankAccount    BankAccount  @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  fileName       String
+  fileKey        String
+  /// mt940 | 1c | table
+  format         String
+  currency       String
+  periodFrom     DateTime?
+  periodTo       DateTime?
+  /// As the bank wrote them; null — the file does not say.
+  openingBalance Decimal?     @db.Decimal(18, 4)
+  closingBalance Decimal?     @db.Decimal(18, 4)
+  lineCount      Int
+  /// Lines that were not in an earlier statement of the account.
+  addedCount     Int
+  uploadedBy     String?
+  createdAt      DateTime     @default(now())
+
+  lines BankStatementLine[]
+
+  @@index([organizationId])
+  @@index([bankAccountId, periodTo])
+  @@map("bank_statements")
+}
+
+/// One movement on a bank account, and what it was found to be.
+model BankStatementLine {
+  id                  String                @id @default(cuid())
+  organizationId      String
+  organization        Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  bankAccountId       String
+  bankAccount         BankAccount           @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  statementId         String
+  statement           BankStatement         @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  /// The same movement in the next, overlapping statement has the same key (model.ts `lineKeys`).
+  lineKey             String
+  bookedAt            DateTime              @db.Date
+  /// in | out
+  direction           String
+  amount              Decimal               @db.Decimal(18, 4)
+  currency            String
+  counterpartyName    String?
+  counterpartyTaxId   String?
+  counterpartyAccount String?
+  purpose             String?
+  bankReference       String?
+  /// new | done | ignored — a «done» line whose payment was deleted elsewhere is «new» again (trigger of the migration).
+  status              String                @default("new")
+  /// invoice_payment | bill_payment | order | linked_invoice_payment | linked_bill_payment | linked_order | other
+  outcome             String?
+  invoicePaymentId    String?               @unique
+  invoicePayment      InvoicePayment?       @relation(fields: [invoicePaymentId], references: [id], onDelete: SetNull)
+  billPaymentId       String?               @unique
+  billPayment         BillPayment?          @relation(fields: [billPaymentId], references: [id], onDelete: SetNull)
+  paymentOrderId      String?               @unique
+  paymentOrder        PaymentOrder?         @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull)
+  registryEntryId     String?               @unique
+  registryEntry       PaymentRegistryEntry? @relation(fields: [registryEntryId], references: [id], onDelete: SetNull)
+  /// What an «other» line is: fee | salary | tax | transfer | refund | income | expense.
+  category            String?
+  decidedBy           String?
+  decidedAt           DateTime?
+  createdAt           DateTime              @default(now())
+
+  @@unique([bankAccountId, lineKey])
+  @@index([organizationId, status])
+  @@index([statementId])
+  @@map("bank_statement_lines")
 }
 
 // ============================================================
@@ -6459,6 +6664,7 @@ model PaymentRegistryEntry {
 
   createdBy String?
   createdAt DateTime @default(now())
+  bankLine         BankStatementLine?
 
   @@index([organizationId])
   @@index([organizationId, direction])
@@ -6496,6 +6702,7 @@ model PaymentOrder {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  bankLine         BankStatementLine?
 
   @@unique([organizationId, orderNumber])
   @@index([organizationId])
@@ -7274,6 +7481,8 @@ model MtmAgent {
   attendanceReminderRecipients MtmAttendanceReminderNotice[] @relation("AttendanceReminderRecipient")
   attendanceShiftMembers MtmAttendanceShiftMember[]
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
+  leaveEntitlements MtmLeaveEntitlement[]
+  leaveOrders MtmLeaveOrder[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -7316,6 +7525,11 @@ model MtmAgent {
   /// Whether this field agent may publish their own route drafts.
   /// This grant is the whole rule: the organization-wide routeSelfPublish switch was removed on 2026-10-06.
   canSelfPublishRoutes Boolean   @default(false)
+  /// «Sifariş» on the agent's card: he takes orders from clients on the phone (src/lib/pharmacy-orders/agent-orders.ts).
+  canTakeOrders        Boolean   @default(false)
+  /// «Planoqram» on the agent's card: he sees the planograms of his stores (src/lib/mtm/planogram/phone.ts).
+  canUsePlanograms     Boolean   @default(true)
+  pharmacyOrders       PharmacyPhoneOrder[]
   avatar         String?
   /// Labels («метки») a manager puts on the card: free text, at most 10 of 24 characters,
   /// normalized and validated by src/lib/mtm/agent-tags.ts. The managers' own notes about
@@ -7434,6 +7648,8 @@ model MtmAgent {
   productGroupMemberships              MtmProductGroupMember[]
   productViews                         MtmProductViewer[]
   presentationSessions                 MtmPresentationSession[]
+  planogramChecks                      MtmPlanogramCheck[]
+  planogramReports                     MtmPlanogramReport[]
 
   onboarding MtmOnboarding?
 
@@ -7552,6 +7768,7 @@ model MtmOnboarding {
 
 // MTM Customer — field customers (stores, pharmacies, outlets)
 model MtmCustomer {
+  pharmacyOrders PharmacyPhoneOrder[]
   id                     String                @id @default(cuid())
   organizationId         String
   organization           Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -7610,6 +7827,8 @@ model MtmCustomer {
   coordinateVerifications  MtmCustomerCoordinateVerification[]
   documents                MtmDocument[]
   presentationSessions          MtmPresentationSession[]
+  planogramTargets              MtmPlanogramTarget[]
+  planogramChecks               MtmPlanogramCheck[]
 
   locationRequests       MtmCustomerLocationRequest[]
   hoursRequests          MtmCustomerHoursRequest[]
@@ -8781,6 +9000,7 @@ model MtmRoutePoint {
 
 // MTM Visit — actual visit to a customer
 model MtmVisit {
+  pharmacyOrders PharmacyPhoneOrder[]
   id              String             @id @default(cuid())
   organizationId  String
   organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -8836,6 +9056,8 @@ model MtmVisit {
   fieldPotentialEvidence MtmFieldPotentialEvidence[]
   pharmacyPromotionExecutions MtmPharmacyPromotionExecution[]
   presentationSessions        MtmPresentationSession[]
+  planogramChecks             MtmPlanogramCheck[]
+  planogramReports            MtmPlanogramReport[]
 
   @@index([organizationId, locationRequestId])
   @@unique([organizationId, id])
@@ -9375,6 +9597,7 @@ model MtmTask {
 
   events    MtmTaskEvent[]
   documents MtmDocument[]
+  planogramChecks MtmPlanogramCheck[]
 
   @@index([organizationId])
   @@index([agentId])
@@ -9771,6 +9994,7 @@ model MtmDocument {
   assignments MtmDocumentAssignment[]
   products                  MtmProduct[]
   presentationSessions      MtmPresentationSession[]
+  planogramVersions         MtmPlanogramVersion[]
   messages    MtmMessage[]
   pharmacyPromotionEvidence MtmPharmacyPromotionEvidence[] @relation("MtmPharmacyEvidenceDocument")
 
@@ -9821,6 +10045,9 @@ model MtmProductGroup {
   description    String?
   sortOrder      Int               @default(0)
   isActive       Boolean           @default(true)
+  /// A group the product keeps itself ("planograms"): the phone shows it, the
+  /// presentations screen does not, and nobody edits it by hand.
+  systemKey      String?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
@@ -9829,6 +10056,7 @@ model MtmProductGroup {
 
   @@unique([organizationId, id])
   @@unique([organizationId, parentId, name])
+  @@unique([organizationId, systemKey])
   @@index([organizationId, parentId, isActive, sortOrder])
   @@map("mtm_product_groups")
 }
@@ -9881,6 +10109,8 @@ model MtmProduct {
 
   presentationSessions MtmPresentationSession[]
   viewers              MtmProductViewer[]
+  /// Set when the presentation is a published planogram (src/lib/mtm/planogram).
+  planogram            MtmPlanogram?
 
   @@unique([organizationId, id])
   @@index([organizationId, groupId, isActive, sortOrder])
@@ -9946,6 +10176,255 @@ model MtmPresentationSession {
   @@index([organizationId, productId, openedAt])
   @@index([organizationId, agentId, openedAt])
   @@map("mtm_presentation_sessions")
+}
+
+/// Planogram (Route & Field → «Planoqram»): how a shelf has to stand, and how far
+/// the photo an agent took is from it. src/lib/mtm/planogram, docs in CLAUDE.md.
+///
+/// A pack's picture, cut out and shrunk on upload (~10 KB). Content-addressed and
+/// never changed, so a published version keeps the picture it was published with.
+/// Kept in the table and not on disk: it is a product's pack, not a customer's file.
+model MtmShelfImage {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sha256         String
+  widthPx        Int
+  heightPx       Int
+  data           Bytes
+  createdAt      DateTime     @default(now())
+
+  products MtmShelfProduct[]
+
+  @@unique([organizationId, sha256])
+  @@map("mtm_shelf_images")
+}
+
+/// A product as it stands on a shelf: its width decides how many packs fit.
+/// Not MtmProduct (a presentation the agent shows) and not Product (what we sell).
+/// Its name is unique among the live ones (partial index in the migration).
+model MtmShelfProduct {
+  id              String         @id @default(cuid())
+  organizationId  String
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  category        String?
+  barcode         String?
+  widthMm         Int
+  heightMm        Int
+  /// From the front edge back; null = nobody measured it, and nothing is counted from it.
+  depthMm         Int?
+  brand           String?
+  /// «A main product»: the automatic layout gives it the eye level and twice the room.
+  isKey           Boolean      @default(false)
+  imageId         String?
+  image           MtmShelfImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  /// Came with the example set an empty section offers.
+  isSample        Boolean        @default(false)
+  createdByUserId String?
+  archivedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([organizationId, id])
+  @@index([organizationId, archivedAt])
+  @@map("mtm_shelf_products")
+}
+
+/// The planogram itself holds the draft on the editor's screen; what the field
+/// sees is its last MtmPlanogramVersion. The name is unique among the live ones
+/// (partial index in the migration).
+model MtmPlanogram {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  widthMm         Int
+  depthMm         Int?
+  /// Department or brand this shelf is for, as the agent picks it in a store.
+  section         String?
+  /// Top shelf first: [{ heightMm?, items: [{ productId, facings }] }], left to right.
+  shelves         Json
+  /// Grows with every saved edit; a save or a publish from an older screen is refused.
+  revision        Int          @default(1)
+  /// Fingerprint of what was published (places, sizes, names, pictures); the
+  /// draft's own is computed when read — equal means nothing to publish.
+  publishedKey    String?
+  /// Number of the version the field works by; 0 = never published.
+  publishedNumber Int          @default(0)
+  publishedAt     DateTime?
+  /// The presentation today's field app shows this planogram as (group `planograms`).
+  productId       String?      @unique
+  product         MtmProduct?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  isSample        Boolean      @default(false)
+  createdByUserId String?
+  archivedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  versions MtmPlanogramVersion[]
+  targets  MtmPlanogramTarget[]
+  checks   MtmPlanogramCheck[]
+  photos   MtmPlanogramPhoto[]
+  reports  MtmPlanogramReport[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, archivedAt])
+  @@map("mtm_planograms")
+}
+
+/// What was published, frozen: a trigger in the migration refuses to change it.
+/// A check of a photo is always against the version of its day.
+model MtmPlanogramVersion {
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId       String
+  planogram         MtmPlanogram @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  number            Int
+  name              String
+  widthMm           Int
+  depthMm           Int?
+  /// [{ heightMm?, items: [{ productId, name, barcode, widthMm, heightMm, depthMm, imageId, facings }] }]
+  shelves           Json
+  facings           Int
+  productCount      Int
+  /// The PDF the field app opens.
+  documentId        String?
+  document          MtmDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  publishedByUserId String?
+  publishedAt       DateTime     @default(now())
+
+  checks  MtmPlanogramCheck[]
+  reports MtmPlanogramReport[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, planogramId, number])
+  @@index([documentId])
+  @@map("mtm_planogram_versions")
+}
+
+/// Which stores a planogram is for: one store, or every store of a type and
+/// category («Market, A»), so a store opened tomorrow gets it by itself.
+/// A CHECK in the migration keeps a row to exactly one of the two.
+model MtmPlanogramTarget {
+  id             String                 @id @default(cuid())
+  organizationId String
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId    String
+  planogram      MtmPlanogram           @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  customerId     String?
+  customer       MtmCustomer?           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  objectType     MtmCustomerObjectType?
+  category       MtmCustomerCategory?
+  createdAt      DateTime               @default(now())
+
+  @@unique([organizationId, planogramId, customerId])
+  @@unique([organizationId, planogramId, objectType, category])
+  @@index([customerId])
+  @@map("mtm_planogram_targets")
+}
+
+enum MtmPlanogramCheckStatus {
+  ACCEPTED
+  FIX_REQUESTED
+  /// This planogram's shelf is not on the visit's photos: nothing to say about it.
+  SKIPPED
+}
+
+/// One look at a visit's photo beside the planogram. Never edited: a second look
+/// is a second row, and the latest one of a store speaks for it.
+model MtmPlanogramCheck {
+  id              String                  @id @default(cuid())
+  organizationId  String
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId     String
+  planogram       MtmPlanogram            @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  versionId       String
+  version         MtmPlanogramVersion     @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade)
+  customerId      String
+  customer        MtmCustomer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId         String
+  visit           MtmVisit                @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  agentId         String
+  agent           MtmAgent                @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  photoId         String?
+  photo           MtmPhoto?               @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  /// Where the shelf is on the photo, in shares of the picture:
+  /// { corners: [[x, y] × 4], lines: [share of the height…] }. Null = not laid.
+  frame           Json?
+  /// Only what differs: { "<shelf>:<place>": { type: MISSING | FEW | OTHER, present } }.
+  marks           Json
+  expectedFacings Int
+  presentFacings  Int
+  /// Packs of competitors on the photo, and own packs standing there outside the
+  /// plan. Null = nobody counted; the migration keeps it to both or neither.
+  rivalFacings    Int?
+  extraOwnFacings Int?
+  status          MtmPlanogramCheckStatus
+  /// False = the photo could not be judged (dark, the shelf cut off): its score says nothing.
+  scored          Boolean                 @default(true)
+  reasons         String[]                @default([])
+  note            String?
+  taskId          String?
+  task            MtmTask?                @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  /// Made by the screen once per check: a second press is the same row.
+  requestKey      String
+  checkedByUserId String?
+  checkedByName   String?
+  checkedAt       DateTime                @default(now())
+
+  @@unique([organizationId, requestKey])
+  @@index([organizationId, planogramId, customerId, checkedAt])
+  @@index([organizationId, checkedAt])
+  @@index([visitId])
+  @@index([photoId])
+  @@index([taskId])
+  @@map("mtm_planogram_checks")
+}
+
+/// Which shelf a visit's photo is of: the agent took it from «Planoqram», before
+/// or after he set the shelf right. A photo without a row is any photo of a visit.
+model MtmPlanogramPhoto {
+  photoId        String       @id
+  photo          MtmPhoto     @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId    String
+  planogram      MtmPlanogram @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  /// BEFORE | AFTER (CHECK in the migration).
+  stage          String
+
+  @@index([organizationId, planogramId])
+  @@map("mtm_planogram_photos")
+}
+
+/// What the agent himself marked on a shelf: one row per shelf of a visit, the
+/// latest word wins. Never counted in the week — the office looks and decides.
+model MtmPlanogramReport {
+  id              String              @id @default(cuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planogramId     String
+  planogram       MtmPlanogram        @relation(fields: [organizationId, planogramId], references: [organizationId, id], onDelete: Cascade)
+  versionId       String
+  version         MtmPlanogramVersion @relation(fields: [organizationId, versionId], references: [organizationId, id], onDelete: Cascade)
+  visitId         String
+  visit           MtmVisit            @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  agentId         String
+  agent           MtmAgent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  /// As in MtmPlanogramCheck: only what differs from the planogram.
+  marks           Json
+  expectedFacings Int
+  presentFacings  Int
+  /// By the phone: an answer that waited for coverage must not undo a later one.
+  madeAt          DateTime
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@unique([visitId, planogramId])
+  @@index([organizationId, planogramId])
+  @@map("mtm_planogram_reports")
 }
 
 model MtmMessage {
@@ -10034,6 +10513,7 @@ model MtmHrmRequest {
 
   workforceTimeCorrections WorkforceTimeCorrection[]
   workforceExceptionEmployeeResponses WorkforceExceptionEmployeeResponse[]
+  leaveOrders MtmLeaveOrder[]
 
   @@unique([organizationId, agentId, clientRequestId])
   @@unique([organizationId, id])
@@ -11249,6 +11729,9 @@ model MtmPhoto {
   promiseEvidenceFor MtmCommitment[]            @relation("MtmCommitmentPromiseEvidence")
   factEvidenceFor    MtmCommitmentFulfillment[] @relation("MtmCommitmentFactEvidence")
   pharmacyPromotionEvidence MtmPharmacyPromotionEvidence[] @relation("MtmPharmacyEvidencePhoto")
+  planogramChecks           MtmPlanogramCheck[]
+  /// The shelf this photo is of, when it was taken from «Planoqram» on a visit.
+  planogramPhoto            MtmPlanogramPhoto?
 
   @@unique([organizationId, agentId, clientPhotoId])
   @@unique([organizationId, id])
@@ -16012,8 +16495,14 @@ model EsignEnvelope {
   id                 String               @id @default(cuid())
   organizationId     String
   organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  contractId         String
-  contract           Contract             @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /**
+   * What the envelope signs: a contract (or a document of its chain), or any
+   * PDF sent from «İmzalar» — `signDocumentId`. Exactly one (DB CHECK).
+   */
+  contractId         String?
+  contract           Contract?            @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  signDocumentId     String?
+  signDocument       SignDocument?        @relation(fields: [signDocumentId], references: [id], onDelete: Cascade)
   subject            String
   message            String?
   /**
@@ -16092,6 +16581,7 @@ model EsignEnvelope {
   @@index([contractVersionId])
   @@index([providerConfigId])
   @@index([documentId])
+  @@index([signDocumentId])
   @@map("esign_envelopes")
 }
 
@@ -16194,6 +16684,10 @@ model EsignSigner {
   emailSentAt         DateTime?
   /** «Напомнить» from the contract card; the cron keeps its own pair above. */
   manualRemindedAt    DateTime?
+  /** A colleague who signs: they also sign from the CRM («İmzala»). NULL — a person outside it. */
+  userId              String?
+  /** What the signer typed into the text places of a PDF: `{ placeId: text }`. */
+  placeValues         Json?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
@@ -16203,7 +16697,231 @@ model EsignSigner {
   @@index([organizationId, envelopeId])
   @@index([email])
   @@index([whatsappMessageId])
+  @@index([organizationId, userId])
   @@map("esign_signers")
+}
+
+// «İmzalar» — any PDF sent for signature (docs/module-plans/sign-approvals.md,
+// owner 2026-12-13). The file is written once, sealed with the organization's
+// key, and never changes (DB trigger): another file is another document. Who
+// signs and where is a draft here until the document is sent; then the envelope
+// and its signers carry it. The finished file is the same PDF with the
+// signatures in their places and the signature sheet at the end.
+model SignDocument {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  fileName       String
+  /** `sign-documents/<orgId>/<hex>.pdf`, the sealed original. */
+  fileKey        String
+  fileSize       Int
+  /** SHA-256 of the original, checked before every signature. */
+  fileHash       String
+  /** `[{ width, height }]` in points, as a reader shows the page. */
+  pages          Json
+  /** `[{ id, signer, kind, page, x, y, w, h, label }]` — src/lib/sign-docs/places.ts. */
+  places         Json         @default("[]")
+  /** Who signs, who gets a copy, how long the link lives — until it is sent. */
+  draft          Json         @default("{}")
+  companyId      String?
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  dealId         String?
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  /** The finished file, written once when the last signature lands. */
+  signedFileKey  String?
+  signedFileHash String?
+  signedAt       DateTime?
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  /**
+   * «Hərəyə öz nüsxəsi»: one sending of one file to many people, each with their own copy — the id of the first
+   * copy. The copies of a sending share the original on disk.
+   */
+  batchId String?
+
+  envelopes       EsignEnvelope[]
+  approvalRequest ApprovalRequest?
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, batchId])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([dealId])
+  @@map("sign_documents")
+}
+
+/**
+ * A PDF kept with its places for signatures, to be sent again («İmzalar» → «Şablonlar»): colleagues stay named,
+ * the other side is asked for each time. The file is the template's own, sealed like the documents'.
+ */
+model SignTemplate {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  fileName       String
+  fileKey        String
+  fileSize       Int
+  fileHash       String
+  pages          Json
+  places         Json
+  draft          Json
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, title])
+  @@map("sign_templates")
+}
+
+/// «Sorğular» (docs/module-plans/sign-approvals.md): a kind of request as the
+/// organization set it — its fields and who decides. The four ready kinds live in
+/// src/lib/requests/types.ts and get a row only once an administrator changes them.
+model ApprovalType {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// "leave" | "expense" | "purchase" | "free" for a ready kind, the row's own otherwise.
+  key            String
+  /// Null: a ready kind under its own name, in the reader's language.
+  name           String?
+  fields         Json
+  steps          Json
+  /// What «Təsdiqlə» prepares: "payment" | "purchase" | "none". Null: as the ready kind came.
+  after          String?
+  remindDaily    Boolean      @default(true)
+  isActive       Boolean      @default(true)
+  sortOrder      Int          @default(0)
+  updatedBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, key])
+  @@map("approval_types")
+}
+
+/// One request of one person. What it asks never changes after it is sent.
+model ApprovalRequest {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number         Int
+  typeKey        String
+  typeName       String?
+  title          String?
+  note           String?
+  amount         Decimal?     @db.Decimal(14, 2)
+  currency       String?
+  date           DateTime?    @db.Date
+  periodStart    DateTime?    @db.Date
+  periodEnd      DateTime?    @db.Date
+  /// "HH:MM" — a few hours of one day.
+  startTime      String?
+  endTime        String?
+  /// `[{ name, quantity }]`
+  items          Json         @default("[]")
+  companyId      String?
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  /// pending | approved | rejected | withdrawn
+  status         String       @default("pending")
+  remindDaily    Boolean      @default(true)
+  createdBy      String
+  /// One press of «Göndər» is one request, however often it arrives.
+  requestKey     String
+  /// What its approval prepares, as the kind said when it was sent: "payment" | "purchase".
+  after          String?
+  /// What was prepared: "payment_order" | "purchase_request", and which.
+  outcomeKind    String?
+  outcomeId      String?
+  /// The approved request put on paper and sent to «İmzalar».
+  signDocumentId String?       @unique
+  signDocument   SignDocument? @relation(fields: [signDocumentId], references: [id], onDelete: SetNull)
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  steps  ApprovalStep[]
+  events ApprovalEvent[]
+  files  ApprovalFile[]
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, createdBy, requestKey])
+  @@index([organizationId, status, createdAt])
+  @@index([companyId])
+  @@index([contactId])
+  @@map("approval_requests")
+}
+
+model ApprovalStep {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  order          Int
+  /// manager | user | role | admin — where the people of the step come from.
+  who            String
+  /// Any one of them decides; resolved when the request is sent.
+  approverIds    String[]
+  /// waiting | active | approved | rejected | closed
+  status         String          @default("waiting")
+  activatedAt    DateTime?
+  remindedAt     DateTime?
+  reminders      Int             @default(0)
+  decidedBy      String?
+  /// The approver the decider stood in for (their deputy), when not their own.
+  onBehalfOf     String?
+  decidedAt      DateTime?
+  /// crm | telegram
+  via            String?
+
+  @@unique([requestId, order])
+  @@index([organizationId, status, activatedAt])
+  @@map("approval_steps")
+}
+
+/// What happened with a request, append-only.
+model ApprovalEvent {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// submitted | approved | rejected | question | answer | withdrawn | reminded
+  kind           String
+  userId         String?
+  text           String?
+  via            String?
+  createdAt      DateTime        @default(now())
+
+  @@index([requestId, createdAt])
+  @@index([organizationId])
+  @@map("approval_events")
+}
+
+model ApprovalFile {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestId      String
+  request        ApprovalRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fileName       String
+  /// `approval-files/<orgId>/<hex>.<ext>`, sealed.
+  fileKey        String
+  fileSize       Int
+  mimeType       String
+  createdAt      DateTime        @default(now())
+
+  @@index([requestId])
+  @@index([organizationId])
+  @@map("approval_files")
 }
 
 // Append-only audit trail. DB trigger blocks any UPDATE on this
@@ -22658,6 +23376,9 @@ model SalesSequence {
   /// to the client. Consumed by src/lib/sequence-deal-start.ts.
   autoStartStage    String?
   autoStartOnQuote  Boolean              @default(false)
+  /// The ready plan it was made from when started on a deal (SequenceTemplate.key,
+  /// src/lib/sequence-deal-plans.ts): one sequence per plan in an organization.
+  templateKey       String?
   createdBy         String?
   creator           User?                @relation("SequenceCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt         DateTime             @default(now())
@@ -22665,6 +23386,7 @@ model SalesSequence {
   steps             SequenceStep[]
   enrollments       SequenceEnrollment[]
 
+  @@unique([organizationId, templateKey])
   @@index([organizationId])
   @@index([organizationId, isActive])
   @@map("sales_sequences")
@@ -22724,11 +23446,14 @@ model SequenceEnrollment {
   repliedAt       DateTime? // inbound reply from the enrolled person detected
   meetingBookedAt DateTime? // meeting activity logged with the enrolled person
   lastOutcome     String? // outcome of the most recent completed step: "done" | "no_answer" | "skipped"
-  exitReason      String? // "replied" | "meeting_booked" | "deal_closed" | "manual"
+  exitReason      String? // "replied" | "meeting_booked" | "deal_closed" | "manual" | "opted_out" | "agreed"
   /// E1 email threading state: { rootSubject, messageIds: string[] } — the
   /// RFC Message-IDs WE minted for this enrollment's sent emails (cap 20).
   /// Shape owned by src/lib/sequence-threading.ts.
   threading       Json?
+  /// How each step ended, and what is needed to take a mistaken press back.
+  /// Shape owned by src/lib/sequence-step-log.ts.
+  stepLog         Json          @default("[]")
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -24829,6 +25554,68 @@ model MtmAttendanceLeaveProfile {
   @@map("mtm_attendance_leave_profiles")
 }
 
+/// What annual leave an employee is entitled to each WORK year — the year counted from the hire date,
+/// not the calendar one (src/lib/mtm/leave-year.ts). Append-only versions: the latest applies to the work
+/// year in which it was written and to later ones. Where someone used leave before the company came to
+/// LeadDrive, `opening*` says how much, for the work year that was running then.
+model MtmLeaveEntitlement {
+  id String @id
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
+  version Int
+  requestId String
+  /// Null: the company's own norm (mtm_settings «annualLeaveNorm», 21 days until HR changes it).
+  baseDays Decimal? @db.Decimal(5, 1)
+  /// On top of the basic leave every year: seniority, children, working conditions.
+  extraDays Decimal @default(0) @db.Decimal(5, 1)
+  openingWorkYearStart DateTime? @db.Date
+  openingUsedDays Decimal? @db.Decimal(5, 1)
+  openingCarryDays Decimal? @db.Decimal(6, 1)
+  reason String @db.VarChar(1000)
+  createdBy String
+  author User @relation(fields: [organizationId, createdBy], references: [organizationId, id], onDelete: NoAction)
+  createdAt DateTime @default(now())
+  @@unique([organizationId, requestId])
+  @@unique([organizationId, agentId, version])
+  @@map("mtm_leave_entitlements")
+}
+
+/// A leave order («əmr») printed from an approved annual leave. `snapshot` holds what the paper says: the
+/// card, the company and the director as they were that day. A wrong one is voided, never rewritten; its
+/// number stays taken.
+model MtmLeaveOrder {
+  id String @id
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
+  leaveRequestId String
+  leaveRequest MtmHrmRequest @relation(fields: [organizationId, leaveRequestId], references: [organizationId, id], onDelete: NoAction)
+  year Int
+  number String @db.VarChar(32)
+  issuedOn DateTime @db.Date
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  returnDate DateTime @db.Date
+  days Decimal @db.Decimal(5, 1)
+  workYearStart DateTime @db.Date
+  workYearEnd DateTime @db.Date
+  snapshot Json
+  createdBy String
+  author User @relation(fields: [organizationId, createdBy], references: [organizationId, id], onDelete: NoAction)
+  createdAt DateTime @default(now())
+  voidedAt DateTime?
+  voidedBy String?
+  voidReason String? @db.VarChar(1000)
+  @@unique([organizationId, year, number])
+  /// One live order per leave: a partial unique index in migration 20270209090000_mtm_leave_entitlements_orders.
+  @@index([organizationId, leaveRequestId])
+  @@index([organizationId, createdAt])
+  @@map("mtm_leave_orders")
+}
+
 
 model MtmAttendanceMonthClose {
   id String @id
@@ -25244,7 +26031,7 @@ model PharmacyPhoneOrder {
   callStartedAt          DateTime
   /// Tenant-bound ciphertext of the caller's number.
   callerPhone            String
-  /// test_call | phone_unique | phone_shared | named_on_call | unidentified | manager_selected
+  /// test_call | phone_unique | phone_shared | named_matched | named_on_call | unidentified | manager_selected | agent_selected
   pharmacyIdentification String
   /// The pharmacy's company card, once it is known (from 1C by the call, or picked by a manager).
   companyId              String?
@@ -25293,10 +26080,18 @@ model PharmacyPhoneOrder {
   erpResult              Json?
   /// Every change a manager made after the call: [{ action, at, by, position?, from?, to? }].
   managerEdits           Json?
-  /// phone | whatsapp: where the pharmacy gave the order (owner 2026-11-28: orders written in WhatsApp).
+  /// phone | whatsapp | agent: where the order was given (owner 2026-11-28: orders written in WhatsApp;
+  /// 2026-12-14: orders a field agent takes on his phone).
   source                 String       @default("phone")
   /// The inbox conversation a WhatsApp order was written in (SocialConversation id); null for a call.
   conversationId         String?
+  /// The field agent who took the order, his visit and the store of that visit; null for a call or a chat.
+  agentId                String?
+  agent                  MtmAgent?    @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  visitId                String?
+  visit                  MtmVisit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  mtmCustomerId          String?
+  mtmCustomer            MtmCustomer? @relation(fields: [mtmCustomerId], references: [id], onDelete: SetNull)
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 
@@ -25304,6 +26099,9 @@ model PharmacyPhoneOrder {
   waitlistItems PharmacyWaitlistItem[]
 
   @@index([organizationId, companyId, createdAt])
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, mtmCustomerId, createdAt], map: "pharmacy_phone_orders_organizationId_mtmCustomerId_idx")
+  @@index([visitId])
   @@unique([organizationId, number])
   @@unique([organizationId, providerCallId])
   @@index([organizationId, status, createdAt])
@@ -25634,8 +26432,32 @@ model VoiceLineNumber {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
+  callers VoiceLineCaller[]
+
   @@index([organizationId])
   @@map("voice_line_numbers")
+}
+
+/// A phone whose calls on another organization's number belong to this one: the
+/// demo organization has no number of its own. Every other caller stays with the
+/// number's holder (src/lib/voip/line-numbers.ts).
+model VoiceLineCaller {
+  id              String          @id @default(cuid())
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// This organization's VoIP channel the calls belong to.
+  channelConfigId String
+  lineE164        String
+  line            VoiceLineNumber @relation(fields: [lineE164], references: [e164], onDelete: Cascade)
+  callerE164      String
+  label           String?
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([lineE164, callerE164])
+  @@index([organizationId])
+  @@map("voice_line_callers")
 }
 
 /// A product line of a deal (owner 2026-10-26: «товары в сделке: строки с
@@ -25660,12 +26482,16 @@ model DealLineItem {
   /// Planned cost of one unit in the deal's currency — `procurement-costs`
   /// only. Taken from the product's purchase price when the line is added.
   plannedUnitCost Decimal?    @db.Decimal(18, 4)
+  /// once | month | year — how the line is paid, when it came from a quote
+  /// (src/lib/cpq/deal-from-quote.ts). Null: read from the catalog product.
+  billingPeriod  String?
   sortOrder      Int          @default(0)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   purchaseRequestItems PurchaseRequestItem[]
   purchaseOrderItems   PurchaseOrderItem[]
+  productionOrders     ProductionOrder[]
 
   @@index([organizationId, dealId])
   @@map("deal_line_items")
@@ -25723,6 +26549,7 @@ model PurchaseRequestItem {
 
   quoteItems SupplierQuoteItem[]
   orderItems PurchaseOrderItem[]
+  productionMaterials ProductionOrderMaterial[]
 
   @@index([organizationId, requestId])
   @@map("purchase_request_items")
@@ -25935,3 +26762,449 @@ model DealChangeApproval {
   @@map("deal_change_approvals")
 }
 
+// ─── Production to a customer's order (docs/module-plans/manufacturing.md) ───
+// What a thing is made of and by which stages, and the orders the workshop
+// makes. No stock is counted here: «have it» is a person's mark until the
+// Warehouse module exists. Money and quantities are Decimal(18,4); user ids are
+// plain strings, as on PurchaseOrder.
+
+/// What one piece is made of. The recipe itself lives in the versions; an order
+/// keeps the version it was started with.
+model ProductionSpec {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  /// A catalog product, when the thing is sold from the catalog. Plain id: a
+  /// one-off made to order has none.
+  productId      String?
+  unit           String?
+  /// Currency of the material prices in the versions.
+  currency       String       @default("AZN")
+  /// The version new orders take.
+  version        Int          @default(1)
+  /// Drawing or photo: a sealed file, uploads/production-drawings/<name>.
+  drawingFile    String?
+  archivedAt     DateTime?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  versions ProductionSpecVersion[]
+  orders   ProductionOrder[]
+
+  @@index([organizationId, archivedAt])
+  @@index([organizationId, productId])
+  @@map("production_specs")
+}
+
+/// One version of a recipe; written once, never edited.
+model ProductionSpecVersion {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  specId         String
+  spec           ProductionSpec @relation(fields: [specId], references: [id], onDelete: Cascade)
+  version        Int
+  /// Why it changed — asked for every version after the first.
+  reason         String?
+  /// [{ name, productId, quantity, unit, wastePct, unitCost }] per one piece (src/lib/manufacturing/recipe.ts).
+  materials      Json           @default("[]")
+  /// [{ name, minutes, assigneeId }] per one piece, in working order.
+  stages         Json           @default("[]")
+  createdById    String?
+  createdAt      DateTime       @default(now())
+
+  @@unique([specId, version])
+  @@index([organizationId])
+  @@map("production_spec_versions")
+}
+
+model ProductionOrder {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  seq            Int
+  name           String
+  quantity       Decimal         @db.Decimal(18, 4)
+  unit           String?
+  specId         String?
+  spec           ProductionSpec? @relation(fields: [specId], references: [id], onDelete: SetNull)
+  specVersion    Int?
+  dealId         String?
+  deal           Deal?           @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  dealLineItemId String?
+  dealLineItem   DealLineItem?   @relation(fields: [dealLineItemId], references: [id], onDelete: SetNull)
+  /// Whom it is for, as written when the order was made.
+  customerName   String?
+  dueDate        DateTime        @db.Date
+  /// The person who answers for the order.
+  masterId       String?
+  /// planned | in_work | ready | delivered | cancelled. The first three follow the
+  /// stages (src/lib/manufacturing/order-state.ts); nobody sets them by hand.
+  status         String          @default("planned")
+  currency       String          @default("AZN")
+  /// What the customer pays for one piece; null when the order has no price.
+  unitPrice      Decimal?        @db.Decimal(18, 4)
+  hourlyRate     Decimal?        @db.Decimal(18, 4)
+  /// no_material | broken_machine | unclear_size | other — what stopped the work.
+  problem        String?
+  problemNote    String?
+  problemStageId String?
+  problemAt      DateTime?
+  /// What is special about this order — a size, a colour. The worker reads it.
+  note           String?
+  /// The recipe's drawing when the order was made.
+  drawingFile    String?
+  overdueNotifiedAt DateTime?
+  readyAt        DateTime?
+  deliveredAt    DateTime?
+  cancelReason   String?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  materials ProductionOrderMaterial[]
+  stages    ProductionOrderStage[]
+  events    ProductionOrderEvent[]
+
+  @@unique([organizationId, seq])
+  @@index([organizationId, status, dueDate])
+  @@index([organizationId, dealId])
+  @@map("production_orders")
+}
+
+/// A material of one order, for the whole quantity, waste not included.
+model ProductionOrderMaterial {
+  id                    String               @id @default(cuid())
+  organizationId        String
+  organization          Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderId               String
+  order                 ProductionOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name                  String
+  productId             String?
+  quantity              Decimal              @db.Decimal(18, 4)
+  unit                  String?
+  wastePct              Decimal              @default(0) @db.Decimal(5, 2)
+  unitCost              Decimal?             @db.Decimal(18, 4)
+  /// have | buy | asked (a purchase request was sent)
+  state                 String               @default("buy")
+  purchaseRequestItemId String?
+  purchaseRequestItem   PurchaseRequestItem? @relation(fields: [purchaseRequestItemId], references: [id], onDelete: SetNull)
+  sortOrder             Int                  @default(0)
+
+  @@index([organizationId, orderId])
+  @@map("production_order_materials")
+}
+
+model ProductionOrderStage {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderId        String
+  order          ProductionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name           String
+  plannedMinutes Int             @default(0)
+  assigneeId     String?
+  /// waiting | running | done
+  status         String          @default("waiting")
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  /// Minutes of work, not the time on the clock: a night between start and finish is not work.
+  actualMinutes  Int?
+  sortOrder      Int             @default(0)
+
+  @@index([organizationId, orderId])
+  @@index([organizationId, assigneeId, status])
+  @@map("production_order_stages")
+}
+
+model ProductionOrderEvent {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orderId        String
+  order          ProductionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// created | stage_started | stage_done | materials_asked | material | problem | resolved | edited | ready | delivered | reopened | cancelled | overdue
+  type           String
+  actorId        String?
+  data           Json?
+  createdAt      DateTime        @default(now())
+
+  @@index([organizationId, orderId, createdAt])
+  @@map("production_order_events")
+}
+
+/// «Müzakirə» — the staff's own conversation about one record (owner 2026-12-13, mock «Обсуждение в карточке»
+/// — «начинай»; src/lib/discussions, plan docs/module-plans/team-chat.md). One thread per record; the record is
+/// named by its own column with a cascading foreign key, so a deleted deal or contract takes its discussion with
+/// it whoever deletes it. Exactly one of the record columns is filled (CHECK of 20270208090000_record_discussions).
+/// The customer never sees any of this.
+model TeamThread {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  dealId         String?      @unique
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  contractId     String?      @unique
+  contract       Contract?    @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /// The newest message; a new one is always stamped later than this, under the thread's row lock.
+  lastMessageAt  DateTime?
+  /// Anything an open panel must read again: a message sent, changed or removed (shell event `teamchat`).
+  changedAt      DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+
+  members  TeamThreadMember[]
+  messages TeamMessage[]
+  files    TeamMessageFile[]
+
+  @@index([organizationId, changedAt])
+  @@map("team_threads")
+}
+
+/// A person of a discussion: whether they follow it and how far they have read.
+model TeamThreadMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId       String
+  thread         TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// False — only an @-mention reaches them; the row stays, so nothing follows them back in by itself.
+  following      Boolean      @default(true)
+  /// The time of the newest message they have seen.
+  lastReadAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([threadId, userId])
+  @@index([organizationId, userId])
+  @@map("team_thread_members")
+}
+
+model TeamMessage {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId        String
+  thread          TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId        String?
+  author          User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// Sealed with the organization's data key; null — only files, or the message was removed.
+  body            String?
+  /// Ids of the people called with @.
+  mentions        String[]     @default([])
+  replyToId       String?
+  replyTo         TeamMessage? @relation("TeamMessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies         TeamMessage[] @relation("TeamMessageReply")
+  /// Made by the browser once per message: a repeated send is the same message, not a second one.
+  clientMessageId String
+  createdAt       DateTime     @default(now())
+  editedAt        DateTime?
+  /// Removed by its author: the text and the files are gone, «Mesaj silinib» stays.
+  deletedAt       DateTime?
+
+  files TeamMessageFile[]
+
+  @@unique([threadId, authorId, clientMessageId])
+  @@index([threadId, createdAt])
+  @@index([organizationId])
+  @@map("team_messages")
+}
+
+/// A file of a discussion, sealed on disk under uploads/discussion-files. Uploaded first, then named by its
+/// message; one no message ever named is removed a day later.
+model TeamMessageFile {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threadId       String
+  thread         TeamThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  messageId      String?
+  message        TeamMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  fileName       String
+  originalName   String
+  fileSize       Int
+  mimeType       String
+  uploadedById   String?
+  uploadedBy     User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, fileName])
+  @@index([threadId])
+  @@index([messageId])
+  @@map("team_message_files")
+}
+
+/// A person's conversation with Da Vinci (src/lib/ai/conversations.ts). Theirs alone: nobody else in the
+/// organization reads it, an administrator neither.
+model DavinciConversation {
+  /// Made by the browser, so the first question and its answer already belong somewhere.
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The beginning of the first question, sealed.
+  title          String
+  createdAt      DateTime     @default(now())
+  /// When the last answer came: the order of the list.
+  lastAt         DateTime     @default(now())
+
+  turns DavinciTurn[]
+
+  @@index([organizationId, userId, lastAt])
+  @@map("davinci_conversations")
+}
+
+/// One question with its answer.
+model DavinciTurn {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   DavinciConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// Sealed.
+  question       String
+  /// Sealed JSON: the text, the table and the action cards that stood under it.
+  answer         String
+  askedAt        DateTime
+  createdAt      DateTime            @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([organizationId])
+  @@map("davinci_turns")
+}
+
+/// The platform administration's own sign-in (src/lib/platform-admin): not a tenant's table — the only
+/// policy on these six is the RLS bypass.
+model PlatformAdmin {
+  userId              String    @id
+  user                User      @relation("PlatformAdminUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// Whose Telegram link hears about every sign-in; chosen, never found by e-mail.
+  alertUserId         String?
+  alertUser           User?     @relation("PlatformAdminAlerts", fields: [alertUserId], references: [id], onDelete: SetNull)
+  /// The password no longer opens the administration since then.
+  passwordSignInOffAt DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  passkeys      PlatformPasskey[]
+  sessions      PlatformSession[]
+  recoveryCodes PlatformRecoveryCode[]
+  visits        PlatformVisit[]
+
+  @@map("platform_admins")
+}
+
+model PlatformPasskey {
+  id           String        @id @default(cuid())
+  userId       String
+  admin        PlatformAdmin @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  credentialId String        @unique
+  publicKey    Bytes
+  counter      BigInt        @default(0)
+  transports   String[]      @default([])
+  label        String
+  createdAt    DateTime      @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+
+  sessions PlatformSession[]
+
+  @@index([userId])
+  @@map("platform_passkeys")
+}
+
+model PlatformSession {
+  id         String           @id @default(cuid())
+  tokenHash  String           @unique
+  userId     String
+  admin      PlatformAdmin    @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  /// Null: opened by a paper code — it can add a device and nothing else.
+  passkeyId  String?
+  passkey    PlatformPasskey? @relation(fields: [passkeyId], references: [id], onDelete: Cascade)
+  ip         String?
+  device     String?
+  createdAt  DateTime         @default(now())
+  lastSeenAt DateTime         @default(now())
+  verifiedAt DateTime         @default(now())
+  expiresAt  DateTime
+  endedAt    DateTime?
+
+  visits PlatformVisit[]
+
+  @@index([userId])
+  @@index([passkeyId])
+  @@map("platform_sessions")
+}
+
+/// «Открыть CRM» of a client: who, whose, why, for how long (lib/platform-admin/visits.ts).
+model PlatformVisit {
+  id                String          @id @default(cuid())
+  adminUserId       String
+  admin             PlatformAdmin   @relation(fields: [adminUserId], references: [userId], onDelete: Cascade)
+  platformSessionId String
+  session           PlatformSession @relation(fields: [platformSessionId], references: [id], onDelete: Cascade)
+  organizationId    String
+  organization      Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supportUserId     String
+  supportUser       User            @relation("PlatformVisitor", fields: [supportUserId], references: [id], onDelete: Cascade)
+  reason            String
+  ticketHash        String          @unique
+  ticketUsedAt      DateTime?
+  createdAt         DateTime        @default(now())
+  expiresAt         DateTime
+  endedAt           DateTime?
+
+  @@index([organizationId])
+  @@index([platformSessionId])
+  @@map("platform_visits")
+}
+
+model PlatformSignInStep {
+  id             String    @id @default(cuid())
+  secretHash     String    @unique
+  /// sign_in, register, new_device or setup (CHECK in the migration).
+  purpose        String
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge      String?
+  mailCodeHash   String?
+  mailSentAt     DateTime?
+  mailVerifiedAt DateTime?
+  tries          Int       @default(0)
+  ip             String?
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+  usedAt         DateTime?
+
+  @@index([expiresAt])
+  @@map("platform_sign_in_steps")
+}
+
+model PlatformRecoveryCode {
+  id        String        @id @default(cuid())
+  userId    String
+  admin     PlatformAdmin @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  codeHash  String
+  createdAt DateTime      @default(now())
+  usedAt    DateTime?
+
+  @@unique([userId, codeHash])
+  @@map("platform_recovery_codes")
+}
+
+/// Append-only (trigger): it outlives the account, the devices and the sessions it tells about.
+model PlatformEvent {
+  id     String   @id @default(cuid())
+  at     DateTime @default(now())
+  userId String?
+  kind   String
+  detail Json?
+  ip     String?
+  device String?
+
+  @@index([at(sort: Desc)])
+  @@map("platform_events")
+}

@@ -27,7 +27,7 @@ async function actorAndVisibleGroups(auth: {
   if (!actor) return null
 
   const groups = await prisma.mtmProductGroup.findMany({
-    where: { organizationId: auth.orgId },
+    where: { organizationId: auth.orgId, systemKey: null },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     select: {
       id: true,

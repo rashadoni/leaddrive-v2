@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { Archive, ChevronRight, Columns3, Folder, FolderOpen, Settings2, UserCheck, Users } from "lucide-react"
+import { Archive, ChevronRight, Clock, Columns3, Folder, FolderOpen, Settings2, UserCheck, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { boardIdFromPath, boardNavTree, type BoardNavLeaf, type TabDivision } from "@/lib/tasks/board-tabs"
 import { rememberBoardNames } from "@/lib/tasks/board-names-cache"
@@ -20,6 +20,9 @@ import { BOARDS_CHANGED_EVENT } from "@/lib/tasks/boards-changed"
  * above a board step aside (globals.css): the same switch shown twice would
  * only take room. On a phone, or with the sidebar folded to icons, the tree is
  * not drawn and the tabs come back.
+ *
+ * One's own two pages, «Mənim işlərim» and «Vaxtım», stand here before there is a
+ * single board (owner, 2026-12-14): tasks and their hours live outside boards too.
  */
 const OPEN_KEY = "board-nav-open-folders"
 const REREAD_MS = 30_000
@@ -94,14 +97,14 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
     if (currentFolder) setOpen((previous) => (previous.has(currentFolder) ? previous : new Set(previous).add(currentFolder)))
   }, [currentFolder])
 
-  const shown = visible && tree.length > 0
+  const boardsShown = visible && tree.length > 0
   useEffect(() => {
-    if (!shown) return
+    if (!boardsShown) return
     document.documentElement.dataset.boardTree = "on"
     return () => { delete document.documentElement.dataset.boardTree }
-  }, [shown])
+  }, [boardsShown])
 
-  if (!shown) return null
+  if (!visible) return null
 
   const toggle = (id: string) => setOpen((previous) => {
     const next = new Set(previous)
@@ -120,7 +123,15 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
         count={myOpenTasks}
         testId="sidebar-my-work-link"
       />
-      {(teams.length > 0 || canManageTeams) && (
+      <NavRow
+        href="/boards/my-time"
+        active={pathname === "/boards/my-time"}
+        icon={<Clock className="h-3.5 w-3.5 shrink-0 text-white/50" aria-hidden="true" />}
+        label={t("myTime")}
+        count={null}
+        testId="sidebar-my-time-link"
+      />
+      {(teams.length > 0 || (canManageTeams && boardsShown)) && (
         <div data-testid="sidebar-teams">
           <div className="flex min-h-7 items-center gap-1.5 pl-2 pr-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-white/40">
             <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -149,7 +160,7 @@ export function SidebarBoardTree({ pathname, visible }: { pathname: string; visi
               testId="sidebar-team-link"
             />
           ))}
-          <div className="pl-2 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-white/40">{t("boards")}</div>
+          {boardsShown && <div className="pl-2 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-white/40">{t("boards")}</div>}
         </div>
       )}
       {tree.map((node) => {

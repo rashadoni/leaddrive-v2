@@ -24,7 +24,7 @@ export default function AiAssistantHelpAz() {
             <HelpKey>Shift + Enter</HelpKey> istifadə edin.
           </p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">
-            Köməkçi sağda açılacaq və sizi CRM ekranından ayırmadan söhbətə başlayacaq.
+            Söhbət ekranın ortasında açılır. Da Vinci sualın yazıldığı dildə cavab verir, CRM başqa dildə olsa belə.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -47,12 +47,12 @@ export default function AiAssistantHelpAz() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Cavab">Mövcud kontekstə əsaslanan qısa izah və ya təhlil.</HelpDef>
           <HelpDef term="Nəticələr">Dəstəklənən CRM axtarışı üçün yalnız oxunan cədvəl görünə bilər. CRM-də davam etmək üçün sətri və ya tam siyahını açın.</HelpDef>
+          <HelpDef term="Adlar və bölmə düyməsi">Cavabda adı çəkilən qeyd linkdir: basdıqda qeyd açılır, söhbət yanında qalır. Cavabın altındakı düymə bütün bölməni açır. Da Vinci yalnız CRM-də sizə açıq olan qeydləri adla göstərir.</HelpDef>
           <HelpDef term="Yoxlanılmadı">Da Vinci CRM-dən etibarlı sübut əldə etməyib. Təxmini fakt saymaq əvəzinə obyekti, filtrləri və ya dövrü dəqiqləşdirin.</HelpDef>
           <HelpDef term="Əlçatan deyil">Sorğu üçün funksiya, modul, konfiqurasiya və ya lazımi icazə aktiv deyil.</HelpDef>
         </dl>
         <p>
-          Panel cari səhifəni və son söhbəti kontekst kimi nəzərə ala bilər. Cədvəl və ya uzun cavab
-          üçün daha çox yer lazım olanda paneli genişləndirin.
+          Da Vinci cari səhifəni və son söhbəti nəzərə ala bilər. Cədvəldəki sətri açsanız, qeyd açılır, söhbət isə yanında davam edir.
         </p>
       </HelpSection>
 
@@ -83,9 +83,10 @@ export default function AiAssistantHelpAz() {
       <HelpSection title="Söhbəti idarə edin">
         <dl className="rounded-md border p-3">
           <HelpDef term="?">Bu təlimatı açmaq.</HelpDef>
-          <HelpDef term="Genişləndir">Uzun cavablar və cədvəllər üçün paneli böyütmək.</HelpDef>
-          <HelpDef term="Təmizlə">Görünən söhbəti paneldən silmək. CRM qeydləri silinmir.</HelpDef>
-          <HelpDef term="Bağla">Paneli gizlətmək. Təlimat açıq deyilsə, Escape düyməsini də basa bilərsiniz.</HelpDef>
+          <HelpDef term="Yana keçir">Söhbəti sağda saxlayıb CRM ilə işləmək. Eyni düymə onu yenidən mərkəzdə açır.</HelpDef>
+          <HelpDef term="Yeni söhbət">Yenisinə başlamaq. Əvvəlki söhbət siyahıda qalır.</HelpDef>
+          <HelpDef term="Söhbətlər">Əvvəlki söhbətləriniz: ekranın mərkəzində solda, telefonda və yanda isə «Söhbətlər» düyməsi ilə. Seçdiyiniz söhbət açılır və davam edir. Onları yalnız siz görürsünüz; zibil qutusu söhbəti birdəfəlik silir, CRM qeydlərinə toxunmur.</HelpDef>
+          <HelpDef term="Bağla">Pəncərəni gizlətmək. Escape düyməsi və ya pəncərədən kənara klik də onu bağlayır.</HelpDef>
         </dl>
       </HelpSection>
 

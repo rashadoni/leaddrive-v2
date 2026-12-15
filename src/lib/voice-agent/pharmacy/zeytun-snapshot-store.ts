@@ -22,6 +22,7 @@ const attemptSchema = z.strictObject({
   failures: z.number().int().min(0).max(32),
   lastError: z.enum(["read_failed", "storage_failed", "interrupted"]).nullable(),
 }).refine((value) => value.nextAttemptAt >= value.attemptedAt)
+const changedSchema = z.strictObject({ version: keySchema, since: z.iso.datetime({ offset: true }) })
 export type ZeytunRefreshAttempt = z.infer<typeof attemptSchema>
 export type ZeytunStoredSnapshot = {
   payload: Uint8Array
@@ -144,6 +145,20 @@ export class ZeytunSnapshotStore {
       const parsed = arrivedListSchema.parse(items)
       await this.atomicWrite(`${this.scopeKey}.arrived`, [Buffer.from(JSON.stringify(parsed))])
     })
+  }
+
+  /** Since when 1C has been answering with this very version; null — unknown. */
+  async loadUnchangedSince(version: string): Promise<string | null> {
+    return this.safe(async () => {
+      const bytes = await this.read(`${this.scopeKey}.changed`, 2048)
+      if (!bytes) return null
+      const saved = changedSchema.parse(JSON.parse(bytes.toString("utf8")))
+      return saved.version === version ? saved.since : null
+    })
+  }
+
+  async saveUnchangedSince(version: string, since: string): Promise<void> {
+    return this.safe(() => this.atomicWrite(`${this.scopeKey}.changed`, [Buffer.from(JSON.stringify(changedSchema.parse({ version, since })))]))
   }
 
   /** Serializes all scopes sharing this root, including different pharmacies.

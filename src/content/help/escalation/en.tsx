@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * Escalation Rules — help article (English).
- * Covers Settings → Escalation Rules: creating rules that auto-escalate
+ * Who is told about a delay — help article (English).
+ * Covers Settings → Who is told about a delay: creating rules that auto-escalate
  * tickets when SLA deadlines are breached (or before, as a warning),
  * toggling active state, and deleting. Real UI: header + "New Rule"
  * button, empty state, rules table (Level/Rule Name/Trigger/Actions/
@@ -24,7 +24,7 @@ export default function EscalationHelpEn() {
         persona="You're a support lead or operations admin"
         goal="Set up rules that automatically escalate tickets when SLA deadlines are breached (or before) — notifying managers, raising priority, or reassigning the ticket"
       >
-        You reach this page via <HelpKey>Settings</HelpKey> → <HelpKey>Escalation Rules</HelpKey>. All
+        You reach this page via <HelpKey>Settings</HelpKey> → <HelpKey>Who is told about a delay</HelpKey>. All
         rules belong to your organization only. These rules hang off your SLA (service-level agreement)
         deadlines — so they assume ticket SLAs are already configured; this page defines what happens
         when those deadlines are crossed.
@@ -32,7 +32,7 @@ export default function EscalationHelpEn() {
 
       <HelpSection title="What's on the page">
         <p>
-          The header shows the title <HelpKey>Escalation Rules</HelpKey>, the subtitle "Configure
+          The header shows the title <HelpKey>Who is told about a delay</HelpKey>, the subtitle "Configure
           automatic escalation when SLA deadlines are breached", and a <HelpKey>New Rule</HelpKey>{" "}
           button at the top right. If you have no rules yet, the center shows an empty state with a
           warning icon: a "No escalation rules" heading, a short description, and a{" "}

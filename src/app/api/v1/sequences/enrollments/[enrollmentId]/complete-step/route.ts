@@ -2,18 +2,22 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { computeNextStepAt } from "@/lib/sequences"
+import { loadOrganizationZone } from "@/lib/ticketing/customer-locale"
 import { suppressSequenceEmail } from "@/lib/sequence-unsubscribe"
 import { withRlsAuth } from "@/lib/with-rls"
 import type { Prisma } from "@prisma/client"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { outcomeWord, sequenceWords } from "@/lib/sequence-text"
+import { withEntry } from "@/lib/sequence-step-log"
+import { randomUUID } from "node:crypto"
 
 const bodySchema = z.object({
   /// done = touch performed; no_answer = attempted, nobody picked up;
   /// skipped = move on without doing it; opt_out = the person asked to never
   /// be contacted again (E3: suppresses their email org-wide and stops every
-  /// enrollment on that address)
-  outcome: z.enum(["done", "no_answer", "skipped", "opt_out"]),
+  /// enrollment on that address); agreed = the touch was made and the client
+  /// said yes — the rest of the plan is not needed
+  outcome: z.enum(["done", "no_answer", "skipped", "opt_out", "agreed"]),
   note: z.string().max(2000).optional(),
 })
 
@@ -138,7 +142,18 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
     return NextResponse.json({ success: true, data: updated, suppressed })
   }
 
-  const nextStep = steps[enrollment.currentStep + 1]
+  const nextStep = outcome === "agreed" ? undefined : steps[enrollment.currentStep + 1]
+  const timeZone = await loadOrganizationZone(auth.orgId)
+  // The timeline row's id goes into the step log, so that taking the press back removes the row with it.
+  const activityId = randomUUID()
+  const stepLog = withEntry(enrollment.stepLog, {
+    step: enrollment.currentStep,
+    what: outcome,
+    at: now.toISOString(),
+    by: auth.userId ?? null,
+    dueAt: enrollment.nextStepAt?.toISOString() ?? null,
+    activityId,
+  }) as unknown as Prisma.InputJsonValue
 
   // Guarded claim + activity log in one transaction. The claim is conditioned
   // on status+currentStep from our read: if the runner cron (or another user)
@@ -155,15 +170,16 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
       data: nextStep
         ? {
             currentStep: enrollment.currentStep + 1,
-            nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }),
+            nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly, timeZone }),
             lastOutcome: outcome,
+            stepLog,
           }
         : {
             currentStep: enrollment.currentStep + 1,
-            status: "completed",
-            completedAt: now,
+            ...(outcome === "agreed" ? { status: "stopped", stoppedAt: now, exitReason: "agreed" } : { status: "completed", completedAt: now }),
             nextStepAt: null,
             lastOutcome: outcome,
+            stepLog,
           },
     })
     if (claim.count === 0) return false
@@ -171,6 +187,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
     // Log what the manager actually did. Activity.subject (not title) — schema field.
     await tx.activity.create({
       data: {
+        id: activityId,
         organizationId: auth.orgId,
         type: step.type === "email" ? "email" : step.type === "call" ? "call" : "task",
         subject: doneSubject(outcome),

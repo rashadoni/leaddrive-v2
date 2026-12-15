@@ -77,9 +77,11 @@ export default function QuotesHelpEn() {
 
       <HelpSection title="The list of quotes">
         <p>
-          The list shows the number (with a version mark such as v2), the customer, the status, the
-          number of lines, the total, the validity date and the creation date. Above the list are
-          a search by number, customer and notes, and the status buttons: <HelpKey>All</HelpKey>,{" "}
+          The list shows the number (with a version mark such as v2), the customer, the deal, the
+          products, the status, the total, the validity date and the creation date. The{" "}
+          <HelpKey>Columns</HelpKey> button above the table adds, removes and reorders columns; the
+          set is saved as your view. Above the list are a search by number, customer, product, deal
+          and notes, and the status buttons: <HelpKey>All</HelpKey>,{" "}
           <HelpKey>Draft</HelpKey>, <HelpKey>Sent</HelpKey>, <HelpKey>Viewed</HelpKey>,{" "}
           <HelpKey>Accepted</HelpKey>, <HelpKey>Rejected</HelpKey>, <HelpKey>Expired</HelpKey>.
           Clicking a row opens the quote.

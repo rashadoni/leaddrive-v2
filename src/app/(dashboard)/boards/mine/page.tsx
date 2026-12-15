@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, MessageSquare, Paperclip, Plus, RotateCcw } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -25,6 +26,8 @@ import { dueNote } from "@/lib/tasks/my-work-calendar"
 import { rememberBoardNames } from "@/lib/tasks/board-names-cache"
 import { useTaskInAddress } from "@/lib/tasks/task-in-address"
 import { BOARD_TASKS_PAGE } from "@/lib/tasks/fetch-board-tasks"
+import { MyTimeWeek } from "@/components/tasks/time/my-time-week"
+import { RunningTimer } from "@/components/tasks/time/running-timer"
 import { MyWorkCalendar, type CalendarTask } from "@/components/boards/my-work-calendar"
 import { keepOwnDays } from "@/lib/tasks/my-work-calendar"
 
@@ -43,9 +46,13 @@ interface MyTask extends CalendarTask {
   completedAt?: string | null
 }
 
-type View = "list" | "calendar"
-const readView = (): View => {
-  try { return new URLSearchParams(window.location.search).get("view") === "calendar" ? "calendar" : "list" } catch { return "list" }
+/** «Vaxtım» is the same screen at its own address, so the menu can offer it (owner, 2026-12-14). */
+const MY_TIME_PATH = "/boards/my-time"
+type View = "list" | "calendar" | "time"
+const readView = (): Exclude<View, "time"> => {
+  try {
+    return new URLSearchParams(window.location.search).get("view") === "calendar" ? "calendar" : "list"
+  } catch { return "list" }
 }
 
 /** A ticked row stays on screen, struck through, until the page is read again — so it can be taken back. */
@@ -83,14 +90,23 @@ export default function MyWorkPage() {
     tasksRef.current = typeof next === "function" ? next(tasksRef.current) : next
     setTasks(tasksRef.current)
   }, [])
-  // «Siyahı» or «Təqvim» (Bordio's My work → Tasks / Calendar), kept in the URL.
-  const [view, setViewState] = useState<View>("list")
-  useEffect(() => { setViewState(readView()) }, [])
+  // «Siyahı», «Təqvim» (Bordio's My work → Tasks / Calendar) or «Vaxtım» (2026-12-13), kept in the URL.
+  const router = useRouter()
+  const onMyTime = usePathname() === MY_TIME_PATH
+  const [chosen, setViewState] = useState<Exclude<View, "time">>("list")
+  const view: View = onMyTime ? "time" : chosen
+  useEffect(() => {
+    setViewState(readView())
+    // Links written while «Vaxtım» was only a tab.
+    if (!onMyTime && new URLSearchParams(window.location.search).get("view") === "time") router.replace(MY_TIME_PATH)
+  }, [onMyTime, router])
   const setView = (next: View) => {
+    if (next === "time") { if (!onMyTime) router.push(MY_TIME_PATH); return }
+    if (onMyTime) { router.push(next === "calendar" ? "/boards/mine?view=calendar" : "/boards/mine"); return }
     setViewState(next)
     try {
       const url = new URL(window.location.href)
-      if (next === "calendar") url.searchParams.set("view", "calendar")
+      if (next !== "list") url.searchParams.set("view", next)
       else url.searchParams.delete("view")
       window.history.replaceState(window.history.state, "", url)
     } catch { /* the view still changes */ }
@@ -225,6 +241,10 @@ export default function MyWorkPage() {
   // The boards a new task can go on: every board (not a folder) the person sees.
   // A new task goes on a live board, not on one in «Архив».
   const createBoards = useMemo(() => boards.filter((b) => !b.isDepartment && b.isActive !== false).map((b) => ({ id: b.id, label: boardLabel(b, boards) })), [boards])
+  const timeChoices = useMemo(() => (tasks ?? []).map((task) => {
+    const board = boards.find((b) => b.id === task.divisionId)
+    return { id: task.id, label: board ? `${task.title} — ${boardLabel(board, boards)}` : task.title }
+  }), [tasks, boards])
   const filterBoards = useMemo(() => {
     const ids = new Set((tasks ?? []).map((x) => x.divisionId).filter(Boolean) as string[])
     return boards.filter((b) => ids.has(b.id)).map((b) => ({ id: b.id, label: boardLabel(b, boards) }))
@@ -400,11 +420,11 @@ export default function MyWorkPage() {
   const shownDoneToday = showDone ? [] : visible(doneToday).filter((x) => !(tasks ?? []).some((open) => open.id === x.id))
 
   return (
-    <div className={cn("mx-auto space-y-4", view === "list" && "max-w-5xl pb-16")}>
+    <div className={cn("mx-auto space-y-4", view === "list" && "max-w-5xl pb-16", view === "time" && "max-w-6xl")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">{t("title")}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">{t(view === "time" ? "views.time" : "title")}</h1>
         <div className="inline-flex rounded-lg bg-gray-200/70 p-0.5 dark:bg-gray-800" role="group" aria-label={t("title")}>
-          {(["list", "calendar"] as const).map((v) => (
+          {(["list", "calendar", "time"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -414,11 +434,11 @@ export default function MyWorkPage() {
               data-crm-color-role="toggle"
               className={cn("h-7 rounded-md px-3 text-[13px] font-medium transition-colors", view === v ? "bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-gray-100" : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100")}
             >
-              {t(v === "list" ? "views.list" : "views.calendar")}
+              {t(v === "list" ? "views.list" : v === "calendar" ? "views.calendar" : "views.time")}
             </button>
           ))}
         </div>
-        {tasks && (
+        {tasks && view !== "time" && (
           <span className="text-[13px] text-gray-500 dark:text-gray-400" data-testid="my-work-counts">
             {t("openCount", { count: openCount })}
             {overdueCount > 0 && <> · <span className="text-[#C2410C] dark:text-orange-400">{t("overdueCount", { count: overdueCount })}</span></>}
@@ -449,6 +469,8 @@ export default function MyWorkPage() {
         </div>}
       </div>
 
+      <RunningTimer onOpenTask={setOpenTaskId} />
+
       {failed && (
         <div className="flex items-center gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           <AlertCircle className="h-4 w-4" aria-hidden="true" /> {t("failed")}
@@ -458,7 +480,11 @@ export default function MyWorkPage() {
         </div>
       )}
 
-      {!tasks && !failed && (
+      {view === "time" && (
+        <MyTimeWeek onOpenTask={setOpenTaskId} openTasks={timeChoices} />
+      )}
+
+      {!tasks && !failed && view !== "time" && (
         <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground" data-testid="my-work-loading">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         </div>
@@ -468,7 +494,7 @@ export default function MyWorkPage() {
         <MyWorkCalendar openTasks={tasks} setOpenTasks={changeTasks} boards={boards} onOpenTask={setOpenTaskId} flash={flash} />
       )}
 
-      {tasks && total > tasks.length && <p className="text-xs text-muted-foreground">{t("tooMany", { count: tasks.length })}</p>}
+      {tasks && view !== "time" && total > tasks.length && <p className="text-xs text-muted-foreground">{t("tooMany", { count: tasks.length })}</p>}
 
       {tasks && view === "list" && visible(tasks).length === 0 && (
         <div className="rounded-lg border px-6 py-10 text-center" data-testid="my-work-empty">

@@ -97,6 +97,20 @@ describe("durable ListClients background cache", () => {
     }
     expect(() => new ZeytunClientsCache({ ...config, organizationId: "other" }, store)).toThrow("tenant_mismatch")
   })
+  it("keeps the full pharmacy list when 1C answers with a cut-off one (2026-12-14, the catalog)", async () => {
+    const list = (count: number) => clientsXml(Array.from({ length: count }, (_, i) =>
+      clientRow({ GUIDE: `33333333-4444-4555-8666-${String(i).padStart(12, "0")}`, Phone: `99450${String(1000000 + i)}` })))
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    upstream.mockImplementation(async () => ({ ...makeRead(), payload: list(50) }))
+    expect(await cache().refresh()).toMatchObject({ outcome: "updated", clientCount: 50 })
+    now += 2 * hour
+    upstream.mockImplementation(async () => ({ ...makeRead(), payload: list(3) }))
+    const worker = cache()
+    expect(await worker.refresh()).toMatchObject({ outcome: "failed", clientCount: 50, lastError: "read_failed" })
+    expect((await store.load())!.context.observedAt).toBe(clientStamp)
+    expect(said).toHaveBeenCalledTimes(1)
+    said.mockRestore()
+  })
   it("asks 1C again when its schedule says, not an hour later (2026-11-11: twice a day)", async () => {
     const worker = new ZeytunClientsCache(config, store, upstream, () => now, nextPharmacyListAt)
     expect((await worker.refresh()).outcome).toBe("updated")

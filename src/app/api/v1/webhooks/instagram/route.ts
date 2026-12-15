@@ -4,6 +4,7 @@ import { keepMetaDmAdReferral, rememberConversationAd } from "@/lib/inbox/meta-d
 import { prisma } from "@/lib/prisma"
 import { upsertSocialConversation } from "@/lib/facebook"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { resolveMetaSenderName } from "@/lib/social/meta-sender-profile"
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { isDuplicateInsert } from "@/lib/social/meta-inbound-idempotency"
@@ -293,8 +294,7 @@ export async function POST(req: NextRequest) {
         // Collaborators — notify the assignee AND every internal participant (deduped). Fail-soft.
         notifyConversationRecipients(channel.organizationId, conv.id, conv.assignedTo, {
           type: "info",
-          title: "New message",
-          message: "New message in instagram",
+          text: newMessageNotice({ channel: "instagram" }),
           entityType: "inbox_message",
           entityId: conv.id,
           kind: "inbox.message",

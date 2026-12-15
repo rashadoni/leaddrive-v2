@@ -16,16 +16,17 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { REVIEWER_ROLE, reviewerPageClosed } from "@/lib/reviewer-access"
 import { settingsGrantOpensPage } from "@/lib/settings-sections"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
+import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
   Megaphone,
-  CalendarCheck,
+  CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Calculator, Brain,
   Ticket, BookOpen, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
   FolderKanban, Wallet, MapPin, Route, Camera, AlertTriangle,
-  ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
+  ClipboardCheck, ClipboardList, UserCog, GitBranch, Plug, Keyboard, Shield, Phone, PhoneIncoming,
   Trophy, Activity, FileBarChart, Bot, Sparkles, GraduationCap, Inbox, MessageSquareWarning, Key, Gauge, ChartPie, Award,
   Tag, Wrench, ScanLine, LayoutTemplate, Columns3, Library,
   Globe, Globe2, Hash, LayoutGrid, SearchCheck, Reply, Scale,
@@ -33,7 +34,7 @@ import {
   // Phase 7 Industry Cloud icons
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
-  KeyRound, Truck, PackageCheck, ShieldCheck,
+  KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText,
 } from "lucide-react"
 
@@ -138,12 +139,12 @@ export interface NavItem {
 }
 
 /** MTM menu switches. Legacy surfaces default on; attendance defaults off. */
-export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled"] as const
+export const NAV_ORG_SETTING_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled"] as const
 export type NavOrgSettingKey = (typeof NAV_ORG_SETTING_KEYS)[number]
 
-/** New attendance surfaces require explicit opt-in, including while loading. */
+/** Attendance and planograms require explicit opt-in, including while loading. */
 export function isNavOrgSettingOn(key: NavOrgSettingKey, value: boolean | undefined): boolean {
-  return key === "attendanceEnabled" ? value === true : value !== false
+  return key === "attendanceEnabled" || key === "planogramsEnabled" ? value === true : value !== false
 }
 
 export type SupportNavSection = "work" | "team" | "rules"
@@ -221,12 +222,18 @@ export const navItems: NavItem[] = [
   // (src/components/sidebar-board-tree.tsx), so switching boards needs no
   // trip back to the list.
   { module: "boards", href: "/boards", icon: Columns3, tKey: "boards", group: "Boards" },
+  // The person's own hours (owner, 2026-12-14: «где находятся часы»): an address of
+  // its own, so it is in the menu before there is a single board, and has its own video.
+  { module: "boards", href: "/boards/my-time", icon: Clock, tKey: "boardsMyTime", searchKeys: ["boardsMyTimeSearch"], group: "Boards" },
   // ── Booking ──────────────────────────────────────────────────────────────
   // Its own group and module since 2026-11-10: a salon buys the bookings and
   // nothing else, and each of the four screens is an address of its own, so
   // the help video belongs to the screen a person opened.
   ...(BOOKING_WORKSPACE_ENABLED ? [
     { module: "booking", href: "/meetings", icon: CalendarCheck, tKey: "bookingWorkspace", searchKeys: ["onlineBooking"], group: "Booking", permissionScope: "bookings" },
+    // Everyone who booked and everyone added by hand (owner, 2026-12-13): every Meetings operator
+    // works with clients, so — unlike the three set-up screens below — it is not for admins only.
+    { module: "booking", href: "/meetings/clients", icon: BookUser, tKey: "bookingClients", group: "Booking", permissionScope: "bookings" },
     // The other three set the section up, and only an administrator may
     // (`canConfigure`). As tabs they were simply absent for everyone else; as
     // menu entries they would be three links to a screen that refuses the
@@ -250,29 +257,29 @@ export const navItems: NavItem[] = [
   // «Маркетинг», 2026-12-05). Its data was always the sales module's
   // (`/api/v1/lead-scoring` → `leads` → `sales`; plan-config counts it base),
   // so the page now asks the same module its data does.
-  { module: "sales", href: "/ai-scoring", icon: Target, tKey: "aiScoring", group: "Sales" },
+  { module: "sales", href: "/ai-scoring", icon: Target, tKey: "aiScoring", searchKeys: ["aiScoringFormer"], group: "Sales" },
   { module: "sales", href: "/deals", icon: Handshake, tKey: "deals", group: "Sales" },
   // Owner, 2026-10-26: phone orders are sales («продажи»), not field work; rights as deals.
-  { module: "sales", feature: "pharmacy_phone_orders", href: "/orders", icon: PhoneIncoming, tKey: "pharmacyPhoneOrders", group: "Sales", permissionScope: "deals" },
+  { module: "sales", feature: "pharmacy_phone_orders", href: "/orders", icon: PhoneIncoming, tKey: "pharmacyPhoneOrders", searchKeys: ["pharmacyPhoneOrdersFormer"], group: "Sales", permissionScope: "deals" },
   { module: "sales", href: "/quotes", icon: FileBadge, tKey: "quotes", group: "Sales" },
   // What a quote is written from stands next to the quotes (owner 2026-12-05: «переместить его в
   // модуль продажи»). Without Sales it stays in CRM, as it was — `homeFallback`.
   { module: "sales", href: "/products", icon: Package, tKey: "products", group: "Sales", homeFallback: { module: "crm", group: "CRM" } },
   { module: "sales", href: "/sequences", icon: Zap, tKey: "sequences", group: "Sales" },
   { module: "sales", href: "/forecast", icon: TrendingUp, tKey: "forecast", group: "Sales" },
-  { module: "sales", href: "/forecast/snapshots", icon: Camera, tKey: "forecastSnapshots", group: "Sales" },
-  { module: "sales", href: "/forecast/waterfall", icon: Workflow, tKey: "pipelineWaterfall", group: "Sales" },
-  { module: "sales", href: "/forecast/velocity", icon: Gauge, tKey: "dealVelocity", group: "Sales" },
+  { module: "sales", href: "/forecast/snapshots", icon: Camera, tKey: "forecastSnapshots", searchKeys: ["forecastSnapshotsFormer"], group: "Sales" },
+  { module: "sales", href: "/forecast/waterfall", icon: Workflow, tKey: "pipelineWaterfall", searchKeys: ["pipelineWaterfallFormer"], group: "Sales" },
+  { module: "sales", href: "/forecast/velocity", icon: Gauge, tKey: "dealVelocity", searchKeys: ["dealVelocityFormer"], group: "Sales" },
   // Sales setup — live under /settings/* but their HOME is the sales module, so
   // they're gated by `sales` and shown at the bottom of the Sales group.
-  { module: "sales", href: "/settings/pipelines", icon: GitBranch, tKey: "pipelines", group: "Sales" },
+  { module: "sales", href: "/settings/pipelines", icon: GitBranch, tKey: "pipelines", searchKeys: ["pipelinesFormer"], group: "Sales" },
   // «Код и название сделки» — one rule for the organisation, changed only by its administrator
   // (src/lib/deals/deal-naming.ts).
   { module: "sales", href: "/settings/deal-naming", icon: Hash, tKey: "dealNaming", group: "Sales", allowedRoles: ADMIN_ROLES },
   // Own fields of deals and leads (owner 2026-12-08: «всё что связано с продажами должно быть в модуле продаж»). The
   // same store and API as Settings → Custom fields, which keeps contacts, companies and tasks; one field, one screen.
   { module: "sales", href: "/settings/sales-fields", icon: Sparkles, tKey: "salesFields", group: "Sales", permissionScope: "settings" },
-  { module: "sales", href: "/settings/quotas", icon: Target, tKey: "quotas", group: "Sales" },
+  { module: "sales", href: "/settings/quotas", icon: Target, tKey: "quotas", searchKeys: ["quotasFormer"], group: "Sales" },
   // The plan is entered per budget department and saved through
   // /api/budgeting, which the server gates on the `budgeting` scope — a sales
   // rep has none, and was offered a page whose every request is refused.
@@ -285,13 +292,13 @@ export const navItems: NavItem[] = [
   // "module not enabled" from the API; no such tenant existed on 2026-10-07.
   { module: "sales", href: "/settings/sales-forecast", icon: TrendingUp, tKey: "salesForecastSettings", group: "Sales", permissionScope: "budgeting" },
   { module: "sales", href: "/settings/territories", icon: MapPin, tKey: "territories", group: "Sales" },
-  { module: "sales", href: "/settings/lead-rules", icon: Filter, tKey: "leadRules", group: "Sales" },
-  { module: "sales", href: "/settings/web-to-lead", icon: Globe, tKey: "webToLead", group: "Sales" },
+  { module: "sales", href: "/settings/lead-rules", icon: Filter, tKey: "leadRules", searchKeys: ["leadRulesFormer"], group: "Sales" },
+  { module: "sales", href: "/settings/web-to-lead", icon: Globe, tKey: "webToLead", searchKeys: ["webToLeadFormer"], group: "Sales" },
   ...(!BOOKING_WORKSPACE_ENABLED ? [{ module: "sales", href: "/settings/booking", icon: CalendarCheck, tKey: "onlineBooking", searchKeys: ["bookingWorkspace"], group: "Sales", permissionScope: "bookings", allowedRoles: ADMIN_ROLES } satisfies NavItem] : []),
   { module: "contracts", href: "/contracts", icon: FileText, tKey: "contracts", group: "Contracts Control" },
   // Everyone the organization has a contract with — the same companies and contacts as the CRM, so a Contracts-only client sees them.
   { module: "contracts", href: "/contracts/counterparties", icon: BookUser, tKey: "counterpartiesNav", group: "Contracts Control" },
-  { module: "contracts", href: "/contracts/lifecycle", icon: RefreshCw, tKey: "contractLifecycle", group: "Contracts Control" },
+  { module: "contracts", href: "/contracts/lifecycle", icon: RefreshCw, tKey: "contractLifecycle", searchKeys: ["contractLifecycleFormer"], group: "Contracts Control" },
   { module: "contracts", href: "/contracts/templates", icon: Library, tKey: "contractTemplatesNav", group: "Contracts Control" },
   // Our side of a contract — the same settings as Finance's invoice page, so a Contracts-only client can fill it.
   { module: "contracts", href: "/contracts/requisites", icon: Landmark, tKey: "ourRequisitesNav", group: "Contracts Control", allowedRoles: ADMIN_ROLES },
@@ -303,7 +310,7 @@ export const navItems: NavItem[] = [
   // (not buried in the Parametrlər catch-all). The /settings landing no longer
   // duplicates these tiles.
   { module: "contracts", href: "/settings/approval-rules", icon: GitBranch, tKey: "approvalRulesNav", group: "Contracts Control" },
-  { module: "contracts", href: "/settings/approval-delegates", icon: UserCog, tKey: "approvalDelegatesNav", group: "Contracts Control" },
+  { module: "contracts", href: "/settings/approval-delegates", icon: UserCog, tKey: "approvalDelegatesNav", searchKeys: ["approvalDelegatesNavFormer"], group: "Contracts Control", homeFallback: { module: "approvals", group: "Signatures & Requests" } },
   { module: "contracts", href: "/contracts/milestones", icon: CheckSquare, tKey: "contractMilestonesNav", group: "Contracts Control" },
   { module: "contracts", href: "/contracts/analytics", icon: BarChart3, tKey: "contractAnalyticsNav", group: "Contracts Control" },
   { module: "crm", href: "/notifications", icon: Bell, tKey: "notifications", group: "CRM" },
@@ -318,7 +325,7 @@ export const navItems: NavItem[] = [
   // AND the page-level ModuleDisabled gate (layout.tsx:76), so navigation,
   // page and API agree (all free). Decision 2026-06-20: CDP = free base.
   { module: "crm", href: "/cdp/insights", icon: Sparkles, tKey: "customerInsights", group: "CRM" },
-  { module: "crm", href: "/cdp/merge-queue", icon: GitBranch, tKey: "identityMergeQueue", group: "CRM" },
+  { module: "crm", href: "/cdp/merge-queue", icon: GitBranch, tKey: "identityMergeQueue", searchKeys: ["identityMergeQueueFormer"], group: "CRM" },
   // Marketing: five entries (owner, 2026-12-05, mockup «Маркетинг» — «Давай»):
   // mailings, audience, automation, surveys, events. Templates, the mail log
   // and the results are tabs of the mailings (`partOf`); the ad conversions sit
@@ -328,11 +335,11 @@ export const navItems: NavItem[] = [
   // Loyalty Program is its own tenant module: all loyalty CRUD/POS sections
   // stay under /loyalty/* routes, but their nav/page/API gate is `loyalty`
   // rather than the broader Marketing module.
-  { module: "loyalty", href: "/loyalty/builder", icon: Sparkles, tKey: "loyaltyBuilder", group: "Loyalty Program" },
-  { module: "loyalty", href: "/loyalty/dashboard", icon: Award, tKey: "loyaltyProgram", group: "Loyalty Program" },
-  { module: "loyalty", href: "/loyalty/pos", icon: ScanLine, tKey: "loyaltyPos", group: "Loyalty Program" },
-  { module: "loyalty", href: "/loyalty/tiers", icon: Trophy, tKey: "loyaltyTiers", group: "Loyalty Program" },
-  { module: "loyalty", href: "/loyalty/earn-rules", icon: Zap, tKey: "loyaltyEarnRules", group: "Loyalty Program" },
+  { module: "loyalty", href: "/loyalty/builder", icon: Sparkles, tKey: "loyaltyBuilder", searchKeys: ["loyaltyBuilderFormer"], group: "Loyalty Program" },
+  { module: "loyalty", href: "/loyalty/dashboard", icon: Award, tKey: "loyaltyProgram", searchKeys: ["loyaltyProgramFormer"], group: "Loyalty Program" },
+  { module: "loyalty", href: "/loyalty/pos", icon: ScanLine, tKey: "loyaltyPos", searchKeys: ["loyaltyPosFormer"], group: "Loyalty Program" },
+  { module: "loyalty", href: "/loyalty/tiers", icon: Trophy, tKey: "loyaltyTiers", searchKeys: ["loyaltyTiersFormer"], group: "Loyalty Program" },
+  { module: "loyalty", href: "/loyalty/earn-rules", icon: Zap, tKey: "loyaltyEarnRules", searchKeys: ["loyaltyEarnRulesFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/promo-codes", icon: Ticket, tKey: "loyaltyPromoCodes", group: "Loyalty Program" },
   { module: "marketing", href: "/email-templates", icon: Send, tKey: "emailTemplates", group: "Marketing", partOf: "/campaigns" },
   { module: "marketing", href: "/email-log", icon: FileText, tKey: "emailLog", group: "Marketing", partOf: "/campaigns" },
@@ -349,12 +356,12 @@ export const navItems: NavItem[] = [
   // Counted only by hand today (its job is in no installer): out of the menu
   // until it works by itself.
   { module: "marketing", href: "/accounts/engagement", icon: Building2, tKey: "accountEngagement", group: "Marketing", menuHidden: true },
-  { module: "omnichannel", href: "/inbox", icon: MessageSquare, tKey: "inbox", group: "Communication" },
+  { module: "omnichannel", href: "/inbox", icon: MessageSquare, tKey: "inbox", searchKeys: ["inboxFormer"], group: "Communication" },
   { module: "omnichannel", href: "/settings/snippets", icon: Hash, tKey: "snippets", group: "Communication" },
-  { module: "omnichannel", href: "/inbox/analytics", icon: BarChart3, tKey: "inboxAnalyticsNav", group: "Communication" },
+  { module: "omnichannel", href: "/inbox/analytics", icon: BarChart3, tKey: "inboxAnalyticsNav", searchKeys: ["inboxAnalyticsNavFormer"], group: "Communication" },
   { module: "omnichannel", href: "/inbox/chatbot-rules", icon: Bot, tKey: "chatbotRulesNav", group: "Communication" },
   { module: "omnichannel", href: "/inbox/business-hours", icon: Clock, tKey: "businessHoursNav", group: "Communication" },
-  { module: "omnichannel", href: "/inbox/voip", icon: Phone, tKey: "voipCalls", group: "Communication", addon: "voip" },
+  { module: "omnichannel", href: "/inbox/voip", icon: Phone, tKey: "voipCalls", searchKeys: ["voipCallsFormer"], group: "Communication", addon: "voip" },
   // ── Social Monitoring («Sosial monitorinq») ────────────────────────────────
   // Отдельная сайдбар-группа (по просьбе владельца, 2026-07-31): все виды
   // страницы /social-monitoring вынесены из внутристраничной панели в меню.
@@ -364,38 +371,38 @@ export const navItems: NavItem[] = [
   // omnichannel, `social` дописан бэкфилл-миграцией 20260801090000.
   // Href'ы несут query-параметры одного роута; sidebar и matchNavItem матчат
   // их по pathname-части (см. navItemPathname), подсветка — по query.
-  { module: "social", href: "/social-monitoring?scope=all&view=overview", icon: Activity, tKey: "socialMonitoringOverview", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=overview", icon: Activity, tKey: "socialMonitoringOverview", searchKeys: ["socialMonitoringOverviewFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?view=monitors", icon: LayoutGrid, tKey: "socialMonitoringClients", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=mentions", icon: SearchCheck, tKey: "socialMonitoringFindings", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=replies", icon: Reply, tKey: "socialMonitoringReplies", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=sources", icon: Plug, tKey: "socialMonitoringSources", group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=scenarios", icon: Target, tKey: "socialMonitoringScenarios", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=subjects", icon: Tag, tKey: "socialMonitoringSubjects", searchKeys: ["socialMonitoringSubjectsFormer"], group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=media", icon: ScanLine, tKey: "socialMonitoringMedia", searchKeys: ["socialMonitoringMediaFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=reports", icon: FileText, tKey: "socialMonitoringReports", group: "Social Monitoring" },
-  { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", group: "Social Monitoring" },
+  { module: "social", href: "/social-monitoring?scope=all&view=agent", icon: Sparkles, tKey: "socialMonitoringAgent", searchKeys: ["socialMonitoringAgentFormer"], group: "Social Monitoring" },
   { module: "social", href: "/social-monitoring?scope=all&view=legal", icon: Scale, tKey: "socialMonitoringLegal", group: "Social Monitoring", permissionScope: "social-legal" },
   { module: "social", href: "/social-monitoring?scope=all&view=settings", icon: Settings, tKey: "socialMonitoringSettings", group: "Social Monitoring" },
   // Post-call analysis is part of the independently purchasable VoIP module,
   // not Support. A tenant with VoIP but without the service-desk module must
   // still see the summaries, transcripts and next steps from its AI calls.
   { module: "voip", href: "/voip/insights", icon: Brain, tKey: "conversationInsights", group: "VoIP" },
-  { module: "support", href: "/tickets", icon: Ticket, tKey: "tickets", group: "Support", supportSection: "work" },
+  { module: "support", href: "/tickets", icon: Ticket, tKey: "tickets", searchKeys: ["ticketsFormer"], group: "Support", supportSection: "work" },
   { module: "support", feature: "complaints_register", href: "/complaints", icon: MessageSquareWarning, tKey: "complaints", group: "Support", supportSection: "work" },
-  { module: "support", href: "/support/agent-desktop", icon: Headphones, tKey: "agentDesktop", group: "Support", supportSection: "work" },
-  { module: "support", href: "/support/voip", icon: Phone, tKey: "voipCalls", group: "Support", addon: "voip", supportSection: "work" },
+  { module: "support", href: "/support/agent-desktop", icon: Headphones, tKey: "agentDesktop", searchKeys: ["agentDesktopFormer"], group: "Support", supportSection: "work" },
+  { module: "support", href: "/support/voip", icon: Phone, tKey: "voipCalls", searchKeys: ["voipCallsFormer"], group: "Support", addon: "voip", supportSection: "work" },
   { module: "support", href: "/knowledge-base", icon: BookOpen, tKey: "knowledgeBase", group: "Support", supportSection: "work" },
-  { module: "support", href: "/support/skill-routing", icon: Route, tKey: "skillRouting", group: "Support", supportSection: "team" },
-  { module: "support", href: "/support/calendar", icon: CalendarDays, tKey: "agentCalendar", group: "Support", supportSection: "team" },
+  { module: "support", href: "/support/skill-routing", icon: Route, tKey: "skillRouting", searchKeys: ["skillRoutingFormer"], group: "Support", supportSection: "team" },
+  { module: "support", href: "/support/calendar", icon: CalendarDays, tKey: "agentCalendar", searchKeys: ["agentCalendarFormer"], group: "Support", supportSection: "team" },
   { module: "support", href: "/settings/portal-users", icon: Shield, tKey: "portalUsersNav", group: "Support", supportSection: "team" },
   // Ticket/service-desk rules may live under /support/* or /settings/*, but
   // their product home remains Support rather than the generic Settings group.
-  { module: "support", href: "/settings/ticket-categories", icon: Tag, tKey: "ticketCategoriesNav", group: "Support", supportSection: "rules" },
-  { module: "support", href: "/settings/sla-policies", icon: Clock, tKey: "slaPoliciesNav", group: "Support", supportSection: "rules" },
+  { module: "support", href: "/settings/ticket-categories", icon: Tag, tKey: "ticketCategoriesNav", searchKeys: ["ticketCategoriesNavFormer"], group: "Support", supportSection: "rules" },
+  { module: "support", href: "/settings/sla-policies", icon: Clock, tKey: "slaPoliciesNav", searchKeys: ["slaPoliciesNavFormer"], group: "Support", supportSection: "rules" },
   { module: "support", href: "/support/entitlements", icon: Shield, tKey: "entitlements", group: "Support", supportSection: "rules" },
   { module: "support", href: "/settings/entitlement-templates", icon: LayoutTemplate, tKey: "entitlementTemplatesNav", group: "Support", supportSection: "rules" },
-  { module: "support", href: "/settings/escalation", icon: AlertTriangle, tKey: "escalationRules", group: "Support", supportSection: "rules" },
-  { module: "support", href: "/settings/macros", icon: Keyboard, tKey: "macros", group: "Support", supportSection: "rules" },
+  { module: "support", href: "/settings/escalation", icon: AlertTriangle, tKey: "escalationRules", searchKeys: ["escalationRulesFormer"], group: "Support", supportSection: "rules" },
+  { module: "support", href: "/settings/macros", icon: Keyboard, tKey: "macros", searchKeys: ["macrosFormer"], group: "Support", supportSection: "rules" },
   { module: "support", href: "/support/ai-settings", icon: Bot, tKey: "supportAiNav", group: "Support", addon: "ai", allowedRoles: ["admin", "superadmin"], supportSection: "rules" },
   { module: "finance", href: "/invoices", icon: FileSpreadsheet, tKey: "invoices", group: "Finance" },
   { module: "finance", href: "/billing/subscriptions", icon: RefreshCw, tKey: "subscriptionsOverview", group: "Finance" },
@@ -406,6 +413,11 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", group: "Finance", permissionScope: "finance" },
   { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability" },
   { module: "finance", href: "/pricing", icon: DollarSign, tKey: "pricing", group: "Finance" },
+  // ── Signatures & Requests ────────────────────────────────────────────────
+  // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13):
+  // its own module, off unless a tenant is given it.
+  { module: "approvals", href: "/requests", icon: ClipboardCheck, tKey: "requests", group: "Signatures & Requests", permissionScope: "requests" },
+  { module: "approvals", href: "/signatures", icon: FileSignature, tKey: "signatures", group: "Signatures & Requests", permissionScope: "signatures" },
   // ── Procurement ──────────────────────────────────────────────────────────
   // Purchasing for a customer order (docs/sales-procurement/README.md): its own
   // module, off unless a tenant is given it.
@@ -414,6 +426,13 @@ export const navItems: NavItem[] = [
   { module: "procurement", href: "/procurement/suppliers", icon: Truck, tKey: "procurementSuppliers", group: "Procurement", permissionScope: "procurement" },
   { module: "procurement", href: "/procurement/reports", icon: BarChart3, tKey: "procurementReports", group: "Procurement", permissionScope: "procurement-costs" },
   { module: "procurement", href: "/procurement/settings", icon: ShieldCheck, tKey: "procurementSettings", group: "Procurement", permissionScope: "procurement" },
+  // ── Manufacturing ────────────────────────────────────────────────────────
+  // Production to a customer's order (docs/module-plans/manufacturing.md): its
+  // own module, off unless a tenant is given it.
+  { module: "manufacturing", href: "/manufacturing/orders", icon: Factory, tKey: "manufacturingOrders", group: "Manufacturing", permissionScope: "manufacturing" },
+  { module: "manufacturing", href: "/manufacturing/my-work", icon: Hammer, tKey: "manufacturingMyWork", group: "Manufacturing", permissionScope: "manufacturing" },
+  { module: "manufacturing", href: "/manufacturing/specs", icon: Layers3, tKey: "manufacturingSpecs", group: "Manufacturing", permissionScope: "manufacturing" },
+  { module: "manufacturing", href: "/manufacturing/reports", icon: BarChart3, tKey: "manufacturingReports", group: "Manufacturing", permissionScope: "manufacturing" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", group: "Analytics" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
@@ -442,6 +461,7 @@ export const navItems: NavItem[] = [
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/map", icon: MapPin, tKey: "mtmMap", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/visits", icon: CheckSquare, tKey: "mtmVisits", group: "Route & Field", mtmSection: "daily" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/tasks", icon: ClipboardList, tKey: "mtmTasks", group: "Route & Field", mtmSection: "daily" },
+  { module: "mtm", tenantCapability: "route-field", href: "/mtm/planograms", icon: PlanogramIcon, tKey: "mtmPlanograms", group: "Route & Field", mtmSection: "daily", orgSetting: "planogramsEnabled" },
   { module: "mtm", href: "/mtm/promotions", icon: FileBadge, tKey: "mtmPromotions", group: "Route & Field", mtmSection: "daily", orgSetting: "pharmacyPromotionsEnabled" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/customers", icon: Building2, tKey: "mtmCustomers", group: "Route & Field", mtmSection: "reference" },
   { module: "mtm", tenantCapability: "route-field", href: "/mtm/contacts", icon: Users, tKey: "mtmContacts", group: "Route & Field", mtmSection: "reference", orgSetting: "fieldContactsEnabled" },
@@ -464,6 +484,8 @@ export const navItems: NavItem[] = [
   // former pages live as tabs of these four destinations.
   { tenantCapability: "personnel", href: "/mtm/attendance", icon: Clock, tKey: "personnelToday", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/timesheet", icon: FileSpreadsheet, tKey: "personnelTimesheet", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Leave: requests, the team's calendar, balances and orders (owner, 2026-12-13).
+  { tenantCapability: "personnel", href: "/mtm/attendance/leave", icon: Palmtree, tKey: "personnelLeave", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/people", icon: Users, tKey: "personnelPeople", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/explanations", icon: MessageSquareText, tKey: "personnelExplanations", group: "Personnel", orgSetting: "attendanceEnabled" },
@@ -526,10 +548,10 @@ export const navItems: NavItem[] = [
   { module: "finance", href: "/settings/finance-notifications", icon: Bell, tKey: "financeNotificationsNav", group: "Finance", permissionScope: "finance" },
   // Support settings live inside the Support group next to /tickets above.
   // Communication
-  { module: "omnichannel", href: "/settings/web-chat", icon: MessageCircle, tKey: "webChatNav", group: "Communication" },
+  { module: "omnichannel", href: "/settings/web-chat", icon: MessageCircle, tKey: "webChatNav", searchKeys: ["webChatNavFormer"], group: "Communication" },
   // Per-group AI agent — last section of the Communication group (omnichannel's own
   // agent + per-channel AI/agent matrix; kept separate from the support/sales agents).
-  { module: "omnichannel", href: "/inbox/ai-agent", icon: Sparkles, tKey: "aiAgentNav", group: "Communication", addon: "ai" },
+  { module: "omnichannel", href: "/inbox/ai-agent", icon: Sparkles, tKey: "aiAgentNav", searchKeys: ["aiAgentNavFormer"], group: "Communication", addon: "ai" },
   // Comments under the company's posts and reels (owner 2026-11-22): people write the reel's word
   // under the reel, not in Direct. Grouped by post, answered here (lib/inbox/comments-board).
   { module: "omnichannel", href: "/inbox/comments", icon: MessageCircle, tKey: "inboxCommentsNav", group: "Communication" },
@@ -636,6 +658,8 @@ export const GROUP_LAUNCHER_STYLE: Record<string, { chip: string; icon: string; 
   Support:              { chip: "bg-emerald-500/15", icon: "text-emerald-500", dot: "bg-emerald-500" },
   Finance:              { chip: "bg-amber-500/15",   icon: "text-amber-600",   dot: "bg-amber-500" },
   Procurement:          { chip: "bg-orange-500/15",  icon: "text-orange-600",  dot: "bg-orange-500" },
+  Manufacturing:        { chip: "bg-stone-500/15",   icon: "text-stone-600",   dot: "bg-stone-500" },
+  "Signatures & Requests": { chip: "bg-indigo-500/15", icon: "text-indigo-500", dot: "bg-indigo-500" },
   Analytics:            { chip: "bg-purple-500/15",  icon: "text-purple-500",  dot: "bg-purple-500" },
   ERP:                  { chip: "bg-indigo-500/15",  icon: "text-indigo-500",  dot: "bg-indigo-500" },
   "Route & Field":      { chip: "bg-cyan-500/15",    icon: "text-cyan-500",    dot: "bg-cyan-500" },

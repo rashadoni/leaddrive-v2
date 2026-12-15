@@ -2,7 +2,7 @@
  * Lightweight markdown → HTML for LLM/assistant text (Da Vinci replies, AI
  * observations, …). NOT a full markdown engine — handles exactly what our models
  * emit: `**bold**`, `` `code` ``, `### `/`## ` headings, `- `/`* ` bullet lists,
- * blank-line spacing.
+ * blank-line spacing, `---` rules, and links to the CRM's own pages — `[name](/deals/…)`; any other address stays text.
  *
  * ALWAYS pass the result through `sanitizeRichHtml` before
  * `dangerouslySetInnerHTML` — the inline-text branches escape, but sanitize is
@@ -52,6 +52,9 @@ export function markdownToHtml(text: string): string {
       }
       html += "</tbody></table>"
       i-- // the for-loop's i++ re-lands on the first non-table line
+    } else if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      closeList()
+      html += "<hr/>"
     } else if (trimmed.startsWith("### ")) {
       closeList()
       html += `<h4 class="font-semibold text-sm mt-3 mb-1">${escapeHtml(trimmed.slice(4))}</h4>`
@@ -72,6 +75,8 @@ export function markdownToHtml(text: string): string {
 
   if (inList) html += "</ul>"
 
+  // Links inside the CRM. The text is escaped above, so a name cannot close the attribute.
+  html = html.replace(/\[([^\][]+)\]\((\/(?!\/)[A-Za-z0-9/_?=&;%.-]+)\)/g, '<a href="$2">$1</a>')
   // Bold
   html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
   // Inline code

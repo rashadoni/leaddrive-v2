@@ -1,0 +1,9 @@
+# Installed by scripts/ci/install-nightly-checks-timer.sh.
+# No alert of its own: when this does not start the night, GitHub's late schedule does.
+[Unit]
+Description=Start the nightly module checks of leaddrive-v2 on GitHub
+
+[Service]
+Type=oneshot
+ExecStart=@GH@ workflow run nightly-module-checks.yml --repo rashadoni/leaddrive-v2 --ref main -f scheduled=true
+TimeoutStartSec=2min

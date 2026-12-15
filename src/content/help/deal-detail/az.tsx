@@ -27,7 +27,7 @@ export default function dealdetailHelpAz() {
       </HelpScenario>
 
       <HelpSection title={"Səhifədə nə var"}>
-        <p>Yuxarıda <strong>başlıq</strong>: sövdələşmənin adı, rəngli mərhələ rozeti, şirkət, kontakt və teqlər. Sağda <HelpKey>Əlaqə saxla</HelpKey>, <HelpKey>Qeyd əlavə et</HelpKey>, <HelpKey>Da Vinci</HelpKey>, <HelpKey>Redaktə et</HelpKey> düymələri və zibil qutusu. Başlığın altında <strong>mərhələ zolağı</strong>: keçilmiş mərhələlər işarə ilə, cari mərhələ rənglənib, <HelpKey>İtirildi</HelpKey> isə sağda ayrıca durur, çünki bu növbəti addım yox, nəticədir.</p>
+        <p>Yuxarıda <strong>başlıq</strong>: sövdələşmənin adı, rəngli mərhələ rozeti, şirkət, kontakt və teqlər. Onun altında <strong>əməllər bloku</strong>. Solda bir dolu düymə <HelpKey>Əsas addım</HelpKey>: sövdələşmənin indi gözlədiyi iş və bir sətirlə səbəbi. O özü dəyişir: təklif yoxdursa — <HelpKey>Kommersiya təklifi yarat</HelpKey>, qaralama varsa — <HelpKey>Təklifi müştəriyə göndər</HelpKey>, təklif müştəridədirsə — <HelpKey>Müştəridən cavabı soruş</HelpKey>, müştəri razılaşıbsa — <HelpKey>Müqavilə hazırla</HelpKey>, sonra hesab və ödəniş. Yanında iri plitələr <HelpKey>Müzakirə</HelpKey>, <HelpKey>Əlaqə saxla</HelpKey>, <HelpKey>Da Vinci</HelpKey>, hər birinin altında nə olduğu yazılıb. Nadir işlər — qeyd əlavə etmək, redaktə, surət, silmək — <HelpKey>Daha çox</HelpKey> düyməsinin altındadır. Aşağıda <strong>sövdələşmənin sənədləri</strong>: təkliflər, hesablar, müqavilələr və fayllar plitələrlə, sayı ilə; plitəyə basanda siyahısı açılır, altındakı <HelpKey>+</HelpKey> yenisini yaradır. CRM-də yeni olan iki həftə ərzində <HelpKey>Yeni</HelpKey> nişanı ilə görünür, siz ona basana qədər. Sonra <strong>mərhələ zolağı</strong>: keçilmiş mərhələlər işarə ilə, cari mərhələ rənglənib, <HelpKey>İtirildi</HelpKey> isə sağda ayrıca durur, çünki bu növbəti addım yox, nəticədir.</p>
         <p>Sonra <strong>dörd plitə</strong> (məbləğ, ödəniş, məsul şəxs, növbəti addım), <strong>İndi nə etmək lazımdır</strong> bloku və dörd bölmədən ibarət sıra gəlir: <HelpKey>Müştəri</HelpKey>, <HelpKey>Satış</HelpKey>, <HelpKey>Pul və təchizat</HelpKey>, <HelpKey>Tarixçə</HelpKey>. Kursoru istənilən plitənin, bölmənin və ya mərhələnin üzərinə gətirin: bunun nə olduğu və klikin nə edəcəyi barədə ipucu görünəcək.</p>
         <dl className="rounded-md border p-3">
           <HelpDef term={"Plitə"}>Sövdələşmənin bir rəqəmi. Plitəyə klik onunla işlənilən yerə aparır: məbləğ məhsulları, ödəniş hesab-fakturaları, məsul şəxs əməkdaş seçimini, növbəti addım planlaşdırmanı açır.</HelpDef>
@@ -68,20 +68,35 @@ export default function dealdetailHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title={"Addım-addım: sövdələşməni həmkarlarla müzakirə etmək"}>
+        <HelpStep n={1}>
+          <p>Səhifənin yuxarısında <HelpKey>Müzakirə</HelpKey> düyməsini basın.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Sağda bu sövdələşmənin yazışması açılır. Onu sövdələşmələr açıq olan əməkdaşlar görür; müştəriyə getmir. Düymədəki narıncı rəqəm — həmkarların yeni mesajlarıdır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Mesajı yazın və Enter basın (yeni sətir — Shift + Enter). Həmkarınızı çağırmaq üçün @ yazın və adını seçin. Faylı və ya şəkli <HelpKey>Fayl</HelpKey> əlavə edir, ya da şəkli birbaşa sahəyə yapışdırın.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Çağırdığınız həmkara bildiriş gedir, ona basanda bu səhifə sizin mesajınızda açılır. Göndərilmədisə, məsələn internet yoxdursa, mesaj yazışmada <HelpKey>Yenidən göndər</HelpKey> düyməsi ilə qalır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Kursoru mesajın üzərinə gətirin: <HelpKey>Cavab ver</HelpKey> — istənilən mesaja, <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey> — yalnız öz mesajınıza.</p>
+          <HelpCallout kind="see" label={"Nə görəcəksiniz"}>Dəyişdirilmiş mesajda «redaktə edilib» yazılır, silinmişin yerində «Mesaj silinib» qalır. <HelpKey>İzlə</HelpKey> — hər yeni mesajdan xəbər tutmaq üçündür; onsuz bildiriş yalnız sizi çağıranda gəlir.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title={"Addım-addım: müştəri ilə əlaqə saxlamaq və fəaliyyəti yazmaq"}>
         <HelpStep n={1}>
-          <p>Başlıqda <HelpKey>Əlaqə saxla</HelpKey> basın.</p>
+          <p>Əməllər blokunda <HelpKey>Əlaqə saxla</HelpKey> plitəsinə basın.</p>
           <HelpCallout kind="see" label={"Ekranda görəcəksiniz"}>Zolağın altında kontaktla panel açılır: CRM telefonu ilə zəng, məktub və hazır mətnli WhatsApp. WhatsApp həmin mətnlə açılır, göndərməyi isə orada edirsiniz. Kontakt yoxdursa, panel onu əlavə etməyi təklif edir.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p><HelpKey>Qeyd əlavə et</HelpKey> basın.</p>
+          <p><HelpKey>Daha çox</HelpKey> basın və <HelpKey>Qeyd əlavə et</HelpKey> seçin.</p>
           <HelpCallout kind="see" label={"Ekranda görəcəksiniz"}>«Tarixçə» bölməsinin <HelpKey>Lent</HelpKey> hissəsi açılır: yuxarıda kontakta məktub göndərmə, aşağıda qeyd, zəng və görüşün yazıldığı lent.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpSection title={"Addım-addım: təfərrüatları açmaq"}>
         <HelpStep n={1}>
-          <p>Bölməyə klikləyin. <HelpKey>Müştəri</HelpKey> bölməsində şirkət və kontakt, komanda və rollar, rəqiblər var. <HelpKey>Satış</HelpKey> bölməsində məhsullar, bu sövdələşmənin kommersiya təklifləri, şərtlər və MEDDPICC var. Oradakı <HelpKey>Yeni təklif</HelpKey> düyməsi artıq sövdələşməyə bağlı təklif yaradır. <HelpKey>Pul və təchizat</HelpKey> bölməsində hesab-fakturalar, sövdələşmə üçün alışlar və müştəri təsdiqləri var. <HelpKey>Tarixçə</HelpKey> bölməsində lent, mərhələlər və fayllar var.</p>
+          <p>Bölməyə klikləyin. <HelpKey>Müştəri</HelpKey> bölməsində şirkət və kontakt, komanda və rollar, rəqiblər var. <HelpKey>Satış</HelpKey> bölməsində məhsullar, bu sövdələşmənin kommersiya təklifləri, şərtlər və MEDDPICC var. Oradakı <HelpKey>Yeni təklif</HelpKey> düyməsi — yaxud səhifənin yuxarısında təklif plitəsinin altındakı <HelpKey>Təklif yarat</HelpKey> — sövdələşməyə bağlı təklif yaradır: müştəri və məhsullar sövdələşmədən götürülür. <HelpKey>Pul və təchizat</HelpKey> bölməsində hesab-fakturalar, sövdələşmə üçün alışlar və müştəri təsdiqləri var. <HelpKey>Tarixçə</HelpKey> bölməsində lent, mərhələlər və fayllar var.</p>
           <HelpCallout kind="see" label={"Ekranda görəcəksiniz"}>Bölmə sıranın altında tam enində açılır. Yuxarıda bölmənin hissələri sayğaclarla, sağda <HelpKey>Yığ</HelpKey> düyməsi durur. İçəridə heç nə səhifədən ayrı sürüşmür.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -91,7 +106,7 @@ export default function dealdetailHelpAz() {
       </HelpSection>
 
       <HelpCallout kind="tip">
-        <p>Teqlər elə başlıqda dəyişdirilir: <HelpKey>+ Teq əlavə et</HelpKey> sahəsinə söz yazın və Enter basın. Sövdələşmənin əsas sahələrini <HelpKey>Redaktə et</HelpKey> düyməsi dəyişir.</p>
+        <p>Teqlər elə başlıqda dəyişdirilir: <HelpKey>+ Teq əlavə et</HelpKey> sahəsinə söz yazın və Enter basın. Sövdələşmənin əsas sahələrini <HelpKey>Daha çox</HelpKey> → <HelpKey>Redaktə et</HelpKey> dəyişir.</p>
       </HelpCallout>
 
       <HelpCallout kind="warning">

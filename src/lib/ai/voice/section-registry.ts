@@ -143,7 +143,8 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
     model: "invoice",
     permission: "invoices", module: "finance",
     statusField: "status",
-    closedStatuses: ["paid", "cancelled", "refunded"],
+    // Owed = the finance screens' open statuses: a draft was never sent, so nobody owes it (lib/crm-metrics).
+    closedStatuses: ["draft", "paid", "cancelled", "refunded"],
     dueField: "dueDate",
     createdField: "createdAt",
     amountField: "totalAmount",
@@ -226,6 +227,15 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
     createdField: "createdAt",
     amountField: "totalAmount", currencyField: "currency",
   },
+  manufacturing_orders: {
+    model: "productionOrder",
+    permission: "manufacturing", module: "manufacturing",
+    statusField: "status",
+    closedStatuses: ["delivered", "cancelled"],
+    assigneeField: "masterId",
+    dueField: "dueDate",
+    createdField: "createdAt",
+  },
   contracts_milestones: {
     model: "contractMilestone",
     permission: "contracts", module: "contracts",
@@ -284,6 +294,8 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
   mtm_routes: { model: "mtmRoute", permission: "tpm", module: "mtm", statusField: "status", createdField: "createdAt" },
   // The calendar section (owner 2026-09-23) reads the same published routes.
   mtm_calendar: { model: "mtmRoute", permission: "tpm", module: "mtm", statusField: "status", createdField: "createdAt" },
+  // A draft has no status of its own; what is live has not been archived.
+  mtm_planograms: { model: "mtmPlanogram", permission: "tpm", module: "mtm", createdField: "createdAt", baseWhere: { archivedAt: null } },
   mtm_tasks: {
     model: "mtmTask",
     permission: "tpm", module: "mtm",
@@ -330,6 +342,12 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   procurement_suppliers: "surface",
   procurement_settings: "config",
   procurement_reports: "surface",
+  // What a worker does now: their own stages, read off the orders below.
+  "manufacturing_my-work": "surface",
+  manufacturing_specs: "surface",
+  manufacturing_reports: "surface",
+  signatures: "surface",
+  requests: "surface",
   mtm: "surface",
   mtm_map: "surface",
   mtm_analytics: "surface",
@@ -337,6 +355,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_reports: "surface",
   mtm_attendance: "surface",
   mtm_attendance_timesheet: "surface",
+  mtm_attendance_leave: "surface",
   mtm_attendance_people: "surface",
   mtm_attendance_settings: "config",
   mtm_attendance_reports: "surface",
@@ -404,7 +423,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   // One screen per address since 2026-11-10; the same grant still has to be
   // applied before any of them can be read aloud as numbers.
   ...(BOOKING_WORKSPACE_ENABLED
-    ? { meetings_services: "pending", meetings_whatsapp: "pending", meetings_team: "pending" } as const
+    ? { meetings_clients: "pending", meetings_services: "pending", meetings_whatsapp: "pending", meetings_team: "pending" } as const
     : {}),
   "settings_ad-conversions": "config",
   "settings_intake-forms": "config",
@@ -420,6 +439,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   settings_macros: "config",
   "settings_portal-users": "config",
   "support_ai-settings": "config",
+  // One's own hours by task and day: the voice has no reader of time entries yet.
+  "boards_my-time": "pending",
   "settings_task-templates": "config",
   "settings_invoice-settings": "config",
   "settings_finance-notifications": "config",

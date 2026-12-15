@@ -29,6 +29,7 @@ import { agentOwnRows, buildAgentClientPicker } from "@/lib/mtm/agent-client-pic
 
 const navigation = vi.hoisted(() => ({ search: "", replace: vi.fn(), push: vi.fn() }))
 
+vi.mock("@/hooks/use-agent-sections", () => ({ useAgentSections: () => ({ planograms: true, orders: true }) }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: navigation.replace, push: navigation.push, refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn() }),
   usePathname: () => "/mtm/agents/agent-anar",

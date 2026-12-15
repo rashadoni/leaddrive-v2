@@ -1,9 +1,8 @@
 import { anthropicFor } from "@/lib/ai/gateway"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { prisma } from "@/lib/prisma"
 import { calculateAiCost } from "@/lib/ai/budget"
-
-const TRIAGE_MODEL = "claude-haiku-4-5-20251001"
 
 const ALLOWED_CATEGORIES = ["billing", "technical", "onboarding", "complaint", "feature_request", "access", "general"] as const
 const ALLOWED_PRIORITIES = ["low", "medium", "high", "urgent"] as const
@@ -106,8 +105,7 @@ Output STRICT JSON (no markdown, no code fences):
   let response: TriageModelResponse
   try {
     response = await anthropic.messages.create({
-      model: TRIAGE_MODEL,
-      max_tokens: 300,
+      ...smallTask(300),
       messages: [{ role: "user", content: maskedPrompt }],
     }) as TriageModelResponse
   } catch (e) {
@@ -138,14 +136,14 @@ Output STRICT JSON (no markdown, no code fences):
 
   const inputTokens = response.usage?.input_tokens || 0
   const outputTokens = response.usage?.output_tokens || 0
-  const cost = calculateAiCost(TRIAGE_MODEL, inputTokens, outputTokens)
+  const cost = calculateAiCost(SMALL_TASK_MODEL, inputTokens, outputTokens)
 
   await prisma.aiInteractionLog.create({
     data: {
       organizationId: ticket.organizationId,
       userMessage: `triage:${ticket.id}`,
       aiResponse: cleaned.slice(0, 1000),
-      model: TRIAGE_MODEL,
+      model: SMALL_TASK_MODEL,
       promptTokens: inputTokens,
       completionTokens: outputTokens,
       costUsd: cost,

@@ -5,12 +5,11 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { notifyBillPaymentRecorded } from "@/lib/finance/telegram-notify"
 import {
-  applyBillPayment,
   parseMoneyAmount,
   BillNotFoundError,
   type AppliedBillPayment,
 } from "@/lib/finance/bill-payment"
-import { DEFAULT_CURRENCY } from "@/lib/constants"
+import { recordBillPaymentInTx } from "@/lib/finance/bill-store"
 import { normalizeBillPaymentRow } from "@/lib/prisma-decimal"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -69,7 +68,6 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
   if (Number.isNaN(paymentDate.getTime())) {
     return NextResponse.json({ error: "paymentDate is not a valid date" }, { status: 400 })
   }
-  const currency = data.currency || DEFAULT_CURRENCY
 
   // The payment row, the bill's totals and the registry entry are one fact
   // written in three places. They used to be three separate writes, so a
@@ -77,36 +75,15 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
   let applied: AppliedBillPayment
   try {
     applied = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const result = await applyBillPayment(tx, {
-        organizationId: orgId,
+      const result = await recordBillPaymentInTx(tx, orgId, {
         billId,
         amount,
-        currency,
+        currency: data.currency || null,
         paymentMethod: data.paymentMethod || "bank_transfer",
         paymentDate,
         reference: data.reference || null,
         notes: data.notes || null,
         createdBy: auth.userId || null,
-      })
-
-      // Payment registry entry for the audit trail
-      await tx.paymentRegistryEntry.create({
-        data: {
-          organizationId: orgId,
-          direction: "outgoing",
-          // The registry column is still a Float; the exact figure lives on the payment row.
-          amount: amount.toNumber(),
-          currency,
-          counterpartyName: result.bill.vendorName,
-          counterpartyId: result.bill.vendorId,
-          sourceType: "bill_payment",
-          sourceId: result.payment.id,
-          billId: result.bill.id,
-          category: result.bill.category || "vendor_payment",
-          paymentDate,
-          description: `Оплата по счёту ${result.bill.billNumber}`,
-          createdBy: auth.userId || null,
-        },
       })
 
       return result
@@ -118,11 +95,12 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (req, au
 
   // After the commit, and never part of it: a Telegram outage must not undo a payment.
   await notifyBillPaymentRecorded({
+    id: applied.bill.id,
     billNumber: applied.bill.billNumber,
     vendorName: applied.bill.vendorName,
     paymentAmount: amount.toNumber(),
     remainingBalance: applied.balanceDue.toNumber(),
-    currency,
+    currency: applied.payment.currency,
   }, orgId)
 
   return NextResponse.json({ data: normalizeBillPaymentRow(applied.payment) }, { status: 201 })

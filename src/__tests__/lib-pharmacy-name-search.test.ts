@@ -266,9 +266,13 @@ class ScanSearch {
     for (const amount of itemStrengths(name)) amounts.add(amount)
     this.amounts.set(id, amounts)
     const labels = new Set([name])
-    for (const word of scanWords(name)) {
-      labels.add(word)
-      if (!this.words.has(word)) this.words.set(word, { grams: scanTrigrams(word), letters: Array.from(word), folded: scanFold(word) })
+    for (const said of scanWords(name)) {
+      // «Люголя» is also found as «лугола»: the caller says "Lüqol" (name-search.ts softVowelsPlain).
+      const plain = said.replace(/(?<=[бвгджзклмнпрстфхцчшщ])[юя]/gu, (vowel) => (vowel === "ю" ? "у" : "а"))
+      for (const word of plain === said ? [said] : [said, plain]) {
+        labels.add(word)
+        if (!this.words.has(word)) this.words.set(word, { grams: scanTrigrams(word), letters: Array.from(word), folded: scanFold(word) })
+      }
     }
     for (const label of labels) {
       const existing = this.terms.get(label)
@@ -487,5 +491,21 @@ describe("PharmacyNameSearch answers exactly as a scan of the whole index", () =
       // Items added after a search: the per-call buffers must grow with the index.
       for (let i = 0; i < 200; i++) add(`late-${round}-${i}`, `${pick(vocabulary)} ${pick(vocabulary)} ${spell(cyrillic)}`)
     }
+  })
+})
+
+// Call e92a3909 (pharmacy 443, 2026-12-15): "Lugol" and "Lüqol" found nothing; 1C writes «Люголя р-р с глицерином».
+describe("a Russian «ю» or case ending in the catalog's word", () => {
+  it("is found by the name as an Azerbaijani caller says it", () => {
+    const index = new PharmacyNameSearch(true)
+    index.add("lugol", "Люголя р-р с глицерином 25 гр (Спрей) (Тульская фармфабрика) (Россия)")
+    index.add("lumont", "ЛуМонт 10 мг № 28 (Таблетки) (Pharmatrent) (Индия)")
+    index.add("crutch", "Костыль подмышечный (аллюмин) (qol alti) (<>) (Китай)")
+    index.add("arpeflu", "Арпефлю 100 мг № 20 (Таблетки) (LEKFARM) (Азербайджан)")
+    for (const said of ["Lugol", "Lüqol", "Lüqol qliserin sprey", "lugol sprey"]) expect(index.find(said)[0], said).toBe("lugol")
+    // The word as Russian writes it is found as before.
+    expect(index.find("Lyuqolya")[0]).toBe("lugol")
+    expect(index.find("Arpeflyu")[0]).toBe("arpeflu")
+    expect(index.find("Arpeflu")[0]).toBe("arpeflu")
   })
 })

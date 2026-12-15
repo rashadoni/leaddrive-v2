@@ -105,8 +105,8 @@ function surfaceHttp() {
     [`/api/v1/mtm/attendance/review?from=${DEMO.from}&to=${REQUEST_DEMO.to}&status=ALL`]: { items: [], directory: agents.map(({ id }) => ({ id })) },
     "/api/v1/mtm/attendance/installations?status=ALL": { required: false, canConfigure: true, timezone: "Asia/Baku", nextCursor: null, items: [] },
     "/api/v1/mtm/attendance/branch-qr": { enabled: false, canConfigure: true, branches: [] },
-    [`/api/v1/mtm/attendance/leave-balances?year=2026&usedThrough=${REQUEST_DEMO.to}`]: { year: 2026, usedThrough: REQUEST_DEMO.to, policy: null, canManage: true, hasMore: false,
-      rows: agents.map(({ id: employeeId }) => ({ employeeId, state: "POLICY_MISSING", profile: null, serviceYears: null, allowanceDays: null, usedDays: null, plannedDays: null, remainingDays: null, availableDays: null })) },
+    [`/api/v1/mtm/attendance/leave?from=${DEMO.from}&to=${REQUEST_DEMO.to}`]: { canManage: true,
+      people: agents.map(({ id }) => ({ id, balance: { state: "HIRE_DATE_MISSING", hireDate: null, workYear: null, entitledDays: null, usedDays: null, plannedDays: null, remainingDays: null } })) },
     "/api/v1/mtm/attendance/months?month=2026-09": { month: "2026-09", canClose: true, moreEmployees: false, moreSnapshots: false, items: [], employees: agents.map(({ id, userId }) => ({ id, closed: false, canClose: userId !== DEMO.userId })) },
     "/api/v1/mtm/attendance/shifts?from=2026-10-01&to=2026-10-31": { canManage: true, timezone: "Asia/Baku", revisionId: null, plans: [], rosters: [{ teamId: null, count: 3,
       hash: createHash("sha256").update(JSON.stringify({ organizationId: DEMO.id, teamId: null, ids: agents.map(agent => agent.id).sort() })).digest("hex") }] },
@@ -267,7 +267,7 @@ describe("read-only deployed attendance surfaces", () => {
     ["settings", "SURFACE_SETTINGS", "attendanceBranchQrEnabled", true],
     ["attendance/branches", "SURFACE_BRANCHES", "branches", [{ id: "PRIVATE_FOREIGN_BRANCH" }]],
     ["attendance/location-policy", "SURFACE_GEO", "policy", { text: "PRIVATE_UNAPPROVED" }],
-    ["attendance/leave-balances", "SURFACE_LEAVE", "policy", { reviewed: true }],
+    ["attendance/leave", "SURFACE_LEAVE", "people", [{ id: "PRIVATE_FOREIGN_EMPLOYEE" }]],
     ["attendance/employees", "SURFACE_EMPLOYEES", "employees", [{ id: "PRIVATE_FOREIGN_EMPLOYEE" }]],
     ["attendance/deliveries", "SURFACE_DELIVERIES", "schedules", [{ recipients: ["PRIVATE_EMAIL"] }]],
   ])("refuses a false %s response without exposing its payload", async (suffix, phase, field, value) => {
@@ -280,7 +280,7 @@ describe("read-only deployed attendance surfaces", () => {
   })
   it("refuses zero substituted for an unknown legal balance, changed hours or fabricated location evidence", async () => {
     for (const change of [
-      (fixture: ReturnType<typeof surfaceHttp>) => { const leave = fixture.paths[`/api/v1/mtm/attendance/leave-balances?year=2026&usedThrough=${REQUEST_DEMO.to}`]; (leave.rows as Array<Record<string, unknown>>)[0].usedDays = 0 },
+      (fixture: ReturnType<typeof surfaceHttp>) => { const leave = fixture.paths[`/api/v1/mtm/attendance/leave?from=${DEMO.from}&to=${REQUEST_DEMO.to}`]; (leave.people as Array<{ balance: Record<string, unknown> }>)[0].balance.usedDays = 0 },
       (fixture: ReturnType<typeof surfaceHttp>) => { fixture.legacy.rows[0].workedSeconds! -= 3600 },
       (fixture: ReturnType<typeof surfaceHttp>) => { fixture.legacy.rows[0].locationMarks[0].state = "INSIDE" },
       (fixture: ReturnType<typeof surfaceHttp>) => { fixture.legacy.rows[0].locationMarks[1] = fixture.legacy.rows[0].locationMarks[0] },

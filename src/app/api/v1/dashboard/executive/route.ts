@@ -7,11 +7,23 @@ import { decimalToNumber } from "@/lib/prisma-decimal"
 import { canonicalDealStage, resolveStageVocabulary } from "@/lib/deal-stage-normalization"
 import { wonStageNames, lostStageNames } from "@/lib/marketing-attribution/won-stages"
 import { rateOf, type CampaignAnalyticsRecord } from "@/lib/campaigns/analytics"
+import { openTaskWhere, openTicketWhere, overdueTaskWhere, reportingZone, TASK_DONE_STATUSES } from "@/lib/crm-metrics"
+import { buildSalesPeriodSummary } from "@/lib/ai/voice/summaries"
+import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { localDateTimeToUtc } from "@/lib/timezone"
+import { zoneDay } from "@/lib/sequence-touch-digest"
 
 export const GET = withRls(async (_req, { orgId }) => {
   try {
     const now = new Date()
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+    // The month on the organization's own calendar, as Da Vinci reads it (lib/crm-metrics); the server's clock is UTC.
+    const organization = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } })
+    const zone = reportingZone(null, organizationTimezone(organization?.settings))
+    const monthKey = zoneDay(now, zone).day.slice(0, 7)
+    const startOfMonth = localDateTimeToUtc(`${monthKey}-01T00:00`, zone)
+    const [yearNumber, monthNumber] = monthKey.split("-").map(Number)
+    const nextMonthKey = monthNumber === 12 ? `${yearNumber + 1}-01` : `${yearNumber}-${String(monthNumber + 1).padStart(2, "0")}`
+    const startOfNextMonth = localDateTimeToUtc(`${nextMonthKey}-01T00:00`, zone)
     const startOfWeek = new Date(now)
     startOfWeek.setDate(now.getDate() - now.getDay())
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400000)
@@ -64,8 +76,6 @@ export const GET = withRls(async (_req, { orgId }) => {
       completedTasks,
       dueThisWeek,
       wonThisMonth,
-      wonValueAgg,
-      lostThisMonth,
       recentActivities,
       activityCount30d,
       leadsByTemp,
@@ -95,32 +105,24 @@ export const GET = withRls(async (_req, { orgId }) => {
       prisma.contact.count({ where: { organizationId: orgId } }),
       // Deals
       prisma.deal.count({ where: { organizationId: orgId, stage: { notIn: closedStages } } }),
-      prisma.deal.aggregate({ where: { organizationId: orgId, stage: { notIn: lostStages } }, _sum: { valueAmount: true } }),
+      // Open = neither won nor lost, as the deals screen and Da Vinci count it (lib/crm-metrics).
+      prisma.deal.aggregate({ where: { organizationId: orgId, stage: { notIn: closedStages } }, _sum: { valueAmount: true } }),
       // Tickets
-      prisma.ticket.count({ where: { organizationId: orgId, status: { in: ["new", "in_progress", "waiting"] } } }),
-      prisma.ticket.count({ where: { organizationId: orgId, priority: "urgent", status: { in: ["new", "in_progress", "waiting"] } } }),
-      prisma.ticket.count({ where: { organizationId: orgId, slaDueAt: { lt: now }, status: { in: ["new", "in_progress", "waiting"] } } }),
+      prisma.ticket.count({ where: { organizationId: orgId, ...openTicketWhere() } }),
+      prisma.ticket.count({ where: { organizationId: orgId, priority: "urgent", ...openTicketWhere() } }),
+      prisma.ticket.count({ where: { organizationId: orgId, slaDueAt: { lt: now }, ...openTicketWhere() } }),
       prisma.ticket.aggregate({ where: { organizationId: orgId, satisfactionRating: { gt: 0 } }, _avg: { satisfactionRating: true }, _count: true }),
       // Tasks
-      prisma.task.count({ where: { organizationId: orgId, status: { not: "completed" }, dueDate: { lt: now } } }),
+      prisma.task.count({ where: { organizationId: orgId, ...overdueTaskWhere(now) } }),
       prisma.task.count({ where: { organizationId: orgId } }),
-      prisma.task.count({ where: { organizationId: orgId, status: "completed" } }),
-      prisma.task.count({ where: { organizationId: orgId, status: { not: "completed" }, dueDate: { gte: now, lte: new Date(now.getTime() + 7 * 86400000) } } }),
+      prisma.task.count({ where: { organizationId: orgId, status: { in: TASK_DONE_STATUSES.filter((status) => status !== "cancelled") } } }),
+      prisma.task.count({ where: { organizationId: orgId, ...openTaskWhere(), dueDate: { gte: now, lte: new Date(now.getTime() + 7 * 86400000) } } }),
       /*
-       * Won/Lost this month — by `stageChangedAt`, not `updatedAt`.
-       *
-       * `updatedAt` is a row-touch timestamp: renaming a deal closed years ago
-       * would have made it "won this month". `stageChangedAt` is the only field
-       * that records when a deal actually reached its stage.
-       *
-       * It is null on rows that were never moved through the app — imports and
-       * seeds write the final stage directly — and those are honestly excluded
-       * rather than counted. A deal whose win date is unknown is not a deal won
-       * this month.
+       * Won and lost this month: the recorded stage changes inside the month, the same function Da Vinci answers
+       * «how much did we sell this month» with. `stageChangedAt` held only a deal's last move, so a deal won and then
+       * edited back and forth was counted by whatever it did last.
        */
-      prisma.deal.count({ where: { organizationId: orgId, stage: { in: wonStages }, stageChangedAt: { gte: startOfMonth } } }),
-      prisma.deal.aggregate({ where: { organizationId: orgId, stage: { in: wonStages }, stageChangedAt: { gte: startOfMonth } }, _sum: { valueAmount: true } }),
-      prisma.deal.count({ where: { organizationId: orgId, stage: { in: lostStages }, stageChangedAt: { gte: startOfMonth } } }),
+      buildSalesPeriodSummary(orgId, startOfMonth, startOfNextMonth, monthKey),
       // Activity
       prisma.activity.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: "desc" }, take: 8, include: { contact: { select: { fullName: true } }, company: { select: { name: true } } } }),
       prisma.activity.count({ where: { organizationId: orgId, createdAt: { gte: thirtyDaysAgo } } }),
@@ -399,9 +401,10 @@ export const GET = withRls(async (_req, { orgId }) => {
         pipeline: {
           deals: activeDeals,
           stages: normalizedStages,
-          wonThisMonth,
-          wonValue: decimalToNumber(wonValueAgg._sum.valueAmount),
-          lostThisMonth,
+          wonThisMonth: wonThisMonth.wonCount,
+          wonValue: wonThisMonth.money?.amount ?? 0,
+          wonCurrency: wonThisMonth.money?.currency ?? null,
+          lostThisMonth: wonThisMonth.lostCount,
           conversionRate: pipelineConversionRate,
           recentDeals: (recentDealsList as any[]).map((d: any) => ({
             id: d.id, name: d.name, valueAmount: decimalToNumber(d.valueAmount), currency: d.currency, stage: d.stage,

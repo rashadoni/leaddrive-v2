@@ -4,7 +4,7 @@
  * Recurring Invoices — help article (English).
  * Covers only Invoices → Recurring Invoices (creating a recurring rule,
  * title template, frequency/interval, line items, active/paused state,
- * bulk actions, the "Generate & send" flow). One-off invoices are NOT covered.
+ * bulk actions, the invoice made by itself on its day, «Send to the customer at once»). One-off invoices are NOT covered.
  */
 import {
   HelpScenario,
@@ -25,17 +25,18 @@ export default function InvoicesRecurringHelpEn() {
         You reach this screen from the <HelpKey>Invoices</HelpKey> list via{" "}
         <HelpKey>Recurring Invoices</HelpKey>; the <HelpKey>Back to List</HelpKey> button at top-left
         returns you to the regular invoice list. Everything you see here — counts, the rules list and
-        results — is scoped to your organization only. A rule does not create the recurring invoice by
-        itself: it is the «recipe» that produces the actual invoice when its turn comes due or when you
-        run it manually.
+        results — is scoped to your organization only. A rule’s invoice is made by itself on its day: as a draft, or — when the rule has{" "}
+        <HelpKey>Send to the customer at once</HelpKey> ticked — straight to the customer’s e-mail. Either
+        way you get a notice. The <HelpKey>Make invoices now</HelpKey> button is only for not waiting
+        for the next run (every six hours).
       </HelpScenario>
 
       <HelpSection title="What's on the page">
         <p>
           A cyan header bar runs across the top: <HelpKey>Back to List</HelpKey> at the left, the{" "}
           <strong>Recurring Invoices</strong> title with a count of how many rules exist underneath it,
-          and two buttons on the right — <HelpKey>Generate &amp; send</HelpKey> (with a refresh icon)
-          and <HelpKey>New</HelpKey> (with a plus icon). Below it sit three stat cards:{" "}
+          and two buttons on the right — <HelpKey>Make invoices now</HelpKey> (with a refresh icon)
+          and <HelpKey>New recurring</HelpKey> (with a plus icon). Below it sit three stat cards:{" "}
           <strong>Total rules</strong>, <strong>Active</strong> and <strong>Paused</strong>. Further
           down come a search box, a «Select all» checkbox and the table of rules.
         </p>
@@ -126,8 +127,10 @@ export default function InvoicesRecurringHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The Payment Terms dropdown defaults to «Select payment terms». The Recipient Email field
-            expects an email (placeholder «email@example.com»). This is the address the generated
-            invoice is automatically emailed to.
+            expects an email (placeholder «email@example.com»). Under it is the{" "}
+            <strong>Send to the customer at once</strong> box: ticked, the invoice goes to this address on
+            its day the same way as the invoice’s «Send» button; unticked, it stays a draft and you get a
+            notice. The box cannot be ticked without an e-mail — the field says so.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={7}>
@@ -155,11 +158,12 @@ export default function InvoicesRecurringHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: generate &amp; send now">
+      <HelpSection title="Step by step: no waiting — make invoices now">
         <HelpStep n={1}>
           <p>
-            To immediately create and send invoices for every rule that is due, click the{" "}
-            <HelpKey>Generate &amp; send</HelpKey> button at the top-right.
+            Invoices are made by themselves anyway. Not to wait for the next run, click{" "}
+            <HelpKey>Make invoices now</HelpKey> at the top-right: every rule whose day came gets its
+            invoice. Only those with «Send to the customer at once» are sent.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The button's icon starts spinning (it is working). When finished, a green-bordered result
@@ -190,7 +194,8 @@ export default function InvoicesRecurringHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             The badge in the <strong>Status</strong> column toggles between green <strong>Active</strong>{" "}
             and orange <strong>Paused</strong>, and the <strong>Active</strong> and{" "}
-            <strong>Paused</strong> stat-card counts at the top change accordingly.
+            <strong>Paused</strong> stat-card counts at the top change accordingly. A rule turned back
+            on carries on from today: there are no invoices for the paused time.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -250,9 +255,9 @@ export default function InvoicesRecurringHelpEn() {
 
       <HelpCallout kind="warning">
         <p>
-          <HelpKey>Generate &amp; send</HelpKey> creates real invoices and emails them to the{" "}
-          <strong>Recipient Email</strong> immediately — it is not a dry run. Before running it, double
-          check the cadence, recipient email and line items. Deletion is irreversible too; if you only
+          A rule with <strong>Send to the customer at once</strong> ticked e-mails a real invoice to the{" "}
+          <strong>Recipient Email</strong> on its day by itself — it is not a dry run. Before ticking it,
+          double check the cadence, recipient email and line items. Deletion is irreversible too; if you only
           want to pause a rule, use the pause button instead of deleting — the rule stays, it just
           stops generating invoices.
         </p>

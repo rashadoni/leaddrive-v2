@@ -408,6 +408,7 @@ export function createInboundPilotHost(options: {
         // the search already finds Adefa from Adexa, Adelfa or Adesa.
         return { organizationId: source.organizationId, scopeKey: source.scopeKey, version: snapshot.version,
           observedAt: snapshot.context.observedAt, source: snapshot.context.source,
+          unchangedSince: await store.loadUnchangedSince(snapshot.version).catch(() => null),
           search: (query: Parameters<ZeytunAvailableBalances["search"]>[1], options?: { assortment?: { ordered: readonly string[] } | null; typed?: boolean }) =>
             feed.search(source.organizationId, query, undefined, options),
           ...(departed?.size ? { departed } : {}), ...(arrived.length ? { arrived } : {}) }
@@ -428,11 +429,13 @@ export function createInboundPilotHost(options: {
         const current = catalog
         const source = config.approvedSource
         current.next = (async () => {
-          const head = await new ZeytunSnapshotStore(options.snapshotDirectory, source.organizationId, source.scopeKey).peek()
+          const store = new ZeytunSnapshotStore(options.snapshotDirectory, source.organizationId, source.scopeKey)
+          const head = await store.peek()
           const parsed = await current.value
           if (!head) throw new Error("snapshot_unavailable")
           const fresh = head.version === parsed.version
-            ? Promise.resolve({ ...parsed, observedAt: head.observedAt })
+            ? Promise.resolve({ ...parsed, observedAt: head.observedAt,
+                unchangedSince: await store.loadUnchangedSince(head.version).catch(() => null) })
             : load()
           await fresh
           if (catalog === current) catalog = { key, at: Date.now(), value: fresh }

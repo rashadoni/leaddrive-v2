@@ -406,6 +406,7 @@ export default function MtmSettingsPage() {
       items: [
         { key: "fieldContactsEnabled", labelKey: "lblFieldContacts", hintKey: "hintFieldContacts", type: "boolean", adminOnly: true },
         { key: "pharmacyPromotionsEnabled", labelKey: "lblPharmacyPromotions", hintKey: "hintPharmacyPromotions", type: "boolean", adminOnly: true },
+        { key: "planogramsEnabled", labelKey: "lblPlanograms", hintKey: "hintPlanograms", type: "boolean", adminOnly: true },
       ],
     },
     {

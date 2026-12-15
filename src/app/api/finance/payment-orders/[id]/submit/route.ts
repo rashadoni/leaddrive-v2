@@ -18,8 +18,8 @@ export const POST = withRlsAuth<RouteContext>("finance", "write", async (_req, {
     data: { status: "pending_approval" },
   })
 
-  // Notify via Telegram
   await notifyPaymentOrderPending({
+    id: order.id,
     orderNumber: order.orderNumber,
     counterpartyName: order.counterpartyName,
     amount: order.amount,

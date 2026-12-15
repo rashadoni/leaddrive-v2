@@ -11,13 +11,14 @@ import { randomUUID } from "node:crypto"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
-import { organizationTimezone } from "@/lib/ticketing/customer-locale"
+import { organizationTimezone, screenLocale } from "@/lib/ticketing/customer-locale"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { TILL_CANCEL_BACK_REASON, TILL_CANCEL_REASON, TILL_POINTS_REASON } from "@/lib/loyalty/display-text"
 import { validatePromoApplication } from "./promo-validator"
 import { calculateDiscount } from "./discount-calculator"
 import { acquirePromoCodeLock } from "./redemption-helpers"
 import { loadActiveTiers, resolveTierFromList, type ActiveTierRow } from "./tier-resolver"
+import { seedLanguage, shownTier } from "./seed-texts"
 import type { DiscountType, PromoCodeRow, PromoRejectionReason } from "./types"
 import { awardAllowed, AWARDS_PER_CARD_PER_DAY, checkRewardCode, rewardCodeHash, type Confirmation } from "./till-guard"
 import { lockCodeRow, purchaseAward, staffAwardsToday } from "./till"
@@ -702,9 +703,11 @@ export interface TillMemberCard {
 export async function tillMemberCard(
   orgId: string,
   member: { contactId: string; accountId: string | null; tier: string | null; lifetimePoints: number; maskedPhone: string | null },
+  /** The cashier's screen language (`NEXT_LOCALE`); the organization's when absent. */
+  screen?: string | null,
 ): Promise<TillMemberCard> {
   const [tiers, lastVisit, organization, currency]: [
-    Array<{ code: string; name: string; minLifetimePoints: number; multiplier: unknown }>,
+    Array<{ code: string; name: string; description: string | null; minLifetimePoints: number; multiplier: unknown }>,
     { createdAt: Date } | null,
     { settings: unknown } | null,
     string,
@@ -712,7 +715,7 @@ export async function tillMemberCard(
     prisma.loyaltyTier.findMany({
       where: { organizationId: orgId, isActive: true },
       orderBy: [{ minLifetimePoints: "asc" }, { code: "asc" }],
-      select: { code: true, name: true, minLifetimePoints: true, multiplier: true },
+      select: { code: true, name: true, description: true, minLifetimePoints: true, multiplier: true },
     }),
     member.accountId
       ? prisma.loyaltyTransaction.findFirst({
@@ -731,14 +734,15 @@ export async function tillMemberCard(
     prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
     resolveOrgDefaultCurrency(orgId),
   ])
+  const language = seedLanguage(screenLocale(screen, organization?.settings))
   const current = tiers.find((tier) => tier.code === member.tier) ?? null
   const next = tiers.find((tier) => tier.minLifetimePoints > member.lifetimePoints) ?? null
   return {
     cardTail: member.contactId.slice(-4).toUpperCase(),
     phone: member.maskedPhone,
-    tierName: current?.name ?? null,
+    tierName: current ? shownTier(current, language).name : null,
     tierMultiplier: current ? decimalToNumber(current.multiplier) : 1,
-    nextTier: next ? { name: next.name, pointsToGo: next.minLifetimePoints - member.lifetimePoints } : null,
+    nextTier: next ? { name: shownTier(next, language).name, pointsToGo: next.minLifetimePoints - member.lifetimePoints } : null,
     lastVisitAt: lastVisit?.createdAt ?? null,
     pointValue: readTillSetting(organization?.settings).pointValue,
     currency,

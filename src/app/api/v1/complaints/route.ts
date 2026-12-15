@@ -5,7 +5,8 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { lockTicketNumberSequence, nextTicketNumber } from "@/lib/ticket-number"
 import { enrichComplaintInBackground } from "@/lib/complaint-ai"
-import { createNotification } from "@/lib/notifications"
+import { newComplaintNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { createTicketEntitlementMilestones } from "@/lib/entitlement-process/ticket-milestones"
 import {
   buildTicketRequesterSnapshot,
@@ -223,12 +224,11 @@ export const POST = withRlsAuth("tickets", "write", async (req, { orgId }) => {
     // Phase 2b — best-effort notification on new complaint (Support section, tickets module).
     // No assignee on the complaint register model, so emit org-wide (userId: "").
     // Org-wide = in-app only (no per-recipient push target).
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "warning",
-      title: "New complaint",
-      message: `Complaint: ${result.subject}`,
+      text: newComplaintNotice({ subject: result.subject }),
       entityType: "complaint",
       entityId: result.id,
       kind: "complaint.created",

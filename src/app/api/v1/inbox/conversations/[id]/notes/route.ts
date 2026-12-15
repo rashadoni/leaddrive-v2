@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { withInboxSessionWrite } from "@/lib/inbox/route-auth"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newNoteNotice } from "@/lib/notifications/crm-notice-text"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 
 /**
@@ -95,8 +96,7 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
 
     notifyConversationRecipients(orgId, convId, assignedTo, {
       type: "info",
-      title: "New note",
-      message: `${session.name || "A teammate"} added an internal note`,
+      text: newNoteNotice({ author: session.name }),
       entityType: "inbox_message",
       entityId: convId,
       kind: "inbox.note",

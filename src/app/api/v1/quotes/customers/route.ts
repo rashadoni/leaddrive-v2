@@ -64,7 +64,7 @@ export const GET = withRlsAuth("offers", "read", async (req, { orgId, userId, ro
           }).then((where) =>
             prisma.deal.findMany({
               where,
-              select: { id: true, name: true, company: { select: { name: true } } },
+              select: { id: true, name: true, company: { select: { id: true, name: true } } },
               orderBy: { createdAt: "desc" },
               take: PER_GROUP,
             }),

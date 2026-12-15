@@ -19,7 +19,7 @@
  * be revised too. (Slice-4 could fetch allowed transitions from
  * the server to remove duplication.)
  */
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
@@ -228,6 +228,18 @@ export default function QuoteDetailPage() {
   useEffect(() => {
     fetchQuote()
   }, [fetchQuote])
+
+  // `?send=1` — «Növbəti addım» on the deal led here to send this quote: the send panel opens by itself, once.
+  const askedToSend = useRef(false)
+  useEffect(() => {
+    if (askedToSend.current || !quote || typeof window === "undefined") return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get("send") !== "1") return
+    askedToSend.current = true
+    url.searchParams.delete("send")
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`)
+    if (canWriteOffers && (quote.status === "draft" || quote.status === "sent" || quote.status === "viewed")) setSendOpen(true)
+  }, [quote, canWriteOffers])
 
   const editBody = editBodyOf({ notes, validUntil, lines, customer, customerName, terms })
   const dirty = quote !== null && TRANSITIONS[quote.status].length > 0 && savedBody !== "" && JSON.stringify(editBody) !== savedBody
@@ -515,7 +527,7 @@ export default function QuoteDetailPage() {
             value={customer}
             onChange={(next) => {
               setCustomer(next)
-              // A company pays VAT on top, a private person none (owner 2026-12-13); a deal leaves it as it is.
+              // A company pays VAT on top, a private person none (owner 2026-12-13); a deal with no company leaves it as it is.
               const vat = vatForCustomer(next)
               if (vat !== null) setTerms((current) => ({ ...current, vatPct: vat }))
             }}

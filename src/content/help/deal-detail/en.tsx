@@ -27,7 +27,7 @@ export default function dealdetailHelpEn() {
       </HelpScenario>
 
       <HelpSection title={"What's on the page"}>
-        <p>At the top is the <strong>header</strong>: the deal name, a coloured stage badge, the company, the contact and tags. On the right are <HelpKey>Reach out</HelpKey>, <HelpKey>Add a record</HelpKey>, <HelpKey>Da Vinci</HelpKey>, <HelpKey>Edit</HelpKey> and the bin. Under it is the <strong>stage track</strong>: passed stages carry a tick, the current one is filled, and <HelpKey>Lost</HelpKey> stands apart on the right because it is an outcome, not the next step.</p>
+        <p>At the top is the <strong>header</strong>: the deal name, a coloured stage badge, the company, the contact and tags. Under it is the <strong>actions block</strong>. On the left one filled button, <HelpKey>Do this now</HelpKey>: what the deal waits for right now, with a line saying why. It changes by itself: no quote — <HelpKey>Create a quote</HelpKey>, a draft — <HelpKey>Send the quote to the customer</HelpKey>, the quote is with the customer — <HelpKey>Ask the customer for an answer</HelpKey>, the customer agreed — <HelpKey>Prepare the contract</HelpKey>, then the invoice and the payment. Next to it, big tiles <HelpKey>Discussion</HelpKey>, <HelpKey>Reach out</HelpKey>, <HelpKey>Da Vinci</HelpKey>, each saying in a line what it is. The rare actions — add a record, edit, copy, delete — wait under <HelpKey>More</HelpKey>. Below are <strong>this deal's documents</strong>: quotes, invoices, contracts and files as tiles with their number; a tile opens its list, the <HelpKey>+</HelpKey> under it makes a new one. What is new in the CRM carries the <HelpKey>New</HelpKey> mark for two weeks, until you press it. Then comes the <strong>stage track</strong>: passed stages carry a tick, the current one is filled, and <HelpKey>Lost</HelpKey> stands apart on the right because it is an outcome, not the next step.</p>
         <p>Then come <strong>four tiles</strong> (amount, payment, owner, next step), the <strong>What to do now</strong> block and a row of four sections: <HelpKey>Customer</HelpKey>, <HelpKey>Sale</HelpKey>, <HelpKey>Money and purchasing</HelpKey>, <HelpKey>History</HelpKey>. Hover any tile, section or stage for a hint about what it is and what a click does.</p>
         <dl className="rounded-md border p-3">
           <HelpDef term={"Tile"}>One number of the deal. A click leads to where it is worked on: amount opens products, payment opens invoices, owner opens the choice of a person, next step opens planning.</HelpDef>
@@ -68,20 +68,35 @@ export default function dealdetailHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title={"Step by step: discuss the deal with colleagues"}>
+        <HelpStep n={1}>
+          <p>Press <HelpKey>Discussion</HelpKey> at the top of the page.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>The talk about this deal opens on the right. Colleagues who can open deals see it; the customer never does. The orange number on the button is the new messages of your colleagues.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Write a message and press Enter (Shift + Enter is a new line). To call a colleague, type @ and pick the name. <HelpKey>File</HelpKey> attaches a file or a picture, or paste a picture straight into the field.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>The colleague you called is notified, and pressing the notification opens this page on your message. If it did not go, with no internet for example, the message stays in the talk with <HelpKey>Send again</HelpKey> next to it.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Point at a message: <HelpKey>Reply</HelpKey> works on any, <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey> only on your own.</p>
+          <HelpCallout kind="see" label={"What you'll see"}>A changed message says “edited”, and “Message deleted” stays where a removed one was. <HelpKey>Follow</HelpKey> tells you about every new message; without it you are notified only when somebody calls you.</HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title={"Step by step: reach the customer and log activity"}>
         <HelpStep n={1}>
-          <p>Click <HelpKey>Reach out</HelpKey> in the header.</p>
+          <p>Click the <HelpKey>Reach out</HelpKey> tile in the actions block.</p>
           <HelpCallout kind="see" label={"What you'll see"}>A panel opens under the track with the contact: a call through the CRM phone, a letter, and WhatsApp with a ready text. WhatsApp opens with that text and you press send there. With no contact, the panel offers to add one.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Click <HelpKey>Add a record</HelpKey>.</p>
+          <p>Click <HelpKey>More</HelpKey> and choose <HelpKey>Add a record</HelpKey>.</p>
           <HelpCallout kind="see" label={"What you'll see"}>The «History» section opens on its <HelpKey>Feed</HelpKey> part: the letter composer on top, and under it the feed where a note, a call and a meeting are logged.</HelpCallout>
         </HelpStep>
       </HelpSection>
 
       <HelpSection title={"Step by step: open the details"}>
         <HelpStep n={1}>
-          <p>Click a section. <HelpKey>Customer</HelpKey> holds the company and contact, team and roles, competitors. <HelpKey>Sale</HelpKey> holds products, this deal's quotes, terms and MEDDPICC. Its <HelpKey>New quote</HelpKey> button makes a quote already tied to the deal. <HelpKey>Money and purchasing</HelpKey> holds invoices, purchases for the deal and customer approvals. <HelpKey>History</HelpKey> holds the feed, stages and files.</p>
+          <p>Click a section. <HelpKey>Customer</HelpKey> holds the company and contact, team and roles, competitors. <HelpKey>Sale</HelpKey> holds products, this deal's quotes, terms and MEDDPICC. Its <HelpKey>New quote</HelpKey> button, or <HelpKey>Create a quote</HelpKey> under the quotes tile at the top of the page, makes a quote already tied to the deal, with the deal's customer and products. <HelpKey>Money and purchasing</HelpKey> holds invoices, purchases for the deal and customer approvals. <HelpKey>History</HelpKey> holds the feed, stages and files.</p>
           <HelpCallout kind="see" label={"What you'll see"}>The section opens across the full width under the row. Its parts with counters are on top, <HelpKey>Collapse</HelpKey> is on the right. Nothing inside scrolls apart from the page.</HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -91,7 +106,7 @@ export default function dealdetailHelpEn() {
       </HelpSection>
 
       <HelpCallout kind="tip">
-        <p>Tags are edited right in the header: type a word into <HelpKey>+ Add tag</HelpKey> and press Enter. The main fields of the deal are changed with <HelpKey>Edit</HelpKey>.</p>
+        <p>Tags are edited right in the header: type a word into <HelpKey>+ Add tag</HelpKey> and press Enter. The main fields of the deal are changed with <HelpKey>More</HelpKey> → <HelpKey>Edit</HelpKey>.</p>
       </HelpCallout>
 
       <HelpCallout kind="warning">

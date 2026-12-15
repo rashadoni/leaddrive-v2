@@ -20,6 +20,7 @@ export const ENTITY_FIELDS: Record<string, { name: string; label: string; labelK
     { name: "description", label: "Description", labelKey: "fieldPermissions.fieldDescription" },
     { name: "voen", label: "VOEN", labelKey: "fieldPermissions.fieldVoen", sensitive: true },
     { name: "director", label: "Director", labelKey: "fieldPermissions.fieldDirector" },
+    { name: "customFields", label: "Custom Fields", labelKey: "fieldPermissions.fieldCustomFields" },
   ],
   contact: [
     { name: "fullName", label: "Full Name", labelKey: "fieldPermissions.fieldFullName" },
@@ -30,6 +31,7 @@ export const ENTITY_FIELDS: Record<string, { name: string; label: string; labelK
     { name: "source", label: "Source", labelKey: "fieldPermissions.fieldSource" },
     { name: "tags", label: "Tags", labelKey: "fieldPermissions.fieldTags" },
     { name: "engagementScore", label: "Engagement Score", labelKey: "fieldPermissions.fieldEngagementScore" },
+    { name: "customFields", label: "Custom Fields", labelKey: "fieldPermissions.fieldCustomFields" },
   ],
   deal: [
     { name: "name", label: "Deal Name", labelKey: "fieldPermissions.fieldDealName" },
@@ -154,6 +156,7 @@ export const ENTITY_FIELDS: Record<string, { name: string; label: string; labelK
     { name: "score", label: "Score", labelKey: "fieldPermissions.fieldScore" },
     { name: "source", label: "Source", labelKey: "fieldPermissions.fieldSource" },
     { name: "notes", label: "Notes", labelKey: "fieldPermissions.fieldNotes" },
+    { name: "customFields", label: "Custom Fields", labelKey: "fieldPermissions.fieldCustomFields" },
   ],
   ticket: [
     { name: "subject", label: "Subject", labelKey: "fieldPermissions.fieldSubject" },

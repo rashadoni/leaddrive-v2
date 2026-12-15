@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
       select: {
         id: true,
         name: true,
+        role: true,
         organizationId: true,
         organization: { select: { name: true } },
       },
@@ -115,7 +116,10 @@ export async function POST(req: NextRequest) {
 
       await sendEmail({
         to: email,
-        organizationId: user.organizationId,
+        // The platform administrator's link never travels through a company: its administrators choose
+        // that company's mail server and read its mail log.
+        organizationId: user.role === "superadmin" ? undefined : user.organizationId,
+        oneTimeLink: true,
         subject: workspace ? `Reset your ${workspace} password` : "Reset your LeadDrive password",
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto;">

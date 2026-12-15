@@ -3,11 +3,19 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 import { withJobLease } from "@/lib/cron/job-lease"
 import { APP_URL } from "@/lib/domains"
 import { financeTelegramTarget, readFinanceNotifSettings } from "@/lib/finance/notification-settings"
+import { financeTelegramText } from "@/lib/finance/notice-letter"
 import { sendFinanceTelegram } from "@/lib/finance/telegram-send"
+import { sendDueNotices } from "@/lib/finance/due-notices"
+import { markOverdue } from "@/lib/finance/mark-overdue"
+import { organizationToday } from "@/lib/finance/today"
+import { contractsExpiredLetter } from "@/lib/notifications/crm-notice-text"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { expireEndedContracts } from "@/lib/contract-lifecycle/expire-ended"
 import { autoRenewEndedContracts } from "@/lib/contract-lifecycle/auto-renew-ended"
 import { terminateScheduledContracts } from "@/lib/contract-lifecycle/terminate-scheduled"
 import { issueMonthlyContractInvoices } from "@/lib/clm/contract-billing"
+import { issueRecurringInvoices } from "@/lib/invoices/recurring-issue"
+import { runFundRules } from "@/lib/finance/fund-rules"
 import { orgFieldsHaveModule } from "@/lib/org-module-check"
 import { endingSoonWhere } from "@/lib/contract-lifecycle/list-stats"
 
@@ -21,12 +29,19 @@ export interface FinanceDeadlineSummary {
   autoRenewedContracts: number
   /** Monthly invoices of contracts' price protocols, made as drafts (src/lib/clm/contract-billing.ts). */
   monthlyContractInvoices: number
+  /** Invoices of recurring schedules whose day came (src/lib/invoices/recurring-issue.ts). */
+  recurringInvoices: number
+  /** What funds took by their own rules, and gave back for payments deleted (src/lib/finance/fund-rules.ts). */
+  fundDeposits: number
+  fundTakenBack: number
+  /** Bills and invoices the organizations were told of in this run (src/lib/finance/due-notices.ts). */
+  toldOverdue: number
+  toldDueSoon: number
   /** Organizations whose passes stopped on an error; the others were done all the same. */
   failedOrganizations: number
 }
 
-async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
-  const now = new Date()
+async function executeFinanceDeadlineJob(now: Date): Promise<FinanceDeadlineSummary> {
   const orgs = await prisma.organization.findMany({ select: { id: true, settings: true, plan: true, addons: true, features: true, modules: true } })
   const summary: FinanceDeadlineSummary = {
     overdueBills: 0,
@@ -36,6 +51,11 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
     terminatedContracts: 0,
     autoRenewedContracts: 0,
     monthlyContractInvoices: 0,
+    recurringInvoices: 0,
+    fundDeposits: 0,
+    fundTakenBack: 0,
+    toldOverdue: 0,
+    toldDueSoon: 0,
     failedOrganizations: 0,
   }
 
@@ -51,7 +71,7 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
   }
 
   console.log(
-    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, expiring contracts=${summary.expiringContracts}, failed organizations=${summary.failedOrganizations}`,
+    `[Finance Cron] overdue bills=${summary.overdueBills}, overdue invoices=${summary.overdueInvoices}, expired contracts=${summary.expiredContracts}, auto-renewed contracts=${summary.autoRenewedContracts}, monthly contract invoices=${summary.monthlyContractInvoices}, recurring invoices=${summary.recurringInvoices}, fund deposits=${summary.fundDeposits}, fund taken back=${summary.fundTakenBack}, expiring contracts=${summary.expiringContracts}, told overdue=${summary.toldOverdue}, told due soon=${summary.toldDueSoon}, failed organizations=${summary.failedOrganizations}`,
   )
   return summary
 }
@@ -59,28 +79,9 @@ async function executeFinanceDeadlineJob(): Promise<FinanceDeadlineSummary> {
 type JobOrganization = { id: string; settings: unknown; plan: string | null; addons: unknown; features: unknown; modules: unknown }
 
 async function runOrganization(org: JobOrganization, now: Date, summary: FinanceDeadlineSummary): Promise<void> {
-  const [bills, invoices] = await Promise.all([
-    prisma.bill.updateMany({
-      where: {
-        organizationId: org.id,
-        dueDate: { lt: now },
-        status: { in: ["pending", "partially_paid"] },
-        balanceDue: { gt: 0 },
-      },
-      data: { status: "overdue" },
-    }),
-    prisma.invoice.updateMany({
-      where: {
-        organizationId: org.id,
-        dueDate: { lt: now },
-        status: { in: ["sent", "viewed", "partially_paid"] },
-        balanceDue: { gt: 0 },
-      },
-      data: { status: "overdue" },
-    }),
-  ])
-  summary.overdueBills += bills.count
-  summary.overdueInvoices += invoices.count
+  const overdue = await markOverdue(org.id, organizationToday(org.settings, now).today)
+  summary.overdueBills += overdue.bills
+  summary.overdueInvoices += overdue.invoices
 
   // A contract terminated from a later day is «Расторгнут» once that day comes
   // (src/lib/contract-lifecycle/terminate-scheduled.ts) — before the expiry pass.
@@ -100,6 +101,14 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
   // that module's, and one with Contracts alone could neither see nor send it (audit 2026-12-03).
   if (orgFieldsHaveModule(org, "finance")) summary.monthlyContractInvoices += await issueMonthlyContractInvoices(org.id, now)
 
+  // Recurring invoices whose day came, and what funds take by their own rules — the module's own.
+  if (orgFieldsHaveModule(org, "finance")) {
+    summary.recurringInvoices += (await issueRecurringInvoices(org.id, now)).length
+    const funds = await runFundRules(org.id, now)
+    summary.fundDeposits += funds.deposits
+    summary.fundTakenBack += funds.takenBack
+  }
+
   const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
   summary.expiringContracts += await prisma.contract.count({
     where: {
@@ -111,34 +120,35 @@ async function runOrganization(org: JobOrganization, now: Date, summary: Finance
   })
 
   // Each organization hears about its own items in its own chat, through its
-  // own bot, and only if it asked for overdue notices in Telegram. This loop
-  // used to post every organization's counts to one installation-wide chat.
+  // own bot, in its own language, and only if it asked for overdue notices in
+  // Telegram. This loop used to post every organization's counts to one
+  // installation-wide chat.
   const notif = readFinanceNotifSettings(org.settings)
   const telegram = notif.overdue.enabled && notif.overdue.channels.includes("telegram")
     ? financeTelegramTarget(notif)
     : null
-  if (!telegram) return
-
-  if (bills.count > 0 || invoices.count > 0) {
+  if (telegram && expiredContracts.count > 0) {
     await sendFinanceTelegram(
       telegram,
-      `🔴 <b>[Auto-check] New overdue items</b>\n\nOverdue bills: ${bills.count}\nOverdue invoices: ${invoices.count}\n\n📎 <a href="${APP_URL}/finance">Open finance</a>`,
+      financeTelegramText(contractsExpiredLetter({ count: expiredContracts.count })(organizationLocale(org.settings)), "📋", `${APP_URL}/contracts`),
     )
   }
 
-  if (expiredContracts.count > 0) {
-    await sendFinanceTelegram(
-      telegram,
-      `📋 <b>[Contracts] Status auto-update</b>\n\nExpired: ${expiredContracts.count}\n\n📎 <a href="${APP_URL}/contracts">Open contracts</a>`,
-    )
+  // Which bills and invoices went overdue and which are coming due: once a day, in the morning, each told of once.
+  // Not tied to the two updates above — the Finance overview moves a bill to «overdue» as well. The module's own: a
+  // company without Finance could not open what it was told of.
+  if (orgFieldsHaveModule(org, "finance")) {
+    const told = await sendDueNotices(org, now)
+    summary.toldOverdue += told.overdue
+    summary.toldDueSoon += told.dueSoon
   }
 }
 
-export function runFinanceDeadlineJob() {
+export function runFinanceDeadlineJob(now: Date = new Date()) {
   return runWithRlsBypass(() =>
     withJobLease(
       { name: "finance-deadlines", ttlMs: 15 * 60_000 },
-      executeFinanceDeadlineJob,
+      () => executeFinanceDeadlineJob(now),
     ),
   )
 }

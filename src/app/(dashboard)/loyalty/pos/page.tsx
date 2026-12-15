@@ -16,6 +16,8 @@
  *
  * On a phone the same in one column; «К оплате» and «Провести» stay at the
  * bottom of the screen.
+ *
+ * A QR scanner needs no click: a scan anywhere on the page opens that customer (src/lib/loyalty/till-scanner.ts).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
@@ -26,6 +28,8 @@ import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
 import { TillRewards, type TillGuard } from "@/components/loyalty/till-rewards"
 import { TillOperations, cancelError } from "@/components/loyalty/till-operations"
+import { cameraProblem, createScanReader, documentAllowsCamera, type CameraProblem } from "@/lib/loyalty/till-scanner"
+import { seedLanguage, shownRuleName } from "@/lib/loyalty/seed-texts"
 import { tillMoney } from "@/components/loyalty/till-money"
 import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 import { formatDate } from "@/lib/format-date"
@@ -122,6 +126,14 @@ const PROMO_REASON: Record<string, string> = {
   usage_limit_exceeded: "promoUsedUp",
   per_customer_limit_exceeded: "promoUsedByClient",
   malformed_code: "promoBroken",
+}
+
+const CAMERA_ERROR: Record<CameraProblem, string> = {
+  reload: "errorCameraReload",
+  denied: "errorCameraDenied",
+  none: "errorCameraNone",
+  busy: "errorCameraBusy",
+  unknown: "errorCamera",
 }
 
 const CODE_ERROR: Record<string, string> = {
@@ -316,11 +328,35 @@ export default function LoyaltyTillPage() {
         rafRef.current = requestAnimationFrame(tick)
       }
       rafRef.current = requestAnimationFrame(tick)
-    } catch {
+    } catch (problem) {
       stopCamera()
-      setFindError(tp("errorCamera"))
+      setFindError(tp(CAMERA_ERROR[cameraProblem(problem, documentAllowsCamera())]))
     }
   }, [resolve, stopCamera, tp])
+
+  // The scanner: its keys are heard before the page's, wherever the focus is. A purchase being written or a customer
+  // being looked up is not interrupted.
+  const onScan = useRef<(code: string) => void>(() => {})
+  useEffect(() => {
+    onScan.current = (scanned) => {
+      if (busy || resolving) return
+      setQuery(scanned)
+      void resolve(scanned)
+    }
+  })
+  useEffect(() => {
+    const read = createScanReader()
+    const listen = (event: KeyboardEvent) => {
+      const { code: scanned, swallow } = read(event)
+      if (swallow) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      if (scanned) onScan.current(scanned)
+    }
+    window.addEventListener("keydown", listen, true)
+    return () => window.removeEventListener("keydown", listen, true)
+  }, [])
 
   // The summary: asked of the server whenever what the cashier typed changes.
   useEffect(() => {
@@ -869,7 +905,7 @@ export default function LoyaltyTillPage() {
                           {quote && (
                             <p className="text-xs leading-[18px] text-muted-foreground max-lg:hidden">
                               {quote.earn.points > 0 && quote.earn.ruleName
-                                ? t("sumRule", { rule: quote.earn.ruleName }) +
+                                ? t("sumRule", { rule: shownRuleName(quote.earn.ruleName, seedLanguage(locale)) }) +
                                   (quote.earn.multiplier !== 1 && member.tierName
                                     ? ` ${t("sumTier", { tier: member.tierName, multiplier: loyaltyNumber(quote.earn.multiplier, locale) })}`
                                     : "")

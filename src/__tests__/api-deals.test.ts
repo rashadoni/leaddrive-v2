@@ -15,6 +15,7 @@ vi.mock("@/lib/prisma", () => ({
     // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
     $queryRawUnsafe: vi.fn().mockResolvedValue([]),
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+    teamMessageFile: { findMany: vi.fn().mockResolvedValue([]) },
     deal: { groupBy: vi.fn().mockResolvedValue([]), findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     pipeline: { findFirst: vi.fn() },
     // No product lines: the deal's amount stays the typed one (src/lib/deals/line-items.ts).
@@ -24,6 +25,7 @@ vi.mock("@/lib/prisma", () => ({
     contact: { findMany: vi.fn(), findFirst: vi.fn() },
     company: { findFirst: vi.fn() },
     campaign: { findFirst: vi.fn() },
+    quote: { count: vi.fn(async () => 0) },
     dealContactRole: { findMany: vi.fn() },
     task: { count: vi.fn(), updateMany: vi.fn() },
     activity: { createMany: vi.fn() },

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { execFileSync } from "node:child_process"
-import { composeLinePrompt, lookupProductWords, searchedBefore, LINE_NOTES_MAX_CHARS, LINE_TALK_HINTS, LINE_PROMPT_MAX_CHARS, lineSwapTokens, createInboundPilotHandler, ZEYTUN_CANCEL_PHRASE, ZEYTUN_INBOUND_CLOSING, ZEYTUN_INBOUND_OPENING, ZEYTUN_INBOUND_PROMPT, ZEYTUN_LINE_OPENING, ZEYTUN_LINE_PROMPT, ZEYTUN_LINE_RETURN_OPENING, ZEYTUN_TRANSFER_PHRASE, type InboundPilotConfig, type InboundPilotCall, type InboundPilotCatalog } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
+import { callbackOpening } from "@/lib/voice-agent/pharmacy/zeytun-waitlist-callback"
+import { composeLinePrompt, lookupProductWords, searchedBefore, LINE_NOTES_MAX_CHARS, LINE_COMPANY_USES, lineCompanyCost, LINE_TALK_HINTS, LINE_PROMPT_MAX_CHARS, lineSwapTokens, createInboundPilotHandler, ZEYTUN_CANCEL_PHRASE, ZEYTUN_INBOUND_CLOSING, ZEYTUN_INBOUND_OPENING, ZEYTUN_INBOUND_PROMPT, ZEYTUN_LINE_OPENING, ZEYTUN_LINE_PROMPT, ZEYTUN_LINE_RETURN_OPENING, ZEYTUN_TRANSFER_PHRASE, type InboundPilotConfig, type InboundPilotCall, type InboundPilotCatalog } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { isPharmacyInboundPreview } from "@/lib/voice-agent/pharmacy/zeytun-inbound-audit"
 import { EMPTY_LINE_SPEECH, readLineSpeech, type LineSpeech } from "@/lib/voice-agent/pharmacy/zeytun-line-speech"
 import { learnNames } from "@/lib/voice-agent/pharmacy/zeytun-learned-names"
@@ -270,6 +271,17 @@ describe("saving the agreed list from the rehearsal call", () => {
     // The same proof as a search: the call must hold this grant's claim.
     expect(f.dependencies.isClaimed).toHaveBeenCalledOnce()
     expect(f.dependencies.claim).not.toHaveBeenCalled()
+  })
+
+  // Call e92a3909 (TS-1019, 2026-12-15): thirteen lines with products and the same thirteen again in words — 26 in the order.
+  it("saves a line the list already has once, the one with its product", async () => {
+    const f = withOrders(), said = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const held = { ...(lines as Array<Record<string, unknown>>)[0] }, again = { ...held }
+    delete again.externalId
+    await f.handle(order([held, ...(lines as unknown[]).slice(1), again]))
+    expect(f.saveOrder.mock.calls[0]?.[3]).toEqual(lines)
+    expect(said.mock.calls.some(([tag]) => tag === "[zeytun-line] repeated lines")).toBe(true)
+    said.mockRestore()
   })
 
   it("saves nothing without an order organization in the grant, or for a call without the claim", async () => {
@@ -916,6 +928,67 @@ print(json.dumps({"lean": bridge.lean, "note": bridge.language_note(), "swap": b
       // The greeting leads the pharmacy's own name too.
       const findPharmacies = vi.fn(async () => [{ guid: "g1", name: "Zəfər Aptek", address: null }])
       expect((await session(async () => own, { findPharmacies })).opening).toBe(`${own.greeting} Nömrəniz «Zəfər Aptek» kimi qeydə alınıb. Düzdürsə, sifarişinizi deyin.`)
+    })
+
+    // Owner, 2026-12-14: «главное чтоб оно работало при каждом изменении».
+    it("says every change on the next call, and the last words it read when a read fails or is late", async () => {
+      vi.useFakeTimers()
+      try {
+        const f = lineFixture()
+        const loadLineSpeech = vi.fn<(config: unknown) => Promise<LineSpeech>>()
+        const handle = createInboundPilotHandler(token, { ...f.dependencies, loadLineSpeech })
+        const opening = async () => (await (await handle(request())).json()).opening as string
+        const says = (greeting: string) => `${greeting} Sifarişinizi qəbul etməyə hazıram. Hansı aptekdən zəng edirsiniz?`
+        // Nothing read yet: the code's text, as before.
+        loadLineSpeech.mockRejectedValueOnce(new Error("database"))
+        expect(await opening()).toBe(ZEYTUN_LINE_OPENING)
+        for (const greeting of ["Salam, birinci mətn!", "Salam, ikinci mətn!", "Salam, üçüncü mətn!"]) {
+          loadLineSpeech.mockResolvedValueOnce({ ...EMPTY_LINE_SPEECH, greeting })
+          expect(await opening()).toBe(says(greeting))
+        }
+        loadLineSpeech.mockRejectedValueOnce(new Error("database"))
+        expect(await opening()).toBe(says("Salam, üçüncü mətn!"))
+        // A read that is late answers with the last words; what it brings is said from the next call on.
+        let finish!: (speech: LineSpeech) => void
+        loadLineSpeech.mockReturnValueOnce(new Promise<LineSpeech>((resolve) => { finish = resolve }))
+        const slow = opening()
+        await vi.advanceTimersByTimeAsync(1600)
+        expect(await slow).toBe(says("Salam, üçüncü mətn!"))
+        finish({ ...EMPTY_LINE_SPEECH, greeting: "Salam, dördüncü mətn!" })
+        await vi.advanceTimersByTimeAsync(0)
+        loadLineSpeech.mockRejectedValueOnce(new Error("database"))
+        expect(await opening()).toBe(says("Salam, dördüncü mətn!"))
+        // Emptied on the page: the default greeting again, not the remembered one.
+        loadLineSpeech.mockResolvedValueOnce(EMPTY_LINE_SPEECH)
+        expect(await opening()).toBe(ZEYTUN_LINE_OPENING)
+      } finally { vi.useRealTimers() }
+    })
+
+    // Owner, 2026-12-13: a second organization got a line, and every word of it said "Zeytun".
+    it("speaks for the company the organization named: in the greeting and in every rule", async () => {
+      const body = await session(async () => ({ ...EMPTY_LINE_SPEECH, company: "Avromed" }))
+      expect(body.opening).toBe("Avromed, satış şöbəsi, salam! Sifarişinizi qəbul etməyə hazıram. Hansı aptekdən zəng edirsiniz?")
+      expect(body.prompt).not.toMatch(/zeytun/i)
+      expect(body.prompt).toContain("Avromed's virtual assistant")
+      // The same rules with another name: nothing else of them moves.
+      expect(body.prompt.replaceAll("Avromed", "Zeytun")).toBe(ZEYTUN_LINE_PROMPT)
+      expect(LINE_COMPANY_USES).toBeGreaterThanOrEqual(4)
+      // A greeting of the organization's own still leads, and the pharmacy's name after it.
+      expect((await session(async () => ({ ...own, company: "Avromed" }))).opening.startsWith(own.greeting)).toBe(true)
+      const findPharmacies = vi.fn(async () => [{ guid: "g1", name: "Zəfər Aptek", address: null }])
+      expect((await session(async () => ({ ...EMPTY_LINE_SPEECH, company: "Avromed" }), { findPharmacies })).opening)
+        .toBe("Avromed, satış şöbəsi, salam! Nömrəniz «Zəfər Aptek» kimi qeydə alınıb. Düzdürsə, sifarişinizi deyin.")
+      // The longest name with all the notes it leaves room for still fits the station.
+      const company = "A".repeat(40), third = Math.floor((LINE_NOTES_MAX_CHARS - lineCompanyCost(company)) / 3)
+      expect(lineCompanyCost(company)).toBe(LINE_COMPANY_USES * 34)
+      expect(lineCompanyCost("Zeytun")).toBe(0)
+      expect(composeLinePrompt({ greeting: "", closing: "c".repeat(120), manner: "m".repeat(third), knowledge: "k".repeat(third),
+        rules: "r".repeat(LINE_NOTES_MAX_CHARS - lineCompanyCost(company) - 2 * third), company }).length).toBeLessThanOrEqual(BRIDGE.promptChars)
+      // Calling a pharmacy back, it says whose call it is.
+      const waited = { pharmacyName: null, items: [{ externalId: "1", name: "Adefa" }] }
+      expect(callbackOpening(waited)).toContain("Salam! Zeytun Pharmaceuticals-dan zəng edirəm.")
+      expect(callbackOpening(waited, "Avromed")).toContain("Salam! Avromed-dən zəng edirəm.")
+      expect(callbackOpening(waited, "Nur Farma")).toContain("Salam! Nur Farma-dan zəng edirəm.")
     })
 
     it("keeps a note from closing its own block", async () => {

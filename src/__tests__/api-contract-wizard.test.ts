@@ -128,7 +128,7 @@ function req(body: unknown): NextRequest {
   })
 }
 
-let tx: { company: { updateMany: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> }; contract: { create: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }; contractVersion: { create: ReturnType<typeof vi.fn> } }
+let tx: { customField: { findMany: ReturnType<typeof vi.fn> }; company: { updateMany: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> }; contract: { create: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }; contractVersion: { create: ReturnType<typeof vi.fn> } }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -146,6 +146,7 @@ beforeEach(() => {
   db.contract.findFirst.mockResolvedValue(null)
   db.currency.findFirst.mockResolvedValue(null)
   tx = {
+    customField: { findMany: vi.fn(async () => []) },
     company: { updateMany: vi.fn(async () => ({ count: 1 })), create: vi.fn(async ({ data }: { data: { name: string } }) => ({ id: "co-new", name: data.name })) },
     // findMany: the wizard's made-up number is checked for being free (src/lib/clm/contract-safety.ts).
     contract: { create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: "ctr-1", ...data })), findMany: vi.fn(async () => []) },

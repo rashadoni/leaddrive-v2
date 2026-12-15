@@ -50,7 +50,7 @@ describe("meeting workspace access", () => {
     expect(access.administrator).toBe(true)
   })
 
-  it("offers the day to everyone who works it and the set-up screens only to an administrator", () => {
+  it("offers the day and the clients to everyone who works them and the set-up screens only to an administrator", () => {
     // Four screens, four addresses since 2026-11-10 — and a salon that bought
     // the booking module without Sales reaches them, which is why the menu asks
     // for `booking` and not for `sales`. Only `canConfigure` may open the three
@@ -59,12 +59,12 @@ describe("meeting workspace access", () => {
     for (const role of ["sales", "manager"] as const) {
       const items = accessibleNavItems({ plan: "professional", role, modules: { booking: true } })
       expect(items.filter((item) => item.permissionScope === "bookings").map((item) => item.href))
-        .toEqual(BOOKING_WORKSPACE_ENABLED ? ["/meetings"] : [])
+        .toEqual(BOOKING_WORKSPACE_ENABLED ? ["/meetings", "/meetings/clients"] : [])
     }
     expect(accessibleNavItems({ plan: "professional", role: "admin", modules: { booking: true } })
       .filter((item) => item.permissionScope === "bookings").map((item) => item.href))
       .toEqual(BOOKING_WORKSPACE_ENABLED
-        ? ["/meetings", "/meetings/services", "/meetings/whatsapp", "/meetings/team"]
+        ? ["/meetings", "/meetings/clients", "/meetings/services", "/meetings/whatsapp", "/meetings/team"]
         : ["/settings/booking"])
     expect(accessibleNavItems({ plan: "professional", role: "viewer", modules: { booking: true } }).some((item) => item.permissionScope === "bookings")).toBe(false)
   })

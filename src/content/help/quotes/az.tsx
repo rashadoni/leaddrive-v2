@@ -77,9 +77,11 @@ export default function QuotesHelpAz() {
 
       <HelpSection title="Təkliflər siyahısı">
         <p>
-          Siyahıda nömrə (versiya qeydi ilə, məsələn v2), müştəri, status, sətirlərin sayı,
-          yekun, etibarlılıq tarixi və yaradılma tarixi var. Siyahının üstündə nömrə, müştəri
-          və qeydlər üzrə axtarış və status düymələri var: <HelpKey>Hamısı</HelpKey>,{" "}
+          Siyahıda nömrə (versiya qeydi ilə, məsələn v2), müştəri, sövdələşmə, məhsullar,
+          status, yekun, etibarlılıq tarixi və yaradılma tarixi var. Cədvəlin üstündəki{" "}
+          <HelpKey>Sütunlar</HelpKey> düyməsi sütunları əlavə edir, çıxarır və yerini dəyişir;
+          seçiminiz öz görünüşünüz kimi saxlanılır. Siyahının üstündə nömrə, müştəri, məhsul,
+          sövdələşmə və qeydlər üzrə axtarış və status düymələri var: <HelpKey>Hamısı</HelpKey>,{" "}
           <HelpKey>Qaralama</HelpKey>, <HelpKey>Göndərildi</HelpKey>, <HelpKey>Baxıldı</HelpKey>,{" "}
           <HelpKey>Qəbul edildi</HelpKey>, <HelpKey>Rədd edildi</HelpKey>,{" "}
           <HelpKey>Müddəti bitib</HelpKey>. Sətrə basanda təklif açılır.

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,6 +12,8 @@ import { formatSlaHours } from "@/lib/format-sla"
 import { VoenField, type TaxpayerCardView } from "@/components/companies/voen-field"
 import { BANK_FIELDS, type BankField } from "@/lib/companies/bank-requisites"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
+import { OwnFieldsFormBlock, OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
+import { readOwnFieldsSave } from "@/components/custom-fields/own-fields-panel"
 
 interface CompanyFormData {
   name: string
@@ -48,7 +50,12 @@ interface CompanyFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: () => void
-  initialData?: Partial<CompanyFormData> & { id?: string; externalSource?: string | null }
+  initialData?: Partial<CompanyFormData> & {
+    id?: string
+    externalSource?: string | null
+    /** Values of the organisation's own fields (src/lib/custom-fields/own-fields.ts). */
+    customFields?: Record<string, unknown> | null
+  }
   orgId?: string
 }
 
@@ -81,6 +88,13 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [slaPolicies, setSlaPolicies] = useState<SlaPolicyOption[]>([])
+  const own = useOwnFieldsForm({
+    open, api: "/api/v1/companies", recordId: initialData?.id, stored: initialData?.customFields, orgId, idPrefix: "company-form-own",
+  })
+  // A refusal and the question about an empty field are said at the top; the button that caused them is at the bottom.
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const notice = error || own.worth.length > 0
+  useEffect(() => { if (notice) noticeRef.current?.scrollIntoView?.({ block: "nearest" }) }, [notice])
 
   useEffect(() => {
     if (open) {
@@ -115,14 +129,23 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
     }
   }, [open, initialData])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
+    void submit(false)
+  }
+
+  const submit = async (skipWorth: boolean) => {
     setError("")
+    const checked = own.check(skipWorth)
+    if (!checked.go) {
+      setError(checked.error ?? "")
+      return
+    }
+    setSaving(true)
 
     try {
       const url = isEdit ? `/api/v1/companies/${initialData!.id}` : "/api/v1/companies"
-      const payload: any = { ...form }
+      const payload: any = { ...form, ...(checked.customFields ? { customFields: checked.customFields } : {}) }
       payload.creditLimit = form.creditLimit.trim() === "" ? null : Number(form.creditLimit)
       payload.creditCurrency = form.creditCurrency.trim() === "" ? null : form.creditCurrency.trim().toUpperCase()
       if (payload.creditLimit !== null && (isNaN(payload.creditLimit) || payload.creditLimit < 0)) {
@@ -136,8 +159,8 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
         },
         body: JSON.stringify(payload),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
+      const saved = await readOwnFieldsSave(res)
+      if (!saved.ok) throw new Error(saved.problem ? own.refused(saved.problem) : saved.message || tc("errorUpdateFailed"))
       onSaved()
       onOpenChange(false)
     } catch (err: any) {
@@ -164,7 +187,10 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
       </DialogHeader>
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
         <DialogContent>
-          {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          <div ref={noticeRef}>
+            <OwnFieldsWorthNotice form={own} />
+            {error && <div role="alert" className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          </div>
           <div className="grid gap-4">
             {sourceLocked ? <p className="text-xs text-muted-foreground">{t("sourceManaged")}</p> : null}
             <VoenField value={form.voen} onChange={(v) => update("voen", v)} companyId={initialData?.id} orgId={orgId} onApply={applyRegistryCard} />
@@ -275,11 +301,18 @@ export function CompanyForm({ open, onOpenChange, onSaved, initialData, orgId }:
               <Label htmlFor="description">{tc("description")}</Label>
               <Textarea id="description" value={form.description} onChange={(e) => update("description", e.target.value)} rows={3} />
             </div>
+            <OwnFieldsFormBlock form={own} disabled={saving} />
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
-          <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+          {own.worth.length > 0 ? (
+            <OwnFieldsWorthButtons form={own} disabled={saving} onSave={() => void submit(true)} />
+          ) : (
+            <>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
+              <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+            </>
+          )}
         </DialogFooter>
       </form>
     </Dialog>

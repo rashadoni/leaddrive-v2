@@ -63,7 +63,7 @@ for (const path of [
   ".github/workflows/hrm-tenant-capability-ui.yml", "scripts/hrm-crm-withdrawal-browser-evidence.mjs", "src/lib/crm-product-availability.ts", "src/proxy.ts",
   "scripts/ci/fixtures/hrm-tenant-capability-ui.sql", "prisma/schema.prisma",
   "src/app/admin/tenants/[id]/edit/page.tsx", "src/app/admin/tenants/[id]/workforce-capability-control.tsx",
-  "src/app/admin/tenants/[id]/tenant-capabilities-panel.tsx", "src/app/api/v1/admin/tenants/[id]/route.ts",
+  "src/app/admin/tenants/[id]/tenant-modules-card.tsx", "src/app/api/v1/admin/tenants/[id]/route.ts",
   "src/app/api/v1/admin/tenants/[id]/capabilities/route.ts", "src/lib/tenant-capabilities.ts",
   "src/lib/workforce/default-configuration-provisioning.ts", "src/lib/modules.ts",
   "src/lib/capabilities-overview.ts", "src/components/marketplace/capabilities-overview.tsx",
@@ -200,6 +200,8 @@ try {
     assert.ok(savedFeatures.includes(workforceKey) && savedFeatures.includes("mtm"))
     assert.equal(saved.settings.fixtureMarker, ownBefore.settings.fixtureMarker)
     assert.deepEqual(saved.addons, ownBefore.addons)
+    // Modules have their own card: an ordinary Save does not write either column.
+    assert.deepEqual([saved.features, saved.modules], [ownBefore.features, ownBefore.modules])
     savedOwn = saved
     assert.deepEqual(await preservedHistory(a.id), retainedBefore)
   }
@@ -209,7 +211,7 @@ try {
   stage = "admin-overview-no-reactivation"
   await editor.goto(`/admin/tenants/${a.id}`, { waitUntil: "domcontentloaded", timeout: 120_000 })
   await editor.getByRole("heading", { name: a.name, exact: true }).waitFor({ timeout: 120_000 })
-  await editor.getByText("Route & Field", { exact: true }).waitFor({ timeout: 120_000 })
+  await editor.getByText("Route & Field", { exact: true }).first().waitFor({ timeout: 120_000 })
   assert.equal(await editor.getByText("Workforce HRM", { exact: true }).count(), 0)
   await editor.screenshot({ path: `${output}/overview-withdrawn.png` })
   for (const id of [a.id, b.id]) {
@@ -222,7 +224,16 @@ try {
   // Even a stale/raw metadata client cannot reactivate the product.
   assert.equal((await context.request.put(tenantPath(a.id), { data: { features: typeof savedOwn.features === "string" ? JSON.parse(savedOwn.features) : savedOwn.features } })).status(), 200)
   await assertCatalogWithdrawn(context, a.id)
-  assert.deepEqual(await organization(a.id), savedOwn)
+  // The raw list spells every absent module out as `false`: the row reads longer,
+  // and what is on must be exactly what was on.
+  const afterRaw = await organization(a.id)
+  const listed = row => [...(typeof row.features === "string" ? JSON.parse(row.features) : row.features)].sort()
+  const switchedOn = row => Object.keys(row.modules).filter(key => row.modules[key] === true).sort()
+  assert.deepEqual(listed(afterRaw), listed(savedOwn))
+  assert.deepEqual(switchedOn(afterRaw), switchedOn(savedOwn))
+  for (const key of Object.keys(savedOwn.modules)) assert.equal(afterRaw.modules[key], savedOwn.modules[key], key)
+  assert.deepEqual([afterRaw.name, afterRaw.settings, afterRaw.addons], [savedOwn.name, savedOwn.settings, savedOwn.addons])
+  savedOwn = afterRaw
   record("own and legacy tenants cannot reactivate via admin actions or raw retained flags")
 
   stage = "crm-navigation-and-catalog"

@@ -18,7 +18,7 @@ export default function loyaltyearnrulesHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="Sadiqlik proqramını quran marketinq və ya əməliyyat administratorusunuz"
+        persona="Loyallıq proqramını quran marketinq və ya əməliyyat administratorusunuz"
         goal="Daxili qayda terminlərini öyrənmədən sadə xal-qazanma qaydaları yaratmaq"
       >
         Bu səhifə qazanma qaydalarının kataloqudur. Hər qayda bir biznes sualına cavab verir:{" "}
@@ -31,7 +31,7 @@ export default function loyaltyearnrulesHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda sikkə ikonası ilə <HelpKey>Qazanma qaydaları</HelpKey> adı, altında «Əməliyyatların
-          sadiqlik ballarına necə çevrildiyini müəyyən edir…» izahı var. Sağ yuxarıda iki düymə durur:{" "}
+          loyallıq ballarına necə çevrildiyini müəyyən edir…» izahı var. Sağ yuxarıda iki düymə durur:{" "}
           <HelpKey>Yeni qayda</HelpKey> və yanında dairəvi <HelpKey>Yenilə</HelpKey> ikonası. Onların
           altında iki filtr — <HelpKey>Tetik:</HelpKey> və <HelpKey>Status:</HelpKey> — açılan siyahıları
           gəlir. Daha aşağıda qaydaların siyahısı; heç qayda yoxdursa, bunun yerinə boş vəziyyət göstərilir.
@@ -170,7 +170,7 @@ export default function loyaltyearnrulesHelpAz() {
       <HelpCallout kind="security">
         <p>
           Bütün qazanma qaydaları təşkilatınızla məhdudlaşır — yalnız öz tenant-ınızın qaydalarını görür və
-          redaktə edirsiniz, başqa təşkilatın sadiqlik konfiqurasiyasına çıxışınız yoxdur.
+          redaktə edirsiniz, başqa təşkilatın loyallıq konfiqurasiyasına çıxışınız yoxdur.
         </p>
       </HelpCallout>
     </div>

@@ -31,6 +31,7 @@ vi.mock("@/lib/prisma", () => {
     webChatSession: model(),
     // Номер входа с карточки сотрудника снимается тем же удалением (2026-11-19).
     mtmAgent: model(),
+    davinciConversation: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   }
   // Колбэк получает тот же мок-клиент: тесты продолжают видеть вызовы
   // update/updateMany там же, где и раньше, без отдельного tx-двойника.

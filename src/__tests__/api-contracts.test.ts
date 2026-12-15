@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    teamMessageFile: { findMany: async () => [] },
     contract: {
       findMany: vi.fn(),
       findFirst: vi.fn(),

@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { DEFAULT_CURRENCY, getCurrencySymbol } from "@/lib/currency"
+import { defaultCurrencyCode, getCurrencySymbol } from "@/lib/currency"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -9,7 +9,7 @@ export function cn(...inputs: ClassValue[]) {
 /**
  * Format currency with full Intl formatting (e.g. "$1,234.56")
  */
-export function formatCurrency(amount: number, currency = DEFAULT_CURRENCY): string {
+export function formatCurrency(amount: number, currency: string = defaultCurrencyCode()): string {
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
@@ -25,7 +25,7 @@ export function formatCurrency(amount: number, currency = DEFAULT_CURRENCY): str
 /**
  * Compact currency format: "$1.2M", "$450K", "$1,234"
  */
-export function fmtCurrencyCompact(amount: number, currency = DEFAULT_CURRENCY): string {
+export function fmtCurrencyCompact(amount: number, currency: string = defaultCurrencyCode()): string {
   const sym = getCurrencySymbol(currency)
   if (Math.abs(amount) >= 1_000_000) return `${(amount / 1_000_000).toFixed(1)}M ${sym}`
   if (Math.abs(amount) >= 1_000) return `${(amount / 1_000).toFixed(0)}K ${sym}`
@@ -35,7 +35,7 @@ export function fmtCurrencyCompact(amount: number, currency = DEFAULT_CURRENCY):
 /**
  * Simple currency format: "1,234.00 $" (number + symbol)
  */
-export function fmtAmount(amount: number, currency = DEFAULT_CURRENCY): string {
+export function fmtAmount(amount: number, currency: string = defaultCurrencyCode()): string {
   const sym = getCurrencySymbol(currency)
   return `${Math.round(amount).toLocaleString()} ${sym}`
 }
@@ -43,7 +43,7 @@ export function fmtAmount(amount: number, currency = DEFAULT_CURRENCY): string {
 /**
  * Currency format with decimals: "1,234.56 $"
  */
-export function fmtAmountDecimal(amount: number, currency = DEFAULT_CURRENCY): string {
+export function fmtAmountDecimal(amount: number, currency: string = defaultCurrencyCode()): string {
   const sym = getCurrencySymbol(currency)
   return `${amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${sym}`
 }

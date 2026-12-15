@@ -50,10 +50,6 @@ vi.mock("@/lib/api-auth", () => {
 vi.mock("@/lib/finance/telegram-notify", () => ({
   notifyPaymentOrderPending: vi.fn(),
   notifyPaymentOrderExecuted: vi.fn(),
-  notifyOverdueBills: vi.fn(),
-  notifyOverdueInvoices: vi.fn(),
-  notifyUpcomingDeadlines: vi.fn(),
-  getAdvanceDays: vi.fn().mockResolvedValue(7),
 }))
 
 import { prisma } from "@/lib/prisma"
@@ -257,7 +253,7 @@ describe("POST /api/finance/payment-orders/[id]/execute", () => {
 /* ================================================================== */
 /*  check-deadlines                                                    */
 /* ================================================================== */
-import { GET as deadlinesGet, POST as deadlinesPost } from "@/app/api/finance/payment-orders/check-deadlines/route"
+import { GET as deadlinesGet } from "@/app/api/finance/payment-orders/check-deadlines/route"
 
 describe("GET /api/finance/payment-orders/check-deadlines", () => {
   it("returns 401 when unauthenticated", async () => {
@@ -287,7 +283,8 @@ import { GET as nextNumberGet } from "@/app/api/finance/payment-orders/next-numb
 describe("GET /api/finance/payment-orders/next-number", () => {
   it("returns ПП-001 when no orders exist", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
+    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([])
     const res = await nextNumberGet(makeReq("http://localhost/api/finance/payment-orders/next-number"))
     expect(res.status).toBe(200)
     const json = await res.json()
@@ -296,10 +293,11 @@ describe("GET /api/finance/payment-orders/next-number", () => {
 
   it("increments from the last order number", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.paymentOrder.findFirst).mockResolvedValue({ orderNumber: "ПП-005" } as any)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { language: "en" } } as any)
+    vi.mocked(prisma.paymentOrder.findMany).mockResolvedValue([{ orderNumber: "ПП-005" }] as any)
     const res = await nextNumberGet(makeReq("http://localhost/api/finance/payment-orders/next-number"))
     const json = await res.json()
-    expect(json.data.nextNumber).toBe("ПП-006")
+    expect(json.data.nextNumber).toBe("PO-006")
   })
 })
 

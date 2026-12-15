@@ -145,14 +145,29 @@ describe("«Bütün modullar»: the wall of modules", () => {
     expect(panel()).toBeNull()
   })
 
-  it("lists the pages where a module is set up apart from the ones it is worked in", async () => {
+  it("gathers a large module's sections by what one comes to do, each group with its own set-up under it", async () => {
     await mount()
+    await click(tile("sales"))
+    const groups = [...panel()!.querySelectorAll<HTMLElement>("[data-group]")]
+    expect(groups.map((g) => text(g.querySelector("h4")))).toEqual(["Yeni müştəri tapmaq", "Satışı aparmaq", "Planı və nəticəni görmək"])
+    const hrefs = (g: HTMLElement, setup: boolean) =>
+      [...g.querySelectorAll(`a.mw-sec[data-setup="${setup}"]`)].map((a) => a.getAttribute("href"))
+    expect(hrefs(groups[0], false)).toEqual(["/leads", "/ai-scoring"])
+    expect(hrefs(groups[0], true)).toEqual(["/settings/web-to-lead", "/settings/lead-rules"])
+    expect(text(groups[2])).toContain("Dövr ərzində nə dəyişdi")
+    expect(text(groups[2])).toContain("Tənzimləmə")
+
     await click(tile("field"))
-    const headings = [...panel()!.querySelectorAll("h4")].map((node) => text(node))
-    expect(headings[0]).toMatch(/^Bölmələr · \d+$/)
-    expect(headings[1]).toMatch(/^Tənzimləmə · \d+$/)
     const setup = [...panel()!.querySelectorAll('a.mw-sec[data-setup="true"]')].map((a) => a.getAttribute("href"))
     expect(setup).toContain("/mtm/settings")
+  })
+
+  it("a small module stays one list, its set-up pages after the working ones", async () => {
+    await mount()
+    await click(tile("procurement"))
+    expect(panel()!.querySelector("[data-group]")).toBeNull()
+    const links = [...panel()!.querySelectorAll("a.mw-sec")].map((a) => a.getAttribute("data-setup"))
+    expect(links).toEqual(["false", "false", "false", "false", "true"])
   })
 
   it("following a section closes the wall and remembers the visit; the star only pins", async () => {

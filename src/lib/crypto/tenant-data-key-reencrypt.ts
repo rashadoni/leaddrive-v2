@@ -58,6 +58,11 @@ export const REENCRYPTABLE_COLUMNS: Readonly<Record<string, readonly string[]>> 
   pharmacy_phone_orders: ["callerPhone"],
   // A private person's identity document (src/lib/contacts/person-document-store.ts).
   contact_identity_documents: ["document"],
+  // «Müzakirə»: what colleagues say to each other in a record's card (src/lib/discussions/store.ts).
+  team_messages: ["body"],
+  // What a person asked Da Vinci and what it answered (src/lib/ai/conversations.ts).
+  davinci_conversations: ["title"],
+  davinci_turns: ["question", "answer"],
 }
 
 /**

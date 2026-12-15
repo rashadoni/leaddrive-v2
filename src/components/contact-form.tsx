@@ -1,13 +1,16 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { useCategoryLabel } from "@/lib/status-labels"
+import { OwnFieldsFormBlock, OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
+import { readOwnFieldsSave } from "@/components/custom-fields/own-fields-panel"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 /** The company the contact opens with: its card, or its id with the name the list row carried. */
@@ -72,10 +75,27 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
     }
   }, [open, initialData])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const own = useOwnFieldsForm({
+    open, api: "/api/v1/contacts", recordId: initialData?.id, stored: initialData?.customFields, orgId, idPrefix: "contact-form-own",
+  })
+  // A refusal and the question about an empty field are said at the top; the button that caused them is at the bottom.
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const notice = error || own.worth.length > 0
+  useEffect(() => { if (notice) noticeRef.current?.scrollIntoView?.({ block: "nearest" }) }, [notice])
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
+    void submit(false)
+  }
+
+  const submit = async (skipWorth: boolean) => {
     setError("")
+    const checked = own.check(skipWorth)
+    if (!checked.go) {
+      setError(checked.error ?? "")
+      return
+    }
+    setSaving(true)
     try {
       const url = isEdit ? `/api/v1/contacts/${initialData!.id}` : "/api/v1/contacts"
       const res = await fetch(url, {
@@ -87,10 +107,11 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
           // leaving the key out kept the old company for ever.
           companyId: lockedCompany?.id || company?.id || (isEdit ? null : undefined),
           preferredLanguage: form.preferredLanguage || null,
+          ...(checked.customFields ? { customFields: checked.customFields } : {}),
         }),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
+      const saved = await readOwnFieldsSave(res)
+      if (!saved.ok) throw new Error(saved.problem ? own.refused(saved.problem) : saved.message || tc("errorUpdateFailed"))
       onSaved()
       onOpenChange(false)
     } catch (err: any) { setError(err.message) }
@@ -104,15 +125,18 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
       <DialogHeader><DialogTitle>{isEdit ? t("editContact") : t("addContact")}</DialogTitle></DialogHeader>
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
         <DialogContent>
-          {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          <div ref={noticeRef}>
+            <OwnFieldsWorthNotice form={own} />
+            {error && <div role="alert" className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          </div>
           <div className="grid gap-4">
             <div>
               <Label htmlFor="fullName">{`${tc("fullName")} *`}</Label>
-              <Input id="fullName" value={form.fullName} onChange={e => update("fullName", e.target.value)} required />
+              <Input id="fullName" autoComplete={NO_AUTOFILL} value={form.fullName} onChange={e => update("fullName", e.target.value)} required />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label htmlFor="email">{tc("email")}</Label><Input id="email" type="email" value={form.email} onChange={e => update("email", e.target.value)} /></div>
-              <div><Label htmlFor="phone">{tc("phone")}</Label><Input id="phone" value={form.phone} onChange={e => update("phone", e.target.value)} /></div>
+              <div><Label htmlFor="email">{tc("email")}</Label><Input id="email" autoComplete={NO_AUTOFILL} type="email" value={form.email} onChange={e => update("email", e.target.value)} /></div>
+              <div><Label htmlFor="phone">{tc("phone")}</Label><Input id="phone" autoComplete={NO_AUTOFILL} value={form.phone} onChange={e => update("phone", e.target.value)} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label htmlFor="position">{tc("position")}</Label><Input id="position" value={form.position} onChange={e => update("position", e.target.value)} /></div>
@@ -177,6 +201,7 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
                 <option value="az">Azərbaycan</option>
               </Select>
             </div>
+            <OwnFieldsFormBlock form={own} disabled={saving} />
             <div className="flex items-center gap-2 pt-2 border-t">
               <input
                 type="checkbox"
@@ -192,8 +217,14 @@ export function ContactForm({ open, onOpenChange, onSaved, initialData, orgId, l
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
-          <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+          {own.worth.length > 0 ? (
+            <OwnFieldsWorthButtons form={own} disabled={saving} onSave={() => void submit(true)} />
+          ) : (
+            <>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
+              <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+            </>
+          )}
         </DialogFooter>
       </form>
     </Dialog>

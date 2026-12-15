@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261213-loyalty-card"
+const HELP_VIDEO_ASSET_VERSION = "20261215-loyalty-card"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -36,6 +36,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "boards", routes: ["/boards"], helpSlugs: ["board-settings"] },
   { slug: "board-view", routes: ["/boards/*"] },
   { slug: "boards-mine", routes: ["/boards/mine"] },
+  // One's own hours and the report over everybody's (filmed 2026-12-14, owner: «полноценный с примерами»): a designer's
+  // week — timer, a cell, a forgotten timer — and what her director reads out of it. One film for both screens.
+  { slug: "boards-my-time", routes: ["/boards/my-time", "/boards/time"] },
   { slug: "boards-teams", routes: ["/boards/teams", "/boards/team/*"] },
   { slug: "products", routes: ["/products"] },
   { slug: "notifications", routes: ["/notifications"] },
@@ -52,6 +55,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   // One screen, one address, one short film: the section's own tabs became
   // pages so a person gets the video of the screen they opened, not a
   // four-minute tour of all four (owner, 2026-11-10).
+  { slug: "meetings-clients", routes: ["/meetings/clients"] },
   { slug: "meetings-services", routes: ["/meetings/services"] },
   { slug: "meetings-whatsapp", routes: ["/meetings/whatsapp"] },
   { slug: "meetings-team", routes: ["/meetings/team"] },
@@ -117,6 +121,12 @@ const HELP_VIDEO_ENTRIES_RAW = [
     routes: ["/settings/approval-rules", "/settings/approval-delegates"],
     helpSlugs: ["approval-rules", "approval-delegates"],
   },
+  // «İmza və sorğular» (filmed 2026-12-14 on a made-up company, owner: «не просто вписывай, а имитируй, создавай»): an act
+  // sent and signed by both sides, an instruction every employee signs, an expense asked for, decided in Telegram and
+  // turned into a payment draft. WhatsApp and Telegram are imitated with what the app really sent.
+  { slug: "signatures", routes: ["/signatures", "/signatures/*"], more: ["signatures-everyone"] },
+  { slug: "signatures-everyone", routes: ["/signatures/templates", "/signatures/batch/*"] },
+  { slug: "requests", routes: ["/requests", "/requests/*"] },
   { slug: "cdp-insights", routes: ["/cdp/insights"] },
   { slug: "cdp-merge-queue", routes: ["/cdp/merge-queue"] },
   { slug: "campaigns", routes: ["/campaigns"] },
@@ -188,6 +198,18 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "procurement-suppliers", routes: ["/procurement/suppliers"] },
   { slug: "procurement-reports", routes: ["/procurement/reports"] },
   { slug: "procurement-settings", routes: ["/procurement/settings"] },
+  // Production (filmed 2026-12-14 on a local stand of the released build, owner: «видео гайды с реальными примерами и
+  // действиями»): one furniture workshop, one restaurant's chairs from the recipe to the hand-over. The menu's first
+  // screen plays the whole path.
+  {
+    slug: "manufacturing-orders",
+    routes: ["/manufacturing/orders", "/manufacturing/orders/*"],
+    tour: true,
+    more: ["manufacturing-specs", "manufacturing-my-work", "manufacturing-reports"],
+  },
+  { slug: "manufacturing-specs", routes: ["/manufacturing/specs"] },
+  { slug: "manufacturing-my-work", routes: ["/manufacturing/my-work"] },
+  { slug: "manufacturing-reports", routes: ["/manufacturing/reports"] },
   { slug: "reports", routes: ["/reports"] },
   { slug: "report-builder", routes: ["/reports/builder"] },
   { slug: "ai-command-center", routes: ["/ai-command-center"] },
@@ -196,6 +218,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "mtm-routes", routes: ["/mtm/routes"], helpSlugs: ["mtm-routes"] },
   { slug: "mtm-visits", routes: ["/mtm/visits"], helpSlugs: ["mtm-visits"] },
   { slug: "mtm-tasks", routes: ["/mtm/tasks"], helpSlugs: ["mtm-tasks"] },
+  // Filmed 2026-12-14 for real: the shelf is laid out in the office, checked on the phone (the published app on an
+  // emulator, scripts/e2e/planogram_visit.py in leaddrive-mtm) and the photo it sent is accepted in the office.
+  { slug: "mtm-planograms", routes: ["/mtm/planograms", "/mtm/planograms/*"], helpSlugs: ["mtm-planograms"] },
   { slug: "mtm-customers", routes: ["/mtm/customers"], helpSlugs: ["mtm-customers"] },
   { slug: "mtm-photos", routes: ["/mtm/photos"], helpSlugs: ["mtm-photos"] },
   { slug: "mtm-alerts", routes: ["/mtm/alerts"], helpSlugs: ["mtm-alerts"] },
@@ -245,6 +270,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   sequences: "Sales Sequences",
   "board-view": "Board",
   "boards-mine": "My Work",
+  "boards-my-time": "My Time",
   "boards-teams": "Teams & Users",
   "contract-analytics": "Contract Analytics",
   "contract-approval-rules": "Approval Rules & Delegates",
@@ -277,6 +303,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "loyalty-pos": "Loyalty POS",
   "loyalty-promo-codes": "Loyalty Promo Codes",
   "loyalty-tiers": "Loyalty Tiers",
+  "meetings-clients": "Meetings · Clients",
   "meetings-services": "Meetings · Services",
   "meetings-team": "Meetings · Team",
   "meetings-whatsapp": "Meetings · WhatsApp",
@@ -289,6 +316,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "mtm-map": "MTM Map",
   "mtm-overview": "MTM Overview",
   "mtm-photos": "MTM Photos",
+  "mtm-planograms": "MTM Planograms",
   "mtm-reports": "MTM Reports",
   "mtm-routes": "MTM Routes",
   "mtm-settings": "MTM Settings",
@@ -300,6 +328,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "procurement-suppliers": "Procurement · Suppliers",
   "sales-forecast-settings": "Sales Forecast Settings",
   "settings-voip": "Settings VoIP",
+  "signatures-everyone": "Templates & a Copy for Everyone",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "VoIP Insights",
@@ -464,6 +493,7 @@ function isHelpVideoPathBlocked(pathname: string) {
  * English title until theirs are written.
  */
 const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, string>>> = {
+  "boards-my-time": { az: "Vaxtım", ru: "Моё время" },
   contracts: { az: "Müqavilələr", ru: "Договоры" },
   "contract-new": { az: "Yeni müqavilə", ru: "Новый договор" },
   "contract-detail": { az: "Müqavilə kartı", ru: "Карточка договора" },
@@ -491,6 +521,15 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "custom-fields": { az: "Xüsusi sahələr", ru: "Пользовательские поля" },
   "deal-naming": { az: "Sövdələşmənin kodu və adı", ru: "Код и название сделки" },
   sequences: { az: "Satış ssenariləri", ru: "Сценарии продаж" },
+  signatures: { az: "İmzalar", ru: "Подписи" },
+  "signatures-everyone": { az: "Şablon və hərəyə öz nüsxəsi", ru: "Шаблон и каждому свой экземпляр" },
+  requests: { az: "Sorğular", ru: "Запросы" },
+  "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
+  "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
+  "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },
+  "loyalty-earn-rules": { az: "Qazanma qaydaları", ru: "Правила начисления" },
+  "loyalty-promo-codes": { az: "Promo kodlar", ru: "Промокоды" },
+  "loyalty-pos": { az: "Loyallıq kassası", ru: "Касса лояльности" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {

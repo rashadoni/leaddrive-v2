@@ -505,7 +505,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -622,6 +622,10 @@ jobs:
         env:
           BOOKING_RELEASE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
+      - name: Identity release admission contract
+        # Reads deploy.yml itself; the same gate as on the pull request.
+        run: node --test scripts/identity/release-contract.test.mjs
+
       - name: Booking client link database gate
         # Same gate as in pr-checks: the staff form finds a customer by any
         # number format and files the meeting on them instead of a new lead.
@@ -640,8 +644,11 @@ jobs:
 
       - name: Finance open items database gate
         # Same gate as in pr-checks: the overview and the A/R and A/P tabs count
-        # the same debt (see the test's header).
-        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts
+        # the same debt, and a supplier's bill is corrected (see the tests' headers).
+        # The last file: a fund's rule takes its share of each customer payment once,
+        # under the fund ledger's own commit checks; a recurring invoice is made once
+        # a day, and only today's sends itself.
+        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts src/__tests__/fund-rules-recurring-postgres.test.ts
         env:
           FINANCE_OPEN_ITEMS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           FINANCE_OPEN_ITEMS_DB_GATE: required
@@ -671,7 +678,7 @@ jobs:
       - name: CRM list view database gate
         # Same gate as in pr-checks: the contacts, companies and deals lists
         # searched and paged on the server (see the test's header).
-        run: npx vitest run src/__tests__/crm-list-view-postgres.test.ts src/__tests__/lead-company-link-postgres.test.ts
+        run: npx vitest run src/__tests__/crm-list-view-postgres.test.ts src/__tests__/lead-company-link-postgres.test.ts src/__tests__/crm-notices-language-postgres.test.ts
         env:
           CRM_LIST_VIEW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CRM_LIST_VIEW_DB_GATE: required
@@ -679,7 +686,7 @@ jobs:
       - name: Task import database gate
         # Same gate as in pr-checks: another tool's tasks onto a board and the
         # board's paging past 200 tasks (see the test's header).
-        run: npx vitest run src/__tests__/task-external-import-postgres.test.ts src/__tests__/board-notes-postgres.test.ts src/__tests__/task-card-postgres.test.ts src/__tests__/board-teams-postgres.test.ts src/__tests__/task-watcher-postgres.test.ts src/__tests__/task-duplicate-postgres.test.ts src/__tests__/board-copy-archive-postgres.test.ts
+        run: npx vitest run src/__tests__/task-external-import-postgres.test.ts src/__tests__/board-notes-postgres.test.ts src/__tests__/task-card-postgres.test.ts src/__tests__/board-teams-postgres.test.ts src/__tests__/task-watcher-postgres.test.ts src/__tests__/task-duplicate-postgres.test.ts src/__tests__/board-copy-archive-postgres.test.ts src/__tests__/task-time-report-postgres.test.ts
         env:
           TASK_EXTERNAL_IMPORT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           TASK_EXTERNAL_IMPORT_DB_GATE: required
@@ -773,8 +780,10 @@ jobs:
       - name: Finance Telegram recipient database gate
         # Same gate as in pr-checks: each organization's finance notices go to
         # its own Telegram chat through its own bot, and never to a chat named
-        # in the environment (see the test's header).
-        run: npx vitest run src/__tests__/finance-telegram-recipient-postgres.test.ts
+        # in the environment (see the test's header). The second file: the
+        # bell of the administrator it was written for, and the language. The
+        # third: the finance job tells of a bill and an invoice once.
+        run: npx vitest run src/__tests__/finance-telegram-recipient-postgres.test.ts src/__tests__/finance-notices-postgres.test.ts src/__tests__/finance-due-notices-postgres.test.ts
         env:
           FINANCE_TELEGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           FINANCE_TELEGRAM_DB_GATE: required
@@ -802,6 +811,28 @@ jobs:
         env:
           CONTRACT_SIGNING_CODE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           CONTRACT_SIGNING_CODE_DB_GATE: required
+
+      - name: Signatures database gate
+        # «İmzalar»: any PDF sent for signature — who sees it, the turn that
+        # passes only with the signature before it, the places and text fields
+        # of each signer, the sealed file served whole, the signed PDF, the
+        # recalled link, and that a contract's envelope is untouched — the
+        # real routes on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/sign-documents-postgres.test.ts
+        env:
+          SIGN_DOCUMENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SIGN_DOCUMENTS_DB_GATE: required
+
+      - name: Approval requests database gate
+        # «Sorğular»: who is asked and in what turn, two people deciding at
+        # once, a decision named by the step it was made for, nobody deciding
+        # their own, deputies, questions and answers, the Telegram card, the
+        # reminders, the files and who sees a request — the real routes on a
+        # real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/approval-requests-postgres.test.ts
+        env:
+          APPROVAL_REQUESTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          APPROVAL_REQUESTS_DB_GATE: required
 
       - name: Contract closing database gate
         # Same gate as in pr-checks: a contract ends only by its rules (see the
@@ -861,6 +892,21 @@ jobs:
           QUOTE_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           QUOTE_CLIENT_LINK_DB_GATE: required
 
+      - name: Record discussion database gate
+        # Same gate as in pr-checks: colleagues' talk in a deal's and a contract's
+        # card is read only by who opens the record (see the test's header).
+        # And a person's conversations with Da Vinci: kept sealed, read and deleted
+        # by that person alone. And the dashboard and Da Vinci giving one number for
+        # each figure (lib/crm-metrics).
+        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts
+        env:
+          RECORD_DISCUSSION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          RECORD_DISCUSSION_DB_GATE: required
+          DAVINCI_CONVERSATIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DAVINCI_CONVERSATIONS_DB_GATE: required
+          CRM_METRICS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CRM_METRICS_DB_GATE: required
+
       - name: Contract safety database gate
         # Same gate as in pr-checks: a signed contract is not deleted, approved
         # terms change only back through approval (see the test's header).
@@ -899,7 +945,7 @@ jobs:
         # Same gate as in pr-checks: a deal's own fields — types, the required
         # star, the administrator's lock, concurrent saves (see the test's
         # header).
-        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts
+        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts src/__tests__/company-own-fields-postgres.test.ts src/__tests__/contact-own-fields-postgres.test.ts src/__tests__/lead-own-fields-postgres.test.ts
         env:
           DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEAL_OWN_FIELDS_DB_GATE: required
@@ -966,6 +1012,14 @@ jobs:
         env:
           PROCUREMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           PROCUREMENT_DB_GATE: required
+
+      - name: Manufacturing database gate
+        # Same gate as in pr-checks: the workshop's orders, stages, costs and
+        # what each person may do with them (see the test's header).
+        run: npx vitest run src/__tests__/manufacturing-postgres.test.ts
+        env:
+          MANUFACTURING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MANUFACTURING_DB_GATE: required
 
       - name: WhatsApp ticket path database gate
         # Same gate as in pr-checks: each WhatsApp message lands on exactly one
@@ -1102,6 +1156,18 @@ jobs:
           MTM_PRODUCT_VIEWERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_PRODUCT_VIEWERS_DB_GATE: required
 
+      - name: MTM planogram database gate
+        # Same gate as in pr-checks: one version for two presses, the file on
+        # the phones of the stores' agents only, one check per photo, and the
+        # week's figures (see the test's header).
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts
+        env:
+          MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_PLANOGRAM_DB_GATE: required
+          # Orders an agent takes on his phone: one order for two sends, 1C's prices, the office and back.
+          MTM_AGENT_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_AGENT_ORDERS_DB_GATE: required
+
       - name: Tenant data keys database gate
         # Same gate as in pr-checks: one data key per organization, FORCE RLS
         # on the key table, and the v1 → v2 sweep (see the test's header).
@@ -1162,6 +1228,16 @@ jobs:
         env:
           INBOX_CUSTOMER_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           INBOX_CUSTOMER_FEED_DB_GATE: required
+
+      - name: Platform sign-in database gate
+        # The platform administration's own sign-in (src/lib/platform-admin): a finger and nothing that
+        # only looks like one, the letter and the paper codes used once however many come at once, a
+        # removed device cut off at once, the old password closed only when two devices are proven, a
+        # journal nobody can change, six tables no tenant can read. The migration itself, no BYPASSRLS.
+        run: npx vitest run src/__tests__/platform-admin-sign-in-postgres.test.ts
+        env:
+          PLATFORM_ADMIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PLATFORM_ADMIN_DB_GATE: required
 
       - name: User handover inbox database gate
         # Same gate as in pr-checks: a deleted user's open inbox conversations and

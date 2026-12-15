@@ -1,78 +1,50 @@
 import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
+import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { parseOptionalDateRange } from "@/lib/finance/date-range"
 import { decimalToNumber } from "@/lib/prisma-decimal"
-import { isOverdueItem, openBillsWhere } from "@/lib/finance/open-items"
+import { cents, chooseCurrency, codeOf, currenciesOf, debtOf, openBillsWhere } from "@/lib/finance/open-items"
+import { organizationToday } from "@/lib/finance/today"
+import type { PayablesStats } from "@/lib/finance/types"
 
+type Row = { vendorName: string; vendorId: string | null; balanceDue: unknown; currency: string | null; dueDate: Date | null }
+
+/** GET — what the organization owes, in one currency (`?currency=`; else its own). */
 export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
-  const now = new Date()
-
   // E-4.4: optional date range filter
   const rangeResult = parseOptionalDateRange(req)
   if (rangeResult.errorResponse) return rangeResult.errorResponse
-  const issueDateFilter = rangeResult.hasDateRange ? rangeResult.dateRangeFilter : undefined
 
-  const bills = await prisma.bill.findMany({
-    where: openBillsWhere(orgId, issueDateFilter),
-    select: {
-      id: true, billNumber: true, vendorName: true, vendorId: true, title: true,
-      totalAmount: true, balanceDue: true, dueDate: true, status: true, category: true,
-    },
-    orderBy: { dueDate: "asc" },
-  })
+  const [own, org, rows] = await Promise.all([
+    resolveOrgDefaultCurrency(orgId),
+    prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }),
+    prisma.bill.findMany({
+      where: openBillsWhere(orgId, rangeResult.dateRangeFilter),
+      select: { vendorName: true, vendorId: true, balanceDue: true, currency: true, dueDate: true },
+      orderBy: { dueDate: "asc" },
+    }) as Promise<Row[]>,
+  ])
+  const { today } = organizationToday(org?.settings, new Date())
+  const currencies = currenciesOf(rows, own)
+  const currency = chooseCurrency(req.nextUrl.searchParams.get("currency"), currencies)
+  const bills = rows.filter((row) => codeOf(row, own) === currency).map((row) => ({ ...row, balance: decimalToNumber(row.balanceDue) }))
 
-  const aging = [
-    { label: "0-30 days", amount: 0, count: 0 },
-    { label: "31-60 days", amount: 0, count: 0 },
-    { label: "61-90 days", amount: 0, count: 0 },
-    { label: "90+", amount: 0, count: 0 },
-  ]
-
-  let total = 0
-  let overdueTotal = 0
-  let overdueCount = 0
-  const vendorMap: Record<string, { vendorName: string; vendorId?: string; amount: number; billCount: number }> = {}
-
-  bills.forEach((bill: typeof bills[number]) => {
-    // balanceDue is Decimal(18,4) — convert before += to prevent string-concat
-    const balance = decimalToNumber(bill.balanceDue)
-    total += balance
-
-    if (bill.dueDate) {
-      const days = Math.max(0, Math.floor((now.getTime() - new Date(bill.dueDate).getTime()) / 86400000))
-      const bucket = days <= 30 ? 0 : days <= 60 ? 1 : days <= 90 ? 2 : 3
-      aging[bucket].amount += balance
-      aging[bucket].count += 1
-
-      if (isOverdueItem(balance, bill.dueDate, now)) {
-        overdueTotal += balance
-        overdueCount += 1
-      }
-    }
-
-    const vKey = bill.vendorId || bill.vendorName
-    if (!vendorMap[vKey]) {
-      vendorMap[vKey] = { vendorName: bill.vendorName, vendorId: bill.vendorId || undefined, amount: 0, billCount: 0 }
-    }
-    vendorMap[vKey].amount += balance
-    vendorMap[vKey].billCount += 1
-  })
-
-  const topVendors = Object.values(vendorMap).sort((a, b) => b.amount - a.amount).slice(0, 10)
-
-  // Upcoming payments (next 7 days)
-  const sevenDays = new Date(now.getTime() + 7 * 86400000)
-  const upcomingPayments = bills.filter((b: typeof bills[number]) => b.dueDate && new Date(b.dueDate) >= now && new Date(b.dueDate) <= sevenDays)
+  const vendors = new Map<string, PayablesStats["topVendors"][number]>()
+  for (const bill of bills) {
+    const key = bill.vendorId || bill.vendorName
+    const vendor = vendors.get(key) ?? { vendorName: bill.vendorName, vendorId: bill.vendorId || undefined, amount: 0, billCount: 0 }
+    vendor.amount = cents(vendor.amount + bill.balance)
+    vendor.billCount += 1
+    vendors.set(key, vendor)
+  }
 
   return NextResponse.json({
     data: {
-      total,
-      overdueTotal,
-      overdueCount,
-      aging,
-      topVendors,
-      upcomingPayments,
+      currency,
+      currencies,
+      ...debtOf(bills, today),
+      topVendors: [...vendors.values()].sort((a, b) => b.amount - a.amount).slice(0, 10),
     },
   })
 })

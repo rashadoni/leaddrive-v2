@@ -42,6 +42,11 @@ describe("computeNextStepAt", () => {
     // Weekday unchanged
     const tue = computeNextStepAt(new Date("2026-07-14T10:00:00Z"), 0, { workdaysOnly: true })
     expect(tue.toISOString()).toBe("2026-07-14T10:00:00.000Z")
+    // Monday 03:08 in Baku is still Sunday by UTC: the company's clock decides (owner's deal, 2026-12-14).
+    const night = new Date("2026-12-13T23:08:00Z")
+    expect(computeNextStepAt(night, 0, { workdaysOnly: true, timeZone: "Asia/Baku" }).toISOString()).toBe(night.toISOString())
+    expect(computeNextStepAt(new Date("2026-12-18T21:00:00Z"), 0, { workdaysOnly: true, timeZone: "Asia/Baku" }).toISOString()).toBe("2026-12-20T21:00:00.000Z") // Sat 01:00 → Mon 01:00
+    expect(computeNextStepAt(night, 0, { workdaysOnly: true, timeZone: "Nowhere/Land" }).toISOString()).toBe("2026-12-14T23:08:00.000Z")
     // Off (default) → weekend stays
     const off = computeNextStepAt(new Date("2026-07-11T10:00:00Z"), 0)
     expect(off.toISOString()).toBe("2026-07-11T10:00:00.000Z")

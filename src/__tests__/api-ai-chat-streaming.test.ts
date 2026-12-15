@@ -146,7 +146,8 @@ describe("Da Vinci streams its answer", () => {
     ))
     const list = await events(await ask("Напиши мотивирующую фразу для команды продаж"))
     expect(shown(list)).toBe("За неделю закрыто ")
-    expect((list.at(-1) as { body: { data: { reply: string } } }).body.data.reply).toBe("За неделю закрыто 12 сделок, отличный результат.")
+    // Nothing was read, so the figure arrives marked as unchecked (src/lib/ai/number-check.ts).
+    expect((list.at(-1) as { body: { data: { reply: string } } }).body.data.reply).toBe("За неделю закрыто 12 сделок, отличный результат.\n\n⚠️ Не проверено: 12 — этих чисел нет в данных CRM, которые я прочитал; проверьте сами.")
   })
 
   it("takes back a preamble when the model turns to a tool, and streams nothing after an analytics tool", async () => {

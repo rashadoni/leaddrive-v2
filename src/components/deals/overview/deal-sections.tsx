@@ -72,7 +72,7 @@ export function DealSections({ sections, open, part, ariaLabel, collapseLabel, o
                 )} aria-hidden>{section.icon}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{section.label}</span>
-                  <span className="block text-[12.5px] text-muted-foreground sm:truncate">{section.summary}</span>
+                  <span className="block text-[12.5px] text-muted-foreground sm:line-clamp-2">{section.summary}</span>
                 </span>
                 <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", selected && "rotate-180 text-foreground")} aria-hidden />
               </button>

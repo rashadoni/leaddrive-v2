@@ -36,11 +36,13 @@ const rowSchema = z.object({
     ВидНоменклатуры: reference, ОтделениеСклада: reference,
     ФармакологическиеНаименования: reference,
     МассивШтрихкодов: z.array(z.object({ ТипШтрихкода: text, Штрихкод: text })).max(100),
+    // Since 2026-12-14: every batch of the product, in each of its rows. Taken as it comes (batchTotal).
+    МассивСроков: z.unknown().optional(),
   }),
   Количество: decimal(6), Цена: decimal(4), РеферентЦена: decimal(4).optional(),
-  // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». The export does not carry
-  // one yet (docs/zeytun-1c-expiry-request.md asks 1C's programmer for it); a feed without the field, or with
-  // 1C's empty date, is read exactly as before. Taken as it comes: a date written another way than asked
+  // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». Asked for as one field
+  // (docs/zeytun-1c-expiry-request.md); 1C sends the batches instead (nearestExpiry), and this stays for a feed
+  // without them. Taken as it comes: a date written another way than asked
   // must cost the line the date, never the catalog (a row that fails this schema refuses the whole feed).
   СрокГодности: z.unknown().optional(),
 })
@@ -64,16 +66,60 @@ export const zeytunBalanceQuerySchema = z.strictObject({
 }).refine((value) => Object.values(value).filter((item) => item !== undefined).length === 1)
 
 type WireRow = z.infer<typeof rowSchema>
-function mapRow(row: WireRow) {
+/** 1C shows a pharmacy at most this much of a product, however much there is. */
+const STOCK_SHOWN_MAX = 100
+/** Rows of one feed that may be left out, unreadable or at odds with another row of the product; more refuses it. */
+const LEFT_OUT_SHARE = 0.01
+
+/**
+ * The product's stock over its batches, as much of it as 1C shows; null without a readable list.
+ *
+ * On 2026-12-14 1C's programmer added the batches with their expiry dates, and with them the feed began to
+ * write a row per batch: 11 024 rows for 8 917 products, alike in everything but `Количество`, which is now one
+ * batch's. Two batches of one size share a row («Дуаслор»: 3 and 3, one row of 3), so the rows cannot be added
+ * up; the list of batches can. On products in one row it gives 1C's own figure (7 306 of 7 322; the other 16
+ * are exactly such pairs).
+ */
+function batchTotal(batches: unknown): number | null {
+  if (!Array.isArray(batches) || !batches.length) return null
+  let total = 0
+  for (const batch of batches) {
+    const quantity = (batch as { Количество?: unknown } | null)?.Количество
+    if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity < 0) return null
+    total += quantity
+  }
+  return Math.min(STOCK_SHOWN_MAX, Number(total.toFixed(6)))
+}
+
+/** The calendar day, in Baku, of a moment. */
+const bakuDay = (moment: string) => new Date(Date.parse(moment) + 4 * 3_600_000).toISOString().slice(0, 10)
+/**
+ * The earliest expiry among the product's batches that is still ahead: the one a pharmacy is shipped first.
+ * A batch past its date is passed over (2026-12-14: six products have one beside good ones, «Сиафен» nothing
+ * else), and so is a batch without a date; with no other batch there is nothing to say, and a manager confirms.
+ */
+function nearestExpiry(batches: unknown, today: string): string | null {
+  if (!Array.isArray(batches)) return null
+  let nearest: string | null = null
+  for (const batch of batches) {
+    const { Количество: quantity, СрокГодности: written } = (batch ?? {}) as { Количество?: unknown; СрокГодности?: unknown }
+    const day = typeof written === "string" ? /^(\d{4}-\d{2}-\d{2})(?:T|$)/.exec(written)?.[1] : undefined
+    if (day && day > today && (typeof quantity !== "number" || quantity > 0) && (nearest === null || day < nearest)) nearest = day
+  }
+  return nearest
+}
+const more = (reported: string, other: number | string | null) =>
+  other !== null && Number(other) > Number(reported) ? String(other) : reported
+function mapRow(row: WireRow, today: string) {
   const item = row.Номенклатура
   return {
     externalId: item.Guid, itemCode: item.Номер,
     name: item.Наименование, nameAz: item.НаименованиеАз || null,
     baseUnitAsReported: item.БазоваяЕдиницаИзмерения,
     packQuantityAsReported: item.КолУпак,
-    quantityAsReported: row.Количество,
-    // The nearest expiry among the batches in stock, as 1C wrote it (catalogExpiry reads it); null — not reported.
-    expiryAsReported: typeof row.СрокГодности === "string" && row.СрокГодности.length <= 40 ? row.СрокГодности : null,
+    quantityAsReported: more(row.Количество, batchTotal(item.МассивСроков)),
+    // The nearest expiry among the batches in stock (catalogExpiry reads it); null — not reported.
+    expiryAsReported: item.МассивСроков !== undefined ? nearestExpiry(item.МассивСроков, today) : typeof row.СрокГодности === "string" && row.СрокГодности.length <= 40 ? row.СрокГодности : null,
     priceAsReported: row.Цена,
     referencePriceAsReported: row.РеферентЦена ?? null,
     currency: null,
@@ -102,6 +148,8 @@ function mapRow(row: WireRow) {
   }
 }
 export type ZeytunBalanceCandidate = ReturnType<typeof mapRow>
+/** Everything a product's rows must agree in: all but the quantity and the date of the one batch. */
+const product = (item: ZeytunBalanceCandidate) => JSON.stringify({ ...item, quantityAsReported: null, expiryAsReported: null })
 
 /**
  * The parts of a feed label that name the maker and country, not the product:
@@ -113,6 +161,16 @@ function sourceParts(label: string): string[] {
   const groups = [...label.matchAll(/\(([^()]*)\)/gu)].map((match) => match[1])
   const starred = [...label.matchAll(/\\\*([\s\S]*?)\\\*/gu)].map((match) => match[1])
   return [...(groups.length >= 3 ? groups.slice(-2) : []), ...starred]
+}
+
+/**
+ * One product as several makers write it: the label without its maker and country ("Диклофенак 75мг 3 мл № 5
+ * (Ампулы)"), or null when the label names no maker.
+ */
+function productWithoutMaker(label: string): string | null {
+  const groups = [...label.matchAll(/\(([^()]*)\)/gu)]
+  if (groups.length < 3) return null
+  return label.slice(0, groups.at(-2)!.index).replace(/\s+/gu, " ").trim().toLowerCase() || null
 }
 
 function makersOf(item: { name: string; nameAz: string | null }) {
@@ -132,6 +190,7 @@ export class ZeytunAvailableBalances {
   private context!: ZeytunBalancesContext
   private version!: string
   private byteLength!: number
+  private leftOutRowCount = 0
   private readonly items = new Map<string, ZeytunBalanceCandidate>()
   private readonly codes = new Map<string, Set<string>>()
   private readonly barcodes = new Map<string, Set<string>>()
@@ -141,6 +200,8 @@ export class ZeytunAvailableBalances {
   private readonly substances = new Map<string, Set<string>>()
   /** Items with a "buy N, get M" promotion, for `promotions:` only. */
   private readonly promotions = new ZeytunPromotions()
+  /** The same product from other makers, by productWithoutMaker: only products more than one maker sells. */
+  private readonly makers = new Map<string, string[]>()
 
   constructor(payload: string | Uint8Array, context: ZeytunBalancesContext, deferred?: typeof DEFERRED) {
     if (deferred === DEFERRED) return
@@ -186,13 +247,28 @@ export class ZeytunAvailableBalances {
     const parsed = responseSchema.safeParse(data)
     if (!parsed.success) throw new PharmacyOrderError("invalid_catalog")
     this.version = createHash("sha256").update(payload).digest("hex")
-    for (const wire of parsed.data.data.goods) {
+    const { goods } = parsed.data.data
+    // One odd row must not cost the line its catalog: 2026-12-14 the first repeated product refused all 8 917.
+    const odd = () => {
+      if (++this.leftOutRowCount > goods.length * LEFT_OUT_SHARE) throw new PharmacyOrderError("invalid_catalog")
+    }
+    const disputed = new Set<string>(), today = bakuDay(this.context.observedAt)
+    for (const wire of goods) {
       const row = rowSchema.safeParse(wire)
-      if (!row.success) throw new PharmacyOrderError("invalid_catalog")
-      const item = mapRow(row.data)
-      // Do not sum repeated rows: their warehouse/lot semantics are unverified.
-      if (this.items.has(item.externalId)) throw new PharmacyOrderError("invalid_catalog")
-      this.items.set(item.externalId, item)
+      if (!row.success) odd()
+      else {
+        const item = mapRow(row.data, today), known = this.items.get(item.externalId)
+        if (!known) this.items.set(item.externalId, item)
+        // Another batch of the product: the larger figure, which is the batches' total when 1C lists them.
+        else if (product(known) === product(item)) known.quantityAsReported = more(known.quantityAsReported, item.quantityAsReported)
+        // Two prices or two names for one product: nobody can say which is right.
+        else { disputed.add(item.externalId); odd() }
+      }
+      yield
+    }
+    for (const externalId of disputed) this.items.delete(externalId)
+    if (!this.items.size) throw new PharmacyOrderError("invalid_catalog")
+    for (const item of this.items.values()) {
       const form = itemFormOfKind(item.category.name)
       this.names.add(item.externalId, item.name, sourceParts(item.name), form)
       if (item.nameAz) this.names.add(item.externalId, item.nameAz, sourceParts(item.nameAz), form)
@@ -202,15 +278,18 @@ export class ZeytunAvailableBalances {
       // They are searched only by an explicit substitute request.
       if (item.pharmacologicalName && innKey(item.pharmacologicalName)) this.addLookup(this.substances, innKey(item.pharmacologicalName), item.externalId)
       this.promotions.add(item, makersOf(item))
+      const one = productWithoutMaker(item.name)
+      if (one) this.makers.set(one, [...(this.makers.get(one) ?? []), item.externalId])
       yield
     }
+    for (const [one, ids] of this.makers) if (ids.length < 2) this.makers.delete(one)
   }
 
   summary(organizationId: string) {
     this.assertScope(organizationId)
     const items = [...this.items.values()]
     return {
-      version: this.version, ...this.context, byteLength: this.byteLength, itemCount: items.length,
+      version: this.version, ...this.context, byteLength: this.byteLength, itemCount: items.length, leftOutRowCount: this.leftOutRowCount,
       missingAzNameCount: items.filter((item) => !item.nameAz).length,
       fractionalQuantityCount: items.filter((item) => item.quantityAsReported.includes(".")).length,
       zeroPriceCount: items.filter((item) => item.priceAsReported === "0").length,
@@ -237,7 +316,8 @@ export class ZeytunAvailableBalances {
    * `typed`: the text was written, not said (name-search.ts SearchOptions).
    */
   search(organizationId: string, query: unknown, now = Date.now(),
-    options: { assortment?: { ordered: readonly string[] } | null; within?: number; margin?: number; typed?: boolean } = {}) {
+    /** `limit`: candidates returned — five for the line's ear, more for a list read on a screen. */
+    options: { assortment?: { ordered: readonly string[] } | null; within?: number; margin?: number; typed?: boolean; limit?: number } = {}) {
     this.assertScope(organizationId)
     const parsed = zeytunBalanceQuerySchema.safeParse(query)
     if (!parsed.success) throw new PharmacyOrderError("invalid_request")
@@ -260,11 +340,27 @@ export class ZeytunAvailableBalances {
       sourceGeneratedAt: null, coverage: "unverified" as const,
       status: ids.length ? "candidates_only" as const : "not_found_in_snapshot" as const,
       candidateCount: ids.length,
-      candidates: ids.slice(0, 5).map((id) => structuredClone(this.items.get(id)!)),
+      candidates: ids.slice(0, options.limit ?? 5).map((id) => structuredClone(this.items.get(id)!)),
+      // Call e92a3909 (TS-1019, 2026-12-15): «Dikloberl» returned Diclofenac ampoules from China and the Serbian
+      // gel, and the agent, asked «Hemofarm Serbiya var?», said the Serbian ampoule was not there — it was, one
+      // place lower. A returned product's other makers come after the five, so a list never hides that one exists.
+      ...this.otherMakers(ids, options.limit ?? 5),
       // Only when the pharmacy's list adds something: otherwise the result has no such field.
       ...(extra.length ? { preferredExtra: extra.map((id) => structuredClone(this.items.get(id)!)) } : {}),
       canResolveIdentity: false as const, canSubmitTo1c: false as const,
     }
+  }
+
+  /** The returned products' other makers the first `shown` lack, in the order the search ranks them; absent when none. */
+  private otherMakers(ids: readonly string[], shown: number): { otherMakers?: ZeytunBalanceCandidate[] } {
+    const first = ids.slice(0, shown), extra: string[] = []
+    for (const id of first) {
+      const one = productWithoutMaker(this.items.get(id)!.name)
+      for (const other of (one && this.makers.get(one)) || []) if (!first.includes(other) && !extra.includes(other)) extra.push(other)
+    }
+    const rank = new Map(ids.map((id, index) => [id, index]))
+    extra.sort((a, b) => (rank.get(a) ?? ids.length) - (rank.get(b) ?? ids.length))
+    return extra.length ? { otherMakers: extra.map((id) => structuredClone(this.items.get(id)!)) } : {}
   }
 
   /**

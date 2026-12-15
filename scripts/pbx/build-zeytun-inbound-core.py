@@ -790,21 +790,29 @@ def build(source, bridge):
                 with self.state_lock:
                     if self.closed or self.hangup_started:
                         return
+                    # Not "the reply has finished playing": the line's reply is the station's own voice of text the
+                    # session already finished (turnComplete, with its usageMetadata in the same message), so the old
+                    # session has nothing left to send while it plays. Pharmacy 443's call e92a3909 (2026-12-15):
+                    # 35 spares, one swap in 8 minutes — the caller answers at once or talks over the reply (24
+                    # barge-ins), and the moment of silence after the reply never came. The line stand's quick and
+                    # overlapping callers: 13 spares, no swap.
                     quiet = bool(self.ws is not None and not self.reconnecting and self._pharmacy_turn_settled_locked()
                                  and not self.provider_activity_open and not self.local_speech_active
-                                 and not self.playback_active and self.output_queue.empty()
                                  and not self.fresh_recovery_episode_active and not self.wrapup_sent
                                  and self.closing_response_seq is None)
-                if not self.pharmacy_bridge.swap_due():
+                if not self.pharmacy_bridge.swap_wanted():
                     self._pharmacy_drop_spare()
                     quiet_since = None
                     continue
+                quiet = quiet and self.pharmacy_bridge.swap_due()  # a lookup in flight only delays it
                 try:
                     spare = getattr(self, "pharmacy_swap_spare", None)
                     now = time.monotonic()
-                    if spare is not None and (spare["note"] != self.pharmacy_bridge.swap_note()
-                                              or now - spare["at"] > ZEYTUN_SWAP_SPARE_SECONDS):
-                        self._pharmacy_drop_spare()  # a save or a lookup since: its note is stale
+                    # A lookup or a save since the spare was set up no longer throws it away: the swap gives it the
+                    # note as it is then (_pharmacy_swap). Dictating, the caller's every phrase is a lookup — the
+                    # spare went stale before the next quiet moment, and it took 0.5-1.3 s and a 2 s gap to get one.
+                    if spare is not None and now - spare["at"] > ZEYTUN_SWAP_SPARE_SECONDS:
+                        self._pharmacy_drop_spare()
                         spare = None
                     if spare is None:
                         quiet_since = None
@@ -915,7 +923,19 @@ def build(source, bridge):
             state = self._dialog_restore_state()
             seed = self._pharmacy_swap_turns(state)
             if seed is None:
-                return False  # the agent's last words are not in the record: no place to cut
+                # The agent's last words are not in the record yet — a reply counts from its first sound on the line:
+                # no place to cut. Said once per spare: the watch asks again every 0.1 s.
+                if not spare.get("no_cut"):
+                    spare["no_cut"] = True
+                    latency("zeytun_swap", self.call_id, status="no_cut")
+                return False
+            # The spare's rules hold the note as it was when it was set up. A lookup or a save since: the note as it
+            # is now opens the turns, in the words the call's other app notes use, and stands in the rules of any
+            # later session of the call.
+            note = self.pharmacy_bridge.swap_note()
+            fresh = note != spare["note"]
+            if fresh:
+                seed["clientContent"]["turns"][0]["parts"].insert(0, {"text": ZEYTUN_SWAP_NOTE_UPDATE + note + "]"})
             started = time.monotonic()
             seeded = False
             try:
@@ -929,7 +949,7 @@ def build(source, bridge):
                         with self.state_lock:
                             if not self._pharmacy_swap_quiet_locked(old):
                                 raise EOFError("caller turn began during the swap")
-                            self.pharmacy_swap_context = "\\n\\n" + spare["note"]
+                            self.pharmacy_swap_context = "\\n\\n" + note
                             # Its own resumption handle: a later drop resumes the new session.
                             (self.resumption_handle, self.resumption_handle_version,
                              self.resumption_currently_available) = spare["handle"]
@@ -948,7 +968,7 @@ def build(source, bridge):
             pass
         swaps = self.pharmacy_bridge.swap_done()
         latency("zeytun_swap", self.call_id, status="ok", n=swaps, turns=len(state.get("turns") or []),
-                ms=round((time.monotonic() - started) * 1000))
+                note="turn" if fresh else "rules", ms=round((time.monotonic() - started) * 1000))
         return True
 
     def _pharmacy_swap_quiet_locked(self, old):

@@ -5,6 +5,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { voenInput } from "@/lib/companies/az-taxpayer-registry"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 /**
  * Suppliers — companies of the category `supplier` (docs/sales-procurement/README.md,
@@ -105,6 +106,7 @@ export const POST = withRlsAuth("procurement", "write", async (req, { orgId, use
       address: blankToNull(parsed.data.address),
       city: blankToNull(parsed.data.city),
       description: blankToNull(parsed.data.description),
+      customFields: await newRecordOwnFields(prisma, orgId, "company"),
     },
     select: SUPPLIER_SELECT,
   })

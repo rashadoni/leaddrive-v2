@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Pipeline Waterfall — help article (English).
+ * What changed in the period — help article (English).
  * Split out of the old shared "forecast" article: covers only the
  * /forecast/waterfall page — reading how the pipeline moved across
  * stage transitions in the selected period. This page is READ-ONLY:
@@ -33,7 +33,7 @@ export default function forecastwaterfallHelpEn() {
 
       <HelpSection title="What's on the page">
         <p>
-          The header shows the title <strong>Pipeline Waterfall</strong> with a
+          The header shows the title <strong>What changed in the period</strong> with a
           workflow icon and a short description below it. On the right sits the
           period filter: <HelpKey>Last 7 days</HelpKey>,{" "}
           <HelpKey>Last 30 days</HelpKey>, <HelpKey>Last 90 days</HelpKey>,{" "}

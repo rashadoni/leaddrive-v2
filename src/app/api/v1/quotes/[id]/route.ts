@@ -40,13 +40,16 @@ import {
 import { acceptedLineOf, spawnContractFromQuote } from "@/lib/cpq/accept-quote"
 import { quoteHistory } from "@/lib/cpq/client-link"
 import { QUOTE_CUSTOMER_INCLUDE, resolveQuoteCustomer } from "@/lib/cpq/quote-customer"
+import { saysTheSameToDeal } from "@/lib/cpq/deal-from-quote"
+import { updateDealFromQuote } from "@/lib/cpq/deal-from-quote-store"
 import { checkPermission } from "@/lib/permissions"
 import { orgRoleAccess } from "@/lib/role-access-server"
 import {
   encryptForTenantBoundOrNull,
   softDecryptForTenantBound,
 } from "@/lib/crypto/tenant-pii-encryption"
-import { createNotification } from "@/lib/notifications"
+import { quoteStatusNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 
 const TABLE = "quotes"
 
@@ -379,45 +382,28 @@ export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId,
         }
       : null
 
+    // A quote the customer already has and its deal say the same (src/lib/cpq/deal-from-quote.ts): when it is
+    // marked sent or accepted, tied to a deal, or its offer changed. A save of anything else — the notes —
+    // leaves the deal as its people made it.
+    const now = updated.reloaded
+    if (now?.dealId && ["sent", "viewed", "accepted"].includes(now.status)
+      && (now.status !== existing.status || now.dealId !== existing.dealId || !saysTheSameToDeal(existing, now))) {
+      await updateDealFromQuote({ orgId, userId: userId ?? null, quoteId: id })
+    }
+
     // Phase 2a — best-effort notification on quote status transitions.
     // Fires after persistence; never blocks the response.
     if (input.status && input.status !== existing.status) {
-      const notifRecipient = existing.createdBy ?? ""
-      const qNum = existing.quoteNumber ?? id
-      if (input.status === "sent") {
-        createNotification({
+      const status = input.status
+      if (status === "sent" || status === "accepted" || status === "rejected") {
+        notifyInLanguage({
           organizationId: orgId,
-          userId: notifRecipient,
-          type: "info",
-          title: "Quote sent",
-          message: `Quote ${qNum} sent`,
+          userId: existing.createdBy ?? "",
+          type: status === "sent" ? "info" : status === "accepted" ? "success" : "warning",
+          text: quoteStatusNotice({ number: existing.quoteNumber ?? id, status }),
           entityType: "quote",
           entityId: id,
-          kind: "quote.sent",
-          push: true,
-        }).catch(() => {})
-      } else if (input.status === "accepted") {
-        createNotification({
-          organizationId: orgId,
-          userId: notifRecipient,
-          type: "success",
-          title: "Quote accepted",
-          message: `Quote ${qNum} accepted`,
-          entityType: "quote",
-          entityId: id,
-          kind: "quote.accepted",
-          push: true,
-        }).catch(() => {})
-      } else if (input.status === "rejected") {
-        createNotification({
-          organizationId: orgId,
-          userId: notifRecipient,
-          type: "warning",
-          title: "Quote rejected",
-          message: `Quote ${qNum} rejected`,
-          entityType: "quote",
-          entityId: id,
-          kind: "quote.rejected",
+          kind: `quote.${status}`,
           push: true,
         }).catch(() => {})
       }

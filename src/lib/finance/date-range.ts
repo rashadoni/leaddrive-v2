@@ -92,3 +92,18 @@ export function parseOptionalDateRange(
     year: df.getUTCFullYear(),
   }
 }
+
+/**
+ * The period of the overview and of its Excel file: the days asked for, else a whole year (`?year=`, this one by
+ * default).
+ */
+export function parseOverviewRange(req: NextRequest):
+  | { errorResponse: ReturnType<typeof NextResponse.json> }
+  | { errorResponse?: undefined; year: number; startMonth: number; endMonth: number; days?: { gte: Date; lte: Date } } {
+  const range = parseOptionalDateRange(req)
+  if (range.errorResponse) return { errorResponse: range.errorResponse }
+  if (range.hasDateRange) return { year: range.year, startMonth: range.startMonth, endMonth: range.endMonth, days: range.dateRangeFilter }
+  const asked = Number(req.nextUrl.searchParams.get("year"))
+  const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : new Date().getUTCFullYear()
+  return { year, startMonth: 1, endMonth: 12 }
+}

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { reportingZone } from "@/lib/crm-metrics"
 import { resolveAnalyticsPeriod } from "@/lib/ai/analytics-period"
 import { isValidTimezone, localDateTimeToUtc, resolveEffectiveTimezone } from "@/lib/timezone"
 import type { ExplicitPeriodRange, Period } from "./section-reader"
@@ -36,10 +37,8 @@ export async function loadVoiceReportingTimezone(orgId: string, userId: string):
     }),
   ])
   const settings = jsonObject(organization?.settings)
-  return resolveEffectiveTimezone({
-    userTimezone: user?.timezone,
-    orgTimezone: typeof settings.timezone === "string" ? settings.timezone : null,
-  })
+  // Neither set (true of production in 2026): Baku, as «Finance» counts its days (lib/crm-metrics).
+  return reportingZone(user?.timezone, typeof settings.timezone === "string" ? settings.timezone : null)
 }
 
 /**

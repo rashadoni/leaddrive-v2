@@ -10,13 +10,13 @@ import { HelpScenario, HelpSection, HelpStep, HelpCallout, HelpKey, HelpDef } fr
 export default function LoyaltyPosHelpAz() {
   return (
     <div className="space-y-6">
-      <HelpScenario persona="Siz mağazanın, salonun, kafenin kassiri və ya administratorusunuz" goal="Sadiqlik kartı ilə alışı yarım dəqiqəyə keçirmək: müştərini tapmaq, məbləği yazmaq — qalanını proqram hesablayacaq">
-        Kassa menyuda <HelpKey>Sadiqlik proqramı</HelpKey> → <HelpKey>Loyallıq kassası</HelpKey> ilə açılır. Siz yalnız alış məbləğini, istəsəniz promokodu və müştərinin neçə xal xərclədiyini yazırsınız. Nə qədər ödəniləcəyini və neçə xal yazılacağını server proqramınızın qaydaları ilə hesablayır — kassir xalı əllə yazmır.
+      <HelpScenario persona="Siz mağazanın, salonun, kafenin kassiri və ya administratorusunuz" goal="Loyallıq kartı ilə alışı yarım dəqiqəyə keçirmək: müştərini tapmaq, məbləği yazmaq — qalanını proqram hesablayacaq">
+        Kassa menyuda <HelpKey>Loyallıq proqramı</HelpKey> → <HelpKey>Loyallıq kassası</HelpKey> ilə açılır. Siz yalnız alış məbləğini, istəsəniz promokodu və müştərinin neçə xal xərclədiyini yazırsınız. Nə qədər ödəniləcəyini və neçə xal yazılacağını server proqramınızın qaydaları ilə hesablayır — kassir xalı əllə yazmır.
       </HelpScenario>
 
       <HelpSection title="Ekranda nə var">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Müştəri">Telefon, kart nömrəsi (kartdakı 8 işarə, boşluqla da olar: 7Q4K D2XA) və ya müştərinin kartındakı QR ilə axtarış. <HelpKey>QR-ı skan et</HelpKey> düyməsi kameranı açır.</HelpDef>
+          <HelpDef term="Müştəri">Telefon, kart nömrəsi (kartdakı 8 işarə, boşluqla da olar: 7Q4K D2XA) və ya müştərinin kartındakı QR ilə axtarış. <HelpKey>QR-ı skan et</HelpKey> düyməsi kameranı açır. USB və ya Bluetooth QR skaner qoşulubsa, kartı sadəcə oxudun: sahəyə klikləmək lazım deyil, kompüterin dili də fərq etmir.</HelpDef>
           <HelpDef term="Müştəri kartı">Ad, xal balansı və onun pulla dəyəri, səviyyə və onun əmsalı, növbəti səviyyəyə nə qədər qaldığı və müştərinin sonuncu dəfə nə vaxt gəldiyi.</HelpDef>
           <HelpDef term="Alış">Alış məbləği, promokod, <HelpKey>Bir hissəsini xalla ödə</HelpKey> işarəsi və sağda yekun: ödəniləcək məbləğ və neçə xal yazılacaq.</HelpDef>
           <HelpDef term="Mükafat ver">Proqramın xal qiyməti olan mükafatları və müştərinin şəxsi kabinetdə sifariş edib hələ götürmədiyi mükafatlar.</HelpDef>

@@ -15,6 +15,9 @@ vi.mock("@/lib/prisma", () => ({
     sharingRule: { findMany: vi.fn().mockResolvedValue([]) },
     fieldPermission: { findFirst: vi.fn().mockResolvedValue(null) },
     user: { findMany: vi.fn().mockResolvedValue([]) },
+    // The board shows «Təklif» for the stored PROPOSAL.
+    pipelineStage: { findMany: vi.fn(async ({ where }: { where: { OR: Array<{ name?: { equals: string }; displayName?: { equals: string } }> } }) =>
+      where.OR[1].displayName?.equals.toLowerCase() === "təklif" ? [{ name: "PROPOSAL" }] : []) },
   },
   logAudit: vi.fn(),
 }))
@@ -165,11 +168,16 @@ describe("executeReadTool for a role below manager", () => {
     const where = vi.mocked(prisma.deal.findMany).mock.calls[0][0].where
     expect(where).toEqual({
       organizationId: ORG,
-      stage: "proposal",
+      stage: { in: ["proposal"] },
       OR: [{ assignedTo: USER }, { assignedTo: null }],
     })
     // The total is counted over the same narrowed set, not the organization.
     expect(vi.mocked(prisma.deal.count).mock.calls[0][0].where).toEqual(where)
+  })
+
+  it("finds a stage by the name the board shows as well as the stored one", async () => {
+    await executeReadTool("list_deals", { stage: "Təklif" }, ORG, USER, "admin")
+    expect(vi.mocked(prisma.deal.findMany).mock.calls.at(-1)![0].where.stage).toEqual({ in: ["Təklif", "PROPOSAL"] })
   })
 
   it("widens by an active sharing rule exactly as the screen does", async () => {

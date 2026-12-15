@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input"
 import { useEventTypes, useTaskTypes, type TaskTypeInfo } from "@/components/tasks/use-task-types"
 import { CLOSED_STATUSES } from "@/lib/tasks/status"
 import { sharedGetJson } from "@/lib/client/shared-get"
+import { shownTaskColumns, taskColumnField, TASK_COLUMNS, type TaskColumn } from "@/lib/tasks/table-columns"
 
 export interface InlineTask {
   id: string
@@ -137,12 +138,18 @@ interface Props {
    * /tasks keeps the CRM look.
    */
   look?: "bordio"
+  /**
+   * The columns to draw, in order (src/lib/tasks/table-columns.ts), when the caller keeps the
+   * choice — /tasks does, with its saved views. Without it the table keeps its own.
+   */
+  columns?: readonly string[]
 }
 
 /** Columns in the order the table shows them; Bordio leads with status and date. */
-const DEFAULT_COLUMN_ORDER = ["category", "type", "eventType", "priority", "status", "dueDate", "assignee", "project"] as const
 const BORDIO_COLUMN_ORDER = ["status", "dueDate", "priority", "assignee", "category", "type", "eventType", "project"] as const
-type ColumnKey = (typeof DEFAULT_COLUMN_ORDER)[number]
+type ColumnKey = TaskColumn
+/** One column after the name: a standard one, or one of the organisation's own fields. */
+type ShownColumn = { id: string; key: ColumnKey; field?: undefined } | { id: string; key?: undefined; field: CustomFieldDef }
 
 // Bordio's measures, applied from the table down: cell padding 12/14, one text
 // size, 26px avatars, a line between columns, the tick and the row buttons on hover.
@@ -273,7 +280,7 @@ function statusIconMap(statuses: string[]): Record<string, ReactNode> {
 // Column-visibility (Roadmap #12): keys that can be hidden via the "Columns" menu.
 // _select / title / _actions are intentionally NOT hideable.
 // "project" added with Phase 2 (Task→Project relations + rollup).
-export const HIDEABLE_COLUMN_KEYS = ["category", "type", "eventType", "priority", "status", "dueDate", "assignee", "project"] as const
+export const HIDEABLE_COLUMN_KEYS = TASK_COLUMNS
 type HideableKey = typeof HIDEABLE_COLUMN_KEYS[number]
 export const LOCAL_STORAGE_COLUMNS_KEY = "tasks-table-hidden-columns"
 // Reserved shared SavedView (entityType "tasks") holding the ORG-WIDE default
@@ -334,24 +341,16 @@ function daysOverdueOf(d: string | null): number {
   return diff > 0 ? diff : 0
 }
 
-export function InlineTasksTable({
-  tasks, selectedIds, onToggleSelect, onToggleSelectAll,
-  onUpdate, onCreate, onDelete, onEdit, onOpenDetail,
-  rowClassName, categoryColumnLabel, statusLabels, priorityLabels,
-  customFieldDefs, users, projects = [], groupOpenClosed = false, customGroups, groupKeyOf, statusOptions, sortBy, onSortChange,
-  loading = false, search: searchProp, onSearchChange,
-  look,
-}: Props) {
-  const t = useTranslations("tasks")
-  const tc = useTranslations("common")
-  const waiting = loading && tasks.length === 0
-  const [ownSearch, setOwnSearch] = useState("")
-  const search = searchProp ?? ownSearch
-  const setSearch = onSearchChange ?? setOwnSearch
-
+/**
+ * The columns a person hid, or — while they chose nothing — the organisation's default, or the
+ * lean one. `personal` — the choice is the person's own. `enabled: false` reads nothing: the
+ * caller keeps the columns.
+ */
+export function useHiddenTaskColumns(customFieldDefs: readonly CustomFieldDef[], enabled = true) {
   // Column visibility (Roadmap #12). Hidden = explicitly excluded by user via
   // the "Columns" popover. Persisted to localStorage so the user's choice
   // survives reload. Custom fields use "cf:<defId>" as the key.
+  const [personal, setPersonal] = useState(false)
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set())
 
   // Column visibility — three tiers, strongest first:
@@ -367,11 +366,12 @@ export function InlineTasksTable({
   // Re-runs when customFieldDefs load so async-fetched custom fields are
   // hidden in the lean tier too.
   useEffect(() => {
+    if (!enabled) return
     try {
       const raw = typeof window !== "undefined" ? window.localStorage.getItem(LOCAL_STORAGE_COLUMNS_KEY) : null
       if (raw) {
         const arr = JSON.parse(raw)
-        if (Array.isArray(arr)) { setHiddenColumns(new Set(arr)); return }
+        if (Array.isArray(arr)) { setHiddenColumns(new Set(arr)); setPersonal(true); return }
       }
     } catch { /* ignore corrupted localStorage */ }
     let cancelled = false
@@ -391,19 +391,37 @@ export function InlineTasksTable({
       })
       .catch(() => { if (!cancelled) leanDefault() })
     return () => { cancelled = true }
-  }, [customFieldDefs])
+  }, [customFieldDefs, enabled])
 
   // Persist on change
   const updateHiddenColumns = (next: Set<string>) => {
     setHiddenColumns(next)
+    setPersonal(true)
     try {
       if (typeof window !== "undefined") {
         window.localStorage.setItem(LOCAL_STORAGE_COLUMNS_KEY, JSON.stringify([...next]))
       }
     } catch { /* localStorage full or disabled — non-fatal */ }
   }
+  return { hidden: hiddenColumns, setHidden: updateHiddenColumns, personal }
+}
 
-  const isVisible = (key: string) => !hiddenColumns.has(key)
+export function InlineTasksTable({
+  tasks, selectedIds, onToggleSelect, onToggleSelectAll,
+  onUpdate, onCreate, onDelete, onEdit, onOpenDetail,
+  rowClassName, categoryColumnLabel, statusLabels, priorityLabels,
+  customFieldDefs, users, projects = [], groupOpenClosed = false, customGroups, groupKeyOf, statusOptions, sortBy, onSortChange,
+  loading = false, search: searchProp, onSearchChange,
+  look, columns,
+}: Props) {
+  const t = useTranslations("tasks")
+  const tc = useTranslations("common")
+  const waiting = loading && tasks.length === 0
+  const [ownSearch, setOwnSearch] = useState("")
+  const search = searchProp ?? ownSearch
+  const setSearch = onSearchChange ?? setOwnSearch
+
+  const { hidden: hiddenColumns, setHidden: updateHiddenColumns } = useHiddenTaskColumns(customFieldDefs, columns === undefined)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -417,22 +435,24 @@ export function InlineTasksTable({
     [customFieldDefs]
   )
 
-  // Visible custom fields (after column-visibility filter).
-  // Inline the hiddenColumns.has check (don't go through isVisible helper)
-  // to make the useMemo dep graph explicit — ESLint exhaustive-deps wouldn't
-  // see the indirect closure ref to hiddenColumns through isVisible.
-  const visibleCustomFields = useMemo(
-    () => activeCustomFields.filter(d => !hiddenColumns.has(`cf:${d.id}`)),
-    [activeCustomFields, hiddenColumns]
-  )
+  const bordio = look === "bordio"
+  /** What is drawn after the name, in order: standard columns and custom fields alike. */
+  const shown = useMemo(() => {
+    const ids = columns ?? shownTaskColumns(hiddenColumns, activeCustomFields, bordio ? BORDIO_COLUMN_ORDER : [])
+    return ids.flatMap((id): ShownColumn[] => {
+      const field = taskColumnField(id, activeCustomFields)
+      if (field) return [{ id, field }]
+      const key = TASK_COLUMNS.find((column) => column === id)
+      return key ? [{ id, key }] : []
+    })
+  }, [columns, hiddenColumns, activeCustomFields, bordio])
 
   // Event-type (channel) label/color map for the read-only Event column.
   const { typeMap: eventTypeMap } = useEventTypes(true)
   const { typeMap: taskTypeMap } = useTaskTypes(true)
   // Total column count for empty-state colspan + AddTaskRow.
-  // _select + title + actions (always 3) + hideable visible + custom-fields visible.
-  const visibleStandardCount = HIDEABLE_COLUMN_KEYS.filter(k => isVisible(k)).length
-  const totalCols = 3 + visibleStandardCount + visibleCustomFields.length
+  // _select + title + actions (always 3) + what is shown between them.
+  const totalCols = 3 + shown.length
 
   // Open/Closed grouping (Bordio table view). Closed = done/completed/cancelled.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -452,11 +472,8 @@ export function InlineTasksTable({
     }
     return { known, extra }
   }, [customGroups, groupKeyOf, filtered])
-  const bordio = look === "bordio"
-  const columnOrder: readonly ColumnKey[] = bordio ? BORDIO_COLUMN_ORDER : DEFAULT_COLUMN_ORDER
   // One column name, for the header band (th) or for a group's own line (td, Bordio's make).
   const headCell = (key: ColumnKey, Tag: "th" | "td"): ReactNode => {
-    if (!isVisible(key)) return null
     const plain = Tag === "th" ? "w-px whitespace-nowrap px-2 py-2.5 text-left" : "w-px whitespace-nowrap px-3.5 text-left text-sm font-normal text-muted-foreground"
     const sortable = Tag === "th" ? "w-px whitespace-nowrap text-left" : "w-px whitespace-nowrap px-3.5 py-0 text-left text-sm font-normal text-muted-foreground"
     switch (key) {
@@ -474,8 +491,9 @@ export function InlineTasksTable({
   const grouped = Boolean((groupedByKey && customGroups) || groupOpenClosed)
   const groupHead = bordio ? (
     <>
-      {columnOrder.map((key) => headCell(key, "td"))}
-      {visibleCustomFields.map((def) => <td key={def.id} className="w-px whitespace-nowrap px-3.5 text-left text-sm font-normal text-muted-foreground">{def.fieldLabel}</td>)}
+      {shown.map((column) => column.key
+        ? headCell(column.key, "td")
+        : <td key={column.id} className="w-px whitespace-nowrap px-3.5 text-left text-sm font-normal text-muted-foreground">{column.field.fieldLabel}</td>)}
       <td data-actions="" />
     </>
   ) : null
@@ -492,14 +510,12 @@ export function InlineTasksTable({
       rowClassName={rowClassName}
       statusLabels={statusLabels}
       priorityLabels={priorityLabels}
-      customFieldDefs={visibleCustomFields}
       users={users}
       projects={projects}
-      hiddenColumns={hiddenColumns}
       taskTypeMap={taskTypeMap}
       eventTypeMap={eventTypeMap}
       statusOptions={statusOptions}
-      columnOrder={columnOrder}
+      shown={shown}
       stackPeople={bordio}
     />
   )
@@ -520,12 +536,12 @@ export function InlineTasksTable({
         <span className="text-sm text-muted-foreground">
           {waiting ? tc("loading") : tc("results", { count: filtered.length })}
         </span>
-        {activeCustomFields.length > 0 && (
+        {columns === undefined && activeCustomFields.length > 0 && (
           <span className="text-xs text-muted-foreground border-l border-border pl-3 ml-1">
             + {activeCustomFields.length} custom field{activeCustomFields.length === 1 ? "" : "s"}
           </span>
         )}
-        <ColumnVisibilityMenu
+        {columns === undefined && <ColumnVisibilityMenu
           activeCustomFields={activeCustomFields}
           hiddenColumns={hiddenColumns}
           onChange={updateHiddenColumns}
@@ -539,7 +555,7 @@ export function InlineTasksTable({
             assignee: t("colAssignee"),
             project: t("colProject"),
           }}
-        />
+        />}
       </div>
 
       {/* Mobile stacked-card view — shown below md: breakpoint. Tap-friendly
@@ -605,11 +621,10 @@ export function InlineTasksTable({
                   onSort={onSortChange}
                   className="w-full min-w-[220px] text-left"
                 />
-                {columnOrder.map((key) => headCell(key, "th"))}
-                {visibleCustomFields.map(def => (
-                  <th key={def.id} className="w-px whitespace-nowrap px-2 py-2.5 text-left">
-                    {def.fieldLabel}
-                    {def.isRequired && <span className="text-red-500 ml-0.5">*</span>}
+                {shown.map((column) => column.key ? headCell(column.key, "th") : (
+                  <th key={column.id} className="w-px whitespace-nowrap px-2 py-2.5 text-left">
+                    {column.field.fieldLabel}
+                    {column.field.isRequired && <span className="text-red-500 ml-0.5">*</span>}
                   </th>
                 ))}
                 <th className="w-px px-2 py-2.5"></th>
@@ -756,23 +771,21 @@ interface TaskRowProps {
   rowClassName?: (task: InlineTask) => string
   statusLabels: Record<string, string>
   priorityLabels: Record<string, string>
-  customFieldDefs: CustomFieldDef[]
   users: InlineUser[]
   projects: InlineProject[]
-  hiddenColumns: Set<string>
   taskTypeMap: Map<string, TaskTypeInfo>
   eventTypeMap: Map<string, TaskTypeInfo>
   statusOptions?: string[]
-  columnOrder: readonly ColumnKey[]
+  shown: readonly ShownColumn[]
   /** Bordio's make: several people on a task are a row of overlapping faces, not a name and «+N». */
   stackPeople?: boolean
 }
 
 function TaskRow({
   task, isSelected, onToggleSelect, onUpdate, onDelete, onEdit, onOpenDetail,
-  rowClassName, statusLabels, priorityLabels, customFieldDefs, users, projects, hiddenColumns, taskTypeMap, eventTypeMap, statusOptions, columnOrder, stackPeople,
+  rowClassName, statusLabels, priorityLabels, users, projects, taskTypeMap, eventTypeMap, statusOptions, shown, stackPeople,
 }: TaskRowProps) {
-  const isVisible = (key: string) => !hiddenColumns.has(key)
+  const isVisible = (key: ColumnKey) => shown.some((column) => column.key === key)
   const tc = useTranslations("common")
   const extraClass = rowClassName?.(task) || ""
   // Status vocabulary: caller-supplied (board → canonical stages) or legacy 4.
@@ -971,16 +984,14 @@ function TaskRow({
         </div>
       </td>
 
-      {columnOrder.map((key) => <Fragment key={key}>{columnCells[key]}</Fragment>)}
-
-      {/* Custom fields */}
-      {customFieldDefs.map(def => {
-        const value = task.customFields?.[def.fieldName]
+      {shown.map((column) => {
+        if (column.key) return <Fragment key={column.id}>{columnCells[column.key]}</Fragment>
+        const def = column.field
         return (
-          <td key={def.id} className="whitespace-nowrap px-2 py-2 align-middle">
+          <td key={column.id} className="whitespace-nowrap px-2 py-2 align-middle">
             <InlineCustomFieldCell
               def={def}
-              value={value}
+              value={task.customFields?.[def.fieldName]}
               onSave={(newValue) => onUpdate(task.id, { customFields: { [def.fieldName]: newValue } })}
             />
           </td>
@@ -1396,13 +1407,15 @@ export function InlineSelectCell({ value, options, labels, badgeClasses, onSave,
 
 // ─── Inline Date Cell ────────────────────────────────────────────
 // Exported for reuse across entity tables (deals expectedClose, etc.).
-export function InlineDateCell({ value, status, onSave, overdueDays = false }: {
+export function InlineDateCell({ value, status, onSave, overdueDays = false, text }: {
   value: string | null; status: string; onSave: (v: string | null) => Promise<void>
   /** When true, an overdue date shows "{n}d overdue" instead of the date
       (task due-date semantics — user feedback 2026-06-12). Default false
       keeps the plain date for other consumers (deals expectedClose, custom
       date fields), where the actual date is what the user wants to see. */
   overdueDays?: boolean
+  /** The date as the caller writes it, in place of «15 mar»: an organisation's own day may be years away. */
+  text?: string | null
 }) {
   const t = useTranslations("tasks")
   const tcommon = useTranslations("common")
@@ -1449,7 +1462,7 @@ export function InlineDateCell({ value, status, onSave, overdueDays = false }: {
         <CalendarIcon className={cn("h-3.5 w-3.5 shrink-0", overdue ? "text-red-600" : "text-muted-foreground")} />
         {overdue && overdueDays
           ? t("dueOverdue", { days: daysOverdueOf(value) })
-          : value && isTodayStr(value) ? tcommon("today") : formatDate(value, locale)}
+          : value && isTodayStr(value) ? tcommon("today") : text ?? formatDate(value, locale)}
         {saving && <Loader2 className="h-3 w-3 animate-spin" />}
       </button>
       {open && (
@@ -1834,7 +1847,7 @@ export function InlineCustomFieldCell({ def, value, onSave }: {
         <InlineTextCell
           value={value === null || value === undefined ? "" : String(value)}
           inputType="number"
-          placeholder="0"
+          placeholder="—"
           onSave={(v) => onSave(v === "" ? null : Number(v))}
         />
       )

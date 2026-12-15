@@ -1,13 +1,16 @@
-import type { Contact } from "@prisma/client"
+import type { Contact, Prisma } from "@prisma/client"
+import type { Locale } from "@/i18n/routing"
 import { prisma, logAudit } from "@/lib/prisma"
 import { filterWritableFields, requireFieldPermissions } from "@/lib/field-filter"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { createNotification } from "@/lib/notifications"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { fireWebhooks } from "@/lib/webhooks"
 import { checkContactLimit } from "@/lib/plan-limits"
 import { trackContactEvent } from "@/lib/contact-events"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
 import { applyAutoEarn } from "@/lib/loyalty"
+import { checkOwnFieldsPatch, mergeOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 import type { CrmCommandActorContext } from "../actor-context"
 import {
   dispatchOrDeferCommandEffects,
@@ -46,6 +49,13 @@ import {
  */
 
 const VOICE_FIELDS: ReadonlySet<string> = new Set(VOICE_CONTACT_FIELDS)
+
+/** The bell everybody gets about a new contact, in the organization's language: it was Russian for all (2026-12-13). */
+const NEW_CONTACT: Record<Locale, (name: string) => { title: string; message: string }> = {
+  az: (name) => ({ title: "Yeni kontakt", message: `«${name}» kontaktı əlavə olundu` }),
+  ru: (name) => ({ title: "Новый контакт", message: `Добавлен контакт «${name}»` }),
+  en: (name) => ({ title: "New contact", message: `Contact «${name}» was added` }),
+}
 
 function firstValidationMessage(error: { issues: Array<{ message: string }> }): string {
   return error.issues[0]?.message ?? "Invalid contact"
@@ -91,6 +101,13 @@ async function checkCompany(
   if (!company) throw validationError("Invalid companyId")
 }
 
+/** The person a client prefers to be served by — somebody of the same organization, for the same reason as the company. */
+async function checkPreferredHost(actor: CrmCommandActorContext, db: Pick<typeof prisma, "user">, userId: unknown): Promise<void> {
+  if (typeof userId !== "string") return
+  const host = await db.user.findFirst({ where: { id: userId, organizationId: actor.organizationId, isActive: true }, select: { id: true } })
+  if (!host) throw validationError("Invalid preferredHostUserId")
+}
+
 export interface CreateContactCommandResult {
   entity: Contact
 }
@@ -114,8 +131,14 @@ export async function createContactCommand(
   if (requested.companyId === "") delete requested.companyId
   const data = await writableContactFields(actor, requested as Record<string, unknown>) as CreateContactCommandInput
   await checkCompany(actor, db, data.companyId)
+  await checkPreferredHost(actor, db, data.preferredHostUserId)
 
-  const contact = await db.contact.create({ data: { organizationId: orgId, ...data } })
+  // Own fields: a form names them and is asked for every required one; anyone else
+  // (the voice, an integration) starts the contact with the defaults.
+  const { customFields: sentOwnFields, ...columns } = data
+  const customFields = await newRecordOwnFields(db, orgId, "contact", sentOwnFields && { patch: sentOwnFields, role: actor.role })
+
+  const contact = await db.contact.create({ data: { organizationId: orgId, ...columns, customFields } })
 
   dispatchOrDeferCommandEffects(execution, () => {
     logAudit(orgId, "create", "contact", contact.id, contact.fullName, {
@@ -137,14 +160,13 @@ export async function createContactCommand(
       reason: `Signup bonus — ${contact.fullName || contact.email || contact.id}`,
       requireAutoEarnEnabled: true,
     }).catch((e) => console.error("[loyalty auto-earn] signup", e))
-    createNotification({
+    loadOrganizationLocale(orgId).then((locale) => createNotification({
       organizationId: orgId,
       type: "info",
-      title: "Новый контакт",
-      message: `Добавлен контакт «${contact.fullName}»`,
+      ...NEW_CONTACT[locale](contact.fullName),
       entityType: "contact",
       entityId: contact.id,
-    }).catch(() => {})
+    })).catch(() => {})
     fireWebhooks(orgId, "contact.created", { id: contact.id, fullName: contact.fullName, email: contact.email }).catch(() => {})
     if (contact.source === "portal" || contact.source === "form" || contact.source === "website") {
       trackContactEvent(orgId, contact.id, "form_submitted", { source: contact.source }).catch(() => {})
@@ -179,16 +201,33 @@ export async function updateContactCommand(
   const data = await writableContactFields(actor, changes as Record<string, unknown>) as typeof changes
   if (actor.source === "voice" && Object.keys(data).length === 0) throw validationError("No writable fields")
   await checkCompany(actor, db, data.companyId)
+  await checkPreferredHost(actor, db, data.preferredHostUserId)
 
   const expectedDate = expectedUpdatedAt ? new Date(expectedUpdatedAt) : null
-  const result = await db.contact.updateMany({
-    where: {
-      id: contactId,
-      organizationId: orgId,
-      ...(expectedDate ? { updatedAt: expectedDate } : {}),
-    },
-    data,
-  })
+  const { customFields: sentOwnFields, ...columns } = data
+  // Read only for an edit that names own fields: what is checked is the value before it.
+  const before = sentOwnFields
+    ? await db.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: { customFields: true } })
+    : null
+  if (sentOwnFields && !before) throw notFoundError("Not found")
+  const ownFields = sentOwnFields && before
+    ? await checkOwnFieldsPatch(db, orgId, "contact", { existing: before.customFields, patch: sentOwnFields, role: actor.role })
+    : null
+  const write = async (tx: Pick<Prisma.TransactionClient, "contact" | "$executeRaw">) => {
+    const written = await tx.contact.updateMany({
+      where: {
+        id: contactId,
+        organizationId: orgId,
+        ...(expectedDate ? { updatedAt: expectedDate } : {}),
+      },
+      // Own fields are written by the statement after this one; the row's version moves with them.
+      data: { ...columns, ...(ownFields && ownFields.changes.length > 0 ? { updatedAt: new Date() } : {}) },
+    })
+    if (written.count > 0 && ownFields) await mergeOwnFields(tx, "contact", orgId, contactId, ownFields)
+    return written
+  }
+  // Two statements only when own fields change, and then together or not at all.
+  const result = ownFields && !execution?.transaction ? await prisma.$transaction((tx: Prisma.TransactionClient) => write(tx)) : await write(db)
   if (result.count === 0) {
     if (expectedDate) {
       const exists = await db.contact.findFirst({ where: { id: contactId, organizationId: orgId }, select: { id: true } })
@@ -200,8 +239,14 @@ export async function updateContactCommand(
   if (!updated) throw notFoundError("Not found")
 
   dispatchOrDeferCommandEffects(execution, () => {
+    const { customFields: _sent, ...sentColumns } = requested
+    const changed = ownFields?.changes ?? []
     logAudit(orgId, "update", "contact", contactId, updated.fullName || "", {
-      newValue: requested,
+      ...(changed.length > 0 ? { oldValue: { customFields: Object.fromEntries(changed.map((change) => [change.field, change.from])) } } : {}),
+      newValue: {
+        ...sentColumns,
+        ...(changed.length > 0 ? { customFields: Object.fromEntries(changed.map((change) => [change.field, change.to])) } : {}),
+      },
       ...(actor.userId ? { userId: actor.userId } : {}),
     })
     executeWorkflows(orgId, "contact", "updated", updated).catch(() => {})

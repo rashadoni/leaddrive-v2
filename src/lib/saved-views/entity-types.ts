@@ -14,6 +14,7 @@ export const SAVED_VIEW_ENTITY_TYPES = [
   "companies",
   "projects",
   "contracts",
+  "quotes",
 ] as const
 
 export type SavedViewEntityType = typeof SAVED_VIEW_ENTITY_TYPES[number]

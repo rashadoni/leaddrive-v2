@@ -12,16 +12,18 @@
  * because the server says so, not because a button was pressed.
  */
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import {
   ArrowRight, Banknote, CalendarClock, CalendarPlus, Check, ChevronDown, ChevronUp, CircleAlert, CircleCheck,
-  Contact, ListChecks, Loader2, RotateCcw, Send, Trash2, UserRound,
+  Contact, FileText, ListChecks, Loader2, RotateCcw, Send, Trash2, UserRound,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Hint } from "@/components/hint"
+import { ContactPicker } from "@/components/contacts/contact-picker"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/lib/format-date"
 import { daysUntil, type NextStep, type NextSteps, type StageKind } from "@/lib/deals/deal-overview"
@@ -29,7 +31,6 @@ import { daysUntil, type NextStep, type NextSteps, type StageKind } from "@/lib/
 export interface PlannedTask { id: string; title: string; dueDate: string | null; status: string }
 
 interface Person { id: string; name: string | null; email: string }
-interface ContactOption { id: string; fullName: string; position?: string | null; companyId?: string | null }
 
 export const money = (value: number, currency: string) =>
   `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`
@@ -111,12 +112,12 @@ export function DealNextSteps({
 }) {
   const t = useTranslations("dealPage")
   const locale = useLocale()
+  const router = useRouter()
   const now = useMemo(() => new Date(), [])
   const [showDone, setShowDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [people, setPeople] = useState<Person[] | null>(null)
-  const [contacts, setContacts] = useState<ContactOption[] | null>(null)
   const [search, setSearch] = useState("")
   const [values, setValues] = useState<Record<string, string>>({})
   const value = (key: string, fallback = "") => values[key] ?? fallback
@@ -131,11 +132,6 @@ export function DealNextSteps({
       fetch("/api/v1/users?limit=100&module=sales", { headers }).then((r) => r.json())
         .then((j) => setPeople(j.success ? (j.data?.users || j.data || []) : []))
         .catch(() => setPeople([]))
-    }
-    if (form === "contact:set" && contacts === null) {
-      fetch("/api/v1/contacts?limit=200", { headers }).then((r) => r.json())
-        .then((j) => setContacts(j.success ? (j.data?.contacts || j.data || []) : []))
-        .catch(() => setContacts([]))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form])
@@ -215,6 +211,14 @@ export function DealNextSteps({
           hint: t("stepContactHint"),
           actions: canWrite ? [{ key: "set", label: step.done ? t("change") : t("add") }] : [],
         }
+      case "quote":
+        return {
+          icon: <FileText />,
+          title: t(step.done ? (step.quote.status === "accepted" ? "stepQuoteAccepted" : "stepQuoteSent") : "stepQuoteDraft", { number: step.quote.quoteNumber }),
+          sub: step.done ? "" : t("stepQuoteDraftSub"),
+          hint: t("stepQuoteHint"),
+          actions: [{ key: "go", label: t(step.done ? "openQuote" : "finishQuote"), primary: !step.done, onClick: () => router.push(`/quotes/${step.quote.id}`) }],
+        }
       case "rule": {
         const field = step.rule.fieldName
         const action = !canWrite ? []
@@ -280,20 +284,34 @@ export function DealNextSteps({
         </InlineForm>
       )
     }
-    if ((step.kind === "owner" || step.kind === "contact") && action === "set") {
-      const isOwner = step.kind === "owner"
-      const list = isOwner
-        ? (people ?? []).map((p) => ({ id: p.id, name: p.name || p.email, sub: "" }))
-        // The customer's own people first: they are who the deal is most likely about.
-        : [...(contacts ?? [])].sort((a, b) => Number(b.companyId === deal.companyId) - Number(a.companyId === deal.companyId))
-          .map((c) => ({ id: c.id, name: c.fullName, sub: c.position || "" }))
-      const loading = isOwner ? people === null : contacts === null
+    if (step.kind === "contact" && action === "set") {
+      // The customer's own people first; a person who is not in the CRM yet is made here.
+      return (
+        <div className="mx-4 mb-4 space-y-3 rounded-xl border border-border bg-muted/30 p-3 sm:ml-[62px]">
+          <div className="max-w-md">
+            <ContactPicker
+              orgId={orgId}
+              companyId={deal.companyId}
+              selected={null}
+              disabled={busy}
+              autoFocus
+              onSelect={(item) => { if (item) void run(() => putDeal({ contactId: item.id }), t("contactSet", { name: item.name })) }}
+            />
+          </div>
+          <Button type="button" size="sm" variant="ghost" className="h-9" onClick={cancel}>{t("cancel")}</Button>
+          {error && <p role="alert" className="flex items-center gap-1.5 text-sm font-medium text-red-700 dark:text-red-400"><CircleAlert className="h-4 w-4 shrink-0" />{error}</p>}
+        </div>
+      )
+    }
+    if (step.kind === "owner" && action === "set") {
+      const list = (people ?? []).map((p) => ({ id: p.id, name: p.name || p.email }))
+      const loading = people === null
       const needle = search.trim().toLowerCase()
       const shown = list.filter((item) => !needle || item.name.toLowerCase().includes(needle)).slice(0, 8)
-      const selected = isOwner ? deal.assignedTo : deal.contactId
+      const selected = deal.assignedTo
       const pick = (item: { id: string; name: string }) => void run(
-        () => putDeal(isOwner ? { assignedTo: item.id } : { contactId: item.id }),
-        isOwner ? t("ownerSet", { name: item.name }) : t("contactSet", { name: item.name }),
+        () => putDeal({ assignedTo: item.id }),
+        t("ownerSet", { name: item.name }),
       )
       return (
         <div className="mx-4 mb-4 space-y-3 rounded-xl border border-border bg-muted/30 p-3 sm:ml-[62px]">
@@ -305,10 +323,10 @@ export function DealNextSteps({
               {shown.map((item) => (
                 <Button key={item.id} type="button" size="sm" variant={item.id === selected ? "selected" : "outline"} className="h-9 gap-2" disabled={busy} onClick={() => pick(item)}>
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[10px] font-bold" aria-hidden>{item.name.slice(0, 1).toUpperCase()}</span>
-                  {item.name}{item.sub && <span className="font-normal text-muted-foreground">{item.sub}</span>}
+                  {item.name}
                 </Button>
               ))}
-              {shown.length === 0 && <p className="text-sm text-muted-foreground">{isOwner ? t("noPeople") : t("noContacts")}</p>}
+              {shown.length === 0 && <p className="text-sm text-muted-foreground">{t("noPeople")}</p>}
               <Button type="button" size="sm" variant="ghost" className="h-9" onClick={cancel}>{t("cancel")}</Button>
             </div>
           )}

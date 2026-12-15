@@ -49,8 +49,9 @@ const INSTALLATION = vi.hoisted(() => {
   process.env.TELEGRAM_FINANCE_CHAT_ID = pair.chat
   return pair
 })
-const A = { id: "org-a", bot: "111111111:org-a-own-finance-bot-token-for-tests", chat: "-1001111111111" }
-const B = { id: "org-b", bot: "222222222:org-b-own-finance-bot-token-for-tests", chat: "-1002222222222" }
+// The chat is the organization's own, and so is its language (settings.language); C never chose one — Russian.
+const A = { id: "org-a", language: "az", bot: "111111111:org-a-own-finance-bot-token-for-tests", chat: "-1001111111111" }
+const B = { id: "org-b", language: "en", bot: "222222222:org-b-own-finance-bot-token-for-tests", chat: "-1002222222222" }
 /** Has the Finance module and the default settings — Telegram ticked — but never set up a bot or a chat. */
 const C = { id: "org-c" }
 
@@ -193,6 +194,7 @@ pgDescribe("finance notices in Telegram on a real Postgres", () => {
     outbound.elsewhere = []
     outbound.answer = null
     await bypass(() => prisma.organization.updateMany({ data: { settings: {} } }))
+    for (const { id, language } of [A, B]) await bypass(() => prisma.organization.update({ where: { id }, data: { settings: { language } } }))
     await bypass(() => prisma.notification.deleteMany({}))
   })
 
@@ -414,20 +416,23 @@ pgDescribe("finance notices in Telegram on a real Postgres", () => {
       data: { settings: { financeNotifications: { overdue: "yes", telegramBotToken: 5, telegramChatId: ["x"] } } },
     }))
 
-    const run = await runDeadlineJob()
+    // Nine in the morning in Baku, the run of the day that tells (lib/finance/due-notices).
+    const run = await runDeadlineJob(new Date(`${new Date().toISOString().slice(0, 10)}T05:05:00.000Z`))
 
     // The job did its work for all three, the one without a chat included.
     expect(run).toMatchObject({ status: "completed", value: { overdueBills: 2, overdueInvoices: 2, expiredContracts: 1 } })
     const bills = await bypass(() => prisma.bill.findMany({ select: { organizationId: true, status: true }, orderBy: { organizationId: "asc" } }))
     expect(bills).toEqual([{ organizationId: A.id, status: "overdue" }, { organizationId: C.id, status: "overdue" }])
 
-    expect(sentTo(A.chat).map((message) => [message.bot, message.text.includes("Overdue bills: 1"), message.text.includes("Overdue invoices: 0")]))
-      .toEqual([[A.bot, true, true]])
+    const toA = sentTo(A.chat)
+    expect(toA.map((message) => message.bot)).toEqual([A.bot])
+    expect(toA[0].text).toContain("Gecikmiş ödənişlər: 1")
+    expect(toA[0].text).toContain(`B-${A.id}-1`)
     const toB = sentTo(B.chat)
     expect(toB.map((message) => message.bot)).toEqual([B.bot, B.bot])
-    expect(toB[0].text).toContain("Overdue bills: 0")
-    expect(toB[0].text).toContain("Overdue invoices: 2")
-    expect(toB[1].text).toContain("Expired: 1")
+    expect(toB[0].text).toContain("Contracts that expired: 1")
+    expect(toB[1].text).toContain("Overdue invoices: 2")
+    for (const number of [`INV-${B.id}-1`, `INV-${B.id}-2`]) expect(toB[1].text).toContain(number)
     // Three messages in all: nothing for C, nothing to the installation's chat.
     expect(outbound.telegram).toHaveLength(3)
     expect(outbound.telegram.some((message) => message.bot === INSTALLATION.bot || message.chat === INSTALLATION.chat)).toBe(false)

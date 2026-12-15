@@ -36,6 +36,7 @@ import {
   Sparkles,
   User,
 } from "lucide-react"
+import { defaultCurrencyCode } from "@/lib/currency"
 
 interface InsightValue {
   value: number
@@ -110,7 +111,7 @@ const LTV_CONFIDENCE_FLOOR = 0.5
 
 function formatMoney(n: number, currency: string | null): string {
   if (!Number.isFinite(n) || n <= 0) return "—"
-  const c = currency ?? "USD"
+  const c = currency ?? defaultCurrencyCode()
   if (n >= 1_000_000) return `${c} ${(n / 1_000_000).toFixed(1)}M`
   if (n >= 1_000) return `${c} ${(n / 1_000).toFixed(1)}K`
   return `${c} ${n.toFixed(0)}`

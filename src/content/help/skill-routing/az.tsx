@@ -137,7 +137,7 @@ export default function SkillRoutingHelpAz() {
       <HelpCallout kind="next" label="Növbəti">
         Bacarıqlar və növbələr qurulandan sonra gələn WhatsApp/veb tiketləri
         kateqoriyasına görə avtomatik düzgün agentə düşür — nəticəni{" "}
-        <strong>Tiketlər</strong> və <strong>Agent masaüstü</strong> bölmələrində izləyin.
+        <strong>Tiketlər</strong> və <strong>Operatorun iş yeri</strong> bölmələrində izləyin.
       </HelpCallout>
     </div>
   )

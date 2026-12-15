@@ -5,10 +5,14 @@ import { requireCronAuth } from "@/lib/cron-auth"
 import { withJobLease } from "@/lib/cron/job-lease"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { createNotification, deliverNotificationPush } from "@/lib/notifications"
+import { promiseLateNotice } from "@/lib/notifications/crm-notice-text"
+import { readersLanguages } from "@/lib/notifications/notify-in-language"
 import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
-import { COMMITMENT_ALERT_TITLES, nextEscalationStep } from "@/lib/commitments/escalation"
+import { nextEscalationStep } from "@/lib/commitments/escalation"
 import { runTaskReminders } from "@/lib/tasks/task-reminders"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
+import { runRequestReminders } from "@/lib/requests/reminders"
+import { runPendingOutcomes } from "@/lib/requests/outcome"
 
 /**
  * Missed-promise escalation.
@@ -65,7 +69,20 @@ export async function POST(req: NextRequest) {
                 return { reminded: 0 }
               })
             : null
-          return { ...escalation, reminders, ...(quotes ? { quotes } : {}) }
+          // «Sorğular»: a request nobody has answered for a day asks again (lib/requests/reminders).
+          const requests = now.getUTCMinutes() % 10 === 7
+            ? await runRequestReminders(now).catch((error) => {
+                console.error("[commitment-escalation] request reminders failed", error instanceof Error ? error.name : typeof error)
+                return { reminded: 0 }
+              })
+            : null
+          // An approved request whose payment order or purchase could not be prepared at once (lib/requests/outcome).
+          if (requests) {
+            await runPendingOutcomes(now).catch((error) => {
+              console.error("[commitment-escalation] request outcomes failed", error instanceof Error ? error.name : typeof error)
+            })
+          }
+          return { ...escalation, reminders, ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}) }
         },
       )
       if (run.status === "skipped") {
@@ -128,13 +145,14 @@ async function runEscalationTick(now: Date) {
     if (step === "none") continue
 
     if (step === "notify-assignee") {
+      // The languages are read before the transaction that writes the rows.
+      const languageOf = await readersLanguages(task.organizationId, task.assignedTo ? [task.assignedTo] : [])
       const reminders: CommitmentReminder[] = task.assignedTo
         ? [{
           organizationId: task.organizationId,
           userId: task.assignedTo,
           type: "warning",
-          title: COMMITMENT_ALERT_TITLES.assignee,
-          message: task.title,
+          ...promiseLateNotice({ task: task.title, tell: "assignee" })(languageOf(task.assignedTo)),
           entityType: "task",
           entityId: task.id,
           idempotencyKey: commitmentNotificationKey(task, "assignee", task.assignedTo),
@@ -163,12 +181,12 @@ async function runEscalationTick(now: Date) {
     // No recipient means there is nothing durable to prove. Leave the stamp
     // empty so adding a manager later makes the next tick deliver the alert.
     if (managers.length === 0) continue
+    const languageOf = await readersLanguages(task.organizationId, managers.map((manager: { id: string }) => manager.id))
     const reminders: CommitmentReminder[] = managers.map((manager) => ({
       organizationId: task.organizationId,
       userId: manager.id,
       type: "error",
-      title: COMMITMENT_ALERT_TITLES.manager,
-      message: task.title,
+      ...promiseLateNotice({ task: task.title, tell: "manager" })(languageOf(manager.id)),
       entityType: "task",
       entityId: task.id,
       idempotencyKey: commitmentNotificationKey(task, "manager", manager.id),

@@ -1,5 +1,6 @@
 "use client"
 
+import { OwnMultiCell, OwnMultiChips, chosenOf } from "@/components/custom-fields/own-multi-choice"
 import { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
@@ -11,7 +12,7 @@ import { Handshake, Plus, BarChart3, Columns3, List, Lock, Sparkles, X, Loader2,
 import { EntityBulkBar } from "@/components/entity-bulk-bar"
 import { UserPicker } from "@/components/user-picker"
 import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
-import { ActiveFilters, ColumnFilterPopover, FilterableHead, GroupHeaderRow, useSumsText, type FilterOption, type GroupRow } from "@/components/deals/list-filters"
+import { ActiveFilters, ColumnFilterPopover, FilterableHead, GroupHeaderRow, SortButton, useSumsText, type FilterOption, type GroupRow } from "@/components/deals/list-filters"
 import { columnFilterKind, groupableColumn, readColumnFilters, type ColumnFilter } from "@/lib/deals/list-filters"
 import { DealForm } from "@/components/deal-form"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -30,6 +31,7 @@ import { readDealNamingView } from "@/lib/deals/deal-naming"
 import { isOwnColumn, ownColumnField, readColumns, sameColumns, visibleColumns, type ListColumnCatalog } from "@/lib/list-columns"
 import { NO_OWN_FIELDS, readOwnFieldsAccess, useOwnValueText, type OwnFieldsAccess } from "@/components/custom-fields/own-fields-panel"
 import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
+import { ownSortKey, parseOwnSort } from "@/lib/list-own-sort"
 import type { OwnFieldDef, OwnFieldValue } from "@/lib/custom-fields/own-fields"
 import { MeddpiccChips } from "@/components/deals/meddpicc-chips"
 import { parseMeddpicc, summarizeMeddpicc } from "@/lib/meddpicc"
@@ -317,8 +319,11 @@ export default function DealsPage() {
   // Only the newest request may write the board: a slow answer for "Ba" must
   // not land after the answer for "Bakı".
   const requestSeq = useRef(0)
+  /** More deals match than are sorted by an own field: the list keeps its usual order and says so. */
+  const [sortDeclined, setSortDeclined] = useState(false)
   const applyBoard = (data: any) => {
     setTotal(data.total)
+    setSortDeclined(data.sortDeclined === true)
     if (data.pipelineSummary) setPipelineSummary(data.pipelineSummary)
     if (data.stageTotals) setStageTotals(data.stageTotals)
   }
@@ -985,9 +990,20 @@ export default function DealsPage() {
             const mayChange = ownAccess.editable && (!def.adminOnly || ownAccess.mayChangeLocked)
             return (
               <td key={id} data-own-cell={def.fieldName} className={cn("px-4 py-3 text-sm", def.fieldType === "number" && "text-right tabular-nums")}>
-                {mayChange && def.fieldType === "date" ? (
+                {def.fieldType === "multiselect" ? (
+                  mayChange ? (
+                    <OwnMultiCell
+                      fieldName={def.fieldName}
+                      label={def.fieldLabel}
+                      options={def.options}
+                      value={value}
+                      onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v } })}
+                    />
+                  ) : <OwnMultiChips value={chosenOf(value)} />
+                ) : mayChange && def.fieldType === "date" ? (
                   // «completed»: a day of the organisation's own is a fact, not a deadline — never red.
                   <InlineDateCell
+                    text={ownValueText(def, value as OwnFieldValue | null)}
                     value={typeof value === "string" ? value : null}
                     status="completed"
                     onSave={(v) => inlineUpdate(deal.id, { customFields: { [def.fieldName]: v } })}
@@ -1213,6 +1229,13 @@ export default function DealsPage() {
               <option value="meddpicc">MEDDPICC</option>
               <option value="probability">{t("winProbability")} ↓</option>
               <option value="close_date">{t("expectedClose")} ↑</option>
+              {(() => {
+                // An order chosen in the head of an own field's column.
+                const own = parseOwnSort(sortBy)
+                return own && (
+                  <option value={sortBy}>{ownAccess.fields.find(f => f.fieldName === own.field)?.fieldLabel ?? own.field} {own.direction === "asc" ? "↑" : "↓"}</option>
+                )
+              })()}
             </select>
           )}
           <button
@@ -1591,6 +1614,7 @@ export default function DealsPage() {
               kind={kind}
               current={columnFilters[filterOpen.column]}
               loadOptions={() => loadFilterOptions(filterOpen.column)}
+              money={filterOpen.column === "value"}
               canBeEmpty={!!own || filterOpen.column === "expectedClose" || filterOpen.column === "stageChangedAt"}
               onApply={(filter, labels) => setColumnFilter(filterOpen.column, filter, labels)}
               onClose={() => setFilterOpen(null)}
@@ -1598,6 +1622,9 @@ export default function DealsPage() {
           )
         })()}
 
+        {sortDeclined && (
+          <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">{tlc("sortDeclined")}</p>
+        )}
         {/* Mobile stacked-card view (#18) — shown below md:. Tap → /deals/[id]. */}
         <div className="md:hidden space-y-2">
           {grouped ? (
@@ -1680,8 +1707,17 @@ export default function DealsPage() {
                               {locked && <Lock className="h-3 w-3" aria-label={tlc("lockedCell")} />}
                             </span>
                           ) : columnLabel(id)
-                          if (!columnFilterKind(id, ownAccess.fields)) return label
-                          return (
+                          // One of the organisation's own fields also sorts the list (src/lib/list-own-sort.ts).
+                          const own = def && parseOwnSort(sortBy)
+                          const sort = def && (
+                            <SortButton
+                              name={def.fieldLabel}
+                              direction={own && own.field === def.fieldName ? own.direction : null}
+                              onSort={(direction) => setSortBy(ownSortKey(def.fieldName, direction))}
+                            />
+                          )
+                          if (!columnFilterKind(id, ownAccess.fields)) return <span className="inline-flex items-center gap-1.5">{label}{sort}</span>
+                          const head = (
                             <FilterableHead
                               testId={id}
                               label={label}
@@ -1691,6 +1727,7 @@ export default function DealsPage() {
                               onToggle={(anchor) => setFilterOpen(filterOpen?.column === id ? null : { column: id, anchor })}
                             />
                           )
+                          return sort ? <span className="inline-flex items-center gap-1.5">{head}{sort}</span> : head
                         })()}
                       </th>
                     )

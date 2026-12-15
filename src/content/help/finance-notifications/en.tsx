@@ -48,10 +48,14 @@ export default function financenotificationsHelpEn() {
             Telegram.
           </HelpDef>
           <HelpDef term="Overdue payments">
-            Notification category for payments that are past due.
+            The list of bills and invoices whose last day to pay has passed: number, counterparty, amount and due
+            date. It comes once a day, in the morning; the bills you pay and the invoices you sent to customers are two
+            messages. Each one is told of once, and when there is nothing new, nothing comes.
           </HelpDef>
           <HelpDef term="Advance warning">
-            Notification about upcoming deadlines; you choose how many days in advance it fires.
+            The list of what is coming due, in one message in the morning: what you have to pay and what you are
+            waiting for from customers. You choose how many days ahead. Each bill or invoice is told of once, and once
+            more only if its due date is moved. Amounts in different currencies are shown separately.
           </HelpDef>
           <HelpDef term="Payment orders">
             Notification category for when a payment order is submitted and executed.
@@ -62,6 +66,8 @@ export default function financenotificationsHelpEn() {
           <HelpDef term="Delivery channels">
             Where the notification goes: <strong>Telegram</strong>, <strong>In-app</strong> (notification
             center), or <strong>Email</strong>. A category can use more than one channel at once.
+            Until you change anything, <strong>In-app</strong> and <strong>Telegram</strong> are ticked: administrators
+            see the notices in the notification center right away, and Telegram starts working once you enter your own bot.
           </HelpDef>
           <HelpDef term="Days before deadline">
             Only for Advance warning — how many days ahead the notification fires: 1, 3, 7 or 14 days.

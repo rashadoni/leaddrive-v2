@@ -10,7 +10,7 @@ const HREF: Record<AttendanceSetupStep, string> = {
   hours: "/mtm/attendance/settings?tab=hours",
   holidays: "/mtm/attendance/settings?tab=holidays",
   branches: "/mtm/attendance/people?tab=branches",
-  leave: "/mtm/attendance/settings?tab=leave",
+  leave: "/mtm/attendance/leave?tab=balances",
   employees: "/mtm/attendance/people",
   app: "/mtm/attendance/people?tab=phones",
 }

@@ -3,8 +3,12 @@
  * table: `calculateAiCost` in `src/lib/ai/budget.ts` reads it too.
  */
 
-/** USD per million tokens. */
-export const MODEL_PRICING: Record<string, { input: number; output: number }> = {
+type TokenPrice = { input: number; output: number }
+
+/** USD per million tokens. `long` is the price of the whole call once its prompt is over that many tokens. */
+export const MODEL_PRICING: Record<string, TokenPrice & { long?: TokenPrice & { overPromptTokens: number } }> = {
+  // Anthropic price list, read 2026-12-13.
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, long: { overPromptTokens: 100_000, input: 0.5, output: 2.5 } },
   "claude-haiku-4-5-20251001": { input: 1.0, output: 5.0 },
   "claude-sonnet-4-5-20250929": { input: 3.0, output: 15.0 },
   "claude-sonnet-4-20250514": { input: 3.0, output: 15.0 },
@@ -198,7 +202,7 @@ const UNPRICED = MODEL_PRICING["claude-haiku-4-5-20251001"]
  * priced id it starts with — OpenAI answers "gpt-5.6-luna-2026-07-30" for a
  * request to "gpt-5.6-luna".
  */
-function modelPricing(model: string): { input: number; output: number } {
+function modelPricing(model: string): (typeof MODEL_PRICING)[string] {
   if (MODEL_PRICING[model]) return MODEL_PRICING[model]
   const prefix = Object.keys(MODEL_PRICING)
     .filter((priced) => model.startsWith(`${priced}-`))
@@ -224,7 +228,9 @@ export function aiCallCostUsd(
   outputTokens: number,
   cache?: { readTokens?: number; writeTokens?: number },
 ): number {
-  const pricing = modelPricing(model)
+  const base = modelPricing(model)
+  const promptTokens = inputTokens + (cache?.readTokens || 0) + (cache?.writeTokens || 0)
+  const pricing = base.long && promptTokens > base.long.overPromptTokens ? base.long : base
   const cachedInput = (cache?.readTokens || 0) * CACHE_READ_PRICE_FACTOR
     + (cache?.writeTokens || 0) * CACHE_WRITE_5M_PRICE_FACTOR
   return ((inputTokens + cachedInput) * pricing.input + outputTokens * pricing.output) / 1_000_000

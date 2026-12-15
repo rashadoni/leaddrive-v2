@@ -8,7 +8,6 @@ import { MtmAttendanceSettingsHub } from "@/components/mtm/attendance-settings-h
 import { MtmAttendanceRulesForm } from "@/components/mtm/attendance-rules-form"
 import { MtmAttendanceCalendar } from "@/components/mtm/attendance-calendar"
 import { MtmAttendanceShifts } from "@/components/mtm/attendance-shifts"
-import { MtmAttendanceLeaveBalances } from "@/components/mtm/attendance-leave-balances"
 import { MtmAttendanceManagedSetting } from "@/components/mtm/attendance-managed-setting"
 import { MtmAttendanceQrDisplay } from "@/components/mtm/attendance-qr-display"
 import { MtmAttendanceBreakKindsSettings } from "@/components/mtm/attendance-break-kinds-settings"
@@ -34,6 +33,8 @@ export default async function PersonnelSettingsPage({ searchParams }: { searchPa
     for (const [key, value] of Object.entries(params)) if (key !== "tab") for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, item)
     redirect(`/mtm/attendance/review${query.size ? `?${query}` : ""}`)
   }
+  // Leave is a page of its own since 2026-12-13; the card and old links lead there.
+  if ((Array.isArray(raw) ? raw[0] : raw) === "leave") redirect("/mtm/attendance/leave?tab=balances")
   const requested = (Array.isArray(raw) ? raw[0] : raw) as AttendanceSettingsCard | undefined
   const tab = requested && ATTENDANCE_SETTINGS_CARDS.includes(requested) && (isAdmin || !ATTENDANCE_ADMIN_SETTINGS.includes(requested)) ? requested : null
   // HR run every card; switching the whole section off stays with an administrator.
@@ -46,7 +47,6 @@ export default async function PersonnelSettingsPage({ searchParams }: { searchPa
       : tab === "holidays" ? <MtmAttendanceCalendar />
       : tab === "shifts" ? <MtmAttendanceShifts />
       : tab === "day-kinds" || tab === "requests" || tab === "access" ? <MtmAttendanceManagedSetting kind={tab} />
-      : tab === "leave" ? <MtmAttendanceLeaveBalances />
       : tab === "qr" ? <MtmAttendanceQrDisplay />
       : tab === "breaks" ? <MtmAttendanceBreakKindsSettings />
       : tab === "reminders" || tab === "approval" || tab === "checks" ? <MtmAttendancePolicySettings card={tab} canChange={isAdmin} />

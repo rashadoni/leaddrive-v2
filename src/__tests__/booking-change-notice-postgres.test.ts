@@ -21,6 +21,8 @@
  *  - outside Meta's 24 hours without an approved template nothing is sent and
  *    the meeting says so (the card shows it as needing a person), instead of
  *    the notice looking delivered;
+ *  - Meta's 24 hours are counted per business number: a client who wrote
+ *    today to the company's OTHER number is still outside them here;
  *  - the manager's «do not notify» is honoured.
  *
  * Set BOOKING_CHANGE_NOTICE_TEST_DATABASE_URL to an admin connection, e.g.
@@ -69,7 +71,9 @@ vi.mock("@/lib/notifications", async (importOriginal) => ({
 
 /** The only thing that leaves the building: what WhatsApp was actually asked to send. */
 const wa = vi.hoisted(() => ({ texts: [] as { to: string; body: string }[], templates: [] as { to: string; templateName: string; variables: unknown }[], ok: true }))
-vi.mock("@/lib/whatsapp", () => ({
+vi.mock("@/lib/whatsapp", async (importOriginal) => ({
+  // The real 24-hour check, on the real rows: it decides how a notice goes out.
+  whatsAppWindowOpen: (await importOriginal<typeof import("@/lib/whatsapp")>()).whatsAppWindowOpen,
   sendWhatsAppText: async (input: { to: string; body: string }) => { wa.texts.push({ to: input.to, body: input.body }); return { success: wa.ok } },
   sendWhatsAppTemplate: async (input: { to: string; templateName: string; variables: unknown }) => { wa.templates.push(input); return { success: wa.ok } },
   sendWhatsAppButtons: async () => ({ success: true }),
@@ -169,9 +173,9 @@ pgDescribe("telling the client their visit moved or is off", () => {
   /** What the reminder job would see: the marks that say a reminder went out. */
   const reminderMarks = (id: string) => bypass(() => prisma.bookingReminder.findMany({ where: { bookingId: id } }))
 
-  /** Meta's 24 hours: open while the client has written, shut once they have not. */
-  const openWindow = (org: string) => bypass(() => prisma.channelMessage.create({ data: {
-    organizationId: org, channelType: "whatsapp", direction: "inbound",
+  /** Meta's 24 hours: open while the client has written to this number, shut once they have not. */
+  const openWindow = (org: string, number: "booking" | "other" = "booking") => bypass(() => prisma.channelMessage.create({ data: {
+    organizationId: org, channelConfigId: `wa-${number}-${org}`, channelType: "whatsapp", direction: "inbound",
     from: CLIENT_PHONE.replace(/\D/g, ""), to: "994000000000", body: "salam",
     metadata: { waPhone: CLIENT_PHONE.replace(/\D/g, "") },
   } }))
@@ -198,6 +202,13 @@ pgDescribe("telling the client their visit moved or is off", () => {
           settings: { timezone: "Asia/Baku", bookingWhatsApp: { mode, channelConfigId: null } },
         } })
         await prisma.user.create({ data: { id: `admin-${id}`, organizationId: id, email: `admin@${id}.test`, name: "Leyla", passwordHash: "-", role: "admin" } })
+        // The number that takes bookings is the older one; the second is the company's other line.
+        for (const [number, createdAt] of [["booking", "2026-01-01"], ["other", "2026-06-01"]] as const) {
+          await prisma.channelConfig.create({ data: {
+            id: `wa-${number}-${id}`, organizationId: id, channelType: "whatsapp", configName: number, isActive: true,
+            phoneNumberId: `pn-${number}-${id}`, accessToken: "synthetic-token", createdAt: new Date(createdAt),
+          } })
+        }
         await prisma.bookingPage.create({ data: {
           id: `page-${id}`, organizationId: id, slug: `${slug}-consult`, title: "Konsultasiya",
           durationMinutes: 30, minNoticeMinutes: 60, maxDaysAhead: 30, hostIds: [`admin-${id}`], weekly: ALWAYS_OPEN,
@@ -337,6 +348,18 @@ pgDescribe("telling the client their visit moved or is off", () => {
       expect(wa.templates[0].templateName).toBe("salon_visit_cancelled")
       expect((wa.templates[0].variables as string[])[0]).toBe("Günel")
       expect((await noticeEffects(id)).map((row) => row.status)).toEqual(["succeeded"])
+    })
+
+    // LeadDrive Inc., 2026-12-14: the client had written the evening before — to another number of
+    // the company. The notice went out as plain text and Meta returned it undelivered.
+    it("sends the template when today's message went to another number of the company", async () => {
+      const id = await bookMeeting(ORG, 15)
+      await openWindow(ORG, "other")
+      await command(ORG, id, { operation: "cancel", reason: "" })
+      await drain(ORG)
+
+      expect(wa.texts).toHaveLength(0)
+      expect(wa.templates.map((sent) => sent.templateName)).toEqual(["salon_visit_cancelled"])
     })
 
     it("sends an ordinary message when the client wrote within the day", async () => {

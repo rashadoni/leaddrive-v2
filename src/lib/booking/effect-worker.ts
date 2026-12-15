@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import type { Booking, EffectOutbox, Prisma } from "@prisma/client"
 import { preloadTenantDataKeys } from "@/lib/crypto/tenant-data-keys"
 import { bookingDb as prisma } from "./db"
@@ -13,11 +13,11 @@ import { decryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
 import { bookingHostWhere } from "./access"
 import { sendChangeNotice } from "./whatsapp-change-notice"
 import { formatInTimezone } from "@/lib/timezone"
-import { matchCallParty } from "@/lib/calls/party-match"
-import { threeCxPhoneVariants } from "@/lib/voip/threecx-crm"
+import { checkContactLimit } from "@/lib/plan-limits"
+import { BOOKING_CLIENT_SOURCE, bookingClientPhone, bookingRecordId, findClientByPhone, isNumberForName, lockClientNumber } from "./client-match"
 
 type Claimed = EffectOutbox & { leaseToken: string; providerRequestId: string }
-const safeId = (prefix: string, org: string, id: string) => `${prefix}_${createHash("sha256").update(`${org}:${id}`).digest("hex").slice(0, 32)}`
+const safeId = bookingRecordId
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!)
 function snapshot(row: Booking) {
   const value = row.snapshot as Record<string, unknown> | null
@@ -42,26 +42,29 @@ async function finish(tx: Prisma.TransactionClient, effect: Claimed, status: "su
 async function project(tx: Prisma.TransactionClient, row: Booking) {
   await tx.$executeRaw`SELECT set_config('app.booking_task_writer', 'on', true)`
   let leadId = row.leadId, taskId = row.taskId, contactId = row.contactId
-  // A meeting the AI booked on a phone call (src/lib/voice-agent/phone-agent). The caller may
-  // already be a card: a contact or a lead of long standing, or the lead this same call leaves
-  // when the organization files leads from AI calls (inbound-call-follow-up.ts). One person,
-  // one card: the number is matched as a call's is, under that follow-up's own lock, so the two
-  // cannot each see «nobody has this number» and each file a lead. Other sources are as they were.
-  if (row.snapshot && !leadId && !contactId && row.source === "phone") {
-    const phone = threeCxPhoneVariants(row.phone).canonicalE164 ?? row.phone
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`ai-call-lead:${row.organizationId}:${phone}`}, 0))`
-    const party = await matchCallParty(tx, row.organizationId, row.phone)
-    contactId = party.contactId ?? null
-    leadId = contactId ? null : party.leadId ?? null
-  }
-  // A legacy missing link may represent an orphan created before the old HTTP request crashed.
-  // Preserve that ambiguity instead of generating a second customer record.
-  // A meeting booked for a customer the CRM already holds carries that link
-  // from creation: filing a lead for them as well is the duplicate the staff
-  // search exists to stop.
+  // Who the meeting is for, when nobody picked a customer while booking it: the card that already
+  // holds the client's number, or — for a new client — a new contact (owner, 2026-12-13: «Да,
+  // контактом»; before, every booked meeting filed one more lead, matched against nothing). The number
+  // is held by the AI call follow-up's own lock, so a call and a booking from one new number cannot
+  // each write a card (lib/booking/client-match.ts). A legacy missing link may be an orphan created
+  // before the old HTTP request crashed: that ambiguity is preserved instead of guessed at.
   if (row.snapshot && !leadId && !contactId && row.source !== "legacy") {
-    const lead = await tx.lead.create({ data: { id: safeId("booking_lead", row.organizationId, row.id), organizationId: row.organizationId, contactName: row.name, phone: row.phone, email: row.email, source: `booking:${snapshot(row).slug ?? row.bookingPageId}`, sourceDetail: snapshot(row).title, status: "new", assignedTo: row.hostUserId, notes: row.note, adAttribution: row.adAttribution ? row.adAttribution as Prisma.InputJsonValue : undefined } })
-    leadId = lead.id
+    await lockClientNumber(tx, row.organizationId, row.phone)
+    const known = await findClientByPhone(tx, row.organizationId, row.phone)
+    if (known?.type === "contact") {
+      contactId = known.id
+      if (isNumberForName(known.name) && !isNumberForName(row.name)) await tx.contact.updateMany({ where: { id: known.id, organizationId: row.organizationId }, data: { fullName: row.name } })
+    }
+    else if (known?.type === "lead") leadId = known.id
+    else if ((await checkContactLimit(row.organizationId, tx)).allowed) {
+      const contact = await tx.contact.create({ data: { id: safeId("booking_contact", row.organizationId, row.id), organizationId: row.organizationId, fullName: row.name, phone: bookingClientPhone(row.phone), email: row.email || null, source: BOOKING_CLIENT_SOURCE } })
+      contactId = contact.id
+    } else {
+      // The plan's contact limit is reached: a booked client must not go unrecorded, so they are
+      // written down the way every booking was before contacts — as a lead the host owns.
+      const lead = await tx.lead.create({ data: { id: safeId("booking_lead", row.organizationId, row.id), organizationId: row.organizationId, contactName: row.name, phone: row.phone, email: row.email, source: `booking:${snapshot(row).slug ?? row.bookingPageId}`, sourceDetail: snapshot(row).title, status: "new", assignedTo: row.hostUserId, notes: row.note, adAttribution: row.adAttribution ? row.adAttribution as Prisma.InputJsonValue : undefined } })
+      leadId = lead.id
+    }
   }
   if (row.snapshot && !taskId && row.source !== "legacy") {
     const task = await tx.task.create({ data: { id: safeId("booking_task", row.organizationId, row.id), organizationId: row.organizationId, title: `${snapshot(row).title} — ${row.name}`, description: row.note, assignedTo: row.hostUserId, dueDate: row.startsAt, priority: "high", ...(leadId ? { relatedType: "lead" as const, relatedId: leadId } : contactId ? { relatedType: "contact" as const, relatedId: contactId } : {}) } })

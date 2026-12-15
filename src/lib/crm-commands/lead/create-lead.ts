@@ -2,7 +2,8 @@ import type { Lead, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { leadAssignedNotice, newLeadNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { applyLeadAssignmentRules } from "@/lib/lead-assignment"
 import { fireWebhooks } from "@/lib/webhooks"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
@@ -16,6 +17,7 @@ import {
 } from "../execution-context"
 import { validationError } from "../errors"
 import { requireWritableFields } from "../field-permissions"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 import { readLinkableCompany, requireCompanyLinkWritable } from "@/lib/leads/lead-company"
 import { createLeadCommandSchema, type CreateLeadCommandInput } from "../schemas/lead"
 
@@ -119,21 +121,19 @@ function dispatchCreatedLeadEffects(
   refreshProfileForSource(prisma, orgId, "lead", lead.id).catch((error) =>
     console.error("[createLeadCommand] profile refresh failed", error),
   )
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     type: "info",
-    title: "Новый лид",
-    message: `Создан лид «${lead.contactName}»${lead.companyName ? ` (${lead.companyName})` : ""}`,
+    text: newLeadNotice({ name: lead.contactName, company: lead.companyName }),
     entityType: "lead",
     entityId: lead.id,
   }).catch(() => {})
   if (lead.assignedTo && lead.assignedTo !== userId) {
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: lead.assignedTo,
       type: "info",
-      title: "Вам назначен лид",
-      message: `«${lead.contactName}»${lead.companyName ? ` (${lead.companyName})` : ""}`,
+      text: leadAssignedNotice({ name: lead.contactName, company: lead.companyName }),
       entityType: "lead",
       entityId: lead.id,
       push: true,
@@ -197,6 +197,10 @@ export async function createLeadCommand(
     pipelineId = findSalesPipeline(activePipelines)?.id
   }
 
+  // A form names own fields and is asked for every required one; anyone else (the voice, an
+  // integration) starts the lead with the defaults.
+  const customFields = await newRecordOwnFields(db, orgId, "lead", input.customFields && { patch: input.customFields, role })
+
   const duplicateCandidates = await findDuplicateCandidates(db, orgId, input)
   const lead = await db.lead.create({
     data: {
@@ -220,6 +224,7 @@ export async function createLeadCommand(
       notes: input.notes,
       assignedTo,
       pipelineId: pipelineId ?? null,
+      customFields,
     },
   })
 

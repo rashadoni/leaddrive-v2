@@ -13,8 +13,9 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { organizationLocale, organizationTimezone } from "@/lib/ticketing/customer-locale"
-import { pdfResponseHeaders } from "@/lib/clm/contract-pdf-files"
-import { buildEnvelopeCopyPdf, verifyCopyToken } from "@/lib/esign/signed-copy"
+import { pdfResponseHeaders } from "@/lib/pdf/response-headers"
+import { verifyCopyToken } from "@/lib/esign/copy-token"
+import { buildEnvelopeCopyPdf } from "@/lib/esign/signed-copy"
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
         select: {
           status: true,
           organizationId: true,
-          envelope: { select: { id: true, contractId: true, documentId: true, status: true, organizationId: true } },
+          envelope: { select: { id: true, contractId: true, documentId: true, signDocumentId: true, status: true, organizationId: true } },
         },
       })
       // A copy belongs to somebody who signed; anything else is not found.

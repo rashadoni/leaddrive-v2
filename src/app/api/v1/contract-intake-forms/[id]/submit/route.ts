@@ -26,7 +26,8 @@ import { prisma } from "@/lib/prisma"
 import { freeContractNumber } from "@/lib/clm/contract-safety"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRlsSessionAuth } from "@/lib/with-rls"
-import { createNotification } from "@/lib/notifications"
+import { contractRequestNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { resolveApprovalAssignee } from "@/lib/contract-lifecycle/delegation"
 import {
   applyApprovalRules,
@@ -317,20 +318,15 @@ export const POST = withRlsSessionAuth(async (req, session, { params }: { params
         where: { organizationId: orgId, role: { in: ["admin", "manager"] }, isActive: true },
         select: { id: true },
       })
-      await Promise.allSettled(
-        recipients.map((r: { id: string }) =>
-          createNotification({
-            organizationId: orgId,
-            userId: r.id,
-            type: "info",
-            title: `New contract request: ${form.name}`,
-            message: `A contract intake request has been submitted. A draft contract has been created and is awaiting processing.`,
-            entityType: "contract",
-            entityId: contractId,
-            kind: "contract.approval_requested",
-          }),
-        ),
-      )
+      await notifyPeopleInLanguage({
+        organizationId: orgId,
+        userIds: recipients.map((recipient: { id: string }) => recipient.id),
+        type: "info",
+        text: contractRequestNotice({ name: form.name }),
+        entityType: "contract",
+        entityId: contractId,
+        kind: "contract.approval_requested",
+      })
     } catch {
       // Best-effort — never fail the submission on notification error
     }

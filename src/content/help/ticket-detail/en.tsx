@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Ticket detail (Agent Desktop) — help article (English).
+ * Ticket detail (Operator workspace) — help article (English).
  * Covers a single ticket's record page: header + action buttons, the status
  * pipeline, KPI cards, SLA warnings, the main content (inline subject/description
  * edit + comment thread + Da Vinci helpers + status/assignment), and the right

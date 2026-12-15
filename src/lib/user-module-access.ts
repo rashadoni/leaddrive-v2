@@ -58,7 +58,7 @@ export type UserHideableId = GroupModuleId | typeof WORKFORCE_HIDEABLE_ID | type
 // two ever disagree, so a new group-module cannot be forgotten here.
 const HIDEABLE_GROUP_IDS = [
   "crm", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
-  "voip", "support", "finance", "procurement",
+  "voip", "support", "finance", "approvals", "procurement", "manufacturing",
   "analytics", "mtm", "health", "insurance", "public-sector", "media",
   "energy",
 ] as const satisfies readonly GroupModuleId[]
@@ -95,8 +95,11 @@ const HIDEABLE = new Set<string>(USER_HIDEABLE_MODULE_IDS)
  * before the company had Təchizat, with everything but their own area hidden,
  * and a deny list cannot hide what did not exist yet. The migration
  * 20270127090000_user_hidden_procurement hid it from every restricted card.
+ *
+ * İstehsal (manufacturing) starts the same way: it is the workshop's, and the admin ticks it for
+ * the people who work there (20270210090100_user_hidden_manufacturing).
  */
-export const NEW_USER_HIDDEN_MODULES: readonly UserHideableId[] = ["procurement"]
+export const NEW_USER_HIDDEN_MODULES: readonly UserHideableId[] = ["procurement", "manufacturing"]
 
 /**
  * Admins are never restricted: the mask is something an admin sets, and an

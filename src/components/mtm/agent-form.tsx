@@ -13,6 +13,7 @@ import { MtmAgentClientPicker, announceDoctorChanges, doctorChangesLabel, type A
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { changeAgentDoctors } from "@/lib/mtm/assign-agent-doctors"
 import { cn } from "@/lib/utils"
+import { useAgentSections } from "@/hooks/use-agent-sections"
 import { accessManagerOptions } from "@/lib/mtm/access-roster"
 import {
   MTM_AGENT_MAP_COLORS,
@@ -53,6 +54,8 @@ export interface MtmAgentFormData {
   status?: string | null
   canPlanOwnRoutes?: boolean | null
   canSelfPublishRoutes?: boolean | null
+  canTakeOrders?: boolean | null
+  canUsePlanograms?: boolean | null
   managerId?: string | null
   tags?: string[] | null
   mapColor?: string | null
@@ -133,10 +136,13 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
     status: "ACTIVE",
     canPlanOwnRoutes: true,
     canSelfPublishRoutes: false,
+    canTakeOrders: false,
+    canUsePlanograms: true,
     managerId: "",
     tags: [] as string[],
     mapColor: "",
   })
+  const sections = useAgentSections()
   const [managers, setManagers] = useState<ManagerOption[]>([])
   // The label being typed, before Enter or a comma turns it into a chip.
   const [tagDraft, setTagDraft] = useState("")
@@ -177,6 +183,8 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
         status: initialData?.status || "ACTIVE",
         canPlanOwnRoutes: initialData?.canPlanOwnRoutes ?? true,
         canSelfPublishRoutes: initialData?.canSelfPublishRoutes ?? false,
+        canTakeOrders: initialData?.canTakeOrders ?? false,
+        canUsePlanograms: initialData?.canUsePlanograms ?? true,
         managerId: initialData?.managerId || "",
         tags: normalizeMtmAgentTags(initialData?.tags ?? []),
         // A key this build does not know draws no ring on the map, so the
@@ -317,6 +325,9 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
         body: JSON.stringify({
           ...form,
           managerId: form.managerId || null,
+          // As the labels below: a row that left these two out must not save a default over what the card holds.
+          canUsePlanograms: isEdit && form.canUsePlanograms === (initialData?.canUsePlanograms ?? true) ? undefined : form.canUsePlanograms,
+          canTakeOrders: isEdit && form.canTakeOrders === (initialData?.canTakeOrders ?? false) ? undefined : form.canTakeOrders,
           phone: isEdit && !phoneChanged ? undefined : form.phone.trim() || null,
           password: isEdit && passwordOpen && password ? password : undefined,
           tags: sendTags ? labels.tags : undefined,
@@ -513,6 +524,36 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
                     <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{tf("allowSelfRoutePublishHint")}</span>
                   </span>
                 </label>
+                {sections.planograms ? (
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm">
+                    <input
+                      id="canUsePlanograms"
+                      className="mt-0.5 h-5 w-5 accent-primary"
+                      type="checkbox"
+                      checked={form.canUsePlanograms}
+                      onChange={(event) => setForm((current) => ({ ...current, canUsePlanograms: event.target.checked }))}
+                    />
+                    <span>
+                      <span className="block font-medium">{tf("usePlanograms")}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{tf("usePlanogramsHint")}</span>
+                    </span>
+                  </label>
+                ) : null}
+                {sections.orders ? (
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm">
+                    <input
+                      id="canTakeOrders"
+                      className="mt-0.5 h-5 w-5 accent-primary"
+                      type="checkbox"
+                      checked={form.canTakeOrders}
+                      onChange={(event) => setForm((current) => ({ ...current, canTakeOrders: event.target.checked }))}
+                    />
+                    <span>
+                      <span className="block font-medium">{tf("takeOrders")}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{tf("takeOrdersHint")}</span>
+                    </span>
+                  </label>
+                ) : null}
               </div>
             ) : null}
             <div>

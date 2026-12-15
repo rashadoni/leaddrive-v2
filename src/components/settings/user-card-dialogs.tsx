@@ -55,6 +55,7 @@ export interface User extends Record<string, unknown> {
   role: string
   phone: string | null
   department: string | null
+  managerId?: string | null
   isActive: boolean
   lastLogin: string | null
   passwordChangedAt: string | null
@@ -94,6 +95,7 @@ interface UserFormData {
   role: string
   phone: string
   department: string
+  managerId: string
   isActive: boolean
   maxTickets: number
   preferredLanguage: string
@@ -108,6 +110,7 @@ type UserPayload = {
   role: string
   phone: string | null
   department: string | null
+  managerId?: string | null
   isActive: boolean
   maxTickets: number
   preferredLanguage: string | null
@@ -227,7 +230,7 @@ export function UserFormDialog({
   const c = USER_FORM_COPY[locale] ?? USER_FORM_COPY.en
   const [form, setForm] = useState<UserFormData>({
     name: "", email: "", password: "", role: "viewer",
-    phone: "", department: "", isActive: true,
+    phone: "", department: "", managerId: "", isActive: true,
     maxTickets: 20, preferredLanguage: "", hiddenModules: [...NEW_USER_HIDDEN_MODULES], hiddenChannelConfigIds: [], settingsSections: [],
   })
   // Modules the tenant has, as the sidebar names them. Read off the admin's own
@@ -250,6 +253,9 @@ export function UserFormDialog({
   // was no screen where an admin could link the two.
   const tenantHasField = moduleOptions.some((option) => option.id === "mtm")
   const tenantHasPersonnel = moduleOptions.some((option) => option.id === "personnel")
+  // «Rəhbəri» — who decides this person's requests first (section «Sorğular»).
+  const tenantHasRequests = moduleOptions.some((option) => option.id === "approvals")
+  const [colleagues, setColleagues] = useState<Array<{ id: string; name: string }> | null>(null)
   const [fieldCards, setFieldCards] = useState<FieldCard[] | null>(null)
   const [fieldCardsFailed, setFieldCardsFailed] = useState(false)
   // null = the admin has not chosen yet, so the form shows the default: the
@@ -311,6 +317,7 @@ export function UserFormDialog({
         role: editUser?.role || "viewer",
         phone: editUser?.phone || "",
         department: editUser?.department || "",
+        managerId: editUser?.managerId || "",
         isActive: editUser?.isActive ?? true,
         maxTickets: editUser?.maxTickets || 20,
         preferredLanguage: editUser?.preferredLanguage || "",
@@ -322,6 +329,17 @@ export function UserFormDialog({
       setError("")
     }
   }, [open, editUser])
+
+  useEffect(() => {
+    if (!open || !tenantHasRequests) return
+    let cancelled = false
+    setColleagues(null)
+    fetch("/api/v1/users?module=approvals", { headers: orgId ? { "x-organization-id": orgId } : undefined })
+      .then(async (res) => (res.ok ? (await res.json()).data : null))
+      .then((rows) => { if (!cancelled && Array.isArray(rows)) setColleagues(rows.filter((person: { isActive?: boolean }) => person.isActive !== false)) })
+      .catch(() => undefined)
+    return () => { cancelled = true }
+  }, [open, tenantHasRequests, orgId])
 
   useEffect(() => {
     if (!open || !tenantHasField) return
@@ -470,6 +488,8 @@ export function UserFormDialog({
         role: form.role,
         phone: form.phone || null,
         department: form.department || null,
+        // Sent only when the list was read: a save made before it loaded must not wipe it.
+        ...(colleagues !== null ? { managerId: form.managerId || null } : {}),
         isActive: form.isActive,
         maxTickets: form.maxTickets,
         preferredLanguage: form.preferredLanguage || null,
@@ -594,6 +614,17 @@ export function UserFormDialog({
                 <p className="text-xs text-muted-foreground mt-1">{c.departmentHint}</p>
               </div>
             </div>
+            {tenantHasRequests && colleagues !== null && (
+              <div data-testid="user-manager">
+                <Label htmlFor="managerId">{tu("fieldManager")}</Label>
+                <Select id="managerId" value={form.managerId} onChange={(e) => setForm((f) => ({ ...f, managerId: e.target.value }))}>
+                  <option value="">{tu("managerNone")}</option>
+                  {form.managerId && !colleagues.some((person) => person.id === form.managerId) && <option value={form.managerId}>{tu("managerGone")}</option>}
+                  {colleagues.filter((person) => person.id !== editUser?.id).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </Select>
+                <p className="text-xs text-muted-foreground mt-1">{tu("managerHint")}</p>
+              </div>
+            )}
             <div>
               <Label htmlFor="phone">{tu("fieldPhone")}</Label>
               <PhoneInput

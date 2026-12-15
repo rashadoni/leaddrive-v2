@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CardSignatures } from "@/components/signatures/card-signatures"
 import { CompanyContracts, useCompanyContracts } from "@/components/contracts/company-contracts"
 import {
   ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users, Pencil,
@@ -26,6 +27,8 @@ import { CompanyLeads, useCompanyLeads } from "@/components/companies/company-le
 import { useStageLabel } from "@/lib/status-labels"
 import { pipelineText } from "@/lib/companies/pipeline-text"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
 import { ClickToCallButton } from "@/components/call-widget"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { CompanyMonitoringLink } from "@/components/social/company-monitoring-link"
@@ -62,6 +65,8 @@ interface CompanyDetail {
   externalSource: string | null
   externalSyncedAt: string | null
   externalRemovedAt: string | null
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
   createdAt: string
   contacts: Array<{ id: string; fullName: string; position: string | null; email: string | null; phone: string | null }>
   deals: Array<{ id: string; name: string; stage: string; valueAmount: number | string; currency: string; createdAt: string }>
@@ -143,6 +148,9 @@ export default function CompanyDetailPage() {
   const tlc = useTranslations("leadCompany")
   const { leads: companyLeads, reload: reloadCompanyLeads } = useCompanyLeads(String(params.id), orgId ? String(orgId) : undefined)
   const { isVisible, isEditable } = useFieldPermissions("company")
+  const role = session?.user?.role
+  const mayWrite = !role || checkPermission(role as Role, "companies", "write")
+  const ownFields = useOwnFieldsAccess("/api/v1/companies", orgId ? String(orgId) : undefined)
   // A new deal from this page is this company's. One object for as long as the
   // company is the same: the form starts over whenever its initial data changes.
   const companyId = company?.id
@@ -203,7 +211,6 @@ export default function CompanyDetailPage() {
 
   useEffect(() => { if (params.id) fetchCompany() }, [params.id, session?.user?.id, session?.user?.organizationId])
   useEffect(() => { if (params.id && orgId) { fetchPricing(); fetchTimeline() } }, [params.id, orgId])
-
   if (loading) {
     return <div className="space-y-6"><div className="animate-pulse"><div className="h-64 bg-muted rounded-lg" /></div></div>
   }
@@ -325,6 +332,15 @@ export default function CompanyDetailPage() {
 
         {/* Overview */}
         <TabsContent value="overview" className="space-y-4">
+          {/* The organisation's own fields come first: they are what it keeps this card for. Without
+              any, the block is there only for the person who can add the first one. */}
+          {isVisible("customFields") && (
+            <OwnFieldsCard
+              access={ownFields} record="company" api="/api/v1/companies" recordId={company.id} values={company.customFields}
+              canWrite={mayWrite} orgId={orgId ? String(orgId) : undefined} onSaved={refresh}
+            />
+          )}
+          <CardSignatures companyId={company.id} />
           <div className="grid md:grid-cols-2 gap-4">
             <Card className="border-none shadow-sm bg-card">
               <CardHeader className="pb-3">

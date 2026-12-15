@@ -85,6 +85,12 @@ async function history(tx: Prisma.TransactionClient, organizationId: string, age
   if (rows.length > 50000) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_TOO_LARGE", 422)
   return rows
 }
+/** The latest hire or re-hire of each person, by the date HR wrote: the start of their work years (leave-year.ts). */
+export async function readAttendanceHireDates(tx: Prisma.TransactionClient, organizationId: string, agentIds: string[], timezone: string): Promise<Map<string, string>> {
+  const dates = new Map<string, string>()
+  for (const event of await history(tx, organizationId, agentIds)) if (event.kind !== "TERMINATION") dates.set(event.agentId, employmentDate(event, timezone))
+  return dates
+}
 /**
  * When each person first got into the phone app (owner, 2026-11-05: rolling Time
  * out to a thousand people, HR has to see who has not yet). Either signal is

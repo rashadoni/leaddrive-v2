@@ -215,7 +215,9 @@ describe("Da Vinci's prompt cache", () => {
     // ... with the marker on the tool result, not left on the question.
     expect(markers(round1)).toBe(2)
     const toolResult = round1.messages.at(-1)!.content as Block[]
-    expect(toolResult.at(-1)!.type).toBe("tool_result")
+    expect(toolResult.at(-2)!.type).toBe("tool_result")
+    // After the results, the language reminder: the marker sits on the very end of the turn.
+    expect(toolResult.at(-1)!.type).toBe("text")
     expect(toolResult.at(-1)!.cache_control).toEqual({ type: "ephemeral" })
     // The tool's customer data went to the model masked, as before.
     expect(JSON.stringify(round1.messages)).not.toContain("Aysel")
@@ -225,7 +227,9 @@ describe("Da Vinci's prompt cache", () => {
     const log = aiLogCreate.mock.calls[0][0].data
     expect(log.promptTokens).toBe(40 + 6000 + 5 + 90 + 6040)
     expect(log.completionTokens).toBe(35)
-    expect(log.costUsd).toBeCloseTo(calculateAiCost("claude-sonnet-4-6", 45, 35, { readTokens: 6040, writeTokens: 6090 }), 12)
+    // Da Vinci runs on Haiku 5.5 (lib/ai/davinci-model.ts).
+    expect(log.model).toBe("claude-haiku-5-5")
+    expect(log.costUsd).toBeCloseTo(calculateAiCost("claude-haiku-5-5", 45, 35, { readTokens: 6040, writeTokens: 6090 }), 12)
 
     // The timing line: numbers only.
     const line = JSON.parse(writes.find((chunk) => chunk.includes('"ai_chat_timing"'))!)
@@ -281,5 +285,23 @@ describe("Da Vinci's preparation", () => {
     for (const key of ["routedMs", "readMs", "insightsMs", "namesMs", "prepMs"]) {
       expect(typeof line[key], key).toBe("number")
     }
+  })
+
+  it("orders the language of the question, not of the screen", async () => {
+    // Owner, 2026-12-14: an Azerbaijani question on an English screen was answered in English.
+    const from = async (message: string, locale: string, history: unknown[] = []) => {
+      anthropicCreate.mockClear()
+      anthropicCreate.mockResolvedValue(reply("ok"))
+      await POST_CHAT(new NextRequest(new URL("http://localhost:3000/api/v1/ai/chat"), {
+        method: "POST",
+        body: JSON.stringify({ message, locale, history, context: { url: "/dashboard", title: "CRM" } }),
+      }))
+      return call(0).system[0].text?.match(/The user wrote in (\w+)/)?.[1]
+    }
+    expect(await from("Müştərilərə nə yazım?", "en")).toBe("Azerbaijani")
+    expect(await from("Что написать клиентам?", "en")).toBe("Russian")
+    expect(await from("What should I write to them?", "az")).toBe("English")
+    expect(await from("Acme?", "en", [{ role: "user", content: "Müştərilərə nə yazım?" }])).toBe("Azerbaijani")
+    expect(await from("Acme?", "en")).toBe("English")
   })
 })

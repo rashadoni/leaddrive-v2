@@ -22,15 +22,8 @@ on:
       - "src/components/workforce/workforce-policy-version-comparison.tsx"
       - "src/components/workforce/workforce-policy-future-window-preview.tsx"
       - "src/app/(dashboard)/workforce/configuration/policy-versions/page.tsx"
-      - "src/app/(dashboard)/layout.tsx"
-      - "src/components/providers.tsx"
-      - "src/components/ui/button.tsx"
-      - "src/components/ui/input.tsx"
-      - "src/components/ui/select.tsx"
-      - "messages/*.json"
       - "src/app/api/v1/workforce/configuration/policies/search/route.ts"
       - "src/app/api/v1/workforce/configuration/policies/compare/route.ts"
-      - "src/lib/rate-limit.ts"
       - "src/lib/workforce/policy*.ts"
       - "src/lib/workforce/configuration-management.ts"
       - "src/lib/workforce/configuration-route.ts"
@@ -39,26 +32,12 @@ on:
       - "src/lib/workforce/sensitive-operation-log.ts"
       - "src/lib/workforce/sensitive-response.ts"
       - "src/app/api/v1/workforce/configuration/policies/*/restore-draft/route.ts"
-      - "src/lib/prisma.ts"
-      - "src/lib/rls-context.ts"
       - "src/lib/with-workforce-rls-auth.ts"
-      - "src/lib/with-rls.ts"
-      - "src/lib/api-auth.ts"
-      - "src/lib/auth.ts"
-      - "src/lib/permissions.ts"
-      - "src/lib/tenant-capabilities.ts"
-      - "src/lib/request-ip.ts"
-      - "src/lib/mtm-settings.ts"
       - "src/lib/mtm/mobile-week.ts"
-      - "src/lib/timezone.ts"
-      - "src/proxy.ts"
-      - "prisma/schema.prisma"
       - "prisma/migrations/20261004073000_workforce_policy_restore_operation_anchor/migration.sql"
       - "prisma/migrations/20260828223000_workforce_h3_foundation/migration.sql"
       - "prisma/migrations/20260829114500_workforce_future_only_lifecycle/migration.sql"
       - "prisma/migrations/20260829140000_workforce_system_provisioning_defaults/migration.sql"
-      - "package.json"
-      - "package-lock.json"
   workflow_dispatch:
 concurrency:
   group: workforce-policy-restore-${{ github.event.pull_request.number || github.ref }}
@@ -79,7 +58,8 @@ jobs:
       LEADDRIVE_DISABLE_SERVICE_WORKER: "1"
       WF_POLICY_RESTORE_POSTGRES: "1"
       WF_POLICY_RESTORE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      WF_POLICY_RESTORE_BASE_SHA: ${{ github.event.pull_request.base.sha || 'c735c1be23cf19a4a948aed4b855e6070b084187' }}
+      # Empty when started by hand or at night: the first step takes the parent of the checked commit.
+      WF_POLICY_RESTORE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       WF_POLICY_RESTORE_OUTPUT_DIR: artifacts/workforce-policy-restore
     services:
       postgres:
@@ -105,6 +85,12 @@ jobs:
           set -euo pipefail
           test -n "$PG_PORT"
           [[ "$WF_POLICY_RESTORE_HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          # A fixed old base (2026-10-04) stopped the first night: its schema
+          # has no booking tables, and the alignment below expects a recent one.
+          if [ -z "$WF_POLICY_RESTORE_BASE_SHA" ]; then
+            WF_POLICY_RESTORE_BASE_SHA="$(git rev-parse HEAD^1)"
+            echo "WF_POLICY_RESTORE_BASE_SHA=$WF_POLICY_RESTORE_BASE_SHA" >> "$GITHUB_ENV"
+          fi
           [[ "$WF_POLICY_RESTORE_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
           WF_RESTORE_PASSWORD="$(openssl rand -hex 24)"
           WF_READ_PASSWORD="$(openssl rand -hex 24)"
@@ -250,6 +236,13 @@ jobs:
           answer_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'quote_events' AND column_name = 'answerToId'")"
           if [ "$answer_columns" = "0" ] && [ -f prisma/migrations/20270206090000_quote_question_answer/migration.sql ]; then
             psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270206090000_quote_question_answer/migration.sql
+          fi
+          # Planograms: one system group of presentations per organization — a new
+          # column and a unique index on mtm_product_groups, beside six new tables.
+          # Same rule: the real migration when the PR's base does not carry it yet.
+          planogram_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'mtm_product_groups' AND column_name = 'systemKey'")"
+          if [ "$planogram_columns" = "0" ] && [ -f prisma/migrations/20270208090000_mtm_planograms/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270208090000_mtm_planograms/migration.sql
           fi
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --schema prisma/schema.prisma --skip-generate
           # Auth.js now reads the irreversible identity marker. The restricted

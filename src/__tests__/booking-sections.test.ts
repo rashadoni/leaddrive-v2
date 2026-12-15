@@ -29,10 +29,11 @@ import { HELP_VIDEO_ENTRIES } from "@/content/help/video-assets"
 const ROOT = join(__dirname, "..", "..")
 const pageOf = (path: string) => join(ROOT, "src", "app", "(dashboard)", path, "page.tsx")
 
-describe("the meetings section's four screens", () => {
+describe("the meetings section's screens", () => {
   it("gives every screen its own address", () => {
     expect(BOOKING_SECTION_PATHS).toEqual({
       meetings: "/meetings",
+      clients: "/meetings/clients",
       pages: "/meetings/services",
       whatsapp: "/meetings/whatsapp",
       team: "/meetings/team",

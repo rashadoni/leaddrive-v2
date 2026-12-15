@@ -648,6 +648,76 @@ class TransportTests(unittest.TestCase):
         # No words from Live: not judged.
         self.assertTrue(ends(None, one_product))
 
+    def test_the_answer_to_which_pharmacy_is_not_looked_up_as_a_product(self):
+        # Call 1e448913 (TS-1016, 2026-12-12): «Nəsimi 15-dən» to the opening's question, heard «Mezim 15»; the
+        # model looked Mezim up and wrote «Mezim forte, 15 qutu». The prompt's rule for it did not hold.
+        opening = "Zeytun Pharmaceuticals, satış şöbəsi, salam! Sifarişinizi qəbul etməyə hazıram. Hansı aptekdən zəng edirsiniz?"
+        judged = bridge_module.ZeytunInboundBridge.answers_which_pharmacy
+        self.assertTrue(judged("Salam, Mezim 15.", opening.lower()))
+        self.assertTrue(judged("Hə, salam, Nəsimi on beşdən", "hansından zəng edirsiniz?"))
+        # A count of boxes in the answer orders something: the lookup goes on (call b01eda41: «10 paçka Nurofen»).
+        self.assertFalse(judged("Aptekdən zəng edirəm, mənə lazımdır 10 paçka Nurofen, 3 paçka Enterol", opening.lower()))
+        self.assertFalse(judged("Zəfər aptekindən, Nurofen on qutu", opening.lower()))
+        # The opening that names the pharmacy asks no «which»; any later turn is not that question; no words — not judged.
+        self.assertFalse(judged("Bəli, Mezim lazımdır", "salam! 443 xətai aptekindən zəng edirsiniz?"))
+        self.assertFalse(judged("Mezim 15", "nurofenin hansı formasını istəyirsiniz?"))
+        self.assertFalse(judged(None, opening.lower()))
+
+        def lookup(caller, agent=opening, key="lookup-p"):
+            self.bridge.note_content({"outputTranscription": {"text": agent}, "turnComplete": True})
+            self.bridge.note_content({"inputTranscription": {"text": caller}})
+            asked = len(self.requests)
+            self.finished.clear()
+            self.handle(event(key, {"text": "Mezim"}))
+            self.assertTrue(self.finished.wait(2))
+            return self.sent[-1]["toolResponse"]["functionResponses"][0]["response"], len(self.requests) - asked
+        # The pharmacy's name heard as a product: no request to the CRM, nothing to choose from.
+        self.assertEqual(lookup("Salam, Mezim 15."), ({"status": "pharmacy_first"}, 0))
+        # The same word looked up again in one breath is refused again: there is no limit while the words say so.
+        for key in ("lookup-p2", "lookup-p3"):
+            self.finished.clear()
+            self.handle(event(key, {"text": "Mezim 15"}))
+            self.assertTrue(self.finished.wait(2))
+            self.assertEqual(self.sent[-1]["toolResponse"]["functionResponses"][0]["response"], {"status": "pharmacy_first"})
+        # The pharmacy is known now and the caller orders: looked up as ever.
+        found, requests = lookup("Mezim forte on qutu", agent="15 Nəsimi aptek, düzdür? Buyurun.", key="lookup-q")
+        self.assertEqual((found["status"], len(found["candidates"]), requests), ("candidates", 1, 1))
+        # Live gave no words for the answer yet (the lookup came first): still the pharmacy's name, after a short
+        # wait — and, unheard, at most twice a call, so a call Live never transcribes is not held at the question.
+        with patch.object(bridge_module.ZeytunInboundBridge, "WHICH_PHARMACY_WAIT_SECONDS", 0.05):
+            self.bridge.heard_log.clear()
+            self.bridge.note_content({"outputTranscription": {"text": opening}, "turnComplete": True})
+            for key, expected in (("lookup-r", "pharmacy_first"), ("lookup-s", "pharmacy_first"), ("lookup-t", "candidates")):
+                self.finished.clear()
+                self.handle(event(key, {"text": "Mezim"}))
+                self.assertTrue(self.finished.wait(2))
+                self.assertEqual(self.sent[-1]["toolResponse"]["functionResponses"][0]["response"]["status"], expected)
+        # The opening is played by the station, not said by the model: it is the agent's first turn all the same
+        # (line stand 2026-12-13: the first reply was never judged, only one after the model asked again itself).
+        requests = []
+        def answer(body):
+            requests.append(body)
+            return ({"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules", "opening": opening, "maxSeconds": 60}
+                    if body["action"] == "session" else result())
+        fresh = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, answer, lambda: self.now)
+        fresh.open()
+        self.assertEqual(fresh.last_agent_turn, opening.lower())
+        fresh.note_content({"inputTranscription": {"text": "Salam, Mezim 15."}})
+        self.assertTrue(fresh.lookup_answers_which_pharmacy())
+        # The CRM's reader gets the conversation from the opening on, so that it sees what the first reply answers.
+        def listening(body):
+            return ({"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules", "opening": opening, "maxSeconds": 60,
+                     "listen": True} if body["action"] == "session" else result())
+        heard = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, listening, lambda: self.now)
+        heard.open()
+        heard.note_content({"inputTranscription": {"text": "Mezim 15."}})
+        heard.note_content({"outputTranscription": {"text": "Hansı aptekdən zəng edirsiniz?"}})
+        self.assertEqual(heard.listen_turns(), [{"role": "agent", "text": opening}, {"role": "caller", "text": "Mezim 15."},
+                                                {"role": "agent", "text": "Hansı aptekdən zəng edirsiniz?"}])
+        self.assertEqual(fresh.listen_turns(), [])
+        search = next(d for d in self.bridge.tools()[0]["functionDeclarations"] if d["name"] == self.bridge.NAME)
+        self.assertIn("pharmacy_first: the words you looked up were the caller's answer to which pharmacy", search["description"])
+
     def test_a_final_save_after_a_dropped_product_keeps_the_order_open(self):
         sent = []
 
@@ -1007,6 +1077,14 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(bridge.swap_due(), "below the threshold")
         bridge.add_usage({"promptTokenCount": 12000})
         self.assertTrue(bridge.swap_due())
+        # A lookup in flight delays the swap but keeps it wanted: the core keeps its spare through it.
+        with bridge.lock:
+            bridge.pending["lookup-1"] = object()
+        self.assertTrue(bridge.swap_wanted())
+        self.assertFalse(bridge.swap_due())
+        with bridge.lock:
+            bridge.pending.pop("lookup-1")
+        self.assertTrue(bridge.swap_due())
         # The last lookups with candidates go along (the variant still being chosen); promotions and empty ones do not.
         cand = {"externalId": "5e54fb5f-207e-11df-b70f-002163864387", "name": "Parasetamol 500 mq № 20"}
         for n in range(4):
@@ -1032,6 +1110,7 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(bridge.swap_done(), 1)
         # After a swap: a new save and a big pass again before the next one.
         self.assertFalse(bridge.swap_due())
+        self.assertFalse(bridge.swap_wanted())
         bridge.add_usage({"promptTokenCount": 12000})
         self.assertFalse(bridge.swap_due())
         # A final save never arms it: the call is ending.
@@ -1044,6 +1123,140 @@ class TransportTests(unittest.TestCase):
         # The station's own switch wins.
         with patch.dict(os.environ, {"ZEYTUN_SWAP_ENABLED": "0"}):
             self.assertIsNone(opened({"swapTokens": 10000}).swap_tokens)
+
+    def held_bridge(self, extra=None):
+        sent = []
+        def request(body):
+            if body.get("action") == "order":
+                sent.append(body)
+                return {"status": "saved", "orderNumber": "TS-9001", "changed": True, "total": "90.80",
+                        "currency": "AZN", "notFound": [], "unpriced": []}
+            return {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules",
+                    "opening": "Test greeting", "maxSeconds": 60, **(extra or {})}
+        bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, request, lambda: self.now)
+        bridge.open()
+        return bridge, sent
+
+    @staticmethod
+    def held_line(spoken, quantity=1, product=None, unit="qutu"):
+        return {"quantity": quantity, "unit": unit, "spoken": spoken,
+                **({"externalId": "00000000-0000-4000-8000-%012d" % product} if product else {})}
+
+    def test_the_station_holds_the_order_and_a_save_of_one_batch_loses_nothing(self):
+        # Owner, 2026-12-13: «удешевление не повлияет на качество?». Line stand 2026-12-03 (e1): dictated to in
+        # batches, the model saved 3 lines, then only the next 3, then only the next 4 — and the final save was
+        # 5 lines of 19. The planned swap carried each such part as "the list saved so far".
+        bridge, sent = self.held_bridge({"swapTokens": 10000})
+        line = self.held_line
+        first = [line("Klimaksen nömrə 40, 1 qutu", 1, 1), line("Flukanazol 150 həb, 10 ədəd", 10, 2, "ədəd"), line("Xolodeksan 250", 24, 3)]
+        second = [line("Ritmogen 5 mq", 1, 4), line("Plumaktiv nömrə 10", 1, 5), line("Teldon 40 + 10", 1, 6)]
+        third = [line("Trentilin 400", 1, 7), line("Albentoks 400", 3, 8)]
+        for said, batch in (("Klimaksan bir qutu, Flukonazol on ədəd", first), ("Ritmogen, Blumaktiv, Teldon", second),
+                            ("Trentillin, Albentoks üç qutu", third)):
+            bridge.note_content({"inputTranscription": {"text": said}})
+            self.assertEqual(bridge.save_order({"lines": batch})["status"], "recorded")
+        self.assertEqual([len(body["lines"]) for body in sent], [3, 6, 8])
+        self.assertEqual(sent[-1]["lines"], first + second + third)
+        # What a fresh session is given — after a planned swap and after a drop — is the whole order, every product.
+        for note in (bridge.swap_note(), bridge_module.zeytun_restore_note(bridge)):
+            for product in range(1, 9):
+                self.assertIn("00000000-0000-4000-8000-%012d" % product, note)
+        # The final save of a part is the whole order too (stand 2026-12-07, d-new: 5 lines sent, 14 saved before).
+        bridge.note_content({"modelTurn": {"parts": [{"text": "Başqa nə əlavə edək?"}]}, "turnComplete": True})
+        bridge.note_content({"inputTranscription": {"text": "Bu qədər, təsdiq edirəm"}})
+        self.assertEqual(bridge.save_order({"lines": third + [line("Metilurasil şam", 5, 9)], "final": True})["status"], "saved")
+        self.assertIs(sent[-1]["final"], True)
+        self.assertEqual(sent[-1]["lines"], first + second + third + [line("Metilurasil şam", 5, 9)])
+
+    def test_a_held_line_changes_with_its_product_and_leaves_only_by_the_callers_words(self):
+        bridge, sent = self.held_bridge()
+        line = self.held_line
+        bridge.save_order({"lines": [line("Noşpa 10 qutu", 10, 1), line("Ketonal gel 2 qutu", 2, 2), line("Adelfa 5 qutu", 5)]})
+        # The same product again is that line, with its new quantity; the others stay where they were.
+        bridge.note_content({"inputTranscription": {"text": "Noşpa on yox, iyirmi qutu olsun"}})
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Ketonal gel 2 qutu", 2, 2), line("Adelfa 5 qutu", 5)])
+        # A product looked up again and found takes the place of its "not found" line (stand 2026-12-09, b2).
+        bridge.save_order({"lines": [line("Adefa 5 qutu", 5, 3)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Ketonal gel 2 qutu", 2, 2), line("Adefa 5 qutu", 5, 3)])
+        # The caller takes a product back: named by the agent, dropped by the caller's words.
+        bridge.note_content({"outputTranscription": {"text": "Ketonal gel iki qutu, düzdür?"}})
+        bridge.note_content({"inputTranscription": {"text": "Yox, onu qeyd eləməyin"}})
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3)])
+        # «Not Nurofen, Nimesil»: the replaced product leaves, the new one is added.
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3), line("Nurofen 200 mq", 3, 4)]})
+        bridge.note_content({"inputTranscription": {"text": "Nurofen deyil, Nimesil nəzərdə tuturdum"}})
+        bridge.note_content({"outputTranscription": {"text": "Nimesil 100 mq, üç qutu?"}})
+        bridge.note_content({"inputTranscription": {"text": "Bəli"}})
+        bridge.save_order({"lines": [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3), line("Nimesil 100 mq", 3, 5)]})
+        self.assertEqual(sent[-1]["lines"], [line("Noşpa 20 qutu", 20, 1), line("Adefa 5 qutu", 5, 3), line("Nimesil 100 mq", 3, 5)])
+        whole = ["Noşpa 20 qutu", "Adefa 5 qutu", "Nimesil 100 mq", "Analgin 5 qutu"]
+        # A word that drops another product, a product named with no such word, the agent's «out of stock»,
+        # a «no» to the agent's words about two products: none takes a held line out.
+        for said in ([("caller", "Aspirin lazım deyil. Noşpa var da, hə? Analgin beş qutu")],
+                     [("caller", "Adefa beş qutu idi, hə. Analgin də beş")],
+                     [("agent", "Adefa hazırda yoxdur."), ("caller", "Aha, Analgin beş qutu")],
+                     [("agent", "Noşpa iyirmi, Nimesil üç qutu, düzdür?"), ("caller", "Yox, Analgin də yazın")]):
+            for who, text in said:
+                bridge.note_content({"inputTranscription" if who == "caller" else "outputTranscription": {"text": text}})
+            bridge.save_order({"lines": [line("Analgin 5 qutu", 5, 6)]})
+            self.assertEqual([item["spoken"] for item in sent[-1]["lines"]], whole, said)
+        # In Russian the product follows the word; pieces of one phrase arrive apart and are one phrase.
+        for piece in (" не на", "до Anal", "gin, а Noşpa", " оставьте"):
+            bridge.note_content({"inputTranscription": {"text": piece}})
+        bridge.save_order({"lines": [line("Adefa 5 qutu", 5, 3)]})
+        self.assertEqual([item["spoken"] for item in sent[-1]["lines"]], ["Noşpa 20 qutu", "Adefa 5 qutu", "Nimesil 100 mq"])
+        # The words that took a line out are spent with that save: a later part of the order does not repeat it.
+        self.assertEqual(bridge.said_since_save, [])
+        bridge.save_order({"lines": [line("Analgin 5 qutu", 5, 6)]})
+        self.assertEqual([item["spoken"] for item in sent[-1]["lines"]], ["Noşpa 20 qutu", "Adefa 5 qutu", "Nimesil 100 mq", "Analgin 5 qutu"])
+
+    def test_another_variant_of_a_product_takes_its_place_only_in_a_whole_list(self):
+        # Call b01eda41 (TS-1015): the suspension saved first, the tablets chosen. Both in the order is a double line,
+        # and the CRM's own check (zeytun-said-product.ts) leaves two lines of one brand alone.
+        line = self.held_line
+        noshpa, syrup, tablets = line("Noşpa 10 qutu", 10, 1), line("Nurofen suspenziya", 3, 2), line("Nurofen 200 mq həb", 3, 3)
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [noshpa, syrup]})
+        bridge.note_content({"inputTranscription": {"text": "Həb olsun"}})
+        bridge.save_order({"lines": [noshpa, tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, tablets])
+        # The only line of the order, its variant chosen.
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [syrup]})
+        bridge.save_order({"lines": [tablets]})
+        self.assertEqual(sent[-1]["lines"], [tablets])
+        # A save of one batch leaves Noşpa out as well, so it says nothing of the syrup: two lines.
+        bridge, sent = self.held_bridge()
+        bridge.save_order({"lines": [noshpa, syrup]})
+        bridge.save_order({"lines": [tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, syrup, tablets])
+        # Both variants ordered and both named by the model: both stay.
+        bridge.save_order({"lines": [noshpa, syrup, tablets]})
+        self.assertEqual(sent[-1]["lines"], [noshpa, syrup, tablets])
+
+    def test_the_words_that_take_a_line_out(self):
+        leaves = bridge_module.ZeytunInboundBridge.LEAVES_WORDS
+        for said in ("qoy qalsın, qeyd eləməyin", "lazım deyil", "nurofen yox, nimesil", "bu deyil", "onu silin", "çıxarın onu",
+                     "не надо", "нет, не то", "вместо него нимесил"):
+            self.assertTrue(leaves.search(said), said)
+        # «Yoxdur» is the agent's «out of stock», a product name is not a word that drops.
+        for said in ("adelfa yoxdur", "aspirin beş qutu", "silikon", "bəli, düzdür"):
+            self.assertFalse(leaves.search(said), said)
+        same = bridge_module.ZeytunInboundBridge.same_product_word
+        self.assertTrue(same("flukanazol", "flukonazol"))
+        self.assertTrue(same("klimaksen", "klimaksan"))
+        self.assertFalse(same("klimaksan", "klimadinon"))
+        self.assertFalse(same("urso", "ursa"))
+        self.assertFalse(same("", ""))
+
+    def test_an_order_longer_than_one_save_may_be_goes_as_the_model_sent_it(self):
+        bridge, sent = self.held_bridge()
+        line = self.held_line
+        bridge.save_order({"lines": [line("Məhsul %d" % n, 1, n) for n in range(1, 31)]})
+        bridge.save_order({"lines": [line("Əlavə", 1, 99)]})
+        self.assertEqual(sent[-1]["lines"], [line("Əlavə", 1, 99)])
 
     def test_a_phone_agent_session_is_never_lean(self):
         def request(body):
@@ -3927,13 +4140,15 @@ class ListenTests(unittest.TestCase):
         self.said(bridge, agent="Buyurun, ", done=False)
         self.said(bridge, agent="nə qeyd edək?")
         self.settled(bridge)
+        # The opening the station played is the conversation's first turn: the reader sees what the caller answers.
         self.assertEqual(self.posts, [{"action": "listen", "callId": CALL, "seq": 1, "turns": [
+            {"role": "agent", "text": "Test greeting"},
             {"role": "caller", "text": "Salam, Zəfər aptekindən."}, {"role": "agent", "text": "Buyurun, nə qeyd edək?"}]}])
         self.said(bridge, caller="Adefa beş qutu.", done=False)
         self.said(bridge, agent="Adefa, 5 qutu. Daha?")
         self.settled(bridge)
         self.assertEqual(self.posts[-1]["seq"], 2)
-        self.assertEqual([turn["role"] for turn in self.posts[-1]["turns"]], ["caller", "agent", "caller", "agent"])
+        self.assertEqual([turn["role"] for turn in self.posts[-1]["turns"]], ["agent", "caller", "agent", "caller", "agent"])
         self.assertEqual(self.logged, [])
 
     def test_the_stations_own_words_stay_out_and_a_send_never_waits_for_the_crm(self):
@@ -3955,9 +4170,10 @@ class ListenTests(unittest.TestCase):
         self.gate.set()
         self.settled(bridge)
         self.assertEqual([post["seq"] for post in self.posts], [1, 2])
-        self.assertEqual(self.posts[0]["turns"], [{"role": "caller", "text": "Adefa beş qutu."}, {"role": "agent", "text": "Adefa, 5 qutu."}])
+        self.assertEqual(self.posts[0]["turns"], [{"role": "agent", "text": "Test greeting"},
+                                                  {"role": "caller", "text": "Adefa beş qutu."}, {"role": "agent", "text": "Adefa, 5 qutu."}])
         self.assertEqual(self.posts[1]["turns"][-1], {"role": "agent", "text": "Qəbul edildi."})
-        self.assertEqual(len(self.posts[1]["turns"]), 6)
+        self.assertEqual(len(self.posts[1]["turns"]), 7)
 
     def test_nothing_is_sent_unless_the_session_asks_for_it(self):
         for bridge in (self.make(listen=False), self.make(variant=bridge_module.ZeytunInboundBridge.AGENT_VARIANT, tools=[])):
@@ -4377,10 +4593,12 @@ class ResumeTests(unittest.TestCase):
         session_class = next(node for node in ast.parse(generated).body
                              if isinstance(node, ast.ClassDef) and node.name == "GeminiLiveSession")
         names = ("_pharmacy_swap", "_pharmacy_swap_turns", "_pharmacy_turn_settled_locked", "_pharmacy_drop_spare",
-                 "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked")
+                 "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked", "_pharmacy_swap_loop")
         methods = [node for node in session_class.body if isinstance(node, ast.FunctionDef) and node.name in names]
         logged = []
         scope = {"time": time, "CONTEXT_RESTORE_CUTOFF_MARKER": "[cut off]", "ZEYTUN_SWAP_SETUP_SECONDS": 3.0,
+                 "ZEYTUN_SWAP_QUIET_SECONDS": 0.3, "ZEYTUN_SWAP_SPARE_SECONDS": 60.0, "ZEYTUN_SWAP_PREPARE_GAP_SECONDS": 2.0,
+                 "ZEYTUN_SWAP_NOTE_UPDATE": bridge_module.ZEYTUN_SWAP_NOTE_UPDATE,
                  "latency": lambda event, call_id, **fields: logged.append((event, fields))}
         exec(compile(ast.Module(body=methods, type_ignores=[]), "isolated-swap", "exec"), scope)
 
@@ -4400,7 +4618,10 @@ class ResumeTests(unittest.TestCase):
                                   resumption_currently_available=True, call_id="c", opened=[], setups=[])
             for lock in ("reconnect_lock", "gemini_event_lock", "control_send_lock", "state_lock"):
                 setattr(obj, lock, threading.RLock())
-            obj.pharmacy_bridge = SimpleNamespace(swap_note=lambda: "NOTE", swap_done=lambda: 1)
+            obj.note = "NOTE"
+            obj.pharmacy_bridge = SimpleNamespace(swap_note=lambda: obj.note, swap_done=lambda: 1, swap_due=lambda: True,
+                                                  swap_wanted=lambda: True)
+            obj.fresh_recovery_episode_active, obj.wrapup_sent, obj.closing_response_seq = False, False, None
             obj._dialog_restore_state = lambda: {"turns": [
                 {"role": "agent", "text": "Salam, hansı aptekdən?", "partial": False, "opaque": None},
                 {"role": "customer", "text": "Zəfər aptekindən.", "partial": False, "opaque": None},
@@ -4451,7 +4672,22 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(seed["turns"][2]["parts"], [{"text": "Zəfər aptekindən."}])
         self.assertEqual(seed["turns"][-1]["parts"], [{"text": "Ketonal, 10 qutu. Daha?"}])
         self.assertEqual(logged[-1][0], "zeytun_swap")
-        self.assertEqual(logged[-1][1]["status"], "ok")
+        self.assertEqual((logged[-1][1]["status"], logged[-1][1]["note"]), ("ok", "rules"))
+        # A lookup or a save after the spare was set up: the switch gives it the note as it is now, opening the
+        # turns, and a later setup keeps that one. Pharmacy 443's dictation: every phrase is a lookup.
+        obj, old = session()
+        obj._pharmacy_prepare_spare()
+        spare = obj.pharmacy_swap_spare["ws"]
+        obj.note = "NOTE 2"
+        self.assertTrue(obj._pharmacy_swap())
+        self.assertIs(obj.ws, spare)
+        first = spare.sent[0]["clientContent"]["turns"][0]
+        self.assertEqual(first["role"], "user")
+        self.assertEqual(first["parts"][0], {"text": bridge_module.ZEYTUN_SWAP_NOTE_UPDATE + "NOTE 2]"})
+        self.assertEqual(first["parts"][1:], [{"text": "(call)"}])
+        self.assertTrue(bridge_module.ZEYTUN_SWAP_NOTE_UPDATE.startswith("[Phone app note, not the caller's speech: "))
+        self.assertEqual(obj.pharmacy_swap_context, "\n\nNOTE 2")
+        self.assertEqual((logged[-1][1]["status"], logged[-1][1]["note"]), ("ok", "turn"))
         # The caller is already talking: the spare is kept, unseeded, for the next quiet moment.
         for start, value in (("provider_activity_open", True), ("local_speech_active", True), ("response_active", True),
                              ("customer_turn_complete", False), ("interrupt_boundary_pending", True),
@@ -4496,6 +4732,35 @@ class ResumeTests(unittest.TestCase):
         self.assertFalse(obj._pharmacy_swap())
         self.assertIs(obj.ws, old)
         self.assertEqual(obj.pharmacy_swap_spare["ws"].sent, [])
+        # Said once for the spare, not every 0.1 s the watch asks again.
+        self.assertFalse(obj._pharmacy_swap())
+        self.assertEqual([fields["status"] for event, fields in logged[-2:]], ["spare", "no_cut"])
+
+        # Pharmacy 443's call e92a3909 (2026-12-15): the caller answers at once or talks over the reply, so the
+        # call is never silent after it — 35 spares, one swap. The watch swaps while the reply still plays (the
+        # station's own voice of text the session has finished), and never while the caller speaks.
+        def watch(obj, seconds):
+            runner = threading.Thread(target=obj._pharmacy_swap_loop, daemon=True)
+            runner.start()
+            time.sleep(seconds)
+            obj.hangup_started = True
+            runner.join(2)
+            self.assertFalse(runner.is_alive())
+
+        obj, old = session()
+        obj.playback_active, obj.output_queue = True, SimpleNamespace(empty=lambda: False)
+        obj._pharmacy_prepare_spare()
+        obj.note = "NOTE after a lookup"  # the watch keeps the spare it has
+        kept = obj.pharmacy_swap_spare["ws"]
+        watch(obj, 0.9)
+        self.assertIs(obj.ws, kept)
+        self.assertTrue(old.closed)
+        self.assertIn(("zeytun_swap", "ok"), [(event, fields["status"]) for event, fields in logged])
+        obj, old = session()
+        obj.playback_active, obj.local_speech_active = True, True
+        watch(obj, 0.9)
+        self.assertIs(obj.ws, old)
+        self.assertFalse(old.closed)
 
 
 class ArtifactTests(unittest.TestCase):

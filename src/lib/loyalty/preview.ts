@@ -54,6 +54,7 @@ export interface PreviewEarnRule {
 export interface PreviewTier {
   code: string
   name?: string | null
+  description?: string | null
   minLifetimePoints: number
   multiplier: number
   isActive?: boolean

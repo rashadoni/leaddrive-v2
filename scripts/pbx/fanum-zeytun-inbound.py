@@ -9,6 +9,7 @@ import audioop
 import base64
 import collections
 from decimal import Decimal
+import difflib
 import hashlib
 import http.client
 import io
@@ -754,6 +755,9 @@ ZEYTUN_SWAP_QUIET_SECONDS = 0.3
 ZEYTUN_SWAP_SETUP_SECONDS = 3.0
 ZEYTUN_SWAP_SPARE_SECONDS = 60.0  # a spare older than this is set up anew
 ZEYTUN_SWAP_PREPARE_GAP_SECONDS = 2.0  # at most one spare setup per this many seconds
+# The swap note as it is at the switch, when a lookup or a save came after the spare was set up: it opens the turns.
+ZEYTUN_SWAP_NOTE_UPDATE = ("[Phone app note, not the caller's speech: the call went on after your instructions were "
+                           "written; this note replaces the note about the order in them. ")
 
 
 # WhatsApp calls come through LeadDrive's relay (wa-sip.leaddrivecrm.org): the dialplan's
@@ -2039,8 +2043,11 @@ class ZeytunInboundBridge:
         self.order_seq = 0
         # The call's order number once the CRM has given it (one order per call).
         self.order_number = None
-        # The list of the latest save, as sent: a fresh session after a drop resaves it (zeytun_restore_note).
+        # The order as the station holds it (held_lines): every save is merged into it, and it is what goes to
+        # the CRM, into a fresh session after a drop (zeytun_restore_note) and into a planned swap (swap_note).
         self.last_lines = []
+        # What the caller and the agent said since the previous save: a line leaves the order only by these words.
+        self.said_since_save = []
         self.lock = threading.Lock()
         self.pending = {}
         self.workers = threading.BoundedSemaphore(2)
@@ -2087,6 +2094,9 @@ class ZeytunInboundBridge:
         # after the closing, the station decides whether the caller ordered more (adds_to_order).
         self.heard_log = collections.deque(maxlen=self.HEARD_LOG_SIZE)
         self.turn_done_at = None
+        # How many lookups of this call were answered pharmacy_first with no words of the caller to judge
+        # (lookup_answers_which_pharmacy).
+        self.pharmacy_unheard = 0
         # One save in flight to the CRM at a time: two first saves of a call sent side by side would
         # both create its order (the CRM's create is not a lock), and the second would fail.
         self.send_lock = threading.Lock()
@@ -2402,6 +2412,16 @@ class ZeytunInboundBridge:
                 if (isinstance(style, str) and 1 <= len(style.strip()) <= 400 and style.isprintable()
                         and not re.search(r"[<>\[\]{}]", style)):
                     self.tts_style = style.strip()
+            # The opening is the agent's first turn, and the station plays it itself: the model's turns are
+            # followed from the first answer on (note_content). What the caller answers first is an answer to it.
+            with self.lock:
+                if not self.last_agent_turn:
+                    self.last_agent_turn = " ".join(opening.lower().split())
+                # The CRM's reader reads the conversation from its first words: without the opening it does not
+                # see that the caller's first reply answers «which pharmacy?» (stand 2026-12-13, call u-new-1:
+                # it added «Mezim 15 ədəd» from that reply).
+                if self.listening and not self.dialog:
+                    self._dialog_add("agent", opening + " ")
             return {"prompt": prompt, "opening": opening, "maxSeconds": seconds, "closing": closing, "transfer": transfer,
                     "cancel": cancel}
         except Exception:
@@ -2450,7 +2470,7 @@ class ZeytunInboundBridge:
         # are sent with every turn of the call; how to talk is the CRM's
         # prompt, here only what each tool does and what its answers mean.
         return [{"functionDeclarations": [{"name": self.NAME,
-            "description": "Search Zeytun's catalog by exactly one key. Candidates are unverified; listPrice is for one unit (per).",
+            "description": "Search Zeytun's catalog by exactly one key. Candidates are unverified; listPrice is for one unit (per). pharmacy_first: the words you looked up were the caller's answer to which pharmacy, with no quantity: a pharmacy's name, not a product. Write nothing from them and never call them not found or unavailable; take the pharmacy as said (ask again only if unclear) and ask what to order.",
             "parameters": {"type": "OBJECT", "properties": {
                 key: {"type": "STRING", "description": description}
                 for key, description in {
@@ -2513,14 +2533,21 @@ class ZeytunInboundBridge:
             return None
         return value
 
-    def swap_due(self):
-        """The core asks this while the call is quiet: swap now? Only after a save of the list since the
-        last swap (so the list it carries is the list), once a pass read swap_tokens, never on a call
-        that cancelled its order or has a tool in flight, at most SWAP_MAX times."""
+    def swap_wanted(self):
+        """The call should move to a fresh session at its next quiet moment: the core keeps a spare ready while
+        this holds. Only after a save of the list since the last swap (so the list it carries is the list), once a
+        pass read swap_tokens, never on a call that cancelled its order, at most SWAP_MAX times."""
         with self.lock:
             return bool(self.swap_tokens and self.agent_tools is None and self.swap_ready and not self.cancelled
-                        and not self.pending and self.swaps < self.SWAP_MAX
-                        and self.last_prompt_tokens >= self.swap_tokens)
+                        and self.swaps < self.SWAP_MAX and self.last_prompt_tokens >= self.swap_tokens)
+
+    def swap_due(self):
+        """The core asks this while the call is quiet: swap now? As swap_wanted, and no tool in flight. A lookup in
+        flight only delays the swap: pharmacy 443 dictates, and every phrase is a lookup — the spare thrown away on
+        each one was never there at the quiet moment (call e92a3909, 2026-12-15: 35 spares, one swap)."""
+        with self.lock:
+            pending = bool(self.pending)
+        return self.swap_wanted() and not pending
 
     # Line stand 2026-11-29: the model saves the list once, at the end, on most calls, so a swap that
     # waits for a save never came. Once the call is big enough and quiet, the station asks for one
@@ -2999,6 +3026,52 @@ class ZeytunInboundBridge:
     NOTHING_MORE = frozenset(("yox", "xeyr", "yoxdur", "нет", "ничего"))
     DROP_WORDS_WAIT_SECONDS = 0.3
 
+    # The answer to «which pharmacy?» is not a product (owner 2026-12-13: «почему по постфактум решаешь» — into
+    # code what a rule does not hold). Call 1e448913 (TS-1016, 2026-12-12): to the opening's «Hansı aptekdən zəng
+    # edirsiniz?» the caller said «Nəsimi 15-dən»; Live heard «Mezim 15», the model looked Mezim up, asked which
+    # one, and wrote «Mezim forte, 15 qutu» for a pharmacy that ordered nothing. The rule for exactly this is in
+    # the prompt («with no quantity in boxes it orders nothing… look nothing up from it») and did not hold. So
+    # the station decides, as with the final save: while the agent's last turn asked which pharmacy, a lookup
+    # made from an answer with no count of boxes in it is answered pharmacy_first, with no request to the CRM.
+    # An answer whose words Live did not give is not judged; the opening that names the pharmacy asks no «which».
+    ASKED_WHICH_PHARMACY = re.compile(r"hans[ıi]\s+aptek|hans[ıi]ndan\s+zəng|из какой аптеки")
+    COUNT_UNIT_WORDS = frozenset(("qutu", "qutusu", "qutudan", "ədəd", "eded", "dənə", "paket", "paçka", "pəçkə", "flakon",
+                                  "ampula", "упаковка", "упаковки", "упаковок", "коробка", "коробки", "коробок",
+                                  "пачка", "пачки", "пачек", "штук", "штуки"))
+
+    @classmethod
+    def answers_which_pharmacy(cls, said, asked):
+        """The agent asked which pharmacy (asked, lower case) and the caller's words order nothing; None said: not judged."""
+        if said is None or not cls.ASKED_WHICH_PHARMACY.search(asked or ""):
+            return False
+        return not (set(re.findall(r"\w+", said.lower())) & cls.COUNT_UNIT_WORDS)
+
+    # Live's words for the caller often come after the model's lookup of them (line stand 2026-12-13, call p-new-3:
+    # the lookup 1.3 s after the phrase, the words later still — not judged, and Mezim was offered again). On this
+    # one answer the station waits for them; without them it still answers pharmacy_first: asking what to order
+    # once more costs a sentence, a product nobody ordered costs the pharmacy's order. Without words — at most
+    # twice a call, so a call whose words Live never gives is not held at the question for ever. With words there
+    # is no limit (stand, call t-new-1: refused twice, the model looked the same word up a third time in one breath
+    # and offered Mezim's strengths): the lookup opens when the agent's next turn asks something else.
+    WHICH_PHARMACY_WAIT_SECONDS = 1.2
+    WHICH_PHARMACY_UNHEARD_MAX = 2
+
+    def lookup_answers_which_pharmacy(self):
+        """This lookup is made from the caller's answer to «which pharmacy?». The caller's words are waited for
+        only then: any other lookup starts at once."""
+        with self.lock:
+            asked = self.last_agent_turn
+            if not self.ASKED_WHICH_PHARMACY.search(asked or ""):
+                return False
+        said = self.caller_after_turn(wait=self.WHICH_PHARMACY_WAIT_SECONDS)
+        if said is not None:
+            return self.answers_which_pharmacy(said, asked)
+        with self.lock:
+            if self.pharmacy_unheard >= self.WHICH_PHARMACY_UNHEARD_MAX:
+                return False
+            self.pharmacy_unheard += 1
+        return True
+
     @classmethod
     def caller_ends_order(cls, said, asked):
         """The caller's words since the agent's last turn (asked, lower case) end the order; None: not judged."""
@@ -3018,6 +3091,142 @@ class ZeytunInboundBridge:
             return False
         return bool(cls.ASKED_TO_FINISH.search(asked) and words & cls.FINISH_YES)
 
+    # The station holds the order; the model's list is merged into it (owner 2026-12-13: «удешевление не повлияет
+    # на качество?» — the planned swap was switched off on 2026-12-03 for losing saved lines). The line stand's
+    # records say why: dictated to in batches, the model often saves only the newest batch — a call without a swap
+    # sent 3, 2, 1, 1, then 7 lines (b2), and a final save of 5 lines after 14 products were saved (d-new, 12-07).
+    # A swap carried such a part as "the list saved so far", and the earlier lines were gone for good (e1: 5 of 19).
+    # Replayed over 35 recorded dictations, merging every save into one list gave 2-9 more right lines in six of
+    # them and took a right line from none; over 107 calls of the other scenarios it differed from the model's own
+    # final list in two, both now ruled below: a product looked up again and found (the found line takes the place
+    # of the "not found" one) and a product the caller declined.
+    #   - a line of the save replaces the held line of the same product (its quantity, unit and words);
+    #   - a new line is added after the held ones; in a save of the whole list, another variant of a held product
+    #     (one name, another externalId) takes that product's place;
+    #   - a held line the save does not name stays, unless the caller took it back: a word that drops or replaces
+    #     (LEAVES_WORDS) said since the previous save right after the product's name («Nurofen yox», «Ketonal lazım
+    #     deyil»; in Russian the name follows: «не надо Кетонал»), or with no product named, in answer to the agent's
+    #     words about that one product («Ketonal gel iki qutu, düzdür?» — «Yox, qeyd eləməyin»).
+    # A line kept wrongly is one the pharmacy reads in its list and the manager sees; a line lost is an order short.
+    # Not told apart: a held product named right before the caller drops another one the station does not hold
+    # («Noşpa... Aspirin lazım deyil») — Noşpa leaves, if the model's own save left it out as well.
+    LEAVES_WORDS = re.compile(r"(?<!\w)(qeyd (elə|et)mə|yazma|lazım (deyil|olmaz)|qalsın|yox(?!dur)|deyil|əvəz|dəyiş|çıxar|"
+                              r"sil(in)?(?!\w)|ləğv|istəmi|olmasın|səhv|не(т|\s)|вместо|убер|замен|отмен)")
+    # How far before such a word its product is named, in characters; after it — only where the word leads (Russian).
+    LEAVES_REACH = 40
+    LEAVES_REACH_AFTER = 25
+    HELD_LINES_MAX = 30
+    SAID_SINCE_SAVE_MAX = 4000
+    FOLD = str.maketrans("əıöüşçğâîû", "eiouscgaiu")
+
+    @staticmethod
+    def lowered(text):
+        """Lower case, one space between words; the dot a lowered «İ» leaves is dropped."""
+        return " ".join(text.lower().replace("\u0307", "").split())
+
+    @classmethod
+    def folded(cls, text):
+        """lowered(), with the Azerbaijani letters as a phone transcript may spell them; the same length."""
+        return cls.lowered(text).translate(cls.FOLD)
+
+    @classmethod
+    def product_word(cls, text):
+        """The first word of a line's or a phrase's product name, folded: what two spellings of one product share."""
+        for word in re.findall(r"[^\W\d_]+", cls.folded(text or "")):
+            if len(word) >= 3:
+                return word
+        return ""
+
+    @classmethod
+    def same_product_word(cls, one, other):
+        if not one or not other:
+            return False
+        if one == other:
+            return True
+        # A short name is itself or nothing; a longer one may be spelled as it was heard (Flukanazol, Flukonazol).
+        return min(len(one), len(other)) >= 5 and difflib.SequenceMatcher(None, one, other).ratio() >= 0.8
+
+    @classmethod
+    def line_key(cls, line):
+        return line.get("externalId") or "word:" + cls.product_word(line.get("spoken"))
+
+    def _said_since_save(self, who, text):
+        """Under the lock: the words since the previous save, a speaker's pieces joined (they carry their own
+        spaces and may split a word); the newest kept when they outgrow the limit."""
+        if self.said_since_save and self.said_since_save[-1][0] == who:
+            self.said_since_save[-1][1] = (self.said_since_save[-1][1] + text)[-1000:]
+        elif text.strip():
+            self.said_since_save.append([who, text[-1000:]])
+        while sum(len(said) for _, said in self.said_since_save) > self.SAID_SINCE_SAVE_MAX and len(self.said_since_save) > 1:
+            self.said_since_save.pop(0)
+
+    @classmethod
+    def taken_back(cls, held, said):
+        """The keys of the held lines the caller took out of the order, by the words since the previous save."""
+        words = {cls.line_key(line): cls.product_word(line.get("spoken")) for line in held}
+        def named(text):
+            """Where each held product is named in a text: [(position, key)]."""
+            return [(found.start(), key) for found in re.finditer(r"[^\W\d_]{3,}", text)
+                    for key, word in words.items() if cls.same_product_word(word, found.group())]
+        gone, agent = set(), ""
+        for who, text in said:
+            if who != "caller":
+                agent = cls.folded(text)
+                continue
+            drops = [(found.start(), found.end(), bool(re.match(r"[а-яё]", found.group())))
+                     for found in cls.LEAVES_WORDS.finditer(cls.lowered(text))]
+            if not drops:
+                continue
+            names = named(cls.folded(text))
+            # One word takes one product: the nearest named before it, or right after it where the word leads.
+            near = set()
+            for start, end, leads in drops:
+                before = [(start - at, key) for at, key in names if 0 <= start - at <= cls.LEAVES_REACH]
+                after = [(at - end, key) for at, key in names if leads and 0 <= at - end <= cls.LEAVES_REACH_AFTER]
+                if after or before:
+                    near.add(min(after or before)[1])
+            if near:
+                gone |= near
+            elif not names:
+                # No product in the caller's own words: the answer is about the one product the agent just named.
+                asked = {key for _, key in named(agent[-200:])}
+                if len(asked) == 1:
+                    gone |= asked
+        return gone
+
+    @classmethod
+    def held_lines(cls, held, saved, said):
+        """The order after this save: the held lines with the save's merged in (the rule above)."""
+        by_key = {}
+        for line in saved:
+            by_key.setdefault(cls.line_key(line), line)
+        held_keys = {cls.line_key(line) for line in held}
+        # A product found on a later lookup takes the place of its "not found" line.
+        found_now = [cls.product_word(line.get("spoken")) for line in saved
+                     if line.get("externalId") and cls.line_key(line) not in held_keys]
+        missing = [line for line in held if cls.line_key(line) not in by_key]
+        gone = cls.taken_back(missing, said)
+        # Another variant of the same name (the suspension saved first, then the tablets the pharmacy chose) takes the
+        # place of the first when the save is the whole list: every other held line is in it. In a save of one batch
+        # the two are two lines — the model named neither list whole there, and a line lost is an order short.
+        renamed = {cls.line_key(line) for line in missing if line.get("externalId") and any(
+            cls.same_product_word(cls.product_word(line.get("spoken")), word) for word in found_now)}
+        if all(cls.line_key(line) in renamed or cls.line_key(line) in gone or not line.get("externalId") for line in missing):
+            gone |= renamed
+        merged = []
+        for line in held:
+            key = cls.line_key(line)
+            if key in by_key:
+                merged.append(by_key[key])
+            elif not line.get("externalId") and any(
+                    cls.same_product_word(cls.product_word(line.get("spoken")), word) for word in found_now):
+                continue
+            elif key not in gone:
+                merged.append(line)
+        merged += [line for line in saved if cls.line_key(line) not in held_keys]
+        # The CRM takes no more lines than this in one save: the newest are the ones the model is talking about.
+        return merged if len(merged) <= cls.HELD_LINES_MAX else list(saved)
+
     def _save_order(self, args):
         """One save: kept on the station's disk, then sent. A CRM that does not
         answer leaves it kept, and the model hears queued: the spool delivers
@@ -3036,7 +3245,14 @@ class ZeytunInboundBridge:
             self.order_seq += 1
             seq = self.order_seq
             number = self.order_number
-            self.last_lines = list(args.get("lines") or [])
+            saved = list(args.get("lines") or [])
+            lines = self.held_lines(self.last_lines, saved, self.said_since_save)
+            self.last_lines = lines
+            self.said_since_save = []
+        if len(lines) != len(saved):
+            # The model's list was a part of the order: the journal says how much the station kept.
+            self.log("held", lines=len(lines), sent=len(saved))
+        args = {**args, "lines": lines}
         kept = self.spool is not None and self.spool.keep(self.call_id, seq, args)
         # Owner's call 2026-12-07: «долго отвечает». The model hears an ordinary save as "recorded", with no
         # number (save_order), so the first one need not wait for the CRM either: kept on disk, it is answered
@@ -3143,6 +3359,9 @@ class ZeytunInboundBridge:
                 self.cancel_answer = (self.cancel_answer + " " + heard["text"])[-500:]
             if isinstance(heard, dict) and isinstance(heard.get("text"), str) and heard["text"].strip():
                 self.heard_log.append((time.monotonic(), heard["text"][:300]))
+                self._said_since_save("caller", heard["text"])
+            if isinstance(output, dict) and isinstance(output.get("text"), str) and not synthetic:
+                self._said_since_save("agent", output["text"])
             if self.listening and not synthetic:
                 if isinstance(heard, dict) and isinstance(heard.get("text"), str):
                     self._dialog_add("caller", heard["text"])
@@ -3607,6 +3826,10 @@ class ZeytunInboundBridge:
                         result = self.cancel_order()
                     elif saving:
                         result = self.save_order(args)
+                    elif self.lookup_answers_which_pharmacy():
+                        self.log_event("zeytun_tool", status="pharmacy_first")
+                        # No candidate list at all: an empty one reads to the model as «not found».
+                        result = {"status": "pharmacy_first"}
                     else:
                         result = self.safe_result(self.request({"action": "search", "callId": self.call_id, "query": args}),
                                                   with_code=bool(set(args) & {"itemCode", "barcode"}))

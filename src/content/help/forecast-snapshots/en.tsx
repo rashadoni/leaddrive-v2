@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Forecast Snapshots — help article (English).
+ * Forecast history — help article (English).
  * Split out of the old combined "forecast" article: this one covers
  * only the /forecast/snapshots page — freezing the forecast so you can
  * compare it against actual revenue at period close.
@@ -29,7 +29,7 @@ export default function forecastsnapshotsHelpEn() {
 
       <HelpSection title="What's on the page">
         <p>
-          At the top is the <strong>Forecast Snapshots</strong> heading (with a
+          At the top is the <strong>Forecast history</strong> heading (with a
           trend icon) and a short explainer. In the top-right corner sits the{" "}
           <HelpKey>Take Snapshot Now</HelpKey> button. Below, a table lists every
           snapshot you've captured, newest first. Under the table, three lines

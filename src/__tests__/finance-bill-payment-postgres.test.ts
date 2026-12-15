@@ -380,9 +380,8 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
         sources: (body.data as Array<{ sourceType: string; sourceId: string }>)
           .map((entry) => `${entry.sourceType}:${entry.sourceId}`)
           .sort(),
-        totalIncoming: body.stats.totalIncoming as number,
-        totalOutgoing: body.stats.totalOutgoing as number,
-        netFlow: body.stats.netFlow as number,
+        byCurrency: (body.stats.byCurrency as Array<{ currency: string; incoming: number; outgoing: number; net: number }>)
+          .map((row) => [row.incoming, row.outgoing, row.net]),
       }
     }
 
@@ -396,9 +395,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       const kept = await receive(invoiceId, 25)
       expect(await registryScreen()).toEqual({
         sources: [`invoice_payment:${kept}`, `invoice_payment:${mistaken}`].sort(),
-        totalIncoming: 65,
-        totalOutgoing: 0,
-        netFlow: 65,
+        byCurrency: [[65, 0, 65]],
       })
 
       const res = await takeBack(invoiceId, mistaken)
@@ -409,9 +406,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       // The 40 used to stay here for good: listed as received, and counted.
       expect(await registryScreen()).toEqual({
         sources: [`invoice_payment:${kept}`],
-        totalIncoming: 25,
-        totalOutgoing: 0,
-        netFlow: 25,
+        byCurrency: [[25, 0, 25]],
       })
       const invoice = await invoiceRow(invoiceId)
       expect([invoice.paidAmount.toFixed(4), invoice.balanceDue.toFixed(4), invoice.status]).toEqual(["25.0000", "75.0000", "partially_paid"])
@@ -478,9 +473,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       expect(await bypass(() => prisma.paymentRegistryEntry.count({ where: { invoiceId: doomed } }))).toBe(0)
       expect(await registryScreen()).toEqual({
         sources: [`invoice_payment:${otherPayment}`],
-        totalIncoming: 10,
-        totalOutgoing: 0,
-        netFlow: 10,
+        byCurrency: [[10, 0, 10]],
       })
     })
 
@@ -499,7 +492,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       expect(paid.map((res) => res.status).filter((status) => status !== 201 && status !== 404)).toEqual([])
       expect(await bypass(() => prisma.invoicePayment.count({ where: { invoiceId } }))).toBe(0)
       expect(await bypass(() => prisma.paymentRegistryEntry.count({ where: { invoiceId } }))).toBe(0)
-      expect(await registryScreen()).toEqual({ sources: [], totalIncoming: 0, totalOutgoing: 0, netFlow: 0 })
+      expect(await registryScreen()).toEqual({ sources: [], byCurrency: [[0, 0, 0]] })
     })
 
     it("deleting a vendor bill takes its payments out of the registry", async () => {
@@ -508,7 +501,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       const other = await newBill("100", undefined, org)
       await payBill(post(`/api/finance/payables/${other}/payments`, { amount: "15" }), idParams(other))
       const [otherPayment] = await paymentsOf(other)
-      expect((await registryScreen()).totalOutgoing).toBe(55)
+      expect((await registryScreen()).byCurrency).toEqual([[0, 55, -55]])
 
       const res = await deleteBill(remove(`/api/finance/payables/${doomed}`), idParams(doomed))
 
@@ -517,9 +510,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       expect(await registryOf(doomed)).toEqual([])
       expect(await registryScreen()).toEqual({
         sources: [`bill_payment:${otherPayment.id}`],
-        totalIncoming: 0,
-        totalOutgoing: 15,
-        netFlow: -15,
+        byCurrency: [[0, 15, -15]],
       })
     })
 
@@ -537,7 +528,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       expect(deleted.status === "fulfilled" && deleted.value.status).toBe(200)
       expect(await paymentsOf(billId)).toEqual([])
       expect(await registryOf(billId)).toEqual([])
-      expect(await registryScreen()).toEqual({ sources: [], totalIncoming: 0, totalOutgoing: 0, netFlow: 0 })
+      expect(await registryScreen()).toEqual({ sources: [], byCurrency: [[0, 0, 0]] })
     })
 
     it("an executed order stays in the registry when the bill it paid is deleted", async () => {
@@ -554,9 +545,7 @@ pgDescribe("vendor bill payments on a real Postgres", () => {
       expect(await bypass(() => prisma.paymentOrder.findUniqueOrThrow({ where: { id: orderId } }))).toMatchObject({ status: "executed" })
       expect(await registryScreen()).toEqual({
         sources: [`payment_order:${orderId}`],
-        totalIncoming: 0,
-        totalOutgoing: 40,
-        netFlow: -40,
+        byCurrency: [[0, 40, -40]],
       })
     })
   })

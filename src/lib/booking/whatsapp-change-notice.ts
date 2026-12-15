@@ -18,12 +18,11 @@
  * it — and after a move, the reminders start again from scratch (commands.ts).
  */
 import { bookingDb as prisma } from "./db"
-import { sendWhatsAppTemplate, sendWhatsAppText } from "@/lib/whatsapp"
+import { sendWhatsAppTemplate, sendWhatsAppText, whatsAppWindowOpen } from "@/lib/whatsapp"
 import { orgContext } from "./book"
 import { servicePriceLabel } from "./service"
 import { clock, dayLabel, type ReplyLanguage } from "./whatsapp-format"
 import { readWhatsAppBookingSetting } from "./whatsapp-setting"
-import { phoneDigits } from "./whatsapp-reminders"
 
 export type ChangeKind = "cancelled" | "rescheduled"
 
@@ -55,21 +54,6 @@ function languageOf(snapshot: unknown): ReplyLanguage {
   return value?.locale === "ru" || value?.locale === "en" ? value.locale : "az"
 }
 
-/** Whether the client wrote to this organization within Meta's 24 hours. */
-async function windowOpen(orgId: string, phone: string, now: Date): Promise<boolean> {
-  const inbound = await prisma.channelMessage.findFirst({
-    where: {
-      organizationId: orgId, channelType: "whatsapp", direction: "inbound",
-      // Imported history opens no Cloud API window (lib/whatsapp-history-import).
-      historyImportedAt: null,
-      createdAt: { gt: new Date(now.getTime() - 24 * 3600_000) },
-      metadata: { path: ["waPhone"], equals: phoneDigits(phone) },
-    },
-    select: { id: true },
-  })
-  return Boolean(inbound)
-}
-
 export interface ChangeNoticeBooking {
   id: string
   startsAt: Date
@@ -84,9 +68,7 @@ export async function sendChangeNotice(input: {
   organizationId: string
   booking: ChangeNoticeBooking
   kind: ChangeKind
-  now?: Date
 }): Promise<ChangeNoticeOutcome> {
-  const now = input.now ?? new Date()
   if (!input.booking.phone.trim()) return "no_phone"
   const organization = await prisma.organization.findUnique({ where: { id: input.organizationId }, select: { settings: true } })
   const setting = readWhatsAppBookingSetting(organization?.settings)
@@ -111,7 +93,7 @@ export async function sendChangeNotice(input: {
     ? `${words.cancelled}\n${when} — ${what}.`
     : `${words.rescheduled}\n${words.newTime}: ${when} — ${what}.`
 
-  if (await windowOpen(input.organizationId, input.booking.phone, now)) {
+  if (await whatsAppWindowOpen(input.organizationId, input.booking.phone, setting.channelConfigId)) {
     const sent = await sendWhatsAppText({
       to: input.booking.phone, body,
       organizationId: input.organizationId, channelConfigId: setting.channelConfigId,

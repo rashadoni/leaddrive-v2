@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Deal Velocity — help article (English).
+ * How long a sale takes — help article (English).
  * Split out of the old combined "forecast" article: covers only the
  * /forecast/velocity page — reading how long deals sit in each stage
  * and spotting bottlenecks. This page is READ-ONLY (nothing is created
@@ -31,7 +31,7 @@ export default function forecastvelocityHelpEn() {
 
       <HelpSection title="What's on the page">
         <p>
-          At the top is the <strong>Deal Velocity</strong> heading (with a gauge
+          At the top is the <strong>How long a sale takes</strong> heading (with a gauge
           icon) and a short explainer: how long deals spend in each stage, with
           bottlenecks (p90 above 30 days) bubbling to the top. To the right of
           the heading is a row of period buttons: <HelpKey>Last 30 days</HelpKey>,{" "}

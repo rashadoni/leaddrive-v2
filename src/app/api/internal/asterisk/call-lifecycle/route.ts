@@ -669,10 +669,11 @@ async function handlePost(request: NextRequest) {
     return NextResponse.json({ error: "Invalid lifecycle event" }, { status: 400 })
   }
 
-  // The call's own organization; for the first event of an inbound call, the
-  // holder of the number dialled; otherwise the installation default.
+  // The call's own organization; for the first event of an inbound call, the one
+  // the caller's phone is listed for on this number, else the holder of the number
+  // dialled; otherwise the installation default.
   const owner = await voiceOrganizationFor({ callId: parsed.data.callId,
-    dialled: parsed.data.state === "ringing" ? parsed.data.toNumber : null })
+    ...(parsed.data.state === "ringing" ? { dialled: parsed.data.toNumber, caller: parsed.data.fromNumber } : { dialled: null }) })
   if (!owner) {
     return NextResponse.json({ error: "Call lifecycle is not configured" }, { status: 503 })
   }

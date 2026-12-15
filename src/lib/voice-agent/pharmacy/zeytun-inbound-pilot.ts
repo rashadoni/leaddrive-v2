@@ -3,7 +3,7 @@ import { z } from "zod"
 import { readJsonRequestWithinLimit } from "../../request-body-limit"
 import { zeytunBalanceQuerySchema } from "./zeytun-available-balances"
 import { searchResponse, searchRestrictions } from "./zeytun-search-boundary"
-import { openingForCandidates, ZEYTUN_SALES_DESK, type PharmacyCandidate } from "./zeytun-pharmacy-identity"
+import { openingForCandidates, salesDesk, ZEYTUN_SALES_DESK, type PharmacyCandidate } from "./zeytun-pharmacy-identity"
 import { PHONE_ORDER_MAX_LINES, phoneOrderLabel, phoneOrderLineInputSchema, type PhoneOrderCatalog,
   type PhoneOrderLineInput, type PhoneOrderSaveResult } from "./phone-orders"
 import { SUBSTITUTE_PREFIX } from "./zeytun-substitutes"
@@ -21,6 +21,9 @@ import { namesFormOrStrength, spokenWordsApart } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
+import { lineProducts } from "./zeytun-line-products"
+import { productsAsSaid } from "./zeytun-said-product"
+import { withoutRepeats } from "./zeytun-line-repeats"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
 
 const id = z.string().trim().min(1).max(128)
@@ -94,6 +97,8 @@ type InboundPilotCatalogItem = { externalId: string; itemCode: string; name: str
   expiryAsReported?: unknown }
 export type InboundPilotCatalog = {
   organizationId: string; scopeKey: string; version: string; observedAt: string; source: "live" | "attachment"
+  /** Since when 1C has been sending this very list; null — unknown. */
+  unchangedSince?: string | null
   /** `assortment`: the calling pharmacy's products (zeytun-assortment-ranking.ts), for a name search; the line only.
    * `typed`: written words (orders in WhatsApp), name-search.ts SearchOptions. */
   search: (query: z.infer<typeof zeytunBalanceQuerySchema>, options?: { assortment?: { ordered: readonly string[] } | null; typed?: boolean }) => {
@@ -101,6 +106,8 @@ export type InboundPilotCatalog = {
     candidates: Array<InboundPilotCatalogItem>
     /** The pharmacy's products to show after the five, when the five lack them; absent when none. */
     preferredExtra?: Array<InboundPilotCatalogItem>
+    /** The five's products from other makers the five lack (zeytun-available-balances.ts); absent when none. */
+    otherMakers?: Array<InboundPilotCatalogItem>
   }
   /** Products sold out lately, by name (zeytun-departed-items.ts); the line only. */
   departed?: Pick<DepartedSearch, "find"> & Partial<Pick<DepartedSearch, "byId">>
@@ -577,9 +584,9 @@ export const ZEYTUN_LINE_PROMPT = [
     // Shorter 2026-12-03 to make room for the dictation rule; the meaning is the same.
     "A lookup cut off by the caller's speech is no failure: search again, never say the catalog is unavailable. If one fails, say you cannot verify that item and keep their wording; the line stays unresolved."],
   ["Never round or offer a discount; mention the price list date only if asked. Without listPrice, say you cannot confirm the price.",
-    // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C's export has no date yet
-    // (docs/zeytun-1c-expiry-request.md): until it does every candidate is «without one».
-    "Never round or offer a discount. Without listPrice, say you cannot confirm the price. Expiry date, only if asked: the candidate's expiry (month, year), else the manager confirms it."],
+    // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C sends the batches' dates
+    // since 2026-12-14; the candidate carries the nearest, and without one a manager confirms it.
+    "Never round or offer a discount. Without listPrice, say you cannot confirm the price. Expiry date, only if asked: the candidate's expiry (nearest; month, year), else the manager confirms it."],
   ["If it leaves lines out, name them and say why. ",
     "If it leaves lines out, name them. "],
   ["Asked about a product's forms, makers, stock or price, look it up and answer briefly from the candidates (price and stock as above). ",
@@ -711,9 +718,24 @@ function promisingCallback(prompt: string) {
   return promised.length <= LINE_PROMPT_MAX_CHARS ? promised : prompt
 }
 
-/** The line's rules with the organization's own closing and notes; empty fields keep ZEYTUN_LINE_PROMPT as it is. */
+/**
+ * Whose line it is, in the rules. Owner, 2026-12-13: a second organization got
+ * a line, and the rules told its assistant it was Zeytun's. An organization
+ * that named itself (line speech, `company`) is named in every place the rules
+ * name the company; without a name the rules are ZEYTUN_LINE_PROMPT, byte for byte.
+ */
+const LINE_COMPANY = "Zeytun"
+/** In how many places the rules name the company: what a longer name costs the notes. */
+export const LINE_COMPANY_USES = ZEYTUN_LINE_PROMPT.split(LINE_COMPANY).length - 1
+/** How many characters of the notes budget a company name takes up. */
+export const lineCompanyCost = (company: string | undefined) =>
+  LINE_COMPANY_USES * Math.max(0, (company?.length ?? 0) - LINE_COMPANY.length)
+const rulesFor = (company: string | undefined) => company ? ZEYTUN_LINE_PROMPT.replaceAll(LINE_COMPANY, () => company) : ZEYTUN_LINE_PROMPT
+
+/** The line's rules with the organization's own name, closing and notes; empty fields keep ZEYTUN_LINE_PROMPT as it is. */
 export function composeLinePrompt(speech: LineSpeech) {
-  let prompt = speech.closing ? ZEYTUN_LINE_PROMPT.replace(LINE_CLOSING_QUOTED, () => `"${speech.closing}"`) : ZEYTUN_LINE_PROMPT
+  const rules = rulesFor(speech.company)
+  let prompt = speech.closing ? rules.replace(LINE_CLOSING_QUOTED, () => `"${speech.closing}"`) : rules
   if (speech.knowledge) prompt = prompt.replace(LINE_UNKNOWN_DELIVERY, () => LINE_KNOWN_DELIVERY)
   const notes = ([["Manner", speech.manner], ["Company information", speech.knowledge], ["Rules", speech.rules]] as const)
     .filter(([, text]) => text)
@@ -723,18 +745,29 @@ export function composeLinePrompt(speech: LineSpeech) {
 /** How many characters the three notes may take together: a full closing and all three notes still fit the station. */
 export const LINE_NOTES_MAX_CHARS = LINE_PROMPT_MAX_CHARS -
   composeLinePrompt({ greeting: "", closing: "x".repeat(120), manner: "m", knowledge: "k", rules: "r" }).length + 3
-/** The line's opening with the organization's greeting; the pharmacy question is always the code's. */
-export const lineOpening = (greeting: string, candidates: PharmacyCandidate[]) => {
-  const desk = greeting || ZEYTUN_SALES_DESK
+/** The line's opening with the organization's greeting (or its name in the code's one); the pharmacy question is always the code's. */
+export const lineOpening = (greeting: string, candidates: PharmacyCandidate[], company?: string) => {
+  const desk = greeting || salesDesk(company)
   return openingForCandidates(`${desk} ${LINE_OPENING_QUESTION}`, candidates, desk)
 }
-/** A read that does not answer in time is the code's text: the station allows the session 5 s. */
+/**
+ * The organization's speech, read for every call: a change is heard on the next
+ * one. The station allows the session 5 s, so a read that does not answer in
+ * time, or fails, is what this process read last (owner, 2026-12-14: the
+ * greeting must hold on every call, not only while the database is quick); the
+ * code's text only when it has read nothing yet. The warm-up's rehearsal reads
+ * it before the first caller. A late read still updates what is kept.
+ */
 const LINE_SPEECH_WAIT_MS = 1500
-async function lineSpeechFor(config: LineGrant, load: InboundPilotDependencies["loadLineSpeech"]): Promise<LineSpeech> {
+type LastLineSpeech = Map<string, LineSpeech>
+async function lineSpeechFor(config: LineGrant, load: InboundPilotDependencies["loadLineSpeech"], last: LastLineSpeech): Promise<LineSpeech> {
   if (!load) return EMPTY_LINE_SPEECH
+  const key = config.orderOrganizationId ?? config.organizationId
+  const known = () => last.get(key) ?? EMPTY_LINE_SPEECH
   let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<LineSpeech>(resolve => { timer = setTimeout(() => resolve(EMPTY_LINE_SPEECH), LINE_SPEECH_WAIT_MS) })
-  try { return await Promise.race([load(config).catch(() => EMPTY_LINE_SPEECH), late]) }
+  const late = new Promise<LineSpeech>(resolve => { timer = setTimeout(() => resolve(known()), LINE_SPEECH_WAIT_MS) })
+  const read = load(config).then(speech => { last.set(key, speech); return speech }, known)
+  try { return await Promise.race([read, late]) }
   finally { clearTimeout(timer) }
 }
 const bodySchema = z.discriminatedUnion("action", [
@@ -763,8 +796,12 @@ const LISTEN_BODY_MAX_BYTES = 49_152
  * that much later at most; a reading of a long call takes 5-10 s, so the wait mostly takes the last finished one, and
  * whatever it missed the reading of the transcript after the call adds (zeytun-transcript-recovery.ts). */
 export const FINAL_READ_WAIT_MS = 1_000
+/** The assistant's turns in the conversation the station sends (listen), as the readers get it. */
+const AGENT_TURN = "AI operator: "
 /** Every action but a phrase's audio stays this small. */
 const BODY_MAX_BYTES = 16_384, UTTERANCE_BODY_MAX_BYTES = Math.ceil(UTTERANCE_MAX_BYTES / 3) * 4 + 512
+/** The largest request of the station the handler reads at all: what a router in front of it may read to find the call. */
+export const LINE_REQUEST_MAX_BYTES = UTTERANCE_BODY_MAX_BYTES
 const denied = () => searchResponse({ enabled: false, status: "pilot_not_authorized", candidates: [], ...searchRestrictions }, 403)
 function active(config: InboundPilotConfig, now: number) {
   const start = Date.parse(config.issuedAt)
@@ -882,7 +919,14 @@ export async function rehearseInboundSession(config: InboundPilotConfig, depende
   }
 }
 
-export type LineHealth = { ok: boolean; checks: { grant: boolean; catalog: boolean; database: boolean }; station: StationState }
+export type LineHealth = { ok: boolean; checks: { grant: boolean; catalog: boolean; database: boolean }; station: StationState
+  /** The catalog the line serves: "late" — 1C gave no full list for CATALOG_LATE_MS; "frozen" — it answers, and
+   * with the same list for CATALOG_FROZEN_MS; null — nothing is served. Calls are taken in either. */
+  stock: "ok" | "late" | "frozen" | null }
+/** The longest planned gap between catalog reads is three hours, at night (zeytun-1c-schedule.ts). */
+export const CATALOG_LATE_MS = 4 * 60 * 60_000
+/** Of the reads of 2026-10-25…12-08 the longest without a single change was twelve hours, over a weekend night. */
+export const CATALOG_FROZEN_MS = 24 * 60 * 60_000
 /**
  * Whether the line would take a call now (owner, 2026-10-28: «сторож линии с
  * сообщением в Telegram»): the same three things a call needs before the agent
@@ -898,6 +942,7 @@ export function createLineHealthCheck(dependencies: Pick<InboundPilotDependencie
   let last: { at: number; value: Promise<LineHealth> } | null = null
   const check = async (): Promise<LineHealth> => {
     const checks = { grant: false, catalog: false, database: false }
+    let stock: LineHealth["stock"] = null
     try {
       const parsed = inboundPilotConfigSchema.safeParse(await dependencies.loadConfig())
       const config = parsed.success ? parsed.data : null
@@ -905,13 +950,18 @@ export function createLineHealthCheck(dependencies: Pick<InboundPilotDependencie
       if (config && checks.grant) {
         const [catalog, call] = await Promise.allSettled([dependencies.loadCatalog(config), dependencies.loadCall(config, randomUUID())])
         checks.catalog = catalog.status === "fulfilled" && catalogServes(catalog.value, config, clock())
+        if (checks.catalog && catalog.status === "fulfilled") {
+          const { observedAt, unchangedSince } = catalog.value
+          stock = clock() - Date.parse(observedAt) >= CATALOG_LATE_MS ? "late"
+            : unchangedSince && Date.parse(observedAt) - Date.parse(unchangedSince) >= CATALOG_FROZEN_MS ? "frozen" : "ok"
+        }
         checks.database = call.status === "fulfilled"
       }
     } catch { /* a check that threw stays false */ }
     // A report that cannot be read is a station nobody can vouch for.
     const station = dependencies.loadStation
       ? await dependencies.loadStation().then(report => stationState(report, clock()), (): StationState => "silent") : null
-    return { ok: checks.grant && checks.catalog && checks.database, checks, station }
+    return { ok: checks.grant && checks.catalog && checks.database, checks, station, stock }
   }
   return () => {
     if (!last || clock() - last.at >= 10_000) last = { at: clock(), value: check() }
@@ -953,6 +1003,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
   // Phrases have their own budget: a pharmacy dictating fast must not use up its lookups and saves.
   const perCall = new Map<string, number>(), perCallUtterances = new Map<string, number>(), perCallListens = new Map<string, number>()
   const lookups = new Map<string, { at: number; words: string[] }[]>()
+  const lastSpeech: LastLineSpeech = new Map()
   return async (request: Request): Promise<Response> => {
     const auth = Buffer.from(request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9._~-]{32,1024})$/i)?.[1] ?? "")
     if (token.length < 32 || token.length > 1024 || auth.length !== token.length || !timingSafeEqual(auth, token)) return searchResponse({ error: "unauthorized" }, 401)
@@ -1041,7 +1092,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const [candidates, speech, hearing, callbackPromised] = await Promise.all([
           line && dependencies.findPharmacies
             ? dependencies.findPharmacies(config, internationalNumber(call.fromNumber) ?? "").catch(() => []) : [],
-          line ? lineSpeechFor(config, dependencies.loadLineSpeech) : EMPTY_LINE_SPEECH,
+          line ? lineSpeechFor(config, dependencies.loadLineSpeech, lastSpeech) : EMPTY_LINE_SPEECH,
           // The station sends the pharmacy's phrases only when told so here: a key in place and readable.
           line && dependencies.secondEar ? dependencies.secondEar.enabled(config.orderOrganizationId).catch(() => false) : false,
           // Unread in time is no promise: the agent keeps the plain "we will let you know".
@@ -1075,12 +1126,12 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         // A callback about waited-for products (task 10): its own opening and facts; the arrivals note is the same news.
         const callback = line ? callbackOf(call) : null
         if (callback) {
-          const note = callbackNote(callback)
+          const note = callbackNote(callback, speech.company)
           if (prompt.length + note.length <= LINE_PROMPT_MAX_CHARS) prompt += note
           console.log("[zeytun-line] callback", JSON.stringify({ call: call.providerCallId, items: callback.items.length, test: callback.test }))
         }
-        const opening = !line ? ZEYTUN_INBOUND_OPENING : callback ? callbackOpening(callback)
-          : call.handoffState === "returned" ? ZEYTUN_LINE_RETURN_OPENING : lineOpening(speech.greeting, candidates)
+        const opening = !line ? ZEYTUN_INBOUND_OPENING : callback ? callbackOpening(callback, speech.company)
+          : call.handoffState === "returned" ? ZEYTUN_LINE_RETURN_OPENING : lineOpening(speech.greeting, candidates, speech.company)
         return searchResponse({ enabled: true, variant: "pharmacy_inbound_preview", prompt,
           opening, closing: line && speech.closing ? speech.closing : ZEYTUN_INBOUND_CLOSING, ...ZEYTUN_INBOUND_VOICE,
           speech: (request.headers.get("x-voice-agent-caps") ?? "").split(",").some((cap) => cap.trim() === LINE_FAST_SPEECH_CAPABILITY)
@@ -1101,25 +1152,63 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const orderOrganizationId = config.orderOrganizationId
         if (!orderOrganizationId || !dependencies.saveOrder) return searchResponse({ status: "orders_disabled" })
         const orderCatalog = phoneOrderCatalog(catalog)
+        // A wording the list already has is the same line (zeytun-line-repeats.ts): call e92a3909, TS-1019, 26 lines for 13.
+        const asked = withoutRepeats(input.lines, (externalId) => orderCatalog.find(externalId)?.name ?? null)
+        if (asked.length !== input.lines.length) {
+          console.log("[zeytun-line] repeated lines", JSON.stringify({ call: input.callId, sent: input.lines.length, kept: asked.length }))
+        }
         // A sold-out product the caller still wants (owner's client, 2026-11-06): the order keeps it as
         // a line nobody resolved, as before; the waiting list keeps its 1C id (zeytun-waitlist.ts).
         const byId = catalog.departed?.byId
-        const waiting = isLineGrant(config) && byId ? input.lines.flatMap((line): WaitlistLine[] => {
+        const waiting = isLineGrant(config) && byId ? asked.flatMap((line): WaitlistLine[] => {
           if (!line.externalId || orderCatalog.find(line.externalId)) return []
           const gone = byId(line.externalId)
           return gone ? [{ externalId: gone.externalId, itemCode: gone.itemCode, productName: gone.nameAz?.trim() || gone.name,
             spokenText: line.spoken, quantity: line.quantity, unit: line.unit.trim().toLowerCase() }] : []
         }) : undefined
         // Plan task 17: the final save takes what the second reader read and the voice model's list lacks.
-        let lines = input.lines
+        let lines = asked
         if (input.final && isLineGrant(config) && dependencies.liveReader && finalCall.endedAt === null) {
           const read = await dependencies.liveReader.lines(input.callId, FINAL_READ_WAIT_MS).catch(() => null)
-          const merged = read?.length ? recoveredOrderLines(input.lines.map((line) => ({ spokenText: line.spoken,
+          const merged = read?.length ? recoveredOrderLines(asked.map((line) => ({ spokenText: line.spoken,
             productName: line.externalId ? orderCatalog.find(line.externalId)?.name ?? null : null, externalId: line.externalId ?? null,
             quantity: line.quantity, unit: line.unit })), read, (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null) : null
           if (merged) lines = merged
           console.log("[zeytun-line] reader final", JSON.stringify({ call: input.callId, read: read?.length ?? null,
-            added: lines.length - input.lines.length, resolved: lines.slice(input.lines.length).filter((line) => line.externalId).length }))
+            added: lines.length - asked.length, resolved: lines.slice(asked.length).filter((line) => line.externalId).length }))
+        }
+        // A line the model saved in words alone carries its product (zeytun-line-products.ts): call bc4985f9, TS-1017 —
+        // eight products looked up and found, and an order of eight wordings without a price. The second reader's own
+        // lines keep waiting for a manager: the pharmacy has not confirmed them.
+        // An id nobody has ever heard of — neither the catalog nor what sold out lately — is the same as none.
+        const bare = (entry: (typeof lines)[number]) => !entry.externalId || (!orderCatalog.find(entry.externalId) && !byId?.(entry.externalId))
+        if (isLineGrant(config) && lines.some((entry) => bare(entry) && !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK))) {
+          const own = lines.filter((entry) => !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK))
+            .map((entry) => (bare(entry) ? { ...entry, externalId: undefined } : entry))
+          const known = lineProducts(own, {
+            lookups: dependencies.liveReader?.lookups(input.callId) ?? [],
+            read: await dependencies.liveReader?.lines(input.callId, 0).catch(() => null) ?? null,
+            search: (text) => catalog.search({ text }).candidates.map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz })),
+            sold: (externalId) => Boolean(orderCatalog.find(externalId)),
+            usual: [dependencies.pharmacyAssortment?.(config, finalCall)?.ordered ?? [], dependencies.learnedNames?.(config)?.ordered(3000) ?? []],
+          })
+          if (known.filled) lines = [...known.lines, ...lines.filter((entry) => entry.spoken.endsWith(TRANSCRIPT_LINE_MARK))]
+          console.log("[zeytun-line] line products", JSON.stringify({ call: input.callId, bare: own.filter((entry) => !entry.externalId).length, filled: known.filled }))
+        }
+        // The order holds the product the assistant said it wrote (zeytun-said-product.ts): call b01eda41, TS-1015 —
+        // «Nurofen 200 mq № 10-u qeyd etdim» was said and agreed to, and the saved id was the suspension's.
+        const talk = isLineGrant(config) ? dependencies.liveReader?.said(input.callId) ?? null : null
+        if (talk) {
+          const agent = talk.transcript.split("\n").filter((turn) => turn.startsWith(AGENT_TURN)).map((turn) => turn.slice(AGENT_TURN.length))
+          const fixes = productsAsSaid(lines, agent, talk.lookups).filter((fix) => orderCatalog.find(fix.to))
+          if (fixes.length) {
+            lines = lines.map((entry, index) => {
+              const fix = fixes.find((found) => found.index === index)
+              return fix ? { ...entry, externalId: fix.to } : entry
+            })
+            // How many, never which: the line's quality report counts them.
+            console.log("[zeytun-line] said product", JSON.stringify({ call: input.callId, corrected: fixes.length }))
+          }
         }
         const saved = await dependencies.saveOrder({ ...config, orderOrganizationId }, finalCall, orderCatalog, lines,
           input.pharmacy, { seq: input.seq, afterCall: finalCall.endedAt !== null, final: input.final, ...(waiting ? { waiting } : {}) })
@@ -1143,8 +1232,8 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         if (!isLineGrant(config) || !reader || !generate || !config.orderOrganizationId || finalCall.endedAt !== null) {
           return searchResponse({ status: "off" }, 202)
         }
-        const transcript = input.turns.map((turn) => ({ who: turn.role === "agent" ? "AI operator" : "Müştəri", text: turn.text.replace(/\s+/g, " ").trim() }))
-          .filter((turn) => turn.text).map((turn) => `${turn.who}: ${turn.text}`).join("\n")
+        const transcript = input.turns.map((turn) => ({ who: turn.role === "agent" ? AGENT_TURN : "Müştəri: ", text: turn.text.replace(/\s+/g, " ").trim() }))
+          .filter((turn) => turn.text).map((turn) => `${turn.who}${turn.text}`).join("\n")
         const taken = reader.heard(input.callId, input.seq, transcript, { generate: generate(config.orderOrganizationId),
           search: (name) => catalog.search({ text: name }).candidates.map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz })) })
         return searchResponse({ status: taken ? "accepted" : "stale" }, 202)
@@ -1291,18 +1380,23 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           identityVerified: false as const, stock }] : []
       })
       if (soldOut.length) console.log("[zeytun-line] sold out", JSON.stringify({ call: input.callId, found: soldOut.length }))
-      const heardShown = alsoHeard.slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length))
+      // The same product from another maker (call e92a3909): before Chirp's, in the station's seven.
+      const makers = (known ? [] : found.otherMakers ?? []).filter(item => !shown.some(own => own.externalId === item.externalId))
+        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length)).map(candidate)
+      const heardShown = alsoHeard.filter(item => !makers.some(own => own.externalId === item.externalId))
+        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length - makers.length))
       // The pharmacy's products the five lack, in the room the station's seven leave after Chirp's.
       const usual = [...(found.preferredExtra ?? []), ...heardUsual].filter((item, index, all) => all.findIndex(other => other.externalId === item.externalId) === index
         && !shown.some(own => own.externalId === item.externalId)
-        && !heardShown.some(own => own.externalId === item.externalId) && !soldOut.some(own => own.externalId === item.externalId))
-        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length - heardShown.length)).map(candidate)
-      const extra = soldOut.length + heardShown.length + usual.length
+        && !heardShown.some(own => own.externalId === item.externalId) && !soldOut.some(own => own.externalId === item.externalId)
+        && !makers.some(own => own.externalId === item.externalId))
+        .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length - makers.length - heardShown.length)).map(candidate)
+      const extra = soldOut.length + makers.length + heardShown.length + usual.length
       // Nothing found by the model's words but something sold out or by Chirp's: there are candidates to offer.
       const status = !shown.length && extra ? "candidates_only" : result.status
       // Owner's queue 2026-11-06, task 11 (line stand: 6 of 10 products asked "ampula or həb?"): the one
       // variant of a name this pharmacy orders, among the returned ones, is marked usual; the agent writes it.
-      const marked = markUsualVariant([...shown.map(candidate), ...soldOut, ...heardShown, ...usual], assortment?.ordered ?? null)
+      const marked = markUsualVariant([...shown.map(candidate), ...makers, ...soldOut, ...heardShown, ...usual], assortment?.ordered ?? null)
       // The stand: with the flag alone the model still asked "tablet or ampula?". When the caller said no
       // form or strength and one variant of the name is this pharmacy's, it comes first and needs no narrowing.
       const chosen = input.query.text && !namesFormOrStrength(input.query.text) ? marked.filter(item => item.usual) : []

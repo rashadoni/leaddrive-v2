@@ -1,76 +1,35 @@
 import { NextResponse } from "next/server"
-import { z } from "zod"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
-import { DEFAULT_CURRENCY } from "@/lib/constants"
-import { normalizeBillRow, normalizeBillPaymentRow } from "@/lib/prisma-decimal"
-
-const billSchema = z.object({
-  billNumber: z.string().max(50).optional(),
-  vendorName: z.string().min(1).max(200),
-  vendorId: z.string().max(100).nullish(),
-  title: z.string().min(1).max(300),
-  totalAmount: z.number().min(0).max(999999999),
-  currency: z.string().max(10).default(DEFAULT_CURRENCY),
-  issueDate: z.string().optional(),
-  dueDate: z.string().optional(),
-  category: z.string().max(100).optional(),
-  notes: z.string().max(2000).optional(),
-})
+import { BILL_INCLUDE, billRefused, billView, newBillSchema } from "@/lib/finance/bill-http"
+import { createBill } from "@/lib/finance/bill-store"
+import { normalizeBillRow } from "@/lib/prisma-decimal"
 
 // GET — list all bills
 export const GET = withRlsAuth("finance", "read", async (req, { orgId }) => {
   const status = req.nextUrl.searchParams.get("status")
 
   const bills = await prisma.bill.findMany({
-    where: {
-      organizationId: orgId,
-      ...(status ? { status } : {}),
-    },
-    include: { payments: true, vendor: { select: { id: true, name: true } } },
+    where: { organizationId: orgId, ...(status ? { status } : {}) },
+    include: BILL_INCLUDE,
     orderBy: { createdAt: "desc" },
   })
 
-  return NextResponse.json({
-    data: bills.map((b: typeof bills[number]) => ({
-      ...normalizeBillRow(b),
-      payments: b.payments.map(normalizeBillPaymentRow),
-    })),
-  })
+  return NextResponse.json({ data: bills.map(billView) })
 })
 
 // POST — create a bill
 export const POST = withRlsAuth("finance", "write", async (req, { orgId, userId }) => {
-  let body
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
-  }
-  const parsed = billSchema.safeParse(body)
+  const body = await req.json().catch(() => null)
+  if (!body) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
+  const parsed = newBillSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten().fieldErrors }, { status: 400 })
   }
-  const { billNumber, vendorName, vendorId, title, totalAmount, currency, issueDate, dueDate, category, notes } = parsed.data
-
-  const bill = await prisma.bill.create({
-    data: {
-      organizationId: orgId,
-      billNumber: billNumber || undefined,
-      vendorName,
-      vendorId: vendorId || null,
-      title,
-      status: "pending",
-      totalAmount,
-      balanceDue: totalAmount,
-      currency,
-      issueDate: issueDate ? new Date(issueDate) : new Date(),
-      dueDate: dueDate ? new Date(dueDate) : null,
-      category: category || null,
-      notes: notes || null,
-      createdBy: userId || null,
-    },
-  })
-
-  return NextResponse.json({ data: normalizeBillRow(bill) }, { status: 201 })
+  try {
+    const bill = await createBill(orgId, userId || null, parsed.data)
+    return NextResponse.json({ data: normalizeBillRow(bill) }, { status: 201 })
+  } catch (error) {
+    return billRefused(error)
+  }
 })

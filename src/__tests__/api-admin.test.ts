@@ -27,7 +27,7 @@ vi.mock("@/lib/tenant-provisioning", () => ({
   scheduleTenantDeletion: vi.fn(),
   hardDeleteTenant: vi.fn(),
   cancelTenantDeletion: vi.fn(),
-  assertTenantWorkforceRetentionClear: vi.fn(),
+  readTenantWorkHistory: vi.fn(),
   WorkforceRetentionBlockedError: class WorkforceRetentionBlockedError extends Error {
     readonly code = "WORKFORCE_RETENTION_BLOCKED"
   },
@@ -62,7 +62,7 @@ import { GET as GET_BY_ID, PUT, DELETE } from "@/app/api/v1/admin/tenants/[id]/r
 import { POST as DNS_POST, DELETE as DNS_DELETE } from "@/app/api/v1/admin/tenants/[id]/dns/route"
 import { GET as GET_EXPORT } from "@/app/api/v1/admin/tenants/[id]/export/route"
 import { POST as CANCEL_DELETION } from "@/app/api/v1/admin/tenants/[id]/cancel-deletion/route"
-import { prisma } from "@/lib/prisma"
+import { logAudit, prisma } from "@/lib/prisma"
 import { requireSuperAdmin } from "@/lib/superadmin-guard"
 import {
   provisionTenant,
@@ -70,7 +70,7 @@ import {
   scheduleTenantDeletion,
   hardDeleteTenant,
   cancelTenantDeletion,
-  assertTenantWorkforceRetentionClear,
+  readTenantWorkHistory,
   WorkforceRetentionBlockedError,
 } from "@/lib/tenant-provisioning"
 import { exportTenantData } from "@/lib/tenant-export"
@@ -334,6 +334,9 @@ describe("PUT /api/v1/admin/tenants/:id", () => {
 // ─── DELETE /api/v1/admin/tenants/:id ───────────────────────────────
 
 describe("DELETE /api/v1/admin/tenants/:id", () => {
+  const NO_HISTORY = { workdays: 0, marks: 0, requests: 0, corrections: 0, locations: 0, any: false }
+  const HISTORY = { workdays: 12, marks: 185, requests: 18, corrections: 2, locations: 0, any: true }
+
   it("schedules deletion (soft delete) without force param", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "t1", name: "Acme", slug: "acme", plan: "starter" } as any)
     const deletionDate = new Date(Date.now() + 30 * 86400000)
@@ -365,8 +368,7 @@ describe("DELETE /api/v1/admin/tenants/:id", () => {
 
   it("force deletes tenant when slug confirmed", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "t1", name: "Acme", slug: "acme", plan: "starter" } as any)
-    vi.mocked(assertTenantWorkforceRetentionClear).mockResolvedValue(undefined as never)
-    vi.mocked(exportTenantData).mockResolvedValue({ filename: "acme-export.json", data: {} } as any)
+    vi.mocked(readTenantWorkHistory).mockResolvedValue(NO_HISTORY)
     vi.mocked(prisma.user.findMany).mockResolvedValue([] as any)
     vi.mocked(hardDeleteTenant).mockResolvedValue(undefined as any)
 
@@ -378,12 +380,12 @@ describe("DELETE /api/v1/admin/tenants/:id", () => {
     const json = await res.json()
     expect(json.success).toBe(true)
     expect(json.message).toContain("permanently deleted")
-    expect(hardDeleteTenant).toHaveBeenCalledWith("t1")
+    expect(hardDeleteTenant).toHaveBeenCalledWith("t1", { eraseWorkHistory: false })
   })
 
-  it("blocks force deletion before export when Workforce retention applies", async () => {
+  it("refuses a client with a history of worked time until the administrator ticks it, and names what would go", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "t1", name: "Acme", slug: "acme", plan: "starter" } as any)
-    vi.mocked(assertTenantWorkforceRetentionClear).mockRejectedValue(new WorkforceRetentionBlockedError())
+    vi.mocked(readTenantWorkHistory).mockResolvedValue(HISTORY)
 
     const res = await DELETE(
       makeReq("http://localhost:3000/api/v1/admin/tenants/t1?force=true&confirm=acme", { method: "DELETE" }),
@@ -391,15 +393,43 @@ describe("DELETE /api/v1/admin/tenants/:id", () => {
     )
 
     expect(res.status).toBe(409)
-    await expect(res.json()).resolves.toMatchObject({ code: "WORKFORCE_RETENTION_BLOCKED" })
-    expect(exportTenantData).not.toHaveBeenCalled()
+    await expect(res.json()).resolves.toMatchObject({ code: "WORKFORCE_RETENTION_BLOCKED", workHistory: HISTORY })
+    expect(hardDeleteTenant).not.toHaveBeenCalled()
+  })
+
+  it("deletes it with the tick, and the journal keeps how much worked time went", async () => {
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "t1", name: "Acme", slug: "acme", plan: "starter" } as any)
+    vi.mocked(readTenantWorkHistory).mockResolvedValue(HISTORY)
+    vi.mocked(prisma.user.findMany).mockResolvedValue([] as any)
+    vi.mocked(hardDeleteTenant).mockResolvedValue(undefined as any)
+
+    const res = await DELETE(
+      makeReq("http://localhost:3000/api/v1/admin/tenants/t1?force=true&confirm=acme&eraseWorkHistory=true", { method: "DELETE" }),
+      makeParams("t1"),
+    )
+
+    expect(res.status).toBe(200)
+    expect(hardDeleteTenant).toHaveBeenCalledWith("t1", { eraseWorkHistory: true })
+    expect(logAudit).toHaveBeenCalledWith(expect.anything(), "force_delete", "tenant", "t1", "Acme", {
+      oldValue: { slug: "acme", plan: "starter", workHistory: HISTORY },
+    })
+  })
+
+  it("the tick does not stand in for the typed name", async () => {
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "t1", name: "Acme", slug: "acme" } as any)
+    vi.mocked(hardDeleteTenant).mockClear()
+
+    const res = await DELETE(
+      makeReq("http://localhost:3000/api/v1/admin/tenants/t1?force=true&eraseWorkHistory=true", { method: "DELETE" }),
+      makeParams("t1"),
+    )
+    expect(res.status).toBe(400)
     expect(hardDeleteTenant).not.toHaveBeenCalled()
   })
 
   it("does not announce permanent deletion when a concurrent Workforce fact blocks it", async () => {
     vi.mocked(prisma.organization.findUnique).mockResolvedValue({ id: "t1", name: "Acme", slug: "acme", plan: "starter" } as any)
-    vi.mocked(assertTenantWorkforceRetentionClear).mockResolvedValue(undefined as never)
-    vi.mocked(exportTenantData).mockResolvedValue({ filename: "acme-export.json", data: {} } as any)
+    vi.mocked(readTenantWorkHistory).mockResolvedValue(NO_HISTORY)
     vi.mocked(prisma.user.findMany).mockResolvedValue([{ email: "admin@acme.test" }] as any)
     vi.mocked(hardDeleteTenant).mockRejectedValue(new WorkforceRetentionBlockedError())
 

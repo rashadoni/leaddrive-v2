@@ -122,6 +122,43 @@ const panel = async (data = form(), unsaved = false) => {
 const posts = () => sent.filter((s) => s.method === "POST").map((s) => s.body)
 const submitButton = () => q("quote-send-submit") as HTMLButtonElement
 
+describe("the deal that follows the quote (owner 2026-12-14)", () => {
+  const choice = () => container.querySelector("#quote-send-deal-choice") as HTMLSelectElement
+  const pick = (value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(choice(), value)
+    choice().dispatchEvent(new Event("change", { bubbles: true }))
+  })
+
+  it("a quote of a deal says the deal will update itself, and after sending — that it did", async () => {
+    await panel(form({ deal: { id: "d-1", name: "GLOBAL / CRM" }, deals: [] }))
+    expect(q("quote-send-deal")!.textContent).toContain("GLOBAL / CRM")
+    expect(choice()).toBeNull()
+    reply(`POST ${SEND}`, 200, { success: true, data: { link: LINK, whatsappUrl: null, deal: { id: "d-1", name: "GLOBAL / CRM" } } })
+    await click(tab("link"))
+    await click(submitButton())
+    expect(posts()[0]).not.toHaveProperty("dealId")
+    expect(toasts.success.mock.calls.flat().join(" ")).toContain("GLOBAL / CRM")
+  })
+
+  it("the customer's only open deal is chosen at once; the sender may say «without a deal»", async () => {
+    await panel(form({ deal: null, deals: [{ id: "d-1", name: "GLOBAL / CRM" }] }))
+    expect(choice().value).toBe("d-1")
+    reply(`POST ${SEND}`, 200, { success: true, data: { link: LINK, whatsappUrl: null, deal: null } })
+    await click(tab("link"))
+    await click(submitButton())
+    expect(posts()[0]).toMatchObject({ channel: "link", dealId: "d-1" })
+    await pick("")
+    await click(submitButton())
+    expect(posts()[1]).not.toHaveProperty("dealId")
+  })
+
+  it("two open deals: nobody guesses which", async () => {
+    await panel(form({ deal: null, deals: [{ id: "d-1", name: "Birinci" }, { id: "d-2", name: "İkinci" }] }))
+    expect(choice().value).toBe("")
+    expect([...choice().options].map((o) => o.value)).toEqual(["", "d-1", "d-2"])
+  })
+})
+
 describe("«Отправить клиенту»: the letter", () => {
   it("opens with the deal's contact and the words in the customer's language, and sends what is on the screen", async () => {
     await panel()

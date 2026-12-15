@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import type { Role } from "@/lib/permissions"
 import { voenInput } from "@/lib/companies/az-taxpayer-registry"
@@ -11,6 +12,9 @@ import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { SUPPLIER_CATEGORY } from "@/lib/procurement/suppliers"
 import { IMPORT_FIELDS, type ImportEntity } from "./entities"
 import type { Sheet } from "./spreadsheet"
+import { mergeOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
+import type { OwnFieldValues } from "@/lib/custom-fields/own-fields"
+import { rowOwnFields, type ImportOwnField } from "./own-fields"
 
 /**
  * Turning the rows of a customer's spreadsheet into CRM records (task 7.4).
@@ -49,9 +53,9 @@ function parsePrice(value: string): number | null {
   return Number.isFinite(n) && n >= 0 && n <= MAX_PRODUCT_PRICE ? n : null
 }
 
-export function validateMapping(entity: ImportEntity, headers: readonly string[], mapping: readonly (string | null)[]): string | null {
+export function validateMapping(entity: ImportEntity, headers: readonly string[], mapping: readonly (string | null)[], own: readonly ImportOwnField[] = []): string | null {
   if (mapping.length !== headers.length) return "The mapping does not match the columns"
-  const keys = IMPORT_FIELDS[entity].map((field) => field.key)
+  const keys = [...IMPORT_FIELDS[entity].map((field) => field.key), ...own.map((field) => field.key)]
   const used = mapping.filter((key): key is string => !!key)
   if (used.some((key) => !keys.includes(key))) return "Unknown field"
   if (new Set(used).size !== used.length) return "A field is chosen twice"
@@ -67,6 +71,8 @@ export async function applyImport(input: {
   entity: ImportEntity
   sheet: Sheet
   mapping: (string | null)[]
+  /** The organisation's own fields the columns may go to (src/lib/imports/own-fields.ts). */
+  own?: readonly ImportOwnField[]
   dryRun: boolean
 }): Promise<ImportOutcome> {
   const { orgId, entity, sheet, mapping } = input
@@ -78,6 +84,7 @@ export async function applyImport(input: {
   })
   const error = (row: number, message: string) => { if (outcome.errors.length < LIST_CAP) outcome.errors.push({ row, message }) }
   const duplicate = (row: number, value: string) => { if (outcome.duplicates.length < LIST_CAP) outcome.duplicates.push({ row, value }) }
+  const own = input.own ?? []
   let duplicateCount = 0
   let errorCount = 0
 
@@ -85,18 +92,21 @@ export async function applyImport(input: {
     const existing: { name: string; voen: string | null }[] = await prisma.company.findMany({ where: { organizationId: orgId }, select: { name: true, voen: true } })
     const names = new Set(existing.map((row) => lower(row.name)))
     const voens = new Set(existing.map((row) => row.voen).filter((v): v is string => !!v))
-    const toCreate: { row: number; data: Record<string, unknown> }[] = []
+    const toCreate: { row: number; own: OwnFieldValues; data: Record<string, unknown> }[] = []
     records.forEach((record, index) => {
       const row = index + 2
       if (!record.name) { errorCount += 1; return error(row, "name") }
       const voen = voenInput(record.voen ?? null)
       if (!voen.ok) { errorCount += 1; return error(row, "voen") }
       if (record.email && !EMAIL.test(record.email)) { errorCount += 1; return error(row, "email") }
+      const ownValues = rowOwnFields(own, record)
+      if (!ownValues.ok) { errorCount += 1; return error(row, ownValues.key) }
       if ((voen.value && voens.has(voen.value)) || names.has(lower(record.name))) { duplicateCount += 1; return duplicate(row, record.name) }
       names.add(lower(record.name))
       if (voen.value) voens.add(voen.value)
       toCreate.push({
         row,
+        own: ownValues.values,
         data: {
           organizationId: orgId,
           name: record.name.slice(0, 200),
@@ -115,9 +125,10 @@ export async function applyImport(input: {
       })
     })
     if (!input.dryRun) {
+      const defaults = await newRecordOwnFields(prisma, orgId, "company")
       for (let i = 0; i < toCreate.length; i += 500) {
         const chunk = toCreate.slice(i, i + 500)
-        const result = await prisma.company.createMany({ data: chunk.map((item) => item.data) })
+        const result = await prisma.company.createMany({ data: chunk.map((item) => ({ ...item.data, customFields: { ...defaults, ...item.own } })) })
         outcome.created += result.count
       }
     } else {
@@ -131,11 +142,13 @@ export async function applyImport(input: {
     const emails = new Set(contacts.map((row) => row.email && lower(row.email)).filter((v): v is string => !!v))
     const phones = new Set(contacts.map((row) => row.phone && phoneKey(row.phone)).filter((v): v is string => !!v && v.length >= 7))
     const companyByName = new Map(companies.map((row) => [lower(row.name), row.id]))
-    const toCreate: { row: number; data: Record<string, unknown> }[] = []
+    const toCreate: { row: number; own: OwnFieldValues; data: Record<string, unknown> }[] = []
     records.forEach((record, index) => {
       const row = index + 2
       if (!record.fullName) { errorCount += 1; return error(row, "fullName") }
       if (record.email && !EMAIL.test(record.email)) { errorCount += 1; return error(row, "email") }
+      const ownValues = rowOwnFields(own, record)
+      if (!ownValues.ok) { errorCount += 1; return error(row, ownValues.key) }
       const phone = record.phone ? phoneKey(record.phone) : ""
       if ((record.email && emails.has(lower(record.email))) || (phone.length >= 7 && phones.has(phone))) { duplicateCount += 1; return duplicate(row, record.fullName) }
       if (record.email) emails.add(lower(record.email))
@@ -143,6 +156,7 @@ export async function applyImport(input: {
       const companyId = record.companyName ? companyByName.get(lower(record.companyName)) : undefined
       toCreate.push({
         row,
+        own: ownValues.values,
         data: {
           fullName: record.fullName.slice(0, 200),
           ...(record.email ? { email: record.email } : {}),
@@ -156,13 +170,20 @@ export async function applyImport(input: {
     })
     if (!input.dryRun) {
       const actor = createRestActorContext({ organizationId: orgId, userId: input.userId, role: input.role })
+      // The command starts the contact with the defaults; the file's own fields go over them. Sent
+      // through the command they would be a form's, and a form is asked for every required one.
+      const write = async (tx: Prisma.TransactionClient, item: (typeof toCreate)[number], postCommitEffects: CrmCommandPostCommitEffect[]) => {
+        const { entity: contact } = await createContactCommand(actor, item.data, { transaction: tx, postCommitEffects })
+        const changes = Object.entries(item.own).map(([field, to]) => ({ field, label: field, from: null, to }))
+        await mergeOwnFields(tx, "contact", orgId, contact.id, { set: item.own, remove: [], changes })
+      }
       for (let i = 0; i < toCreate.length; i += 100) {
         const chunk = toCreate.slice(i, i + 100)
         // The follow-ups are collected and dropped on purpose (see the header).
         const effects: CrmCommandPostCommitEffect[] = []
         try {
-          await prisma.$transaction(async (tx) => {
-            for (const item of chunk) await createContactCommand(actor, item.data, { transaction: tx, postCommitEffects: effects })
+          await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+            for (const item of chunk) await write(tx, item, effects)
           })
           outcome.created += chunk.length
         } catch (failure) {
@@ -170,7 +191,7 @@ export async function applyImport(input: {
           for (const item of chunk) {
             const single: CrmCommandPostCommitEffect[] = []
             try {
-              await prisma.$transaction(async (tx) => { await createContactCommand(actor, item.data, { transaction: tx, postCommitEffects: single }) })
+              await prisma.$transaction((tx: Prisma.TransactionClient) => write(tx, item, single))
               outcome.created += 1
             } catch (rowFailure) {
               errorCount += 1

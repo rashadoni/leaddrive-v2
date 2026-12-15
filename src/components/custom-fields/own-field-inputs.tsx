@@ -7,8 +7,8 @@
  * lock — only an administrator changes it, and the line under the field says so
  * instead of leaving a greyed-out input to guess about.
  *
- * The draft is text (a checkbox — a boolean); what a value becomes on the
- * server is decided by src/lib/custom-fields/own-fields.ts.
+ * The draft is text (a checkbox — a boolean, «several values» — the chosen options);
+ * what a value becomes on the server is decided by src/lib/custom-fields/own-fields.ts.
  */
 
 import { Info, Lock } from "lucide-react"
@@ -19,7 +19,9 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { OwnMultiChoice, chosenOf } from "./own-multi-choice"
 import {
+  OWN_MULTI_TYPE,
   isEmptyOwnValue,
   requirementOf,
   type OwnFieldDef,
@@ -27,7 +29,17 @@ import {
   type OwnFieldValue,
 } from "@/lib/custom-fields/own-fields"
 
-export type OwnFieldDraft = Record<string, string | boolean>
+export type OwnFieldDraft = Record<string, string | boolean | string[]>
+
+/** Two drafts of one field say the same: the chosen options by their items. */
+export function sameDraftValue(a: string | boolean | string[] | undefined, b: string | boolean | string[] | undefined): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    const x = Array.isArray(a) ? a : []
+    const y = Array.isArray(b) ? b : []
+    return x.length === y.length && x.every((item, index) => item === y[index])
+  }
+  return a === b
+}
 
 /** Stored values as the inputs hold them. */
 export function ownFieldDraft(defs: readonly OwnFieldDef[], stored: unknown): OwnFieldDraft {
@@ -35,6 +47,9 @@ export function ownFieldDraft(defs: readonly OwnFieldDef[], stored: unknown): Ow
   return Object.fromEntries(defs.map((def) => {
     const value = record[def.fieldName]
     if (def.fieldType === "boolean") return [def.fieldName, value === true]
+    // A value saved while the field was one choice reads as one chosen option.
+    if (def.fieldType === OWN_MULTI_TYPE) return [def.fieldName, chosenOf(value)]
+    if (Array.isArray(value)) return [def.fieldName, chosenOf(value).length === 1 ? chosenOf(value)[0] : ""]
     return [def.fieldName, isEmptyOwnValue(value) ? "" : String(value)]
   }))
 }
@@ -58,6 +73,10 @@ export function ownFieldPatch(
     const value = draft[def.fieldName]
     if (def.fieldType === "boolean") {
       if (value === true || typeof record[def.fieldName] === "boolean") patch[def.fieldName] = value === true
+      continue
+    }
+    if (def.fieldType === OWN_MULTI_TYPE) {
+      patch[def.fieldName] = Array.isArray(value) && value.length > 0 ? value : null
       continue
     }
     patch[def.fieldName] = typeof value === "string" && value.trim() !== "" ? value : null
@@ -132,7 +151,7 @@ export function OwnFieldWhy({ def }: { def: Pick<OwnFieldDef, "description" | "f
 interface Props {
   defs: readonly OwnFieldDef[]
   draft: OwnFieldDraft
-  onChange: (field: string, value: string | boolean) => void
+  onChange: (field: string, value: string | boolean | string[]) => void
   /** The person is an administrator: locked fields are theirs to change. */
   mayChangeLocked: boolean
   disabled?: boolean
@@ -164,7 +183,8 @@ export function OwnFieldInputs({ defs, draft, onChange, mayChangeLocked, disable
           return (
             <div
               key={def.id}
-              className={cn(def.fieldType === "textarea" && "sm:col-span-2")}
+              // A long text and a row of options take the whole width: two products side by side wrap less.
+              className={cn((def.fieldType === "textarea" || def.fieldType === OWN_MULTI_TYPE) && "sm:col-span-2")}
               data-own-field={def.fieldName}
               data-locked={locked ? "true" : undefined}
             >
@@ -184,12 +204,22 @@ export function OwnFieldInputs({ defs, draft, onChange, mayChangeLocked, disable
                 </label>
               ) : (
                 <>
-                  <Label htmlFor={id} className="flex items-center gap-1">
+                  <Label htmlFor={id} id={`${id}-label`} className="flex items-center gap-1">
                     <span>{def.fieldLabel}<OwnFieldMark def={def} /></span>
                     {def.adminOnly && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
                     <OwnFieldWhy def={def} />
                   </Label>
-                  {def.fieldType === "select" ? (
+                  {def.fieldType === OWN_MULTI_TYPE ? (
+                    <OwnMultiChoice
+                      id={id}
+                      labelledBy={`${id}-label`}
+                      options={def.options}
+                      value={Array.isArray(value) ? value : chosenOf(value)}
+                      disabled={off}
+                      invalid={wrong}
+                      onChange={(next) => onChange(def.fieldName, next)}
+                    />
+                  ) : def.fieldType === "select" ? (
                     <Select id={id} value={text} disabled={off} className={ring} onChange={(event) => onChange(def.fieldName, event.target.value)}>
                       <option value="">{t("notChosen")}</option>
                       {/* A value saved before the option was removed stays selectable, or the select would show another one. */}

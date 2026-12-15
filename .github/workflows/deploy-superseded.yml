@@ -1,0 +1,36 @@
+name: Stop superseded deploys
+
+# Builds of «Deploy to Production» wait in one slot, and a newer push replaces
+# the waiting one. The replaced run can never ship, yet its two gate jobs went
+# on for up to 45 minutes: on 2026-12-13 they held places that the run carrying
+# the same code needed. Each push to main stops such runs — only runs whose own
+# build was already cancelled; a run that can still ship is never touched.
+#
+# A workflow of its own, not a job of deploy.yml: that one runs candidate code
+# and must not hold `actions: write`.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: deploy-superseded
+  cancel-in-progress: true
+
+jobs:
+  stop:
+    name: Stop runs whose build was replaced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/stop-superseded-deploys.mjs

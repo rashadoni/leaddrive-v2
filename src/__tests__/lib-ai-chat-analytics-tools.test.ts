@@ -59,6 +59,27 @@ describe("chat analytics tool routing", () => {
     expect(requiredChatAnalyticsTool(message)).toBe(tool)
   })
 
+  it.each([
+    "Какие самые большие сделки сейчас?", "Какая сделка больше всего стоит?", "Hansı sövdələşmə ən çox dayanıb?", "Ən böyük sövdələşmələr hansılardır?",
+    "У кого просрочены задачи?", "Open quotes: who has not answered yet?", "Кто из клиентов больше всего должен?", "Which are the oldest tickets?",
+  ])("leaves a question about records to the model, which reads them by name: %s", (message) => {
+    expect(requiredChatAnalyticsTool(message)).toBeNull()
+  })
+
+  it("leaves questions about records as they stand now to the model, which counts them by the CRM's rules", () => {
+    // Asked of the live model on 2026-12-15: forced onto the period report, these were answered wrong or refused.
+    for (const message of [
+      "Neçə açıq sövdələşməm var və cəmi nə qədərdir?",
+      "Сколько просроченных задач и у кого?",
+      "How many open support tickets are there?",
+      "Лиды по источникам — сколько откуда?",
+      "Ödənilməmiş hesab-fakturalar neçədir?",
+    ]) expect(requiredChatAnalyticsTool(message), message).toBeNull()
+    // A stated period is still the period report.
+    expect(requiredChatAnalyticsTool("Сколько открытых сделок создано в декабре?")).toBe("get_crm_period_report")
+    expect(requiredChatAnalyticsTool("Bu ay neçə lid gəlib?")).toBe("get_crm_period_report")
+  })
+
   it("does not force analytics for ordinary CRM help", () => {
     expect(requiredChatAnalyticsTool("Как создать новую сделку?")).toBeNull()
   })

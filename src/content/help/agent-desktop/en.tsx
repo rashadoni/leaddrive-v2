@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Agent Desktop — help article (English).
+ * Operator workspace — help article (English).
  * Video-script format: the support agent's home screen —
  * availability toggle, four KPI cards, Team-KPI rings + open-by-priority
  * breakdown, the open-cases queue, and the agent leaderboard.
@@ -23,7 +23,7 @@ export default function agentdesktopHelpEn() {
         persona="You're a support agent or a support team lead"
         goal="See at the start of your shift, in one glance: am I taking work now, what's on fire, and how is the team doing"
       >
-        You reach this page via <HelpKey>Support</HelpKey> → <HelpKey>Agent Desktop</HelpKey>. The
+        You reach this page via <HelpKey>Support</HelpKey> → <HelpKey>Operator workspace</HelpKey>. The
         header greets you by name. This page mostly <strong>reads</strong> — the numbers are computed
         live from your tickets, and the only write action is your own availability toggle in the top
         right. Everything is scoped to your organization.
@@ -31,7 +31,7 @@ export default function agentdesktopHelpEn() {
 
       <HelpSection title="What's on the page">
         <p>
-          At the top you&apos;ll see a headphones icon, the <HelpKey>Agent Desktop</HelpKey> title,
+          At the top you&apos;ll see a headphones icon, the <HelpKey>Operator workspace</HelpKey> title,
           and a «Support dashboard — &lt;your name&gt;» line beneath it. In the top right is{" "}
           <strong>Available</strong> / <strong>Unavailable</strong> text next to a toggle. Below sit
           four colored KPI cards: <strong>Open Cases</strong>, <strong>My Cases</strong>,{" "}

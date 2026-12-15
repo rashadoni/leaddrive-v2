@@ -9,6 +9,8 @@
  */
 import { prisma } from "@/lib/prisma"
 import { computeNextStepAt } from "@/lib/sequences"
+import { loadOrganizationZone } from "@/lib/ticketing/customer-locale"
+import { stepResults, undoable, type StepResult } from "@/lib/sequence-step-log"
 
 export type EntityKind = "lead" | "contact"
 export type StepState = "done" | "current" | "next" | "off"
@@ -21,6 +23,9 @@ export interface EntitySequenceStep {
    *  the next ones (each after the previous by its delay), null for a done step. */
   plannedAt: string | null
   state: StepState
+  /** How a finished step ended and when (src/lib/sequence-step-log.ts); null for one made before 2026-12-13. */
+  result?: StepResult | null
+  doneAt?: string | null
 }
 
 export interface EntitySequence {
@@ -39,12 +44,18 @@ export interface EntitySequence {
   ownerId: string | null
   ownerName: string | null
   dealId: string | null
+  /** When it stopped or finished. */
+  endedAt: string | null
+  /** The reader's own last press can still be taken back (POST …/enrollments/[id]/undo). */
+  canUndo: boolean
   steps: EntitySequenceStep[]
 }
 
 export interface EntitySequenceView {
   entity: { type: EntityKind; id: string; name: string; company: string | null; email: string | null; phone: string | null }
   sequences: EntitySequence[]
+  /** The organization's zone, by which its weekend is skipped. */
+  timeZone: string
 }
 
 /** The viewer's day bounds, from Date.getTimezoneOffset() (UTC+4 → -240). */
@@ -67,12 +78,19 @@ export function planSteps(input: {
   status: string
   nextStepAt: Date | null
   workdaysOnly: boolean
+  stepLog?: unknown
+  /** Given: a late step moves the ones after it, as closing it today would. */
+  now?: Date
+  /** The organization's zone: whose weekend is skipped. */
+  timeZone?: string
 }): EntitySequenceStep[] {
+  const results = stepResults(input.stepLog)
   const live = input.status === "active" || input.status === "paused"
-  let previous: Date | null = input.nextStepAt
+  let previous: Date | null = input.nextStepAt && input.now && input.nextStepAt < input.now ? input.now : input.nextStepAt
   return input.steps.map((step, index) => {
     if (index < input.currentStep) {
-      return { type: step.type, subject: step.subject, body: step.body, plannedAt: null, state: "done" as const }
+      const ended = results.get(index)
+      return { type: step.type, subject: step.subject, body: step.body, plannedAt: null, state: "done" as const, result: ended?.result ?? null, doneAt: ended?.at ?? null }
     }
     if (!live) {
       return { type: step.type, subject: step.subject, body: step.body, plannedAt: null, state: "off" as const }
@@ -84,7 +102,7 @@ export function planSteps(input: {
         state: "current" as const,
       }
     }
-    const at: Date | null = previous ? computeNextStepAt(previous, step.delayDays, { workdaysOnly: input.workdaysOnly }) : null
+    const at: Date | null = previous ? computeNextStepAt(previous, step.delayDays, { workdaysOnly: input.workdaysOnly, timeZone: input.timeZone }) : null
     previous = at
     return { type: step.type, subject: step.subject, body: step.body, plannedAt: at ? at.toISOString() : null, state: "next" as const }
   })
@@ -103,6 +121,8 @@ export async function readEntitySequences(input: {
   entityId: string
   now?: Date
   tzOffsetMin?: number
+  /** Who reads: their own last press can be taken back. */
+  userId?: string | null
 }): Promise<EntitySequenceView | null> {
   const now = input.now ?? new Date()
   const { start, end } = viewerDayBounds(now, input.tzOffsetMin ?? 0)
@@ -124,13 +144,14 @@ export async function readEntitySequences(input: {
   type Row = {
     id: string; sequenceId: string; status: string; exitReason: string | null; currentStep: number
     nextStepAt: Date | null; ownerId: string | null; dealId: string | null; updatedAt: Date
+    stepLog: unknown; stoppedAt: Date | null; completedAt: Date | null
     sequence: { name: string; workdaysOnly: boolean; steps: StepRow[] }
   }
   const rows: Row[] = await prisma.sequenceEnrollment.findMany({
     where: { organizationId: input.orgId, entityType: input.entityType, entityId: input.entityId },
     select: {
       id: true, sequenceId: true, status: true, exitReason: true, currentStep: true, nextStepAt: true,
-      ownerId: true, dealId: true, updatedAt: true,
+      ownerId: true, dealId: true, updatedAt: true, stepLog: true, stoppedAt: true, completedAt: true,
       sequence: {
         select: {
           name: true, workdaysOnly: true,
@@ -151,8 +172,10 @@ export async function readEntitySequences(input: {
     : []
   const ownerName = new Map(owners.map((o) => [o.id, o.name]))
 
+  const timeZone = await loadOrganizationZone(input.orgId)
   return {
     entity,
+    timeZone,
     sequences: shown.map((r) => {
       const due = r.status === "active" && r.nextStepAt != null && r.currentStep < r.sequence.steps.length
       return {
@@ -169,9 +192,11 @@ export async function readEntitySequences(input: {
         ownerId: r.ownerId,
         ownerName: r.ownerId ? ownerName.get(r.ownerId) ?? null : null,
         dealId: r.dealId,
+        endedAt: (r.status === "stopped" ? r.stoppedAt : r.status === "completed" ? r.completedAt : null)?.toISOString() ?? null,
+        canUndo: undoable(r, input.userId ?? null, now) !== null,
         steps: planSteps({
           steps: r.sequence.steps, currentStep: r.currentStep, status: r.status,
-          nextStepAt: r.nextStepAt, workdaysOnly: r.sequence.workdaysOnly,
+          nextStepAt: r.nextStepAt, workdaysOnly: r.sequence.workdaysOnly, stepLog: r.stepLog, now, timeZone,
         }),
       }
     }),

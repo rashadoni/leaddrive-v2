@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { requireCronAuth } from "@/lib/cron-auth"
 import { loadZeytunPharmacyCompanies } from "@/lib/pharmacy-orders/pharmacy-companies-load"
-import { warmZeytunLine } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
+import { ensureLineTemplates } from "@/lib/voice-agent/pharmacy/line-order-organizations"
+import { refreshDemoCatalogs, type DemoCatalogResult } from "@/lib/voice-agent/pharmacy/line-demo-catalog"
+import { warmExtraLines, warmZeytunLine } from "@/lib/voice-agent/pharmacy/zeytun-line-host"
 import { refreshZeytunLineCatalog, refreshZeytunPharmacies } from "@/lib/voice-agent/pharmacy/zeytun-catalog-refresh"
 
 export const dynamic = "force-dynamic"
@@ -29,6 +31,13 @@ export async function POST(req: NextRequest) {
   })
   // A catalog the tick just downloaded is parsed here, not inside a call.
   const line = await warmZeytunLine().catch(() => ({ outcome: "failed" as const }))
-  return NextResponse.json({ ...catalog, pharmacies, companies, line },
+  // Other organizations' lines (zeytun-line-host.ts): a demo line's catalog is made from the one just
+  // refreshed, then each line is warmed as the first. None installed: two empty lists. Never this tick's failure.
+  const demoCatalogs = await refreshDemoCatalogs().catch((): DemoCatalogResult[] => [])
+  const lines = await warmExtraLines().catch(() => [])
+  // A number that is new to phone orders gets its WhatsApp templates before the first order (order-templates.ts).
+  const templates = (await ensureLineTemplates().catch(() => [])).reduce((sum, line) => sum + line.templates, 0)
+  return NextResponse.json({ ...catalog, pharmacies, companies, line, ...(demoCatalogs.length ? { demoCatalogs } : {}),
+    ...(lines.length ? { lines: lines.map(warmed => warmed.outcome) } : {}), ...(templates ? { templates } : {}) },
     { status: [catalog, pharmacies, companies].some(step => step.outcome === "failed") ? 502 : 200 })
 }

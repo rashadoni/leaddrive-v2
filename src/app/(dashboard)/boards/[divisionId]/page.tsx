@@ -49,6 +49,7 @@ import { BoardCalendar } from "@/components/boards/board-calendar"
 import { BoardMembersPanel } from "@/components/boards/board-members-panel"
 import { BoardNotesPanel } from "@/components/boards/board-notes-panel"
 import { BoardReports } from "@/components/boards/board-reports"
+import { RunningTimer } from "@/components/tasks/time/running-timer"
 import { BoardProjectTabs } from "@/components/boards/board-project-tabs"
 import { DepartmentBoardView } from "@/components/boards/department-board-view"
 import { ArchivedBoardBanner, BoardManageActions, archiveEntryOf } from "@/components/boards/board-archive-controls"
@@ -488,6 +489,7 @@ function BoardInner() {
   // aren't shown here (the board fetch doesn't carry customFields).
   const tc = useTranslations("common")
   const tTask = useTranslations("tasks")
+  const tTime = useTranslations("taskTime")
   const [listSelected, setListSelected] = useState<Set<string>>(new Set())
   const [listSort, setListSort] = useState("")
   // Each stage by the name of the column it stands in on THIS board (boardStageLabels): Zeytun's
@@ -778,6 +780,8 @@ function BoardInner() {
         <ArchivedBoardBanner entry={archiveEntry} current={division} canManage={canManageBoard} onChanged={load} />
       )}
 
+      <RunningTimer onOpenTask={setOpenTaskId} className="mx-5 mb-2" />
+
       {/* Board / Reports tab switch */}
       <div data-crm-tabs="" className="flex items-center gap-1 px-5 pt-1">
         {BOARD_VIEWS.filter((v) => (v !== "members" || canManageBoard) && (v !== "reports" || reportsOpen)).map((v) => (
@@ -941,6 +945,11 @@ function BoardInner() {
 
       {activeView === "reports" && (
         <>
+          <div className="flex justify-end px-5 pt-3">
+            <Link href={`/boards/time?board=${encodeURIComponent(divisionId)}`} data-testid="board-time-report" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium hover:opacity-80" style={{ borderColor: C.border, background: C.card, color: C.text }}>
+              <Clock className="h-4 w-4" /> {tTime("report")}
+            </Link>
+          </div>
           <BoardReports divisionId={divisionId} assignees={assigneeOptions} onOpenTask={setOpenTaskId} reloadKey={reportsReloadKey} canEditSla={canManageBoard} />
           {/* Per-board operational report — locked to THIS board so it shows only
               this board's tasks (isolated; the global cross-board page was removed). */}

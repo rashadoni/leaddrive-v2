@@ -115,6 +115,8 @@ export const GET = withRlsAuth("offers", "read", async (req, { orgId }) => {
           ...QUOTE_CUSTOMER_INCLUDE,
           creator: { select: { id: true, name: true } },
           _count: { select: { lineItems: true } },
+          // The «Məhsullar» column and the search: which product is in which quote.
+          lineItems: { select: { productName: true }, orderBy: { sortOrder: "asc" } },
           // trackingToken: NOT exposed in list responses (capability).
           // rejectedReason: NOT exposed (PII bound-AAD; surface via detail GET only).
         },

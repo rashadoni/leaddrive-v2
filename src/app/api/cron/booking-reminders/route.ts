@@ -4,6 +4,7 @@ import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { plannedReminders, sendReminder } from "@/lib/booking/whatsapp-reminders"
 import { readWhatsAppBookingSetting } from "@/lib/booking/whatsapp-setting"
+import { sendBookingBirthdayNotices } from "@/lib/booking/birthdays"
 
 /**
  * Reminders before a visit — by default the day before and two hours before,
@@ -14,6 +15,9 @@ import { readWhatsAppBookingSetting } from "@/lib/booking/whatsapp-setting"
  * when the message actually went out, so a run that could not deliver (no
  * approved template outside Meta's 24-hour window, a provider hiccup) leaves
  * it for the next run instead of swallowing it silently.
+ *
+ * The same tick tells the people of Meetings about clients' birthdays the
+ * morning before (lib/booking/birthdays) — no crontab line of its own.
  */
 const BATCH_SIZE = 100
 
@@ -57,7 +61,7 @@ export async function POST(req: NextRequest) {
       })
       for (const booking of due) {
         if (!booking.phone) { counted.skipped += 1; continue }
-        const outcome = await runWithTenant(organization.id, () => sendReminder({ organizationId: organization.id, booking, kind, now }))
+        const outcome = await runWithTenant(organization.id, () => sendReminder({ organizationId: organization.id, booking, kind }))
         if (outcome === "sent") {
           counted.sent += 1
           const mark = kind === "day" ? { remindedDayAt: now } : { remindedHourAt: now }
@@ -75,5 +79,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, ...counted })
+  // Never at the cost of the reminders: they are sent by now, and a fault here is only logged.
+  const birthdays = await sendBookingBirthdayNotices(now).catch((error) => {
+    console.error("[booking birthdays] run failed:", error)
+    return { told: 0 }
+  })
+
+  return NextResponse.json({ ok: true, ...counted, birthdayNotices: birthdays.told })
 }

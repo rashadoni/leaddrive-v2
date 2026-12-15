@@ -69,7 +69,7 @@ async function settle() {
   for (let i = 0; i < 4; i += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 }
 
-async function mount() {
+async function mount(props: Record<string, unknown> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await act(async () => {
     root = createRoot(container)
@@ -82,6 +82,7 @@ async function mount() {
           onSaved: () => {},
           initial: { pageId: "p-makeup", day: "2026-12-04" },
           onChoiceChange: (choice: BookingCreateChoice) => { reported.push(choice) },
+          ...props,
         }))))
   })
   await settle()
@@ -116,5 +117,22 @@ describe("«Müştərini yaz» tells the day what it books", () => {
     await act(async () => choose("create-meeting-host", "u-sebine"))
     await settle()
     expect(reported.at(-1)).toEqual({ pageId: "p-haircut", hostId: "u-sebine", durationMinutes: 45 })
+  })
+
+  // «Sevimli usta» of the client's card (owner, 2026-12-13): offered first, never forced.
+  it("starts with the person the client prefers, on a service they do, and forgets them on one they do not", async () => {
+    await mount({ initial: undefined, preferredHostId: "u-sebine" })
+    expect(reported[0]).toMatchObject({ pageId: "p-haircut", hostId: "u-sebine" })
+    await act(async () => choose("create-meeting-page", "p-makeup"))
+    await settle()
+    expect(reported.at(-1)).toMatchObject({ pageId: "p-makeup", hostId: "" })
+    await act(async () => choose("create-meeting-page", "p-haircut"))
+    await settle()
+    expect(reported.at(-1)).toMatchObject({ pageId: "p-haircut", hostId: "u-sebine" })
+    await act(async () => root.unmount())
+    // Somebody who takes no clients any more is nobody's first choice.
+    reported = []
+    await mount({ initial: undefined, preferredHostId: "u-left" })
+    expect(reported[0]).toMatchObject({ pageId: "p-makeup", hostId: "" })
   })
 })

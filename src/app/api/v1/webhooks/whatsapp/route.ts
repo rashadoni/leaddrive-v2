@@ -45,6 +45,7 @@ import { ensureComplaintRegistered, notifyComplaintRegistered } from "@/lib/inbo
 import { whatsappTicketUrgency } from "@/lib/inbox/whatsapp-ticket-urgency"
 import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import {
   deleteWhatsAppCallSession,
@@ -1404,8 +1405,7 @@ async function processMessages(
       // Phase 2b + collaborators — notify the assignee AND every internal participant (deduped).
       notifyConversationRecipients(orgId, conv.id, conv.assignedTo, {
         type: "info",
-        title: "New message",
-        message: `New message in WhatsApp`,
+        text: newMessageNotice({ channel: "whatsapp" }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",

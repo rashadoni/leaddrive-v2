@@ -36,6 +36,7 @@ import { HelpVideoFirstVisitPrompt } from "@/components/help/help-video-first-vi
 import { PharmacyPromotionOutboxSync } from "@/components/mtm/pharmacy-promotion-outbox-sync"
 import { dashboardAssistantVisibility } from "@/lib/dashboard-assistant-visibility"
 import { ReviewerWatermark } from "@/components/reviewer-watermark"
+import { PlatformVisitStrip } from "@/components/platform-admin/visit-strip"
 import { CrmAppearanceProvider } from "@/components/ui/crm-appearance"
 import { PageSkeleton } from "@/components/ui/page-skeleton"
 import { WebVitalsReporter } from "@/components/web-vitals-reporter"
@@ -197,6 +198,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 fake "User" identity (recurring bug report 2026-06-11). */}
             <Sidebar org={org} sessionLoaded={sessionLoaded} />
             <div data-crm-workspace="" className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              <PlatformVisitStrip />
               <Header
                 orgName={user?.organizationName}
                 userName={user?.name ?? undefined}
@@ -247,7 +249,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 userName={user?.name}
                 className={`font-dashboard ${dashboardFont.variable}`}
               />
-              <AiAssistantPanel showFloatingLauncher={showFloatingAiLauncher} />
+              <div className={`font-dashboard contents ${dashboardFont.variable}`}>
+                <AiAssistantPanel showFloatingLauncher={showFloatingAiLauncher} />
+              </div>
               {/* The voice orb renders nothing unless the pilot gate allows
                   this user. MTM moves its control into the in-flow AI bar so
                   it cannot intercept bottom/sticky operational actions. */}
@@ -256,6 +260,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 inlineLauncherAvailable={contentSearchVisible}
               />
             </div>
+            {/* Where a card's «Müzakirə» stands: beside the page, which gives way to it, or over the page
+                when they do not both fit (components/discussions/record-discussion.tsx). Empty otherwise. */}
+            <div id="dashboard-side-panel" data-crm-workspace="" className={`font-dashboard flex-none ${dashboardFont.variable}`} />
           </div>
           <TourRenderer />
           <TicketNotifier />

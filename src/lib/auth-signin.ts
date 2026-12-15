@@ -26,6 +26,8 @@
 
 const PROVIDER_ENDPOINT = {
   credentials: "callback",
+  // «Открыть CRM» from the platform administration (lib/platform-admin/visits).
+  "platform-visit": "callback",
 } as const
 
 export type SignInProvider = keyof typeof PROVIDER_ENDPOINT

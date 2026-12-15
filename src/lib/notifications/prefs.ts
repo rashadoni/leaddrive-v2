@@ -53,6 +53,10 @@ export const DEFAULT_SECTION_PUSH: Record<string, boolean> = {
   // supplier, check a purchase the deal changed under — and the module was built to
   // tell its people with a push (docs/sales-procurement/README.md, 6.3). Few a day.
   Procurement: true,
+  // The same for the workshop: your stage can start, work has stopped, the order is ready or late.
+  Manufacturing: true,
+  // A document waits for this very person, or one they sent was answered.
+  "Signatures & Requests": true,
   Analytics: false,
   Communication: false,
   VoIP: false,
@@ -96,6 +100,10 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   // A reminder the person set for himself (inbox panel «Напомнить», 2026-11-15): a section
   // switched off by default must not swallow the one notice he asked for.
   TASK_REMINDER_NOTIFICATION_KIND,
+  // A colleague called this very person with @ in a record's «Müzakirə» and waits for an answer; the Sales
+  // section is off by default and would have swallowed it (src/lib/discussions/notify.ts).
+  "deal.discussion_mention",
+  "contract.discussion_mention",
 ])
 
 // ---------------------------------------------------------------------------

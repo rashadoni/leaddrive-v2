@@ -5,6 +5,7 @@ const authCapture = vi.hoisted(() => ({ config: null as any }))
 const prismaMock = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   organization: { findUnique: vi.fn() },
+  platformAdmin: { findUnique: vi.fn() },
 }))
 
 vi.mock("@/lib/identity/legacy-crm-boundary", () => ({ readLegacyCrmCredentialBoundary: vi.fn().mockResolvedValue("LEGACY") }))
@@ -99,6 +100,7 @@ beforeEach(() => {
   prismaMock.user.findMany.mockResolvedValue([USER])
   prismaMock.user.update.mockResolvedValue(USER)
   prismaMock.organization.findUnique.mockResolvedValue({ ...USER.organization, id: USER.organizationId })
+  prismaMock.platformAdmin.findUnique.mockResolvedValue(null)
 })
 
 describe("Auth.js password-session invalidation", () => {
@@ -180,6 +182,20 @@ describe("Auth.js password-session invalidation", () => {
 
     expect(token?.role).toBe("superadmin")
     expect(refreshed?.role).toBe("superadmin")
+  })
+
+  it("makes the platform administrator's password an ordinary administrator's once it no longer opens the platform", async () => {
+    const owner = { ...USER, role: "superadmin" }
+    prismaMock.user.findUnique.mockResolvedValue(owner)
+    const token = await jwtCallback()({
+      token: { sub: owner.id, email: owner.email },
+      user: { id: owner.id, sessionFingerprint: authorizedFingerprint(owner) },
+      account: { provider: "credentials" },
+    })
+    expect(token?.role).toBe("superadmin")
+    prismaMock.platformAdmin.findUnique.mockResolvedValue({ passwordSignInOffAt: new Date() })
+    // A session open since before that moment changes at its next refresh, not at the next sign-in.
+    expect((await jwtCallback()({ token, user: undefined }))?.role).toBe("admin")
   })
 
   it("mints an opaque fingerprint from fresh DB credential state", async () => {

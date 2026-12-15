@@ -31,12 +31,8 @@ export function fillVars(text: string, touch: ComposerTouch): string {
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (k in map ? map[k] : m))
 }
 
-export function EmailComposer({ touch, onClose, onSent, onMarkSent }: {
-  touch: ComposerTouch
-  onClose: () => void
-  onSent: () => void
-  onMarkSent: () => void
-}) {
+/** The letter of a touch: its fields, sending it, and what to do when the company's mail does not work. */
+export function useTouchLetter({ touch, onSent, onMarkSent }: { touch: ComposerTouch; onSent: () => void; onMarkSent: () => void }) {
   const t = useTranslations("sequencesPage")
   const [subject, setSubject] = useState(fillVars(touch.stepSubject ?? "", touch))
   const [body, setBody] = useState(fillVars(touch.stepBody ?? "", touch))
@@ -67,6 +63,55 @@ export function EmailComposer({ touch, onClose, onSent, onMarkSent }: {
     }
   }
 
+  const fields = (rows: number) => (
+    <div className="space-y-3">
+      <div className="text-xs text-muted-foreground">
+        {t("composer.to")}: <span className="font-medium text-foreground">{touch.entityEmail ?? "—"}</span>
+      </div>
+      {!touch.entityEmail && <p className="text-sm text-destructive">{t("composer.noEmail")}</p>}
+      <div className="grid gap-1.5">
+        <label className="text-xs font-medium" htmlFor={`letter-subject-${touch.enrollmentId}`}>{t("composer.subject")}</label>
+        <Input id={`letter-subject-${touch.enrollmentId}`} value={subject} onChange={(e) => setSubject(e.target.value)} />
+      </div>
+      <div className="grid gap-1.5">
+        <label className="text-xs font-medium" htmlFor={`letter-body-${touch.enrollmentId}`}>{t("composer.body")}</label>
+        <textarea
+          id={`letter-body-${touch.enrollmentId}`}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          rows={rows}
+          className="w-full text-sm border border-input rounded-md px-3 py-2 bg-background resize-y"
+        />
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {smtpDown && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+          {t("composer.smtpDown")}
+          <div className="mt-2 flex gap-2">
+            <a
+              href={`mailto:${touch.entityEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
+              className="underline font-medium"
+            >
+              {t("composer.openMailClient")}
+            </a>
+            <button type="button" onClick={onMarkSent} className="underline font-medium">{t("composer.markSent")}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+  return { fields, send, sending }
+}
+
+export function EmailComposer({ touch, onClose, onSent, onMarkSent }: {
+  touch: ComposerTouch
+  onClose: () => void
+  onSent: () => void
+  onMarkSent: () => void
+}) {
+  const t = useTranslations("sequencesPage")
+  const letter = useTouchLetter({ touch, onSent, onMarkSent })
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
@@ -74,48 +119,14 @@ export function EmailComposer({ touch, onClose, onSent, onMarkSent }: {
           <h2 className="font-semibold">{t("composer.title", { name: touch.entityName })}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-xl leading-none">×</button>
         </div>
-        <div className="p-5 space-y-3 flex-1 overflow-y-auto">
-          <div className="text-xs text-muted-foreground">
-            {t("composer.to")}: <span className="font-medium text-foreground">{touch.entityEmail ?? "—"}</span>
-          </div>
-          {!touch.entityEmail && <p className="text-sm text-destructive">{t("composer.noEmail")}</p>}
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium">{t("composer.subject")}</label>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <label className="text-xs font-medium">{t("composer.body")}</label>
-            <textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={9}
-              className="w-full text-sm border border-input rounded-md px-3 py-2 bg-background resize-y"
-            />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {smtpDown && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-              {t("composer.smtpDown")}
-              <div className="mt-2 flex gap-2">
-                <a
-                  href={`mailto:${touch.entityEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
-                  className="underline font-medium"
-                >
-                  {t("composer.openMailClient")}
-                </a>
-                <button onClick={onMarkSent} className="underline font-medium">{t("composer.markSent")}</button>
-              </div>
-            </div>
-          )}
-        </div>
+        <div className="p-5 flex-1 overflow-y-auto">{letter.fields(9)}</div>
         <div className="px-5 py-4 border-t flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} disabled={sending}>{t("form.cancel")}</Button>
-          <Button onClick={send} disabled={sending || !touch.entityEmail}>
-            {sending ? t("composer.sending") : t("composer.send")}
+          <Button variant="outline" onClick={onClose} disabled={letter.sending}>{t("form.cancel")}</Button>
+          <Button onClick={letter.send} disabled={letter.sending || !touch.entityEmail}>
+            {letter.sending ? t("composer.sending") : t("composer.send")}
           </Button>
         </div>
       </div>
     </div>
   )
 }
-

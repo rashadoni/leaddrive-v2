@@ -17,6 +17,7 @@ import { decideAiReplyAction, isInAiRollout } from "@/lib/inbox/ai-reply-gate"
 import { saveConversationAiDraft } from "@/lib/inbox/ai-draft"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newWebChatMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { maybeClassifyCustomerStage } from "@/lib/inbox/customer-stage-classifier"
 import {
   OMNICHANNEL_COMMITMENT_RULES,
@@ -119,8 +120,7 @@ export async function POST(req: NextRequest) {
       )
       await notifyConversationRecipients(session.organizationId, conv.id, session.assignedUserId ?? null, {
         type: "info",
-        title: "New message",
-        message: `New web-chat message from ${session.visitorName || "a visitor"}`,
+        text: newWebChatMessageNotice({ visitor: session.visitorName }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",

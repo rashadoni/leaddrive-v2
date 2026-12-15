@@ -258,7 +258,7 @@ export function DealLineItems({ dealId, orgId, onSaved, onCountChange }: {
 
       {showPicker ? (
         <div className="max-w-md">
-          <ProductCombobox value={picking} onNameChange={setPicking} onSelect={addProduct} placeholder={t("searchProduct")} />
+          <ProductCombobox value={picking} onNameChange={setPicking} onSelect={addProduct} placeholder={t("searchProduct")} currency={currency} />
         </div>
       ) : null}
 

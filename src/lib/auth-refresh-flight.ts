@@ -33,8 +33,8 @@ export function shareSessionRead<T>(key: string, read: () => Promise<T>): Promis
  * Whose read it is: the person, and the identity claims the read is checked against. Two
  * sessions of one person share; the same person with different claims does not.
  */
-export function sessionReadKey(token: { sub?: unknown; identityCrm?: unknown }): string {
-  return JSON.stringify([token.sub ?? null, token.identityCrm ?? null])
+export function sessionReadKey(token: { sub?: unknown; identityCrm?: unknown; platformVisitId?: unknown }): string {
+  return JSON.stringify([token.sub ?? null, token.identityCrm ?? null, ...(token.platformVisitId ? [token.platformVisitId] : [])])
 }
 
 /** How many reads are running — for tests. */

@@ -1,8 +1,9 @@
 import { PharmacyOrderError } from "./contracts"
 import { ZeytunAvailableBalances } from "./zeytun-available-balances"
-import { fetchZeytunAvailableBalances, parseZeytunBalanceConfig, zeytunBalanceScopeKey } from "./zeytun-balance-client"
+import { fetchZeytunAvailableBalances, ZeytunBalanceReadError, parseZeytunBalanceConfig, zeytunBalanceScopeKey } from "./zeytun-balance-client"
 import { nextArrived } from "./zeytun-arrived-items"
 import { nextDeparted } from "./zeytun-departed-items"
+import { shrunkAnswer } from "./zeytun-shrunk-answer"
 import { ZeytunSnapshotStore, ZeytunSnapshotStoreError, type ZeytunRefreshAttempt } from "./zeytun-snapshot-store"
 
 type FeedSummary = ReturnType<ZeytunAvailableBalances["summary"]>
@@ -111,7 +112,12 @@ export class ZeytunBalanceCache {
         try {
           const downloaded = await this.fetchFeed(this.config)
           const summary = downloaded.feed.summary(this.config.organizationId)
+          if (summary.leftOutRowCount) console.warn("[zeytun-catalog] rows left out", JSON.stringify({ rows: summary.leftOutRowCount, items: summary.itemCount }))
           if (downloaded.scopeKey !== this.scopeKey || summary.source !== "live" || Date.parse(summary.observedAt) > this.clock()) {
+            throw new PharmacyOrderError("invalid_catalog")
+          }
+          if (this.summary && shrunkAnswer(this.summary.itemCount, summary.itemCount)) {
+            console.error("[zeytun-catalog] cut-off answer refused", JSON.stringify({ had: this.summary.itemCount, got: summary.itemCount }))
             throw new PharmacyOrderError("invalid_catalog")
           }
           // Before the snapshot: the line reloads both when it sees the new snapshot's version.
@@ -119,6 +125,7 @@ export class ZeytunBalanceCache {
           await this.store.save({ payload: downloaded.payload, version: summary.version, context: {
             organizationId: this.config.organizationId, observedAt: summary.observedAt, source: summary.source,
           } })
+          await this.rememberChange(summary.version, summary.observedAt, this.summary)
           this.feed = downloaded.feed
           this.summary = summary
           this.attempt = { scopeKey: this.scopeKey, attemptedAt: now, nextAttemptAt: this.nextRefreshAt?.(this.clock()) ?? this.clock() + this.refreshIntervalMs, failures: 0, lastError: null }
@@ -126,6 +133,9 @@ export class ZeytunBalanceCache {
           this.storageError = false
           return this.result("updated")
         } catch (error) {
+          // Our own code of the failure, never 1C's words: «read_failed» alone hid for hours that 1C had answered.
+          console.error("[zeytun-catalog] not refreshed", JSON.stringify({
+            reason: error instanceof ZeytunBalanceReadError || error instanceof PharmacyOrderError ? error.code : error instanceof Error ? error.name : "unknown" }))
           this.attempt = { scopeKey: this.scopeKey, attemptedAt: now, nextAttemptAt: this.clock() + delay, failures,
             lastError: error instanceof ZeytunSnapshotStoreError ? "storage_failed" : "read_failed" }
           await this.store.saveAttempt(this.attempt)
@@ -159,6 +169,16 @@ export class ZeytunBalanceCache {
       await this.store.saveDeparted(nextDeparted({ previous: departed, before: beforeLabels, now: nowLabels, at }))
     } catch {
       console.warn("[zeytun-catalog] departed list not saved")
+    }
+  }
+
+  /** Since when 1C repeats itself: 2026-12-09…14 it sent one and the same catalog for 130 hours. Never fails the refresh. */
+  private async rememberChange(version: string, observedAt: string, before: FeedSummary | null): Promise<void> {
+    try {
+      if (await this.store.loadUnchangedSince(version).catch(() => null)) return
+      await this.store.saveUnchangedSince(version, before?.version === version ? before.observedAt : observedAt)
+    } catch {
+      console.warn("[zeytun-catalog] change time not saved")
     }
   }
 

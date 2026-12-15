@@ -12,7 +12,7 @@
  * the sections say what is inside. Da Vinci is a panel on the right, opened by
  * its button, not a third column.
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
@@ -22,9 +22,12 @@ import { Badge } from "@/components/ui/badge"
 import { MotionPage } from "@/components/ui/motion"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
+  FileText,
   ArrowLeft, Pencil, Trash2, AlertCircle, Tag, X, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
-  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy,
+  Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy, Send, FilePlus2, Receipt, MessageSquareReply, NotebookPen,
 } from "lucide-react"
+import { ActionTile, MoreActions, NextStepAction, RecordActionBar, RecordDocTiles, type DocTile, type MoreItem } from "@/components/record-actions/record-actions"
+import { dealNextAction } from "@/lib/deals/deal-next-action"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
 import { DealForm } from "@/components/deal-form"
 import {
@@ -44,12 +47,16 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { Hint } from "@/components/hint"
+import { RecordDiscussion } from "@/components/discussions/record-discussion"
 import { DealLineItems } from "@/components/deals/deal-line-items"
 import { DealProcurementTab } from "@/components/deals/deal-procurement-tab"
+import { DealProductionTab } from "@/components/deals/deal-production-tab"
+import { CardSignatures } from "@/components/signatures/card-signatures"
 import { DealFiles } from "@/components/deals/deal-files"
 import { DealChangeApprovals } from "@/components/deals/deal-change-approvals"
 import { OffersTab } from "@/components/deals/offers-tab"
 import { DealQuotes } from "@/components/deals/deal-quotes"
+import { QuoteCreateDialog } from "@/components/cpq/quote-create-dialog"
 import { InvoicesTab } from "@/components/deals/invoices-tab"
 import { DealCompetitorsSection, DealContactRolesSection, DealTeamSection, type DealCompetitor } from "@/components/deals/deal-people"
 import { DealStageTrack, type TrackStage } from "@/components/deals/overview/deal-stage-track"
@@ -69,7 +76,7 @@ import { readStageSteps, readStepTicks, stageStepStates, ownStepField } from "@/
 import { StageStepsGuide } from "@/components/deals/overview/stage-steps-guide"
 import {
   billedInvoices, buildNextSteps, daysUntil, nextStage, paymentSummary, splitStages, stageKind, stageTiming, unmetRules,
-  type InvoiceLike, type StageRule,
+  type InvoiceLike, type QuoteLike, type StageRule,
 } from "@/lib/deals/deal-overview"
 import { VOICE_RECORD_CHANGED_EVENT, type VoiceRecordChangedDetail } from "@/lib/ai/voice/voice-confirmation"
 
@@ -109,6 +116,8 @@ interface Deal {
   customFields?: unknown
   /** Steps of a stage ticked by hand (src/lib/deals/stage-steps.ts). */
   stageStepTicks?: unknown
+  /** A quote of this deal has gone to the customer (a stage step can wait for it). */
+  quoteSent?: boolean
   /** «Код и название сделки» (src/lib/deals/deal-naming.ts): the code, and the note that ends a name assembled by the rule. */
   code?: string | null
   nameNote?: string | null
@@ -367,6 +376,8 @@ export default function DealDetailPage() {
   const ta = useTranslations("dealApprovals")
   const tof = useTranslations("ownFields")
   const tdq = useTranslations("dealQuotes")
+  const tqs = useTranslations("quotes.status")
+  const tct = useTranslations("contracts")
   // The «Purchasing» part exists only for a tenant with the procurement module
   // and a person who may read purchase requests — the gates of its API.
   const sessionUser = session?.user as { id?: string; role?: string; plan?: string; addons?: string[]; modules?: Record<string, boolean> } | undefined
@@ -377,6 +388,10 @@ export default function DealDetailPage() {
     && checkPermission(role, "purchase-requests", "read")
     && hasModule({ plan: sessionUser?.plan || "", addons: sessionUser?.addons, modules: sessionUser?.modules }, "procurement"),
   )
+  // «Production»: the line of the deal goes to the workshop and shows where it stands (docs/module-plans/manufacturing.md).
+  const tmfg = useTranslations("manufacturing.deal")
+  const showProduction = may("manufacturing", "read")
+    && hasModule({ plan: sessionUser?.plan || "", addons: sessionUser?.addons, modules: sessionUser?.modules }, "manufacturing")
   const canWrite = may("deals", "write")
   const canSeeInvoices = may("invoices", "read")
   const orgId = session?.user?.organizationId ? String(session.user.organizationId) : undefined
@@ -397,6 +412,12 @@ export default function DealDetailPage() {
   const [offersCount, setOffersCount] = useState(0)
   // The deal's КП (`Quote`). `offersCount` counts the old offers (`Offer`), shown only on a deal that has them.
   const [quotesCount, setQuotesCount] = useState(0)
+  // The newest of them: `undefined` until read, `null` — the deal has none.
+  const [latestQuote, setLatestQuote] = useState<QuoteLike | null | undefined>(undefined)
+  const [quoteOpen, setQuoteOpen] = useState(false)
+  // The deal's contracts and files, for their tiles: `null` — not read (or not readable).
+  const [contracts, setContracts] = useState<{ count: number; latest: { contractNumber: string; status: string } | null } | null>(null)
+  const [filesCount, setFilesCount] = useState<number | null>(null)
   const [invoices, setInvoices] = useState<InvoiceLike[]>([])
   const [tasks, setTasks] = useState<PlannedTask[]>([])
   const [completedTasks, setCompletedTasks] = useState(0)
@@ -463,7 +484,7 @@ export default function DealDetailPage() {
     const read = async (url: string) => {
       try { const res = await fetch(url, { headers }); return res.ok ? await res.json() : null } catch { return null }
     }
-    const [offersJson, quotesJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson] = await Promise.all([
+    const [offersJson, quotesJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson, contractsJson, filesJson] = await Promise.all([
       read(`/api/v1/deals/${id}/offers`),
       may("offers", "read") ? read(`/api/v1/quotes?dealId=${encodeURIComponent(id)}&limit=1`) : null,
       canSeeInvoices ? read(`/api/v1/invoices?dealId=${id}&limit=100`) : null,
@@ -471,10 +492,16 @@ export default function DealDetailPage() {
       read(`/api/v1/tasks?relatedType=deal&relatedId=${id}&status=completed&limit=1`),
       read(`/api/v1/deals/${id}/competitors`),
       read("/api/v1/deals/own-fields"),
+      may("contracts", "read") ? read(`/api/v1/contracts?dealId=${encodeURIComponent(id)}&limit=20`) : null,
+      read(`/api/v1/deals/${id}/files`),
     ])
+    const contractRows = Array.isArray(contractsJson?.data?.contracts) ? contractsJson.data.contracts as Array<{ contractNumber: string; status: string }> : null
+    setContracts(contractRows ? { count: typeof contractsJson?.data?.total === "number" ? contractsJson.data.total : contractRows.length, latest: contractRows[0] ?? null } : null)
+    setFilesCount(Array.isArray(filesJson?.data) ? filesJson.data.length : null)
     setOwnFields(readOwnFieldsAccess(ownFieldsJson))
     setOffersCount(Array.isArray(offersJson?.data) ? offersJson.data.length : offersJson?.data?.offers?.length || 0)
     setQuotesCount(typeof quotesJson?.total === "number" ? quotesJson.total : 0)
+    setLatestQuote(Array.isArray(quotesJson?.quotes) ? quotesJson.quotes[0] ?? null : undefined)
     setInvoices(invoicesJson?.data?.invoices || [])
     setTasks(tasksJson?.data?.tasks || [])
     setCompletedTasks(doneJson?.data?.total || 0)
@@ -669,6 +696,7 @@ export default function DealDetailPage() {
 
   const stageInfo = STAGES.find(s => s.key === deal.stage)
   const kind = stageKind(trackStages.find(s => s.name === deal.stage), deal.stage)
+  const lostStage = trackStages.find(s => stageKind(s) === "lost")
   const summary = paymentSummary(invoices, now)
   // How long it stands where it stands: a number on the current stage, the dates under the cursor.
   const timing = stageTiming({ createdAt: deal.createdAt, stageChangedAt: deal.stageChangedAt, kind, now })
@@ -679,6 +707,7 @@ export default function DealDetailPage() {
         {
           contactId: deal.contactId, companyId: deal.company?.id ?? null, valueAmount: deal.valueAmount,
           expectedClose: deal.expectedClose, customFields: (deal.customFields ?? {}) as Record<string, unknown>,
+          quoteSent: deal.quoteSent,
         },
         readStepTicks(deal.stageStepTicks),
       )
@@ -706,6 +735,7 @@ export default function DealDetailPage() {
   const fillStepField = (field: string) => {
     if (ownStepField(field) !== null) openSection("sale", "ownFields")
     else if (field === "contactId") openForm("contact:set")
+    else if (field === "quoteSent") openSection("sale", "quotes")
     else setEditOpen(true)
   }
   const stageBadge = timing.closed
@@ -716,7 +746,7 @@ export default function DealDetailPage() {
     : td("stageHintSince", { date: formatDate(timing.since, locale), days: timing.daysOnStage, total: timing.daysInWork })
   const steps = buildNextSteps({
     deal: deal as unknown as Record<string, unknown> & { assignedTo?: string | null; contactId?: string | null },
-    kind, invoices, nextStageRules: nextRules, completedTasks, now,
+    kind, invoices, nextStageRules: nextRules, completedTasks, quote: latestQuote, now,
   })
   const firstDebt = billedInvoices(invoices).find(invoice => invoice.balanceDue > 0)
   const nextTask = tasks.find(task => task.dueDate) ?? tasks[0]
@@ -737,6 +767,69 @@ export default function DealDetailPage() {
     const days = daysUntil(iso, now)
     return days === 0 ? td("today") : days === 1 ? td("tomorrow") : dayMonth(iso, locale, now)
   }
+
+  // «Növbəti addım»: the one thing the deal waits for now (src/lib/deals/deal-next-action.ts).
+  const nextAction = dealNextAction({
+    kind, quote: latestQuote, invoices, contracts: contracts?.count ?? null,
+    may: { quotes: may("offers", "write"), contracts: may("contracts", "write"), invoices: may("invoices", "write") },
+  })
+  const nextActionView: { label: string; why: string; icon: ReactNode; hint?: string; onClick?: () => void; href?: string } | null = !nextAction ? null
+    : nextAction.kind === "createQuote" ? { label: td("createQuote"), why: td(nextAction.reason === "none" ? "nextCreateQuoteWhy" : "nextCreateQuoteAgainWhy"), icon: <FileText />, hint: td("createQuoteHint"), onClick: () => setQuoteOpen(true) }
+      : nextAction.kind === "sendQuote" ? { label: td("nextSendQuote"), why: td("nextSendQuoteWhy", { number: nextAction.quote.quoteNumber }), icon: <Send />, href: `/quotes/${nextAction.quote.id}?send=1` }
+        : nextAction.kind === "askAnswer" ? { label: td("nextAskAnswer"), why: td("nextAskAnswerWhy", { number: nextAction.quote.quoteNumber }), icon: <MessageSquareReply />, onClick: () => openInline({ kind: "reach" }) }
+          : nextAction.kind === "createContract" ? { label: td("nextCreateContract"), why: td("nextCreateContractWhy", { number: nextAction.quote.quoteNumber }), icon: <FilePlus2 />, href: `/contracts/new?deal=${encodeURIComponent(id)}` }
+            : nextAction.kind === "createInvoice" ? { label: td("nextCreateInvoice"), why: td(nextAction.after === "won" ? "nextCreateInvoiceWonWhy" : "nextCreateInvoiceAgreedWhy"), icon: <Receipt />, href: `/invoices/create?dealId=${encodeURIComponent(id)}` }
+              : { label: td("recordPayment"), why: td("nextRecordPaymentWhy", { number: nextAction.invoice.invoiceNumber, amount: money(nextAction.invoice.balanceDue, nextAction.invoice.currency) }), icon: <Banknote />, onClick: () => openForm(`pay:${nextAction.invoice.id}:record`) }
+
+  // «Daha çox»: what is done now and then.
+  const moreItems: MoreItem[] = [
+    { id: "note", label: td("addRecord"), sub: td("addRecordSub"), icon: <NotebookPen />, onClick: () => openSection("history", "feed"), testId: "deal-add-record" },
+    ...(canWrite ? [
+      { id: "edit", label: t("editDeal"), sub: td("editSub"), icon: <Pencil />, onClick: () => setEditOpen(true), testId: "deal-edit-open" },
+      { id: "copy", label: td("copyDeal"), sub: td("copySub"), icon: <Copy />, onClick: () => openInline({ kind: "copy" }), testId: "deal-copy-open" },
+    ] : []),
+    ...(may("deals", "delete") ? [{ id: "delete", label: t("deleteDeal"), sub: td("deleteSub"), icon: <Trash2 />, onClick: () => setDeleteOpen(true), danger: true, testId: "deal-delete-open" }] : []),
+  ]
+
+  // The deal's documents, seen at once instead of inside closed sections.
+  const contractStatus = (status: string) => {
+    const key = `status${status.split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("")}`
+    return tct.has(key as "statusDraft") ? tct(key as "statusDraft") : status
+  }
+  const quoteStatus = (status: string) => (tqs.has(status as "draft") ? tqs(status as "draft") : status)
+  const debt = summary.byCurrency.filter(row => row.due > 0)
+  const docTiles: DocTile[] = [
+    ...(may("offers", "read") ? [{
+      id: "quotes", label: tdq("part"), count: latestQuote === undefined ? null : quotesCount,
+      status: latestQuote ? td("docLatest", { number: latestQuote.quoteNumber, status: quoteStatus(latestQuote.status) }) : td("docNone"),
+      tone: latestQuote?.status === "accepted" ? "good" as const : latestQuote?.status === "draft" ? "warn" as const : "plain" as const,
+      hint: td("docQuotesHint"),
+      onOpen: () => openSection("sale", "quotes"),
+      create: kind === "open" && may("offers", "write") ? { label: td("docCreateQuote"), onClick: () => setQuoteOpen(true), testId: "deal-create-quote" } : undefined,
+    }] : []),
+    ...(canSeeInvoices && orgId ? [{
+      id: "invoices", label: tc("invoicesTitle"), count: summary.count,
+      status: summary.count === 0 ? td("docNone") : debt.length > 0 ? td("docInvoicesDebt", { amount: debt.map(row => money(row.due, row.currency)).join(" · ") }) : td("docInvoicesClear"),
+      tone: debt.length > 0 ? "warn" as const : summary.count > 0 ? "good" as const : "plain" as const,
+      hint: td("docInvoicesHint"),
+      onOpen: () => openSection("money", "invoices"),
+      create: may("invoices", "write") && kind !== "lost" ? { label: td("docCreateInvoice"), href: `/invoices/create?dealId=${encodeURIComponent(id)}`, testId: "deal-create-invoice" } : undefined,
+    }] : []),
+    ...(may("contracts", "read") ? [{
+      id: "contracts", label: tcw("dealPart"), count: contracts?.count ?? null,
+      status: contracts?.latest ? td("docLatest", { number: contracts.latest.contractNumber, status: contractStatus(contracts.latest.status) }) : td("docNone"),
+      hint: td("docContractsHint"),
+      onOpen: () => openSection("sale", "contracts"),
+      create: may("contracts", "write") && kind !== "lost" ? { label: td("docCreateContract"), href: `/contracts/new?deal=${encodeURIComponent(id)}`, testId: "deal-create-contract" } : undefined,
+    }] : []),
+    {
+      id: "files", label: tf("tab"), count: filesCount,
+      status: filesCount ? td("docFilesSome") : td("docNone"),
+      hint: td("docFilesHint"),
+      onOpen: () => openSection("history", "files"),
+      create: canWrite ? { label: td("docAddFile"), onClick: () => openSection("history", "files"), testId: "deal-add-file" } : undefined,
+    },
+  ]
 
   const sections: DealSection[] = [
     {
@@ -797,6 +890,7 @@ export default function DealDetailPage() {
             dealId={id}
             dealName={deal.name}
             companyName={deal.company?.name}
+            companyId={deal.company?.id}
             currency={deal.currency}
             orgId={orgId}
             canCreate={may("offers", "write")}
@@ -851,12 +945,14 @@ export default function DealDetailPage() {
       id: "money",
       label: showProcurement ? td("secMoneyBuying") : td("secMoney"),
       icon: <Wallet />,
-      summary: showProcurement ? td("secMoneyBuyingSummary", { invoices: summary.count }) : td("secMoneySummary", { invoices: summary.count }),
+      // «To production» lives here, and nothing in the section's name says so: the summary does.
+      summary: [showProcurement ? td("secMoneyBuyingSummary", { invoices: summary.count }) : td("secMoneySummary", { invoices: summary.count }), showProduction && tmfg("inSection")].filter(Boolean).join(" · "),
       hint: td("secMoneyHint"),
       parts: [
         ...(canSeeInvoices && orgId ? [{ id: "invoices", label: tc("invoicesTitle"), count: summary.count, render: () => <InvoicesTab key={moneyKey} dealId={id} orgId={orgId} /> }] : []),
         // Purchasing (docs/sales-procurement/README.md) — only with the module, mounted on open.
         ...(showProcurement ? [{ id: "procurement", label: tp("tab"), render: () => <DealProcurementTab dealId={id} dealName={deal.name} /> }] : []),
+        ...(showProduction ? [{ id: "production", label: tmfg("tab"), render: () => <DealProductionTab dealId={id} /> }] : []),
         // Customer approvals — the journal of agreed changes (task 5.2).
         { id: "approvals", label: ta("tab"), render: () => <DealChangeApprovals dealId={id} canWrite={canWrite} /> },
       ],
@@ -903,7 +999,10 @@ export default function DealDetailPage() {
           <DealStageHistory dealId={id} orgId={orgId} createdAt={deal.createdAt} currentStage={deal.stage} stageLabels={stageLabels} />
         ) : (
           // Layout, PDF, photo of the customer order (docs/sales-procurement/README.md, task 4.1).
-          <DealFiles dealId={id} canWrite={canWrite} />
+          <div className="space-y-4">
+            <DealFiles dealId={id} canWrite={canWrite} />
+            <CardSignatures dealId={id} />
+          </div>
         ),
       })),
     },
@@ -945,50 +1044,44 @@ export default function DealDetailPage() {
             </span>
           </div>
         </div>
-        <div data-tour-id="deal-quick-actions" className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          <Hint text={td("reachHint")}>
-            <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:flex-1" onClick={() => openInline(inline?.kind === "reach" ? null : { kind: "reach" })}>
-              <Phone className="h-4 w-4" /> {td("reach")}
-            </Button>
-          </Hint>
-          <Hint text={td("addRecordHint")}>
-            <Button variant="outline" size="sm" className="h-9 gap-1.5" aria-label={td("addRecord")} onClick={() => openSection("history", "feed")}>
-              <Plus className="h-4 w-4" /> <span className="hidden sm:inline">{td("addRecord")}</span>
-            </Button>
-          </Hint>
-          <Hint text={td("aiHint")}>
-            <Button variant="outline" size="sm" className="h-9 gap-1.5" aria-label="Da Vinci" onClick={() => setAiOpen(true)}>
-              <Sparkles className="h-4 w-4 text-[hsl(var(--ai-from))]" /> <span className="hidden sm:inline">Da Vinci</span>
-            </Button>
-          </Hint>
-          {canWrite && (
-            <Hint text={td("editHint")}>
-              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)} className="h-9 gap-1.5" aria-label={t("editDeal")}>
-                <Pencil className="h-4 w-4" /> <span className="hidden sm:inline">{t("editDeal")}</span>
-              </Button>
-            </Hint>
-          )}
-          {canWrite && (
-            <Hint text={td("copyHintButton")}>
-              <Button variant="outline" size="sm" data-testid="deal-copy-open" className="h-9 gap-1.5" aria-label={td("copyDeal")} onClick={() => openInline(inline?.kind === "copy" ? null : { kind: "copy" })}>
-                <Copy className="h-4 w-4" /> <span className="hidden sm:inline">{td("copyDeal")}</span>
-              </Button>
-            </Hint>
-          )}
-          {may("deals", "delete") && (
-            <Hint text={t("deleteDeal")}>
-              <Button
-                variant="outline" size="icon"
-                className="h-9 w-9 text-red-600 hover:border-red-300 hover:text-red-700"
-                aria-label={t("deleteDeal")}
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </Hint>
-          )}
-        </div>
       </div>
+
+      {/* ── What the deal waits for, the frequent actions as tiles, the rare ones under «Daha çox» (owner 2026-12-15) ── */}
+      <RecordActionBar tourId="deal-quick-actions">
+          {nextActionView && <NextStepAction {...nextActionView} testId="deal-next-action" />}
+          <RecordDiscussion record="deal" recordId={id} title={deal.name} look="tile" feature="deal.discussion" />
+          <ActionTile
+            testId="deal-reach-open"
+            icon={<Phone />}
+            tint="green"
+            title={td("reach")}
+            sub={td("reachSub")}
+            hint={td("reachHint")}
+            active={inline?.kind === "reach"}
+            ariaExpanded={inline?.kind === "reach"}
+            onClick={() => openInline(inline?.kind === "reach" ? null : { kind: "reach" })}
+          />
+          <ActionTile
+            testId="deal-ai-open"
+            icon={<Sparkles />}
+            tint="violet"
+            title="Da Vinci"
+            sub={td("aiSub")}
+            hint={td("aiHint")}
+            onClick={() => setAiOpen(true)}
+          />
+          <MoreActions items={moreItems} />
+      </RecordActionBar>
+
+      <RecordDocTiles title={td("docsTitle")} tiles={docTiles} feature="deal.documents" testId="deal-docs" />
+
+      <QuoteCreateDialog
+        open={quoteOpen}
+        onOpenChange={setQuoteOpen}
+        initialCustomer={{ kind: "deal", id, label: deal.company?.name || deal.name, detail: deal.name, companyId: deal.company?.id ?? null }}
+        initialCurrency={deal.currency}
+        onCreated={quoteId => { setQuoteOpen(false); router.push(`/quotes/${quoteId}`) }}
+      />
 
       {/* ── Stages: one thin track, «lost» apart ── */}
       <div data-tour-id="deal-stage-progress">
@@ -1061,8 +1154,10 @@ export default function DealDetailPage() {
         onFill={fillStepField}
       />
 
-      {/* ── Four numbers; each leads to where it is worked on ── */}
-      <div data-tour-id="deal-kpi-chips" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      {/* ── Four numbers; each leads to where it is worked on. In a row where the page is wide enough —
+             beside «Müzakirə» it is not, and they stand two by two instead of losing their ends. ── */}
+      <div className="@container">
+      <div data-tour-id="deal-kpi-chips" className="grid grid-cols-2 gap-3 @[900px]:grid-cols-4 @[900px]:gap-4">
         <DealKpiTile
           testId="deal-tile-amount"
           label={td("tileAmount")}
@@ -1110,6 +1205,7 @@ export default function DealDetailPage() {
           onClick={() => openForm("plan")}
         />
       </div>
+      </div>
 
       {/* ── What to do now ── */}
       <div ref={todoRef} className="scroll-mt-4">
@@ -1135,10 +1231,17 @@ export default function DealDetailPage() {
           onOpenSection={openSection}
           onEditDeal={() => setEditOpen(true)}
         />
-        {/* The sequence of the deal's contact: its touch to do now, or «Начать сценарий» (mockup
-            «Ssenari kartda, sövdələşmədə və menyuda», owner 2026-12-08). Part of «what to do now». */}
-        <div className="mt-4">
-          <PersonSequenceCard mode="deal" dealId={id} canStart={canWrite} reloadToken={`${deal.stage}|${deal.contactId ?? ""}|${deal.assignedTo ?? ""}`} />
+        {/* The plan of touches with the deal's contact: the step to do now, or «что сейчас с клиентом?» with
+            the ready plans (mockup «План касаний в сделке», owner 2026-12-13). Part of «what to do now». */}
+        <div className="mt-4 empty:hidden">
+          <PersonSequenceCard
+            mode="deal"
+            dealId={id}
+            canStart={canWrite}
+            closed={kind !== "open"}
+            onCloseDeal={lostStage && canWrite ? () => void pickStage(lostStage) : undefined}
+            reloadToken={`${deal.stage}|${deal.contactId ?? ""}|${deal.assignedTo ?? ""}`}
+          />
         </div>
       </div>
 
@@ -1188,6 +1291,8 @@ export default function DealDetailPage() {
           companyId: deal.company?.id,
           company: deal.company,
           contactId: deal.contactId ?? deal.contact?.id,
+          // The campaign too, or the window shows «no campaign» on a deal that has one.
+          campaignId: (deal as { campaignId?: string | null }).campaignId ?? null,
           assignedTo: deal.assignedTo,
           assignedToName: deal.assignedToName,
           code: deal.code,

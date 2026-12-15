@@ -465,6 +465,49 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     await expect(admin.pharmacyPhoneOrder.update({ where: { id: row.id }, data: { pharmacyIdentification: "guessed" } })).rejects.toThrow()
   })
 
+  // 2026-12-13: the pilot pharmacy had no 1C sales file on prod. The night job looked for the line's callers among
+  // the 1C source organisation's orders; every order is the order organisation's, and row security answers nothing
+  // to anyone else. Here the job runs against the real table under the real policies; 1C is stood in for.
+  it("the 1C sales job finds the line's callers among the order organisation's orders, and only there", async () => {
+    const { refreshZeytunSalesHistory, nextNightStart, SalesHistoryStore, ZEYTUN_SALES_CONNECTION_FILE } = await import("@/lib/voice-agent/pharmacy/zeytun-sales-history")
+    const CALLER = "55555555-6666-4777-8888-999999999999"
+    expect((await save(app as unknown as PrismaClient, {
+      organizationId: ZEYTUN, providerCallId: callId(61), callStartedAt: "2026-10-24T06:42:00.000Z", callerPhoneE164: PHONE,
+      identification: "phone_unique", pharmacyName: "Nur Aptek", pharmacyGuid: CALLER, catalog: CATALOG, lines: [LIST[0]],
+    })).status).toBe("saved")
+    const SOURCE = "zeytun-1c-source"
+    const directory = mkdtempSync(path.join(tmpdir(), "zeytun-sales-"))
+    try {
+      const grantFile = path.join(directory, "inbound-grant.json")
+      const grant = (orders: string) => writeFileSync(grantFile, JSON.stringify({ orderOrganizationId: orders, approvedSource: { organizationId: SOURCE, scopeKey: "a".repeat(64) } }), { mode: 0o600 })
+      writeFileSync(path.join(directory, ZEYTUN_SALES_CONNECTION_FILE), JSON.stringify({
+        organizationId: SOURCE, endpoint: "https://1c.zeytun.test/ws/Get_Sales.1cws", username: "crm", password: "sales-pw" }), { mode: 0o600 })
+      const asked: string[] = []
+      // 1C lists no sale for whoever is asked about: the question itself is what this checks.
+      const download = (async (_url: string, options: { body?: unknown }) => {
+        asked.push(/<g:GuidClient>([^<]*)</.exec(String(options.body))![1])
+        const empty = '<ValueTable xmlns="http://v8.1c.ru/8.1/data/core"><column><Name>Регистратор</Name></column><column><Name>Период</Name></column></ValueTable>'
+        return { ok: true, status: 200, bodyBytes: Buffer.from('<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><m:SalesResponse xmlns:m="GetSales"><m:return>'
+          + empty.replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</m:return></m:SalesResponse></soap:Body></soap:Envelope>") }
+      }) as unknown as NonNullable<Parameters<typeof refreshZeytunSalesHistory>[0]["download"]>
+      // The coming Saturday, 23:00 in Baku: the only night the job may ask 1C, and within the callers' 90 days.
+      const night = nextNightStart(Date.now()) + 3_600_000
+      const run = (at: number) => refreshZeytunSalesHistory({ db: app as unknown as PrismaClient, env: { grantFile, cacheDir: directory },
+        now: () => at, sleep: async () => {}, download })
+
+      // The grant keeps its orders in another organisation: Zeytun's callers are not its callers.
+      grant(OTHER)
+      expect(await run(night)).toMatchObject({ outcome: "done", pharmacies: 0, due: 0 })
+      expect(asked).toEqual([])
+
+      grant(ZEYTUN)
+      expect(await run(night + 60_000)).toMatchObject({ outcome: "done", pharmacies: 1, failures: 0 })
+      expect(asked).toEqual([CALLER])
+      // Its history is on disk under the 1C source's organisation, where the line reads it.
+      expect(await new SalesHistoryStore(directory, SOURCE).load(CALLER)).toEqual(new Map())
+    } finally { rmSync(directory, { recursive: true, force: true }) }
+  })
+
   it("records a rejection with its reason", async () => {
     await saveCall(5, LIST)
     const order = await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { providerCallId: callId(5) } })
@@ -1012,7 +1055,7 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(sent.map(message => [message.template.name, message.to])).toEqual([["phone_order_new", "994501112233"], ["phone_order_received", PHONE.slice(1)]])
     expect(texts(0)).toEqual(["TS-1001", "—", "125.00"])
     expect(texts(1)).toEqual(["TS-1001",
-      "No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; Кетонал 2 мл № 10 — 5 ədəd; fluimusil altı yüz, üç qutu (yoxlanılır) — 3 qutu", "125.00"])
+      "1) No-şpa 2ml 40 mq № 25 — 10 qutu × 12.50 = 125.00 AZN; 2) Кетонал 2 мл № 10 — 5 ədəd (qiyməti menecer bildirəcək); 3) fluimusil altı yüz, üç qutu — 3 qutu (qiyməti menecer bildirəcək)", "125.00"])
     expect((await admin.pharmacyPhoneOrder.findFirstOrThrow({ where: { id: order.id } })).pharmacyReceipt).toMatchObject({ status: "sent" })
     expect(await announce(ZEYTUN, callId(41))).toEqual({ manager: null, pharmacy: null })
     // A call that left no order, and another organization's call id, send nothing.
@@ -1163,6 +1206,8 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(order.lines.map(line => line.sourceName)).toEqual(["Но-шпа 2мл 40 мг № 25", "Кетонал 2 мл № 10", null])
     const sender = (waba: string) => async () => ({ id: "ch", organizationId: ZEYTUN, accessToken: "token", phoneNumberId: "pn1",
       businessAccountId: waba, verifyToken: null, appSecret: null, displayName: null })
+    // Meta gives every message its own id: a receipt's and a decision's of one order never match.
+    let messages = 0
     const meta = (category: string, upload = true) => {
       const calls: Array<{ url: string; body: unknown }> = []
       const doFetch = (async (url: string, init?: { body?: unknown }) => {
@@ -1170,19 +1215,19 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
         if (url.includes("/message_templates")) return new Response(JSON.stringify({ data: [
           { name: new URL(url).searchParams.get("name"), language: "az", status: "APPROVED", category }] }), { status: 200 })
         if (url.endsWith("/media")) return upload ? new Response(JSON.stringify({ id: "media-1" }), { status: 200 }) : new Response("{}", { status: 500 })
-        return new Response(JSON.stringify({ messages: [{ id: `wamid.${calls.length}` }] }), { status: 200 })
+        return new Response(JSON.stringify({ messages: [{ id: `wamid.own-${++messages}` }] }), { status: 200 })
       }) as unknown as typeof fetch
       return { calls, doFetch }
     }
     const sent = (calls: Array<{ url: string; body: unknown }>) =>
       calls.filter(call => call.url.endsWith("/messages")).map(call => call.body as { template: { name: string; components: Array<{ type: string; parameters: unknown[] }> } })
 
-    // Every template is utility, the PDF's too: the list still goes as text, by the template that asks for corrections.
+    // Every template is utility, the PDF's too: the list still goes as text, a row a line.
     const utility = meta("UTILITY")
     expect(await sendPharmacyReceipt(app as unknown as PrismaClient, ZEYTUN, order.id, { fetch: utility.doFetch, sender: sender("waba-u") }))
-      .toMatchObject({ status: "sent", format: "review" })
+      .toMatchObject({ status: "sent", format: "list" })
     expect(utility.calls.some(call => call.url.endsWith("/media"))).toBe(false)
-    expect(sent(utility.calls).map(body => body.template.name)).toEqual(["phone_order_review"])
+    expect(sent(utility.calls).map(body => body.template.name)).toEqual(["phone_order_list_3"])
 
     // Meta took that template, then refused it on the webhook: the older list goes, once, and the card says which.
     const { recordPhoneOrderMessageFailure: listRefused } = await import("@/lib/pharmacy-orders/manager-notice")

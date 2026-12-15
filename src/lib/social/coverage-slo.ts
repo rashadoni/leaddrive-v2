@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { coverageBreakageNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { isInfraConfigError } from "@/lib/social/collector-error-classifier"
 import {
   allowsAutomaticSourceCollection,
@@ -288,20 +289,17 @@ async function notifyCoverageBreakage(organizationId: string, created: number, s
     where: { organizationId, role: { in: ["admin", "manager"] }, isActive: true },
     select: { id: true },
   }).catch(() => [] as Array<{ id: string }>)
-  for (const admin of admins) {
-    await createNotification({
-      organizationId,
-      userId: admin.id,
-      type: "warning",
-      title: "Мониторинг: сбой сбора",
-      message: `${created} источник(ов) с проблемами сбора (${sample}). Детали — в AI-алертах.`,
-      entityType: "social_mention",
-      entityId: "coverage",
-      push: true,
-      kind: "social.coverage",
-      awaitPush: true,
-    }).catch(() => {})
-  }
+  await notifyPeopleInLanguage({
+    organizationId,
+    userIds: admins.map((admin: { id: string }) => admin.id),
+    type: "warning",
+    text: coverageBreakageNotice({ sources: created, sample }),
+    entityType: "social_mention",
+    entityId: "coverage",
+    push: true,
+    kind: "social.coverage",
+    awaitPush: true,
+  })
   return admins.length
 }
 

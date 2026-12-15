@@ -176,6 +176,14 @@ export interface MtmPrismaMock {
   mtmProductGroupMember: ModelMock
   mtmProduct: ModelMock
   mtmProductViewer: ModelMock
+  mtmShelfImage: ModelMock
+  mtmShelfProduct: ModelMock
+  mtmPlanogram: ModelMock
+  mtmPlanogramVersion: ModelMock
+  mtmPlanogramTarget: ModelMock
+  mtmPlanogramCheck: ModelMock
+  mtmPlanogramPhoto: ModelMock
+  mtmPlanogramReport: ModelMock
   mtmPresentationSession: ModelMock
   mtmHrmRequest: ModelMock
   mtmRoute: ModelMock
@@ -216,6 +224,8 @@ export interface MtmPrismaMock {
   mtmAttendanceAttachment: ModelMock
   mtmAttendanceLeavePolicy: ModelMock
   mtmAttendanceLeaveProfile: ModelMock
+  mtmLeaveEntitlement: ModelMock
+  mtmLeaveOrder: ModelMock
   mtmAttendanceMonthClose: ModelMock
   mtmAttendanceMonthMember: ModelMock
   mtmAttendanceMonthDay: ModelMock
@@ -397,6 +407,14 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmProductGroupMember: makeModel(),
     mtmProduct: makeModel(),
     mtmProductViewer: makeModel(),
+    mtmShelfImage: makeModel(),
+    mtmShelfProduct: makeModel(),
+    mtmPlanogram: makeModel(),
+    mtmPlanogramVersion: makeModel(),
+    mtmPlanogramTarget: makeModel(),
+    mtmPlanogramCheck: makeModel(),
+    mtmPlanogramPhoto: makeModel(),
+    mtmPlanogramReport: makeModel(),
     mtmPresentationSession: makeModel(),
     mtmHrmRequest: makeModel(),
     mtmRoute: makeModel(),
@@ -437,6 +455,8 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmAttendanceAttachment: makeModel(),
     mtmAttendanceLeavePolicy: makeModel(),
     mtmAttendanceLeaveProfile: makeModel(),
+    mtmLeaveEntitlement: makeModel(),
+    mtmLeaveOrder: makeModel(),
     mtmAttendanceMonthClose: makeModel(),
     mtmAttendanceMonthMember: makeModel(),
     mtmAttendanceMonthDay: makeModel(),

@@ -27,7 +27,10 @@ import { useTranslations } from "next-intl"
 import { useTicketBadge } from "@/contexts/ticket-badge-context"
 import { useShellRefresh } from "@/components/shell-events-provider"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
+import { SIGNATURES_CHANGED } from "@/lib/sign-docs/signatures-changed"
+import { REQUESTS_CHANGED } from "@/lib/requests/requests-changed"
 import { SEQUENCE_TOUCHES_CHANGED } from "@/lib/client/sequence-touch-events"
+import { PLANOGRAM_QUEUE_CHANGED, planogramRequest } from "@/components/mtm/planogram/planogram-client"
 import { SidebarBoardTree } from "@/components/sidebar-board-tree"
 
 // Hoisted out of their own group and shown directly under /dashboard. Both are
@@ -130,7 +133,13 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [webChatUnread, setWebChatUnread] = useState(0)
   const [inboxNotifCount, setInboxNotifCount] = useState(0)
   const sequencesEnabled = accessibleItems.some((item) => item.href === "/sequences")
+  const signaturesEnabled = accessibleItems.some((item) => item.href === "/signatures")
+  const requestsEnabled = accessibleItems.some((item) => item.href === "/requests")
   const [sequenceTouches, setSequenceTouches] = useState({ due: 0, overdue: 0 })
+  const [mySignatures, setMySignatures] = useState(0)
+  const [myRequests, setMyRequests] = useState(0)
+  const planogramsEnabled = accessibleItems.some((item) => item.href === "/mtm/planograms")
+  const [planogramPhotos, setPlanogramPhotos] = useState(0)
   const prevUnread = useRef(0)
 
   // Sidebar menu search — flat fuzzy match over translated labels so users
@@ -267,6 +276,76 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       window.removeEventListener(SEQUENCE_TOUCHES_CHANGED, onChanged)
     }
   }, [sequencesEnabled])
+
+  // «İmzalar» badge — documents waiting for this person's own signature (owner's mock, 2026-12-13).
+  // The bell says it at once; the number is read like the touches above, and again after any press here.
+  useEffect(() => {
+    if (!signaturesEnabled) {
+      setMySignatures(0)
+      return
+    }
+    const read = async () => {
+      try {
+        const res = await fetch("/api/v1/signatures/count")
+        if (!res.ok) return
+        const body = await res.json()
+        if (mounted.current && body?.success) setMySignatures(body.data.count || 0)
+      } catch {}
+    }
+    void read()
+    const stop = startVisibleInterval(() => void read(), 5 * 60_000)
+    const onChanged = () => { void read() }
+    window.addEventListener(SIGNATURES_CHANGED, onChanged)
+    return () => {
+      stop()
+      window.removeEventListener(SIGNATURES_CHANGED, onChanged)
+    }
+  }, [signaturesEnabled])
+
+  // «Sorğular» badge — requests waiting for this person's decision; read the same way.
+  useEffect(() => {
+    if (!requestsEnabled) {
+      setMyRequests(0)
+      return
+    }
+    const read = async () => {
+      try {
+        const res = await fetch("/api/v1/requests/count")
+        if (!res.ok) return
+        const body = await res.json()
+        if (mounted.current && body?.success) setMyRequests(body.data.waiting || 0)
+      } catch {}
+    }
+    void read()
+    const stop = startVisibleInterval(() => void read(), 5 * 60_000)
+    const onChanged = () => { void read() }
+    window.addEventListener(REQUESTS_CHANGED, onChanged)
+    return () => {
+      stop()
+      window.removeEventListener(REQUESTS_CHANGED, onChanged)
+    }
+  }, [requestsEnabled])
+
+  // «Planoqram» badge — shelf photos waiting for a look. Read like the touches above: on load, every
+  // 5 minutes while the tab is on screen, and at once when one is checked in this tab.
+  useEffect(() => {
+    if (!planogramsEnabled) {
+      setPlanogramPhotos(0)
+      return
+    }
+    const read = async () => {
+      const answer = await planogramRequest<{ waiting: number }>("/checks/count")
+      if (mounted.current && answer.ok) setPlanogramPhotos(answer.data.waiting || 0)
+    }
+    void read()
+    const stop = startVisibleInterval(() => void read(), 5 * 60_000)
+    const onChanged = () => { void read() }
+    window.addEventListener(PLANOGRAM_QUEUE_CHANGED, onChanged)
+    return () => {
+      stop()
+      window.removeEventListener(PLANOGRAM_QUEUE_CHANGED, onChanged)
+    }
+  }, [planogramsEnabled])
 
   // Filter sidebar items by org modules/features/plan. The gate logic lives in
   // `accessibleNavItems` (@/lib/nav-items) so the sidebar, App Launcher, Cmd+K
@@ -497,6 +576,24 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
               {inboxNotifCount > 99 ? "99+" : inboxNotifCount}
             </span>
           )}
+          {item.href === "/signatures" && mySignatures > 0 && (
+            <span
+              data-signatures-badge=""
+              title={t("signaturesBadge", { count: mySignatures })}
+              className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1"
+            >
+              {mySignatures > 99 ? "99+" : mySignatures}
+            </span>
+          )}
+          {item.href === "/requests" && myRequests > 0 && (
+            <span
+              data-requests-badge=""
+              title={t("requestsBadge", { count: myRequests })}
+              className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1"
+            >
+              {myRequests > 99 ? "99+" : myRequests}
+            </span>
+          )}
           {item.href === "/sequences" && sequenceTouches.due > 0 && (
             <span
               data-sequence-touch-badge=""
@@ -504,6 +601,11 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
               className={cn("absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full text-white text-[10px] flex items-center justify-center font-bold px-1", sequenceTouches.overdue > 0 ? "bg-red-500" : "bg-primary")}
             >
               {sequenceTouches.due > 99 ? "99+" : sequenceTouches.due}
+            </span>
+          )}
+          {item.href === "/mtm/planograms" && planogramPhotos > 0 && (
+            <span data-planogram-badge="" title={t("planogramsBadge", { count: planogramPhotos })} className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
+              {planogramPhotos > 99 ? "99+" : planogramPhotos}
             </span>
           )}
         </div>
@@ -645,6 +747,16 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                           {inboxNotifCount > 99 ? "99+" : inboxNotifCount}
                         </span>
                       )}
+                      {item.href === "/signatures" && mySignatures > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
+                          {mySignatures > 99 ? "99+" : mySignatures}
+                        </span>
+                      )}
+                      {item.href === "/requests" && myRequests > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
+                          {myRequests > 99 ? "99+" : myRequests}
+                        </span>
+                      )}
                       {item.href === "/sequences" && sequenceTouches.due > 0 && (
                         <span className={cn("absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full text-white text-[10px] flex items-center justify-center font-bold px-1", sequenceTouches.overdue > 0 ? "bg-red-500" : "bg-primary")}>
                           {sequenceTouches.due > 99 ? "99+" : sequenceTouches.due}
@@ -747,7 +859,9 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                         {renderSidebarItem(item)}
                         <SidebarBoardTree pathname={pathname} visible={boardTreeShown} />
                       </Fragment>
-                    ) : renderSidebarItem(item)
+                    // «Vaxtım» stands in the list under «all boards», beside «Mənim işlərim»;
+                    // folded to icons there is no such list, and it is an entry of its own.
+                    ) : item.href === "/boards/my-time" && boardTreeShown ? null : renderSidebarItem(item)
                   ))}
                 </div>
               </div>

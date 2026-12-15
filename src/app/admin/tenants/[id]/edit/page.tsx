@@ -9,73 +9,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft, Loader2, Save, Check, Handshake, Mail, MessageSquare, Ticket, Wallet, BarChart3, Target, MapPin, Settings, Zap, Upload, X, Sparkles, HeartPulse, Umbrella, Landmark, Tv2, Flame, FileText, Award, Activity, Phone, Users } from "lucide-react"
+import { ArrowLeft, Loader2, Save, Check, Upload, X } from "lucide-react"
 import Link from "next/link"
+import { VoiceCallersPanel } from "@/components/admin/voice-callers-panel"
 import { VoiceNumbersPanel } from "@/components/admin/voice-numbers-panel"
-import { MODULE_REGISTRY, type ModuleId, ADDON_MODULES, withRequiredModules } from "@/lib/modules"
-import { Switch } from "@/components/ui/switch"
-import {
-  TENANT_MODULE_SECTIONS,
-  TENANT_MODULE_CONTROLS,
-  hiddenTenantPages,
-  isTenantModuleSelected,
-  isTenantModulePageEnabled,
-  setTenantModuleSelection,
-} from "@/lib/admin-sidebar-catalog"
-import { EDITABLE_TENANT_CAPABILITIES, getTenantEditorCapabilities, type TenantEditorCapabilities } from "@/lib/tenant-editor-entitlements"
+import { ADDON_MODULES } from "@/lib/modules"
+import { TENANT_MODULE_SECTIONS, isTenantModulePageEnabled, type TenantModuleSelection } from "@/lib/admin-sidebar-catalog"
+import { readTenantModules } from "@/lib/tenant-module-access"
 
-// TENANT_MODULE_SECTIONS + TENANT_MODULE_CONTROLS are derived from the live `navItems`
-// (see src/lib/admin-sidebar-catalog.ts) — single source of truth, so this
-// admin module catalog can never silently drift from the real sidebar again.
-
-// AI Automation features — pair of shadow (safe) + live (autonomous) per scenario
-const AI_AUTOMATION_FEATURES: { scenario: string; label: string; shadowKey: string; liveKey: string; note: string }[] = [
-  { scenario: "analytics_briefing",  label: "Daily Briefing",         shadowKey: "ai_daily_briefing",        liveKey: "ai_daily_briefing",        note: "Morning digest email (analytics only, no actions)" },
-  { scenario: "analytics_anomaly",   label: "Anomaly Detection",      shadowKey: "ai_anomaly_detection",     liveKey: "ai_anomaly_detection",     note: "Spots spikes + alerts (no actions)" },
-  { scenario: "analytics_lead",      label: "Lead Scoring",           shadowKey: "ai_lead_scoring",          liveKey: "ai_lead_scoring",          note: "Enhanced lead scoring" },
-  { scenario: "hot_lead",            label: "Hot Lead Escalation",    shadowKey: "ai_auto_hot_lead_shadow",  liveKey: "ai_auto_hot_lead",         note: "Score ≥80 → reassign senior" },
-  { scenario: "triage",              label: "Ticket Auto-Triage",     shadowKey: "ai_auto_triage_shadow",    liveKey: "ai_auto_triage",           note: "AI sets category/priority/tags" },
-  { scenario: "stage_advance",       label: "Deal Stage Advance",     shadowKey: "ai_auto_stage_advance_shadow", liveKey: "ai_auto_stage_advance", note: "Stuck deals → next stage" },
-  { scenario: "acknowledge",         label: "SLA Auto-Response",      shadowKey: "ai_auto_acknowledge_shadow", liveKey: "ai_auto_acknowledge",    note: "Auto-reply before SLA breach" },
-  { scenario: "followup",            label: "Stale Deal Follow-Up",   shadowKey: "ai_auto_followup_shadow",  liveKey: "ai_auto_followup",         note: "7+ days inactive → create task" },
-  { scenario: "payment_reminder",    label: "Payment Reminder",       shadowKey: "ai_auto_payment_reminder_shadow", liveKey: "ai_auto_payment_reminder", note: "Overdue invoice → journey" },
-  { scenario: "renewal",             label: "Contract Renewal",       shadowKey: "ai_auto_renewal_shadow",   liveKey: "ai_auto_renewal",          note: "30d before end → AI drafts proposal" },
-  { scenario: "sentiment",           label: "Negative Sentiment",     shadowKey: "ai_auto_sentiment_shadow", liveKey: "ai_auto_sentiment",        note: "Angry ticket → senior escalation" },
-  { scenario: "kb_close",            label: "KB Auto-Close",          shadowKey: "ai_auto_kb_close_shadow",  liveKey: "ai_auto_kb_close",         note: "Ticket matches KB → close with link" },
-  { scenario: "duplicate",           label: "Duplicate Merge",        shadowKey: "ai_auto_duplicate_shadow", liveKey: "ai_auto_duplicate",        note: "Same email/phone → suggest merge" },
-  { scenario: "credit_limit",        label: "Credit Limit Warning",   shadowKey: "ai_auto_credit_limit_shadow", liveKey: "ai_auto_credit_limit",  note: "Outstanding ≥80% of limit → AR task" },
-  { scenario: "meeting_recap",       label: "Meeting Recap",          shadowKey: "ai_auto_meeting_recap_shadow", liveKey: "ai_auto_meeting_recap", note: "Webhook transcript → AI recap + next steps" },
-  { scenario: "social_reply",        label: "Social AI Reply",        shadowKey: "ai_auto_social_reply_shadow", liveKey: "ai_auto_social_reply", note: "AI drafts reply to negative/neutral mentions" },
-  { scenario: "social_viral",        label: "Social Viral Alert",     shadowKey: "ai_auto_social_viral_shadow", liveKey: "ai_auto_social_viral", note: "High-reach mentions → senior alert" },
-]
-
-// NB: group order + which groups exist are DERIVED from navItems (via
-// TENANT_MODULE_SECTIONS / NAV_GROUP_ORDER) — this map only supplies per-group styling.
-// The old hand-maintained GROUP_ORDER const was dead (never referenced) and
-// listed a phantom "ERP" group that no nav item uses, so it was removed.
-const GROUP_STYLE: Record<string, { icon: any; color: string; bg: string; border: string }> = {
-  CRM:                  { icon: Handshake,  color: "text-sky-500",    bg: "bg-sky-50",     border: "border-sky-200" },
-  Sales:                { icon: Target,     color: "text-red-500",    bg: "bg-red-50",     border: "border-red-200" },
-  "Contracts Control":  { icon: FileText,   color: "text-blue-600",   bg: "bg-blue-50",    border: "border-blue-300" },
-  Marketing:        { icon: Mail,          color: "text-orange-500", bg: "bg-orange-50",  border: "border-orange-200" },
-  "Loyalty Program": { icon: Award,         color: "text-lime-600",   bg: "bg-lime-50",    border: "border-lime-200" },
-  Communication:    { icon: MessageSquare, color: "text-blue-500",   bg: "bg-blue-50",    border: "border-blue-200" },
-  "Social Monitoring": { icon: Activity,   color: "text-green-600",  bg: "bg-green-50",   border: "border-green-200" },
-  VoIP:             { icon: Phone,         color: "text-cyan-600",   bg: "bg-cyan-50",    border: "border-cyan-200" },
-  Support:          { icon: Ticket,        color: "text-emerald-500",bg: "bg-emerald-50", border: "border-emerald-200" },
-  Finance:          { icon: Wallet,        color: "text-amber-500",  bg: "bg-amber-50",   border: "border-amber-200" },
-  Analytics:        { icon: BarChart3,     color: "text-purple-500", bg: "bg-purple-50",  border: "border-purple-200" },
-  "Route & Field":  { icon: MapPin,        color: "text-cyan-500",   bg: "bg-cyan-50",    border: "border-cyan-200" },
-  Personnel:        { icon: Users,         color: "text-teal-600",   bg: "bg-teal-50",    border: "border-teal-200" },
-  // Phase-7 industry clouds — now surfaced via navItems derivation (were absent
-  // from the old hand-maintained catalog), styled to match the sidebar palette.
-  "Health Cloud":       { icon: HeartPulse, color: "text-rose-500",    bg: "bg-rose-50",    border: "border-rose-200" },
-  "Insurance Cloud":    { icon: Umbrella,   color: "text-violet-500",  bg: "bg-violet-50",  border: "border-violet-200" },
-  "Public Sector":      { icon: Landmark,   color: "text-teal-500",    bg: "bg-teal-50",    border: "border-teal-200" },
-  "Media Cloud":        { icon: Tv2,        color: "text-fuchsia-500", bg: "bg-fuchsia-50", border: "border-fuchsia-200" },
-  "Energy & Utilities": { icon: Flame,      color: "text-yellow-500",  bg: "bg-yellow-50",  border: "border-yellow-200" },
-  Settings:         { icon: Settings,      color: "text-zinc-500",   bg: "bg-zinc-50",    border: "border-zinc-200" },
-}
+/** What a client pays for. «voip» opens no module, it is only billed. */
+const PAID_PACKAGES = [...new Set([...Object.keys(ADDON_MODULES), "voip"])]
 
 interface TenantData {
   id: string
@@ -114,9 +57,11 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
   const [saved, setSaved] = useState(false)
   const [logoUploading, setLogoUploading] = useState(false)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
-  const initialCapabilities = useRef<TenantEditorCapabilities>({ "route-field": false, personnel: false })
   const saveInFlight = useRef(false)
   const mounted = useRef(true)
+
+  // Modules and AI are switched on the tenant's own page; here they only say which pages exist to land on.
+  const [modules, setModules] = useState<TenantModuleSelection>({ features: [], capabilities: { "route-field": false, personnel: false } })
 
   const [form, setForm] = useState({
     name: "",
@@ -127,8 +72,6 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
     aiPlatformKey: true,
     primaryColor: "#6C63FF",
     logo: "",
-    features: [] as string[],
-    capabilities: { "route-field": false, personnel: false } as TenantEditorCapabilities,
     addons: [] as string[],
     orgLanguage: "",
     landingPath: "",
@@ -148,9 +91,8 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
           const t = res.data
           setTenant(t)
           const branding = typeof t.branding === "string" ? JSON.parse(t.branding || "{}") : (t.branding || {})
-          const featuresRaw = typeof t.features === "string" ? JSON.parse(t.features || "[]") : (t.features || [])
           const settings = typeof t.settings === "string" ? JSON.parse(t.settings || "{}") : (t.settings || {})
-          initialCapabilities.current = getTenantEditorCapabilities(t)
+          setModules(readTenantModules(t))
           setForm({
             name: t.name,
             slug: t.slug,
@@ -160,8 +102,6 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
             aiPlatformKey: t.aiPlatformKey !== false,
             primaryColor: branding.primaryColor || "#6C63FF",
             logo: branding.logo || "",
-            features: withRequiredModules(featuresRaw),
-            capabilities: initialCapabilities.current,
             addons: Array.isArray(t.addons) ? t.addons : [],
             orgLanguage: settings.language || settings.locale || "",
             landingPath: typeof settings.landingPath === "string" ? settings.landingPath : "",
@@ -172,23 +112,6 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
       .finally(() => { if (!ac.signal.aborted) setLoading(false) })
     return () => { mounted.current = false; ac.abort() }
   }, [tenantId, t])
-
-  function toggleFeature(id: string) {
-    setForm((prev) => {
-      const isEnabled = prev.features.includes(id)
-      const requiredByEnabledModule = isEnabled && (Object.entries(MODULE_REGISTRY) as [ModuleId, { requires: ModuleId[] }][]).some(([moduleId, definition]) => (
-        prev.features.includes(moduleId) && moduleId !== id && definition.requires.includes(id as ModuleId)
-      ))
-      if (requiredByEnabledModule) return prev
-
-      return {
-        ...prev,
-        features: isEnabled
-          ? prev.features.filter((feature) => feature !== id)
-          : withRequiredModules([...prev.features, id]),
-      }
-    })
-  }
 
   function toggleAddon(id: string) {
     setForm((prev) => ({
@@ -255,10 +178,6 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
           maxContacts: form.maxContacts,
           aiPlatformKey: form.aiPlatformKey,
           branding: { primaryColor: form.primaryColor, logo: form.logo || undefined },
-          features: form.features,
-          capabilityChanges: Object.fromEntries(EDITABLE_TENANT_CAPABILITIES
-            .filter((id) => form.capabilities[id] !== initialCapabilities.current[id])
-            .map((id) => [id, form.capabilities[id]])),
           addons: form.addons,
           settings: settingsPatch,
         }),
@@ -269,14 +188,6 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
         setError(data.error || "Update failed")
         return
       }
-      const capabilities = data.data?.modules
-        ? getTenantEditorCapabilities(data.data)
-        : form.capabilities
-      initialCapabilities.current = capabilities
-      setForm((previous) => ({
-        ...previous,
-        capabilities,
-      }))
       setSaved(true)
       setTimeout(() => { if (mounted.current) setSaved(false) }, 3000)
     } catch (err: any) {
@@ -363,371 +274,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
                   <p className="text-xs text-amber-600">{t("tenants.urlWarning")}</p>
                 )}
               </div>
-            </div>
-          </Card>
 
-          {/* Modules — shows every sidebar page grouped by section */}
-          <Card className="p-5" data-tenant-module-picker>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-              <div>
-                <h3 className="text-base font-semibold">{t("tenants.activeModules")}</h3>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  {t("tenants.modulesCount", { count: TENANT_MODULE_CONTROLS.filter((control) => isTenantModuleSelected(form, control)).length, total: TENANT_MODULE_CONTROLS.length })}
-                </p>
-                {hiddenTenantPages(form).length ? (
-                  // Owner 2026-12-04: a module on and its page still hidden must be visible here, not discovered by the client.
-                  <p className="mt-1 text-sm text-amber-700 dark:text-amber-500" data-hidden-pages>
-                    {t("tenants.pagesHidden", { pages: hiddenTenantPages(form).map((page) => tNav(page.tKey)).join(", ") })}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm"
-                  disabled={saving}
-                  onClick={() => setForm((f) => ({ ...f, ...setTenantModuleSelection(f, TENANT_MODULE_CONTROLS, true) }))}
-                >{t("tenants.selectAll")}</Button>
-                <Button type="button" variant="outline" size="sm"
-                  disabled={saving}
-                  onClick={() => setForm((f) => ({ ...f, ...setTenantModuleSelection(f, TENANT_MODULE_CONTROLS, false) }))}
-                >{t("tenants.clearAll")}</Button>
-              </div>
-            </div>
-
-            {/* Both module and capability controls share one navigation category. */}
-            {(() => {
-              const annotated = TENANT_MODULE_SECTIONS.map((section) => {
-                const active = section.controls.filter((control) => isTenantModuleSelected(form, control)).length
-                return { section, active, total: section.controls.length }
-              })
-              const visible = annotated.filter(({ active, total }) => total === 0 || active > 0)
-              const hidden = annotated.filter(({ active, total }) => total > 0 && active === 0)
-              return (
-                <>
-            <div className="space-y-4">
-              {visible.map(({ section, active: activeCount, total: totalToggleable }) => {
-                const style = GROUP_STYLE[section.group] || GROUP_STYLE.Settings
-                const GroupIcon = style.icon
-
-                return (
-                  <div key={section.group} data-module-group={section.group} className={`rounded-xl border ${style.border} ${style.bg} overflow-hidden`}>
-                    {/* Group header */}
-                    <div className="flex items-center justify-between px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <GroupIcon className={`w-4 h-4 ${style.color}`} />
-                        <span className={`text-sm font-semibold ${style.color}`}>{section.group === "Social Monitoring" ? t("tenants.brandMonitoring") : tNav(`groups.${section.group}`)}</span>
-                      </div>
-                      {totalToggleable > 0 && (
-                        <span className="text-xs text-muted-foreground">{activeCount}/{totalToggleable}</span>
-                      )}
-                    </div>
-                    {/* Pages list */}
-                    <div className="bg-white/80 px-3 py-2">
-                      <div className="flex flex-wrap gap-2 mb-2">
-                        {section.controls.map((control) => {
-                          const isActive = isTenantModuleSelected(form, control)
-                          const label = control.kind === "module" && control.id === "mtm"
-                            ? t("tenants.fieldTools")
-                            : control.id === "social"
-                              ? t("tenants.brandMonitoring")
-                              : tNav(`groups.${section.group}`)
-                          const requiredBySupport = control.id === "crm" && form.features.includes("support")
-                          return (
-                            <label
-                              key={control.id}
-                              data-tenant-capability={control.kind === "capability" ? control.id : undefined}
-                              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-                                isActive ? `${style.bg} ${style.border} shadow-sm font-medium` : "border-zinc-200 text-muted-foreground"
-                              }`}
-                            >
-                              <Switch
-                                checked={isActive}
-                                disabled={saving || requiredBySupport}
-                                aria-label={label}
-                                onCheckedChange={(enabled) => setForm((f) => ({
-                                  ...f, ...setTenantModuleSelection(f, [control], enabled),
-                                }))}
-                              />
-                              {label}
-                            </label>
-                          )
-                        })}
-                      </div>
-                      {/* Pages affected */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
-                        {section.items.map((item) => {
-                          const isEnabled = isTenantModulePageEnabled(form, item)
-                          const { feature } = item
-                          return (
-                            <div
-                              key={item.href}
-                              data-page-feature={feature}
-                              className={`flex items-center gap-2 rounded px-2.5 py-1.5 text-xs transition-colors ${
-                                isEnabled ? "text-foreground" : "text-muted-foreground/40 line-through"
-                              }`}
-                            >
-                              <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isEnabled ? "bg-green-400" : "bg-zinc-200"}`} />
-                              {feature ? (
-                                // A page behind its own flag: the group switch alone
-                                // does not show it, so the flag sits on the page row.
-                                <label className="inline-flex items-center gap-1.5 no-underline">
-                                  <Switch
-                                    checked={form.features.includes(feature)}
-                                    aria-label={tNav(item.tKey)}
-                                    onCheckedChange={() => toggleFeature(feature)}
-                                  />
-                                  {tNav(item.tKey)}
-                                </label>
-                              ) : tNav(item.tKey)}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-
-            {hidden.length > 0 && (
-              <div className="mt-4 pt-4 border-t border-zinc-200" role="group" aria-label={t("tenants.hiddenCategories")}>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs text-muted-foreground">{t("tenants.hiddenCategories")}</span>
-                  {hidden.map(({ section }) => {
-                    const style = GROUP_STYLE[section.group] || GROUP_STYLE.Settings
-                    const GroupIcon = style.icon
-                    const groupLabel = section.group === "Social Monitoring" ? t("tenants.brandMonitoring") : tNav(`groups.${section.group}`)
-                    const label = t("tenants.enableAllInGroup", { group: groupLabel })
-                    return (
-                      <button
-                        key={section.group}
-                        type="button"
-                        disabled={saving}
-                        onClick={() => setForm((f) => ({ ...f, ...setTenantModuleSelection(f, section.controls, true) }))}
-                        className={`inline-flex items-center gap-1.5 rounded-full border border-dashed ${style.border} px-2.5 py-1 text-xs ${style.color} hover:bg-muted/40 transition-colors`}
-                        aria-label={label}
-                        title={label}
-                      >
-                        <GroupIcon className="w-3 h-3" aria-hidden="true" />
-                        {groupLabel}
-                        <span className="text-muted-foreground" aria-hidden="true">+</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-                </>
-              )
-            })()}
-            {form.features.includes("loyalty") && (
-              <p className="text-xs text-muted-foreground mt-4">
-                {t("tenants.loyaltyModuleHint")}
-              </p>
-            )}
-            {(!form.features.includes("crm") || !form.features.includes("sales") || !form.features.includes("settings")) && (
-              <p className="text-xs text-amber-600 mt-4">⚠ Основная / Sales / Settings are core groups — tenant users lose those sections when disabled. Superadmin can always re-enable from this panel.</p>
-            )}
-          </Card>
-
-          {/* AI Automation — per-scenario shadow/live toggles */}
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h3 className="text-base font-semibold flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-violet-500" />
-                  AI Automation
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Review → Autopilot per scenario. Shadow = AI drafts + waits for approve. Live = AI acts on its own.
-                </p>
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {AI_AUTOMATION_FEATURES.filter(f => form.features.includes(f.shadowKey) || form.features.includes(f.liveKey)).length}
-                {" / "}
-                {AI_AUTOMATION_FEATURES.length}
-              </div>
-            </div>
-            <div className="overflow-hidden rounded-lg border border-zinc-200/60 dark:border-zinc-700/60">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40">
-                  <tr>
-                    <th className="text-left px-3 py-2 font-medium text-xs">Scenario</th>
-                    <th className="text-center px-2 py-2 font-medium text-xs text-amber-700 w-24">Review</th>
-                    <th className="text-center px-2 py-2 font-medium text-xs text-violet-700 w-24">Autopilot</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {AI_AUTOMATION_FEATURES.map((f) => {
-                    const shadowActive = form.features.includes(f.shadowKey)
-                    const liveActive = form.features.includes(f.liveKey)
-                    const hasShadowMode = f.shadowKey !== f.liveKey // analytics features share key
-                    return (
-                      <tr key={f.scenario} className="border-t border-zinc-200/40 dark:border-zinc-700/40">
-                        <td className="px-3 py-2">
-                          <div className="font-medium">{f.label}</div>
-                          <div className="text-[11px] text-muted-foreground">{f.note}</div>
-                        </td>
-                        <td className="text-center px-2 py-2">
-                          {hasShadowMode ? (
-                            <button
-                              type="button"
-                              onClick={() => toggleFeature(f.shadowKey)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
-                                shadowActive
-                                  ? "bg-amber-100 text-amber-800 border border-amber-300"
-                                  : "bg-transparent text-muted-foreground border border-zinc-200 dark:border-zinc-700 hover:bg-muted"
-                              }`}
-                            >
-                              {shadowActive ? "on" : "off"}
-                            </button>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">—</span>
-                          )}
-                        </td>
-                        <td className="text-center px-2 py-2">
-                          <button
-                            type="button"
-                            onClick={() => toggleFeature(f.liveKey)}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
-                              liveActive
-                                ? "bg-violet-100 text-violet-800 border border-violet-300"
-                                : "bg-transparent text-muted-foreground border border-zinc-200 dark:border-zinc-700 hover:bg-muted"
-                            }`}
-                          >
-                            {liveActive ? "on" : "off"}
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-3">
-              Tip: always enable the Review toggle first, let the tenant see the shadow queue for a few days, then switch to Autopilot.
-            </p>
-
-            <div className="mt-5 pt-5 border-t border-zinc-200/60 dark:border-zinc-700/60 space-y-2">
-              <h4 className="text-sm font-semibold">Extra features</h4>
-              <p className="text-[11px] text-muted-foreground">
-                Optional switches that aren&apos;t tied to a plan tier. Pages behind their own flag (complaints register, pharmacy phone orders) are switched on their row in Active Modules above.
-              </p>
-              <div className="flex items-center justify-between py-2 px-3 rounded-md border border-zinc-200/40 dark:border-zinc-700/40 bg-muted/20">
-                <div>
-                  <div className="text-sm font-medium">Social: Brand-protection only</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Соц-мониторинг только для наблюдения за внешними страницами (brand protection): скрывает подключение своих каналов, ответы и ИИ-агента; API отклоняет создание owned-источников.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleFeature("social_brand_protection_only")}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
-                    form.features.includes("social_brand_protection_only")
-                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                      : "bg-transparent text-muted-foreground border border-zinc-200 dark:border-zinc-700 hover:bg-muted"
-                  }`}
-                >
-                  {form.features.includes("social_brand_protection_only") ? "on" : "off"}
-                </button>
-              </div>
-            </div>
-
-            {/* Addons — separate from module toggles because addons unlock
-                groups of modules (e.g. `finance` → invoices+budgeting+
-                profitability) and are billed separately. The admin needs to
-                see and edit them explicitly: until this section existed, an
-                admin could turn off "Invoices" via module toggles but the
-                page kept rendering because the `finance` addon still granted
-                the module via hasModule's addon path. With this UI, admin can
-                drop the addon and the modules go with it. */}
-            <div className="mt-5 pt-5 border-t border-zinc-200/60 dark:border-zinc-700/60 space-y-2">
-              <h4 className="text-sm font-semibold">Addons</h4>
-              <p className="text-[11px] text-muted-foreground">
-                Paid add-on packages. Each unlocks one or more modules above.
-                The module toggles WIN: a module switched off above stays off
-                even while its addon is on — the addon then only records what
-                the customer pays for. Modules an addon grants are listed per
-                row with their current state.
-              </p>
-              <div className="space-y-2">
-                {(() => {
-                  // Display metadata only — the actual list of addons is
-                  // driven off `Object.keys(ADDON_MODULES)` so a future entry
-                  // there auto-appears here. Billing-only addons (no module
-                  // grants) live in BILLING_ONLY_ADDONS — they still need a
-                  // toggle so admins can record what the customer paid for,
-                  // but render with a "no module impact" note.
-                  const ADDON_META: Record<string, { name: string; note: string }> = {
-                    ai:       { name: "Da Vinci AI",       note: "AI assistant + scoring + suggestions." },
-                    channels: { name: "Channels",          note: "Omni-channel inbox (FB, IG, Telegram, etc.)." },
-                    finance:  { name: "Finance Suite",     note: "Invoices + Budgeting + Profitability." },
-                    mtm:      { name: "Field Teams (MTM)", note: "Routes, visits, geofence — for field/merchandising teams." },
-                    voip:     { name: "VoIP / Telephony",  note: "Billing tag for telephony tier. The voip module itself unlocks via Features list, not via this addon." },
-                  }
-                  const BILLING_ONLY_ADDONS = ["voip"] as const
-                  // Union of module-granting addon ids and billing-only ids,
-                  // dedup'd. Stable sort to keep UI deterministic.
-                  const addonIds = Array.from(new Set([
-                    ...Object.keys(ADDON_MODULES),
-                    ...BILLING_ONLY_ADDONS,
-                  ])).sort()
-                  return addonIds.map((id) => {
-                    const meta = ADDON_META[id] || { name: id, note: "" }
-                    const isActive = form.addons.includes(id)
-                    const grantedModules = ADDON_MODULES[id] || []
-                    const isBillingOnly = grantedModules.length === 0
-                    return (
-                      <div key={id} className="flex items-center justify-between py-2 px-3 rounded-md border border-zinc-200/40 dark:border-zinc-700/40 bg-muted/20">
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium">{meta.name}</div>
-                          <div className="text-[11px] text-muted-foreground">{meta.note}</div>
-                          <div className="text-[11px] text-muted-foreground mt-0.5">
-                            <span className="opacity-60">Modules: </span>
-                            {isBillingOnly ? (
-                              <code className="px-1 py-px rounded bg-muted/60 opacity-70">(no module impact)</code>
-                            ) : (
-                              grantedModules.map((m, i) => {
-                                // Тумблер модуля главнее аддона (hasModule шаг 2b):
-                                // показываем, что реально получит тенант, чтобы
-                                // «аддон включён, а модуля нет» не выглядело багом.
-                                const moduleOn = form.features.includes(m)
-                                return (
-                                  <span key={m}>
-                                    {i > 0 ? ", " : ""}
-                                    <code className={`px-1 py-px rounded ${
-                                      isActive && !moduleOn
-                                        ? "bg-amber-100 text-amber-800"
-                                        : "bg-muted/60"
-                                    }`}>{m}</code>
-                                    {isActive && !moduleOn && (
-                                      <span className="text-amber-700"> — выключен тумблером выше</span>
-                                    )}
-                                  </span>
-                                )
-                              })
-                            )}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleAddon(id)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ml-3 flex-shrink-0 ${
-                            isActive
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                              : "bg-transparent text-muted-foreground border border-zinc-200 dark:border-zinc-700 hover:bg-muted"
-                          }`}
-                        >
-                          {isActive ? "on" : "off"}
-                        </button>
-                      </div>
-                    )
-                  })
-                })()}
-              </div>
-            </div>
-
-            <div className="mt-5 pt-5 border-t border-zinc-200/60 dark:border-zinc-700/60">
               <div className="space-y-1.5">
                 <Label>{t("tenants.landingPage")}</Label>
                 <Select
@@ -739,7 +286,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
                       выключенный модуль бессмысленно — гейт лэйаута его закроет. */}
                   {TENANT_MODULE_SECTIONS.flatMap((section) =>
                     section.items
-                      .filter((item) => isTenantModuleSelected(form, item.control))
+                      .filter((item) => isTenantModulePageEnabled(modules, item))
                       .map((item) => (
                         <option key={item.href} value={item.href}>
                           {tNav(`groups.${section.group}`)} · {tNav(item.tKey)}
@@ -747,7 +294,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
                       )),
                   )}
                 </Select>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t("tenants.landingPageHint")}
                 </p>
               </div>
@@ -764,11 +311,22 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
                   <option value="en">English</option>
                   <option value="az">Azərbaycan</option>
                 </Select>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t("tenants.customerLanguageHint")}
                 </p>
               </div>
             </div>
+          </Card>
+
+          {/* Modules and AI have one place: the tenant's own page, where a switch saves at once. */}
+          <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-base font-semibold">{t("modulesCard.editorTitle")}</h3>
+              <p className="mt-0.5 text-sm text-muted-foreground">{t("modulesCard.editorHint")}</p>
+            </div>
+            <Link href={`/admin/tenants/${tenantId}#modules`} className="shrink-0">
+              <Button type="button" variant="outline">{t("modulesCard.openModules")}</Button>
+            </Link>
           </Card>
         </div>
 
@@ -803,6 +361,26 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
                 />
                 <p className="text-xs text-muted-foreground">{t("tenants.maxUsersHint")}</p>
               </div>
+
+              {/* Marks, not switches: the menu belongs to the module list on the tenant's page. */}
+              <fieldset className="border-t pt-4">
+                <legend className="sr-only">{t("tenants.addonsTitle")}</legend>
+                <p className="text-sm font-medium" aria-hidden="true">{t("tenants.addonsTitle")}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{t("tenants.addonsHint")}</p>
+                <div className="mt-2">
+                  {PAID_PACKAGES.map((id) => (
+                    <label key={id} className="flex min-h-9 cursor-pointer items-center gap-3 text-sm">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        checked={form.addons.includes(id)}
+                        onChange={() => toggleAddon(id)}
+                      />
+                      {t(`tenants.addons.${id}`)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </div>
           </Card>
 
@@ -822,6 +400,7 @@ function TenantEditState({ tenantId }: { tenantId: string }) {
           </Card>
 
           <VoiceNumbersPanel tenantId={tenantId} />
+          <VoiceCallersPanel tenantId={tenantId} />
 
           <Card className="p-5">
             <h3 className="text-base font-semibold mb-4">{t("tenants.branding")}</h3>
