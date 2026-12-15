@@ -11234,6 +11234,13 @@
       "txAmount": "Məbləğ",
       "txDescription": "Təsvir (ixtiyari)",
       "txEmpty": "Əməliyyat yoxdur",
+      "txKinds": {
+        "deposit": "Daxil edilib",
+        "withdrawal": "Çıxarılıb",
+        "transfer_in": "Başqa fonddan gəlib",
+        "transfer_out": "Başqa fonda keçib",
+        "auto_allocation": "Qayda ilə daxil edilib"
+      },
       "ruleName": "Qayda adı",
       "confirmDelete": "«{name}» fondu silinsin?",
       "targetLabel": "Hədəf:",

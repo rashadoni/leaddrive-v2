@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   update: vi.fn(),
   openFund: vi.fn(),
   posted: [] as Array<Record<string, unknown>>,
+  movements: [] as Array<Record<string, unknown>>,
   postAnswer: { status: 201, body: { success: true, data: { id: "rec-1" } } as Record<string, unknown> },
 }))
 
@@ -41,7 +42,7 @@ vi.mock("@/lib/finance/hooks", () => {
     useCreateFund: () => ({ mutate: state.openFund, isPending: false }), useDeleteFund: idle, useCreateFundTransaction: idle, useDeleteFundRule: idle,
     useCreateFundRule: () => ({ mutate: state.create, isPending: false }),
     useUpdateFundRule: () => ({ mutate: state.update, isPending: false }),
-    useFundTransactions: () => ({ data: [] }),
+    useFundTransactions: () => ({ data: state.movements }),
     useFundRules: () => ({ data: state.rules, isLoading: false }),
   }
 })
@@ -57,6 +58,7 @@ let root: Root
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   state.posted = []
+  state.movements = []
   state.role = "admin"
   state.create.mockReset()
   state.update.mockReset()
@@ -126,6 +128,29 @@ describe("a new fund", () => {
     })
     await press(byText(ru.finance.funds.create))
     expect(state.openFund).toHaveBeenLastCalledWith(expect.objectContaining({ currency: "USD" }), expect.anything())
+  })
+})
+
+describe("a fund's operations", () => {
+  // Until 2026-12-15 the list showed the stored code and a rule's deposit as a red minus (the film of the client's cycle).
+  it("says each movement in words, and what a rule put in is a plus", async () => {
+    const { default: ru } = await import("../../messages/ru.json")
+    state.movements = [
+      { id: "m-1", type: "auto_allocation", amount: 216, description: "18% оплаты счёта INV-2026-00014", createdAt: "2026-12-15T10:00:00Z" },
+      { id: "m-2", type: "withdrawal", amount: 50, description: null, createdAt: "2026-12-14T10:00:00Z" },
+      { id: "m-3", type: "deposit", amount: 1500, description: null, createdAt: "2026-12-01T10:00:00Z" },
+    ]
+    await act(async () => { root.render(createElement(FundManager)) })
+    await flush()
+    await press(byText(ru.finance.funds.deposit))
+    const rows = [...document.querySelectorAll("[data-testid=fund-movement]")].map((row) => row.textContent ?? "")
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toContain(ru.finance.funds.txKinds.auto_allocation)
+    expect(rows[0]).toContain("+216")
+    expect(rows[1]).toContain(ru.finance.funds.txKinds.withdrawal)
+    expect(rows[1]).toContain("−50")
+    expect(rows[2]).toContain("+1")
+    expect(document.body.textContent).not.toMatch(/auto_allocation|withdrawal|deposit/)
   })
 })
 

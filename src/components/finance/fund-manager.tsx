@@ -26,6 +26,15 @@ function fmt(n: number): string {
 
 const FUND_COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"]
 
+
+/**
+ * What a movement of a fund is called, and which ones put money in. Until 2026-12-15 the list showed the stored code
+ * («auto_allocation») and painted a rule's deposit as a red minus — the same set the ledger counts as credits
+ * (src/lib/finance/fund-movement.ts).
+ */
+const MOVEMENT_KINDS = new Set(["deposit", "withdrawal", "transfer_in", "transfer_out", "auto_allocation"])
+const INTO_FUND = new Set(["deposit", "transfer_in", "auto_allocation"])
+
 export function FundManager() {
   const t = useTranslations("finance.funds")
   const cur = useOrgCurrencySymbol()
@@ -320,21 +329,21 @@ function TransactionDialog({ fundId, onClose }: { fundId: string; onClose: () =>
         <div className="max-h-[300px] overflow-y-auto space-y-1">
           {isLoading && <p className="text-sm text-muted-foreground text-center py-4">{t("loading")}</p>}
           {transactions && transactions.length > 0 ? transactions.map((tx) => (
-            <div key={tx.id} className="flex items-center justify-between py-2 px-1 border-b last:border-0">
+            <div key={tx.id} data-testid="fund-movement" className="flex items-center justify-between py-2 px-1 border-b last:border-0">
               <div className="flex items-center gap-2">
-                {tx.type === "deposit" || tx.type === "transfer_in" || tx.type === "auto_allocation" ? (
+                {INTO_FUND.has(tx.type) ? (
                   <ArrowDownToLine className="w-3.5 h-3.5 text-green-600" />
                 ) : (
                   <ArrowUpFromLine className="w-3.5 h-3.5 text-red-600" />
                 )}
                 <div>
-                  <p className="text-xs font-medium">{tx.type}</p>
+                  <p className="text-xs font-medium">{MOVEMENT_KINDS.has(tx.type) ? t(`txKinds.${tx.type}`) : tx.type}</p>
                   {tx.description && <p className="text-[10px] text-muted-foreground">{tx.description}</p>}
                 </div>
               </div>
               <div className="text-right">
-                <p className={`text-sm font-bold tabular-nums ${tx.type === "deposit" || tx.type === "transfer_in" ? "text-green-600" : "text-red-600"}`}>
-                  {tx.type === "deposit" || tx.type === "transfer_in" ? "+" : "-"}{fmt(tx.amount)}
+                <p className={`text-sm font-bold tabular-nums ${INTO_FUND.has(tx.type) ? "text-green-600" : "text-red-600"}`}>
+                  {INTO_FUND.has(tx.type) ? "+" : "−"}{fmt(tx.amount)}
                 </p>
                 <p className="text-[10px] text-muted-foreground">{formatDate(tx.createdAt, locale)}</p>
               </div>

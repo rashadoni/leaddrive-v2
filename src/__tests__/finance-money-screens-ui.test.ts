@@ -214,6 +214,10 @@ describe("«Debitor», «Kreditor», «Ödənişlər», «Fondlar»", () => {
     expect(text).not.toContain("Оплата по инвойсу")
     expect(text).not.toContain("invoice payment")
     expect(text).not.toContain("bank:fee")
+    // a fee in kopecks keeps them: until 2026-12-15 2.50 read «−3»
+    expect(text).toContain("−2.50 AZN")
+    expect(text).toContain("+1,200 AZN")
+    expect(text).not.toContain("−3 AZN")
   })
 
   it("the funds' total names each currency, and no warning about money CRM does not know", async () => {
