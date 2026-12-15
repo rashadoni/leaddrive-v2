@@ -28,7 +28,7 @@ import {
   type MemberReach,
   type OrgSender,
 } from "./whatsapp-notices"
-import { ensureLoyaltyTemplates, REWARD_REMINDER_KIND, storedLoyaltyTemplates } from "./whatsapp-templates"
+import { ensureLoyaltyTemplates, REWARD_REMINDER_KIND, storedLoyaltyTemplates, type LoyaltyTemplateKind } from "./whatsapp-templates"
 
 /** A member is not reminded again sooner than this. */
 export const REMINDER_GAP_DAYS = 14
@@ -73,13 +73,20 @@ export interface ReminderPlan {
   perPress: number
 }
 
-interface Candidate {
+/** One member a panel press may write to: who, where, and the template's values. */
+export interface PanelTarget {
   id: string
   points: number
   cardLinkVersion: number
-  rewardReminderAt: Date | null
-  reward: RewardOffer
+  /** The member's own stamp of the last such message (the compare-and-swap reads it back). */
+  stampAt: Date | null
   reach: MemberReach
+  /** The template's body values. */
+  body: string[]
+}
+
+interface Candidate extends PanelTarget {
+  reward: RewardOffer
 }
 
 async function loadRewards(orgId: string): Promise<RewardOffer[]> {
@@ -103,18 +110,12 @@ async function loadRewards(orgId: string): Promise<RewardOffer[]> {
   }))
 }
 
-/** Every member whose points reach a reward in stock, with where they are written to. */
-async function loadCandidates(orgId: string, timezone: string | null): Promise<Candidate[]> {
-  const rewards = await loadRewards(orgId)
-  const inStock = rewards.filter((reward) => reward.left === null || reward.left > 0)
-  if (inStock.length === 0) return []
-  const cheapest = Math.min(...inStock.map((reward) => reward.cost))
-  const accounts: Array<{ id: string; contactId: string; points: number; cardLinkVersion: number; whatsappNoticesOffAt: Date | null; rewardReminderAt: Date | null }> =
-    await prisma.loyaltyAccount.findMany({
-      where: { organizationId: orgId, points: { gte: cheapest } },
-      select: { id: true, contactId: true, points: true, cardLinkVersion: true, whatsappNoticesOffAt: true, rewardReminderAt: true },
-      orderBy: [{ points: "desc" }, { id: "asc" }],
-    })
+/** Where each member is written to — the rule of every loyalty message (`reachOf`). */
+export async function loadReach(
+  orgId: string,
+  accounts: ReadonlyArray<{ id: string; contactId: string; whatsappNoticesOffAt: Date | null }>,
+  timezone: string | null,
+): Promise<Map<string, MemberReach>> {
   const contactIds = accounts.map((account) => account.contactId)
   const contacts = new Map<string, { phone: string | null; phones: string[] }>()
   const stopped = new Set<string>()
@@ -130,6 +131,27 @@ async function loadCandidates(orgId: string, timezone: string | null): Promise<C
     for (const row of rows) contacts.set(row.id, { phone: row.phone, phones: row.phones })
     for (const row of stops) if (row.contactId) stopped.add(row.contactId)
   }
+  return new Map(
+    accounts.map((account) => [
+      account.id,
+      reachOf(contacts.get(account.contactId) ?? null, stopped.has(account.contactId), account.whatsappNoticesOffAt, timezone),
+    ]),
+  )
+}
+
+/** Every member whose points reach a reward in stock, with where they are written to. */
+async function loadCandidates(orgId: string, sender: OrgSender | null, timezone: string | null): Promise<Candidate[]> {
+  const rewards = await loadRewards(orgId)
+  const inStock = rewards.filter((reward) => reward.left === null || reward.left > 0)
+  if (inStock.length === 0) return []
+  const cheapest = Math.min(...inStock.map((reward) => reward.cost))
+  const accounts: Array<{ id: string; contactId: string; points: number; cardLinkVersion: number; whatsappNoticesOffAt: Date | null; rewardReminderAt: Date | null }> =
+    await prisma.loyaltyAccount.findMany({
+      where: { organizationId: orgId, points: { gte: cheapest } },
+      select: { id: true, contactId: true, points: true, cardLinkVersion: true, whatsappNoticesOffAt: true, rewardReminderAt: true },
+      orderBy: [{ points: "desc" }, { id: "asc" }],
+    })
+  const reach = await loadReach(orgId, accounts, timezone)
   const candidates: Candidate[] = []
   for (const account of accounts) {
     const reward = affordableReward(account.points, inStock)
@@ -138,32 +160,31 @@ async function loadCandidates(orgId: string, timezone: string | null): Promise<C
       id: account.id,
       points: account.points,
       cardLinkVersion: account.cardLinkVersion,
-      rewardReminderAt: account.rewardReminderAt,
+      stampAt: account.rewardReminderAt,
       reward,
-      reach: reachOf(contacts.get(account.contactId) ?? null, stopped.has(account.contactId), account.whatsappNoticesOffAt, timezone),
+      reach: reach.get(account.id)!,
+      body: [sender?.name ?? "", String(account.points), reward.name],
     })
   }
   return candidates
 }
 
-const remindedLately = (candidate: Candidate, now: Date) =>
-  !!candidate.rewardReminderAt && now.getTime() - candidate.rewardReminderAt.getTime() < REMINDER_GAP_DAYS * DAY_MS
-
-function count(candidates: Candidate[], now: Date) {
+/** Who a press would write to now, and why the others not. */
+export function sortTargets<T extends PanelTarget>(targets: readonly T[], gapDays: number, now: Date) {
   const notReached = { noPhone: 0, stopped: 0, turnedOff: 0, recent: 0 }
-  const ready: Candidate[] = []
-  for (const candidate of candidates) {
-    if (!candidate.reach.ok) {
-      if (candidate.reach.reason === "no_phone") notReached.noPhone++
-      else if (candidate.reach.reason === "stopped") notReached.stopped++
+  const ready: T[] = []
+  for (const target of targets) {
+    if (!target.reach.ok) {
+      if (target.reach.reason === "no_phone") notReached.noPhone++
+      else if (target.reach.reason === "stopped") notReached.stopped++
       else notReached.turnedOff++
-    } else if (remindedLately(candidate, now)) notReached.recent++
-    else ready.push(candidate)
+    } else if (target.stampAt && now.getTime() - target.stampAt.getTime() < gapDays * DAY_MS) notReached.recent++
+    else ready.push(target)
   }
   return { ready, notReached }
 }
 
-async function orgSender(orgId: string): Promise<OrgSender | null> {
+export async function orgSender(orgId: string): Promise<OrgSender | null> {
   const organization: { name: string; settings: unknown } | null = await prisma.organization.findUnique({
     where: { id: orgId },
     select: { name: true, settings: true },
@@ -172,39 +193,50 @@ async function orgSender(orgId: string): Promise<OrgSender | null> {
 }
 
 /**
- * The reminder text at Meta: asked once, submitted when Meta has none. A
- * person opened the reminder, so this is not throttled.
+ * A panel text at Meta: asked once, submitted when Meta has none. A person
+ * opened the panel action, so this is not throttled.
  */
-async function templateState(sender: OrgSender, deps: { fetch?: Fetch }): Promise<{ status: string; category: string | null }> {
+export async function panelTemplateState(
+  sender: OrgSender,
+  kind: LoyaltyTemplateKind,
+  deps: { fetch?: Fetch },
+): Promise<{ status: string; category: string | null }> {
   if (!sender.config) return { status: "MISSING", category: null }
-  if (sender.approved.has(REWARD_REMINDER_KIND)) {
-    const [stored] = await storedLoyaltyTemplates(sender.orgId, sender.config.id, sender.locale, [REWARD_REMINDER_KIND])
+  if (sender.approved.has(kind)) {
+    const [stored] = await storedLoyaltyTemplates(sender.orgId, sender.config.id, sender.locale, [kind])
     return { status: "APPROVED", category: stored?.category ?? null }
   }
   try {
-    const [state] = await ensureLoyaltyTemplates(sender.orgId, sender.config, sender.locale, deps, [REWARD_REMINDER_KIND])
-    if (state?.status === "APPROVED") sender.approved.add(REWARD_REMINDER_KIND)
+    const [state] = await ensureLoyaltyTemplates(sender.orgId, sender.config, sender.locale, deps, [kind])
+    if (state?.status === "APPROVED") sender.approved.add(kind)
     return { status: state?.status ?? "MISSING", category: state?.category ?? null }
   } catch {
     return { status: "MISSING", category: null }
   }
 }
 
-function refusalOf(sender: OrgSender | null, template: { status: string } | null, canClaim: number): ReminderRefusal | null {
+/** Why a panel text cannot go now (the sender's switch, the number, Meta's word), or null. */
+export function senderBlock(sender: OrgSender | null, template: { status: string } | null): "NOT_ENABLED" | "NO_NUMBER" | "TEMPLATE_PENDING" | "TEMPLATE_REJECTED" | null {
   if (!sender || !sender.setting.enabled) return "NOT_ENABLED"
   if (!sender.config) return "NO_NUMBER"
-  if (canClaim === 0) return "NO_REWARD"
   if (template?.status === "APPROVED") return null
   if (template && ["REJECTED", "DISABLED", "PAUSED"].includes(template.status)) return "TEMPLATE_REJECTED"
   return "TEMPLATE_PENDING"
 }
 
+function refusalOf(sender: OrgSender | null, template: { status: string } | null, canClaim: number): ReminderRefusal | null {
+  if (!sender || !sender.setting.enabled) return "NOT_ENABLED"
+  if (!sender.config) return "NO_NUMBER"
+  if (canClaim === 0) return "NO_REWARD"
+  return senderBlock(sender, template)
+}
+
 /** What a press would do now. Submits the reminder text to Meta the first time. */
 export async function planRewardReminders(orgId: string, now: Date = new Date(), deps: { fetch?: Fetch } = {}): Promise<ReminderPlan> {
   const sender = await orgSender(orgId)
-  const candidates = await loadCandidates(orgId, sender?.timezone ?? null)
-  const template = sender?.setting.enabled && sender.config ? await templateState(sender, deps) : null
-  const { ready, notReached } = count(candidates, now)
+  const candidates = await loadCandidates(orgId, sender, sender?.timezone ?? null)
+  const template = sender?.setting.enabled && sender.config ? await panelTemplateState(sender, REWARD_REMINDER_KIND, deps) : null
+  const { ready, notReached } = sortTargets(candidates, REMINDER_GAP_DAYS, now)
   return {
     refusal: refusalOf(sender, template, candidates.length),
     template,
@@ -220,59 +252,54 @@ export type ReminderResult =
   | { ok: false; code: ReminderRefusal }
   | { ok: true; sent: number; failed: number; skipped: number; left: number }
 
-/** The press: remind the ready members, at most REMINDERS_PER_PRESS of them. */
-export async function sendRewardReminders(
-  orgId: string,
-  now: Date = new Date(),
-  deps: { fetch?: Fetch; retryDelayMs?: number } = {},
-): Promise<ReminderResult> {
-  const sender = await orgSender(orgId)
-  const candidates = await loadCandidates(orgId, sender?.timezone ?? null)
-  const template = sender?.setting.enabled && sender.config ? await templateState(sender, deps) : null
-  const refusal = refusalOf(sender, template, candidates.length)
-  if (refusal || !sender?.config) return { ok: false, code: refusal ?? "NO_NUMBER" }
-  const config = sender.config
-  const { ready } = count(candidates, now)
-  const batch = ready.slice(0, REMINDERS_PER_PRESS)
+/**
+ * The press of a panel action: write to the ready members, at most `perPress`
+ * of them. Each member is claimed BEFORE the send by moving its stamp with a
+ * compare-and-swap, so two presses at once write to a member once.
+ */
+export async function pressSend(input: {
+  orgId: string
+  sender: OrgSender
+  kind: LoyaltyTemplateKind
+  stamp: "rewardReminderAt" | "walletInviteAt"
+  ready: readonly PanelTarget[]
+  perPress: number
+  now: Date
+  deps: { fetch?: Fetch; retryDelayMs?: number }
+}): Promise<{ sent: number; failed: number; skipped: number; left: number }> {
+  const { orgId, sender, kind, stamp, ready, perPress, now, deps } = input
+  const config = sender.config!
+  const batch = ready.slice(0, perPress)
   const outcome = { sent: 0, failed: 0, skipped: 0 }
 
-  const remind = async (candidate: Candidate) => {
-    if (!candidate.reach.ok) return
+  const write = async (target: PanelTarget) => {
+    if (!target.reach.ok) return
     // Once: the member is this press's only if the stamp is still the one read.
-    const claim = await prisma.loyaltyAccount.updateMany({
-      where: { id: candidate.id, organizationId: orgId, rewardReminderAt: candidate.rewardReminderAt },
-      data: { rewardReminderAt: now },
-    })
+    const claim = await prisma.loyaltyAccount.updateMany(
+      stamp === "rewardReminderAt"
+        ? { where: { id: target.id, organizationId: orgId, rewardReminderAt: target.stampAt }, data: { rewardReminderAt: now } }
+        : { where: { id: target.id, organizationId: orgId, walletInviteAt: target.stampAt }, data: { walletInviteAt: now } },
+    )
     if (claim.count !== 1) {
       outcome.skipped++
       return
     }
     const base = {
       organizationId: orgId,
-      loyaltyAccountId: candidate.id,
-      kind: REWARD_REMINDER_KIND,
+      loyaltyAccountId: target.id,
+      kind,
       points: 0,
-      balance: candidate.points,
+      balance: target.points,
       channelConfigId: config.id,
       now,
     }
-    const token = cardToken(candidate.id, candidate.cardLinkVersion)
+    const token = cardToken(target.id, target.cardLinkVersion)
     if (!token) {
       await writeMessage({ ...base, status: "not_sent", reason: "no_secret" })
       outcome.failed++
       return
     }
-    const result = await sendWithRetry(
-      config,
-      {
-        to: candidate.reach.phone,
-        kind: REWARD_REMINDER_KIND,
-        locale: sender.locale,
-        body: [sender.name, String(candidate.points), candidate.reward.name],
-        token,
-      },
-      deps,
-    )
+    const result = await sendWithRetry(config, { to: target.reach.phone, kind, locale: sender.locale, body: target.body, token }, deps)
     if (result.status === "sent") {
       await writeMessage({ ...base, status: "sent", waMessageId: result.messageId })
       outcome.sent++
@@ -286,18 +313,34 @@ export async function sendRewardReminders(
   await Promise.all(
     Array.from({ length: Math.min(SEND_POOL, batch.length) }, async () => {
       while (next < batch.length) {
-        const candidate = batch[next++]
+        const target = batch[next++]
         try {
-          await remind(candidate)
+          await write(target)
         } catch (error) {
           // Not retried: it may have gone out.
-          console.error(`[loyalty/reminders] account ${candidate.id} stopped`, error instanceof Error ? error.name : typeof error)
+          console.error(`[loyalty/${kind}] account ${target.id} stopped`, error instanceof Error ? error.name : typeof error)
           outcome.failed++
         }
       }
     }),
   )
-  return { ok: true, ...outcome, left: ready.length - batch.length }
+  return { ...outcome, left: ready.length - batch.length }
+}
+
+/** The press: remind the ready members, at most REMINDERS_PER_PRESS of them. */
+export async function sendRewardReminders(
+  orgId: string,
+  now: Date = new Date(),
+  deps: { fetch?: Fetch; retryDelayMs?: number } = {},
+): Promise<ReminderResult> {
+  const sender = await orgSender(orgId)
+  const candidates = await loadCandidates(orgId, sender, sender?.timezone ?? null)
+  const template = sender?.setting.enabled && sender.config ? await panelTemplateState(sender, REWARD_REMINDER_KIND, deps) : null
+  const refusal = refusalOf(sender, template, candidates.length)
+  if (refusal || !sender?.config) return { ok: false, code: refusal ?? "NO_NUMBER" }
+  const { ready } = sortTargets(candidates, REMINDER_GAP_DAYS, now)
+  const outcome = await pressSend({ orgId, sender, kind: REWARD_REMINDER_KIND, stamp: "rewardReminderAt", ready, perPress: REMINDERS_PER_PRESS, now, deps })
+  return { ok: true, ...outcome }
 }
 
 export interface AwayMember {

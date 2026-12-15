@@ -21,7 +21,7 @@ type Reach = "ok" | "no_phone" | "stopped" | "turned_off"
 
 interface MessageRow {
   id: string
-  kind: "earned" | "spent" | "card" | "reward_ready" | string
+  kind: "earned" | "spent" | "card" | "reward_ready" | "wallet_invite" | string
   points: number
   balance: number
   status: "sent" | "delivered" | "read" | "failed" | "not_sent" | string
@@ -236,7 +236,9 @@ export function MemberWhatsAppCard({ accountId, locale }: { accountId: string; l
                             ? t("kindSpent", { points: message.points })
                             : message.kind === "reward_ready"
                               ? t("kindRewardReady")
-                              : t("kindCard")}
+                              : message.kind === "wallet_invite"
+                                ? t("kindWalletInvite")
+                                : t("kindCard")}
                       </span>
                       <span
                         className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
