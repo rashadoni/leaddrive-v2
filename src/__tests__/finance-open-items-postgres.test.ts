@@ -333,5 +333,27 @@ pgDescribe("the overview and the A/R and A/P tabs count the same debt, on a real
       // Only what is still owed: a paid invoice used to stand on this sheet with its old balance.
       expect(rows("AR Outstanding").map((row) => [row[0], row[1]])).toEqual([["M-OWED-USD", "USD"]])
     })
+
+    it("the registry says who paid and for what: the invoice's company, the document by its number", async () => {
+      const { GET: registry } = await import("@/app/api/finance/registry/route")
+      await bypass(async () => {
+        await prisma.company.create({ data: { id: "M-CLIENT", organizationId: MONEY, name: "Bakı Logistika MMC" } })
+        await prisma.invoice.create({ data: { id: "M-NAMED", organizationId: MONEY, invoiceNumber: "M-NAMED", title: "Logistika", status: "sent", totalAmount: 120, balanceDue: 120, issueDate: on(2, 6), currency: "AZN", companyId: "M-CLIENT" } })
+        // A row as written before 2026-12-15: «Unknown» for an invoice that named no recipient.
+        await prisma.paymentRegistryEntry.updateMany({ where: { organizationId: MONEY, invoiceId: "M-FEB" }, data: { counterpartyName: "Unknown" } })
+      })
+      const pay = (await import("@/app/api/v1/invoices/[id]/payments/route")).POST
+      expect((await pay(post("/api/v1/invoices/M-NAMED/payments", { amount: 120, paymentDate: day(2, 9) }), params("M-NAMED"))).status).toBeLessThan(300)
+      const stored = await bypass(() => prisma.paymentRegistryEntry.findFirst({ where: { organizationId: MONEY, invoiceId: "M-NAMED" }, select: { counterpartyName: true } }))
+      expect(stored).toEqual({ counterpartyName: "Bakı Logistika MMC" })
+
+      const rows: Array<{ invoiceId: string | null; billId: string | null; sourceType: string; counterpartyName: string; about: { kind: string; number: string } | null }> =
+        (await (await registry(get("/api/finance/registry?limit=100"))).json()).data
+      expect(rows.find((row) => row.invoiceId === "M-NAMED")).toMatchObject({ counterpartyName: "Bakı Logistika MMC", about: { kind: "invoice", number: "M-NAMED" } })
+      expect(rows.find((row) => row.invoiceId === "M-FEB")).toMatchObject({ counterpartyName: "—", about: { kind: "invoice", number: "M-FEB" } })
+      expect(rows.find((row) => row.billId === "M-RENT" && row.sourceType === "bill_payment")).toMatchObject({ about: { kind: "bill", number: "M-RENT" } })
+      expect(rows.find((row) => row.sourceType === "payment_order" && row.billId === null)).toMatchObject({ about: { kind: "order", number: "PO-TAX" } })
+    })
+
   })
 })

@@ -10944,6 +10944,18 @@
       "purposePlaceholder": "Оплата по договору №...",
       "registry": "Реестр платежей",
       "registryEmpty": "Записей в реестре нет",
+      "registrySource": {
+        "invoice_payment": "Счёт клиенту",
+        "bill_payment": "Счёт поставщика",
+        "payment_order": "Платёжное поручение",
+        "fund_transaction": "Фонд",
+        "bank_line": "Выписка банка"
+      },
+      "registryAbout": {
+        "invoice": "Оплата счёта {number}",
+        "bill": "Оплата счёта поставщика {number}",
+        "order": "Платёжное поручение {number}"
+      },
       "rejectBtn": "Отклонить",
       "rejectDialogTitle": "Отклонить платёжное поручение",
       "rejectReasonLabel": "Причина отклонения",

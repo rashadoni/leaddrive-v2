@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
+import { OTHER_CATEGORIES } from "@/lib/finance/bank-statement/sources"
 import { formatDate } from "@/lib/format-date"
 import {
   usePaymentRegistry,
@@ -58,8 +59,20 @@ const DIRECTION_COLORS: Record<string, string> = {
   outgoing: "bg-red-100 text-red-700",
 }
 
+/** Registry sources said in words; anything else shows its code. */
+const SOURCE_WORDS = ["invoice_payment", "bill_payment", "payment_order", "fund_transaction", "bank_line"]
+
 export function PaymentsDashboard() {
   const t = useTranslations("finance.pod")
+  const tb = useTranslations("finance.bank")
+  // The bank's «Other» kinds are «bank:fee», «bank:salary» …: said as the bank screen says them.
+  const categoryText = (category: string | null | undefined) => {
+    if (!category) return "—"
+    const own = ({ vendor_payment: t("categoryVendor"), revenue: t("categoryRevenue"), fund_allocation: t("categoryFund") } as Record<string, string>)[category]
+    if (own) return own
+    const bank = category.startsWith("bank:") ? category.slice(5) : null
+    return bank && (OTHER_CATEGORIES as readonly string[]).includes(bank) ? tb(`categories.${bank}`) : category
+  }
   const locale = useLocale()
   const searchParams = useSearchParams()
   const [subTab, setSubTab] = useState("orders")
@@ -323,12 +336,12 @@ export function PaymentsDashboard() {
                               <Badge variant="secondary" className={`text-[10px] ${dirColor}`}>{dirLabel}</Badge>
                             </td>
                             <td className="p-3">{e.counterpartyName}</td>
-                            <td className="p-3 text-xs text-muted-foreground">{{ vendor_payment: t("categoryVendor"), revenue: t("categoryRevenue"), fund_allocation: t("categoryFund") }[e.category || ""] || e.category || "—"}</td>
+                            <td className="p-3 text-xs text-muted-foreground">{categoryText(e.category)}</td>
                             <td className={`p-3 text-right font-medium tabular-nums ${e.direction === "incoming" ? "text-green-700" : "text-red-700"}`}>
                               {e.direction === "incoming" ? "+" : "−"}{fmt(e.amount)} {e.currency}
                             </td>
-                            <td className="p-3 text-xs text-muted-foreground">{e.sourceType.replace(/_/g, " ")}</td>
-                            <td className="p-3 text-xs text-muted-foreground max-w-[200px] truncate">{e.description || "—"}</td>
+                            <td className="p-3 text-xs text-muted-foreground">{SOURCE_WORDS.includes(e.sourceType) ? t(`registrySource.${e.sourceType}`) : e.sourceType.replace(/_/g, " ")}</td>
+                            <td className="p-3 text-xs text-muted-foreground max-w-[200px] truncate">{e.about ? t(`registryAbout.${e.about.kind}`, { number: e.about.number }) : e.description || "—"}</td>
                           </tr>
                         )
                       })}

@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   locale: "az" as "az" | "ru",
   asked: [] as Array<string | null | undefined>,
   overview: null as unknown,
+  registryRows: [] as unknown[],
 }))
 
 vi.mock("next-intl", async (importOriginal) => {
@@ -61,7 +62,7 @@ vi.mock("@/lib/finance/hooks", () => {
       { id: "f-1", name: "Tax", currency: "AZN", currentBalance: 30000, isActive: true, createdAt: "" },
       { id: "f-2", name: "Travel", currency: "USD", currentBalance: 500, isActive: true, createdAt: "" },
     ] }),
-    usePaymentRegistry: () => ({ isLoading: false, data: { data: [], total: 0, page: 1, limit: 50, stats: { pendingOrdersCount: 0, byCurrency: [
+    usePaymentRegistry: () => ({ isLoading: false, data: { data: state.registryRows, total: state.registryRows.length, page: 1, limit: 50, stats: { pendingOrdersCount: 0, byCurrency: [
       { currency: "AZN", incoming: 111, outgoing: 11, net: 100 }, { currency: "USD", incoming: 222, outgoing: 22, net: 200 },
     ] } } }),
     usePaymentOrders: () => ({ isLoading: false, data: [] }),
@@ -99,6 +100,7 @@ beforeEach(() => {
   state.locale = "az"
   state.asked = []
   state.overview = null
+  state.registryRows = []
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -194,6 +196,24 @@ describe("«Debitor», «Kreditor», «Ödənişlər», «Fondlar»", () => {
     await press("USD")
     expect(container.textContent).toContain("222")
     expect(container.textContent).not.toContain("111")
+  })
+
+  it("the registry says who paid, from where and for what in words — no «invoice payment», no stored Russian", async () => {
+    state.registryRows = [
+      { id: "e-1", direction: "incoming", amount: 1200, currency: "AZN", counterpartyName: "Bakı Logistika MMC", sourceType: "invoice_payment", sourceId: "p-1", category: "revenue", paymentDate: "2026-12-15T09:00:00.000Z", description: "Оплата по инвойсу INV-2026-00014", about: { kind: "invoice", number: "INV-2026-00014" }, createdAt: "" },
+      { id: "e-2", direction: "outgoing", amount: 2.5, currency: "AZN", counterpartyName: "Kapital Bank", sourceType: "bank_line", sourceId: "l-1", category: "bank:fee", paymentDate: "2026-12-15T09:00:00.000Z", description: "Xidmət haqqı", about: null, createdAt: "" },
+    ]
+    const { default: az } = await import("../../messages/az.json")
+    await show(PaymentsDashboard)
+    const tab = [...container.querySelectorAll<HTMLElement>("[role=tab]")].find((el) => el.textContent?.includes(az.finance.pod.registry))
+    await act(async () => { tab!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); tab!.click() })
+    const text = container.textContent ?? ""
+    expect(text).toContain(az.finance.pod.registrySource.invoice_payment)
+    expect(text).toContain("INV-2026-00014 hesabının ödənişi")
+    expect(text).toContain(az.finance.bank.categories.fee)
+    expect(text).not.toContain("Оплата по инвойсу")
+    expect(text).not.toContain("invoice payment")
+    expect(text).not.toContain("bank:fee")
   })
 
   it("the funds' total names each currency, and no warning about money CRM does not know", async () => {
