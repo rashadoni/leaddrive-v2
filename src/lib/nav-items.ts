@@ -487,6 +487,8 @@ export const navItems: NavItem[] = [
   // Leave: requests, the team's calendar, balances and orders (owner, 2026-12-13).
   { tenantCapability: "personnel", href: "/mtm/attendance/leave", icon: Palmtree, tKey: "personnelLeave", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/people", icon: Users, tKey: "personnelPeople", group: "Personnel", orgSetting: "attendanceEnabled" },
+  // Documents sent to employees for signature and the files HR keeps for them (owner, 2026-12-20).
+  { tenantCapability: "personnel", href: "/mtm/attendance/documents", icon: FileSignature, tKey: "personnelDocuments", group: "Personnel", orgSetting: "attendanceEnabled" },
   // Explanations for being late or absent, all in one place (owner, 2026-11-20).
   { tenantCapability: "personnel", href: "/mtm/attendance/explanations", icon: MessageSquareText, tKey: "personnelExplanations", group: "Personnel", orgSetting: "attendanceEnabled" },
   { tenantCapability: "personnel", href: "/mtm/attendance/reports", icon: BarChart3, tKey: "personnelReports", group: "Personnel", orgSetting: "attendanceEnabled" },

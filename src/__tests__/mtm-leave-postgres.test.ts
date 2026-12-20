@@ -77,7 +77,8 @@ pgDescribe("Personnel → Leave on real PostgreSQL", () => {
     const cli = createRequire(import.meta.url).resolve("prisma/build/index.js")
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Leave fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
-    sql(scratch!.adminDb, 'DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE workforce_employment_events; DROP TYPE "WorkforceEmploymentEventKind"; DROP TABLE mtm_attendance_attachments; ALTER TABLE mtm_hrm_requests DROP COLUMN "attendanceDetails";')
+    // The employee's documents point at leave orders; that table is not this test's, so it goes first.
+    sql(scratch!.adminDb, 'DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE workforce_employment_events; DROP TYPE "WorkforceEmploymentEventKind"; DROP TABLE mtm_attendance_attachments; ALTER TABLE mtm_hrm_requests DROP COLUMN "attendanceDetails";')
     for (const migration of ["20260830150000_workforce_employment_history", "20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20261013040000_mtm_attendance_requests",
       "20261013060000_mtm_attendance_hr_recording", "20270209090000_mtm_leave_entitlements_orders"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
     sql(scratch!.adminDb, readFileSync("scripts/rls/enable-batch-5.sql", "utf8"))

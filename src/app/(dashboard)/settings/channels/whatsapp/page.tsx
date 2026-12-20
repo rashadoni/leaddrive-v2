@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
   MessageCircle, CheckCircle2, AlertTriangle, RefreshCw, FileText,
-  ExternalLink, Copy, Check, ChevronDown, ChevronUp, Bell, Save, Send,
+  ExternalLink, Copy, Check, ChevronDown, ChevronUp, Bell, Save, Send, Plus,
 } from "lucide-react"
 import { CustomerPhonePrivacy } from "@/components/settings/customer-phone-privacy"
 import { PageDescription } from "@/components/page-description"
@@ -21,6 +21,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { formatDate } from "@/lib/format-date"
+import { WhatsAppTemplateCreateDialog } from "@/components/channels/whatsapp-template-create-dialog"
 
 type Template = {
   id: string
@@ -141,6 +142,8 @@ export default function WhatsAppSettingsPage() {
   const { data: session } = useSession()
   const tw = useTranslations("whatsapp")
   const tc = useTranslations("common")
+  /** The words of the plain creator live with the inbox dialog that shares it. */
+  const ti = useTranslations("inboxV2")
   const locale = useLocale()
   useAutoTour("whatsappSettings")
   const c = LOCAL_COPY[(locale as Loc) || "en"] ?? LOCAL_COPY.en
@@ -172,6 +175,8 @@ export default function WhatsAppSettingsPage() {
   const [copied, setCopied] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [creatingTemplate, setCreatingTemplate] = useState(false)
+  /** The plain-words creator (components/channels/whatsapp-template-create-dialog). */
+  const [creatingFriendly, setCreatingFriendly] = useState(false)
   const [createTemplateMsg, setCreateTemplateMsg] = useState<Feedback | null>(null)
   const [templateDraft, setTemplateDraft] = useState<TemplateDraft>(() => ({
     ...(DEFAULT_TEMPLATE_DRAFTS[(locale as Loc) || "en"] ?? DEFAULT_TEMPLATE_DRAFTS.en),
@@ -850,16 +855,36 @@ export default function WhatsAppSettingsPage() {
         )}
       </Card>
 
-      {/* Create template */}
-      <Card className="p-4 sm:p-6" data-tour-id="whatsapp-settings-create-template">
-        <details className="space-y-4">
-        <summary className="cursor-pointer font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{tw("createTemplateTitle")}</summary>
+      {/* Create template — the plain way first (the owner could not find this form at all,
+          2026-12-20), the raw Graph fields kept below for whoever needs a name or a language. */}
+      <Card className="p-4 sm:p-6 space-y-4" data-tour-id="whatsapp-settings-create-template">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <p className="text-sm text-muted-foreground">
-              {tw("createTemplateDesc")}
-            </p>
+            <h2 className="text-lg font-semibold">{tw("createTemplateTitle")}</h2>
+            <p className="text-sm text-muted-foreground">{tw("createTemplateDesc")}</p>
           </div>
+          <Button
+            onClick={() => setCreatingFriendly(true)}
+            disabled={!canCreateTemplate}
+            className="gap-1.5"
+            data-testid="wa-settings-new-template"
+          >
+            <Plus className="w-4 h-4" />
+            {ti("templateCreateNew")}
+          </Button>
+        </div>
+        {selectedChannelId && (
+          <WhatsAppTemplateCreateDialog
+            open={creatingFriendly}
+            onOpenChange={setCreatingFriendly}
+            channelConfigId={selectedChannelId}
+            headers={orgId ? { "x-organization-id": String(orgId) } : {}}
+            onSubmitted={() => { void fetchTemplates() }}
+          />
+        )}
+        <details className="space-y-4">
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{tw("createTemplateForSpecialists")}</summary>
+        <div className="flex items-start justify-end gap-3 flex-wrap">
           <Button onClick={submitTemplate} disabled={creatingTemplate || !canCreateTemplate} className="gap-1.5">
             <Send className="w-4 h-4" />
             {creatingTemplate ? tw("submittingTemplate") : tw("submitTemplate")}

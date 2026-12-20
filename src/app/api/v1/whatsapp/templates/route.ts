@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { createWhatsAppTemplateInMeta, listApprovedTemplates, syncTemplatesFromMeta } from "@/lib/whatsapp"
 import { prisma } from "@/lib/prisma"
-import { withRls } from "@/lib/with-rls"
+import { withRls, withRlsAuth } from "@/lib/with-rls"
 
 const createTemplateSchema = z.object({
   action: z.literal("create").optional(),
@@ -72,7 +72,12 @@ export const GET = withRls(async (req, { orgId }) => {
 // POST /api/v1/whatsapp/templates
 // No body: sync templates from Meta.
 // Body { action: "create", ... }: submit a new template to Meta for approval.
-export const POST = withRls(async (req, { orgId }) => {
+//
+// Both write to the company's own Meta account, so this needs the permission the channel settings
+// need — and nothing less: since 2026-12-20 the inbox offers template creation too, to whoever may
+// change settings (components/channels/whatsapp-template-create-dialog). Reading the list stays
+// open to everyone who picks a template for a campaign, a journey or a lead.
+export const POST = withRlsAuth("settings", "write", async (req, { orgId }) => {
   const selection = await selectWhatsAppSettingsChannel(orgId, new URL(req.url).searchParams.get("channelConfigId"))
   if (!selection.id) return NextResponse.json({ success: false, error: selection.error }, { status: selection.error === "whatsapp_channel_required" ? 409 : 404 })
 

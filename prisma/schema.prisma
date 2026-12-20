@@ -336,6 +336,8 @@ model Organization {
   leaveEntitlements MtmLeaveEntitlement[]
   leaveOrders MtmLeaveOrder[]
   employeeDossiers MtmEmployeeDossier[]
+  employeeFiles MtmEmployeeFile[]
+  employeeSignDocuments MtmEmployeeSignDocument[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -7488,6 +7490,8 @@ model MtmAgent {
   leaveEntitlements MtmLeaveEntitlement[]
   leaveOrders MtmLeaveOrder[]
   employeeDossier MtmEmployeeDossier?
+  employeeFiles MtmEmployeeFile[]
+  employeeSignDocuments MtmEmployeeSignDocument[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -16753,6 +16757,7 @@ model SignDocument {
 
   envelopes       EsignEnvelope[]
   approvalRequest ApprovalRequest?
+  employeeLink    MtmEmployeeSignDocument?
 
   @@index([organizationId, createdAt])
   @@index([organizationId, batchId])
@@ -25722,6 +25727,45 @@ model MtmEmployeeDossier {
   @@map("mtm_employee_dossiers")
 }
 
+model MtmEmployeeFile {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  title String
+  fileName String
+  /** `employee-files/<orgId>/<hex>.<ext>`, sealed with the organization's key. */
+  fileKey String
+  mimeType String
+  fileSize Int
+  uploadedBy String?
+  createdAt DateTime @default(now())
+  @@unique([organizationId, fileKey])
+  @@index([organizationId, agentId, createdAt])
+  @@map("mtm_employee_files")
+}
+
+/** A document of «İmzalar» sent to this employee from the personnel module (src/lib/mtm/employee-documents-store.ts). */
+model MtmEmployeeSignDocument {
+  signDocumentId String @id
+  signDocument SignDocument @relation(fields: [signDocumentId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** file | leave_order */
+  source String
+  leaveOrderId String?
+  leaveOrder MtmLeaveOrder? @relation(fields: [leaveOrderId], references: [id], onDelete: NoAction)
+  createdBy String?
+  createdAt DateTime @default(now())
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([leaveOrderId])
+  @@map("mtm_employee_sign_documents")
+}
+
 model MtmLeaveOrder {
   id String @id
   organizationId String
@@ -25730,6 +25774,7 @@ model MtmLeaveOrder {
   agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
   leaveRequestId String
   leaveRequest MtmHrmRequest @relation(fields: [organizationId, leaveRequestId], references: [organizationId, id], onDelete: NoAction)
+  signDocuments MtmEmployeeSignDocument[]
   year Int
   number String @db.VarChar(32)
   issuedOn DateTime @db.Date
