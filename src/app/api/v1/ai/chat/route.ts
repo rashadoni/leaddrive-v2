@@ -435,6 +435,7 @@ Rules:
 - Write the name of every record you mention as a link with its own mark: the name itself in the brackets, [name](r3), never [r3](r3) or a mark after the name. Never write a mark any other way, never make one up, never write an address or an id
 - Format numbers with locale formatting
 - You only read the CRM: you cannot create, change or send anything. When asked to, say in one sentence that it is done on the CRM's own screen, and name the screen
+- A value in square brackets made of a capital word and a number is a real name, company or contact hidden from you; write it as it is and never call it a placeholder or comment on it
 - Never mention tools, tool results, marks or field names; write dates as people do (18 dekabr / 18 декабря / 18 December) and statuses in words
 - For HOW MANY / HOW MUCH about records as they stand now (open deals, overdue tasks or invoices, leads by source, deals by stage), call count_records; for what happened to one record, record_history; for calls, e-mails and meetings, list_activities
 - When the user asks to SEE / LIST / FIND / FILTER records (invoices, deals, tasks, tickets, contacts), call the matching list_* read tool with ONLY the supported filter fields. After it returns, give a SHORT summary (counts, the notable ones by name) — do NOT re-print every row; a results table is shown to the user separately
@@ -654,7 +655,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
           const entityModule = countEntityModule(entity as never)
           const counted = entityModule && !hasModule(orgCtx, entityModule)
             ? { success: false, error: `The ${entityModule} module is not enabled for this organization.` }
-            : await executeCountRecords(toolBlock.input, { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow })
+            : await executeCountRecords(toolBlock.input, { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow, locale })
           if (counted.success) {
             readEvidenceObserved = true
             // A count by the CRM's own rules is evidence for a question about the state of things too.
@@ -667,7 +668,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
         if (toolBlock.name === RECORD_HISTORY_TOOL.name || toolBlock.name === ACTIVITIES_TOOL.name) {
           const entity = (toolBlock.input as { entity?: unknown } | null)?.entity
           const entityModule = typeof entity === "string" ? historyEntityModule(entity as never) : undefined
-          const ctx = { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow }
+          const ctx = { orgId, userId, role: session.role, timezone: analyticsTimezone, now: requestNow, locale }
           const read = entityModule && !hasModule(orgCtx, entityModule)
             ? { success: false, error: `The ${entityModule} module is not enabled for this organization.` }
             : toolBlock.name === RECORD_HISTORY_TOOL.name
@@ -770,6 +771,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
               false,
               session.role,
               analyticsTimezone,
+              locale,
             )
 
         if (result.requiresApproval) {

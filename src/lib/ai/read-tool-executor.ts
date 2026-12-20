@@ -20,6 +20,8 @@ import { buildTaskListWhere, parseTaskListFilters } from "@/lib/tasks/list-query
 import { canUseVoiceDataFields } from "@/lib/ai/voice/field-access"
 import { localDateTimeToUtc } from "@/lib/timezone"
 import { quoteBuyerName } from "@/lib/cpq/quote-customer"
+import { shownStage, stagesNamed } from "./stage-labels"
+import type { ReplyLocale } from "./reply-language"
 import { organizationToday } from "@/lib/finance/today"
 import {
   dealStageRule, INVOICE_OWED_STATUSES, LEAD_CLOSED_STATUSES, openTaskWhere, openTicketWhere, overdueInvoiceWhere, overdueTaskWhere,
@@ -44,6 +46,8 @@ export interface ReadCtx {
   timezone: string
   /** When the question is asked; «overdue» is late against it. */
   now?: Date
+  /** The question's language: stages are named in it, as the board names them. */
+  locale?: ReplyLocale
 }
 
 /**
@@ -278,7 +282,8 @@ async function stageSpellings(orgId: string, stage: string): Promise<string[]> {
     where: { organizationId: orgId, OR: [{ name: { equals: stage, mode: "insensitive" } }, { displayName: { equals: stage, mode: "insensitive" } }] },
     select: { name: true },
   }) as Array<{ name: string }>
-  return [...new Set([stage, ...stages.map((row) => row.name)])]
+  // The board's own translation of a default stage («Təklif» for PROPOSAL) is a name of it too.
+  return [...new Set([stage, ...stages.map((row) => row.name), ...stagesNamed(stage)])]
 }
 
 /** The filter as this person's own screen would apply it; null — the screen shows nothing. */
@@ -337,7 +342,7 @@ async function listDeals(input: any, ctx: ReadCtx): Promise<ReadResultData> {
     href: `/deals/${r.id}`,
     cells: {
       name: r.name,
-      stage: r.stage,
+      stage: ctx.locale ? shownStage(r.stage, null, ctx.locale) : r.stage,
       valueAmount: decimalToNumber(r.valueAmount),
       currency: r.currency,
       expectedClose: isoOrNull(r.expectedClose),
@@ -500,6 +505,7 @@ export async function executeReadTool(
   userId: string,
   role?: Role,
   timezone = "UTC",
+  locale?: ReplyLocale,
 ): Promise<ToolResult> {
   const schema = READ_TOOL_SCHEMAS[toolName as keyof typeof READ_TOOL_SCHEMAS]
   if (!schema) return { success: false, error: `Unknown read tool: ${toolName}` }
@@ -526,7 +532,7 @@ export async function executeReadTool(
     return { success: false, error: `Invalid filter: ${msg}` }
   }
   const filter = parsed.data as any
-  const ctx: ReadCtx = { orgId, userId, role, timezone }
+  const ctx: ReadCtx = { orgId, userId, role, timezone, locale }
 
   try {
     let data: ReadResultData

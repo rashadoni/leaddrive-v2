@@ -8,6 +8,7 @@ import { canUseVoiceDataFields } from "@/lib/ai/voice/field-access"
 import { localDateTimeToUtc } from "@/lib/timezone"
 import { READ_TOOL_PERMISSION, READ_TOOL_MODULE, type ReadEntityType } from "./read-tools"
 import { recordWhere, type ReadCtx } from "./read-tool-executor"
+import { shownStage } from "./stage-labels"
 import type { ToolResult } from "./tool-executor"
 
 /**
@@ -129,8 +130,8 @@ export async function executeRecordHistory(input: unknown, ctx: Ctx): Promise<To
   const stageRows = moves.length > 0
     ? await prisma.pipelineStage.findMany({ where: { organizationId: ctx.orgId }, select: { name: true, displayName: true } }) as Array<{ name: string; displayName: string | null }>
     : []
-  const shown = new Map(stageRows.flatMap((row) => (row.displayName ? [[row.name, row.displayName] as const] : [])))
-  const stage = (name: string | null) => (name ? shown.get(name) ?? name : null)
+  const shown = new Map(stageRows.map((row) => [row.name, row.displayName]))
+  const stage = (name: string | null) => (name ? shownStage(name, shown.get(name), ctx.locale ?? "en") : null)
   const who = (userId: string | null) => (userId ? names.get(userId) ?? null : null)
   const events = [
     ...moves.map((move) => ({ at: move.transitionedAt.toISOString(), kind: `stage_${move.transitionType}`, from: stage(move.fromStage), to: stage(move.toStage), amount: { currency: move.currency, amount: decimalToNumber(move.toAmount as never) }, who: who(move.actorUserId) })),
