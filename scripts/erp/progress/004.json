@@ -9,7 +9,47 @@
     "date": "2026-12-20",
     "what": "take",
     "branch": "erp/004-backup-and-restore-drill"
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-20",
+    "what": "note"
    }
-  ]
+  ],
+  "steps_done": [
+   1,
+   2,
+   3
+  ],
+  "note": {
+   "date": "2026-12-20",
+   "branch": "erp/004-backup-and-restore-drill",
+   "steps_at_note": 3,
+   "steps_done": [
+    1,
+    2,
+    3
+   ],
+   "next_step": 4,
+   "rules_done": [],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "owner",
+   "blocked_rules": []
+  }
  }
 }
