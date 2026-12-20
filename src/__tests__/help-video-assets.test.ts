@@ -148,15 +148,19 @@ describe("help video availability", () => {
   })
 })
 
-describe("a screen's films (2026-12-07: the contract card is five short films)", () => {
+describe("a screen's films (2026-12-07: the contract card is short films; «Müzakirə» joined them 2026-12-20)", () => {
   it("lists the screen's own film first, then its others, from the screen or from any of them", () => {
-    const card = ["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending"]
-    for (const slug of card) expect(getHelpVideoPlaylist(getHelpVideoForSlug(slug, "az")!, "az").map((film) => film.slug)).toEqual(card)
+    const card = ["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending", "record-discussion"]
+    for (const slug of card.slice(0, -1)) expect(getHelpVideoPlaylist(getHelpVideoForSlug(slug, "az")!, "az").map((film) => film.slug)).toEqual(card)
+    // «Müzakirə» is a panel of two cards: opened by itself it is the deal card's, on a contract's card the contract's.
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("record-discussion", "az")!, "az").map((film) => film.slug)).toEqual(["deal-detail", "record-discussion"])
+    const onContract = getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia", "az")!
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("record-discussion", "az")!, "az", onContract).map((film) => film.slug)).toEqual(card)
     expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-new", "az")!, "az").map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
     expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-templates", "az")!, "az").map((film) => film.slug)).toEqual(["contract-templates", "contract-template-word"])
   })
   it("plays the same list in every language it was recorded in, and a film of no list is a list of one", () => {
-    const card = ["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending"]
+    const card = ["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending", "record-discussion"]
     for (const locale of ["ru", "en"] as const) {
       expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-detail", locale)!, locale).map((film) => film.slug)).toEqual(card)
     }
@@ -174,7 +178,7 @@ describe("a screen's films (2026-12-07: the contract card is five short films)",
     }
     // …and on its own screen, or with no screen at all, it is its screen's again — never the guest of the path
     const card = getHelpVideoForPath("/contracts/cmx7fnozm00fxkpeweuraqvia", "az")!
-    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-signing", "az")!, "az", card).map((film) => film.slug)).toEqual(["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending"])
+    expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-signing", "az")!, "az", card).map((film) => film.slug)).toEqual(["contract-detail", "contract-signing", "contract-documents", "contract-changes", "contract-ending", "record-discussion"])
     expect(getHelpVideoPlaylist(getHelpVideoForSlug("contract-from-word", "az")!, "az").map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
     const wizard = getHelpVideoForPath("/contracts/new", "az")!
     expect(getHelpVideoPlaylist(wizard, "az", wizard).map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
@@ -254,10 +258,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261220-finance",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261220-odoo-guides",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261220-finance",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261220-odoo-guides",
     )
   })
 
