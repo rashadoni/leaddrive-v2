@@ -7,6 +7,7 @@
  * So the rule is that a metric either has an unambiguous spoken meaning or it
  * is not in this file — the rejects, and why, are listed at each site.
  */
+import { shownStage } from "@/lib/ai/stage-labels"
 import { prisma } from "@/lib/prisma"
 import { voiceScopedWhere } from "./scoped-where"
 import type { BookingAccess } from "@/lib/booking/access"
@@ -323,7 +324,7 @@ type StageDef = {
   sortOrder: number
 }
 
-export async function buildPipelineSummary(orgId: string): Promise<PipelineSummary> {
+export async function buildPipelineSummary(orgId: string, locale?: "az" | "ru" | "en"): Promise<PipelineSummary> {
   // Won and lost in every spelling the organization has, as the deals screen counts them (lib/crm-metrics).
   const [grouped, stageDefs, rule] = await Promise.all([
     prisma.deal.groupBy({
@@ -362,7 +363,8 @@ export async function buildPipelineSummary(orgId: string): Promise<PipelineSumma
     const def = defByName.get(g.stage)
     const row = rows.get(g.stage) ?? {
       stage: g.stage,
-      label: def?.displayName || g.stage,
+      // As the board names it («Təklif» for PROPOSAL) when the language is known (lib/ai/stage-labels.ts).
+      label: locale ? shownStage(g.stage, def?.displayName, locale) : def?.displayName || g.stage,
       deals: 0,
       amount: 0,
       isWon: rule.isWon(g.stage),

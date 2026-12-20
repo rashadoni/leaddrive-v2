@@ -54,6 +54,8 @@ export interface ReadResultData {
   truncated?: boolean
   /** link to the real filtered module list page */
   listHref?: string
+  /** The sum of every matching record, not only the shown rows, per currency (no exchange rates). */
+  amounts?: Array<{ currency: string; amount: number }>
 }
 
 export const DEFAULT_LIMIT = 20
