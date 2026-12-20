@@ -3926,8 +3926,10 @@ export default function InboxV2Page() {
                   const correctable = quotable && out && m.status !== "failed" && !!m.externalId
                   const quote = storedQuote(m.metadata)
                   const quotedExternalId = quote ? null : storedQuotedExternalId(m.metadata)
+                  // Across the whole customer thread, not just this conversation: the quoted message
+                  // may sit in the same customer's other stored conversation on the same channel.
                   const quotedHere = quotedExternalId
-                    ? selectedConvo.messages.find((other) => other.externalId === quotedExternalId)
+                    ? customerThread.messages.find((other) => other.externalId === quotedExternalId)
                     : null
                   const corrected = storedCorrection(m.metadata)
                   const edited = storedEdit(m.metadata)
