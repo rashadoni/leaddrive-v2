@@ -52,7 +52,7 @@ const films = () => [...container.querySelectorAll('[data-testid^="help-video-fi
 describe("the films of one screen", () => {
   it("the card says how many; the player lists them in order and plays the screen's own first", () => {
     mount()
-    expect(q("help-video-film-count")?.textContent).toContain("5 video")
+    expect(q("help-video-film-count")?.textContent).toContain("6 video")
     open("contract-detail")
     expect(films().map((b) => b.getAttribute("data-testid"))).toEqual([
       "help-video-film-contract-detail",
@@ -60,6 +60,7 @@ describe("the films of one screen", () => {
       "help-video-film-contract-documents",
       "help-video-film-contract-changes",
       "help-video-film-contract-ending",
+      "help-video-film-record-discussion",
     ])
     expect(films()[0].getAttribute("aria-current")).toBe("true")
     expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-detail\.az\.VOICE\.mp4\?v=/)
@@ -80,7 +81,7 @@ describe("the films of one screen", () => {
     mount()
     open("contract-ending")
     expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-ending\.az\.VOICE\.mp4\?v=/)
-    expect(films()).toHaveLength(5)
+    expect(films()).toHaveLength(6)
     expect(q("help-video-film-contract-ending")?.getAttribute("aria-current")).toBe("true")
   })
 
@@ -118,12 +119,12 @@ describe("the films of one screen", () => {
     expect(q("help-video-playlist")).toBeNull()
   })
 
-  it("in Russian the same five films play, each the Russian recording under its Russian name", () => {
+  it("in Russian the same six films play, each the Russian recording under its Russian name", () => {
     where.locale = "ru"
     mount()
     open("contract-detail")
     expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-detail\.ru\.VOICE\.mp4\?v=/)
-    expect(films()).toHaveLength(5)
+    expect(films()).toHaveLength(6)
     expect(container.querySelector("h2")?.textContent).toBe("Карточка договора")
     act(() => (q("help-video-film-contract-ending") as HTMLButtonElement).click())
     expect(video()?.getAttribute("src")).toMatch(/^\/api\/help-videos\/contract-ending\.ru\.VOICE\.mp4\?v=/)

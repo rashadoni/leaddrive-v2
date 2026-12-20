@@ -22,13 +22,17 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261220-finance"
+const HELP_VIDEO_ASSET_VERSION = "20261220-odoo-guides"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
-  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"] },
+  // «Bütün modullar» opens from the header on every screen, so its film lives in the dashboard's list (2026-12-20).
+  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"], more: ["all-modules"] },
+  { slug: "all-modules", routes: [] },
   { slug: "deals", routes: ["/deals"] },
-  { slug: "deal-detail", routes: ["/deals/*"] },
+  // «Müzakirə» is a panel of the deal and contract cards, not a screen: its film plays from both lists (2026-12-20).
+  { slug: "deal-detail", routes: ["/deals/*"], more: ["record-discussion"] },
+  { slug: "record-discussion", routes: [] },
   { slug: "companies", routes: ["/companies"] },
   { slug: "contacts", routes: ["/contacts", "/contacts/segments"], helpSlugs: ["contacts-list", "contacts"] },
   // Boards (re-filmed 2026-12-03 after the teams, task types and «Mənim işlərim» changes): the list and
@@ -101,7 +105,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   {
     slug: "contract-detail",
     routes: ["/contracts/*"],
-    more: ["contract-signing", "contract-documents", "contract-changes", "contract-ending"],
+    more: ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "record-discussion"],
   },
   { slug: "contract-signing", routes: [] },
   { slug: "contract-documents", routes: [] },
@@ -254,6 +258,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "mtm-analytics", routes: ["/mtm/analytics"], helpSlugs: ["mtm-analytics"] },
   { slug: "mtm-leaderboard", routes: ["/mtm/leaderboard"], helpSlugs: ["mtm-leaderboard"] },
   { slug: "mtm-activity", routes: ["/mtm/activity"], helpSlugs: ["mtm-activity"] },
+  // Personnel → Leave (filmed 2026-12-20): a request from Time approved, the calendar, balances from the hire date, an order.
+  { slug: "personnel-leave", routes: ["/mtm/attendance/leave"] },
   { slug: "mtm-reports", routes: ["/mtm/reports"], helpSlugs: ["mtm-reports"] },
   { slug: "mtm-settings", routes: ["/mtm/settings"], helpSlugs: ["mtm-settings"] },
   // The guided demo's intro clips (src/lib/demo-center/journey). Filmed on the
@@ -364,6 +370,9 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "sales-forecast-settings": "Sales Forecast Settings",
   "settings-voip": "Settings VoIP",
   "signatures-everyone": "Templates & a Copy for Everyone",
+  "all-modules": "All Modules",
+  "record-discussion": "Discussion on a Card",
+  "personnel-leave": "Personnel · Leave",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "VoIP Insights",
@@ -558,7 +567,10 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   sequences: { az: "Satış ssenariləri", ru: "Сценарии продаж" },
   signatures: { az: "İmzalar", ru: "Подписи" },
   "signatures-everyone": { az: "Şablon və hərəyə öz nüsxəsi", ru: "Шаблон и каждому свой экземпляр" },
-  requests: { az: "Sorğular", ru: "Запросы" },
+  requests: { az: "Sorğular", ru: "Заявки" },
+  "all-modules": { az: "Bütün modullar", ru: "Все модули" },
+  "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
+  "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },
   "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
   "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
   "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },
