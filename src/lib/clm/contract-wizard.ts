@@ -44,7 +44,18 @@ export interface OurBankChoice {
 export function ourSide(
   invoiceSettings: Record<string, unknown> | null | undefined,
   organizationName: string,
-  bankAccounts: Array<{ id: string; accountName: string; accountNumber: string | null; bankName: string; bankCode: string | null; swiftCode: string | null; currency: string }>,
+  bankAccounts: Array<{
+    id: string
+    accountName: string
+    accountNumber: string | null
+    bankName: string
+    bankCode: string | null
+    swiftCode: string | null
+    currency: string
+    /** Absent on a row read before these columns (2026-12-20). */
+    corrAccount?: string | null
+    bankVoen?: string | null
+  }>,
 ): { party: Omit<ContractParty, "bank">; banks: OurBankChoice[] } {
   const s = invoiceSettings ?? {}
   const text = (key: string) => (typeof s[key] === "string" && (s[key] as string).trim() ? (s[key] as string).trim() : null)
@@ -60,7 +71,15 @@ export function ourSide(
     banks.push({
       id: account.id,
       label: `${account.bankName} · ${account.accountNumber} · ${account.currency}`,
-      bank: { ...emptyBank(), bankName: account.bankName, bankCode: account.bankCode, bankSwift: account.swiftCode, bankAccount: account.accountNumber },
+      bank: {
+        ...emptyBank(),
+        bankName: account.bankName,
+        bankCode: account.bankCode,
+        bankSwift: account.swiftCode,
+        bankAccount: account.accountNumber,
+        bankCorrAccount: account.corrAccount ?? null,
+        bankVoen: account.bankVoen ?? null,
+      },
     })
   }
   return {

@@ -30,6 +30,9 @@ let container: HTMLDivElement
 let root: Root
 const sent: Array<{ url: string; method: string; body: Record<string, unknown> | null }> = []
 let putAnswer: { status: number; data: Record<string, unknown> } = { status: 200, data: {} }
+/** Our other bank accounts as the server keeps them (src/app/api/v1/contracts/requisites/banks); `bankRefusal` — its next refusal. */
+let bankRows: Array<Record<string, unknown>> = []
+let bankRefusal: { status: number; data: Record<string, unknown> } | null = null
 
 const stored = {
   companyName: "«Nümunə» MMC",
@@ -61,6 +64,8 @@ beforeEach(() => {
   sent.length = 0
   role = "admin"
   putAnswer = { status: 200, data: {} }
+  bankRows = []
+  bankRefusal = null
   toastError.mockReset()
   toastSuccess.mockReset()
   vi.stubGlobal(
@@ -72,6 +77,25 @@ beforeEach(() => {
       if (url === "/api/v1/settings/invoice" && !init) return json({ success: true, data: stored })
       if (url === "/api/v1/settings/invoice" && init?.method === "PUT") {
         return putAnswer.status < 400 ? json({ success: true, data: { ...stored, ...body, ...putAnswer.data } }) : json(putAnswer.data, putAnswer.status)
+      }
+      if (url.startsWith("/api/v1/contracts/requisites/banks")) {
+        if (!init) return json({ success: true, data: { accounts: bankRows, currency: "AZN", max: 10 } })
+        if (bankRefusal) return json(bankRefusal.data, bankRefusal.status)
+        const id = url.split("/").at(-1)!
+        if (init.method === "POST") {
+          const row = { id: `acc-${bankRows.length + 1}`, ...body, accountNumber: String(body!.accountNumber).replace(/\s+/g, "") }
+          bankRows = [...bankRows, row]
+          return json({ success: true, data: row }, 201)
+        }
+        if (init.method === "PUT") {
+          const row = { id, ...body }
+          bankRows = bankRows.map((r) => (r.id === id ? row : r))
+          return json({ success: true, data: row })
+        }
+        if (init.method === "DELETE") {
+          bankRows = bankRows.filter((r) => r.id !== id)
+          return json({ success: true })
+        }
       }
       return json({ error: "unexpected " + url }, 500)
     }),
@@ -193,5 +217,76 @@ describe("the wizard's short form", () => {
     const put = sent.find((x) => x.method === "PUT")!
     expect(Object.keys(put.body!).sort()).toEqual(["bankAccount", "bankName", "companyAddress", "companyName", "companyVoen", "signerName"])
     expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("«Другие счета компании» (2026-12-20)", () => {
+  const USD = { bankName: "Kapital Bank ASC", accountNumber: "AZ86 AIIB 0000 0000 0000 0000 0001", currency: "USD", swiftCode: "AIIBAZ2X", bankCode: "", corrAccount: "", bankVoen: "" }
+  const rows = () => [...container.querySelectorAll('[data-testid="bank-account-row"]')].map((el) => el.textContent)
+  const fill = async (values: Record<string, string>) => {
+    for (const [key, value] of Object.entries(values)) await type(`bank-account-${key}`, value)
+  }
+  const sentTo = (method: string) => sent.filter((x) => x.url.startsWith("/api/v1/contracts/requisites/banks") && x.method === method)
+
+  it("an administrator adds an account on its own button; a wrong number is said at the field, and nothing is sent", async () => {
+    await render("page")
+    expect(q("bank-accounts-empty")?.textContent).toBe("otherAccountsEmpty")
+    await click(q("bank-account-new")!)
+    await fill({ bankName: "Kapital Bank ASC", accountNumber: "AZ87 AIIB 0000 0000 0000 0000 0001", currency: "USD" })
+    await click(q("bank-account-save")!)
+    expect(q("bank-account-problem")?.textContent).toBe("accountProblem_account")
+    expect(container.querySelector("#bank-account-accountNumber")!.getAttribute("aria-invalid")).toBe("true")
+    expect(sentTo("POST")).toHaveLength(0)
+
+    await fill({ accountNumber: USD.accountNumber, swiftCode: USD.swiftCode })
+    expect(q("bank-account-problem")).toBeNull()
+    await click(q("bank-account-save")!)
+    expect(sentTo("POST")[0].body).toMatchObject({ bankName: "Kapital Bank ASC", accountNumber: USD.accountNumber, currency: "USD", swiftCode: "AIIBAZ2X" })
+    expect(rows()).toEqual([expect.stringContaining("AZ86AIIB00000000000000000001")])
+    expect(toastSuccess).toHaveBeenCalledWith("accountAdded")
+    // the page's own «Сохранить» was not pressed: the settings were not sent
+    expect(sent.some((x) => x.url === "/api/v1/settings/invoice" && x.method === "PUT")).toBe(false)
+  })
+
+  it("an account already there is said at the number; the edit sends the corrected account", async () => {
+    bankRows = [{ id: "acc-1", ...USD, accountNumber: "AZ86AIIB00000000000000000001" }]
+    await render("page")
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent === "accountEdit")!)
+    expect(container.querySelector<HTMLInputElement>("#bank-account-bankName")!.value).toBe("Kapital Bank ASC")
+    bankRefusal = { status: 409, data: { code: "ACCOUNT_EXISTS", field: "accountNumber" } }
+    await click(q("bank-account-save")!)
+    expect(q("bank-account-problem")?.textContent).toBe("accountProblem_taken")
+    bankRefusal = null
+    await fill({ bankName: "Kapital Bank" })
+    await click(q("bank-account-save")!)
+    expect(sentTo("PUT").at(-1)!.url).toBe("/api/v1/contracts/requisites/banks/acc-1")
+    expect(rows()).toEqual([expect.stringContaining("Kapital Bank")])
+    expect(toastSuccess).toHaveBeenCalledWith("accountSaved")
+  })
+
+  it("taking one out asks first; one Finance loads statements into is refused in words", async () => {
+    bankRows = [{ id: "acc-1", ...USD }, { id: "acc-2", ...USD, accountNumber: "AZ37NABZ01350100000000001944", currency: "EUR" }]
+    await render("page")
+    const remove = () => [...container.querySelectorAll("button")].filter((b) => b.textContent === "accountRemove")
+    await click(remove()[0])
+    expect(q("bank-account-remove-ask")?.textContent).toContain("accountRemoveAsk")
+    expect(sentTo("DELETE")).toHaveLength(0)
+    bankRefusal = { status: 409, data: { code: "USED_BY_FINANCE" } }
+    await click(q("bank-account-remove-yes")!)
+    expect(toastError).toHaveBeenCalledWith("accountUsedByFinance")
+    expect(rows()).toHaveLength(2)
+    bankRefusal = null
+    await click(q("bank-account-remove-yes")!)
+    expect(sentTo("DELETE").at(-1)!.url).toBe("/api/v1/contracts/requisites/banks/acc-1")
+    expect(rows()).toEqual([expect.stringContaining("EUR")])
+  })
+
+  it("someone who may not change them sees the accounts and no buttons", async () => {
+    role = "manager"
+    bankRows = [{ id: "acc-1", ...USD }]
+    await render("page")
+    expect(rows()).toHaveLength(1)
+    expect(q("bank-account-new")).toBeNull()
+    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "accountEdit" || b.textContent === "accountRemove")).toBe(false)
   })
 })
