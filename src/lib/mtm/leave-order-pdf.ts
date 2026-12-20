@@ -3,6 +3,19 @@ import { PDF_FONT, registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { leaveOrderText, type LeaveOrderPaper } from "@/lib/mtm/leave-order-text"
 
 export function buildLeaveOrderPdf(paper: LeaveOrderPaper): Buffer {
+  return drawLeaveOrder(paper).bytes
+}
+
+/**
+ * The same paper, and where its two signature lines are (millimetres on the A4 page): a leave order sent for
+ * signature from the employee's card is signed on its own lines — the director's on the left, the employee's
+ * on the right (src/lib/mtm/employee-documents.ts, `leaveOrderPlaces`).
+ */
+export function buildLeaveOrderPdfForSigning(paper: LeaveOrderPaper): { bytes: Buffer; signLine: { y: number; left: number; right: number; half: number } } {
+  return drawLeaveOrder(paper)
+}
+
+function drawLeaveOrder(paper: LeaveOrderPaper): { bytes: Buffer; signLine: { y: number; left: number; right: number; half: number } } {
   const doc = new jsPDF({ unit: "mm", format: "a4" }), text = leaveOrderText(paper)
   registerUnicodeFont(doc)
   const left = 25, right = doc.internal.pageSize.getWidth() - 25, center = (left + right) / 2, width = right - left
@@ -31,5 +44,5 @@ export function buildLeaveOrderPdf(paper: LeaveOrderPaper): Buffer {
   doc.line(left, y, left + half, y); doc.line(right - half, y, right, y)
   doc.text(doc.splitTextToSize(text.director, half) as string[], left, y + 5)
   doc.text(doc.splitTextToSize(text.acquainted, half) as string[], right - half, y + 5)
-  return Buffer.from(doc.output("arraybuffer"))
+  return { bytes: Buffer.from(doc.output("arraybuffer")), signLine: { y, left, right, half } }
 }

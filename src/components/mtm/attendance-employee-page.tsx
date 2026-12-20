@@ -14,6 +14,7 @@ import { MtmAttendanceDepartmentField, applyAttendanceUnitRename, departmentPayl
 import { LeaveEmployeeSection } from "@/components/mtm/leave/leave-employee"
 import { MtmAttendanceEmployeePreparation } from "@/components/mtm/attendance-employee-preparation"
 import { DOSSIER_TABS, DossierPanel, DossierSummary, dossierTabOf, jumpToDossierField, useEmployeeDossier, type DossierTab } from "@/components/mtm/attendance-employee-dossier"
+import { EmployeeDocumentsPanel } from "@/components/mtm/attendance-employee-documents"
 import { createDateFormatter, formatTime } from "@/lib/format-date"
 import { formatAttendanceDuration } from "@/lib/mtm/attendance-presentation"
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
@@ -26,8 +27,8 @@ const SAVE_ERRORS: Record<string, string> = {
   MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID: "addEmployeePhoneInvalid", MTM_ATTENDANCE_EMPLOYEE_LOGIN_LOCKED: "employeeLoginLocked",
   MTM_ATTENDANCE_EMPLOYEE_MANAGER_INVALID: "employeeManagerInvalid", MTM_ATTENDANCE_EMPLOYEE_SECTION_ELSEWHERE: "employeeSectionElsewhere",
 }
-/** The card's tabs: the working card, the four views of the personal file, leave and the employment history. */
-const CARD_TABS = ["main", ...DOSSIER_TABS, "leave", "history"] as const
+/** The card's tabs: the working card, the four views of the personal file, documents, leave and the employment history. */
+const CARD_TABS = ["main", ...DOSSIER_TABS, "documents", "leave", "history"] as const
 type CardTab = (typeof CARD_TABS)[number]
 const isDossierTab = (tab: CardTab): tab is DossierTab => (DOSSIER_TABS as readonly string[]).includes(tab)
 type Employee = AttendanceEmployeeDetail["employee"]
@@ -69,6 +70,9 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   const [error, setError] = useState<string | null>(null), [saved, setSaved] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
   const d = useTranslations("personnelDossier"), [tab, setTab] = useState<CardTab>("main")
+  // The documents tab reads its lists the first time it is opened, then stays as it is.
+  const [documentsSeen, setDocumentsSeen] = useState(false)
+  useEffect(() => { if (tab === "documents") setDocumentsSeen(true) }, [tab])
   const dossier = useEmployeeDossier(agentId, detail?.today ?? new Date().toISOString().slice(0, 10))
   // The address names the tab, so a reload or a link opens the same one.
   useEffect(() => { const named = new URLSearchParams(window.location.search).get("tab") as CardTab | null; if (named && CARD_TABS.includes(named)) setTab(named) }, [])
@@ -241,6 +245,8 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
         </form>
       </Section>
     </div>
+    <div id="employee-panel-documents" role="tabpanel" aria-labelledby="employee-tab-documents" className={tab === "documents" ? "" : "hidden"}>
+      {documentsSeen ? <EmployeeDocumentsPanel agentId={agentId} name={employee.name} /> : null}</div>
     <div id="employee-panel-leave" role="tabpanel" aria-labelledby="employee-tab-leave" className={tab === "leave" ? "" : "hidden"}>
       <LeaveEmployeeSection agentId={agentId} revision={employee.history.length} /></div>
   </div>
