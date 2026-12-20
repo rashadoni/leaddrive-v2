@@ -40500,6 +40500,9 @@
   "contractDocuments": {
     "makePack": "Create documents",
     "makePackHint": "The price annex, the invoice and the act at once, the lines entered once — as drafts.",
+    "packPdf": "All in one PDF",
+    "packPdfHint": "The contract, appendices, amendments, acts and invoices — in one file, in order. What is signed comes as the signed copy.",
+    "packPdfHintNoInvoices": "The contract, appendices, amendments and acts — in one file, in order. What is signed comes as the signed copy.",
     "fresh": "new",
     "paperErr_CONTRACT_NOT_SIGNED": "The contract is not signed yet — an act is signed after the contract.",
     "errActContractNotSigned": "The contract is not signed yet — an act is signed after the contract.",

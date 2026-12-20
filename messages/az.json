@@ -40496,6 +40496,9 @@
   "contractDocuments": {
     "makePack": "Sənədləri hazırla",
     "makePackHint": "Qiymət əlavəsi, hesab-faktura və akt birdən, sətirlər bir dəfə — qaralama kimi.",
+    "packPdf": "Hamısı bir PDF-də",
+    "packPdfHint": "Müqavilə, əlavələr, razılaşmalar, aktlar və hesab-fakturalar — bir faylda, ardıcıl. İmzalanmışlar — imzalanmış nüsxə ilə.",
+    "packPdfHintNoInvoices": "Müqavilə, əlavələr, razılaşmalar və aktlar — bir faylda, ardıcıl. İmzalanmışlar — imzalanmış nüsxə ilə.",
     "fresh": "yeni",
     "paperErr_CONTRACT_NOT_SIGNED": "Müqavilə hələ imzalanmayıb — akt müqavilədən sonra imzalanır.",
     "errActContractNotSigned": "Müqavilə hələ imzalanmayıb — akt müqavilədən sonra imzalanır.",
