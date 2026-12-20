@@ -10,14 +10,18 @@
  * as a face, the three shelves with an icon each, and the conversation as a chat — the customer on the left,
  * the operator on the right — so it reads like the messenger everyone already knows.
  *
+ * For the person who goes through the queue («Доделать четыре правки», the same day): the card knows the
+ * queue it was opened from (queue-walk.ts) — «Növbəti zəng» above and below the conversation, the place in
+ * the list, and a way back that leads to the same part of the queue at this call.
+ *
  * Reads GET /api/v1/conversation-insights/calls/[id] (src/lib/call-quality/store.ts).
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  AlertCircle, AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Clock, Loader2, MessageSquareQuote, Ruler, Sparkles,
-  type LucideIcon,
+  AlertCircle, AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, Clock, Loader2, MessageSquareQuote, Ruler,
+  Sparkles, type LucideIcon,
 } from "lucide-react"
 import { MotionCard } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
@@ -28,8 +32,11 @@ import { BADGE, SEVERITY_ICON, SEVERITY_TONE, durationText, moodText, severityTe
 import { MOOD_CIRCLE, MoodFace, MoodWord } from "./mood-face"
 import { MoodLine } from "./mood-line"
 import { SignalReview } from "./signal-review"
+import { INSIGHTS_PATH, noteOpened, placeInQueue, queueSnapshot, rememberedHref } from "./queue-walk"
 
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
+/** What the tab remembers does not change while the card is open: nothing to subscribe to. */
+const neverChanges = () => () => {}
 
 /** Each shelf in its own soft colour and icon: measured — a ruler, said — a quote, the AI's judgement — a spark. */
 const SHELF_ACCENT = {
@@ -82,6 +89,13 @@ export function CallCard({ callId }: { callId: string }) {
   const locale = useLocale()
   const [card, setCard] = useState<Card | null>(null)
   const [state, setState] = useState<"loading" | "ready" | "missing" | "failed">("loading")
+  // The queue this call was opened from and the way back to it — read in the browser, after hydration.
+  const queue = useSyncExternalStore(neverChanges, queueSnapshot, () => "")
+  const backHref = useSyncExternalStore(neverChanges, rememberedHref, () => INSIGHTS_PATH)
+  const place = useMemo(() => placeInQueue(queue, callId), [queue, callId])
+  useEffect(() => {
+    noteOpened(callId)
+  }, [callId])
 
   const load = useCallback(async () => {
     setState("loading")
@@ -106,9 +120,26 @@ export function CallCard({ callId }: { callId: string }) {
   }
 
   const back = (
-    <Link href="/voip/insights" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
-      <ArrowLeft className="w-4 h-4" /> {t("back")}
-    </Link>
+    <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+      <Link href={backHref} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" data-testid="card-back">
+        <ArrowLeft className="w-4 h-4" /> {t("back")}
+      </Link>
+      {place && (
+        <nav className="flex items-center gap-2" aria-label={t("walkLabel")} data-testid="card-walk">
+          {place.previous && (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`${INSIGHTS_PATH}/${place.previous}`}><ArrowLeft aria-hidden="true" /> {t("walkPrevious")}</Link>
+            </Button>
+          )}
+          <span className="text-xs text-muted-foreground tabular-nums">{t("walkPlace", { n: place.position, total: place.total })}</span>
+          {place.next && (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`${INSIGHTS_PATH}/${place.next}`}>{t("walkNext")} <ArrowRight aria-hidden="true" /></Link>
+            </Button>
+          )}
+        </nav>
+      )}
+    </div>
   )
 
   if (state === "loading") {
@@ -371,6 +402,21 @@ export function CallCard({ callId }: { callId: string }) {
               )
             })}
           </ol>
+        </MotionCard>
+      )}
+
+      {place && (
+        <MotionCard surface="card" className="p-4 mt-4 flex items-center justify-between gap-3 flex-wrap" data-testid="card-next">
+          <p className="text-sm text-muted-foreground">{place.next ? t("walkPlace", { n: place.position, total: place.total }) : t("walkLast")}</p>
+          {place.next ? (
+            <Button asChild size="sm">
+              <Link href={`${INSIGHTS_PATH}/${place.next}`}>{t("walkNext")} <ArrowRight aria-hidden="true" /></Link>
+            </Button>
+          ) : (
+            <Button asChild size="sm" variant="outline">
+              <Link href={backHref}>{t("walkBack")}</Link>
+            </Button>
+          )}
         </MotionCard>
       )}
     </div>

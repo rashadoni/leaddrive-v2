@@ -12,6 +12,12 @@
  * is nothing to look at. Nothing here is about one industry: the signals are the same for any company that
  * talks to customers on the phone.
  *
+ * For the person who goes through the queue (owner the same day, «Доделать четыре правки»): a tile opens
+ * exactly its own calls and brings the list in front of the person; the calls on screen are remembered, so the
+ * call card can offer the next one and lead back to the call that was open; and the queue looks for new calls
+ * by itself while the tab is seen — it says «N yeni zəng» and waits to be asked, never moving rows under a
+ * hand.
+ *
  * Every number comes from GET /api/v1/conversation-insights/quality (src/lib/call-quality/store.ts).
  */
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -19,22 +25,32 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import {
   AlertCircle, ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Frown, HeartHandshake, Headset, Hourglass, Info,
-  ListFilter, Loader2, MessageSquareQuote, MessageSquareWarning, PhoneCall, Quote, Scale, Sparkles, Star, Target, ThumbsUp,
-  UserRound, type LucideIcon,
+  ListFilter, Loader2, MessageSquareQuote, MessageSquareWarning, PhoneCall, Quote, RefreshCw, Scale, Sparkles, Star, Target,
+  ThumbsUp, UserRound, type LucideIcon,
 } from "lucide-react"
 import { MotionCard } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format-date"
-import type { Board, BoardCall, BoardFilter, BoardSignal } from "@/lib/call-quality/store"
-import { ATTENTION_SEVERITIES, TRUST_MIN_REVIEWED, type SignalStatus } from "@/lib/call-quality/types"
+import { startVisibleInterval } from "@/lib/client/visible-interval"
+import type { Board, BoardCall, BoardSignal } from "@/lib/call-quality/store"
+import {
+  ATTENTION_SEVERITIES, QUEUE_FILTERS, TRUST_MIN_REVIEWED, isTileFilter, signalFitsFilter,
+  type BoardFilter, type QueueFilter, type SignalStatus,
+} from "@/lib/call-quality/types"
 import { BADGE, SEVERITY_ICON, SEVERITY_TONE, durationText, moodText, severityText, signalShort, signalText, speakerText } from "./words"
 import { MOOD_CIRCLE, MoodFace, MoodWord } from "./mood-face"
 import { SignalReview } from "./signal-review"
+import { rememberQueue, takeOpened } from "./queue-walk"
 
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
-const FILTERS: BoardFilter[] = ["attention", "customer", "operator", "good", "all"]
-const FILTER_KEYS: Record<BoardFilter, string> = { attention: "filterAttention", customer: "filterCustomer", operator: "filterOperator", good: "filterGood", all: "filterAll" }
-const FILTER_ICONS: Record<BoardFilter, LucideIcon> = { attention: Bell, customer: UserRound, operator: Headset, good: Star, all: ListFilter }
+/** What a filter is called: a part of the queue by its chip, a tile's own calls by the tile. */
+const FILTER_KEYS: Record<BoardFilter, string> = {
+  attention: "filterAttention", customer: "filterCustomer", operator: "filterOperator", good: "filterGood", all: "filterAll",
+  left_upset: "tileLeftUpset", complaint: "tileComplaint", conduct: "tileConduct",
+}
+const FILTER_ICONS: Record<QueueFilter, LucideIcon> = { attention: Bell, customer: UserRound, operator: Headset, good: Star, all: ListFilter }
+/** How often an open tab asks whether new calls were analysed (the analysis itself runs every five minutes). */
+const REFRESH_MS = 60_000
 
 /** Each tile in its own soft colour, so the six numbers are told apart before they are read. */
 const ACCENT = {
@@ -56,16 +72,37 @@ const RULES: Array<{ key: string; icon: LucideIcon }> = [
 
 /** The signal a call is in the queue for: an undecided urgent one first, then whatever is most serious. */
 function mainSignal(call: BoardCall, filter: BoardFilter): BoardSignal | undefined {
-  const fits = (signal: BoardSignal) =>
-    filter === "good" ? signal.area === "good" : filter === "customer" || filter === "operator" ? signal.area === filter : true
+  const fits = (signal: BoardSignal) => signalFitsFilter(signal, filter)
   return call.signals.find((signal) => signal.status === "open" && fits(signal)) ?? call.signals.find(fits) ?? call.signals[0]
 }
 
-export function QualityBoard({ days }: { days: number }) {
+/**
+ * `filter` and `onFilter` let the page keep the choice (it writes it to the address); without them the board
+ * keeps its own.
+ */
+export function QualityBoard({ days, filter: chosenFilter, onFilter }: { days: number; filter?: BoardFilter; onFilter?: (filter: BoardFilter) => void }) {
   const t = useTranslations("slice2.callQuality")
   const locale = useLocale()
   const [board, setBoard] = useState<Board | null>(null)
-  const [filter, setFilter] = useState<BoardFilter>("attention")
+  const [ownFilter, setOwnFilter] = useState<BoardFilter>("attention")
+  const filter = chosenFilter ?? ownFilter
+  const setFilter = useCallback((next: BoardFilter) => {
+    setOwnFilter(next)
+    onFilter?.(next)
+  }, [onFilter])
+  // The filter the rows on screen were read for: while a new choice loads, the list is still the old one.
+  const [shownFilter, setShownFilter] = useState<BoardFilter>(filter)
+  // Calls the last look found that are not on screen. They wait to be asked for.
+  const [fresh, setFresh] = useState(0)
+  // The call the person came back from, marked for a moment.
+  const [returnedTo, setReturnedTo] = useState<string | null>(null)
+  const [flash, setFlash] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const queueRef = useRef<HTMLDivElement>(null)
+  const shownIds = useRef<Set<string>>(new Set())
+  const onScreen = useRef(false)
+  const firstRead = useRef(true)
+  const loadsInFlight = useRef(0)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   // The signal each call is shown for, fixed when the queue is read: after «Düzdür / Səhvdir» the row keeps
@@ -86,43 +123,96 @@ export function QualityBoard({ days }: { days: number }) {
     return json.data as Board
   }, [])
 
+  /** Puts a read of the queue on screen and remembers its calls for the call card's «next call». */
+  const show = useCallback((next: Board, chosen: BoardFilter) => {
+    const ids = next.calls.map((call) => call.id)
+    shownIds.current = new Set(ids)
+    onScreen.current = true
+    rememberQueue(ids)
+    setBoard(next)
+    setShownFilter(chosen)
+    setFresh(0)
+    setMains(Object.fromEntries(next.calls.flatMap((call) => { const main = mainSignal(call, chosen); return main ? [[call.id, main.id]] : [] })))
+  }, [])
+
   // Only the newest read is applied: an answer that started earlier must not overwrite a later one.
   const load = useCallback(async (period: number, chosen: BoardFilter) => {
     const read = ++reads.current
+    loadsInFlight.current += 1
     setLoading(true)
     try {
       const next = await fetchBoard(period, chosen)
       if (read !== reads.current) return
-      setBoard(next)
-      setMains(Object.fromEntries(next.calls.flatMap((call) => { const main = mainSignal(call, chosen); return main ? [[call.id, main.id]] : [] })))
+      show(next, chosen)
       setFailed(false)
+      // Back from a call: the first read brings the person to the call they had open.
+      if (firstRead.current) {
+        firstRead.current = false
+        const opened = takeOpened()
+        if (opened && shownIds.current.has(opened)) setReturnedTo(opened)
+      }
     } catch {
       if (read === reads.current) setFailed(true)
     } finally {
+      loadsInFlight.current -= 1
       if (read === reads.current) setLoading(false)
     }
-  }, [fetchBoard])
+  }, [fetchBoard, show])
 
   useEffect(() => {
     void load(days, filter)
   }, [load, days, filter])
 
   /**
-   * After «Düzdür / Səhvdir» the queue stays as the supervisor left it — the decided call still shows its
-   * «Geri qaytar» — and only the numbers are read again: for what is chosen NOW, and never in the way of a
-   * read of the queue itself (a period or a filter chosen while the decision was being saved).
+   * A look that does not disturb: after «Düzdür / Səhvdir» and once a minute while the tab is seen. The queue
+   * stays as the supervisor left it — a decided call still shows its «Geri qaytar» — and only the numbers are
+   * taken, for what is chosen NOW and never in the way of a read of the queue itself (a period or a filter
+   * chosen meanwhile). Calls it found that are not on screen are counted and wait behind «N yeni zəng»;
+   * an empty queue has nothing a person could be in the middle of, so it simply fills.
    */
   const refreshNumbers = useCallback(async () => {
+    // A read of the queue on its way brings the numbers itself.
+    if (!onScreen.current || loadsInFlight.current > 0) return
     const queueRead = reads.current
     const read = ++numberReads.current
     try {
-      const next = await fetchBoard(chosenNow.current.days, chosenNow.current.filter)
+      const chosen = chosenNow.current.filter
+      const next = await fetchBoard(chosenNow.current.days, chosen)
       if (queueRead !== reads.current || read !== numberReads.current) return
+      if (shownIds.current.size === 0 && next.calls.length > 0) return show(next, chosen)
       setBoard((current) => current && { ...current, tiles: next.tiles, trust: next.trust })
+      setFresh(next.calls.filter((call) => !shownIds.current.has(call.id)).length)
     } catch {
-      // The numbers stay as they were; the decision itself is saved.
+      // The numbers stay as they were; a decision itself is saved.
     }
-  }, [fetchBoard])
+  }, [fetchBoard, show])
+
+  useEffect(() => startVisibleInterval(() => void refreshNumbers(), REFRESH_MS), [refreshNumbers])
+
+  useEffect(() => {
+    if (!returnedTo) return
+    const row = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-call-id]") ?? [])].find((element) => element.dataset.callId === returnedTo)
+    if (row && typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" })
+    const timer = setTimeout(() => setReturnedTo(null), 2500)
+    return () => clearTimeout(timer)
+  }, [returnedTo])
+
+  useEffect(() => {
+    if (!flash) return
+    const timer = setTimeout(() => setFlash(false), 1200)
+    return () => clearTimeout(timer)
+  }, [flash])
+
+  /** A tile opens its calls and shows that it did: on a phone the queue starts below the tiles. */
+  function openTile(next: BoardFilter) {
+    setFilter(next)
+    setFlash(true)
+    const queue = queueRef.current
+    if (!queue || typeof queue.scrollIntoView !== "function") return
+    if (queue.getBoundingClientRect().top <= window.innerHeight * 0.6) return
+    const calm = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    queue.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" })
+  }
 
   function decided(signalId: string, status: SignalStatus) {
     setBoard((current) => current && {
@@ -154,18 +244,18 @@ export function QualityBoard({ days }: { days: number }) {
 
   const { tiles } = board
   const nothingYet = tiles.analysed === 0
-  // A tile is a shortcut: it opens the part of the queue its number is about.
+  // A tile is a shortcut: it opens the calls its number counts.
   const tileList: Array<{ id: string; label: string; value: string; hint: string; icon: LucideIcon; accent: string; opens: BoardFilter; tone?: string }> = [
     { id: "analysed", label: t("tileAnalysed"), value: tiles.readable > 0 ? `${Math.round((tiles.analysed / tiles.readable) * 100)}%` : "—", hint: t("tileAnalysedHint", { analysed: tiles.analysed, readable: tiles.readable }), icon: PhoneCall, accent: ACCENT.sky, opens: "all" },
     { id: "attention", label: t("tileAttention"), value: String(tiles.attention), hint: tiles.urgent > 0 ? t("tileAttentionHint", { count: tiles.urgent }) : t("tileAttentionNone"), icon: Bell, accent: tiles.urgent > 0 ? ACCENT.red : ACCENT.amber, opens: "attention", tone: tiles.urgent > 0 ? "text-red-700 dark:text-red-300" : undefined },
-    { id: "left-upset", label: t("tileLeftUpset"), value: String(tiles.leftUpset), hint: t("tileLeftUpsetHint"), icon: Frown, accent: ACCENT.amber, opens: "customer" },
+    { id: "left-upset", label: t("tileLeftUpset"), value: String(tiles.leftUpset), hint: t("tileLeftUpsetHint"), icon: Frown, accent: ACCENT.amber, opens: "left_upset" },
     { id: "saved", label: t("tileSaved"), value: String(tiles.saved), hint: t("tileSavedHint"), icon: HeartHandshake, accent: ACCENT.emerald, opens: "good", tone: tiles.saved > 0 ? "text-emerald-700 dark:text-emerald-300" : undefined },
-    { id: "complaint", label: t("tileComplaint"), value: String(tiles.complaintIntent), hint: t("tileComplaintHint"), icon: MessageSquareWarning, accent: ACCENT.rose, opens: "customer" },
-    { id: "conduct", label: t("tileConduct"), value: String(tiles.operatorConduct), hint: t("tileConductHint"), icon: Headset, accent: ACCENT.violet, opens: "operator" },
+    { id: "complaint", label: t("tileComplaint"), value: String(tiles.complaintIntent), hint: t("tileComplaintHint"), icon: MessageSquareWarning, accent: ACCENT.rose, opens: "complaint" },
+    { id: "conduct", label: t("tileConduct"), value: String(tiles.operatorConduct), hint: t("tileConductHint"), icon: Headset, accent: ACCENT.violet, opens: "conduct" },
   ]
 
   return (
-    <div data-testid="quality-board">
+    <div data-testid="quality-board" ref={rootRef}>
       <MotionCard surface="card" className="p-5 mb-5 bg-gradient-to-br from-primary/5 via-card to-card" data-testid="quality-greeting">
         <div className="flex items-start gap-4">
           <span className="w-11 h-11 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -192,14 +282,16 @@ export function QualityBoard({ days }: { days: number }) {
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
         {tileList.map((tile) => {
           const Icon = tile.icon
+          const open = filter === tile.opens
           return (
             <button
               key={tile.id}
               type="button"
               data-testid={`quality-tile-${tile.id}`}
               title={t("tileOpens", { name: t(FILTER_KEYS[tile.opens]) })}
-              onClick={() => setFilter(tile.opens)}
-              className="group flex flex-col text-left rounded-xl border border-border bg-card text-card-foreground shadow-sm p-3 transition hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-pressed={open}
+              onClick={() => openTile(tile.opens)}
+              className={`group flex flex-col text-left rounded-xl border bg-card text-card-foreground shadow-sm p-3 transition hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${open ? "border-primary/50 ring-2 ring-primary/30" : "border-border"}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <span className={`block text-2xl font-bold tabular-nums ${tile.tone ?? ""}`}>{tile.value}</span>
@@ -215,9 +307,9 @@ export function QualityBoard({ days }: { days: number }) {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
-        <div className="min-w-0">
+        <div className="min-w-0 scroll-mt-4" ref={queueRef}>
           <div className="flex gap-2 flex-wrap mb-3">
-            {FILTERS.map((option) => {
+            {QUEUE_FILTERS.map((option) => {
               const Icon = FILTER_ICONS[option]
               return (
                 <Button key={option} size="sm" variant={filter === option ? "selected" : "outline"} className="rounded-full" data-crm-filter="" aria-pressed={filter === option} onClick={() => setFilter(option)}>
@@ -227,6 +319,22 @@ export function QualityBoard({ days }: { days: number }) {
             })}
             {loading && <Loader2 className="w-4 h-4 animate-spin self-center text-muted-foreground" />}
           </div>
+
+          {(board.calls.length > 0 || isTileFilter(shownFilter)) && (
+            <p
+              className={`text-sm mb-3 px-2 py-1 -mx-2 rounded-lg transition-colors duration-700 ${flash ? "bg-primary/10" : "bg-transparent"}`}
+              data-testid="quality-shown"
+              aria-live="polite"
+            >
+              <span className="font-semibold">{t(FILTER_KEYS[shownFilter])}</span>
+              <span className="text-muted-foreground"> · {t("shownCount", { count: board.calls.length })}</span>
+            </p>
+          )}
+          {fresh > 0 && (
+            <Button size="sm" variant="outline" className="rounded-full mb-3" data-testid="quality-fresh" onClick={() => void load(days, filter)}>
+              <RefreshCw aria-hidden="true" /> {t("freshCalls", { count: fresh })}
+            </Button>
+          )}
 
           {board.calls.length === 0 ? (
             nothingYet ? (
@@ -244,7 +352,7 @@ export function QualityBoard({ days }: { days: number }) {
                 </ol>
                 <p className="text-sm text-muted-foreground mt-4">{t("emptyNoAnalysisDesc")}</p>
               </MotionCard>
-            ) : filter === "attention" ? (
+            ) : shownFilter === "attention" ? (
               <MotionCard surface="card" className="p-10 text-center" data-testid="quality-empty">
                 <span className={`w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center ${ACCENT.emerald}`}>
                   <ThumbsUp className="w-7 h-7" aria-hidden="true" />
@@ -269,7 +377,7 @@ export function QualityBoard({ days }: { days: number }) {
           ) : (
             <div className="space-y-3">
               {board.calls.map((call) => {
-                const main = call.signals.find((signal) => signal.id === mains[call.id]) ?? mainSignal(call, filter)
+                const main = call.signals.find((signal) => signal.id === mains[call.id]) ?? mainSignal(call, shownFilter)
                 if (!main) return null
                 const others = call.signals.filter((signal) => signal.id !== main.id && signal.status !== "dismissed")
                 const shown = main.status === "open" || !ATTENTION_SEVERITIES.includes(main.severity) ? main.severity : "info"
@@ -277,7 +385,16 @@ export function QualityBoard({ days }: { days: number }) {
                 const SeverityIcon = SEVERITY_ICON[shown]
                 const face = call.moodEnd ?? 0
                 return (
-                  <MotionCard key={call.id} surface="card" className={`p-4 border-l-4 transition hover:shadow-md ${tone.edge}`} data-testid={`quality-call-${call.id}`}>
+                  // The call the person came back from is outlined, not ringed: the workspace gives every card
+                  // its own box-shadow, and a ring is a box-shadow.
+                  <MotionCard
+                    key={call.id}
+                    surface="card"
+                    className={`p-4 border-l-4 transition hover:shadow-md ${tone.edge} ${returnedTo === call.id ? "outline outline-2 outline-offset-2 outline-primary/60" : ""}`}
+                    data-testid={`quality-call-${call.id}`}
+                    data-call-id={call.id}
+                    data-returned={returnedTo === call.id ? "" : undefined}
+                  >
                     <div className="flex items-start gap-3">
                       <span
                         className={`w-11 h-11 rounded-full ring-1 hidden sm:flex items-center justify-center shrink-0 ${MOOD_CIRCLE[face]}`}

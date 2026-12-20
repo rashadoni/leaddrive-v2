@@ -26,7 +26,7 @@ export default function voipinsightsHelpEn() {
 
       <HelpSection title="What is on the page">
         <p>
-          At the top are the period buttons: <HelpKey>Today</HelpKey>, <HelpKey>Last 7 days</HelpKey>, <HelpKey>Last 30 days</HelpKey>, <HelpKey>Last 90 days</HelpKey>. Below are two tabs: <HelpKey>Needs attention</HelpKey> (the page opens on it) and <HelpKey>All calls</HelpKey>. The first holds a greeting — how many calls were analysed, which are worth a look and what went well — and six coloured figures. A click on a figure opens its part of the queue:
+          At the top are the period buttons: <HelpKey>Today</HelpKey>, <HelpKey>Last 7 days</HelpKey>, <HelpKey>Last 30 days</HelpKey>, <HelpKey>Last 90 days</HelpKey>. Below are two tabs: <HelpKey>Needs attention</HelpKey> (the page opens on it) and <HelpKey>All calls</HelpKey>. The first holds a greeting — how many calls were analysed, which are worth a look and what went well — and six coloured figures. A click on a figure opens <strong>exactly the calls it counts</strong>: above the list it says what is shown and how many calls there are (for example, «Complaint intent · 1 call»), and on a phone the page moves down to the list by itself:
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Analysed">The share of calls with a text that have been analysed. The analysis starts by itself a few minutes after a call ends.</HelpDef>
@@ -66,6 +66,14 @@ export default function voipinsightsHelpEn() {
             The call&apos;s card opens — the next section describes it.
           </HelpCallout>
         </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Go on without returning to the list: at the top of the card and below the conversation there is <HelpKey>Next call</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="On the screen you will see">
+            Next to it is your place in the list — «3 of 12 in the list»; <HelpKey>Previous</HelpKey> goes one call back. On the last call <HelpKey>Back to the list</HelpKey> appears. When you come back, the list opens with the period and the filter you had chosen, and the call you were looking at is framed for a moment.
+          </HelpCallout>
+        </HelpStep>
       </HelpSection>
 
       <HelpSection title="The call's card">
@@ -98,7 +106,7 @@ export default function voipinsightsHelpEn() {
 
       <HelpCallout kind="tip">
         <p>
-          When the customer said only a few words, the call is marked «Too little was said to judge». That is not a low mark: no verdict is given on so little. An empty queue is normal too: «All is well» — nothing needs a look in the chosen period.
+          When the customer said only a few words, the call is marked «Too little was said to judge». That is not a low mark: no verdict is given on so little. An empty queue is normal too: «All is well» — nothing needs a look in the chosen period. While the page is open it looks for newly analysed calls by itself: the numbers follow, and the list does not move under your hand — the button <HelpKey>1 new call — show</HelpKey> appears above it.
         </p>
       </HelpCallout>
 
