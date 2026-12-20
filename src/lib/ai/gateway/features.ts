@@ -45,6 +45,7 @@ export const AI_FEATURES = {
   "call-transcription": { ru: "Расшифровка звонков", az: "Zənglərin transkripsiyası", en: "Call transcription" },
   "ai-call": { ru: "Звонки ИИ — разговор", az: "AI zəngləri — danışıq", en: "AI calls — conversation" },
   "call-analysis": { ru: "Разбор звонка после разговора", az: "Zəngdən sonra təhlil", en: "After-call analysis" },
+  "call-quality": { ru: "Аналитика разговоров — сигналы и настроение", az: "Söhbət analitikası — siqnallar və əhval", en: "Conversation analytics — signals and mood" },
   "inbox-audio": { ru: "Переписка — расшифровка голосовых", az: "Yazışma — səsli mesajların transkripsiyası", en: "Inbox — voice message transcription" },
   "phone-line": { ru: "Телефонная линия заказов", az: "Sifariş telefon xətti", en: "Phone order line" },
   "phone-agent": { ru: "Телефонный ИИ-агент", az: "Telefon AI agenti", en: "Phone AI agent" },

@@ -536,7 +536,7 @@ describe("«Müştərilər»: the chips over the list", () => {
   it("says once that visit norms are not set, instead of «Qayda imzalanmayıb» in every row", () => {
     const banner = field("mtm-contact-coverage-unsigned")
     expect(banner?.textContent).toContain("Vizit normaları təyin edilməyib")
-    expect(banner?.querySelector("a")?.getAttribute("href")).toBe("/mtm/settings?tab=admin")
+    expect(banner?.querySelector("a")?.getAttribute("href")).toBe("/mtm/settings?open=implementer")
     expect(container.querySelector("thead")?.textContent).not.toContain("Əhatə")
     expect(container.querySelector("tbody")?.textContent).not.toContain("Qayda imzalanmayıb")
   })

@@ -83,8 +83,8 @@ describe("MTM → Settings → Company has no attendance switches", () => {
       stored.attendanceEnabled = enabled
       await render(language)
       for (const key of ATTENDANCE_KEYS) expect(container.querySelector(`[data-setting-row="${key}"]`)).toBeNull()
-      expect(Array.from(container.querySelectorAll('#mtm-settings-panel-company [data-settings-group]')).map(element => element.getAttribute("data-settings-group")))
-        .toEqual(["groupScheduling", "groupSupport", "groupModules", "groupAgentCapabilities"])
+      expect(Array.from(container.querySelectorAll('[data-wall-category="company"] [data-wall-tile], [data-wall-category="app"] [data-wall-tile]')).map(element => element.getAttribute("data-wall-tile")))
+        .toEqual(["timezone", "dayClose", "support", "selfTasks", "selfRecurring", "teamSchedule"])
       expect(writes).toHaveLength(0)
     }
   })
