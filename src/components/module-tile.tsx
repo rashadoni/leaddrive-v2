@@ -9,8 +9,10 @@
  * dashboard — it stays white (`light`). The pictures keep their colours in every tone.
  *
  * Softer (owner, the same day, second look: «чуть крупнее… смягчить белые подложки, чтобы не так резко выделялись»): on
- * the sidebar the picture fills more of its tile (`fill`) and the grounds are a step darker, without a hard shadow. Not
- * darker than this: the lightest part of a picture (the tracks of «Parametrlər», #94A3B8) has to stay on its tile.
+ * the sidebar the picture fills more of its tile (`fill`), without a hard shadow. «Ещё мягче»: the ground is a dark slate
+ * (#5F6C7E) that sits into the panel, and the page's module is the light one. Mid tones do not work (L ≈ 60–75): the
+ * lightest part of a picture (the tracks of «Parametrlər», #94A3B8) disappears on them; on this dark slate it shows
+ * light-on-dark, and the pictures' dark navy (#12355B) still stands apart from it.
  */
 import { cn } from "@/lib/utils"
 import { moduleIconFor } from "@/lib/module-wall"
@@ -19,8 +21,8 @@ export type ModuleTileTone = "light" | "muted" | "active"
 
 const TONE: Record<ModuleTileTone, string> = {
   light: "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.25)]",
-  muted: "bg-[#BCC7D4]",
-  active: "bg-[#DEE5ED] shadow-[0_0_0_1.5px_#FF4D00]",
+  muted: "bg-[#5F6C7E]",
+  active: "bg-[#BCC7D4] shadow-[0_0_0_1.5px_#FF4D00]",
 }
 
 /** How much of its tile the picture fills on the sidebar — more than on the dashboard's white chip. */

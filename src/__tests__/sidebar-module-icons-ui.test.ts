@@ -206,3 +206,55 @@ describe("the folded sidebar", () => {
     expect($("[data-testid='sidebar-module-flyout']")).toBeNull()
   })
 })
+
+describe("the top of the folded sidebar opens it (owner 2026-12-20: «нажимаешь на D… чтоб было понятно, что панель раскрывается»)", () => {
+  it("on a computer: folded, the top is a «Menyu» button instead of the logo, and it opens the menu again", async () => {
+    await render()
+    expect($("aside a[aria-label='LeadDrive']")).not.toBeNull()
+    await act(async () => $("[data-testid='sidebar-collapse']")!.click())
+    await flush()
+    expect($("[data-testid='sidebar-module-rail']")).not.toBeNull()
+    expect($("aside a[aria-label='LeadDrive']")).toBeNull()
+    const open = $("[data-testid='sidebar-expand']")!
+    expect(open.textContent).toBe("openMenu")
+    expect(open.getAttribute("aria-label")).toBe("expand")
+    await act(async () => open.click())
+    await flush()
+    expect($("[data-testid='sidebar-module-rail']")).toBeNull()
+    expect($$("[data-testid='sidebar-group-toggle']").length).toBeGreaterThan(3)
+    // a computer's open menu is part of the page, not a layer over it
+    expect($("aside")!.getAttribute("data-drawer")).toBeNull()
+    expect($("[data-testid='sidebar-drawer-scrim']")).toBeNull()
+  })
+
+  it("on a phone: «Menyu» opens the whole menu over the page; Esc, a press beside it and the next page close it", async () => {
+    state.narrow = true
+    await render()
+    const open = () => act(async () => $("[data-testid='sidebar-expand']")!.click())
+    await open()
+    await flush()
+    const aside = $("aside")!
+    expect(aside.getAttribute("data-drawer")).toBe("open")
+    expect(aside.className).toContain("fixed")
+    expect($$("[data-testid='sidebar-group-toggle']").length).toBeGreaterThan(3)
+    expect($("[data-testid='sidebar-search']")).not.toBeNull()
+
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })))
+    expect($("aside")!.getAttribute("data-drawer")).toBeNull()
+    expect($("[data-testid='sidebar-module-rail']")).not.toBeNull()
+
+    await open()
+    await act(async () => $("[data-testid='sidebar-drawer-scrim']")!.click())
+    expect($("aside")!.getAttribute("data-drawer")).toBeNull()
+
+    await open()
+    // the collapse button inside the open menu folds it too
+    await act(async () => $("[data-testid='sidebar-collapse']")!.click())
+    expect($("aside")!.getAttribute("data-drawer")).toBeNull()
+
+    await open()
+    state.pathname = "/leads"
+    await render()
+    expect($("aside")!.getAttribute("data-drawer")).toBeNull()
+  })
+})

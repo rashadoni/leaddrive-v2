@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react"
+import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react"
 import {
   NAV_ACTIVE_ICON,
   NAV_ACTIVE_BAR,
@@ -525,7 +525,20 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       return next
     })
   }
-  const effectiveCollapsed = collapsed || isNarrowViewport
+  // A narrow screen keeps the folded column; «Menyu» opens the whole menu over the page (a drawer) and it closes again
+  // on the next page, on Esc and on a press beside it (owner 2026-12-20: the «D» on top never opened the panel).
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawer = isNarrowViewport && drawerOpen
+  const effectiveCollapsed = isNarrowViewport ? !drawerOpen : collapsed
+  const expandMenu = () => (isNarrowViewport ? setDrawerOpen(true) : setCollapsed(false))
+  const foldMenu = () => (isNarrowViewport ? setDrawerOpen(false) : setCollapsed(true))
+  useEffect(() => setDrawerOpen(false), [pathname, isNarrowViewport])
+  useEffect(() => {
+    if (!drawer) return
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false) }
+    document.addEventListener("keydown", escape)
+    return () => document.removeEventListener("keydown", escape)
+  }, [drawer])
 
   // What a menu entry's own badge counts — the same numbers the entries show; the folded sidebar and a closed group
   // carry a dot when any entry under them has one (mock «Панель с иконками модулей», owner 2026-12-20).
@@ -672,32 +685,58 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
+    <>
+    {drawer && (
+      <>
+        {/* the page keeps its place under the open menu */}
+        <div aria-hidden="true" className="w-16 shrink-0" />
+        <div aria-hidden="true" data-testid="sidebar-drawer-scrim" className="fixed inset-0 z-[60] bg-black/45" onClick={() => setDrawerOpen(false)} />
+      </>
+    )}
     <aside
       data-testid="sidebar"
+      data-drawer={drawer ? "open" : undefined}
       className={cn(
         "flex flex-col overflow-hidden bg-sidebar-bg backdrop-blur-xl transition-[width,padding] duration-200 motion-reduce:transition-none",
-        effectiveCollapsed ? "w-16" : "w-16 lg:w-64"
+        effectiveCollapsed ? "w-16" : drawer ? "w-64" : "w-16 lg:w-64",
+        drawer && "fixed inset-y-0 left-0 z-[61] shadow-2xl",
       )}
     >
-      {/* Logo header */}
-      <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
-        {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
-            CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
-        <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
-          <Logo collapsed={effectiveCollapsed} size="sm" sidebar />
-        </Link>
-        {!isNarrowViewport && (
+      {/* Header. Folded, it is one button that opens the menu — the «D» logo there led to the home page, and the arrow
+          beside it did not fit the column, so pressing the top of the folded menu never opened it (owner 2026-12-20). */}
+      {effectiveCollapsed ? (
+        <div className="flex h-14 items-center justify-center border-b border-white/10">
           <button
             type="button"
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? t("expand") : t("collapse")}
-            title={collapsed ? t("expand") : t("collapse")}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
+            data-testid="sidebar-expand"
+            onClick={expandMenu}
+            aria-label={t("expand")}
+            title={t("expand")}
+            className="flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
           >
-            <ChevronLeft className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", collapsed && "rotate-180")} />
+            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-none">{t("openMenu")}</span>
           </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
+          {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
+              CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
+          <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
+            <Logo size="sm" sidebar />
+          </Link>
+          <button
+            type="button"
+            data-testid="sidebar-collapse"
+            onClick={foldMenu}
+            aria-label={t("collapse")}
+            title={t("collapse")}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
+          >
+            <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Menu search — hidden when sidebar is collapsed (no room for input) */}
       {!effectiveCollapsed && (
@@ -976,5 +1015,6 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         document.body,
       )}
     </aside>
+    </>
   )
 }
