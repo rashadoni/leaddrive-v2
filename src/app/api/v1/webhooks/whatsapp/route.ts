@@ -146,6 +146,10 @@ type WaInboundMessagePayload = WaRecord & {
   sticker?: WaMediaPayload
   location?: { latitude?: unknown; longitude?: unknown }
   reaction?: { emoji?: unknown }
+  /** `type: "edit"` — the customer changed a message they had sent (Coexistence, 15 minutes). */
+  edit?: { original_message_id?: unknown; message?: WaRecord }
+  /** `type: "revoke"` — the customer deleted a message they had sent (Coexistence, two days). */
+  revoke?: { original_message_id?: unknown }
   button?: { text?: unknown }
   interactive?: {
     type?: unknown
@@ -1213,6 +1217,44 @@ async function processMessages(
       continue
     }
 
+    // The customer changed or deleted a message they had already sent. Both arrive as a message of
+    // their own type, carry the wamid of the original, and change that row instead of adding one
+    // (lib/inbox/whatsapp-message-edit). Only Coexistence numbers get them.
+    if (msg.type === "edit") {
+      const originalId = asStringOrNull(msg.edit?.original_message_id)
+      const edited = msg.edit?.message ? describeWaMessage(msg.edit.message as WaInboundMessagePayload) : null
+      if (originalId && edited?.text) {
+        const { applyWhatsAppMessageEdit } = await import("@/lib/inbox/whatsapp-message-edit")
+        const applied = await applyWhatsAppMessageEdit({
+          organizationId: orgId,
+          channelConfigId: channelConfig.id,
+          originalMessageId: originalId,
+          body: edited.text,
+        }).catch((error: unknown) => {
+          console.error("[WA Webhook] edit failed:", error)
+          return false
+        })
+        console.log(`[WA Webhook] edit of ${sanitizeLog(originalId)} ${applied ? "applied" : "has no message here"}`)
+      }
+      continue
+    }
+    if (msg.type === "revoke") {
+      const originalId = asStringOrNull(msg.revoke?.original_message_id)
+      if (originalId) {
+        const { markMetaDmUnsent } = await import("@/lib/social/meta-dm-inbound-content")
+        const marked = await markMetaDmUnsent({
+          organizationId: orgId,
+          channelType: "whatsapp",
+          mid: originalId,
+        }).catch((error: unknown) => {
+          console.error("[WA Webhook] revoke failed:", error)
+          return false
+        })
+        console.log(`[WA Webhook] revoke of ${sanitizeLog(originalId)} ${marked ? "applied" : "has no message here"}`)
+      }
+      continue
+    }
+
     // What the message says, and under which type it is stored. One reader for this and for the
     // echo of a reply typed in the WhatsApp Business app, so both sides of a coexistence thread
     // describe a sticker or a voice note with the same words (lib/whatsapp-message-text).
@@ -1351,6 +1393,9 @@ async function processMessages(
             waMessageType: messageType,
             profileName: senderName,
             timestamp: timestamp ? Number(timestamp) : undefined,
+            // The customer answered one message of the thread: WhatsApp names it in `context.id`,
+            // and the inbox draws it over their words (lib/inbox/message-quote).
+            ...(asStringOrNull(msg.context?.id) ? { replyToExternalId: asStringOrNull(msg.context?.id) } : {}),
             ...(voiceTranscription ? { transcription: voiceTranscription } : {}),
           },
         },

@@ -99,6 +99,8 @@ export interface InboxMessage {
   mediaUrl?: string | null
   messageType?: string
   metadata?: { [k: string]: unknown }
+  /** The provider's own id (`wamid`, `mid`) — what a quoted reply names (lib/inbox/message-quote). */
+  externalId?: string | null
   /** The stored conversation and the account the message travelled on — a customer thread mixes them. */
   conversationId?: string | null
   channelConfigId?: string | null
@@ -353,6 +355,7 @@ export function normalizeInboxConversations(value: unknown): InboxConversation[]
         metadata: message.metadata && typeof message.metadata === "object"
           ? message.metadata as Record<string, unknown>
           : undefined,
+        externalId: typeof message.externalId === "string" ? message.externalId : null,
       } satisfies InboxMessage]
     })
     const channels = Array.isArray(raw.channels)
