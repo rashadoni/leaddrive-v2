@@ -9,10 +9,10 @@ import { PDF_FONT, registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { SIGNATURE_PAGE } from "@/lib/mtm/employee-documents"
 import type { Locale } from "@/i18n/routing"
 
-const WORDS: Record<Locale, { heading: string; employee: string; company: string; sign: string }> = {
-  az: { heading: "İmza səhifəsi", employee: "Əməkdaş · tanış oldum", company: "Şirkət adından", sign: "imza" },
-  ru: { heading: "Страница подписей", employee: "Сотрудник · ознакомлен(а)", company: "От имени компании", sign: "подпись" },
-  en: { heading: "Signature page", employee: "Employee · acknowledged", company: "On behalf of the company", sign: "signature" },
+const WORDS: Record<Locale, { heading: string; employee: string; company: string; sign: string; anyone: string; acknowledged: string }> = {
+  az: { heading: "İmza səhifəsi", employee: "Əməkdaş · tanış oldum", company: "Şirkət adından", sign: "imza", anyone: "Əməkdaş", acknowledged: "tanış oldum" },
+  ru: { heading: "Страница подписей", employee: "Сотрудник · ознакомлен(а)", company: "От имени компании", sign: "подпись", anyone: "Сотрудник", acknowledged: "ознакомлен(а)" },
+  en: { heading: "Signature page", employee: "Employee · acknowledged", company: "On behalf of the company", sign: "signature", anyone: "Employee", acknowledged: "acknowledged" },
 }
 
 export function buildSignaturePage(input: { title: string; company: string; locale: Locale; signers: Array<{ fullName: string; employee: boolean; position?: string | null }> }): Buffer {
@@ -29,9 +29,12 @@ export function buildSignaturePage(input: { title: string; company: string; loca
   input.signers.forEach((signer, index) => {
     const rowTop = top + index * row, line = rowTop + 30
     doc.setFont(PDF_FONT, "bold"); doc.setFontSize(11)
-    doc.text((doc.splitTextToSize(`${index + 1}. ${signer.fullName}`, 66) as string[]).slice(0, 2), left, rowTop + 12)
+    // A sending «Hamıya göndər» shares one page: the employee is not named on it — their name is in the
+    // signature and on the sheet «İmzalar» adds to the signed copy.
+    const anyone = !signer.fullName.trim()
+    doc.text((doc.splitTextToSize(anyone ? words.anyone : `${index + 1}. ${signer.fullName}`, 66) as string[]).slice(0, 2), left, rowTop + 12)
     doc.setFont(PDF_FONT, "normal"); doc.setFontSize(9.5); doc.setTextColor(90)
-    const role = signer.employee ? words.employee : [words.company, signer.position].filter(Boolean).join(" · ")
+    const role = anyone ? words.acknowledged : signer.employee ? words.employee : [words.company, signer.position].filter(Boolean).join(" · ")
     doc.text((doc.splitTextToSize(role, 66) as string[]).slice(0, 2), left, rowTop + 22)
     doc.setTextColor(20); doc.setDrawColor(60)
     doc.line(left + 70, line, right, line)

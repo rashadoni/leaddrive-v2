@@ -11,6 +11,7 @@
  */
 import { z } from "zod"
 import type { SignPlace } from "@/lib/sign-docs/places"
+import { EMPLOYEE_BATCH_MAX, EMPLOYEE_TEMPLATE_KEYS, type EmployeeTemplateKey } from "@/lib/mtm/employee-templates"
 
 export const EMPLOYEE_FILE_MAX_BYTES = 10 * 1024 * 1024
 export const EMPLOYEE_FILES_PER_CARD = 50
@@ -60,19 +61,43 @@ export function employeeFileDownloadName(fileName: string, ext: string): string 
   return `${base || "file"}.${ext}`
 }
 
-export const EMPLOYEE_DOCUMENT_SOURCES = ["leave_order", "file"] as const
+export const EMPLOYEE_DOCUMENT_SOURCES = ["leave_order", "file", "template"] as const
 export type EmployeeDocumentSource = (typeof EMPLOYEE_DOCUMENT_SOURCES)[number]
 
-/** What the send panel asks: what goes, who of the company signs first, how long the link lives. */
+const linkDays = z.number().int().refine((days) => (EMPLOYEE_DOCUMENT_LINK_DAYS as readonly number[]).includes(days))
+const id = z.string().min(1).max(191)
+
+/**
+ * What the send panel asks: what goes, who of the company signs first, how long the link lives. A ready template
+ * comes with what was filled in (`fields`, read by `readTemplateFields`); a saved template of the company goes
+ * as a file of its own; a file sent may be kept as a template for the next time.
+ */
 export const employeeDocumentSendInput = z.object({
   source: z.enum(EMPLOYEE_DOCUMENT_SOURCES),
-  leaveOrderId: z.string().min(1).max(191).optional(),
+  leaveOrderId: id.optional(),
+  templateKey: z.enum(EMPLOYEE_TEMPLATE_KEYS).optional(),
+  fields: z.record(z.string(), z.unknown()).optional(),
+  savedTemplateId: id.optional(),
+  saveAsTemplate: z.boolean().optional(),
   title: z.string().max(EMPLOYEE_DOCUMENT_TITLE_MAX).optional(),
-  companySignerId: z.string().min(1).max(191).nullable().optional(),
+  companySignerId: id.nullable().optional(),
   message: z.string().max(EMPLOYEE_DOCUMENT_MESSAGE_MAX).optional(),
-  expiresInDays: z.number().int().refine((days) => (EMPLOYEE_DOCUMENT_LINK_DAYS as readonly number[]).includes(days)).optional(),
+  expiresInDays: linkDays.optional(),
 }).strict()
 export type EmployeeDocumentSendInput = z.infer<typeof employeeDocumentSendInput>
+
+/**
+ * «Hamıya göndər»: one PDF — sent now or a saved template — a copy of its own to each person chosen, signed by
+ * them alone. All of them or none of them.
+ */
+export const employeeDocumentBatchInput = z.object({
+  savedTemplateId: id.optional(),
+  title: z.string().max(EMPLOYEE_DOCUMENT_TITLE_MAX).optional(),
+  agentIds: z.array(id).min(1).max(EMPLOYEE_BATCH_MAX).refine((ids) => new Set(ids).size === ids.length),
+  message: z.string().max(EMPLOYEE_DOCUMENT_MESSAGE_MAX).optional(),
+  expiresInDays: linkDays.optional(),
+}).strict()
+export type EmployeeDocumentBatchInput = z.infer<typeof employeeDocumentBatchInput>
 
 export type EmployeeDocumentStatus = "waiting" | "signed" | "declined" | "recalled" | "expired" | "draft"
 export type EmployeeDocumentSignerState = "waiting" | "turn" | "opened" | "signed" | "declined" | "expired"
@@ -98,6 +123,11 @@ export interface EmployeeDocumentRow {
   title: string
   source: EmployeeDocumentSource
   leaveOrderNumber: string | null
+  /** The ready template it was made from, and an order's number. */
+  templateKey: EmployeeTemplateKey | null
+  orderNumber: string | null
+  /** The sending «Hamıya göndər» this copy is one of. */
+  batchId: string | null
   employee: { id: string; name: string }
   sentAt: string | null
   status: EmployeeDocumentStatus
@@ -106,6 +136,30 @@ export interface EmployeeDocumentRow {
   signedAt: string | null
   /** May the reader remind, take back or send again: HR do not act on their own card. */
   manageable: boolean
+}
+
+/** One sending «Hamıya göndər» as the page lists it: how many people, how many signed, how many still to. */
+export interface EmployeeDocumentBatch {
+  id: string
+  title: string
+  sentAt: string | null
+  total: number
+  signed: number
+  waiting: number
+  declined: number
+  /** Taken back or ran out without a signature. */
+  ended: number
+  /** Waits while anybody's link is open; signed when everybody signed; otherwise the first other end. */
+  status: EmployeeDocumentStatus
+}
+
+/** The sending's numbers, read from its copies. */
+export function employeeDocumentBatch(id: string, copies: readonly Pick<EmployeeDocumentRow, "title" | "status" | "sentAt">[]): EmployeeDocumentBatch {
+  const count = (status: EmployeeDocumentStatus) => copies.filter((copy) => copy.status === status).length
+  const waiting = count("waiting"), signed = count("signed"), declined = count("declined")
+  const status: EmployeeDocumentStatus = waiting ? "waiting" : signed === copies.length ? "signed" : declined ? "declined" : copies.find((copy) => copy.status !== "signed")?.status ?? "signed"
+  const sentAt = copies.map((copy) => copy.sentAt).filter((at): at is string => Boolean(at)).sort()[0] ?? null
+  return { id, title: copies[0]?.title ?? "", sentAt, total: copies.length, signed, waiting, declined, ended: copies.length - waiting - signed - declined, status }
 }
 
 export interface EmployeeDocumentCounts {

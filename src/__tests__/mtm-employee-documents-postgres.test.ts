@@ -12,6 +12,13 @@
  *  - The page counts what it lists; a document taken back stops, and is not reminded.
  *  - Another organization sees none of it; the tables are under FORCE RLS.
  *
+ * Step 2b on the same database:
+ *  - A ready template goes filled in from the card and the personal file, numbered once a year: the same
+ *    number again is refused, a wrong field is named, the preview writes nothing.
+ *  - The company keeps its own PDFs sealed, one name each, and sends from them.
+ *  - «Hamıya göndər»: one file, a copy each, all of them or none; the page lists it as one line, reminds the
+ *    rest and takes the copies back.
+ *
  * People and numbers are invented. Runs with MTM_ATTENDANCE_TEST_DATABASE_URL (an admin connection); CI runs it in
  * `static-checks` and in the deploy with the other Personnel database tests («MTM attendance database gate»).
  */
@@ -24,6 +31,7 @@ import { tmpdir } from "node:os"
 import { NextRequest } from "next/server"
 import { PDFDocument } from "pdf-lib"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { dossierBody, emptyDossier } from "@/lib/mtm/employee-dossier"
 
 const adminUrl = process.env.MTM_ATTENDANCE_TEST_DATABASE_URL
 if (!adminUrl && process.env.MTM_ATTENDANCE_DB_GATE === "required") throw new Error("MTM_ATTENDANCE_TEST_DATABASE_URL is required")
@@ -80,6 +88,14 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
   let remind: typeof import("@/app/api/v1/mtm/attendance/documents/[id]/remind/route")
   let recall: typeof import("@/app/api/v1/mtm/attendance/documents/[id]/recall/route")
   let pdfRoute: typeof import("@/app/api/v1/mtm/attendance/documents/[id]/file/route")
+  let preview: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/documents/preview/route")
+  let batchRoute: typeof import("@/app/api/v1/mtm/attendance/documents/batch/route")
+  let batchOne: typeof import("@/app/api/v1/mtm/attendance/documents/batch/[batchId]/route")
+  let batchRemind: typeof import("@/app/api/v1/mtm/attendance/documents/batch/[batchId]/remind/route")
+  let batchRecall: typeof import("@/app/api/v1/mtm/attendance/documents/batch/[batchId]/recall/route")
+  let templatesRoute: typeof import("@/app/api/v1/mtm/attendance/document-templates/route")
+  let templateOne: typeof import("@/app/api/v1/mtm/attendance/document-templates/[id]/route")
+  let dossierRoute: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/dossier/route")
   let createdRole = false, createdDb = false
   const card = (agentId: string) => ({ params: Promise.resolve({ agentId }) })
   const upload = async (agentId: string, bytes: Buffer, name: string, title?: string) => {
@@ -107,8 +123,8 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Documents fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // The two tables as their own migration makes them: the checks, the keys and the tenant policy.
-    sql(scratch!.adminDb, "DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files;")
-    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    sql(scratch!.adminDb, "DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates;")
+    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
     sql(scratch!.adminDb, readFileSync("scripts/rls/enable-batch-5.sql", "utf8"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";`)
     prisma = (await import("@/lib/prisma")).prisma
@@ -120,6 +136,14 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     remind = await import("@/app/api/v1/mtm/attendance/documents/[id]/remind/route")
     recall = await import("@/app/api/v1/mtm/attendance/documents/[id]/recall/route")
     pdfRoute = await import("@/app/api/v1/mtm/attendance/documents/[id]/file/route")
+    preview = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/documents/preview/route")
+    batchRoute = await import("@/app/api/v1/mtm/attendance/documents/batch/route")
+    batchOne = await import("@/app/api/v1/mtm/attendance/documents/batch/[batchId]/route")
+    batchRemind = await import("@/app/api/v1/mtm/attendance/documents/batch/[batchId]/remind/route")
+    batchRecall = await import("@/app/api/v1/mtm/attendance/documents/batch/[batchId]/recall/route")
+    templatesRoute = await import("@/app/api/v1/mtm/attendance/document-templates/route")
+    templateOne = await import("@/app/api/v1/mtm/attendance/document-templates/[id]/route")
+    dossierRoute = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/dossier/route")
     await bypass(async () => {
       for (const id of ["docs-a", "docs-b"]) {
         await prisma.organization.create({ data: { id, name: `Nümunə ${id} MMC`, slug: id, modules: { "route-field": true, personnel: true }, settings: { timezone: "Asia/Baku", language: "az" } } })
@@ -265,5 +289,157 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
       SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname IN ('mtm_employee_files', 'mtm_employee_sign_documents') ORDER BY relname`)
     expect(tables).toEqual([{ relname: "mtm_employee_files", relrowsecurity: true, relforcerowsecurity: true }, { relname: "mtm_employee_sign_documents", relrowsecurity: true, relforcerowsecurity: true }])
     await expect(bypass(() => prisma.$executeRaw`INSERT INTO mtm_employee_files (id, "organizationId", "agentId", title, "fileName", "fileKey", "mimeType", "fileSize") VALUES ('x', 'docs-a', 'docs-aynur', 'x', 'x.exe', 'nothex.exe', 'application/x-msdownload', 1)`)).rejects.toThrow()
+  })
+
+  // ── Step 2b ──────────────────────────────────────────────────────────────────────────────────────────────
+
+  const todayInBaku = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
+  const links = () => bypass(() => prisma.mtmEmployeeSignDocument.count())
+  const pdfOf = async (pages = 1) => { const made = await PDFDocument.create(); for (let i = 0; i < pages; i++) made.addPage([595.28, 841.89]); return Buffer.from(await made.save()) }
+
+  it("sends a ready template filled in from the card and the personal file, numbered once a year", async () => {
+    admin()
+    // The personal file holds the contract the hire order names.
+    const contract = { ...emptyDossier(), contract: { ...emptyDossier().contract, number: "ƏM-2027/001", signedOn: "2026-12-28", probationMonths: 3 } }
+    const saved = await json(await dossierRoute.PUT(new NextRequest(`${BASE}/employees/docs-aynur/dossier`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(dossierBody(contract, {}, 0)) }), card("docs-aynur")))
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
+    hr()
+    const today = todayInBaku(), year = Number(today.slice(0, 4))
+    const offered = (await choices("docs-aynur")).body.data
+    expect(offered.templates.hire).toEqual({ number: "1-K", issuedOn: today, startDate: today, position: "", department: "", probationMonths: 3, contractNumber: "ƏM-2027/001", contractDate: "2026-12-28" })
+    expect(offered.templates.trip).toMatchObject({ number: "1-E", issuedOn: today })
+    expect(offered.savedTemplates).toEqual([])
+    const fields = { ...offered.templates.hire, position: "Mühasib", department: "Mühasibatlıq" }
+    // The preview is the paper as it would go, and writes nothing.
+    const before = await links()
+    const looked = await preview.POST(new NextRequest(`${BASE}/employees/docs-aynur/documents/preview`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ source: "template", templateKey: "hire", fields }) }), card("docs-aynur"))
+    expect(looked.status).toBe(200)
+    expect(looked.headers.get("content-type")).toBe("application/pdf")
+    expect(Buffer.from(await looked.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-")
+    expect(await links()).toBe(before)
+    // Sent with the director first: on the order's own lines, numbered, what was filled in frozen.
+    mail.sent = []
+    const sent = await sendJson("docs-aynur", { source: "template", templateKey: "hire", fields, companySignerId: "docs-admin" })
+    expect(sent, JSON.stringify(sent.body)).toMatchObject({ status: 201, body: { data: { firstSigner: "Elçin Quliyev" } } })
+    const document = await bypass(() => prisma.signDocument.findUniqueOrThrow({ where: { id: sent.body.data.documentId }, include: { employeeLink: true } }))
+    expect(document).toMatchObject({ title: "İşə qəbul əmri № 1-K", employeeLink: { source: "template", templateKey: "hire", orderNumber: "1-K", orderYear: year, fields } })
+    expect((document.places as Array<{ signer: number; x: number; page: number }>).map(place => [place.signer, place.page, place.x < 0.5])).toEqual([[1, 1, true], [2, 1, false]])
+    expect(mail.sent.map(one => one.to)).toEqual(["docs-admin@example.test"])
+    // The next number is offered; the same number again is refused at the number, nothing written.
+    expect((await choices("docs-aynur")).body.data.templates.hire.number).toBe("2-K")
+    const count = await links()
+    expect(await sendJson("docs-aynur", { source: "template", templateKey: "hire", fields })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN", problem: "number:taken" } })
+    // A wrong field is named; an acquaintance sheet takes no company signer.
+    expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...offered.templates.trip, destination: "Gəncə", from: "2027-01-14", to: "2027-01-12", purpose: "Yoxlama" } }))
+      .toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_INVALID", problem: "to:order" } })
+    expect(await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Qaydalar" }, companySignerId: "docs-admin" })).toMatchObject({ status: 400 })
+    expect(await links()).toBe(count)
+    // An acquaintance sheet: the employee alone, no number.
+    const sheet = await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Daxili intizam qaydaları" } })
+    expect(sheet, JSON.stringify(sheet.body)).toMatchObject({ status: 201, body: { data: { firstSigner: "Aynur Məmmədova" } } })
+    expect(await bypass(() => prisma.mtmEmployeeSignDocument.findUniqueOrThrow({ where: { signDocumentId: sheet.body.data.documentId } }))).toMatchObject({ templateKey: "acquaintance", orderNumber: null, orderYear: null })
+    // The database keeps one number per template in a year, whoever writes.
+    await expect(bypass(() => prisma.$executeRaw`UPDATE mtm_employee_sign_documents SET "orderNumber" = '1-K', "orderYear" = ${year} WHERE "signDocumentId" = ${sheet.body.data.documentId}`)).rejects.toThrow()
+  })
+
+  it("keeps the company's own templates sealed, one name each, and sends from them", async () => {
+    hr()
+    const original = await pdfOf(2)
+    const add = async (bytes: Buffer, title: string) => {
+      const form = new FormData(); form.set("file", new File([new Uint8Array(bytes)], "qaydalar.pdf")); form.set("title", title)
+      return json(await templatesRoute.POST(new NextRequest(`${BASE}/document-templates`, { method: "POST", body: form }), {}))
+    }
+    const added = await add(original, "Daxili intizam qaydaları")
+    expect(added, JSON.stringify(added.body)).toMatchObject({ status: 201, body: { data: { title: "Daxili intizam qaydaları", pages: 2, createdBy: "docs-hr" } } })
+    const [stored] = readdirSync(join(uploads.root, "employee-templates", "docs-a"))
+    expect(readFileSync(join(uploads.root, "employee-templates", "docs-a", stored)).subarray(0, 5).toString()).not.toBe("%PDF-")
+    expect(await add(original, "  daxili İNTİZAM qaydaları ")).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_TEMPLATE_NAME_TAKEN" } })
+    expect(await add(Buffer.from("words, not a document"), "Başqa")).toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_FILE", problem: "NOT_PDF" } })
+    const opened = await templateOne.GET(new NextRequest(`${BASE}/document-templates/${added.body.data.id}`), { params: Promise.resolve({ id: added.body.data.id }) })
+    expect(Buffer.from(await opened.arrayBuffer()).equals(original)).toBe(true)
+    // Sent from it: its title, its pages and the signature page after them.
+    const sent = await sendJson("docs-aynur", { source: "file", savedTemplateId: added.body.data.id })
+    expect(sent, JSON.stringify(sent.body)).toMatchObject({ status: 201 })
+    expect(await bypass(() => prisma.signDocument.findUniqueOrThrow({ where: { id: sent.body.data.documentId } }))).toMatchObject({ title: "Daxili intizam qaydaları", pages: expect.arrayContaining([expect.anything()]) })
+    // A file sent may be kept as one; a name taken does not undo the sending.
+    const keep = async (title: string) => sendPdf("docs-aynur", await pdfOf(), { source: "file", title, saveAsTemplate: true })
+    expect(await keep("Təhlükəsizlik təlimatı")).toMatchObject({ status: 201, body: { data: { templateSaved: "saved" } } })
+    expect(await keep("Təhlükəsizlik təlimatı")).toMatchObject({ status: 201, body: { data: { templateSaved: "NAME_TAKEN" } } })
+    expect((await json(await templatesRoute.GET(new NextRequest(`${BASE}/document-templates`), {}))).body.data.templates.map((one: { title: string }) => one.title)).toEqual(["Təhlükəsizlik təlimatı", "Daxili intizam qaydaları"])
+    // Another organization sees none of them.
+    as("docs-foreign", "admin", "docs-b")
+    expect((await json(await templatesRoute.GET(new NextRequest(`${BASE}/document-templates`), {}))).body.data.templates).toEqual([])
+    expect((await json(await templateOne.GET(new NextRequest(`${BASE}/document-templates/${added.body.data.id}`), { params: Promise.resolve({ id: added.body.data.id }) }))).status).toBe(404)
+    // Removed: the row and the file go, and it cannot be sent from.
+    hr()
+    expect((await json(await templateOne.DELETE(new NextRequest(`${BASE}/document-templates/${added.body.data.id}`, { method: "DELETE" }), { params: Promise.resolve({ id: added.body.data.id }) }))).status).toBe(200)
+    expect(readdirSync(join(uploads.root, "employee-templates", "docs-a"))).not.toContain(stored)
+    expect(await sendJson("docs-aynur", { source: "file", savedTemplateId: added.body.data.id })).toMatchObject({ status: 404, body: { code: "MTM_ATTENDANCE_TEMPLATE_NOT_FOUND" } })
+  })
+
+  it("sends one file to everybody chosen, a copy each, all or none — one line on the page, reminded and taken back", async () => {
+    await bypass(() => prisma.mtmAgent.createMany({ data: [
+      { organizationId: "docs-a", attendanceParticipant: true, status: "ACTIVE", id: "docs-elcin", name: "Elçin Babayev", role: "EMPLOYEE", email: "elcin@example.test" },
+      { organizationId: "docs-a", attendanceParticipant: true, status: "ACTIVE", id: "docs-nigar", name: "Nigar Əliyeva", role: "EMPLOYEE", email: "nigar@example.test", phone: "+994502223344" },
+    ] }))
+    hr()
+    const offered = (await json(await batchRoute.GET(new NextRequest(`${BASE}/documents/batch`), {}))).body.data
+    const person = (id: string) => offered.people.find((one: { id: string }) => one.id === id)
+    expect([person("docs-aynur"), person("docs-silent"), person("docs-hr-card")]).toEqual([
+      expect.objectContaining({ reachable: true, own: false }), expect.objectContaining({ reachable: false, own: false }), expect.objectContaining({ own: true }),
+    ])
+    const send = async (agentIds: string[], bytes: Buffer) => {
+      const form = new FormData(); form.set("file", new File([new Uint8Array(bytes)], "Daxili qaydalar.pdf")); form.set("input", JSON.stringify({ agentIds, title: "Daxili qaydaların yeni redaksiyası" }))
+      return json(await batchRoute.POST(new NextRequest(`${BASE}/documents/batch`, { method: "POST", body: form }), {}))
+    }
+    const file = await pdfOf(2), before = await links(), documentsBefore = await bypass(() => prisma.signDocument.count())
+    // All or none: somebody nobody can reach, HR's own card, a card of another company — nothing is written.
+    expect(await send(["docs-aynur", "docs-silent"], file)).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_NO_CONTACT", problem: "PEOPLE", detail: { agentIds: ["docs-silent"] } } })
+    expect(await send(["docs-aynur", "docs-hr-card"], file)).toMatchObject({ status: 403, body: { code: "MTM_ATTENDANCE_DOCUMENTS_OWN" } })
+    expect(await send(["docs-aynur", "docs-foreign-card"], file)).toMatchObject({ status: 404 })
+    expect([await links(), await bypass(() => prisma.signDocument.count())]).toEqual([before, documentsBefore])
+    // Sent: a copy each, one file, named by the first copy.
+    const sent = await send(["docs-aynur", "docs-elcin", "docs-nigar"], file)
+    expect(sent, JSON.stringify(sent.body)).toMatchObject({ status: 201, body: { data: { total: 3 } } })
+    const batchId = sent.body.data.batchId
+    const copies = await bypass(() => prisma.signDocument.findMany({ where: { batchId }, orderBy: { createdAt: "asc" }, include: { employeeLink: true, envelopes: { include: { signers: true } } } }))
+    expect(copies.map(copy => copy.employeeLink?.agentId)).toEqual(["docs-aynur", "docs-elcin", "docs-nigar"])
+    expect(copies[0].id).toBe(batchId)
+    expect(new Set(copies.map(copy => copy.fileKey)).size).toBe(1)
+    expect(copies.every(copy => copy.envelopes.length === 1 && copy.envelopes[0].signers.length === 1 && copy.pages && (copy.pages as unknown[]).length === 3)).toBe(true)
+    expect(copies.map(copy => copy.envelopes[0].signers[0].fullName)).toEqual(["Aynur Məmmədova", "Elçin Babayev", "Nigar Əliyeva"])
+    // The page: one line for the sending, the copies counted one by one; the card shows its own copy.
+    const listed = (await page()).body.data
+    expect(listed.batches).toEqual([expect.objectContaining({ id: batchId, title: "Daxili qaydaların yeni redaksiyası", total: 3, signed: 0, waiting: 3, status: "waiting" })])
+    expect(listed.documents.some((row: { batchId: string | null }) => row.batchId)).toBe(false)
+    expect((await choices("docs-elcin")).body.data.documents).toEqual([expect.objectContaining({ batchId, status: "waiting" })])
+    // One signs; the rest are reminded, and not again at once.
+    await bypass(async () => {
+      const envelope = copies[1].envelopes[0]
+      await prisma.esignSigner.updateMany({ where: { envelopeId: envelope.id }, data: { status: "signed", signedAt: new Date() } })
+      await prisma.esignEnvelope.update({ where: { id: envelope.id }, data: { status: "completed", completedAt: new Date() } })
+    })
+    const one = (await json(await batchOne.GET(new NextRequest(`${BASE}/documents/batch/${batchId}`), { params: Promise.resolve({ batchId }) }))).body.data
+    expect(one.batch).toMatchObject({ total: 3, signed: 1, waiting: 2 })
+    const reminded = await json(await batchRemind.POST(new NextRequest(`${BASE}/documents/batch/${batchId}/remind`, { method: "POST" }), { params: Promise.resolve({ batchId }) }))
+    expect(reminded, JSON.stringify(reminded.body)).toMatchObject({ status: 200, body: { data: { reminded: 2, recently: 0 } } })
+    expect(await json(await batchRemind.POST(new NextRequest(`${BASE}/documents/batch/${batchId}/remind`, { method: "POST" }), { params: Promise.resolve({ batchId }) }))).toMatchObject({ status: 429, body: { code: "REMINDED_RECENTLY" } })
+    // Taken back: the two still out stop, the signed one stays signed.
+    expect(await json(await batchRecall.POST(new NextRequest(`${BASE}/documents/batch/${batchId}/recall`, { method: "POST" }), { params: Promise.resolve({ batchId }) }))).toMatchObject({ status: 200, body: { data: { recalled: 2 } } })
+    expect((await page()).body.data.batches[0]).toMatchObject({ signed: 1, waiting: 0, ended: 2, status: "recalled" })
+    expect(await json(await batchRecall.POST(new NextRequest(`${BASE}/documents/batch/${batchId}/recall`, { method: "POST" }), { params: Promise.resolve({ batchId }) }))).toMatchObject({ status: 409 })
+    // Another organization finds no such sending.
+    as("docs-foreign", "admin", "docs-b")
+    expect((await json(await batchOne.GET(new NextRequest(`${BASE}/documents/batch/${batchId}`), { params: Promise.resolve({ batchId }) }))).status).toBe(404)
+    expect((await page()).body.data.batches).toEqual([])
+  })
+
+  it("keeps the templates' table under FORCE RLS with its checks", async () => {
+    const [table] = await bypass(() => prisma.$queryRaw<Array<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>>`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'mtm_employee_doc_templates'`)
+    expect(table).toEqual({ relrowsecurity: true, relforcerowsecurity: true })
+    await expect(bypass(() => prisma.$executeRaw`INSERT INTO mtm_employee_doc_templates (id, "organizationId", title, "fileName", "fileKey", "fileSize", pages) VALUES ('x', 'docs-a', 'x', 'x.pdf', 'not-a-key.pdf', 1, 1)`)).rejects.toThrow()
+    // A number goes only with an order of a template.
+    const [any] = await bypass(() => prisma.$queryRaw<Array<{ signDocumentId: string }>>`SELECT "signDocumentId" FROM mtm_employee_sign_documents WHERE source = 'file' LIMIT 1`)
+    await expect(bypass(() => prisma.$executeRaw`UPDATE mtm_employee_sign_documents SET "orderNumber" = '5-K', "orderYear" = 2026 WHERE "signDocumentId" = ${any.signDocumentId}`)).rejects.toThrow()
   })
 })
