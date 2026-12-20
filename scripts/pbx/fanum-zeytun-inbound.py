@@ -3371,6 +3371,11 @@ class ZeytunInboundBridge:
                 self.turn_done_at = time.monotonic()
                 if self.model_turn_text.strip():
                     self.last_agent_turn = " ".join(self.model_turn_text.lower().split())
+            # A reply the caller talked over is the agent's last turn too. Google ends it with "interrupted" and
+            # only then turnComplete, so its words were dropped first (line stand 2026-12-20, a quick caller): the
+            # opening's «Hansı aptekdən…» stayed the last turn, and every lookup of the call came back pharmacy_first.
+            elif content.get("interrupted") is True and self.model_turn_text.strip():
+                self.last_agent_turn = " ".join(self.model_turn_text.lower().split())
             if content.get("turnComplete") is True or content.get("interrupted") is True:
                 self.model_turn_text = ""
                 self.cancel_asked_this_turn = False
