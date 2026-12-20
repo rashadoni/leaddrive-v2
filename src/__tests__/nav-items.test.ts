@@ -233,8 +233,9 @@ describe("accessibleNavItems", () => {
 })
 
 describe("Personnel sidebar", () => {
-  // «İzahatlar» became the sixth on 2026-11-20 (owner: «нет отдельного блока izahatlar»), «Məzuniyyətlər» the seventh on 2026-12-13.
-  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/explanations", "/mtm/attendance/reports", "/mtm/attendance/settings"]
+  // «İzahatlar» became the sixth on 2026-11-20 (owner: «нет отдельного блока izahatlar»), «Məzuniyyətlər» the seventh on 2026-12-13,
+  // «Sənədlər» the eighth on 2026-12-20 (mock «Панель, карточка сотрудника, SİMA»).
+  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/documents", "/mtm/attendance/explanations", "/mtm/attendance/reports", "/mtm/attendance/settings"]
   const context = (role: string, attendanceEnabled?: boolean) => ({
     plan: "enterprise", role, modules: { "route-field": true, personnel: true },
     orgSettings: attendanceEnabled === undefined ? {} : { attendanceEnabled },
@@ -242,7 +243,7 @@ describe("Personnel sidebar", () => {
   const personnelItems = (org: Parameters<typeof accessibleNavItems>[0]) =>
     accessibleNavItems(org).filter(item => item.href === "/mtm/attendance" || item.href.startsWith("/mtm/attendance/"))
 
-  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly seven destinations in its own section for %s", role => {
+  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly eight destinations in its own section for %s", role => {
     const items = personnelItems(context(role, true))
     expect(items.map(item => item.href)).toEqual(personnelHrefs)
     expect(items.every(item => item.group === "Personnel" && item.module === undefined
