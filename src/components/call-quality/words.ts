@@ -2,6 +2,7 @@
  * The words of «Söhbət analitikası» shared by the board and the call's card: what a mood, a signal and a
  * speaker are called. One place, so the queue and the card cannot name the same thing differently.
  */
+import { AlertTriangle, Eye, Info, Star, type LucideIcon } from "lucide-react"
 import type { Mood, Speaker, SignalKind, SignalSeverity } from "@/lib/call-quality/types"
 
 type Words = (key: string, values?: Record<string, string | number>) => string
@@ -22,12 +23,16 @@ export function speakerText(t: Words, speaker: Speaker, callMode: string): strin
   return callMode === "ai" ? t("speakerAi") : t("speakerOperator")
 }
 
-export const SEVERITY_TONE: Record<SignalSeverity, { badge: string; edge: string }> = {
-  critical: { badge: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200", edge: "border-l-red-500" },
-  warning: { badge: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200", edge: "border-l-amber-500" },
-  info: { badge: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200", edge: "border-l-slate-400" },
-  good: { badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200", edge: "border-l-emerald-500" },
+export const SEVERITY_TONE: Record<SignalSeverity, { badge: string; edge: string; ring: string }> = {
+  critical: { badge: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-200", edge: "border-l-red-500", ring: "ring-red-300 dark:ring-red-800" },
+  warning: { badge: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200", edge: "border-l-amber-500", ring: "ring-amber-300 dark:ring-amber-800" },
+  info: { badge: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200", edge: "border-l-slate-400", ring: "ring-slate-300 dark:ring-slate-700" },
+  good: { badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200", edge: "border-l-emerald-500", ring: "ring-emerald-300 dark:ring-emerald-800" },
 }
+
+/** The badge of a severity: a word with its icon, in sentence case — «Təcili», not a shouted «TƏCİLİ». */
+export const SEVERITY_ICON: Record<SignalSeverity, LucideIcon> = { critical: AlertTriangle, warning: Eye, info: Info, good: Star }
+export const BADGE = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
 
 export const MOOD_TONE: Record<Mood, string> = {
   [-2]: "text-red-700 dark:text-red-300",

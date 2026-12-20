@@ -6,30 +6,45 @@
  * just before — and three shelves that are never mixed: MEASURED (counted, a fact), SAID (heard, each with
  * its quote) and the AI'S JUDGEMENT (an opinion a person may overrule). Below: the conversation itself.
  *
+ * Made friendlier the same day as the board (owner: «сделай панель более дружелюбной»): the customer's mood
+ * as a face, the three shelves with an icon each, and the conversation as a chat — the customer on the left,
+ * the operator on the right — so it reads like the messenger everyone already knows.
+ *
  * Reads GET /api/v1/conversation-insights/calls/[id] (src/lib/call-quality/store.ts).
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { AlertCircle, AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Clock, Loader2 } from "lucide-react"
+import {
+  AlertCircle, AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowUpRight, Clock, Loader2, MessageSquareQuote, Ruler, Sparkles,
+  type LucideIcon,
+} from "lucide-react"
 import { MotionCard } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format-date"
 import type { BoardSignal, CallCard as Card } from "@/lib/call-quality/store"
 import { ATTENTION_SEVERITIES, SIGNAL_KINDS, type Mood, type SignalStatus } from "@/lib/call-quality/types"
-import { MOOD_TONE, SEVERITY_TONE, durationText, moodText, severityText, signalShort, signalText, speakerText } from "./words"
+import { BADGE, SEVERITY_ICON, SEVERITY_TONE, durationText, moodText, severityText, signalShort, signalText, speakerText } from "./words"
+import { MOOD_CIRCLE, MoodFace, MoodWord } from "./mood-face"
 import { MoodLine } from "./mood-line"
 import { SignalReview } from "./signal-review"
 
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
 
-function Shelf({ number, title, sub, children, testId }: { number: number; title: string; sub: string; children: ReactNode; testId: string }) {
+/** Each shelf in its own soft colour and icon: measured — a ruler, said — a quote, the AI's judgement — a spark. */
+const SHELF_ACCENT = {
+  measured: "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+  said: "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
+  judged: "bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300",
+} as const
+
+function Shelf({ icon: Icon, accent, title, sub, children, testId }: { icon: LucideIcon; accent: string; title: string; sub: string; children: ReactNode; testId: string }) {
   return (
     <MotionCard surface="card" className="p-4" data-testid={testId}>
-      <div className="flex items-start gap-2 mb-3">
-        <span className="w-6 h-6 rounded-full bg-muted text-xs font-bold flex items-center justify-center shrink-0">{number}</span>
+      <div className="flex items-start gap-2.5 mb-3">
+        <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${accent}`}><Icon className="w-4 h-4" aria-hidden="true" /></span>
         <div>
-          <h3 className="text-sm font-semibold leading-6">{title}</h3>
+          <h3 className="text-sm font-semibold leading-5">{title}</h3>
           <p className="text-xs text-muted-foreground">{sub}</p>
         </div>
       </div>
@@ -165,21 +180,29 @@ export function CallCard({ callId }: { callId: string }) {
 
       <MotionCard surface="card" className="p-5 mb-4">
         <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold truncate">{card.customer}</h1>
-            <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1.5 flex-wrap">
-              {card.direction === "outbound" ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownLeft className="w-4 h-4" />}
-              <span>{card.direction === "outbound" ? ti("directionOutbound") : ti("directionInbound")}</span>
-              <span>·</span>
-              <span>{formatDateTime(card.at, DATE_LOCALE[locale] ?? locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</span>
-              <span>·</span>
-              <span>{durationText(t, card.durationSeconds)}</span>
-              <span>·</span>
-              <span>{t("operatorIs", { name: operatorName })}</span>
-            </p>
-            <div className="mt-2 flex gap-1.5 flex-wrap">
-              {card.outcome && <span className="px-2 py-0.5 rounded text-xs bg-muted" data-testid="card-outcome">{t(`outcomes.${card.outcome}`)}</span>}
-              {card.topics.map((topic, index) => <span key={`${topic}-${index}`} className="px-2 py-0.5 rounded text-xs bg-muted text-muted-foreground">{topic}</span>)}
+          <div className="min-w-0 flex items-start gap-3">
+            <span
+              className={`w-12 h-12 rounded-full ring-1 hidden sm:flex items-center justify-center shrink-0 ${MOOD_CIRCLE[card.moodEnd ?? 0]}`}
+              title={card.moodEnd !== null ? moodText(t, card.moodEnd) : undefined}
+            >
+              <MoodFace mood={card.moodEnd ?? 0} className="w-7 h-7" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold truncate">{card.customer}</h1>
+              <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1.5 flex-wrap">
+                {card.direction === "outbound" ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownLeft className="w-4 h-4" />}
+                <span>{card.direction === "outbound" ? ti("directionOutbound") : ti("directionInbound")}</span>
+                <span>·</span>
+                <span>{formatDateTime(card.at, DATE_LOCALE[locale] ?? locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</span>
+                <span>·</span>
+                <span>{durationText(t, card.durationSeconds)}</span>
+                <span>·</span>
+                <span>{t("operatorIs", { name: operatorName })}</span>
+              </p>
+              <div className="mt-2 flex gap-1.5 flex-wrap">
+                {card.outcome && <span className="px-2 py-0.5 rounded-full text-xs bg-muted" data-testid="card-outcome">{t(`outcomes.${card.outcome}`)}</span>}
+                {card.topics.map((topic, index) => <span key={`${topic}-${index}`} className="px-2 py-0.5 rounded-full text-xs bg-muted text-muted-foreground">{topic}</span>)}
+              </div>
             </div>
           </div>
           {card.hasRecording && (
@@ -192,15 +215,22 @@ export function CallCard({ callId }: { callId: string }) {
         {card.summary && <p className="text-sm mt-3 pt-3 border-t border-border">{card.summary}</p>}
       </MotionCard>
 
-      {why.length > 0 && (
-        <MotionCard surface="card" className={`p-4 mb-4 border-l-4 ${SEVERITY_TONE[why[0].severity].edge}`} data-testid="card-why">
-          <p className="text-sm">
-            <span className={`px-2 py-0.5 rounded text-xs font-semibold tracking-wide mr-2 ${SEVERITY_TONE[why[0].severity].badge}`}>{severityText(t, why[0].severity)}</span>
-            <strong>{t("whyHere")}</strong>{" "}
-            {why.map((signal) => signalText(t, signal.kind)).join(" · ")}
-          </p>
-        </MotionCard>
-      )}
+      {why.length > 0 && (() => {
+        const WhyIcon = SEVERITY_ICON[why[0].severity]
+        return (
+          <MotionCard surface="card" className={`p-4 mb-4 border-l-4 ${SEVERITY_TONE[why[0].severity].edge}`} data-testid="card-why">
+            <div className="text-sm flex items-start gap-2 flex-wrap">
+              <span className={`${BADGE} ${SEVERITY_TONE[why[0].severity].badge}`}><WhyIcon className="w-3 h-3" aria-hidden="true" />{severityText(t, why[0].severity)}</span>
+              <strong>{t("whyHere")}</strong>
+              <ul className="flex gap-1.5 flex-wrap basis-full">
+                {why.map((signal) => (
+                  <li key={signal.id} className="px-2.5 py-1 rounded-full bg-muted text-sm">{signalText(t, signal.kind)}</li>
+                ))}
+              </ul>
+            </div>
+          </MotionCard>
+        )
+      })()}
 
       {card.state !== "analysed" && (
         <MotionCard surface="card" className="p-4 mb-4 flex items-start gap-2 text-sm" data-testid={`card-state-${card.state}`}>
@@ -233,14 +263,14 @@ export function CallCard({ callId }: { callId: string }) {
             {result.turningPoints.length > 0 && (
               <ol className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
                 {result.turningPoints.map((point, index) => (
-                  <li key={point.turn} className="text-sm border border-border rounded-lg p-3" data-testid={`card-turning-${index + 1}`}>
+                  <li key={point.turn} className="text-sm border border-border rounded-xl p-3 bg-muted/30" data-testid={`card-turning-${index + 1}`}>
                     <p className="font-medium flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-muted text-xs font-bold flex items-center justify-center shrink-0">{index + 1}</span>
+                      <span className="w-5 h-5 rounded-full bg-card border border-border text-xs font-bold flex items-center justify-center shrink-0">{index + 1}</span>
                       <span>
                         {point.direction === "down" ? t("turnDown") : t("turnUp")}{" "}
-                        <span className={MOOD_TONE[point.from]}>{moodText(t, point.from)}</span>
+                        <MoodWord mood={point.from} word={moodText(t, point.from)} />
                         {" → "}
-                        <span className={MOOD_TONE[point.to]}>{moodText(t, point.to)}</span>
+                        <MoodWord mood={point.to} word={moodText(t, point.to)} strong />
                       </span>
                     </p>
                     {point.operatorBefore && (
@@ -261,7 +291,7 @@ export function CallCard({ callId }: { callId: string }) {
           </MotionCard>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-            <Shelf number={1} title={t("measuredTitle")} sub={t("measuredSub")} testId="shelf-measured">
+            <Shelf icon={Ruler} accent={SHELF_ACCENT.measured} title={t("measuredTitle")} sub={t("measuredSub")} testId="shelf-measured">
               <Row label={t("talkShare")}>{t("byBoth", { operator: `${result.measured.operatorShare}%`, customer: `${100 - result.measured.operatorShare}%`, name: operatorName })}</Row>
               <Row label={t("words")}>{t("byBoth", { operator: result.measured.operatorWords, customer: result.measured.customerWords, name: operatorName })}</Row>
               <Row label={t("turnsCount")}>{t("byBoth", { operator: result.measured.operatorTurns, customer: result.measured.customerTurns, name: operatorName })}</Row>
@@ -269,22 +299,22 @@ export function CallCard({ callId }: { callId: string }) {
               <p className="text-xs text-muted-foreground pt-2 border-t border-border">{t("notMeasured")}</p>
             </Shelf>
 
-            <Shelf number={2} title={t("saidTitle")} sub={t("saidSub")} testId="shelf-said">
+            <Shelf icon={MessageSquareQuote} accent={SHELF_ACCENT.said} title={t("saidTitle")} sub={t("saidSub")} testId="shelf-said">
               {said.length === 0 ? <p className="text-muted-foreground">{t("saidNone")}</p> : said.map(signalBlock)}
             </Shelf>
 
-            <Shelf number={3} title={t("judgedTitle")} sub={t("judgedSub")} testId="shelf-judged">
+            <Shelf icon={Sparkles} accent={SHELF_ACCENT.judged} title={t("judgedTitle")} sub={t("judgedSub")} testId="shelf-judged">
               {card.moodStart !== null && card.moodEnd !== null && (
                 <Row label={t("moodCourse")}>
-                  <span className={MOOD_TONE[card.moodStart]}>{moodText(t, card.moodStart)}</span>
+                  <MoodWord mood={card.moodStart} word={moodText(t, card.moodStart)} />
                   {card.moodWorst !== null && card.moodWorst < card.moodStart && card.moodWorst < card.moodEnd && (
                     <>
                       {" → "}
-                      <span className={MOOD_TONE[card.moodWorst]}>{moodText(t, card.moodWorst)}</span>
+                      <MoodWord mood={card.moodWorst} word={moodText(t, card.moodWorst)} />
                     </>
                   )}
                   {" → "}
-                  <span className={MOOD_TONE[card.moodEnd]}>{moodText(t, card.moodEnd)}</span>
+                  <MoodWord mood={card.moodEnd} word={moodText(t, card.moodEnd)} strong />
                 </Row>
               )}
               {card.outcome && <Row label={t("outcome")}>{t(`outcomes.${card.outcome}`)}</Row>}
@@ -314,24 +344,29 @@ export function CallCard({ callId }: { callId: string }) {
       {card.turns.length > 0 && (
         <MotionCard surface="card" className="p-4" data-testid="card-transcript">
           <h2 className="text-sm font-semibold mb-3">{t("transcriptTitle")}</h2>
-          <ol className="space-y-2">
+          <ol className="space-y-3">
             {card.turns.map((turn, index) => {
               const marks = standing.filter((signal) => signal.turnIndex === index)
               const mood = moodOf.get(index)
               const turning = turningOf.get(index)
-              const edge = marks.length > 0 ? SEVERITY_TONE[marks[0].severity].edge : "border-l-transparent"
+              const mine = turn.speaker === "customer"
+              const ring = marks.length > 0 ? SEVERITY_TONE[marks[0].severity].ring : "ring-transparent"
               return (
-                <li key={index} id={`turn-${index}`} className={`scroll-mt-24 border-l-4 pl-3 py-1 target:bg-muted/60 rounded-r ${edge}`}>
-                  <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
+                <li key={index} id={`turn-${index}`} className={`scroll-mt-24 flex flex-col ${mine ? "items-start" : "items-end"}`}>
+                  <p className={`text-xs text-muted-foreground flex items-center gap-2 flex-wrap mb-1 ${mine ? "" : "justify-end"}`}>
                     <span className="tabular-nums">{index + 1}</span>
-                    <span className={turn.speaker === "customer" ? "font-semibold text-foreground" : ""}>{speakerText(t, turn.speaker, card.callMode)}</span>
-                    {mood !== undefined && <span className={MOOD_TONE[mood]}>{moodText(t, mood)}</span>}
-                    {turning && <span className="px-1.5 rounded bg-muted font-semibold">{t("turningMark", { n: turning })}</span>}
+                    <span className={mine ? "font-semibold text-foreground" : ""}>{speakerText(t, turn.speaker, card.callMode)}</span>
+                    {mood !== undefined && <MoodWord mood={mood} word={moodText(t, mood)} />}
+                    {turning && <span className="px-1.5 rounded-full bg-muted font-semibold">{t("turningMark", { n: turning })}</span>}
                     {marks.map((signal) => (
-                      <span key={signal.id} className={`px-1.5 rounded ${SEVERITY_TONE[signal.severity].badge}`}>{signalShort(t, signal.kind)}</span>
+                      <span key={signal.id} className={`px-1.5 rounded-full ${SEVERITY_TONE[signal.severity].badge}`}>{signalShort(t, signal.kind)}</span>
                     ))}
                   </p>
-                  <p className="text-sm whitespace-pre-wrap"><Quoted text={turn.text} quotes={quotesOf(index)} /></p>
+                  <p
+                    className={`max-w-[85%] md:max-w-[70%] text-sm whitespace-pre-wrap px-3.5 py-2 rounded-2xl ring-2 ${ring} ${mine ? "bg-muted rounded-tl-sm" : "bg-primary/10 rounded-tr-sm"}`}
+                  >
+                    <Quoted text={turn.text} quotes={quotesOf(index)} />
+                  </p>
                 </li>
               )
             })}

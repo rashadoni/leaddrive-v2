@@ -35,9 +35,9 @@ moods: for every customer turn that says more than a greeting or a bare yes/no, 
  A polite word inside an unhappy turn does not make it positive.
 
 signals: only what was actually SAID. "kind" is one of:
- complaint_intent - the customer says they will complain: to the central bank or another regulator, a hotline, a court, management, the press or social media (customer turn);
+ complaint_intent - the customer says they will complain: to a regulator or a consumer-protection body, a hotline, a court, management, the press or social media (customer turn);
  supervisor_requested - the customer asks for a manager, a supervisor or another person (customer turn);
- leaving_intent - the customer says they will leave: close the account, cancel, go to a competitor (customer turn);
+ leaving_intent - the customer says they will leave: cancel an order or a subscription, stop buying, close the account, go to a competitor (customer turn);
  repeat_contact - the customer says they have already called or written about this same matter (customer turn);
  customer_abusive - the customer insults or threatens the operator personally (customer turn);
  rude_language - the operator uses rude, harsh, mocking or dismissive words to the customer (operator turn);

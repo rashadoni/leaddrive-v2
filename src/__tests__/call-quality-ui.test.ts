@@ -118,14 +118,16 @@ describe("«Söhbət analitikası»", () => {
       serve(() => ({ body: { success: true, data: BOARD } }))
       await render(createElement(QualityBoard, { days: 7 }))
       expect(requests[0].url).toBe("/api/v1/conversation-insights/quality?days=7&filter=attention")
-      expect(words("quality-sentence")).toBe("Təhlil edilib: 14 zəngdən 12. 3 zəng diqqətinizi tələb edir. Təcili: 1.")
+      // The greeting says in plain words what happened — and what went well, not only what went wrong.
+      expect(words("quality-sentence")).toBe("Bu dövrdə 12 zəng təhlil edildi3 zəngə baxmağınız yaxşı olar. Onlardan 1 zəng təcilidir.Yaxşı xəbər: 1 zəngdə narazı müştəri razı qaldı.")
       expect(words("quality-tile-analysed")).toContain("86%")
       expect(words("quality-tile-analysed")).toContain("12 / 14 zəng")
       expect(words("quality-tile-attention")).toContain("təcili: 1")
       expect(words("quality-tile-saved")).toContain("narazı başladı, razı bitdi")
 
       const row = words("quality-call-c-complaint")
-      expect(row).toContain("TƏCİLİ")
+      expect(row).toContain("Təcili")
+      expect(row).not.toContain("TƏCİLİ")
       expect(row).toContain("Müştəri şikayət edəcəyini dedi")
       expect(row).toContain("«Mərkəzi Banka şikayət yazacam.»")
       expect(row).toContain("Müştəri · replika 6")
@@ -162,8 +164,11 @@ describe("«Söhbət analitikası»", () => {
         return { body: { success: true, data: reads === 1 ? BOARD : { ...EMPTY_BOARD, tiles: { ...BOARD.tiles, attention: 2, urgent: 0 } } } }
       })
       await render(createElement(QualityBoard, { days: 7 }))
+      // The supervisor is asked, not told: the AI proposed, a person decides.
+      expect(words("quality-call-c-complaint")).toContain("AI düz tapıb?")
       await click(button("Səhvdir", byTest("quality-call-c-complaint")!))
       await settle()
+      expect(words("quality-call-c-complaint")).not.toContain("AI düz tapıb?")
       expect(requests.find((request) => request.method === "POST")).toEqual({ url: "/api/v1/conversation-insights/signals/s-complaint", method: "POST", body: { status: "dismissed" } })
       expect(words("quality-call-c-complaint")).toContain("Səhv kimi qeyd edilib")
       expect(words("quality-tile-attention")).toContain("2")
@@ -195,7 +200,7 @@ describe("«Söhbət analitikası»", () => {
       await render(createElement(QualityBoard, { days: 7 }))
       await click(button("Səhvdir", byTest("quality-call-c-complaint")!))
       // The decision is still being saved when the supervisor chooses another filter.
-      await click(button("Operatorun davranışı"))
+      await click(button("Operatorlar"))
       await settle()
       expect(byTest("quality-call-c-complaint")).toBeNull()
       await act(async () => saved({ body: { success: true } }))
@@ -212,6 +217,7 @@ describe("«Söhbət analitikası»", () => {
       await render(createElement(QualityBoard, { days: 7 }))
       expect(byTest("quality-trust")).toBeNull()
       expect(byTest("quality-rules")).not.toBeNull()
+      expect(words("quality-board")).not.toContain("AI düz tapıb?")
       expect(button("Düzdür")).toBeUndefined()
       expect(button("Səhvdir")).toBeUndefined()
       expect(button("Zəngi aç")).toBeUndefined() // a link, not a button
@@ -233,7 +239,7 @@ describe("«Söhbət analitikası»", () => {
         return { body: { success: true, data: { ...BOARD, calls: [BOARD.calls[1]] } } }
       })
       await click(button("Yaxşı nümunələr"))
-      await click(button("Operatorun davranışı"))
+      await click(button("Operatorlar"))
       await settle()
       expect(byTest("quality-call-c-complaint")).toBeNull()
       await act(async () => releaseFirst({ body: { success: true, data: BOARD } }))
@@ -246,11 +252,42 @@ describe("«Söhbət analitikası»", () => {
     it("says honestly why the queue is empty before anything was analysed", async () => {
       serve(() => ({ body: { success: true, data: EMPTY_BOARD } }))
       await render(createElement(QualityBoard, { days: 7 }))
-      expect(words("quality-empty")).toContain("Bu dövrdə hələ heç bir zəng təhlil edilməyib")
+      expect(words("quality-empty")).toContain("Zənglər buraya belə düşür")
+      expect(words("quality-empty")).toContain("AI operator müştərinin zənginə cavab verir.")
+      expect(words("quality-empty")).toContain("Zəng bitəndən bir neçə dəqiqə sonra özü təhlil olunur.")
       expect(words("quality-empty")).toContain("Operatorlarınızın zəngləri hələ təhlil edilmir")
       expect(words("quality-trust")).toContain("pay bir növ üzrə 5 yoxlamadan sonra görünəcək")
-      // No «0 calls need attention» boast when nothing was read at all.
-      expect(words("quality-sentence")).toBe("Təhlil edilib: 0 zəngdən 0. ")
+      // No «all is well» boast when nothing was read at all.
+      expect(words("quality-sentence")).toBe("Analitika hazırdır — ilk zəngləri gözləyir")
+      expect(words("quality-board")).not.toContain("Hər şey qaydasındadır")
+    })
+
+    it("says «all is well» when calls were read and none needs a look, and leads to the good examples", async () => {
+      const calm = { ...BOARD, tiles: { ...BOARD.tiles, attention: 0, urgent: 0 }, calls: [] }
+      serve((url) => ({ body: { success: true, data: url.includes("filter=good") ? { ...BOARD, calls: [BOARD.calls[1]] } : calm } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(words("quality-sentence")).toContain("Baxılmalı zəng yoxdur — hər şey qaydasındadır.")
+      expect(words("quality-empty")).toContain("Hər şey qaydasındadır")
+      expect(words("quality-empty")).toContain("Bu dövrdə baxılmalı zəng yoxdur.")
+      await click(button("Yaxşı nümunələrə bax", byTest("quality-empty")!))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=good")
+      expect(byTest("quality-call-c-leaving")).not.toBeNull()
+    })
+
+    it("opens the part of the queue a tile counts", async () => {
+      serve(() => ({ body: { success: true, data: BOARD } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      await click(byTest("quality-tile-saved"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=good")
+      expect(button("Yaxşı nümunələr")?.getAttribute("aria-pressed")).toBe("true")
+      await click(byTest("quality-tile-conduct"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=operator")
+      await click(byTest("quality-tile-complaint"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=customer")
     })
 
     it("offers to try again when the board could not be read", async () => {
@@ -302,7 +339,13 @@ describe("«Söhbət analitikası»", () => {
       expect(requests[0].url).toBe("/api/v1/conversation-insights/calls/c-complaint")
       expect(container.querySelector("h1")?.textContent).toBe("Elçin Məmmədov")
       expect(words("card-outcome")).toBe("Həll olunmadı")
-      expect(words("card-why")).toBe("TƏCİLİNiyə buradadır: Müştəri şikayət edəcəyini dedi · Müştəri söhbəti narazı bitirdi · Operator müştərinin problemini başqasının üstünə atdı · Söhbət həllsiz və növbəti addımsız bitdi")
+      expect(words("card-why").startsWith("TəciliNiyə buradadır:")).toBe(true)
+      expect([...byTest("card-why")!.querySelectorAll("li")].map((reason) => reason.textContent)).toEqual([
+        "Müştəri şikayət edəcəyini dedi",
+        "Müştəri söhbəti narazı bitirdi",
+        "Operator müştərinin problemini başqasının üstünə atdı",
+        "Söhbət həllsiz və növbəti addımsız bitdi",
+      ])
       expect(container.querySelector("audio")?.getAttribute("src")).toBe("/api/v1/calls/c-complaint/recording")
 
       const turning = words("card-turning-1")

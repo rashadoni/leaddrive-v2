@@ -21,38 +21,38 @@ export default function voipinsightsHelpEn() {
         persona="You lead a team or look after the quality of service"
         goal="See which calls are worth opening and why — with a quote for every signal — and decide yourself whether a signal is right"
       >
-        The page <strong>analyses calls by itself</strong> and shows the result as a <strong>queue</strong> rather than counters: which call needs your attention, what happened in it and which words were said. Nobody calls or sets up a provider here. Analysed now: <strong>calls the AI operator took</strong>; the calls of your operators come with the next step.
+        The page <strong>analyses calls by itself</strong> and shows the result as a <strong>queue</strong> rather than counters: which call needs your attention, what happened in it and which words were said. Nobody calls or sets up a provider here. Analysed now: <strong>calls the AI operator took</strong>; the calls of your operators come with the next step. The section is <strong>for any company</strong> — a shop, a clinic, a salon, a distributor, a bank: the signals are the same for everyone who talks to customers on the phone.
       </HelpScenario>
 
       <HelpSection title="What is on the page">
         <p>
-          At the top are the period buttons: <HelpKey>Today</HelpKey>, <HelpKey>Last 7 days</HelpKey>, <HelpKey>Last 30 days</HelpKey>, <HelpKey>Last 90 days</HelpKey>. Below are two tabs: <HelpKey>Needs attention</HelpKey> (the page opens on it) and <HelpKey>All calls</HelpKey>. The first holds one sentence — how many calls are analysed and how many wait for you — and six figures:
+          At the top are the period buttons: <HelpKey>Today</HelpKey>, <HelpKey>Last 7 days</HelpKey>, <HelpKey>Last 30 days</HelpKey>, <HelpKey>Last 90 days</HelpKey>. Below are two tabs: <HelpKey>Needs attention</HelpKey> (the page opens on it) and <HelpKey>All calls</HelpKey>. The first holds a greeting — how many calls were analysed, which are worth a look and what went well — and six coloured figures. A click on a figure opens its part of the queue:
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Analysed">The share of calls with a text that have been analysed. The analysis starts by itself a few minutes after a call ends.</HelpDef>
-          <HelpDef term="Needs attention">Calls with an «URGENT» or «ATTENTION» signal nobody has decided on yet; below it, how many are urgent.</HelpDef>
+          <HelpDef term="Needs attention">Calls with an «Urgent» or «Attention» signal nobody has decided on yet; below it, how many are urgent.</HelpDef>
           <HelpDef term="Customer left dissatisfied">Calls the customer ended dissatisfied.</HelpDef>
           <HelpDef term="Saved calls">The customer began dissatisfied and ended pleased — an example to learn from.</HelpDef>
           <HelpDef term="Complaint intent">The customer said they would complain (to the regulator, to management, on social media).</HelpDef>
           <HelpDef term="Operator's conduct">Calls marked <strong>by what the operator said</strong>: rude words, passing the problem on, a call with no solution.</HelpDef>
         </dl>
         <p>
-          Two cards stand on the right. <strong>How far the signals can be trusted</strong> — the share of each kind of signal you confirmed (shown after 5 checks of one kind). <strong>How the analysis judges</strong> — the rules the analysis keeps.
+          Two cards stand on the right. <strong>How often the AI is right</strong> — the share of each kind of signal you confirmed (shown after 5 checks of one kind). <strong>How it works</strong> — the rules the analysis keeps.
         </p>
       </HelpSection>
 
       <HelpSection title="Step by step: work through the queue">
         <HelpStep n={1}>
           <p>
-            Choose a filter: <HelpKey>Awaiting your decision</HelpKey>, <HelpKey>Customer&apos;s state</HelpKey>, <HelpKey>Operator&apos;s conduct</HelpKey>, <HelpKey>Good examples</HelpKey> or <HelpKey>Every signal</HelpKey>.
+            Choose a filter: <HelpKey>Needs a look</HelpKey>, <HelpKey>Customers</HelpKey>, <HelpKey>Operators</HelpKey>, <HelpKey>Good examples</HelpKey> or <HelpKey>All</HelpKey>.
           </p>
           <HelpCallout kind="see" label="On the screen you will see">
-            Each call is one row: a mark (URGENT, ATTENTION, NOTE, GOOD EXAMPLE), the customer&apos;s mood «at the start → at the end», the signal, the customer, the duration, the time, the operator and the <strong>quote</strong> — who said it and in which turn. Other signals of the same call stand below as small marks. Urgent calls come first.
+            Each call is a card: on the left a face — how the customer left, a mark (Urgent, Attention, Note, Good example), the customer&apos;s mood «at the start → at the end», the signal, the customer, the duration, the time, the operator and the <strong>quote</strong> — as in a messenger, who said it and in which turn. Other signals of the same call stand below as small marks. Urgent calls come first.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Read the quote and decide: <HelpKey>Right</HelpKey> or <HelpKey>A mistake</HelpKey>.
+            Read the quote and answer «Is the AI right?»: <HelpKey>Right</HelpKey> or <HelpKey>A mistake</HelpKey>.
           </p>
           <HelpCallout kind="see" label="On the screen you will see">
             The buttons give way to «Confirmed» or «Marked as a mistake» and <HelpKey>Undo</HelpKey>. A signal marked «A mistake» leaves every count. Only a supervisor (a manager or an administrator) sees these buttons.
@@ -74,10 +74,10 @@ export default function voipinsightsHelpEn() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="How the conversation went">The line is the customer&apos;s mood <strong>by their words</strong>; the width is how much was said. Numbered points are turning points: where the mood changed and <strong>what the operator had said just before</strong>. A click on a point takes you to that place in the conversation. It is what happened, not a proven cause.</HelpDef>
-          <HelpDef term="1 · Measured">Counted from the text, not an opinion: the share of words, the number of words and turns, the operator&apos;s longest turn.</HelpDef>
-          <HelpDef term="2 · Said">What was heard, each with its quote: complaint intent, asking for a manager, wanting to leave, a repeat contact, rude words and so on.</HelpDef>
-          <HelpDef term="3 · AI&apos;s judgement">An opinion you may overrule: the customer&apos;s mood, how the call ended, what the operator did well (understanding, responsibility, a concrete next step) and how confident the analysis is.</HelpDef>
-          <HelpDef term="The conversation">Every turn by number; the quote of a signal is marked in the text.</HelpDef>
+          <HelpDef term="Measured">Counted from the text, not an opinion: the share of words, the number of words and turns, the operator&apos;s longest turn.</HelpDef>
+          <HelpDef term="Said">What was heard, each with its quote: complaint intent, asking for a manager, wanting to leave, a repeat contact, rude words and so on.</HelpDef>
+          <HelpDef term="AI&apos;s judgement">An opinion you may overrule: the customer&apos;s mood, how the call ended, what the operator did well (understanding, responsibility, a concrete next step) and how confident the analysis is.</HelpDef>
+          <HelpDef term="The conversation">As in a messenger: the customer on the left, the operator on the right, every turn by number; the quote of a signal is marked in the text.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -86,7 +86,7 @@ export default function voipinsightsHelpEn() {
           <HelpDef term="The customer said they would complain">Urgent. The customer named a complaint to the regulator, a court, management or social media.</HelpDef>
           <HelpDef term="The customer ended the call dissatisfied">By the end the customer&apos;s mood is negative; urgent when they are very dissatisfied.</HelpDef>
           <HelpDef term="The customer asked for a manager or another person">The customer demanded someone else instead of the person they were talking to.</HelpDef>
-          <HelpDef term="The customer said they would leave">Close the account, go to a competitor, cancel the service.</HelpDef>
+          <HelpDef term="The customer said they would leave">Cancel an order or the service, go to a competitor, close the account.</HelpDef>
           <HelpDef term="Repeat contact">The customer said they had already contacted you about this.</HelpDef>
           <HelpDef term="The customer insulted or threatened the operator">Not a mark against the operator — a reason to support them.</HelpDef>
           <HelpDef term="The operator spoke rudely or harshly">Urgent. Only by the words said, never by the sound of the voice.</HelpDef>
@@ -98,7 +98,7 @@ export default function voipinsightsHelpEn() {
 
       <HelpCallout kind="tip">
         <p>
-          When the customer said only a few words, the call is marked «Too little was said to judge». That is not a low mark: no verdict is given on so little. An empty queue is normal too: the chosen period holds no signal that is still undecided.
+          When the customer said only a few words, the call is marked «Too little was said to judge». That is not a low mark: no verdict is given on so little. An empty queue is normal too: «All is well» — nothing needs a look in the chosen period.
         </p>
       </HelpCallout>
 

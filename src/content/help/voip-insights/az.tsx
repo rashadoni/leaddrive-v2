@@ -21,38 +21,38 @@ export default function voipinsightsHelpAz() {
         persona="Komanda rəhbəri və ya keyfiyyətə nəzarət edən əməkdaşsınız"
         goal="Hansı zənglərə baxmaq lazım olduğunu və niyə — hər siqnalın sitatı ilə — görmək, siqnalın düz olub-olmadığına özünüz qərar vermək"
       >
-        Bu səhifə zəngləri <strong>özü təhlil edir</strong> və nəticəni sayğaclarla yox, <strong>növbə</strong> ilə göstərir: hansı zəng diqqətinizi tələb edir, orada nə baş verib və hansı sözlər deyilib. Burada zəng edilmir və provayder qurulmur. Hazırda <strong>AI operatorun qəbul etdiyi zənglər</strong> təhlil olunur; operatorlarınızın zəngləri növbəti addımda əlavə olunacaq.
+        Bu səhifə zəngləri <strong>özü təhlil edir</strong> və nəticəni sayğaclarla yox, <strong>növbə</strong> ilə göstərir: hansı zəng diqqətinizi tələb edir, orada nə baş verib və hansı sözlər deyilib. Burada zəng edilmir və provayder qurulmur. Hazırda <strong>AI operatorun qəbul etdiyi zənglər</strong> təhlil olunur; operatorlarınızın zəngləri növbəti addımda əlavə olunacaq. Bölmə <strong>istənilən şirkət üçündür</strong> — mağaza, klinika, salon, distribütor, bank: müştəri ilə telefonla danışan hər kəs üçün siqnallar eynidir.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yuxarıda dövr düymələri var: <HelpKey>Bu gün</HelpKey>, <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>, <HelpKey>Son 90 gün</HelpKey>. Altında iki tab: <HelpKey>Diqqət tələb edənlər</HelpKey> (səhifə bununla açılır) və <HelpKey>Bütün zənglər</HelpKey>. Birinci tabda bir cümlə — neçə zəng təhlil edilib və neçəsi sizi gözləyir — və altı göstərici durur:
+          Yuxarıda dövr düymələri var: <HelpKey>Bu gün</HelpKey>, <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>, <HelpKey>Son 90 gün</HelpKey>. Altında iki tab: <HelpKey>Diqqət tələb edənlər</HelpKey> (səhifə bununla açılır) və <HelpKey>Bütün zənglər</HelpKey>. Birinci tabda salamlama — neçə zəng təhlil edilib, neçəsinə baxmaq yaxşı olar və nə yaxşı gedib — və altı rəngli göstərici durur. Göstəriciyə klik növbənin ona aid hissəsini açır:
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Təhlil edilib">Mətni olan zənglərin neçə faizi təhlil olunub. Zəng bitəndən bir neçə dəqiqə sonra təhlil özü başlayır.</HelpDef>
-          <HelpDef term="Diqqət tələb edir">Hələ qərar verilməmiş «TƏCİLİ» və ya «DİQQƏT» siqnalı olan zənglərin sayı; altında — neçəsi təcilidir.</HelpDef>
+          <HelpDef term="Diqqət tələb edir">Hələ qərar verilməmiş «Təcili» və ya «Diqqət» siqnalı olan zənglərin sayı; altında — neçəsi təcilidir.</HelpDef>
           <HelpDef term="Müştəri narazı ayrıldı">Müştərinin söhbəti narazı bitirdiyi zənglər.</HelpDef>
           <HelpDef term="Xilas edilən zənglər">Müştəri narazı başlayıb, razı bitirib — öyrənmək üçün nümunə.</HelpDef>
           <HelpDef term="Şikayət niyyəti">Müştəri şikayət edəcəyini deyib (tənzimləyiciyə, rəhbərliyə, sosial şəbəkədə).</HelpDef>
           <HelpDef term="Operatorun davranışı">Operatorun <strong>sözlərinə görə</strong> qeyd edilən zənglər: kobud ifadə, məsuliyyəti ötürmə, həllsiz bitən söhbət.</HelpDef>
         </dl>
         <p>
-          Sağda iki kart var. <strong>Siqnallara nə qədər inanmaq olar</strong> — hər siqnal növü üzrə sizin təsdiqlədiyiniz pay (bir növ üzrə 5 yoxlamadan sonra görünür). <strong>Təhlil necə qiymətləndirir</strong> — təhlilin əməl etdiyi qaydalar.
+          Sağda iki kart var. <strong>AI nə qədər düz tapır</strong> — hər siqnal növü üzrə sizin təsdiqlədiyiniz pay (bir növ üzrə 5 yoxlamadan sonra görünür). <strong>Necə işləyir?</strong> — təhlilin əməl etdiyi qaydalar.
         </p>
       </HelpSection>
 
       <HelpSection title="Addım-addım: növbəni işləyin">
         <HelpStep n={1}>
           <p>
-            Süzgəc seçin: <HelpKey>Qərar gözləyənlər</HelpKey>, <HelpKey>Müştərinin halı</HelpKey>, <HelpKey>Operatorun davranışı</HelpKey>, <HelpKey>Yaxşı nümunələr</HelpKey> və ya <HelpKey>Bütün siqnallar</HelpKey>.
+            Süzgəc seçin: <HelpKey>Baxılmalı</HelpKey>, <HelpKey>Müştərilər</HelpKey>, <HelpKey>Operatorlar</HelpKey>, <HelpKey>Yaxşı nümunələr</HelpKey> və ya <HelpKey>Hamısı</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər zəng bir sətirdir: nişan (TƏCİLİ, DİQQƏT, MƏLUMAT ÜÇÜN, YAXŞI NÜMUNƏ), müştərinin əhvalı «əvvəl → son», siqnalın adı, müştəri, müddət, vaxt, operator və <strong>sitat</strong> — kimin dediyi və neçənci replika olduğu ilə. Zəngdə başqa siqnallar da varsa, altında kiçik nişanlarla göstərilir. Təcili zənglər yuxarıdadır.
+            Hər zəng bir kartdır: solda müştərinin sonda necə qaldığını göstərən üz, nişan (Təcili, Diqqət, Məlumat üçün, Yaxşı nümunə), müştərinin əhvalı «əvvəl → son», siqnalın adı, müştəri, müddət, vaxt, operator və <strong>sitat</strong> — mesajlaşmadakı kimi, kimin dediyi və neçənci replika olduğu ilə. Zəngdə başqa siqnallar da varsa, altında kiçik nişanlarla göstərilir. Təcili zənglər yuxarıdadır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Sitatı oxuyun və qərar verin: <HelpKey>Düzdür</HelpKey> və ya <HelpKey>Səhvdir</HelpKey>.
+            Sitatı oxuyun və «AI düz tapıb?» sualına cavab verin: <HelpKey>Düzdür</HelpKey> və ya <HelpKey>Səhvdir</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Düymələrin yerində «Təsdiqlənib» və ya «Səhv kimi qeyd edilib» yazısı və <HelpKey>Geri qaytar</HelpKey> görünür. «Səhvdir» kimi qeyd edilən siqnal bütün saylardan çıxır. Bu düymələri yalnız rəhbər (menecer və administrator) görür.
@@ -74,10 +74,10 @@ export default function voipinsightsHelpAz() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Söhbətin gedişi">Xətt müştərinin <strong>sözlərinə görə</strong> əhvalını göstərir, en — nə qədər danışıldığını. Nömrəli nöqtələr dönüş nöqtələridir: əhval harada dəyişib və <strong>bundan əvvəl operator nə deyib</strong>. Nöqtəyə klik söhbətin həmin yerinə aparır. Bu, baş verəndir — sübut olunmuş səbəb deyil.</HelpDef>
-          <HelpDef term="1 · Ölçülüb">Mətndən hesablanıb, fikir deyil: danışıq payı, söz və replika sayı, operatorun ən uzun replikası.</HelpDef>
-          <HelpDef term="2 · Deyilib">Söhbətdə səslənənlər, hər biri sitatı ilə: şikayət niyyəti, rəhbəri istəmə, getmək istəyi, təkrar müraciət, kobud ifadə və s.</HelpDef>
-          <HelpDef term="3 · AI-nin qiyməti">Fikirdir və siz dəyişə bilərsiniz: müştərinin əhvalı, söhbətin necə bitdiyi, operatorun yaxşı etdikləri (anlayış, məsuliyyət, konkret növbəti addım) və əminlik səviyyəsi.</HelpDef>
-          <HelpDef term="Söhbət">Bütün replikalar nömrə ilə; siqnalın sitatı mətndə rənglə seçilir.</HelpDef>
+          <HelpDef term="Ölçülüb">Mətndən hesablanıb, fikir deyil: danışıq payı, söz və replika sayı, operatorun ən uzun replikası.</HelpDef>
+          <HelpDef term="Deyilib">Söhbətdə səslənənlər, hər biri sitatı ilə: şikayət niyyəti, rəhbəri istəmə, getmək istəyi, təkrar müraciət, kobud ifadə və s.</HelpDef>
+          <HelpDef term="AI-nin qiyməti">Fikirdir və siz dəyişə bilərsiniz: müştərinin əhvalı, söhbətin necə bitdiyi, operatorun yaxşı etdikləri (anlayış, məsuliyyət, konkret növbəti addım) və əminlik səviyyəsi.</HelpDef>
+          <HelpDef term="Söhbət">Mesajlaşma kimi: müştəri solda, operator sağda, hər replika nömrə ilə; siqnalın sitatı mətndə rənglə seçilir.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -86,7 +86,7 @@ export default function voipinsightsHelpAz() {
           <HelpDef term="Müştəri şikayət edəcəyini dedi">Təcili. Müştəri tənzimləyiciyə, məhkəməyə, rəhbərliyə və ya sosial şəbəkədə şikayət edəcəyini deyib.</HelpDef>
           <HelpDef term="Müştəri söhbəti narazı bitirdi">Söhbətin sonunda müştərinin əhvalı mənfidir; çox narazıdırsa — təcili.</HelpDef>
           <HelpDef term="Müştəri rəhbəri və ya başqa əməkdaşı istədi">Müştəri danışdığı şəxsin əvəzinə başqasını tələb edib.</HelpDef>
-          <HelpDef term="Müştəri getmək istədiyini dedi">Hesabı bağlamaq, rəqibə keçmək, xidmətdən imtina.</HelpDef>
+          <HelpDef term="Müştəri getmək istədiyini dedi">Sifarişdən və ya xidmətdən imtina, rəqibə keçmək, hesabı bağlamaq.</HelpDef>
           <HelpDef term="Təkrar müraciət">Müştəri bu məsələ ilə əvvəl də müraciət etdiyini deyib.</HelpDef>
           <HelpDef term="Müştəri operatoru təhqir etdi və ya hədələdi">Bu, operatora qarşı qeyd deyil — onu dəstəkləmək üçün səbəbdir.</HelpDef>
           <HelpDef term="Operator kobud və ya kəskin danışdı">Təcili. Yalnız deyilən sözlərə görə — səsin tonuna görə yox.</HelpDef>
@@ -98,7 +98,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpCallout kind="tip">
         <p>
-          Müştəri cəmi bir neçə söz deyibsə, zəng «Qiymətləndirmək üçün az danışılıb» kimi qeyd olunur. Bu aşağı qiymət deyil — belə söhbətə görə nəticə çıxarılmır. Boş növbə də normaldır: seçilmiş dövrdə qərar gözləyən siqnal yoxdur.
+          Müştəri cəmi bir neçə söz deyibsə, zəng «Qiymətləndirmək üçün az danışılıb» kimi qeyd olunur. Bu aşağı qiymət deyil — belə söhbətə görə nəticə çıxarılmır. Boş növbə də normaldır: «Hər şey qaydasındadır» — seçilmiş dövrdə baxılmalı zəng yoxdur.
         </p>
       </HelpCallout>
 

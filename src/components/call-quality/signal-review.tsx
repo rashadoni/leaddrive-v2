@@ -48,6 +48,7 @@ export function SignalReview({ signalId, status, mayReview, onDecided }: {
     <div className="flex flex-wrap items-center gap-2" data-testid={`signal-review-${signalId}`}>
       {status === "open" ? (
         <>
+          <span className="text-xs text-muted-foreground">{t("reviewAsk")}</span>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void decide("confirmed")}>
             {busy ? <Loader2 className="animate-spin" /> : <Check />} {t("confirm")}
           </Button>
