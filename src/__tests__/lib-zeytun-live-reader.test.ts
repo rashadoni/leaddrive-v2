@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { createInboundPilotHandler, FINAL_READ_WAIT_MS, type InboundPilotCatalog, type InboundPilotDependencies } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
-import { createLiveOrderReader, LIVE_READER_FORGET_MS, type LiveReading } from "@/lib/voice-agent/pharmacy/zeytun-live-reader"
+import { createLiveOrderReader, LIVE_READER_FORGET_MS, READ_EVERY_MS, type LiveReading } from "@/lib/voice-agent/pharmacy/zeytun-live-reader"
 import { TRANSCRIPT_LINE_MARK } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
 
 // Plan task 17, step 2 (owner 2026-12-07, «Да, начни»): the second reader keeps the order while the call goes on.
@@ -32,7 +32,7 @@ describe("the live order reader", () => {
     let release: (value: string) => void = () => undefined
     const slow = new Promise<string>((resolve) => { release = resolve })
     const { asked, generate } = model([slow, CHOICES(1), LINES(["Adefa", 5], ["Noşpa", 2]), CHOICES(1, 1)])
-    const reader = createLiveOrderReader()
+    const reader = createLiveOrderReader({ readEveryMs: 0 })
     expect(reader.heard("c1", 1, "Müştəri: Adefa beş qutu", reading(generate))).toBe(true)
     // Two more answers while the first reading runs: the newest one is read next, the middle one never.
     expect(reader.heard("c1", 2, "Müştəri: Adefa beş qutu\nAI operator: Adefa, 5 qutu", reading(generate))).toBe(true)
@@ -53,7 +53,7 @@ describe("the live order reader", () => {
 
   it("chooses first among what the assistant looked up, and keeps what it had when a reading has no answer", async () => {
     const { asked, generate } = model([LINES(["Kreon", 3]), CHOICES(1), null])
-    const reader = createLiveOrderReader()
+    const reader = createLiveOrderReader({ readEveryMs: 0 })
     reader.lookedUp("c1", "Kreon 10000", [KREON, item(9, "Креон 25000 № 20")])
     reader.lookedUp("c1", "  ", [ADEFA])
     reader.heard("c1", 1, "Müştəri: Kreon üç qutu", reading(generate))
@@ -63,6 +63,26 @@ describe("the live order reader", () => {
     await vi.waitFor(() => expect(asked).toHaveLength(3))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(await reader.lines("c1", 0)).toEqual([{ name: "Kreon", quantity: 3, unit: "qutu", externalId: KREON.externalId }])
+  })
+
+  it("starts a reading at most every READ_EVERY_MS, and then reads the newest conversation", async () => {
+    // Owner 2026-12-20, «начни все»: a reading after every answer read the whole conversation each time.
+    expect(READ_EVERY_MS).toBe(40_000)
+    const { asked, generate } = model([LINES(["Adefa", 5]), CHOICES(1), LINES(["Adefa", 5], ["Noşpa", 2]), CHOICES(1, 1)])
+    const reader = createLiveOrderReader({ readEveryMs: 300 })
+    reader.heard("c1", 1, "Müştəri: Adefa beş qutu", reading(generate))
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    // Three answers within the gap: none is read at once, the newest is read when it has passed.
+    reader.heard("c1", 2, "Müştəri: Adefa beş qutu\nAI operator: 5 qutu", reading(generate))
+    reader.heard("c1", 3, "Müştəri: Adefa beş qutu\nMüştəri: Noşpa", reading(generate))
+    reader.heard("c1", 4, "Müştəri: Adefa beş qutu\nMüştəri: Noşpa iki qutu", reading(generate))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(asked).toHaveLength(2)
+    await vi.waitFor(() => expect(asked).toHaveLength(4))
+    expect(asked[2]).toContain("Noşpa iki qutu")
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(asked).toHaveLength(4)
+    expect(await reader.lines("c1", 0)).toHaveLength(2)
   })
 
   it("waits for a reading that runs only as long as it is told, and forgets a call no one has heard of for long", async () => {
