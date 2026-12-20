@@ -48,6 +48,8 @@ const DEAL_LIST_SELECT = {
   campaignId: true,
   // The organisation's own fields: columns of the list and the edit form.
   customFields: true,
+  // The edit form changes tags too: without them it would not know what the deal carries.
+  tags: true,
   company: { select: { id: true, name: true } },
   _count: { select: { offers: true } },
 } satisfies Prisma.DealSelect
