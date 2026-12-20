@@ -10,8 +10,8 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
-import { Check, FileDown, FilePlus2, Layers, Loader2 } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
+import { Check, Download, FileDown, FilePlus2, Layers, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { moneyText } from "@/lib/clm/contract-documents"
@@ -117,6 +117,7 @@ export function ContractDocumentsChain({
   reloadKey?: number
 }) {
   const t = useTranslations("contractDocuments")
+  const locale = useLocale()
   const tInvoices = useTranslations("invoices")
   const router = useRouter()
   const [data, setData] = useState<ChainData | null>(null)
@@ -258,6 +259,13 @@ export function ContractDocumentsChain({
     Boolean(onMakePack) && canWrite && !latestProtocol && !(invoices ?? []).some((inv) => inv.status !== "cancelled" && inv.status !== "refunded") &&
     (PACK_STATUSES as readonly string[]).includes(data.contract.status)
   const isFresh = (id: string) => fresh.includes(id)
+  // Everything in one PDF (owner 2026-12-20): the contract, its documents and — for whoever sees them — its invoices,
+  // in the screen's language and the browser's zone for the sheets' times.
+  const packPdfUrl = () => {
+    const lang = locale === "ru" || locale === "en" ? locale : "az"
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ""
+    return `/api/v1/contracts/${encodeURIComponent(contractId)}/documents/pack/pdf?download=1&lang=${lang}&tz=${encodeURIComponent(tz)}`
+  }
   const freshChip = <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">{t("fresh")}</span>
   // A link of the chain: a card of its own from `sm` up; on a phone one row — number, name and
   // state, the button on the right — so the four links and the money fit one screen (mock «Договоры на телефоне»).
@@ -283,16 +291,24 @@ export function ContractDocumentsChain({
       {data.money && <ContractMoneySummary money={data.money} parts={data.parts ?? null} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{t("title")}</h2>
-        {packOffered ? (
-          <Hint text={t("makePackHint")} wrap>
-            <Button size="sm" onClick={onMakePack} data-testid="chain-make-pack">
-              <Layers className="mr-1 h-3.5 w-3.5" />
-              {t("makePack")}
+        <div className="flex flex-wrap items-center gap-2">
+          {packOffered ? (
+            <Hint text={t("makePackHint")} wrap>
+              <Button size="sm" onClick={onMakePack} data-testid="chain-make-pack">
+                <Layers className="mr-1 h-3.5 w-3.5" />
+                {t("makePack")}
+              </Button>
+            </Hint>
+          ) : (
+            <span className="text-xs text-muted-foreground">{t("subtitle")}</span>
+          )}
+          <Hint text={t(invoices ? "packPdfHint" : "packPdfHintNoInvoices")} wrap>
+            <Button size="sm" variant="outline" onClick={() => window.open(packPdfUrl(), "_blank")} data-testid="chain-pack-pdf">
+              <Download className="mr-1 h-3.5 w-3.5" />
+              {t("packPdf")}
             </Button>
           </Hint>
-        ) : (
-          <span className="text-xs text-muted-foreground">{t("subtitle")}</span>
-        )}
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         <div className={linkClass(1, contractSigned)} data-testid="chain-contract">
