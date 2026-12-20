@@ -112,7 +112,7 @@ async function loadOurSide(orgId: string) {
     prisma.bankAccount.findMany({
       where: { organizationId: orgId, isActive: true },
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-      select: { id: true, accountName: true, accountNumber: true, bankName: true, bankCode: true, swiftCode: true, currency: true },
+      select: { id: true, accountName: true, accountNumber: true, bankName: true, bankCode: true, swiftCode: true, currency: true, corrAccount: true, bankVoen: true },
     }),
   ])
   const settings = (organization?.settings ?? {}) as Record<string, unknown>

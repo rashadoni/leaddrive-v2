@@ -143,6 +143,7 @@ CREATE POLICY tenant_isolation ON "${table}"
   let docs!: typeof import("@/app/api/v1/contracts/[id]/documents/route")
   let oneDocument!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
   let documentPdf!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/pdf/route")
+  let packPdf!: typeof import("@/app/api/v1/contracts/[id]/documents/pack/pdf/route")
   let createdDb = false
   let createdRole = false
 
@@ -200,6 +201,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     docs = await import("@/app/api/v1/contracts/[id]/documents/route")
     oneDocument = await import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
     documentPdf = await import("@/app/api/v1/contracts/[id]/documents/[docId]/pdf/route")
+    packPdf = await import("@/app/api/v1/contracts/[id]/documents/pack/pdf/route")
 
     await bypass(async () => {
       await prisma.organization.create({ data: { id: ORG, name: "Nümunə Texnologiya", slug: ORG, modules: { crm: true, contracts: true, finance: true }, settings: { invoice: { companyName: "Nümunə Texnologiya MMC", defaultTaxRate: 0.18 } } } })
@@ -558,5 +560,59 @@ CREATE POLICY tenant_isolation ON "${table}"
     expect((await card(ids.draft)).facts).toMatchObject({ contractNumber: "XS/2026-0042-A", our: { name: "Yeni Ad MMC" }, counterparty: { name: "Kaspi Logistics LLC" } })
 
     await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { settings: settingsBefore } }))
+  })
+
+  /** Every page's text, read by the very pdf.js the browser uses. */
+  async function pagesOf(bytes: Uint8Array): Promise<string[]> {
+    const address = new URL("../../public/vendor/pdfjs/pdf.min.mjs", import.meta.url).href
+    const lib = (await import(/* @vite-ignore */ address)) as {
+      GlobalWorkerOptions: { workerSrc: string }
+      getDocument: (o: unknown) => { promise: Promise<{ numPages: number; getPage(n: number): Promise<{ getTextContent(): Promise<{ items: Array<{ str: string }> }> }> }> }
+    }
+    lib.GlobalWorkerOptions.workerSrc = address.replace("pdf.min.mjs", "pdf.worker.min.mjs")
+    const pdf = await lib.getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise
+    const pages: string[] = []
+    for (let n = 1; n <= pdf.numPages; n++) pages.push((await (await pdf.getPage(n)).getTextContent()).items.map((i) => i.str).join(" "))
+    return pages
+  }
+  const packFile = async (id: string) => {
+    const res = await packPdf.GET(new NextRequest(`http://localhost:3000/api/v1/contracts/${id}/documents/pack/pdf?download=1&lang=az`), ctx(id))
+    return { status: res.status, headers: res.headers, bytes: new Uint8Array(await res.arrayBuffer()) }
+  }
+
+  it("«Всё одним PDF»: the contract, then its documents, then its invoices — each the file its own button gives (2026-12-20)", async () => {
+    asManager()
+    printed.facts.length = 0
+    const file = await packFile(FRESH)
+    expect(file.status).toBe(200)
+    expect(file.headers.get("content-disposition")).toContain(`${FRESH}-documents.pdf`)
+    const pages = await pagesOf(file.bytes)
+    // the protocol and the act were drawn by the documents' own printer
+    expect(printed.facts).toHaveLength(2)
+    // the pack's own invoice was cancelled and issued again above: only the one that counts is in the file
+    const invoices = await bypass(() => prisma.invoice.findMany({ where: { contractId: FRESH }, select: { invoiceNumber: true, status: true } }))
+    expect(invoices.map((i: { status: string }) => i.status).sort()).toEqual(["cancelled", "draft"])
+    const number = invoices.find((i: { status: string }) => i.status === "draft").invoiceNumber
+    const cancelled = invoices.find((i: { status: string }) => i.status === "cancelled").invoiceNumber
+    const at = (needle: string) => pages.findIndex((page) => page.includes(needle))
+    // the contract first, the invoice last, the lines of the pack in between
+    expect(at(`Xidmət müqaviləsi ${FRESH}`)).toBe(0)
+    expect(at(number)).toBe(pages.length - 1)
+    expect(pages.filter((page) => page.includes("Внедрение CRM")).length).toBeGreaterThanOrEqual(3)
+    expect(pages.at(-1)).toContain("Nümunə Texnologiya MMC")
+    expect(pages.at(-1)).toContain("4 366,00 AZN")
+    if (cancelled !== number) expect(pages.some((page) => page.includes(`# ${cancelled}`))).toBe(false)
+  })
+
+  it("without «Finance» the file has no invoice; another organization's contract is not there", async () => {
+    // an invoice on the contract, which nobody there may see without «Finance»
+    await bypass(() => prisma.invoice.create({ data: { organizationId: NO_FINANCE, contractId: LONE, invoiceNumber: "INV-LONE-0001", title: "Hesab", status: "draft", currency: "AZN", totalAmount: 10 } }))
+    browser.current = { orgId: NO_FINANCE, userId: OUTSIDER, role: "manager", email: "o@pack.test", name: "Digər", principalType: "session" }
+    const lone = await packFile(LONE)
+    expect(lone.status).toBe(200)
+    const pages = await pagesOf(lone.bytes)
+    expect(pages.some((page) => page.includes("INV-LONE-0001"))).toBe(false)
+    expect(pages[0]).toContain(LONE)
+    expect((await packFile(FRESH)).status).toBe(404)
   })
 })

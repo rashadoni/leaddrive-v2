@@ -226,6 +226,7 @@ export interface MtmPrismaMock {
   mtmAttendanceLeaveProfile: ModelMock
   mtmLeaveEntitlement: ModelMock
   mtmLeaveOrder: ModelMock
+  mtmEmployeeDocTemplate: ModelMock
   mtmEmployeeDossier: ModelMock
   mtmEmployeeFile: ModelMock
   mtmEmployeeSignDocument: ModelMock
@@ -460,6 +461,7 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmAttendanceLeaveProfile: makeModel(),
     mtmLeaveEntitlement: makeModel(),
     mtmLeaveOrder: makeModel(),
+    mtmEmployeeDocTemplate: makeModel(),
     mtmEmployeeDossier: makeModel(),
     mtmEmployeeFile: makeModel(),
     mtmEmployeeSignDocument: makeModel(),

@@ -11,7 +11,7 @@
  * POST { kind: "acceptance_act", invoiceId }
  *        — a draft act from that invoice of this contract; the invoice's
  *        open act is returned instead of a second one.
- * POST { kind: "amendment", changeKind? }
+ * POST { kind: "amendment", changeKind? | changes? } — `changes`: what it changes, one to three of lines / term / text
  *        — a draft amendment of a contract in force (src/lib/clm/contract-amendment.ts).
  *        Without a kind: of lines when the contract has a signed protocol — the
  *        newest one's lines copied, each pointing at the line it may change —
@@ -48,7 +48,7 @@ import { NO_DISCOUNTS, discountsOf, discountsToStore, protocolTotals, type Secti
 import { contractMoney, invoiceNowRefusal } from "@/lib/clm/contract-money"
 import { protocolForRefusal, protocolInvoiceOf } from "@/lib/clm/next-invoice-server"
 import { contractPartsOf } from "@/lib/clm/contract-parts-server"
-import { CHANGE_KINDS, type ChangeKind } from "@/lib/clm/contract-amendment"
+import { CHANGE_KINDS, changeKindValue, changeKindsOf, type ChangeKind } from "@/lib/clm/contract-amendment"
 import { amendableProtocol, openLinesAmendment } from "@/lib/clm/contract-amendment-server"
 import { readerHasModule } from "@/lib/org-module-check"
 
@@ -158,7 +158,12 @@ const openAct = (db: Prisma.TransactionClient | typeof prisma, orgId: string, co
 const bodySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("price_protocol"), source: z.enum(["auto", "deal", "previous", "empty"]).default("auto") }),
   z.object({ kind: z.literal("acceptance_act"), invoiceId: z.string().min(1).max(64) }),
-  z.object({ kind: z.literal("amendment"), changeKind: z.enum(CHANGE_KINDS).optional() }),
+  z.object({
+    kind: z.literal("amendment"),
+    changeKind: z.enum(CHANGE_KINDS).optional(),
+    // Several at once (owner 2026-12-20): wins over changeKind.
+    changes: z.array(z.enum(CHANGE_KINDS)).min(1).max(CHANGE_KINDS.length).optional(),
+  }),
 ])
 
 export const POST = withRlsAuth("contracts", "write", async (req, auth, { params }: Params) => {
@@ -186,7 +191,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
     let billing: { billingDay: number | null; paymentDays: number } | null = null
     // A protocol in sections keeps its sections' discounts when the next one is made from it.
     let discounts: SectionDiscounts = NO_DISCOUNTS
-    let amendment: { changeKind: ChangeKind; baseDocumentId: string | null; validFrom: Date; baseLineIds: Array<string | null> } | null = null
+    let amendment: { changeKind: string; kinds: ChangeKind[]; baseDocumentId: string | null; validFrom: Date; baseLineIds: Array<string | null> } | null = null
 
     if (input.kind === "amendment") {
       // An amendment changes a contract in force: a draft is still edited as itself, an ended one is over.
@@ -195,25 +200,29 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
       }
       // Two amendments of lines open at once would both start from the same protocol, and the one signed
       // second would bring back the prices the first changed. The term or a clause can still be amended.
-      const open = input.changeKind === "text" || input.changeKind === "term" ? null : await openLinesAmendment(prisma, orgId, contractId)
-      if (open && input.changeKind === "lines") {
+      const asked: ChangeKind[] | null = input.changes ? changeKindsOf(input.changes) : input.changeKind ? [input.changeKind] : null
+      const wantsLines = asked === null || asked.includes("lines")
+      const open = wantsLines ? await openLinesAmendment(prisma, orgId, contractId) : null
+      if (open && asked?.includes("lines")) {
         return NextResponse.json({ error: "An amendment of lines is not signed yet", code: "AMENDMENT_OPEN", number: open.number }, { status: 409 })
       }
-      const protocol = !open && (input.changeKind === undefined || input.changeKind === "lines") ? await amendableProtocol(prisma, orgId, contractId, today) : null
-      const changeKind: ChangeKind = input.changeKind ?? (protocol ? "lines" : "text")
+      const protocol = !open && wantsLines ? await amendableProtocol(prisma, orgId, contractId, today) : null
+      const kinds: ChangeKind[] = asked ?? [protocol ? "lines" : "text"]
+      const withLines = kinds.includes("lines")
       const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1))
-      if (changeKind === "lines" && protocol) {
+      if (withLines && protocol) {
         lines = protocol.lines.map(lineRow)
         vatRate = toNumber(protocol.vatRate) ?? vatRate
         currency = protocol.currency
       }
       // New prices cannot start before the prices they change do.
-      const baseStart = changeKind === "lines" ? protocol?.validFrom ?? null : null
+      const baseStart = withLines ? protocol?.validFrom ?? null : null
       amendment = {
-        changeKind,
-        baseDocumentId: changeKind === "lines" ? protocol?.id ?? null : null,
+        changeKind: changeKindValue(kinds),
+        kinds,
+        baseDocumentId: withLines ? protocol?.id ?? null : null,
         validFrom: baseStart && baseStart.getTime() > nextMonth.getTime() ? baseStart : nextMonth,
-        baseLineIds: changeKind === "lines" && protocol ? protocol.lines.map((l: { id: string }) => l.id) : [],
+        baseLineIds: withLines && protocol ? protocol.lines.map((l: { id: string }) => l.id) : [],
       }
     } else if (input.kind === "price_protocol") {
       const previous =
@@ -281,7 +290,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         const existing = await openAct(tx, orgId, contractId, invoiceId)
         if (existing) return { existing } as const
       }
-      if (amendment?.changeKind === "lines") {
+      if (amendment?.kinds.includes("lines")) {
         const open = await openLinesAmendment(tx, orgId, contractId)
         if (open) return { amendmentOpen: open } as const
       }

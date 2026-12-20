@@ -38,6 +38,25 @@ vi.mock("next-intl", () => ({
   },
 }))
 
+// A PDF is read in the browser by pdf.js (lib-contract-template-doc-pdf.test.ts reads a real one); here — what the page
+// does with its paragraphs, or with a PDF that has none.
+const pdfRead = vi.hoisted(() => ({ paragraphs: [] as string[], refuse: null as null | "NO_TEXT" | "TOO_MANY_PAGES" | "UNREADABLE", files: [] as File[] }))
+vi.mock("@/lib/client/pdf-text", () => {
+  class PdfTextError extends Error {
+    constructor(readonly code: string) {
+      super(code)
+    }
+  }
+  return {
+    PdfTextError,
+    readPdfParagraphs: async (file: File) => {
+      pdfRead.files.push(file)
+      if (pdfRead.refuse) throw new PdfTextError(pdfRead.refuse)
+      return pdfRead.paragraphs
+    },
+  }
+})
+
 import { TemplatePage } from "@/components/contracts/template-page"
 import { docx, para, picture, run, table } from "./fixtures/docx-builder"
 import { readWordDocument } from "@/lib/clm/word-template-read"
@@ -642,5 +661,75 @@ describe("a Word file over a template of the organization's own keeps the text i
     expect(document.body.textContent).toContain("previousGone")
     expect($<HTMLInputElement>("#tpl-name")!.value).toBe("Переименован")
     expect(toastSuccess).not.toHaveBeenCalledWith("previousRestored")
+  })
+})
+
+describe("a PDF or an old .doc instead of a .docx (owner 2026-12-20)", () => {
+  async function uploadAs(name: string, type: string) {
+    const input = $<HTMLInputElement>('[data-testid="word-file"]')!
+    const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], name, { type })
+    Object.defineProperty(input, "files", { value: [file], configurable: true })
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })))
+    await flush()
+    return file
+  }
+
+  it("the file input takes .docx, .doc and PDF", async () => {
+    await mount()
+    const accept = $<HTMLInputElement>('[data-testid="word-file"]')!.accept.split(",")
+    expect(accept).toEqual(expect.arrayContaining([".docx", ".doc", ".pdf", "application/msword", "application/pdf"]))
+  })
+
+  it("a PDF is read here: only its paragraphs and its name go to the server, and the panel says it was only text", async () => {
+    pdfRead.paragraphs = ["ДОГОВОР ПОСТАВКИ № ______", "1. Предмет договора"]
+    pdfRead.refuse = null
+    pdfRead.files.length = 0
+    reply = { plain: "pdf" }
+    await mount()
+    const file = await uploadAs("Договор поставки.pdf", "application/pdf")
+
+    expect(pdfRead.files).toEqual([file])
+    const body = sent.find((s) => s.url === "/api/v1/contract-templates/import-docx")!.body as FormData
+    expect(body.get("file")).toBeNull()
+    expect(JSON.parse(String(body.get("pdfParagraphs")))).toEqual(["ДОГОВОР ПОСТАВКИ № ______", "1. Предмет договора"])
+    expect(body.get("fileName")).toBe("Договор поставки.pdf")
+    const notice = $('[data-testid="word-plain"]')!
+    expect(notice.textContent).toContain("wordPlainPdfTitle")
+    expect(notice.textContent).toContain("wordPlainLead")
+    expect(notice.textContent).toContain("wordPlainPdfLines")
+  })
+
+  it("a scanned PDF has no text: the page says so in its words and sends nothing", async () => {
+    pdfRead.refuse = "NO_TEXT"
+    await mount()
+    await uploadAs("Skan.pdf", "application/pdf")
+    expect(toastError).toHaveBeenCalledWith("wordError_PDF_NO_TEXT")
+    expect(sent.some((s) => s.url === "/api/v1/contract-templates/import-docx")).toBe(false)
+    expect($('[data-testid="word-drop"]')).not.toBeNull()
+
+    pdfRead.refuse = "TOO_MANY_PAGES"
+    await uploadAs("Kitab.pdf", "application/pdf")
+    expect(toastError).toHaveBeenCalledWith("wordError_PDF_TOO_MANY_PAGES")
+    pdfRead.refuse = null
+  })
+
+  it("an old .doc goes as the file, and the panel says only its text was read", async () => {
+    reply = { plain: "doc" }
+    await mount()
+    await uploadAs("Договор поставки.doc", "application/msword")
+    const body = sent.find((s) => s.url === "/api/v1/contract-templates/import-docx")!.body as FormData
+    expect((body.get("file") as File).name).toBe("Договор поставки.doc")
+    expect(body.get("pdfParagraphs")).toBeNull()
+    const notice = $('[data-testid="word-plain"]')!
+    expect(notice.textContent).toContain("wordPlainDocTitle")
+    expect(notice.textContent).not.toContain("wordPlainPdfLines")
+  })
+
+  it("a .docx shows no such notice", async () => {
+    reply = {}
+    await mount()
+    await upload()
+    expect($('[data-testid="word-panel"]')).not.toBeNull()
+    expect($('[data-testid="word-plain"]')).toBeNull()
   })
 })

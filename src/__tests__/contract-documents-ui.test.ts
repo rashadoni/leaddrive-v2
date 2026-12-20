@@ -219,6 +219,23 @@ describe("the document chain in the contract card", () => {
     expect(q("contract-documents-chain")).not.toBeNull()
     expect(q("chain-make-protocol")).toBeNull()
     expect(q("chain-make-invoice")).toBeNull()
+    // reading is enough to take everything in one file
+    expect(q("chain-pack-pdf")).not.toBeNull()
+  })
+
+  it("«Всё одним PDF» opens the whole set in the screen's language and the browser's zone (2026-12-20)", async () => {
+    responses["GET /api/v1/contracts/ctr-1/documents"] = chainData()
+    const open = vi.spyOn(window, "open").mockImplementation(() => null)
+    await act(async () => root.render(createElement(ContractDocumentsChain, { contractId: "ctr-1", canWrite: true, canInvoice: true })))
+    await flush()
+    const button = q("chain-pack-pdf")!
+    expect(button.textContent).toContain("packPdf")
+    // the hint names the invoices when the reader sees them
+    expect(await readHint(button.closest("span") ?? button)).toBe("packPdfHint")
+    await click(button)
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(open).toHaveBeenCalledWith(`/api/v1/contracts/ctr-1/documents/pack/pdf?download=1&lang=az&tz=${encodeURIComponent(zone)}`, "_blank")
+    open.mockRestore()
   })
 })
 

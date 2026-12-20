@@ -338,6 +338,7 @@ model Organization {
   employeeDossiers MtmEmployeeDossier[]
   employeeFiles MtmEmployeeFile[]
   employeeSignDocuments MtmEmployeeSignDocument[]
+  employeeDocTemplates MtmEmployeeDocTemplate[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -701,6 +702,7 @@ model Organization {
   callEvents                CallEvent[]
   callQualities             CallQuality[]
   callQualitySignals        CallQualitySignal[]
+  callTrackRecordings       CallTrackRecording[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
   signTemplates SignTemplate[]
@@ -2904,8 +2906,8 @@ model ContractDocument {
   contentHash    String?
   /// "paper:<userId>" — recorded as signed on paper (…/documents/[docId]/paper-signature).
   signedBy       String?
-  /// An amendment (src/lib/clm/contract-amendment.ts): lines | term | text — what it changes. Set on an
-  /// amendment and only on one — DB CHECK.
+  /// An amendment (src/lib/clm/contract-amendment.ts): what it changes — lines, term, text, or several of
+  /// them joined by a comma in that order («lines,term»). Set on an amendment and only on one — DB CHECK.
   changeKind     String?
   /// An amendment of lines: the protocol whose lines it changes.
   baseDocumentId String?
@@ -6549,6 +6551,10 @@ model BankAccount {
   bankName      String
   bankCode      String?
   swiftCode     String?
+  /// The correspondent account and the bank's own VÖEN, as a contract's «Tərəflərin rekvizitləri» print them
+  /// (src/lib/clm/our-bank-accounts.ts, 2026-12-20).
+  corrAccount   String?
+  bankVoen      String?
   currency      String  @default("AZN")
   isDefault     Boolean @default(false)
   isActive      Boolean @default(true)
@@ -19658,6 +19664,7 @@ model CallLog {
   callEvents      CallEvent[]
   quality         CallQuality?
   qualitySignals  CallQualitySignal[]
+  trackRecording  CallTrackRecording?
   notes           String?             @db.Text
   disposition     String? // canonical per-call business result; values live in src/lib/calls/disposition.ts
   startedAt       DateTime?
@@ -19934,6 +19941,44 @@ model CallQualitySignal {
   @@index([organizationId, kind, status])
   @@index([qualityId])
   @@map("call_quality_signals")
+}
+
+/// A call a person took in the browser, recorded as two tracks — the customer's and the operator's — by the
+/// softphone relay (scripts/softphone-relay/recorder.mjs), a minute at a time (src/lib/calls/track-recordings.ts).
+/// `state`: receiving (parts still arrive) → received (the call ended, or its parts stopped coming) →
+/// transcribed | no_speech | failed. The tracks themselves are sealed files, deleted once the call is
+/// transcribed; what stays is the mixed recording a person plays (CallLog.recordingUrl, 90 days), who spoke
+/// when (`turns`: [speaker, from ms, to ms] for each line of CallLog.transcription) and what was measured from
+/// the tracks (`timed`: CallTimed, src/lib/calls/call-timeline.ts).
+model CallTrackRecording {
+  id              String    @id @default(cuid())
+  organizationId  String
+  callLogId       String    @unique
+  state           String    @default("receiving")
+  /// Parts received, 0…parts-1 with none missing.
+  parts           Int       @default(0)
+  /// Seconds of the call received so far.
+  seconds         Int       @default(0)
+  /// The call went on after the hour that is recorded.
+  truncated       Boolean   @default(false)
+  lastPartAt      DateTime  @default(now())
+  closedAt        DateTime?
+  attempts        Int       @default(0)
+  /// A short code, never audio and never anybody's words.
+  lastError       String?
+  turns           Json?
+  timed           Json?
+  transcribedAt   DateTime?
+  tracksDeletedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  call         CallLog      @relation(fields: [callLogId], references: [id], onDelete: Cascade)
+
+  @@index([state, lastPartAt])
+  @@index([organizationId, state])
+  @@map("call_track_recordings")
 }
 
 model WhatsAppCallPermission {
@@ -25714,16 +25759,42 @@ model MtmEmployeeSignDocument {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   agentId String
   agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
-  /** file | leave_order */
+  /** file | leave_order | template */
   source String
   leaveOrderId String?
   leaveOrder MtmLeaveOrder? @relation(fields: [leaveOrderId], references: [id], onDelete: NoAction)
+  /** hire | trip | acquaintance — a ready template of the module (src/lib/mtm/employee-templates.ts). */
+  templateKey String?
+  /** An order's number, one per template in a year (a partial unique index in the migration). */
+  orderYear Int?
+  orderNumber String?
+  /** What was filled in, frozen as sent. */
+  fields Json?
   createdBy String?
   createdAt DateTime @default(now())
   @@index([organizationId, agentId, createdAt])
   @@index([organizationId, createdAt])
   @@index([leaveOrderId])
   @@map("mtm_employee_sign_documents")
+}
+
+/** A PDF of the company's own kept to send to employees again — «Sizin şablonlar» (src/lib/mtm/employee-documents-store.ts). */
+model MtmEmployeeDocTemplate {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /** One name per company, letters' case and spaces aside (a unique index in the migration). */
+  title String
+  fileName String
+  /** `employee-templates/<orgId>/<hex>.pdf`, sealed with the organization's key. */
+  fileKey String
+  fileSize Int
+  pages Int
+  createdBy String?
+  createdAt DateTime @default(now())
+  @@unique([organizationId, fileKey])
+  @@index([organizationId, createdAt])
+  @@map("mtm_employee_doc_templates")
 }
 
 model MtmLeaveOrder {

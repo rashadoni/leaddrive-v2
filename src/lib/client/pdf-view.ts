@@ -19,14 +19,14 @@ export interface PdfDocument {
   getPage(number: number): Promise<PdfPageProxy>
   destroy(): Promise<void>
 }
-interface PdfJs {
+export interface PdfJs {
   GlobalWorkerOptions: { workerSrc: string }
   getDocument(input: Record<string, unknown>): { promise: Promise<PdfDocument> }
 }
 
 let library: Promise<PdfJs> | null = null
 
-function pdfJs(): Promise<PdfJs> {
+export function pdfJs(): Promise<PdfJs> {
   if (!library) {
     const address = `${BASE}/pdf.min.mjs`
     library = (import(/* webpackIgnore: true */ /* turbopackIgnore: true */ address) as Promise<PdfJs>).then((lib) => {

@@ -12,6 +12,9 @@
  *
  * Pure data: the page imports this file.
  */
+import type { CallTimed } from "@/lib/calls/call-timeline"
+
+export type { CallTimed } from "@/lib/calls/call-timeline"
 
 /** The customer's mood by their words: -2 very upset … 0 neutral … 2 very pleased. */
 export type Mood = -2 | -1 | 0 | 1 | 2
@@ -31,7 +34,9 @@ export type SignalStatus = "open" | "confirmed" | "dismissed"
 
 /**
  * Every kind of signal: where it belongs, how urgent it is, whose words its quote is.
- * `from`: "said" — the model found it and quoted it; "course" — derived by code from how the conversation went.
+ * `from`: "said" — the model found it and quoted it; "course" — derived by code from how the conversation went;
+ * "measured" — counted from the two tracks of a call that was recorded as two (src/lib/calls/call-timeline.ts):
+ * it has no quote, it has a number and a place in the recording.
  * A new kind is a row here, a label in the three languages (`slice2.callQuality.kinds`) and a case in the tests.
  */
 export const SIGNAL_KINDS = {
@@ -53,9 +58,13 @@ export const SIGNAL_KINDS = {
   passes_responsibility: { area: "operator", severity: "warning", speaker: "operator", from: "said" },
   /** The customer had a request and the conversation ended with neither a solution nor a next step. */
   no_solution: { area: "operator", severity: "warning", speaker: null, from: "course" },
+  /** Began speaking over the customer again and again. Measured: only a call recorded as two tracks can say it. */
+  operator_interrupts: { area: "operator", severity: "warning", speaker: null, from: "measured" },
+  /** Nobody spoke for a long stretch in the middle of the conversation. Worth a look, not a verdict: the operator may have been checking something. */
+  long_silence: { area: "operator", severity: "info", speaker: null, from: "measured" },
   /** Began dissatisfied, ended pleased — a call to learn from. */
   saved_call: { area: "good", severity: "good", speaker: "operator", from: "course" },
-} as const satisfies Record<string, { area: SignalArea; severity: SignalSeverity; speaker: Speaker | null; from: "said" | "course" }>
+} as const satisfies Record<string, { area: SignalArea; severity: SignalSeverity; speaker: Speaker | null; from: "said" | "course" | "measured" }>
 
 export type SignalKind = keyof typeof SIGNAL_KINDS
 export const SIGNAL_KIND_LIST = Object.keys(SIGNAL_KINDS) as SignalKind[]
@@ -160,8 +169,25 @@ export interface CallQualityResult {
   turningPoints: TurningPoint[]
   good: Array<{ kind: GoodKind; turn: number; quote: string }>
   measured: CallMeasured
+  /** Measured from the two tracks, for a call that was recorded as two; absent for any other. */
+  timed?: CallTimed | null
   hadRequest: boolean
   confidence: Confidence
+}
+
+/**
+ * The operator began speaking over the customer this many times — and more often than once in two minutes of
+ * the call — before it is a signal: once or twice in a lively conversation is nothing.
+ */
+export const INTERRUPTIONS_SIGNAL_MIN = 4
+export const INTERRUPTIONS_SIGNAL_EVERY_MS = 120_000
+
+/** The number a measured signal stands on and where in the recording it is — what its row shows instead of a quote. */
+export function measuredSignalFact(kind: SignalKind, timed: CallTimed | null | undefined): { value: number; atMs: number | null } | null {
+  if (!timed) return null
+  if (kind === "operator_interrupts") return { value: timed.operatorInterruptions, atMs: timed.firstOperatorInterruptionAt }
+  if (kind === "long_silence" && timed.longestSilence) return { value: Math.round(timed.longestSilence.ms / 1000), atMs: timed.longestSilence.from }
+  return null
 }
 
 /** What the model answers, before any of it is believed (src/lib/call-quality/derive.ts checks it). */

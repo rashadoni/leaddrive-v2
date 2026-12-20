@@ -14,6 +14,7 @@ import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
+import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 
 /**
  * Missed-promise escalation.
@@ -105,9 +106,12 @@ export async function POST(req: NextRequest) {
  * not wait for that. `after` needs a request to outlive; a handler called with none has nothing to schedule.
  */
 function analyseCallsAfterTheAnswer(now: Date) {
-  if (!isCallQualityMinute(now)) return
+  // Two minutes of every five, each with its own lease: a recorded call of a person is first made readable
+  // (lib/calls/track-transcription), and the analysis takes it on its next minute.
+  const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick : null
+  if (!tick) return
   try {
-    after(() => runWithRlsBypass(() => callQualityTick(now)))
+    after(() => runWithRlsBypass(() => tick(now)))
   } catch (error) {
     console.warn("[commitment-escalation] call analysis not scheduled", error instanceof Error ? error.name : typeof error)
   }

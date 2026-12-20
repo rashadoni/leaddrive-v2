@@ -17,6 +17,9 @@
  *    cent; an act made from it comes to what it charged.
  *  - The protocol's own page changes a section's discount, and the totals follow; the CHECK keeps a discount on a
  *    price protocol only, and within 0–100.
+ *  - Our other bank accounts (2026-12-20): kept on «Наши реквизиты» by an administrator, offered in «Наш банк» with
+ *    their correspondent account and the bank's VÖEN; one account once, whoever presses; an account Finance loads
+ *    statements into is not taken out from here; another organization's is not there.
  *
  * Prices are made up. Set CONTRACT_PARTS_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
@@ -80,12 +83,13 @@ vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn(async () => ({
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270203090000_contract_section_discounts"
-const RLS_TABLES = ["contracts", "contract_versions", "companies", "invoices", "contract_documents", "contract_document_lines", "contract_payment_stages", "audit_logs"]
+const RLS_TABLES = ["contracts", "contract_versions", "companies", "invoices", "contract_documents", "contract_document_lines", "contract_payment_stages", "audit_logs", "bank_accounts", "bank_statements"]
 
 const ORG = "org-parts"
 const OTHER = "org-parts-other"
 const MANAGER = "user-parts-manager"
 const STRANGER = "user-parts-stranger"
+const ADMIN = "user-parts-admin"
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -133,6 +137,8 @@ const PARTS = {
   let oneDocument!: typeof import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
   let pack!: typeof import("@/app/api/v1/contracts/[id]/documents/pack/route")
   let billing!: typeof import("@/lib/clm/contract-billing")
+  let banks!: typeof import("@/app/api/v1/contracts/requisites/banks/route")
+  let oneBank!: typeof import("@/app/api/v1/contracts/requisites/banks/[id]/route")
   let createdDb = false
   let createdRole = false
 
@@ -192,6 +198,8 @@ const PARTS = {
     oneDocument = await import("@/app/api/v1/contracts/[id]/documents/[docId]/route")
     pack = await import("@/app/api/v1/contracts/[id]/documents/pack/route")
     billing = await import("@/lib/clm/contract-billing")
+    banks = await import("@/app/api/v1/contracts/requisites/banks/route")
+    oneBank = await import("@/app/api/v1/contracts/requisites/banks/[id]/route")
 
     await bypass(async () => {
       for (const id of [ORG, OTHER]) {
@@ -203,6 +211,7 @@ const PARTS = {
         })
       }
       await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "manager@parts.test", name: "Leyla", passwordHash: "x", role: "manager" } })
+      await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@parts.test", name: "Aytən", passwordHash: "x", role: "admin" } })
       await prisma.user.create({ data: { id: STRANGER, organizationId: OTHER, email: "admin@parts-other.test", name: "Orxan", passwordHash: "x", role: "admin" } })
     })
   }, 300_000)
@@ -558,5 +567,87 @@ const PARTS = {
     expect((await opened(id)).status).toBe(404)
     expect(await wizardCall(editBody({ contractId: id }, { number: "2026-E9" }))).toMatchObject({ status: 404 })
     expect(await bypass(() => prisma.contract.findFirst({ where: { id }, select: { title: true } }))).toMatchObject({ title: "Başqa ad" })
+  })
+
+  describe("our other bank accounts (2026-12-20)", () => {
+    const USD = { bankName: "Kapital Bank ASC", accountNumber: "AZ86 AIIB 0000 0000 0000 0000 0001", currency: "usd", swiftCode: "AIIBAZ2X", bankCode: "200004", corrAccount: "AZ66AIIB38060000000000000002", bankVoen: "9900003611" }
+    const list = () => call(banks.GET(req("/api/v1/contracts/requisites/banks", "GET")))
+    const add = (account: Record<string, unknown>) => call(banks.POST(req("/api/v1/contracts/requisites/banks", "POST", account)))
+    const change = (id: string, account: Record<string, unknown>) => call(oneBank.PUT(req(`/api/v1/contracts/requisites/banks/${id}`, "PUT", account), ctx(id)))
+    const takeOut = (id: string) => call(oneBank.DELETE(req(`/api/v1/contracts/requisites/banks/${id}`, "DELETE"), ctx(id)))
+    const offered = async () => (await call(wizard.GET(req("/api/v1/contracts/wizard", "GET")))).body.data.ourBanks as Array<{ id: string; bank: Record<string, string | null> }>
+    let usd = ""
+
+    it("an administrator adds one; the wizard offers it with its correspondent account and the bank's VÖEN", async () => {
+      as(ADMIN, "admin")
+      const added = await add(USD)
+      expect(added.status).toBe(201)
+      usd = added.body.data.id
+      // stored as a contract prints it: numbers without spaces, the currency in capitals
+      expect(added.body.data).toMatchObject({ bankName: "Kapital Bank ASC", accountNumber: "AZ86AIIB00000000000000000001", currency: "USD", corrAccount: "AZ66AIIB38060000000000000002", bankVoen: "9900003611" })
+      expect((await list()).body.data.accounts.map((a: { id: string }) => a.id)).toEqual([usd])
+      const bank = (await offered()).find((b) => b.id === usd)!
+      expect(bank.bank).toMatchObject({ bankName: "Kapital Bank ASC", bankAccount: "AZ86AIIB00000000000000000001", bankSwift: "AIIBAZ2X", bankCorrAccount: "AZ66AIIB38060000000000000002", bankVoen: "9900003611" })
+      // the journal names who added it
+      expect(await bypass(() => prisma.auditLog.count({ where: { entityType: "bank_account", entityId: usd, action: "create", userId: ADMIN } }))).toBe(1)
+    })
+
+    it("a manager reads the list but does not change it", async () => {
+      as(MANAGER, "manager")
+      expect((await list()).body.data.accounts).toHaveLength(1)
+      expect((await add({ ...USD, accountNumber: "AZ37NABZ01350100000000001944" })).status).toBe(403)
+      expect((await change(usd, { ...USD, bankName: "Başqa" })).status).toBe(403)
+      expect((await takeOut(usd)).status).toBe(403)
+    })
+
+    it("a wrong number is refused by its field; the main account and one already listed are not added twice — even at once", async () => {
+      as(ADMIN, "admin")
+      expect(await add({ ...USD, accountNumber: "AZ87AIIB00000000000000000001" })).toMatchObject({ status: 400, body: { code: "ACCOUNT_INVALID", field: "accountNumber", problem: "account" } })
+      expect(await add({ ...USD, bankName: " " })).toMatchObject({ status: 400, body: { field: "bankName", problem: "required" } })
+      expect(await add({ ...USD, accountNumber: "AZ86AIIB00000000000000000001" })).toMatchObject({ status: 409, body: { code: "ACCOUNT_EXISTS" } })
+      await bypass(() =>
+        prisma.organization.update({
+          where: { id: ORG },
+          data: { settings: { language: "az", invoice: { companyName: "«Nümunə Proqram» MMC", companyVoen: "1700000001", signerName: "Aytən Quliyeva", defaultTaxRate: 0.18, bankName: "ABB", bankAccount: "AZ21 NABZ 0000 0000 1370 1000 1944" } } },
+        }),
+      )
+      expect(await add({ ...USD, accountNumber: "AZ21NABZ00000000137010001944" })).toMatchObject({ status: 409, body: { code: "ACCOUNT_EXISTS" } })
+      const both = await Promise.all([add({ ...USD, accountNumber: "AZ37NABZ01350100000000001944", currency: "EUR" }), add({ ...USD, accountNumber: "AZ37 NABZ 0135 0100 0000 0000 1944", currency: "EUR" })])
+      expect(both.map((r) => r.status).sort()).toEqual([201, 409])
+      expect((await list()).body.data.accounts).toHaveLength(2)
+      // the main account stays first in the wizard, then the others
+      const ids = (await offered()).map((b) => b.id)
+      expect(ids[1]).toBe(usd)
+      expect(ids).toHaveLength(3)
+    })
+
+    it("an edit corrects the account; another organization's account is not there", async () => {
+      as(ADMIN, "admin")
+      const edited = await change(usd, { ...USD, bankName: "Kapital Bank", corrAccount: "" })
+      expect(edited).toMatchObject({ status: 200, body: { data: { bankName: "Kapital Bank", corrAccount: null } } })
+      expect(await bypass(() => prisma.auditLog.count({ where: { entityType: "bank_account", entityId: usd, action: "update" } }))).toBe(1)
+
+      as(STRANGER, "admin", OTHER)
+      expect((await list()).body.data.accounts).toEqual([])
+      expect((await change(usd, USD)).status).toBe(404)
+      expect((await takeOut(usd)).status).toBe(404)
+      as(ADMIN, "admin")
+      expect((await list()).body.data.accounts.find((a: { id: string }) => a.id === usd)).toMatchObject({ bankName: "Kapital Bank" })
+    })
+
+    it("taking one out leaves the row for what was printed; one Finance loads statements into stays", async () => {
+      as(ADMIN, "admin")
+      const eur = (await list()).body.data.accounts.find((a: { currency: string }) => a.currency === "EUR").id
+      await bypass(() =>
+        prisma.bankStatement.create({ data: { organizationId: ORG, bankAccountId: eur, fileName: "x.sta", fileKey: "k", format: "mt940", currency: "EUR", lineCount: 0, addedCount: 0 } }),
+      )
+      expect(await takeOut(eur)).toMatchObject({ status: 409, body: { code: "USED_BY_FINANCE" } })
+      expect(await takeOut(usd)).toMatchObject({ status: 200 })
+      expect((await list()).body.data.accounts.map((a: { id: string }) => a.id)).toEqual([eur])
+      expect((await offered()).some((b) => b.id === usd)).toBe(false)
+      expect(await bypass(() => prisma.bankAccount.findFirst({ where: { id: usd }, select: { isActive: true } }))).toEqual({ isActive: false })
+      // gone means gone: it is not edited back to life
+      expect((await change(usd, USD)).status).toBe(404)
+    })
   })
 })

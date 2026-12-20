@@ -388,6 +388,38 @@ describe("VoIP-only provider configuration", () => {
     }));
   });
 
+  it("saves the switch that records operators' calls, keeps it for a tab from before it, and lets an administrator turn it off", async () => {
+    mocks.findFirst.mockResolvedValue(row);
+    mocks.update.mockResolvedValue(row);
+    const on = asteriskPayload({ id: "voip_1" });
+    Object.assign(on.settings, { operatorCallAnalysis: true });
+    expect((await PUT(request("PUT", on))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ operatorCallAnalysis: true }) }),
+    }));
+
+    // A tab opened before the switch existed sends nothing about it.
+    mocks.findFirst.mockResolvedValue({ ...row, settings: { ...row.settings, operatorCallAnalysis: true } });
+    expect((await PUT(request("PUT", asteriskPayload({ id: "voip_1" })))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ operatorCallAnalysis: true }) }),
+    }));
+
+    const off = asteriskPayload({ id: "voip_1" });
+    Object.assign(off.settings, { operatorCallAnalysis: false });
+    expect((await PUT(request("PUT", off))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ operatorCallAnalysis: false }) }),
+    }));
+
+    // Anything but yes or no is refused before a write.
+    mocks.update.mockClear();
+    const wrong = asteriskPayload({ id: "voip_1" });
+    Object.assign(wrong.settings, { operatorCallAnalysis: "yes" });
+    expect((await PUT(request("PUT", wrong))).status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   it("refuses the booking switch where the AI does not answer the call itself, before writing", async () => {
     for (const overrides of [
       { phoneBookingEnabled: true }, // no inbound answer chosen: people answer

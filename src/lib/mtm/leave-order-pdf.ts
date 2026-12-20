@@ -1,6 +1,9 @@
 import { jsPDF } from "jspdf"
 import { PDF_FONT, registerUnicodeFont } from "@/lib/pdf/unicode-font"
 import { leaveOrderText, type LeaveOrderPaper } from "@/lib/mtm/leave-order-text"
+import type { PersonnelPaperText } from "@/lib/mtm/employee-templates"
+
+export type SignLine = { y: number; left: number; right: number; half: number }
 
 export function buildLeaveOrderPdf(paper: LeaveOrderPaper): Buffer {
   return drawLeaveOrder(paper).bytes
@@ -11,12 +14,19 @@ export function buildLeaveOrderPdf(paper: LeaveOrderPaper): Buffer {
  * signature from the employee's card is signed on its own lines — the director's on the left, the employee's
  * on the right (src/lib/mtm/employee-documents.ts, `leaveOrderPlaces`).
  */
-export function buildLeaveOrderPdfForSigning(paper: LeaveOrderPaper): { bytes: Buffer; signLine: { y: number; left: number; right: number; half: number } } {
+export function buildLeaveOrderPdfForSigning(paper: LeaveOrderPaper): { bytes: Buffer; signLine: SignLine } {
   return drawLeaveOrder(paper)
 }
 
-function drawLeaveOrder(paper: LeaveOrderPaper): { bytes: Buffer; signLine: { y: number; left: number; right: number; half: number } } {
-  const doc = new jsPDF({ unit: "mm", format: "a4" }), text = leaveOrderText(paper)
+const drawLeaveOrder = (paper: LeaveOrderPaper) => drawPersonnelPaper(leaveOrderText(paper))
+
+/**
+ * A personnel paper of the leave order's shape — the company, the title and date, what it is about, a table, a
+ * closing line and the two lines to sign: the company's on the left (when the paper has one), the employee's on
+ * the right. The ready templates of the documents tab draw with it too (src/lib/mtm/employee-templates.ts).
+ */
+export function drawPersonnelPaper(text: PersonnelPaperText): { bytes: Buffer; signLine: SignLine } {
+  const doc = new jsPDF({ unit: "mm", format: "a4" })
   registerUnicodeFont(doc)
   const left = 25, right = doc.internal.pageSize.getWidth() - 25, center = (left + right) / 2, width = right - left
   doc.setFontSize(12); doc.setFont(PDF_FONT, "normal")
@@ -38,11 +48,13 @@ function drawLeaveOrder(paper: LeaveOrderPaper): { bytes: Buffer; signLine: { y:
     y += lines.length * 5.4 + 4.6
     doc.line(left, y, right, y)
   }
-  y += 11; doc.text(text.payment, left, y); y += 26
+  y += 11
+  if (text.payment) { const closing = doc.splitTextToSize(text.payment, width) as string[]; doc.text(closing, left, y); y += (closing.length - 1) * 5.6 }
+  y += 26
   doc.setDrawColor(40); doc.setFontSize(10)
   const half = (width - 12) / 2
-  doc.line(left, y, left + half, y); doc.line(right - half, y, right, y)
-  doc.text(doc.splitTextToSize(text.director, half) as string[], left, y + 5)
+  if (text.director !== null) { doc.line(left, y, left + half, y); doc.text(doc.splitTextToSize(text.director, half) as string[], left, y + 5) }
+  doc.line(right - half, y, right, y)
   doc.text(doc.splitTextToSize(text.acquainted, half) as string[], right - half, y + 5)
   return { bytes: Buffer.from(doc.output("arraybuffer")), signLine: { y, left, right, half } }
 }

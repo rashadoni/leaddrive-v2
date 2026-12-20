@@ -24,6 +24,7 @@ import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
 import { productsAsSaid } from "./zeytun-said-product"
 import { withoutRepeats } from "./zeytun-line-repeats"
+import { markOtherForms } from "./zeytun-other-form"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
 
 const id = z.string().trim().min(1).max(128)
@@ -1403,7 +1404,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       const listed = chosen.length === 1 ? [chosen[0], ...marked.filter(item => item !== chosen[0])] : marked
       return searchResponse({ status, mode: "owner_inbound_preview", customerVerified: false,
         candidateCount: result.candidateCount, needsNarrowing: chosen.length === 1 ? false : result.candidateCount + extra > 1,
-        candidates: listed, ...(repeated ? { searchedBefore: repeated } : {}),
+        candidates: markOtherForms(input.query.text, listed), ...(repeated ? { searchedBefore: repeated } : {}),
         catalog: { version: catalog.version, observedAt: catalog.observedAt, sourceGeneratedAt: null, coverage: "unverified" },
         ...searchRestrictions })
     } catch { return searchResponse({ enabled: false, error: "pilot_unavailable", candidates: [], ...searchRestrictions }, 503) }

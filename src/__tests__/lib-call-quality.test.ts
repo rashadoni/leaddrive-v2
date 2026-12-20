@@ -312,7 +312,7 @@ describe("what the queue shows and where a supervisor is in it", () => {
     // «Şikayət niyyəti» is one kind of customer signal, not all of them.
     expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "complaint"))).toEqual(["complaint_intent"])
     expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "left_upset"))).toEqual(["left_upset"])
-    expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "conduct")).sort()).toEqual(["no_solution", "passes_responsibility", "rude_language"])
+    expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "conduct")).sort()).toEqual(["long_silence", "no_solution", "operator_interrupts", "passes_responsibility", "rude_language"])
     expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "good"))).toEqual(["saved_call"])
     expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "customer"))).toHaveLength(6)
     expect(SIGNAL_KIND_LIST.every((kind) => signalFitsFilter(signalOf(kind), "attention") && signalFitsFilter(signalOf(kind), "all"))).toBe(true)

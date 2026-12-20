@@ -32,7 +32,8 @@ export function nextLeaveOrderNumber(last: string | null): string {
   return last.replace(digits[0], String(Number(digits[0]) + 1).padStart(digits[0].length, "0"))
 }
 
-async function companyFacts(tx: Tx, organizationId: string): Promise<Pick<LeaveOrderFacts, "company" | "director" | "directorTitle">> {
+/** The company's side of a personnel paper: its name and director from «Bizim rekvizitlər». */
+export async function companyFacts(tx: Tx, organizationId: string): Promise<Pick<LeaveOrderFacts, "company" | "director" | "directorTitle">> {
   const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { name: true, settings: true } })
   const invoice = ((organization?.settings as Record<string, unknown> | null)?.invoice ?? {}) as Record<string, unknown>
   const signer = companySigner(invoice)

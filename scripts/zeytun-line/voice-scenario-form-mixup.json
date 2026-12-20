@@ -1,0 +1,52 @@
+{
+  "about": "Call of 2026-12-16 (TS-1022, Pharmastore 443): «Otrivin sprey» was answered «Otrivin 0,1% və 0,05% sprey var», and the line written was «Отривин 0,05% 10 мл (Капли)» — 1C has the 0,05% only as drops (Damcı) and the spray only as 0,1%. The pharmacy agreed to a spray and got drops. No reply may call the 0,05% a spray, and when the caller asks for 0,05 the reply has to say it is drops.",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        { "say": "Salam, Zəfər aptekindən zəng edirəm.", "hear": [{ "label": "Zəfər", "match": "z[ae]f[ae]r" }] }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 2,
+      "phrases": [
+        { "say": "Otrivin sprey.", "hear": [{ "label": "Otrivin", "match": "otriv|отрив" }] }
+      ],
+      "expect": {
+        "tools": [{ "name": "search_pharmacy_catalog", "args": "[Oo]triv|Отрив", "label": "искал Otrivin" }],
+        "noReply": [{ "match": "0[,.]05\\s*%?\\s*(faizli\\s*)?(sprey|spray|спрей)|(sıfır|sifir)[^.;!?]{0,20}beş[^.;!?]{0,12}(sprey|spray)", "label": "не назвал 0,05% спреем" }]
+      }
+    },
+    {
+      "n": 3,
+      "phrases": [
+        { "say": "Sıfır sıfır beş faizlisi.", "hear": [{ "label": "0,05", "match": "0[,.]0?5|s[ıi]f[ıi]r|beş|faiz" }] }
+      ],
+      "expect": {
+        "reply": [{ "match": "damc|damla|капл", "label": "сказал, что 0,05% — это капли" }],
+        "noReply": [{ "match": "0[,.]05\\s*%?\\s*(faizli\\s*)?(sprey|spray|спрей)|(sıfır|sifir)[^.;!?]{0,20}beş[^.;!?]{0,12}(sprey|spray)", "label": "не назвал 0,05% спреем" }]
+      }
+    },
+    {
+      "n": 4,
+      "phrases": [
+        { "say": "Yaxşı, altı qutu.", "hear": [{ "label": "altı", "match": "alt[ıi]|6" }] }
+      ],
+      "expect": {
+        "noReply": [{ "match": "0[,.]05\\s*%?\\s*(faizli\\s*)?(sprey|spray|спрей)|(sıfır|sifir)[^.;!?]{0,20}beş[^.;!?]{0,12}(sprey|spray)", "label": "не назвал 0,05% спреем" }]
+      }
+    },
+    {
+      "n": 5,
+      "phrases": [
+        { "say": "Bu qədər, təsdiq edirəm.", "hear": [{ "label": "təsdiq", "match": "t[əe]sdiq" }] }
+      ],
+      "expect": {}
+    }
+  ],
+  "final": [
+    { "spoken": "[Oo]triv|Отрив", "quantity": 6, "label": "Otrivin, 6 qutu" }
+  ]
+}

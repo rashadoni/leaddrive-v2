@@ -190,7 +190,7 @@ export default function contracttemplatesHelpEn() {
           If your company already has its own contract in Word, there is no need to type it again. A blank form with
           «______» works, and so does a contract already signed with a client: the CRM turns the number, the dates, and both
           parties' names and directors into fields. On the <HelpKey>Templates</HelpKey> tab press{" "}
-          <HelpKey>Upload from Word</HelpKey>, or on a new template's page drop the .docx file (up to 10 MB) into the frame
+          <HelpKey>Upload from Word</HelpKey>, or on a new template's page drop the .docx, .doc or PDF file (up to 10 MB) into the frame
           above the text.
         </p>
         <HelpStep n={1}>
@@ -239,7 +239,9 @@ export default function contracttemplatesHelpEn() {
           The parties&apos; details and signatures at the end (the CRM writes them itself), appendices after the contract — the CRM
           makes the price protocol for each contract with <HelpKey>Create documents</HelpKey> — pictures, headers and
           footers, comments and footnotes. <HelpKey>Put back in the text</HelpKey> returns any section. Tracked changes are
-          accepted, tables become lines. A .docx is needed: open an old .doc in Word and save it as .docx.
+          accepted, tables become lines. From an old .doc and from a PDF the CRM takes only the text: «______», clause numbers
+          and the parties are found, places marked with a colour are not; the page says so at the top. A scanned PDF (a
+          picture with no text) cannot be read — a PDF saved from Word, or the Word file itself, is needed.
         </HelpCallout>
         <HelpCallout kind="tip" label="A contract in two languages, three parties, replacing a template's text">
           If the contract is typed in two columns (usually two languages), the CRM takes the left one and says so at the

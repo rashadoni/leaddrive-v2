@@ -2,7 +2,8 @@
  * The database side of an amendment (src/lib/clm/contract-amendment.ts): its text as the signing route and the
  * PDF lay it out, whether it may go for signature, and what a signed one does.
  *
- * A signed amendment does not rewrite the contract's signed text. It acts where the CRM reads money and dates:
+ * A signed amendment does not rewrite the contract's signed text. It acts where the CRM reads money and dates —
+ * each of the things it changes, the term first (an amendment may change several at once):
  *   lines — the next price protocol, made from the amendment's lines, in force from its day. The monthly invoice,
  *           the invoice from the contract and the price check read the protocol whose prices hold today
  *           (`activeProtocol`), so they read the new prices from that day. The old protocol stays as signed;
@@ -37,6 +38,8 @@ import { moveProtocolsWithContractEnd } from "@/lib/clm/protocol-term"
 import {
   amendmentParagraphs,
   amendmentProblem,
+  changeKindsOf,
+  changeKindValue,
   lineChanges,
   type AmendmentLine,
   type AmendmentProblem,
@@ -101,11 +104,11 @@ export async function documentLayoutOf(
 ): Promise<DocumentLayout | null> {
   if (doc.kind === "price_protocol") return protocolLayout(lines, Number(doc.vatRate) || 0, protocolTerms(doc), doc.currency, lang, discountsOf(doc))
   if (doc.kind !== "amendment") return null
-  const changeKind = (doc.changeKind ?? "text") as ChangeKind
-  const base = changeKind === "lines" ? await amendmentBase(db, orgId, doc.baseDocumentId) : null
+  const kinds = changeKindsOf(doc.changeKind)
+  const base = kinds.includes("lines") ? await amendmentBase(db, orgId, doc.baseDocumentId) : null
   const paragraphs = amendmentParagraphs(
     {
-      changeKind,
+      changeKind: kinds,
       validFrom: doc.validFrom,
       newEndDate: doc.newEndDate,
       clauseText: doc.clauseText,
@@ -123,15 +126,15 @@ export async function documentLayoutOf(
 
 /** What keeps an amendment from being signed — asked before e-sign and before «Подписан на бумаге». */
 export async function amendmentReadiness(db: Db, orgId: string, contractId: string, doc: AmendmentDoc): Promise<AmendmentProblem | null> {
-  const changeKind = (doc.changeKind ?? "text") as ChangeKind
+  const kinds = changeKindsOf(doc.changeKind)
   const [base, contract] = await Promise.all([
-    changeKind === "lines" ? amendmentBase(db, orgId, doc.baseDocumentId) : Promise.resolve(null),
-    changeKind === "term"
+    kinds.includes("lines") ? amendmentBase(db, orgId, doc.baseDocumentId) : Promise.resolve(null),
+    kinds.includes("term")
       ? db.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { startDate: true, endDate: true } })
       : Promise.resolve(null),
   ])
   return amendmentProblem({
-    changeKind,
+    changeKind: kinds,
     validFrom: doc.validFrom,
     hasBase: Boolean(base),
     changes: base ? lineChanges(base.lines, amendmentLines(doc.lines)) : [],
@@ -171,14 +174,14 @@ export async function amendableProtocol(db: Db, orgId: string, contractId: strin
   return newest?.signed ? { ...newest.protocol, validFrom: notStartedYet.get(newest.protocol.id) ?? null } : null
 }
 
-/** A draft or an out-for-signature amendment of lines of the contract, other than `exceptId`. */
+/** A draft or an out-for-signature amendment that changes lines (with anything else), other than `exceptId`. */
 export async function openLinesAmendment(db: Db, orgId: string, contractId: string, exceptId?: string): Promise<{ id: string; number: number } | null> {
   return db.contractDocument.findFirst({
     where: {
       organizationId: orgId,
       contractId,
       kind: "amendment",
-      changeKind: "lines",
+      changeKind: { contains: "lines" },
       status: { in: ["draft", "in_signing"] },
       ...(exceptId ? { id: { not: exceptId } } : {}),
     },
@@ -196,7 +199,9 @@ export async function contractBilledMonth(db: Db, orgId: string, contractId: str
 }
 
 export interface AmendmentApplied {
-  changeKind: ChangeKind
+  /** As stored: «lines», «term,text»… */
+  changeKind: string
+  changeKinds: ChangeKind[]
   /** lines: the protocol the amendment made. */
   protocol?: { id: string; number: number }
   /** term: the contract's new last day — the caller reschedules the renewal reminders after commit. */
@@ -228,35 +233,40 @@ export async function applySignedAmendment(
     },
   })
   if (!doc || doc.kind !== "amendment") return null
-  const changeKind = (doc.changeKind ?? "text") as ChangeKind
-  if (changeKind === "text") return { changeKind }
+  const changeKinds = changeKindsOf(doc.changeKind)
+  const changeKind = changeKindValue(changeKinds)
+  const applied: AmendmentApplied = { changeKind, changeKinds }
+  if (!changeKinds.includes("lines") && !changeKinds.includes("term")) return applied
 
   // The contract's documents and dates move one at a time: a protocol numbered at once, a deadline job.
   await tx.$queryRaw`SELECT id FROM "contracts" WHERE id = ${contractId} AND "organizationId" = ${orgId} FOR UPDATE`
 
-  if (changeKind === "term") {
-    if (!doc.newEndDate) return { changeKind }
+  // The term first: the prices that ran until the old last day then run until the new one, and a protocol the same
+  // amendment makes from its lines takes the base protocol's moved last day.
+  if (changeKinds.includes("term") && doc.newEndDate) {
     const contract = await tx.contract.findFirst({ where: { id: contractId, organizationId: orgId }, select: { status: true, endDate: true } })
-    if (!contract) return { changeKind }
-    const today = new Date(signedAt)
-    today.setUTCHours(0, 0, 0, 0)
-    // A contract that ran out while the amendment was being signed is in force again until the new day.
-    const revived = contract.status === "expired" && doc.newEndDate.getTime() >= today.getTime()
-    const moved = await tx.contract.updateMany({
-      where: { id: contractId, organizationId: orgId, status: contract.status },
-      data: { endDate: doc.newEndDate, ...(revived ? { status: "active" } : {}) },
-    })
-    // The prices that ran until the old last day run until the new one (protocol-term.ts).
-    if (moved.count === 1) await moveProtocolsWithContractEnd(tx, { orgId, contractId, oldEnd: contract.endDate, newEnd: doc.newEndDate })
-    return { changeKind, endDate: doc.newEndDate }
+    if (contract) {
+      const today = new Date(signedAt)
+      today.setUTCHours(0, 0, 0, 0)
+      // A contract that ran out while the amendment was being signed is in force again until the new day.
+      const revived = contract.status === "expired" && doc.newEndDate.getTime() >= today.getTime()
+      const moved = await tx.contract.updateMany({
+        where: { id: contractId, organizationId: orgId, status: contract.status },
+        data: { endDate: doc.newEndDate, ...(revived ? { status: "active" } : {}) },
+      })
+      // The prices that ran until the old last day run until the new one (protocol-term.ts).
+      if (moved.count === 1) await moveProtocolsWithContractEnd(tx, { orgId, contractId, oldEnd: contract.endDate, newEnd: doc.newEndDate })
+      applied.endDate = doc.newEndDate
+    }
   }
+  if (!changeKinds.includes("lines")) return applied
 
   // lines — the next protocol, from the amendment's day, with the base protocol's monthly day and payment term.
   const existing = await tx.contractDocument.findFirst({
     where: { organizationId: orgId, amendmentId: doc.id },
     select: { id: true, number: true },
   })
-  if (existing) return { changeKind, protocol: existing }
+  if (existing) return { ...applied, protocol: existing }
   const [base, taken, billedMonth, contract, org] = await Promise.all([
     doc.baseDocumentId
       ? tx.contractDocument.findFirst({
@@ -319,5 +329,5 @@ export async function applySignedAmendment(
     },
     select: { id: true, number: true },
   })
-  return { changeKind, protocol }
+  return { ...applied, protocol }
 }
