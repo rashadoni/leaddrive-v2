@@ -3,7 +3,8 @@
  *
  * GET /api/v1/conversation-insights?days=7
  *
- * Lists recent CallLog rows that have AI insights (insightsAt NOT NULL)
+ * Lists recent CallLog rows that have AI insights (insightsAt NOT NULL), and the calls
+ * people took that were recorded as two tracks and transcribed (they have a card, and no insight of this kind),
  * + aggregates competitor mentions across the window so sales managers
  * see "Acme mentioned in 5 calls, Globex in 3".
  *
@@ -58,8 +59,13 @@ export const GET = withRlsAuth("voip", "read", async (req, auth) => {
     const calls = (await prisma.callLog.findMany({
       where: {
         organizationId: auth.orgId,
-        insightsAt: { not: null, gte: periodStart, lte: periodEnd },
         ...(!isManagerOrAbove(auth.role) ? { userId: auth.userId } : {}),
+        OR: [
+          { insightsAt: { not: null, gte: periodStart, lte: periodEnd } },
+          // A person's call recorded as two tracks has no first analysis of this kind, but it has a transcript
+          // that says who spoke (src/lib/calls/track-transcription.ts) and a card to open.
+          { callMode: "human", trackRecording: { is: { state: "transcribed", transcribedAt: { gte: periodStart, lte: periodEnd } } } },
+        ],
       },
       select: {
         id: true,
@@ -81,7 +87,7 @@ export const GET = withRlsAuth("voip", "read", async (req, auth) => {
           select: { fullName: true, email: true },
         },
       },
-      orderBy: [{ insightsAt: "desc" }],
+      orderBy: [{ createdAt: "desc" }],
       take: FETCH_CAP + 1,
     })) as CallRow[]
     const truncated = calls.length > FETCH_CAP

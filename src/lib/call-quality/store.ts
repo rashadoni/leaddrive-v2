@@ -9,7 +9,8 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { isManagerOrAbove } from "@/lib/constants"
 import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
-import { QUALITY_LOOKBACK_DAYS, notDemoCall } from "./run"
+import { readStoredTimings } from "@/lib/calls/call-timeline"
+import { QUALITY_LOOKBACK_DAYS, notDemoCall, speakerLabelledCall } from "./run"
 import { turnsOfTranscript } from "./turns"
 import {
   ATTENTION_SEVERITIES,
@@ -19,6 +20,7 @@ import {
   TRUST_MIN_REVIEWED,
   isSignalKind,
   isTileFilter,
+  measuredSignalFact,
   type BoardFilter,
   type CallQualityResult,
   type CallTurn,
@@ -75,6 +77,11 @@ export interface BoardSignal {
   quote: string | null
   turnIndex: number | null
   status: SignalStatus
+  /**
+   * For a signal that was measured, not said: its number (times the operator spoke over the customer, seconds
+   * nobody spoke) and where in the recording it is, in milliseconds. Null for every other signal.
+   */
+  measure: { value: number; atMs: number | null } | null
 }
 
 export interface BoardCall {
@@ -159,19 +166,25 @@ interface CallFields {
   contact: { fullName: string | null } | null
 }
 interface BoardCallRow extends CallFields {
-  quality: { moodStart: number | null; moodEnd: number | null } | null
+  quality: { moodStart: number | null; moodEnd: number | null; result: unknown } | null
 }
 interface CardCallRow extends CallFields {
   consentAudit: unknown
   transcription: string | null
   recordingUrl: string | null
+  trackRecording: { state: string; turns: unknown } | null
   quality: { status: string; moodStart: number | null; moodEnd: number | null; moodWorst: number | null; outcome: string | null; result: unknown } | null
   qualitySignals: SignalFields[]
 }
 
-const signalView = (row: SignalFields): BoardSignal | null =>
+/** `result` is the call's stored analysis: a measured signal reads its number from it. */
+const signalView = (row: SignalFields, result: unknown): BoardSignal | null =>
   isSignalKind(row.kind)
-    ? { id: row.id, kind: row.kind, area: row.area as SignalArea, severity: row.severity as SignalSeverity, speaker: row.speaker as Speaker | null, quote: row.quote, turnIndex: row.turnIndex, status: row.status as SignalStatus }
+    ? {
+        id: row.id, kind: row.kind, area: row.area as SignalArea, severity: row.severity as SignalSeverity, speaker: row.speaker as Speaker | null,
+        quote: row.quote, turnIndex: row.turnIndex, status: row.status as SignalStatus,
+        measure: measuredSignalFact(row.kind, (result as CallQualityResult | null)?.timed),
+      }
     : null
 
 function customerOf(call: { direction: string; fromNumber: string; toNumber: string; contact: { fullName: string | null } | null }): string {
@@ -209,7 +222,7 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
     ...callsOf(input),
   }
 
-  const readableWhere: Prisma.CallLogWhereInput = { ...callWhere, callMode: "ai", status: "completed", transcription: { not: null }, AND: [notDemoCall] }
+  const readableWhere: Prisma.CallLogWhereInput = { ...callWhere, AND: [speakerLabelledCall, notDemoCall] }
 
   const [readable, analysed, signalRows, trustRows]: [number, number, SignalRow[], TrustRow[]] = await Promise.all([
     prisma.callLog.count({ where: readableWhere }),
@@ -269,7 +282,7 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
     select: {
       id: true, direction: true, callMode: true, fromNumber: true, toNumber: true, duration: true, createdAt: true, contactId: true, userId: true, insights: true,
       contact: { select: { fullName: true } },
-      quality: { select: { moodStart: true, moodEnd: true } },
+      quality: { select: { moodStart: true, moodEnd: true, result: true } },
     },
   })
   const operatorIds = [...new Set(callRows.map((call) => call.userId).filter((id): id is string => Boolean(id)))]
@@ -285,7 +298,7 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
     if (!call) return []
     const signals = signalRows
       .filter((row) => row.callLogId === id && row.status !== "dismissed")
-      .flatMap((row) => signalView(row) ?? [])
+      .flatMap((row) => signalView(row, call.quality?.result) ?? [])
       .sort(bySignalRank)
     return [{
       id: call.id,
@@ -306,15 +319,23 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
   return { days, tiles, calls, more: ordered.length > BOARD_CALLS || signalRows.length >= SIGNAL_SCAN_CAP, trust: trustOf(trustRows), mayReview: mayReviewSignals(input.role) }
 }
 
-export type CallCardState = "analysed" | "not_enough" | "failed" | "waiting" | "unreadable" | "outside"
+export type CallCardState =
+  | "analysed" | "not_enough" | "failed" | "waiting" | "unreadable" | "outside"
+  | "transcribing" | "untranscribed" | "no_speech"
 
 /** What to say about a call's analysis. Never «on its way» for a call the job will not take. */
 function cardState(call: CardCallRow, turns: CallTurn[], now: Date): CallCardState {
+  // A person's call that was recorded as two tracks: first it has to become words.
+  const recording = call.callMode === "ai" ? null : call.trackRecording?.state ?? null
+  if (recording && recording !== "transcribed") {
+    return recording === "failed" ? "untranscribed" : recording === "no_speech" ? "no_speech" : "transcribing"
+  }
   if (turns.length === 0) return "unreadable"
   if (call.quality) return call.quality.status as CallCardState
   const demo = (call.consentAudit as { via?: unknown } | null)?.via === DEMO_AUDIT_VIA
   const old = call.createdAt.getTime() < now.getTime() - QUALITY_LOOKBACK_DAYS * 86_400_000
-  return call.callMode !== "ai" || demo || old ? "outside" : "waiting"
+  const taken = call.callMode === "ai" || recording === "transcribed"
+  return !taken || demo || old ? "outside" : "waiting"
 }
 
 export interface CallCard {
@@ -331,9 +352,13 @@ export interface CallCard {
   topics: string[]
   /**
    * analysed | not_enough | failed | waiting (its turn will come) | unreadable (the text does not say who
-   * spoke) | outside (a call the analysis does not take: a person's, a demo, older than its window).
+   * spoke) | outside (a call the analysis does not take: a person's that was not recorded as two tracks, a
+   * demo, older than its window) | transcribing (recorded, its words are on their way) | untranscribed (its
+   * words could not be made out) | no_speech (recorded, and nobody spoke).
    */
   state: CallCardState
+  /** When each turn was said, in milliseconds of the recording — [from, to] a turn; null when the call has no such times. */
+  timings: Array<[number, number]> | null
   moodStart: Mood | null
   moodEnd: Mood | null
   moodWorst: Mood | null
@@ -352,6 +377,7 @@ export async function readCallCard(input: Reader & { callId: string; now?: Date 
     select: {
       id: true, direction: true, callMode: true, fromNumber: true, toNumber: true, duration: true, createdAt: true, contactId: true, userId: true,
       insights: true, transcription: true, recordingUrl: true, consentAudit: true,
+      trackRecording: { select: { state: true, turns: true } },
       contact: { select: { fullName: true } },
       quality: { select: { status: true, moodStart: true, moodEnd: true, moodWorst: true, outcome: true, result: true } },
       qualitySignals: { select: { id: true, kind: true, area: true, severity: true, speaker: true, quote: true, turnIndex: true, status: true } },
@@ -365,6 +391,9 @@ export async function readCallCard(input: Reader & { callId: string; now?: Date 
   const turns = turnsOfTranscript(call.transcription)
   const result = call.quality?.status === "analysed" ? (call.quality.result as unknown as CallQualityResult | null) : null
   const topics = (call.insights as { topics?: unknown } | null)?.topics
+  // One time a line of the transcript: with another number of lines they are not this transcript's.
+  const stored = call.callMode === "ai" ? null : readStoredTimings(call.trackRecording?.turns)
+  const timings = stored && stored.length === turns.length && turns.length > 0 ? stored.map(([, from, to]): [number, number] => [from, to]) : null
   return {
     id: call.id,
     direction: call.direction,
@@ -378,6 +407,7 @@ export async function readCallCard(input: Reader & { callId: string; now?: Date 
     summary: summaryOf(call.insights),
     topics: Array.isArray(topics) ? topics.filter((topic): topic is string => typeof topic === "string").slice(0, 8) : [],
     state: cardState(call, turns, input.now ?? new Date()),
+    timings,
     moodStart: (call.quality?.moodStart ?? null) as Mood | null,
     moodEnd: (call.quality?.moodEnd ?? null) as Mood | null,
     moodWorst: (call.quality?.moodWorst ?? null) as Mood | null,
@@ -385,7 +415,7 @@ export async function readCallCard(input: Reader & { callId: string; now?: Date 
     result,
     transcriptChanged: Boolean(result && result.turns !== turns.length),
     turns,
-    signals: call.qualitySignals.flatMap((row) => signalView(row) ?? []).sort(bySignalRank),
+    signals: call.qualitySignals.flatMap((row) => signalView(row, call.quality?.result) ?? []).sort(bySignalRank),
     mayReview: mayReviewSignals(input.role),
   }
 }

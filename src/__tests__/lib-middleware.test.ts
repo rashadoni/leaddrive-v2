@@ -1180,6 +1180,19 @@ describe("middleware", async () => {
     expect(res.headers.get("location")).toBeNull()
   })
 
+  it("lets the relay's recorded call audio reach its own checks without a session, and nothing beside it", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    // Without this the relay would be answered with the sign-in page, take it for a refusal and give the recording up.
+    const res = await authMiddleware(makeReq({
+      pathname: "/api/internal/softphone/call-audio", method: "POST", auth: null, headers: { "x-real-ip": "127.0.0.1" },
+    }))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("location")).toBeNull()
+    const beside = await authMiddleware(makeReq({ pathname: "/api/internal/softphone/call-audio/debug", method: "POST", auth: null }))
+    expect(beside.status).toBe(307)
+    expect(beside.headers.get("location")).toContain("/login")
+  })
+
   it("keeps paths adjacent to the pharmacy pilot route behind a session", async () => {
     const req = makeReq({
       pathname: "/api/internal/voice-agent/pharmacy-inbound/debug",

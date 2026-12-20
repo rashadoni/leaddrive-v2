@@ -21,7 +21,7 @@ export default function voipinsightsHelpAz() {
         persona="Komanda rəhbəri və ya keyfiyyətə nəzarət edən əməkdaşsınız"
         goal="Hansı zənglərə baxmaq lazım olduğunu və niyə — hər siqnalın sitatı ilə — görmək, siqnalın düz olub-olmadığına özünüz qərar vermək"
       >
-        Bu səhifə zəngləri <strong>özü təhlil edir</strong> və nəticəni sayğaclarla yox, <strong>növbə</strong> ilə göstərir: hansı zəng diqqətinizi tələb edir, orada nə baş verib və hansı sözlər deyilib. Burada zəng edilmir və provayder qurulmur. Hazırda <strong>AI operatorun qəbul etdiyi zənglər</strong> təhlil olunur; operatorlarınızın zəngləri növbəti addımda əlavə olunacaq. Bölmə <strong>istənilən şirkət üçündür</strong> — mağaza, klinika, salon, distribütor, bank: müştəri ilə telefonla danışan hər kəs üçün siqnallar eynidir.
+        Bu səhifə zəngləri <strong>özü təhlil edir</strong> və nəticəni sayğaclarla yox, <strong>növbə</strong> ilə göstərir: hansı zəng diqqətinizi tələb edir, orada nə baş verib və hansı sözlər deyilib. Burada zəng edilmir və provayder qurulmur. <strong>AI operatorun qəbul etdiyi zənglər</strong> və <strong>işçilərinizin CRM brauzerindəki zəngləri</strong> təhlil olunur — administrator onların yazılmasını yandırdıqda (aşağıda «İşçilərinizin zəngləri» bölməsi). Bölmə <strong>istənilən şirkət üçündür</strong> — mağaza, klinika, salon, distribütor, bank: müştəri ilə telefonla danışan hər kəs üçün siqnallar eynidir.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
@@ -82,10 +82,10 @@ export default function voipinsightsHelpAz() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Söhbətin gedişi">Xətt müştərinin <strong>sözlərinə görə</strong> əhvalını göstərir, en — nə qədər danışıldığını. Nömrəli nöqtələr dönüş nöqtələridir: əhval harada dəyişib və <strong>bundan əvvəl operator nə deyib</strong>. Nöqtəyə klik söhbətin həmin yerinə aparır. Bu, baş verəndir — sübut olunmuş səbəb deyil.</HelpDef>
-          <HelpDef term="Ölçülüb">Mətndən hesablanıb, fikir deyil: danışıq payı, söz və replika sayı, operatorun ən uzun replikası.</HelpDef>
+          <HelpDef term="Ölçülüb">Hesablanıb, fikir deyil: danışıq payı, söz və replika sayı, operatorun ən uzun replikası. İki cığırla yazılmış işçi zəngində yazının özündən də: hər kəsin danışıq vaxtı, birinin digəri danışarkən neçə dəfə sözə başlaması, ən uzun sükut və operatorun cavaba nə qədər sonra başlaması.</HelpDef>
           <HelpDef term="Deyilib">Söhbətdə səslənənlər, hər biri sitatı ilə: şikayət niyyəti, rəhbəri istəmə, getmək istəyi, təkrar müraciət, kobud ifadə və s.</HelpDef>
           <HelpDef term="AI-nin qiyməti">Fikirdir və siz dəyişə bilərsiniz: müştərinin əhvalı, söhbətin necə bitdiyi, operatorun yaxşı etdikləri (anlayış, məsuliyyət, konkret növbəti addım) və əminlik səviyyəsi.</HelpDef>
-          <HelpDef term="Söhbət">Mesajlaşma kimi: müştəri solda, operator sağda, hər replika nömrə ilə; siqnalın sitatı mətndə rənglə seçilir.</HelpDef>
+          <HelpDef term="Söhbət">Mesajlaşma kimi: müştəri solda, operator sağda, hər replika nömrə ilə; siqnalın sitatı mətndə rənglə seçilir. İki cığırla yazılmış zəngdə nömrənin yanında replikanın vaxtı durur: üstünə basın — yazı həmin yerdən səslənəcək.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -100,9 +100,29 @@ export default function voipinsightsHelpAz() {
           <HelpDef term="Operator kobud və ya kəskin danışdı">Təcili. Yalnız deyilən sözlərə görə — səsin tonuna görə yox.</HelpDef>
           <HelpDef term="Operator müştərinin problemini başqasının üstünə atdı">«Bu bizlik deyil», «başqa yerə zəng edin» kimi ifadələr.</HelpDef>
           <HelpDef term="Söhbət həllsiz və növbəti addımsız bitdi">Müştərinin xahişi olub, amma nə həll, nə də növbəti addım deyilib.</HelpDef>
+          <HelpDef term="Operator tez-tez müştərinin sözünü kəsib">Diqqət. Yazıdan ölçülüb: operator dörd dəfə və daha çox, həm də iki dəqiqədə bir dəfədən tez-tez, müştəri hələ danışarkən sözə başlayıb. Qısa «hə», «bəli» söz kəsmə sayılmır. Sitat əvəzinə — say və yazıdakı yer.</HelpDef>
+          <HelpDef term="Söhbətdə uzun sükut olub">Məlumat üçün. İyirmi saniyə və daha çox heç kim danışmayıb. Bu qiymət deyil, baxmaq üçün səbəbdir: operator nəyisə yoxlaya bilərdi.</HelpDef>
           <HelpDef term="Narazı başladı — razı bitdi">Yaxşı nümunə: komandaya göstərmək üçün.</HelpDef>
         </dl>
       </HelpSection>
+
+      <HelpSection title="İşçilərinizin zəngləri">
+        <p>
+          İşçilərin <strong>CRM brauzerində</strong> qəbul etdiyi və etdiyi zənglər AI operatorun zəngləri kimi təhlil olunur — administrator <strong>Ayarlar → VoIP</strong> bölməsində <HelpKey>Operatorların danışıqlarını yaz və təhlil et</HelpKey> açarını yandırdıqda. Standart olaraq o söndürülüb və heç bir söhbət yazılmır.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Nə yazılır">Söhbət — iki cığırla: müştəri ayrı, operator ayrı. Buna görə kimin nə dediyi, kimin digəri danışarkən sözə başladığı və harada susulduğu görünür. Söhbətin bir saata qədəri yazılır.</HelpDef>
+          <HelpDef term="Zəngdən sonra nə olur">Bir neçə dəqiqəyə yazı replikalarla mətnə çevrilir, daha bir neçə dəqiqəyə zəng təhlil olunur. İş gedərkən kartda «Yazı mətnə çevrilir» yazılır.</HelpDef>
+          <HelpDef term="Nə saxlanılır">Dinləmək olan yazı — 90 gün. İki ayrı cığır onlardan mətn alınan kimi silinir.</HelpDef>
+          <HelpDef term="Hansı zənglər bura düşmür">CRM brauzerində qəbul edilməyən (masaüstü telefonda və ya başqa provayderdə) zənglər və açar yandırılmazdan əvvəl edilən zənglər.</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpCallout kind="warning">
+        <p>
+          CRM zəngin yazıldığını zəng zamanı özü bildirmir. Müştəriləri və işçiləri yazı barədə xəbərdar etmək şirkətinizin öhdəliyidir: açarı yandırmazdan əvvəl bunu edin.
+        </p>
+      </HelpCallout>
 
       <HelpCallout kind="tip">
         <p>
@@ -112,7 +132,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          Fasilələr, söz kəsmə və danışıq sürəti hələ ölçülmür: bunun üçün hər danışanın ayrı səs yolu olan yazı lazımdır. Təhlil süni intellektin oxumasıdır və səhv edə bilər — buna görə hər siqnalın sitatı var və son qərar sizindir. Sitatı zəngin mətnində tapılmayan siqnal sizə göstərilmir.
+          Sükut və söz kəsmələr yalnız iki cığırla yazılmış işçi zənglərində ölçülür; AI operatorun zənglərində bu rəqəmlər yoxdur və ekran onları göstərmir. Danışıq sürəti hələ ölçülmür. İşçi zənginin mətnini nitq tanıma hazırlayır və o, səhv eşidə bilər — buna görə yanında həmişə yazı var. Təhlil süni intellektin oxumasıdır və səhv edə bilər — buna görə hər siqnalın sitatı var və son qərar sizindir. Sitatı zəngin mətnində tapılmayan siqnal sizə göstərilmir.
         </p>
       </HelpCallout>
 

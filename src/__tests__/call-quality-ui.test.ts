@@ -260,9 +260,10 @@ describe("«Söhbət analitikası»", () => {
       serve(() => ({ body: { success: true, data: EMPTY_BOARD } }))
       await render(createElement(QualityBoard, { days: 7 }))
       expect(words("quality-empty")).toContain("Zənglər buraya belə düşür")
-      expect(words("quality-empty")).toContain("AI operator müştərinin zənginə cavab verir.")
+      expect(words("quality-empty")).toContain("AI operator və ya işçi CRM brauzerində müştəri ilə danışır.")
       expect(words("quality-empty")).toContain("Zəng bitəndən bir neçə dəqiqə sonra özü təhlil olunur.")
-      expect(words("quality-empty")).toContain("Operatorlarınızın zəngləri hələ təhlil edilmir")
+      // How a company's own staff get here: the switch an administrator turns on, named where it is.
+      expect(words("quality-empty")).toContain("İşçilərin zəngləri administrator «Ayarlar → VoIP» bölməsində operator danışıqlarının yazılmasını və təhlilini yandırdıqda təhlil olunur")
       expect(words("quality-trust")).toContain("pay bir növ üzrə 5 yoxlamadan sonra görünəcək")
       // No «all is well» boast when nothing was read at all.
       expect(words("quality-sentence")).toBe("Analitika hazırdır — ilk zəngləri gözləyir")
@@ -543,7 +544,9 @@ describe("«Söhbət analitikası»", () => {
       const measured = words("shelf-measured")
       expect(measured).toContain("Danışıq payıAI operator 55% · müştəri 45%")
       expect(measured).toContain("AI operator: ən uzun replika10 söz")
-      expect(measured).toContain("Hələ ölçülmür: fasilələr, söz kəsmə, sürət.")
+      // A call with no tracks shows no silence and no interruptions — and says why, instead of a zero.
+      expect(measured).toContain("Bu zəngdə sükut və söz kəsmələr ölçülməyib")
+      expect(document.querySelector('[data-testid="card-timed"]')).toBeNull()
       expect(measured).not.toContain("şikayət")
 
       const said = byTest("shelf-said")!
@@ -606,6 +609,114 @@ describe("«Söhbət analitikası»", () => {
       expect(words("card-state-outside")).not.toContain("növbədədir")
       expect(container.textContent).toContain("Operator: Aysel Həsənova")
       expect(container.querySelector("#turn-0")!.textContent).toContain("Operator")
+    })
+
+    describe("a person's call that was recorded as two tracks", () => {
+      const interrupts = signal("s-interrupts", "operator_interrupts", { area: "operator", speaker: null, turnIndex: 2, measure: { value: 4, atMs: 13_500 } })
+      const silence = signal("s-silence", "long_silence", { area: "operator", severity: "info", speaker: null, turnIndex: 6, measure: { value: 28, atMs: 42_000 } })
+      const TRACKED = {
+        ...CARD, id: "c-tracked", callMode: "human", operator: "Aysel Həsənova",
+        signals: [interrupts, silence],
+        timings: [[1000, 5000], [6000, 10_000], [12_000, 16_000], [13_500, 18_000], [20_000, 24_000], [21_500, 26_000], [36_000, 42_000], [70_000, 73_000]],
+        result: {
+          ...CARD.result,
+          timed: {
+            version: 1, duration: 80_000, customerTalk: 23_000, operatorTalk: 26_000, operatorTalkShare: 53,
+            longestSilence: { from: 42_000, ms: 28_000 }, longSilences: 1, operatorInterruptions: 4, customerInterruptions: 1,
+            firstOperatorInterruptionAt: 13_500, operatorResponse: 1800,
+          },
+        },
+      }
+      /** jsdom has an <audio> and no player behind it: what the page asks of it is kept here. */
+      function player() {
+        const played: number[] = []
+        vi.spyOn(window.HTMLMediaElement.prototype, "play").mockImplementation(function play(this: HTMLMediaElement) {
+          played.push(this.currentTime)
+          return Promise.resolve()
+        })
+        return played
+      }
+
+      it("shows what was measured from the recording, and the measured signals as a number with its place — never a quote", async () => {
+        serve(() => ({ body: { success: true, data: TRACKED } }))
+        await render(createElement(CallCard, { callId: "c-tracked" }))
+        const timed = words("card-timed")
+        expect(timed).toContain("Danışıq vaxtıAysel Həsənova 0:26 · müştəri 0:23")
+        expect(timed).toContain("Qarşı tərəf danışarkən sözə başlayıb, dəfəAysel Həsənova 4 · müştəri 1")
+        expect(timed).toContain("Ən uzun sükut28 saniyə · 0:42")
+        expect(timed).toContain("Aysel Həsənova: cavaba bu qədər sonra başlayır1,8 san")
+        const measured = words("shelf-measured")
+        // With two tracks the share of the conversation is of the time each spoke (26 s to 23 s), not of the words.
+        expect(measured).toContain("Danışıq payıAysel Həsənova 53% · müştəri 47%")
+        expect(measured).toContain("müştəri ilə operatorun ayrı-ayrı cığırlara yazıldığı yazıdan ölçülüb")
+        expect(measured).not.toContain("ölçülməyib")
+
+        // On the «measured» shelf, not among what was said and not among the AI's opinions.
+        const shelf = byTest("shelf-measured")!
+        expect(shelf.querySelector('[data-testid="card-signal-operator_interrupts"]')!.textContent).toContain("Operator tez-tez müştərinin sözünü kəsibMüştəri hələ danışarkən sözə başlayıb: 4 dəfə0:13")
+        expect(shelf.querySelector('[data-testid="card-signal-long_silence"]')!.textContent).toContain("Söhbətdə uzun sükut olub28 saniyə heç kim danışmayıb0:42")
+        expect(byTest("shelf-said")!.querySelector('[data-testid^="card-signal-"]')).toBeNull()
+        expect(byTest("shelf-judged")!.querySelector('[data-testid^="card-signal-"]')).toBeNull()
+        expect(shelf.textContent).not.toContain("«")
+        // The supervisor still says whether it is right — asked about a measurement, not about the AI.
+        expect(button("Düzdür", shelf)).toBeDefined()
+        expect(shelf.textContent).toContain("Ölçü düzdür?")
+        expect(shelf.textContent).not.toContain("AI düz tapıb?")
+        // It is why the call is in the queue.
+        expect([...byTest("card-why")!.querySelectorAll("li")].map((reason) => reason.textContent)).toEqual(["Operator tez-tez müştərinin sözünü kəsib"])
+      })
+
+      it("every turn has its time, and pressing a time plays the recording from that moment", async () => {
+        const played = player()
+        serve(() => ({ body: { success: true, data: TRACKED } }))
+        await render(createElement(CallCard, { callId: "c-tracked" }))
+        expect(TRACKED.timings.map((_, index) => byTest(`turn-time-${index}`)!.textContent)).toEqual(["0:01", "0:06", "0:12", "0:13", "0:20", "0:21", "0:36", "1:10"])
+        expect(byTest("turn-time-7")!.getAttribute("aria-label")).toBe("Yazını bu andan dinlə: 1:10")
+
+        await click(byTest("turn-time-7"))
+        expect(played).toEqual([70])
+        // The place of a measured signal, and of the longest silence, plays too.
+        await click(byTest("card-signal-operator_interrupts-at"))
+        await click(byTest("card-silence-at"))
+        expect(played).toEqual([70, 13.5, 42])
+        expect((byTest("card-player") as HTMLAudioElement).getAttribute("src")).toBe("/api/v1/calls/c-tracked/recording")
+      })
+
+      it("with no recording to play, a time is only a time", async () => {
+        const played = player()
+        serve(() => ({ body: { success: true, data: { ...TRACKED, hasRecording: false } } }))
+        await render(createElement(CallCard, { callId: "c-tracked" }))
+        expect(byTest("turn-time-3")!.tagName).toBe("SPAN")
+        expect(byTest("turn-time-3")!.textContent).toBe("0:13")
+        await click(byTest("turn-time-3"))
+        expect(played).toEqual([])
+      })
+
+      it("a call the AI operator took, or one with no times, shows no times and no measures of a recording", async () => {
+        serve(() => ({ body: { success: true, data: { ...CARD, timings: null } } }))
+        await render(createElement(CallCard, { callId: "c-complaint" }))
+        expect(byTest("turn-time-0")).toBeNull()
+        expect(byTest("card-timed")).toBeNull()
+      })
+
+      it.each([
+        ["transcribing", "Yazı mətnə çevrilir", "Söhbət iki cığırla yazılıb."],
+        ["untranscribed", "Yazını mətnə çevirmək alınmadı", "Yazını isə dinləmək olar."],
+        ["no_speech", "Yazıda heç kim danışmır", "təhlil ediləsi bir şey yoxdur"],
+      ])("says where a recorded call is on its way to being read: %s", async (state, title, detail) => {
+        serve(() => ({ body: { success: true, data: { ...TRACKED, state, result: null, signals: [], turns: [], timings: null, outcome: null, moodStart: null, moodEnd: null, moodWorst: null } } }))
+        await render(createElement(CallCard, { callId: "c-tracked" }))
+        expect(words(`card-state-${state}`)).toContain(title)
+        expect(words(`card-state-${state}`)).toContain(detail)
+        expect(byTest("card-transcript")).toBeNull()
+      })
+
+      it("in the queue, a call that is there for a measured signal shows its number where a quote would be", async () => {
+        serve(() => ({ body: { success: true, data: { ...BOARD, calls: [{ ...BOARD.calls[1], id: "c-tracked", signals: [interrupts, silence] }] } } }))
+        await render(createElement(QualityBoard, { days: 7 }))
+        expect(words("quality-measure")).toBe("Müştəri hələ danışarkən sözə başlayıb: 4 dəfə")
+        expect(byTest("quality-quote")).toBeNull()
+      })
     })
 
     it("says the call was not found for a call the person may not see", async () => {

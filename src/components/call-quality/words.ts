@@ -42,6 +42,15 @@ export const MOOD_TONE: Record<Mood, string> = {
   2: "text-emerald-700 dark:text-emerald-300",
 }
 
+/** What a measured signal stands on, as a sentence: «müştərinin sözünü 5 dəfə kəsib», «34 saniyə heç kim danışmayıb». */
+export const measureText = (t: Words, kind: SignalKind, value: number): string => t(`measures.${kind}`, { n: value })
+
+/** A moment of a recording as the player shows it: 2:14. */
+export function clockText(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+}
+
 /** «4 dəq 05 s» the way the page's language writes it. */
 export function durationText(t: Words, seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) return "—"

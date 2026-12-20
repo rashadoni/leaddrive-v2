@@ -163,6 +163,10 @@ const ASTERISK_INBOUND_HANDOFF_PATH = "/api/internal/asterisk/inbound-handoff"
 // parked, so a real call connected and then sat in silence in BOTH directions
 // until it timed out. Measured on production 2026-08-25.
 const SOFTPHONE_VERIFY_TICKET_PATH = "/api/internal/softphone/verify-ticket"
+// The relay posts a recorded call's two tracks here, a minute at a time
+// (src/lib/calls/track-recordings.ts). Its own secret and a per-call grant
+// authorize it; without this line every part would get the sign-in page.
+const SOFTPHONE_CALL_AUDIO_PATH = "/api/internal/softphone/call-audio"
 // Same omission, different feature: the PBX posts here to ask whether a call
 // should be continued, and has been getting the sign-in page instead.
 const VOICE_AGENT_CALL_CONTINUATION_PATH = "/api/internal/voice-agent/call-continuation"
@@ -183,6 +187,7 @@ const VOICE_AGENT_INTERNAL_PATHS = new Set([
   ASTERISK_INBOUND_BROWSER_READY_PATH,
   ASTERISK_INBOUND_HANDOFF_PATH,
   SOFTPHONE_VERIFY_TICKET_PATH,
+  SOFTPHONE_CALL_AUDIO_PATH,
   VOICE_AGENT_CALL_CONTINUATION_PATH,
 ])
 
