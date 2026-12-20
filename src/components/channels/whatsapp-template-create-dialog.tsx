@@ -194,7 +194,9 @@ export function WhatsAppTemplateCreateDialog({ open, onOpenChange, channelConfig
                 placeholder={t("templateWordsPlaceholder")}
                 className="w-full resize-y rounded-md border border-border/60 bg-background px-2.5 py-2 text-sm"
               />
-              <p className="text-[11px] text-muted-foreground">{t("templateWordsHint")}</p>
+              {/* «{{1}}» cannot live in the message catalogue: next-intl parses it as ICU and a
+                  double brace is a malformed argument (messages-icu-valid). */}
+              <p className="text-[11px] text-muted-foreground">{t("templateWordsHint", { gaps: "{{1}}, {{2}}" })}</p>
             </div>
 
             {placeholders.length > 0 && (
