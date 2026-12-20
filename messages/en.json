@@ -40694,6 +40694,8 @@
     "toContract": "to contract No. {number} dated {date}",
     "explain": "The signed contract text is not rewritten: the change is a separate document both sides sign.",
     "whatChanges": "What changes",
+    "whatChangesSeveral": "You can pick several: for example, new prices and a new term in one amendment.",
+    "kindLastHint": "An amendment has to change something: keep at least one.",
     "kind_lines": "Protocol lines",
     "kind_term": "Contract term",
     "kind_text": "A clause",

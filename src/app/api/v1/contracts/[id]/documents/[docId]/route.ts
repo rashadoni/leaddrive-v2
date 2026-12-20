@@ -42,7 +42,7 @@ import {
   stageAmounts,
   stageState,
 } from "@/lib/clm/payment-schedule"
-import { CHANGE_KINDS, MAX_CLAUSE_CHARS } from "@/lib/clm/contract-amendment"
+import { CHANGE_KINDS, MAX_CLAUSE_CHARS, changeKindValue, changeKindsOf, type ChangeKind } from "@/lib/clm/contract-amendment"
 import { DOCUMENT_COPY_PURPOSE, paperSignerUserId } from "@/lib/clm/paper-signature"
 import { factsToPrint } from "@/lib/clm/document-snapshot"
 import { amendableProtocol, amendmentBase, amendmentReadiness, openLinesAmendment } from "@/lib/clm/contract-amendment-server"
@@ -194,6 +194,8 @@ const putSchema = z
     discounts: z.object({ one_time: z.number().finite().min(0).max(100), monthly: z.number().finite().min(0).max(100) }).optional(),
     // An amendment (src/lib/clm/contract-amendment.ts).
     changeKind: z.enum(CHANGE_KINDS).optional(),
+    // What it changes, several at once (owner 2026-12-20): wins over changeKind.
+    changes: z.array(z.enum(CHANGE_KINDS)).min(1).max(CHANGE_KINDS.length).optional(),
     newEndDate: day.nullable().optional(),
     clauseText: z.string().max(MAX_CLAUSE_CHARS).nullable().optional(),
   })
@@ -214,7 +216,8 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
     if (current.status !== "draft") {
       return NextResponse.json({ error: "Only a draft is edited", code: "NOT_DRAFT", status: current.status }, { status: 409 })
     }
-    const amendmentFields = input.changeKind !== undefined || input.newEndDate !== undefined || input.clauseText !== undefined
+    const askedKinds: ChangeKind[] | null = input.changes ? changeKindsOf(input.changes) : input.changeKind ? [input.changeKind] : null
+    const amendmentFields = askedKinds !== null || input.newEndDate !== undefined || input.clauseText !== undefined
     if (amendmentFields && current.kind !== "amendment") {
       return NextResponse.json({ error: "Only an amendment says what it changes", code: "NOT_AMENDMENT" }, { status: 400 })
     }
@@ -223,8 +226,9 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
     let baseDocumentId = current.baseDocumentId
     let lines = input.lines
     let validFrom = input.validFrom
-    const becomesLines = current.kind === "amendment" && input.changeKind === "lines" && current.changeKind !== "lines"
-    if (current.kind === "amendment" && input.changeKind === "lines" && !baseDocumentId) {
+    const asksLines = current.kind === "amendment" && Boolean(askedKinds?.includes("lines"))
+    const becomesLines = asksLines && !changeKindsOf(current.changeKind).includes("lines")
+    if (asksLines && !baseDocumentId) {
       const protocol = await amendableProtocol(prisma, orgId, contractId, new Date())
       if (protocol) {
         baseDocumentId = protocol.id
@@ -291,7 +295,7 @@ export const PUT = withRlsAuth("contracts", "write", async (req, { orgId, userId
           ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
           ...(input.billingDay !== undefined ? { billingDay: input.billingDay } : {}),
           ...(input.paymentDays !== undefined ? { paymentDays: input.paymentDays } : {}),
-          ...(input.changeKind !== undefined ? { changeKind: input.changeKind } : {}),
+          ...(askedKinds ? { changeKind: changeKindValue(askedKinds) } : {}),
           ...(baseDocumentId !== current.baseDocumentId ? { baseDocumentId } : {}),
           ...(input.newEndDate !== undefined ? { newEndDate: input.newEndDate } : {}),
           ...(input.clauseText !== undefined ? { clauseText: input.clauseText?.trim() || null } : {}),

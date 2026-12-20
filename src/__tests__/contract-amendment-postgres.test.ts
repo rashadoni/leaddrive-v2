@@ -89,6 +89,8 @@ vi.mock("@/lib/integrations/erp/provider", () => ({ pushInvoiceToErp: vi.fn(asyn
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270112090000_contract_amendment"
+/** The change kind's CHECK widened to several kinds at once (2026-12-20): applied whole, after the first. */
+const SEVERAL_CHANGES = "20270226090000_contract_amendment_several_changes"
 const RLS_TABLES = [
   "contracts",
   "invoices",
@@ -223,6 +225,7 @@ function migrationChecks(): string[] {
     const checks = migrationChecks()
     expect(checks).toHaveLength(4) // kind, change kind, the protocol an amendment made, file purpose
     sql(scratch!.adminDb, checks.join(";\n"))
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations", SEVERAL_CHANGES, "migration.sql"), "utf8"))
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
@@ -305,6 +308,9 @@ function migrationChecks(): string[] {
       `INSERT INTO "contract_documents" ("id","organizationId","contractId","kind","changeKind","number","status","documentDate","currency","vatRate","subtotal","vatAmount","totalAmount","updatedAt") VALUES (${values}, now())`
     refused(db, doc(`'x1','${OTHER}','${FOREIGN}','amendment',NULL,9,'draft',now(),'AZN',0,0,0,0`))
     refused(db, doc(`'x2','${OTHER}','${FOREIGN}','amendment','price',9,'draft',now(),'AZN',0,0,0,0`))
+    // several changes are spelled in one order only: «lines,term», never «term,lines»
+    refused(db, doc(`'x4','${OTHER}','${FOREIGN}','amendment','term,lines',9,'draft',now(),'AZN',0,0,0,0`))
+    refused(db, doc(`'x5','${OTHER}','${FOREIGN}','amendment','lines,lines',9,'draft',now(),'AZN',0,0,0,0`))
     refused(db, doc(`'x3','${OTHER}','${FOREIGN}','letter',NULL,9,'draft',now(),'AZN',0,0,0,0`))
     refused(db, `UPDATE "contract_documents" SET "changeKind" = 'lines' WHERE id = '${BASE}'`)
     // only a protocol is made by an amendment
@@ -564,6 +570,61 @@ function migrationChecks(): string[] {
     expect(await bypass(() => billing.issueMonthlyContractInvoices(ORG, new Date()))).toBe(1)
     const december = (await monthlyInvoices()).at(-1)
     expect(december.items.map((i: { name: string; unitPrice: unknown }) => [i.name, Number(i.unitPrice)])).toEqual([["Texniki dəstək", 1120], ["Mobil tətbiq", 100]])
+  })
+
+  it("one amendment changes the prices, the term and a clause at once: signed on paper, all three hold, the new prices run to the new last day", async () => {
+    as(AUTHOR, "manager")
+    clock("2027-12-06T09:00:00Z")
+    // the amendment of lines drafted above, turned into one that also moves the term and adds a clause
+    const open = await bypass(() => prisma.contractDocument.findFirstOrThrow({
+      where: { contractId: CONTRACT, kind: "amendment", status: "draft", changeKind: { contains: "lines" } },
+      select: { id: true, number: true },
+    }))
+    const current = (await read(open.id)).body.data
+    expect(await put(open.id, { changes: ["term", "lines", "text"] })).toMatchObject({ status: 200 })
+    const view = (await read(open.id)).body.data
+    // stored in one spelling whatever the order asked; the lines are still the protocol's — nothing to sign yet
+    expect(view).toMatchObject({ changeKind: "lines,term,text", baseDocumentId: current.baseDocumentId })
+    expect(view.amendmentView.problem).toBe("NO_CHANGE")
+    expect(await onPaper(open.id, "2027-12-06")).toMatchObject({ status: 400, body: { code: "NO_CHANGE" } })
+
+    expect((await put(open.id, {
+      lines: current.lines.map((l: { name: string; unit: string; quantity: number; unitPrice: number; section: string; baseLineId: string }) =>
+        ({ name: l.name, unit: l.unit, quantity: l.quantity, unitPrice: l.name === "Texniki dəstək" ? 1400 : l.unitPrice, section: l.section, baseLineId: l.baseLineId })),
+    })).status).toBe(200)
+    // each part is asked in turn: the prices are done, the term is not
+    expect((await read(open.id)).body.data.amendmentView.problem).toBe("END_DATE_REQUIRED")
+    expect((await put(open.id, { newEndDate: "2029-10-02" })).status).toBe(200)
+    expect((await read(open.id)).body.data.amendmentView.problem).toBe("CLAUSE_REQUIRED")
+    expect((await put(open.id, { clauseText: "Texniki dəstək iş günləri 09:00-dan 19:00-dək göstərilir." })).status).toBe(200)
+    expect((await read(open.id)).body.data.amendmentView.problem).toBeNull()
+
+    const done = await onPaper(open.id, "2027-12-06")
+    expect(done.status).toBe(200)
+    expect(done.body.data).toMatchObject({ status: "signed", protocol: { number: 4 } })
+
+    const signed = await bypass(() => prisma.contractDocument.findUniqueOrThrow({ where: { id: open.id }, select: { signedBody: true } }))
+    // a numbered paragraph for each change, in their order, then «the other terms stay»
+    expect(signed.signedBody).toContain("1. С 01.03.2028 строки протокола согласования цен № 3 излагаются в следующей редакции:")
+    expect(signed.signedBody).toContain("2. Срок действия договора устанавливается до 02.10.2029.")
+    expect(signed.signedBody).toContain("3. Texniki dəstək iş günləri 09:00-dan 19:00-dək göstərilir.")
+    expect(signed.signedBody).toContain("4. Остальные условия договора остаются без изменений.")
+
+    const contract = await bypass(() => prisma.contract.findUniqueOrThrow({ where: { id: CONTRACT }, select: { status: true, endDate: true } }))
+    expect(contract.status).toBe("active")
+    expect(contract.endDate.toISOString().slice(0, 10)).toBe("2029-10-02")
+    // the term moved first, so the protocol the same amendment made runs to the new last day too
+    const fourth = (await protocols()).at(-1)
+    expect(fourth).toMatchObject({ number: 4, status: "signed", amendmentId: open.id })
+    expect(fourth.validFrom.toISOString().slice(0, 10)).toBe("2028-03-01")
+    expect(fourth.validTo.toISOString().slice(0, 10)).toBe("2029-10-02")
+    expect(Number(fourth.lines.find((l: { name: string }) => l.name === "Texniki dəstək").unitPrice)).toBe(1400)
+    const alerts = await bypass(() => prisma.contractRenewalAlert.findMany({ where: { contractId: CONTRACT, status: "pending" }, select: { dueAt: true } }))
+    for (const alert of alerts) expect(alert.dueAt.getUTCFullYear()).toBe(2029)
+
+    // the chain names every change of it
+    const chain = (await call(documents.GET(req(`/api/v1/contracts/${CONTRACT}/documents`, "GET"), { params: Promise.resolve({ id: CONTRACT }) }))).body.data
+    expect(chain.documents.find((d: { id: string }) => d.id === open.id)).toMatchObject({ kind: "amendment", changeKind: "lines,term,text" })
   })
 
   it("a clause that says nothing does not go for signature", async () => {

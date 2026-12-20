@@ -2,7 +2,8 @@
 
 /**
  * «Дополнительное соглашение» — the third document of the chain (owner 2026-12-02, mock «Договор после подписи»,
- * screen «Доп. соглашение», «Давай»): what changes — protocol lines from a day, the contract's term, or a clause —
+ * screen «Доп. соглашение», «Давай»): what changes — protocol lines from a day, the contract's term, a clause, or
+ * several of them at once (owner 2026-12-20) —
  * its text as it goes for signature, and what happens once both sides sign it. The signed contract text is never
  * rewritten. Rules and words: src/lib/clm/contract-amendment.ts; what a signed one does:
  * src/lib/clm/contract-amendment-server.ts.
@@ -11,7 +12,7 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowLeft, FileDown, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react"
+import { ArrowLeft, Check, FileDown, Loader2, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -30,6 +31,7 @@ import {
   MAX_CLAUSE_CHARS,
   amendmentParagraphs,
   amendmentProblem,
+  changeKindsOf,
   lineChanges,
   type AmendmentLine,
   type BaseLine,
@@ -44,7 +46,8 @@ export interface AmendmentDocData {
   validFrom: string | null
   newEndDate: string | null
   clauseText: string | null
-  changeKind: ChangeKind | null
+  /** As stored: «lines», «term,text»… (changeKindsOf reads it). */
+  changeKind: string | null
   currency: string
   vatRate: number
   signedAt: string | null
@@ -92,9 +95,11 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
   const locale = useLocale()
   const lang = locale === "ru" || locale === "en" ? locale : "az"
   const router = useRouter()
-  const savedKind: ChangeKind = doc.changeKind ?? "text"
+  const savedKinds: ChangeKind[] = changeKindsOf(doc.changeKind)
   const base = doc.amendmentView?.base ?? null
-  const [kind, setKind] = useState<ChangeKind>(savedKind)
+  const [kinds, setKinds] = useState<ChangeKind[]>(savedKinds)
+  const has = (k: ChangeKind) => kinds.includes(k)
+  const saidOnce = (k: ChangeKind) => savedKinds.includes(k)
   const [documentDate, setDocumentDate] = useState(isoDay(doc.documentDate))
   const [validFrom, setValidFrom] = useState(isoDay(doc.validFrom))
   const [newEndDate, setNewEndDate] = useState(isoDay(doc.newEndDate))
@@ -111,7 +116,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
 
   // A fresh read (after a save or a signature) is what the form shows.
   useEffect(() => {
-    setKind(doc.changeKind ?? "text")
+    setKinds(changeKindsOf(doc.changeKind))
     setDocumentDate(isoDay(doc.documentDate))
     setValidFrom(isoDay(doc.validFrom))
     setNewEndDate(isoDay(doc.newEndDate))
@@ -141,10 +146,10 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
   )
   const baseLines = base?.lines ?? []
   const sectioned = hasSections(baseLines) || rows.some((r) => r.section)
-  const changes = kind === "lines" && base ? lineChanges(baseLines, lines) : []
+  const changes = has("lines") && base ? lineChanges(baseLines, lines) : []
   const contractEnd = doc.amendmentView?.contractEnd ?? null
   const problem = amendmentProblem({
-    changeKind: kind,
+    changeKind: kinds,
     validFrom: dayDate(validFrom),
     hasBase: Boolean(base),
     changes,
@@ -153,8 +158,8 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
     contractEnd: contractEnd ? new Date(contractEnd) : null,
     clauseText: clause,
   })
-  // Lines not loaded yet: the kind was switched to «lines» here, and the save brings the protocol's lines.
-  const linesPending = kind === "lines" && !base && savedKind !== "lines"
+  // Lines not loaded yet: «lines» was picked here, and the save brings the protocol's lines.
+  const linesPending = has("lines") && !base && !saidOnce("lines")
   // What keeps the agreement from saving, at its own cell (owner 2026-12-09: a grey «Yadda saxla» said nothing).
   const rowProblem = (r: Row) => ({
     name: !r.name.trim() && tried ? td("problemName") : null,
@@ -185,7 +190,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
   }
   const paragraphs = amendmentParagraphs(
     {
-      changeKind: kind,
+      changeKind: kinds,
       validFrom: dayDate(validFrom),
       newEndDate: dayDate(newEndDate),
       clauseText: clause,
@@ -202,10 +207,19 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
   const nextProtocol = (base?.number ?? 0) + 1
   const day = (value: string) => (value ? documentDayLabel(`${value}T00:00:00Z`, locale) : "…")
 
-  const after =
-    kind === "lines" ? t("after_lines", { date: day(validFrom), n: nextProtocol })
-    : kind === "term" ? t("after_term", { date: day(newEndDate) })
-    : t("after_text")
+  // What happens once it is signed — a line for each thing it changes.
+  const afterLines = kinds.map((k) =>
+    k === "lines" ? t("after_lines", { date: day(validFrom), n: nextProtocol })
+    : k === "term" ? t("after_term", { date: day(newEndDate) })
+    : t("after_text"),
+  )
+  const after = afterLines.join(" ")
+  // An amendment changes something: the last thing picked stays picked.
+  const toggleKind = (k: ChangeKind) => {
+    if (has(k) && kinds.length === 1) return
+    setKinds(changeKindsOf(has(k) ? kinds.filter((x) => x !== k) : [...kinds, k]))
+    touch()
+  }
   const problemText = linesPending ? t("linesPending") : problem ? t(`problem_${problem}` as never) : null
 
   const valueText = (l: { quantity: number | null; unitPrice: number; unit: string | null }) =>
@@ -237,7 +251,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           documentDate,
-          changeKind: kind,
+          changes: kinds,
           validFrom: validFrom || null,
           newEndDate: newEndDate || null,
           clauseText: clause.trim() || null,
@@ -282,18 +296,22 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
 
       {doc.status === "signed" && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40" data-testid="amendment-result">
-          {savedKind === "lines" && doc.resultProtocol ? (
-            <span>
-              {t("result_lines", { date: day(validFrom), n: doc.resultProtocol.number })}{" "}
-              <Link href={`/contracts/${contractId}/documents/${doc.resultProtocol.id}`} className="font-medium underline">
-                {t("openProtocol", { n: doc.resultProtocol.number })}
-              </Link>
-            </span>
-          ) : savedKind === "term" ? (
-            t("result_term", { date: day(newEndDate) })
-          ) : (
-            t("result_text")
-          )}
+          {savedKinds.map((k) => (
+            <p key={k}>
+              {k === "lines" && doc.resultProtocol ? (
+                <span>
+                  {t("result_lines", { date: day(validFrom), n: doc.resultProtocol.number })}{" "}
+                  <Link href={`/contracts/${contractId}/documents/${doc.resultProtocol.id}`} className="font-medium underline">
+                    {t("openProtocol", { n: doc.resultProtocol.number })}
+                  </Link>
+                </span>
+              ) : k === "term" ? (
+                t("result_term", { date: day(newEndDate) })
+              ) : k === "text" ? (
+                t("result_text")
+              ) : null}
+            </p>
+          ))}
         </div>
       )}
 
@@ -301,10 +319,20 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
         <section className="min-w-0 space-y-4 rounded-xl border bg-card p-4">
           <div className="space-y-1.5">
             <span className="text-sm font-semibold">{t("whatChanges")}</span>
+            <p className="text-xs text-muted-foreground">{t("whatChangesSeveral")}</p>
             <div className="flex flex-wrap gap-1.5" data-testid="amendment-kinds">
               {CHANGE_KINDS.map((k) => (
-                <Hint key={k} text={t(`kindHint_${k}`)}>
-                  <Button type="button" size="sm" variant={choice(kind === k)} disabled={!editable} onClick={() => { setKind(k); touch() }} data-testid={`amendment-kind-${k}`}>
+                <Hint key={k} text={has(k) && kinds.length === 1 ? t("kindLastHint") : t(`kindHint_${k}`)}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={choice(has(k))}
+                    disabled={!editable}
+                    aria-pressed={has(k)}
+                    onClick={() => toggleKind(k)}
+                    data-testid={`amendment-kind-${k}`}
+                  >
+                    {has(k) && <Check className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
                     {t(`kind_${k}`)}
                   </Button>
                 </Hint>
@@ -317,13 +345,13 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
               <Label htmlFor="amend-date">{t("date")}</Label>
               <Input id="amend-date" type="date" value={documentDate} disabled={!editable} onChange={(e) => { setDocumentDate(e.target.value); touch() }} />
             </div>
-            {kind === "lines" && (
+            {has("lines") && (
               <div>
                 <Label htmlFor="amend-from">{t("effective")}</Label>
                 <Input id="amend-from" type="date" value={validFrom} disabled={!editable} onChange={(e) => { setValidFrom(e.target.value); touch() }} data-testid="amendment-effective" />
               </div>
             )}
-            {kind === "term" && (
+            {has("term") && (
               <div>
                 <Label htmlFor="amend-end">{t("newEnd")}</Label>
                 <Input id="amend-end" type="date" value={newEndDate} disabled={!editable} onChange={(e) => { setNewEndDate(e.target.value); touch() }} data-testid="amendment-new-end" />
@@ -331,11 +359,11 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
             )}
           </div>
 
-          {kind === "term" && (
+          {has("term") && (
             <p className="text-sm text-muted-foreground">{contractEnd ? t("endNow", { date: documentDayLabel(contractEnd, locale) }) : t("endNone")}</p>
           )}
 
-          {kind === "text" && (
+          {has("text") && (
             <div className="space-y-1.5">
               <Label htmlFor="amend-clause">{t("clause")}</Label>
               <Textarea
@@ -353,7 +381,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
             </div>
           )}
 
-          {kind === "lines" && base && (
+          {has("lines") && base && (
             <div className="space-y-2" data-testid="amendment-lines">
               <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.5fr)_2.25rem] gap-2 px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground md:grid">
                 <span>{t("colService", { n: base.number })}</span>
@@ -484,7 +512,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
               </dl>
             </div>
           )}
-          {kind === "lines" && !base && (
+          {has("lines") && !base && (
             <p className="rounded-md bg-muted px-3 py-2.5 text-sm" data-testid="amendment-no-base">{linesPending ? t("linesPending") : t("problem_NO_BASE_PROTOCOL")}</p>
           )}
 
@@ -504,7 +532,7 @@ export function ContractAmendmentEditor({ contractId, doc, onReload }: { contrac
         {showAfter && <aside className="min-w-0 space-y-3 rounded-xl border bg-card p-4" data-testid="amendment-after">
           <h2 className="text-base font-semibold">{t("afterTitle")}</h2>
           <ul className="list-disc space-y-1.5 pl-5 text-sm">
-            <li>{after}</li>
+            {afterLines.map((line) => <li key={line}>{line}</li>)}
             <li>{t("afterUnchanged")}</li>
             <li>{t("afterHistory", { n: doc.number })}</li>
           </ul>

@@ -40690,6 +40690,8 @@
     "toContract": "{date} tarixli {number} nömrəli müqaviləyə",
     "explain": "İmzalanmış müqavilənin mətni yenidən yazılmır: dəyişiklik ayrıca sənəddir və onu hər iki tərəf imzalayır.",
     "whatChanges": "Nə dəyişir",
+    "whatChangesSeveral": "Bir neçəsini seçmək olar: məsələn, yeni qiymətlər və yeni müddət — bir razılaşma ilə.",
+    "kindLastHint": "Razılaşma nəyisə dəyişməlidir: ən azı birini saxlayın.",
     "kind_lines": "Protokolun sətirləri",
     "kind_term": "Müqavilənin müddəti",
     "kind_text": "Mətnin bəndi",

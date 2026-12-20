@@ -3,7 +3,8 @@
  * подписи», screen «Доп. соглашение», «Давай»). The third document of the chain beside the price protocol and
  * the acceptance act: both sides sign it, and the contract's signed text is never rewritten.
  *
- * It changes one of three things:
+ * It changes one, two or all three of these (owner 2026-12-20, «сделай» on «соглашение с несколькими изменениями
+ * сразу»; until then one amendment changed exactly one thing):
  *   lines — protocol lines from a day: quantity, price, a line added or removed. Once signed, the CRM makes the
  *           next price protocol from that day with the new lines (contract-amendment-server.ts), so the monthly
  *           invoice, the invoice from the contract and the price check read the new prices from that day;
@@ -19,6 +20,29 @@ import { LINE_SECTIONS, hasSections, sectionOf, type LineSection, type SectionDi
 export const CHANGE_KINDS = ["lines", "term", "text"] as const
 export type ChangeKind = (typeof CHANGE_KINDS)[number]
 export const MAX_CLAUSE_CHARS = 4000
+
+/**
+ * What an amendment changes is stored in `changeKind` as its kinds in this order, joined by a comma — «lines»,
+ * «term,text», «lines,term,text». One spelling per set, so the DB CHECK lists them all (CHANGE_KIND_VALUES).
+ */
+export function changeKindValue(kinds: readonly ChangeKind[]): string {
+  const picked = CHANGE_KINDS.filter((k) => kinds.includes(k))
+  return picked.length > 0 ? picked.join(",") : "text"
+}
+
+/** Every spelling `changeKindValue` gives — the DB CHECK and the routes accept these and nothing else. */
+export const CHANGE_KIND_VALUES: readonly string[] = (() => {
+  const out: string[] = []
+  for (let mask = 1; mask < 1 << CHANGE_KINDS.length; mask++) out.push(changeKindValue(CHANGE_KINDS.filter((_, i) => mask & (1 << i))))
+  return out
+})()
+
+/** The kinds a stored `changeKind` names, in their order; nothing readable — a clause, as an amendment always was. */
+export function changeKindsOf(value: string | readonly ChangeKind[] | null | undefined): ChangeKind[] {
+  const parts: readonly string[] = typeof value === "string" ? value.split(",").map((p) => p.trim()) : value ?? []
+  const kinds = CHANGE_KINDS.filter((k) => parts.includes(k))
+  return kinds.length > 0 ? kinds : ["text"]
+}
 
 export interface AmendmentLineValue {
   productId?: string | null
@@ -99,7 +123,8 @@ export type AmendmentProblem =
  * before it is sent for signing or recorded as signed on paper.
  */
 export function amendmentProblem(input: {
-  changeKind: ChangeKind
+  /** One kind, the amendment's kinds, or their stored spelling («lines,term») — each is asked in turn, lines first. */
+  changeKind: string | readonly ChangeKind[]
   validFrom: Date | null
   hasBase: boolean
   changes: LineChange[]
@@ -108,13 +133,22 @@ export function amendmentProblem(input: {
   contractEnd: Date | null
   clauseText: string | null
 }): AmendmentProblem | null {
-  if (input.changeKind === "lines") {
+  const kinds = changeKindsOf(input.changeKind)
+  for (const kind of kinds) {
+    const problem = kindProblem(kind, input)
+    if (problem) return problem
+  }
+  return null
+}
+
+function kindProblem(kind: ChangeKind, input: Omit<Parameters<typeof amendmentProblem>[0], "changeKind">): AmendmentProblem | null {
+  if (kind === "lines") {
     if (!input.hasBase) return "NO_BASE_PROTOCOL"
     if (!input.validFrom) return "EFFECTIVE_REQUIRED"
     if (input.changes.length === 0) return "NO_CHANGE"
     return null
   }
-  if (input.changeKind === "term") {
+  if (kind === "term") {
     if (!input.newEndDate) return "END_DATE_REQUIRED"
     if (input.contractStart && input.newEndDate.getTime() <= input.contractStart.getTime()) return "END_DATE_BEFORE_START"
     if (input.contractEnd && input.newEndDate.getTime() === input.contractEnd.getTime()) return "NO_CHANGE"
@@ -129,7 +163,8 @@ export function amendmentProblem(input: {
 // ─── Words ──────────────────────────────────────────────────────────────────
 
 export interface AmendmentText {
-  changeKind: ChangeKind
+  /** One kind, the amendment's kinds, or their stored spelling: a paragraph each, numbered in their order. */
+  changeKind: string | readonly ChangeKind[]
   validFrom: Date | null
   newEndDate: Date | null
   clauseText: string | null
@@ -198,35 +233,39 @@ function lineValueText(line: AmendmentLineValue, currency: string): string {
 export function amendmentParagraphs(input: AmendmentText, lang: DocLang): string[] {
   const w = W[lang]
   const out: string[] = []
-  if (input.changeKind === "lines") {
-    const changes = lineChanges(input.base, input.lines)
-    const rows = changes.map((change) => {
-      if (change.kind === "changed") return `— «${change.after.name}»: ${lineValueText(change.after, input.currency)} (${w.was}: ${lineValueText(change.before, input.currency)});`
-      if (change.kind === "added") return `— ${w.added}: «${change.after.name}»: ${lineValueText(change.after, input.currency)};`
-      return `— ${w.removed}: «${change.before.name}».`
-    })
-    const date = input.validFrom ? docDate(input.validFrom) : "…"
-    const totals: string[] = []
-    const label = w.total(vatText(input.vatRate))
-    const scopes: Array<{ name: string; section?: LineSection; pick: (l: AmendmentLineValue) => boolean }> =
-      hasSections(input.base) || hasSections(input.lines)
-        ? LINE_SECTIONS.map((section) => ({ name: `${label}, ${w.section[section]}`, section, pick: (l: AmendmentLineValue) => sectionOf(l) === section }))
-        : [{ name: label, pick: () => true }]
-    for (const scope of scopes) {
-      // A section's own discount; a protocol without sections has none (`discountsToStore`).
-      const pct = scopes.length > 1 ? (input.discounts?.[scope.section ?? "one_time"] ?? 0) : 0
-      const old = discountedTotals(input.base.filter(scope.pick), input.vatRate, pct).totalAmount
-      const next = discountedTotals(input.lines.filter(scope.pick), input.vatRate, pct).totalAmount
-      if (Math.round(old * 100) !== Math.round(next * 100)) {
-        totals.push(w.becomes(scope.name, `${moneyText(old)} ${input.currency}`, `${moneyText(next)} ${input.currency}`))
+  const kinds = changeKindsOf(input.changeKind)
+  for (const kind of kinds) {
+    const n = out.length + 1
+    if (kind === "lines") {
+      const changes = lineChanges(input.base, input.lines)
+      const rows = changes.map((change) => {
+        if (change.kind === "changed") return `— «${change.after.name}»: ${lineValueText(change.after, input.currency)} (${w.was}: ${lineValueText(change.before, input.currency)});`
+        if (change.kind === "added") return `— ${w.added}: «${change.after.name}»: ${lineValueText(change.after, input.currency)};`
+        return `— ${w.removed}: «${change.before.name}».`
+      })
+      const date = input.validFrom ? docDate(input.validFrom) : "…"
+      const totals: string[] = []
+      const label = w.total(vatText(input.vatRate))
+      const scopes: Array<{ name: string; section?: LineSection; pick: (l: AmendmentLineValue) => boolean }> =
+        hasSections(input.base) || hasSections(input.lines)
+          ? LINE_SECTIONS.map((section) => ({ name: `${label}, ${w.section[section]}`, section, pick: (l: AmendmentLineValue) => sectionOf(l) === section }))
+          : [{ name: label, pick: () => true }]
+      for (const scope of scopes) {
+        // A section's own discount; a protocol without sections has none (`discountsToStore`).
+        const pct = scopes.length > 1 ? (input.discounts?.[scope.section ?? "one_time"] ?? 0) : 0
+        const old = discountedTotals(input.base.filter(scope.pick), input.vatRate, pct).totalAmount
+        const next = discountedTotals(input.lines.filter(scope.pick), input.vatRate, pct).totalAmount
+        if (Math.round(old * 100) !== Math.round(next * 100)) {
+          totals.push(w.becomes(scope.name, `${moneyText(old)} ${input.currency}`, `${moneyText(next)} ${input.currency}`))
+        }
       }
+      out.push([`${n}. ${w.linesIntro(date, input.baseNumber ?? 1)}`, ...rows, ...totals].join("\n"))
+    } else if (kind === "term") {
+      out.push(`${n}. ${w.term(input.newEndDate ? docDate(input.newEndDate) : "…")}`)
+    } else {
+      out.push(`${n}. ${(input.clauseText ?? "").trim() || "…"}`)
     }
-    out.push([`1. ${w.linesIntro(date, input.baseNumber ?? 1)}`, ...rows, ...totals].join("\n"))
-  } else if (input.changeKind === "term") {
-    out.push(`1. ${w.term(input.newEndDate ? docDate(input.newEndDate) : "…")}`)
-  } else {
-    out.push(`1. ${(input.clauseText ?? "").trim() || "…"}`)
   }
-  out.push(`2. ${w.rest}`)
+  out.push(`${out.length + 1}. ${w.rest}`)
   return out
 }
