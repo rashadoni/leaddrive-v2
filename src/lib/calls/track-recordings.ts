@@ -122,14 +122,14 @@ export async function acceptTrackPart(input: {
   if (row && row.state !== "receiving") return { ok: false, refusal: "closed" }
   if (row && part !== row.parts) return { ok: false, refusal: "out_of_order" }
 
-  if (body.length > 0) {
-    await ensureTenantDataKeys(orgId)
-    const target = partFile(orgId, callLogId, part)
-    await mkdir(path.dirname(target), { recursive: true, mode: 0o700 })
-    const temporary = `${target}.${process.pid}.${now.getTime()}.tmp`
-    await writeFile(temporary, sealTenantFile(orgId, body), { mode: 0o600 })
-    await rename(temporary, target)
-  }
+  // Every part that was taken has its file, an empty last one too: a file that is not there then means one
+  // thing only — the tracks are gone — and never «the call ended on a part's edge».
+  await ensureTenantDataKeys(orgId)
+  const target = partFile(orgId, callLogId, part)
+  await mkdir(path.dirname(target), { recursive: true, mode: 0o700 })
+  const temporary = `${target}.${process.pid}.${now.getTime()}.tmp`
+  await writeFile(temporary, sealTenantFile(orgId, body), { mode: 0o600 })
+  await rename(temporary, target)
 
   const seconds = Math.round(body.length / 2 / PHONE_SAMPLE_RATE)
   const closing = last ? { state: "received", closedAt: now, truncated } : {}
@@ -162,11 +162,9 @@ export async function readTracks(orgId: string, callLogId: string, parts: number
       if (error?.code === "ENOENT") return null
       throw error
     })
-    // A last part may carry nothing: the call ended exactly on a part's edge.
-    if (!stored) {
-      if (part === parts - 1) continue
-      return null
-    }
+    // The week the tracks are kept may have run out under a call still waiting: then there are no tracks,
+    // and what was already made of them (the recording a person plays) is left as it is.
+    if (!stored) return null
     const body = await openTenantFileBytes(orgId, stored)
     const half = body.length / 2
     customer.push(body.subarray(0, half))
@@ -185,9 +183,11 @@ export async function deleteTracks(orgId: string, callLogId: string): Promise<vo
  */
 export const TRACKS_KEPT_MS = 7 * 24 * 60 * 60_000
 
-export async function purgeAbandonedTracks(now: number = Date.now()): Promise<{ deleted: number }> {
+export async function purgeAbandonedTracks(now: number = Date.now()): Promise<{ deleted: number; calls: string[] }> {
   const root = runtimePrivateUploadDirectory("call-recordings")
   let deleted = 0
+  /** The calls whose tracks went: a recording still waiting for its words is told they will not come. */
+  const calls: string[] = []
   for (const orgId of await readdir(root).catch(() => [] as string[])) {
     if (!ID.test(orgId)) continue
     for (const name of await readdir(path.join(root, orgId)).catch(() => [] as string[])) {
@@ -197,7 +197,8 @@ export async function purgeAbandonedTracks(now: number = Date.now()): Promise<{ 
       if (!info?.isDirectory() || now - info.mtimeMs < TRACKS_KEPT_MS) continue
       await rm(folder, { recursive: true, force: true })
       deleted += 1
+      calls.push(name.slice(0, -7))
     }
   }
-  return { deleted }
+  return { deleted, calls }
 }

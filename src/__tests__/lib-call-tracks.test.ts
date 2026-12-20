@@ -102,6 +102,23 @@ describe("where somebody speaks in a track", () => {
     expect(speechSpans(track(4000, [], { noise: 90 }))).toEqual([])
   })
 
+  it("on a line that hisses, a party who says little is heard only where they speak, and one who says nothing is not heard at all", () => {
+    // The hiss alone is louder than what counts as speech on a quiet line. Taken for speech, it made the whole
+    // track one utterance: a party «speaking over» every word of the other, and minutes of noise to recognise.
+    const hiss = { noise: 450, amplitude: 4000 }
+    const spans = speechSpans(track(120_000, [[30_000, 32_000], [90_000, 91_500]], hiss))
+    expect(spans).toHaveLength(2)
+    const expected = [[30_000, 32_000], [90_000, 91_500]]
+    spans.forEach((span, index) => {
+      expect(Math.abs(span.from - expected[index][0])).toBeLessThanOrEqual(80)
+      expect(Math.abs(span.to - expected[index][1])).toBeLessThanOrEqual(80)
+    })
+    expect(speechSpans(track(60_000, [], hiss))).toEqual([])
+    // Whoever does most of the talking on the same line is heard as before.
+    const talkative = speechSpans(track(60_000, [[2000, 28_000], [31_000, 58_000]], hiss))
+    expect(talkative.map((span) => [Math.round(span.from / 1000), Math.round(span.to / 1000)])).toEqual([[2, 28], [31, 58]])
+  })
+
   it("a quiet speaker on a quiet line is still heard", () => {
     const spans = speechSpans(track(4000, [[1000, 2000]], { noise: 12, amplitude: 500 }))
     expect(spans).toHaveLength(1)
@@ -320,6 +337,38 @@ describe("the relay's recorder", () => {
     expect(silent).toBeLessThan(4.5 * 8000)
     // What the operator said after the freeze is where it was said: the last second is all theirs.
     expect(Array.from(operator.subarray(72_000)).every((sample) => Math.abs(sample + 2000) < 80)).toBe(true)
+  })
+
+  it("a call that ends while one half is ahead still goes in parts no longer than a part", async () => {
+    // The operator's tab went quiet; the customer talked on, and the call ended before the wait for the
+    // operator ran out. What was left went as ONE part of four and a half seconds: the CRM refuses a part
+    // longer than a part, and a refusal ends the recording — the last minute of the call, or all of it.
+    const server = crm()
+    const { made, talk } = recorder(server)
+    talk(500, 1000, -2000)
+    talk(4000, 1000, null)
+    made.finish()
+    expect(await made.done).toEqual({ parts: 5, abandoned: null })
+    expect(server.posts.map((post) => post.body.length)).toEqual([16_000, 16_000, 16_000, 16_000, 8000])
+    expect(server.posts.map((post) => new URL(post.url).searchParams.get("last"))).toEqual(["0", "0", "0", "0", "1"])
+    const customer = decodeMulaw(Buffer.concat(server.posts.map((post) => post.body.subarray(0, post.body.length / 2))))
+    const operator = decodeMulaw(Buffer.concat(server.posts.map((post) => post.body.subarray(post.body.length / 2))))
+    expect(customer.length).toBe(36_000)
+    expect(customer.every((sample) => Math.abs(sample - 1000) < 40)).toBe(true)
+    // The operator's half second, then the silence of the four seconds they sent nothing.
+    expect(Array.from(operator.subarray(0, 4000)).every((sample) => Math.abs(sample + 2000) < 80)).toBe(true)
+    expect(Array.from(operator.subarray(4000)).every((sample) => sample === 0)).toBe(true)
+  })
+
+  it("and where the hour runs out on one of those parts, that part says so and is the last", async () => {
+    const server = crm()
+    const { made, talk } = recorder(server, { maxParts: 3 })
+    talk(500, 1000, -2000)
+    talk(4000, 1000, null)
+    made.finish()
+    expect(await made.done).toEqual({ parts: 3, abandoned: null })
+    expect(server.posts.map((post) => post.url.split("?")[1])).toEqual(["part=0&last=0&truncated=0", "part=1&last=0&truncated=0", "part=2&last=1&truncated=1"])
+    expect(server.posts.every((post) => post.body.length === 16_000)).toBe(true)
   })
 
   it("the CRM being away for a moment loses nothing; parts still arrive in order", async () => {

@@ -250,15 +250,26 @@ export function createRecorder(options) {
     finish() {
       // Already over the hour or given up: the part that says so is on its way, or nothing is.
       if (stopped) return
-      stopped = true
       const { customer, operator } = tracks
       if (nextPart === 0 && customer.written === 0 && operator.written === 0) {
+        stopped = true
         settle({ parts: 0, abandoned: null })
         return
       }
-      const samples = Math.max(customer.size, operator.size)
+      let samples = Math.max(customer.size, operator.size)
       append(customer, Buffer.alloc(samples - customer.size, SILENCE))
       append(operator, Buffer.alloc(samples - operator.size, SILENCE))
+      // One half may be up to the lead ahead of a whole part (its partner went
+      // quiet near the end): that is a whole part and then the rest, never one
+      // part longer than a part — the CRM refuses those, and a refusal is the
+      // end of the recording.
+      while (samples > partSamples && !stopped) {
+        emit(partSamples, false)
+        samples -= partSamples
+      }
+      // The hour ran out on that part, or the backlog did: it has been said.
+      if (stopped) return
+      stopped = true
       const body = Buffer.concat([take(customer, samples), take(operator, samples)], samples * 2)
       queue.push({ part: nextPart, body, last: true, truncated: false })
       nextPart += 1

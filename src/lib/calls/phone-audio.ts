@@ -117,6 +117,8 @@ const FRAME = FRAME_MS * PER_MS
 const FLOOR_RMS = 140
 /** Speech is this many times the track's own background. */
 const OVER_BACKGROUND = 3.5
+/** A steady sound this loud is not a line's background: a hiss is a tenth of it (16-bit scale, about −32 dBFS). */
+const NEVER_A_HISS_RMS = 800
 /** Three frames in a row begin speech; a click is one. */
 const ONSET_FRAMES = 3
 /** Speech ends after this long below the lower threshold — the gap between two words is shorter. */
@@ -137,12 +139,17 @@ export function speechSpans(samples: Int16Array): Span[] {
   }
   // The background is what the quiet tenth of the track sounds like — of what was heard at all: silence that
   // was padded in, or a microphone that sends nothing between words, is not a background to compare with.
-  // When everything heard is about as loud as everything else (all of it speech, or all of it a line's hiss)
-  // there is nothing quieter to measure against, and the fixed floor alone decides.
+  //
+  // When everything heard is about as loud as everything else there is nothing quieter to measure against,
+  // and it is one of two things. A line's steady hiss, with the person on it saying little or nothing: then
+  // the hiss IS the background, and only what stands well above it is speech — taking it for speech made the
+  // whole track one long utterance (a party who «spoke over» every word of the other, and a minute of noise
+  // sent to be recognised). Or sound far too loud to be a line's hiss, with digital silence around it: then
+  // there is no background at all and the fixed floor decides.
   const heard = Array.from(loudness).filter((value) => value > 1).sort((a, b) => a - b)
   const quiet10 = heard.length > 0 ? heard[Math.floor(heard.length * 0.1)] : 0
   const loud90 = heard.length > 0 ? heard[Math.floor(heard.length * 0.9)] : 0
-  const background = loud90 < quiet10 * 4 ? 0 : quiet10
+  const background = loud90 < quiet10 * 4 && quiet10 >= NEVER_A_HISS_RMS ? 0 : quiet10
   const high = Math.max(FLOOR_RMS, background * OVER_BACKGROUND)
   const low = Math.max(FLOOR_RMS * 0.6, high * 0.55)
   const hang = Math.round(HANG_MS / FRAME_MS)

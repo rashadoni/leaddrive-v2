@@ -11,8 +11,12 @@
  *  - the job turns the two tracks into the recording a person plays, a transcript whose speaker is the track
  *    the words were on, the time of every line and the measures of the conversation — and then deletes the
  *    tracks;
- *  - a job that pays for AI marks its failures: three attempts a quarter of an hour apart; a provider that is
- *    down or an organization with no AI is passed over with no mark and nothing lost;
+ *  - a job that pays for AI marks its failures: three attempts a quarter of an hour apart — and a provider
+ *    that went quiet part of the way through a call is one of them, because the part before was paid for; a
+ *    provider that read nothing, or an organization with no AI, costs no attempt, and the call behind gets
+ *    its turn;
+ *  - the recording a person plays never waits for an AI, and tracks deleted after their week take nothing
+ *    with them: the recording made of them stays as it was;
  *  - the conversation analysis then takes the call, with the two signals only two tracks can give, and the
  *    card shows the times; a person's call that was NOT recorded is still left alone;
  *  - the table keeps to its organization for the application's role, and the migration's CHECKs hold.
@@ -84,7 +88,8 @@ vi.mock("@/lib/calls/track-transcription", async (importOriginal) => {
   return {
     ...real,
     runTrackTranscription: (now?: Date, hearingFor?: import("@/lib/calls/track-transcription").SpeechHearingFor) =>
-      real.runTrackTranscription(now, hearingFor ?? (speech.hearingFor as import("@/lib/calls/track-transcription").SpeechHearingFor)),
+      // The wait before a piece is asked again is not what these cases are about.
+      real.runTrackTranscription(now, hearingFor ?? (speech.hearingFor as import("@/lib/calls/track-transcription").SpeechHearingFor), async () => undefined),
   }
 })
 
@@ -259,7 +264,12 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
     },
     heard(seconds) { heard.seconds.push(seconds) },
   })
-  const transcribe = (at: Date, hearingFor = hearing()) => rls.runWithRlsBypass(() => job.runTrackTranscription(at, hearingFor))
+  const transcribe = (at: Date, hearingFor = hearing()) => rls.runWithRlsBypass(() => job.runTrackTranscription(at, hearingFor, async () => undefined))
+  const played = async (callId: string) => {
+    as("u-manager")
+    const response = await playback.GET(get(`/api/v1/calls/${callId}/recording`), params(callId))
+    return { status: response.status, bytes: response.status === 200 ? Buffer.from(await response.arrayBuffer()).length : 0 }
+  }
   const analyse = (at: Date) => rls.runWithRlsBypass(() => quality.runCallQuality(at, reader.readCallWithModel))
   const row = (callId: string) => admin.callTrackRecording.findUnique({ where: { callLogId: callId } })
   const tracksFolder = (callId: string) => path.join(recordings, SHOP, `${callId}.tracks`)
@@ -560,22 +570,140 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
       expect((await playback.GET(get("/api/v1/calls/c-bad/recording"), params("c-bad"))).status).toBe(200)
     })
 
-    it("a provider that is down, and an organization with no AI, are passed over with no mark — and transcribed when they are back", async () => {
+    it("a provider that read nothing of a call, and an organization with no AI, cost no attempt — the call waits its quarter of an hour and the one behind it gets its turn", async () => {
+      await call("c-older")
+      await record("c-older", PHRASES.slice(0, 2), 12_000)
       await call("c-later")
       await record("c-later", PHRASES.slice(0, 2), 12_000)
+      // The newer call is the one taken first.
+      await admin.callTrackRecording.update({ where: { callLogId: "c-older" }, data: { lastPartAt: new Date(Date.now() - 60_000) } })
       const now = new Date()
+      let asked = 0
       const down: import("@/lib/calls/track-transcription").SpeechHearingFor = async () => ({
-        model: "stub", heard() {},
-        async hear() { throw new job.SpeechNotHeardError("http", 503) },
+        model: "stub", heard(seconds) { heard.seconds.push(seconds) },
+        async hear() { asked += 1; throw new job.SpeechNotHeardError("http", 503) },
       })
       const noAi: import("@/lib/calls/track-transcription").SpeechHearingFor = async () => { throw new gateway.AiUnavailableError("budget_exceeded") }
 
       expect(await transcribe(now, down)).toEqual({ transcribed: 0, noSpeech: 0, failed: 0, unavailable: 1 })
-      expect(await transcribe(minutesOn(now, 5), noAi)).toEqual({ transcribed: 0, noSpeech: 0, failed: 0, unavailable: 1 })
-      expect(await row("c-later")).toMatchObject({ state: "received", attempts: 0, lastError: null })
+      // Each piece was asked once more before the provider was called quiet; nothing was read, nothing paid.
+      expect(asked).toBeGreaterThan(1)
+      expect(heard.seconds.filter((seconds) => seconds > 0)).toEqual([])
+      expect(await row("c-later")).toMatchObject({ state: "received", attempts: 0, lastError: "provider_silent" })
+      expect(await row("c-older")).toMatchObject({ state: "received", attempts: 0, lastError: null })
       expect(existsSync(tracksFolder("c-later"))).toBe(true)
 
-      expect(await transcribe(minutesOn(now, 10))).toEqual({ transcribed: 1, noSpeech: 0, failed: 0, unavailable: 0 })
+      // An organization with no AI this month is passed over before a track is read.
+      expect(await transcribe(minutesOn(now, 2), noAi)).toEqual({ transcribed: 0, noSpeech: 0, failed: 0, unavailable: 1 })
+      expect(await row("c-older")).toMatchObject({ state: "received", attempts: 0, lastError: null })
+
+      // Five minutes on the provider is back: the call it did not read is still waiting, the one behind it is read.
+      expect(await transcribe(minutesOn(now, 5))).toEqual({ transcribed: 1, noSpeech: 0, failed: 0, unavailable: 0 })
+      expect((await row("c-older"))!.state).toBe("transcribed")
+      expect((await row("c-later"))!.state).toBe("received")
+      expect(await transcribe(minutesOn(now, 16))).toEqual({ transcribed: 1, noSpeech: 0, failed: 0, unavailable: 0 })
+      expect(await row("c-later")).toMatchObject({ state: "transcribed", attempts: 1, lastError: null })
+    })
+
+    it("a provider that went quiet part of the way through a call was paid for the part before: that is an attempt, and there are three", async () => {
+      // Reviewed 2026-12-20: with no mark the next tick began the call again from its first piece — and paid
+      // for the same pieces every five minutes until the tracks were deleted a week later.
+      await call("c-part")
+      await record("c-part", PHRASES, CALL_MS)
+      const now = new Date()
+      const quietAfterTwo: import("@/lib/calls/track-transcription").SpeechHearingFor = async () => {
+        let read = 0
+        return {
+          model: "stub", heard(seconds) { heard.seconds.push(seconds) },
+          async hear() {
+            heard.pieces += 1
+            if (read >= 2) throw new job.SpeechNotHeardError("http", 429)
+            read += 1
+            return "Salam."
+          },
+        }
+      }
+      const paid = () => heard.seconds.filter((seconds) => seconds > 0).length
+
+      expect(await transcribe(now, quietAfterTwo)).toEqual({ transcribed: 0, noSpeech: 0, failed: 0, unavailable: 1 })
+      expect(paid()).toBe(1)
+      expect(await row("c-part")).toMatchObject({ state: "failed", attempts: 1, lastError: "provider_silent", tracksDeletedAt: null })
+      expect((await admin.callLog.findUnique({ where: { id: "c-part" } }))!.transcription).toBeNull()
+
+      // The next tick, and the one after: the call is not begun again, and nothing more is paid.
+      heard.pieces = 0
+      for (const minutes of [5, 10]) expect(await transcribe(minutesOn(now, minutes), quietAfterTwo)).toEqual({ transcribed: 0, noSpeech: 0, failed: 0, unavailable: 0 })
+      expect([heard.pieces, paid()]).toEqual([0, 1])
+
+      // A quarter of an hour apart, twice more; then it is left, whatever the provider does.
+      await transcribe(minutesOn(now, 16), quietAfterTwo)
+      await transcribe(minutesOn(now, 32), quietAfterTwo)
+      expect([paid(), (await row("c-part"))!.attempts]).toEqual([3, 3])
+      heard.pieces = 0
+      for (const minutes of [48, 64, 24 * 60]) await transcribe(minutesOn(now, minutes), quietAfterTwo)
+      expect([heard.pieces, paid()]).toEqual([0, 3])
+
+      // The recording was never waiting for the words.
+      expect((await played("c-part")).status).toBe(200)
+      const shown = await (await card.GET(get("/api/v1/conversation-insights/calls/c-part"), params("c-part"))).json()
+      expect(shown.data).toMatchObject({ state: "untranscribed", hasRecording: true })
+    })
+
+    it("the recording does not wait for an AI: with none to use, every waiting call can still be played", async () => {
+      // The switch says «record and analyse». A month's limit that is spent stops the analysis, not the recording.
+      for (const id of ["c-one", "c-two", "c-three"]) {
+        await call(id)
+        await record(id, PHRASES.slice(0, 2), 12_000)
+      }
+      const noAi: import("@/lib/calls/track-transcription").SpeechHearingFor = async () => { throw new gateway.AiUnavailableError("budget_exceeded") }
+      expect(await transcribe(new Date(), noAi)).toEqual({ transcribed: 0, noSpeech: 0, failed: 0, unavailable: 1 })
+      for (const id of ["c-one", "c-two", "c-three"]) {
+        expect(await row(id)).toMatchObject({ state: "received", attempts: 0 })
+        const { status, bytes } = await played(id)
+        expect(status).toBe(200)
+        // Twelve seconds of telephone audio and its header: both voices are in it.
+        expect(bytes).toBe(12 * RATE + 58)
+      }
+    })
+
+    it("tracks whose week ran out under a call still waiting take nothing with them: the recording stays as it was", async () => {
+      // Reviewed 2026-12-20: a one-part call whose tracks had been deleted read as two EMPTY tracks, and the
+      // run wrote an empty recording over the real one and called the call «nobody spoke».
+      await call("c-week")
+      await record("c-week", PHRASES.slice(0, 2), 12_000)
+      const noAi: import("@/lib/calls/track-transcription").SpeechHearingFor = async () => { throw new gateway.AiUnavailableError("budget_exceeded") }
+      const now = new Date()
+      await transcribe(now, noAi)
+      const before = await played("c-week")
+      expect(before).toEqual({ status: 200, bytes: 12 * RATE + 58 })
+
+      const old = new Date(now.getTime() - 8 * 86_400_000)
+      utimesSync(tracksFolder("c-week"), old, old)
+      await transcribe(minutesOn(now, 5), noAi)
+      expect(existsSync(tracksFolder("c-week"))).toBe(false)
+      // Said at once, AI or no AI: the card does not go on promising words that cannot come.
+      expect(await row("c-week")).toMatchObject({ state: "failed", attempts: 3, lastError: "tracks_expired" })
+      expect((await row("c-week"))!.tracksDeletedAt).not.toBeNull()
+
+      // The AI is back, and there is nothing left to read — or to pay for.
+      expect(await transcribe(minutesOn(now, 10))).toEqual({ transcribed: 0, noSpeech: 0, failed: 0, unavailable: 0 })
+      expect(heard.pieces).toBe(0)
+      expect(await played("c-week")).toEqual(before)
+      const shown = await (await card.GET(get("/api/v1/conversation-insights/calls/c-week"), params("c-week"))).json()
+      expect(shown.data).toMatchObject({ state: "untranscribed", hasRecording: true })
+    })
+
+    it("a call that ended exactly on a part's edge has an empty last part, and reads whole", async () => {
+      await call("c-edge")
+      const { grant } = await joined("c-edge")
+      const tracks = tracksOf(PHRASES.slice(0, 2), 12_000)
+      expect((await part(grant!, 0, Buffer.concat([audio.encodeMulaw(tracks.customer), audio.encodeMulaw(tracks.operator)]))).status).toBe(200)
+      expect((await part(grant!, 1, Buffer.alloc(0), { last: true })).status).toBe(200)
+      await admin.callLog.update({ where: { id: "c-edge" }, data: { status: "completed", endedAt: new Date() } })
+      // Every part that was taken has its file: a file that is missing can then only mean the tracks are gone.
+      expect(existsSync(path.join(tracksFolder("c-edge"), "1.part"))).toBe(true)
+      expect(await transcribe(new Date())).toEqual({ transcribed: 1, noSpeech: 0, failed: 0, unavailable: 0 })
+      expect((await admin.callLog.findUnique({ where: { id: "c-edge" } }))!.transcription!.split("\n")).toHaveLength(2)
     })
 
     it("a recording with a part missing from disk is not guessed at", async () => {
@@ -606,11 +734,11 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
       await record("c-kept", PHRASES.slice(0, 2), 12_000)
       const folder = tracksFolder("c-kept")
       const now = Date.now()
-      expect(await store.purgeAbandonedTracks(now + 6 * 86_400_000)).toEqual({ deleted: 0 })
+      expect(await store.purgeAbandonedTracks(now + 6 * 86_400_000)).toEqual({ deleted: 0, calls: [] })
       expect(existsSync(folder)).toBe(true)
       const old = new Date(now - 8 * 86_400_000)
       utimesSync(folder, old, old)
-      expect(await store.purgeAbandonedTracks(now)).toEqual({ deleted: 1 })
+      expect(await store.purgeAbandonedTracks(now)).toEqual({ deleted: 1, calls: ["c-kept"] })
       expect(existsSync(folder)).toBe(false)
     })
   })
