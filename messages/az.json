@@ -12658,6 +12658,9 @@
     "inboundAnswerHint": "Stansiya nömrəsinə gələn zənglər. AI köməkçi aşağıdakı söhbət qaydaları ilə danışır və söhbəti zəngdə saxlayır.",
     "aiCallLeadsLabel": "AI zənglərindən lid və tapşırıq yarat",
     "aiCallLeadsHint": "AI-nin həqiqətən danışdığı yeni zəng edən lidə çevrilir. İşçini soruşubsa və ya insan lazımdırsa, həmin şəxsə tapşırıq gəlir. Standart olaraq söndürülüb.",
+    "operatorCallAnalysisLabel": "Operatorların danışıqlarını yaz və təhlil et",
+    "operatorCallAnalysisHint": "İşçilərin CRM brauzerində qəbul etdiyi və etdiyi zənglər iki cığırla — müştəri və operator ayrı — yazılır, mətnə çevrilir və «Söhbət analitikası»na düşür: kim nə deyib, kim kimin sözünü kəsib, harada susublar. Yazı 90 gün saxlanılır. Standart olaraq söndürülüb.",
+    "operatorCallAnalysisNotice": "CRM zəngin yazıldığını zəng zamanı özü bildirmir. Müştəriləri və işçiləri yazı barədə xəbərdar etmək şirkətin öhdəliyidir.",
     "phoneBookingLabel": "AI telefonla qəbula yazır",
     "phoneBookingHint": "Zəng edən xidməti, günü və saatı deyir — AI «Görüşlər»də boş vaxtı yoxlayır, yazır və günü, saatı deyir. Yazılış dərhal görüş təqvimində görünür. Avans tələb edən xidmətlər telefonla yazılmır. Söhbət Azərbaycan dilində gedir. Standart olaraq söndürülüb.",
     "phoneBookingTooLong": "AI qaydaları və bilikləri telefonla yazılış üçün çox uzundur: birlikdə təxminən 9 000 işarəyə sığmalıdır. Mətni qısaldın — hər işarə AI-nin hər cavabında ödənilir.",
@@ -27562,10 +27565,10 @@
       "reviewFailed": "Yadda saxlamaq alınmadı. Yenidən cəhd edin.",
       "showDetails": "Təfərrüatları göstər",
       "emptyNoAnalysisTitle": "Zənglər buraya belə düşür",
-      "step1": "AI operator müştərinin zənginə cavab verir.",
+      "step1": "AI operator və ya işçi CRM brauzerində müştəri ilə danışır.",
       "step2": "Zəng bitəndən bir neçə dəqiqə sonra özü təhlil olunur.",
       "step3": "Baxılmalı zənglər burada görünür — nə deyildiyi ilə birlikdə.",
-      "emptyNoAnalysisDesc": "Operatorlarınızın zəngləri hələ təhlil edilmir: bunun üçün yazıda hər danışan ayrı səs yolunda olmalıdır.",
+      "emptyNoAnalysisDesc": "İşçilərin zəngləri administrator «Ayarlar → VoIP» bölməsində operator danışıqlarının yazılmasını və təhlilini yandırdıqda təhlil olunur: onda müştəri və operator ayrı-ayrı cığırlara yazılır.",
       "emptyCalmTitle": "Hər şey qaydasındadır",
       "emptyCalmDesc": "Bu dövrdə baxılmalı zəng yoxdur. Yeni zənglər bitəndən bir neçə dəqiqə sonra burada görünəcək.",
       "emptyCalmGood": "Yaxşı nümunələrə bax",
@@ -27581,8 +27584,8 @@
       "rule2": "Hər siqnalın söhbətdən sitatı var. Zəngin mətnində olmayan sitat siqnalla birlikdə atılır.",
       "rule3": "AI təklif edir, qərarı siz verirsiniz. «Səhvdir» kimi qeyd edilən siqnal bütün saylardan çıxır.",
       "rule4": "Az danışılıbsa, bu aşağı qiymət deyil: belə zəng «qiymətləndirmək üçün azdır» kimi kənara qoyulur.",
-      "rule5": "Fasilələr, söz kəsmə və danışıq sürəti hələ ölçülmür: bunun üçün hər danışanın ayrı səs yolu olan yazı lazımdır.",
-      "scopeNote": "Hazırda AI operatorun qəbul etdiyi zənglər təhlil olunur.",
+      "rule5": "Sükut və söz kəsmələr iki cığırla — müştəri və operator ayrı — yazılmış zənglərdə ölçülür. Qalan zənglərdə bu rəqəmlər yoxdur və ekran onları göstərmir.",
+      "scopeNote": "AI operatorun qəbul etdiyi zənglər və — yazılma yandırılıbsa («Ayarlar → VoIP») — işçilərin CRM brauzerindəki zəngləri təhlil olunur.",
       "back": "Söhbət analitikası",
       "operatorIs": "Operator: {name}",
       "recording": "Səs yazısı",
@@ -27597,14 +27600,14 @@
       "turningNote": "Dönüşdən əvvəl deyilən — baş verəndir, sübut olunmuş səbəb deyil.",
       "turningMark": "dönüş {n}",
       "measuredTitle": "Ölçülüb",
-      "measuredSub": "Mətndən hesablanıb — fikir deyil, faktdır",
+      "measuredSub": "Mətndən və yazıdan sayılıb — rəy deyil, faktdır",
       "talkShare": "Danışıq payı",
       "words": "Söz sayı",
       "turnsCount": "Replika sayı",
       "longestTurn": "{name}: ən uzun replika",
       "byBoth": "{name} {operator} · müştəri {customer}",
       "wordsCount": "{count} söz",
-      "notMeasured": "Hələ ölçülmür: fasilələr, söz kəsmə, sürət. Bunlar üçün hər danışanın ayrı səs yolu olan yazı lazımdır.",
+      "notMeasured": "Bu zəngdə sükut və söz kəsmələr ölçülməyib: bunun üçün hər danışanın ayrı cığırda olduğu yazı lazımdır.",
       "saidTitle": "Deyilib",
       "saidSub": "Söhbətdə səslənib — hər birinin sitatı var",
       "saidNone": "Diqqət tələb edən heç nə deyilməyib.",
@@ -27625,7 +27628,9 @@
         "rude_language": "Operator kobud və ya kəskin danışdı",
         "passes_responsibility": "Operator müştərinin problemini başqasının üstünə atdı",
         "no_solution": "Söhbət həllsiz və növbəti addımsız bitdi",
-        "saved_call": "Narazı başladı — razı bitdi"
+        "saved_call": "Narazı başladı — razı bitdi",
+        "operator_interrupts": "Operator tez-tez müştərinin sözünü kəsib",
+        "long_silence": "Söhbətdə uzun sükut olub"
       },
       "kindsShort": {
         "complaint_intent": "Şikayət niyyəti",
@@ -27637,7 +27642,9 @@
         "rude_language": "Kobud ifadə",
         "passes_responsibility": "Məsuliyyəti ötürür",
         "no_solution": "Həll yoxdur",
-        "saved_call": "Xilas edilən zəng"
+        "saved_call": "Xilas edilən zəng",
+        "operator_interrupts": "Söz kəsir",
+        "long_silence": "Uzun sükut"
       },
       "outcomes": {
         "resolved": "Həll olundu",
@@ -27670,12 +27677,37 @@
         },
         "unreadable": {
           "title": "Bu zəngi hələ təhlil etmək olmur",
-          "desc": "Mətnində kimin danışdığı görünmür. İnsanların qəbul etdiyi zənglər üçün hər danışanın ayrı səs yolu olan yazı lazımdır."
+          "desc": "Mətnində kimin danışdığı görünmür. İşçilərin zəngləri iki cığırla yazıldıqda təhlil olunur — bu, «Ayarlar → VoIP» bölməsində yandırılır."
         },
         "outside": {
           "title": "Təhlil bu zəngi əhatə etmir",
-          "desc": "Hazırda AI operatorun son 7 gündə qəbul etdiyi zənglər təhlil olunur. İnsanların qəbul etdiyi zənglər növbəti addımda əlavə olunacaq."
+          "desc": "Son 7 günün zəngləri təhlil olunur: AI operatorun qəbul etdikləri və operator danışıqlarının yazılması yandırılıbsa («Ayarlar → VoIP») işçilərin CRM brauzerində apardıqları."
+        },
+        "transcribing": {
+          "title": "Yazı mətnə çevrilir",
+          "desc": "Söhbət iki cığırla yazılıb. Mətn zəng bitəndən bir neçə dəqiqə sonra, təhlil isə dərhal ondan sonra görünəcək."
+        },
+        "untranscribed": {
+          "title": "Yazını mətnə çevirmək alınmadı",
+          "desc": "Bu, on beş dəqiqə fasilə ilə üç dəfə yoxlanılır. Yazını isə dinləmək olar."
+        },
+        "no_speech": {
+          "title": "Yazıda heç kim danışmır",
+          "desc": "Zəng yazılıb, amma orada nitq tapılmadı — təhlil ediləsi bir şey yoxdur."
         }
+      },
+      "playFromHere": "Bu yerdən dinlə",
+      "playFrom": "Yazını bu andan dinlə: {time}",
+      "talkTime": "Danışıq vaxtı",
+      "interruptions": "Qarşı tərəf danışarkən sözə başlayıb, dəfə",
+      "longestSilence": "Ən uzun sükut",
+      "secondsCount": "{count} saniyə",
+      "answersAfter": "{name}: cavaba bu qədər sonra başlayır",
+      "secondsShort": "{seconds} san",
+      "measuredFromTracks": "Danışıq vaxtı, sükut və söz kəsmələr müştəri ilə operatorun ayrı-ayrı cığırlara yazıldığı yazıdan ölçülüb. Danışıq tempi hələ ölçülmür.",
+      "measures": {
+        "operator_interrupts": "Müştəri hələ danışarkən sözə başlayıb: {n} dəfə",
+        "long_silence": "{n} saniyə heç kim danışmayıb"
       }
     },
     "conversationInsights": {

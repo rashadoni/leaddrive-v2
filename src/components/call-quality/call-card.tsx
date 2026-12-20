@@ -16,11 +16,11 @@
  *
  * Reads GET /api/v1/conversation-insights/calls/[id] (src/lib/call-quality/store.ts).
  */
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  AlertCircle, AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, Clock, Loader2, MessageSquareQuote, Ruler,
+  AlertCircle, AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, Clock, Loader2, MessageSquareQuote, Play, Ruler,
   Sparkles, type LucideIcon,
 } from "lucide-react"
 import { MotionCard } from "@/components/ui/motion"
@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format-date"
 import type { BoardSignal, CallCard as Card } from "@/lib/call-quality/store"
 import { ATTENTION_SEVERITIES, SIGNAL_KINDS, type Mood, type SignalStatus } from "@/lib/call-quality/types"
-import { BADGE, SEVERITY_ICON, SEVERITY_TONE, durationText, moodText, severityText, signalShort, signalText, speakerText } from "./words"
+import { BADGE, SEVERITY_ICON, SEVERITY_TONE, clockText, durationText, measureText, moodText, severityText, signalShort, signalText, speakerText } from "./words"
 import { MOOD_CIRCLE, MoodFace, MoodWord } from "./mood-face"
 import { MoodLine } from "./mood-line"
 import { SignalReview } from "./signal-review"
@@ -93,6 +93,7 @@ export function CallCard({ callId }: { callId: string }) {
   const queue = useSyncExternalStore(neverChanges, queueSnapshot, () => "")
   const backHref = useSyncExternalStore(neverChanges, rememberedHref, () => INSIGHTS_PATH)
   const place = useMemo(() => placeInQueue(queue, callId), [queue, callId])
+  const player = useRef<HTMLAudioElement | null>(null)
   useEffect(() => {
     noteOpened(callId)
   }, [callId])
@@ -173,6 +174,8 @@ export function CallCard({ callId }: { callId: string }) {
   const why = standing.filter((signal) => ATTENTION_SEVERITIES.includes(signal.severity))
   const said = card.signals.filter((signal) => SIGNAL_KINDS[signal.kind].from === "said")
   const course = card.signals.filter((signal) => SIGNAL_KINDS[signal.kind].from === "course")
+  const counted = card.signals.filter((signal) => SIGNAL_KINDS[signal.kind].from === "measured")
+  const timed = result?.timed ?? null
   const moodOf = new Map<number, Mood>((result?.moods ?? []).map((point) => [point.turn, point.mood]))
   const turningOf = new Map((result?.turningPoints ?? []).map((point, index) => [point.turn, index + 1]))
   const operatorName = card.callMode === "ai" ? t("speakerAi") : card.operator ?? t("speakerOperator")
@@ -182,9 +185,29 @@ export function CallCard({ callId }: { callId: string }) {
     ...(result?.good ?? []).filter((item) => item.turn === turn).map((item) => ({ quote: item.quote, good: true })),
   ]
 
+  /** Play the recording from a moment of it. The player has not loaded anything yet: the moment is where it starts. */
+  function playFrom(ms: number) {
+    const audio = player.current
+    if (!audio) return
+    audio.currentTime = Math.max(0, ms / 1000)
+    void audio.play().catch(() => undefined)
+  }
+  /** A moment of the call: a button that plays the recording from it, or just the time when there is no recording. */
+  const moment = (ms: number, testId?: string) => card.hasRecording ? (
+    <button type="button" onClick={() => playFrom(ms)} className="inline-flex items-center gap-0.5 tabular-nums underline underline-offset-2 hover:text-foreground" title={t("playFromHere")} aria-label={t("playFrom", { time: clockText(ms) })} data-testid={testId}>
+      <Play className="w-3 h-3" aria-hidden="true" />{clockText(ms)}
+    </button>
+  ) : <span className="tabular-nums" data-testid={testId}>{clockText(ms)}</span>
+
   const signalBlock = (signal: BoardSignal) => (
     <div key={signal.id} className={`border-l-4 pl-3 ${SEVERITY_TONE[signal.status === "dismissed" ? "info" : signal.severity].edge} ${signal.status === "dismissed" ? "opacity-60" : ""}`} data-testid={`card-signal-${signal.kind}`}>
       <p className="font-medium">{signalText(t, signal.kind)}</p>
+      {signal.measure && (
+        <p className="text-sm mt-0.5 flex items-center gap-2 flex-wrap">
+          <span>{measureText(t, signal.kind, signal.measure.value)}</span>
+          {signal.measure.atMs !== null && <span className="text-xs text-muted-foreground">{moment(signal.measure.atMs, `card-signal-${signal.kind}-at`)}</span>}
+        </p>
+      )}
       {signal.quote && (
         <p className="text-sm mt-0.5">
           <span className="text-xs text-muted-foreground">
@@ -239,7 +262,7 @@ export function CallCard({ callId }: { callId: string }) {
           {card.hasRecording && (
             <div className="shrink-0">
               <p className="text-xs text-muted-foreground mb-1">{t("recording")}</p>
-              <audio controls preload="none" src={`/api/v1/calls/${card.id}/recording`} className="h-9 max-w-full" />
+              <audio ref={player} controls preload="none" src={`/api/v1/calls/${card.id}/recording`} className="h-9 max-w-full" data-testid="card-player" />
             </div>
           )}
         </div>
@@ -327,7 +350,22 @@ export function CallCard({ callId }: { callId: string }) {
               <Row label={t("words")}>{t("byBoth", { operator: result.measured.operatorWords, customer: result.measured.customerWords, name: operatorName })}</Row>
               <Row label={t("turnsCount")}>{t("byBoth", { operator: result.measured.operatorTurns, customer: result.measured.customerTurns, name: operatorName })}</Row>
               <Row label={t("longestTurn", { name: operatorName })}>{t("wordsCount", { count: result.measured.longestOperatorWords })}</Row>
-              <p className="text-xs text-muted-foreground pt-2 border-t border-border">{t("notMeasured")}</p>
+              {timed && (
+                <div className="space-y-2 pt-2 border-t border-border" data-testid="card-timed">
+                  <Row label={t("talkTime")}>{t("byBoth", { operator: clockText(timed.operatorTalk), customer: clockText(timed.customerTalk), name: operatorName })}</Row>
+                  <Row label={t("interruptions")}>{t("byBoth", { operator: timed.operatorInterruptions, customer: timed.customerInterruptions, name: operatorName })}</Row>
+                  {timed.longestSilence && timed.longestSilence.ms >= 3000 && (
+                    <Row label={t("longestSilence")}>
+                      {t("secondsCount", { count: Math.round(timed.longestSilence.ms / 1000) })}{" · "}{moment(timed.longestSilence.from, "card-silence-at")}
+                    </Row>
+                  )}
+                  {timed.operatorResponse !== null && (
+                    <Row label={t("answersAfter", { name: operatorName })}>{t("secondsShort", { seconds: (timed.operatorResponse / 1000).toFixed(1).replace(".", locale === "en" ? "." : ",") })}</Row>
+                  )}
+                </div>
+              )}
+              {counted.map(signalBlock)}
+              <p className="text-xs text-muted-foreground pt-2 border-t border-border">{timed ? t("measuredFromTracks") : t("notMeasured")}</p>
             </Shelf>
 
             <Shelf icon={MessageSquareQuote} accent={SHELF_ACCENT.said} title={t("saidTitle")} sub={t("saidSub")} testId="shelf-said">
@@ -386,6 +424,7 @@ export function CallCard({ callId }: { callId: string }) {
                 <li key={index} id={`turn-${index}`} className={`scroll-mt-24 flex flex-col ${mine ? "items-start" : "items-end"}`}>
                   <p className={`text-xs text-muted-foreground flex items-center gap-2 flex-wrap mb-1 ${mine ? "" : "justify-end"}`}>
                     <span className="tabular-nums">{index + 1}</span>
+                    {card.timings?.[index] && moment(card.timings[index][0], `turn-time-${index}`)}
                     <span className={mine ? "font-semibold text-foreground" : ""}>{speakerText(t, turn.speaker, card.callMode)}</span>
                     {mood !== undefined && <MoodWord mood={mood} word={moodText(t, mood)} />}
                     {turning && <span className="px-1.5 rounded-full bg-muted font-semibold">{t("turningMark", { n: turning })}</span>}

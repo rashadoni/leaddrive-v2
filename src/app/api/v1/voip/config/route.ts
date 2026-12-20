@@ -43,6 +43,10 @@ const commonSettings = z.object({
   aiCallLeadsEnabled: z.boolean().optional(),
   // «ИИ записывает на приём по телефону» (src/lib/voice-agent/phone-agent). Optional for the same reason.
   phoneBookingEnabled: z.boolean().optional(),
+  // «Записывать и разбирать разговоры операторов» (src/lib/calls/track-recordings.ts): the calls people take
+  // in the browser softphone, recorded as two tracks. Optional for the same reason — and so that nothing is
+  // recorded until an administrator has turned this very switch on.
+  operatorCallAnalysis: z.boolean().optional(),
 });
 
 const settingsSchema = z.discriminatedUnion("provider", [

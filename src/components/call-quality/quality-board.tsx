@@ -37,7 +37,7 @@ import {
   ATTENTION_SEVERITIES, QUEUE_FILTERS, TRUST_MIN_REVIEWED, isTileFilter, signalFitsFilter,
   type BoardFilter, type QueueFilter, type SignalStatus,
 } from "@/lib/call-quality/types"
-import { BADGE, SEVERITY_ICON, SEVERITY_TONE, durationText, moodText, severityText, signalShort, signalText, speakerText } from "./words"
+import { BADGE, SEVERITY_ICON, SEVERITY_TONE, durationText, measureText, moodText, severityText, signalShort, signalText, speakerText } from "./words"
 import { MOOD_CIRCLE, MoodFace, MoodWord } from "./mood-face"
 import { SignalReview } from "./signal-review"
 import { rememberQueue, takeOpened } from "./queue-walk"
@@ -446,6 +446,9 @@ export function QualityBoard({ days, filter: chosenFilter, onFilter }: { days: n
                               «{main.quote}»
                             </p>
                           </div>
+                        )}
+                        {!main.quote && main.measure && (
+                          <p className="mt-2 text-sm" data-testid="quality-measure">{measureText(t, main.kind, main.measure.value)}</p>
                         )}
                         {others.length > 0 && (
                           <div className="mt-2 flex items-center gap-1.5 flex-wrap">

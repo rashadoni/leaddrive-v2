@@ -699,6 +699,7 @@ model Organization {
   callEvents                CallEvent[]
   callQualities             CallQuality[]
   callQualitySignals        CallQualitySignal[]
+  callTrackRecordings       CallTrackRecording[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
   signTemplates SignTemplate[]
@@ -19653,6 +19654,7 @@ model CallLog {
   callEvents      CallEvent[]
   quality         CallQuality?
   qualitySignals  CallQualitySignal[]
+  trackRecording  CallTrackRecording?
   notes           String?             @db.Text
   disposition     String? // canonical per-call business result; values live in src/lib/calls/disposition.ts
   startedAt       DateTime?
@@ -19929,6 +19931,44 @@ model CallQualitySignal {
   @@index([organizationId, kind, status])
   @@index([qualityId])
   @@map("call_quality_signals")
+}
+
+/// A call a person took in the browser, recorded as two tracks — the customer's and the operator's — by the
+/// softphone relay (scripts/softphone-relay/recorder.mjs), a minute at a time (src/lib/calls/track-recordings.ts).
+/// `state`: receiving (parts still arrive) → received (the call ended, or its parts stopped coming) →
+/// transcribed | no_speech | failed. The tracks themselves are sealed files, deleted once the call is
+/// transcribed; what stays is the mixed recording a person plays (CallLog.recordingUrl, 90 days), who spoke
+/// when (`turns`: [speaker, from ms, to ms] for each line of CallLog.transcription) and what was measured from
+/// the tracks (`timed`: CallTimed, src/lib/calls/call-timeline.ts).
+model CallTrackRecording {
+  id              String    @id @default(cuid())
+  organizationId  String
+  callLogId       String    @unique
+  state           String    @default("receiving")
+  /// Parts received, 0…parts-1 with none missing.
+  parts           Int       @default(0)
+  /// Seconds of the call received so far.
+  seconds         Int       @default(0)
+  /// The call went on after the hour that is recorded.
+  truncated       Boolean   @default(false)
+  lastPartAt      DateTime  @default(now())
+  closedAt        DateTime?
+  attempts        Int       @default(0)
+  /// A short code, never audio and never anybody's words.
+  lastError       String?
+  turns           Json?
+  timed           Json?
+  transcribedAt   DateTime?
+  tracksDeletedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  call         CallLog      @relation(fields: [callLogId], references: [id], onDelete: Cascade)
+
+  @@index([state, lastPartAt])
+  @@index([organizationId, state])
+  @@map("call_track_recordings")
 }
 
 model WhatsAppCallPermission {

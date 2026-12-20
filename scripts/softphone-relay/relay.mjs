@@ -26,6 +26,12 @@
  *    second, more confident opinion competing with the recorded one, and the
  *    post-call analysis eats whatever it is told.
  *
+ * RECORDING (2026-12-20). When the CRM asks for it, the two halves of a call
+ * are also written down as two tracks — recorder.mjs — and posted back to the
+ * CRM a minute at a time. That is audio, not an outcome: property 3 stands.
+ * And the relay cannot decide to record: the CRM's answer to the ticket carries
+ * a grant for that one call, signed with a secret this process does not hold.
+ *
  * WHERE IT RUNS. Deliberately placeable. Measured on 2026-08-23: the public CRM
  * host is ~76 ms round trip from both the office and the PBX (it is abroad),
  * while office and PBX are 8 ms apart. Running one instance beside the PBX for
@@ -39,6 +45,7 @@ import { createServer } from "node:http"
 import { createServer as createTcpServer } from "node:net"
 import { timingSafeEqual } from "node:crypto"
 import { WebSocketServer } from "ws"
+import { createRecorder } from "./recorder.mjs"
 
 const PORT = Number(process.env.SOFTPHONE_RELAY_PORT || 8095)
 const CRM_ORIGIN = process.env.CRM_ORIGIN || ""
@@ -89,6 +96,10 @@ const IDLE_TIMEOUT_MS = Number(process.env.SOFTPHONE_IDLE_TIMEOUT_MS || 30_000)
  * Dropping costs a syllable once; not dropping costs every syllable after it.
  */
 const MAX_BACKLOG_BYTES = 8_000
+/** What the CRM hands back when a call is to be recorded: <claims>.<signature>, opaque here. */
+const RECORDING_GRANT = /^[A-Za-z0-9_-]{16,600}\.[A-Za-z0-9_-]{32,128}$/
+/** How much of each track goes to the CRM at a time. A minute; shorter only for a test. */
+const RECORDING_PART_MS = Math.min(60_000, Math.max(100, Number(process.env.SOFTPHONE_RECORDING_PART_MS || 60_000)))
 
 /**
  * Calls waiting for their second half.
@@ -168,8 +179,13 @@ async function verifyTicket(ticket) {
  * already has a jitter buffer that grows with the answer, and a second buffer
  * here would add delay to a path whose whole design is about not adding any.
  */
-function pair(callId, browser, pbx) {
+function pair(callId, browser, pbx, recordingGrant = null) {
   log("paired", { callId })
+  // Only a call the CRM asked to have recorded, and only once it IS a call:
+  // what a browser says while the customer's phone still rings is not kept.
+  const recorder = recordingGrant && CRM_ORIGIN && RELAY_SECRET
+    ? createRecorder({ callId, grant: recordingGrant, crmOrigin: CRM_ORIGIN, relaySecret: RELAY_SECRET, partMs: RECORDING_PART_MS, log })
+    : null
   let lastTraffic = Date.now()
   // Bytes each half SENT, so a call that ends in silence says which one was
   // silent. Without this an idle teardown is the same line whether the
@@ -197,6 +213,15 @@ function pair(callId, browser, pbx) {
       // half is alive and carrying. Everything after it is the same news.
       if (sent[side] === 0) log("first_audio", { callId, side })
       sent[side] += data?.length ?? 0
+      // What this half SAID, whether or not the other half was able to take
+      // it: a frame dropped below was still spoken.
+      if (recorder && isBinary) {
+        try {
+          recorder.heard(side, data)
+        } catch {
+          // A recording never costs the call it is a recording of.
+        }
+      }
       if (to.readyState !== to.OPEN) return
       // Drop rather than queue once the far side is behind. Nothing downstream
       // ever discards — the station re-frames everything it holds and Asterisk
@@ -257,6 +282,11 @@ function pair(callId, browser, pbx) {
     // customer hung up looks to the salesperson exactly like a working call.
     closeQuietly(browser, 1000, "call ended")
     closeQuietly(pbx, 1000, "call ended")
+    try {
+      recorder?.finish()
+    } catch {
+      // As above.
+    }
   }
 
   browser.on("close", () => teardown("browser_closed"))
@@ -279,7 +309,9 @@ function park(callId, side, socket, metadata = {}) {
     waiting.delete(callId)
     const browser = side === "browser" ? socket : existing.socket
     const pbx = side === "pbx" ? socket : existing.socket
-    pair(callId, browser, pbx)
+    // The grant came with the browser's ticket, whichever half arrived first.
+    const recordingGrant = (side === "browser" ? metadata.recordingGrant : existing.recordingGrant) ?? null
+    pair(callId, browser, pbx, recordingGrant)
     return
   }
   if (existing) {
@@ -524,7 +556,10 @@ async function onConnection(ws, url, req) {
     ws.on("close", () => {
       if (joinedCalls.get(callId)?.socket === ws) joinedCalls.delete(callId)
     })
-    park(callId, "browser", ws, { claimToken })
+    const recordingGrant = typeof claims.recording?.grant === "string" && RECORDING_GRANT.test(claims.recording.grant)
+      ? claims.recording.grant
+      : null
+    park(callId, "browser", ws, { claimToken, recordingGrant })
     return
   }
 

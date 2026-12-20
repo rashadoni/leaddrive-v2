@@ -21,7 +21,7 @@ export default function voipinsightsHelpEn() {
         persona="You lead a team or look after the quality of service"
         goal="See which calls are worth opening and why — with a quote for every signal — and decide yourself whether a signal is right"
       >
-        The page <strong>analyses calls by itself</strong> and shows the result as a <strong>queue</strong> rather than counters: which call needs your attention, what happened in it and which words were said. Nobody calls or sets up a provider here. Analysed now: <strong>calls the AI operator took</strong>; the calls of your operators come with the next step. The section is <strong>for any company</strong> — a shop, a clinic, a salon, a distributor, a bank: the signals are the same for everyone who talks to customers on the phone.
+        The page <strong>analyses calls by itself</strong> and shows the result as a <strong>queue</strong> rather than counters: which call needs your attention, what happened in it and which words were said. Nobody calls or sets up a provider here. Analysed: <strong>calls the AI operator took</strong>, and <strong>your staff&apos;s calls</strong> in the CRM browser — once an administrator has turned their recording on (see «Your staff&apos;s calls» below). The section is <strong>for any company</strong> — a shop, a clinic, a salon, a distributor, a bank: the signals are the same for everyone who talks to customers on the phone.
       </HelpScenario>
 
       <HelpSection title="What is on the page">
@@ -82,10 +82,10 @@ export default function voipinsightsHelpEn() {
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="How the conversation went">The line is the customer&apos;s mood <strong>by their words</strong>; the width is how much was said. Numbered points are turning points: where the mood changed and <strong>what the operator had said just before</strong>. A click on a point takes you to that place in the conversation. It is what happened, not a proven cause.</HelpDef>
-          <HelpDef term="Measured">Counted from the text, not an opinion: the share of words, the number of words and turns, the operator&apos;s longest turn.</HelpDef>
+          <HelpDef term="Measured">Counted, not an opinion: the share of words, the number of words and turns, the operator&apos;s longest turn. For a staff call recorded as two tracks, from the recording itself as well: how long each spoke, how many times one began speaking over the other, the longest silence and how soon the operator starts answering.</HelpDef>
           <HelpDef term="Said">What was heard, each with its quote: complaint intent, asking for a manager, wanting to leave, a repeat contact, rude words and so on.</HelpDef>
           <HelpDef term="AI&apos;s judgement">An opinion you may overrule: the customer&apos;s mood, how the call ended, what the operator did well (understanding, responsibility, a concrete next step) and how confident the analysis is.</HelpDef>
-          <HelpDef term="The conversation">As in a messenger: the customer on the left, the operator on the right, every turn by number; the quote of a signal is marked in the text.</HelpDef>
+          <HelpDef term="The conversation">As in a messenger: the customer on the left, the operator on the right, every turn by number; the quote of a signal is marked in the text. For a call recorded as two tracks the time of a turn stands beside its number: press it and the recording plays from there.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -100,9 +100,29 @@ export default function voipinsightsHelpEn() {
           <HelpDef term="The operator spoke rudely or harshly">Urgent. Only by the words said, never by the sound of the voice.</HelpDef>
           <HelpDef term="The operator pushed the customer&apos;s problem away">Phrases like «that is not ours», «call somewhere else».</HelpDef>
           <HelpDef term="The call ended with neither a solution nor a next step">The customer had a request, and neither a solution nor a next step was named.</HelpDef>
+          <HelpDef term="The operator often began speaking over the customer">Attention. Measured from the recording: four times or more, and more often than once in two minutes, the operator began speaking while the customer was still speaking. A short «yes», «uh-huh» is not counted. Instead of a quote it has a number and a place in the recording.</HelpDef>
+          <HelpDef term="A long silence in the conversation">For information. Nobody spoke for twenty seconds or more. A reason to look, not a mark: the operator may have been checking something.</HelpDef>
           <HelpDef term="Began dissatisfied — ended pleased">A good example: worth showing to the team.</HelpDef>
         </dl>
       </HelpSection>
+
+      <HelpSection title="Your staff&apos;s calls">
+        <p>
+          Calls your staff take and make <strong>in the CRM browser</strong> are analysed like the AI operator&apos;s — once an administrator has turned on <HelpKey>Record and analyse operators&apos; calls</HelpKey> in <strong>Settings → VoIP</strong>. It is off by default, and no conversation is recorded.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="What is recorded">The conversation, as two tracks: the customer apart, the operator apart. That is why it shows who said what, who began speaking over the other and where nobody spoke. Up to an hour of a conversation is recorded.</HelpDef>
+          <HelpDef term="What happens after a call">In a few minutes the recording becomes text, turn by turn; a few minutes later the call is analysed. Meanwhile the card says «The recording is becoming text».</HelpDef>
+          <HelpDef term="What is kept">The recording you can play — for 90 days. The two separate tracks are deleted as soon as the text has been made from them.</HelpDef>
+          <HelpDef term="Which calls do not come here">Calls taken elsewhere than the CRM browser (a desk phone, another provider), and calls made before the switch was turned on.</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpCallout kind="warning">
+        <p>
+          The CRM does not announce on a call that it is being recorded. Telling customers and staff about the recording is your company&apos;s duty: do it before you turn the switch on.
+        </p>
+      </HelpCallout>
 
       <HelpCallout kind="tip">
         <p>
@@ -112,7 +132,7 @@ export default function voipinsightsHelpEn() {
 
       <HelpCallout kind="warning">
         <p>
-          Pauses, interruptions and the speed of speech are not measured yet: that needs a recording with a separate track for each speaker. The analysis is a reading by artificial intelligence and it can be wrong — which is why every signal carries a quote and the last word is yours. A signal whose quote is not in the text of the call is not shown to you.
+          Silence and interruptions are measured only for staff calls recorded as two tracks; the AI operator&apos;s calls have no such numbers, and the screen shows none. The speed of speech is not measured yet. The text of a staff call is made by speech recognition, which can mishear — which is why the recording is always beside it. The analysis is a reading by artificial intelligence and it can be wrong — which is why every signal carries a quote and the last word is yours. A signal whose quote is not in the text of the call is not shown to you.
         </p>
       </HelpCallout>
 

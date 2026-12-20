@@ -12662,6 +12662,9 @@
     "inboundAnswerHint": "Calls to the station number. The AI assistant speaks by the conversation rules below and saves the conversation to the call.",
     "aiCallLeadsLabel": "Create leads and tasks from AI calls",
     "aiCallLeadsHint": "A new caller the AI really talked to becomes a lead. If they asked for an employee or need a person, that person gets a task. Off by default.",
+    "operatorCallAnalysisLabel": "Record and analyse operators' calls",
+    "operatorCallAnalysisHint": "Calls your staff take and make in the CRM browser are recorded as two tracks — the customer and the operator apart — turned into text and shown in Conversation analytics: who said what, who spoke over whom, where nobody spoke. A recording is kept for 90 days. Off by default.",
+    "operatorCallAnalysisNotice": "The CRM does not announce on a call that it is being recorded. Telling customers and staff about the recording is the company's duty.",
     "phoneBookingLabel": "The AI books appointments by phone",
     "phoneBookingHint": "The caller names a service, a day and a time — the AI checks free time in Meetings, books it and says the day and time back. The appointment shows in the meetings calendar at once. Services that ask for a deposit are not booked by phone. The conversation is in Azerbaijani. Off by default.",
     "phoneBookingTooLong": "The AI rules and knowledge are too long for booking by phone: together they must fit in about 9,000 characters. Shorten the text — every character is paid for in every answer of the AI.",
@@ -27566,10 +27569,10 @@
       "reviewFailed": "Could not save. Try again.",
       "showDetails": "Show details",
       "emptyNoAnalysisTitle": "How calls get here",
-      "step1": "The AI operator answers a customer's call.",
+      "step1": "The AI operator, or a member of staff in the CRM browser, talks to a customer.",
       "step2": "A few minutes after it ends, the call is analysed by itself.",
       "step3": "Calls worth a look appear here, with the words that were said.",
-      "emptyNoAnalysisDesc": "Calls your operators take are not analysed yet: for that the recording has to keep each speaker on a separate track.",
+      "emptyNoAnalysisDesc": "Your staff's calls are analysed once an administrator has turned on recording and analysis of operators' calls in Settings → VoIP: the customer and the operator are then recorded on separate tracks.",
       "emptyCalmTitle": "All is well",
       "emptyCalmDesc": "Nothing needs a look in this period. New calls appear here a few minutes after they end.",
       "emptyCalmGood": "See the good examples",
@@ -27585,8 +27588,8 @@
       "rule2": "Every signal carries words from the conversation. A quote that is not in the text of the call is thrown away together with its signal.",
       "rule3": "The AI proposes, you decide. A signal marked «A mistake» leaves every count.",
       "rule4": "Too little said is not a low mark: such a call is set aside as «not enough to judge».",
-      "rule5": "Pauses, interruptions and speed are not measured yet: that needs a recording with a separate track for each speaker.",
-      "scopeNote": "Analysed now: calls the AI operator took.",
+      "rule5": "Silence and interruptions are measured for calls recorded as two tracks — the customer and the operator apart. Other calls have no such numbers, and the screen shows none.",
+      "scopeNote": "Calls the AI operator took are analysed, and your staff's calls in the CRM browser when their recording is on (Settings → VoIP).",
       "back": "Conversation analytics",
       "operatorIs": "Operator: {name}",
       "recording": "Recording",
@@ -27601,14 +27604,14 @@
       "turningNote": "What was said just before is what happened, not a proven cause.",
       "turningMark": "turning point {n}",
       "measuredTitle": "Measured",
-      "measuredSub": "Counted from the text — a fact, not an opinion",
+      "measuredSub": "Counted from the text and the recording — a fact, not an opinion",
       "talkShare": "Share of words",
       "words": "Words",
       "turnsCount": "Turns",
       "longestTurn": "{name}: the longest turn",
       "byBoth": "{name} {operator} · customer {customer}",
       "wordsCount": "{count, plural, one {# word} other {# words}}",
-      "notMeasured": "Not measured yet: pauses, interruptions, speed. They need a recording with a separate track for each speaker.",
+      "notMeasured": "Silence and interruptions were not measured for this call: that takes a recording with a separate track for each speaker.",
       "saidTitle": "Said",
       "saidSub": "Heard in the conversation — each with its quote",
       "saidNone": "Nothing that needs attention was said.",
@@ -27629,7 +27632,9 @@
         "rude_language": "The operator spoke rudely or harshly",
         "passes_responsibility": "The operator pushed the customer's problem away",
         "no_solution": "The call ended with neither a solution nor a next step",
-        "saved_call": "Began dissatisfied — ended pleased"
+        "saved_call": "Began dissatisfied — ended pleased",
+        "operator_interrupts": "The operator often began speaking over the customer",
+        "long_silence": "A long silence in the conversation"
       },
       "kindsShort": {
         "complaint_intent": "Complaint intent",
@@ -27641,7 +27646,9 @@
         "rude_language": "Rude words",
         "passes_responsibility": "Passes the problem on",
         "no_solution": "No solution",
-        "saved_call": "Saved call"
+        "saved_call": "Saved call",
+        "operator_interrupts": "Interrupts",
+        "long_silence": "Long silence"
       },
       "outcomes": {
         "resolved": "Resolved",
@@ -27674,12 +27681,37 @@
         },
         "unreadable": {
           "title": "This call cannot be analysed yet",
-          "desc": "Its text does not say who was speaking. Calls people take need a recording with a separate track for each speaker."
+          "desc": "Its text does not say who is speaking. Your staff's calls are analysed when they are recorded as two tracks — turned on in Settings → VoIP."
         },
         "outside": {
           "title": "The analysis does not cover this call",
-          "desc": "Analysed now: calls the AI operator took in the last 7 days. Calls people take come with the next step."
+          "desc": "Calls of the last 7 days are analysed: those the AI operator took, and those your staff held in the CRM browser while recording of operators' calls was on (Settings → VoIP)."
+        },
+        "transcribing": {
+          "title": "The recording is becoming text",
+          "desc": "The conversation was recorded as two tracks. Its text appears a few minutes after the call ends, and the analysis right after it."
+        },
+        "untranscribed": {
+          "title": "The recording could not be turned into text",
+          "desc": "It is tried three times, a quarter of an hour apart. The recording itself can be played."
+        },
+        "no_speech": {
+          "title": "Nobody speaks in the recording",
+          "desc": "The call was recorded, but no speech was found in it — there is nothing to analyse."
         }
+      },
+      "playFromHere": "Play from here",
+      "playFrom": "Play the recording from {time}",
+      "talkTime": "Talk time",
+      "interruptions": "Began speaking over the other, times",
+      "longestSilence": "Longest silence",
+      "secondsCount": "{count, plural, one {# second} other {# seconds}}",
+      "answersAfter": "{name}: starts answering after",
+      "secondsShort": "{seconds} s",
+      "measuredFromTracks": "Talk time, silence and interruptions are measured from a recording that keeps the customer and the operator on separate tracks. Speaking pace is not measured yet.",
+      "measures": {
+        "operator_interrupts": "{n, plural, one {Began speaking while the customer was still speaking: # time} other {Began speaking while the customer was still speaking: # times}}",
+        "long_silence": "{n, plural, one {Nobody spoke for # second} other {Nobody spoke for # seconds}}"
       }
     },
     "conversationInsights": {
