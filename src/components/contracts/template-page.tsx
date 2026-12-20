@@ -70,6 +70,7 @@ import type { WordChoice, WordPlace, WordTemplateDraft } from "@/lib/clm/word-te
 import { readPreviousSummary, type PreviousSummary } from "@/lib/clm/template-previous"
 import { templateNameClash, templateNameKey, type NameClash, type NamedStarter, type NamedTemplate } from "@/lib/clm/template-name"
 import { formatDate } from "@/lib/format-date"
+import { PdfTextError, readPdfParagraphs } from "@/lib/client/pdf-text"
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
@@ -360,7 +361,27 @@ const CONTRACT_FIELD_KEYS: Record<string, string> = {
 }
 
 /** Refusals of the Word import the page says in its own words. */
-const WORD_ERRORS = ["UNSUPPORTED_FILE", "FILE_TOO_LARGE", "PARSE_FAILED", "EMPTY_DOCUMENT", "RATE_LIMITED", "DOCX_BOMB_SUSPECTED", "BODY_TOO_LARGE"]
+const WORD_ERRORS = [
+  "UNSUPPORTED_FILE",
+  "FILE_TOO_LARGE",
+  "PARSE_FAILED",
+  "EMPTY_DOCUMENT",
+  "RATE_LIMITED",
+  "DOCX_BOMB_SUSPECTED",
+  "BODY_TOO_LARGE",
+  "PDF_NO_TEXT",
+  "PDF_TOO_MANY_PAGES",
+]
+/** What the file input offers: a Word file, new or old, or a PDF (owner 2026-12-20). */
+const WORD_ACCEPT = [
+  ".docx",
+  ".doc",
+  ".pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/msword",
+  "application/pdf",
+].join(",")
+const isPdfFile = (file: File) => /\.pdf$/iu.test(file.name) || file.type === "application/pdf"
 
 /** The clauses of a block as they stand, the block's place among the blocks kept. */
 function blockClauses(block: ClauseBlock): number[] {
@@ -792,15 +813,29 @@ export function TemplatePage({
     setWordBusy(true)
     try {
       const body = new FormData()
-      body.append("file", file)
-      if (column !== undefined) body.append("column", String(column))
+      if (isPdfFile(file)) {
+        // A PDF is read here, with the pdf.js the site already serves; only its paragraphs go to the server.
+        if (file.size > 10 * 1024 * 1024) throw new Error(t("wordError_FILE_TOO_LARGE"))
+        let paragraphs: string[]
+        try {
+          paragraphs = await readPdfParagraphs(file)
+        } catch (e) {
+          const code = e instanceof PdfTextError ? e.code : "UNREADABLE"
+          throw new Error(t(code === "NO_TEXT" ? "wordError_PDF_NO_TEXT" : code === "TOO_MANY_PAGES" ? "wordError_PDF_TOO_MANY_PAGES" : "wordError_PARSE_FAILED"))
+        }
+        body.append("pdfParagraphs", JSON.stringify(paragraphs))
+        body.append("fileName", file.name)
+      } else {
+        body.append("file", file)
+        if (column !== undefined) body.append("column", String(column))
+      }
       const res = await fetch("/api/v1/contract-templates/import-docx", { method: "POST", body })
       const json = await res.json().catch(() => ({}))
       if (!res.ok || !json?.data) {
         const code = typeof json?.code === "string" ? json.code : ""
         throw new Error(WORD_ERRORS.includes(code) ? t(`wordError_${code}`) : t("wordError"))
       }
-      const draft = json.data as WordTemplateDraft & { fileName: string; requisites?: WordImport["requisites"] }
+      const draft = json.data as WordTemplateDraft & { fileName: string; requisites?: WordImport["requisites"]; plain?: WordImport["plain"] }
       setClauses(draft.clauses.map((c) => ({ id: newId(), title: c.title, body: c.body })))
       setQuestions([])
       wordOrigin.current = new Map(draft.places.map((p) => [p.id, p.choice]))
@@ -818,6 +853,7 @@ export function TemplatePage({
         columns: draft.columns ?? null,
         extraParties: draft.extraParties ?? [],
         unnamed: draft.unnamed ?? [],
+        plain: draft.plain ?? null,
       })
       wordFile.current = file
       setWordRoleChosen(false)
@@ -1186,6 +1222,21 @@ export function TemplatePage({
     }
     return (
       <div className="space-y-4 p-4" data-testid="word-panel">
+        {imp.plain && (
+          // A PDF or an old .doc is only text: the blanks «______» and typed clause numbers were found, but places
+          // marked with a colour and Word's own list numbers do not come with it — the page says so first.
+          <div
+            className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100"
+            data-testid="word-plain"
+          >
+            <Info className="mt-0.5 h-4 w-4 flex-none" aria-hidden />
+            <div className="space-y-1">
+              <b className="block text-sm">{t(imp.plain === "pdf" ? "wordPlainPdfTitle" : "wordPlainDocTitle")}</b>
+              <p>{t("wordPlainLead")}</p>
+              {imp.plain === "pdf" && <p>{t("wordPlainPdfLines")}</p>}
+            </div>
+          </div>
+        )}
         {columns && (
           // A contract typed in two columns is, as a rule, two languages side by side: the left one alone was read as
           // the text, and the page says so before anything else and offers the other. «Both together» is for a
@@ -1723,7 +1774,7 @@ export function TemplatePage({
             <input
               ref={wordInput}
               type="file"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              accept={WORD_ACCEPT}
               className="hidden"
               data-testid="word-file"
               onChange={(e) => chooseWord(e.target.files?.[0])}

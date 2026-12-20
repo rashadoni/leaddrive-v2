@@ -33,6 +33,11 @@ export interface WordImport {
   columns?: WordTemplateDraft["columns"]
   extraParties?: string[]
   unnamed?: Array<"a" | "b">
+  /**
+   * The file was only text — a PDF or an old .doc (plain-document.ts, 2026-12-20): no highlights or Word list numbers
+   * came with it, and the page says so. Absent or null — a .docx.
+   */
+  plain?: "doc" | "pdf" | null
 }
 
 const PLACE_RE = new RegExp(`\\{\\{(${WORD_PLACE_PREFIX}\\d+)\\}\\}`, "g")
