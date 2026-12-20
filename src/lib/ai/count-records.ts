@@ -7,6 +7,7 @@ import { canUseVoiceDataFields } from "@/lib/ai/voice/field-access"
 import { dateInputValueInTimezone } from "@/lib/timezone"
 import { READ_TOOL_SCHEMAS, READ_TOOL_PERMISSION, READ_TOOL_MODULE, type ReadEntityType } from "./read-tools"
 import { recordWhere, type ReadCtx } from "./read-tool-executor"
+import { shownStage } from "./stage-labels"
 import type { ToolResult } from "./tool-executor"
 
 /**
@@ -116,14 +117,14 @@ export async function executeCountRecords(input: unknown, ctx: ReadCtx & { role:
     for (const row of rows) into(row[field!] == null ? "none" : String(row[field!]), row._count._all, row.currency, amountField ? row._sum?.[amountField] : null)
   }
 
-  const labels = await groupLabels(groupBy, [...groups.keys()], ctx.orgId)
+  const labels = await groupLabels(groupBy, [...groups.keys()], ctx.orgId, ctx.locale ?? "en")
   const out: Group[] = [...groups].map(([key, group]) => ({ key, label: labels.get(key) ?? (key === "none" ? "—" : key), count: group.count, amounts: moneyOf(group.sums) }))
   out.sort((a, b) => (groupBy === "month" ? a.key.localeCompare(b.key) : b.count - a.count))
   return { success: true, data: { ...answer, count, amounts: moneyOf(total), groups: out } }
 }
 
 /** People by name, stages by the name the board shows, pipelines by theirs; «none» is unassigned or not filled in. */
-async function groupLabels(groupBy: string, keys: string[], orgId: string): Promise<Map<string, string>> {
+async function groupLabels(groupBy: string, keys: string[], orgId: string, locale: "az" | "ru" | "en"): Promise<Map<string, string>> {
   const ids = keys.filter((key) => key !== "none")
   if (ids.length === 0) return new Map()
   if (groupBy === "owner") {
@@ -132,7 +133,8 @@ async function groupLabels(groupBy: string, keys: string[], orgId: string): Prom
   }
   if (groupBy === "stage") {
     const stages = await prisma.pipelineStage.findMany({ where: { organizationId: orgId, name: { in: ids } }, select: { name: true, displayName: true } }) as Array<{ name: string; displayName: string | null }>
-    return new Map(stages.flatMap((stage) => (stage.displayName ? [[stage.name, stage.displayName] as const] : [])))
+    const known = new Map(stages.map((stage) => [stage.name, stage.displayName]))
+    return new Map(ids.map((name) => [name, shownStage(name, known.get(name), locale)]))
   }
   if (groupBy === "pipeline") {
     const pipelines = await prisma.pipeline.findMany({ where: { organizationId: orgId, id: { in: ids } }, select: { id: true, name: true } }) as Array<{ id: string; name: string }>

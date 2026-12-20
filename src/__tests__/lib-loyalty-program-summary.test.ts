@@ -101,15 +101,21 @@ describe("«Как идёт программа»", () => {
     }))
     expect(summary.members).toEqual({ total: 3, joined: 1, joinedThemselves: 1 })
     expect(summary.rewards).toEqual({ now: 2, pointsSpent: 200, before: 1, withoutCode: 1 })
-    expect(summary.todo).toEqual({ canClaim: { count: 2, reward: { name: "Pulsuz kofe", cost: 100 } }, away: 1, waiting: 2 })
+    expect(summary.todo).toEqual({ canClaim: { count: 2, reward: { name: "Pulsuz kofe", cost: 100 } }, away: 1, waiting: 2, notInWallet: null })
     expect(summary.busyCards).toEqual([{ contactId: "ct-busy", accountId: "busy", name: "Üzv busy", credits: 5, by: ["u-kamran", "u-leyla"] }])
+  })
+
+  it("cards in no phone wallet are counted only while a wallet is connected", () => {
+    const accounts = [account("in", { inWallet: true }), account("out"), account("also-out", { inWallet: false })]
+    expect(buildProgramSummary(input({ accounts })).todo.notInWallet).toBeNull()
+    expect(buildProgramSummary(input({ accounts, walletOffered: true })).todo.notInWallet).toBe(2)
   })
 
   it("an empty program says nothing it does not know", () => {
     const summary = buildProgramSummary(input({ accounts: [account("a")] }))
     expect(summary.came).toEqual({ now: 0, returning: 0, before: 0 })
     expect(summary.sales).toEqual({ now: [], before: [], since: null })
-    expect(summary.todo).toEqual({ canClaim: null, away: 0, waiting: 0 })
+    expect(summary.todo).toEqual({ canClaim: null, away: 0, waiting: 0, notInWallet: null })
     expect(summary.best).toEqual([])
     expect(summary.busyCards).toEqual([])
     expect(summary.chart.every((bucket) => bucket.firstTime === 0 && bucket.returning === 0)).toBe(true)

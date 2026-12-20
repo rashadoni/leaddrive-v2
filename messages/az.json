@@ -1364,6 +1364,13 @@
     "or": "və ya"
   },
   "leads": {
+    "actions": {
+      "convertWhy": "Lid hazırdırsa — sövdələşmə yaradın: kontakt və şirkət keçəcək.",
+      "openDealWhy": "Bu lid artıq sövdələşməyə çevrilib.",
+      "sequenceSub": "Satış ssenarisi: toxunuşlar planla",
+      "editSub": "Ad, telefon, mənbə, qeydlər",
+      "deleteSub": "Əvvəlcə soruşacaq"
+    },
     "openDeal": "Sövdələşməni aç",
     "leadCreated": "«{name}» lidi yaradıldı",
     "title": "Lidlər",
@@ -1906,6 +1913,17 @@
     }
   },
   "companies": {
+    "actions": {
+      "newDealSub": "Bu şirkətlə yeni satış",
+      "newContract": "Yeni müqavilə",
+      "newContractSub": "Bu şirkətlə müqavilə hazırla",
+      "editSub": "Ad, VÖEN, ünvan, əlaqə",
+      "docsTitle": "Şirkətin sənədləri və adamları",
+      "none": "Hələ yoxdur",
+      "addContact": "Kontakt əlavə et",
+      "activeDeals": "İşdə {count}: {value}",
+      "latest": "Sonuncu: {name}"
+    },
     "newDeal": "Yeni sövdələşmə",
     "tabCalls": "Zənglər",
     "callHistory": "Zəng tarixçəsi",
@@ -2255,6 +2273,11 @@
     "quickAccessStripDesc": "Salamlamanın altındakı seçilmiş və son modulların sürüşən sırası"
   },
   "contacts": {
+    "actions": {
+      "activitySub": "Zəng, görüş və ya qeyd yazın",
+      "sequenceSub": "Satış ssenarisi: toxunuşlar planla",
+      "editSub": "Ad, telefon, şirkət, vəzifə"
+    },
     "title": "Kontaktlar",
     "subtitle": "Kontakt bazasını idarə et",
     "addContact": "Kontakt əlavə et",
@@ -3395,6 +3418,19 @@
     "fullControlsSaveHint": "Status və ya agent seçin, sonra uyğun saxlama düyməsini basın. Bu sahələr sürətli əməliyyatlarla eyni müraciəti dəyişir."
   },
   "contracts": {
+    "actions": {
+      "viewDocumentSub": "Müqavilənin mətni, PDF",
+      "letterSub": "Uzatmamaq, xitam, iddia",
+      "renewSub": "Yeni müddətə qaralama",
+      "editorSub": "Müqavilənin mətnini dəyişin",
+      "amendSub": "Dəyişiklik mətnin versiyası kimi",
+      "editSub": "Tərəflər, məbləğ, tarixlər — eyni addımlarla",
+      "createInvoiceSub": "Bu müqavilə üzrə hesab-faktura",
+      "viewInvoiceSub": "Yaradılmış hesab-fakturanı açır",
+      "terminateSub": "Səbəb və tarix soruşacaq",
+      "cancelSub": "Səbəb soruşacaq",
+      "deleteSub": "Əvvəlcə soruşacaq"
+    },
     "title": "Müqavilələr",
     "subtitle": "Müştəri müqavilələrini idarə et",
     "newContract": "Yeni müqavilə",
@@ -11221,6 +11257,13 @@
       "txAmount": "Məbləğ",
       "txDescription": "Təsvir (ixtiyari)",
       "txEmpty": "Əməliyyat yoxdur",
+      "txKinds": {
+        "deposit": "Daxil edilib",
+        "withdrawal": "Çıxarılıb",
+        "transfer_in": "Başqa fonddan gəlib",
+        "transfer_out": "Başqa fonda keçib",
+        "auto_allocation": "Qayda ilə daxil edilib"
+      },
       "ruleName": "Qayda adı",
       "confirmDelete": "«{name}» fondu silinsin?",
       "targetLabel": "Hədəf:",
@@ -20619,6 +20662,16 @@
     "connectionLost": "Məlumatı yeniləmək alınmadı. İnternet bağlantısını yoxlayın — səhifə yenidən cəhd edəcək."
   },
   "mtmSettingsPage": {
+    "groupAgentRequests": "Agentlərin sorğuları kimə gəlsin",
+    "hintAgentRequests": "Agent yeni həkim, yeni müştəri yeri, həkim üzrə dəyişiklik (iş yeri, məlumatlar) və ya müştərinin xəritədəki yeri üçün sorğu göndərəndə bildiriş işarələnmiş rollara gəlir — CRM-də zəngdə və Route Field tətbiqində. Hər rol öz agentlərinin sorğularını alır. İşarələnməyən rol bildiriş almır, amma sorğunu yenə təsdiq edə bilər.",
+    "agentRequestRole_ADMIN": "Administrator",
+    "agentRequestRole_ADMIN_hint": "Bütün agentlərin sorğuları",
+    "agentRequestRole_MANAGER": "Menecer",
+    "agentRequestRole_MANAGER_hint": "Öz xəttindəki agentlərin sorğuları",
+    "agentRequestRole_SUPERVISOR": "Admin (komanda rəhbəri)",
+    "agentRequestRole_SUPERVISOR_hint": "Öz komandasının agentlərinin sorğuları",
+    "agentRequestRolesKeepOne": "Ən azı bir rol işarəli qalmalıdır — yoxsa sorğunu heç kim görməz.",
+    "agentRequestRolesAdminOnly": "Bunu yalnız administrator dəyişə bilər.",
     "hint": {
       "evalQuestionAdd": "Siyahının sonuna öz sualınızı əlavə edin. «Yadda saxla»dan sonra rəhbər onu tətbiqdə görəcək.",
       "evalQuestionAddFull": "Artıq {count} sual var — daha çox olmaz. Yenisini əlavə etmək üçün lazımsızını silin.",
@@ -26216,6 +26269,15 @@
       "remindTemplateRejected": "Meta xatırlatma mətnini təsdiqləmədi, onu göndərmək olmur.",
       "remindNoReward": "Hazırda heç kimin stokda olan hədiyyəyə çatacaq xalı yoxdur.",
       "remindOpenBuilder": "Konstruktoru aç",
+      "todoNotInWallet": "{count} müştərinin kartı hələ telefonun cüzdanında deyil.",
+      "walletAction": "Linki göndər",
+      "walletWillSend": "{count} müştəriyə WhatsApp-da kartının linki gedəcək: kartı açıb telefonun cüzdanına əlavə edə bilər.",
+      "walletSkipRecent": "son {days} gündə artıq link alan — {count}",
+      "walletNoApple": "iPhone-u olan müştəri kartı hələ yalnız linkdən açacaq: Apple Wallet qoşulmayıb.",
+      "walletTemplatePending": "Link mətni Meta-da yoxlanılır — adətən bir günə qədər. Təsdiqlənəndən sonra yenidən basın.",
+      "walletTemplateRejected": "Meta link mətnini təsdiqləmədi, onu göndərmək olmur.",
+      "walletNobody": "Bütün müştərilərin kartı artıq cüzdandadır.",
+      "walletNoWallet": "Telefon cüzdanı hələ qoşulmayıb.",
       "awayAction": "Siyahını göstər",
       "awayHide": "Gizlət",
       "awayFailed": "Siyahını yükləmək alınmadı.",
@@ -26352,6 +26414,7 @@
       "kindSpent": "Xal çıxıldı · −{points}",
       "kindCard": "Müştəri kartı",
       "kindRewardReady": "Hədiyyə xatırlatması",
+      "kindWalletInvite": "Cüzdan üçün link",
       "msgSent": "Göndərilib",
       "msgDelivered": "Çatdırılıb",
       "msgRead": "Oxunub",
@@ -29085,7 +29148,7 @@
       "openedYes": "Bəli",
       "openedTimes": "{count} dəfə, sonuncu — {when}",
       "answer": "Müştərinin cavabı",
-      "waiting": "Gözləyirik — 3 gün cavab olmasa, sizə xatırladacağıq",
+      "waiting": "Müştəri hələ cavab verməyib — 3 gün keçsə, sizə xatırladacağıq",
       "waitingReminded": "Hələ cavab yoxdur — sizə xatırlatma göndərilib",
       "clientPage": "Müştərinin səhifəsi",
       "sendAgain": "Yenidən göndər"
@@ -31355,6 +31418,9 @@
       "order_returned": "Sifarişə qaytarma",
       "mtm_attendanceReminder_detected": "Davamiyyət: gəliş və gecikmə",
       "mtm_locationRequest_submitted": "Müştəri ünvanı: agentin yerindən sorğusu",
+      "mtm_contactCreateRequest_submitted": "Yeni həkim: agentin sorğusu",
+      "mtm_contactChangeRequest_submitted": "Həkim üzrə dəyişiklik: agentin sorğusu",
+      "mtm_customerCreateRequest_submitted": "Yeni müştəri yeri: agentin sorğusu",
       "survey_response": "Sorğuya cavab alındı",
       "loyalty_tier_changed": "Loyallıq səviyyəsi dəyişdi",
       "loyalty_redeemed": "Loyallıq xalları silindi",

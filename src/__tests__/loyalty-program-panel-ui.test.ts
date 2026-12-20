@@ -20,7 +20,7 @@ const EMPTY = {
   came: { now: 0, returning: 0, before: 0 },
   sales: { now: [], before: [], since: null },
   rewards: { now: 0, pointsSpent: 0, before: 0, withoutCode: 0 },
-  todo: { canClaim: null, away: 0, waiting: 0 },
+  todo: { canClaim: null, away: 0, waiting: 0, notInWallet: null },
   chart: Array.from({ length: 5 }, (_, index) => ({ from: new Date(Date.UTC(2026, 10, 1 + index * 7)).toISOString(), days: 7, firstTime: 0, returning: 0 })),
   best: [],
   busyCards: [],
@@ -33,7 +33,7 @@ const BUSY = {
   came: { now: 41, returning: 23, before: 35 },
   sales: { now: [{ currency: "AZN", amount: 1240.5, purchases: 62 }], before: [{ currency: "AZN", amount: 980, purchases: 50 }], since: "2026-12-06T08:00:00Z" },
   rewards: { now: 7, pointsSpent: 700, before: 5, withoutCode: 1 },
-  todo: { canClaim: { count: 12, reward: { name: "Бесплатный кофе", cost: 100 } }, away: 23, waiting: 2 },
+  todo: { canClaim: { count: 12, reward: { name: "Бесплатный кофе", cost: 100 } }, away: 23, waiting: 2, notInWallet: null },
   best: [{ contactId: "ct-1", accountId: "acc-1", name: "Aynur Məmmədova", tier: "silver", visits: 14, spent: { currency: "AZN", amount: 312, purchases: 0 } }],
   busyCards: [{ contactId: "ct-9", accountId: "acc-9", name: "Kamran K.", credits: 9, by: ["Kamran"] }],
   events: [
@@ -206,6 +206,43 @@ describe("«Как идёт программа»", () => {
     })
     expect(button("Напомнить в WhatsApp")).toBeNull()
     expect(byTest("loyalty-panel-todo")!.textContent).toContain("12 клиентов накопили на «Бесплатный кофе»")
+  })
+
+  it("«Отправить ссылку»: cards in no phone wallet, who gets the link and who not, sent only on the second press", async () => {
+    const INVITE_PLAN = {
+      refusal: null,
+      template: { status: "APPROVED", category: "UTILITY" },
+      notInWallet: 40,
+      ready: 31,
+      notReached: { noPhone: 5, stopped: 2, turnedOff: 0, recent: 2 },
+      gapDays: 30,
+      perPress: 100,
+      wallets: { google: true, apple: false },
+    }
+    await renderRouted({
+      "GET /api/v1/loyalty-overview/summary": () => ({ success: true, data: { ...BUSY, todo: { ...BUSY.todo, notInWallet: 40 }, mayRemind: true } }),
+      "GET /api/v1/loyalty-overview/wallet-invites": () => ({ success: true, data: INVITE_PLAN }),
+      "POST /api/v1/loyalty-overview/wallet-invites": () => ({ success: true, data: { sent: 31, failed: 0, skipped: 0, left: 0 } }),
+    })
+    expect(byTest("loyalty-panel-todo")!.textContent).toContain("У 40 клиентов карта ещё не в кошельке телефона.")
+    await act(async () => { button("Отправить ссылку")!.click() })
+    await settle()
+    const plan = byTest("loyalty-wallet-invite-plan")!.textContent!
+    expect(plan).toContain("31 клиент получит в WhatsApp ссылку на свою карту: откроет её и добавит в кошелёк телефона.")
+    expect(plan).toContain("Не получат: без номера телефона — 5, отказались от сообщений — 2, уже получили ссылку за последние 30 дней — 2.")
+    expect(plan).toContain("Клиент с iPhone пока только откроет карту по ссылке: Apple Wallet не подключён.")
+    expect(calls("POST /api/v1/loyalty-overview/wallet-invites")).toHaveLength(0)
+
+    await act(async () => { button("Отправить 31 клиенту")!.click() })
+    await settle()
+    expect(calls("POST /api/v1/loyalty-overview/wallet-invites")).toHaveLength(1)
+    expect(byTest("loyalty-wallet-invite-done")!.textContent).toContain("Отправлено 31 клиенту.")
+  })
+
+  it("no wallet connected: the panel does not mention the wallet at all", async () => {
+    await renderRouted({ "GET /api/v1/loyalty-overview/summary": () => ({ success: true, data: { ...BUSY, mayRemind: true } }) })
+    expect(byTest("loyalty-panel-todo")!.textContent).not.toContain("кошельк")
+    expect(button("Отправить ссылку")).toBeNull()
   })
 
   it("«Показать список» lists who stopped coming, on the page, with how many more", async () => {

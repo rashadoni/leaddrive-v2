@@ -33,9 +33,9 @@ export default function LeadDetailHelpEn() {
         <p>
           At the top there's a back (<HelpKey>←</HelpKey>) button, a round avatar with the lead's
           initials, then the lead's name with status and priority badges. If present, the company name
-          and email show underneath. In the top-right corner are three buttons:{" "}
-          <HelpKey>Convert to deal</HelpKey> (green — only shown while the lead hasn't been converted),{" "}
-          <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey>.
+          and email show underneath. Under the header is the actions bar:{" "}
+          the filled <HelpKey>Convert to deal</HelpKey> (while the lead is not converted; then it opens the deal),{" "}
+          a sales-sequence tile, and <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey> under <HelpKey>More</HelpKey>.
         </p>
         <p>
           Below sits the <strong>status pipeline bar</strong> with five stages:{" "}
@@ -271,8 +271,8 @@ export default function LeadDetailHelpEn() {
       <HelpSection title="Step by step: convert, edit or delete the lead">
         <HelpStep n={1}>
           <p>
-            If the lead is ready to sell, click the green <HelpKey>Convert to deal</HelpKey> button
-            in the top-right.
+            If the lead is ready to sell, click <HelpKey>Convert to deal</HelpKey> under the
+            header.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A conversion dialog opens. After confirming, the lead continues as a deal; the card now
@@ -281,7 +281,7 @@ export default function LeadDetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To change any fields, click <HelpKey>Edit</HelpKey> (pencil icon).
+            To change any fields, click <HelpKey>More</HelpKey> → <HelpKey>Edit</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The lead form opens pre-filled with the current values. After saving, the dialog closes and
@@ -290,7 +290,7 @@ export default function LeadDetailHelpEn() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            To delete the lead, click the red <HelpKey>Delete</HelpKey> button.
+            To delete the lead, click <HelpKey>More</HelpKey> → <HelpKey>Delete</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A confirmation dialog showing the lead's name opens. After confirming, the lead is deleted

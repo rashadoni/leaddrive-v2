@@ -65,9 +65,11 @@ export default function ContractDetailHelpAz() {
           Yuxarıda sənəd ikonası, müqavilənin başlığı, altında müqavilə nömrəsi və rəngli{" "}
           <strong>status nişanı</strong> (məs. <em>Qaralama</em>, <em>Razılaşdırılır</em>,{" "}
           <em>Qüvvədədir</em>) durur. Müqavilə qəbul edilmiş təklifdən avtomatik yaradılıbsa, nömrənin
-          altında yaşıl «mənbəyə bax» çipi görünür. Sağ yuxarıda əməliyyat düymələri var: status
-          uyğundursa <HelpKey>Razılaşdırmaya göndər</HelpKey>, redaktə üçün <HelpKey>Redaktoru aç</HelpKey>,{" "}
-          <HelpKey>Sənədə bax</HelpKey> və üç nöqtəli (<HelpKey>⋯</HelpKey>) «Digər əməliyyatlar» menyusu.
+          altında yaşıl «mənbəyə bax» çipi görünür. Başlığın altında əməllər zolağı var: tam görünüşdə status uyğundursa dolu düymə
+          <HelpKey>Razılaşdırmaya göndər</HelpKey>; iri plitələr <HelpKey>Müzakirə</HelpKey>,{" "}
+          <HelpKey>Sənədə bax</HelpKey>, qüvvədə olan müqavilədə <HelpKey>Müştəriyə məktub</HelpKey> və{" "}
+          <HelpKey>Uzat</HelpKey> — hər birinin altında nə olduğu yazılıb; nadir işlər — redaktor, düzəliş, əlavə razılaşma,
+          hesab, xitam, ləğv, silmək — <HelpKey>Daha çox</HelpKey> düyməsinin altındadır, hər bəndin nə edəcəyi yazılıb.
         </p>
         <p>
           Başlığın altında dörd statistika kartı sıralanır: <strong>Aktiv günlər</strong>,{" "}
@@ -397,7 +399,7 @@ export default function ContractDetailHelpAz() {
       <HelpSection title="Addım-addım: müqaviləyə düzəliş et (yeni versiya)">
         <HelpStep n={1}>
           <p>
-            Sağ yuxarıda üç nöqtəli <HelpKey>⋯</HelpKey> menyusunu açın və <HelpKey>Düzəliş</HelpKey>{" "}
+            Başlığın altında <HelpKey>Daha çox</HelpKey> basın və <HelpKey>Düzəliş</HelpKey>{" "}
             seçin. (Bu seçim yalnız uyğun statuslarda — qaralama, razılaşdırılır, razılaşdırılıb,
             imzalanıb, qüvvədədir — görünür.)
           </p>
@@ -518,15 +520,15 @@ export default function ContractDetailHelpAz() {
           Maliyyə istifadəçiləri (administrator və menecer) əlavə olaraq{" "}
           <strong>Gəlirin tanınması</strong> panelini görür: orada <HelpKey>Öhdəlik əlavə et</HelpKey> ilə
           icra öhdəliyi (təsvir, tanınma metodu, dövr, lazımdırsa mərhələlər) yaradır,{" "}
-          <HelpKey>Bölgüsü yenidən hesabla</HelpKey> ilə cədvəli yeniləyirsiniz. Eyni istifadəçilər ⋯
-          menyusundan <HelpKey>Hesab-faktura ver</HelpKey> və <strong>AI Axtarış İndeksi</strong>{" "}
+          <HelpKey>Bölgüsü yenidən hesabla</HelpKey> ilə cədvəli yeniləyirsiniz. Eyni istifadəçilər «Daha çox»
+          altından <HelpKey>Hesab-faktura ver</HelpKey> və <strong>AI Axtarış İndeksi</strong>{" "}
           panelindən <HelpKey>AI Axtarışı üçün Yenidən İndekslə</HelpKey> əməliyyatlarına çıxış əldə edir.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          ⋯ menyusundakı <HelpKey>Müqaviləni sil</HelpKey> yalnız imzalanmamış qaralamada, rədd edilmiş və ya ləğv
+          «Daha çox» altındakı <HelpKey>Müqaviləni sil</HelpKey> yalnız imzalanmamış qaralamada, rədd edilmiş və ya ləğv
           edilmiş müqavilədə olur və silinmə geri qaytarılmır. İmzalanmış müqavilə silinmir: qüvvədə olana xitam verilir
           (<HelpKey>Müqaviləyə xitam ver</HelpKey>), hələ qüvvəyə minməmiş isə ləğv edilir
           (<HelpKey>Müqaviləni ləğv et</HelpKey>) — səbəb tarixçədə qalır.

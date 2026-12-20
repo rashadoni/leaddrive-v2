@@ -21,6 +21,7 @@ import { mtmSettingValuesEqual, validateMtmSettingChanges } from "@/lib/mtm/sett
 import { AGENT_PERMISSION_ADMIN_ONLY_KEYS } from "@/lib/mtm/agent-permissions"
 import { locationShareLinkAliveWhere } from "@/lib/mtm/location-share-link"
 import { CUSTOMER_ETA_MAX_AGENTS, coerceCustomerEtaAgentIds } from "@/lib/mtm/customer-eta-link"
+import { MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY, parseAgentRequestNotifyRoles } from "@/lib/mtm/agent-request-notify-roles"
 import { ATTENDANCE_OUTSIDE_RULE_KEY, saveAttendanceOutsideRule } from "@/lib/mtm/attendance-outside-rule"
 import { ATTENDANCE_RISK_SETTING_KEYS, saveAttendanceRiskPolicy } from "@/lib/mtm/attendance-risk-policy"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
@@ -86,7 +87,9 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
     // `data.ignoredKeys` so the current page can say so (old pages ignore it).
     const ignoredKeys: string[] = []
     // Same rule for what a field agent may ask for ("Access & permissions").
-    for (const key of [...ADVANCED_KEYS, ...MODULE_TOGGLE_KEYS, ...AGENT_PERMISSION_ADMIN_ONLY_KEYS, WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY]) {
+    // Who is told of agents' requests reaches every administrator's and
+    // manager's bell, so it is an administrator's choice like the module switches.
+    for (const key of [...ADVANCED_KEYS, ...MODULE_TOGGLE_KEYS, ...AGENT_PERMISSION_ADMIN_ONLY_KEYS, WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY, MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY]) {
       if (body[key] !== undefined && !MODULE_TOGGLE_ROLES.includes(auth.role)) {
         delete body[key]
         ignoredKeys.push(key)
@@ -183,6 +186,15 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
         return NextResponse.json({ error: "Choose agents of this company", code: "MTM_CUSTOMER_ETA_AGENTS_INVALID", key: "customerEtaAgentIds" }, { status: 400 })
       }
       body.customerEtaAgentIds = unique
+    }
+    // At least one role, and only roles that may decide: with none ticked a
+    // request would wait unseen.
+    if (body[MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY] !== undefined) {
+      const roles = parseAgentRequestNotifyRoles(body[MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY])
+      if (!roles.success) {
+        return NextResponse.json({ error: "Choose who is told of agents' requests", code: roles.code, key: MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY }, { status: 400 })
+      }
+      body[MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY] = roles.data
     }
     if (body.timezone !== undefined && !isValidTimezone(body.timezone)) {
       return NextResponse.json({ error: "Invalid IANA timezone" }, { status: 400 })

@@ -1364,6 +1364,13 @@
     "or": "or"
   },
   "leads": {
+    "actions": {
+      "convertWhy": "The lead is ready — make a deal: the contact and company move into it.",
+      "openDealWhy": "This lead has already become a deal.",
+      "sequenceSub": "A sales sequence: planned touches",
+      "editSub": "Name, phone, source, notes",
+      "deleteSub": "Asks first"
+    },
     "openDeal": "Open the deal",
     "leadCreated": "Lead “{name}” created",
     "title": "Leads",
@@ -1906,6 +1913,17 @@
     }
   },
   "companies": {
+    "actions": {
+      "newDealSub": "A new sale to this company",
+      "newContract": "New contract",
+      "newContractSub": "Prepare a contract with the company",
+      "editSub": "Name, tax ID, address, contacts",
+      "docsTitle": "The company's documents and people",
+      "none": "None yet",
+      "addContact": "Add a contact",
+      "activeDeals": "{count} in progress: {value}",
+      "latest": "Latest: {name}"
+    },
     "newDeal": "New deal",
     "tabCalls": "Calls",
     "callHistory": "Call history",
@@ -2255,6 +2273,11 @@
     "quickAccessStripDesc": "The scrollable row of favourite and recent modules under the greeting"
   },
   "contacts": {
+    "actions": {
+      "activitySub": "A call, meeting or note",
+      "sequenceSub": "A sales sequence: planned touches",
+      "editSub": "Name, phone, company, position"
+    },
     "title": "Contacts",
     "subtitle": "Manage contact database",
     "addContact": "Add Contact",
@@ -3395,6 +3418,19 @@
     "fullControlsSaveHint": "Choose a status or agent, then press its save button. These controls update the same ticket as the quick actions."
   },
   "contracts": {
+    "actions": {
+      "viewDocumentSub": "The contract's text, PDF",
+      "letterSub": "Non-renewal, termination, claim",
+      "renewSub": "A draft for a new term",
+      "editorSub": "Change the contract's text",
+      "amendSub": "A change as a text version",
+      "editSub": "Parties, amount, dates — with the same steps",
+      "createInvoiceSub": "An invoice for this contract",
+      "viewInvoiceSub": "Opens the invoice made",
+      "terminateSub": "Asks for the reason and the date",
+      "cancelSub": "Asks for the reason",
+      "deleteSub": "Asks first"
+    },
     "title": "Contracts",
     "subtitle": "Manage client contracts",
     "newContract": "New Contract",
@@ -11204,6 +11240,13 @@
       "txAmount": "Amount",
       "txDescription": "Description (optional)",
       "txEmpty": "No transactions",
+      "txKinds": {
+        "deposit": "Deposited",
+        "withdrawal": "Withdrawn",
+        "transfer_in": "Came from another fund",
+        "transfer_out": "Went to another fund",
+        "auto_allocation": "Deposited by a rule"
+      },
       "ruleName": "Rule name",
       "confirmDelete": "Delete fund \"{name}\"?",
       "targetLabel": "Target:",
@@ -20623,6 +20666,16 @@
     "connectionLost": "Could not refresh. Check your internet connection — the page will try again."
   },
   "mtmSettingsPage": {
+    "groupAgentRequests": "Who gets agents' requests",
+    "hintAgentRequests": "When an agent asks for a new doctor, a new client place, a change to a doctor (workplace, details) or a client's place on the map, the ticked roles are told — in the CRM bell and in the Route Field app. Each role gets the requests of its own agents. An unticked role is not told, but may still decide the request.",
+    "agentRequestRole_ADMIN": "Administrator",
+    "agentRequestRole_ADMIN_hint": "Every agent's requests",
+    "agentRequestRole_MANAGER": "Manager",
+    "agentRequestRole_MANAGER_hint": "Requests of the agents in their line",
+    "agentRequestRole_SUPERVISOR": "Admin (team lead)",
+    "agentRequestRole_SUPERVISOR_hint": "Requests of their own team's agents",
+    "agentRequestRolesKeepOne": "At least one role must stay ticked — otherwise nobody would see the request.",
+    "agentRequestRolesAdminOnly": "Only an administrator changes this.",
     "hint": {
       "evalQuestionAdd": "Add your own question at the end of the list. The manager sees it in the app after «Save».",
       "evalQuestionAddFull": "There are {count} questions already — no more fit. Delete one you do not need to add a new one.",
@@ -26220,6 +26273,15 @@
       "remindTemplateRejected": "Meta did not approve the reminder text, so it cannot be sent.",
       "remindNoReward": "Right now nobody has points enough for a reward that is in stock.",
       "remindOpenBuilder": "Open the builder",
+      "todoNotInWallet": "{count, plural, one {# customer does not have the card in a phone wallet yet.} other {# customers do not have the card in a phone wallet yet.}}",
+      "walletAction": "Send the link",
+      "walletWillSend": "{count, plural, one {# customer gets} other {# customers get}} their card's link in WhatsApp: they open it and add the card to the phone's wallet.",
+      "walletSkipRecent": "already got the link in the last {days} days — {count}",
+      "walletNoApple": "A customer with an iPhone only opens the card from the link for now: Apple Wallet is not connected.",
+      "walletTemplatePending": "The link text is under review at Meta — usually within a day. Press again once it is approved.",
+      "walletTemplateRejected": "Meta did not approve the link text, it cannot be sent.",
+      "walletNobody": "Every customer already has the card in a wallet.",
+      "walletNoWallet": "No phone wallet is connected yet.",
       "awayAction": "Show the list",
       "awayHide": "Hide",
       "awayFailed": "Could not load the list.",
@@ -26356,6 +26418,7 @@
       "kindSpent": "Points used · −{points}",
       "kindCard": "Customer card",
       "kindRewardReady": "Reward reminder",
+      "kindWalletInvite": "Link for the wallet",
       "msgSent": "Sent",
       "msgDelivered": "Delivered",
       "msgRead": "Read",
@@ -29089,7 +29152,7 @@
       "openedYes": "Yes",
       "openedTimes": "{count, plural, one {# time} other {# times}}, last — {when}",
       "answer": "The customer's answer",
-      "waiting": "Waiting — we will remind you after 3 days of silence",
+      "waiting": "The customer has not answered yet — we will remind you after 3 days",
       "waitingReminded": "No answer yet — you have been reminded",
       "clientPage": "The customer's page",
       "sendAgain": "Send again"
@@ -31359,6 +31422,9 @@
       "order_returned": "Order returned",
       "mtm_attendanceReminder_detected": "Attendance: missing and late arrivals",
       "mtm_locationRequest_submitted": "Customer address: an agent's request from the spot",
+      "mtm_contactCreateRequest_submitted": "New doctor: an agent's request",
+      "mtm_contactChangeRequest_submitted": "Change to a doctor: an agent's request",
+      "mtm_customerCreateRequest_submitted": "New client place: an agent's request",
       "survey_response": "Survey response received",
       "loyalty_tier_changed": "Loyalty tier changed",
       "loyalty_redeemed": "Loyalty points redeemed",

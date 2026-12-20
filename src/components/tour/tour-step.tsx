@@ -6,6 +6,9 @@ import { useCrmAppearance } from "@/components/ui/crm-appearance"
 import { Button } from "@/components/ui/button"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 
+/** How long after a step opens a late layout shift may still scroll its target back into view. */
+export const TARGET_SETTLE_MS = 2500
+
 interface TourStepProps {
   targetId: string
   title: string
@@ -41,6 +44,7 @@ export function TourStep({
 
   useEffect(() => {
     let scrollTimer: ReturnType<typeof setTimeout> | null = null
+    let frame = 0
     const el = document.querySelector(`[data-tour-id="${targetId}"]`)
     if (!el) {
       // Target not found — auto-skip to next step after short delay
@@ -48,26 +52,45 @@ export function TourStep({
       return () => clearTimeout(timer)
     }
 
+    // The page keeps moving after the step opens: a block above the target loads late and pushes it
+    // down (company card: «Brend monitorinqi» arrived after the tour had measured the figures). Scroll
+    // and resize do not fire for that, so the frame follows the target itself, every frame, and while
+    // the page is still settling it brings a target pushed out of view back into it.
+    const shownAt = Date.now()
+    let last = ""
+    const outOfView = (rect: DOMRect) => rect.top < 0 || rect.bottom > window.innerHeight
     const updatePosition = () => {
       const rect = el.getBoundingClientRect()
+      const key = `${rect.top}|${rect.left}|${rect.width}|${rect.height}`
+      if (key === last) return
+      const moved = last !== ""
+      last = key
       setPos({ top: rect.top, left: rect.left, width: rect.width, height: rect.height })
       setPopoverSide(rect.top > window.innerHeight / 2 ? "top" : "bottom")
+      if (moved && Date.now() - shownAt < TARGET_SETTLE_MS && outOfView(rect)) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" })
+      }
+    }
+    const follow = () => {
+      updatePosition()
+      frame = requestAnimationFrame(follow)
     }
 
     updatePosition()
 
     // Scroll into view if needed
-    const rect = el.getBoundingClientRect()
-    if (rect.top < 0 || rect.bottom > window.innerHeight) {
+    if (outOfView(el.getBoundingClientRect())) {
       el.scrollIntoView({ behavior: "smooth", block: "center" })
       // Recalculate after scroll
       scrollTimer = setTimeout(updatePosition, 400)
     }
+    frame = requestAnimationFrame(follow)
 
     window.addEventListener("resize", updatePosition)
     window.addEventListener("scroll", updatePosition, true)
     return () => {
       if (scrollTimer) clearTimeout(scrollTimer)
+      cancelAnimationFrame(frame)
       window.removeEventListener("resize", updatePosition)
       window.removeEventListener("scroll", updatePosition, true)
     }

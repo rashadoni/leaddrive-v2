@@ -41,8 +41,10 @@ import {
 import type { BankAccount, Bill, PaymentRegistryFilters, PaymentOrder, CreatePaymentOrderInput } from "@/lib/finance/types"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 
+/** Whole sums without kopecks, the rest with both digits: until 2026-12-15 a 2.50 bank fee read «−3». */
 function fmt(n: number): string {
-  return n.toLocaleString(undefined, { maximumFractionDigits: 0 })
+  const whole = Math.round(n * 100) % 100 === 0
+  return n.toLocaleString(undefined, whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 const STATUS_COLORS: Record<string, string> = {

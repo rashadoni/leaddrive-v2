@@ -25,6 +25,7 @@
  * where `LOYALTY_WHATSAPP_DB_GATE=required` turns a missing URL into a failure.
  */
 import { spawnSync } from "node:child_process"
+import { generateKeyPairSync } from "node:crypto"
 import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -148,6 +149,8 @@ const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js
 const MIGRATION = "20270119090000_loyalty_whatsapp_card"
 /** Widens the message kinds by «reward_ready» (the panel's «Напомнить в WhatsApp»): its CHECK replaces the first one. */
 const REMINDERS_MIGRATION = "20270130090000_loyalty_reward_reminders"
+/** Widens them again by «wallet_invite» (the panel's «Отправить ссылку» on the wallet). */
+const WALLET_INVITES_MIGRATION = "20270223090000_loyalty_wallet_invites"
 const RLS_TABLES = [
   "contacts", "channel_configs", "channel_preferences", "whatsapp_templates", "loyalty_accounts",
   "loyalty_transactions", "loyalty_tiers", "loyalty_rewards", "loyalty_redemptions", "loyalty_whatsapp_messages",
@@ -193,7 +196,7 @@ CREATE POLICY tenant_isolation ON "${table}"
 /** The migration's CHECKs, as ALTERs on top of `db push`, which knows none of them. */
 function migrationChecks(): string[] {
   const checks = new Map<string, string>()
-  for (const migration of [MIGRATION, REMINDERS_MIGRATION]) for (const [name, statement] of checksOf(migration)) checks.set(name, statement)
+  for (const migration of [MIGRATION, REMINDERS_MIGRATION, WALLET_INVITES_MIGRATION]) for (const [name, statement] of checksOf(migration)) checks.set(name, statement)
   if (checks.size !== 4) throw new Error(`expected the migrations' four CHECKs, found ${checks.size}`)
   return [...checks.values()]
 }
@@ -234,6 +237,8 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
   let publicRoute!: typeof import("@/app/api/v1/public/loyalty-card/[token]/route")
   let resolveRoute!: typeof import("@/app/api/v1/loyalty-accounts/resolve/route")
   let remindersRoute!: typeof import("@/app/api/v1/loyalty-overview/reminders/route")
+  let invitesRoute!: typeof import("@/app/api/v1/loyalty-overview/wallet-invites/route")
+  let walletConfig!: typeof import("@/lib/loyalty/wallet/config")
   let awayRoute!: typeof import("@/app/api/v1/loyalty-overview/away/route")
   let summaryRoute!: typeof import("@/app/api/v1/loyalty-overview/summary/route")
   let createdDb = false
@@ -304,6 +309,8 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     publicRoute = await import("@/app/api/v1/public/loyalty-card/[token]/route")
     resolveRoute = await import("@/app/api/v1/loyalty-accounts/resolve/route")
     remindersRoute = await import("@/app/api/v1/loyalty-overview/reminders/route")
+    invitesRoute = await import("@/app/api/v1/loyalty-overview/wallet-invites/route")
+    walletConfig = await import("@/lib/loyalty/wallet/config")
     awayRoute = await import("@/app/api/v1/loyalty-overview/away/route")
     summaryRoute = await import("@/app/api/v1/loyalty-overview/summary/route")
 
@@ -792,5 +799,107 @@ const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
     as(OTHER, OUTSIDER, "admin")
     const theirs = await call(awayRoute.GET as never, "GET", "/api/v1/loyalty-overview/away")
     expect(theirs.body.data.members.map((row: { accountId: string }) => row.accountId)).toEqual([X.account])
+  })
+
+  it("«Отправить ссылку» on the wallet: only while a wallet is connected, to cards in no wallet, once per 30 days, two presses send once", async () => {
+    const DAY = 86_400_000
+    const now = Date.now()
+    const INVITES = "/api/v1/loyalty-overview/wallet-invites"
+    await bypass(async () => {
+      // Everybody so far already has the card in a wallet; this case's members do not.
+      await prisma.loyaltyAccount.updateMany({ where: { organizationId: ORG }, data: { walletGoogleAt: new Date(now) } })
+      const people: Array<[string, string | null, number, Record<string, unknown>]> = [
+        ["w1", "+994501220001", 70, {}],
+        ["w2", "+994501220002", 30, { walletInviteAt: new Date(now - 40 * DAY) }], // invited 40 days ago: due again
+        ["w3", "+994501220003", 50, { walletInviteAt: new Date(now - 5 * DAY) }], // invited five days ago
+        ["w4", null, 50, {}], // no phone
+        ["w5", "+994501220005", 50, {}], // STOP
+        ["w6", "+994501220006", 50, { walletAppleAt: new Date(now) }], // already in Apple Wallet
+      ]
+      for (const [id, phone, points, extra] of people) {
+        await prisma.contact.create({ data: { id: `ct-${id}`, organizationId: ORG, fullName: `Üzv ${id}`, phone } })
+        await prisma.loyaltyAccount.create({ data: { id: `acc-${id}`, organizationId: ORG, contactId: `ct-${id}`, points, lifetimePoints: points, ...extra } })
+      }
+      await prisma.channelPreference.create({ data: { organizationId: ORG, contactId: "ct-w5", channel: "whatsapp", isOptedIn: false, optOutReason: "whatsapp_inbound_stop" } })
+    })
+    const summary = async () => (await call(summaryRoute.GET as never, "GET", "/api/v1/loyalty-overview/summary")).body.data
+
+    // No wallet connected on the server: the panel does not offer it, the press refuses.
+    as(ORG, ADMIN, "admin")
+    const sentBefore = meta.sent.length
+    expect((await summary()).todo.notInWallet).toBeNull()
+    expect((await call(invitesRoute.GET as never, "GET", INVITES)).body.data).toMatchObject({ refusal: "NO_WALLET", notInWallet: 5 })
+    expect(await call(invitesRoute.POST as never, "POST", INVITES)).toMatchObject({ status: 409, body: { code: "NO_WALLET" } })
+
+    // Google Wallet connected (Apple not), as on the production server.
+    const dir = mkdtempSync(path.join(tmpdir(), "loyalty-wa-wallet-"))
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 })
+    writeFileSync(path.join(dir, "sa.json"), JSON.stringify({
+      type: "service_account", project_id: "leaddrive-wallet", client_email: "wallet@leaddrive-wallet.iam.gserviceaccount.com",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    }))
+    Object.assign(process.env, { GOOGLE_WALLET_ISSUER_ID: "3388000000099999999", GOOGLE_WALLET_SERVICE_ACCOUNT_FILE: path.join(dir, "sa.json") })
+    walletConfig.forgetWalletFiles()
+    try {
+      // A reader neither sees the plan nor presses.
+      as(ORG, SALES, "sales")
+      expect((await call(invitesRoute.GET as never, "GET", INVITES)).status).toBe(403)
+      expect((await call(invitesRoute.POST as never, "POST", INVITES)).status).toBe(403)
+      expect((await summary()).todo.notInWallet).toBe(5)
+
+      // The first look submits the invite text; nothing goes before Meta approves it.
+      as(ORG, ADMIN, "admin")
+      const submittedBefore = meta.submitted.length
+      const pending = await call(invitesRoute.GET as never, "GET", INVITES)
+      expect(pending.body.data).toMatchObject({ refusal: "TEMPLATE_PENDING", template: { status: "PENDING" }, notInWallet: 5, ready: 2 })
+      expect(meta.submitted.slice(submittedBefore)).toEqual([{ waba: "waba-kofe", name: "ld_loyalty_wallet_invite", category: "UTILITY", language: "ru" }])
+      expect(await call(invitesRoute.POST as never, "POST", INVITES)).toMatchObject({ status: 422, body: { code: "TEMPLATE_PENDING" } })
+      expect(meta.sent.length).toBe(sentBefore)
+
+      // Meta approves: two members are written to, and the plan says why the others are not.
+      meta.templates.get("waba-kofe")!.get("ld_loyalty_wallet_invite|ru")!.status = "APPROVED"
+      expect((await call(invitesRoute.GET as never, "GET", INVITES)).body.data).toEqual({
+        refusal: null,
+        template: { status: "APPROVED", category: expect.any(String) },
+        notInWallet: 5,
+        ready: 2,
+        notReached: { noPhone: 1, stopped: 1, turnedOff: 0, recent: 1 },
+        gapDays: 30,
+        perPress: 100,
+        wallets: { google: true, apple: false },
+      })
+
+      // Two presses at once: each member is invited once.
+      const [first, second] = await Promise.all([
+        call(invitesRoute.POST as never, "POST", INVITES),
+        call(invitesRoute.POST as never, "POST", INVITES),
+      ])
+      expect([first.status, second.status]).toEqual([200, 200])
+      expect(first.body.data.sent + second.body.data.sent).toBe(2)
+      const invites = meta.sent.slice(sentBefore)
+      expect(invites.map((row) => [row.to, row.template, row.language, row.body])).toEqual(
+        expect.arrayContaining([
+          ["994501220001", "ld_loyalty_wallet_invite", "ru", ["Kofe Bağı", "70"]],
+          ["994501220002", "ld_loyalty_wallet_invite", "ru", ["Kofe Bağı", "30"]],
+        ]),
+      )
+      expect(invites).toHaveLength(2)
+      expect(invites.find((row) => row.to === "994501220001")!.button).toBe(cardLink.cardToken("acc-w1", 1))
+      expect(await messages("acc-w1")).toEqual([
+        { kind: "wallet_invite", points: 0, balance: 70, status: "sent", reason: null, waMessageId: expect.any(String), channelConfigId: NUMBER },
+      ])
+
+      // Pressed again: nobody is due for thirty days.
+      expect(await call(invitesRoute.POST as never, "POST", INVITES)).toMatchObject({ status: 200, body: { data: { sent: 0, failed: 0, left: 0 } } })
+
+      // Another organization's press reaches none of these members.
+      as(OTHER, OUTSIDER, "admin")
+      await call(invitesRoute.POST as never, "POST", INVITES)
+      expect(meta.sent.length).toBe(sentBefore + 2)
+    } finally {
+      delete process.env.GOOGLE_WALLET_ISSUER_ID
+      delete process.env.GOOGLE_WALLET_SERVICE_ACCOUNT_FILE
+      walletConfig.forgetWalletFiles()
+    }
   })
 })

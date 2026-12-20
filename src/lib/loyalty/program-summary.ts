@@ -52,6 +52,8 @@ export interface AccountSummaryRow {
   firstVisitAt: Date | null
   /** The card's last visit ever. */
   lastVisitAt: Date | null
+  /** A wallet button of the card was pressed (Google or Apple). */
+  inWallet?: boolean
 }
 
 export interface RewardGivenRow {
@@ -72,6 +74,8 @@ export interface SummaryInput {
   rewardsGiven: RewardGivenRow[]
   cheapestReward: { name: string; cost: number } | null
   waitingClaims: number
+  /** A phone wallet is connected on this server: the card page has its button. */
+  walletOffered?: boolean
 }
 
 export interface MoneyFigure {
@@ -99,6 +103,8 @@ export interface ProgramSummary {
     canClaim: { count: number; reward: { name: string; cost: number } } | null
     away: number
     waiting: number
+    /** Members whose card is in no phone wallet; null while no wallet is connected. */
+    notInWallet: number | null
   }
   chart: SummaryBucket[]
   best: Array<{ contactId: string; accountId: string; name: string; tier: string | null; visits: number; spent: MoneyFigure | null }>
@@ -258,6 +264,7 @@ export function buildProgramSummary(input: SummaryInput): ProgramSummary {
       canClaim: cheapest && canClaim > 0 ? { count: canClaim, reward: cheapest } : null,
       away,
       waiting: input.waitingClaims,
+      notInWallet: input.walletOffered ? input.accounts.filter((account) => !account.inWallet).length : null,
     },
     chart,
     best,

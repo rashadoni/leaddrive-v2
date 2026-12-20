@@ -151,7 +151,7 @@ export interface MoreItem {
 }
 
 /** «Daha çox»: the rare actions, each with a line of what it does. Closes on a choice, a click outside or Esc. */
-export function MoreActions({ items }: { items: MoreItem[] }) {
+export function MoreActions({ items, testId = "record-more" }: { items: MoreItem[]; testId?: string }) {
   const t = useTranslations("recordActions")
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -170,7 +170,7 @@ export function MoreActions({ items }: { items: MoreItem[] }) {
       <button
         ref={trigger}
         type="button"
-        data-testid="record-more"
+        data-testid={testId}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((now) => !now)}

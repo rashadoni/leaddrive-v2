@@ -10,10 +10,12 @@ vi.mock("@/lib/mobile-auth", async () => {
   return makeMobileAuthMock()
 })
 vi.mock("@/lib/mtm-audit", () => ({ writeMtmAudit: vi.fn(() => Promise.resolve()) }))
+vi.mock("@/lib/mtm/client-request-notify", () => ({ notifyClientRequestReviewers: vi.fn(() => Promise.resolve({ web: 0, phones: 0 })) }))
 
 import { POST } from "@/app/api/v2/mtm/mobile/route-field/contacts/[id]/change-requests/route"
 import { resolveMobileAuth } from "@/lib/mobile-auth"
 import { writeMtmAudit } from "@/lib/mtm-audit"
+import { notifyClientRequestReviewers } from "@/lib/mtm/client-request-notify"
 import { prisma } from "@/lib/prisma"
 
 /**
@@ -73,7 +75,7 @@ beforeEach(() => {
 })
 
 describe("POST /api/v2/mtm/mobile/route-field/contacts/:id/change-requests", () => {
-  it("leaves the request pending for a manager and changes nothing on the client", async () => {
+  it("leaves the request pending for a manager, tells who decides, and changes nothing on the client", async () => {
     settings([{ key: "contactClasses", value: ["A", "B", "C", "VIP"] }])
 
     const response = await submit(request({ category: "VIP" }))
@@ -91,10 +93,14 @@ describe("POST /api/v2/mtm/mobile/route-field/contacts/:id/change-requests", () 
     }))
     expect(prisma.mtmContact.update).not.toHaveBeenCalled()
     expect(prisma.mtmContact.updateMany).not.toHaveBeenCalled()
-    // The agent's manager is told, and the request is in the audit log.
-    expect(prisma.mtmNotification.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ agentId: "manager-1", metadata: { contactChangeRequestId: "request-1", contactId: CONTACT } }),
+    // The people who decide are told (the roles the company ticked), and the
+    // request is in the audit log. Not the old English line to the direct manager.
+    expect(notifyClientRequestReviewers).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId: ORG,
+      requestedByAgentId: AGENT,
+      event: expect.objectContaining({ kind: "contactChange", requestId: "request-1", contactId: CONTACT, change: "CONTACT_UPDATE" }),
     }))
+    expect(prisma.mtmNotification.create).not.toHaveBeenCalled()
     expect(writeMtmAudit).toHaveBeenCalledWith(expect.objectContaining({
       action: "CONTACT_CHANGE_REQUEST_SUBMIT", entityId: "request-1", agentId: AGENT,
     }))

@@ -23,6 +23,7 @@ import { OrganizationAttributePackageSettings } from "./organization-attribute-p
 import { RouteTargetTypeSettings } from "./route-target-type-settings"
 import { VisitEvaluationQuestionSettings } from "./visit-evaluation-question-settings"
 import { CustomerEtaAgentChoice } from "./customer-eta-agent-choice"
+import { AgentRequestNotifyRoles } from "./agent-request-notify-roles"
 import { COMMON_TIMEZONES } from "@/lib/timezone"
 import type { MtmRouteTargetType } from "@/lib/mtm/route-target-types"
 import type { MtmVisitEvaluationQuestion } from "@/lib/mtm/visit-evaluation-questions"
@@ -543,7 +544,7 @@ export default function MtmSettingsPage() {
   // Which tab holds a setting. A change or a mistake in a tab that is not
   // open must not be invisible: its tab carries a mark, and a refused save
   // opens the tab with the first mistake instead of pointing at nothing.
-  const tabByKey = new Map<string, SettingsTab>([["routeTargetTypes", "routes"], ["visitEvaluationQuestions", "visit"]])
+  const tabByKey = new Map<string, SettingsTab>([["routeTargetTypes", "routes"], ["visitEvaluationQuestions", "visit"], ["agentRequestNotifyRoles", "clients"]])
   for (const group of [...settingGroups, { ...advancedGroup, tab: "admin" as const }]) {
     if (!group.tab) continue
     for (const item of group.items) {
@@ -837,6 +838,17 @@ export default function MtmSettingsPage() {
               and means nothing while those are turned off; the stored values stay
               and return when contacts are switched back on. It works from what the
               server holds (`loaded`), not from this page's unsaved draft. */}
+          {/* Who is told that an agent asks for a new client or a change to
+              one (owner, 2026-12-20). About places too, so it stays while
+              field contacts are off. */}
+          {name === "clients" ? (
+            <AgentRequestNotifyRoles
+              value={settings.agentRequestNotifyRoles}
+              disabled={!canChangeAdminOnly}
+              onChange={(roles) => updateSetting("agentRequestNotifyRoles", roles)}
+            />
+          ) : null}
+
           {name === "clients" ? (
             settings.fieldContactsEnabled !== false ? (
               <ContactCardSettings

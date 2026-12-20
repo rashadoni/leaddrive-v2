@@ -33,7 +33,9 @@ export default function CompanydetailHelpEn() {
         <p>
           At the top there's a back arrow (←), a colored badge with the company's initial, the
           company <strong>name</strong>, its industry and a <strong>status</strong> badge next to it
-          (e.g. a green <em>active</em>), and an <HelpKey>Edit</HelpKey> button in the right corner.
+          (e.g. a green <em>active</em>). Under it is the actions bar — tiles <HelpKey>New deal</HelpKey> and{" "}
+          <HelpKey>New contract</HelpKey>, editing under <HelpKey>More</HelpKey> — and below it «The company's documents and
+          people»: contacts, deals, contracts and leads as tiles with their number; a tile opens its tab.
           Below that come four colored KPI cards, then the contact-info row (website, phone, email,
           city/country), and at the bottom a tabbed section.
         </p>
@@ -168,7 +170,7 @@ export default function CompanydetailHelpEn() {
         </p>
         <HelpStep n={1}>
           <p>
-            Click the <HelpKey>Edit</HelpKey> button (pencil icon) in the top-right corner.
+            Click <HelpKey>More</HelpKey> under the name and choose <HelpKey>Edit</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             An «Edit company» dialog opens pre-filled with the current values: <strong>Name *</strong>,

@@ -6,8 +6,10 @@ LeadDrive; на карте название и цвет компании кли�
 **Состояние на 2026-12-07.** Google Wallet работает на проде: эмитент «LeadDrive» (Issuer ID `3388000000023256508`,
 Merchant, Азербайджан), сервисный аккаунт `leaddrive-wallet@gen-lang-client-0496964632.iam.gserviceaccount.com`, ключ в
 `/etc/leaddrive/wallet/google-service-account.json`. Проверено на настоящей карте: сохранилась в Google Wallet, начисление
-10 баллов дошло до карты у Google минутным тиком. Публичный доступ («Request publishing access») не запрошен — карту
-сохраняют только тестовые аккаунты, на ней «[TEST ONLY]». **Apple Wallet отложен** (владелец: «пока делаем гугл, его
+10 баллов дошло до карты у Google минутным тиком. **Публичный доступ выдан 2026-12-15** (запрос 2026-12-13, письмо
+Google «approved to access Passes», в консоли — Publishing access: Access granted, 2/2): карту сохраняет любой
+Android-телефон, без «[TEST ONLY]». Класс программы, созданный до одобрения, Google перевёл в `approved` сам (проверено
+API 2026-12-15) — обновлять его не пришлось. **Apple Wallet отложен** (владелец: «пока делаем гугл, его
 оставим, если клиент захочет») — платное членство Apple Developer; ключ и CSR лежат на dev-боксе в `~/.leaddrive-wallet/`.
 
 Проверка без карты: `curl -s -o /dev/null -w '%{http_code}' https://app.leaddrivecrm.org/api/v1/public/loyalty-card/x.1.y/wallet/google`
@@ -24,7 +26,13 @@ Merchant, Азербайджан), сервисный аккаунт `leaddrive-
    JSON». Файл — серверу (не в чат и не в Git).
 4. В консоли Wallet → «Users» → пригласить почту этого сервисного аккаунта с ролью **Developer**.
 5. Пока Google не одобрил публикацию, карту сохраняют только тестовые аккаунты («Test accounts» в консоли). Одобрение —
-   «Request publishing access» в консоли Wallet после первой карты.
+   «Request publishing access» в консоли Wallet после первой карты (кнопка открывается, когда Google проверил профиль
+   компании; ответ — письмом за 1–3 рабочих дня). У LeadDrive сделано: одобрено 2026-12-15.
+
+Что видит Google, можно спросить без карты, только чтением: класс программы компании
+`GET https://walletobjects.googleapis.com/walletobjects/v1/loyaltyClass?issuerId=<Issuer ID>` (поле `reviewStatus`)
+и карты класса `…/loyaltyObject?classId=<класс>` (`hasUsers` — карта сохранена хоть в одном телефоне). Токен —
+сервисным аккаунтом, область `https://www.googleapis.com/auth/wallet_object.issuer`.
 
 ## 2. Apple Wallet ($99 в год)
 

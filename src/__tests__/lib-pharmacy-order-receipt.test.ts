@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { receiptLines } from "@/lib/pharmacy-orders/manager-notice"
+import { listRows, receiptLines } from "@/lib/pharmacy-orders/manager-notice"
 import { listTemplateBody, PHARMACY_LIST_TEMPLATE_LINES } from "@/lib/pharmacy-orders/order-templates"
-import { correctedOrderText, orderLineText, orderListText, orderReceiptText } from "@/lib/pharmacy-orders/order-text"
+import { correctedOrderText, orderLineText, orderListText, orderReceiptText, withoutMaker } from "@/lib/pharmacy-orders/order-text"
 
 const money = (value: string) => ({ toFixed: (places: number) => Number(value).toFixed(places) })
 const found = (name: string, quantity = 1, price?: string) => ({ status: "resolved", productName: name, spokenText: name, quantity, unit: "qutu",
@@ -78,6 +78,42 @@ describe("the order as the pharmacy reads it in the chat", () => {
       expect(body.replace(/\{\{\d+\}\}/gu, "").match(/\p{L}+/gu)!.length).toBeGreaterThan(2 * (lines + 2))
     }
     expect(listTemplateBody(2).split("\n").slice(2, 4)).toEqual(["1. {{2}}", "2. {{3}}"])
+  })
+
+  // Pharmacy 443, TS-1022 (2026-12-16): ten 1C names with maker and country passed WhatsApp's 1024 characters, and
+  // the list went on one line, cut after seven («və daha 3 mövqe»), though every list template was approved.
+  it("fits ten lines of 1C names into one list message, dropping maker and country first", () => {
+    const order = [
+      found("Магнерот 500 мг № 50 (Таблетки) (Worwag Pharma GmbH) (Германия)", 2, "18.25"),
+      found("Дефлю сильвер 30 мл (Спрей для горла) (Delta Medical) (Украина)", 3, "15.45"),
+      found("Солвион 120 мл (Сироп) (Pharco Pharmaceuticals) (Египет)", 1, "7.02"),
+      found("Делин Д3 30 мл (Капли) (Bion Life MMC) (Азербайджан)", 1, "22.3963"),
+      found("Зерга 2,5мг/5мл 150 мл (Сироп) (Deva Holding A.S.) (Турция)", 1, "5.47"),
+      found("Небилет  5 мг № 28 (Таблетки) (Berlin-Chemie) (Германия)", 5, "11.33"),
+      found("Мидопс 50 мл (Капли) (FitoLab MMC) (Азербайджан)", 2, "26.6786"),
+      found("Гепатромбин Г № 10 (Свечи) (Hemopharma) (Сербия)", 2, "5.33"),
+      found("Прозерин 0,05% 1 мл № 10 (Ампулы) (Дарница) (Украина)", 5, "1.67"),
+      found("Отривин 0,05% 10 мл (Капли) (Novartis-Farma) (Швейцария)", 6, "4.10"),
+    ]
+    const label = "TS-1022", total = "271.36"
+    const room = 1024 - listTemplateBody(order.length).length - label.length - total.length
+    const rows = listRows(order, room)!
+    expect(rows).toHaveLength(10)
+    expect(rows.join("").length).toBeLessThanOrEqual(room)
+    expect(rows[0]).toBe("Магнерот 500 мг № 50 (Таблетки) — 2 qutu × 18.25 = 36.50 AZN")
+    expect(rows[9]).toBe("Отривин 0,05% 10 мл (Капли) — 6 qutu × 4.10 = 24.60 AZN")
+    // A short order keeps the whole name.
+    expect(listRows(order.slice(0, 2), room)![0]).toContain("(Worwag Pharma GmbH) (Германия)")
+    // Twelve long lines: the names are cut evenly, the counts and sums stay whole.
+    const long = Array.from({ length: 12 }, (_, n) => found(`Очень длинное название препарата номер ${n} 500 мг № 50 (Таблетки) (Worwag Pharma GmbH) (Германия)`, 2, "18.25"))
+    const cut = listRows(long, 1024 - listTemplateBody(12).length - label.length - total.length)!
+    expect(cut.every(row => row.includes("… — 2 qutu × 18.25 = 36.50 AZN"))).toBe(true)
+  })
+
+  it("takes away a 1C name's maker and country, never its form", () => {
+    expect(withoutMaker("Магнерот 500 мг № 50 (Таблетки) (Worwag Pharma GmbH) (Германия)")).toBe("Магнерот 500 мг № 50 (Таблетки)")
+    expect(withoutMaker("Nebilet 5 mq № 28 (nebivolol) (Həb) (Berlin-Chemie) (Almaniya)")).toBe("Nebilet 5 mq № 28 (nebivolol) (Həb)")
+    expect(withoutMaker("Ketonal 2 ml № 10 (qutu)")).toBe("Ketonal 2 ml № 10 (qutu)")
   })
 
   it("asks for corrections in the same chat after the call", () => {
