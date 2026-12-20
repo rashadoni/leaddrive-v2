@@ -990,9 +990,9 @@ export default function MtmSettingsPage() {
             data-testid={`mtm-tile-now-${tile.id}`}
             role="status"
             aria-live="polite"
-            className={`flex items-start gap-3 rounded-2xl border p-4 text-sm leading-relaxed ${now.off ? "border-border bg-muted/50 text-muted-foreground" : "border-orange-200 bg-orange-50 text-orange-950 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-100"}`}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-sm leading-relaxed ${now.off ? "border-border bg-muted/50 text-muted-foreground" : "border-border border-l-4 border-l-orange-500 bg-card text-foreground"}`}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-card"><Lightbulb className={`h-5 w-5 ${now.off ? "text-muted-foreground" : "text-orange-500"}`} aria-hidden="true" /></span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted"><Lightbulb className={`h-5 w-5 ${now.off ? "text-muted-foreground" : "text-orange-500"}`} aria-hidden="true" /></span>
             <span><b className="font-semibold">{ts("wall.now")}:</b> {now.text}</span>
           </div>
         ) : null}

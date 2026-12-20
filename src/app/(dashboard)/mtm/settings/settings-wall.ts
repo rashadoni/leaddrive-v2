@@ -1,3 +1,4 @@
+import { isValidTimezone, timezoneOffsetLabel } from "@/lib/timezone"
 import type { SettingsTileIconName } from "./settings-tile-icon"
 
 /**
@@ -123,14 +124,8 @@ export function timezoneLabel(zone: string, locale: string, at: Date = new Date(
   const lang = locale === "ru" || locale === "en" ? locale : "az"
   const city = CITY_NAMES[zone]?.[lang] ?? (zone.split("/").pop() ?? zone).replace(/_/g, " ")
   if (zone === "UTC") return city
-  let offset = ""
-  try {
-    const part = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" })
-      .formatToParts(at).find((item) => item.type === "timeZoneName")?.value ?? ""
-    offset = part.replace(/^GMT/, "UTC")
-    if (offset === "UTC") offset = "UTC+0"
-  } catch {
-    offset = ""
-  }
+  // Assembled from the offset by the shared helper, not by Intl: browsers
+  // without Azerbaijani data print the zone names differently.
+  const offset = isValidTimezone(zone) ? timezoneOffsetLabel(zone, at).replace(/^GMT/, "UTC") : ""
   return offset ? `${city} (${offset})` : city
 }
