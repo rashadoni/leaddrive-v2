@@ -104,8 +104,10 @@ export async function executeVoiceReadTool(params: {
     hiddenChannelConfigIds?: readonly string[]
   }
   logTurn?: (entry: { outcome: string; keys: string[] }) => void
+  /** The language the answer is in: default stages are named in it, as the board names them. */
+  locale?: "az" | "ru" | "en"
 }): Promise<VoiceReadOutcome> {
-  const { toolName, filter, auth, logTurn } = params
+  const { toolName, filter, auth, logTurn, locale } = params
   // Module gate. Every tool has an entry (asserted by test), so a missing one
   // cannot fall through `filterToolsByTenantModules`'s allow-by-default branch.
   const moduleId = VOICE_TOOL_MODULE[toolName]
@@ -214,7 +216,7 @@ export async function executeVoiceReadTool(params: {
     } }
   }
   if (toolName === "get_pipeline_by_stage") {
-    return { body: { data: await buildPipelineSummary(auth.orgId) } }
+    return { body: { data: await buildPipelineSummary(auth.orgId, locale) } }
   }
   if (toolName === "get_sales_in_period") {
     const input = parsed.data as SalesPeriodInput

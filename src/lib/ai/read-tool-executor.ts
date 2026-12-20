@@ -143,13 +143,24 @@ function numberRange(min?: number, max?: number): { gte?: number; lte?: number }
   return range
 }
 
+/** The sum of every record the list matches, per currency: a total the model need not add up itself. */
+async function sumsOf(model: "deal" | "invoice" | "quote", field: string, where: Record<string, any>): Promise<Array<{ currency: string; amount: number }>> {
+  const rows = await (prisma as any)[model].groupBy({ by: ["currency"], where, _sum: { [field]: true } }) as Array<{ currency: string | null; _sum: Record<string, unknown> }>
+  return rows
+    .map((row) => ({ currency: (row.currency || "AZN").toUpperCase(), amount: Math.round(decimalToNumber(row._sum[field] as never) * 100) / 100 }))
+    .filter((row) => row.amount !== 0)
+    .sort((a, b) => b.amount - a.amount)
+}
+
 function buildResult(
   entityType: ReadEntityType,
   rows: ReadResultRow[],
   total: number,
   listHref: string,
+  amounts?: Array<{ currency: string; amount: number }>,
 ): ReadResultData {
   return {
+    ...(amounts ? { amounts } : {}),
     entityType,
     columns: READ_COLUMNS[entityType],
     rows,
@@ -307,6 +318,7 @@ async function listInvoices(input: any, ctx: ReadCtx): Promise<ReadResultData> {
     }),
     prisma.invoice.count({ where: scoped }),
   ])
+  const amounts = await sumsOf("invoice", "totalAmount", scoped)
 
   const rows: ReadResultRow[] = records.map((r: any) => ({
     id: r.id,
@@ -319,7 +331,7 @@ async function listInvoices(input: any, ctx: ReadCtx): Promise<ReadResultData> {
       issueDate: isoOrNull(r.issueDate),
     },
   }))
-  return buildResult("invoice", rows, total, "/invoices")
+  return buildResult("invoice", rows, total, "/invoices", amounts)
 }
 
 async function listDeals(input: any, ctx: ReadCtx): Promise<ReadResultData> {
@@ -336,6 +348,7 @@ async function listDeals(input: any, ctx: ReadCtx): Promise<ReadResultData> {
     }),
     prisma.deal.count({ where: scoped }),
   ])
+  const amounts = await sumsOf("deal", "valueAmount", scoped)
 
   const rows: ReadResultRow[] = records.map((r: any) => ({
     id: r.id,
@@ -348,7 +361,7 @@ async function listDeals(input: any, ctx: ReadCtx): Promise<ReadResultData> {
       expectedClose: isoOrNull(r.expectedClose),
     },
   }))
-  return buildResult("deal", rows, total, "/deals")
+  return buildResult("deal", rows, total, "/deals", amounts)
 }
 
 async function listTasks(input: any, ctx: ReadCtx): Promise<ReadResultData> {
@@ -472,12 +485,13 @@ async function listQuotes(input: any, ctx: ReadCtx): Promise<ReadResultData> {
     }),
     prisma.quote.count({ where: scoped }),
   ])
+  const amounts = await sumsOf("quote", "totalAmount", scoped)
   const rows: ReadResultRow[] = records.map((r: any) => ({
     id: r.id,
     href: `/quotes/${r.id}`,
     cells: { quoteNumber: r.quoteNumber, customer: quoteBuyerName(r), status: r.status, totalAmount: decimalToNumber(r.totalAmount), currency: r.currency, validUntil: isoOrNull(r.validUntil) },
   }))
-  return buildResult("quote", rows, total, "/quotes")
+  return buildResult("quote", rows, total, "/quotes", amounts)
 }
 
 async function listCompanies(input: any, ctx: ReadCtx): Promise<ReadResultData> {

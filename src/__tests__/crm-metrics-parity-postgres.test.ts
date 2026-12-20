@@ -174,8 +174,10 @@ function schemaWithoutVectors(): string {
     expect(Object.fromEntries(byStage.data.groups.map((group: { key: string; count: number }) => [group.key, group.count]))).toEqual({ NEW: 2, WON: 1, CLOSED_WON: 1, LOST: 1 })
 
     // The list says the same as the count.
-    const listed = await rls.runWithTenant(ORG, () => executeReadTool("list_deals", { state: "open" }, ORG, ADMIN, "admin", "Asia/Baku")) as { data: { total: number; rows: Array<{ id: string }> } }
+    const listed = await rls.runWithTenant(ORG, () => executeReadTool("list_deals", { state: "open" }, ORG, ADMIN, "admin", "Asia/Baku")) as { data: { total: number; rows: Array<{ id: string }>; amounts?: unknown } }
     expect([listed.data.total, listed.data.rows.map((row) => row.id).sort()]).toEqual([2, ["d-open-1", "d-open-2"]])
+    // The list carries its own sum, so the model never adds the rows up itself.
+    expect(listed.data.amounts).toEqual([{ currency: "AZN", amount: 1500 }])
 
     // A salesperson counts what their own deal list shows: their deal, not a colleague's.
     await bypass(async () => {

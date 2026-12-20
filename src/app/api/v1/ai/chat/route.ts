@@ -698,6 +698,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
           const out = await executeVoiceReadTool({
             toolName: toolBlock.name as VoiceToolName,
             filter: toolBlock.input,
+            locale,
             auth: {
               orgId,
               userId,
@@ -819,6 +820,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
                   entityType: queryResult?.entityType,
                   total: queryResult?.total,
                   returned: queryResult?.returned,
+                  ...(queryResult?.amounts ? { amounts: queryResult.amounts } : {}),
                   // The table shows phones and e-mails to the person; the model does not need them to answer.
                   rows: queryResult?.rows.map(({ id, href, cells }) => {
                     const { phone: _phone, email: _email, ...said } = cells
