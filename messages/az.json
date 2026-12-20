@@ -41473,6 +41473,8 @@
     "filesTitle": "Əməkdaşın sənədləri",
     "noFiles": "Hələ fayl yoxdur.",
     "chooseAnyFile": "Fayl",
+    "pickFile": "Fayl seç",
+    "noFilePicked": "Fayl seçilməyib",
     "fileTitle": "Adı",
     "fileTitlePlaceholder": "Məsələn, şəxsiyyət vəsiqəsinin surəti",
     "addFile": "Fayl əlavə et",

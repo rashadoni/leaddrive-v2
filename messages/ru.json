@@ -41477,6 +41477,8 @@
     "filesTitle": "Файлы сотрудника",
     "noFiles": "Файлов пока нет.",
     "chooseAnyFile": "Файл",
+    "pickFile": "Выбрать файл",
+    "noFilePicked": "Файл не выбран",
     "fileTitle": "Название",
     "fileTitlePlaceholder": "Например, копия удостоверения личности",
     "addFile": "Добавить файл",

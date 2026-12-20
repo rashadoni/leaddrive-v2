@@ -5,7 +5,7 @@
  * person for signature and the files HR keeps for them — and the send panel the menu page «Sənədlər» opens too.
  * The signing is «İmzalar»'s: a link and a code in WhatsApp. Calm colours: a state is the colour of its words.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { FileSignature, FileText, FolderOpen, Paperclip, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -53,6 +53,16 @@ function Notice({ tone, children, testId }: { tone: "ok" | "warn" | "error"; chi
   return <p role={tone === "error" ? "alert" : "status"} data-testid={testId} className={`rounded-md border border-l-4 ${edge} bg-card px-3 py-2 text-sm`}>{children}</p>
 }
 
+/** A file field in the screen's own words: the browser's own control speaks the browser's language. */
+function FilePick({ accept, file, disabled, testId, inputRef, onPick }: { accept: string; file: File | null; disabled: boolean; testId: string; inputRef?: RefObject<HTMLInputElement | null>; onPick: (file: File | null) => void }) {
+  const t = useTranslations("personnelDocuments"), own = useRef<HTMLInputElement | null>(null), ref = inputRef ?? own
+  return <span className="flex min-w-0 flex-wrap items-center gap-2">
+    <input ref={ref} type="file" accept={accept} className="sr-only" tabIndex={-1} data-testid={testId} disabled={disabled} onChange={event => onPick(event.target.files?.[0] ?? null)} />
+    <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={disabled} onClick={() => ref.current?.click()}><Paperclip className="mr-2 h-4 w-4" aria-hidden="true" />{t("pickFile")}</Button>
+    <span className={`min-w-0 truncate text-sm ${file ? "" : "text-muted-foreground"}`} data-testid={`${testId}-name`}>{file ? file.name : t("noFilePicked")}</span>
+  </span>
+}
+
 function Card({ icon, title, action, children, testId }: { icon: ReactNode; title: string; action?: ReactNode; children: ReactNode; testId?: string }) {
   return <section className="rounded-xl border bg-card p-5" data-testid={testId}>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -89,7 +99,7 @@ export function EmployeeDocumentList({ rows, showEmployee, onChanged }: { rows: 
           : turn ? (turn.openedAt ? t("openedBy", { name: turn.fullName, time: when.time(turn.openedAt) }) : t("turnOf", { name: turn.fullName }))
           : null
         return <li key={row.id} className="flex flex-wrap items-center gap-3 py-3" data-testid="document-row">
-          <FileSignature className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <FileSignature className="hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
           <div className="min-w-0 flex-[1_1_16rem]">
             <p className="font-medium leading-snug">{row.title}</p>
             <p className="text-sm text-muted-foreground">
@@ -161,8 +171,8 @@ export function EmployeeDocumentSend({ agentId, name, choices, onSent, onClose }
       {choices.leaveOrders.length === 0 ? <p className="text-sm text-muted-foreground">{t("noLeaveOrders")}</p> : null}
       {option("file", t("ownFile"), t("ownFileDetail"))}
       {what === "file" ? <div className="grid gap-3 pl-1 sm:grid-cols-2">
-        <label className="space-y-1.5 text-sm"><span className="font-medium">{t("chooseFile")}</span>
-          <input type="file" accept="application/pdf,.pdf" className="block w-full text-sm" data-testid="send-file" disabled={busy} onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
+        <div className="space-y-1.5 text-sm"><span className="block font-medium">{t("chooseFile")}</span>
+          <FilePick accept="application/pdf,.pdf" file={file} disabled={busy} testId="send-file" onPick={setFile} /></div>
         <label className="space-y-1.5 text-sm"><span className="font-medium">{t("docTitle")}</span>
           <Input className="min-h-11" maxLength={EMPLOYEE_DOCUMENT_TITLE_MAX} value={title} disabled={busy} onChange={event => setTitle(event.target.value)} data-testid="send-title" /></label>
       </div> : null}
@@ -254,8 +264,8 @@ export function EmployeeDocumentsPanel({ agentId, name }: { agentId: string; nam
     <Card icon={<FolderOpen className="h-5 w-5 text-muted-foreground" aria-hidden="true" />} title={t("filesTitle")} testId="documents-files-card">
       <div className="space-y-3">
         {files.manageable ? <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <label className="space-y-1.5 text-sm"><span className="font-medium">{t("chooseAnyFile")}</span>
-            <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp" className="block w-full text-sm" data-testid="file-input" disabled={uploading} onChange={event => setUpload(event.target.files?.[0] ?? null)} /></label>
+          <div className="min-w-0 space-y-1.5 text-sm"><span className="block font-medium">{t("chooseAnyFile")}</span>
+            <FilePick inputRef={input} accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp" file={upload} disabled={uploading} testId="file-input" onPick={setUpload} /></div>
           <label className="space-y-1.5 text-sm"><span className="font-medium">{t("fileTitle")}</span>
             <Input className="min-h-11" maxLength={200} placeholder={t("fileTitlePlaceholder")} value={uploadTitle} disabled={uploading} onChange={event => setUploadTitle(event.target.value)} data-testid="file-title" /></label>
           <Button type="button" variant="outline" className="min-h-11 rounded-full" data-testid="file-add" disabled={uploading} onClick={() => void addFile()}><Paperclip className="mr-2 h-4 w-4" aria-hidden="true" />{t(uploading ? "adding" : "addFile")}</Button>
@@ -264,7 +274,7 @@ export function EmployeeDocumentsPanel({ agentId, name }: { agentId: string; nam
         {fileError ? <Notice tone="error" testId="file-error">{fileError}</Notice> : null}
         {files.files.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="files-empty">{t("noFiles")}</p> : <ul className="divide-y">
           {files.files.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 py-3" data-testid="file-row">
-            <FileText className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <FileText className="hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
             <div className="min-w-0 flex-[1_1_16rem]"><p className="font-medium leading-snug">{row.title}</p>
               <p className="text-sm text-muted-foreground">{t("uploadedOn", { date: when.day(row.createdAt) })}{row.uploadedBy ? ` · ${row.uploadedBy}` : ""} · {t("sealed")}</p></div>
             <div className="flex gap-2">

@@ -41477,6 +41477,8 @@
     "filesTitle": "Employee's files",
     "noFiles": "No files yet.",
     "chooseAnyFile": "File",
+    "pickFile": "Choose file",
+    "noFilePicked": "No file chosen",
     "fileTitle": "Name",
     "fileTitlePlaceholder": "For example, a copy of the identity card",
     "addFile": "Add a file",

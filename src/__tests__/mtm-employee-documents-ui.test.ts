@@ -114,7 +114,10 @@ describe("the card's «Sənədlər» tab", () => {
     await click(byTest("send-what-file"))
     await click(byTest("send-submit"))
     expect(byTest("send-error")!.textContent).toBe(t("errors.fileMissing"))
+    // The field speaks the screen's language, not the browser's, and names the file picked.
+    expect(byTest("send-file-name")!.textContent).toBe(t("noFilePicked"))
     await pick(byTest<HTMLInputElement>("send-file"), new File(["%PDF-1.7"], "qaydalar.pdf", { type: "application/pdf" }))
+    expect(byTest("send-file-name")!.textContent).toBe("qaydalar.pdf")
     await type(byTest<HTMLInputElement>("send-title"), "Daxili qaydalar")
     sendRefusal = { code: "MTM_ATTENDANCE_DOCUMENT_FILE", problem: "PASSWORD" }
     await click(byTest("send-submit"))
