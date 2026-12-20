@@ -7,6 +7,10 @@
  * Tone (owner, the same day, on the first look): on the dark sidebar a module tile is a soft grey-blue (`muted`,
  * #C8D2DE), and the module of the page you are on is lighter with a thin frame (`active`); on a light screen — the
  * dashboard — it stays white (`light`). The pictures keep their colours in every tone.
+ *
+ * Softer (owner, the same day, second look: «чуть крупнее… смягчить белые подложки, чтобы не так резко выделялись»): on
+ * the sidebar the picture fills more of its tile (`fill`) and the grounds are a step darker, without a hard shadow. Not
+ * darker than this: the lightest part of a picture (the tracks of «Parametrlər», #94A3B8) has to stay on its tile.
  */
 import { cn } from "@/lib/utils"
 import { moduleIconFor } from "@/lib/module-wall"
@@ -15,18 +19,23 @@ export type ModuleTileTone = "light" | "muted" | "active"
 
 const TONE: Record<ModuleTileTone, string> = {
   light: "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.25)]",
-  muted: "bg-[#C8D2DE] shadow-[0_1px_2px_rgba(0,0,0,0.3)]",
-  active: "bg-[#F5F8FB] shadow-[0_0_0_1.5px_#FF4D00,0_1px_3px_rgba(0,0,0,0.35)]",
+  muted: "bg-[#BCC7D4]",
+  active: "bg-[#DEE5ED] shadow-[0_0_0_1.5px_#FF4D00]",
 }
 
-export function ModuleTile({ moduleId, size, round = false, tone = "light", className }: {
+/** How much of its tile the picture fills on the sidebar — more than on the dashboard's white chip. */
+export const SIDEBAR_TILE_FILL = 0.84
+
+export function ModuleTile({ moduleId, size, round = false, tone = "light", fill = 0.72, className }: {
   moduleId: string | null
   size: number
   round?: boolean
   tone?: ModuleTileTone
+  /** The picture's share of the tile's side. */
+  fill?: number
   className?: string
 }) {
-  const picture = Math.round(size * 0.72)
+  const picture = Math.round(size * fill)
   return (
     <span
       aria-hidden="true"

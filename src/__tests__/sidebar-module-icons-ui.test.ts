@@ -98,6 +98,12 @@ describe("the expanded sidebar", () => {
     expect(sales.querySelector("[data-module-tile]")!.getAttribute("data-tone")).toBe("active")
     const tones = headers.filter((header) => header !== sales).map((header) => header.querySelector("[data-module-tile]")!.getAttribute("data-tone"))
     expect(new Set(tones)).toEqual(new Set(["muted"]))
+    // the picture fills most of its tile on the sidebar (owner: «чуть крупнее»)
+    for (const header of headers) {
+      const tile = header.querySelector<HTMLElement>("[data-module-tile]")!
+      const picture = Number(tile.querySelector("img")!.getAttribute("width"))
+      expect(picture / Number.parseFloat(tile.style.width)).toBeGreaterThanOrEqual(0.8)
+    }
     expect(sales.getAttribute("aria-expanded")).toBe("true")
     // the open group's entries are listed, and the page's entry is lit
     expect($("[data-testid='sidebar-nav-item'][data-nav-href='/deals']")!.getAttribute("data-nav-active")).toBe("true")
