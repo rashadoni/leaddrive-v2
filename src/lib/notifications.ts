@@ -21,6 +21,12 @@ import {
   MTM_LOCATION_REQUEST_NOTIFICATION_URL,
 } from "@/lib/mtm/customer-location-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
+import {
+  MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
+  contactChangeRequestNotificationUrl,
+} from "@/lib/mtm/client-request-notification"
 import { PUBLIC_CALENDAR_NOTIFICATION_ENTITY, PUBLIC_CALENDAR_NOTIFICATION_URL } from "@/lib/mtm/az-calendar-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
@@ -89,6 +95,9 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY: return MTM_LOCATION_REQUEST_NOTIFICATION_URL
     // «Yeni həkim»: decided in the queue above the clients list.
     case MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY: return MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL
+    // A change to a doctor: decided on the doctor's card; a new place: in «Routes → Approvals».
+    case MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY: return contactChangeRequestNotificationUrl(entityId)
+    case MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY: return MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL
     case "survey":  return `/surveys`
     case "loyalty": return `/loyalty/dashboard`
     default:        return "/notifications"

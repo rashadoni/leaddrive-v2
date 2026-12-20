@@ -18,6 +18,11 @@ import {
   MTM_LOCATION_REQUEST_NOTIFICATION_URL,
 } from "@/lib/mtm/customer-location-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
+import {
+  MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
+} from "@/lib/mtm/client-request-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
 import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
@@ -62,6 +67,8 @@ const notificationEntityUrls: Record<string, string> = {
   deal: "/deals",
   lead: "/leads",
   contact: "/contacts",
+  // A change to a doctor: the row names the doctor, whose card holds the request.
+  [MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY]: "/mtm/contacts",
   company: "/companies",
   ticket: "/tickets",
   campaign: "/campaigns",
@@ -83,6 +90,7 @@ const notificationListUrls: Record<string, string> = {
   production_stage: "/manufacturing/my-work",
   [MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY]: MTM_LOCATION_REQUEST_NOTIFICATION_URL,
   [MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL,
+  [MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
   [MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_RISK_NOTIFICATION_URL,
   [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL,
   [ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]: ATTENDANCE_EXPLANATION_NOTIFICATION_URL,

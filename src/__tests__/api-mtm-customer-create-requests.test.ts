@@ -7,6 +7,7 @@ vi.mock("@/lib/prisma", async () => {
 })
 vi.mock("@/lib/api-auth", () => ({ requireAuth: vi.fn(), isAuthError: (value: unknown) => value instanceof Response }))
 vi.mock("@/lib/mtm-audit", () => ({ writeMtmAudit: vi.fn(() => Promise.resolve()) }))
+vi.mock("@/lib/mtm/client-request-notify", () => ({ notifyClientRequestReviewers: vi.fn(() => Promise.resolve({ web: 0, phones: 0 })) }))
 
 import { GET as listRequests, POST as createRequest } from "@/app/api/v1/mtm/customer-create-requests/route"
 import { PATCH as resubmitRequest } from "@/app/api/v1/mtm/customer-create-requests/[id]/route"
@@ -134,7 +135,7 @@ describe("customer create requests", () => {
     expect(prisma.mtmCustomerCreateRequest.create).toHaveBeenCalled()
   })
 
-  it("submits an agent request and notifies the manager", async () => {
+  it("submits an agent request and tells the people who decide", async () => {
     vi.mocked(prisma.mtmCustomerCreateRequest.create).mockResolvedValue(submitted as never)
 
     const response = await createRequest(request("/api/v1/mtm/customer-create-requests", {
@@ -153,10 +154,14 @@ describe("customer create requests", () => {
     expect(prisma.mtmCustomerCreateRequest.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ requestedByAgentId: "agent-1", status: "SUBMITTED" }),
     }))
-    expect(prisma.mtmRouteNotificationOutbox.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      create: expect.objectContaining({ agentId: "manager-1", type: "task" }),
-      update: {},
+    // The people who decide are told (the roles the company ticked) — not the
+    // old English line to the direct manager alone.
+    const { notifyClientRequestReviewers } = await import("@/lib/mtm/client-request-notify")
+    expect(notifyClientRequestReviewers).toHaveBeenCalledWith(expect.objectContaining({
+      requestedByAgentId: "agent-1",
+      event: expect.objectContaining({ kind: "customerCreate", placeName: "Central Clinic" }),
     }))
+    expect(prisma.mtmRouteNotificationOutbox.upsert).not.toHaveBeenCalled()
     expect(prisma.mtmNotification.create).not.toHaveBeenCalled()
   })
 

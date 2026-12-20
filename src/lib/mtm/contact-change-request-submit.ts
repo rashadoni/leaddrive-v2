@@ -9,6 +9,7 @@ import { workplaceClinicWhere } from "@/lib/mtm/workplace-clinics"
 import type { ContactChangeRequestSchema } from "@/lib/mtm-validators"
 import type { MtmSettingsShape } from "@/lib/mtm-settings"
 import { writeMtmAudit } from "@/lib/mtm-audit"
+import { notifyClientRequestReviewers } from "@/lib/mtm/client-request-notify"
 import { mergedMtmContactState, missingMtmContactRequiredFields } from "@/lib/mtm/contact-required-fields"
 import {
   ContactDictionaryAssignmentConflict,
@@ -147,7 +148,7 @@ export async function submitMtmContactChangeRequest(input: {
 
   const requester = await prisma.mtmAgent.findFirst({
     where: { id: actor.agentId, organizationId: auth.orgId, status: "ACTIVE" },
-    select: { id: true, name: true, managerId: true },
+    select: { id: true, name: true },
   })
   if (!requester) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
@@ -168,18 +169,6 @@ export async function submitMtmContactChangeRequest(input: {
         },
         include: { requestedByAgent: { select: { id: true, name: true } } },
       })
-      if (requester.managerId) {
-        await tx.mtmNotification.create({
-          data: {
-            organizationId: auth.orgId,
-            agentId: requester.managerId,
-            title: "Contact change needs review",
-            body: `${requester.name} requested a change to ${contact.displayName}.`,
-            type: "task",
-            metadata: { contactChangeRequestId: changeRequest.id, contactId },
-          },
-        })
-      }
       return changeRequest
     })
   } catch (error) {
@@ -192,6 +181,14 @@ export async function submitMtmContactChangeRequest(input: {
     }
     throw error
   }
+
+  // The people who decide, as the company chose them (owner, 2026-12-20) — not
+  // only the direct manager, in English, in the app alone, as until that day.
+  await notifyClientRequestReviewers({
+    organizationId: auth.orgId,
+    requestedByAgentId: requester.id,
+    event: { kind: "contactChange", requestId: created.id, contactId, doctorName: contact.displayName, change: body.kind },
+  })
 
   await writeMtmAudit({
     organizationId: auth.orgId,

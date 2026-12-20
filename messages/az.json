@@ -20662,6 +20662,16 @@
     "connectionLost": "Məlumatı yeniləmək alınmadı. İnternet bağlantısını yoxlayın — səhifə yenidən cəhd edəcək."
   },
   "mtmSettingsPage": {
+    "groupAgentRequests": "Agentlərin sorğuları kimə gəlsin",
+    "hintAgentRequests": "Agent yeni həkim, yeni müştəri yeri, həkim üzrə dəyişiklik (iş yeri, məlumatlar) və ya müştərinin xəritədəki yeri üçün sorğu göndərəndə bildiriş işarələnmiş rollara gəlir — CRM-də zəngdə və Route Field tətbiqində. Hər rol öz agentlərinin sorğularını alır. İşarələnməyən rol bildiriş almır, amma sorğunu yenə təsdiq edə bilər.",
+    "agentRequestRole_ADMIN": "Administrator",
+    "agentRequestRole_ADMIN_hint": "Bütün agentlərin sorğuları",
+    "agentRequestRole_MANAGER": "Menecer",
+    "agentRequestRole_MANAGER_hint": "Öz xəttindəki agentlərin sorğuları",
+    "agentRequestRole_SUPERVISOR": "Admin (komanda rəhbəri)",
+    "agentRequestRole_SUPERVISOR_hint": "Öz komandasının agentlərinin sorğuları",
+    "agentRequestRolesKeepOne": "Ən azı bir rol işarəli qalmalıdır — yoxsa sorğunu heç kim görməz.",
+    "agentRequestRolesAdminOnly": "Bunu yalnız administrator dəyişə bilər.",
     "hint": {
       "evalQuestionAdd": "Siyahının sonuna öz sualınızı əlavə edin. «Yadda saxla»dan sonra rəhbər onu tətbiqdə görəcək.",
       "evalQuestionAddFull": "Artıq {count} sual var — daha çox olmaz. Yenisini əlavə etmək üçün lazımsızını silin.",
@@ -31408,6 +31418,9 @@
       "order_returned": "Sifarişə qaytarma",
       "mtm_attendanceReminder_detected": "Davamiyyət: gəliş və gecikmə",
       "mtm_locationRequest_submitted": "Müştəri ünvanı: agentin yerindən sorğusu",
+      "mtm_contactCreateRequest_submitted": "Yeni həkim: agentin sorğusu",
+      "mtm_contactChangeRequest_submitted": "Həkim üzrə dəyişiklik: agentin sorğusu",
+      "mtm_customerCreateRequest_submitted": "Yeni müştəri yeri: agentin sorğusu",
       "survey_response": "Sorğuya cavab alındı",
       "loyalty_tier_changed": "Loyallıq səviyyəsi dəyişdi",
       "loyalty_redeemed": "Loyallıq xalları silindi",
