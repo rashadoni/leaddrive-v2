@@ -25,6 +25,7 @@ export async function executeTool(
   skipApprovalCheck = false,
   role?: Role,
   timezone = "UTC",
+  locale?: import("./reply-language").ReplyLocale,
 ): Promise<ToolResult> {
   const meta = TOOL_META[toolName]
   if (!meta) return { success: false, error: `Unknown tool: ${toolName}` }
@@ -34,7 +35,7 @@ export async function executeTool(
   // below and keeps the read path out of the write switch).
   if (meta.category === "read") {
     const { executeReadTool } = await import("./read-tool-executor")
-    return executeReadTool(toolName, input, orgId, userId, role, timezone)
+    return executeReadTool(toolName, input, orgId, userId, role, timezone, locale)
   }
 
   // Права роли — до карточки одобрения и до записи (src/lib/ai/tool-permissions.ts).

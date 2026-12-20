@@ -168,7 +168,7 @@ describe("executeReadTool for a role below manager", () => {
     const where = vi.mocked(prisma.deal.findMany).mock.calls[0][0].where
     expect(where).toEqual({
       organizationId: ORG,
-      stage: { in: ["proposal"] },
+      stage: { in: ["proposal", "PROPOSAL"] },
       OR: [{ assignedTo: USER }, { assignedTo: null }],
     })
     // The total is counted over the same narrowed set, not the organization.
