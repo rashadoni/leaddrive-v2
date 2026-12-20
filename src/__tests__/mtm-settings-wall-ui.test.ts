@@ -409,26 +409,25 @@ describe("showing an employee's position by a link", () => {
 
 describe("the bot's «агент едет к вам» link", () => {
   const KEY = "customerEtaLinksEnabled"
-  const channel = () => settingRow("customerEtaLinkChannel")?.querySelector("select") as HTMLSelectElement | undefined
+  // Two cards, SMS and WhatsApp, each saying what it needs.
+  const channel = () => settingRow("customerEtaLinkChannel")?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute("data-value")
 
   it("is off for a company that never touched it, with no channel to choose", async () => {
     await open()
     expect(panelOf(settingRow(KEY))).toBe("customerEta")
     expect(channel()).toBeUndefined()
+    expect(settingRow("customerEtaLinkChannel")).toBeNull()
   })
 
   it("switched on, offers SMS first, says what WhatsApp needs when picked, and saves both", async () => {
     await open()
     await openTile("customerEta")
     await flip(KEY)
-    expect(channel()?.value).toBe("sms")
+    expect(channel()).toBe("sms")
     expect(settingRow("customerEtaLinkChannel").textContent).toContain(page.hintCustomerEtaLinkChannelSms)
-    await act(async () => {
-      const select = channel() as HTMLSelectElement
-      select.value = "whatsapp"
-      select.dispatchEvent(new Event("change", { bubbles: true }))
-    })
     expect(settingRow("customerEtaLinkChannel").textContent).toContain(page.hintCustomerEtaLinkChannelWhatsapp)
+    await press(settingRow("customerEtaLinkChannel").querySelector('[role="radio"][data-value="whatsapp"]') as HTMLButtonElement)
+    expect(channel()).toBe("whatsapp")
     expect(tileState("customerEta")).toBe("WhatsApp")
     await pressSave()
     expect(writes).toEqual([{ [KEY]: true, customerEtaLinkChannel: "whatsapp" }])
@@ -440,7 +439,7 @@ describe("the bot's «агент едет к вам» link", () => {
     await flip(KEY)
     await settle()
     const choice = () => settingRow("customerEtaAgentScope")
-    const radio = (label: string) => [...choice().querySelectorAll('[role="radio"]')].find((button) => button.textContent === label) as HTMLButtonElement
+    const radio = (label: string) => [...choice().querySelectorAll('[role="radio"]')].find((button) => button.querySelector("[data-radio-label]")?.textContent === label) as HTMLButtonElement
     const buttonSaying = (scope: ParentNode, text: string) => [...scope.querySelectorAll("button")].find((button) => button.textContent?.includes(text)) as HTMLButtonElement
     expect(radio(page.optCustomerEtaAgentsAll).getAttribute("aria-checked")).toBe("true")
     await press(radio(page.optCustomerEtaAgentsSelected))

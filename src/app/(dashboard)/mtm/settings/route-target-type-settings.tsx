@@ -2,7 +2,7 @@
 
 import { Hint } from "@/components/hint"
 import { useState } from "react"
-import { ArrowDown, ArrowUp, ChevronDown, Lock, Plus, Route, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, Lightbulb, Lock, Pencil, Plus, Trash2 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,6 +20,7 @@ import {
   type MtmRouteTargetType,
 } from "@/lib/mtm/route-target-types"
 import { MtmWord } from "@/components/mtm/button-word"
+import { MoreMenu } from "./more-menu"
 
 type Language = keyof MtmRouteTargetType["labels"]
 const LANGUAGES: readonly Language[] = ["az", "ru", "en"]
@@ -99,26 +100,18 @@ export function RouteTargetTypeSettings({
   const shown = rows.filter((row) => row.enabled)
 
   return (
-    <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="route-target-types-title">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Route className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 id="route-target-types-title" className="text-base font-semibold">{t("routeTargetTitle")}</h2>
-          </div>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("routeTargetHint")}</p>
-        </div>
-        <Hint wrap text={t("hint.routeTargetAdd")}>
-          <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={addRow} disabled={rows.length >= 20}>
-            <Plus className="h-4 w-4" />{t("routeTargetAdd")}
-          </Button>
-        </Hint>
+    <section aria-labelledby="route-target-types-title">
+      {/* The panel around this block carries its title; here it is for a screen reader. */}
+      <h2 id="route-target-types-title" className="sr-only">{t("routeTargetTitle")}</h2>
+      <div className="mb-4 flex items-start gap-3 rounded-2xl border border-l-4 border-border border-l-orange-500 bg-card p-3 text-sm leading-relaxed" data-testid="route-target-now">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted"><Lightbulb className="h-4 w-4 text-orange-500" aria-hidden="true" /></span>
+        <span>{t.rich("routeTargetNow", { count: shown.length, list: shown.map((row) => routeTargetLabel(row, language)).join(", "), b: (chunks) => <b className="font-semibold">{chunks}</b> })}</span>
       </div>
 
-      {/* Two equal halves, like every other row of the settings page: the
-          list and what the agent sees stand side by side at one height. */}
-      <div className="mt-3 grid gap-4 lg:grid-cols-2">
-        <ul className="divide-y divide-border border-y border-border" data-testid="route-target-rows">
+      {/* The list and what the agent sees stand side by side. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+        <ul className="grid gap-2" data-testid="route-target-rows">
           {rows.map((row, index) => {
             // The unfiltered button is always there, always first and always on
             // (coerceMtmRouteTargetTypes): only its name is the organization's.
@@ -128,59 +121,23 @@ export function RouteTargetTypeSettings({
             const open = openId === row.id
             const name = routeTargetLabel(row, language)
             return (
-              <li key={row.id} data-testid={`route-target-row-${row.id}`}>
-                <div className="flex items-center gap-1 py-1.5">
+              <li key={row.id} data-testid={`route-target-row-${row.id}`} className={cn("rounded-2xl bg-muted/50", open && "ring-2 ring-primary/30")}>
+                {/* One worded action on the row — «Dəyiş» — and the order under «Daha çox». */}
+                <div className="flex flex-wrap items-center gap-2 px-3 py-2">
                   {fixed ? (
-                    // The first button never moves: its slot says so instead
-                    // of standing empty and pushing the name out of line.
-                    <span className="inline-flex min-h-11 w-[4.75rem] shrink-0 items-center justify-center text-muted-foreground" title={t("routeTargetAlways")} data-testid="route-target-fixed-slot">
-                      <Lock className="h-4 w-4" aria-hidden="true" />
+                    // The first button never moves: its slot says so.
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-card text-muted-foreground" title={t("routeTargetAlways")} data-testid="route-target-fixed-slot">
+                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   ) : (
-                    <>
-                      <Hint wrap text={t("hint.routeTargetMoveUp")}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="min-h-11 gap-1.5"
-                          aria-label={t("routeTargetMoveUp")}
-                          onClick={() => moveRow(index, -1)}
-                          disabled={index <= 1}
-                        >
-                          <ArrowUp className="h-4 w-4" /><MtmWord word="up" />
-                        </Button>
-                      </Hint>
-                      <Hint wrap text={t("hint.routeTargetMoveDown")}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="min-h-11 gap-1.5"
-                          aria-label={t("routeTargetMoveDown")}
-                          onClick={() => moveRow(index, 1)}
-                          disabled={index === rows.length - 1}
-                        >
-                          <ArrowDown className="h-4 w-4" /><MtmWord word="down" />
-                        </Button>
-                      </Hint>
-                    </>
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-card text-xs font-bold text-muted-foreground">{index + 1}</span>
                   )}
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-label={t("routeTargetEdit", { name })}
-                    onClick={() => { setOpenId(open ? null : row.id); setTranslationsOpen(false) }}
-                    className={cn("flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left hover:bg-muted/60", !row.enabled && "opacity-60")}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {t("routeTargetShows", { who: audienceName(audience) })}{row.organizationKind ? ` · ${row.organizationKind}` : ""}
-                      </span>
+                  <span className={cn("min-w-0 flex-1 px-1", !row.enabled && "opacity-60")} data-testid="route-target-row-name">
+                    <span className="block truncate text-sm font-semibold">{name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {t("routeTargetShows", { who: audienceName(audience) })}{row.organizationKind ? ` · ${row.organizationKind}` : ""}
                     </span>
-                    <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
-                  </button>
+                  </span>
                   <button data-crm-color-role="toggle"
                     type="button"
                     role="switch"
@@ -200,10 +157,30 @@ export function RouteTargetTypeSettings({
                   >
                     <span className={cn("inline-block h-5 w-5 rounded-full bg-white transition-transform", row.enabled ? "translate-x-[22px]" : "translate-x-0.5")} />
                   </button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-9"
+                    aria-expanded={open}
+                    aria-label={t("routeTargetEdit", { name })}
+                    onClick={() => { setOpenId(open ? null : row.id); setTranslationsOpen(false) }}
+                  >
+                    <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{open ? <MtmWord word="close" /> : t("evalQuestionEdit")}
+                  </Button>
+                  {fixed ? null : (
+                    <MoreMenu
+                      items={[
+                        { key: "up", label: <MtmWord word="up" />, icon: <ArrowUp className="h-4 w-4" aria-hidden="true" />, ariaLabel: t("routeTargetMoveUp"), hint: t("hint.routeTargetMoveUp"), disabled: index <= 1, onSelect: () => moveRow(index, -1) },
+                        { key: "down", label: <MtmWord word="down" />, icon: <ArrowDown className="h-4 w-4" aria-hidden="true" />, ariaLabel: t("routeTargetMoveDown"), hint: t("hint.routeTargetMoveDown"), disabled: index === rows.length - 1, onSelect: () => moveRow(index, 1) },
+                        { key: "delete", label: t("routeTargetDelete"), icon: <Trash2 className="h-4 w-4" aria-hidden="true" />, danger: true, hint: t("hint.routeTargetDelete"), disabled: rows.length <= 1 || lastEnabled, onSelect: () => onChange(rows.filter((candidate) => candidate.id !== row.id)) },
+                      ]}
+                    />
+                  )}
                 </div>
 
                 {open ? (
-                  <div className="space-y-3 pb-3 pl-[4.75rem] pr-1">
+                  <div className="space-y-3 border-t border-border px-3 pb-3 pt-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="space-y-1 text-xs">
                         <span className="text-muted-foreground">{t("routeTargetName")}</span>
@@ -248,20 +225,6 @@ export function RouteTargetTypeSettings({
                         <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", translationsOpen && "rotate-180")} aria-hidden="true" />
                         {t("routeTargetOtherLanguages")}
                       </button>
-                      {fixed ? null : (
-                        <Hint wrap text={t("hint.routeTargetDelete")}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive"
-                            onClick={() => onChange(rows.filter((candidate) => candidate.id !== row.id))}
-                            disabled={rows.length <= 1 || lastEnabled}
-                          >
-                            <Trash2 className="mr-1 h-4 w-4" />{t("routeTargetDelete")}
-                          </Button>
-                        </Hint>
-                      )}
                     </div>
                     {translationsOpen ? (
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -279,12 +242,18 @@ export function RouteTargetTypeSettings({
             )
           })}
         </ul>
+        <Hint wrap text={t("hint.routeTargetAdd")}>
+          <Button type="button" className="mt-3 min-h-10" onClick={addRow} disabled={rows.length >= 20}>
+            <Plus className="h-4 w-4" />{t("routeTargetAdd")}
+          </Button>
+        </Hint>
+        </div>
 
         {/* The picker as the agent's phone draws it, from the rows on the left:
             what is switched off is not here, and the order is the order. */}
-        <aside className="rounded-2xl border border-border bg-muted/40 p-4" aria-label={t("routeTargetPreviewTitle")} data-testid="route-target-preview">
-          <div className="mx-auto w-full max-w-xs">
-          <p className="text-center text-xs text-muted-foreground">{t("routeTargetPreviewTitle")}</p>
+        <aside className="rounded-[26px] bg-zinc-900 p-3 shadow-sm" aria-label={t("routeTargetPreviewTitle")} data-testid="route-target-preview">
+          <p className="mb-2 text-center text-xs text-zinc-300">{t("routeTargetPreviewTitle")}</p>
+          <div className="mx-auto w-full rounded-[18px] bg-zinc-50 p-3 dark:bg-zinc-800">
           <p className="mt-2 text-sm font-semibold">{t("routeTargetPreviewQuestion")}</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {shown.map((row, index) => {
@@ -307,6 +276,11 @@ export function RouteTargetTypeSettings({
           </div>
         </aside>
       </div>
+
+      <details className="mt-4">
+        <summary className="cursor-pointer list-none text-sm font-semibold text-primary">{t("wall.how")}</summary>
+        <p className="mt-1 text-sm text-muted-foreground">{t("routeTargetHint")}</p>
+      </details>
     </section>
   )
 }

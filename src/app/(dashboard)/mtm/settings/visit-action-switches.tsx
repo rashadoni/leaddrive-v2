@@ -1,9 +1,9 @@
 "use client"
 
 import { Hint } from "@/components/hint"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
-import { AlertCircle, Camera, Check, ChevronDown, ListChecks, Lock, MessageCircle, Package, PenLine, Presentation, StickyNote } from "lucide-react"
+import { AlertCircle, Camera, Check, ChevronDown, Lightbulb, ListChecks, Lock, MessageCircle, Package, PenLine, Presentation, StickyNote } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { MTM_CONTACT_CLASS_PRIORITY } from "@/lib/mtm/contact-classes"
 import { explainMtmApiErrorOr, useMtmApiError } from "@/components/mtm/use-mtm-api-error"
@@ -13,7 +13,7 @@ import {
   visitActionDetail,
   visitActionRefined,
   visitActionsAfterDetail,
-  visitActionsAfterSwitch,
+  visitRuleActions,
   visitSwitchState,
   type VisitActionDetail,
   type VisitSwitchAction,
@@ -37,33 +37,47 @@ type Status = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind
 
 const fieldClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
 
-function Switch({ on, tone, disabled, label, onToggle }: {
-  on: boolean
-  tone: "shown" | "required"
+type Level = "HIDDEN" | "OPTIONAL" | "REQUIRED"
+const LEVELS: Level[] = ["HIDDEN", "OPTIONAL", "REQUIRED"]
+
+/**
+ * One choice of three for an action — «Yoxdur / Var / Məcburi» — in place of
+ * two switches whose link a person had to work out (owner, 2026-12-20:
+ * «внутри всё так же запутанно»).
+ */
+function LevelChoice({ level, disabled, label, words, onChoose }: {
+  level: Level
   disabled: boolean
   label: string
-  onToggle: () => void
+  words: Record<Level, string>
+  onChoose: (level: Level) => void
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onToggle}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors",
-          on ? (tone === "required" ? "bg-rose-600" : "bg-primary") : "bg-zinc-300 dark:bg-zinc-700",
-        )}
-      >
-        <span className={cn("inline-block h-5 w-5 rounded-full bg-white transition-transform", on ? "translate-x-[22px]" : "translate-x-0.5")} />
-      </span>
-    </button>
+    <span role="radiogroup" aria-label={label} className="inline-flex shrink-0 gap-0.5 rounded-xl border border-border bg-card p-0.5">
+      {LEVELS.map((candidate) => {
+        const chosen = candidate === level
+        return (
+          <button
+            key={candidate}
+            type="button"
+            role="radio"
+            aria-checked={chosen}
+            data-level={candidate}
+            data-crm-color-role="toggle"
+            disabled={disabled}
+            onClick={() => { if (!chosen) onChoose(candidate) }}
+            className={cn(
+              "min-h-9 rounded-[10px] px-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+              chosen
+                ? candidate === "REQUIRED" ? "bg-orange-600 text-white" : "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "text-muted-foreground hover:bg-muted",
+            )}
+          >
+            {words[candidate]}
+          </button>
+        )
+      })}
+    </span>
   )
 }
 
@@ -92,7 +106,6 @@ export function VisitActionSwitches({
   title,
   scope,
   testId = "visit-action-switches",
-  embedded = false,
 }: {
   rule: VisitSwitchRule | null
   /** The table of the organization-wide rule: it may not exist yet and is created by the first change. */
@@ -156,9 +169,11 @@ export function VisitActionSwitches({
       setStatus({ kind: "failed", message: t("simpleSaveFailed") })
     }
   }
-  const move = (actionKey: VisitSwitchActionKey, change: { shown?: boolean; required?: boolean }) => {
-    void write(visitActionsAfterSwitch(rule, actionKey, change, defaults))
+  const choose = (actionKey: VisitSwitchActionKey, level: Level) => {
+    // The action takes the chosen level; nothing else in the rule moves.
+    void write(visitRuleActions(rule, defaults).map((action) => action.actionKey === actionKey ? { ...action, mode: level } : action))
   }
+  const levelWords: Record<Level, string> = { HIDDEN: t("levelHidden"), OPTIONAL: t("levelShown"), REQUIRED: t("levelRequired") }
   const refine = (actionKey: VisitSwitchActionKey, change: Partial<VisitActionDetail>) => {
     void write(visitActionsAfterDetail(rule, actionKey, change, defaults))
   }
@@ -175,13 +190,126 @@ export function VisitActionSwitches({
     actionKey === "PHOTO" && required && detail.minCount > 1 ? t("refinedMinimum", { count: detail.minCount }) : null,
   ].filter(Boolean).join(" · ")
 
+  const states = VISIT_SWITCH_ACTION_KEYS.map((actionKey) => ({ actionKey, ...visitSwitchState(rule, actionKey, defaults) }))
+  const shownNames = states.filter((state) => state.shown).map((state) => t(`actions.${state.actionKey}`))
+  const requiredNames = states.filter((state) => state.required).map((state) => t(`actions.${state.actionKey}`))
+  const bold = { b: (chunks: ReactNode) => <b className="font-semibold text-foreground">{chunks}</b> }
+
+  const rows = (
+    <div className="grid gap-2">
+      {VISIT_SWITCH_ACTION_KEYS.map((actionKey) => {
+        const state = visitSwitchState(rule, actionKey, defaults)
+        const detail = visitActionDetail(rule, actionKey)
+        const refined = visitActionRefined(rule, actionKey)
+        const open = openKey === actionKey
+        const Icon = ICONS[actionKey]
+        const name = t(`actions.${actionKey}`)
+        const narrowed = refinedText(actionKey, detail, state.required)
+        const level: Level = state.required ? "REQUIRED" : state.shown ? "OPTIONAL" : "HIDDEN"
+        return (
+          <div key={actionKey} className="rounded-2xl bg-muted/50" data-testid={`${testId}-row-${actionKey}`}>
+            <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card shadow-sm", !state.shown && "opacity-50")}>
+                <Icon className="h-5 w-5 text-foreground" aria-hidden="true" />
+              </span>
+              <div className={cn("min-w-0 flex-1", !state.shown && "opacity-60")}>
+                <p className="text-sm font-semibold">{name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {narrowed
+                    ? <span className="font-medium text-foreground" data-testid={`${testId}-refined-${actionKey}`}>{narrowed}</span>
+                    : t(`actionHints.${actionKey}`)}
+                </p>
+              </div>
+              <LevelChoice level={level} disabled={locked} label={name} words={levelWords} onChoose={(chosen) => choose(actionKey, chosen)} />
+              <Hint text={t("hint.refine")}>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={t("refineToggle", { action: name })}
+                  onClick={() => { setMinDraft(null); setOpenKey(open ? null : actionKey) }}
+                  className="relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+                >
+                  <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
+                  {refined && !open ? <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" /> : null}
+                </button>
+              </Hint>
+            </div>
+
+            {open ? (
+              <div className="mx-3 mb-3 rounded-xl bg-card p-3" data-testid={`${testId}-refine-${actionKey}`}>
+                <div className={cn("grid gap-3", actionKey === "PHOTO" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+                  {actionKey === "PHOTO" ? (
+                    <label className="space-y-1 text-xs">
+                      <span className="text-muted-foreground">{t("refineMinimum")}</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={100}
+                        step={1}
+                        value={minDraft ?? String(detail.minCount)}
+                        disabled={locked || !state.required}
+                        onChange={(event) => setMinDraft(event.target.value)}
+                        onBlur={() => commitMinimum(detail.minCount)}
+                        onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur() }}
+                        className={fieldClass}
+                      />
+                    </label>
+                  ) : null}
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">{t("refineClass")}</span>
+                    <select
+                      value={detail.customerClass ?? ""}
+                      disabled={locked || !state.shown}
+                      onChange={(event) => refine(actionKey, { customerClass: event.target.value || null })}
+                      className={fieldClass}
+                    >
+                      <option value="">{t("refineAny")}</option>
+                      {MTM_CONTACT_CLASS_PRIORITY.map((value) => <option key={value} value={value}>{value}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="text-muted-foreground">{t("refineKind")}</span>
+                    <select
+                      value={detail.clientKind ?? ""}
+                      disabled={locked || !state.shown}
+                      onChange={(event) => refine(actionKey, { clientKind: event.target.value || null })}
+                      className={fieldClass}
+                    >
+                      <option value="">{t("refineAny")}</option>
+                      {CLIENT_KINDS.map((value) => <option key={value} value={value}>{t(`objectTypes.${value}`)}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {actionKey === "PHOTO" && !state.required ? `${t("refineMinimumNeedsRequired")} ` : ""}{t("refineHint")}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+
+      {companyWide ? (
+        <div className="flex items-center gap-3 rounded-2xl bg-muted/50 px-3 py-2.5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card shadow-sm"><ListChecks className="h-5 w-5" aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{t("simpleTasks")}</p>
+            <p className="text-xs text-muted-foreground">{t("simpleTasksHint")}</p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2.5 py-1 text-xs text-muted-foreground">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />{t("simpleAlways")}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  )
+
   return (
-    <div
-      className={cn("h-full", embedded ? "" : "rounded-lg border border-border bg-card p-4")}
-      data-testid={testId}
-    >
+    <div className="h-full" data-testid={testId}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className={embedded ? "text-sm font-semibold" : "text-base font-semibold"}>{title}</h2>
+        {/* The panel around the company table already carries this title. */}
+        <h2 className={companyWide ? "sr-only" : "text-sm font-semibold"}>{title}</h2>
         <p className="min-h-5 text-sm" role="status" data-testid={`${testId}-status`}>
           {status.kind === "saving" ? <span className="text-muted-foreground">{t("simpleSaving")}</span> : null}
           {status.kind === "saved" ? (
@@ -191,149 +319,52 @@ export function VisitActionSwitches({
           ) : null}
         </p>
       </div>
-      {scope ? <p className="mt-0.5 text-sm text-muted-foreground">{scope}</p> : null}
+      {scope && !companyWide ? <p className="mt-0.5 text-sm text-muted-foreground">{scope}</p> : null}
+
+      {/* «İndi: …» — what the table makes happen, in one sentence. */}
+      {companyWide ? (
+        <div data-testid={`${testId}-now`} className="mb-4 flex items-start gap-3 rounded-2xl border border-l-4 border-border border-l-orange-500 bg-card p-3 text-sm leading-relaxed">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted"><Lightbulb className="h-4 w-4 text-orange-500" aria-hidden="true" /></span>
+          <span>
+            <b className="font-semibold">{t("nowLabel")}:</b>{" "}
+            {t.rich("nowButtons", { ...bold, count: shownNames.length + 1 })}{" "}
+            {requiredNames.length ? t.rich("nowRequired", { ...bold, list: requiredNames.join(", ") }) : t("nowNoneRequired")}
+          </span>
+        </div>
+      ) : null}
 
       {status.kind === "failed" ? (
-        <p role="alert" className="mt-2 flex items-start gap-2 rounded-md border border-l-4 border-border border-l-amber-500 bg-card text-foreground dark:border-l-amber-500 px-3 py-2 text-sm">
+        <p role="alert" className="mb-2 flex items-start gap-2 rounded-md border border-l-4 border-border border-l-amber-500 bg-card text-foreground dark:border-l-amber-500 px-3 py-2 text-sm">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{status.message}</span>
         </p>
       ) : null}
       {readOnly ? (
-        <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground" data-testid={`${testId}-read-only`}>
+        <p className="mb-2 flex items-center gap-2 text-sm text-muted-foreground" data-testid={`${testId}-read-only`}>
           <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />{readOnlyNote ?? t("simpleReadOnly")}
         </p>
       ) : null}
 
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_5rem_5rem_2.75rem] items-center gap-x-1">
-        <span />
-        <span className="text-center text-xs font-medium text-muted-foreground">{t("colShown")}</span>
-        <span className="text-center text-xs font-medium text-muted-foreground">{t("colRequired")}</span>
-        <span />
-
-        {VISIT_SWITCH_ACTION_KEYS.map((actionKey) => {
-          const state = visitSwitchState(rule, actionKey, defaults)
-          const detail = visitActionDetail(rule, actionKey)
-          const refined = visitActionRefined(rule, actionKey)
-          const open = openKey === actionKey
-          const Icon = ICONS[actionKey]
-          const name = t(`actions.${actionKey}`)
-          const narrowed = refinedText(actionKey, detail, state.required)
-          return (
-            <div key={actionKey} className="col-span-4 grid grid-cols-subgrid items-center border-t border-border py-1" data-testid={`${testId}-row-${actionKey}`}>
-              <div className={cn("min-w-0 py-1.5", !state.shown && "opacity-60")}>
-                <p className="flex items-center gap-2 text-sm font-medium">
-                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />{name}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {narrowed
-                    ? <span className="font-medium text-foreground" data-testid={`${testId}-refined-${actionKey}`}>{narrowed}</span>
-                    : t(`actionHints.${actionKey}`)}
-                </p>
-              </div>
-              <span className="flex justify-center">
-                <Switch
-                  on={state.shown}
-                  tone="shown"
-                  disabled={locked}
-                  label={t("switchShown", { action: name })}
-                  onToggle={() => move(actionKey, { shown: !state.shown })}
-                />
-              </span>
-              <span className="flex justify-center">
-                <Switch
-                  on={state.required}
-                  tone="required"
-                  disabled={locked || !state.shown}
-                  label={t("switchRequired", { action: name })}
-                  onToggle={() => move(actionKey, { required: !state.required })}
-                />
-              </span>
-              <Hint text={t("hint.refine")}>
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-label={t("refineToggle", { action: name })}
-                  onClick={() => { setMinDraft(null); setOpenKey(open ? null : actionKey) }}
-                  className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/60"
-                >
-                  <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
-                  {refined && !open ? <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" /> : null}
-                </button>
-              </Hint>
-
-              {open ? (
-                <div className="col-span-4 mb-2 rounded-md bg-muted/50 p-3" data-testid={`${testId}-refine-${actionKey}`}>
-                  <div className={cn("grid gap-3", actionKey === "PHOTO" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
-                    {actionKey === "PHOTO" ? (
-                      <label className="space-y-1 text-xs">
-                        <span className="text-muted-foreground">{t("refineMinimum")}</span>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={100}
-                          step={1}
-                          value={minDraft ?? String(detail.minCount)}
-                          disabled={locked || !state.required}
-                          onChange={(event) => setMinDraft(event.target.value)}
-                          onBlur={() => commitMinimum(detail.minCount)}
-                          onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur() }}
-                          className={fieldClass}
-                        />
-                      </label>
-                    ) : null}
-                    <label className="space-y-1 text-xs">
-                      <span className="text-muted-foreground">{t("refineClass")}</span>
-                      <select
-                        value={detail.customerClass ?? ""}
-                        disabled={locked || !state.shown}
-                        onChange={(event) => refine(actionKey, { customerClass: event.target.value || null })}
-                        className={fieldClass}
-                      >
-                        <option value="">{t("refineAny")}</option>
-                        {MTM_CONTACT_CLASS_PRIORITY.map((value) => <option key={value} value={value}>{value}</option>)}
-                      </select>
-                    </label>
-                    <label className="space-y-1 text-xs">
-                      <span className="text-muted-foreground">{t("refineKind")}</span>
-                      <select
-                        value={detail.clientKind ?? ""}
-                        disabled={locked || !state.shown}
-                        onChange={(event) => refine(actionKey, { clientKind: event.target.value || null })}
-                        className={fieldClass}
-                      >
-                        <option value="">{t("refineAny")}</option>
-                        {CLIENT_KINDS.map((value) => <option key={value} value={value}>{t(`objectTypes.${value}`)}</option>)}
-                      </select>
-                    </label>
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {actionKey === "PHOTO" && !state.required ? `${t("refineMinimumNeedsRequired")} ` : ""}{t("refineHint")}
-                  </p>
-                </div>
-              ) : null}
-            </div>
-          )
-        })}
-
-        {companyWide ? (
-          <div className="col-span-4 grid grid-cols-subgrid items-center border-t border-border py-1">
-            <div className="min-w-0 py-1.5">
-              <p className="flex items-center gap-2 text-sm font-medium">
-                <ListChecks className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />{t("simpleTasks")}
-              </p>
-              <p className="text-xs text-muted-foreground">{t("simpleTasksHint")}</p>
-            </div>
-            <span className="col-span-3 flex min-h-11 items-center justify-center gap-1.5 text-xs text-muted-foreground">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />{t("simpleAlways")}
-            </span>
-          </div>
-        ) : null}
-      </div>
-
       {companyWide ? (
-        <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">{t("simpleRequiredHint")}</p>
-      ) : null}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          {rows}
+          {/* What an agent sees, drawn from the table itself. */}
+          <div className="rounded-[26px] bg-zinc-900 p-3 shadow-sm" data-testid={`${testId}-phone`}>
+            <p className="mb-2 text-center text-xs text-zinc-300">{t("phoneTitle")}</p>
+            <ul className="space-y-1.5 rounded-[18px] bg-zinc-50 p-3 dark:bg-zinc-800">
+              {states.filter((state) => state.shown).map((state) => {
+                const Icon = ICONS[state.actionKey as VisitSwitchActionKey]
+                return (
+                  <li key={state.actionKey} className="flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-2.5 text-sm font-semibold">
+                    <span className="flex items-center gap-2"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{t(`actions.${state.actionKey}`)}</span>
+                    {state.required ? <span className="rounded-md bg-orange-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">{t("phoneRequired")}</span> : null}
+                  </li>
+                )
+              })}
+              <li className="flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-sm font-semibold"><ListChecks className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{t("simpleTasks")}</li>
+            </ul>
+          </div>
+        </div>
+      ) : rows}
     </div>
   )
 }

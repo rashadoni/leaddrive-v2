@@ -2,7 +2,7 @@
 
 import { Hint } from "@/components/hint"
 import { useState } from "react"
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, Plus, Trash2, Undo2, UsersRound } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, Lightbulb, Pencil, Plus, Trash2, Undo2 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,6 +18,7 @@ import {
   type MtmVisitEvaluationQuestionLabels,
 } from "@/lib/mtm/visit-evaluation-questions"
 import { MtmWord } from "@/components/mtm/button-word"
+import { MoreMenu } from "./more-menu"
 
 type Language = keyof MtmVisitEvaluationQuestionLabels
 const LANGUAGES: readonly Language[] = ["az", "ru", "en"]
@@ -175,38 +176,23 @@ export function VisitEvaluationQuestionSettings({
   )
 
   return (
-    <section className="rounded-lg border border-zinc-200 bg-card p-4 dark:border-zinc-700" aria-labelledby="visit-evaluation-questions-title" data-testid="visit-evaluation-questions">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 id="visit-evaluation-questions-title" className="text-base font-semibold">{t("evalQuestionsTitle")}</h2>
-          </div>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("evalQuestionsHint")}</p>
-        </div>
-        <Hint wrap text={full ? t("hint.evalQuestionAddFull", { count: MTM_VISIT_EVALUATION_QUESTION_MAX_COUNT }) : t("hint.evalQuestionAdd")}>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 shrink-0"
-            onClick={() => startEditing(null)}
-            disabled={full || editing?.isNew === true}
-            data-testid="visit-evaluation-question-add"
-          >
-            <Plus className="h-4 w-4" />{t("evalQuestionAdd")}
-          </Button>
-        </Hint>
+    <section aria-labelledby="visit-evaluation-questions-title" data-testid="visit-evaluation-questions">
+      {/* The panel around this block carries its title; here it is for a screen reader. */}
+      <h2 id="visit-evaluation-questions-title" className="sr-only">{t("evalQuestionsTitle")}</h2>
+      <div className="mb-4 flex items-start gap-3 rounded-2xl border border-l-4 border-border border-l-orange-500 bg-card p-3 text-sm leading-relaxed" data-testid="visit-evaluation-questions-now">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted"><Lightbulb className="h-4 w-4 text-orange-500" aria-hidden="true" /></span>
+        <span>{t.rich("evalQuestionsNow", { count: questions.length, b: (chunks) => <b className="font-semibold">{chunks}</b> })}</span>
       </div>
 
-      {/* Two equal halves, like the planner buttons on «Маршруты»: the list and
-          the manager's sheet drawn from it stand side by side. */}
-      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ul className="min-w-0 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700" data-testid="visit-evaluation-question-rows">
+      {/* The list and the manager's sheet drawn from it stand side by side. */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+        <ul className="grid gap-2" data-testid="visit-evaluation-question-rows">
           {rows.map((row) => {
             if (row.kind === "removed") {
               return (
-                <li key={`removed-${row.question.id}`} className="bg-muted/40" data-testid={`visit-evaluation-question-removed-${row.question.id}`}>
-                  <div className="flex flex-wrap items-center gap-2 py-2 pl-[4.75rem] pr-1">
+                <li key={`removed-${row.question.id}`} className="rounded-2xl border border-dashed border-border" data-testid={`visit-evaluation-question-removed-${row.question.id}`}>
+                  <div className="flex flex-wrap items-center gap-2 px-3 py-2">
                     <span className="min-w-[8rem] flex-1">
                       <span className="block text-sm font-medium text-muted-foreground">{t("evalQuestionRemoved", { name: label(row.question) })}</span>
                       <span className="block text-xs text-muted-foreground">{t("evalQuestionRemovedHint")}</span>
@@ -223,19 +209,10 @@ export function VisitEvaluationQuestionSettings({
             const { question, index } = row
             const isEditing = editing?.id === question.id
             return (
-              <li key={question.id} className={cn(isEditing && "bg-muted/50")} data-testid={`visit-evaluation-question-${question.id}`}>
-                {/* On a narrow screen the two buttons go under the name, to the right. */}
-                <div className="flex flex-wrap items-center gap-1 py-1.5">
-                  <Hint wrap text={t("hint.evalQuestionMoveUp")}>
-                    <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" aria-label={t("evalQuestionMoveUp")} onClick={() => move(index, -1)} disabled={index === 0}>
-                      <ArrowUp className="h-4 w-4" /><MtmWord word="up" />
-                    </Button>
-                  </Hint>
-                  <Hint wrap text={t("hint.evalQuestionMoveDown")}>
-                    <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" aria-label={t("evalQuestionMoveDown")} onClick={() => move(index, 1)} disabled={index === questions.length - 1}>
-                      <ArrowDown className="h-4 w-4" /><MtmWord word="down" />
-                    </Button>
-                  </Hint>
+              <li key={question.id} className={cn("rounded-2xl bg-muted/50", isEditing && "ring-2 ring-primary/30")} data-testid={`visit-evaluation-question-${question.id}`}>
+                {/* One worded action on the row; the rest under «Daha çox». */}
+                <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-card text-xs font-bold text-muted-foreground">{index + 1}</span>
                   <span className="min-w-[8rem] flex-1 px-1">
                     <span className="block text-sm font-medium" data-testid="visit-evaluation-question-name">{label(question)}</span>
                     {isEditing ? <span className="block text-xs text-muted-foreground">{t("evalQuestionEditing")}</span> : null}
@@ -247,19 +224,13 @@ export function VisitEvaluationQuestionSettings({
                           <Pencil className="mr-1 h-3.5 w-3.5" />{t("evalQuestionEdit")}
                         </Button>
                       </Hint>
-                      <Hint wrap text={lastOne ? t("hint.evalQuestionDeleteLast") : t("hint.evalQuestionDelete")}>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="text-destructive"
-                          onClick={() => remove(question.id)}
-                          disabled={lastOne}
-                          data-testid="visit-evaluation-question-delete"
-                        >
-                          <Trash2 className="mr-1 h-3.5 w-3.5" />{t("evalQuestionDelete")}
-                        </Button>
-                      </Hint>
+                      <MoreMenu
+                        items={[
+                          { key: "up", label: <MtmWord word="up" />, icon: <ArrowUp className="h-4 w-4" aria-hidden="true" />, ariaLabel: t("evalQuestionMoveUp"), hint: t("hint.evalQuestionMoveUp"), disabled: index === 0, onSelect: () => move(index, -1) },
+                          { key: "down", label: <MtmWord word="down" />, icon: <ArrowDown className="h-4 w-4" aria-hidden="true" />, ariaLabel: t("evalQuestionMoveDown"), hint: t("hint.evalQuestionMoveDown"), disabled: index === questions.length - 1, onSelect: () => move(index, 1) },
+                          { key: "delete", label: t("evalQuestionDelete"), icon: <Trash2 className="h-4 w-4" aria-hidden="true" />, danger: true, testId: "visit-evaluation-question-delete", hint: lastOne ? t("hint.evalQuestionDeleteLast") : t("hint.evalQuestionDelete"), disabled: lastOne, onSelect: () => remove(question.id) },
+                        ]}
+                      />
                     </span>
                   )}
                 </div>
@@ -268,19 +239,32 @@ export function VisitEvaluationQuestionSettings({
             )
           })}
           {editing?.isNew ? (
-            <li className="bg-muted/50" data-testid="visit-evaluation-question-new">
-              <div className="flex items-center gap-1 py-1.5 pl-[4.75rem]">
+            <li className="rounded-2xl bg-muted/50 ring-2 ring-primary/30" data-testid="visit-evaluation-question-new">
+              <div className="flex items-center gap-1 px-3 py-2">
                 <span className="text-sm font-medium">{t("evalQuestionAdding")}</span>
               </div>
               {editor(editing)}
             </li>
           ) : null}
         </ul>
+        <Hint wrap text={full ? t("hint.evalQuestionAddFull", { count: MTM_VISIT_EVALUATION_QUESTION_MAX_COUNT }) : t("hint.evalQuestionAdd")}>
+          <Button
+            type="button"
+            className="mt-3 min-h-10"
+            onClick={() => startEditing(null)}
+            disabled={full || editing?.isNew === true}
+            data-testid="visit-evaluation-question-add"
+          >
+            <Plus className="h-4 w-4" />{t("evalQuestionAdd")}
+          </Button>
+        </Hint>
+        </div>
 
         {/* The sheet as the manager's phone draws it from the list on the left. */}
-        <aside className="min-w-0 rounded-2xl border border-zinc-200 bg-muted/40 p-4 dark:border-zinc-700" aria-label={t("evalQuestionsPreviewTitle")} data-testid="visit-evaluation-question-preview">
-          <p className="text-center text-xs text-muted-foreground">{t("evalQuestionsPreviewTitle")}</p>
-          <p className="mt-2 text-sm font-semibold">{t("evalQuestionsPreviewHeading")}</p>
+        <aside className="min-w-0 rounded-[26px] bg-zinc-900 p-3 shadow-sm" aria-label={t("evalQuestionsPreviewTitle")} data-testid="visit-evaluation-question-preview">
+          <p className="mb-2 text-center text-xs text-zinc-300">{t("evalQuestionsPreviewTitle")}</p>
+          <div className="rounded-[18px] bg-zinc-50 p-3 dark:bg-zinc-800">
+          <p className="text-sm font-semibold">{t("evalQuestionsPreviewHeading")}</p>
           <ul className="mt-1 divide-y divide-zinc-200 dark:divide-zinc-700">
             {questions.map((question) => (
               <li key={question.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 text-sm">
@@ -294,10 +278,15 @@ export function VisitEvaluationQuestionSettings({
             ))}
           </ul>
           <p className="mt-2 rounded-md bg-background/70 px-3 py-2 text-xs text-muted-foreground">{t("evalQuestionsPreviewNote")}</p>
+          </div>
         </aside>
       </div>
 
-      <p className="mt-3 rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{t("evalQuestionsKeepNote")}</p>
+      <details className="mt-4">
+        <summary className="cursor-pointer list-none text-sm font-semibold text-primary">{t("wall.how")}</summary>
+        <p className="mt-1 text-sm text-muted-foreground">{t("evalQuestionsHint")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("evalQuestionsKeepNote")}</p>
+      </details>
     </section>
   )
 }

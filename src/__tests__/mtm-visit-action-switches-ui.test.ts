@@ -16,24 +16,20 @@
  * table, and what the old editor offered beyond the switches is kept only
  * where the server acts on it.
  */
-import { act, createElement } from "react"
+import { act, createElement, type ReactElement } from "react"
+import { NextIntlClientProvider } from "next-intl"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { readFileSync } from "node:fs"
 
 type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
-vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
-    let node: unknown = ru[namespace]
-    for (const part of key.split(".")) node = (node as Messages | undefined)?.[part]
-    const raw = typeof node === "string" ? node : `${namespace}.${key}`
-    return raw.replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ""))
-  },
-}))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { VisitPolicySettings } from "@/app/(dashboard)/mtm/settings/visit-policy-settings"
+
+/** The real next-intl with the real Russian catalogue: «Сейчас» counts with plurals. */
+const intl = (child: ReactElement) => createElement(NextIntlClientProvider, { locale: "ru", messages: ru, timeZone: "Asia/Baku", onError: () => undefined, children: child })
 
 type Action = { actionKey: string; mode: string; minCount: number; conditions: { customerCategories?: string[]; objectTypes?: string[] } | null; allowWaiver: boolean }
 const action = (actionKey: string, mode: string, minCount = 1): Action => ({ actionKey, mode, minCount, conditions: null, allowWaiver: false })
@@ -55,10 +51,13 @@ const settle = async () => {
 const COMPANY = "visit-action-switches"
 const groupTable = (ruleId: string) => `visit-rule-switches-${ruleId}`
 const row = (key: string, table = COMPANY) => container.querySelector(`[data-testid="${table}-row-${key}"]`) as HTMLElement
-const switches = (key: string, table = COMPANY) => [...row(key, table).querySelectorAll('[role="switch"]')] as HTMLButtonElement[]
-const states = (key: string, table = COMPANY) => switches(key, table).map((button) => [button.getAttribute("aria-checked"), button.disabled])
-const press = async (key: string, which: 0 | 1, table = COMPANY) => {
-  await act(async () => { switches(key, table)[which].click() })
+// One choice of three per action: «Нет / Есть / Обязательно».
+type Level = "HIDDEN" | "OPTIONAL" | "REQUIRED"
+const options = (key: string, table = COMPANY) => [...row(key, table).querySelectorAll('[role="radio"]')] as HTMLButtonElement[]
+const level = (key: string, table = COMPANY) => options(key, table).find((button) => button.getAttribute("aria-checked") === "true")?.dataset.level
+const lockedOptions = (key: string, table = COMPANY) => options(key, table).map((button) => button.disabled)
+const pick = async (key: string, chosen: Level, table = COMPANY) => {
+  await act(async () => { options(key, table).find((button) => button.dataset.level === chosen)?.click() })
   await settle()
 }
 const statusText = () => container.querySelector('[data-testid="visit-action-switches-status"]')?.textContent ?? ""
@@ -84,7 +83,7 @@ const openRule = async (id: string) => { await click(ruleRow(id).querySelector("
 const sentActions = (index: number) => writes[index].body.actions as Action[]
 
 async function open() {
-  await act(async () => { root.render(createElement(VisitPolicySettings)) })
+  await act(async () => { root.render(intl(createElement(VisitPolicySettings))) })
   await settle()
 }
 
@@ -142,20 +141,25 @@ describe("«Что агент делает в визите»", () => {
   it("shows every visit action as two switches that read the organization's rule", async () => {
     await open()
     expect(container.textContent).toContain("Что агент делает в визите")
-    expect(container.textContent).toContain("Для всей компании")
-    // [shown, required] as [checked, disabled]
-    expect(states("PHOTO")).toEqual([["true", false], ["false", false]])
-    expect(states("PRESENTATION")).toEqual([["true", false], ["true", false]])
-    // Hidden: «required» cannot be turned on for something nobody is shown.
-    expect(states("STOCK_CHECK")).toEqual([["false", false], ["false", true]])
+    expect(container.textContent).toContain("Это правило для всей компании")
+    expect(level("PHOTO")).toBe("OPTIONAL")
+    expect(level("PRESENTATION")).toBe("REQUIRED")
+    expect(level("STOCK_CHECK")).toBe("HIDDEN")
     // Not in the rule at all = the server's default: shown, not required.
-    expect(states("VISIT_NOTE")).toEqual([["true", false], ["false", false]])
-    expect(switches("PHOTO").map((button) => button.getAttribute("aria-label"))).toEqual(["Показывать: Фото", "Обязательно: Фото"])
+    expect(level("VISIT_NOTE")).toBe("OPTIONAL")
+    expect(row("PHOTO").querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("Фото")
+    expect(options("PHOTO").map((button) => button.textContent)).toEqual(["Нет", "Есть", "Обязательно"])
+    // «Сейчас»: what the table makes happen, and the agent's screen drawn from it.
+    const now = container.querySelector('[data-testid="visit-action-switches-now"]')?.textContent ?? ""
+    expect(now).toContain("в визите агент видит 6 кнопок")
+    expect(now).toContain("Закончить нельзя без: Презентация")
+    expect([...container.querySelectorAll('[data-testid="visit-action-switches-phone"] li')].map((item) => item.textContent))
+      .toEqual(["Фото", "Презентацияобязательно", "Подпись клиента", "Заметка о визите", "Обратная связь", "Задачи"])
   })
 
   it("writes one switch at once to that rule, changing nothing else, and then shows what the server holds", async () => {
     await open()
-    await press("SIGNATURE", 0)
+    await pick("SIGNATURE", "HIDDEN")
 
     expect(writes.map(({ method, url }) => [method, url])).toEqual([["PUT", "/api/v1/mtm/visit-policies/rule-1"]])
     const sent = writes[0].body.actions as Action[]
@@ -163,22 +167,22 @@ describe("«Что агент делает в визите»", () => {
     expect(sent.find((item) => item.actionKey === "SIGNATURE")?.mode).toBe("HIDDEN")
     expect(sent.find((item) => item.actionKey === "PHOTO")).toEqual(action("PHOTO", "OPTIONAL", 2))
     expect(sent.find((item) => item.actionKey === "PRESENTATION")?.mode).toBe("REQUIRED")
-    expect(states("SIGNATURE")).toEqual([["false", false], ["false", true]])
+    expect(level("SIGNATURE")).toBe("HIDDEN")
     expect(statusText()).toContain("Сохранено")
   })
 
-  it("makes an action required with the second switch", async () => {
+  it("makes an action required with one press", async () => {
     await open()
-    await press("PHOTO", 1)
+    await pick("PHOTO", "REQUIRED")
     expect((writes[0].body.actions as Action[]).find((item) => item.actionKey === "PHOTO")).toEqual(action("PHOTO", "REQUIRED", 2))
-    expect(states("PHOTO")).toEqual([["true", false], ["true", false]])
+    expect(level("PHOTO")).toBe("REQUIRED")
   })
 
   it("creates the organization's rule on the first switch of an organization that has none", async () => {
     policies = []
     await open()
-    expect(states("SIGNATURE")).toEqual([["true", false], ["false", false]])
-    await press("SIGNATURE", 1)
+    expect(level("SIGNATURE")).toBe("OPTIONAL")
+    await pick("SIGNATURE", "REQUIRED")
 
     expect(writes.map(({ method, url }) => [method, url])).toEqual([["POST", "/api/v1/mtm/visit-policies"]])
     expect(writes[0].body).toMatchObject({ name: "Вся компания", teamId: null, visitType: "DEFAULT", priority: 100, effectiveTo: null, isActive: true })
@@ -186,30 +190,30 @@ describe("«Что агент делает в визите»", () => {
       ["PHOTO", "OPTIONAL"], ["PRESENTATION", "OPTIONAL"], ["SIGNATURE", "REQUIRED"],
       ["VISIT_NOTE", "OPTIONAL"], ["STOCK_CHECK", "OPTIONAL"], ["FEEDBACK", "OPTIONAL"],
     ])
-    expect(states("SIGNATURE")).toEqual([["true", false], ["true", false]])
+    expect(level("SIGNATURE")).toBe("REQUIRED")
   })
 
   // The older «photo required on every visit» setting has no switch of its
   // own any more: the settings page hands it to this block.
   it("shows the older «photo required» setting on the photo row and keeps it in the first rule", async () => {
     policies = []
-    await act(async () => { root.render(createElement(VisitPolicySettings, { legacyPhotoRequired: true })) })
+    await act(async () => { root.render(intl(createElement(VisitPolicySettings, { legacyPhotoRequired: true }))) })
     await settle()
-    expect(states("PHOTO")).toEqual([["true", false], ["true", false]])
+    expect(level("PHOTO")).toBe("REQUIRED")
 
-    await press("SIGNATURE", 1)
+    await pick("SIGNATURE", "REQUIRED")
     expect((writes[0].body.actions as Action[]).map((item) => [item.actionKey, item.mode]).slice(0, 3)).toEqual([
       ["PHOTO", "REQUIRED"], ["PRESENTATION", "OPTIONAL"], ["SIGNATURE", "REQUIRED"],
     ])
-    expect(states("PHOTO")).toEqual([["true", false], ["true", false]])
+    expect(level("PHOTO")).toBe("REQUIRED")
   })
 
   it("stays as it was and says so when the server refuses", async () => {
     await open()
     refuse = { status: 409, body: { error: "Visit policies are disabled", code: "MTM_VISIT_POLICIES_DISABLED" } }
-    await press("PHOTO", 0)
+    await pick("PHOTO", "HIDDEN")
     expect(writes).toHaveLength(1)
-    expect(states("PHOTO")).toEqual([["true", false], ["false", false]])
+    expect(level("PHOTO")).toBe("OPTIONAL")
     expect(container.querySelector('[data-testid="visit-action-switches"] [role="alert"]')?.textContent?.length ?? 0).toBeGreaterThan(0)
     expect(statusText()).not.toContain("Сохранено")
   })
@@ -218,8 +222,8 @@ describe("«Что агент делает в визите»", () => {
     access = { kind: "manager", canWriteOrganizationWide: false, writableTeamIds: ["team-1"] }
     await open()
     expect(container.querySelector('[data-testid="visit-action-switches-read-only"]')?.textContent).toContain("администратор")
-    expect(switches("PHOTO").map((button) => button.disabled)).toEqual([true, true])
-    await press("PHOTO", 0)
+    expect(lockedOptions("PHOTO")).toEqual([true, true, true])
+    await pick("PHOTO", "HIDDEN")
     expect(writes).toEqual([])
   })
 
@@ -252,7 +256,7 @@ describe("«Что агент делает в визите»", () => {
     expect([minimum().value, minimum().disabled]).toEqual(["2", true])
     expect(refine.textContent).toContain("Минимум работает, когда фото обязательно.")
 
-    await press("PHOTO", 1)
+    await pick("PHOTO", "REQUIRED")
     expect(minimum().disabled).toBe(false)
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set
     await act(async () => {
@@ -277,7 +281,7 @@ describe("«Что агент делает в визите»", () => {
     // (the app cannot choose one) anywhere on the section.
     expect(container.textContent).not.toMatch(/причин/i)
     expect(container.textContent).not.toContain("Тип визита")
-    await press("SIGNATURE", 1)
+    await pick("SIGNATURE", "REQUIRED")
     expect(sentActions(0).find((item) => item.actionKey === "PHOTO")).toEqual({ ...action("PHOTO", "REQUIRED", 2), allowWaiver: true })
     expect(sentActions(0).find((item) => item.actionKey === "SIGNATURE")).toEqual(action("SIGNATURE", "REQUIRED", 4))
   })
@@ -304,11 +308,11 @@ describe("«Свои правила для групп»", () => {
   it("is one click below once there are groups, closed until asked for", async () => {
     teams = [pharmacyTeam]
     await open()
-    expect([groupsToggle()?.textContent, groupsToggle()?.getAttribute("aria-expanded")]).toEqual(["Свои правила для отдельных групп агентов", "false"])
+    expect([groupsToggle()?.textContent, groupsToggle()?.getAttribute("aria-expanded")]).toEqual(["Другое правило для одной команды", "false"])
     expect(groups().hidden).toBe(true)
     await openGroups()
     expect([groups().hidden, groupsToggle()?.getAttribute("aria-expanded")]).toEqual([false, "true"])
-    expect(container.querySelector('[data-testid="visit-special-rules-empty"]')?.textContent).toContain("Особых правил пока нет")
+    expect(container.querySelector('[data-testid="visit-special-rules-empty"]')?.textContent).toContain("Отдельных правил у команд пока нет")
     // The company rule is never one of «the group rules».
     expect(container.querySelector('[data-testid="visit-special-rule-rule-1"]')).toBeNull()
   })
@@ -317,7 +321,7 @@ describe("«Свои правила для групп»", () => {
     teams = [pharmacyTeam]
     policies = [...policies, groupRule("rule-team", pharmacyTeam)]
     await open()
-    expect(groupsToggle()?.textContent).toContain("правил: 1")
+    expect(groupsToggle()?.textContent).toContain("команд: 1")
   })
 
   it("gives a group a rule that starts as a copy of the company table", async () => {
@@ -336,8 +340,8 @@ describe("«Свои правила для групп»", () => {
       ["VISIT_NOTE", "OPTIONAL", 1], ["STOCK_CHECK", "HIDDEN", 1], ["FEEDBACK", "OPTIONAL", 1],
     ])
     // It is listed, already open on its own table, and that group is not offered twice.
-    expect(ruleRow("rule-new").textContent).toContain("Группа: Аптечная группа")
-    expect(states("PRESENTATION", groupTable("rule-new"))).toEqual([["true", false], ["true", false]])
+    expect(ruleRow("rule-new").textContent).toContain("Команда: Аптечная группа")
+    expect(level("PRESENTATION", groupTable("rule-new"))).toBe("REQUIRED")
     expect([...(container.querySelector('[data-testid="visit-special-rule-add"] select') as HTMLSelectElement).options].map((option) => option.value))
       .toEqual(["", "team-2"])
   })
@@ -348,14 +352,14 @@ describe("«Свои правила для групп»", () => {
     await open()
     await openGroups()
     await openRule("rule-team")
-    await press("PHOTO", 1, groupTable("rule-team"))
+    await pick("PHOTO", "REQUIRED", groupTable("rule-team"))
 
     expect(writes.map(({ method, url }) => [method, url])).toEqual([["PUT", "/api/v1/mtm/visit-policies/rule-team"]])
     expect(Object.keys(writes[0].body)).toEqual(["actions"])
     expect(sentActions(0).find((item) => item.actionKey === "PHOTO")?.mode).toBe("REQUIRED")
-    expect(states("PHOTO", groupTable("rule-team"))).toEqual([["true", false], ["true", false]])
+    expect(level("PHOTO", groupTable("rule-team"))).toBe("REQUIRED")
     // The company table still says what it said.
-    expect(states("PHOTO")).toEqual([["true", false], ["false", false]])
+    expect(level("PHOTO")).toBe("OPTIONAL")
     expect(ruleRow("rule-team").textContent).toContain("обязательно: 1 · скрыто: 0")
   })
 
@@ -367,7 +371,7 @@ describe("«Свои правила для групп»", () => {
     await openRule("rule-team")
     await click(byText(ruleRow("rule-team"), "Удалить правило"))
     expect(writes).toEqual([])
-    expect(ruleRow("rule-team").textContent).toContain("Удалить «Аптечная группа»? Группа вернётся к общей таблице.")
+    expect(ruleRow("rule-team").textContent).toContain("Удалить «Аптечная группа»? Команда вернётся к общему правилу.")
     await click(byText(ruleRow("rule-team"), "Отмена"))
     expect(writes).toEqual([])
 
@@ -388,14 +392,14 @@ describe("«Свои правила для групп»", () => {
     await openGroups()
 
     await openRule("rule-other")
-    expect(switches("PHOTO", groupTable("rule-other")).map((button) => button.disabled)).toEqual([true, true])
+    expect(lockedOptions("PHOTO", groupTable("rule-other"))).toEqual([true, true, true])
     expect(container.querySelector(`[data-testid="${groupTable("rule-other")}-read-only"]`)?.textContent).toContain("другой команды")
     expect(byText(ruleRow("rule-other"), "Удалить правило")).toBeUndefined()
-    await press("PHOTO", 0, groupTable("rule-other"))
+    await pick("PHOTO", "HIDDEN", groupTable("rule-other"))
     expect(writes).toEqual([])
 
     await openRule("rule-own")
-    expect(switches("PHOTO", groupTable("rule-own")).map((button) => button.disabled)).toEqual([false, false])
+    expect(lockedOptions("PHOTO", groupTable("rule-own"))).toEqual([false, false, false])
     expect(byText(ruleRow("rule-own"), "Удалить правило")).toBeDefined()
     // He is offered no group that is not his, and both of his already have a rule.
     expect(container.querySelector('[data-testid="visit-special-rule-add"]')).toBeNull()
@@ -406,7 +410,7 @@ describe("«Свои правила для групп»", () => {
     policies = [...policies, { ...groupRule("rule-api", pharmacyTeam), visitType: "AUDIT", priority: 50, effectiveTo: "2026-12-31T23:59:59.999Z" }]
     await open()
     await openGroups()
-    expect(ruleRow("rule-api").textContent).toContain("Группа: Аптечная группа · тип визита: AUDIT · до 2026-12-31 · приоритет 50")
+    expect(ruleRow("rule-api").textContent).toContain("Команда: Аптечная группа · тип визита: AUDIT · до 2026-12-31 · приоритет 50")
   })
 
   it("answers which rule one agent really gets at one institution", async () => {
@@ -416,8 +420,11 @@ describe("«Свои правила для групп»", () => {
       requirements: [action("PHOTO", "REQUIRED", 2), action("SIGNATURE", "HIDDEN"), action("CHECKLIST", "HIDDEN")],
     }
     await open()
-    await openGroups()
+    // Behind its own worded button, closed until asked for.
     const check = container.querySelector('[data-testid="visit-rule-check"]') as HTMLElement
+    expect(check.hidden).toBe(true)
+    await click(container.querySelector('[data-testid="visit-rule-check-toggle"]'))
+    expect(check.hidden).toBe(false)
     const [agent, place] = [...check.querySelectorAll("select")] as HTMLSelectElement[]
     expect(byText(check, "Показать")?.disabled).toBe(true)
     await choose(agent, "agent-1")
