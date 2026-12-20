@@ -20,10 +20,14 @@ type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
 vi.mock("next-intl", () => ({
   useLocale: () => "ru",
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
-    const node = (ru[namespace] as Messages | undefined)?.[key]
-    const raw = typeof node === "string" ? node : `${namespace}.${key}`
-    return raw.replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ""))
+  useTranslations: (namespace: string) => {
+    const translate = (key: string, values?: Record<string, unknown>) => {
+      let node: unknown = ru[namespace]
+      for (const part of key.split(".")) node = (node as Messages | undefined)?.[part]
+      const raw = typeof node === "string" ? node : `${namespace}.${key}`
+      return raw.replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ""))
+    }
+    return Object.assign(translate, { rich: (key: string, values?: Record<string, unknown>) => translate(key, values).replace(/<\/?b>/g, "") })
   },
 }))
 
@@ -53,7 +57,7 @@ async function open(initial: MtmRouteTargetType[] = defaults()) {
   await act(async () => { root.render(createElement(Holder, { initial })) })
 }
 const row = (id: string) => container.querySelector(`[data-testid="route-target-row-${id}"]`) as HTMLElement
-const rowText = (id: string) => row(id).querySelector("[aria-expanded]")?.textContent ?? ""
+const rowText = (id: string) => row(id).querySelector('[data-testid="route-target-row-name"]')?.textContent ?? ""
 const expand = async (id: string) => { await act(async () => { (row(id).querySelector("button[aria-expanded]") as HTMLButtonElement).click() }) }
 const toggle = async (id: string) => { await act(async () => { (row(id).querySelector('[role="switch"]') as HTMLButtonElement).click() }) }
 const preview = () => [...container.querySelectorAll('[data-testid="route-target-preview"] .grid > span')].map((button) => button.textContent)

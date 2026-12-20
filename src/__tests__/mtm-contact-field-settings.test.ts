@@ -187,11 +187,12 @@ describe("MTM settings: the client card in one block", () => {
     expect([...container.querySelectorAll('[role="tab"]')].map((item) => item.textContent)).toEqual([
       // Client TYPES (doctor, pharmacist…) are not called "categories" any more:
       // that word belongs to the A, B, C, VIP letters next to it.
-      "Müştəri növləri",
-      "Kateqoriyalar · A, B, C, D",
+      // Each card names its part and says how it is set now (2026-12-20).
+      "Müştəri növləriKimlərlə işləyirsiniz və kartda nə soruşulur",
+      "KateqoriyalarA, B, C, D",
       // Four fields are off until a tenant asks for them (see below).
-      "Sahələr · 4 gizli",
-      "İxtisaslar · 34",
+      "Kartın sahələri2 məcburi · 4 gizli",
+      "İxtisaslar34 ixtisas",
     ])
     expect(panel("categories").hidden).toBe(false)
     expect(panel("fields").hidden).toBe(true)
@@ -258,7 +259,7 @@ describe("MTM settings: client fields", () => {
     await toggle("specialtyName")
     await toggle("coverage")
     expect(row("specialtyName").dataset.state).toBe("hidden")
-    expect(tab("fields").textContent).toContain("Sahələr · 6 gizli")
+    expect(tab("fields").textContent).toContain("6 gizli")
     expect(panel("fields").textContent).toContain("Yadda saxlanmamış dəyişikliklər var")
     expect(storedValue("contactHiddenFields")).toBeUndefined()
 
@@ -356,7 +357,7 @@ describe("MTM settings: client specialties", () => {
 
     await click([...panel("specialties").querySelectorAll("li button")].find((button) => button.getAttribute("aria-label") === "«Lor» sil"))
     expect(specialtyNames()).toEqual(["Pediatr", "Onkoloq"])
-    expect(tab("specialties").textContent).toContain("İxtisaslar · 2")
+    expect(tab("specialties").textContent).toContain("2 ixtisas")
     expect(storedValue("contactSpecialties")).toEqual(["Pediatr", "Lor"])
 
     await save("specialties")

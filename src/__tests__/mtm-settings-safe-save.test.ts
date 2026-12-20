@@ -759,11 +759,12 @@ describe("settings page contract", () => {
     expect(az.mtmSettingsPage.lblGpsInterval).toBe("GPS tarixçəsində gözlənilən interval (san)")
     // Neither text may send the reader to a switch that is no longer on the
     // page («Hər vizit üçün foto tələb olunur» left it on 2026-10-08): with no
-    // special rule, the switches of «Agent ziyarətdə nə edir» are what applies.
+    // special rule, the company rule of «Agent ziyarətdə nə edir» is what
+    // applies (a choice of three per action since 2026-12-20, not switches).
     for (const key of ["empty", "previewDefault"]) {
       expect(az.mtmVisitPolicies[key]).not.toContain("məcburi deyil")
       expect(az.mtmVisitPolicies[key]).not.toContain("Hər vizit üçün foto")
-      expect(az.mtmVisitPolicies[key]).toMatch(/açar/)
+      expect(az.mtmVisitPolicies[key]).toMatch(/qayda/)
     }
     expect(az.mtmSettingsPage.photoPoliciesWarning).toBeUndefined()
   })

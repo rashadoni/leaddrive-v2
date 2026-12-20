@@ -702,21 +702,31 @@ export default function MtmSettingsPage() {
         {item.choice && switchOn ? (() => {
           const choice = item.choice
           const chosen = choice.options.find((option) => option.value === settings[choice.key]) ?? choice.options[0]
+          // A choice of two is two cards with what each one needs, not a
+          // dropdown (owner, 2026-12-20: «внутри всё так же запутанно»).
           return (
-            <div className="space-y-1 border-l-2 border-muted pl-3" data-setting-row={choice.key}>
-              <div className="flex items-center justify-between gap-4">
-                <div className="text-xs font-semibold">{ts(choice.labelKey)}</div>
-                <Select
-                  value={chosen.value}
-                  onChange={(event) => updateSetting(choice.key, event.target.value)}
-                  aria-label={ts(choice.labelKey)}
-                  disabled={disabled}
-                  className="w-40 shrink-0"
-                >
-                  {choice.options.map((option) => <option key={option.value} value={option.value}>{ts(option.labelKey)}</option>)}
-                </Select>
+            <div className="space-y-2" data-setting-row={choice.key}>
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{ts(choice.labelKey)}</div>
+              <div role="radiogroup" aria-label={ts(choice.labelKey)} className="grid gap-2 sm:grid-cols-2">
+                {choice.options.map((option) => {
+                  const on = option.value === chosen.value
+                  return (
+                    <button data-crm-color-role="toggle"
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      data-value={option.value}
+                      disabled={disabled}
+                      onClick={() => updateSetting(choice.key, option.value)}
+                      className={`rounded-2xl border-2 bg-card p-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-primary ring-4 ring-primary/15" : "border-border hover:border-muted-foreground/40"}`}
+                    >
+                      <span className="block text-sm font-bold">{ts(option.labelKey)}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{ts(option.hintKey)}</span>
+                    </button>
+                  )
+                })}
               </div>
-              <div className="text-xs text-muted-foreground">{ts(chosen.hintKey)}</div>
             </div>
           )
         })() : null}

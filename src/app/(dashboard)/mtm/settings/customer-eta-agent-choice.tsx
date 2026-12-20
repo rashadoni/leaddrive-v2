@@ -64,24 +64,27 @@ export function CustomerEtaAgentChoice({
     : chosen.length === 0 ? ts("hintCustomerEtaAgentsNone") : ts("hintCustomerEtaAgentsSelected")
 
   return (
-    <div className="space-y-2 border-l-2 border-muted pl-3" data-setting-row="customerEtaAgentScope">
-      <div className="text-xs font-semibold">{ts("lblCustomerEtaAgents")}</div>
-      <div role="radiogroup" aria-label={ts("lblCustomerEtaAgents")} className="inline-flex gap-1">
-        {(["selected", "all"] as const).map((option) => (
-          <Button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={chosenScope === option}
-            variant={chosenScope === option ? "selected" : "outline"}
-            size="sm"
-            className="h-7 px-3"
-            disabled={disabled}
-            onClick={() => onScopeChange(option)}
-          >
-            {ts(option === "selected" ? "optCustomerEtaAgentsSelected" : "optCustomerEtaAgentsAll")}
-          </Button>
-        ))}
+    <div className="space-y-2" data-setting-row="customerEtaAgentScope">
+      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{ts("lblCustomerEtaAgents")}</div>
+      {/* Two cards, each saying what it means (owner, 2026-12-20). */}
+      <div role="radiogroup" aria-label={ts("lblCustomerEtaAgents")} className="grid gap-2 sm:grid-cols-2">
+        {(["all", "selected"] as const).map((option) => {
+          const on = chosenScope === option
+          return (
+            <button data-crm-color-role="toggle"
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={() => onScopeChange(option)}
+              className={`rounded-2xl border-2 bg-card p-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-primary ring-4 ring-primary/15" : "border-border hover:border-muted-foreground/40"}`}
+            >
+              <span className="block text-sm font-bold" data-radio-label="">{ts(option === "selected" ? "optCustomerEtaAgentsSelected" : "optCustomerEtaAgentsAll")}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{ts(option === "selected" ? "optCustomerEtaAgentsSelectedWhat" : "optCustomerEtaAgentsAllWhat")}</span>
+            </button>
+          )
+        })}
       </div>
       {chosenScope === "selected" ? (
         <div className="flex flex-wrap items-center gap-1.5" data-testid="customer-eta-chosen-agents">

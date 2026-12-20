@@ -104,6 +104,7 @@ export function VisitPolicySettings({ legacyPhotoRequired = false, aside }: {
   const [previewCustomerId, setPreviewCustomerId] = useState("")
   const [preview, setPreview] = useState<PreviewResult | null>(null)
   const [previewing, setPreviewing] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -267,22 +268,38 @@ export function VisitPolicySettings({ legacyPhotoRequired = false, aside }: {
             />
             {aside ? <div className="flex flex-col gap-3">{aside}</div> : null}
           </div>
-          {groupRulesOffered ? (
-            <button
+          {/* What is rare stays one worded press away: a team's own rule and
+              the check of one agent's screen (owner, 2026-12-20). */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-dashed border-border pt-3">
+            <span className="mr-1 text-sm text-muted-foreground" data-testid="visit-policy-scope">{t("simpleScope")}</span>
+            {groupRulesOffered ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9"
+                aria-expanded={advancedOpen}
+                aria-controls="visit-policy-advanced"
+                onClick={() => setAdvancedOpen((open) => !open)}
+                data-testid="visit-policy-advanced-toggle"
+              >
+                <Users className="mr-1 h-4 w-4" aria-hidden="true" />{t("advancedToggle")}
+                {special.length > 0 ? <span className="ml-1 text-xs font-normal text-muted-foreground">· {t("advancedCount", { count: special.length })}</span> : null}
+              </Button>
+            ) : null}
+            <Button
               type="button"
-              aria-expanded={advancedOpen}
-              aria-controls="visit-policy-advanced"
-              onClick={() => setAdvancedOpen((open) => !open)}
-              className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"
-              data-testid="visit-policy-advanced-toggle"
+              variant="outline"
+              size="sm"
+              className="min-h-9"
+              aria-expanded={previewOpen}
+              aria-controls="visit-rule-check"
+              onClick={() => setPreviewOpen((open) => !open)}
+              data-testid="visit-rule-check-toggle"
             >
-              <ChevronDown className={cn("h-4 w-4 transition-transform", advancedOpen && "rotate-180")} aria-hidden="true" />
-              {t("advancedToggle")}
-              {special.length > 0 ? (
-                <span className="text-xs font-normal text-muted-foreground">· {t("advancedCount", { count: special.length })}</span>
-              ) : null}
-            </button>
-          ) : null}
+              <Eye className="mr-1 h-4 w-4" aria-hidden="true" />{t("previewTitle")}
+            </Button>
+          </div>
         </>
       )}
 
@@ -305,7 +322,7 @@ export function VisitPolicySettings({ legacyPhotoRequired = false, aside }: {
 
       {/* Neither the "switched off" notice nor a load error sits next to the rules. */}
       {featureDisabled || loadError ? null : (
-      <div className="rounded-lg border border-border bg-card p-4" data-testid="visit-special-rules">
+      <div className="mt-3 rounded-2xl border border-border bg-card p-4" data-testid="visit-special-rules">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -406,45 +423,45 @@ export function VisitPolicySettings({ legacyPhotoRequired = false, aside }: {
           </ul>
         )}
 
-        {/* Which rule one agent really gets at one institution: the answer of
-            the same resolver the visit uses, not a guess from the list above. */}
-        <div className="mt-4 border-t border-border pt-3" data-testid="visit-rule-check">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><Eye className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{t("previewTitle")}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("previewHint")}</p>
-          <div className="mt-2 grid gap-2 md:grid-cols-[1fr_1fr_auto]">
-            <select value={previewAgentId} onChange={(event) => setPreviewAgentId(event.target.value)} className={`${fieldClass} w-full`} aria-label={t("previewAgent")}>
-              <option value="">{t("previewAgent")}</option>
-              {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
-            </select>
-            <select value={previewCustomerId} onChange={(event) => setPreviewCustomerId(event.target.value)} className={`${fieldClass} w-full`} aria-label={t("previewCustomer")}>
-              <option value="">{t("previewCustomer")}</option>
-              {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-            </select>
-            <Hint wrap text={previewing ? null : previewAgentId && previewCustomerId ? t("hint.policyPreview") : t("hint.policyPreviewPick")}>
-              <Button type="button" variant="outline" size="sm" className="min-h-9" onClick={runPreview} disabled={previewing || !previewAgentId || !previewCustomerId}>
-                {previewing ? <RefreshCw className="mr-1 h-4 w-4 animate-spin" /> : <Eye className="mr-1 h-4 w-4" />}
-                {t("preview")}
-              </Button>
-            </Hint>
-          </div>
-          {preview ? (
-            <div className="mt-3" data-testid="visit-rule-check-result">
-              <p className="text-xs text-muted-foreground">{preview.sourcePolicyName ? t("previewSource", { name: preview.sourcePolicyName }) : t("previewDefault")}</p>
-              <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-                {preview.requirements.filter((item) => item.actionKey !== "CHECKLIST" && item.actionKey !== "NEXT_ACTION").map((item) => (
-                  <li key={item.actionKey} className="flex items-baseline justify-between gap-2 border-b border-border py-1 text-sm">
-                    <span className={cn("min-w-0 truncate", item.mode === "HIDDEN" && "text-muted-foreground")}>{t(`actions.${item.actionKey}`)}</span>
-                    <span className={cn("shrink-0 text-xs", item.mode === "REQUIRED" ? "font-semibold text-rose-700 dark:text-rose-300" : "text-muted-foreground")}>
-                      {t(`modes.${item.mode}`)}{item.mode === "REQUIRED" && item.minCount > 1 ? <HintValue text={t("hint.policyMinCount", { count: item.minCount })}>{` ×${item.minCount}`}</HintValue> : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </div>
       </div>
       )}
+      </div>
+        {/* Which rule one agent really gets at one institution: the answer of
+          the same resolver the visit uses, not a guess from the list above. */}
+      <div id="visit-rule-check" hidden={!previewOpen || featureDisabled || Boolean(loadError)} className="mt-3 rounded-2xl border border-border bg-card p-4" data-testid="visit-rule-check">
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><Eye className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{t("previewTitle")}</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("previewHint")}</p>
+        <div className="mt-2 grid gap-2 md:grid-cols-[1fr_1fr_auto]">
+          <select value={previewAgentId} onChange={(event) => setPreviewAgentId(event.target.value)} className={`${fieldClass} w-full`} aria-label={t("previewAgent")}>
+            <option value="">{t("previewAgent")}</option>
+            {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+          </select>
+          <select value={previewCustomerId} onChange={(event) => setPreviewCustomerId(event.target.value)} className={`${fieldClass} w-full`} aria-label={t("previewCustomer")}>
+            <option value="">{t("previewCustomer")}</option>
+            {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+          </select>
+          <Hint wrap text={previewing ? null : previewAgentId && previewCustomerId ? t("hint.policyPreview") : t("hint.policyPreviewPick")}>
+            <Button type="button" variant="outline" size="sm" className="min-h-9" onClick={runPreview} disabled={previewing || !previewAgentId || !previewCustomerId}>
+              {previewing ? <RefreshCw className="mr-1 h-4 w-4 animate-spin" /> : <Eye className="mr-1 h-4 w-4" />}
+              {t("preview")}
+            </Button>
+          </Hint>
+        </div>
+        {preview ? (
+          <div className="mt-3" data-testid="visit-rule-check-result">
+            <p className="text-xs text-muted-foreground">{preview.sourcePolicyName ? t("previewSource", { name: preview.sourcePolicyName }) : t("previewDefault")}</p>
+            <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+              {preview.requirements.filter((item) => item.actionKey !== "CHECKLIST" && item.actionKey !== "NEXT_ACTION").map((item) => (
+                <li key={item.actionKey} className="flex items-baseline justify-between gap-2 border-b border-border py-1 text-sm">
+                  <span className={cn("min-w-0 truncate", item.mode === "HIDDEN" && "text-muted-foreground")}>{t(`actions.${item.actionKey}`)}</span>
+                  <span className={cn("shrink-0 text-xs", item.mode === "REQUIRED" ? "font-semibold text-rose-700 dark:text-rose-300" : "text-muted-foreground")}>
+                    {t(`modes.${item.mode}`)}{item.mode === "REQUIRED" && item.minCount > 1 ? <HintValue text={t("hint.policyMinCount", { count: item.minCount })}>{` ×${item.minCount}`}</HintValue> : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     </section>
   )

@@ -1,6 +1,5 @@
 "use client"
 
-import { BellRing } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -33,11 +32,9 @@ export function AgentRequestNotifyRoles({
     onChange(coerceAgentRequestNotifyRoles(next))
   }
   return (
-    <section data-settings-group="groupAgentRequests" data-testid="mtm-agent-request-notify-roles" className="rounded-lg border border-border bg-card p-4">
-      <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-        <BellRing className="h-4 w-4 text-muted-foreground" /> {ts("groupAgentRequests")}
-      </h3>
-      <p className="mb-3 max-w-3xl text-xs text-muted-foreground">{ts("hintAgentRequests")}</p>
+    <section data-settings-group="groupAgentRequests" data-testid="mtm-agent-request-notify-roles" aria-label={ts("groupAgentRequests")}>
+      {/* The panel around this block carries its title; the long explanation
+          is under «Necə işləyir?» below. */}
       <div className="grid gap-3 lg:grid-cols-3">
         {MTM_AGENT_REQUEST_NOTIFY_ROLES.map((role) => {
           const on = chosen.includes(role)
@@ -49,7 +46,7 @@ export function AgentRequestNotifyRoles({
               htmlFor={id}
               data-setting-row="agentRequestNotifyRoles"
               data-role={role}
-              className={`flex items-start gap-3 rounded-md border px-3 py-2 ${on ? "border-primary/40 bg-primary/5" : "border-border"} ${disabled || last ? "cursor-default" : "cursor-pointer"}`}
+              className={`flex items-start gap-3 rounded-2xl border-2 p-3 ${on ? "border-primary bg-card ring-4 ring-primary/15" : "border-border bg-card"} ${disabled || last ? "cursor-default" : "cursor-pointer"}`}
             >
               <Checkbox
                 id={id}
@@ -69,6 +66,10 @@ export function AgentRequestNotifyRoles({
       <p className="mt-3 text-xs text-muted-foreground">
         {disabled ? ts("agentRequestRolesAdminOnly") : ts("agentRequestRolesKeepOne")}
       </p>
+      <details className="mt-3">
+        <summary className="cursor-pointer list-none text-sm font-semibold text-primary">{ts("wall.how")}</summary>
+        <p className="mt-1 text-sm text-muted-foreground">{ts("hintAgentRequests")}</p>
+      </details>
     </section>
   )
 }
