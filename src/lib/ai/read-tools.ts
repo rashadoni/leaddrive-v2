@@ -92,6 +92,7 @@ export const READ_TOOL_SCHEMAS = {
       companyId: id,
       contactId: id,
       state: z.enum(["owed", "overdue"]).optional(),
+      sort: z.enum(["newest", "largest"]).optional(),
       limit: limitField,
     })
     .strict(),
@@ -108,6 +109,7 @@ export const READ_TOOL_SCHEMAS = {
       closeFrom: isoDate,
       closeTo: isoDate,
       state: z.enum(["open", "won", "lost", "overdue"]).optional(),
+      sort: z.enum(["newest", "largest", "closing"]).optional(),
       limit: limitField,
     })
     .strict(),
@@ -172,6 +174,7 @@ export const READ_TOOL_SCHEMAS = {
       dateFrom: isoDate,
       dateTo: isoDate,
       state: z.enum(["waiting", "expired"]).optional(),
+      sort: z.enum(["newest", "largest"]).optional(),
       limit: limitField,
     })
     .strict(),
@@ -276,6 +279,10 @@ export const READ_COLUMNS: Record<ReadEntityType, ReadColumn[]> = {
 /* ─── Anthropic tool schemas (what the LLM sees) ──────────────────────────── */
 
 const limitDesc = "Max rows to return (1-50, default 20)"
+// The list comes back newest first unless the question orders it otherwise: «the three biggest deals» read as the
+// three newest named the wrong deals (2026-12-21, on the demo organization).
+const SORT_AMOUNT_DESC = "Row order. newest (default): latest first. largest: biggest amount first — use it for biggest, largest, top N by amount, and give limit N"
+const SORT_DEALS_DESC = "Row order. newest (default): latest created first. largest: biggest value first — use it for biggest, largest, top N by value, and give limit N. closing: the soonest expected close first"
 
 export const READ_TOOLS: Tool[] = [
   {
@@ -296,6 +303,7 @@ export const READ_TOOLS: Tool[] = [
         companyId: { type: "string" },
         contactId: { type: "string" },
         state: { type: "string", enum: ["owed", "overdue"], description: "owed = sent and not fully paid; overdue = owed and past its due day — as the finance screens count them" },
+        sort: { type: "string", enum: ["newest", "largest"], description: SORT_AMOUNT_DESC },
         limit: { type: "number", description: limitDesc },
       },
     },
@@ -318,6 +326,7 @@ export const READ_TOOLS: Tool[] = [
         closeFrom: { type: "string", description: "ISO date — expected close on/after this date" },
         closeTo: { type: "string", description: "ISO date — expected close on/before this date" },
         state: { type: "string", enum: ["open", "won", "lost", "overdue"], description: "open = neither won nor lost in any spelling of the organization's stages; overdue = open with the expected close date passed" },
+        sort: { type: "string", enum: ["newest", "largest", "closing"], description: SORT_DEALS_DESC },
         limit: { type: "number", description: limitDesc },
       },
     },
@@ -409,6 +418,7 @@ export const READ_TOOLS: Tool[] = [
         dateFrom: { type: "string", description: "ISO date — quotes created on/after this date" },
         dateTo: { type: "string", description: "ISO date — quotes created on/before this date" },
         state: { type: "string", enum: ["waiting", "expired"], description: "waiting = sent or viewed, not answered; expired = past its valid-until date and not answered" },
+        sort: { type: "string", enum: ["newest", "largest"], description: SORT_AMOUNT_DESC },
         limit: { type: "number", description: limitDesc },
       },
     },

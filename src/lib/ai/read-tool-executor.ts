@@ -312,7 +312,7 @@ async function listInvoices(input: any, ctx: ReadCtx): Promise<ReadResultData> {
   const [records, total] = await Promise.all([
     prisma.invoice.findMany({
       where: scoped,
-      orderBy: { issueDate: "desc" },
+      orderBy: input.sort === "largest" ? [{ totalAmount: "desc" }, { issueDate: "desc" }] : { issueDate: "desc" },
       take,
       select: { id: true, invoiceNumber: true, status: true, totalAmount: true, currency: true, issueDate: true },
     }),
@@ -334,6 +334,13 @@ async function listInvoices(input: any, ctx: ReadCtx): Promise<ReadResultData> {
   return buildResult("invoice", rows, total, "/invoices", amounts)
 }
 
+/** Biggest first, soonest to close first, or newest first — the order the question asked for, not always the newest. */
+function dealOrder(sort: unknown) {
+  if (sort === "largest") return [{ valueAmount: "desc" as const }, { createdAt: "desc" as const }]
+  if (sort === "closing") return [{ expectedClose: { sort: "asc" as const, nulls: "last" as const } }, { createdAt: "desc" as const }]
+  return { createdAt: "desc" as const }
+}
+
 async function listDeals(input: any, ctx: ReadCtx): Promise<ReadResultData> {
   const scoped = await recordWhere("deal", input, ctx)
   if (!scoped) return buildResult("deal", [], 0, "/deals")
@@ -342,7 +349,7 @@ async function listDeals(input: any, ctx: ReadCtx): Promise<ReadResultData> {
   const [records, total] = await Promise.all([
     prisma.deal.findMany({
       where: scoped,
-      orderBy: { createdAt: "desc" },
+      orderBy: dealOrder(input.sort),
       take,
       select: { id: true, name: true, stage: true, valueAmount: true, currency: true, expectedClose: true },
     }),
@@ -476,7 +483,7 @@ async function listQuotes(input: any, ctx: ReadCtx): Promise<ReadResultData> {
   const [records, total] = await Promise.all([
     prisma.quote.findMany({
       where: scoped,
-      orderBy: { createdAt: "desc" },
+      orderBy: input.sort === "largest" ? [{ totalAmount: "desc" }, { createdAt: "desc" }] : { createdAt: "desc" },
       take,
       select: {
         id: true, quoteNumber: true, status: true, totalAmount: true, currency: true, validUntil: true, customerName: true,
