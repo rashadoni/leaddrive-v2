@@ -43,7 +43,7 @@ import {
 } from "@/lib/ai/chat-analytics-executor"
 import { localizedSectionTitle, renderChatAnalyticsEvidence } from "@/lib/ai/chat-analytics-renderer"
 import { STAFF_CHAT_LOG } from "@/lib/ai/interaction-log"
-import { RecordLinks } from "@/lib/ai/record-links"
+import { RecordLinks, recordName } from "@/lib/ai/record-links"
 import { analyticsFamily, namedRecords, periodRecordLines, recordFamilies, sectionLinks, type RecordReader, type SectionKey, type SectionLink } from "@/lib/ai/chat-records"
 import { recordRoute } from "@/lib/ai/voice/record-types"
 import { VOICE_SECTIONS } from "@/lib/ai/voice/sections"
@@ -681,7 +681,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
             const data = read.data as { href?: string | null; activities?: Array<{ href: string | null }> }
             shown = { success: true, data: {
               ...data,
-              ...(data.href ? { href: undefined, link: links.mark(data.href) } : {}),
+              ...(data.href ? { href: undefined, link: links.mark(data.href, recordName(data as Record<string, unknown>)) } : {}),
               ...(data.activities ? { activities: data.activities.map(({ href, ...rest }) => ({ ...rest, ...(href ? { link: links.mark(href) } : {}) })) } : {}),
             } }
           }
@@ -734,7 +734,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
               if (toolBlock.name === "find_record" && Array.isArray(search.matches)) {
                 out.body = { ...out.body, data: { ...search, matches: search.matches.map((match) => {
                   const route = recordRoute(String(search.type), match.id)
-                  return route ? { ...match, link: links.mark(route) } : match
+                  return route ? { ...match, link: links.mark(route, recordName(match as Record<string, unknown>)) } : match
                 }) } }
               }
             }
@@ -824,7 +824,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
                   // The table shows phones and e-mails to the person; the model does not need them to answer.
                   rows: queryResult?.rows.map(({ id, href, cells }) => {
                     const { phone: _phone, email: _email, ...said } = cells
-                    return { id, ...said, ...(href ? { link: links.mark(href) } : {}) }
+                    return { id, ...said, ...(href ? { link: links.mark(href, recordName(said)) } : {}) }
                   }),
                 }),
               ),
