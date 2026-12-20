@@ -53,6 +53,10 @@
     "date": "2026-12-20",
     "what": "close",
     "branch": "erp/005-typecheck-memory-probe"
+   },
+   {
+    "date": "2026-12-20",
+    "what": "note"
    }
   ],
   "steps_done": [
