@@ -6549,6 +6549,10 @@ model BankAccount {
   bankName      String
   bankCode      String?
   swiftCode     String?
+  /// The correspondent account and the bank's own VÖEN, as a contract's «Tərəflərin rekvizitləri» print them
+  /// (src/lib/clm/our-bank-accounts.ts, 2026-12-20).
+  corrAccount   String?
+  bankVoen      String?
   currency      String  @default("AZN")
   isDefault     Boolean @default(false)
   isActive      Boolean @default(true)

@@ -23,6 +23,7 @@ import { MARK_MAX_DATA_URL_CHARS, MARK_SOURCE_MAX_BYTES, MarkBox, markPicture, t
 import { checkPermission, type Role } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
+import { OurBankAccounts } from "@/components/contracts/our-bank-accounts"
 import type { ReadField, ReadValues } from "@/lib/clm/requisites-read"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
@@ -376,6 +377,8 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
           </div>
         </section>
       </div>
+
+      <OurBankAccounts canEdit={canEdit} />
 
       <section className={card} data-testid="requisites-signer">
         {cardTitle(<PenLine className="h-4 w-4" />, t("signer"), t("signerHint"))}

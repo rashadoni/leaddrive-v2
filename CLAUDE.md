@@ -2499,8 +2499,15 @@ id и проваливало всех участников; ожидание п�
   отвечает `ourEditable` = `settings` write; остальным — «заполнить может администратор».
 - Ссылки на реквизиты из модуля договоров (письмо клиенту, справка «Договоры») ведут сюда, не в «Финансы».
 - Выбор подписи и печати — общий компонент `src/components/settings/company-mark-picker.tsx` для обеих страниц.
-- Не сделано: несколько банковских счетов (`BankAccount`) ведутся только в «Финансах»; без них у договоров один счёт —
-  из реквизитов.
+- **Другие счета компании — там же** (2026-12-20, владелец: «сделай» на список хвостов договоров;
+  `src/lib/clm/our-bank-accounts.ts`, `our-bank-accounts.tsx`, маршруты `/api/v1/contracts/requisites/banks`). Основной
+  счёт — `settings.invoice`, остальные — строки `BankAccount`, те же, что в «Финансах», и «Новый договор» предлагает их в
+  «Наш банковский счёт» (`ourSide`) вместе с корр. счётом и VÖEN банка (`corrAccount`, `bankVoen`). Читает каждый, кто
+  читает договоры, пишет — `settings` write. Счёт сохраняется своей кнопкой, не «Сохранить» страницы; один номер —
+  один счёт (с основным тоже, под замком строки организации); убрать — `isActive = false`, строка остаётся, а счёт, в
+  который «Финансы» грузят выписки, отсюда не убирается (409 `USED_BY_FINANCE`). Каждое изменение — строка журнала в
+  той же транзакции. Стерегут случаи «our other bank accounts» в `contract-parts-postgres.test.ts` (гейт «Contract parts
+  database gate»), `lib-our-bank-accounts.test.ts`, `our-requisites-form-ui.test.ts`.
 - Стерегут `our-requisites-form-ui.test.ts`, `contract-wizard-ui.test.ts` (шторка в мастере), `contract-letter-dialog-ui.test.ts`.
 
 ## Реквизиты из файла клиента — `src/lib/clm/requisites-read.ts` (2026-12-04)
