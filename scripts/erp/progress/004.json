@@ -1,0 +1,15 @@
+{
+ "key": "004",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/004-backup-and-restore-drill",
+  "taken_at": "2026-12-20",
+  "history": [
+   {
+    "date": "2026-12-20",
+    "what": "take",
+    "branch": "erp/004-backup-and-restore-drill"
+   }
+  ]
+ }
+}
