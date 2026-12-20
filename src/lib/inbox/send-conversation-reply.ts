@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { sendEmail } from "@/lib/email"
 import { sendSms } from "@/lib/sms"
-import { sendWhatsAppMessage, sendWhatsAppMedia } from "@/lib/whatsapp"
+import { sendWhatsAppMessage, sendWhatsAppMedia, sendWhatsAppTemplate } from "@/lib/whatsapp"
 import { resolveTelegramSendTarget, sendTelegramText } from "@/lib/telegram"
 import { sendTelegramMedia } from "@/lib/telegram-media"
 import { sendChatwootMessage } from "@/lib/chatwoot"
@@ -13,6 +13,7 @@ import { INSTAGRAM_COMMENT_TEXT_ONLY, replyToInstagramComment } from "@/lib/soci
 import { createOutboundMediaLink } from "@/lib/inbox/outbound-media-link"
 import { META_OUTSIDE_WINDOW } from "@/lib/inbox/meta-reply-window"
 import { providerMessageId, quotePreview } from "@/lib/inbox/message-quote"
+import { missingTemplateValues, renderTemplateMessage } from "@/lib/whatsapp-template-text"
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { isImageMime } from "@/lib/inbox-attachment"
@@ -91,6 +92,12 @@ export interface SendConversationReplyOptions {
    * words quoting the wrong ones and strikes the old message through in the thread.
    */
   correction?: boolean
+  /**
+   * An approved WhatsApp template, the only thing Meta accepts once the 24-hour window has closed.
+   * Values go in the order the template declares its placeholders; the thread stores the sentence
+   * they make (lib/whatsapp-template-text), not the template's name.
+   */
+  template?: { name: string; language?: string | null; values?: string[] } | null
 }
 
 
@@ -382,6 +389,8 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
   let metaOutsideWindow = false
   let commentReply: { commentId: string; mode: "public" | "private" | "direct"; replyId?: string } | null = null
   let recordedMessage: ({ id: string; status: string } & Record<string, unknown>) | null = null
+  /** The words of a template send: what the thread shows instead of the template's name. */
+  let templateText: string | null = null
 
   /** The quoted message, resolved from this conversation — see SendConversationReplyOptions.replyToMessageId. */
   let quoted: {
@@ -467,6 +476,50 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         const binding = await checkWhatsAppReplyChannel({ organizationId: orgId, to, channelConfigId })
         if (!binding.allowed) return { success: false, statusCode: 409, error: WHATSAPP_REPLY_CHANNEL_MISMATCH }
         channelConfigId = binding.channelConfigId
+        // An approved template — the only thing Meta takes once the 24-hour window has closed. The
+        // template belongs to THIS number: it is read under the number the reply goes out on, and
+        // the row keeps the sentence, so the operator reads what the customer got.
+        if (opts.template) {
+          const stored = await prisma.whatsAppTemplate.findFirst({
+            where: {
+              organizationId: orgId,
+              channelConfigId: channelConfigId ?? undefined,
+              name: opts.template.name,
+              status: "APPROVED",
+              ...(opts.template.language ? { language: opts.template.language } : {}),
+            },
+            select: { name: true, language: true, category: true, bodyText: true, headerType: true, headerText: true, footerText: true, variables: true },
+          })
+          if (!stored) {
+            return { success: false, statusCode: 400, error: "This number has no such approved template" }
+          }
+          const values = (opts.template.values ?? []).map((value) => String(value ?? ""))
+          const missing = missingTemplateValues(stored, values)
+          // Meta fills a missing value with nothing and sends the sentence with a hole in it.
+          if (missing.length) {
+            return { success: false, statusCode: 400, error: `Template values ${missing.join(", ")} are empty` }
+          }
+          const result = await sendWhatsAppTemplate({
+            to,
+            templateName: stored.name,
+            languageCode: stored.language,
+            variables: values,
+            organizationId: orgId,
+            contactId: contactId || undefined,
+            leadId: leadId || undefined,
+            channelConfigId,
+            // The row below is the canonical one; the transport's own «[template:name]» is not.
+            ...(conversationId ? { skipLog: true } : {}),
+          })
+          if (!result.success) return { success: false, statusCode: 500, error: result.error || "WhatsApp template send failed" }
+          status = "sent"
+          whatsAppMessageId = result.messageId
+          templateText = renderTemplateMessage(stored, values)
+          if (!conversationId) {
+            return { success: true, statusCode: 201, data: { id: "wa-sent", status: "sent" } }
+          }
+          break
+        }
         if (attachment) {
           const result = await sendWhatsAppMedia({
             to,
@@ -736,6 +789,9 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
     if (resolvedChatId) metadata.chatId = resolvedChatId
     if (metaMessageIds) metadata.metaMessageIds = metaMessageIds
     if (commentReply) metadata.igCommentReply = commentReply
+    if (opts.template && templateText) {
+      metadata.template = { name: opts.template.name, language: opts.template.language ?? null, values: opts.template.values ?? [] }
+    }
     if (quoted) {
       metadata.replyTo = {
         id: quoted.id,
@@ -768,7 +824,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         from: "system",
         to,
         subject: subject || undefined,
-        body,
+        body: templateText ?? body,
         mediaUrl: attachment?.url,
         messageType: attachment
           ? isImageMime(attachment.mime) ? "image"
@@ -816,7 +872,9 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
     if (conversationId && (status === "delivered" || status === "sent")) {
       await prisma.socialConversation.updateMany({
         where: { id: conversationId, organizationId: orgId },
-        data: { lastMessage: body, lastMessageAt: new Date() },
+        // A template send carries no body of its own: the list would show an empty line where the
+        // customer got a whole sentence (lib/whatsapp-template-text).
+        data: { lastMessage: templateText ?? body, lastMessageAt: new Date() },
       })
     }
     // The customer has an answer: the cards in the employees' Telegram that still offer an AI draft

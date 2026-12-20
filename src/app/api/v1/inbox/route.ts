@@ -1202,10 +1202,21 @@ const sendMessageSchema = z.object({
   // ours. A CRM row id — the provider's own id is read from that row (lib/inbox/message-quote).
   replyToMessageId: z.string().min(1).optional(),
   correction: z.boolean().optional(),
-}).refine((d) => d.body.trim().length > 0 || !!d.attachmentUrl, {
+  // An approved WhatsApp template — the only thing Meta takes once the 24-hour window has closed.
+  // The template is re-read under this conversation's own number before anything is sent.
+  template: z.object({
+    name: z.string().min(1).max(512),
+    language: z.string().min(2).max(20).optional(),
+    values: z.array(z.string().max(1024)).max(20).optional(),
+  }).optional(),
+}).refine((d) => d.body.trim().length > 0 || !!d.attachmentUrl || !!d.template, {
   message: "Message text or an attachment is required",
 }).refine((d) => !d.correction || !!d.replyToMessageId, {
   message: "A correction must name the message it corrects",
+}).refine((d) => !d.template || d.channel === "whatsapp", {
+  message: "Only WhatsApp has templates",
+}).refine((d) => !d.template || (!d.attachmentUrl && !d.replyToMessageId), {
+  message: "A template is sent on its own",
 })
 
 /** Channels whose reply recipient + sending channel come from the stored conversation, not the client. */
@@ -1230,6 +1241,7 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
     commentReply,
     replyToMessageId,
     correction,
+    template,
   } = parsed.data
   if (channel === "tiktok" && !deliveryIdempotencyKey) {
     return NextResponse.json({ error: "A delivery idempotency key is required for TikTok replies" }, { status: 400 })
@@ -1426,6 +1438,7 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
     instagramComment,
     replyToMessageId,
     correction,
+    template,
     deliveryIdempotency: deliveryIdempotencyKey
       ? { source: "manual", key: deliveryIdempotencyKey }
       : undefined,

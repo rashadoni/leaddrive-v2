@@ -24,6 +24,8 @@ const CALLING_GRAPH_API_BASE = `https://graph.facebook.com/${CALLING_GRAPH_API_V
 // 24h customer service window in WhatsApp policy. We use 23h to stay safely
 // inside the window even with slight clock skew between us and Meta.
 const SESSION_WINDOW_HOURS = 23
+/** The same margin, for the screens that have to say whether free words still go. */
+export const WHATSAPP_SESSION_WINDOW_HOURS = SESSION_WINDOW_HOURS
 
 export interface WhatsAppConfig {
   id: string
@@ -726,6 +728,7 @@ export async function sendWhatsAppTemplate({
   contactId,
   leadId,
   channelConfigId,
+  skipLog,
 }: {
   to: string
   templateName: string
@@ -736,6 +739,12 @@ export async function sendWhatsAppTemplate({
   leadId?: string
   /** The number to send from (see resolveSendingConfig). */
   channelConfigId?: string | null
+  /**
+   * The caller records the message itself. The inbox does: its row carries the SENTENCE the
+   * customer got (lib/whatsapp-template-text), where this logger writes «[template:name]» —
+   * two rows, one of them unreadable, in the operator's thread.
+   */
+  skipLog?: boolean
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const config = await resolveSendingConfig(organizationId, channelConfigId)
   if (!config) {
@@ -808,18 +817,20 @@ export async function sendWhatsAppTemplate({
 
     if (!res.ok) {
       const err = data?.error?.message || `HTTP ${res.status}`
-      await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: err, template: templateName }, leadId)
+      if (!skipLog) await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: err, template: templateName }, leadId)
       return { success: false, error: err }
     }
 
     const messageId = data?.messages?.[0]?.id
-    await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "sent", contactId, {
-      waMessageId: messageId, template: templateName, language: lang,
-    }, leadId)
+    if (!skipLog) {
+      await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "sent", contactId, {
+        waMessageId: messageId, template: templateName, language: lang,
+      }, leadId)
+    }
     return { success: true, messageId }
   } catch (err: any) {
     const msg = err?.message || "network error"
-    await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: msg, template: templateName }, leadId)
+    if (!skipLog) await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: msg, template: templateName }, leadId)
     return { success: false, error: msg }
   }
 }
