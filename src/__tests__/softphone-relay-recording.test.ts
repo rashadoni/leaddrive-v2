@@ -135,7 +135,7 @@ afterEach(async () => {
 async function call(ms: number) {
   const heardByBrowser: Buffer[] = []
   const browser = new WebSocket(`ws://127.0.0.1:${relayPort}/browser?ticket=${TICKET}`)
-  browser.on("message", (data) => heardByBrowser.push(data as Buffer))
+  browser.on("message", (data: unknown) => heardByBrowser.push(data as Buffer))
   await new Promise<void>((resolve, reject) => { browser.once("open", () => resolve()); browser.once("error", reject) })
   expect(await waitFor(() => relayOut.includes('"event":"parked"'))).toBe(true)
 

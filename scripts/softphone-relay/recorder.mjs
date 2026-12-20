@@ -87,6 +87,13 @@ function take(target, count) {
  * @param {string} options.crmOrigin
  * @param {string} options.relaySecret
  * @param {(event: string, detail?: object) => void} options.log
+ * @param {number} [options.partMs]            how much of each track goes at a time; a minute
+ * @param {number} [options.maxParts]          the hour that is recorded, in parts
+ * @param {number} [options.maxPending]        parts that may wait for the CRM before the recording is given up
+ * @param {number[]} [options.retryDelaysMs]   the waits between tries of a part the CRM did not take
+ * @param {(url: string, init: any) => Promise<{ ok: boolean, status: number }>} [options.fetch]  for a test
+ * @param {() => number} [options.clock]       milliseconds; for a test
+ * @param {(ms: number) => Promise<unknown>} [options.sleep]  for a test
  */
 export function createRecorder(options) {
   const { callId, grant, crmOrigin, relaySecret, log } = options

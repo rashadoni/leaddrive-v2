@@ -16,7 +16,7 @@ import { isPhoneWave } from "@/lib/calls/station-recordings"
 import { readWav } from "@/lib/ai/gemini-speech"
 import { judgeCall } from "@/lib/call-quality/derive"
 import { SIGNAL_KINDS, measuredSignalFact, type CallTurn, type RawCallReading } from "@/lib/call-quality/types"
-// @ts-expect-error — the relay's recorder is plain JavaScript beside the relay, shipped as it is.
+// The relay's recorder is plain JavaScript beside the relay, shipped as it is; its types are its JSDoc.
 import { createRecorder, linearToMulaw } from "../../scripts/softphone-relay/recorder.mjs"
 
 const RATE = PHONE_SAMPLE_RATE
@@ -262,7 +262,7 @@ describe("the relay's recorder", () => {
     const events: Array<[string, Record<string, unknown>]> = []
     const made = createRecorder({
       callId: "call-1", grant: "grant.signature", crmOrigin: "http://crm.test", relaySecret: "relay-secret", partMs: 1000,
-      log: (event: string, detail: Record<string, unknown>) => events.push([event, detail]),
+      log: (event: string, detail?: object) => { events.push([event, { ...detail }]) },
       fetch: server.fetch, clock: () => clock.now, sleep: async () => undefined, ...over,
     })
     /** Both halves send 20 ms frames for `ms`, in step with the clock. */
