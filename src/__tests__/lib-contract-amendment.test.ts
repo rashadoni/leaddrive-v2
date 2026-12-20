@@ -5,8 +5,11 @@
  */
 import { describe, it, expect } from "vitest"
 import {
+  CHANGE_KIND_VALUES,
   amendmentParagraphs,
   amendmentProblem,
+  changeKindValue,
+  changeKindsOf,
   lineChanges,
   scheduleInChain,
   type AmendmentLine,
@@ -57,6 +60,25 @@ describe("what the lines change", () => {
   })
 })
 
+describe("several changes in one amendment (owner 2026-12-20)", () => {
+  it("are stored in one spelling — lines, term, text in that order — and read back in it", () => {
+    expect(changeKindValue(["text", "lines"])).toBe("lines,text")
+    expect(changeKindValue(["term", "lines", "text", "term"])).toBe("lines,term,text")
+    expect(changeKindValue([])).toBe("text")
+    expect(changeKindsOf("term,text")).toEqual(["term", "text"])
+    expect(changeKindsOf("lines")).toEqual(["lines"])
+    // an amendment written before kept one kind; nothing readable is a clause, as an amendment always was
+    expect(changeKindsOf(null)).toEqual(["text"])
+    expect(changeKindsOf("price")).toEqual(["text"])
+    expect(changeKindsOf(["text", "lines"])).toEqual(["lines", "text"])
+  })
+
+  it("every set of one to three changes has exactly one spelling, the one the DB CHECK lists", () => {
+    expect([...CHANGE_KIND_VALUES].sort()).toEqual(["lines", "lines,term", "lines,term,text", "lines,text", "term", "term,text", "text"])
+    for (const value of CHANGE_KIND_VALUES) expect(changeKindValue(changeKindsOf(value))).toBe(value)
+  })
+})
+
 describe("when an amendment may go for signature", () => {
   const empty = { validFrom: null, hasBase: false, changes: [], newEndDate: null, contractStart: null, contractEnd: null, clauseText: null }
 
@@ -76,6 +98,18 @@ describe("when an amendment may go for signature", () => {
     expect(amendmentProblem({ ...term, newEndDate: d("2028-10-02") })).toBeNull()
     // an earlier day is a change too: the parties may shorten the term
     expect(amendmentProblem({ ...term, newEndDate: d("2027-03-31") })).toBeNull()
+  })
+
+  it("several changes: each is asked in turn — the prices, then the term, then the clause", () => {
+    const changes = lineChanges(base, [fromBase(base[0]), { ...fromBase(base[1]), unitPrice: 1120 }, fromBase(base[2])])
+    const all = { ...empty, changeKind: ["text", "term", "lines"] as const, contractStart: d("2026-10-03"), contractEnd: d("2027-10-02") }
+    expect(amendmentProblem(all)).toBe("NO_BASE_PROTOCOL")
+    const lines = { ...all, hasBase: true, validFrom: d("2027-01-01"), changes }
+    expect(amendmentProblem(lines)).toBe("END_DATE_REQUIRED")
+    expect(amendmentProblem({ ...lines, newEndDate: d("2028-10-02") })).toBe("CLAUSE_REQUIRED")
+    expect(amendmentProblem({ ...lines, newEndDate: d("2028-10-02"), clauseText: "5.2. Ödəniş 10 iş günü ərzində edilir." })).toBeNull()
+    // a stored spelling reads the same
+    expect(amendmentProblem({ ...lines, changeKind: "lines,term", newEndDate: d("2028-10-02") })).toBeNull()
   })
 
   it("text: a clause, not blank and not longer than 4000 characters", () => {
@@ -146,6 +180,20 @@ describe("the amendment's words", () => {
     expect(term).toEqual(["1. Срок действия договора устанавливается до 02.10.2028.", "2. Остальные условия договора остаются без изменений."])
     const clause = amendmentParagraphs({ ...linesText, changeKind: "text", clauseText: "  5.2. Ödəniş 10 iş günü ərzində edilir.  " }, "az")
     expect(clause[0]).toBe("1. 5.2. Ödəniş 10 iş günü ərzində edilir.")
+  })
+
+  it("several changes: a numbered paragraph for each, the prices first, then «the rest stays»", () => {
+    const all = amendmentParagraphs(
+      { ...linesText, changeKind: ["text", "term", "lines"], newEndDate: d("2028-10-02"), clauseText: "5.2. Оплата в течение 10 рабочих дней." },
+      "ru",
+    )
+    expect(all).toHaveLength(4)
+    expect(all[0]).toMatch(/^1\. С 01\.01\.2027 строки протокола согласования цен № 1 излагаются в следующей редакции:/)
+    expect(all.slice(1)).toEqual([
+      "2. Срок действия договора устанавливается до 02.10.2028.",
+      "3. 5.2. Оплата в течение 10 рабочих дней.",
+      "4. Остальные условия договора остаются без изменений.",
+    ])
   })
 })
 

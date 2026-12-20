@@ -136,7 +136,7 @@ describe("an amendment of lines", () => {
 
     await click(q("document-save"))
     const put = sent.find((s) => s.method === "PUT")!
-    expect(put.body).toMatchObject({ changeKind: "lines", validFrom: "2027-01-01", newEndDate: null, clauseText: null })
+    expect(put.body).toMatchObject({ changes: ["lines"], validFrom: "2027-01-01", newEndDate: null, clauseText: null })
     expect((put.body!.lines as Array<{ name: string; unitPrice: number; baseLineId: string | null }>).map((l) => [l.name, l.unitPrice, l.baseLineId])).toEqual([
       ["Sistemin quraşdırılması", 4800, "ln-setup"], ["Texniki dəstək", 1120, "ln-support"],
     ])
@@ -192,17 +192,38 @@ describe("an amendment of the term or of a clause", () => {
     expect(q("amendment-text")?.textContent).toContain("1. Срок действия договора устанавливается до 02.10.2028.")
     expect(q("amendment-after")?.textContent).toContain('after_term{"date":"02.10.2028"}')
     await click(q("document-save"))
-    expect(sent.find((s) => s.method === "PUT")!.body).toMatchObject({ changeKind: "term", newEndDate: "2028-10-02" })
+    expect(sent.find((s) => s.method === "PUT")!.body).toMatchObject({ changes: ["term"], newEndDate: "2028-10-02" })
   })
 
-  it("switching to a clause asks for its words; the clause is the text that is signed", async () => {
+  it("a clause added to the term asks for both, the term first; each is a paragraph of its own; the last change picked stays", async () => {
     responses[`GET ${DOC_URL}`] = { body: amendment({ changeKind: "term", lines: [], amendmentView: { base: null, contractStart: null, contractEnd: null, problem: "END_DATE_REQUIRED" } }) }
+    responses[`PUT ${DOC_URL}`] = { body: { success: true, data: {} } }
     await renderEditor()
     await click(q("amendment-kind-text"))
+    // both are picked now: a press adds, it does not switch
+    expect(q("amendment-kind-term")?.getAttribute("aria-pressed")).toBe("true")
+    expect(q("amendment-kind-text")?.getAttribute("aria-pressed")).toBe("true")
+    expect(q("amendment-problem")?.textContent).toBe("problem_END_DATE_REQUIRED")
+    await setValue(q("amendment-new-end") as HTMLInputElement, "2028-10-02")
     expect(q("amendment-problem")?.textContent).toBe("problem_CLAUSE_REQUIRED")
     await setValue(q("amendment-clause") as HTMLTextAreaElement, "5.2. Ödəniş 10 iş günü ərzində edilir.")
-    expect(q("amendment-text")?.textContent).toContain("1. 5.2. Ödəniş 10 iş günü ərzində edilir.")
+    expect(q("amendment-problem")).toBeNull()
+    const text = q("amendment-text")?.textContent ?? ""
+    expect(text).toContain("1. Срок действия договора устанавливается до 02.10.2028.")
+    expect(text).toContain("2. 5.2. Ödəniş 10 iş günü ərzində edilir.")
+    expect(text).toContain("3. Остальные условия договора остаются без изменений.")
+    expect(q("amendment-after")?.textContent).toContain('after_term{"date":"02.10.2028"}')
     expect(q("amendment-after")?.textContent).toContain("after_text")
+    await click(q("document-save"))
+    expect(sent.find((s) => s.method === "PUT")!.body).toMatchObject({ changes: ["term", "text"], newEndDate: "2028-10-02" })
+
+    // the term taken off: the clause alone, numbered 1
+    await click(q("amendment-kind-term"))
+    expect(q("amendment-kind-term")?.getAttribute("aria-pressed")).toBe("false")
+    expect(q("amendment-text")?.textContent).toContain("1. 5.2. Ödəniş 10 iş günü ərzində edilir.")
+    // an amendment changes something: the last change picked is not taken off
+    await click(q("amendment-kind-text"))
+    expect(q("amendment-kind-text")?.getAttribute("aria-pressed")).toBe("true")
   })
 })
 

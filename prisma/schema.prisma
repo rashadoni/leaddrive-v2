@@ -2904,8 +2904,8 @@ model ContractDocument {
   contentHash    String?
   /// "paper:<userId>" — recorded as signed on paper (…/documents/[docId]/paper-signature).
   signedBy       String?
-  /// An amendment (src/lib/clm/contract-amendment.ts): lines | term | text — what it changes. Set on an
-  /// amendment and only on one — DB CHECK.
+  /// An amendment (src/lib/clm/contract-amendment.ts): what it changes — lines, term, text, or several of
+  /// them joined by a comma in that order («lines,term»). Set on an amendment and only on one — DB CHECK.
   changeKind     String?
   /// An amendment of lines: the protocol whose lines it changes.
   baseDocumentId String?

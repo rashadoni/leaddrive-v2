@@ -15,6 +15,7 @@ import { Check, FileDown, FilePlus2, Layers, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Hint } from "@/components/hint"
 import { moneyText } from "@/lib/clm/contract-documents"
+import { changeKindsOf } from "@/lib/clm/contract-amendment"
 import type { ContractMoney, InvoiceNowRefusal } from "@/lib/clm/contract-money"
 import { ContractMoneySummary } from "@/components/contracts/contract-money-summary"
 import type { ContractPartsView } from "@/lib/clm/contract-parts"
@@ -33,7 +34,8 @@ interface DocRow {
   totalAmount: number
   invoice: { id: string; invoiceNumber: string } | null
   /** An amendment: what it changes. */
-  changeKind?: "lines" | "term" | "text" | null
+  /** As stored: «lines», «term,text»… — an amendment may change several things. */
+  changeKind?: string | null
   /** A protocol a signed amendment made: that amendment. */
   amendment?: { id: string; number: number } | null
 }
@@ -450,7 +452,7 @@ export function ContractDocumentsChain({
                   <Link href={`/contracts/${contractId}/documents/${a.id}`} className="font-medium hover:underline">
                     {t("amendmentN", { n: a.number })}
                   </Link>
-                  <span className="text-xs text-muted-foreground">{t(`amendmentKind_${a.changeKind ?? "text"}`)}</span>
+                  <span className="text-xs text-muted-foreground">{changeKindsOf(a.changeKind).map((k) => t(`amendmentKind_${k}`)).join(" · ")}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] ${statusClass(a.status)}`}>{statusLabel(a.status)}</span>
                 </li>
               ))}
