@@ -15,8 +15,9 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Loader2, Send } from "lucide-react"
+import { Loader2, Plus, Send } from "lucide-react"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { WhatsAppTemplateCreateDialog } from "@/components/channels/whatsapp-template-create-dialog"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import {
@@ -46,6 +47,10 @@ type Loaded = {
   templates: InboxTemplate[]
   windowOpen: boolean | null
   hoursSince: number | null
+  /** The number these templates belong to — a new one is written for it, not for the company. */
+  channelConfigId: string | null
+  /** Whether this person may submit a template to Meta (the channel-settings permission). */
+  mayCreate: boolean
 }
 
 export function WhatsAppTemplateDialog({ open, onOpenChange, conversationId, to, headers, onSent }: Props) {
@@ -57,6 +62,8 @@ export function WhatsAppTemplateDialog({ open, onOpenChange, conversationId, to,
   const [values, setValues] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     if (!open) return
@@ -68,7 +75,7 @@ export function WhatsAppTemplateDialog({ open, onOpenChange, conversationId, to,
       .then((json) => {
         if (!alive) return
         const data = json?.data as Loaded | undefined
-        setLoaded(data ?? { templates: [], windowOpen: null, hoursSince: null })
+        setLoaded(data ?? { templates: [], windowOpen: null, hoursSince: null, channelConfigId: null, mayCreate: false })
       })
       .catch(() => { if (alive) setError(t("templatesLoadFailed")) })
       .finally(() => { if (alive) setLoading(false) })
@@ -77,8 +84,18 @@ export function WhatsAppTemplateDialog({ open, onOpenChange, conversationId, to,
   }, [open, conversationId])
 
   useEffect(() => {
-    if (!open) { setPickedName(null); setValues([]); setError(null) }
+    if (!open) { setPickedName(null); setValues([]); setError(null); setCreating(false) }
   }, [open])
+
+  // A template just written: Meta holds it as PENDING, and the list says so beside the number.
+  useEffect(() => {
+    if (!open || reload === 0) return
+    fetch(`/api/v1/inbox/conversations/${conversationId}/whatsapp-templates`, { headers })
+      .then((res) => res.json())
+      .then((json) => setLoaded((json?.data as Loaded | undefined) ?? null))
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reload])
 
   const picked = useMemo(
     () => loaded?.templates.find((template) => template.name === pickedName) ?? null,
@@ -139,7 +156,17 @@ export function WhatsAppTemplateDialog({ open, onOpenChange, conversationId, to,
           </div>
         )}
         {!loading && loaded && loaded.templates.length === 0 && (
-          <p className="py-6 text-sm text-muted-foreground" data-testid="inbox-template-none">{t("templatesNone")}</p>
+          <div className="space-y-2 py-6" data-testid="inbox-template-none">
+            <p className="text-sm text-muted-foreground">
+              {loaded.mayCreate ? t("templateCreateFromInbox") : t("templatesNone")}
+            </p>
+            {loaded.mayCreate && loaded.channelConfigId && (
+              <Button type="button" data-testid="inbox-template-create-open" onClick={() => setCreating(true)}>
+                <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+                {t("templateCreateNew")}
+              </Button>
+            )}
+          </div>
         )}
         {!loading && loaded && loaded.templates.length > 0 && (
           <div className="space-y-3">
@@ -209,6 +236,18 @@ export function WhatsAppTemplateDialog({ open, onOpenChange, conversationId, to,
         )}
       </DialogContent>
       <DialogFooter>
+        {loaded?.mayCreate && loaded.channelConfigId && loaded.templates.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            className="mr-auto"
+            data-testid="inbox-template-create-open"
+            onClick={() => setCreating(true)}
+          >
+            <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+            {t("templateCreateNew")}
+          </Button>
+        )}
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
         <Button
           type="button"
@@ -220,6 +259,15 @@ export function WhatsAppTemplateDialog({ open, onOpenChange, conversationId, to,
           {t("templateSend")}
         </Button>
       </DialogFooter>
+      {loaded?.channelConfigId && (
+        <WhatsAppTemplateCreateDialog
+          open={creating}
+          onOpenChange={setCreating}
+          channelConfigId={loaded.channelConfigId}
+          headers={headers}
+          onSubmitted={() => setReload((count) => count + 1)}
+        />
+      )}
     </Dialog>
   )
 }
