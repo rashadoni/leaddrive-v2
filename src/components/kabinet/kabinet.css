@@ -1,0 +1,123 @@
+/* «Kabinetim» — what the kabinet adds to the wall's own styles (src/components/app-launcher.css, `mw-`): the
+   «Bu gün» row, the sign-in card and the sections' lists and forms. The colours are the wall's variables, so the
+   kabinet and «Bütün modullar» are one look. */
+
+.kb-screen { z-index: 1; }
+.kb-center { text-align: center; margin: 24px auto; }
+.kb-stack { display: grid; gap: 12px; justify-items: center; padding: 40px 16px; }
+
+/* top bar */
+.kb-bar-company { font-weight: 600; color: #cfd9e5; }
+.kb-bar-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.kb-bar-date { font-size: 13px; color: #cfd9e5; white-space: nowrap; }
+.kb-user { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #ffffff; white-space: nowrap; }
+.kb-user i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: #ffa45c; color: #0a2540; font-style: normal; font-size: 12px; font-weight: 800; }
+
+/* «Bu gün»: three tiles in a row */
+.kb-today .mw-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kb-today .mw-tiles > :last-child:nth-child(odd) { grid-column: auto; }
+.mw-tile[data-hot] { border-color: var(--mw-accent); background: var(--mw-row-hover); box-shadow: 0 0 0 4px var(--mw-accent-soft); }
+.kb-go {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px;
+  background: var(--mw-action); color: var(--mw-action-text); font-size: 13px; font-weight: 700;
+}
+.kb-go svg { width: 15px; height: 15px; }
+.kb-count {
+  display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px;
+  background: var(--mw-accent); color: #ffffff; font-size: 12.5px; font-weight: 800;
+}
+.mw-tile-more [data-tone="amber"] { color: #b45309; }
+.dark .mw-tile-more [data-tone="amber"] { color: #fbbf24; }
+
+/* the opened section */
+.kb-panel .mw-about { margin-bottom: 16px; }
+.kb-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 24px; align-items: start; }
+.kb-card { padding: 16px; border: 1.5px solid var(--mw-line); border-radius: 16px; background: var(--mw-field); }
+.kb-h { margin: 18px 0 10px; font-size: 15px; font-weight: 800; color: var(--mw-ink); }
+.kb-h:first-child { margin-top: 4px; }
+.kb-list { display: grid; gap: 6px; }
+.kb-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--mw-row); }
+.kb-row[data-state="turn"] { background: var(--mw-row-hover); box-shadow: inset 0 0 0 1.5px var(--mw-accent); }
+.kb-row-main { display: grid; gap: 2px; min-width: 0; }
+.kb-row-main b { font-size: 14px; font-weight: 700; color: var(--mw-ink); overflow-wrap: anywhere; }
+.kb-row-main small { font-size: 12.5px; color: var(--mw-muted); overflow-wrap: anywhere; }
+.kb-row-side { display: flex; align-items: center; gap: 10px; flex: none; }
+.kb-badge { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--mw-line); color: var(--mw-ink); }
+.kb-badge[data-tone="green"] { background: #dcfce7; color: #166534; }
+.kb-badge[data-tone="amber"] { background: #fef3c7; color: #92400e; }
+.kb-badge[data-tone="red"] { background: #fee2e2; color: #991b1b; }
+.dark .kb-badge[data-tone="green"] { background: #14532d; color: #bbf7d0; }
+.dark .kb-badge[data-tone="amber"] { background: #78350f; color: #fde68a; }
+.dark .kb-badge[data-tone="red"] { background: #7f1d1d; color: #fecaca; }
+.kb-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.kb-table th { padding: 6px 10px; text-align: left; font-size: 12px; font-weight: 700; color: var(--mw-muted); border-bottom: 1px solid var(--mw-line); }
+.kb-table td { padding: 8px 10px; border-bottom: 1px solid var(--mw-line); color: var(--mw-text); }
+.kb-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kb-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.kb-facts > div { padding: 9px 12px; border-radius: 12px; background: var(--mw-row); min-width: 0; }
+.kb-facts > div[data-strong="true"] { background: var(--mw-accent-soft); }
+.kb-facts dt { font-size: 12px; font-weight: 600; color: var(--mw-muted); }
+.kb-facts dd { margin: 2px 0 0; font-size: 14.5px; font-weight: 700; color: var(--mw-ink); overflow-wrap: anywhere; }
+.kb-me { display: grid; gap: 18px; }
+.kb-empty { padding: 14px 4px; color: var(--mw-muted); font-size: 14px; }
+.kb-note { margin-top: 12px; font-size: 13px; color: var(--mw-muted); }
+.kb-ok { margin-top: 8px; font-size: 13.5px; font-weight: 700; color: #15803d; }
+.kb-error { margin-top: 8px; font-size: 13.5px; font-weight: 700; color: #b91c1c; }
+.dark .kb-ok { color: #4ade80; }
+.dark .kb-error { color: #f87171; }
+
+/* forms */
+.kb-form { display: grid; gap: 12px; }
+.kb-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kb-field { display: grid; gap: 5px; min-width: 0; }
+.kb-label { font-size: 13px; font-weight: 700; color: var(--mw-ink); }
+.kb-hint { font-size: 12.5px; color: var(--mw-muted); }
+.kb-input {
+  width: 100%; min-height: 42px; padding: 8px 12px; border: 1.5px solid var(--mw-line); border-radius: 11px;
+  background: var(--mw-block); color: var(--mw-text); font: inherit; font-size: 14.5px; outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.kb-input:hover { border-color: var(--mw-line-strong); }
+.kb-input:focus { border-color: var(--mw-accent); box-shadow: 0 0 0 4px var(--mw-accent-soft); }
+textarea.kb-input { resize: vertical; }
+.kb-code { font-size: 22px; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.kb-link { justify-self: start; padding: 2px 0; border: 0; background: none; font-size: 13.5px; font-weight: 700; color: #c2410c; text-decoration: underline; text-underline-offset: 3px; }
+.kb-link:disabled { opacity: 0.6; cursor: default; }
+.kb-quiet { color: var(--mw-muted); font-weight: 600; }
+.kb-wide { width: 100%; justify-content: center; height: 46px; font-size: 15px; }
+.mw-btn:disabled { opacity: 0.55; cursor: default; }
+
+/* sign-in */
+.kb-signin { display: grid; place-items: start center; min-height: 100%; padding: 32px 16px 56px; }
+.kb-signin-card { width: 100%; max-width: 440px; display: grid; gap: 14px; padding: 26px 26px 22px; }
+.kb-signin-head { display: flex; align-items: center; gap: 14px; }
+.kb-title { font-size: 24px; font-weight: 800; color: var(--mw-ink); letter-spacing: -0.02em; }
+.kb-company { font-size: 14.5px; font-weight: 700; color: var(--mw-group); }
+.kb-lead { font-size: 14px; color: var(--mw-muted); }
+.kb-sub { font-size: 15px; font-weight: 800; color: var(--mw-ink); }
+.kb-flow { display: grid; gap: 12px; }
+.kb-languages { display: flex; justify-content: flex-end; gap: 6px; padding: 14px 18px 0; }
+.kb-languages a { display: inline-grid; place-items: center; min-width: 40px; min-height: 36px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--mw-muted); }
+.kb-languages a[aria-current="true"] { background: var(--mw-block); color: var(--mw-ink); box-shadow: var(--mw-shadow); }
+
+/* the language choice in «Hesabım»: the select sits over the words */
+.kb-lang { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.kb-lang select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.kb-sec { width: 100%; border: 0; background: none; text-align: left; }
+
+@media (max-width: 1180px) {
+  .kb-today .mw-tiles { grid-template-columns: 1fr; }
+  .kb-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  /* The «İmzala» of the day goes under its words, so the document's name keeps the width. */
+  .kb-today .mw-tile[data-hot] { flex-wrap: wrap; }
+  .kb-today .mw-tile[data-hot] .mw-tile-text { min-width: calc(100% - 67px); }
+  .kb-today .mw-tile[data-hot] .kb-go { margin-left: 67px; }
+}
+@media (max-width: 900px) {
+  .kb-bar-date, .kb-user span { display: none; }
+  .kb-two { grid-template-columns: 1fr; }
+  .kb-row { flex-wrap: wrap; }
+  .kb-table th:nth-child(4), .kb-table td:nth-child(4) { display: none; }
+}

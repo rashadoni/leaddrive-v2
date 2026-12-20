@@ -8,7 +8,7 @@ an `organizationId` field) WITHOUT a context-delivering wrapper
 (withRls/withRlsAuth/withRlsSessionAuth/withInboxSessionWrite/
 withSocialMonitoringMutationFence/withSocialConnectAuth/withMobileRls/
 withMobileFieldSuiteRls/withMobileTenantCapabilityRls/withMtmRlsAuth/
-withRouteFieldRlsAuth/withRouteFieldWebRlsAuth/withMtmAttendanceAuth/withWorkforceHrmRlsAuth/
+withRouteFieldRlsAuth/withRouteFieldWebRlsAuth/withMtmAttendanceAuth/withKabinet/withWorkforceHrmRlsAuth/
 withWorkforceRlsAuth/withWorkforceSessionAuth/withWorkforceSessionAdminAuth/
 withWorkforceSessionGrantManagementAuth/
 withWorkforceSessionEvidenceTimelineAuth/withWorkforceSessionExceptionQueueAuth/
@@ -75,6 +75,7 @@ DELIVER = re.compile(
     r'|withRouteFieldRlsAuth(?:<[^>]+>)?\('
     r'|withRouteFieldWebRlsAuth(?:<[^>]+>)?\('
     r'|withMtmAttendanceAuth(?:<[^>]+>)?\('
+    r'|withKabinet(?:<[^>]+>)?\('
     r'|withWorkforceHrmRlsAuth(?:<[^>]+>)?\('
     r'|withWorkforceRlsAuth(?:<[^>]+>)?\('
     r'|withWorkforceSessionAuth(?:<[^>]+>)?\('

@@ -102,9 +102,11 @@ describe("what the root layout hands the session provider", () => {
 })
 
 describe("documentCarriesSession", () => {
-  it("is false only for the sign-in pages and the portal", () => {
+  it("is false only for the sign-in pages, the portal and the employee's kabinet", () => {
     expect(documentCarriesSession("/login")).toBe(false)
     expect(documentCarriesSession("/portal/login")).toBe(false)
+    expect(documentCarriesSession("/kabinet")).toBe(false)
+    expect(documentCarriesSession("/kabinet/numune")).toBe(false)
     // A CRM page whose name merely starts the same way is a CRM page.
     expect(documentCarriesSession("/login-history")).toBe(true)
     expect(documentCarriesSession("/portal-users")).toBe(true)

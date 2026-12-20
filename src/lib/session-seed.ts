@@ -39,11 +39,14 @@ const SIGN_IN_PATHS = new Set([
 
 /** The customer portal signs in with its own cookie; a CRM session means nothing there. */
 const PORTAL_PATH = "/portal"
+/** «Kabinetim» signs the employee in with Time's number and its own cookie (src/lib/mtm/kabinet) — not the CRM's. */
+const KABINET_PATH = "/kabinet"
 
 export function documentCarriesSession(pathname: string | null): boolean {
   const path = pathname?.replace(/\/+$/, "") || "/"
   if (SIGN_IN_PATHS.has(path)) return false
   if (path === PORTAL_PATH || path.startsWith(`${PORTAL_PATH}/`)) return false
+  if (path === KABINET_PATH || path.startsWith(`${KABINET_PATH}/`)) return false
   return true
 }
 

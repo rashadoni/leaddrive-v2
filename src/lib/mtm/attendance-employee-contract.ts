@@ -84,6 +84,8 @@ export type AttendanceEmployeeDirectory = {
     included: boolean; participationVersion: string | null; includedFrom: string | null;
     history: Array<{ id: string; kind: "HIRE" | "TERMINATION" | "REHIRE"; date: string; at: string; byName: string | null }> }>
   timezone: string
+  /** The company's code: the employees' «Kabinetim» link is `/kabinet/<code>` (src/lib/mtm/kabinet). */
+  companySlug?: string | null
 }
 /** Own attendance — day marks, requests, their documents, explanations — is
  * HR's, for the employees HR keeps. A field agent is outside it altogether

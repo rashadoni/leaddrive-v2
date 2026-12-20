@@ -93,7 +93,7 @@ describe("RLS bypass classifier (totality)", () => {
       const usesPrisma = /from ["']@\/lib\/prisma["']|prisma\./.test(src)
       // The factory wrappers deliver context
       // internally — count them as classified, same as the explicit runWith* calls.
-      return usesPrisma && !/runWithTenant|runWithRlsBypass|requireAuth|requireSessionAuth|getOrgId|withRls|withRlsAuth|withRlsSessionAuth|withSocialMonitoringMutationFence|withMobileRls|withMobileFieldSuiteRls|withMobileTenantCapabilityRls|withMtmRlsAuth|withRouteFieldRlsAuth|withRouteFieldWebRlsAuth|withWorkforceHrmRlsAuth/.test(src)
+      return usesPrisma && !/runWithTenant|runWithRlsBypass|requireAuth|requireSessionAuth|getOrgId|withRls|withRlsAuth|withRlsSessionAuth|withSocialMonitoringMutationFence|withMobileRls|withMobileFieldSuiteRls|withMobileTenantCapabilityRls|withMtmRlsAuth|withRouteFieldRlsAuth|withRouteFieldWebRlsAuth|withWorkforceHrmRlsAuth|withKabinet/.test(src)
     })
     expect(offenders, `public surfaces querying prisma without RLS classification: ${offenders.join(", ")}`).toEqual([])
   })

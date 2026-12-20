@@ -159,7 +159,8 @@ export async function readAttendanceEmployees(actor: AttendanceReviewer): Promis
     const signedIn = await firstAppSignIns(tx, organizationId, tracked)
     const managers = cards.filter(card => card.status === "ACTIVE" && (ATTENDANCE_MANAGER_ROLES as readonly string[]).includes(card.role))
       .map(card => ({ id: card.id, name: card.name, position: card.position ?? null }))
-    return { timezone, teams, departments, managers, users: users.map(user => {
+    const company = await tx.organization.findUnique({ where: { id: organizationId }, select: { slug: true } })
+    return { timezone, companySlug: company?.slug ?? null, teams, departments, managers, users: users.map(user => {
       const linked = cards.filter(card => card.userId === user.id), card = linked[0]
       return { id: user.id, name: user.name, existingRole: card?.role ?? null, existingTeamId: card?.teamId ?? null,
         eligible: false }
