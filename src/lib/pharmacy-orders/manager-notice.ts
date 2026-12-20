@@ -379,17 +379,34 @@ const receiptMetadata = (orderId: string) => ({ pharmacyChatOrder: true, phoneOr
 
 type ReceiptMessage = { name: string; format: "list" | "review" | "received"; body: string[] }
 
+/**
+ * The list's rows within `room` characters, one line each; null — they do not fit. Pharmacy 443, TS-1022
+ * (2026-12-16): ten lines of 1C names with maker and country passed WhatsApp's 1024 characters, and the list went
+ * on one line, cut after seven. So: the full names; without maker and country; then the names cut evenly.
+ */
+export function listRows(lines: ReceiptLine[], room: number): string[] | null {
+  const text = (fit?: { noMaker?: boolean; nameMax?: number }) =>
+    lines.map(line => oneLine(orderLineText({ ...line, unitPrice: line.unitPrice ?? null, lineTotal: line.lineTotal ?? null }, "az", fit), 300))
+  const fits = (rows: string[]) => rows.join("").length <= room
+  for (const fit of [undefined, { noMaker: true }]) {
+    const rows = text(fit)
+    if (fits(rows)) return rows
+  }
+  for (let nameMax = 60; nameMax >= 16; nameMax -= 4) {
+    const rows = text({ noMaker: true, nameMax })
+    if (fits(rows)) return rows
+  }
+  return null
+}
+
 /** Which template carries the list now: a row a line, then the one that asks for corrections, each once Meta approved it. */
 async function receiptTemplate(sender: WhatsAppConfig, label: string, lines: ReceiptLine[], total: string, doFetch: Fetch, askForMissing: () => void): Promise<ReceiptMessage> {
   const onOneLine = [label, receiptLines(lines), total]
-  const rows = lines.map(line => oneLine(orderLineText({ ...line, unitPrice: line.unitPrice ?? null, lineTotal: line.lineTotal ?? null }), 300))
-  if (rows.length >= 1 && rows.length <= PHARMACY_LIST_TEMPLATE_LINES) {
-    const values = [label, ...rows, total]
-    const state = await templateState(sender, pharmacyListTemplate(rows.length), doFetch)
+  if (lines.length >= 1 && lines.length <= PHARMACY_LIST_TEMPLATE_LINES) {
+    const state = await templateState(sender, pharmacyListTemplate(lines.length), doFetch)
     if (state === "missing") askForMissing()
-    if (state === "utility" && listTemplateBody(rows.length).length + values.join("").length <= LIST_MESSAGE_MAX) {
-      return { name: pharmacyListTemplate(rows.length), format: "list", body: values }
-    }
+    const rows = state === "utility" ? listRows(lines, LIST_MESSAGE_MAX - listTemplateBody(lines.length).length - label.length - total.length) : null
+    if (rows) return { name: pharmacyListTemplate(lines.length), format: "list", body: [label, ...rows, total] }
   }
   const state = await templateState(sender, PHARMACY_REVIEW_TEMPLATE, doFetch)
   if (state === "utility") return { name: PHARMACY_REVIEW_TEMPLATE, format: "review", body: onOneLine }
