@@ -1,0 +1,15 @@
+{
+ "key": "003",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/003-look-sessions-demo",
+  "taken_at": "2026-12-20",
+  "history": [
+   {
+    "date": "2026-12-20",
+    "what": "take",
+    "branch": "erp/003-look-sessions-demo"
+   }
+  ]
+ }
+}
