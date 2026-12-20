@@ -641,7 +641,9 @@ describe("settings page contract", () => {
     for (const key of ["gpsInterval", "locationWindowMinutes", "historyMaxAccuracyMeters", "historyStopRadiusMeters", "historyStopMinimumMinutes"]) {
       expect(advanced).toMatch(new RegExp(`key: "${key}".*adminOnly: true`))
     }
-    expect(page).toMatch(/<details data-settings-group="groupAdvanced"/)
+    // On the settings wall they are the «GPS tarixçəsi» tile in the last block, not on a daily tile.
+    expect(page).toContain('data-settings-group="groupAdvanced"')
+    expect(source("src/app/(dashboard)/mtm/settings/settings-wall.ts")).toMatch(/id: "gpsHistory", category: "extra",[^}]*custom: "advanced"/)
     expect(page).not.toMatch(/<details[^>]*\sopen/)
     const route = source("src/app/api/v1/mtm/settings/route.ts")
     expect(route).toMatch(/const ADVANCED_KEYS = \[[\s\S]*"gpsInterval"[\s\S]*"historyStopMinimumMinutes"[\s\S]*\] as const/)
@@ -660,9 +662,12 @@ describe("settings page contract", () => {
   // «Agent capabilities» held two switches no agent ever uses, and the daily
   // visit card held the kill switch of the visit rules. They are set once at
   // rollout: they live in the last tab, away from what a manager changes.
-  it("keeps what is set once at rollout in the administrator tab", () => {
+  it("keeps what is set once at rollout in the last block of the wall", () => {
     const rare = group("groupRare")
-    expect(rare).toContain('tab: "admin"')
+    const wall = source("src/app/(dashboard)/mtm/settings/settings-wall.ts")
+    for (const key of ["visitPoliciesEnabled", "brandPotentialPerAgentEnabled", "excelImportsEnabled"]) {
+      expect(wall).toMatch(new RegExp(`category: "extra",[^}]*keys: \\["${key}"\\]`))
+    }
     for (const key of ["visitPoliciesEnabled", "brandPotentialPerAgentEnabled", "excelImportsEnabled"]) {
       expect(rare).toContain(`key: "${key}"`)
       for (const daily of ["groupVisits", "groupGeofence", "groupAgentCapabilities", "groupRoutePlanning"]) {
@@ -674,7 +679,7 @@ describe("settings page contract", () => {
     for (const locale of ["en", "ru", "az"]) {
       const messages = JSON.parse(source(`messages/${locale}.json`))
       expect(messages.mtmVisitPolicies.featureDisabledAdminHint, locale).toContain(messages.mtmSettingsPage.lblVisitPolicies)
-      expect(messages.mtmVisitPolicies.featureDisabledAdminHint, locale).toContain(messages.mtmSettingsPage.tabAdmin)
+      expect(messages.mtmVisitPolicies.featureDisabledAdminHint, locale).toContain(messages.mtmSettingsPage.wall.cats.extra)
     }
   })
 

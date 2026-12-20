@@ -1114,7 +1114,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
             <span className="min-w-0 flex-1">{t("coverageUnsignedBanner")}</span>
             {payload?.capabilities.actorRole === "ADMIN" ? (
               <Hint text={t("hint.coverageUnsignedAction")}>
-                <Link href="/mtm/settings?tab=admin" className="font-semibold text-primary hover:underline">{t("coverageUnsignedAction")}</Link>
+                <Link href="/mtm/settings?open=implementer" className="font-semibold text-primary hover:underline">{t("coverageUnsignedAction")}</Link>
               </Hint>
             ) : null}
           </div>

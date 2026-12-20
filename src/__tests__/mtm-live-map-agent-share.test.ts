@@ -48,7 +48,7 @@ const iso = (minutesFromNow: number) => new Date(NOW + minutesFromNow * 60_000).
 const ZONE = "Asia/Baku"
 const END_OF_DAY = iso(600)
 const LIST = "/api/v1/mtm/locations/share-links"
-const OFF = "Ссылки выключены, сейчас ни одна не открывается. Включаются в настройках MTM: вкладка «Оповещения», блок «Карта агентов»."
+const OFF = "Ссылки выключены, сейчас ни одна не открывается. Включаются в настройках MTM: блок «Карта и ссылки», плитка «Ссылка на место агента»."
 const SHOWS = "Как в такси: отправьте ссылку — человек без входа увидит на карте, где сотрудник сейчас."
 
 interface KeptLink {
@@ -1369,22 +1369,19 @@ describe("the words of «Ссылка на местоположение» in the
     expect(((catalogs.ru.mtmMap as Messages).share as Messages).shownOnce).toBe("Отправьте сейчас: потом ссылку здесь не увидеть.")
   })
 
-  it("say where the links are switched on by the names the settings page itself carries for that tab and that card", () => {
-    // Where the switch really is: the card and the tab named in the page's own table of settings.
-    const settings = readFileSync("src/app/(dashboard)/mtm/settings/page.tsx", "utf8")
-    const before = settings.slice(0, settings.indexOf('key: "locationShareLinksEnabled"'))
-    expect(before.length).toBeGreaterThan(0)
-    const card = before.slice(before.lastIndexOf("titleKey:"))
-    expect(card).toMatch(/^titleKey: "groupLiveMap",\s+tab: "alerts",/)
-    expect(settings).toContain('alerts: "tabAlerts"')
+  it("say where the links are switched on by the names the settings page itself carries for that block and that tile", () => {
+    // Where the switch really is: the tile of the settings wall that holds it, and that tile's block.
+    const wall = readFileSync("src/app/(dashboard)/mtm/settings/settings-wall.ts", "utf8")
+    expect(wall).toMatch(/\{ id: "shareLink", category: "map", icon: "[a-zA-Z]+", keys: \["locationShareLinksEnabled"\] \}/)
     for (const locale of LOCALES) {
-      const page = catalogs[locale].mtmSettingsPage as Messages
+      const page = (catalogs[locale].mtmSettingsPage as Messages).wall as Messages
+      const block = (page.cats as Messages).map as string
+      const tile = (page.t as Messages).shareLink as string
       const off = (((catalogs[locale].mtmMap as Messages).share as Messages).errors as Messages).off as string
-      expect(typeof page.tabAlerts === "string" && page.tabAlerts.length > 3, locale).toBe(true)
-      expect(typeof page.groupLiveMap === "string" && page.groupLiveMap.length > 3, locale).toBe(true)
-      // Renamed there, the sentence would send a person to a tab that does not exist.
-      expect(off, locale).toContain(page.tabAlerts as string)
-      expect(off, locale).toContain(page.groupLiveMap as string)
+      expect(block.length > 3 && tile.length > 3, locale).toBe(true)
+      // Renamed there, the sentence would send a person to a block that does not exist.
+      expect(off, locale).toContain(block)
+      expect(off, locale).toContain(tile)
       expect(off, locale).toContain("MTM")
     }
     const errors = ((catalogs.ru.mtmMap as Messages).share as Messages).errors as Messages
