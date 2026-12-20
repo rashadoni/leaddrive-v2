@@ -335,6 +335,7 @@ model Organization {
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
   leaveEntitlements MtmLeaveEntitlement[]
   leaveOrders MtmLeaveOrder[]
+  employeeDossiers MtmEmployeeDossier[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -7483,6 +7484,7 @@ model MtmAgent {
   attendanceLeaveProfiles MtmAttendanceLeaveProfile[]
   leaveEntitlements MtmLeaveEntitlement[]
   leaveOrders MtmLeaveOrder[]
+  employeeDossier MtmEmployeeDossier?
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -25587,6 +25589,26 @@ model MtmLeaveEntitlement {
 /// A leave order («əmr») printed from an approved annual leave. `snapshot` holds what the paper says: the
 /// card, the company and the director as they were that day. A wrong one is voided, never rewritten; its
 /// number stays taken.
+/// What Personnel keeps about a person beyond the working card: the legal name, the identity document,
+/// family, education, military registration and the labour contract's terms — one JSON per card, sealed
+/// with the organization's key (src/lib/mtm/employee-dossier-store.ts). The FİN is found only by its blind index.
+model MtmEmployeeDossier {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  dossier String
+  finBlindIndex String?
+  version Int @default(1)
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([organizationId, agentId])
+  @@index([organizationId, finBlindIndex])
+  @@map("mtm_employee_dossiers")
+}
+
 model MtmLeaveOrder {
   id String @id
   organizationId String

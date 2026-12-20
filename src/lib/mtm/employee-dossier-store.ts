@@ -1,0 +1,127 @@
+/**
+ * Where an employee's personal file lives (src/lib/mtm/employee-dossier.ts): one row per card in
+ * `mtm_employee_dossiers`, the whole file one JSON sealed with the organization's key and bound to that
+ * column, and a blind index of the FİN — the only way a FİN is ever looked for.
+ *
+ * Who: an administrator or HR (`attendanceEmployeeManager`), the same people who open the card. HR read
+ * their own file and do not change it — an administrator does, as with their own leave and employment dates.
+ * A save names the version it was read at and replaces only that one: two people editing the same file do
+ * not silently overwrite each other. The journal says which sections changed and who looked at the whole
+ * numbers; it never holds a value.
+ *
+ * Called inside the tenant's context (withMtmAttendanceAuth): the table is under FORCE RLS, and the
+ * organization's data key is loaded on entering it.
+ */
+import { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { blindIndexForTenant, decryptForTenantBound, encryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
+import { ATTENDANCE_TRACKED_CARD_WHERE } from "@/lib/mtm/attendance-tracking"
+import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
+import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
+import { attendanceEmployeeManager } from "@/lib/mtm/attendance-employee-store"
+import { currentDateKey } from "@/lib/mtm/mobile-week"
+import {
+  DOSSIER_SECRETS, changedSections, dossierParseProblem, dossierProblem, dossierSecrets, dossierToKeep, dossierView, emptyDossier,
+  employeeDossierInput, readEmployeeDossier, type DossierProblem, type DossierSecrets, type EmployeeDossier, type EmployeeDossierView,
+} from "@/lib/mtm/employee-dossier"
+
+export const EMPLOYEE_DOSSIER_TABLE = "mtm_employee_dossiers"
+export const EMPLOYEE_DOSSIER_COLUMN = "dossier"
+const AUDIT_KIND = "mtm_attendance_dossier"
+
+/** A file the form may not keep as sent; `problem.field` is the field to show it at. */
+export class EmployeeDossierProblemError extends AttendanceRequestError {
+  constructor(public readonly problem: DossierProblem) { super("MTM_ATTENDANCE_DOSSIER_INVALID", 400) }
+}
+
+const seal = (orgId: string, dossier: EmployeeDossier) => encryptForTenantBound(orgId, EMPLOYEE_DOSSIER_TABLE, EMPLOYEE_DOSSIER_COLUMN, JSON.stringify(dossier))
+/** A row that does not open under this organization's key is refused, never read as an empty file a save would then replace. */
+function open(orgId: string, sealed: string): EmployeeDossier {
+  try {
+    return readEmployeeDossier(JSON.parse(decryptForTenantBound(orgId, EMPLOYEE_DOSSIER_TABLE, EMPLOYEE_DOSSIER_COLUMN, sealed)))
+  } catch {
+    throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_UNREADABLE", 409)
+  }
+}
+const finIndex = (orgId: string, fin: string | null) => (fin ? blindIndexForTenant(orgId, fin) : null)
+
+type Kept = { dossier: EmployeeDossier; version: number; updatedAt: Date | null }
+async function keptFile(tx: Prisma.TransactionClient, organizationId: string, agentId: string): Promise<Kept> {
+  const row = await tx.mtmEmployeeDossier.findUnique({ where: { organizationId_agentId: { organizationId, agentId } }, select: { dossier: true, version: true, updatedAt: true } })
+  return row ? { dossier: open(organizationId, row.dossier), version: row.version, updatedAt: row.updatedAt } : { dossier: emptyDossier(), version: 0, updatedAt: null }
+}
+/** The card this file belongs to: one Personnel lists, of this organization. */
+async function cardOf(tx: Prisma.TransactionClient, organizationId: string, agentId: string) {
+  const card = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true, userId: true } })
+  if (!card) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
+  return card
+}
+
+/** The file as the card shows it: without the three secrets, with their masks and what is still missing. */
+export async function readEmployeeDossierView(actor: AttendanceReviewer, agentId: string, now = new Date()): Promise<EmployeeDossierView> {
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const access = await attendanceEmployeeManager(tx, actor), organizationId = actor.organizationId
+    const card = await cardOf(tx, organizationId, agentId)
+    const kept = await keptFile(tx, organizationId, agentId)
+    return dossierView(kept.dossier, { version: kept.version, updatedAt: kept.updatedAt, editable: access.isAdmin || card.userId !== actor.userId }, currentDateKey(now, access.timezone))
+  })
+}
+
+/** Keep the file the form sent in place of the version it was read at. */
+export async function saveEmployeeDossier(actor: AttendanceReviewer, agentId: string, raw: unknown, now = new Date()): Promise<EmployeeDossierView> {
+  const parsed = employeeDossierInput.safeParse(raw)
+  if (!parsed.success) throw new EmployeeDossierProblemError(dossierParseProblem(parsed.error))
+  const input = parsed.data, organizationId = actor.organizationId
+  try {
+    return await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const access = await attendanceEmployeeManager(tx, actor), today = currentDateKey(now, access.timezone)
+      const card = await cardOf(tx, organizationId, agentId)
+      if (!access.isAdmin && card.userId === actor.userId) throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_OWN", 403)
+      const problem = dossierProblem(input, today)
+      if (problem) throw new EmployeeDossierProblemError(problem)
+      const kept = await keptFile(tx, organizationId, agentId)
+      if (kept.version !== input.expectedVersion) throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_STALE", 409)
+      const dossier = dossierToKeep(input, kept.dossier)
+      const data = { dossier: seal(organizationId, dossier), finBlindIndex: finIndex(organizationId, dossier.person.fin), updatedBy: actor.userId }
+      let version = 1, updatedAt: Date
+      if (kept.version === 0) {
+        // Two first saves at once: the unique index lets one in, the other is told the file changed (below).
+        updatedAt = (await tx.mtmEmployeeDossier.create({ data: { organizationId, agentId, ...data }, select: { updatedAt: true } })).updatedAt
+      } else {
+        version = kept.version + 1
+        const replaced = await tx.mtmEmployeeDossier.updateMany({ where: { organizationId, agentId, version: kept.version }, data: { ...data, version } })
+        if (replaced.count !== 1) throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_STALE", 409)
+        updatedAt = (await tx.mtmEmployeeDossier.findUniqueOrThrow({ where: { organizationId_agentId: { organizationId, agentId } }, select: { updatedAt: true } })).updatedAt
+      }
+      const before = dossierSecrets(kept.dossier), after = dossierSecrets(dossier)
+      await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "mtm_employee_dossier", entityId: agentId,
+        action: "MTM_ATTENDANCE_DOSSIER_SAVED", metadataKind: AUDIT_KIND,
+        newData: { version, sections: changedSections(kept.dossier, dossier), secrets: DOSSIER_SECRETS.filter((key) => before[key] !== after[key]) } } })
+      return dossierView(dossier, { version, updatedAt, editable: true }, today)
+    }, { timeout: 15_000 })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_STALE", 409)
+    throw error
+  }
+}
+
+/** The three whole numbers, for the person who pressed «show» — and a line in the journal that they did. */
+export async function revealEmployeeDossierSecrets(actor: AttendanceReviewer, agentId: string): Promise<DossierSecrets> {
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    await attendanceEmployeeManager(tx, actor)
+    const organizationId = actor.organizationId
+    await cardOf(tx, organizationId, agentId)
+    const secrets = dossierSecrets((await keptFile(tx, organizationId, agentId)).dossier)
+    await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "mtm_employee_dossier", entityId: agentId,
+      action: "MTM_ATTENDANCE_DOSSIER_REVEALED", metadataKind: AUDIT_KIND, newData: { secrets: DOSSIER_SECRETS.filter((key) => secrets[key]) } } })
+    return secrets
+  })
+}
+
+/** The cards of this organization whose file has exactly this FİN. A part of a FİN finds nobody. */
+export async function agentIdsWithFin(organizationId: string, fin: string, client: Pick<typeof prisma, "mtmEmployeeDossier"> = prisma): Promise<string[]> {
+  const index = /^[A-Z0-9]{7}$/.test(fin) ? finIndex(organizationId, fin) : null
+  if (!index) return []
+  const rows: Array<{ agentId: string }> = await client.mtmEmployeeDossier.findMany({ where: { organizationId, finBlindIndex: index }, select: { agentId: true } })
+  return rows.map((row) => row.agentId)
+}

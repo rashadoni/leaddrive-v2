@@ -3626,6 +3626,36 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
 - Стерегут `mtm-leave-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое),
   `lib-mtm-leave-year.test.ts`, `mtm-leave-ui.test.ts`; в браузере — `mtm-attendance-e2e.yml`.
 
+## Личное дело сотрудника в Kadr uçotu — `src/lib/mtm/employee-dossier.ts`, `employee-dossier-store.ts` (2026-12-20)
+
+Владелец по макету «Панель, карточка сотрудника, SİMA» (`docs/module-plans/mockups/employee-portal-card-sima.html`,
+«Давай»), шаг 1 из шести (порядок — журнал `docs/mtm-attendance/README.md`). Карточка сотрудника — во вкладках:
+«Əsas», четыре вкладки личного дела (документ и адрес, семья, образование и воинский учёт, трудовой договор),
+«Məzuniyyət», «Tarixçə».
+
+- **Личное дело — одна строка `mtm_employee_dossiers` на карточку**, весь файл — один JSON, запечатанный ключом
+  организации (`REENCRYPTABLE_COLUMNS`); FİN ищут только слепым индексом (`agentIdsWithFin`), часть FİN не находит никого.
+  Читать и писать — только через хранилище. Зарплаты в деле нет: это шаг «Зарплата».
+- **FİN, номер документа и SSN читателю не отдаются** (`DOSSIER_SECRETS`): в ответе точки (`••••P7Q`), целиком — только
+  `POST …/employees/[agentId]/dossier/reveal`, и журнал MTM пишет, кто смотрел. Форма шлёт только то, что человек набрал
+  поверх (`dossierBody`): пропущенный секрет остаётся как был, пустой — стирается. **Новое скрытое поле — в
+  `DOSSIER_SECRETS`, `dossierView` и `dossierToKeep`**; журнал называет разделы, значений в нём нет.
+- **Ничего не обязательно** — дело заполняют постепенно; чего не хватает, говорит `dossierCompleteness` строкой над
+  вкладками. Отказ называет поле (`field`, `problem`), экран показывает его у поля на любой вкладке. Правила — одни
+  для экрана и сервера (`dossierProblem`).
+- **Сохранение заменяет только версию, которую читало** (`expectedVersion`, 409 `MTM_ATTENDANCE_DOSSIER_STALE`).
+- **Кто**: администратор и HR (`attendanceEmployeeManager`); своё личное дело HR читает, но не меняет (403
+  `MTM_ATTENDANCE_DOSSIER_OWN`). Проверяющему под NDA «Показать» закрыто: это POST.
+- **Поля формы — компоненты модуля, а не функции внутри рендера** (`attendance-employee-dossier.tsx`): компонент,
+  созданный заново на каждое нажатие, — это новый `<input>`, и курсор из него уходит.
+- Вкладка карточки, которая не открыта, остаётся на странице скрытой (набранное не пропадает); сквозной сценарий
+  открывает «Tarixçə» по `employee-tab-history`.
+- Не сделано: «попросить сотрудника заполнить самому» (нужен Time), документы сотрудника и «Sənədlər» (шаг 2), вход
+  сотрудника с компьютера и панель «Kabinetim» (шаг 3), SİMA (ждёт документацию их API).
+- Стерегут `mtm-employee-dossier-postgres.test.ts` (настоящие маршруты под политикой тенанта и миграция; шаг «MTM
+  attendance database gate» в `static-checks` и в деплое), `lib-mtm-employee-dossier.test.ts`,
+  `mtm-employee-dossier-ui.test.ts`.
+
 ## MTM: совместный визит — `src/lib/mtm/joint-visit.ts`
 
 Руководитель идёт к клиенту вместе с агентом и оценивает его работу (владелец,
