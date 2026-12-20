@@ -207,7 +207,7 @@ describe("«Söhbət analitikası»", () => {
       await render(createElement(QualityBoard, { days: 7 }))
       await click(button("Səhvdir", byTest("quality-call-c-complaint")!))
       // The decision is still being saved when the supervisor chooses another filter.
-      await click(button("Operatorlar"))
+      await click(button("Operator haqqında"))
       await settle()
       expect(byTest("quality-call-c-complaint")).toBeNull()
       await act(async () => saved({ body: { success: true } }))
@@ -246,7 +246,7 @@ describe("«Söhbət analitikası»", () => {
         return { body: { success: true, data: { ...BOARD, calls: [BOARD.calls[1]] } } }
       })
       await click(button("Yaxşı nümunələr"))
-      await click(button("Operatorlar"))
+      await click(button("Operator haqqında"))
       await settle()
       expect(byTest("quality-call-c-complaint")).toBeNull()
       await act(async () => releaseFirst({ body: { success: true, data: BOARD } }))
@@ -451,10 +451,10 @@ describe("«Söhbət analitikası»", () => {
       window.history.replaceState(null, "", "/voip/insights?days=30&filter=operator")
       await render(createElement(ConversationInsightsPage))
       expect(requests[0].url).toBe("/api/v1/conversation-insights/quality?days=30&filter=operator")
-      expect(button("Operatorlar")?.getAttribute("aria-pressed")).toBe("true")
+      expect(button("Operator haqqında")?.getAttribute("aria-pressed")).toBe("true")
       expect(button("Son 30 gün")?.getAttribute("aria-pressed")).toBe("true")
 
-      await click(button("Müştərilər"))
+      await click(button("Müştəri haqqında"))
       await settle()
       expect(`${window.location.pathname}${window.location.search}`).toBe("/voip/insights?days=30&filter=customer")
       await click(byTest("quality-tile-complaint"))

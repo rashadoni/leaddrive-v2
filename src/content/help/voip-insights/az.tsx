@@ -26,7 +26,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yuxarıda dövr düymələri var: <HelpKey>Bu gün</HelpKey>, <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>, <HelpKey>Son 90 gün</HelpKey>. Altında iki tab: <HelpKey>Diqqət tələb edənlər</HelpKey> (səhifə bununla açılır) və <HelpKey>Bütün zənglər</HelpKey>. Birinci tabda salamlama — neçə zəng təhlil edilib, neçəsinə baxmaq yaxşı olar və nə yaxşı gedib — və altı rəngli göstərici durur. Göstəriciyə klik <strong>məhz onun saydığı zəngləri</strong> açır: siyahının üstündə nəyin göstərildiyi və neçə zəng olduğu yazılır (məsələn, «Şikayət niyyəti · 1 zəng»), telefonda səhifə özü siyahıya enir:
+          Yuxarıda dövr düymələri var: <HelpKey>Bu gün</HelpKey>, <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>, <HelpKey>Son 90 gün</HelpKey>. Altında dörd tab: <HelpKey>Diqqət tələb edənlər</HelpKey> (səhifə bununla açılır), <HelpKey>Operatorlar</HelpKey>, <HelpKey>Bütün zənglər</HelpKey> və <HelpKey>Keyfiyyət siyahısı</HelpKey>. Birinci tabda salamlama — neçə zəng təhlil edilib, neçəsinə baxmaq yaxşı olar və nə yaxşı gedib — və altı rəngli göstərici durur. Göstəriciyə klik <strong>məhz onun saydığı zəngləri</strong> açır: siyahının üstündə nəyin göstərildiyi və neçə zəng olduğu yazılır (məsələn, «Şikayət niyyəti · 1 zəng»), telefonda səhifə özü siyahıya enir:
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Təhlil edilib">Mətni olan zənglərin neçə faizi təhlil olunub. Zəng bitəndən bir neçə dəqiqə sonra təhlil özü başlayır.</HelpDef>
@@ -44,7 +44,7 @@ export default function voipinsightsHelpAz() {
       <HelpSection title="Addım-addım: növbəni işləyin">
         <HelpStep n={1}>
           <p>
-            Süzgəc seçin: <HelpKey>Baxılmalı</HelpKey>, <HelpKey>Müştərilər</HelpKey>, <HelpKey>Operatorlar</HelpKey>, <HelpKey>Yaxşı nümunələr</HelpKey> və ya <HelpKey>Hamısı</HelpKey>.
+            Süzgəc seçin: <HelpKey>Baxılmalı</HelpKey>, <HelpKey>Müştəri haqqında</HelpKey>, <HelpKey>Operator haqqında</HelpKey>, <HelpKey>Yaxşı nümunələr</HelpKey> və ya <HelpKey>Hamısı</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Hər zəng bir kartdır: solda müştərinin sonda necə qaldığını göstərən üz, nişan (Təcili, Diqqət, Məlumat üçün, Yaxşı nümunə), müştərinin əhvalı «əvvəl → son», siqnalın adı, müştəri, müddət, vaxt, operator və <strong>sitat</strong> — mesajlaşmadakı kimi, kimin dediyi və neçənci replika olduğu ilə. Zəngdə başqa siqnallar da varsa, altında kiçik nişanlarla göstərilir. Təcili zənglər yuxarıdadır.
@@ -85,8 +85,91 @@ export default function voipinsightsHelpAz() {
           <HelpDef term="Ölçülüb">Hesablanıb, fikir deyil: danışıq payı, söz və replika sayı, operatorun ən uzun replikası. İki cığırla yazılmış işçi zəngində yazının özündən də: hər kəsin danışıq vaxtı, birinin digəri danışarkən neçə dəfə sözə başlaması, ən uzun sükut və operatorun cavaba nə qədər sonra başlaması.</HelpDef>
           <HelpDef term="Deyilib">Söhbətdə səslənənlər, hər biri sitatı ilə: şikayət niyyəti, rəhbəri istəmə, getmək istəyi, təkrar müraciət, kobud ifadə və s.</HelpDef>
           <HelpDef term="AI-nin qiyməti">Fikirdir və siz dəyişə bilərsiniz: müştərinin əhvalı, söhbətin necə bitdiyi, operatorun yaxşı etdikləri (anlayış, məsuliyyət, konkret növbəti addım) və əminlik səviyyəsi.</HelpDef>
+          <HelpDef term="Keyfiyyət siyahısı">Şirkətinizin sualları və hər birinin cavabı — aşağıdakı «Keyfiyyət siyahısı» bölməsinə baxın.</HelpDef>
           <HelpDef term="Söhbət">Mesajlaşma kimi: müştəri solda, operator sağda, hər replika nömrə ilə; siqnalın sitatı mətndə rənglə seçilir. İki cığırla yazılmış zəngdə nömrənin yanında replikanın vaxtı durur: üstünə basın — yazı həmin yerdən səslənəcək.</HelpDef>
         </dl>
+      </HelpSection>
+
+      <HelpSection title="Keyfiyyət siyahısı">
+        <p>
+          Hər təhlil olunan zəng şirkətinizin sualları ilə yoxlanır. Cavablar zəngin kartında, «AI-nin qiyməti» ilə söhbətin arasında durur; başlığın yanında nəticə yazılır — məsələn, «5 / 6».
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Bəli">Operator bunu edib. Altında <strong>operatorun öz sözləri</strong> — sitat, kimin dediyi və neçənci replika olduğu. AI-nin sitat göstərə bilmədiyi «bəli» sayılmır.</HelpDef>
+          <HelpDef term="Xeyr">Söhbətdə bunun üçün səbəb olub, amma operator etməyib.</HelpDef>
+          <HelpDef term="Səbəb olmayıb">Sual bu zəngə aid deyil — məsələn, müştəri narazı olmayıbsa, «Narazılığa anlayışla yanaşdı». Nə xeyrə, nə də ziyana sayılır.</HelpDef>
+          <HelpDef term="Cavab yoxdur">AI cavab üçün söz tapmayıb. Rəhbər özü cavablaya bilər; bala təsir etmir. Çox uzun zəngi (160 replikadan çox) AI bütöv oxumur: orada onun «xeyr»i sayılmır və «cavab yoxdur» kimi qalır — görmədiyi hissədə operator bunu edə bilərdi.</HelpDef>
+          <HelpDef term="ölçülür">«Müştərinin sözünü kəsmədi» sualına AI yox, səs yazısı cavab verir. Yalnız iki cığırla yazılmış işçi zənglərində; qalanlarında — «Bu zəng üçün ölçülməyib».</HelpDef>
+        </dl>
+        <HelpStep n={1}>
+          <p>
+            Rəhbərsinizsə, səhv cavabın yanında <HelpKey>Dəyiş</HelpKey> basın və düzgün cavabı seçin.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Cavabın yanında «rəhbər dəyişib» və altında «AI-nin cavabı belə idi: …» yazılır. AI-nin ilkin cavabı silinmir — ona görə AI-nin nə qədər düz cavab verdiyi hesablanır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Bütün cavablara baxdınızsa, siyahının altında <HelpKey>Siyahıya baxdım</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            «Yoxlayıb: adınız» yazılır. Dəyişmədiyiniz cavablar təsdiqlənmiş sayılır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Zəng komandaya göstərməyə dəyərsə, kartın yuxarısında <HelpKey>Nümunə kimi saxla</HelpKey> basın.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            «Nümunə zəng» nişanı görünür. Belə zəngi bu bölməni açan hər kəs dinləyə bilər və o, «Operatorlar» tabında «Dinləmək üçün» siyahısında çıxır. <HelpKey>Nümunələrdən çıxar</HelpKey> geri qaytarır.
+          </HelpCallout>
+        </HelpStep>
+        <p>
+          <strong>Operator razı deyilsə.</strong> Operator öz zənginin cavablarını görür. Səhv saydığı cavabın altında <HelpKey>Razı deyiləm</HelpKey> basır və səbəbini yazır — bir cavaba bir dəfə. Rəhbər bunu «Operatorlar» tabının yuxarısındakı zolaqda və zəngin kartında görür, <HelpKey>Qərar ver</HelpKey> basır və ya qəbul edir (düzgün cavabı seçir), ya da rədd edir; operatora bir-iki söz yaza bilər. Etiraz gözlədiyi müddətdə həmin cavabın yanında <HelpKey>Dəyiş</HelpKey> olmur — cavab yalnız qərarla dəyişir. Operator nəticəni həmin cavabın altında görür: «qəbul olunub» və ya «rədd olunub».
+        </p>
+      </HelpSection>
+
+      <HelpSection title="Suallarınızı yazın">
+        <p>
+          <HelpKey>Keyfiyyət siyahısı</HelpKey> tabında hər zəng üçün suallarınız durur. Əvvəlcə yeddi sualdan ibarət <strong>hazır siyahı</strong> işləyir: salamlaşma, məsələnin aydınlaşdırılması, söz kəsməmək, narazılığa anlayış, gözlətməzdən əvvəl xəbərdarlıq, konkret növbəti addım, sağollaşma. Onu özünüzə uyğunlaşdırın:
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Sözləri dəyiş">Sualı öz sözlərinizlə yazın — məsələn, «Çatdırılma tarixini dedi». Ölçülən sualın sözləri dəyişmir.</HelpDef>
+          <HelpDef term="Yuxarı / Aşağı">Sualların sırası — zəngin kartında da bu sıra ilə görünür.</HelpDef>
+          <HelpDef term="Sil">Artıq sualı çıxarın. Silinmiş hazır sualı aşağıdakı düymə ilə geri əlavə etmək olar.</HelpDef>
+          <HelpDef term="Sual əlavə et">Öz sualınız. Siyahıda ən çoxu 12 sual olur.</HelpDef>
+          <HelpDef term="Yadda saxla">Dəyişikliklər yalnız bu düymədən sonra qüvvəyə minir; <HelpKey>Dəyişiklikləri geri al</HelpKey> yadda saxlanmamışları ləğv edir, <HelpKey>Hazır siyahını qaytar</HelpKey> — ilkin yeddi sualı qaytarır.</HelpDef>
+        </dl>
+        <p>
+          Sağda <strong>AI-nin cavabları nə qədər düz çıxır</strong> kartı var: rəhbərlərin dəyişmədən saxladığı AI cavablarının payı, son 180 gün. 20 yoxlanmış cavabdan sonra görünür — buna görə zəngləri açıb «Siyahıya baxdım» basmaq vacibdir.
+        </p>
+        <HelpCallout kind="tip">
+          <p>
+            Yeni siyahı yalnız <strong>bundan sonra</strong> təhlil olunan zənglərə aiddir. Artıq təhlil olunmuş zənglər yoxlandıqları suallarla qalır — köhnə cavablar yeni suallara görə yenidən yazılmır. Siyahını yalnız menecer və administrator dəyişir; digər əməkdaşlar onu oxuya bilir.
+          </p>
+        </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Operatorlar: hər kəs öz komandası ilə">
+        <p>
+          <HelpKey>Operatorlar</HelpKey> tabında seçilmiş dövr üzrə cədvəl durur: hər operator bir sətir, sonda — <strong>Komanda üzrə</strong>. AI operator da ayrıca sətirdir. Sətirlər zəng sayına görə düzülür, bala görə yox. Rəhbər olmayan əməkdaş yalnız öz sətrini və komanda sətrini görür; komanda sətri yalnız ondan başqa ən azı iki operator olanda göstərilir — yoxsa bu, bir həmkarın rəqəmləri olardı.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Keyfiyyət siyahısı">«Bəli» cavablarının payı («bəli» və «xeyr» arasında) və komandadan fərq. Ən azı 5 yoxlanmış zəngdən sonra göstərilir — ondan əvvəl «zəng azdır».</HelpDef>
+          <HelpDef term="Çətin zənglər">Müştərinin əvvəldən narazı gəldiyi zənglərin payı. Balın yanında durur ki, çətin növbə aşağı bal kimi oxunmasın.</HelpDef>
+          <HelpDef term="Narazı ayrılan">Müştərinin söhbəti narazı bitirdiyi zənglərin payı.</HelpDef>
+          <HelpDef term="Xilas edib">Narazı başlayıb razı bitən zənglərin sayı.</HelpDef>
+          <HelpDef term="Söz kəsmə / zəng">Bir zəngə düşən söz kəsmələrin orta sayı — yalnız iki cığırla yazılmış zənglər üçün.</HelpDef>
+        </dl>
+        <p>
+          Sətri seçin — sağda operatorun kartı açılır: <strong>Alınır</strong> (komandadan yaxşı olan suallar), <strong>Üzərində işləmək</strong> (ən çox «xeyr» alan suallar və neçə zəngdə), siqnallar (kobud ifadə, məsuliyyəti ötürmə, həllsiz bitən söhbət — neçə zəngdə) və <strong>Dinləmək üçün</strong>: ən çox sualı yerinə yetirilməmiş öz zəngi və rəhbərin saxladığı nümunə zənglər.
+        </p>
+        <HelpCallout kind="warning">
+          <p>
+            Müştərinin operatoru təhqir etdiyi zəng bala təsir etmir. Operator dediklərinə və ölçülənlərə görə qiymətləndirilir, səsinin tonuna görə yox. Cədvəl «ən pislərin reytinqi» deyil və heç bir cavabın avtomatik nəticəsi yoxdur: AI təklif edir, qərarı insan verir.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Siqnallar nə deməkdir">
@@ -138,7 +221,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpCallout kind="security">
         <p>
-          Menecer və administrator komandanın bütün zənglərini, digər əməkdaşlar yalnız öz zənglərini görür. Siqnala «Düzdür / Səhvdir» qərarını yalnız rəhbər verir və kimin qərar verdiyi saxlanılır. Hər şey yalnız sizin təşkilatınızın zəngləri üçündür.
+          Menecer və administrator komandanın bütün zənglərini, digər əməkdaşlar yalnız öz zənglərini və rəhbərin <strong>nümunə</strong> kimi saxladığı zəngləri görür. «Operatorlar» cədvəlində əməkdaş yalnız öz sətrini və (komandada ondan başqa ən azı iki operator olanda) komandanın ümumi sətrini görür. Siqnala «Düzdür / Səhvdir» qərarını, keyfiyyət siyahısının suallarını və cavabların dəyişdirilməsini yalnız rəhbər edir; kimin qərar verdiyi saxlanılır. Hər şey yalnız sizin təşkilatınızın zəngləri üçündür.
         </p>
       </HelpCallout>
     </div>

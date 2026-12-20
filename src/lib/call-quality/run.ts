@@ -20,8 +20,9 @@ import { prisma } from "@/lib/prisma"
 import { isAiUnavailable } from "@/lib/ai/gateway"
 import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
 import { readStoredTimed, readStoredTimings } from "@/lib/calls/call-timeline"
+import { answerChecklist, readChecklist, type ChecklistAnswer } from "./checklist"
 import { CallReadingError, judgeCall, type CallTimeline } from "./derive"
-import { readCallWithModel, type CallReader } from "./read"
+import { readCallWithModel, shownWhole, type CallReader } from "./read"
 import { enoughToJudge, measureTurns, turnsOfTranscript } from "./turns"
 import type { CallQualityVerdict } from "./types"
 
@@ -91,8 +92,11 @@ function waitingCalls(now: Date): Prisma.CallLogWhereInput {
   }
 }
 
-/** The verdict and its signals, replacing whatever an earlier attempt left. One transaction: a call is never shown half analysed. */
-async function storeVerdict(call: { id: string; organizationId: string }, verdict: CallQualityVerdict, model: string | null, at: Date) {
+/**
+ * The verdict, its signals and the checklist's answers, replacing whatever an earlier attempt left. One
+ * transaction: a call is never shown half analysed.
+ */
+async function storeVerdict(call: { id: string; organizationId: string }, verdict: CallQualityVerdict, answers: readonly ChecklistAnswer[], model: string | null, at: Date) {
   const fields = {
     status: verdict.status,
     lastError: null,
@@ -101,6 +105,7 @@ async function storeVerdict(call: { id: string; organizationId: string }, verdic
     moodWorst: verdict.moodWorst,
     outcome: verdict.outcome,
     ...(verdict.result ? { result: verdict.result as unknown as Prisma.InputJsonValue } : {}),
+    operatorInterruptions: verdict.result?.timed?.operatorInterruptions ?? null,
     model,
     analysedAt: at,
   }
@@ -124,6 +129,26 @@ async function storeVerdict(call: { id: string; organizationId: string }, verdic
           speaker: signal.speaker,
           quote: signal.quote,
           turnIndex: signal.turnIndex,
+        })),
+      })
+    }
+    await tx.callQualityAnswer.deleteMany({ where: { qualityId: row.id } })
+    if (answers.length > 0) {
+      await tx.callQualityAnswer.createMany({
+        data: answers.map((answer) => ({
+          organizationId: call.organizationId,
+          callLogId: call.id,
+          qualityId: row.id,
+          questionId: answer.questionId,
+          position: answer.position,
+          text: answer.text,
+          readyKey: answer.readyKey,
+          from: answer.from,
+          aiAnswer: answer.answer,
+          answer: answer.answer,
+          quote: answer.quote,
+          turnIndex: answer.turnIndex,
+          measure: answer.measure,
         })),
       })
     }
@@ -184,6 +209,9 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
   let read = 0
   for (const { organizationId } of organizations) {
     if (read >= QUALITY_CALLS_PER_RUN || Date.now() > deadline) break
+    // The organization's checklist as it is now: a call is answered against the list of the day it is analysed.
+    const organization: { settings: unknown } | null = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
+    const { questions } = readChecklist(organization?.settings)
     const calls: Array<{ id: string; organizationId: string; transcription: string | null; trackRecording: { timed: unknown; turns: unknown } | null }> = await prisma.callLog.findMany({
       where: { ...where, organizationId },
       select: { id: true, organizationId: true, transcription: true, trackRecording: { select: { timed: true, turns: true } } },
@@ -196,14 +224,17 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
       const timeline = timelineOf(call.trackRecording, turns.length)
       if (!enoughToJudge(measureTurns(turns))) {
         // Nothing to ask the model: too little was said. Costs nothing, so it does not count against the run.
-        await storeVerdict(call, judgeCall(turns, null), null, now)
+        await storeVerdict(call, judgeCall(turns, null), [], null, now)
         run.notEnough += 1
         continue
       }
       try {
         read += 1
-        const { reading, model } = await reader(call.organizationId, turns)
-        await storeVerdict(call, judgeCall(turns, reading, timeline), model, now)
+        const { reading, model } = await reader(call.organizationId, turns, questions)
+        const verdict = judgeCall(turns, reading, timeline)
+        // A call that was not judged gets no checklist either: «not enough» is not seven «no».
+        const answers = verdict.status === "analysed" ? answerChecklist(questions, reading.checklist, turns, timeline, shownWhole(turns)) : []
+        await storeVerdict(call, verdict, answers, model, now)
         run.analysed += 1
       } catch (error) {
         if (isAiUnavailable(error) || providerDidNotRead(error)) {

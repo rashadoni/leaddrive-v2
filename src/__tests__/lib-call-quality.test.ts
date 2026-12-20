@@ -252,6 +252,8 @@ describe("the model's answer as text", () => {
       signals: [{ kind: "complaint_intent", turn: 6, quote: "966-ya yazacam" }],
       good: [{ kind: "empathy", turn: 3, quote: "Üzr istəyirəm" }],
       outcome: "unresolved", hadRequest: true, confidence: "medium",
+      // No checklist in the answer: none was asked, and none is made up (lib-call-quality-checklist.test.ts).
+      checklist: null,
     })
   })
 
