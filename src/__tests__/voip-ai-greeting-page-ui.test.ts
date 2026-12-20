@@ -106,6 +106,42 @@ describe("the AI's first words on the VoIP page", () => {
     expect(sent[0].settings).toMatchObject({ voiceAgentOutboundGreeting: "Salam, Avromed-dən zəng edirəm.", voiceAgentInboundGreeting: "Salam, köhnə mətn!" })
   })
 
+  it("offers to record operators' calls on the station's channel only, off until an administrator turns it on, and saves the choice", async () => {
+    await mount({ settings: SETTINGS, orderLine: null })
+    const block = container.querySelector('[data-testid="operator-call-analysis"]') as HTMLElement
+    const toggle = block.querySelector("#operator-call-analysis") as HTMLButtonElement
+    // Says what is recorded and that telling people is the company's duty.
+    for (const key of ["operatorCallAnalysisLabel", "operatorCallAnalysisHint", "operatorCallAnalysisNotice"] as const) expect(block.textContent).toContain(ru.voipSettings[key])
+    // The older «record calls» switch, on for years in some companies, turns nothing on here.
+    expect(toggle.getAttribute("aria-checked")).toBe("false")
+    await save()
+    expect(sent[0].settings.operatorCallAnalysis).toBe(false)
+
+    await act(async () => { toggle.click() })
+    expect(toggle.getAttribute("aria-checked")).toBe("true")
+    await save()
+    expect(sent[1].settings.operatorCallAnalysis).toBe(true)
+    act(() => root.unmount()); root = createRoot(container)
+
+    // What was saved is what the page opens with.
+    await mount({ settings: { ...SETTINGS, recordCalls: true, operatorCallAnalysis: true }, orderLine: null })
+    expect(container.querySelector("#operator-call-analysis")?.getAttribute("aria-checked")).toBe("true")
+    act(() => root.unmount()); root = createRoot(container)
+
+    // A provider whose calls do not pass through the CRM's relay is not offered it, and a stored yes is not sent for it.
+    await mount({ settings: { provider: "twilio", recordCalls: true, operatorCallAnalysis: true }, orderLine: null })
+    expect(container.querySelector('[data-testid="operator-call-analysis"]')).toBeNull()
+    await save()
+    expect(sent[2].settings.operatorCallAnalysis).toBe(false)
+    act(() => root.unmount()); root = createRoot(container)
+
+    for (const [locale, messages] of [["az", az], ["en", en]] as const) {
+      await mount({ settings: SETTINGS, orderLine: null }, messages, locale)
+      for (const key of ["operatorCallAnalysisLabel", "operatorCallAnalysisHint", "operatorCallAnalysisNotice"] as const) expect(text()).toContain(messages.voipSettings[key])
+      act(() => root.unmount()); root = createRoot(container)
+    }
+  })
+
   it("says it in every language", async () => {
     for (const [locale, messages] of [["az", az], ["en", en]] as const) {
       await mount({ settings: { ...SETTINGS, manualLeadAiCallsEnabled: true }, orderLine: { opening: OPENING } }, messages, locale)
