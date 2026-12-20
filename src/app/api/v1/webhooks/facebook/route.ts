@@ -323,7 +323,12 @@ export async function POST(req: NextRequest) {
           senderName, text, channel.id
         )
 
-        const messageMetadata = { senderId, pageId, platform, ...(adReferral ? { adReferral: adReferral.message } : {}) }
+        // The customer answered one message of the thread: Meta names it in `reply_to.mid`, and
+        // the inbox draws that message over their words (lib/inbox/message-quote).
+        const quotedMid = typeof (event.message as { reply_to?: { mid?: unknown } } | undefined)?.reply_to?.mid === "string"
+          ? ((event.message as { reply_to: { mid: string } }).reply_to.mid.trim() || null)
+          : null
+        const messageMetadata = { senderId, pageId, platform, ...(adReferral ? { adReferral: adReferral.message } : {}), ...(quotedMid ? { replyToExternalId: quotedMid } : {}) }
         // The duplicate check above is a read-then-skip, so two CONCURRENT redeliveries of the same
         // `mid` can both pass it. The partial unique index (migration 20260920160000) makes the
         // loser fail here with P2002 instead of inserting a second copy.

@@ -1198,8 +1198,14 @@ const sendMessageSchema = z.object({
     messageId: z.string().min(1),
     mode: z.enum(["direct", "public"]),
   }).optional(),
+  // The message of this conversation the reply answers, and whether it is a correction of one of
+  // ours. A CRM row id — the provider's own id is read from that row (lib/inbox/message-quote).
+  replyToMessageId: z.string().min(1).optional(),
+  correction: z.boolean().optional(),
 }).refine((d) => d.body.trim().length > 0 || !!d.attachmentUrl, {
   message: "Message text or an attachment is required",
+}).refine((d) => !d.correction || !!d.replyToMessageId, {
+  message: "A correction must name the message it corrects",
 })
 
 /** Channels whose reply recipient + sending channel come from the stored conversation, not the client. */
@@ -1222,6 +1228,8 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
     conversationId: rawConversationId,
     deliveryIdempotencyKey,
     commentReply,
+    replyToMessageId,
+    correction,
   } = parsed.data
   if (channel === "tiktok" && !deliveryIdempotencyKey) {
     return NextResponse.json({ error: "A delivery idempotency key is required for TikTok replies" }, { status: 400 })
@@ -1416,6 +1424,8 @@ export const POST = withInboxSessionWrite(async (req, authSession) => {
     attachment: attachment ? { ...attachment, url: attachmentUrl! } : null,
     telegramParseMode: "HTML",
     instagramComment,
+    replyToMessageId,
+    correction,
     deliveryIdempotency: deliveryIdempotencyKey
       ? { source: "manual", key: deliveryIdempotencyKey }
       : undefined,

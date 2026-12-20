@@ -115,8 +115,10 @@ export function sendMetaDmAttachment(params: {
   url: string
   /** A person sends it: see HUMAN_AGENT_TAG. */
   humanAgent?: boolean
+  /** The `mid` this answers: Meta shows it quoted over the reply (lib/inbox/message-quote). */
+  replyToMid?: string | null
 }): Promise<MetaDmSendResult> {
-  const { igLogin, recipientId, token, type, url, humanAgent } = params
+  const { igLogin, recipientId, token, type, url, humanAgent, replyToMid } = params
   if (!recipientId || !token || !url) return Promise.resolve({ ok: false, messageId: null, error: "not configured" })
   return post({
     igLogin,
@@ -125,6 +127,7 @@ export function sendMetaDmAttachment(params: {
     payload: {
       recipient: { id: recipientId },
       message: { attachment: { type, payload: { url } } },
+      ...(replyToMid ? { reply_to: { mid: replyToMid } } : {}),
       ...(humanAgent ? HUMAN_AGENT_TAG : {}),
     },
   })
@@ -138,14 +141,21 @@ export function sendMetaDmText(params: {
   text: string
   /** A person sends it: see HUMAN_AGENT_TAG. */
   humanAgent?: boolean
+  /** The `mid` this answers: Meta shows it quoted over the reply (lib/inbox/message-quote). */
+  replyToMid?: string | null
 }): Promise<MetaDmSendResult> {
-  const { igLogin, recipientId, token, text, humanAgent } = params
+  const { igLogin, recipientId, token, text, humanAgent, replyToMid } = params
   if (!recipientId || !token || !text) return Promise.resolve({ ok: false, messageId: null, error: "not configured" })
   return post({
     igLogin,
     token,
     timeoutMs: 15_000,
-    payload: { recipient: { id: recipientId }, message: { text }, ...(humanAgent ? HUMAN_AGENT_TAG : {}) },
+    payload: {
+      recipient: { id: recipientId },
+      message: { text },
+      ...(replyToMid ? { reply_to: { mid: replyToMid } } : {}),
+      ...(humanAgent ? HUMAN_AGENT_TAG : {}),
+    },
   })
 }
 

@@ -39,11 +39,23 @@ function withoutCount(line: OrderTextLine) {
  * the quantity; the price of one and the line's sum. A line without a price says who will name it: it is
  * not in the total. Owner 2026-12-13 (TS-1017): no «yoxlanılır» — the manager's check is the manager's.
  */
-export function orderLineText(line: OrderTextLine, language: OrderTextLanguage = "az"): string {
-  const name = line.status === "resolved" && line.productName ? readableProductName(line.productName)
-    : withoutCount(line)
+export function orderLineText(line: OrderTextLine, language: OrderTextLanguage = "az", fit?: { noMaker?: boolean; nameMax?: number }): string {
+  const found = line.status === "resolved" && line.productName ? readableProductName(line.productName) : null
+  let name = found ? (fit?.noMaker ? withoutMaker(found) : found) : withoutCount(line)
+  if (fit?.nameMax && name.length > fit.nameMax) name = `${name.slice(0, Math.max(1, fit.nameMax - 1)).trimEnd()}…`
   const sum = line.unitPrice && line.lineTotal ? ` × ${priceText(line.unitPrice)} = ${line.lineTotal.toFixed(2)} AZN` : ` (${WORDS[language].noPrice})`
   return `${name} — ${line.quantity} ${line.unit}${sum}`.replace(/\s+/gu, " ").trim()
+}
+
+/**
+ * A 1C name without its maker and country — its last two brackets («Магнерот 500 мг № 50 (Таблетки) (Worwag Pharma
+ * GmbH) (Германия)» — «Магнерот 500 мг № 50 (Таблетки)»). For a list that must fit one WhatsApp message; a name with
+ * fewer than three brackets keeps them all (the form is one of them).
+ */
+export function withoutMaker(name: string): string {
+  const groups = [...name.matchAll(/\([^()]*\)/gu)]
+  if (groups.length < 3) return name
+  return name.slice(0, groups[groups.length - 2].index).trim()
 }
 
 /** The whole list, a numbered line each, and the total under it. */

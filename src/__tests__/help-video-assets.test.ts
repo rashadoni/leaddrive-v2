@@ -179,6 +179,18 @@ describe("a screen's films (2026-12-07: the contract card is five short films)",
     const wizard = getHelpVideoForPath("/contracts/new", "az")!
     expect(getHelpVideoPlaylist(wizard, "az", wizard).map((film) => film.slug)).toEqual(["contract-new", "contract-new-person", "contract-from-word"])
   })
+  it("the finance overview plays both whole cycles and then every tab; recurring invoices play their own film", () => {
+    // Owner 2026-12-15: «подробные видео гайды и про сами разделы… и примеры с взаимодействиями — полные циклы».
+    const path = ["finance", "finance-cycle-client", "finance-cycle-supplier", "finance-receivables", "finance-bills", "finance-payment-orders", "finance-bank", "finance-funds", "finance-recurring"]
+    for (const locale of LOCALES) {
+      const overview = getHelpVideoForPath("/finance", locale)!
+      expect(getHelpVideoPlaylist(overview, locale, overview).map((film) => film.slug)).toEqual(path)
+      for (const film of path) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(film, locale)!, locale), `${film}.${locale}`).toBeGreaterThan(30)
+    }
+    expect(getHelpVideoForPath("/invoices/recurring", "az")?.slug).toBe("finance-recurring")
+    expect(formatHelpVideoTitle("finance-cycle-client", "az")).toBe("Müştəri ilə tam dövrə")
+    expect(formatHelpVideoTitle("finance-bank", "ru")).toBe("Выписка банка")
+  })
   it("a film of a list has no address of its own: the card's route plays the card's film", () => {
     for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-from-word", "contract-template-word"]) {
       expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
@@ -242,10 +254,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261215-loyalty-card",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261220-finance",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261215-loyalty-card",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261220-finance",
     )
   })
 
