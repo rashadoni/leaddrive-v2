@@ -692,6 +692,19 @@ class TransportTests(unittest.TestCase):
                 self.handle(event(key, {"text": "Mezim"}))
                 self.assertTrue(self.finished.wait(2))
                 self.assertEqual(self.sent[-1]["toolResponse"]["functionResponses"][0]["response"]["status"], expected)
+        # A reply the caller talked over (line stand 2026-12-20, a quick caller): Google sends "interrupted" before
+        # turnComplete. The reply is the agent's last turn all the same, and the lookups after it are not held.
+        self.bridge.note_content({"outputTranscription": {"text": opening}, "turnComplete": True})
+        self.bridge.note_content({"outputTranscription": {"text": "Salam, Zəfər apteki. Nə sifariş edirsiniz?"}, "generationComplete": True})
+        self.bridge.note_content({"interrupted": True})
+        self.bridge.note_content({"turnComplete": True})
+        self.assertEqual(self.bridge.last_agent_turn, "salam, zəfər apteki. nə sifariş edirsiniz?")
+        self.bridge.note_content({"inputTranscription": {"text": "Otrivin sprey"}})
+        self.assertFalse(self.bridge.lookup_answers_which_pharmacy())
+        # The opening itself talked over still asks which pharmacy.
+        self.bridge.note_content({"outputTranscription": {"text": opening}})
+        self.bridge.note_content({"interrupted": True})
+        self.assertEqual(self.bridge.last_agent_turn, opening.lower())
         # The opening is played by the station, not said by the model: it is the agent's first turn all the same
         # (line stand 2026-12-13: the first reply was never judged, only one after the model asked again itself).
         requests = []
