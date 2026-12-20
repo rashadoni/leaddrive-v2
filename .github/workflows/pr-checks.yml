@@ -519,6 +519,19 @@ jobs:
           VOICE_LINE_NUMBERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           VOICE_LINE_NUMBERS_DB_GATE: required
 
+      - name: Conversation analysis database gate
+        # «Söhbət analitikası» on a real Postgres under the application's role:
+        # which calls the job analyses (a call with no audit is not a demo
+        # call), three bounded attempts on a call the model could not read, one
+        # analysis when two runs start together, the two tables under the
+        # tenant policy and the migration's CHECKs, and the page's routes —
+        # a non-manager sees their own calls, another organization nothing,
+        # only a manager decides a signal.
+        run: npx vitest run src/__tests__/call-quality-postgres.test.ts
+        env:
+          CALL_QUALITY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CALL_QUALITY_DB_GATE: required
+
       - name: Pharmacy phone orders database gate
         # Phone orders on a real Postgres under the application's role: the
         # list a call saves, a second save from the same call, eight calls

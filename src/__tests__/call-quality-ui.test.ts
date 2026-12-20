@@ -1,0 +1,362 @@
+// @vitest-environment jsdom
+
+/**
+ * «Söhbət analitikası» as a supervisor reads it (owner 2026-12-20, mockup screens 1 and 2 — «Начать шаг 1»):
+ * the real page, queue and call card in the real Azerbaijani catalogue. The server is stood in at `fetch`
+ * with the shapes of src/lib/call-quality/store.ts; the routes themselves are checked on a real Postgres in
+ * call-quality-postgres.test.ts.
+ */
+import { act, createElement, type ComponentProps, type ReactNode } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { NextIntlClientProvider } from "next-intl"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
+
+import ConversationInsightsPage from "@/app/(dashboard)/voip/insights/page"
+import { CallCard } from "@/components/call-quality/call-card"
+import { QualityBoard } from "@/components/call-quality/quality-board"
+import az from "../../messages/az.json"
+
+const signal = (id: string, kind: string, over: Record<string, unknown> = {}) => ({
+  id, kind, area: "customer", severity: "warning", speaker: "customer", quote: null, turnIndex: null, status: "open", ...over,
+})
+const COMPLAINT_SIGNALS = [
+  signal("s-complaint", "complaint_intent", { severity: "critical", quote: "Mərkəzi Banka şikayət yazacam.", turnIndex: 5 }),
+  signal("s-upset", "left_upset", { severity: "critical", quote: "Sağ olun, çox pis xidmətdir.", turnIndex: 7 }),
+  signal("s-passes", "passes_responsibility", { area: "operator", speaker: "operator", quote: "bu bizim problemimiz deyil, filiala gedin.", turnIndex: 4 }),
+  signal("s-none", "no_solution", { area: "operator", speaker: null }),
+]
+const BOARD = {
+  days: 7,
+  tiles: { readable: 14, analysed: 12, attention: 3, urgent: 1, leftUpset: 2, saved: 1, complaintIntent: 1, operatorConduct: 2 },
+  calls: [
+    { id: "c-complaint", direction: "inbound", callMode: "ai", customer: "Elçin Məmmədov", contactId: "ct-1", operator: null, durationSeconds: 245, at: "2026-12-20T07:42:00.000Z", summary: "Kart bloklanıb.", moodStart: -1, moodEnd: -2, signals: COMPLAINT_SIGNALS },
+    { id: "c-leaving", direction: "outbound", callMode: "human", customer: "+994501112233", contactId: null, operator: "Aysel Həsənova", durationSeconds: 48, at: "2026-12-19T12:05:00.000Z", summary: null, moodStart: 0, moodEnd: -1, signals: [signal("s-leaving", "leaving_intent", { quote: "Əmanəti götürürəm.", turnIndex: 3 })] },
+  ],
+  more: false,
+  trust: [
+    { kind: "complaint_intent", confirmed: 11, dismissed: 1, share: 92 },
+    { kind: "rude_language", confirmed: 1, dismissed: 1, share: null },
+  ],
+  mayReview: true,
+}
+const EMPTY_BOARD = { days: 7, tiles: { readable: 0, analysed: 0, attention: 0, urgent: 0, leftUpset: 0, saved: 0, complaintIntent: 0, operatorConduct: 0 }, calls: [], more: false, trust: [], mayReview: true }
+
+const TURNS = [
+  { speaker: "operator", text: "Salam, Nümunə Bank, sizə necə kömək edə bilərəm?" },
+  { speaker: "customer", text: "Salam. Kartım yenə bloklanıb, pulumu çıxara bilmirəm." },
+  { speaker: "operator", text: "Sistemdə heç nə görünmür, bir az gözləyin." },
+  { speaker: "customer", text: "Üçüncü dəfədir zəng edirəm, hər dəfə eyni cavabı alıram!" },
+  { speaker: "operator", text: "Mən sizə artıq dedim, bu bizim problemimiz deyil, filiala gedin." },
+  { speaker: "customer", text: "Belə olmaz. Həll etməsəniz, Mərkəzi Banka şikayət yazacam." },
+  { speaker: "operator", text: "Üzr istəyirəm. Sabah saat on ikiyə qədər özüm sizə zəng edəcəm." },
+  { speaker: "customer", text: "Sağ olun, çox pis xidmətdir." },
+]
+const CARD = {
+  id: "c-complaint", direction: "inbound", callMode: "ai", customer: "Elçin Məmmədov", contactId: "ct-1", operator: null, durationSeconds: 245,
+  at: "2026-12-20T07:42:00.000Z", hasRecording: true, summary: "Müştərinin kartı bloklanıb, həll olunmadı.", topics: ["kart"],
+  state: "analysed", moodStart: -1, moodEnd: -2, moodWorst: -2, outcome: "unresolved",
+  result: {
+    version: 1, turns: 8,
+    moods: [{ turn: 1, mood: -1 }, { turn: 3, mood: -2 }, { turn: 5, mood: -2 }, { turn: 7, mood: -2 }],
+    turningPoints: [{ turn: 3, direction: "down", from: -1, to: -2, customerQuote: TURNS[3].text, operatorBefore: { turn: 2, quote: TURNS[2].text } }],
+    good: [{ kind: "next_step", turn: 6, quote: "Sabah saat on ikiyə qədər özüm sizə zəng edəcəm." }],
+    measured: { customerWords: 29, operatorWords: 35, operatorShare: 55, customerTurns: 4, operatorTurns: 4, longestOperatorWords: 10 },
+    hadRequest: true, confidence: "medium",
+  },
+  transcriptChanged: false, turns: TURNS, signals: COMPLAINT_SIGNALS, mayReview: true,
+}
+
+type Reply = { status?: number; body: unknown }
+
+describe("«Söhbət analitikası»", () => {
+  let container: HTMLDivElement
+  let root: Root
+  let requests: Array<{ url: string; method: string; body: unknown }>
+
+  beforeEach(() => {
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+    requests = []
+    ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  })
+
+  afterEach(async () => {
+    await act(async () => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
+  })
+
+  const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve() })
+  const byTest = (id: string) => container.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
+  const words = (id: string) => (byTest(id)?.textContent ?? "").replace(/[\u00a0\u202f]/g, " ")
+  const button = (name: string, within: ParentNode = container) =>
+    [...within.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === name) as HTMLButtonElement | undefined
+  const click = (element: Element | undefined | null) => act(async () => { element!.dispatchEvent(new MouseEvent("click", { bubbles: true })) })
+
+  /** The server: each request goes to `answer`, which may answer at once or hand back a promise to resolve later. */
+  function serve(answer: (url: string, method: string) => Reply | Promise<Reply>) {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET"
+      requests.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      const reply = await answer(url, method)
+      const status = reply.status ?? 200
+      return { ok: status >= 200 && status < 300, status, json: async () => reply.body }
+    }))
+  }
+  async function render(node: ReactNode) {
+    await act(async () => {
+      root.render(createElement(NextIntlClientProvider, { locale: "az", messages: az, children: node } as ComponentProps<typeof NextIntlClientProvider>))
+    })
+    await settle()
+  }
+
+  describe("the queue of calls that need attention", () => {
+    it("says how many calls wait and why each one is there — with the words that were said", async () => {
+      serve(() => ({ body: { success: true, data: BOARD } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(requests[0].url).toBe("/api/v1/conversation-insights/quality?days=7&filter=attention")
+      expect(words("quality-sentence")).toBe("Təhlil edilib: 14 zəngdən 12. 3 zəng diqqətinizi tələb edir. Təcili: 1.")
+      expect(words("quality-tile-analysed")).toContain("86%")
+      expect(words("quality-tile-analysed")).toContain("12 / 14 zəng")
+      expect(words("quality-tile-attention")).toContain("təcili: 1")
+      expect(words("quality-tile-saved")).toContain("narazı başladı, razı bitdi")
+
+      const row = words("quality-call-c-complaint")
+      expect(row).toContain("TƏCİLİ")
+      expect(row).toContain("Müştəri şikayət edəcəyini dedi")
+      expect(row).toContain("«Mərkəzi Banka şikayət yazacam.»")
+      expect(row).toContain("Müştəri · replika 6")
+      expect(row).toContain("Elçin Məmmədov")
+      expect(row).toContain("4 dəq 05 s")
+      // A call the AI operator took has no person on the operator's side.
+      expect(row).toContain("AI operator")
+      expect(byTest("quality-call-c-complaint")!.querySelector('[data-testid="quality-mood"]')?.textContent).toBe("narazıçox narazı")
+      // The other signals of the same call, in two or three words each.
+      expect(row).toContain("Narazı ayrıldı")
+      expect(row).toContain("Məsuliyyəti ötürür")
+      expect(byTest("quality-call-c-complaint")!.querySelector('a[href="/voip/insights/c-complaint"]')).not.toBeNull()
+      // A person's call names the person.
+      expect(words("quality-call-c-leaving")).toContain("Aysel Həsənova")
+      expect(words("quality-call-c-leaving")).toContain("48 s")
+    })
+
+    it("shows how far each kind of signal can be trusted, and says when too few were checked", async () => {
+      serve(() => ({ body: { success: true, data: BOARD } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      const trust = words("quality-trust")
+      expect(trust).toContain("Şikayət niyyəti92%")
+      expect(trust).toContain("Kobud ifadə—")
+      expect(trust).toContain("yoxlanıb: 2 / 5")
+      expect(words("quality-rules")).toContain("Operator dediklərinə görə qiymətləndirilir, səsinin tonuna görə yox.")
+    })
+
+    it("records the supervisor's «Səhvdir», keeps the call in place with «Geri qaytar», and takes only the numbers from the new read", async () => {
+      let reads = 0
+      serve((url, method) => {
+        if (method === "POST") return { body: { success: true } }
+        reads += 1
+        // After the decision the server no longer lists the call: the queue on screen must not jump.
+        return { body: { success: true, data: reads === 1 ? BOARD : { ...EMPTY_BOARD, tiles: { ...BOARD.tiles, attention: 2, urgent: 0 } } } }
+      })
+      await render(createElement(QualityBoard, { days: 7 }))
+      await click(button("Səhvdir", byTest("quality-call-c-complaint")!))
+      await settle()
+      expect(requests.find((request) => request.method === "POST")).toEqual({ url: "/api/v1/conversation-insights/signals/s-complaint", method: "POST", body: { status: "dismissed" } })
+      expect(words("quality-call-c-complaint")).toContain("Səhv kimi qeyd edilib")
+      expect(words("quality-tile-attention")).toContain("2")
+      expect(words("quality-tile-attention")).toContain("təcili yoxdur")
+      expect(byTest("quality-call-c-leaving")).not.toBeNull()
+
+      await click(button("Geri qaytar", byTest("quality-call-c-complaint")!))
+      await settle()
+      expect(requests.filter((request) => request.method === "POST").at(-1)?.body).toEqual({ status: "open" })
+      expect(button("Düzdür", byTest("quality-call-c-complaint")!)).toBeDefined()
+    })
+
+    it("says so when the decision was not saved, and changes nothing", async () => {
+      serve((_url, method) => (method === "POST" ? { status: 403, body: { error: "no" } } : { body: { success: true, data: BOARD } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      await click(button("Düzdür", byTest("quality-call-c-complaint")!))
+      await settle()
+      expect(words("quality-call-c-complaint")).toContain("Yadda saxlamaq alınmadı. Yenidən cəhd edin.")
+      expect(words("quality-call-c-complaint")).not.toContain("Təsdiqlənib")
+    })
+
+    it("draws no «Düzdür / Səhvdir» for a person the server would refuse", async () => {
+      serve(() => ({ body: { success: true, data: { ...BOARD, mayReview: false } } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(button("Düzdür")).toBeUndefined()
+      expect(button("Səhvdir")).toBeUndefined()
+      expect(button("Zəngi aç")).toBeUndefined() // a link, not a button
+      expect(container.querySelector('a[href="/voip/insights/c-complaint"]')).not.toBeNull()
+    })
+
+    it("applies the newest read only: an earlier answer that arrives late does not overwrite the filter chosen after it", async () => {
+      let releaseFirst!: (reply: Reply) => void
+      serve((url) => {
+        if (url.includes("filter=attention")) return new Promise<Reply>((resolve) => { releaseFirst = resolve })
+        return { body: { success: true, data: { ...BOARD, calls: [BOARD.calls[1]] } } }
+      })
+      await render(createElement(QualityBoard, { days: 7 }))
+      // Nothing is on screen yet; the page is still loading the first read. Re-render with the board to get the chips.
+      await act(async () => releaseFirst({ body: { success: true, data: BOARD } }))
+      await settle()
+      serve((url) => {
+        if (url.includes("filter=good")) return new Promise<Reply>((resolve) => { releaseFirst = resolve })
+        return { body: { success: true, data: { ...BOARD, calls: [BOARD.calls[1]] } } }
+      })
+      await click(button("Yaxşı nümunələr"))
+      await click(button("Operatorun davranışı"))
+      await settle()
+      expect(byTest("quality-call-c-complaint")).toBeNull()
+      await act(async () => releaseFirst({ body: { success: true, data: BOARD } }))
+      await settle()
+      // The late «good» answer is dropped: the screen still shows what «operator» returned.
+      expect(byTest("quality-call-c-complaint")).toBeNull()
+      expect(byTest("quality-call-c-leaving")).not.toBeNull()
+    })
+
+    it("says honestly why the queue is empty before anything was analysed", async () => {
+      serve(() => ({ body: { success: true, data: EMPTY_BOARD } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(words("quality-empty")).toContain("Bu dövrdə hələ heç bir zəng təhlil edilməyib")
+      expect(words("quality-empty")).toContain("Operatorlarınızın zəngləri hələ təhlil edilmir")
+      expect(words("quality-trust")).toContain("pay bir növ üzrə 5 yoxlamadan sonra görünəcək")
+      // No «0 calls need attention» boast when nothing was read at all.
+      expect(words("quality-sentence")).toBe("Təhlil edilib: 0 zəngdən 0. ")
+    })
+
+    it("offers to try again when the board could not be read", async () => {
+      let fail = true
+      serve(() => (fail ? { status: 500, body: { error: "x" } } : { body: { success: true, data: BOARD } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(words("quality-failed")).toContain("Məlumatı yükləmək alınmadı.")
+      fail = false
+      await click(button("Yenidən cəhd et"))
+      await settle()
+      expect(byTest("quality-board")).not.toBeNull()
+    })
+  })
+
+  describe("the page", () => {
+    it("opens on the queue and keeps the list of every analysed call under «Bütün zənglər», without the tiles that never held a number", async () => {
+      serve((url) => {
+        if (url.startsWith("/api/v1/conversation-insights/quality")) return { body: { success: true, data: BOARD } }
+        return { body: { calls: [{ id: "c-1", direction: "inbound", fromNumber: "+994501112233", toNumber: "+994125550000", durationSeconds: 61, contactName: "Leyla Kərimova", insightsAt: "2026-12-20T08:00:00Z", createdAt: "2026-12-20T07:58:00Z",
+          insight: { sentiment: "negative", summary: "Kredit ödənişi barədə soruşdu.", topics: ["kredit"], actionItemCount: 1, actionItems: [{ text: "Geri zəng etmək", owner: "agent", dueDateHint: "sabah" }] } }], truncated: false, fetchCap: 100 } }
+      })
+      await render(createElement(ConversationInsightsPage))
+      expect(byTest("quality-board")).not.toBeNull()
+      expect(container.textContent).toContain("Hər siqnalın sitatı var.")
+
+      await click([...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Bütün zənglər"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights?days=7")
+      expect(words("all-call-c-1")).toContain("Leyla Kərimova")
+      expect(words("all-call-c-1")).toContain("Kredit ödənişi barədə soruşdu.")
+      expect(byTest("all-call-c-1")!.querySelector('a[href="/voip/insights/c-1"]')).not.toBeNull()
+      expect(container.textContent).not.toContain("Rəqib")
+      expect(container.textContent).not.toContain("Kouçinq")
+
+      await click(byTest("all-call-c-1")!.querySelector("button"))
+      expect(words("all-call-c-1")).toContain("Geri zəng etmək · satıcı — sabah")
+
+      // The period belongs to both tabs.
+      await click(button("Son 30 gün"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights?days=30")
+    })
+  })
+
+  describe("one call", () => {
+    it("says why the call is here, how the conversation went and what the operator had said before the mood turned", async () => {
+      serve(() => ({ body: { success: true, data: CARD } }))
+      await render(createElement(CallCard, { callId: "c-complaint" }))
+      expect(requests[0].url).toBe("/api/v1/conversation-insights/calls/c-complaint")
+      expect(container.querySelector("h1")?.textContent).toBe("Elçin Məmmədov")
+      expect(words("card-outcome")).toBe("Həll olunmadı")
+      expect(words("card-why")).toBe("TƏCİLİNiyə buradadır: Müştəri şikayət edəcəyini dedi · Müştəri söhbəti narazı bitirdi · Operator müştərinin problemini başqasının üstünə atdı · Söhbət həllsiz və növbəti addımsız bitdi")
+      expect(container.querySelector("audio")?.getAttribute("src")).toBe("/api/v1/calls/c-complaint/recording")
+
+      const turning = words("card-turning-1")
+      expect(turning).toContain("Müştərinin əhvalı pisləşdi: narazı → çox narazı")
+      expect(turning).toContain("Bundan əvvəl AI operator:«Sistemdə heç nə görünmür, bir az gözləyin.»")
+      expect(turning).toContain("«Üçüncü dəfədir zəng edirəm, hər dəfə eyni cavabı alıram!»")
+      // A point of the line leads to its place in the conversation; the turning point carries its number.
+      expect(byTest("mood-turning-1")?.getAttribute("href")).toBe("#turn-3")
+      expect(byTest("mood-point-1")?.getAttribute("href")).toBe("#turn-1")
+      expect(container.querySelector("#turn-3")).not.toBeNull()
+    })
+
+    it("keeps what was measured, what was said and what the AI judged on three separate shelves", async () => {
+      serve(() => ({ body: { success: true, data: CARD } }))
+      await render(createElement(CallCard, { callId: "c-complaint" }))
+      const measured = words("shelf-measured")
+      expect(measured).toContain("Danışıq payıAI operator 55% · müştəri 45%")
+      expect(measured).toContain("AI operator: ən uzun replika10 söz")
+      expect(measured).toContain("Hələ ölçülmür: fasilələr, söz kəsmə, sürət.")
+      expect(measured).not.toContain("şikayət")
+
+      const said = byTest("shelf-said")!
+      expect([...said.querySelectorAll("[data-testid^='card-signal-']")].map((node) => node.getAttribute("data-testid"))).toEqual(["card-signal-complaint_intent", "card-signal-passes_responsibility"])
+      expect(said.textContent).toContain("«bu bizim problemimiz deyil, filiala gedin.»")
+
+      const judged = byTest("shelf-judged")!
+      expect([...judged.querySelectorAll("[data-testid^='card-signal-']")].map((node) => node.getAttribute("data-testid"))).toEqual(["card-signal-left_upset", "card-signal-no_solution"])
+      expect(judged.textContent).toContain("Müştərinin əhvalı, sözlərinə görənarazı → çox narazı")
+      expect(judged.textContent).toContain("Necə bitdiHəll olunmadı")
+      expect(judged.textContent).toContain("Konkret növbəti addım dedi")
+      expect(judged.textContent).toContain("Əminlik: orta")
+    })
+
+    it("marks the quoted words in the conversation itself", async () => {
+      serve(() => ({ body: { success: true, data: CARD } }))
+      await render(createElement(CallCard, { callId: "c-complaint" }))
+      const turn = container.querySelector("#turn-5")!
+      expect(turn.querySelector("mark")?.textContent).toBe("Mərkəzi Banka şikayət yazacam.")
+      expect(turn.textContent).toContain("Şikayət niyyəti")
+      expect(turn.textContent).toContain("çox narazı")
+      expect(container.querySelector("#turn-3")!.textContent).toContain("dönüş 1")
+      expect(container.querySelector("#turn-6 mark")?.textContent).toBe("Sabah saat on ikiyə qədər özüm sizə zəng edəcəm.")
+      expect(container.querySelector("#turn-0")!.textContent).toContain("AI operator")
+    })
+
+    it("lets the supervisor decide a signal on the card", async () => {
+      serve((_url, method) => (method === "POST" ? { body: { success: true } } : { body: { success: true, data: CARD } }))
+      await render(createElement(CallCard, { callId: "c-complaint" }))
+      await click(button("Düzdür", byTest("card-signal-complaint_intent")!))
+      await settle()
+      expect(requests.at(-1)).toEqual({ url: "/api/v1/conversation-insights/signals/s-complaint", method: "POST", body: { status: "confirmed" } })
+      expect(words("card-signal-complaint_intent")).toContain("Təsdiqlənib")
+      // A dismissed signal no longer says why the call is here.
+      await click(button("Səhvdir", byTest("card-signal-left_upset")!))
+      await settle()
+      expect(words("card-why")).not.toContain("Müştəri söhbəti narazı bitirdi")
+    })
+
+    it("says «too little was said» as what it is — not a low mark — and shows no verdict", async () => {
+      serve(() => ({ body: { success: true, data: { ...CARD, state: "not_enough", result: null, signals: [], outcome: null, moodStart: null, moodEnd: null, moodWorst: null, turns: TURNS.slice(0, 2) } } }))
+      await render(createElement(CallCard, { callId: "c-short" }))
+      expect(words("card-state-not_enough")).toContain("Qiymətləndirmək üçün az danışılıb")
+      expect(words("card-state-not_enough")).toContain("Bu aşağı qiymət deyil")
+      expect(byTest("shelf-judged")).toBeNull()
+      expect(byTest("card-why")).toBeNull()
+      expect(byTest("card-transcript")).not.toBeNull()
+    })
+
+    it("warns when the text grew after the analysis, and says when the call cannot be opened", async () => {
+      serve(() => ({ body: { success: true, data: { ...CARD, transcriptChanged: true } } }))
+      await render(createElement(CallCard, { callId: "c-complaint" }))
+      expect(words("card-transcript-changed")).toContain("Zəngin mətni təhlildən sonra artıb.")
+    })
+
+    it("says the call was not found for a call the person may not see", async () => {
+      serve(() => ({ status: 404, body: { error: "Call not found" } }))
+      await render(createElement(CallCard, { callId: "c-foreign" }))
+      expect(words("call-card-problem")).toBe("Zəng tapılmadı və ya ona girişiniz yoxdur.")
+    })
+  })
+})

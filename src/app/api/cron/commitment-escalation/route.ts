@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
@@ -13,6 +13,7 @@ import { runTaskReminders } from "@/lib/tasks/task-reminders"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
+import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 
 /**
  * Missed-promise escalation.
@@ -48,6 +49,8 @@ export async function POST(req: NextRequest) {
       data: { notified: 0, escalated: 0, scanned: 0, smoke: true },
     })
   }
+
+  analyseCallsAfterTheAnswer(new Date())
 
   return runWithRlsBypass(async () => {
     try {
@@ -94,6 +97,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Escalation run failed" }, { status: 500 })
     }
   })
+}
+
+/**
+ * Conversation analysis of calls (lib/call-quality) rides this tick as well, every fifth minute — but after
+ * the answer and under a lease of its own: a model reads each call for seconds, and a task's reminder must
+ * not wait for that. `after` needs a request to outlive; a handler called with none has nothing to schedule.
+ */
+function analyseCallsAfterTheAnswer(now: Date) {
+  if (!isCallQualityMinute(now)) return
+  try {
+    after(() => runWithRlsBypass(() => callQualityTick(now)))
+  } catch (error) {
+    console.warn("[commitment-escalation] call analysis not scheduled", error instanceof Error ? error.name : typeof error)
+  }
 }
 
 async function runEscalationTick(now: Date) {
