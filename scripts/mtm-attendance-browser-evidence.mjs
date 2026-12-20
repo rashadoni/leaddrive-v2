@@ -1072,6 +1072,8 @@ try {
     await page.locator('#employee-search').fill('Fixture roster 01')
     const card = await rosterCard('Fixture roster 01')
     await page.getByTestId('employee-row').filter({ hasText: 'Fixture roster 01' }).getByRole('link', { name: pt('employeeEditNamed').replace('{name}', 'Fixture roster 01'), exact: true }).click()
+    // The card is in tabs since 2026-12-20: the history has its own, the working card is the first.
+    await page.getByTestId('employee-tab-history').click()
     const history = page.getByTestId('employees-history')
     await history.waitFor()
     await page.locator('#employment-kind').selectOption('HIRE')
@@ -1080,6 +1082,7 @@ try {
     await clickResponse(button('employeesSaveChange', history), `${apiRoot}/employees/history`)
     await history.getByTestId('employment-event').waitFor()
     // The job title is saved from the same page.
+    await page.getByTestId('employee-tab-main').click()
     await page.locator('#employee-position').fill('Fixture clerk')
     await clickResponse(page.locator('form').filter({ has: page.locator('#employee-position') }).getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
     const saved = await rosterCard('Fixture roster 01')

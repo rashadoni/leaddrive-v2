@@ -226,6 +226,7 @@ export interface MtmPrismaMock {
   mtmAttendanceLeaveProfile: ModelMock
   mtmLeaveEntitlement: ModelMock
   mtmLeaveOrder: ModelMock
+  mtmEmployeeDossier: ModelMock
   mtmAttendanceMonthClose: ModelMock
   mtmAttendanceMonthMember: ModelMock
   mtmAttendanceMonthDay: ModelMock
@@ -457,6 +458,7 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmAttendanceLeaveProfile: makeModel(),
     mtmLeaveEntitlement: makeModel(),
     mtmLeaveOrder: makeModel(),
+    mtmEmployeeDossier: makeModel(),
     mtmAttendanceMonthClose: makeModel(),
     mtmAttendanceMonthMember: makeModel(),
     mtmAttendanceMonthDay: makeModel(),
