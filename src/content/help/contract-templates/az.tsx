@@ -193,7 +193,7 @@ export default function contracttemplatesHelpAz() {
           Şirkətin Word-də öz müqaviləsi varsa, onu yenidən yazmaq lazım deyil. «______» olan blank da, müştəri ilə artıq
           imzalanmış müqavilə də yarayır: nömrəni, tarixləri, hər iki tərəfin adını və direktorunu CRM özü sahəyə
           çevirəcək. <HelpKey>Şablonlar</HelpKey> vərəqində <HelpKey>Word-dən yüklə</HelpKey> düyməsini basın və ya yeni
-          şablon səhifəsində .docx faylını (10 MB-a qədər) mətnin üstündəki çərçivəyə atın.
+          şablon səhifəsində .docx, .doc və ya PDF faylını (10 MB-a qədər) mətnin üstündəki çərçivəyə atın.
         </p>
         <HelpStep n={1}>
           <p>CRM fayldan yalnız mətni götürür: müqavilənin adı, nömrəsi və tarixi, tərəflərlə giriş və nömrələri ilə bəndlər.</p>
@@ -242,7 +242,9 @@ export default function contracttemplatesHelpAz() {
           Sondakı rekvizitlər və imzalar (CRM onları özü yazacaq), müqavilədən sonrakı əlavələr — qiymət protokolunu CRM hər
           müqaviləyə <HelpKey>Sənədləri hazırla</HelpKey> düyməsi ilə özü hazırlayır, — şəkillər, kolontitullar, qeydlər
           və istinadlar. İstənilən bölməni <HelpKey>Mətnə qaytar</HelpKey> düyməsi ilə qaytarmaq olar. Düzəlişlər qəbul
-          edilir, cədvəllər sətirlərə çevrilir. .docx formatı lazımdır: köhnə .doc faylını Word-də açıb .docx kimi saxlayın.
+          edilir, cədvəllər sətirlərə çevrilir. Köhnə .doc və PDF faylından CRM yalnız mətni götürür: «______», bənd
+          nömrələri və tərəflər tapılır, rənglə seçilmiş yerlər isə yox; səhifə bunu yuxarıda deyəcək. Skan edilmiş PDF
+          (mətnsiz şəkil) oxunmur — Word-dən saxlanmış PDF və ya Word faylının özü lazımdır.
         </HelpCallout>
         <HelpCallout kind="tip" label="İki dildə müqavilə, üç tərəf, şablonun mətnini əvəz etmək">
           Müqavilə iki sütunda yazılıbsa (adətən iki dildə), CRM sol sütunu götürür və bunu yuxarıda yazır: orada sağ
