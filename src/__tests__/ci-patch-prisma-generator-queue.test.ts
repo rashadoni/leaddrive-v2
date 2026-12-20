@@ -22,6 +22,12 @@ const MARKER = "/* leaddrive: scripts/ci/patch-prisma-generator-queue.mjs */"
 const NEEDLE = "let n=[{type:r}],i=new Set,a;for(;a=n.shift();)"
 const PATCHED = `let n=[{type:r}],i=new Set,a,ldQueueHead=0;for(;a=n[ldQueueHead++];)${MARKER}`
 const sha256 = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex")
+// CI patches node_modules before the unit tests run, so the installed bundle
+// may already be patched. The patch is one exact substitution, so the
+// original is recovered from either state; anything in between is a failure.
+const INSTALLED = readFileSync(BUNDLE, "utf8")
+const installedState = [INSTALLED.split(NEEDLE).length - 1, INSTALLED.split(PATCHED).length - 1]
+const ORIGINAL = INSTALLED.split(PATCHED).join(NEEDLE)
 const installedBefore = sha256(BUNDLE)
 const scratch = mkdtempSync(path.join(tmpdir(), "prisma-generator-queue-"))
 
@@ -31,7 +37,7 @@ afterAll(() => {
 })
 
 let projects = 0
-function project(version = VERSION, bundle = readFileSync(BUNDLE, "utf8")) {
+function project(version = VERSION, bundle = ORIGINAL) {
   const root = path.join(scratch, `project-${++projects}`)
   const prisma = path.join(root, "node_modules/prisma")
   mkdirSync(path.join(prisma, "build"), { recursive: true })
@@ -119,6 +125,7 @@ function graph(seed: number, size: number) {
 describe("patch-prisma-generator-queue", () => {
   it("knows the installed prisma and changes only the two queue walks", () => {
     expect(VERSION).toBe("6.19.3")
+    expect([[2, 0], [0, 2]]).toContainEqual(installedState)
     const copy = project()
     const before = copy.bundle()
     expect(before.split(NEEDLE)).toHaveLength(3)
@@ -135,8 +142,8 @@ describe("patch-prisma-generator-queue", () => {
   })
 
   it("answers every question the same and leaves the same cache, only faster", () => {
-    const original = walkerFrom(readFileSync(BUNDLE, "utf8"))
-    const patched = walkerFrom(readFileSync(BUNDLE, "utf8").split(NEEDLE).join(PATCHED))
+    const original = walkerFrom(ORIGINAL)
+    const patched = walkerFrom(ORIGINAL.split(NEEDLE).join(PATCHED))
     for (let seed = 1; seed <= 40; seed++) {
       const { types, dmmf, order } = graph(seed, 30 + seed * 5)
       const a = new original(dmmf)
@@ -163,7 +170,7 @@ describe("patch-prisma-generator-queue", () => {
     expect(otherRun.out).toMatch(/::warning::.*6\.20\.0/)
     expect(other.bundle()).toBe(otherBefore)
 
-    const changed = project(VERSION, readFileSync(BUNDLE, "utf8").replace(NEEDLE, "/* gone */"))
+    const changed = project(VERSION, ORIGINAL.replace(NEEDLE, "/* gone */"))
     const changedBefore = changed.bundle()
     const changedRun = patch(changed.root)
     expect(changedRun.status, changedRun.out).toBe(0)
