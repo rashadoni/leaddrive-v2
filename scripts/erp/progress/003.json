@@ -1,0 +1,114 @@
+{
+ "key": "003",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/003-look-sessions-demo",
+  "taken_at": "2026-12-20",
+  "history": [
+   {
+    "date": "2026-12-20",
+    "what": "take",
+    "branch": "erp/003-look-sessions-demo"
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 9
+   },
+   {
+    "date": "2026-12-20",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-20",
+    "what": "close",
+    "branch": "erp/003-look-sessions-demo"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "note": {
+   "date": "2026-12-20",
+   "branch": "erp/003-look-sessions-demo",
+   "steps_at_note": 9,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "next_step": null,
+   "rules_done": [],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "look_1c",
+   "blocked_rules": [
+    "u3-N-04",
+    "u3-P-08",
+    "u2-B-475",
+    "u3-I-05",
+    "u2-B-503",
+    "u2-B-504",
+    "u2-B-473"
+   ]
+  },
+  "closed": {
+   "date": "2026-12-20",
+   "branch": "erp/003-look-sessions-demo"
+  }
+ }
+}
