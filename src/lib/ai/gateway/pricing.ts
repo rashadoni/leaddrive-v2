@@ -40,6 +40,13 @@ export const UNIT_PRICING = {
   /** Google Speech-to-Text v2 chirp_3 (standard tier), per minute of audio. */
   chirpMinute: 0.016,
   /**
+   * Google gemini-3.5-transcribe, per minute of audio — the recogniser of calls recorded as two tracks
+   * (src/lib/calls/track-transcription.ts). $0.0001 a second as third-party price trackers listed it on
+   * 2026-12-20 (Google's own pricing page could not be read from where this was written): check it against
+   * the Google bill before quoting a price per minute to a customer.
+   */
+  geminiTranscribeMinute: 0.006,
+  /**
    * The browser voice assistant in Gemini Live, per minute of session, for a
    * conversation whose token count never arrived (a tab that died before it
    * could report; the reaper, which bills the whole reservation, five minutes

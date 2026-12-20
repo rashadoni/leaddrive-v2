@@ -79,6 +79,7 @@ type ChannelSettings = {
   voiceAgentInboundRules?: string
   aiCallLeadsEnabled?: boolean
   phoneBookingEnabled?: boolean
+  operatorCallAnalysis?: boolean
 }
 
 type ChannelConfig = {
@@ -162,6 +163,7 @@ export default function VoipSettingsPage() {
   const [inboundAiAfterRings, setInboundAiAfterRings] = useState(DEFAULT_RINGS_BEFORE_AI)
   const [aiCallLeads, setAiCallLeads] = useState(false)
   const [phoneBooking, setPhoneBooking] = useState(false)
+  const [operatorCallAnalysis, setOperatorCallAnalysis] = useState(false)
   const [inboundGreeting, setInboundGreeting] = useState("")
   const [inboundRules, setInboundRules] = useState("")
   const [outboundGreeting, setOutboundGreeting] = useState("")
@@ -223,6 +225,7 @@ export default function VoipSettingsPage() {
         setInboundAiAfterRings(clampRingsBeforeAi(s.inboundAiAfterRings))
         setAiCallLeads(s.aiCallLeadsEnabled === true)
         setPhoneBooking(s.phoneBookingEnabled === true)
+        setOperatorCallAnalysis(s.operatorCallAnalysis === true)
         setInboundGreeting(s.voiceAgentInboundGreeting || "")
         setInboundRules(s.voiceAgentInboundRules || "")
         setOutboundGreeting(s.voiceAgentOutboundGreeting || "")
@@ -327,6 +330,8 @@ export default function VoipSettingsPage() {
       aiCallLeadsEnabled: aiCallLeads,
       // Only a call the AI answers itself can be booked by it.
       phoneBookingEnabled: phoneBooking && effectiveInboundAnswerMode !== "human",
+      // Only calls taken in the browser softphone of the station line are recorded as two tracks.
+      operatorCallAnalysis: operatorCallAnalysis && provider === "asterisk",
       voiceAgentPrompt: voiceAgentPrompt.trim(),
       voiceAgentKnowledge: voiceAgentKnowledge.trim(),
     }
@@ -992,6 +997,24 @@ export default function VoipSettingsPage() {
               <p className="text-xs text-muted-foreground">{t("recordCallsHint")}</p>
             </div>
           </div>
+
+          {provider === "asterisk" && (
+            <div className="flex items-start justify-between gap-4 rounded-lg border p-3" data-testid="operator-call-analysis">
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="operator-call-analysis" className="text-sm font-medium">
+                  {t("operatorCallAnalysisLabel")}
+                </Label>
+                <p className="text-xs leading-relaxed text-muted-foreground">{t("operatorCallAnalysisHint")}</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{t("operatorCallAnalysisNotice")}</p>
+              </div>
+              <Switch
+                id="operator-call-analysis"
+                checked={operatorCallAnalysis}
+                onCheckedChange={setOperatorCallAnalysis}
+                aria-label={t("operatorCallAnalysisLabel")}
+              />
+            </div>
+          )}
 
           <div className="flex items-center gap-3">
             <Switch checked={isActive} onCheckedChange={setIsActive} />

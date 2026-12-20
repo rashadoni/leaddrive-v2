@@ -7,7 +7,7 @@
  * failure it prevents is a restart storm on the box that serves the CRM.
  */
 import { describe, expect, it } from "vitest"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 const ROOT = process.cwd()
@@ -111,6 +111,22 @@ describe("relay deployment", () => {
     // the variable: it is also started by hand during an incident.
     expect(source).toMatch(/SOFTPHONE_RELAY_BIND \|\| "127\.0\.0\.1"/)
     expect(source).toMatch(/server\.listen\(PORT, BROWSER_BIND/)
+  })
+
+  it("ships every file the relay imports from beside itself", () => {
+    // The relay is started by pm2 from the artifact, not from a checkout. A file it imports that the build
+    // did not stage is a relay that does not start at all — every browser call then finds nobody to join.
+    const source = readFileSync(join(ROOT, "scripts/softphone-relay/relay.mjs"), "utf8")
+    const beside = [...source.matchAll(/from "\.\/([\w.-]+)"/g)].map((match) => match[1])
+    expect(beside).toContain("recorder.mjs")
+    const deploy = readFileSync(join(ROOT, ".github/workflows/deploy.yml"), "utf8")
+    // The whole directory is copied, and each imported file is then asserted by name.
+    expect(deploy).toMatch(/cp -r scripts\/softphone-relay\/\. \.next\/standalone\/scripts\/softphone-relay\//)
+    const asserted = /for relay_file in ([\w. -]+); do/.exec(deploy)?.[1].split(" ") ?? []
+    for (const file of ["relay.mjs", ...beside]) {
+      expect(existsSync(join(ROOT, "scripts/softphone-relay", file))).toBe(true)
+      expect(asserted).toContain(file)
+    }
   })
 
   it("is taken down before a deploy starts it again", () => {

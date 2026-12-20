@@ -97,6 +97,16 @@ export default function SettingsVoipHelpEn() {
             <HelpKey>Active</HelpKey> or <HelpKey>Inactive</HelpKey> once a config exists.
           </p>
         </HelpCallout>
+        <HelpCallout kind="warning">
+          <p>
+            With the Asterisk provider there is a third switch between them —{" "}
+            <strong>Record and analyse operators&apos; calls</strong>. With it, the calls your
+            staff take and make in the CRM browser are recorded as two tracks (the customer and the
+            operator apart), turned into text and shown in Conversation analytics. A recording is
+            kept for 90 days. It is off by default. The CRM does not announce the recording on a
+            call: telling customers and staff is your company&apos;s duty.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Save, then test">

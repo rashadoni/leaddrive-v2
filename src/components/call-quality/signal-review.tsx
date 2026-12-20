@@ -24,11 +24,13 @@ export async function sendSignalReview(signalId: string, status: SignalStatus): 
   }
 }
 
-export function SignalReview({ signalId, status, mayReview, onDecided }: {
+export function SignalReview({ signalId, status, mayReview, onDecided, measured = false }: {
   signalId: string
   status: SignalStatus
   mayReview: boolean
   onDecided: (signalId: string, status: SignalStatus) => void
+  /** Counted from the recording, not read by the AI: the question asked of the reviewer is a different one. */
+  measured?: boolean
 }) {
   const t = useTranslations("slice2.callQuality")
   const [busy, setBusy] = useState(false)
@@ -48,7 +50,7 @@ export function SignalReview({ signalId, status, mayReview, onDecided }: {
     <div className="flex flex-wrap items-center gap-2" data-testid={`signal-review-${signalId}`}>
       {status === "open" ? (
         <>
-          <span className="text-xs text-muted-foreground">{t("reviewAsk")}</span>
+          <span className="text-xs text-muted-foreground">{measured ? t("reviewAskMeasured") : t("reviewAsk")}</span>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void decide("confirmed")}>
             {busy ? <Loader2 className="animate-spin" /> : <Check />} {t("confirm")}
           </Button>

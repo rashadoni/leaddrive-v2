@@ -11,9 +11,12 @@
  *
  * Pure: no database, no model. src/__tests__/lib-call-quality.test.ts.
  */
+import { LONG_SILENCE_MS, turnAt, type CallTimed, type StoredTurnTiming } from "@/lib/calls/call-timeline"
 import {
   CONFIDENCES,
   GOOD_KINDS,
+  INTERRUPTIONS_SIGNAL_EVERY_MS,
+  INTERRUPTIONS_SIGNAL_MIN,
   MOOD_MAX,
   MOOD_MIN,
   OUTCOMES,
@@ -184,7 +187,25 @@ const signalOf = (kind: SignalKind, quote: string | null, turnIndex: number | nu
   turnIndex,
 })
 
-export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null): CallQualityVerdict {
+/** What was measured from a call's two tracks, and when each of its turns was said. */
+export interface CallTimeline {
+  timed: CallTimed
+  timings: readonly StoredTurnTiming[]
+}
+
+/** The signals that are counted, not read: from the two tracks of a call that has them. */
+function measuredSignals({ timed, timings }: CallTimeline): CallSignal[] {
+  const signals: CallSignal[] = []
+  if (timed.operatorInterruptions >= INTERRUPTIONS_SIGNAL_MIN && timed.operatorInterruptions >= timed.duration / INTERRUPTIONS_SIGNAL_EVERY_MS) {
+    signals.push(signalOf("operator_interrupts", null, timed.firstOperatorInterruptionAt === null ? null : turnAt(timings, timed.firstOperatorInterruptionAt)))
+  }
+  if (timed.longestSilence && timed.longestSilence.ms >= LONG_SILENCE_MS) {
+    signals.push(signalOf("long_silence", null, turnAt(timings, timed.longestSilence.from)))
+  }
+  return signals
+}
+
+export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null, timeline: CallTimeline | null = null): CallQualityVerdict {
   const measured = measureTurns(turns)
   if (!enoughToJudge(measured)) {
     return { status: "not_enough", moodStart: null, moodEnd: null, moodWorst: null, outcome: null, result: null, signals: [] }
@@ -230,6 +251,7 @@ export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null
   if (hadRequest && outcome === "unresolved" && !good.some((entry) => entry.kind === "next_step")) {
     signals.push(signalOf("no_solution", null, null))
   }
+  if (timeline) signals.push(...measuredSignals(timeline))
 
   const kept = signals.filter((signal) => SIGNAL_KINDS[signal.kind].from === "said").length + good.length
   const said: Confidence = (CONFIDENCES as readonly string[]).includes(raw.confidence) ? (raw.confidence as Confidence) : "medium"
@@ -242,7 +264,7 @@ export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null
     moodEnd: end,
     moodWorst: worst,
     outcome,
-    result: { version: 1, turns: turns.length, moods, turningPoints, good, measured, hadRequest, confidence },
+    result: { version: 1, turns: turns.length, moods, turningPoints, good, measured, ...(timeline ? { timed: timeline.timed } : {}), hadRequest, confidence },
     signals,
   }
 }

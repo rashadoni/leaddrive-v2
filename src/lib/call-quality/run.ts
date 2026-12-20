@@ -2,9 +2,10 @@
  * Calls are analysed by themselves: a few every five minutes, riding the `commitment-escalation` tick of the
  * jobs process (no crontab line of its own — every minute of the schedule already starts fifteen jobs).
  *
- * Which calls: a finished call whose transcript says who spoke — today that is a call the AI operator took —
- * of the last week, not a demo call, that has no analysis yet. Newest first, and no organization takes more
- * than its share of a run, so one busy line does not starve the others.
+ * Which calls: a finished call whose transcript says who spoke — a call the AI operator took, or a person's
+ * call that was recorded as two tracks and transcribed (src/lib/calls/track-transcription.ts) — of the last
+ * week, not a demo call, that has no analysis yet. Newest first, and no organization takes more than its share
+ * of a run, so one busy line does not starve the others.
  *
  * A scheduled job that pays for AI marks its failures too (CLAUDE.md, the inbox-learning lesson of 2026-12-13:
  * one unreadable dialogue was re-read 4 000 times). A call the model could not read is tried again a quarter
@@ -18,7 +19,8 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { isAiUnavailable } from "@/lib/ai/gateway"
 import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
-import { CallReadingError, judgeCall } from "./derive"
+import { readStoredTimed, readStoredTimings } from "@/lib/calls/call-timeline"
+import { CallReadingError, judgeCall, type CallTimeline } from "./derive"
 import { readCallWithModel, type CallReader } from "./read"
 import { enoughToJudge, measureTurns, turnsOfTranscript } from "./turns"
 import type { CallQualityVerdict } from "./types"
@@ -53,15 +55,32 @@ export const notDemoCall: Prisma.CallLogWhereInput = {
   ],
 }
 
+/**
+ * A call whose transcript says who spoke — what the analysis can read. The AI operator's call is written that
+ * way by the station; a person's call only when it was recorded as two tracks and transcribed from them.
+ */
+export const speakerLabelledCall: Prisma.CallLogWhereInput = {
+  transcription: { not: null },
+  OR: [
+    { callMode: "ai", status: "completed" },
+    { callMode: "human", trackRecording: { is: { state: "transcribed" } } },
+  ],
+}
+
 function waitingCalls(now: Date): Prisma.CallLogWhereInput {
   return {
-    callMode: "ai",
-    status: "completed",
     transcription: { not: null },
-    insightsAt: { not: null, lte: new Date(now.getTime() - QUALITY_SETTLE_MS) },
     createdAt: { gte: new Date(now.getTime() - QUALITY_LOOKBACK_DAYS * 86_400_000) },
     AND: [
       notDemoCall,
+      {
+        OR: [
+          // The first analysis has been written and has settled.
+          { callMode: "ai", status: "completed", insightsAt: { not: null, lte: new Date(now.getTime() - QUALITY_SETTLE_MS) } },
+          // A person's call: its transcript is whole the moment it is written.
+          { callMode: "human", trackRecording: { is: { state: "transcribed" } } },
+        ],
+      },
       {
         OR: [
           { quality: { is: null } },
@@ -140,6 +159,16 @@ function failureCode(error: unknown): string {
   return "unknown"
 }
 
+/**
+ * What was measured from the call's two tracks, when it has them and they still fit its transcript: the times
+ * are one a line, and a transcript with another number of lines is not the one they were measured for.
+ */
+export function timelineOf(recording: { timed: unknown; turns: unknown } | null, turns: number): CallTimeline | null {
+  const timed = readStoredTimed(recording?.timed)
+  const timings = readStoredTimings(recording?.turns)
+  return timed && timings && timings.length === turns ? { timed, timings } : null
+}
+
 export async function runCallQuality(now: Date = new Date(), reader: CallReader = readCallWithModel): Promise<CallQualityRun> {
   const run: CallQualityRun = { analysed: 0, notEnough: 0, failed: 0, unavailable: 0 }
   const deadline = Date.now() + RUN_BUDGET_MS
@@ -155,15 +184,16 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
   let read = 0
   for (const { organizationId } of organizations) {
     if (read >= QUALITY_CALLS_PER_RUN || Date.now() > deadline) break
-    const calls: Array<{ id: string; organizationId: string; transcription: string | null }> = await prisma.callLog.findMany({
+    const calls: Array<{ id: string; organizationId: string; transcription: string | null; trackRecording: { timed: unknown; turns: unknown } | null }> = await prisma.callLog.findMany({
       where: { ...where, organizationId },
-      select: { id: true, organizationId: true, transcription: true },
+      select: { id: true, organizationId: true, transcription: true, trackRecording: { select: { timed: true, turns: true } } },
       orderBy: { createdAt: "desc" },
       take: QUALITY_CALLS_PER_ORG,
     })
     for (const call of calls) {
       if (read >= QUALITY_CALLS_PER_RUN || Date.now() > deadline) break
       const turns = turnsOfTranscript(call.transcription)
+      const timeline = timelineOf(call.trackRecording, turns.length)
       if (!enoughToJudge(measureTurns(turns))) {
         // Nothing to ask the model: too little was said. Costs nothing, so it does not count against the run.
         await storeVerdict(call, judgeCall(turns, null), null, now)
@@ -173,7 +203,7 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
       try {
         read += 1
         const { reading, model } = await reader(call.organizationId, turns)
-        await storeVerdict(call, judgeCall(turns, reading), model, now)
+        await storeVerdict(call, judgeCall(turns, reading, timeline), model, now)
         run.analysed += 1
       } catch (error) {
         if (isAiUnavailable(error) || providerDidNotRead(error)) {

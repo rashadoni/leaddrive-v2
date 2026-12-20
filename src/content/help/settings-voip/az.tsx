@@ -94,6 +94,16 @@ export default function SettingsVoipHelpAz() {
             başlıqda <HelpKey>Aktiv</HelpKey> və ya <HelpKey>Deaktiv</HelpKey> nişanı görünür.
           </p>
         </HelpCallout>
+        <HelpCallout kind="warning">
+          <p>
+            Asterisk provayderində onların arasında üçüncü açar var —{" "}
+            <strong>Operatorların danışıqlarını yaz və təhlil et</strong>. Onunla işçilərin CRM
+            brauzerində qəbul etdiyi və etdiyi zənglər iki cığırla (müştəri və operator ayrı)
+            yazılır, mətnə çevrilir və «Söhbət analitikası»na düşür. Yazı 90 gün saxlanılır.
+            Standart olaraq söndürülüb. CRM zəng zamanı yazı barədə özü xəbər vermir: müştəriləri
+            və işçiləri xəbərdar etmək şirkətinizin öhdəliyidir.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Yadda saxlayın, sonra yoxlayın">
