@@ -185,9 +185,33 @@ describe("«Söhbət analitikası»", () => {
       expect(words("quality-call-c-complaint")).not.toContain("Təsdiqlənib")
     })
 
-    it("draws no «Düzdür / Səhvdir» for a person the server would refuse", async () => {
-      serve(() => ({ body: { success: true, data: { ...BOARD, mayReview: false } } }))
+    it("reads the numbers again for what is chosen now, and never in the way of the queue the supervisor moved on to", async () => {
+      let saved!: (reply: Reply) => void
+      const operatorBoard = { ...BOARD, calls: [BOARD.calls[1]], tiles: { ...BOARD.tiles, attention: 9 } }
+      serve((url, method) => {
+        if (method === "POST") return new Promise<Reply>((resolve) => { saved = resolve })
+        return { body: { success: true, data: url.includes("filter=operator") ? operatorBoard : BOARD } }
+      })
       await render(createElement(QualityBoard, { days: 7 }))
+      await click(button("Səhvdir", byTest("quality-call-c-complaint")!))
+      // The decision is still being saved when the supervisor chooses another filter.
+      await click(button("Operatorun davranışı"))
+      await settle()
+      expect(byTest("quality-call-c-complaint")).toBeNull()
+      await act(async () => saved({ body: { success: true } }))
+      await settle()
+      // The numbers were read for the filter on screen, and the queue of that filter is still there.
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=operator")
+      expect(byTest("quality-call-c-leaving")).not.toBeNull()
+      expect(byTest("quality-call-c-complaint")).toBeNull()
+      expect(words("quality-tile-attention")).toContain("9")
+    })
+
+    it("draws no «Düzdür / Səhvdir» and no share of confirmed signals for a person the server would refuse", async () => {
+      serve(() => ({ body: { success: true, data: { ...BOARD, mayReview: false, trust: [] } } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(byTest("quality-trust")).toBeNull()
+      expect(byTest("quality-rules")).not.toBeNull()
       expect(button("Düzdür")).toBeUndefined()
       expect(button("Səhvdir")).toBeUndefined()
       expect(button("Zəngi aç")).toBeUndefined() // a link, not a button
@@ -351,6 +375,15 @@ describe("«Söhbət analitikası»", () => {
       serve(() => ({ body: { success: true, data: { ...CARD, transcriptChanged: true } } }))
       await render(createElement(CallCard, { callId: "c-complaint" }))
       expect(words("card-transcript-changed")).toContain("Zəngin mətni təhlildən sonra artıb.")
+    })
+
+    it("does not promise an analysis to a call the analysis does not take", async () => {
+      serve(() => ({ body: { success: true, data: { ...CARD, callMode: "human", operator: "Aysel Həsənova", state: "outside", result: null, signals: [], outcome: null, moodStart: null, moodEnd: null, moodWorst: null } } }))
+      await render(createElement(CallCard, { callId: "c-person" }))
+      expect(words("card-state-outside")).toContain("Təhlil bu zəngi əhatə etmir")
+      expect(words("card-state-outside")).not.toContain("növbədədir")
+      expect(container.textContent).toContain("Operator: Aysel Həsənova")
+      expect(container.querySelector("#turn-0")!.textContent).toContain("Operator")
     })
 
     it("says the call was not found for a call the person may not see", async () => {

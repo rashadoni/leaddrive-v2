@@ -9,7 +9,9 @@ import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { readCallCard } from "@/lib/call-quality/store"
 
-export const GET = withRlsAuth<{ params: Promise<{ id: string }> }>("voip", "read", async (_req, auth, ctx) => {
+type RouteContext = { params: Promise<{ id: string }> }
+
+export const GET = withRlsAuth<RouteContext>("voip", "read", async (_req, auth, ctx) => {
   const { id } = await ctx.params
   try {
     const card = await readCallCard({ organizationId: auth.orgId, role: auth.role, userId: auth.userId, callId: id })

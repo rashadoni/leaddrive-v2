@@ -80,6 +80,18 @@ describe("a quote is the transcript's own words or nothing", () => {
     expect(quoteInText(said, "Belə olmaz… Mərkəzi Banka şikayət yazacam")).toBe("Mərkəzi Banka şikayət yazacam.")
   })
 
+  it("keeps its place after a character outside the basic plane, and never cuts a quote through the middle of one", () => {
+    // Mathematical digits are two units long each: the words after them must still come out whole.
+    expect(quoteInText("𝟏𝟐𝟑 hesab, mən şikayət edəcəyəm! sonra danışarıq", "mən şikayət edəcəyəm")).toBe("mən şikayət edəcəyəm!")
+    expect(quoteInText("𝐀𝐁 bankı haqqında mən şikayət edəcəyəm", "𝐀𝐁 bankı haqqında")).toBe("𝐀𝐁 bankı haqqında")
+    const long = `${"söz ".repeat(59)}abc😀 davamı var və bu cümlə çox uzundur`
+    const found = quoteInText(long, long)!
+    expect(found.endsWith("…")).toBe(true)
+    // No half of a character at the cut: the text survives a round trip through UTF-8.
+    expect(Buffer.from(found, "utf8").toString("utf8")).toBe(found)
+    expect(found).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/)
+  })
+
   it("does not find what was not said, and does not look up a word that would be in any conversation", () => {
     expect(quoteInText(said, "Məhkəməyə verəcəm sizi")).toBeNull()
     expect(quoteInText(said, "olmaz")).toBeNull()
@@ -279,7 +291,7 @@ describe("the schedule and the words", () => {
       for (const outcome of OUTCOMES) expect(words.outcomes[outcome], `${locale} outcomes.${outcome}`).toBeTruthy()
       for (const good of GOOD_KINDS) expect(words.good[good], `${locale} good.${good}`).toBeTruthy()
       for (const confidence of CONFIDENCES) expect(words.confidences[confidence], `${locale} confidences.${confidence}`).toBeTruthy()
-      for (const state of ["waiting", "not_enough", "failed", "unreadable"]) expect(words.states[state].title, `${locale} states.${state}`).toBeTruthy()
+      for (const state of ["waiting", "not_enough", "failed", "unreadable", "outside"]) expect(words.states[state].title, `${locale} states.${state}`).toBeTruthy()
     }
   })
 

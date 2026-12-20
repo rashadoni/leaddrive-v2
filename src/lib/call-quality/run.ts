@@ -9,7 +9,8 @@
  * A scheduled job that pays for AI marks its failures too (CLAUDE.md, the inbox-learning lesson of 2026-12-13:
  * one unreadable dialogue was re-read 4 000 times). A call the model could not read is tried again a quarter
  * of an hour later, three times in all, and then left alone. An organization whose AI is not available (no
- * key it may use, the monthly limit spent) is passed over without a mark: nothing was spent and nothing failed.
+ * key it may use, the monthly limit spent) or whose provider did not read the call at all (key refused, rate
+ * limit, outage) is passed over without a mark: nothing was spent and nothing about the call failed.
  *
  * Call inside `runWithRlsBypass`: it reads the calls of every organization.
  */
@@ -36,7 +37,7 @@ export interface CallQualityRun {
   analysed: number
   notEnough: number
   failed: number
-  /** Organizations whose AI was not available this run. */
+  /** Organizations whose AI was not available, or whose provider did not answer, this run. */
   unavailable: number
 }
 
@@ -118,6 +119,20 @@ async function storeFailure(call: { id: string; organizationId: string }, code: 
   })
 }
 
+/**
+ * The provider never read the call: its key was refused, it is rate-limited or down, or it could not be
+ * reached. Nothing is wrong with the call and nothing was paid for, so the call keeps its attempts — an
+ * outage of half an hour must not leave every call of that half hour without an analysis for good. A request
+ * that timed out is not one of these: the call may be what is too long, and a call tried forever is the
+ * unbounded retry this job must not have.
+ */
+function providerDidNotRead(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const { status, name } = error as { status?: unknown; name?: unknown }
+  if (typeof status === "number") return status === 401 || status === 403 || status === 429 || status >= 500
+  return name === "APIConnectionError"
+}
+
 /** A short name for what went wrong — never the model's text or the customer's words. */
 function failureCode(error: unknown): string {
   if (error instanceof CallReadingError) return error.code
@@ -161,9 +176,11 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
         await storeVerdict(call, judgeCall(turns, reading), model, now)
         run.analysed += 1
       } catch (error) {
-        if (isAiUnavailable(error)) {
+        if (isAiUnavailable(error) || providerDidNotRead(error)) {
+          // Not this call's failure: leave the organization for this run, with no mark on the call.
           run.unavailable += 1
           read -= 1
+          if (!isAiUnavailable(error)) console.warn("[call-quality] provider did not read", JSON.stringify({ organization: call.organizationId, error: failureCode(error) }))
           break
         }
         await storeFailure(call, failureCode(error))

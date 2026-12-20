@@ -27505,6 +27505,10 @@
         "unreadable": {
           "title": "Bu zəngi hələ təhlil etmək olmur",
           "desc": "Mətnində kimin danışdığı görünmür. İnsanların qəbul etdiyi zənglər üçün hər danışanın ayrı səs yolu olan yazı lazımdır."
+        },
+        "outside": {
+          "title": "Təhlil bu zəngi əhatə etmir",
+          "desc": "Hazırda AI operatorun son 7 gündə qəbul etdiyi zənglər təhlil olunur. İnsanların qəbul etdiyi zənglər növbəti addımda əlavə olunacaq."
         }
       }
     },

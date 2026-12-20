@@ -332,6 +332,26 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       expect(await quality("c-bank")).toMatchObject({ status: "analysed", signals: [] })
     })
 
+    it("keeps a call's attempts when the provider never read it — a refused key, a rate limit, an outage — but counts a timeout", async () => {
+      await call("c-outage", CALM("fasilə"))
+      const refuse = (fields: Record<string, unknown>) => { model.answer = () => { throw Object.assign(new Error("provider"), fields) } }
+      for (const fields of [{ status: 529 }, { status: 429 }, { status: 401 }, { name: "APIConnectionError" }]) {
+        refuse(fields)
+        expect(await run(NOW)).toEqual({ analysed: 0, notEnough: 0, failed: 0, unavailable: 1 })
+      }
+      // Four runs, four requests, and the call is as it was: nothing about it failed.
+      expect(model.asked).toHaveLength(4)
+      expect(await quality("c-outage")).toBeNull()
+      // A request that timed out may be the call's own doing: that one is counted.
+      refuse({ name: "APIConnectionTimeoutError" })
+      expect((await run(NOW)).failed).toBe(1)
+      expect(await quality("c-outage")).toMatchObject({ status: "failed", attempts: 1, lastError: "APIConnectionTimeoutError" })
+      // And a request the provider refused as malformed is the call's too.
+      await call("c-bad-request", CALM("sorğu"))
+      refuse({ status: 400, name: "BadRequestError" })
+      expect((await run(NOW)).failed).toBe(1)
+    })
+
     it("reads no more than its share of a run from one organization, newest first", async () => {
       for (let index = 0; index < 5; index += 1) await call(`c-many-${index}`, CALM(`zəng${index}`), { createdAt: minutes(-60 + index) })
       expect((await run(NOW)).analysed).toBe(job.QUALITY_CALLS_PER_ORG)
@@ -406,8 +426,9 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       as("u-manager")
       const { status, body } = await readBoard()
       expect(status).toBe(200)
-      // Five calls the analysis can read (the demo call is not one of them), three analysed, one too short, one waiting.
-      expect(body.data.tiles).toEqual({ readable: 5, analysed: 3, attention: 1, urgent: 1, leftUpset: 1, saved: 1, complaintIntent: 1, operatorConduct: 1 })
+      // Five calls the analysis can read (the demo call is not one of them): four looked at — three with a
+      // verdict and one set aside as too short — and one still waiting.
+      expect(body.data.tiles).toEqual({ readable: 5, analysed: 4, attention: 1, urgent: 1, leftUpset: 1, saved: 1, complaintIntent: 1, operatorConduct: 1 })
       expect(body.data.mayReview).toBe(true)
       expect(body.data.calls).toHaveLength(1)
       expect(body.data.calls[0]).toMatchObject({ id: "c-complaint", callMode: "ai", operator: "Satıcı", moodStart: -1, moodEnd: -2, summary: "Xülasə c-complaint" })
@@ -453,6 +474,15 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       const states = async (id: string) => (await (await card.GET(get(`/api/v1/conversation-insights/calls/${id}`), params(id))).json()).data.state
       expect(await states("c-short")).toBe("not_enough")
       expect(await states("c-waiting")).toBe("waiting")
+      // «On its way» is said only of a call the job will take. A person's call, a demo call and a call older
+      // than the job's window are outside it; a text that does not say who spoke cannot be read at all —
+      // whatever the job stored for it.
+      await call("c-person", CALM("insan"), { callMode: "human" })
+      await call("c-old", CALM("köhnə"), { createdAt: new Date(Date.now() - 9 * 86_400_000) })
+      await call("c-unlabelled", "Salam, kartım bloklanıb. Bir az gözləyin, yoxlayıram. Sağ olun.")
+      await run(NOW)
+      expect(await quality("c-unlabelled")).toMatchObject({ status: "not_enough" })
+      expect([await states("c-person"), await states("c-demo"), await states("c-old"), await states("c-unlabelled")]).toEqual(["outside", "outside", "outside", "unreadable"])
 
       // A second part appended after the analysis (a call handed to a person and back) is said, not hidden.
       await admin.callLog.update({ where: { id: "c-complaint" }, data: { transcription: `${BLOCKED_CARD}\nAI operator: Yenidən salam.` } })
@@ -481,7 +511,7 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
 
       for (const signal of signals) expect((await decide(signal.id, "dismissed")).status).toBe(200)
       const after = await readBoard()
-      expect(after.body.data.tiles).toMatchObject({ analysed: 3, attention: 0, urgent: 0, leftUpset: 0, complaintIntent: 0, operatorConduct: 0, saved: 1 })
+      expect(after.body.data.tiles).toMatchObject({ analysed: 4, attention: 0, urgent: 0, leftUpset: 0, complaintIntent: 0, operatorConduct: 0, saved: 1 })
       expect(after.body.data.calls).toEqual([])
       expect(after.body.data.trust).toEqual(expect.arrayContaining([{ kind: "complaint_intent", confirmed: 0, dismissed: 1, share: null }]))
 
@@ -501,6 +531,9 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
         } })
       }
       expect((await readBoard()).body.data.trust).toEqual(expect.arrayContaining([{ kind: "rude_language", confirmed: 4, dismissed: 1, share: 80 }]))
+      // The share is the organization's: a person who sees only their own calls is not told it.
+      as("u-sales")
+      expect((await readBoard()).body.data.trust).toEqual([])
     })
 
     it("refuses someone who is not signed in", async () => {

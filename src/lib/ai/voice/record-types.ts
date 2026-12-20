@@ -126,6 +126,9 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "signatures/batch/[id]": "pending",
   // A request and its decision: seen only by the author, the deciders and administrators.
   "requests/[id]": "pending",
+  // One call as the conversation analysis read it: the customer's words and a supervisor's decisions.
+  // Not registered for voice; nothing in it is read aloud until it is.
+  "voip/insights/[id]": "pending",
   // What a kind of request asks and who decides it — settings, not a record.
   "requests/types/[key]": "config",
   // A boards team (its people's tasks). A grouping of people, not a record the

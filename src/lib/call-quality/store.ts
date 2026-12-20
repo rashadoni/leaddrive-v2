@@ -8,7 +8,8 @@
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { isManagerOrAbove } from "@/lib/constants"
-import { notDemoCall } from "./run"
+import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
+import { QUALITY_LOOKBACK_DAYS, notDemoCall } from "./run"
 import { turnsOfTranscript } from "./turns"
 import {
   ATTENTION_SEVERITIES,
@@ -91,6 +92,7 @@ export interface BoardCall {
 export interface BoardTiles {
   /** Finished calls with a transcript that says who spoke — what the analysis can read. */
   readable: number
+  /** Calls the analysis has looked at: with a verdict, or set aside as too short to judge. */
   analysed: number
   attention: number
   urgent: number
@@ -157,6 +159,7 @@ interface BoardCallRow extends CallFields {
   quality: { moodStart: number | null; moodEnd: number | null } | null
 }
 interface CardCallRow extends CallFields {
+  consentAudit: unknown
   transcription: string | null
   recordingUrl: string | null
   quality: { status: string; moodStart: number | null; moodEnd: number | null; moodWorst: number | null; outcome: string | null; result: unknown } | null
@@ -205,18 +208,21 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
 
   const [readable, analysed, signalRows, trustRows]: [number, number, SignalRow[], TrustRow[]] = await Promise.all([
     prisma.callLog.count({ where: { ...callWhere, callMode: "ai", status: "completed", transcription: { not: null }, AND: [notDemoCall] } }),
-    prisma.callQuality.count({ where: { organizationId: input.organizationId, status: "analysed", call: callWhere } }),
+    prisma.callQuality.count({ where: { organizationId: input.organizationId, status: { in: ["analysed", "not_enough"] }, call: callWhere } }),
     prisma.callQualitySignal.findMany({
       where: { organizationId: input.organizationId, call: callWhere },
       select: { id: true, callLogId: true, kind: true, area: true, severity: true, speaker: true, quote: true, turnIndex: true, status: true, call: { select: { createdAt: true } } },
       orderBy: { createdAt: "desc" },
       take: SIGNAL_SCAN_CAP,
     }),
-    prisma.callQualitySignal.groupBy({
-      by: ["kind", "status"],
-      where: { organizationId: input.organizationId, status: { in: ["confirmed", "dismissed"] }, reviewedAt: { gte: new Date(now.getTime() - TRUST_WINDOW_DAYS * 86_400_000) } },
-      _count: { _all: true },
-    }),
+    // How often the supervisors agreed with each kind — the organization's, so only for those who review.
+    mayReviewSignals(input.role)
+      ? prisma.callQualitySignal.groupBy({
+          by: ["kind", "status"],
+          where: { organizationId: input.organizationId, status: { in: ["confirmed", "dismissed"] }, reviewedAt: { gte: new Date(now.getTime() - TRUST_WINDOW_DAYS * 86_400_000) } },
+          _count: { _all: true },
+        })
+      : [],
   ])
 
   // A signal the supervisor called a mistake is not counted anywhere.
@@ -292,6 +298,17 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
   return { days, tiles, calls, more: ordered.length > BOARD_CALLS || signalRows.length >= SIGNAL_SCAN_CAP, trust: trustOf(trustRows), mayReview: mayReviewSignals(input.role) }
 }
 
+export type CallCardState = "analysed" | "not_enough" | "failed" | "waiting" | "unreadable" | "outside"
+
+/** What to say about a call's analysis. Never «on its way» for a call the job will not take. */
+function cardState(call: CardCallRow, turns: CallTurn[], now: Date): CallCardState {
+  if (turns.length === 0) return "unreadable"
+  if (call.quality) return call.quality.status as CallCardState
+  const demo = (call.consentAudit as { via?: unknown } | null)?.via === DEMO_AUDIT_VIA
+  const old = call.createdAt.getTime() < now.getTime() - QUALITY_LOOKBACK_DAYS * 86_400_000
+  return call.callMode !== "ai" || demo || old ? "outside" : "waiting"
+}
+
 export interface CallCard {
   id: string
   direction: string
@@ -304,8 +321,11 @@ export interface CallCard {
   hasRecording: boolean
   summary: string | null
   topics: string[]
-  /** analysed | not_enough | failed | waiting (no analysis yet) | unreadable (the transcript does not say who spoke). */
-  state: "analysed" | "not_enough" | "failed" | "waiting" | "unreadable"
+  /**
+   * analysed | not_enough | failed | waiting (its turn will come) | unreadable (the text does not say who
+   * spoke) | outside (a call the analysis does not take: a person's, a demo, older than its window).
+   */
+  state: CallCardState
   moodStart: Mood | null
   moodEnd: Mood | null
   moodWorst: Mood | null
@@ -318,12 +338,12 @@ export interface CallCard {
   mayReview: boolean
 }
 
-export async function readCallCard(input: Reader & { callId: string }): Promise<CallCard | null> {
+export async function readCallCard(input: Reader & { callId: string; now?: Date }): Promise<CallCard | null> {
   const call: CardCallRow | null = await prisma.callLog.findFirst({
     where: { id: input.callId, organizationId: input.organizationId, ...callsOf(input) },
     select: {
       id: true, direction: true, callMode: true, fromNumber: true, toNumber: true, duration: true, createdAt: true, contactId: true, userId: true,
-      insights: true, transcription: true, recordingUrl: true,
+      insights: true, transcription: true, recordingUrl: true, consentAudit: true,
       contact: { select: { fullName: true } },
       quality: { select: { status: true, moodStart: true, moodEnd: true, moodWorst: true, outcome: true, result: true } },
       qualitySignals: { select: { id: true, kind: true, area: true, severity: true, speaker: true, quote: true, turnIndex: true, status: true } },
@@ -349,7 +369,7 @@ export async function readCallCard(input: Reader & { callId: string }): Promise<
     hasRecording: Boolean(call.recordingUrl),
     summary: summaryOf(call.insights),
     topics: Array.isArray(topics) ? topics.filter((topic): topic is string => typeof topic === "string").slice(0, 8) : [],
-    state: call.quality ? (call.quality.status as "analysed" | "not_enough" | "failed") : turns.length === 0 ? "unreadable" : "waiting",
+    state: cardState(call, turns, input.now ?? new Date()),
     moodStart: (call.quality?.moodStart ?? null) as Mood | null,
     moodEnd: (call.quality?.moodEnd ?? null) as Mood | null,
     moodWorst: (call.quality?.moodWorst ?? null) as Mood | null,

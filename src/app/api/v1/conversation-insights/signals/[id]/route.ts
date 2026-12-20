@@ -12,7 +12,9 @@ import { mayReviewSignals, reviewSignal } from "@/lib/call-quality/store"
 
 const Body = z.object({ status: z.enum(["confirmed", "dismissed", "open"]) }).strict()
 
-export const POST = withRlsAuth<{ params: Promise<{ id: string }> }>("voip", "write", async (req, auth, ctx) => {
+type RouteContext = { params: Promise<{ id: string }> }
+
+export const POST = withRlsAuth<RouteContext>("voip", "write", async (req, auth, ctx) => {
   // A person decides: a key has no name to put next to the decision.
   if (auth.principalType !== "session" || !mayReviewSignals(auth.role)) {
     return NextResponse.json({ error: "Only a manager reviews signals", code: "REVIEW_MANAGER_ONLY" }, { status: 403 })

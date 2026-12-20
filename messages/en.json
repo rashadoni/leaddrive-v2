@@ -27509,6 +27509,10 @@
         "unreadable": {
           "title": "This call cannot be analysed yet",
           "desc": "Its text does not say who was speaking. Calls people take need a recording with a separate track for each speaker."
+        },
+        "outside": {
+          "title": "The analysis does not cover this call",
+          "desc": "Analysed now: calls the AI operator took in the last 7 days. Calls people take come with the next step."
         }
       }
     },

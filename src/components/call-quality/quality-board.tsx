@@ -42,39 +42,64 @@ export function QualityBoard({ days }: { days: number }) {
   // showing what was decided, with its «Geri qaytar», instead of moving on to the call's next signal.
   const [mains, setMains] = useState<Record<string, string>>({})
   const reads = useRef(0)
+  const numberReads = useRef(0)
+  // What is chosen now — for a read that starts after an answer arrived, when the choice may have moved on.
+  const chosenNow = useRef({ days, filter })
+  useEffect(() => {
+    chosenNow.current = { days, filter }
+  }, [days, filter])
+
+  const fetchBoard = useCallback(async (period: number, chosen: BoardFilter): Promise<Board> => {
+    const res = await fetch(`/api/v1/conversation-insights/quality?days=${period}&filter=${chosen}`, { cache: "no-store" })
+    const json = await res.json().catch(() => null)
+    if (!res.ok || !json?.success) throw new Error(String(res.status))
+    return json.data as Board
+  }, [])
 
   // Only the newest read is applied: an answer that started earlier must not overwrite a later one.
-  const load = useCallback(async (period: number, chosen: BoardFilter, numbersOnly = false) => {
+  const load = useCallback(async (period: number, chosen: BoardFilter) => {
     const read = ++reads.current
-    if (!numbersOnly) setLoading(true)
+    setLoading(true)
     try {
-      const res = await fetch(`/api/v1/conversation-insights/quality?days=${period}&filter=${chosen}`, { cache: "no-store" })
-      const json = await res.json().catch(() => null)
+      const next = await fetchBoard(period, chosen)
       if (read !== reads.current) return
-      if (!res.ok || !json?.success) throw new Error(String(res.status))
-      const next = json.data as Board
-      // After «Düzdür / Səhvdir» the queue stays as the supervisor left it — the decided call still shows its
-      // «Geri qaytar» — and only the numbers are taken from the new read.
-      setBoard((current) => (numbersOnly && current ? { ...current, tiles: next.tiles, trust: next.trust } : next))
-      if (!numbersOnly) setMains(Object.fromEntries(next.calls.flatMap((call) => { const main = mainSignal(call, chosen); return main ? [[call.id, main.id]] : [] })))
+      setBoard(next)
+      setMains(Object.fromEntries(next.calls.flatMap((call) => { const main = mainSignal(call, chosen); return main ? [[call.id, main.id]] : [] })))
       setFailed(false)
     } catch {
-      if (read === reads.current && !numbersOnly) setFailed(true)
+      if (read === reads.current) setFailed(true)
     } finally {
       if (read === reads.current) setLoading(false)
     }
-  }, [])
+  }, [fetchBoard])
 
   useEffect(() => {
     void load(days, filter)
   }, [load, days, filter])
+
+  /**
+   * After «Düzdür / Səhvdir» the queue stays as the supervisor left it — the decided call still shows its
+   * «Geri qaytar» — and only the numbers are read again: for what is chosen NOW, and never in the way of a
+   * read of the queue itself (a period or a filter chosen while the decision was being saved).
+   */
+  const refreshNumbers = useCallback(async () => {
+    const queueRead = reads.current
+    const read = ++numberReads.current
+    try {
+      const next = await fetchBoard(chosenNow.current.days, chosenNow.current.filter)
+      if (queueRead !== reads.current || read !== numberReads.current) return
+      setBoard((current) => current && { ...current, tiles: next.tiles, trust: next.trust })
+    } catch {
+      // The numbers stay as they were; the decision itself is saved.
+    }
+  }, [fetchBoard])
 
   function decided(signalId: string, status: SignalStatus) {
     setBoard((current) => current && {
       ...current,
       calls: current.calls.map((call) => ({ ...call, signals: call.signals.map((signal) => (signal.id === signalId ? { ...signal, status } : signal)) })),
     })
-    void load(days, filter, true)
+    void refreshNumbers()
   }
 
   if (failed) {
@@ -214,7 +239,7 @@ export function QualityBoard({ days }: { days: number }) {
         </div>
 
         <aside className="space-y-4">
-          <MotionCard surface="card" className="p-4" data-testid="quality-trust">
+          {board.mayReview && <MotionCard surface="card" className="p-4" data-testid="quality-trust">
             <h3 className="text-sm font-semibold">{t("trustTitle")}</h3>
             <p className="text-xs text-muted-foreground mt-0.5 mb-3">{t("trustSub")}</p>
             {board.trust.length === 0 ? (
@@ -238,7 +263,7 @@ export function QualityBoard({ days }: { days: number }) {
                 ))}
               </ul>
             )}
-          </MotionCard>
+          </MotionCard>}
 
           <MotionCard surface="card" className="p-4" data-testid="quality-rules">
             <h3 className="text-sm font-semibold mb-2">{t("rulesTitle")}</h3>

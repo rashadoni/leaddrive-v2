@@ -58,10 +58,11 @@ function folded(text: string): { letters: string; at: number[] } {
   const at: number[] = []
   let position = 0
   for (const char of text) {
-    for (const letter of foldChar(char)) {
-      letters += letter
-      at.push(position)
-    }
+    const kept = foldChar(char)
+    letters += kept
+    // One position per unit of `letters`, so an index found in it is an index into `at` — also for a letter
+    // outside the basic plane, which is two units long.
+    for (let unit = 0; unit < kept.length; unit += 1) at.push(position)
     position += char.length
   }
   return { letters, at }
@@ -83,13 +84,18 @@ export function quoteInText(text: string, quote: string): string | null {
     // The whole last character, and the closing punctuation that belongs to the phrase.
     let to = last + [...text.slice(last)][0].length
     while (to < text.length && /[.!?»”")]/u.test(text[to])) to += 1
-    const found = text.slice(from, to).trim()
-    return found.length > QUOTE_MAX_CHARS ? `${found.slice(0, QUOTE_MAX_CHARS).trimEnd()}…` : found
+    return clip(text.slice(from, to).trim())
   }
   return null
 }
 
-const clip = (text: string) => (text.length > QUOTE_MAX_CHARS ? `${text.slice(0, QUOTE_MAX_CHARS).trimEnd()}…` : text)
+/** No longer than a quote may be, and never cut through the middle of a character: half of one cannot be stored. */
+function clip(text: string): string {
+  if (text.length <= QUOTE_MAX_CHARS) return text
+  const cut = text.slice(0, QUOTE_MAX_CHARS)
+  const last = cut.charCodeAt(cut.length - 1)
+  return `${(last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut).trimEnd()}…`
+}
 
 /** Where the quote stands: the named turn if it is that speaker's and holds it, else that speaker's first turn that does. */
 function locate(turns: readonly CallTurn[], speaker: Speaker, turn: number, quote: string): { turn: number; quote: string } | null {
