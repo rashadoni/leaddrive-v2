@@ -132,6 +132,11 @@ export function createSpokenForms(fold: Fold) {
   }
 }
 
+/** The Azerbaijani word the line says for a form ("drops" is "damcı", eye drops too), or null. */
+export function formWord(form: string): string | null {
+  return (FORM_WORDS[form] ?? FORM_WORDS[family(form)])?.[0] ?? null
+}
+
 /**
  * How well an item's form answers the request: 2 for the form asked, 1 for
  * its family, plus 1 for each narrowing word it fits ("göz" and eye drops).
