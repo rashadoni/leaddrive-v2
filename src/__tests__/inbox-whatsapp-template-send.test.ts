@@ -182,7 +182,8 @@ describe("sending an approved template from the inbox", () => {
       template: { name: "order_update", values: ["Nərmin", "10 qutu"] },
     })
 
-    expect(result.success).toBe(false)
+    // The result is a union: narrow it, then read what Meta said.
+    if (result.success) throw new Error("the send should have failed")
     expect(result.error).toContain("Template name does not exist")
     // Not even the transport's own failure row: the thread would show «[template:order_update]».
     expect(mocks.createMessage).not.toHaveBeenCalled()
