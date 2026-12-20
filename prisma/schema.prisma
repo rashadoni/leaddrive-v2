@@ -713,56 +713,6 @@ model Organization {
   approvalEvents ApprovalEvent[]
   approvalFiles ApprovalFile[]
 
-  probeErpLegalEntity ErpLegalEntity[]
-  probeErpSettingHistory ErpSettingHistory[]
-  probeAccAccount AccAccount[]
-  probeAccRule AccRule[]
-  probeErpPostingLock ErpPostingLock[]
-  probeWhWarehouse WhWarehouse[]
-  probeWhUnit WhUnit[]
-  probeWhPriceType WhPriceType[]
-  probeWhPrice WhPrice[]
-  probeWhRecipe WhRecipe[]
-  probeWhRecipeLine WhRecipeLine[]
-  probeWhDocReceipt WhDocReceipt[]
-  probeWhDocReceiptLine WhDocReceiptLine[]
-  probeWhDocSale WhDocSale[]
-  probeWhDocSaleLine WhDocSaleLine[]
-  probeWhDocReturn WhDocReturn[]
-  probeWhDocReturnLine WhDocReturnLine[]
-  probeWhDocTransfer WhDocTransfer[]
-  probeWhDocTransferLine WhDocTransferLine[]
-  probeWhDocStocktake WhDocStocktake[]
-  probeWhDocStocktakeLine WhDocStocktakeLine[]
-  probeWhDocWriteoff WhDocWriteoff[]
-  probeWhDocWriteoffLine WhDocWriteoffLine[]
-  probeWhDocOpening WhDocOpening[]
-  probeWhDocOpeningLine WhDocOpeningLine[]
-  probeWhDocProduction WhDocProduction[]
-  probeWhDocProductionLine WhDocProductionLine[]
-  probeWhDocPriceDoc WhDocPriceDoc[]
-  probeWhDocPriceDocLine WhDocPriceDocLine[]
-  probeWhDocImport WhDocImport[]
-  probeWhDocImportLine WhDocImportLine[]
-  probeCashDocument CashDocument[]
-  probeAccOperation AccOperation[]
-  probeAccOperationLine AccOperationLine[]
-  probeVatOffset VatOffset[]
-  probeErpPosting ErpPosting[]
-  probeErpFact ErpFact[]
-  probeWhStockMove WhStockMove[]
-  probeWhBalance WhBalance[]
-  probeWhValueEntry WhValueEntry[]
-  probeWhValueBalance WhValueBalance[]
-  probeSettleEntry SettleEntry[]
-  probeCashEntry CashEntry[]
-  probeCashBalance CashBalance[]
-  probeVatItem VatItem[]
-  probeVatEvent VatEvent[]
-  probeVatDecision VatDecision[]
-  probeAccEntry AccEntry[]
-  probeAccPeriodBalance AccPeriodBalance[]
-
   @@index([plan])
   @@map("organizations")
 }
@@ -1753,20 +1703,6 @@ model Company {
   suppliedProducts ProductCost[] @relation("ProductDefaultSupplier")
   signDocuments SignDocument[]
   approvalRequests ApprovalRequest[]
-
-  probeWhDocReceipt_company WhDocReceipt[] @relation("probe_WhDocReceipt_company")
-  probeWhDocSale_company WhDocSale[] @relation("probe_WhDocSale_company")
-  probeWhDocReturn_company WhDocReturn[] @relation("probe_WhDocReturn_company")
-  probeWhDocTransfer_company WhDocTransfer[] @relation("probe_WhDocTransfer_company")
-  probeWhDocStocktake_company WhDocStocktake[] @relation("probe_WhDocStocktake_company")
-  probeWhDocWriteoff_company WhDocWriteoff[] @relation("probe_WhDocWriteoff_company")
-  probeWhDocOpening_company WhDocOpening[] @relation("probe_WhDocOpening_company")
-  probeWhDocProduction_company WhDocProduction[] @relation("probe_WhDocProduction_company")
-  probeWhDocPriceDoc_company WhDocPriceDoc[] @relation("probe_WhDocPriceDoc_company")
-  probeWhDocImport_company WhDocImport[] @relation("probe_WhDocImport_company")
-  probeCashDocument_company CashDocument[] @relation("probe_CashDocument_company")
-  probeSettleEntry_company SettleEntry[] @relation("probe_SettleEntry_company")
-  probeVatItem_company VatItem[] @relation("probe_VatItem_company")
 
   @@unique([organizationId, externalSource, externalId])
   @@index([organizationId])
@@ -5456,26 +5392,6 @@ model Product {
   /// Purchase price and default supplier — a table of its own so that no
   /// reader of `products` (catalog, storefront, quotes, AI) ever carries it.
   cost ProductCost?
-
-  probeWhUnit_product WhUnit[] @relation("probe_WhUnit_product")
-  probeWhPrice_product WhPrice[] @relation("probe_WhPrice_product")
-  probeWhRecipe_product WhRecipe[] @relation("probe_WhRecipe_product")
-  probeWhRecipeLine_product WhRecipeLine[] @relation("probe_WhRecipeLine_product")
-  probeWhDocReceiptLine_product WhDocReceiptLine[] @relation("probe_WhDocReceiptLine_product")
-  probeWhDocSaleLine_product WhDocSaleLine[] @relation("probe_WhDocSaleLine_product")
-  probeWhDocReturnLine_product WhDocReturnLine[] @relation("probe_WhDocReturnLine_product")
-  probeWhDocTransferLine_product WhDocTransferLine[] @relation("probe_WhDocTransferLine_product")
-  probeWhDocStocktakeLine_product WhDocStocktakeLine[] @relation("probe_WhDocStocktakeLine_product")
-  probeWhDocWriteoffLine_product WhDocWriteoffLine[] @relation("probe_WhDocWriteoffLine_product")
-  probeWhDocOpeningLine_product WhDocOpeningLine[] @relation("probe_WhDocOpeningLine_product")
-  probeWhDocProductionLine_product WhDocProductionLine[] @relation("probe_WhDocProductionLine_product")
-  probeWhDocPriceDocLine_product WhDocPriceDocLine[] @relation("probe_WhDocPriceDocLine_product")
-  probeWhDocImportLine_product WhDocImportLine[] @relation("probe_WhDocImportLine_product")
-  probeErpFact_product ErpFact[] @relation("probe_ErpFact_product")
-  probeWhStockMove_product WhStockMove[] @relation("probe_WhStockMove_product")
-  probeWhBalance_product WhBalance[] @relation("probe_WhBalance_product")
-  probeWhValueEntry_product WhValueEntry[] @relation("probe_WhValueEntry_product")
-  probeWhValueBalance_product WhValueBalance[] @relation("probe_WhValueBalance_product")
 
   @@index([organizationId])
   contractDocumentLines ContractDocumentLine[]
@@ -27511,7 +27427,6 @@ model PlatformEvent {
 model ErpLegalEntity {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   voen String
   state String
   resetNo Int @default(0)
@@ -27525,7 +27440,6 @@ model ErpLegalEntity {
 model ErpSettingHistory {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   key String
   value Json
   appliesFrom DateTime
@@ -27542,7 +27456,6 @@ model ErpSettingHistory {
 model AccAccount {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   code String
   name String
   kind String
@@ -27557,7 +27470,6 @@ model AccAccount {
 model AccRule {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   accountRole String
   accountGroup String?
   startsOn DateTime
@@ -27572,7 +27484,6 @@ model AccRule {
 model ErpPostingLock {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   section String
   lockedUntil DateTime
   reason String?
@@ -27586,7 +27497,6 @@ model ErpPostingLock {
 model WhWarehouse {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name String
   kind String
   isActive Boolean @default(true)
@@ -27611,12 +27521,10 @@ model WhWarehouse {
 model WhUnit {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   code String
   name String
   ratio Decimal @db.Decimal(18, 4)
   productId String
-  product Product @relation("probe_WhUnit_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27627,7 +27535,6 @@ model WhUnit {
 model WhPriceType {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name String
   isDefault Boolean @default(false)
   probeWhPrice_priceType WhPrice[] @relation("probe_WhPrice_priceType")
@@ -27640,13 +27547,11 @@ model WhPriceType {
 model WhPrice {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   price Decimal @db.Decimal(18, 2)
   validFrom DateTime
   priceTypeId String
   priceType WhPriceType @relation("probe_WhPrice_priceType", fields: [priceTypeId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhPrice_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27658,11 +27563,9 @@ model WhPrice {
 model WhRecipe {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name String
   outputQty Decimal @db.Decimal(18, 4)
   productId String
-  product Product @relation("probe_WhRecipe_product", fields: [productId], references: [id], onDelete: Cascade)
   probeWhRecipeLine_recipe WhRecipeLine[] @relation("probe_WhRecipeLine_recipe")
   createdAt DateTime @default(now())
 
@@ -27674,12 +27577,10 @@ model WhRecipe {
 model WhRecipeLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   qty Decimal @db.Decimal(18, 4)
   recipeId String
   recipe WhRecipe @relation("probe_WhRecipeLine_recipe", fields: [recipeId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhRecipeLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27691,7 +27592,6 @@ model WhRecipeLine {
 model WhDocReceipt {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -27703,7 +27603,6 @@ model WhDocReceipt {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocReceipt_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocReceipt_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocReceiptLine_doc WhDocReceiptLine[] @relation("probe_WhDocReceiptLine_doc")
   createdAt DateTime @default(now())
 
@@ -27716,7 +27615,6 @@ model WhDocReceipt {
 model WhDocReceiptLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -27725,7 +27623,6 @@ model WhDocReceiptLine {
   docId String
   doc WhDocReceipt @relation("probe_WhDocReceiptLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocReceiptLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27737,7 +27634,6 @@ model WhDocReceiptLine {
 model WhDocSale {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -27749,7 +27645,6 @@ model WhDocSale {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocSale_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocSale_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocSaleLine_doc WhDocSaleLine[] @relation("probe_WhDocSaleLine_doc")
   createdAt DateTime @default(now())
 
@@ -27762,7 +27657,6 @@ model WhDocSale {
 model WhDocSaleLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -27771,7 +27665,6 @@ model WhDocSaleLine {
   docId String
   doc WhDocSale @relation("probe_WhDocSaleLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocSaleLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27783,7 +27676,6 @@ model WhDocSaleLine {
 model WhDocReturn {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -27795,7 +27687,6 @@ model WhDocReturn {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocReturn_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocReturn_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocReturnLine_doc WhDocReturnLine[] @relation("probe_WhDocReturnLine_doc")
   createdAt DateTime @default(now())
 
@@ -27808,7 +27699,6 @@ model WhDocReturn {
 model WhDocReturnLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -27817,7 +27707,6 @@ model WhDocReturnLine {
   docId String
   doc WhDocReturn @relation("probe_WhDocReturnLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocReturnLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27829,7 +27718,6 @@ model WhDocReturnLine {
 model WhDocTransfer {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -27841,7 +27729,6 @@ model WhDocTransfer {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocTransfer_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocTransfer_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocTransferLine_doc WhDocTransferLine[] @relation("probe_WhDocTransferLine_doc")
   createdAt DateTime @default(now())
 
@@ -27854,7 +27741,6 @@ model WhDocTransfer {
 model WhDocTransferLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -27863,7 +27749,6 @@ model WhDocTransferLine {
   docId String
   doc WhDocTransfer @relation("probe_WhDocTransferLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocTransferLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27875,7 +27760,6 @@ model WhDocTransferLine {
 model WhDocStocktake {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -27887,7 +27771,6 @@ model WhDocStocktake {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocStocktake_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocStocktake_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocStocktakeLine_doc WhDocStocktakeLine[] @relation("probe_WhDocStocktakeLine_doc")
   createdAt DateTime @default(now())
 
@@ -27900,7 +27783,6 @@ model WhDocStocktake {
 model WhDocStocktakeLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -27909,7 +27791,6 @@ model WhDocStocktakeLine {
   docId String
   doc WhDocStocktake @relation("probe_WhDocStocktakeLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocStocktakeLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27921,7 +27802,6 @@ model WhDocStocktakeLine {
 model WhDocWriteoff {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -27933,7 +27813,6 @@ model WhDocWriteoff {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocWriteoff_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocWriteoff_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocWriteoffLine_doc WhDocWriteoffLine[] @relation("probe_WhDocWriteoffLine_doc")
   createdAt DateTime @default(now())
 
@@ -27946,7 +27825,6 @@ model WhDocWriteoff {
 model WhDocWriteoffLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -27955,7 +27833,6 @@ model WhDocWriteoffLine {
   docId String
   doc WhDocWriteoff @relation("probe_WhDocWriteoffLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocWriteoffLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -27967,7 +27844,6 @@ model WhDocWriteoffLine {
 model WhDocOpening {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -27979,7 +27855,6 @@ model WhDocOpening {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocOpening_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocOpening_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocOpeningLine_doc WhDocOpeningLine[] @relation("probe_WhDocOpeningLine_doc")
   createdAt DateTime @default(now())
 
@@ -27992,7 +27867,6 @@ model WhDocOpening {
 model WhDocOpeningLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -28001,7 +27875,6 @@ model WhDocOpeningLine {
   docId String
   doc WhDocOpening @relation("probe_WhDocOpeningLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocOpeningLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28013,7 +27886,6 @@ model WhDocOpeningLine {
 model WhDocProduction {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -28025,7 +27897,6 @@ model WhDocProduction {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocProduction_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocProduction_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocProductionLine_doc WhDocProductionLine[] @relation("probe_WhDocProductionLine_doc")
   createdAt DateTime @default(now())
 
@@ -28038,7 +27909,6 @@ model WhDocProduction {
 model WhDocProductionLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -28047,7 +27917,6 @@ model WhDocProductionLine {
   docId String
   doc WhDocProduction @relation("probe_WhDocProductionLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocProductionLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28059,7 +27928,6 @@ model WhDocProductionLine {
 model WhDocPriceDoc {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -28071,7 +27939,6 @@ model WhDocPriceDoc {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocPriceDoc_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocPriceDoc_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocPriceDocLine_doc WhDocPriceDocLine[] @relation("probe_WhDocPriceDocLine_doc")
   createdAt DateTime @default(now())
 
@@ -28084,7 +27951,6 @@ model WhDocPriceDoc {
 model WhDocPriceDocLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -28093,7 +27959,6 @@ model WhDocPriceDocLine {
   docId String
   doc WhDocPriceDoc @relation("probe_WhDocPriceDocLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocPriceDocLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28105,7 +27970,6 @@ model WhDocPriceDocLine {
 model WhDocImport {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -28117,7 +27981,6 @@ model WhDocImport {
   warehouseId String?
   warehouse WhWarehouse? @relation("probe_WhDocImport_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   companyId String?
-  company Company? @relation("probe_WhDocImport_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeWhDocImportLine_doc WhDocImportLine[] @relation("probe_WhDocImportLine_doc")
   createdAt DateTime @default(now())
 
@@ -28130,7 +27993,6 @@ model WhDocImport {
 model WhDocImportLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lineNo Int
   qty Decimal @db.Decimal(18, 4)
   price Decimal @db.Decimal(18, 2)
@@ -28139,7 +28001,6 @@ model WhDocImportLine {
   docId String
   doc WhDocImport @relation("probe_WhDocImportLine_doc", fields: [docId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhDocImportLine_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28151,7 +28012,6 @@ model WhDocImportLine {
 model CashDocument {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   kind String
@@ -28159,7 +28019,6 @@ model CashDocument {
   status String
   postedAt DateTime?
   companyId String?
-  company Company? @relation("probe_CashDocument_company", fields: [companyId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28170,7 +28029,6 @@ model CashDocument {
 model AccOperation {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   note String?
@@ -28185,7 +28043,6 @@ model AccOperation {
 model AccOperationLine {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   debitCode String
   creditCode String
   amount Decimal @db.Decimal(18, 2)
@@ -28201,7 +28058,6 @@ model AccOperationLine {
 model VatOffset {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   number String
   docDate DateTime
   status String
@@ -28214,7 +28070,6 @@ model VatOffset {
 model ErpPosting {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   documentType String
   documentId String
   postingNo Int
@@ -28240,7 +28095,6 @@ model ErpPosting {
 model ErpFact {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   factNo Int
   kind String
   factDate DateTime
@@ -28249,7 +28103,6 @@ model ErpFact {
   postingId String
   posting ErpPosting @relation("probe_ErpFact_posting", fields: [postingId], references: [id], onDelete: Cascade)
   productId String?
-  product Product? @relation("probe_ErpFact_product", fields: [productId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28261,14 +28114,12 @@ model ErpFact {
 model WhStockMove {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   moveDate DateTime
   kind String
   qty Decimal @db.Decimal(18, 4)
   postingId String
   posting ErpPosting @relation("probe_WhStockMove_posting", fields: [postingId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhStockMove_product", fields: [productId], references: [id], onDelete: Cascade)
   warehouseId String
   warehouse WhWarehouse @relation("probe_WhStockMove_warehouse", fields: [warehouseId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
@@ -28283,10 +28134,8 @@ model WhStockMove {
 model WhBalance {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   qty Decimal @db.Decimal(18, 4)
   productId String
-  product Product @relation("probe_WhBalance_product", fields: [productId], references: [id], onDelete: Cascade)
   warehouseId String
   warehouse WhWarehouse @relation("probe_WhBalance_warehouse", fields: [warehouseId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
@@ -28300,7 +28149,6 @@ model WhBalance {
 model WhValueEntry {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   entryDate DateTime
   kind String
   qty Decimal @db.Decimal(18, 4)
@@ -28310,7 +28158,6 @@ model WhValueEntry {
   postingId String
   posting ErpPosting @relation("probe_WhValueEntry_posting", fields: [postingId], references: [id], onDelete: Cascade)
   productId String
-  product Product @relation("probe_WhValueEntry_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28322,12 +28169,10 @@ model WhValueEntry {
 model WhValueBalance {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   qty Decimal @db.Decimal(18, 4)
   amount Decimal @db.Decimal(18, 2)
   costScopeId String?
   productId String
-  product Product @relation("probe_WhValueBalance_product", fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28338,7 +28183,6 @@ model WhValueBalance {
 model SettleEntry {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   entryDate DateTime
   debtKind String
   contractId String?
@@ -28347,7 +28191,6 @@ model SettleEntry {
   postingId String
   posting ErpPosting @relation("probe_SettleEntry_posting", fields: [postingId], references: [id], onDelete: Cascade)
   companyId String
-  company Company @relation("probe_SettleEntry_company", fields: [companyId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@index([organizationId])
@@ -28359,7 +28202,6 @@ model SettleEntry {
 model CashEntry {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   entryDate DateTime
   kind String
   cashAccountId String
@@ -28376,7 +28218,6 @@ model CashEntry {
 model CashBalance {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   cashAccountId String
   amount Decimal @db.Decimal(18, 2)
   createdAt DateTime @default(now())
@@ -28388,13 +28229,11 @@ model CashBalance {
 model VatItem {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   settleDocId String
   rate Decimal @db.Decimal(18, 4)
   base Decimal @db.Decimal(18, 2)
   vat Decimal @db.Decimal(18, 2)
   companyId String?
-  company Company? @relation("probe_VatItem_company", fields: [companyId], references: [id], onDelete: SetNull)
   probeVatEvent_item VatEvent[] @relation("probe_VatEvent_item")
   createdAt DateTime @default(now())
 
@@ -28406,7 +28245,6 @@ model VatItem {
 model VatEvent {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   eventDate DateTime
   kind String
   settleDocId String
@@ -28426,7 +28264,6 @@ model VatEvent {
 model VatDecision {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   settleDocId String
   decision String
   amount Decimal @db.Decimal(18, 2)
@@ -28439,7 +28276,6 @@ model VatDecision {
 model AccEntry {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   entryDate DateTime
   debitCode String
   creditCode String
@@ -28459,7 +28295,6 @@ model AccEntry {
 model AccPeriodBalance {
   id             String       @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   period String
   accountCode String
   debit Decimal @db.Decimal(18, 2)
