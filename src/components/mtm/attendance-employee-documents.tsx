@@ -16,9 +16,12 @@ import {
   EMPLOYEE_DOCUMENT_DEFAULT_DAYS, EMPLOYEE_DOCUMENT_LINK_DAYS, EMPLOYEE_DOCUMENT_MESSAGE_MAX, EMPLOYEE_DOCUMENT_TITLE_MAX, EMPLOYEE_FILE_MAX_BYTES,
   currentSigner, type EmployeeDocumentRow, type EmployeeDocumentStatus,
 } from "@/lib/mtm/employee-documents"
+import {
+  EMPLOYEE_TEMPLATE_KEYS, TEMPLATE_MAX_PROBATION_MONTHS, TEMPLATE_NUMBER_MAX, TEMPLATE_TEXT_MAX, templateTakesCompanySigner, type EmployeeTemplateKey, type TemplateStart,
+} from "@/lib/mtm/employee-templates"
 
 const BASE = "/api/v1/mtm/attendance"
-const STATUS_TONE: Record<EmployeeDocumentStatus, HomeTone> = { waiting: "amber", signed: "green", declined: "red", recalled: "zinc", expired: "zinc", draft: "zinc" }
+export const STATUS_TONE: Record<EmployeeDocumentStatus, HomeTone> = { waiting: "amber", signed: "green", declined: "red", recalled: "zinc", expired: "zinc", draft: "zinc" }
 
 /** A refusal in the screen's words: the code, and for files the reason. */
 export function documentProblemKey(code: unknown, problem?: unknown): string {
@@ -34,12 +37,18 @@ export function documentProblemKey(code: unknown, problem?: unknown): string {
     case "MTM_ATTENDANCE_DOCUMENT_NOT_CONFIGURED": return "errors.notConfigured"
     case "MTM_ATTENDANCE_DOCUMENT_NOT_OUT": case "ENVELOPE_CLOSED": case "SIGNER_NOT_WAITING": case "OUT_OF_ORDER": return "errors.notOut"
     case "REMINDED_RECENTLY": return "errors.remindedRecently"
-    case "MTM_ATTENDANCE_DOCUMENT_INVALID": return "errors.invalid"
+    case "MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN": return "errors.numberTaken"
+    case "MTM_ATTENDANCE_TEMPLATE_NAME_TAKEN": return "errors.templateNameTaken"
+    case "MTM_ATTENDANCE_TEMPLATE_NOT_FOUND": case "MTM_ATTENDANCE_TEMPLATE_UNAVAILABLE": return "errors.templateMissing"
+    case "MTM_ATTENDANCE_TEMPLATE_INVALID": return ({ TOO_MANY: "errors.templatesTooMany", TOO_LARGE: "errors.pdfTooLarge" } as Record<string, string>)[p] ?? "errors.fileMissing"
+    case "MTM_ATTENDANCE_BATCH_NOT_FOUND": return "errors.batchMissing"
+    case "MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND": return "errors.personMissing"
+    case "MTM_ATTENDANCE_DOCUMENT_INVALID": return p === "PEOPLE" ? "errors.pickPeople" : p === "NO_FILE" ? "errors.fileMissing" : "errors.invalid"
     default: return "errors.failed"
   }
 }
 
-function useDay() {
+export function useDay() {
   const locale = useLocale()
   return useMemo(() => {
     const day = createDateFormatter(locale, { day: "numeric", month: "long", year: "numeric" })
@@ -48,13 +57,13 @@ function useDay() {
   }, [locale])
 }
 
-function Notice({ tone, children, testId }: { tone: "ok" | "warn" | "error"; children: ReactNode; testId?: string }) {
+export function Notice({ tone, children, testId }: { tone: "ok" | "warn" | "error"; children: ReactNode; testId?: string }) {
   const edge = tone === "ok" ? "border-l-emerald-500" : tone === "warn" ? "border-l-amber-500" : "border-l-destructive"
   return <p role={tone === "error" ? "alert" : "status"} data-testid={testId} className={`rounded-md border border-l-4 ${edge} bg-card px-3 py-2 text-sm`}>{children}</p>
 }
 
 /** A file field in the screen's own words: the browser's own control speaks the browser's language. */
-function FilePick({ accept, file, disabled, testId, inputRef, onPick }: { accept: string; file: File | null; disabled: boolean; testId: string; inputRef?: RefObject<HTMLInputElement | null>; onPick: (file: File | null) => void }) {
+export function FilePick({ accept, file, disabled, testId, inputRef, onPick }: { accept: string; file: File | null; disabled: boolean; testId: string; inputRef?: RefObject<HTMLInputElement | null>; onPick: (file: File | null) => void }) {
   const t = useTranslations("personnelDocuments"), own = useRef<HTMLInputElement | null>(null), ref = inputRef ?? own
   return <span className="flex min-w-0 flex-wrap items-center gap-2">
     <input ref={ref} type="file" accept={accept} className="sr-only" tabIndex={-1} data-testid={testId} disabled={disabled} onChange={event => onPick(event.target.files?.[0] ?? null)} />
@@ -104,7 +113,7 @@ export function EmployeeDocumentList({ rows, showEmployee, onChanged }: { rows: 
             <p className="font-medium leading-snug">{row.title}</p>
             <p className="text-sm text-muted-foreground">
               {showEmployee ? <span className="font-medium text-foreground">{row.employee.name} · </span> : null}
-              {row.sentAt ? t("sentOn", { date: when.time(row.sentAt) }) : null}{detail ? ` · ${detail}` : null}
+              {row.sentAt ? t("sentOn", { date: when.time(row.sentAt) }) : null}{row.batchId ? ` · ${t("eachCopy")}` : null}{detail ? ` · ${detail}` : null}
             </p>
             {turn?.notDelivered ? <p className="text-sm text-destructive">{t("notDelivered", { name: turn.fullName })}</p> : null}
           </div>
@@ -120,46 +129,124 @@ export function EmployeeDocumentList({ rows, showEmployee, onChanged }: { rows: 
   </div>
 }
 
-type Choices = {
+type SavedTemplate = { id: string; title: string; pages: number; fileName: string; fileSize: number; createdAt: string; createdBy: string | null }
+export type DocumentChoices = {
   documents: EmployeeDocumentRow[]
   leaveOrders: Array<{ id: string; number: string; from: string; to: string; days: number; sent: boolean }>
+  templates: TemplateStart
+  savedTemplates: SavedTemplate[]
   companySigners: Array<{ id: string; name: string }>
   reachable: { phone: boolean; email: boolean }
   manageable: boolean
 }
 
+type FieldSpec = { name: string; kind: "text" | "date" | "months"; max?: number; wide?: boolean; optional?: boolean }
+const TEMPLATE_FORM: Record<EmployeeTemplateKey, FieldSpec[]> = {
+  hire: [
+    { name: "number", kind: "text", max: TEMPLATE_NUMBER_MAX }, { name: "issuedOn", kind: "date" }, { name: "startDate", kind: "date" },
+    { name: "position", kind: "text", max: TEMPLATE_TEXT_MAX.position }, { name: "department", kind: "text", max: TEMPLATE_TEXT_MAX.department, optional: true },
+    { name: "probationMonths", kind: "months", optional: true }, { name: "contractNumber", kind: "text", max: TEMPLATE_TEXT_MAX.contractNumber, optional: true }, { name: "contractDate", kind: "date", optional: true },
+  ],
+  trip: [
+    { name: "number", kind: "text", max: TEMPLATE_NUMBER_MAX }, { name: "issuedOn", kind: "date" }, { name: "destination", kind: "text", max: TEMPLATE_TEXT_MAX.destination },
+    { name: "from", kind: "date" }, { name: "to", kind: "date" }, { name: "purpose", kind: "text", max: TEMPLATE_TEXT_MAX.purpose, wide: true },
+  ],
+  acquaintance: [{ name: "document", kind: "text", max: TEMPLATE_TEXT_MAX.document, wide: true }, { name: "issuedOn", kind: "date" }],
+}
+const INPUT = "min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+
+/** What a ready template asks, filled in from the card; a refusal is said at its field. */
+function TemplateForm({ templateKey, values, problem, disabled, onChange }: { templateKey: EmployeeTemplateKey; values: Record<string, unknown>; problem: { field: string; kind: string } | null; disabled: boolean; onChange: (name: string, value: unknown) => void }) {
+  const t = useTranslations("personnelDocuments")
+  return <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2" data-testid={`template-form-${templateKey}`}>
+    {TEMPLATE_FORM[templateKey].map(field => {
+      const id = `template-${field.name}`, wrong = problem?.field === field.name
+      const value = values[field.name]
+      return <label key={field.name} className={`space-y-1.5 text-sm ${field.wide ? "sm:col-span-2" : ""}`}>
+        <span className="font-medium">{t(`templateFields.${field.name}`)}{field.optional ? <span className="font-normal text-muted-foreground"> · {t("optional")}</span> : null}</span>
+        {field.kind === "months"
+          ? <select id={id} className={`${INPUT} ${wrong ? "border-destructive" : ""}`} value={value === null || value === undefined ? "" : String(value)} disabled={disabled} data-testid={id}
+              onChange={event => onChange(field.name, event.target.value === "" ? null : Number(event.target.value))}>
+              <option value="">—</option>
+              {Array.from({ length: TEMPLATE_MAX_PROBATION_MONTHS + 1 }, (_, months) => <option key={months} value={months}>{months === 0 ? t("noProbation") : t("months", { count: months })}</option>)}
+            </select>
+          : <Input id={id} type={field.kind === "date" ? "date" : "text"} className={`min-h-11 ${wrong ? "border-destructive" : ""}`} maxLength={field.max} value={typeof value === "string" ? value : ""} disabled={disabled} aria-invalid={wrong || undefined} data-testid={id}
+              onChange={event => onChange(field.name, event.target.value)} />}
+        {wrong ? <span className="block text-sm text-destructive" data-testid={`template-problem-${field.name}`}>{t(`fieldProblem.${problem!.kind}`)}</span> : null}
+      </label>
+    })}
+  </div>
+}
+
+/** «İşə qəbul əmri», «Ezamiyyət əmri», «Tanışlıq vərəqi»: what the field problem `destination:required` means. */
+const readProblem = (code: unknown, problem: unknown): { field: string; kind: string } | null => {
+  if (code === "MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN") return { field: "number", kind: "taken" }
+  if (code !== "MTM_ATTENDANCE_DOCUMENT_INVALID" || typeof problem !== "string" || !problem.includes(":")) return null
+  const [field, kind] = problem.split(":")
+  return { field, kind }
+}
+
 /** Send one document to this person: what, who of the company signs first, how long the link lives. */
-export function EmployeeDocumentSend({ agentId, name, choices, onSent, onClose }: { agentId: string; name: string; choices: Choices; onSent: (text: string) => void; onClose: () => void }) {
+export function EmployeeDocumentSend({ agentId, name, choices, onSent, onClose }: { agentId: string; name: string; choices: DocumentChoices; onSent: (text: string) => void; onClose: () => void }) {
   const t = useTranslations("personnelDocuments"), locale = useLocale()
   const day = useMemo(() => createDateFormatter(locale, { timeZone: "UTC", day: "numeric", month: "long" }), [locale])
   const firstOrder = choices.leaveOrders.find(order => !order.sent)
-  const [what, setWhat] = useState<string>(firstOrder ? `order:${firstOrder.id}` : "file")
-  const [file, setFile] = useState<File | null>(null), [title, setTitle] = useState("")
+  const [what, setWhat] = useState<string>(firstOrder ? `order:${firstOrder.id}` : "template:hire")
+  const [file, setFile] = useState<File | null>(null), [title, setTitle] = useState(""), [keep, setKeep] = useState(false)
+  const [fields, setFields] = useState<Record<EmployeeTemplateKey, Record<string, unknown>>>(() => ({ hire: { ...choices.templates.hire }, trip: { ...choices.templates.trip }, acquaintance: { ...choices.templates.acquaintance } }))
   const [signer, setSigner] = useState(""), [days, setDays] = useState<number>(EMPLOYEE_DOCUMENT_DEFAULT_DAYS), [message, setMessage] = useState("")
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [problem, setProblem] = useState<{ field: string; kind: string } | null>(null)
   const reachable = choices.reachable.phone || choices.reachable.email
+  const templateKey = what.startsWith("template:") ? (what.slice(9) as EmployeeTemplateKey) : null
+  const companyAllowed = !templateKey || templateTakesCompanySigner(templateKey)
+  const choose = (value: string) => { setWhat(value); setProblem(null); setError(null); if (value === "template:acquaintance") setSigner("") }
+  const input = () => ({
+    source: templateKey ? "template" : what === "file" || what.startsWith("saved:") ? "file" : "leave_order",
+    ...(what.startsWith("order:") ? { leaveOrderId: what.slice(6) } : {}),
+    ...(templateKey ? { templateKey, fields: fields[templateKey] } : {}),
+    ...(what.startsWith("saved:") ? { savedTemplateId: what.slice(6) } : {}),
+    ...(what === "file" && title.trim() ? { title: title.trim() } : {}),
+    ...(what === "file" && keep ? { saveAsTemplate: true } : {}),
+    companySignerId: companyAllowed ? signer || null : null, expiresInDays: days, ...(message.trim() ? { message: message.trim() } : {}),
+  })
+  const refuse = (body: { code?: unknown; problem?: unknown } | null) => {
+    const atField = readProblem(body?.code, body?.problem)
+    setProblem(atField)
+    setError(atField ? t("errors.fieldsWrong") : t(documentProblemKey(body?.code, body?.problem)))
+  }
+  const preview = async () => {
+    if (!templateKey) return
+    setError(null); setProblem(null)
+    const tab = window.open("", "_blank")
+    try {
+      const response = await fetch(`${BASE}/employees/${encodeURIComponent(agentId)}/documents/preview`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input()) })
+      if (!response.ok) { tab?.close(); refuse(await response.json().catch(() => null)); return }
+      const url = URL.createObjectURL(await response.blob())
+      if (tab) tab.location.href = url
+      else window.open(url, "_blank")
+    } catch { tab?.close(); setError(t("errors.failed")) }
+  }
   const send = async () => {
-    setError(null)
-    const input = { source: what === "file" ? "file" : "leave_order", ...(what.startsWith("order:") ? { leaveOrderId: what.slice(6) } : {}), ...(title.trim() ? { title: title.trim() } : {}),
-      companySignerId: signer || null, expiresInDays: days, ...(message.trim() ? { message: message.trim() } : {}) }
+    setError(null); setProblem(null)
     if (what === "file" && !file) { setError(t("errors.fileMissing")); return }
     setBusy(true)
     try {
       let init: RequestInit
       if (what === "file" && file) {
-        const form = new FormData(); form.set("file", file); form.set("input", JSON.stringify(input))
+        const form = new FormData(); form.set("file", file); form.set("input", JSON.stringify(input()))
         init = { method: "POST", body: form }
-      } else init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) }
+      } else init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input()) }
       const response = await fetch(`${BASE}/employees/${encodeURIComponent(agentId)}/documents`, init)
       const body = await response.json().catch(() => null)
-      if (!response.ok || body?.success !== true) { setError(t(documentProblemKey(body?.code, body?.problem))); return }
+      if (!response.ok || body?.success !== true) { refuse(body); return }
       const reached = body.data?.delivery && (body.data.delivery.whatsapp === "sent" || body.data.delivery.email === "sent")
-      onSent(reached ? t("sentOk", { name: body.data.firstSigner }) : t("sentNoDelivery", { name: body.data.firstSigner }))
+      const kept = body.data?.templateSaved === "saved" ? t("templateKept") : body.data?.templateSaved === "NAME_TAKEN" ? t("templateNotKeptName") : body.data?.templateSaved ? t("templateNotKept") : ""
+      onSent([reached ? t("sentOk", { name: body.data.firstSigner }) : t("sentNoDelivery", { name: body.data.firstSigner }), kept].filter(Boolean).join(" "))
     } catch { setError(t("errors.failed")) }
     finally { setBusy(false) }
   }
   const option = (value: string, label: string, detail: string, disabled = false) => <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${what === value ? "border-primary" : ""} ${disabled ? "cursor-not-allowed opacity-60" : ""}`}>
-    <input type="radio" name="document-what" className="mt-1" checked={what === value} disabled={disabled || busy} onChange={() => setWhat(value)} data-testid={`send-what-${value.replace(":", "-")}`} />
+    <input type="radio" name="document-what" className="mt-1" checked={what === value} disabled={disabled || busy} onChange={() => choose(value)} data-testid={`send-what-${value.replace(":", "-")}`} />
     <span><span className="block font-medium">{label}</span><span className="block text-sm text-muted-foreground">{detail}</span></span>
   </label>
   return <section className="space-y-5 rounded-xl border bg-card p-5" data-testid="document-send">
@@ -169,34 +256,44 @@ export function EmployeeDocumentSend({ agentId, name, choices, onSent, onClose }
       {choices.leaveOrders.map(order => option(`order:${order.id}`, t("leaveOrderOption", { number: order.number }),
         order.sent ? t("leaveOrderSent") : t("leaveOrderDetail", { from: day.format(new Date(`${order.from}T00:00:00Z`)), to: day.format(new Date(`${order.to}T00:00:00Z`)), days: order.days }), order.sent))}
       {choices.leaveOrders.length === 0 ? <p className="text-sm text-muted-foreground">{t("noLeaveOrders")}</p> : null}
+      <p className="pt-2 text-sm font-semibold">{t("readyTitle")}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {EMPLOYEE_TEMPLATE_KEYS.map(key => option(`template:${key}`, t(`templates.${key}.name`), t(`templates.${key}.detail`)))}
+      </div>
+      {templateKey ? <div className="space-y-2 pl-1">
+        <TemplateForm templateKey={templateKey} values={fields[templateKey]} problem={problem} disabled={busy} onChange={(field, value) => { setFields(current => ({ ...current, [templateKey]: { ...current[templateKey], [field]: value } })); if (problem?.field === field) setProblem(null) }} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" size="sm" className="min-h-9 rounded-full" disabled={busy} data-testid="template-preview" onClick={() => void preview()}><FileText className="mr-2 h-4 w-4" aria-hidden="true" />{t("preview")}</Button>
+          <span className="text-xs text-muted-foreground">{t("templateSample")}</span>
+        </div>
+      </div> : null}
+      {choices.savedTemplates.length ? <>
+        <p className="pt-2 text-sm font-semibold">{t("savedTitle")}</p>
+        <div className="grid gap-2 sm:grid-cols-3">{choices.savedTemplates.map(one => option(`saved:${one.id}`, one.title, t("savedDetail", { pages: one.pages })))}</div>
+      </> : null}
+      <p className="pt-2 text-sm font-semibold">{t("orFile")}</p>
       {option("file", t("ownFile"), t("ownFileDetail"))}
       {what === "file" ? <div className="grid gap-3 pl-1 sm:grid-cols-2">
         <div className="space-y-1.5 text-sm"><span className="block font-medium">{t("chooseFile")}</span>
           <FilePick accept="application/pdf,.pdf" file={file} disabled={busy} testId="send-file" onPick={setFile} /></div>
         <label className="space-y-1.5 text-sm"><span className="font-medium">{t("docTitle")}</span>
           <Input className="min-h-11" maxLength={EMPLOYEE_DOCUMENT_TITLE_MAX} value={title} disabled={busy} onChange={event => setTitle(event.target.value)} data-testid="send-title" /></label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={keep} disabled={busy} onChange={event => setKeep(event.target.checked)} data-testid="send-keep-template" />{t("keepAsTemplate")}</label>
       </div> : null}
     </fieldset>
     <fieldset className="space-y-2"><legend className="mb-1 text-sm font-semibold">{t("whoTitle")}</legend>
-      <label className="block space-y-1.5 text-sm"><span className="font-medium">1. {t("companySigner")}</span>
-        <select className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={signer} disabled={busy} onChange={event => setSigner(event.target.value)} data-testid="send-company-signer">
+      {companyAllowed ? <label className="block space-y-1.5 text-sm"><span className="font-medium">1. {t("companySigner")}</span>
+        <select className={INPUT} value={signer} disabled={busy} onChange={event => setSigner(event.target.value)} data-testid="send-company-signer">
           <option value="">{t("companyNone")}</option>
           {choices.companySigners.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-        </select></label>
-      <p className="text-sm"><span className="font-medium">{signer ? 2 : 1}. {name}</span> <span className="text-muted-foreground">· {t("employeeSigner")}</span></p>
+        </select></label> : <p className="text-sm text-muted-foreground" data-testid="send-employee-only">{t("employeeOnly")}</p>}
+      <p className="text-sm"><span className="font-medium">{signer && companyAllowed ? 2 : 1}. {name}</span> <span className="text-muted-foreground">· {t("employeeSigner")}</span></p>
     </fieldset>
     <fieldset className="space-y-2"><legend className="mb-1 text-sm font-semibold">{t("howTitle")}</legend>
       <label className="flex items-start gap-3 rounded-lg border border-primary p-3"><input type="radio" className="mt-1" checked readOnly /><span><span className="block font-medium">{t("simple")}</span><span className="block text-sm text-muted-foreground">{t("simpleDetail")}</span></span></label>
       <label className="flex items-start gap-3 rounded-lg border p-3 opacity-60"><input type="radio" className="mt-1" disabled /><span><span className="block font-medium">{t("sima")}</span><span className="block text-sm text-muted-foreground">{t("simaSoon")}</span></span></label>
     </fieldset>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="space-y-1.5 text-sm"><span className="font-medium">{t("linkDays")}</span>
-        <select className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={days} disabled={busy} onChange={event => setDays(Number(event.target.value))}>
-          {EMPLOYEE_DOCUMENT_LINK_DAYS.map(count => <option key={count} value={count}>{t("days", { count })}</option>)}
-        </select></label>
-      <label className="space-y-1.5 text-sm"><span className="font-medium">{t("message")}</span>
-        <Input className="min-h-11" maxLength={EMPLOYEE_DOCUMENT_MESSAGE_MAX} value={message} disabled={busy} onChange={event => setMessage(event.target.value)} /></label>
-    </div>
+    <LinkAndMessage days={days} message={message} disabled={busy} onDays={setDays} onMessage={setMessage} />
     {error ? <Notice tone="error" testId="send-error">{error}</Notice> : null}
     <div className="flex flex-wrap gap-2">
       <Button type="button" className="min-h-11 rounded-full px-6" data-testid="send-submit" disabled={busy || !reachable} onClick={() => void send()}><Send className="mr-2 h-4 w-4" aria-hidden="true" />{t(busy ? "sending" : "send")}</Button>
@@ -205,12 +302,25 @@ export function EmployeeDocumentSend({ agentId, name, choices, onSent, onClose }
   </section>
 }
 
+/** How long the link lives and a word for the person — the same two fields in both send panels. */
+export function LinkAndMessage({ days, message, disabled, onDays, onMessage }: { days: number; message: string; disabled: boolean; onDays: (days: number) => void; onMessage: (message: string) => void }) {
+  const t = useTranslations("personnelDocuments")
+  return <div className="grid gap-3 sm:grid-cols-2">
+    <label className="space-y-1.5 text-sm"><span className="font-medium">{t("linkDays")}</span>
+      <select className={INPUT} value={days} disabled={disabled} onChange={event => onDays(Number(event.target.value))}>
+        {EMPLOYEE_DOCUMENT_LINK_DAYS.map(count => <option key={count} value={count}>{t("days", { count })}</option>)}
+      </select></label>
+    <label className="space-y-1.5 text-sm"><span className="font-medium">{t("message")}</span>
+      <Input className="min-h-11" maxLength={EMPLOYEE_DOCUMENT_MESSAGE_MAX} value={message} disabled={disabled} onChange={event => onMessage(event.target.value)} /></label>
+  </div>
+}
+
 type FileRow = { id: string; title: string; fileName: string; mimeType: string; fileSize: number; createdAt: string; uploadedBy: string | null }
 
 /** The card's «Sənədlər» tab. */
 export function EmployeeDocumentsPanel({ agentId, name }: { agentId: string; name: string }) {
   const t = useTranslations("personnelDocuments"), when = useDay()
-  const [choices, setChoices] = useState<Choices | null>(null), [files, setFiles] = useState<{ files: FileRow[]; manageable: boolean } | null>(null)
+  const [choices, setChoices] = useState<DocumentChoices | null>(null), [files, setFiles] = useState<{ files: FileRow[]; manageable: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null), [sending, setSending] = useState(false), [notice, setNotice] = useState<string | null>(null)
   const [upload, setUpload] = useState<File | null>(null), [uploadTitle, setUploadTitle] = useState(""), [uploading, setUploading] = useState(false), [fileError, setFileError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
@@ -222,7 +332,7 @@ export function EmployeeDocumentsPanel({ agentId, name }: { agentId: string; nam
         fetch(`${BASE}/employees/${encodeURIComponent(agentId)}/files`, { cache: "no-store" }).then(async response => ({ ok: response.ok, body: await response.json().catch(() => null) })),
       ])
       if (!docs.ok || !kept.ok) { setError(t(documentProblemKey(docs.body?.code ?? kept.body?.code))); return }
-      setChoices(docs.body.data as Choices); setFiles(kept.body.data)
+      setChoices(docs.body.data as DocumentChoices); setFiles(kept.body.data)
     } catch { setError(t("errors.failed")) }
   }, [agentId, t])
   useEffect(() => { void load() }, [load])

@@ -50,6 +50,11 @@ async function keptFile(tx: Prisma.TransactionClient, organizationId: string, ag
   const row = await tx.mtmEmployeeDossier.findUnique({ where: { organizationId_agentId: { organizationId, agentId } }, select: { dossier: true, version: true, updatedAt: true } })
   return row ? { dossier: open(organizationId, row.dossier), version: row.version, updatedAt: row.updatedAt } : { dossier: emptyDossier(), version: 0, updatedAt: null }
 }
+/** The file as kept, for a paper the module fills in from it (a hire order); an empty one when there is none. */
+export async function readEmployeeDossierFile(tx: Prisma.TransactionClient, organizationId: string, agentId: string): Promise<EmployeeDossier> {
+  return (await keptFile(tx, organizationId, agentId)).dossier
+}
+
 /** The card this file belongs to: one Personnel lists, of this organization. */
 async function cardOf(tx: Prisma.TransactionClient, organizationId: string, agentId: string) {
   const card = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true, userId: true } })

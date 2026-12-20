@@ -1,8 +1,10 @@
 /** What the documents routes share: the reviewer from the session, the refusals in the screen's words. */
-import { NextResponse } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
+import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
+import { SIGN_FILE_MAX_BYTES } from "@/lib/sign-docs/pdf-file"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import { attendancePrivateHeaders, attendanceRequestFailure } from "@/lib/mtm/attendance-request-http"
-import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-store"
+import { EmployeeDocumentProblemError } from "@/lib/mtm/employee-documents-errors"
 import type { AttendanceAuth } from "@/lib/mtm/with-attendance-auth"
 
 /** Signed in people only: a key of the API does not open a person's papers. */
@@ -18,7 +20,7 @@ export async function paramOf(context: unknown, name: string, notFound: string):
 }
 
 export const documentsFailure = (error: unknown) => error instanceof EmployeeDocumentProblemError
-  ? NextResponse.json({ error: error.code, code: error.code, problem: error.problem }, { status: error.status, headers: attendancePrivateHeaders })
+  ? NextResponse.json({ error: error.code, code: error.code, problem: error.problem, ...(error.detail ? { detail: error.detail } : {}) }, { status: error.status, headers: attendancePrivateHeaders })
   : attendanceRequestFailure(error)
 
 /** A file the browser shows or saves; never cached, never sniffed. */
@@ -43,4 +45,20 @@ export async function readUpload(req: Request, maxBytes: number): Promise<{ form
   if (!form) return null
   const file = form.get("file")
   return { form, file: file instanceof File ? file : null }
+}
+
+/** What a send asks: JSON, or a form with the PDF in `file` and the rest as JSON in `input`. */
+export async function readDocumentSend(req: NextRequest): Promise<{ input: unknown; file: { bytes: Buffer; fileName: string } | null }> {
+  if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+    const upload = await readUpload(req, SIGN_FILE_MAX_BYTES)
+    if (upload && "tooLarge" in upload) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_FILE", "TOO_LARGE", 413)
+    if (!upload) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_INVALID")
+    const raw = upload.form.get("input")
+    let input: unknown = null
+    try { input = typeof raw === "string" ? JSON.parse(raw) : null } catch { input = null }
+    return { input, file: upload.file ? { bytes: Buffer.from(await upload.file.arrayBuffer()), fileName: upload.file.name } : null }
+  }
+  const body = await readJsonRequestWithinLimit(req, 16_384)
+  if (!body.ok) throw new EmployeeDocumentProblemError("MTM_ATTENDANCE_DOCUMENT_INVALID", null, body.reason === "too_large" ? 413 : 400)
+  return { input: body.value, file: null }
 }
