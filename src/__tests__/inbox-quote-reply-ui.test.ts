@@ -74,6 +74,8 @@ const THREAD = [
 
 let conversations: unknown[] = []
 let posts: Record<string, unknown>[] = []
+/** What the reply route answers; a refusal for Meta's closed window is one of the cases. */
+let sendRefusal: string | null = null
 let container: HTMLDivElement
 let root: Root
 
@@ -83,11 +85,27 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => {}
   window.history.replaceState(null, "", "/inbox?conversation=sc-narmin")
   posts = []
+  sendRefusal = null
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
     if (init?.method === "POST" && url === "/api/v1/inbox") {
       posts.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+      if (sendRefusal) {
+        return new Response(JSON.stringify({ success: false, error: sendRefusal }), {
+          status: 400, headers: { "content-type": "application/json" },
+        })
+      }
       return json({ id: "sent-1" })
+    }
+    if (url.endsWith("/whatsapp-templates")) {
+      return json({
+        windowOpen: false,
+        hoursSince: 45,
+        templates: [{
+          name: "order_update", language: "az", category: "UTILITY", headerType: null, headerText: null,
+          bodyText: "Sifarişiniz hazırdır.", footerText: null, variables: [], valueCount: 0,
+        }],
+      })
     }
     if (url === "/api/v1/inbox" || url.startsWith("/api/v1/inbox?")) {
       return json({ conversations, channels: [], stats: { totalMessages: 2, inbound: 1, outbound: 1, conversations: 1 } })
@@ -189,6 +207,30 @@ describe("answering one message", () => {
 
     expect(all("inbox-message-reply")).toHaveLength(0)
     expect(all("inbox-message-correct")).toHaveLength(0)
+  })
+})
+
+describe("when Meta's 24 hours are over", () => {
+  it("offers the approved template where the refusal is shown", async () => {
+    sendRefusal = "outside_window_no_template"
+    conversations = [conversation(THREAD)]
+    await renderInbox()
+
+    await typeAndSend("24 AZN")
+    // The refusal says what Meta's rule is — and the one legal answer is one press away.
+    expect(container.textContent).toContain("təsdiqlənmiş şablon")
+    await click(q("inbox-send-error-template")!)
+
+    expect(q("inbox-template-window-note")?.textContent).toContain("45 saat əvvəl")
+    expect(all("inbox-template-option")).toHaveLength(1)
+  })
+
+  it("does not offer it when the send went through", async () => {
+    conversations = [conversation(THREAD)]
+    await renderInbox()
+
+    await typeAndSend("24 AZN")
+    expect(q("inbox-send-error-template")).toBeNull()
   })
 })
 

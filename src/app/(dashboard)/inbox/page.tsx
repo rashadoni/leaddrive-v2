@@ -29,6 +29,7 @@ import { isAudioPreview, isImagePreview, isTikTokPlayerUrl, isVideoPreview, shar
 import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { applySnippetVariables, type MessageSnippetLike } from "@/lib/inbox/snippet-vars"
 import { QUOTE_CHANNELS, quotePreview, storedCorrection, storedEdit, storedQuote, storedQuotedExternalId } from "@/lib/inbox/message-quote"
+import { WhatsAppTemplateDialog } from "@/components/inbox/whatsapp-template-dialog"
 import { whatsappCallAuditLines } from "@/lib/whatsapp-call-audit"
 import { channelAccountLine, channelAccountShortLabel, sameChannelAddress } from "@/lib/inbox/conversation-channel"
 import { callStatusWord, callSummaryLine } from "@/lib/inbox/call-summary"
@@ -478,6 +479,19 @@ function QuotedMessage({ preview, label }: { preview: string; label?: string }) 
   )
 }
 
+/**
+ * The number a WhatsApp reply goes to, by the same rule as the composer: the phone Meta itself put
+ * on an inbound message, then the contact's own. The template dialog must not invent a second rule.
+ */
+function whatsAppReplyTo(convo: InboxConversation | null | undefined): string {
+  if (!convo) return ""
+  for (const m of convo.messages) {
+    const meta = (m as { metadata?: { waPhone?: string } }).metadata
+    if (meta?.waPhone) return meta.waPhone
+  }
+  return convo.contactPhone || convo.contactName || ""
+}
+
 function previewOf(file: File): string | null {
   if (!file.type.startsWith("image/") || typeof URL.createObjectURL !== "function") return null
   try { return URL.createObjectURL(file) } catch { return null }
@@ -615,6 +629,10 @@ export default function InboxV2Page() {
    * rewrites a message already delivered, and the operator is not told otherwise.
    */
   const [quoting, setQuoting] = useState<{ id: string; preview: string; correction: boolean } | null>(null)
+  /** The «Şablon» dialog: the only way to answer once Meta's 24 hours are over. */
+  const [templateDialog, setTemplateDialog] = useState(false)
+  /** The last send was refused because that window is closed — the error offers the template. */
+  const [sendWindowRefused, setSendWindowRefused] = useState(false)
   const [mentionQuery, setMentionQuery] = useState<string | null>(null) // @-mention autocomplete query (internal/team tab); null = closed
   const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]) // userIds @-mentioned in the current note draft
   const [replyChannel, setReplyChannel] = useState("email")
@@ -2259,6 +2277,7 @@ export default function InboxV2Page() {
         // returns "outside_window_no_template"; tokens/config errors come through too.
         const code = json.error || `HTTP ${res.status}`
         const metaWindow = code === META_OUTSIDE_WINDOW ? metaWindowNotice(convo.messages, replyChannel) : null
+        setSendWindowRefused(code === "outside_window_no_template" || code === META_OUTSIDE_WINDOW)
         setSendError(code === "whatsapp_reply_channel_mismatch" ? t("whatsappChannelMismatch")
           // Refused a file in an answer to a comment: in Direct it is the one private reply, not the post.
           : code === INSTAGRAM_COMMENT_TEXT_ONLY ? (commentSendMode === "direct" ? t("commentPhotoPrivate") : t("commentTextOnly"))
@@ -2275,6 +2294,7 @@ export default function InboxV2Page() {
       }
       sendOperationRef.current = null
       setSendUnknownAttemptId(null)
+      setSendWindowRefused(false)
       return true
     }
 
@@ -4178,6 +4198,18 @@ export default function InboxV2Page() {
               />
             )}
 
+            {/* An approved WhatsApp template — the only answer Meta takes after 24 hours of silence. */}
+            {replyConversationId && (
+              <WhatsAppTemplateDialog
+                open={templateDialog}
+                onOpenChange={setTemplateDialog}
+                conversationId={replyConversationId}
+                to={whatsAppReplyTo(selectedConvo)}
+                headers={headers}
+                onSent={() => { void fetchInbox() }}
+              />
+            )}
+
             {/* Composer */}
             <div ref={composerBoxRef} data-testid="inbox-composer" className="border-t border-border/60 shrink-0">
               <div className="flex items-center gap-1 px-3 pt-2">
@@ -4208,6 +4240,18 @@ export default function InboxV2Page() {
                       : "border-red-200 bg-red-50 text-red-700 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400",
                   )}>
                     <span className="flex-1">{sendError}</span>
+                    {/* Refused because Meta's 24 hours are over: the one legal answer is an approved
+                        template, and it is one press away instead of a dead end. */}
+                    {sendWindowRefused && replyChannel === "whatsapp" && replyConversationId && (
+                      <button
+                        type="button"
+                        data-testid="inbox-send-error-template"
+                        onClick={() => { setSendError(null); setTemplateDialog(true) }}
+                        className="shrink-0 rounded-md bg-foreground/10 px-2 py-0.5 font-semibold hover:bg-foreground/20"
+                      >
+                        {t("templateButton")}
+                      </button>
+                    )}
                     {!sendDeliveryUnknown && (
                       <button type="button" onClick={() => setSendError(null)} className="shrink-0 font-semibold leading-none hover:opacity-70" aria-label="dismiss">✕</button>
                     )}
@@ -4573,6 +4617,19 @@ export default function InboxV2Page() {
                     >
                       <Zap className="h-4 w-4" />
                     </button>
+                    {/* Outside Meta's 24 hours only an approved template goes. With words, not an icon:
+                        this is the one way to answer a customer the CRM would otherwise refuse. */}
+                    {composerTab !== "note" && replyChannel === "whatsapp" && replyConversationId && (
+                      <button
+                        type="button"
+                        data-testid="inbox-template-open"
+                        title={t("templateDialogTitle")}
+                        onClick={() => { setShowEmoji(false); setShowQuickReplies(false); setTemplateDialog(true) }}
+                        className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        {t("templateButton")}
+                      </button>
+                    )}
                     {/* E3.2 — AI Assist (reply tab only): rewrite/shorten/polite/translate/suggest. */}
                     {composerTab !== "note" && (
                       <div className="relative">
