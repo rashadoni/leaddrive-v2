@@ -178,6 +178,11 @@ function schemaWithoutVectors(): string {
     expect([listed.data.total, listed.data.rows.map((row) => row.id).sort()]).toEqual([2, ["d-open-1", "d-open-2"]])
     // The list carries its own sum, so the model never adds the rows up itself.
     expect(listed.data.amounts).toEqual([{ currency: "AZN", amount: 1500 }])
+    // «The two biggest deals» is an order, not the two newest: the newest here are a lost deal and a smaller won one.
+    const rows = async (input: Record<string, unknown>) => ((await rls.runWithTenant(ORG, () => executeReadTool("list_deals", input, ORG, ADMIN, "admin", "Asia/Baku"))) as { data: { rows: Array<{ id: string }> } }).data.rows.map((row) => row.id)
+    expect(await rows({ sort: "largest", limit: 2 })).toEqual(["d-won-alias", "d-won"])
+    expect(await rows({ state: "open", sort: "largest", limit: 1 })).toEqual(["d-open-1"])
+    expect(await rows({ limit: 1 })).toEqual(["d-lost"])
 
     // A salesperson counts what their own deal list shows: their deal, not a colleague's.
     await bypass(async () => {
