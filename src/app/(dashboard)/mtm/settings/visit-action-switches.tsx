@@ -356,7 +356,7 @@ export function VisitActionSwitches({
                 return (
                   <li key={state.actionKey} className="flex items-center justify-between gap-2 rounded-xl bg-card px-3 py-2.5 text-sm font-semibold">
                     <span className="flex items-center gap-2"><Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{t(`actions.${state.actionKey}`)}</span>
-                    {state.required ? <span className="rounded-md bg-orange-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">{t("phoneRequired")}</span> : null}
+                    {state.required ? <span className="rounded-md bg-orange-600 px-1.5 py-0.5 text-xs font-semibold text-white">{t("phoneRequired")}</span> : null}
                   </li>
                 )
               })}
