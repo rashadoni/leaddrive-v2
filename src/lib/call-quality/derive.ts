@@ -75,9 +75,9 @@ function folded(text: string): { letters: string; at: number[] } {
  * The transcript's own words for a quote: the same letters and digits in the same order, whatever the model did
  * to case, punctuation and spaces. A quote stitched with «…» is looked up by its longest part. Null — not there.
  */
-export function quoteInText(text: string, quote: string): string | null {
+export function quoteInText(text: string, quote: string, minLetters: number = QUOTE_MIN_FOLDED): string | null {
   const source = folded(text)
-  const parts = quote.split(/…|\.{3,}/u).map((part) => folded(part).letters).filter((part) => part.length >= QUOTE_MIN_FOLDED)
+  const parts = quote.split(/…|\.{3,}/u).map((part) => folded(part).letters).filter((part) => part.length >= minLetters)
   parts.sort((a, b) => b.length - a.length)
   for (const part of parts) {
     const start = source.letters.indexOf(part)
@@ -100,12 +100,15 @@ function clip(text: string): string {
   return `${(last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut).trimEnd()}…`
 }
 
-/** Where the quote stands: the named turn if it is that speaker's and holds it, else that speaker's first turn that does. */
-function locate(turns: readonly CallTurn[], speaker: Speaker, turn: number, quote: string): { turn: number; quote: string } | null {
+/**
+ * Where the quote stands: the named turn if it is that speaker's and holds it, else that speaker's first turn
+ * that does. `speaker` null — whoever said it (the occasion a checklist's «no» points at may be either side's words).
+ */
+export function locateQuote(turns: readonly CallTurn[], speaker: Speaker | null, turn: number, quote: string): { turn: number; quote: string } | null {
   const order = [turn, ...turns.map((_, index) => index).filter((index) => index !== turn)]
   for (const index of order) {
     const candidate = turns[index]
-    if (!candidate || candidate.speaker !== speaker) continue
+    if (!candidate || (speaker && candidate.speaker !== speaker)) continue
     const found = quoteInText(candidate.text, quote)
     if (found) return { turn: index, quote: found }
   }
@@ -193,10 +196,18 @@ export interface CallTimeline {
   timings: readonly StoredTurnTiming[]
 }
 
+/**
+ * The operator began speaking over the customer often enough to say so: several times, and more often than
+ * once in two minutes of the call. One rule for the signal and for the checklist's measured question.
+ */
+export function interruptsOften(timed: CallTimed): boolean {
+  return timed.operatorInterruptions >= INTERRUPTIONS_SIGNAL_MIN && timed.operatorInterruptions >= timed.duration / INTERRUPTIONS_SIGNAL_EVERY_MS
+}
+
 /** The signals that are counted, not read: from the two tracks of a call that has them. */
 function measuredSignals({ timed, timings }: CallTimeline): CallSignal[] {
   const signals: CallSignal[] = []
-  if (timed.operatorInterruptions >= INTERRUPTIONS_SIGNAL_MIN && timed.operatorInterruptions >= timed.duration / INTERRUPTIONS_SIGNAL_EVERY_MS) {
+  if (interruptsOften(timed)) {
     signals.push(signalOf("operator_interrupts", null, timed.firstOperatorInterruptionAt === null ? null : turnAt(timings, timed.firstOperatorInterruptionAt)))
   }
   if (timed.longestSilence && timed.longestSilence.ms >= LONG_SILENCE_MS) {
@@ -224,7 +235,7 @@ export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null
   const good: Array<{ kind: GoodKind; turn: number; quote: string }> = []
   for (const entry of Array.isArray(raw.good) ? raw.good : []) {
     if (!(GOOD_KINDS as readonly string[]).includes(entry?.kind) || good.some((kept) => kept.kind === entry.kind)) continue
-    const found = locate(turns, "operator", Number(entry.turn) - 1, String(entry.quote ?? ""))
+    const found = locateQuote(turns, "operator", Number(entry.turn) - 1, String(entry.quote ?? ""))
     if (found) good.push({ kind: entry.kind as GoodKind, ...found })
     else dropped += 1
   }
@@ -234,7 +245,7 @@ export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null
     if (!isSignalKind(entry?.kind) || SIGNAL_KINDS[entry.kind].from !== "said") continue
     if (signals.some((kept) => kept.kind === entry.kind)) continue
     const speaker = SIGNAL_KINDS[entry.kind].speaker
-    const found = speaker ? locate(turns, speaker, Number(entry.turn) - 1, String(entry.quote ?? "")) : null
+    const found = speaker ? locateQuote(turns, speaker, Number(entry.turn) - 1, String(entry.quote ?? "")) : null
     if (found) signals.push(signalOf(entry.kind, found.quote, found.turn))
     else dropped += 1
   }

@@ -13,6 +13,7 @@
  * Pure data: the page imports this file.
  */
 import type { CallTimed } from "@/lib/calls/call-timeline"
+import type { RawChecklistAnswer } from "./checklist"
 
 export type { CallTimed } from "@/lib/calls/call-timeline"
 
@@ -198,6 +199,8 @@ export interface RawCallReading {
   outcome: string
   hadRequest: boolean
   confidence: string
+  /** The company's checklist, question by question (src/lib/call-quality/checklist.ts); absent — none was asked or answered. */
+  checklist?: RawChecklistAnswer[] | null
 }
 
 export interface CallQualityVerdict {

@@ -21,7 +21,7 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import {
   AlertCircle, AlertTriangle, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, Clock, Loader2, MessageSquareQuote, Play, Ruler,
-  Sparkles, type LucideIcon,
+  Sparkles, Star, type LucideIcon,
 } from "lucide-react"
 import { MotionCard } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
@@ -32,6 +32,7 @@ import { BADGE, SEVERITY_ICON, SEVERITY_TONE, clockText, durationText, measureTe
 import { MOOD_CIRCLE, MoodFace, MoodWord } from "./mood-face"
 import { MoodLine } from "./mood-line"
 import { SignalReview } from "./signal-review"
+import { ChecklistBlock } from "./checklist-block"
 import { INSIGHTS_PATH, noteOpened, placeInQueue, queueSnapshot, rememberedHref } from "./queue-walk"
 
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
@@ -98,17 +99,27 @@ export function CallCard({ callId }: { callId: string }) {
     noteOpened(callId)
   }, [callId])
 
+  /**
+   * Every read of the call and every change made on the card takes a number. Only the answer of the latest
+   * read is shown, and only if nothing was changed on the card after that read began: an older answer would
+   * put back what the person has just changed.
+   */
+  const reads = useRef(0)
+
   const load = useCallback(async () => {
+    const read = ++reads.current
     setState("loading")
     try {
       const res = await fetch(`/api/v1/conversation-insights/calls/${callId}`, { cache: "no-store" })
+      if (read !== reads.current) return
       if (res.status === 404) return setState("missing")
       const json = await res.json().catch(() => null)
+      if (read !== reads.current) return
       if (!res.ok || !json?.success) throw new Error(String(res.status))
       setCard(json.data as Card)
       setState("ready")
     } catch {
-      setState("failed")
+      if (read === reads.current) setState("failed")
     }
   }, [callId])
 
@@ -116,7 +127,38 @@ export function CallCard({ callId }: { callId: string }) {
     void load()
   }, [load])
 
+  /** The call read again after something was saved in it — quietly: what is on screen stays until the new arrives. */
+  const refresh = useCallback(async () => {
+    const read = ++reads.current
+    try {
+      const res = await fetch(`/api/v1/conversation-insights/calls/${callId}`, { cache: "no-store" })
+      const json = await res.json().catch(() => null)
+      if (read === reads.current && res.ok && json?.success) setCard(json.data as Card)
+    } catch {
+      // What was saved is saved; the card shows it on the next read.
+    }
+  }, [callId])
+
+  const [keeping, setKeeping] = useState(false)
+  /** A supervisor keeps the call as an example for the team, or takes it back. */
+  async function keepExample(example: boolean) {
+    setKeeping(true)
+    try {
+      const res = await fetch(`/api/v1/conversation-insights/calls/${callId}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ example }) })
+      if (res.ok) {
+        // A read that began before this was saved does not know of it.
+        reads.current += 1
+        setCard((current) => current && { ...current, example })
+      }
+    } catch {
+      // The button stays as it was: nothing was kept.
+    } finally {
+      setKeeping(false)
+    }
+  }
+
   function decided(signalId: string, status: SignalStatus) {
+    reads.current += 1
     setCard((current) => current && { ...current, signals: current.signals.map((signal) => (signal.id === signalId ? { ...signal, status } : signal)) })
   }
 
@@ -255,6 +297,11 @@ export function CallCard({ callId }: { callId: string }) {
                 <span>{t("operatorIs", { name: operatorName })}</span>
               </p>
               <div className="mt-2 flex gap-1.5 flex-wrap">
+                {card.example && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" data-testid="card-example">
+                    <Star className="w-3 h-3" aria-hidden="true" />{t("checklist.exampleBadge")}
+                  </span>
+                )}
                 {card.outcome && <span className="px-2 py-0.5 rounded-full text-xs bg-muted" data-testid="card-outcome">{t(`outcomes.${card.outcome}`)}</span>}
                 {card.topics.map((topic, index) => <span key={`${topic}-${index}`} className="px-2 py-0.5 rounded-full text-xs bg-muted text-muted-foreground">{topic}</span>)}
               </div>
@@ -268,6 +315,14 @@ export function CallCard({ callId }: { callId: string }) {
           )}
         </div>
         {card.summary && <p className="text-sm mt-3 pt-3 border-t border-border">{card.summary}</p>}
+        {card.mayReview && card.state === "analysed" && (
+          <div className="mt-3 pt-3 border-t border-border flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+            <Button size="sm" variant={card.example ? "outline" : "ghost"} disabled={keeping} onClick={() => void keepExample(!card.example)} data-testid="card-example-toggle">
+              <Star /> {card.example ? t("checklist.exampleDrop") : t("checklist.exampleKeep")}
+            </Button>
+            <span>{t("checklist.exampleHint")}</span>
+          </div>
+        )}
       </MotionCard>
 
       {why.length > 0 && (() => {
@@ -410,6 +465,23 @@ export function CallCard({ callId }: { callId: string }) {
             </Shelf>
           </div>
         </>
+      )}
+
+      {card.checklist && (
+        <ChecklistBlock
+          callId={card.id}
+          checklist={card.checklist}
+          operatorIsPerson={card.callMode !== "ai"}
+          onSaved={() => void refresh()}
+          turnLink={(turn) => (
+            <span className="inline-flex items-center gap-1.5">
+              {/* Whose words they are: under a «no» the quote is the occasion, often the customer's. */}
+              {card.turns[turn] && <span>{speakerText(t, card.turns[turn].speaker, card.callMode)} ·</span>}
+              <a href={`#turn-${turn}`} className="underline underline-offset-2">{t("turnNo", { n: turn + 1 })}</a>
+              {card.timings?.[turn] && moment(card.timings[turn][0])}
+            </span>
+          )}
+        />
       )}
 
       {card.turns.length > 0 && (

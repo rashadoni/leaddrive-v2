@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma"
 import { isManagerOrAbove } from "@/lib/constants"
 import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
 import { readStoredTimings } from "@/lib/calls/call-timeline"
+import { isReadyKey, scoreOf, type AnswerValue, type ReadyKey } from "./checklist"
 import { QUALITY_LOOKBACK_DAYS, notDemoCall, speakerLabelledCall } from "./run"
 import { turnsOfTranscript } from "./turns"
 import {
@@ -47,8 +48,16 @@ export interface Reader {
 }
 
 /** The calls this person may see here. */
-function callsOf(reader: Reader): Prisma.CallLogWhereInput {
+export function callsOf(reader: Reader): Prisma.CallLogWhereInput {
   return isManagerOrAbove(reader.role) ? {} : { userId: reader.userId || "__no_user__" }
+}
+
+/**
+ * The calls this person may OPEN: their own, and a call a supervisor kept as an example for the team — that
+ * is what an example is for. The queue and the tiles still count only their own.
+ */
+export function openableCallsOf(reader: Reader): Prisma.CallLogWhereInput {
+  return isManagerOrAbove(reader.role) ? {} : { OR: [{ userId: reader.userId || "__no_user__" }, { quality: { is: { exampleAt: { not: null } } } }] }
 }
 
 /** Who may say «right» or «a mistake» about a signal: the supervisor, not the person the signal is about. */
@@ -168,13 +177,36 @@ interface CallFields {
 interface BoardCallRow extends CallFields {
   quality: { moodStart: number | null; moodEnd: number | null; result: unknown } | null
 }
+interface AnswerFields {
+  id: string
+  questionId: string
+  position: number
+  text: string
+  readyKey: string | null
+  from: string
+  aiAnswer: string
+  answer: string
+  quote: string | null
+  turnIndex: number | null
+  measure: number | null
+  changedById: string | null
+  changedAt: Date | null
+  disputeStatus: string | null
+  disputeNote: string | null
+  disputedAt: Date | null
+  disputeReply: string | null
+}
 interface CardCallRow extends CallFields {
   consentAudit: unknown
   transcription: string | null
   recordingUrl: string | null
   trackRecording: { state: string; turns: unknown } | null
-  quality: { status: string; moodStart: number | null; moodEnd: number | null; moodWorst: number | null; outcome: string | null; result: unknown } | null
+  quality: {
+    status: string; moodStart: number | null; moodEnd: number | null; moodWorst: number | null; outcome: string | null; result: unknown
+    checklistReviewedById: string | null; checklistReviewedAt: Date | null; exampleAt: Date | null
+  } | null
   qualitySignals: SignalFields[]
+  qualityAnswers: AnswerFields[]
 }
 
 /** `result` is the call's stored analysis: a measured signal reads its number from it. */
@@ -338,6 +370,39 @@ function cardState(call: CardCallRow, turns: CallTurn[], now: Date): CallCardSta
   return !taken || demo || old ? "outside" : "waiting"
 }
 
+/** One question of the checklist as it stands for a call. */
+export interface CardAnswer {
+  id: string
+  questionId: string
+  /** A ready question is shown by its key, in the reader's language; any other by `text`. */
+  readyKey: ReadyKey | null
+  text: string
+  from: "said" | "measured"
+  /** What stands: the AI's answer until a supervisor changed it. */
+  answer: AnswerValue
+  aiAnswer: AnswerValue
+  quote: string | null
+  turnIndex: number | null
+  /** For the measured question: the number it stands on. */
+  measure: number | null
+  /** A supervisor changed the AI's answer. */
+  changed: { at: string; by: string | null } | null
+  /** The operator's disagreement; null — none, or the reader is neither the operator nor a supervisor. */
+  dispute: { status: "open" | "accepted" | "declined"; note: string; reply: string | null; at: string } | null
+}
+
+export interface CardChecklist {
+  answers: CardAnswer[]
+  yes: number
+  no: number
+  /** A supervisor went through the list: what they did not change, they agreed with. */
+  reviewed: { at: string; by: string | null } | null
+  /** The reader is a supervisor: may change an answer and decide a disagreement. */
+  mayChange: boolean
+  /** The reader is the person who took this call: may disagree with an answer. */
+  mayDispute: boolean
+}
+
 export interface CallCard {
   id: string
   direction: string
@@ -369,25 +434,83 @@ export interface CallCard {
   turns: CallTurn[]
   signals: BoardSignal[]
   mayReview: boolean
+  /** The company's checklist as answered for this call; null — the call has none (not analysed, or analysed before the list). */
+  checklist: CardChecklist | null
+  /** A supervisor kept the call as an example for the team. */
+  example: boolean
+  /** The reader took this call themselves. */
+  mine: boolean
+}
+
+const ANSWERS: readonly string[] = ["yes", "no", "na", "unknown"]
+const asAnswer = (value: string): AnswerValue => (ANSWERS.includes(value) ? (value as AnswerValue) : "unknown")
+
+function checklistView(call: CardCallRow, reader: Reader, nameOf: Map<string, string | null>): CardChecklist | null {
+  if (call.quality?.status !== "analysed" || call.qualityAnswers.length === 0) return null
+  const supervisor = mayReviewSignals(reader.role)
+  const own = call.callMode !== "ai" && Boolean(reader.userId) && call.userId === reader.userId
+  const answers = [...call.qualityAnswers].sort((a, b) => a.position - b.position).map((row): CardAnswer => {
+    const status = row.disputeStatus
+    return {
+      id: row.id,
+      questionId: row.questionId,
+      readyKey: isReadyKey(row.readyKey) ? row.readyKey : null,
+      text: row.text,
+      from: row.from === "measured" ? "measured" : "said",
+      answer: asAnswer(row.answer),
+      aiAnswer: asAnswer(row.aiAnswer),
+      quote: row.quote,
+      turnIndex: row.turnIndex,
+      measure: row.measure,
+      changed: row.changedAt ? { at: row.changedAt.toISOString(), by: row.changedById ? nameOf.get(row.changedById) ?? null : null } : null,
+      // What an operator wrote to their supervisor is theirs and the supervisor's, not a visitor's of an example.
+      dispute: (supervisor || own) && row.disputedAt && (status === "open" || status === "accepted" || status === "declined")
+        ? { status, note: row.disputeNote ?? "", reply: row.disputeReply, at: row.disputedAt.toISOString() }
+        : null,
+    }
+  })
+  const { yes, no } = scoreOf(answers)
+  const reviewedAt = call.quality.checklistReviewedAt
+  return {
+    answers,
+    yes,
+    no,
+    reviewed: reviewedAt ? { at: reviewedAt.toISOString(), by: call.quality.checklistReviewedById ? nameOf.get(call.quality.checklistReviewedById) ?? null : null } : null,
+    mayChange: supervisor,
+    mayDispute: own && !supervisor,
+  }
 }
 
 export async function readCallCard(input: Reader & { callId: string; now?: Date }): Promise<CallCard | null> {
   const call: CardCallRow | null = await prisma.callLog.findFirst({
-    where: { id: input.callId, organizationId: input.organizationId, ...callsOf(input) },
+    where: { id: input.callId, organizationId: input.organizationId, ...openableCallsOf(input) },
     select: {
       id: true, direction: true, callMode: true, fromNumber: true, toNumber: true, duration: true, createdAt: true, contactId: true, userId: true,
       insights: true, transcription: true, recordingUrl: true, consentAudit: true,
       trackRecording: { select: { state: true, turns: true } },
       contact: { select: { fullName: true } },
-      quality: { select: { status: true, moodStart: true, moodEnd: true, moodWorst: true, outcome: true, result: true } },
+      quality: { select: { status: true, moodStart: true, moodEnd: true, moodWorst: true, outcome: true, result: true, checklistReviewedById: true, checklistReviewedAt: true, exampleAt: true } },
       qualitySignals: { select: { id: true, kind: true, area: true, severity: true, speaker: true, quote: true, turnIndex: true, status: true } },
+      qualityAnswers: {
+        select: {
+          id: true, questionId: true, position: true, text: true, readyKey: true, from: true, aiAnswer: true, answer: true, quote: true, turnIndex: true, measure: true,
+          changedById: true, changedAt: true, disputeStatus: true, disputeNote: true, disputedAt: true, disputeReply: true,
+        },
+      },
     },
   })
   if (!call) return null
-  const operatorRow: { name: string | null } | null = call.userId
-    ? await prisma.user.findFirst({ where: { id: call.userId, organizationId: input.organizationId }, select: { name: true } })
-    : null
-  const operator = operatorRow?.name ?? null
+  // The operator, and the supervisors named on the checklist — one read for all of them.
+  const named = new Set<string>()
+  if (call.userId) named.add(call.userId)
+  if (call.quality?.checklistReviewedById) named.add(call.quality.checklistReviewedById)
+  for (const answer of call.qualityAnswers) if (answer.changedById) named.add(answer.changedById)
+  const people: Array<{ id: string; name: string | null }> = named.size === 0 ? [] : await prisma.user.findMany({
+    where: { organizationId: input.organizationId, id: { in: [...named] } },
+    select: { id: true, name: true },
+  })
+  const nameOf = new Map(people.map((user) => [user.id, user.name]))
+  const operator = call.userId ? nameOf.get(call.userId) ?? null : null
   const turns = turnsOfTranscript(call.transcription)
   const result = call.quality?.status === "analysed" ? (call.quality.result as unknown as CallQualityResult | null) : null
   const topics = (call.insights as { topics?: unknown } | null)?.topics
@@ -417,6 +540,9 @@ export async function readCallCard(input: Reader & { callId: string; now?: Date 
     turns,
     signals: call.qualitySignals.flatMap((row) => signalView(row, call.quality?.result) ?? []).sort(bySignalRank),
     mayReview: mayReviewSignals(input.role),
+    checklist: checklistView(call, input, nameOf),
+    example: Boolean(call.quality?.exampleAt),
+    mine: Boolean(input.userId) && call.userId === input.userId,
   }
 }
 

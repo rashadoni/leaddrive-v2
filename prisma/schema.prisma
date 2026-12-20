@@ -701,6 +701,7 @@ model Organization {
   callEvents                CallEvent[]
   callQualities             CallQuality[]
   callQualitySignals        CallQualitySignal[]
+  callQualityAnswers        CallQualityAnswer[]
   callTrackRecordings       CallTrackRecording[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
@@ -19659,6 +19660,7 @@ model CallLog {
   callEvents      CallEvent[]
   quality         CallQuality?
   qualitySignals  CallQualitySignal[]
+  qualityAnswers  CallQualityAnswer[]
   trackRecording  CallTrackRecording?
   notes           String?             @db.Text
   disposition     String? // canonical per-call business result; values live in src/lib/calls/disposition.ts
@@ -19892,12 +19894,21 @@ model CallQuality {
   result         Json?
   model          String?
   analysedAt     DateTime?
+  /// Times the operator began speaking over the customer — only for a call measured from two tracks.
+  operatorInterruptions Int?
+  /// A supervisor went through the checklist's answers of this call: what they did not change, they agreed with.
+  checklistReviewedById String?
+  checklistReviewedAt   DateTime?
+  /// A supervisor kept the call as an example for the team: everyone who opens the section may listen to it.
+  exampleById    String?
+  exampleAt      DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   call         CallLog             @relation(fields: [callLogId], references: [id], onDelete: Cascade)
   signals      CallQualitySignal[]
+  answers      CallQualityAnswer[]
 
   @@index([organizationId, status, analysedAt])
   @@map("call_quality")
@@ -19936,6 +19947,54 @@ model CallQualitySignal {
   @@index([organizationId, kind, status])
   @@index([qualityId])
   @@map("call_quality_signals")
+}
+
+/// One question of the company's quality checklist as answered for one call (src/lib/call-quality/checklist.ts).
+/// `text` and `readyKey` are a copy of the question as it was asked: a later edit of the list never rewrites
+/// an old call. `aiAnswer` is what the AI said and never changes; `answer` is what stands — the AI's until a
+/// supervisor changes it (`changedById`). A «yes» of the AI always has its `quote`, the operator's own words
+/// from the transcript. The operator of the call may disagree once (`dispute*`); a supervisor accepts or declines.
+model CallQualityAnswer {
+  id                 String    @id @default(cuid())
+  organizationId     String
+  callLogId          String
+  qualityId          String
+  questionId         String
+  position           Int
+  text               String
+  readyKey           String?
+  /// said | measured
+  from               String
+  /// yes | no | na | unknown
+  aiAnswer           String
+  answer             String
+  quote              String?   @db.Text
+  turnIndex          Int?
+  /// For the measured question: the number it stands on.
+  measure            Int?
+  changedById        String?
+  changedAt          DateTime?
+  /// open | accepted | declined
+  disputeStatus      String?
+  /// What the answer was when the operator disagreed: «accepted» means it no longer stands, «declined» that it does.
+  disputedAnswer     String?
+  disputeNote        String?   @db.Text
+  disputedById       String?
+  disputedAt         DateTime?
+  disputeReply       String?   @db.Text
+  disputeDecidedById String?
+  disputeDecidedAt   DateTime?
+  createdAt          DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  call         CallLog      @relation(fields: [callLogId], references: [id], onDelete: Cascade)
+  quality      CallQuality  @relation(fields: [qualityId], references: [id], onDelete: Cascade)
+
+  @@unique([callLogId, questionId])
+  @@index([organizationId, questionId, answer])
+  @@index([organizationId, disputeStatus])
+  @@index([qualityId])
+  @@map("call_quality_answers")
 }
 
 /// A call a person took in the browser, recorded as two tracks — the customer's and the operator's — by the

@@ -12,7 +12,10 @@ import { isBoardFilter, type BoardFilter } from "@/lib/call-quality/types"
 export const INSIGHTS_PATH = "/voip/insights"
 export const PERIODS = [1, 7, 30, 90] as const
 export const DEFAULT_PERIOD = 7
-export type InsightsView = "attention" | "calls"
+/** The section's tabs. «people» and «checklist» came with step 2: the operators' table and the company's questions. */
+export const INSIGHTS_VIEWS = ["attention", "people", "calls", "checklist"] as const
+export type InsightsView = (typeof INSIGHTS_VIEWS)[number]
+const isView = (value: unknown): value is InsightsView => typeof value === "string" && (INSIGHTS_VIEWS as readonly string[]).includes(value)
 
 export interface InsightsChoice {
   days: number
@@ -56,7 +59,7 @@ export function choiceFromParams(params: { get(name: string): string | null } | 
   const filter = params?.get("filter")
   return {
     days: (PERIODS as readonly number[]).includes(days) ? days : DEFAULT_PERIOD,
-    view: params?.get("view") === "calls" ? "calls" : "attention",
+    view: isView(params?.get("view")) ? (params?.get("view") as InsightsView) : "attention",
     filter: isBoardFilter(filter) ? filter : "attention",
   }
 }
@@ -65,7 +68,7 @@ export function choiceFromParams(params: { get(name: string): string | null } | 
 export function insightsHref(choice: Partial<InsightsChoice>): string {
   const query = new URLSearchParams()
   if (choice.days && choice.days !== DEFAULT_PERIOD && (PERIODS as readonly number[]).includes(choice.days)) query.set("days", String(choice.days))
-  if (choice.view === "calls") query.set("view", "calls")
+  if (choice.view && choice.view !== "attention" && isView(choice.view)) query.set("view", choice.view)
   if (choice.filter && choice.filter !== "attention" && isBoardFilter(choice.filter)) query.set("filter", choice.filter)
   const text = query.toString()
   return text ? `${INSIGHTS_PATH}?${text}` : INSIGHTS_PATH

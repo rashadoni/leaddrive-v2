@@ -44,6 +44,10 @@ vi.mock("@/lib/prisma", () => ({
     callLog: {
       findFirst: vi.fn(),
     },
+    // «Söhbət analitikası»: a call a supervisor kept as an example for the team. None, unless a test says so.
+    callQuality: {
+      findFirst: vi.fn(async () => null),
+    },
   },
 }))
 
@@ -157,6 +161,55 @@ describe("GET /api/v1/calls/[id]/recording", () => {
 
     expect(res.status).toBe(403)
     expect(res.headers.get("location")).toBeNull()
+    // It was asked whether a supervisor kept this very call of this organization as an example — and nobody had.
+    expect(prisma.callQuality.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { callLogId: "call_1", organizationId: "org_1", exampleAt: { not: null } },
+    }))
+  })
+
+  it("lets everyone who opens the section hear a call a supervisor kept as an example — the AI operator's too", async () => {
+    authState.role = "sales"
+    mockCall({
+      id: "call_1",
+      organizationId: "org_1",
+      recordingUrl: "https://recordings.example/ai-call.mp3",
+      ticketId: null,
+      conversationId: null,
+      dealId: null,
+      leadId: "lead_1",
+      companyId: null,
+      contactId: null,
+      callMode: "ai",
+      userId: "other_salesperson",
+    })
+    vi.mocked(prisma.callQuality.findFirst).mockResolvedValueOnce({ id: "quality_1" } as Awaited<ReturnType<typeof prisma.callQuality.findFirst>>)
+
+    const res = await GET(req(), ctx())
+
+    expect(res.status).toBe(307)
+    expect(res.headers.get("location")).toBe("https://recordings.example/ai-call.mp3")
+  })
+
+  it("does not ask about examples for a call the person may hear anyway", async () => {
+    authState.role = "sales"
+    mockCall({
+      id: "call_1",
+      organizationId: "org_1",
+      recordingUrl: "https://recordings.example/own-call.mp3",
+      ticketId: null,
+      conversationId: null,
+      dealId: null,
+      leadId: "lead_1",
+      companyId: null,
+      contactId: null,
+      callMode: "ai",
+      userId: "user_1",
+    })
+
+    const res = await GET(req(), ctx())
+
+    expect(res.status).toBe(307)
+    expect(prisma.callQuality.findFirst).not.toHaveBeenCalled()
   })
 
   it("keeps call lookup tenant-scoped before evaluating playback permissions", async () => {
