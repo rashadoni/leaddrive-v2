@@ -1469,7 +1469,14 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        #
+        # Очередь карточек check_progress.py читает по веткам erp/* на origin и
+        # по тому, влиты ли они в origin/main. Checkout этой джобы мелкий и
+        # других веток не знает: без fetch открытая ветка 002 не видна, и
+        # карточка 004, взятая по очереди рядом с ней, краснела «не по порядку»
+        # (#2206, 2026-12-20), хотя pr-scope, где история полная, её пропускал.
         run: |
+          git fetch --no-tags --quiet --unshallow origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/erp/*:refs/remotes/origin/erp/*'
           python3 scripts/erp/ci_report.py erp-tests.json
           python3 scripts/erp/check_progress.py --tests-report erp-tests.json --branch "$GITHUB_HEAD_REF" --repo "$GITHUB_WORKSPACE"
 
