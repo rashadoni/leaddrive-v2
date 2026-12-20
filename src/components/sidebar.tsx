@@ -822,7 +822,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                     <span className="flex-1 truncate">{t(item.tKey)}</span>
                     {/* the module the page belongs to: its picture, as in «Все модули»; its name for a screen reader */}
                     <span className="shrink-0" title={t(`groups.${item.group}`)} data-testid="sidebar-search-result-module">
-                      <ModuleTile moduleId={navItemModuleId(item)} size={18} className="rounded-md" />
+                      <ModuleTile moduleId={navItemModuleId(item)} size={18} tone="muted" className="rounded-md" />
                       <span className="sr-only">{t(`groups.${item.group}`)}</span>
                     </span>
                   </Link>
@@ -850,11 +850,10 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                   onClick={(event) => openFlyout(group, event.currentTarget)}
                   className={cn(
                     "relative flex h-11 w-11 items-center justify-center rounded-xl transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none",
-                    group === activeGroup && "ring-2 ring-[#FF4D00]",
                     flyout?.group === group && "bg-white/[0.1]",
                   )}
                 >
-                  <ModuleTile moduleId={navGroupModuleId(group)} size={34} />
+                  <ModuleTile moduleId={navGroupModuleId(group)} size={34} tone={group === activeGroup ? "active" : "muted"} />
                   {groupHasBadge(group) && (
                     <span data-testid="sidebar-module-badge" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-black/60" />
                   )}
@@ -886,7 +885,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                   isOpen && "bg-white/[0.04]",
                 )}
               >
-                <ModuleTile moduleId={navGroupModuleId(group)} size={28} />
+                <ModuleTile moduleId={navGroupModuleId(group)} size={28} tone={group === activeGroup ? "active" : "muted"} />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white/90">{t(`groups.${group}`)}</span>
                 {!isOpen && groupHasBadge(group) && (
                   <span data-testid="sidebar-group-badge" className="h-2 w-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
@@ -969,7 +968,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
           style={{ top: flyout.top, left: flyout.left, maxHeight: `calc(100vh - ${flyout.top + 8}px)` }}
         >
           <div className="mb-1 flex items-center gap-2.5 border-b border-white/[0.08] px-2 pb-2 pt-1">
-            <ModuleTile moduleId={navGroupModuleId(flyout.group)} size={26} />
+            <ModuleTile moduleId={navGroupModuleId(flyout.group)} size={26} tone={flyout.group === activeGroup ? "active" : "muted"} />
             <b className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{t(`groups.${flyout.group}`)}</b>
           </div>
           {(sidebarItemsByGroup.get(flyout.group) ?? []).map((item) => renderSidebarItem(item, true))}

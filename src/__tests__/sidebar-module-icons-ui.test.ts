@@ -94,6 +94,10 @@ describe("the expanded sidebar", () => {
     }
     const sales = $("[data-testid='sidebar-group-toggle'][data-group='Sales']")!
     expect(sales.querySelector("[data-module-tile]")!.getAttribute("data-module-tile")).toBe("sales")
+    // on the dark sidebar the tiles are grey-blue; the page's module is the lighter one with a frame
+    expect(sales.querySelector("[data-module-tile]")!.getAttribute("data-tone")).toBe("active")
+    const tones = headers.filter((header) => header !== sales).map((header) => header.querySelector("[data-module-tile]")!.getAttribute("data-tone"))
+    expect(new Set(tones)).toEqual(new Set(["muted"]))
     expect(sales.getAttribute("aria-expanded")).toBe("true")
     // the open group's entries are listed, and the page's entry is lit
     expect($("[data-testid='sidebar-nav-item'][data-nav-href='/deals']")!.getAttribute("data-nav-active")).toBe("true")
@@ -125,9 +129,10 @@ describe("the expanded sidebar", () => {
     for (const result of results) {
       const href = result.getAttribute("data-nav-href")!
       const item = navItems.find((entry) => entry.href === href)!
-      const module = result.querySelector("[data-testid='sidebar-search-result-module']")!
-      expect(module.querySelector("[data-module-tile]")!.getAttribute("data-module-tile")).toBe(navItemModuleId(item) ?? "module")
-      expect(module.textContent).toBe(`groups.${item.group}`)
+      const moduleMark = result.querySelector("[data-testid='sidebar-search-result-module']")!
+      expect(moduleMark.querySelector("[data-module-tile]")!.getAttribute("data-module-tile")).toBe(navItemModuleId(item) ?? "module")
+      expect(moduleMark.textContent).toBe(`groups.${item.group}`)
+      expect(moduleMark.querySelector("[data-module-tile]")!.getAttribute("data-tone")).toBe("muted")
     }
   })
 })
@@ -143,6 +148,8 @@ describe("the folded sidebar", () => {
     expect(tiles.map((tile) => tile.getAttribute("data-group"))).toContain("Sales")
     const sales = tiles.find((tile) => tile.getAttribute("data-group") === "Sales")!
     expect(sales.getAttribute("data-active")).toBe("true")
+    expect(sales.querySelector("[data-module-tile]")!.getAttribute("data-tone")).toBe("active")
+    expect(tiles.filter((tile) => tile !== sales).every((tile) => tile.querySelector("[data-module-tile]")!.getAttribute("data-tone") === "muted")).toBe(true)
     expect(sales.getAttribute("aria-label")).toBe("groups.Sales")
 
     await act(async () => sales.click())
