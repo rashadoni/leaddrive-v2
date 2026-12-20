@@ -89,6 +89,8 @@ vi.mock("@/lib/integrations/erp/provider", () => ({ pushInvoiceToErp: vi.fn(asyn
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270112090000_contract_amendment"
+/** The change kind's CHECK widened to several kinds at once (2026-12-20): applied whole, after the first. */
+const SEVERAL_CHANGES = "20270226090000_contract_amendment_several_changes"
 const RLS_TABLES = [
   "contracts",
   "invoices",
@@ -223,6 +225,7 @@ function migrationChecks(): string[] {
     const checks = migrationChecks()
     expect(checks).toHaveLength(4) // kind, change kind, the protocol an amendment made, file purpose
     sql(scratch!.adminDb, checks.join(";\n"))
+    sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations", SEVERAL_CHANGES, "migration.sql"), "utf8"))
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
