@@ -844,7 +844,9 @@ export default function MtmSettingsPage() {
     const left = tile.getBoundingClientRect().left + tile.getBoundingClientRect().width / 2 - panel.getBoundingClientRect().left
     panel.style.setProperty("--caret", `${Math.max(24, left)}px`)
     panel.scrollIntoView?.({ behavior: "smooth", block: "nearest" })
-  }, [openTile])
+    // A tile named by «?open=» is chosen while the page still loads and its
+    // panel is not drawn yet: measure again once it is.
+  }, [openTile, loading])
   useEffect(() => {
     if (openTile === "implementer") setImplementerToolsOpened(true)
   }, [openTile])
