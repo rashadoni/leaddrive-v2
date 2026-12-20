@@ -1,0 +1,193 @@
+/**
+ * Calls are analysed by themselves: a few every five minutes, riding the `commitment-escalation` tick of the
+ * jobs process (no crontab line of its own — every minute of the schedule already starts fifteen jobs).
+ *
+ * Which calls: a finished call whose transcript says who spoke — today that is a call the AI operator took —
+ * of the last week, not a demo call, that has no analysis yet. Newest first, and no organization takes more
+ * than its share of a run, so one busy line does not starve the others.
+ *
+ * A scheduled job that pays for AI marks its failures too (CLAUDE.md, the inbox-learning lesson of 2026-12-13:
+ * one unreadable dialogue was re-read 4 000 times). A call the model could not read is tried again a quarter
+ * of an hour later, three times in all, and then left alone. An organization whose AI is not available (no
+ * key it may use, the monthly limit spent) or whose provider did not read the call at all (key refused, rate
+ * limit, outage) is passed over without a mark: nothing was spent and nothing about the call failed.
+ *
+ * Call inside `runWithRlsBypass`: it reads the calls of every organization.
+ */
+import { Prisma } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
+import { isAiUnavailable } from "@/lib/ai/gateway"
+import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
+import { CallReadingError, judgeCall } from "./derive"
+import { readCallWithModel, type CallReader } from "./read"
+import { enoughToJudge, measureTurns, turnsOfTranscript } from "./turns"
+import type { CallQualityVerdict } from "./types"
+
+export const QUALITY_LOOKBACK_DAYS = 7
+export const QUALITY_MAX_ATTEMPTS = 3
+export const QUALITY_RETRY_AFTER_MS = 15 * 60_000
+/** The first analysis has just been written; a transcript may still be growing (a call handed to a person and back). */
+export const QUALITY_SETTLE_MS = 2 * 60_000
+export const QUALITY_CALLS_PER_RUN = 8
+export const QUALITY_CALLS_PER_ORG = 3
+const ORGS_PER_RUN = 40
+const RUN_BUDGET_MS = 4 * 60_000
+
+export interface CallQualityRun {
+  analysed: number
+  notEnough: number
+  failed: number
+  /** Organizations whose AI was not available, or whose provider did not answer, this run. */
+  unavailable: number
+}
+
+/**
+ * Not a demo call. Spelled as three positive cases: `NOT (… = 'demo')` is NULL, not true, for the call that
+ * has no audit at all, and would leave every ordinary call out.
+ */
+export const notDemoCall: Prisma.CallLogWhereInput = {
+  OR: [
+    { consentAudit: { equals: Prisma.AnyNull } },
+    { consentAudit: { path: ["via"], equals: Prisma.AnyNull } },
+    { consentAudit: { path: ["via"], not: DEMO_AUDIT_VIA } },
+  ],
+}
+
+function waitingCalls(now: Date): Prisma.CallLogWhereInput {
+  return {
+    callMode: "ai",
+    status: "completed",
+    transcription: { not: null },
+    insightsAt: { not: null, lte: new Date(now.getTime() - QUALITY_SETTLE_MS) },
+    createdAt: { gte: new Date(now.getTime() - QUALITY_LOOKBACK_DAYS * 86_400_000) },
+    AND: [
+      notDemoCall,
+      {
+        OR: [
+          { quality: { is: null } },
+          { quality: { is: { status: "failed", attempts: { lt: QUALITY_MAX_ATTEMPTS }, updatedAt: { lte: new Date(now.getTime() - QUALITY_RETRY_AFTER_MS) } } } },
+        ],
+      },
+    ],
+  }
+}
+
+/** The verdict and its signals, replacing whatever an earlier attempt left. One transaction: a call is never shown half analysed. */
+async function storeVerdict(call: { id: string; organizationId: string }, verdict: CallQualityVerdict, model: string | null, at: Date) {
+  const fields = {
+    status: verdict.status,
+    lastError: null,
+    moodStart: verdict.moodStart,
+    moodEnd: verdict.moodEnd,
+    moodWorst: verdict.moodWorst,
+    outcome: verdict.outcome,
+    ...(verdict.result ? { result: verdict.result as unknown as Prisma.InputJsonValue } : {}),
+    model,
+    analysedAt: at,
+  }
+  await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const row = await tx.callQuality.upsert({
+      where: { callLogId: call.id },
+      create: { organizationId: call.organizationId, callLogId: call.id, attempts: 1, ...fields },
+      update: { attempts: { increment: 1 }, ...fields },
+      select: { id: true },
+    })
+    await tx.callQualitySignal.deleteMany({ where: { qualityId: row.id } })
+    if (verdict.signals.length > 0) {
+      await tx.callQualitySignal.createMany({
+        data: verdict.signals.map((signal) => ({
+          organizationId: call.organizationId,
+          callLogId: call.id,
+          qualityId: row.id,
+          kind: signal.kind,
+          area: signal.area,
+          severity: signal.severity,
+          speaker: signal.speaker,
+          quote: signal.quote,
+          turnIndex: signal.turnIndex,
+        })),
+      })
+    }
+  })
+}
+
+async function storeFailure(call: { id: string; organizationId: string }, code: string) {
+  await prisma.callQuality.upsert({
+    where: { callLogId: call.id },
+    create: { organizationId: call.organizationId, callLogId: call.id, status: "failed", attempts: 1, lastError: code },
+    update: { status: "failed", attempts: { increment: 1 }, lastError: code },
+  })
+}
+
+/**
+ * The provider never read the call: its key was refused, it is rate-limited or down, or it could not be
+ * reached. Nothing is wrong with the call and nothing was paid for, so the call keeps its attempts — an
+ * outage of half an hour must not leave every call of that half hour without an analysis for good. A request
+ * that timed out is not one of these: the call may be what is too long, and a call tried forever is the
+ * unbounded retry this job must not have.
+ */
+function providerDidNotRead(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const { status, name } = error as { status?: unknown; name?: unknown }
+  if (typeof status === "number") return status === 401 || status === 403 || status === 429 || status >= 500
+  return name === "APIConnectionError"
+}
+
+/** A short name for what went wrong — never the model's text or the customer's words. */
+function failureCode(error: unknown): string {
+  if (error instanceof CallReadingError) return error.code
+  if (error instanceof Error && error.name) return error.name.slice(0, 60)
+  return "unknown"
+}
+
+export async function runCallQuality(now: Date = new Date(), reader: CallReader = readCallWithModel): Promise<CallQualityRun> {
+  const run: CallQualityRun = { analysed: 0, notEnough: 0, failed: 0, unavailable: 0 }
+  const deadline = Date.now() + RUN_BUDGET_MS
+  const where = waitingCalls(now)
+  const organizations: Array<{ organizationId: string }> = await prisma.callLog.groupBy({
+    by: ["organizationId"],
+    where,
+    _max: { createdAt: true },
+    orderBy: { _max: { createdAt: "desc" } },
+    take: ORGS_PER_RUN,
+  })
+
+  let read = 0
+  for (const { organizationId } of organizations) {
+    if (read >= QUALITY_CALLS_PER_RUN || Date.now() > deadline) break
+    const calls: Array<{ id: string; organizationId: string; transcription: string | null }> = await prisma.callLog.findMany({
+      where: { ...where, organizationId },
+      select: { id: true, organizationId: true, transcription: true },
+      orderBy: { createdAt: "desc" },
+      take: QUALITY_CALLS_PER_ORG,
+    })
+    for (const call of calls) {
+      if (read >= QUALITY_CALLS_PER_RUN || Date.now() > deadline) break
+      const turns = turnsOfTranscript(call.transcription)
+      if (!enoughToJudge(measureTurns(turns))) {
+        // Nothing to ask the model: too little was said. Costs nothing, so it does not count against the run.
+        await storeVerdict(call, judgeCall(turns, null), null, now)
+        run.notEnough += 1
+        continue
+      }
+      try {
+        read += 1
+        const { reading, model } = await reader(call.organizationId, turns)
+        await storeVerdict(call, judgeCall(turns, reading), model, now)
+        run.analysed += 1
+      } catch (error) {
+        if (isAiUnavailable(error) || providerDidNotRead(error)) {
+          // Not this call's failure: leave the organization for this run, with no mark on the call.
+          run.unavailable += 1
+          read -= 1
+          if (!isAiUnavailable(error)) console.warn("[call-quality] provider did not read", JSON.stringify({ organization: call.organizationId, error: failureCode(error) }))
+          break
+        }
+        await storeFailure(call, failureCode(error))
+        run.failed += 1
+        console.warn("[call-quality] call not analysed", JSON.stringify({ call: call.id, error: failureCode(error) }))
+      }
+    }
+  }
+  return run
+}

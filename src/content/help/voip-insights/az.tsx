@@ -1,11 +1,9 @@
 "use client"
 
 /**
- * Söhbət analitikası (Conversation Intelligence) — help article (Azerbaijani).
- * Köhnə birgə "voip" məqaləsindən ayrılıb: YALNIZ
- * voip/insights səhifəsini (zəng sonrası AI-təhlil paneli — əhval
- * paylanması, rəqib qeydləri, kouçinq nümunələri, son zənglər siyahısı)
- * əhatə edir. Zəng jurnalı və provayder quruluşu bu məqaləyə DAXİL DEYİL.
+ * Söhbət analitikası — help article (Azerbaijani). Covers ONLY /voip/insights and the call's card
+ * /voip/insights/[id]: the queue of calls that need attention, the signals with their quotes, the course of the
+ * conversation and the three shelves. The call journal and the provider's setup are other articles.
  */
 import {
   HelpScenario,
@@ -20,156 +18,99 @@ export default function voipinsightsHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="Satış meneceri və ya komanda rəhbərisiniz"
-        goal="Zənglərdən sonra AI-nin çıxardığı əhval, tapşırıq, rəqib və kouçinq siqnallarını oxuyub komandanın telefonda real olaraq nə baş verdiyini görmək"
+        persona="Komanda rəhbəri və ya keyfiyyətə nəzarət edən əməkdaşsınız"
+        goal="Hansı zənglərə baxmaq lazım olduğunu və niyə — hər siqnalın sitatı ilə — görmək, siqnalın düz olub-olmadığına özünüz qərar vermək"
       >
-        Bu səhifə zəng sonrası <strong>AI-təhlilini</strong> aqreqasiya edir — burada zəng etmir
-        və ya provayder qurmursunuz. Hər şey yalnız sizin təşkilatınızın zəngləri üçündür. Zənglər
-        transkript tutulduqdan sonra avtomatik təhlil edilir; bu panel həmin nəticələri seçdiyiniz
-        zaman pəncərəsi üzrə bir yerə yığır.
+        Bu səhifə zəngləri <strong>özü təhlil edir</strong> və nəticəni sayğaclarla yox, <strong>növbə</strong> ilə göstərir: hansı zəng diqqətinizi tələb edir, orada nə baş verib və hansı sözlər deyilib. Burada zəng edilmir və provayder qurulmur. Hazırda <strong>AI operatorun qəbul etdiyi zənglər</strong> təhlil olunur; operatorlarınızın zəngləri növbəti addımda əlavə olunacaq. Bölmə <strong>istənilən şirkət üçündür</strong> — mağaza, klinika, salon, distribütor, bank: müştəri ilə telefonla danışan hər kəs üçün siqnallar eynidir.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Başlıqda beyin ikonası ilə <HelpKey>Söhbət analitikası</HelpKey> adı, altında «Zəng sonrası
-          AI-təhlil: əhval, mövzular, görüləcək işlər, rəqib qeydləri, kouçinq məsləhətləri» izahı
-          durur. Sağ yuxarıda dörd zaman pəncərəsi düyməsi var: <HelpKey>Bu gün</HelpKey>,{" "}
-          <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey> və{" "}
-          <HelpKey>Son 90 gün</HelpKey> (standart olaraq <strong>Son 7 gün</strong> seçilidir). Altda
-          dörd göstərici kartı, sonra əhval paylanması zolağı, rəqib qeydləri və kouçinq nümunələri
-          panelləri, ən altda isə son zənglər siyahısı gəlir.
+          Yuxarıda dövr düymələri var: <HelpKey>Bu gün</HelpKey>, <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>, <HelpKey>Son 90 gün</HelpKey>. Altında iki tab: <HelpKey>Diqqət tələb edənlər</HelpKey> (səhifə bununla açılır) və <HelpKey>Bütün zənglər</HelpKey>. Birinci tabda salamlama — neçə zəng təhlil edilib, neçəsinə baxmaq yaxşı olar və nə yaxşı gedib — və altı rəngli göstərici durur. Göstəriciyə klik növbənin ona aid hissəsini açır:
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Təhlil edilmiş zənglər">Seçilmiş pəncərədə AI-nin təhlil etdiyi zənglərin sayı (təhlili olmayan zənglər bu saya düşmür).</HelpDef>
-          <HelpDef term="Tapşırıqlar">Həmin zənglərdən çıxarılmış görüləcək işlərin ümumi sayı.</HelpDef>
-          <HelpDef term="Rəqiblər adlandırılıb">Pəncərə üzrə adı çəkilmiş fərqli rəqiblərin sayı.</HelpDef>
-          <HelpDef term="Kouçinq nümunələri">Komanda üzrə təkrarlanan kouçinq siqnallarının (qaydaların) sayı.</HelpDef>
-          <HelpDef term="Əhval paylanması">Təhlil edilmiş zəngləri beş səviyyəyə bölən rəngli zolaq: çox müsbət, müsbət, neytral, mənfi, çox mənfi.</HelpDef>
-          <HelpDef term="Rəqib qeydləri">Hansı rəqiblərin neçə dəfə xatırlandığını sıralayan panel.</HelpDef>
-          <HelpDef term="Kouçinq nümunələri (panel)">Komanda üzrə təkrarlanan ipucuları — sərtliyə görə kritik → xəbərdarlıq → məlumat rəngləri ilə, hər birində neçə dəfə baş verdiyi (×N) göstərilir.</HelpDef>
-          <HelpDef term="Son zənglər">Pəncərədəki zənglərin siyahısı; hər sətir açılıb mövzular, tapşırıqlar, rəqib qeydləri və kouçinq məsləhətlərini göstərir.</HelpDef>
+          <HelpDef term="Təhlil edilib">Mətni olan zənglərin neçə faizi təhlil olunub. Zəng bitəndən bir neçə dəqiqə sonra təhlil özü başlayır.</HelpDef>
+          <HelpDef term="Diqqət tələb edir">Hələ qərar verilməmiş «Təcili» və ya «Diqqət» siqnalı olan zənglərin sayı; altında — neçəsi təcilidir.</HelpDef>
+          <HelpDef term="Müştəri narazı ayrıldı">Müştərinin söhbəti narazı bitirdiyi zənglər.</HelpDef>
+          <HelpDef term="Xilas edilən zənglər">Müştəri narazı başlayıb, razı bitirib — öyrənmək üçün nümunə.</HelpDef>
+          <HelpDef term="Şikayət niyyəti">Müştəri şikayət edəcəyini deyib (tənzimləyiciyə, rəhbərliyə, sosial şəbəkədə).</HelpDef>
+          <HelpDef term="Operatorun davranışı">Operatorun <strong>sözlərinə görə</strong> qeyd edilən zənglər: kobud ifadə, məsuliyyəti ötürmə, həllsiz bitən söhbət.</HelpDef>
         </dl>
         <p>
-          Hər zəng sətrində istiqamət oxu (gedən üçün mavi yuxarı-sağ, gələn üçün yaşıl aşağı-sol),
-          kontakt adı (yoxdursa nömrə), bir-iki sətirlik xülasə, müddət, nisbi vaxt («indicə», «3
-          saat əvvəl»…), tapşırıq sayı və sağda əhval ikonası (gülən üzdən düşən ox kimi mənfi
-          işarəyə qədər) olur.
+          Sağda iki kart var. <strong>AI nə qədər düz tapır</strong> — hər siqnal növü üzrə sizin təsdiqlədiyiniz pay (bir növ üzrə 5 yoxlamadan sonra görünür). <strong>Necə işləyir?</strong> — təhlilin əməl etdiyi qaydalar.
         </p>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: zaman pəncərəsini seç və göstəriciləri oxu">
+      <HelpSection title="Addım-addım: növbəni işləyin">
         <HelpStep n={1}>
           <p>
-            Sağ yuxarıdan bir zaman pəncərəsi seçin — <HelpKey>Bu gün</HelpKey>,{" "}
-            <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey> və ya{" "}
-            <HelpKey>Son 90 gün</HelpKey>.
+            Süzgəc seçin: <HelpKey>Baxılmalı</HelpKey>, <HelpKey>Müştərilər</HelpKey>, <HelpKey>Operatorlar</HelpKey>, <HelpKey>Yaxşı nümunələr</HelpKey> və ya <HelpKey>Hamısı</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Seçdiyiniz düymə dolu (primary) rəngə keçir, qalanları boş qalır. Panel qısa müddət
-            «Yüklənir…» fırlanan ikonasını göstərir, sonra bütün kartlar, zolaq və siyahı həmin
-            dövrün məlumatı ilə yenilənir.
+            Hər zəng bir kartdır: solda müştərinin sonda necə qaldığını göstərən üz, nişan (Təcili, Diqqət, Məlumat üçün, Yaxşı nümunə), müştərinin əhvalı «əvvəl → son», siqnalın adı, müştəri, müddət, vaxt, operator və <strong>sitat</strong> — mesajlaşmadakı kimi, kimin dediyi və neçənci replika olduğu ilə. Zəngdə başqa siqnallar da varsa, altında kiçik nişanlarla göstərilir. Təcili zənglər yuxarıdadır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Üst sıradakı dörd göstəricini oxuyun: <strong>Təhlil edilmiş zənglər</strong>,{" "}
-            <strong>Tapşırıqlar</strong>, <strong>Rəqiblər adlandırılıb</strong> və{" "}
-            <strong>Kouçinq nümunələri</strong>.
+            Sitatı oxuyun və «AI düz tapıb?» sualına cavab verin: <HelpKey>Düzdür</HelpKey> və ya <HelpKey>Səhvdir</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər kartda kiçik ikona ilə adın altında böyük rəqəm durur. Bu saylar yalnız seçilmiş
-            pəncərəyə aiddir; pəncərəni dəyişdikcə dərhal dəyişir.
+            Düymələrin yerində «Təsdiqlənib» və ya «Səhv kimi qeyd edilib» yazısı və <HelpKey>Geri qaytar</HelpKey> görünür. «Səhvdir» kimi qeyd edilən siqnal bütün saylardan çıxır. Bu düymələri yalnız rəhbər (menecer və administrator) görür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            <strong>Əhval paylanması</strong> zolağına baxın — komandanın ümumi əhval mənzərəsini
-            verir.
+            Təfərrüat üçün <HelpKey>Zəngi aç</HelpKey> basın və ya siqnalın adına klikləyin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Rəngli zolaq seqmentlərə bölünür (çox müsbət — yaşıl, …, çox mənfi — qırmızı); seqmentin
-            eni o əhvalın payı qədərdir, üstünə gələndə «&lt;əhval&gt;: &lt;say&gt;» ipucusu çıxır.
-            Altda hər mövcud əhval üçün rəngli nöqtə, ad və say göstərilir. Pəncərədə heç bir zəng
-            yoxdursa, bu zolaq ümumiyyətlə görünmür.
+            Zəngin kartı açılır — aşağıdakı bölməyə baxın.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: rəqibləri və kouçinq nümunələrini araşdır">
-        <HelpStep n={1}>
-          <p>
-            Sol paneldəki <HelpKey>Rəqib qeydləri</HelpKey> siyahısına baxın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər sətirdə rəqibin adı və sağda neçə dəfə xatırlandığını göstərən rəqəm (monospace ilə)
-            durur. Pəncərədə heç bir rəqib qeyd edilməyibsə, «Pəncərədə rəqib qeyd edilməyib.» mətni
-            görünür.
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Sağdakı geniş <HelpKey>Kouçinq nümunələri</HelpKey> panelini oxuyun.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər nümunə qutucuğunda mesaj, sağ küncdə neçə dəfə baş verdiyi (<strong>×N</strong>) və
-            altda qaydanın adı (məsələn «Dəyər təklifi qaçırıldı», «Rəqib qeyd edildi», «Çox qısa
-            zəng») durur. Qutu çərçivəsi sərtliyə görə rənglənir: kritik — qırmızı, xəbərdarlıq —
-            sarı, məlumat — adi boz. Heç bir təkrarlanan nümunə yoxdursa, «Pəncərədə təkrarlanan
-            kouçinq nümunəsi yoxdur.» mətni çıxır.
-          </HelpCallout>
-        </HelpStep>
+      <HelpSection title="Zəngin kartı">
+        <p>
+          Kartın yuxarısında müştəri, istiqamət, vaxt, müddət, operator, söhbətin necə bitdiyi və qısa məzmun durur; səs yazısı varsa, onu dinləmək olar. «Niyə buradadır» zolağı zəngin növbəyə nə üçün düşdüyünü bir sətirdə deyir. Sonra:
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Söhbətin gedişi">Xətt müştərinin <strong>sözlərinə görə</strong> əhvalını göstərir, en — nə qədər danışıldığını. Nömrəli nöqtələr dönüş nöqtələridir: əhval harada dəyişib və <strong>bundan əvvəl operator nə deyib</strong>. Nöqtəyə klik söhbətin həmin yerinə aparır. Bu, baş verəndir — sübut olunmuş səbəb deyil.</HelpDef>
+          <HelpDef term="Ölçülüb">Mətndən hesablanıb, fikir deyil: danışıq payı, söz və replika sayı, operatorun ən uzun replikası.</HelpDef>
+          <HelpDef term="Deyilib">Söhbətdə səslənənlər, hər biri sitatı ilə: şikayət niyyəti, rəhbəri istəmə, getmək istəyi, təkrar müraciət, kobud ifadə və s.</HelpDef>
+          <HelpDef term="AI-nin qiyməti">Fikirdir və siz dəyişə bilərsiniz: müştərinin əhvalı, söhbətin necə bitdiyi, operatorun yaxşı etdikləri (anlayış, məsuliyyət, konkret növbəti addım) və əminlik səviyyəsi.</HelpDef>
+          <HelpDef term="Söhbət">Mesajlaşma kimi: müştəri solda, operator sağda, hər replika nömrə ilə; siqnalın sitatı mətndə rənglə seçilir.</HelpDef>
+        </dl>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: bir zəngi aç və detallarını gör">
-        <HelpStep n={1}>
-          <p>
-            <strong>Son zənglər ({"{say}"})</strong> başlığının altındakı siyahıdan bir zəng sətrini
-            basın.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Sətir genişlənir və altda incə bölücü xəttdən sonra detallar açılır. Eyni sətri yenidən
-            basmaq onu bağlayır (bir anda yalnız bir zəng açıq qalır).
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Açılan hissədə zəngin AI-detallarını oxuyun.
-          </p>
-          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Mövcud olduqda görəcəyiniz bloklar: <strong>Mövzular</strong> (kiçik nişanlar kimi),{" "}
-            <strong>Tapşırıqlar</strong> (qeyd ikonası ilə, varsa məsul və son tarix ipucu mötərizədə),{" "}
-            <strong>Rəqib qeydləri</strong> (ad, ×say və kontekst) və{" "}
-            <strong>Kouçinq məsləhətləri</strong> (sərtliyə görə üçbucaq/dairə/info ikonası ilə). Ən
-            altda zəng üçün <strong>Model</strong> adı, gecikmə (ms) və xərc ($) göstərilə bilər.
-          </HelpCallout>
-        </HelpStep>
+      <HelpSection title="Siqnallar nə deməkdir">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Müştəri şikayət edəcəyini dedi">Təcili. Müştəri tənzimləyiciyə, məhkəməyə, rəhbərliyə və ya sosial şəbəkədə şikayət edəcəyini deyib.</HelpDef>
+          <HelpDef term="Müştəri söhbəti narazı bitirdi">Söhbətin sonunda müştərinin əhvalı mənfidir; çox narazıdırsa — təcili.</HelpDef>
+          <HelpDef term="Müştəri rəhbəri və ya başqa əməkdaşı istədi">Müştəri danışdığı şəxsin əvəzinə başqasını tələb edib.</HelpDef>
+          <HelpDef term="Müştəri getmək istədiyini dedi">Sifarişdən və ya xidmətdən imtina, rəqibə keçmək, hesabı bağlamaq.</HelpDef>
+          <HelpDef term="Təkrar müraciət">Müştəri bu məsələ ilə əvvəl də müraciət etdiyini deyib.</HelpDef>
+          <HelpDef term="Müştəri operatoru təhqir etdi və ya hədələdi">Bu, operatora qarşı qeyd deyil — onu dəstəkləmək üçün səbəbdir.</HelpDef>
+          <HelpDef term="Operator kobud və ya kəskin danışdı">Təcili. Yalnız deyilən sözlərə görə — səsin tonuna görə yox.</HelpDef>
+          <HelpDef term="Operator müştərinin problemini başqasının üstünə atdı">«Bu bizlik deyil», «başqa yerə zəng edin» kimi ifadələr.</HelpDef>
+          <HelpDef term="Söhbət həllsiz və növbəti addımsız bitdi">Müştərinin xahişi olub, amma nə həll, nə də növbəti addım deyilib.</HelpDef>
+          <HelpDef term="Narazı başladı — razı bitdi">Yaxşı nümunə: komandaya göstərmək üçün.</HelpDef>
+        </dl>
       </HelpSection>
 
       <HelpCallout kind="tip">
         <p>
-          Boş vəziyyət normaldır. Seçilmiş pəncərədə təhlil edilmiş zəng yoxdursa, mərkəzdə beyin
-          ikonası ilə «Seçilmiş pəncərədə təhlil edilmiş zəng yoxdur.» və «Zənglər transkript
-          tutulduqdan sonra avtomatik təhlil edilir.» mesajı çıxır. Bu, panelin sınması demək deyil —
-          sadəcə hələ təhlil edilmiş zəng yoxdur. Daha geniş pəncərə seçin və ya zənglərin
-          transkriptlərinin tutulduğundan əmin olun.
+          Müştəri cəmi bir neçə söz deyibsə, zəng «Qiymətləndirmək üçün az danışılıb» kimi qeyd olunur. Bu aşağı qiymət deyil — belə söhbətə görə nəticə çıxarılmır. Boş növbə də normaldır: «Hər şey qaydasındadır» — seçilmiş dövrdə baxılmalı zəng yoxdur.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          Pəncərədə çox sayda zəng varsa, yuxarıda sarı banner çıxır: «Son N zəng göstərilir. Tam
-          əhatə üçün pəncərəni qısaltın». Bu, siyahının ən son zənglərlə kəsildiyini bildirir — daha
-          dəqiq mənzərə üçün daha qısa zaman pəncərəsi seçin. Yükləmə alınmasa, yuxarıda qırmızı xəta
-          kartı göstərilir.
+          Fasilələr, söz kəsmə və danışıq sürəti hələ ölçülmür: bunun üçün hər danışanın ayrı səs yolu olan yazı lazımdır. Təhlil süni intellektin oxumasıdır və səhv edə bilər — buna görə hər siqnalın sitatı var və son qərar sizindir. Sitatı zəngin mətnində tapılmayan siqnal sizə göstərilmir.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="security">
         <p>
-          Bu panel yalnız oxumaq üçündür və təşkilatınızla məhdudlaşır — yalnız öz tenant-ınızın
-          zənglərini və onların təhlilini görürsünüz. Burada təhlil işə salınmır: təhlil hər zəngin
-          transkripti tutulduqdan sonra avtomatik baş verir, bu səhifə isə hazır nəticələri yalnız
-          göstərir.
+          Menecer və administrator komandanın bütün zənglərini, digər əməkdaşlar yalnız öz zənglərini görür. Siqnala «Düzdür / Səhvdir» qərarını yalnız rəhbər verir və kimin qərar verdiyi saxlanılır. Hər şey yalnız sizin təşkilatınızın zəngləri üçündür.
         </p>
       </HelpCallout>
     </div>
