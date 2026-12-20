@@ -336,6 +336,8 @@ model Organization {
   leaveEntitlements MtmLeaveEntitlement[]
   leaveOrders MtmLeaveOrder[]
   employeeDossiers MtmEmployeeDossier[]
+  employeeFiles MtmEmployeeFile[]
+  employeeSignDocuments MtmEmployeeSignDocument[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -697,6 +699,8 @@ model Organization {
   contractIntakeForms       ContractIntakeForm[]
   contractIntakeSubmissions ContractIntakeSubmission[]
   callEvents                CallEvent[]
+  callQualities             CallQuality[]
+  callQualitySignals        CallQualitySignal[]
 
   workforceReconciliationState WorkforceReconciliationTenantState?
   signTemplates SignTemplate[]
@@ -7485,6 +7489,8 @@ model MtmAgent {
   leaveEntitlements MtmLeaveEntitlement[]
   leaveOrders MtmLeaveOrder[]
   employeeDossier MtmEmployeeDossier?
+  employeeFiles MtmEmployeeFile[]
+  employeeSignDocuments MtmEmployeeSignDocument[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -16750,6 +16756,7 @@ model SignDocument {
 
   envelopes       EsignEnvelope[]
   approvalRequest ApprovalRequest?
+  employeeLink    MtmEmployeeSignDocument?
 
   @@index([organizationId, createdAt])
   @@index([organizationId, batchId])
@@ -19649,6 +19656,8 @@ model CallLog {
   idempotencyKey  String?
   voiceCallSession VoiceCallSession?
   callEvents      CallEvent[]
+  quality         CallQuality?
+  qualitySignals  CallQualitySignal[]
   notes           String?             @db.Text
   disposition     String? // canonical per-call business result; values live in src/lib/calls/disposition.ts
   startedAt       DateTime?
@@ -19856,6 +19865,75 @@ model CallEvent {
   @@index([organizationId, callLogId])
   @@index([organizationId, eventType])
   @@map("call_events")
+}
+
+/// What the conversation analysis made of one call (src/lib/call-quality): the customer's mood as the
+/// conversation went, by their words; what was said, each with its quote; what could be measured. One row
+/// per call. `status`: analysed | not_enough (too little was said to judge) | failed. A failed row is tried
+/// again a bounded number of times (`attempts`) and then left alone: a scheduled job that pays for AI must
+/// not retry without a limit.
+model CallQuality {
+  id             String    @id @default(cuid())
+  organizationId String
+  callLogId      String    @unique
+  status         String
+  attempts       Int       @default(0)
+  lastError      String?
+  /// The customer's mood by their words: -2 very upset … 0 neutral … 2 very pleased.
+  moodStart      Int?
+  moodEnd        Int?
+  moodWorst      Int?
+  /// resolved | next_step | unresolved | unclear
+  outcome        String?
+  /// CallQualityResult (src/lib/call-quality/types.ts): moods by turn, turning points, what the operator did
+  /// well, what was measured. Quotes are verbatim from the transcript.
+  result         Json?
+  model          String?
+  analysedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  call         CallLog             @relation(fields: [callLogId], references: [id], onDelete: Cascade)
+  signals      CallQualitySignal[]
+
+  @@index([organizationId, status, analysedAt])
+  @@map("call_quality")
+}
+
+/// One thing in a call that a supervisor should look at, or a good example — at most one of a kind per call.
+/// `quote` is copied from the transcript and checked against it before the row is written; a signal about
+/// something that was NOT said (no solution offered) has none. `status`: open | confirmed | dismissed — what
+/// the supervisor said of it; the share confirmed is how far the kind can be trusted.
+model CallQualitySignal {
+  id             String    @id @default(cuid())
+  organizationId String
+  callLogId      String
+  qualityId      String
+  kind           String
+  /// customer | operator | good
+  area           String
+  /// critical | warning | info | good
+  severity       String
+  /// customer | operator — whose words the quote is
+  speaker        String?
+  quote          String?   @db.Text
+  /// Position of the quoted turn in the conversation, from 0.
+  turnIndex      Int?
+  status         String    @default("open")
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  call         CallLog      @relation(fields: [callLogId], references: [id], onDelete: Cascade)
+  quality      CallQuality  @relation(fields: [qualityId], references: [id], onDelete: Cascade)
+
+  @@unique([callLogId, kind])
+  @@index([organizationId, status, severity])
+  @@index([organizationId, kind, status])
+  @@index([qualityId])
+  @@map("call_quality_signals")
 }
 
 model WhatsAppCallPermission {
@@ -25609,6 +25687,45 @@ model MtmEmployeeDossier {
   @@map("mtm_employee_dossiers")
 }
 
+model MtmEmployeeFile {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  title String
+  fileName String
+  /** `employee-files/<orgId>/<hex>.<ext>`, sealed with the organization's key. */
+  fileKey String
+  mimeType String
+  fileSize Int
+  uploadedBy String?
+  createdAt DateTime @default(now())
+  @@unique([organizationId, fileKey])
+  @@index([organizationId, agentId, createdAt])
+  @@map("mtm_employee_files")
+}
+
+/** A document of «İmzalar» sent to this employee from the personnel module (src/lib/mtm/employee-documents-store.ts). */
+model MtmEmployeeSignDocument {
+  signDocumentId String @id
+  signDocument SignDocument @relation(fields: [signDocumentId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** file | leave_order */
+  source String
+  leaveOrderId String?
+  leaveOrder MtmLeaveOrder? @relation(fields: [leaveOrderId], references: [id], onDelete: NoAction)
+  createdBy String?
+  createdAt DateTime @default(now())
+  @@index([organizationId, agentId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([leaveOrderId])
+  @@map("mtm_employee_sign_documents")
+}
+
 model MtmLeaveOrder {
   id String @id
   organizationId String
@@ -25617,6 +25734,7 @@ model MtmLeaveOrder {
   agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: NoAction)
   leaveRequestId String
   leaveRequest MtmHrmRequest @relation(fields: [organizationId, leaveRequestId], references: [organizationId, id], onDelete: NoAction)
+  signDocuments MtmEmployeeSignDocument[]
   year Int
   number String @db.VarChar(32)
   issuedOn DateTime @db.Date

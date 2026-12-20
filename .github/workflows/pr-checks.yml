@@ -247,7 +247,14 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate --schema prisma/schema.prisma
+        # The patch first: Prisma's generator took items off a queue with
+        # shift(), quadratic on this schema — 20–25 min here, 30 s patched, the
+        # client byte-identical (scripts/ci/patch-prisma-generator-queue.mjs).
+        # A checkout without the script (an older recovery target) generates
+        # as before.
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Resolve the per-job Postgres port
         # `job.services` is not available to job-level `env`, so the port is
@@ -378,7 +385,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -518,6 +525,19 @@ jobs:
         env:
           VOICE_LINE_NUMBERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           VOICE_LINE_NUMBERS_DB_GATE: required
+
+      - name: Conversation analysis database gate
+        # «Söhbət analitikası» on a real Postgres under the application's role:
+        # which calls the job analyses (a call with no audit is not a demo
+        # call), three bounded attempts on a call the model could not read, one
+        # analysis when two runs start together, the two tables under the
+        # tenant policy and the migration's CHECKs, and the page's routes —
+        # a non-manager sees their own calls, another organization nothing,
+        # only a manager decides a signal.
+        run: npx vitest run src/__tests__/call-quality-postgres.test.ts
+        env:
+          CALL_QUALITY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CALL_QUALITY_DB_GATE: required
 
       - name: Pharmacy phone orders database gate
         # Phone orders on a real Postgres under the application's role: the
@@ -1515,7 +1535,9 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate --schema prisma/schema.prisma
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Unit tests vs baseline (BLOCKING)
         # Was `npm test` with continue-on-error, carrying a TODO to make it
@@ -1618,7 +1640,9 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate --schema prisma/schema.prisma
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Rewrite the repeated Prisma input types as Omit<…> (exact)
         # Two thirds of the generated declaration file is full copies of the
@@ -1693,7 +1717,9 @@ jobs:
           npm cache clean --force
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Stamp the candidate revision
         run: |

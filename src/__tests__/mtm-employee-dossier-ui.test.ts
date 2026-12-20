@@ -82,7 +82,7 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 describe("Personnel → an employee's card in tabs, with the personal file", () => {
   it("opens on the working card, says what the file still lacks, and a missing part opens its tab", async () => {
     await render()
-    expect([...container.querySelectorAll('[role="tab"]')].map(item => item.textContent)).toEqual(["Əsas", "Sənəd və ünvan", "Ailə", "Təhsil və hərbi uçot", "Əmək müqaviləsi", "Məzuniyyət", "Tarixçə"])
+    expect([...container.querySelectorAll('[role="tab"]')].map(item => item.textContent)).toEqual(["Əsas", "Sənəd və ünvan", "Ailə", "Təhsil və hərbi uçot", "Əmək müqaviləsi", "Sənədlər", "Məzuniyyət", "Tarixçə"])
     expect(tab("main").getAttribute("aria-selected")).toBe("true")
     expect(container.querySelector("#employee-panel-main")!.className).not.toContain("hidden")
     // Leave and the history left the first screen; they are on the page, behind their tabs.

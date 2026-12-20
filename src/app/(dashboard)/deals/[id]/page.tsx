@@ -23,13 +23,14 @@ import { MotionPage } from "@/components/ui/motion"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import {
   FileText,
-  ArrowLeft, Pencil, Trash2, AlertCircle, Tag, X, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
+  ArrowLeft, Pencil, Trash2, AlertCircle, Tag, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
   Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy, Send, FilePlus2, Receipt, MessageSquareReply, NotebookPen,
 } from "lucide-react"
 import { ActionTile, MoreActions, NextStepAction, RecordActionBar, RecordDocTiles, type DocTile, type MoreItem } from "@/components/record-actions/record-actions"
 import { dealNextAction } from "@/lib/deals/deal-next-action"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
 import { DealForm } from "@/components/deal-form"
+import { DealTagsInput } from "@/components/deals/deal-tags-input"
 import {
   NO_OWN_FIELDS, OwnFieldsPanel, readOwnFieldsAccess, readOwnFieldsSave, type OwnFieldsAccess,
 } from "@/components/custom-fields/own-fields-panel"
@@ -155,39 +156,6 @@ function DealCodeChip({ code }: { code: string }) {
         {copied ? tn("copied") : tn("copy")}
       </Button>
     </span>
-  )
-}
-
-// ── Tags Input ──
-function TagsInput({ tags, onChange, addTagLabel }: { tags: string[]; onChange: (tags: string[]) => void; addTagLabel: string }) {
-  const [input, setInput] = useState("")
-  const TAG_COLORS = ["bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400", "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400", "bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400", "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"]
-
-  const addTag = () => {
-    const trimmed = input.trim()
-    if (trimmed && !tags.includes(trimmed)) onChange([...tags, trimmed])
-    setInput("")
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {tags.map((tag, i) => (
-        <span key={tag} className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${TAG_COLORS[i % TAG_COLORS.length]}`}>
-          {tag}
-          <button onClick={() => onChange(tags.filter(t => t !== tag))} className="hover:opacity-70">
-            <X className="h-2.5 w-2.5" />
-          </button>
-        </span>
-      ))}
-      <input
-        className="h-5 w-20 border border-input rounded-full px-2 text-[11px] bg-background focus:outline-none focus:ring-2 focus:ring-ring/30"
-        placeholder={`+ ${addTagLabel}`}
-        value={input}
-        onChange={e => setInput(e.target.value)}
-        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addTag() } }}
-        onBlur={addTag}
-      />
-    </div>
   )
 }
 
@@ -1040,7 +1008,7 @@ export default function DealDetailPage() {
             {deal.campaign && <span className="hidden items-center gap-1.5 sm:inline-flex"><Megaphone className="h-3.5 w-3.5" />{deal.campaign.name}</span>}
             <span className="inline-flex items-center gap-1.5">
               <Tag className="h-3 w-3 shrink-0" />
-              <TagsInput tags={deal.tags || []} onChange={saveTags} addTagLabel={t("addTag")} />
+              <DealTagsInput tags={deal.tags || []} onChange={saveTags} addTagLabel={t("addTag")} />
             </span>
           </div>
         </div>

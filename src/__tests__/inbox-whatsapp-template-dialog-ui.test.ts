@@ -48,7 +48,13 @@ const TEMPLATES = [
   },
 ]
 
-let loaded: { templates: unknown[]; windowOpen: boolean | null; hoursSince: number | null }
+let loaded: {
+  templates: unknown[]
+  windowOpen: boolean | null
+  hoursSince: number | null
+  channelConfigId?: string | null
+  mayCreate?: boolean
+}
 let posts: Record<string, unknown>[] = []
 let sentOk = true
 let container: HTMLDivElement
@@ -57,7 +63,7 @@ let root: Root
 const json = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { headers: { "content-type": "application/json" } })
 
 beforeEach(() => {
-  loaded = { templates: TEMPLATES, windowOpen: false, hoursSince: 45 }
+  loaded = { templates: TEMPLATES, windowOpen: false, hoursSince: 45, channelConfigId: "cfg-wa", mayCreate: true }
   posts = []
   sentOk = true
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
@@ -177,11 +183,25 @@ describe("the «Şablon» dialog", () => {
     expect(onSent).not.toHaveBeenCalled()
   })
 
-  it("says plainly when the number has no approved template", async () => {
-    loaded = { templates: [], windowOpen: false, hoursSince: 30 }
+  it("says plainly when the number has no approved template, and offers to write one", async () => {
+    loaded = { templates: [], windowOpen: false, hoursSince: 30, channelConfigId: "cfg-wa", mayCreate: true }
     await open()
 
     expect(q("inbox-template-none")?.textContent).toContain("təsdiqlənmiş şablonu yoxdur")
     expect(all("inbox-template-option")).toHaveLength(0)
+
+    // The one way out of an empty list is writing a template — one press away, not in settings.
+    await click(q("inbox-template-create-open")!)
+    expect(q("inbox-template-create-send")).not.toBeNull()
+    expect(all("inbox-template-ready").length).toBeGreaterThan(0)
+  })
+
+  it("does not offer writing one to a person who may not", async () => {
+    loaded = { templates: [], windowOpen: false, hoursSince: 30, channelConfigId: "cfg-wa", mayCreate: false }
+    await open()
+
+    // The server would refuse: the channel-settings permission is what submits to Meta.
+    expect(q("inbox-template-create-open")).toBeNull()
+    expect(q("inbox-template-none")?.textContent).toContain("Şablonlar")
   })
 })

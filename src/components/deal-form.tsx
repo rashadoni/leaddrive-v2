@@ -15,8 +15,9 @@ import { CURRENCY_SYMBOLS, DEFAULT_PIPELINE_STAGES } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
 import { applyOwnFieldPatch, coerceOwnFieldValue, isEmptyOwnValue, ownFieldDefaults, type OwnFieldDef } from "@/lib/custom-fields/own-fields"
 import { composeDealName, ownFieldNameText, ownNamePart, readDealNamingView, type DealNamingView } from "@/lib/deals/deal-naming"
-import { ArrowRight, Lock, Package, TriangleAlert } from "lucide-react"
+import { ArrowRight, Check, Lock, Package, TriangleAlert } from "lucide-react"
 import { LOST_REASONS } from "@/components/deals/overview/deal-inline-panels"
+import { DealTagsInput } from "@/components/deals/deal-tags-input"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 import { ContactPicker, type PickedContact } from "@/components/contacts/contact-picker"
 import {
@@ -82,6 +83,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   const tcp = useTranslations("companyPicker")
   const tdp = useTranslations("dealPage")
   const tde = useTranslations("dealEdit")
+  const tdeals = useTranslations("deals")
   const ownProblemText = useOwnFieldProblemText()
   const stageLabel = useStageLabel()
   const isEdit = !!initialData?.id
@@ -141,6 +143,14 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   const [lines, setLines] = useState<string[] | null>(null)
   // The rules of the stage chosen here refused it: their words, as the page shows them.
   const [stageGuard, setStageGuard] = useState<string[]>([])
+  // Tags: the page changes them under the deal's name, and now the window too (owner 2026-12-20: «Да, добавить»).
+  // A row that came without them (an older caller) leaves them alone: sending [] would take them all off.
+  const tagsKnown = !isEdit || Array.isArray(initialData?.tags)
+  const initialTags: string[] = Array.isArray(initialData?.tags) ? initialData!.tags : []
+  const [tags, setTags] = useState<string[]>(initialTags)
+  // «Won» asks first, as the page does: it sets off the company's notifications and the customer survey
+  // (owner 2026-12-20: «Спрашивать и в окне»).
+  const [askWon, setAskWon] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -272,12 +282,13 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    void submit(false)
+    void submit()
   }
 
-  const submit = async (skipWorth: boolean) => {
+  const submit = async ({ skipWorth = false, wonSure = false }: { skipWorth?: boolean; wonSure?: boolean } = {}) => {
     setError("")
     setAskClose(false)
+    setAskWon(false)
     setOwnProblemField(null)
     setStageGuard([])
     if (askLostReason && !lostReason) {
@@ -307,6 +318,10 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
       setEmptyWorth(worth)
       if (worth.length > 0) return
     }
+    if (asksWon && !wonSure) {
+      setAskWon(true)
+      return
+    }
     setSaving(true)
     try {
       const payload = {
@@ -333,6 +348,8 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
           ? { lostReason: [tdp(`lostReasons.${lostReason}`), lostNote.trim()].filter(Boolean).join(". ").slice(0, 500) }
           : {}),
         ...(ownPatch ? { customFields: ownPatch } : {}),
+        // Tags only when changed here; a new deal sends the ones typed.
+        ...(tagsKnown && (isEdit ? !sameDraftValue(tags, initialTags) : tags.length > 0) ? { tags } : {}),
       }
       const url = isEdit ? `/api/v1/deals/${initialData!.id}` : "/api/v1/deals"
       const res = await fetch(url, {
@@ -376,10 +393,12 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
     if (!isEmptyOwnValue(value)) setEmptyWorth(current => current.filter(def => def.fieldName !== field))
   }
   const changeOwner = (value: string) => { remember("assignedTo", assignedTo); setAssignedTo(value) }
+  const changeTags = (value: string[]) => { remember("tags", tags); setTags(value) }
   const currentOf = (key: string): FormValue =>
     key === "currency" ? currency
       : key === "nameNote" ? nameNote
         : key === "assignedTo" ? assignedTo
+          : key === "tags" ? tags
           : key.startsWith("own:") ? (ownDraft[key.slice(4)] ?? "")
             : form[key as keyof typeof form]
   const changedKeys = Object.keys(baseline).filter(key => !sameDraftValue(currentOf(key), baseline[key]))
@@ -389,7 +408,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
       name: tc("name"), nameNote: tn("note"), pipelineId: t("dealCategoryPipeline"), companyId: tc("company"),
       campaignId: t("campaignForRoi"), contactId: tc("contact"), stage: tc("stage"), probability: tc("probability"),
       valueAmount: tc("amount"), currency: tc("currency"), expectedClose: tdp("expectedClose"), notes: tc("notes"),
-      assignedTo: tde("owner"),
+      assignedTo: tde("owner"), tags: tc("tags"),
     }
     return labels[key] ?? key
   }
@@ -444,6 +463,8 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   // A stage this window moves the deal to that loses it asks why — not a deal that was lost already.
   const chosenStage = stageOptions.find(s => s.name === form.stage)
   const askLostReason = !!chosenStage?.isLost && form.stage !== (initialData?.stage ?? null)
+  // Moving the deal to a won stage here asks first; a deal that was won already does not.
+  const asksWon = !!chosenStage?.isWon && form.stage !== (initialData?.stage ?? null)
   // The amount follows the product lines when there are any: the page says so, the list did not know.
   const amountFollowsLines = amountFromLines ?? (lines !== null && lines.length > 0)
   // Opened on the deal's own page, the link to it would lead nowhere new.
@@ -461,6 +482,7 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
     remember("probability", form.probability)
     const found = stageOptions.find(s => s.name === stageName)
     setStageGuard([])
+    setAskWon(false)
     update("stage", stageName)
     if (found) update("probability", String(found.probability))
   }
@@ -494,8 +516,8 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
   // pressed the button and saw only the buttons change (recording the deals guide, 2026-12-07). Bring them into view.
   const noticeRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (emptyWorth.length > 0 || error) noticeRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
-  }, [emptyWorth, error])
+    if (emptyWorth.length > 0 || error || askWon) noticeRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+  }, [emptyWorth, error, askWon])
 
   return (
     <Dialog open={open} onOpenChange={next => (next ? onOpenChange(true) : requestClose())}>
@@ -514,6 +536,15 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+          {askWon && chosenStage && (
+            <div role="alert" data-deal-won-ask className="mb-4 flex gap-2.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+              <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="font-semibold">{tdp("wonAsk", { stage: stageLabel(chosenStage.name, chosenStage.displayName) })}</p>
+                <p>{tdp("wonAskHint")}</p>
+              </div>
             </div>
           )}
           {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
@@ -740,6 +771,12 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
               <Label htmlFor="expectedClose">{tdp("expectedClose")}</Label>
               <Input id="expectedClose" type="date" value={form.expectedClose} onChange={e => update("expectedClose", e.target.value)} />
             </div>
+            {tagsKnown && (
+              <div>
+                <Label htmlFor="deal-form-tags">{tc("tags")}</Label>
+                <DealTagsInput id="deal-form-tags" size="form" tags={tags} onChange={changeTags} addTagLabel={tdeals("addTag")} />
+              </div>
+            )}
             <div>
               <Label htmlFor="notes">{tc("notes")}</Label>
               <Textarea id="notes" value={form.notes} onChange={e => update("notes", e.target.value)} rows={3} />
@@ -770,11 +807,18 @@ export function DealForm({ open, onOpenChange, onSaved, initialData, orgId, pipe
             </p>
             <Button type="button" variant="ghost" onClick={() => setAskClose(false)}>{tof("unsavedBack")}</Button>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tof("unsavedDrop")}</Button>
-            <Button type="button" disabled={saving} onClick={() => void submit(false)}>{saving ? tc("saving") : tc("save")}</Button>
+            <Button type="button" disabled={saving} onClick={() => void submit()}>{saving ? tc("saving") : tc("save")}</Button>
           </div>
+        ) : askWon ? (
+          <>
+            <Button type="button" variant="outline" onClick={() => setAskWon(false)}>{tc("cancel")}</Button>
+            <Button type="button" data-deal-won-confirm disabled={saving} onClick={() => void submit({ skipWorth: true, wonSure: true })}>
+              {saving ? tc("saving") : tdp("wonConfirm")}
+            </Button>
+          </>
         ) : emptyWorth.length > 0 ? (
           <>
-            <Button type="button" variant="outline" disabled={saving} data-own-worth-save onClick={() => void submit(true)}>{tof("worthSaveAnyway")}</Button>
+            <Button type="button" variant="outline" disabled={saving} data-own-worth-save onClick={() => void submit({ skipWorth: true })}>{tof("worthSaveAnyway")}</Button>
             <Button
               type="button"
               data-own-worth-fill

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { withConversationChannelAccess } from "@/lib/inbox/channel-access"
+import { checkPermission } from "@/lib/permissions"
 import { WHATSAPP_SESSION_WINDOW_HOURS } from "@/lib/whatsapp"
 import { templateValueCount } from "@/lib/whatsapp-template-text"
 
@@ -31,8 +32,11 @@ export const GET = withRlsAuth("inbox", "read", withConversationChannelAccess(as
   const channel = conversation.platform === "inbox" && typeof meta.channel === "string" ? meta.channel : conversation.platform
   // Only WhatsApp has templates; the other channels have nothing to offer and say so plainly.
   if (channel !== "whatsapp" || !conversation.channelConfigId) {
-    return NextResponse.json({ success: true, data: { templates: [], windowOpen: null, hoursSince: null } })
+    return NextResponse.json({ success: true, data: { templates: [], windowOpen: null, hoursSince: null, channelConfigId: null, mayCreate: false } })
   }
+  // Writing a template submits it to Meta under the company's own account: the same permission the
+  // channel settings need, so the inbox does not offer a button the server would refuse.
+  const mayCreate = checkPermission(auth.role, "settings", "write")
 
   const [templates, lastInbound] = await Promise.all([
     prisma.whatsAppTemplate.findMany({
@@ -65,6 +69,8 @@ export const GET = withRlsAuth("inbox", "read", withConversationChannelAccess(as
   return NextResponse.json({
     success: true,
     data: {
+      channelConfigId: conversation.channelConfigId,
+      mayCreate,
       windowOpen: hoursSince !== null && hoursSince < WHATSAPP_SESSION_WINDOW_HOURS,
       hoursSince: hoursSince === null ? null : Math.floor(hoursSince),
       templates: templates.map((template) => ({ ...template, valueCount: templateValueCount(template) })),

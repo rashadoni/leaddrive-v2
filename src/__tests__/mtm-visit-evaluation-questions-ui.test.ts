@@ -21,11 +21,15 @@ type Messages = { [key: string]: string | Messages }
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
 vi.mock("next-intl", () => ({
   useLocale: () => "ru",
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
-    let node: unknown = ru[namespace]
-    for (const part of key.split(".")) node = (node as Messages | undefined)?.[part]
-    const raw = typeof node === "string" ? node : `${namespace}.${key}`
-    return raw.replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ""))
+  useTranslations: (namespace: string) => {
+    const translate = (key: string, values?: Record<string, unknown>) => {
+      let node: unknown = ru[namespace]
+      for (const part of key.split(".")) node = (node as Messages | undefined)?.[part]
+      const raw = typeof node === "string" ? node : `${namespace}.${key}`
+      return raw.replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ""))
+    }
+    // The page writes a few sentences with «rich» (bold words); plain text is enough here.
+    return Object.assign(translate, { rich: (key: string, values?: Record<string, unknown>) => translate(key, values).replace(/<\/?b>/g, "") })
   },
 }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
@@ -115,9 +119,9 @@ afterEach(() => {
 })
 
 describe("«Оценка на совместном визите» in MTM settings", () => {
-  it("stands on the visit tab with the six questions, and the manager's sheet beside them is the same list", async () => {
+  it("stands on its own tile in the visit block with the six questions, and the manager's sheet beside them is the same list", async () => {
     await open()
-    expect(block().closest('[role="tabpanel"]')?.id).toBe("mtm-settings-panel-visit")
+    expect(block().closest("[data-wall-panel]")?.getAttribute("data-wall-panel")).toBe("evaluation")
     expect(block().textContent).toContain(page.evalQuestionsTitle)
     expect(names()).toEqual(ORIGINAL_RU)
     expect(preview()).toEqual(ORIGINAL_RU)
@@ -139,7 +143,7 @@ describe("«Оценка на совместном визите» in MTM setting
     expect(names()[0]).toBe("Подготовка: план визита и материалы")
     expect(preview()[0]).toBe("Подготовка: план визита и материалы")
     expect(writes).toEqual([])
-    expect(container.querySelector('[data-testid="mtm-settings-tab-mark-visit"]')?.getAttribute("data-mark")).toBe("unsaved")
+    expect(container.querySelector('[data-testid="mtm-tile-mark-evaluation"]')?.getAttribute("data-mark")).toBe("unsaved")
 
     await pressSave()
     expect(writes).toHaveLength(1)

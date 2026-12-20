@@ -8,6 +8,10 @@ type RlsHandler = (req: NextRequest, auth: { orgId: string }, ctx?: unknown) => 
 
 vi.mock("@/lib/with-rls", () => ({
   withRls: (handler: RlsHandler) => (req: NextRequest, ctx?: unknown) => handler(req, { orgId: "org_1" }, ctx),
+  // Submitting a template writes to the company's Meta account: since 2026-12-20 the route asks for
+  // the channel-settings permission, the same one the inbox checks before offering the button.
+  withRlsAuth: (_module: string, _action: string, handler: RlsHandler) =>
+    (req: NextRequest, ctx?: unknown) => handler(req, { orgId: "org_1" }, ctx),
 }))
 
 vi.mock("@/lib/prisma", () => ({

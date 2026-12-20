@@ -659,9 +659,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "voip-insights": {
     title: { en: "Conversation Intelligence", ru: "Аналитика разговоров", az: "Söhbət analitikası" },
     subtitle: {
-      en: "AI insights across your calls — sentiment, action items, competitors, coaching.",
-      ru: "ИИ-аналитика по звонкам — настроение, задачи, конкуренты, подсказки.",
-      az: "Zənglər üzrə süni intellekt analitikası — əhval, tapşırıqlar, rəqiblər, təlim.",
+      en: "Which calls need attention and why — signals with their quotes, the customer's mood, how the call ended.",
+      ru: "Какие звонки требуют внимания и почему — сигналы с цитатами, настроение клиента, чем закончился разговор.",
+      az: "Hansı zənglər diqqət tələb edir və niyə — sitatlı siqnallar, müştərinin əhvalı, söhbətin necə bitdiyi.",
     },
     content: {
       en: lazy(() => import("./voip-insights/en")),
