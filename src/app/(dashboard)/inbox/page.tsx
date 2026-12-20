@@ -28,6 +28,7 @@ import { storedMessageAdReferral } from "@/lib/inbox/ad-referral-view"
 import { isAudioPreview, isImagePreview, isTikTokPlayerUrl, isVideoPreview, sharedPostLabel } from "@/lib/media-preview"
 import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { applySnippetVariables, type MessageSnippetLike } from "@/lib/inbox/snippet-vars"
+import { QUOTE_CHANNELS, quotePreview, storedCorrection, storedEdit, storedQuote, storedQuotedExternalId } from "@/lib/inbox/message-quote"
 import { whatsappCallAuditLines } from "@/lib/whatsapp-call-audit"
 import { channelAccountLine, channelAccountShortLabel, sameChannelAddress } from "@/lib/inbox/conversation-channel"
 import { callStatusWord, callSummaryLine } from "@/lib/inbox/call-summary"
@@ -83,6 +84,7 @@ import {
   Paperclip, Smile, Sparkles, Zap, SlidersHorizontal,
   Mail, Phone, Eye, CalendarClock, ChevronDown, ChevronRight, X, RotateCcw, CheckCircle2,
   Trash2, Megaphone, AtSign, Smartphone, PanelRight, Menu, MessageCircle, Globe, Lock, ExternalLink,
+  Reply, Pencil,
 } from "lucide-react"
 import { messageAuthor } from "@/lib/inbox/message-author"
 import { checkPermission, type Role } from "@/lib/permissions"
@@ -463,6 +465,19 @@ const ATTACH_CHANNELS = new Set(["whatsapp", "telegram", "instagram", "facebook"
 const MAX_ATTACHMENTS = 10
 /** A file uploaded for the next reply; `preview` is the browser's own copy of a picture, for its thumbnail. */
 type ComposerAttachment = { url: string; name: string; type: string; preview: string | null }
+/**
+ * The message a bubble answers, drawn over it — the same thing WhatsApp and Instagram show their
+ * own users. `label` names «düzəliş» when the reply corrects one of ours (lib/inbox/message-quote).
+ */
+function QuotedMessage({ preview, label }: { preview: string; label?: string }) {
+  return (
+    <div className="mb-1 rounded-md border-l-2 border-primary/60 bg-foreground/[0.06] px-2 py-1" data-testid="inbox-message-quote">
+      {label && <div className="text-[10px] font-semibold text-primary">{label}</div>}
+      <div className="truncate text-[11px] text-muted-foreground">{preview || "…"}</div>
+    </div>
+  )
+}
+
 function previewOf(file: File): string | null {
   if (!file.type.startsWith("image/") || typeof URL.createObjectURL !== "function") return null
   try { return URL.createObjectURL(file) } catch { return null }
@@ -594,6 +609,12 @@ export default function InboxV2Page() {
   }, [loading, conversations])
 
   const [replyText, setReplyText] = useState("")
+  /**
+   * The message of this thread the next reply answers — «Cavabla», or «Düzəliş» of our own message
+   * (lib/inbox/message-quote). A correction is a new message quoting the wrong one: no Meta API
+   * rewrites a message already delivered, and the operator is not told otherwise.
+   */
+  const [quoting, setQuoting] = useState<{ id: string; preview: string; correction: boolean } | null>(null)
   const [mentionQuery, setMentionQuery] = useState<string | null>(null) // @-mention autocomplete query (internal/team tab); null = closed
   const [mentionedUserIds, setMentionedUserIds] = useState<string[]>([]) // userIds @-mentioned in the current note draft
   const [replyChannel, setReplyChannel] = useState("email")
@@ -1162,7 +1183,9 @@ export default function InboxV2Page() {
   // Direct is closed and the operator pressed send without choosing: the composer asks once whether this
   // goes publicly under the post (owner, 2026-12-09 — a grey send button explained nothing).
   const [askPublicReply, setAskPublicReply] = useState(false)
-  useEffect(() => { setCommentMode("direct"); setAskPublicReply(false); setPhotoRefused(false) }, [replyConversationId])
+  useEffect(() => { setCommentMode("direct"); setAskPublicReply(false); setPhotoRefused(false); setQuoting(null) }, [replyConversationId])
+  // A quote names a message of ONE channel's thread; the other channel's API has never heard of it.
+  useEffect(() => { setQuoting(null) }, [replyChannel])
   const replyComment = (() => {
     if (composerTab !== "reply" || replyChannel !== "instagram" || !replyConversationId) return null
     let newest: (typeof customerThread.messages)[number] | null = null
@@ -2209,6 +2232,7 @@ export default function InboxV2Page() {
         to,
         body,
         attachmentUrl: file?.url ?? null,
+        replyToMessageId: quoting?.id ?? null,
       })
       const deliveryIdempotencyKey = sendOperationRef.current?.payload === deliveryPayload
         ? sendOperationRef.current.key
@@ -2226,6 +2250,7 @@ export default function InboxV2Page() {
           attachmentUrl: file?.url,
           deliveryIdempotencyKey,
           ...(replyComment && commentSendMode ? { commentReply: { messageId: replyComment.messageId, mode: commentSendMode } } : {}),
+          ...(quoting ? { replyToMessageId: quoting.id, ...(quoting.correction ? { correction: true } : {}) } : {}),
         }),
       })
       const json = await res.json().catch(() => ({} as { success?: boolean; error?: string; hint?: string; deliveryUnknown?: boolean; attemptId?: string }))
@@ -2269,6 +2294,7 @@ export default function InboxV2Page() {
     try {
       if (delivered === outgoing.length) {
         setReplyText("")
+        setQuoting(null)
         clearAttachments()
         await fetchInbox()
         setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100)
@@ -2954,7 +2980,7 @@ export default function InboxV2Page() {
               const responder = conversationResponder(c, agents)
               const key = convoKey(c)
               const isChecked = bulkSelected.has(key)
-              const openConversation = () => { setImportChannelId(null); setSelected(key); setReplyChannel(c.lastChannel || "email"); setSendError(null); setSendDeliveryUnknown(false); clearAttachments(); setPhotoRefused(false); setReplyText(""); setMentionedUserIds([]); setMentionQuery(null); setShowAddConvLabel(false); setShowAddContactTag(false); markConversationRead(c) }
+              const openConversation = () => { setImportChannelId(null); setSelected(key); setReplyChannel(c.lastChannel || "email"); setSendError(null); setSendDeliveryUnknown(false); clearAttachments(); setPhotoRefused(false); setReplyText(""); setQuoting(null); setMentionedUserIds([]); setMentionQuery(null); setShowAddConvLabel(false); setShowAddContactTag(false); markConversationRead(c) }
               return (
               <div
                 key={key}
@@ -3873,15 +3899,69 @@ export default function InboxV2Page() {
                   // The customer tapped an ad: Meta sent «qiyməti neçəyədir?» for them, about the ad's
                   // product — shown with its title and picture (lib/inbox/ad-referral-view).
                   const fromAd = out ? null : storedMessageAdReferral(m.metadata)
+                  // Answering ONE message, and correcting one of ours (lib/inbox/message-quote). Offered
+                  // only where the provider carries a quote and only for the channel the reply goes on:
+                  // a quote from another channel's thread is a message its API has never heard of.
+                  const quotable = QUOTE_CHANNELS.has(m.channelType || "") && m.channelType === replyChannel && view.kind !== "unsent"
+                  const correctable = quotable && out && m.status !== "failed" && !!m.externalId
+                  const quote = storedQuote(m.metadata)
+                  const quotedExternalId = quote ? null : storedQuotedExternalId(m.metadata)
+                  const quotedHere = quotedExternalId
+                    ? selectedConvo.messages.find((other) => other.externalId === quotedExternalId)
+                    : null
+                  const corrected = storedCorrection(m.metadata)
+                  const edited = storedEdit(m.metadata)
+                  const startQuote = (correction: boolean) => {
+                    setQuoting({ id: m.id, preview: quotePreview(view.kind === "body" ? m.body : ""), correction })
+                    if (correction) setReplyText(view.kind === "body" ? m.body : "")
+                    setComposerTab("reply")
+                    setTimeout(() => replyInputRef.current?.focus(), 0)
+                  }
+                  const bubbleActions = quotable ? (
+                    <div className="flex shrink-0 items-center gap-0.5 self-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <button
+                        type="button"
+                        data-testid="inbox-message-reply"
+                        title={t("replyToMessage")}
+                        aria-label={t("replyToMessage")}
+                        onClick={() => startQuote(false)}
+                        className="rounded-full p-1 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                      >
+                        <Reply className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      {correctable && (
+                        <button
+                          type="button"
+                          data-testid="inbox-message-correct"
+                          title={t("correctMessage")}
+                          aria-label={t("correctMessage")}
+                          onClick={() => startQuote(true)}
+                          className="rounded-full p-1 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  ) : null
                   return (
-                  <div key={m.id} className={cn("flex", out ? "justify-end" : "justify-start")}>
+                  <div key={m.id} data-testid="inbox-message-row" data-message-id={m.id} className={cn("group flex items-end gap-1", out ? "justify-end" : "justify-start")}>
+                    {out && bubbleActions}
                     <div className="max-w-[72%]">
                       <div className={cn(
                         "rounded-2xl px-3.5 py-2",
                         out ? "bg-primary/10 rounded-br-md" : "bg-card border border-border/60 rounded-bl-md",
                         // A public answer under the post: everyone sees it — drawn apart from Direct.
                         out && commentReplyMode === "public" && "border border-dashed border-orange-300 bg-card dark:border-orange-800",
+                        // Replaced by a later message: it stays in the thread, as it does on the
+                        // customer's phone, struck through so nobody answers the old words again.
+                        corrected && "line-through decoration-muted-foreground/70 opacity-70",
                       )}>
+                        {(quote || quotedHere) && (
+                          <QuotedMessage
+                            preview={quote ? quote.preview : quotePreview(quotedHere?.body ?? "")}
+                            label={quote?.correction ? t("correctionOf") : undefined}
+                          />
+                        )}
                         {m.subject && <div className="text-xs font-semibold mb-0.5">{m.subject}</div>}
                         {fromAd && (
                           <div data-testid="inbox-message-ad" className="mb-1.5 rounded-lg border border-primary/20 bg-primary/5 px-2 py-1.5">
@@ -3944,6 +4024,20 @@ export default function InboxV2Page() {
                       <div className={cn("flex flex-wrap items-center gap-x-1 gap-y-0.5 mt-1 text-[10px] text-muted-foreground", out ? "justify-end" : "justify-start")}>
                         <ChannelIcon channel={m.channelType || "email"} className="h-2.5 w-2.5" />
                         <span>{channelLabel(m.channelType || "email")}</span>
+                        {corrected && (
+                          <span className="font-semibold text-foreground/70" data-testid="inbox-message-corrected">· {t("messageCorrected")}</span>
+                        )}
+                        {/* The customer rewrote their own message (WhatsApp Coexistence): the row holds the
+                            new words, and this says so, with what they were. */}
+                        {edited && (
+                          <span
+                            className="font-semibold text-foreground/70"
+                            title={edited.was ? t("messageEditedWas", { text: quotePreview(edited.was) }) : undefined}
+                            data-testid="inbox-message-edited"
+                          >
+                            · {t("messageEdited")}
+                          </span>
+                        )}
                         {/* A4 — "AI-generated" badge: set by every AI reply path (aiAutoReply on channel
                             messages, aiGenerated on web-chat); an operator EDIT drops the flag upstream.
                             A5 — for admins/managers with a linked log it opens the debug drawer. */}
@@ -4051,6 +4145,7 @@ export default function InboxV2Page() {
                       </div>
                       {out && <LearningAnswerMark data={learning} messageId={m.id} />}
                     </div>
+                    {!out && bubbleActions}
                   </div>
                 )
                 }
@@ -4263,6 +4358,31 @@ export default function InboxV2Page() {
                         {t("commentDirectOnlyOne")}
                       </p>
                     )}
+                  </div>
+                )}
+                {/* What this reply answers, and whether it corrects one of ours (lib/inbox/message-quote).
+                    A correction sends new words QUOTING the wrong ones — no Meta API rewrites a message
+                    already on the customer's phone, and the line says so rather than implying otherwise. */}
+                {quoting && composerTab === "reply" && (
+                  <div className="mb-2 flex items-start gap-2 rounded-md border-l-2 border-primary/60 bg-muted px-2.5 py-1.5" data-testid="inbox-quote-strip">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-semibold text-foreground">
+                        {quoting.correction ? t("correctionComposing") : t("replyingToMessage")}
+                      </div>
+                      <div className="truncate text-[11px] text-muted-foreground">{quoting.preview || "…"}</div>
+                      {quoting.correction && (
+                        <div className="text-[10px] text-muted-foreground">{t("correctionHint")}</div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="inbox-quote-cancel"
+                      aria-label={tc("cancel")}
+                      onClick={() => setQuoting(null)}
+                      className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                   </div>
                 )}
                 {/* Mode banner — make reply-vs-internal UNMISTAKABLE so an internal message can never be

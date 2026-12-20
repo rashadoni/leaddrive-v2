@@ -648,6 +648,7 @@ export async function sendWhatsAppText({
   leadId,
   skipLog,
   channelConfigId,
+  replyToMessageId,
 }: {
   to: string
   body: string
@@ -658,6 +659,8 @@ export async function sendWhatsAppText({
   skipLog?: boolean
   /** The number to answer from (see resolveSendingConfig). */
   channelConfigId?: string | null
+  /** The `wamid` this answers: WhatsApp shows it quoted over the reply (lib/inbox/message-quote). */
+  replyToMessageId?: string | null
 }): Promise<{ success: boolean; messageId?: string; error?: string; hint?: string }> {
   const config = await resolveSendingConfig(organizationId, channelConfigId)
   if (!config) {
@@ -687,6 +690,7 @@ export async function sendWhatsAppText({
         recipient_type: "individual",
         to: cleanPhone,
         type: "text",
+        ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
         text: { body },
       }),
     })
@@ -840,6 +844,7 @@ export async function sendWhatsAppMessage({
   extraMetadata,
   channelConfigId,
   conversationId,
+  replyToMessageId,
 }: {
   to: string
   message: string
@@ -862,6 +867,8 @@ export async function sendWhatsAppMessage({
   channelConfigId?: string | null
   /** Native AI replies must participate in conversation caps and the inbox thread. */
   conversationId?: string | null
+  /** The `wamid` this answers (lib/inbox/message-quote). Ignored by a template send. */
+  replyToMessageId?: string | null
 }) {
   if (!organizationId) {
     return { success: false, error: "organizationId required" }
@@ -897,6 +904,7 @@ export async function sendWhatsAppMessage({
           recipient_type: "individual",
           to: cleanPhone,
           type: "text",
+          ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
           text: { body: message },
         }),
         // A hung Graph API must not stall an awaiting caller (e.g. the webhook ingest
@@ -919,7 +927,7 @@ export async function sendWhatsAppMessage({
     }
   }
 
-  return sendWhatsAppText({ to, body: message, organizationId, contactId, leadId, skipLog, channelConfigId })
+  return sendWhatsAppText({ to, body: message, organizationId, contactId, leadId, skipLog, channelConfigId, replyToMessageId })
 }
 
 export interface WhatsAppReplyButton {
@@ -1190,6 +1198,7 @@ export async function sendWhatsAppMedia({
   caption,
   organizationId,
   channelConfigId,
+  replyToMessageId,
 }: {
   to: string
   buffer: Buffer
@@ -1199,6 +1208,8 @@ export async function sendWhatsAppMedia({
   organizationId: string
   /** The number to send from (see resolveSendingConfig). */
   channelConfigId?: string | null
+  /** The `wamid` this answers (lib/inbox/message-quote). */
+  replyToMessageId?: string | null
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const config = await resolveSendingConfig(organizationId, channelConfigId)
   if (!config) return { success: false, error: "WhatsApp not configured for this tenant" }
@@ -1236,6 +1247,7 @@ export async function sendWhatsAppMedia({
         recipient_type: "individual",
         to: cleanPhone,
         type: waType,
+        ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
         [waType]: mediaObj,
       }),
       signal: AbortSignal.timeout(15_000),

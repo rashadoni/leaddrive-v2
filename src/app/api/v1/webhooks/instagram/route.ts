@@ -255,7 +255,12 @@ export async function POST(req: NextRequest) {
           channel.organizationId, "instagram", senderId, senderName, text, channel.id,
         )
 
-        const messageMetadata = { senderId, igAccountId, platform: "instagram", igLogin: true, ...(adReferral ? { adReferral: adReferral.message } : {}) }
+        // The customer answered one message of the thread: Meta names it in `reply_to.mid`, and
+        // the inbox draws that message over their words (lib/inbox/message-quote).
+        const quotedMid = typeof (event.message as { reply_to?: { mid?: unknown } } | undefined)?.reply_to?.mid === "string"
+          ? ((event.message as { reply_to: { mid: string } }).reply_to.mid.trim() || null)
+          : null
+        const messageMetadata = { senderId, igAccountId, platform: "instagram", igLogin: true, ...(adReferral ? { adReferral: adReferral.message } : {}), ...(quotedMid ? { replyToExternalId: quotedMid } : {}) }
         // The duplicate check above is a read-then-skip, so two CONCURRENT redeliveries of the same
         // `mid` can both pass it and both insert. Since migration 20260920160000 the partial unique
         // index also covers `instagram`, so the loser now fails here with P2002 — and this catch is

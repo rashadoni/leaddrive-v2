@@ -98,10 +98,13 @@ export function isMetaUnsend(message: { is_deleted?: unknown } | null | undefine
  * Mark the inbound message `mid` as deleted by the customer. Its row stays — the words are history
  * the business already received — but the inbox shows that it was deleted, and the conversation
  * preview stops quoting it when it was the latest. `false` — no such message here.
+ *
+ * WhatsApp reports the same thing as a `revoke` webhook on a Coexistence number, with the wamid in
+ * `revoke.original_message_id`; one marker, so the thread says «mesaj silindi» for every channel.
  */
 export async function markMetaDmUnsent(input: {
   organizationId: string
-  channelType: "instagram" | "facebook"
+  channelType: "instagram" | "facebook" | "whatsapp"
   mid: string
   at?: Date
 }): Promise<boolean> {

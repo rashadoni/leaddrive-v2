@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { sendEmail } from "@/lib/email"
 import { sendSms } from "@/lib/sms"
@@ -11,6 +12,7 @@ import { metaDmAttachmentType, sendMetaCommentPrivateReply, sendMetaDmAsPerson, 
 import { INSTAGRAM_COMMENT_TEXT_ONLY, replyToInstagramComment } from "@/lib/social/instagram-comments"
 import { createOutboundMediaLink } from "@/lib/inbox/outbound-media-link"
 import { META_OUTSIDE_WINDOW } from "@/lib/inbox/meta-reply-window"
+import { providerMessageId, quotePreview } from "@/lib/inbox/message-quote"
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { isImageMime } from "@/lib/inbox-attachment"
@@ -79,6 +81,16 @@ export interface SendConversationReplyOptions {
     mode: "direct" | "public"
     privateReplyAllowed: boolean
   } | null
+  /**
+   * The message in this conversation that the reply answers — a CRM row id, never a provider id.
+   * The row is re-read here and its own `wamid`/`mid` is what reaches Meta (lib/inbox/message-quote).
+   */
+  replyToMessageId?: string | null
+  /**
+   * A «düzəliş» of our own message: no Meta API edits a message already sent, so this sends the new
+   * words quoting the wrong ones and strikes the old message through in the thread.
+   */
+  correction?: boolean
 }
 
 
@@ -371,7 +383,41 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
   let commentReply: { commentId: string; mode: "public" | "private" | "direct"; replyId?: string } | null = null
   let recordedMessage: ({ id: string; status: string } & Record<string, unknown>) | null = null
 
+  /** The quoted message, resolved from this conversation — see SendConversationReplyOptions.replyToMessageId. */
+  let quoted: {
+    id: string
+    preview: string
+    direction: "inbound" | "outbound"
+    providerId: string | null
+    metadata: Record<string, unknown>
+  } | null = null
+
   try {
+    if (opts.replyToMessageId) {
+      if (!conversationId) {
+        return { success: false, statusCode: 400, error: "A conversation is required to answer one of its messages" }
+      }
+      const row = await prisma.channelMessage.findFirst({
+        where: { id: opts.replyToMessageId, organizationId: orgId, conversationId, channelType: channel },
+        select: { id: true, body: true, direction: true, externalId: true, metadata: true },
+      })
+      // A forged or stale id answers nothing: refused rather than sent as an ordinary message, so
+      // the operator sees that the quote was lost instead of the customer getting a bare line.
+      if (!row) return { success: false, statusCode: 400, error: "The message being answered is not in this conversation" }
+      if (opts.correction && row.direction !== "outbound") {
+        return { success: false, statusCode: 400, error: "Only a message sent by the company can be corrected" }
+      }
+      quoted = {
+        id: row.id,
+        preview: quotePreview(row.body),
+        direction: row.direction === "outbound" ? "outbound" : "inbound",
+        // Missing on a row that never reached a provider (a failed send, an imported one): the CRM
+        // still shows what is answered, the customer's app simply has nothing to quote.
+        providerId: providerMessageId(row),
+        metadata: objectMetadata(row.metadata),
+      }
+    }
+
     switch (channel) {
       case "email": {
         if (!to.includes("@")) return { success: false, statusCode: 400, error: "Для email нужен корректный адрес" }
@@ -430,6 +476,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
             caption: body.trim() || undefined,
             organizationId: orgId,
             channelConfigId,
+            replyToMessageId: quoted?.providerId ?? null,
           })
           status = result.success ? "sent" : "failed"
           whatsAppMessageId = result.messageId
@@ -448,6 +495,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
           // The live composer keeps the historical self-logging behavior. Flow actions need
           // one conversation-linked canonical row, so they suppress the transport log below.
           ...(conversationId ? { skipLog: true } : {}),
+          replyToMessageId: quoted?.providerId ?? null,
         })
         if (!result.success) return { success: false, statusCode: 500, error: result.error || "WhatsApp send failed" }
         status = "sent"
@@ -625,7 +673,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
           const link = createOutboundMediaLink(attachment.url, orgId)
           if (!link) return { success: false, statusCode: 400, error: "Invalid or missing attachment" }
           const file = await sendMetaDmAsPerson(
-            (humanAgent) => sendMetaDmAttachment({ igLogin, recipientId: to, token, type, url: link, humanAgent }),
+            (humanAgent) => sendMetaDmAttachment({ igLogin, recipientId: to, token, type, url: link, humanAgent, replyToMid: quoted?.providerId ?? null }),
             byPerson,
           )
           if (file.messageId) sentIds.push(file.messageId)
@@ -646,7 +694,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
           }
         } else {
           const sent = await sendMetaDmAsPerson(
-            (humanAgent) => sendMetaDmText({ igLogin, recipientId: to, token, text: body, humanAgent }),
+            (humanAgent) => sendMetaDmText({ igLogin, recipientId: to, token, text: body, humanAgent, replyToMid: quoted?.providerId ?? null }),
             byPerson,
           )
           if (sent.messageId) sentIds.push(sent.messageId)
@@ -688,6 +736,14 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
     if (resolvedChatId) metadata.chatId = resolvedChatId
     if (metaMessageIds) metadata.metaMessageIds = metaMessageIds
     if (commentReply) metadata.igCommentReply = commentReply
+    if (quoted) {
+      metadata.replyTo = {
+        id: quoted.id,
+        preview: quoted.preview,
+        direction: quoted.direction,
+        ...(opts.correction ? { correction: true } : {}),
+      }
+    }
     if (channel === "tiktok") {
       metadata.chatwootConversationId = to
       metadata.deliveryAttempted = true
@@ -727,6 +783,22 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         metadata: Object.keys(metadata).length ? metadata : undefined,
           },
         })
+
+    // The corrected message stays in the thread, struck through, pointing at the one that replaced
+    // it (lib/inbox/message-quote). Only once the new words are with the customer: a failed send
+    // corrects nothing. Delivery already happened, so a bookkeeping failure is logged, not thrown.
+    if (quoted && opts.correction && status !== "failed") {
+      await prisma.channelMessage.update({
+        where: { id: quoted.id },
+        data: {
+          metadata: {
+            ...quoted.metadata,
+            correctedAt: new Date().toISOString(),
+            correctedById: message.id,
+          } as Prisma.InputJsonValue,
+        },
+      }).catch((error: unknown) => console.error("[sendConversationReply] marking the corrected message failed:", error))
+    }
 
     if ((channel === "email" || channel === "sms") && (contactId || to)) {
       ensureConversation(orgId, {
