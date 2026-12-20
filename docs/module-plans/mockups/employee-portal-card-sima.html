@@ -80,6 +80,95 @@ svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .side li small{color:var(--mut);font-size:12.5px}
 .side .all{display:block;width:100%;border:0;border-top:1px solid #eef0f4;background:none;min-height:44px;font-weight:600;color:var(--blue)}
 .side .av{width:34px;height:34px;font-size:12px}
+
+/* ---------- 1. panel — the look of «Bütün modullar» (src/components/app-launcher.css) ---------- */
+.mw{--mw-block:#fff;--mw-row:#f3f5f9;--mw-ink:#0a2540;--mw-text:#1a2332;--mw-muted:#566074;--mw-faint:#6b7689;--mw-line:#dce1ea;--mw-strong:#b8c1cf;--mw-field:#f8f9fb;--mw-accent:#ea580c;--mw-soft:rgb(234 88 12/.14);--mw-bar:#0a2540;
+ --mw-shadow:0 1px 2px rgb(4 20 40/.06),0 10px 24px -14px rgb(4 20 40/.22);--mw-ease:cubic-bezier(.16,1,.3,1);background:#f3f4f7;color:var(--mw-text);line-height:1.45;min-height:100vh}
+.mw-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:6px 24px;background:var(--mw-bar);color:#fff;flex-wrap:wrap}
+.mw-bar-title{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:800;letter-spacing:-.01em}
+.mw-bar-title svg{width:18px;height:18px;color:#ffa45c}
+.mw-bar-title small{font-weight:500;color:#b9c6d6;font-size:14px}
+.mw-bar-r{display:flex;align-items:center;gap:16px;font-size:13px;color:#cfd9e5}
+.mw-user{display:flex;align-items:center;gap:8px;font-weight:700;color:#fff}
+.mw-user i{width:32px;height:32px;border-radius:50%;background:#ffe3cf;color:#a63f05;font-style:normal;font-size:12px;display:grid;place-items:center}
+.mw-page{display:grid;gap:20px;max-width:1368px;margin:0 auto;padding:24px 24px 56px}
+.mw-block{background:var(--mw-block);border-radius:20px;box-shadow:var(--mw-shadow);padding:20px 22px 22px;position:relative}
+.mw-hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:center;padding:18px 26px}
+.mw-hello{font-size:25px;line-height:1.2;font-weight:800;color:var(--mw-ink);letter-spacing:-.02em}
+.mw-hint{margin-top:6px;max-width:46ch;font-size:14.5px;color:var(--mw-muted)}
+.mw-search{position:relative}
+.mw-search>svg{position:absolute;left:16px;top:50%;translate:0 -50%;color:var(--mw-faint)}
+.mw-search input{width:100%;height:52px;padding:0 16px 0 46px;border:1.5px solid var(--mw-line);border-radius:14px;background:var(--mw-field);font-size:15.5px;font-weight:500;outline:none}
+.mw-search input::placeholder{color:var(--mw-muted);opacity:1}
+.mw-search input:focus{border-color:var(--mw-accent);background:#fff;box-shadow:0 0 0 4px var(--mw-soft)}
+.mw-recent{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.mw-recent-label{font-size:12.5px;font-weight:700;color:var(--mw-muted)}
+.mw-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 12px 4px 5px;border:1px solid var(--mw-line);border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:var(--mw-ink)}
+.mw-chip svg{width:22px;height:22px;stroke:none}
+.mw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:20px}
+.mw-cat-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.mw-cat-head h3{font-size:18px;font-weight:800;color:var(--mw-ink);letter-spacing:-.01em}
+.mw-cat-head span{font-size:12.5px;font-weight:600;color:var(--mw-muted);white-space:nowrap}
+.mw-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mw-wide .mw-tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.mw-tile{position:relative;display:flex;align-items:center;gap:13px;width:100%;min-height:78px;padding:11px 12px 11px 11px;border:1.5px solid transparent;border-radius:16px;background:var(--mw-row);text-align:left;transition:background .18s,border-color .18s,box-shadow .18s,transform .18s var(--mw-ease)}
+.mw-tile:hover{background:#fff;border-color:var(--mw-line);box-shadow:0 10px 22px -14px rgb(10 37 64/.45);transform:translateY(-2px)}
+.mw-tile[aria-expanded=true]{background:#fff;border-color:var(--mw-accent);box-shadow:0 0 0 4px var(--mw-soft)}
+.mw-tile.hot{background:#fff7f0;border-color:#f6c9a8}
+.mw-ico{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:15px;background:#fff;box-shadow:0 1px 2px rgb(10 37 64/.1),0 8px 16px -8px rgb(10 37 64/.35);transition:transform .25s var(--mw-ease)}
+.mw-ico svg{width:36px;height:36px;stroke:none}
+.mw-tile:hover .mw-ico{transform:scale(1.06) rotate(-2deg)}
+.mw-tile-text{flex:1}
+.mw-tile-name{display:block;font-size:15.5px;font-weight:700;color:var(--mw-ink);letter-spacing:-.005em;overflow-wrap:anywhere}
+.mw-tile-desc{display:block;margin-top:2px;font-size:12.5px;font-weight:500;line-height:1.35;color:var(--mw-muted)}
+.mw-tile-more{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11.5px;font-weight:700;color:var(--mw-faint);white-space:nowrap}
+.mw-tile-more svg{width:18px;height:18px;transition:transform .25s var(--mw-ease)}
+.mw-tile-more b{font-size:13px;color:var(--mw-ink)}
+.mw-tile[aria-expanded=true] .mw-tile-more{color:var(--mw-accent)}
+.mw-tile[aria-expanded=true] .mw-tile-more svg{transform:rotate(180deg)}
+.mw-count{min-width:26px;height:26px;border-radius:99px;background:var(--mw-accent);color:#fff;font-size:13.5px;font-weight:800;display:grid;place-items:center;padding:0 8px}
+.mw-go{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:11px;background:var(--mw-accent);color:#fff;font-size:13.5px;font-weight:700}
+.mw-go svg{width:16px;height:16px}
+.mw-tile .nw{position:absolute;top:-10px;left:14px;box-shadow:0 0 0 3px #fff}
+.mw-panel{grid-column:1/-1;padding:22px 26px 24px}
+.mw-panel[hidden]{display:none}
+.mw-caret{position:absolute;top:-8px;left:var(--mw-caret,12.5%);width:18px;height:18px;translate:-50% 0;rotate:45deg;border-radius:4px 0 0 0;background:#fff}
+.mw-about{display:flex;align-items:center;gap:16px;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--mw-line);flex-wrap:wrap}
+.mw-about .mw-ico{width:56px;height:56px;border-radius:16px}.mw-about .mw-ico svg{width:40px;height:40px}
+.mw-about-text{flex:1 1 220px}
+.mw-about h3{font-size:21px;font-weight:800;line-height:1.25;color:var(--mw-ink);letter-spacing:-.015em}
+.mw-about p{font-size:13.5px;color:var(--mw-muted)}
+.mw-acts{display:flex;flex-wrap:wrap;gap:8px}
+.mw-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border:1.5px solid var(--mw-line);border-radius:11px;background:#fff;font-size:14px;font-weight:700;color:var(--mw-ink)}
+.mw-btn-main{border-color:#171717;background:#171717;color:#fff}
+.mw-sec-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:4px 10px}
+.mw-sec{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:11px;width:100%;border:0;background:none;text-align:left}
+.mw-sec:hover{background:var(--mw-row)}
+.mw-sec b{display:block;font-size:14px;font-weight:700;line-height:1.3;color:var(--mw-ink)}
+.mw-sec small{display:block;margin-top:1px;font-size:12px;line-height:1.35;color:var(--mw-muted)}
+.mw-sec-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgb(10 37 64/.1),0 6px 12px -8px rgb(10 37 64/.35);font-size:12px;font-weight:700;color:var(--mw-ink)}
+.mw-sec-icon svg{width:24px;height:24px;stroke:none}
+.mw-news .mw-sec-list{grid-template-columns:minmax(0,1fr)}
+.mw-two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4px 14px}
+.mw-two>ul+ul{border-left:1px dashed var(--mw-strong);padding-left:14px}
+.mw-settings{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:16px 22px}
+.mw-settings-lead{display:flex;align-items:center;gap:12px}
+.mw-settings-lead .mw-ico{width:46px;height:46px;border-radius:13px}.mw-settings-lead .mw-ico svg{width:30px;height:30px}
+.mw-settings-lead h3{font-size:17px;font-weight:800;color:var(--mw-ink)}
+.mw-links{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.mw-link{padding:6px 13px;border:1px solid var(--mw-line);border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:var(--mw-ink)}
+@media(max-width:1180px){.mw-tiles{grid-template-columns:1fr}.mw-hero{grid-template-columns:1fr;gap:16px}}
+@media(max-width:900px){.mw-bar{padding:6px 14px}.mw-bar-r .dt{display:none}.mw-page{gap:14px;padding:14px 12px 40px}.mw-block{padding:16px 14px;border-radius:18px}.mw-hello{font-size:22px}.mw-grid{grid-template-columns:1fr;gap:14px}.mw-caret{left:44px}.mw-two{grid-template-columns:1fr}.mw-two>ul+ul{border-left:0;padding-left:0}.mw-settings{grid-template-columns:1fr}.mw-links{justify-content:flex-start}.mw-sec-list{grid-template-columns:1fr}}
+/* the same blocks inside the phone */
+.ph.mwp{background:#f3f4f7}
+.ph .mw-bar{min-height:44px;padding:4px 14px}.ph .mw-bar-title{font-size:14.5px}
+.ph .mw-block{padding:12px 10px 10px;border-radius:16px}
+.ph .mw-cat-head{margin-bottom:8px}.ph .mw-cat-head h3{font-size:15.5px}
+.ph .mw-tiles{grid-template-columns:1fr;gap:7px}
+.ph .mw-tile{min-height:60px;padding:8px 9px;gap:10px;border-radius:13px}
+.ph .mw-ico{width:42px;height:42px;border-radius:12px}.ph .mw-ico svg{width:28px;height:28px}
+.ph .mw-tile-name{font-size:14px}.ph .mw-tile-desc{font-size:12px}
+.ph .mw-go{height:32px;padding:0 10px;font-size:12.5px}
 /* ---------- 2. phones ---------- */
 .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:22px;max-width:1300px;margin:0 auto;padding:28px 22px 12px;align-items:stretch}
 .fig{display:flex;flex-direction:column;gap:10px;align-items:center;margin:0}
@@ -233,52 +322,71 @@ tr:last-child td{border:0}
 <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
 <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+<symbol id="m-sign" viewBox="0 0 48 48"><rect x="6" y="5" width="27" height="36" rx="5" fill="#8B5CF6"/><rect x="11.5" y="12" width="16" height="3" rx="1.5" fill="#fff" opacity=".95"/><rect x="11.5" y="18.5" width="11" height="3" rx="1.5" fill="#fff" opacity=".7"/><path d="M11.5 33.5c2.4-5.6 4.6-5.6 4.4-1.6-.1 3 2.4 2 4.1-.4 1.2-1.7 2.3-.6 3.5.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M38.2 13.2l4.6 4.6-13 13-6.2 1.6 1.6-6.2z" fill="#FFB020"/><path d="M38.2 13.2l4.6 4.6-3 3-4.6-4.6z" fill="#F97316"/></symbol>
+<symbol id="m-docs" viewBox="0 0 48 48"><rect x="9" y="4" width="26" height="36" rx="5" fill="#2F6FED"/><rect x="14.5" y="11" width="15" height="3" rx="1.5" fill="#fff" opacity=".95"/><rect x="14.5" y="17.5" width="11" height="3" rx="1.5" fill="#fff" opacity=".7"/><rect x="14.5" y="24" width="7" height="3" rx="1.5" fill="#fff" opacity=".7"/><circle cx="34" cy="34" r="10" fill="#FFB020"/><path d="M29.5 34.3l3.2 3.2 5.8-6.6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="m-clock" viewBox="0 0 48 48"><circle cx="21" cy="24" r="18" fill="#56B4F5"/><path d="M21 13v11l7 4.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="30" r="5" fill="#12355B"/><path d="M27 45c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill="#12355B"/></symbol>
+<symbol id="m-me" viewBox="0 0 48 48"><rect x="8" y="9" width="32" height="34" rx="7" fill="#12A594"/><rect x="18" y="3" width="12" height="11" rx="4" fill="#12355B"/><circle cx="24" cy="24" r="5.5" fill="#fff"/><path d="M13.5 39c0-5.5 4.7-9 10.5-9s10.5 3.5 10.5 9z" fill="#fff" opacity=".92"/></symbol>
+<symbol id="m-people" viewBox="0 0 48 48"><circle cx="18" cy="15" r="7.5" fill="#F26B1D"/><path d="M4 41c0-8.5 6.3-14 14-14s14 5.5 14 14z" fill="#F26B1D"/><circle cx="33" cy="19" r="6.2" fill="#12355B" opacity=".9"/><path d="M21.5 41c0-7 5-11.5 11.5-11.5S44.5 34 44.5 41z" fill="#12355B" opacity=".9"/></symbol>
+<symbol id="m-news" viewBox="0 0 48 48"><path d="M15 29l4 12h6.5L22 29z" fill="#12355B"/><path d="M11 18L33 7v32L11 28z" fill="#E84C8B"/><rect x="5" y="17" width="10" height="12" rx="3" fill="#12355B"/><path d="M38 16a9.5 9.5 0 0 1 0 14" fill="none" stroke="#FFB020" stroke-width="3.6" stroke-linecap="round"/></symbol>
+<symbol id="m-set" viewBox="0 0 48 48"><rect x="5" y="10" width="38" height="4.5" rx="2.2" fill="#CBD3DF"/><rect x="5" y="21.7" width="38" height="4.5" rx="2.2" fill="#CBD3DF"/><rect x="5" y="33.5" width="38" height="4.5" rx="2.2" fill="#CBD3DF"/><circle cx="16" cy="12.2" r="6" fill="#12355B"/><circle cx="32" cy="24" r="6" fill="#F26B1D"/><circle cx="20" cy="35.7" r="6" fill="#12A594"/></symbol>
+<symbol id="m-leave" viewBox="0 0 48 48"><circle cx="35" cy="13" r="7" fill="#FDB022"/><path d="M6 27a18 18 0 0 1 36 0z" fill="#12A594"/><path d="M18 27c0-10 2.700-18 6-18s6 8 6 18z" fill="#0E8A7B"/><path d="M22.5 27h3v13.5a2.5 2.5 0 0 0 5 0V39h3v1.5a5.5 5.5 0 0 1-11 0z" fill="#12355B"/></symbol>
+<symbol id="m-ask" viewBox="0 0 48 48"><rect x="8" y="5" width="27" height="35" rx="6" fill="#5B8DEF"/><rect x="14" y="13" width="15" height="3" rx="1.5" fill="#fff"/><rect x="14" y="20" width="10" height="3" rx="1.5" fill="#fff" opacity=".85"/><circle cx="33" cy="34" r="9.5" fill="#F97316"/><path d="M31.800 28.5h2.400v5.100l3.300 2-1.200 2-4.5-2.800z" fill="#fff"/></symbol>
+<symbol id="m-sheet" viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="32" rx="7" fill="#12355B"/><path d="M13 8h22a7 7 0 0 1 7 7v3H6v-3a7 7 0 0 1 7-7z" fill="#12A594"/><rect x="11" y="22" width="7" height="6" rx="2" fill="#fff"/><rect x="20.5" y="22" width="7" height="6" rx="2" fill="#fff"/><rect x="30" y="22" width="7" height="6" rx="2" fill="#FDB022"/><rect x="11" y="30.5" width="7" height="6" rx="2" fill="#fff"/><rect x="20.5" y="30.5" width="7" height="6" rx="2" fill="#fff" opacity=".55"/><rect x="30" y="30.5" width="7" height="6" rx="2" fill="#fff"/></symbol>
+<symbol id="m-okay" viewBox="0 0 48 48"><rect x="9" y="8" width="30" height="34" rx="7" fill="#22A06B"/><rect x="17" y="4" width="14" height="9" rx="4" fill="#12355B"/><path d="M21.400 34.600l-6-6 2.800-2.800 3.200 3.200 9.400-9.400 2.800 2.800z" fill="#fff"/></symbol>
+<symbol id="m-team" viewBox="0 0 48 48"><circle cx="13" cy="17" r="5.5" fill="#F97316"/><path d="M4 35c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill="#F97316"/><circle cx="35" cy="17" r="5.5" fill="#12A594"/><path d="M26 35c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill="#12A594"/><circle cx="24" cy="21" r="6.5" fill="#12355B"/><path d="M13 42c0-6 5-10 11-10s11 4 11 10z" fill="#12355B"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="dn" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="ar" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+<symbol id="apps" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
 <symbol id="ld" viewBox="-320 120 1120 780"><path fill="#FF6D00" d="M-206 418.5H160L241 337.5H-125z"/><path fill="#FFA45C" d="M-256 552.5H26L107 471.5H-175z"/><path fill="#FFCFA8" d="M-305 686.5H-108L-27 605.5H-224z"/><path fill="currentColor" fill-rule="evenodd" d="M370 160H420A352 352 0 0 1 420 864H220V440ZM420 292A220 220 0 0 1 420 732Z"/></symbol>
 </svg>
 
 <div id="mock"><b>Макет</b><nav id="steps" aria-label="Экраны макета"></nav><p id="note"></p></div>
 
-<!-- ================= 1. PORTAL ================= -->
-<div class="view" data-v="home">
-<header class="top"><div class="logo"><svg><use href="#ld"/></svg><span>LeadDrive</span></div><span class="co">Nümunə MMC</span>
-<div class="r"><span class="mut num dt">09:41 · 22 dekabr, çərşənbə axşamı</span><span class="pill z">AZ</span><span class="me"><span class="av">AM</span>Aynur Məmmədova</span></div></header>
-<div class="wrap">
-<div class="hello"><h1>Sabahınız xeyir, Aynur</h1><p>Marketinq şöbəsi · Marketinq mütəxəssisi</p></div>
-<div class="now">
-  <div class="card"><span class="ib c3"><svg><use href="#clock"/></svg></span><div class="tx"><small>Bu gün</small><b>İşdəsiniz · 09:02-dən</b><small>Time tətbiqindən qeyd olunub</small></div></div>
-  <div class="card call"><span class="ib c1"><svg><use href="#pen"/></svg></span><div class="tx"><small>İmzanızı gözləyir</small><b>1 sənəd</b><small>Məzuniyyət əmri № 47-M</small></div><button class="b o" data-go="qr">Aç və imzala</button></div>
-  <div class="card"><span class="ib c2"><svg><use href="#leave"/></svg></span><div class="tx"><small>Məzuniyyət qalığı</small><b class="num">14 gün</b><small>İş ili 02.03.2027-dək</small></div><button class="b">Ərizə yaz</button></div>
-</div>
-<div class="cols">
- <div>
-  <p class="sec">Bölmələr</p>
-  <div class="tiles">
-   <button class="tile" data-go="qr"><span class="cnt num">1</span><span class="hd"><span class="ib c1"><svg><use href="#pen"/></svg></span><h3>İmzalanacaq sənədlər <span class="nw">yeni</span></h3></span><p>Sizdən imza gözləyən əmr və sənədlər</p><span class="ft"><span>1 sənəd gözləyir</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c4"><svg><use href="#folder"/></svg></span><h3>Sənədlərim <span class="nw">yeni</span></h3></span><p>İmzalanmış əmrlər, müqavilə və arayışlar</p><span class="ft"><span>7 sənəd</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c2"><svg><use href="#leave"/></svg></span><h3>Məzuniyyət</h3></span><p>Qalıq, ərizə və qərarın vəziyyəti</p><span class="ft"><span class="num">14 gün qalıb</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c5"><svg><use href="#msg"/></svg></span><h3>Müraciətlərim</h3></span><p>Saatlıq icazə, xəstəlik, ezamiyyət, uzaqdan iş</p><span class="ft"><span>1 müraciət baxılır</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c3"><svg><use href="#clock"/></svg></span><h3>Giriş-çıxış</h3></span><p>Bu günün və son günlərin saatları</p><span class="ft"><span class="num">Bu gün 09:02 —</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c7"><svg><use href="#grid"/></svg></span><h3>Tabelim</h3></span><p>Ay üzrə iş günləri və saatlar</p><span class="ft"><span class="num">Dekabr: 15 gün · 1 gecikmə</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c6"><svg><use href="#user"/></svg></span><h3>Mənim məlumatlarım <span class="nw">yeni</span></h3></span><p>Şəxsi, ailə, təhsil. Dəyişiklik müraciətlə olur</p><span class="ft"><span class="amb">2 sahə boşdur</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c2"><svg><use href="#users"/></svg></span><h3>Əməkdaşlar <span class="nw">yeni</span></h3></span><p>Kim hansı şöbədədir, iş telefonu</p><span class="ft"><span>34 nəfər</span><svg><use href="#go"/></svg></span></button>
-  </div>
-  <p class="sec" style="margin-top:26px">Rəhbərlər üçün</p>
-  <div class="tiles">
-   <button class="tile"><span class="cnt num">3</span><span class="hd"><span class="ib c3"><svg><use href="#okd"/></svg></span><h3>Təsdiq gözləyənlər</h3></span><p>Komandanızın müraciətləri — bir toxunuşla qərar</p><span class="ft"><span>3 müraciət</span><svg><use href="#go"/></svg></span></button>
-   <button class="tile"><span class="hd"><span class="ib c7"><svg><use href="#users"/></svg></span><h3>Komandam bu gün</h3></span><p>Kim işdədir, kim gecikib, kim məzuniyyətdədir</p><span class="ft"><span class="num">8 nəfərdən 7-si işdə</span><svg><use href="#go"/></svg></span></button>
-  </div>
+<!-- ================= 1. PANEL ================= -->
+<div class="view mw" data-v="home">
+<header class="mw-bar"><span class="mw-bar-title"><svg><use href="#apps"/></svg>Kabinetim <small>· Nümunə MMC</small></span>
+<span class="mw-bar-r"><span class="num dt">22 dekabr, çərşənbə axşamı · 09:41</span><span class="mw-user"><i>AM</i>Aynur Məmmədova</span></span></header>
+<div class="mw-page">
+ <section class="mw-block mw-hero"><div><p class="mw-hello">Xoş gəldiniz, Aynur</p><p class="mw-hint">Bütün işiniz bir ekranda. Bölməyə basın — içindəkilər dərhal açılacaq.</p></div>
+  <div><div class="mw-search"><svg><use href="#find"/></svg><input type="search" aria-label="Axtarış" placeholder="Bölmə adı yazın — məsələn, «məzuniyyət»"></div>
+  <div class="mw-recent"><span class="mw-recent-label">Son açdıqlarınız:</span><span class="mw-chip"><svg><use href="#m-sheet"/></svg>Tabelim</span><span class="mw-chip"><svg><use href="#m-leave"/></svg>Məzuniyyət</span><span class="mw-chip"><svg><use href="#m-docs"/></svg>Sənədlərim</span></div></div></section>
+
+ <section class="mw-block mw-wide"><div class="mw-cat-head"><h3>Bu gün</h3><span>22 dekabr, çərşənbə axşamı</span></div><div class="mw-tiles">
+  <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-clock"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">İşdəsiniz · 09:02-dən</span><span class="mw-tile-desc">Time tətbiqindən qeyd olunub · Baş ofis</span></span></button>
+  <button class="mw-tile hot" data-go="qr"><span class="mw-ico"><svg><use href="#m-sign"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">1 sənəd imzanızı gözləyir</span><span class="mw-tile-desc">Məzuniyyət əmri № 47-M · Kadrlar şöbəsindən</span></span><span class="mw-go">İmzala<svg><use href="#ar"/></svg></span></button>
+  <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-leave"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Məzuniyyət qalığı: 14 gün</span><span class="mw-tile-desc">İş ili 02.03.2027-dək</span></span><span class="mw-tile-more"><svg><use href="#ar"/></svg>Ərizə yaz</span></button>
+ </div></section>
+
+ <div class="mw-grid">
+  <section class="mw-block"><div class="mw-cat-head"><h3>İş vaxtım</h3><span>4 bölmə</span></div><div class="mw-tiles">
+   <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-clock"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Giriş-çıxış</span><span class="mw-tile-desc">Bu gün və son günlər</span></span><span class="mw-tile-more"><svg><use href="#ar"/></svg><b class="num">09:02 —</b></span></button>
+   <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-sheet"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Tabelim</span><span class="mw-tile-desc">Ay üzrə günlər və saatlar</span></span><span class="mw-tile-more"><svg><use href="#ar"/></svg><b class="num">15 gün</b></span></button>
+   <button class="mw-tile" data-open="leave" aria-expanded="true"><span class="mw-ico"><svg><use href="#m-leave"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Məzuniyyət</span><span class="mw-tile-desc">Qalıq, ərizə, qərar</span></span><span class="mw-tile-more"><svg><use href="#dn"/></svg>4 bölmə</span></button>
+   <button class="mw-tile" data-open="ask" aria-expanded="false"><span class="mw-ico"><svg><use href="#m-ask"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Müraciətlərim</span><span class="mw-tile-desc">İcazə, xəstəlik, ezamiyyət</span></span><span class="mw-tile-more"><svg><use href="#dn"/></svg>3 bölmə</span></button>
+  </div></section>
+  <section class="mw-block mw-panel" id="panel"></section>
+  <section class="mw-block"><div class="mw-cat-head"><h3>Sənədlər və məlumatlar</h3><span>4 bölmə</span></div><div class="mw-tiles">
+   <button class="mw-tile" data-go="qr"><span class="nw">yeni</span><span class="mw-ico"><svg><use href="#m-sign"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">İmzalanacaq sənədlər</span><span class="mw-tile-desc">Sizdən imza gözləyənlər</span></span><span class="mw-tile-more"><span class="mw-count num">1</span>gözləyir</span></button>
+   <button class="mw-tile"><span class="nw">yeni</span><span class="mw-ico"><svg><use href="#m-docs"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Sənədlərim</span><span class="mw-tile-desc">Əmrlər, müqavilə, arayışlar</span></span><span class="mw-tile-more"><svg><use href="#ar"/></svg><b class="num">7 sənəd</b></span></button>
+   <button class="mw-tile"><span class="nw">yeni</span><span class="mw-ico"><svg><use href="#m-me"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Mənim məlumatlarım</span><span class="mw-tile-desc">Şəxsi, ailə, təhsil</span></span><span class="mw-tile-more"><svg><use href="#ar"/></svg><b class="amb">2 sahə boş</b></span></button>
+   <button class="mw-tile"><span class="nw">yeni</span><span class="mw-ico"><svg><use href="#m-people"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Əməkdaşlar</span><span class="mw-tile-desc">Şöbələr və iş telefonları</span></span><span class="mw-tile-more"><svg><use href="#ar"/></svg><b class="num">34 nəfər</b></span></button>
+  </div></section>
+  <section class="mw-block"><div class="mw-cat-head"><h3>Rəhbərlər üçün</h3><span>2 bölmə</span></div><div class="mw-tiles">
+   <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-okay"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Təsdiq gözləyənlər</span><span class="mw-tile-desc">Komandanızın müraciətləri</span></span><span class="mw-tile-more"><span class="mw-count num">3</span>müraciət</span></button>
+   <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-team"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Komandam bu gün</span><span class="mw-tile-desc">Kim işdədir, kim gecikib</span></span><span class="mw-tile-more"><svg><use href="#ar"/></svg><b class="num">7 / 8</b></span></button>
+  </div></section>
+  <section class="mw-block mw-news"><div class="mw-cat-head"><h3>Elanlar və ad günləri <span class="nw">yeni</span></h3><span>Bütün elanlar</span></div><div class="mw-two">
+   <ul class="mw-sec-list">
+   <li><button class="mw-sec"><span class="mw-sec-icon"><svg><use href="#m-news"/></svg></span><span><b>Yeni il tətili: 31 dekabr – 4 yanvar</b><small>Sabitlənib · Kadrlar şöbəsi</small></span></button></li>
+   <li><button class="mw-sec"><span class="mw-sec-icon"><svg><use href="#m-news"/></svg></span><span><b>Daxili qaydaların yeni redaksiyası</b><small>İmzalamağı unutmayın · 15 dekabr</small></span></button></li></ul>
+   <ul class="mw-sec-list">
+   <li><span class="mw-sec"><span class="mw-sec-icon">VƏ</span><span><b>Vüsal Əliyev</b><small>Ad günü · 24 dekabr</small></span></span></li>
+   <li><span class="mw-sec"><span class="mw-sec-icon">GR</span><span><b>Günel Rzayeva</b><small>Ad günü · 29 dekabr</small></span></span></li></ul></div></section>
  </div>
- <div class="side">
-  <section class="card"><h2><svg><use href="#horn"/></svg>Elanlar <span class="nw">yeni</span></h2><ul>
-   <li><div><b>Yeni il tətili: 31 dekabr – 4 yanvar</b><small>Sabitlənib · Kadrlar şöbəsi · 18 dekabr</small></div></li>
-   <li><div><b>Daxili qaydaların yeni redaksiyası — imzalamağı unutmayın</b><small>Kadrlar şöbəsi · 15 dekabr</small></div></li>
-   <li><div><b>Yanğın təhlükəsizliyi təlimi cümə günü 15:00-da</b><small>İnzibati şöbə · 12 dekabr</small></div></li></ul>
-   <button class="all">Bütün elanlar</button></section>
-  <section class="card"><h2><svg><use href="#cake"/></svg>Ad günləri <span class="nw">yeni</span></h2><ul>
-   <li><span class="av">VƏ</span><div><b>Vüsal Əliyev</b><small>24 dekabr · Satış şöbəsi</small></div></li>
-   <li><span class="av">GR</span><div><b>Günel Rzayeva</b><small>29 dekabr · Maliyyə şöbəsi</small></div></li></ul></section>
- </div>
-</div>
+
+ <section class="mw-block mw-settings"><div class="mw-settings-lead"><span class="mw-ico"><svg><use href="#m-set"/></svg></span><h3>Hesabım</h3></div>
+  <div class="mw-links"><span class="mw-link">Dil: Azərbaycan</span><span class="mw-link">Parolu dəyiş</span><span class="mw-link">Time tətbiqini yüklə</span><span class="mw-link">Çıxış</span></div></section>
 </div>
 </div>
 
@@ -286,18 +394,21 @@ tr:last-child td{border:0}
 <div class="view" data-v="tel">
 <div class="flow">
  <figure class="fig"><figcaption class="cap"><i>1</i>Ana ekran</figcaption>
-  <div class="ph"><div class="st num"><span>09:41</span><span>Time</span></div><div class="in">
-   <div><small>22 dekabr, çərşənbə axşamı</small><h1>Sabahınız xeyir, Aynur</h1></div>
-   <div class="card" style="display:flex;gap:11px;align-items:center"><span class="ib c3" style="width:38px;height:38px;border-radius:11px"><svg><use href="#clock"/></svg></span><div style="flex:1"><b>İşdəsiniz · 09:02-dən</b><br><small>Baş ofis</small></div></div>
-   <button class="bn"><svg><use href="#pen"/></svg><span>1 sənəd imzanızı gözləyir</span><svg><use href="#go"/></svg></button>
-   <div class="pt">
-    <div class="tile"><span class="ib c2"><svg><use href="#leave"/></svg></span><h3>Məzuniyyət</h3><b class="num">14 gün qalıb</b></div>
-    <div class="tile"><span class="ib c5"><svg><use href="#msg"/></svg></span><h3>Müraciətlərim</h3><b>1 baxılır</b></div>
-    <div class="tile"><span class="ib c4"><svg><use href="#folder"/></svg></span><h3>Sənədlərim</h3><b>7 sənəd</b></div>
-    <div class="tile"><span class="ib c6"><svg><use href="#user"/></svg></span><h3>Məlumatlarım</h3><b class="amb">2 sahə boşdur</b></div>
-    <div class="tile"><span class="ib c7"><svg><use href="#grid"/></svg></span><h3>Tabelim</h3><b class="num">Dekabr: 15 gün</b></div>
-    <div class="tile"><span class="ib c1"><svg><use href="#horn"/></svg></span><h3>Elanlar</h3><b>1 yeni</b></div>
-   </div></div></div></figure>
+  <div class="ph mwp"><div class="st num"><span>09:41</span><span>Time</span></div>
+   <div class="mw mw-bar" style="min-height:44px"><span class="mw-bar-title"><svg><use href="#apps"/></svg>Kabinetim</span><span class="mw-user"><i>AM</i></span></div>
+   <div class="in mw" style="min-height:0;gap:10px">
+   <section class="mw-block"><div class="mw-cat-head"><h3>Bu gün</h3><span>22 dekabr</span></div><div class="mw-tiles">
+    <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-clock"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">İşdəsiniz · 09:02-dən</span><span class="mw-tile-desc">Baş ofis</span></span></button>
+    <button class="mw-tile hot"><span class="mw-ico"><svg><use href="#m-sign"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">İmzanızı gözləyir</span><span class="mw-tile-desc">Məzuniyyət əmri № 47-M</span></span><span class="mw-go">İmzala</span></button>
+   </div></section>
+   <section class="mw-block"><div class="mw-cat-head"><h3>İş vaxtım</h3><span>4 bölmə</span></div><div class="mw-tiles">
+    <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-leave"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Məzuniyyət</span><span class="mw-tile-desc">14 gün qalıb</span></span><span class="mw-tile-more"><svg><use href="#dn"/></svg></span></button>
+    <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-ask"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Müraciətlərim</span><span class="mw-tile-desc">1 müraciət baxılır</span></span><span class="mw-tile-more"><svg><use href="#dn"/></svg></span></button>
+    <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-sheet"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Tabelim</span><span class="mw-tile-desc">Dekabr: 15 gün · 1 gecikmə</span></span></button>
+   </div></section>
+   <section class="mw-block"><div class="mw-cat-head"><h3>Sənədlər və məlumatlar</h3><span>4 bölmə</span></div><div class="mw-tiles">
+    <button class="mw-tile"><span class="mw-ico"><svg><use href="#m-docs"/></svg></span><span class="mw-tile-text"><span class="mw-tile-name">Sənədlərim</span><span class="mw-tile-desc">7 sənəd</span></span></button>
+   </div></section></div></div></figure>
  <figure class="fig"><figcaption class="cap"><i>2</i>Sənədi oxuyur</figcaption>
   <div class="ph"><div class="st num"><span>09:42</span><span>Time</span></div><div class="in">
    <div><small>İmzalanacaq sənədlər</small><h1>Məzuniyyət əmri № 47-M</h1></div>
@@ -445,8 +556,8 @@ tr:last-child td{border:0}
 
 <script>
 const STEP=[
- ['home','Панель при входе','Это видит сотрудник сразу после входа с компьютера: что сегодня важно — сверху, разделы — плитками с живой цифрой. Оранжевая метка «yeni» — чего сегодня нет вообще. Входа сотрудника с компьютера у нас пока тоже нет (есть только приложение Time) — он тоже новый. Руководитель видит ту же панель и свои две плитки.'],
- ['tel','Телефон и подпись','Та же панель — главный экран Time, и подпись за четыре шага, как в ролике HRSS. Лицо проверяет само приложение SİMA: мы его не получаем и не храним. Как именно Time открывает SİMA, зависит от их документации по вашему договору — её у меня нет.'],
+ ['home','Панель при входе','Сделана как экран «Все модули»: блоки, в них разделы со своим рисунком и строкой «что это», справа живая цифра. Нажали на раздел — его части раскрываются строкой ниже (попробуйте «Məzuniyyət» и «Müraciətlərim»). Оранжевая метка «yeni» — чего сегодня нет вообще. Входа сотрудника с компьютера у нас пока тоже нет (есть только приложение Time) — он тоже новый.'],
+ ['tel','Телефон и подпись','Та же панель теми же блоками — главный экран Time, и подпись за четыре шага, как в ролике HRSS. Лицо проверяет само приложение SİMA: мы его не получаем и не храним. Как именно Time открывает SİMA, зависит от их документации по вашему договору — её у меня нет.'],
  ['qr','Подпись с компьютера','Сотрудник за компьютером открывает документ и подписывает, отсканировав код приложением SİMA — так же, как на портале налоговой. Нажмите «Panelə qayıt», чтобы вернуться.'],
  ['card','Карточка сотрудника','Экран отдела кадров. Сегодня в карточке есть только вкладки «Əsas», «Məzuniyyət» и «Tarixçə». Новое — личные данные, семья, образование, договор и документы. Вкладки нажимаются. Зарплаты здесь нет намеренно — она придёт со своим разделом.'],
  ['docs','Отправить на подпись','Новый пункт меню «Sənədlər»: что отправлено, кто подписал, кому напомнить, и отправка в три выбора. «Каждому свою копию» и напоминания уже умеет раздел «İmzalar» — здесь они под рукой у кадровика.']];
@@ -456,7 +567,13 @@ function show(v){if(!STEP.some(s=>s[0]==v))v='home';
  $('#note').textContent=STEP.find(s=>s[0]==v)[2];
  $$('.view').forEach(e=>e.classList.toggle('on',e.dataset.v==v));
  history.replaceState(null,'','#'+v);scrollTo(0,0)}
+const PANEL={leave:['leave','Məzuniyyət','Qalıq 14 gün · iş ili 03.03.2026 – 02.03.2027','Ərizə yaz','12.5%',[['Qalığım','Hüquq, istifadə və qalıq — iş ili üzrə'],['Ərizələrim','Göndərdiklərim və qərarın vəziyyəti'],['Əmrlərim','İmzalanmış məzuniyyət əmrləri'],['Komandanın təqvimi','Kim nə vaxt məzuniyyətdədir']]],
+ ask:['ask','Müraciətlərim','1 müraciət baxılır · bu ay 2 saat icazə götürülüb','Yeni müraciət','37.5%',[['Saatlıq icazə','Bir neçə saatlıq icazə istə'],['Xəstəlik, ezamiyyət, uzaqdan iş','Günlük və çoxgünlük müraciətlər'],['Vaxtın düzəlişi','Qeyd etməyi unutmuşamsa']]]};
+function panel(k){const p=$('#panel');$$('[data-open]').forEach(b=>b.setAttribute('aria-expanded',b.dataset.open==k));if(!k){p.hidden=true;return}
+ const[i,n,d,a,c,l]=PANEL[k];p.hidden=false;p.style.setProperty('--mw-caret',c);
+ p.innerHTML=`<span class="mw-caret"></span><div class="mw-about"><span class="mw-ico"><svg><use href="#m-${i}"/></svg></span><div class="mw-about-text"><h3>${n}</h3><p>${d}</p></div><div class="mw-acts"><button class="mw-btn mw-btn-main">${a}</button><button class="mw-btn" data-open="">Bağla</button></div></div><ul class="mw-sec-list">${l.map(x=>`<li><button class="mw-sec"><span><b>${x[0]}</b><small>${x[1]}</small></span></button></li>`).join('')}</ul>`}
 document.addEventListener('click',e=>{
+ const op=e.target.closest('[data-open]');if(op){const k=op.dataset.open;panel(k&&op.getAttribute('aria-expanded')!='true'||(k&&!op.classList.contains('mw-tile'))?k:'');return}
  const go=e.target.closest('[data-go]');if(go){show(go.dataset.go);return}
  const t=e.target.closest('[data-t]');if(t){$$('[data-t]').forEach(b=>b.classList.toggle('on',b==t));$$('.pane').forEach(p=>p.classList.toggle('on',p.dataset.p==t.dataset.t));return}
  const o=e.target.closest('.opt');if(o){$$(`.opt[data-g="${o.dataset.g}"]`).forEach(b=>b.classList.toggle('on',b==o));return}
@@ -465,7 +582,7 @@ document.addEventListener('click',e=>{
 (()=>{const n=25,q=$('#qr');let s=7;const r=()=>(s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff;
  const eye=(x,y)=>{for(const[a,b]of[[0,0],[0,n-7],[n-7,0]]){const i=x-a,j=y-b;if(i>=0&&i<7&&j>=0&&j<7)return(i==0||i==6||j==0||j==6||(i>1&&i<5&&j>1&&j<5))?1:0}return -1};
  let h='';for(let y=0;y<n;y++)for(let x=0;x<n;x++){const e=eye(x,y);h+=`<i class="${(e<0?r()>.5:e)?'':'o'}"></i>`}q.innerHTML=h})();
-show(location.hash.slice(1)||'home');
+panel('leave');show(location.hash.slice(1)||'home');
 </script>
 </body>
 </html>
