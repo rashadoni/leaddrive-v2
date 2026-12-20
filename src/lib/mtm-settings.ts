@@ -15,6 +15,10 @@ import {
 import { coerceMtmContactClasses, MTM_CONTACT_CLASS_DEFAULTS } from "@/lib/mtm/contact-classes"
 import { coerceCustomerEtaAgentIds } from "@/lib/mtm/customer-eta-link"
 import {
+  coerceAgentRequestNotifyRoles,
+  MTM_AGENT_REQUEST_NOTIFY_ROLE_DEFAULTS,
+} from "@/lib/mtm/agent-request-notify-roles"
+import {
   coerceMtmRouteTargetTypes,
   MTM_ROUTE_TARGET_TYPE_DEFAULTS,
   type MtmRouteTargetType,
@@ -62,6 +66,11 @@ export const MTM_SETTING_DEFAULTS = {
   // Privacy-first rollout: agents see only their own calendar unless the
   // tenant explicitly enables the separate, sanitized team-meeting feed.
   teamScheduleVisibilityEnabled: false,
+  // Who is told that an agent's request about a client waits (new doctor, new
+  // place, a change to a doctor, a place on the map): the MTM roles ticked
+  // here, each of the requests in its own scope (owner, 2026-12-20; see
+  // agent-request-notify-roles.ts). Default: every role that may decide.
+  agentRequestNotifyRoles: MTM_AGENT_REQUEST_NOTIFY_ROLE_DEFAULTS,
   supportEmail: "",
   supportPhone: "",
 
@@ -282,6 +291,9 @@ function coerce<K extends keyof MtmSettingsShape>(
     }
     if (key === "customerEtaAgentIds") {
       return coerceCustomerEtaAgentIds(raw) as MtmSettingsShape[K]
+    }
+    if (key === "agentRequestNotifyRoles") {
+      return coerceAgentRequestNotifyRoles(raw) as MtmSettingsShape[K]
     }
     return (Array.isArray(raw) ? raw : fallback) as MtmSettingsShape[K]
   }

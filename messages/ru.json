@@ -20666,6 +20666,16 @@
     "connectionLost": "Не удалось обновить данные. Проверьте интернет — страница попробует ещё раз."
   },
   "mtmSettingsPage": {
+    "groupAgentRequests": "Кому приходят запросы агентов",
+    "hintAgentRequests": "Когда агент присылает запрос на нового врача, новое место клиента, изменение по врачу (место работы, данные) или место клиента на карте, уведомление приходит отмеченным ролям — в колокольчик CRM и в приложение Route Field. Каждая роль получает запросы своих агентов. Неотмеченная роль уведомлений не получает, но решать запрос по-прежнему может.",
+    "agentRequestRole_ADMIN": "Администратор",
+    "agentRequestRole_ADMIN_hint": "Запросы всех агентов",
+    "agentRequestRole_MANAGER": "Менеджер",
+    "agentRequestRole_MANAGER_hint": "Запросы агентов своей линии",
+    "agentRequestRole_SUPERVISOR": "Админ (руководитель команды)",
+    "agentRequestRole_SUPERVISOR_hint": "Запросы агентов своей команды",
+    "agentRequestRolesKeepOne": "Хотя бы одна роль должна остаться отмеченной — иначе запрос никто не увидит.",
+    "agentRequestRolesAdminOnly": "Это меняет только администратор.",
     "hint": {
       "evalQuestionAdd": "Добавить свой вопрос в конец списка. Руководитель увидит его в приложении после «Сохранить».",
       "evalQuestionAddFull": "Вопросов уже {count} — больше нельзя. Удалите ненужный, чтобы добавить новый.",
@@ -31412,6 +31422,9 @@
       "order_returned": "Возврат по заказу",
       "mtm_attendanceReminder_detected": "Посещаемость: приход и опоздание",
       "mtm_locationRequest_submitted": "Адрес клиента: запрос агента с места",
+      "mtm_contactCreateRequest_submitted": "Новый врач: запрос агента",
+      "mtm_contactChangeRequest_submitted": "Изменение по врачу: запрос агента",
+      "mtm_customerCreateRequest_submitted": "Новое место клиента: запрос агента",
       "survey_response": "Получен ответ на опрос",
       "loyalty_tier_changed": "Уровень лояльности изменён",
       "loyalty_redeemed": "Баллы лояльности списаны",

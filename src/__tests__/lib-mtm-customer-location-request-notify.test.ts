@@ -15,6 +15,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     mtmAgent: { findMany: vi.fn(), findFirst: vi.fn() },
     user: { findMany: vi.fn(), groupBy: vi.fn() },
+    mtmSetting: { findFirst: vi.fn() },
   },
 }))
 vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn() }))
@@ -73,6 +74,32 @@ beforeEach(() => {
   ] as never)
   vi.mocked(resolveMtmRouteActor).mockImplementation(async (_client, params) => ACTORS[params.userId] as never)
   vi.mocked(createNotification).mockImplementation(async (input) => ({ id: `n-${input.userId}` }) as never)
+  vi.mocked(prisma.mtmSetting.findFirst).mockResolvedValue(null as never)
+})
+
+// Owner, 2026-12-20: «в настройках сделай функцию, чтоб я мог выбирать, какой
+// роли приходило; Саида хочет, чтоб ей приходило всё, а она админ».
+describe("the roles the company ticks are who is told", () => {
+  it("leaves out whoever's MTM role is not ticked, and still asks the scope of the rest", async () => {
+    expect(await locationRequestReviewers({ organizationId: ORG, requestedByAgentId: ASKER, roles: ["ADMIN"] }))
+      .toEqual([{ userId: "u-director", preferredLanguage: "az" }])
+    expect(await locationRequestReviewers({ organizationId: ORG, requestedByAgentId: ASKER, roles: ["MANAGER"] }))
+      .toEqual([{ userId: "u-manager-own", preferredLanguage: "ru" }])
+  })
+
+  it("reads the company's choice when it tells: managers only — the administrator gets no row", async () => {
+    vi.mocked(prisma.mtmSetting.findFirst).mockResolvedValue({ value: ["MANAGER"] } as never)
+    const told = await notifyLocationRequestReviewers({ organizationId: ORG, requestId: "req-roles", requestedByAgentId: ASKER, customerName: "Aptek 5", movedMeters: 40 })
+    expect(told).toBe(1)
+    expect(vi.mocked(createNotification).mock.calls.map(([input]) => input.userId)).toEqual(["u-manager-own"])
+    expect(vi.mocked(prisma.mtmSetting.findFirst).mock.calls[0][0]).toMatchObject({ where: { organizationId: ORG, key: "agentRequestNotifyRoles" } })
+  })
+
+  it("tells every role that may decide when nothing is saved, or the choice cannot be read", async () => {
+    vi.mocked(prisma.mtmSetting.findFirst).mockRejectedValue(new Error("connection reset"))
+    await notifyLocationRequestReviewers({ organizationId: ORG, requestId: "req-unread", requestedByAgentId: ASKER, customerName: "Aptek 5", movedMeters: 40 })
+    expect(vi.mocked(createNotification).mock.calls.map(([input]) => input.userId)).toEqual(["u-director", "u-manager-own"])
+  })
 })
 
 describe("who may decide the request is who is told", () => {
