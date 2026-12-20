@@ -1,0 +1,15 @@
+{
+ "key": "005",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/005-typecheck-memory-probe",
+  "taken_at": "2026-12-20",
+  "history": [
+   {
+    "date": "2026-12-20",
+    "what": "take",
+    "branch": "erp/005-typecheck-memory-probe"
+   }
+  ]
+ }
+}
