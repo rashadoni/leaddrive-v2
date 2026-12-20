@@ -27565,6 +27565,7 @@
       "confirm": "Right",
       "dismiss": "A mistake",
       "reviewAsk": "Is the AI right?",
+      "reviewAskMeasured": "Is the measurement right?",
       "undo": "Undo",
       "confirmed": "Confirmed",
       "dismissed": "Marked as a mistake",

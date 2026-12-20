@@ -646,6 +646,8 @@ describe("«Söhbət analitikası»", () => {
         expect(timed).toContain("Ən uzun sükut28 saniyə · 0:42")
         expect(timed).toContain("Aysel Həsənova: cavaba bu qədər sonra başlayır1,8 san")
         const measured = words("shelf-measured")
+        // With two tracks the share of the conversation is of the time each spoke (26 s to 23 s), not of the words.
+        expect(measured).toContain("Danışıq payıAysel Həsənova 53% · müştəri 47%")
         expect(measured).toContain("müştəri ilə operatorun ayrı-ayrı cığırlara yazıldığı yazıdan ölçülüb")
         expect(measured).not.toContain("ölçülməyib")
 
@@ -656,8 +658,10 @@ describe("«Söhbət analitikası»", () => {
         expect(byTest("shelf-said")!.querySelector('[data-testid^="card-signal-"]')).toBeNull()
         expect(byTest("shelf-judged")!.querySelector('[data-testid^="card-signal-"]')).toBeNull()
         expect(shelf.textContent).not.toContain("«")
-        // The supervisor still says whether it is right.
+        // The supervisor still says whether it is right — asked about a measurement, not about the AI.
         expect(button("Düzdür", shelf)).toBeDefined()
+        expect(shelf.textContent).toContain("Ölçü düzdür?")
+        expect(shelf.textContent).not.toContain("AI düz tapıb?")
         // It is why the call is in the queue.
         expect([...byTest("card-why")!.querySelectorAll("li")].map((reason) => reason.textContent)).toEqual(["Operator tez-tez müştərinin sözünü kəsib"])
       })

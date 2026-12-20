@@ -129,7 +129,7 @@ export function CallCard({ callId }: { callId: string }) {
         <nav className="flex items-center gap-2" aria-label={t("walkLabel")} data-testid="card-walk">
           {place.previous && (
             <Button asChild size="sm" variant="outline">
-              <Link href={`${INSIGHTS_PATH}/${place.previous}`}><ArrowLeft aria-hidden="true" /> {t("walkPrevious")}</Link>
+              <Link href={`${INSIGHTS_PATH}/${place.previous}`}><ArrowLeft aria-hidden="true" /> <span className="max-sm:sr-only">{t("walkPrevious")}</span></Link>
             </Button>
           )}
           <span className="text-xs text-muted-foreground tabular-nums">{t("walkPlace", { n: place.position, total: place.total })}</span>
@@ -176,6 +176,7 @@ export function CallCard({ callId }: { callId: string }) {
   const course = card.signals.filter((signal) => SIGNAL_KINDS[signal.kind].from === "course")
   const counted = card.signals.filter((signal) => SIGNAL_KINDS[signal.kind].from === "measured")
   const timed = result?.timed ?? null
+  const talkShare = timed ? timed.operatorTalkShare : result?.measured.operatorShare ?? 0
   const moodOf = new Map<number, Mood>((result?.moods ?? []).map((point) => [point.turn, point.mood]))
   const turningOf = new Map((result?.turningPoints ?? []).map((point, index) => [point.turn, index + 1]))
   const operatorName = card.callMode === "ai" ? t("speakerAi") : card.operator ?? t("speakerOperator")
@@ -223,7 +224,7 @@ export function CallCard({ callId }: { callId: string }) {
         </p>
       )}
       <div className="mt-1.5">
-        <SignalReview signalId={signal.id} status={signal.status} mayReview={card.mayReview} onDecided={decided} />
+        <SignalReview signalId={signal.id} status={signal.status} mayReview={card.mayReview} onDecided={decided} measured={SIGNAL_KINDS[signal.kind].from === "measured"} />
       </div>
     </div>
   )
@@ -260,9 +261,9 @@ export function CallCard({ callId }: { callId: string }) {
             </div>
           </div>
           {card.hasRecording && (
-            <div className="shrink-0">
+            <div className="min-w-0 max-w-full">
               <p className="text-xs text-muted-foreground mb-1">{t("recording")}</p>
-              <audio ref={player} controls preload="none" src={`/api/v1/calls/${card.id}/recording`} className="h-9 max-w-full" data-testid="card-player" />
+              <audio ref={player} controls preload="none" src={`/api/v1/calls/${card.id}/recording`} className="h-9 w-[300px] max-w-full" data-testid="card-player" />
             </div>
           )}
         </div>
@@ -346,7 +347,8 @@ export function CallCard({ callId }: { callId: string }) {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
             <Shelf icon={Ruler} accent={SHELF_ACCENT.measured} title={t("measuredTitle")} sub={t("measuredSub")} testId="shelf-measured">
-              <Row label={t("talkShare")}>{t("byBoth", { operator: `${result.measured.operatorShare}%`, customer: `${100 - result.measured.operatorShare}%`, name: operatorName })}</Row>
+              {/* Where the two tracks were measured, the share is of the time each spoke; otherwise of the words. */}
+              <Row label={t("talkShare")}>{t("byBoth", { operator: `${talkShare}%`, customer: `${100 - talkShare}%`, name: operatorName })}</Row>
               <Row label={t("words")}>{t("byBoth", { operator: result.measured.operatorWords, customer: result.measured.customerWords, name: operatorName })}</Row>
               <Row label={t("turnsCount")}>{t("byBoth", { operator: result.measured.operatorTurns, customer: result.measured.customerTurns, name: operatorName })}</Row>
               <Row label={t("longestTurn", { name: operatorName })}>{t("wordsCount", { count: result.measured.longestOperatorWords })}</Row>
