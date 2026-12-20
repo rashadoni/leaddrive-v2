@@ -247,7 +247,14 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate --schema prisma/schema.prisma
+        # The patch first: Prisma's generator took items off a queue with
+        # shift(), quadratic on this schema — 20–25 min here, 30 s patched, the
+        # client byte-identical (scripts/ci/patch-prisma-generator-queue.mjs).
+        # A checkout without the script (an older recovery target) generates
+        # as before.
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Resolve the per-job Postgres port
         # `job.services` is not available to job-level `env`, so the port is
@@ -1515,7 +1522,9 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate --schema prisma/schema.prisma
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Unit tests vs baseline (BLOCKING)
         # Was `npm test` with continue-on-error, carrying a TODO to make it
@@ -1618,7 +1627,9 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate --schema prisma/schema.prisma
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Rewrite the repeated Prisma input types as Omit<…> (exact)
         # Two thirds of the generated declaration file is full copies of the
@@ -1693,7 +1704,9 @@ jobs:
           npm cache clean --force
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Stamp the candidate revision
         run: |

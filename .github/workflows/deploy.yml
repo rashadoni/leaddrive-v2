@@ -398,7 +398,14 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate
+        # The patch first: Prisma's generator took items off a queue with
+        # shift(), quadratic on this schema — 20–25 min here, 30 s patched, the
+        # client byte-identical (scripts/ci/patch-prisma-generator-queue.mjs).
+        # A checkout without the script (an older recovery target) generates
+        # as before.
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Resolve the per-job Postgres port
         env:
@@ -1486,7 +1493,9 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Run security gates
         run: |
@@ -1779,7 +1788,9 @@ jobs:
           npm cache clean --force
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Stamp the revision into the bundle
         # Compiled in, not written beside the build: a marker file only proves
