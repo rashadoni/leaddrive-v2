@@ -713,6 +713,56 @@ model Organization {
   approvalEvents ApprovalEvent[]
   approvalFiles ApprovalFile[]
 
+  probeErpLegalEntity ErpLegalEntity[]
+  probeErpSettingHistory ErpSettingHistory[]
+  probeAccAccount AccAccount[]
+  probeAccRule AccRule[]
+  probeErpPostingLock ErpPostingLock[]
+  probeWhWarehouse WhWarehouse[]
+  probeWhUnit WhUnit[]
+  probeWhPriceType WhPriceType[]
+  probeWhPrice WhPrice[]
+  probeWhRecipe WhRecipe[]
+  probeWhRecipeLine WhRecipeLine[]
+  probeWhDocReceipt WhDocReceipt[]
+  probeWhDocReceiptLine WhDocReceiptLine[]
+  probeWhDocSale WhDocSale[]
+  probeWhDocSaleLine WhDocSaleLine[]
+  probeWhDocReturn WhDocReturn[]
+  probeWhDocReturnLine WhDocReturnLine[]
+  probeWhDocTransfer WhDocTransfer[]
+  probeWhDocTransferLine WhDocTransferLine[]
+  probeWhDocStocktake WhDocStocktake[]
+  probeWhDocStocktakeLine WhDocStocktakeLine[]
+  probeWhDocWriteoff WhDocWriteoff[]
+  probeWhDocWriteoffLine WhDocWriteoffLine[]
+  probeWhDocOpening WhDocOpening[]
+  probeWhDocOpeningLine WhDocOpeningLine[]
+  probeWhDocProduction WhDocProduction[]
+  probeWhDocProductionLine WhDocProductionLine[]
+  probeWhDocPriceDoc WhDocPriceDoc[]
+  probeWhDocPriceDocLine WhDocPriceDocLine[]
+  probeWhDocImport WhDocImport[]
+  probeWhDocImportLine WhDocImportLine[]
+  probeCashDocument CashDocument[]
+  probeAccOperation AccOperation[]
+  probeAccOperationLine AccOperationLine[]
+  probeVatOffset VatOffset[]
+  probeErpPosting ErpPosting[]
+  probeErpFact ErpFact[]
+  probeWhStockMove WhStockMove[]
+  probeWhBalance WhBalance[]
+  probeWhValueEntry WhValueEntry[]
+  probeWhValueBalance WhValueBalance[]
+  probeSettleEntry SettleEntry[]
+  probeCashEntry CashEntry[]
+  probeCashBalance CashBalance[]
+  probeVatItem VatItem[]
+  probeVatEvent VatEvent[]
+  probeVatDecision VatDecision[]
+  probeAccEntry AccEntry[]
+  probeAccPeriodBalance AccPeriodBalance[]
+
   @@index([plan])
   @@map("organizations")
 }
@@ -1703,6 +1753,20 @@ model Company {
   suppliedProducts ProductCost[] @relation("ProductDefaultSupplier")
   signDocuments SignDocument[]
   approvalRequests ApprovalRequest[]
+
+  probeWhDocReceipt_company WhDocReceipt[] @relation("probe_WhDocReceipt_company")
+  probeWhDocSale_company WhDocSale[] @relation("probe_WhDocSale_company")
+  probeWhDocReturn_company WhDocReturn[] @relation("probe_WhDocReturn_company")
+  probeWhDocTransfer_company WhDocTransfer[] @relation("probe_WhDocTransfer_company")
+  probeWhDocStocktake_company WhDocStocktake[] @relation("probe_WhDocStocktake_company")
+  probeWhDocWriteoff_company WhDocWriteoff[] @relation("probe_WhDocWriteoff_company")
+  probeWhDocOpening_company WhDocOpening[] @relation("probe_WhDocOpening_company")
+  probeWhDocProduction_company WhDocProduction[] @relation("probe_WhDocProduction_company")
+  probeWhDocPriceDoc_company WhDocPriceDoc[] @relation("probe_WhDocPriceDoc_company")
+  probeWhDocImport_company WhDocImport[] @relation("probe_WhDocImport_company")
+  probeCashDocument_company CashDocument[] @relation("probe_CashDocument_company")
+  probeSettleEntry_company SettleEntry[] @relation("probe_SettleEntry_company")
+  probeVatItem_company VatItem[] @relation("probe_VatItem_company")
 
   @@unique([organizationId, externalSource, externalId])
   @@index([organizationId])
@@ -5392,6 +5456,26 @@ model Product {
   /// Purchase price and default supplier — a table of its own so that no
   /// reader of `products` (catalog, storefront, quotes, AI) ever carries it.
   cost ProductCost?
+
+  probeWhUnit_product WhUnit[] @relation("probe_WhUnit_product")
+  probeWhPrice_product WhPrice[] @relation("probe_WhPrice_product")
+  probeWhRecipe_product WhRecipe[] @relation("probe_WhRecipe_product")
+  probeWhRecipeLine_product WhRecipeLine[] @relation("probe_WhRecipeLine_product")
+  probeWhDocReceiptLine_product WhDocReceiptLine[] @relation("probe_WhDocReceiptLine_product")
+  probeWhDocSaleLine_product WhDocSaleLine[] @relation("probe_WhDocSaleLine_product")
+  probeWhDocReturnLine_product WhDocReturnLine[] @relation("probe_WhDocReturnLine_product")
+  probeWhDocTransferLine_product WhDocTransferLine[] @relation("probe_WhDocTransferLine_product")
+  probeWhDocStocktakeLine_product WhDocStocktakeLine[] @relation("probe_WhDocStocktakeLine_product")
+  probeWhDocWriteoffLine_product WhDocWriteoffLine[] @relation("probe_WhDocWriteoffLine_product")
+  probeWhDocOpeningLine_product WhDocOpeningLine[] @relation("probe_WhDocOpeningLine_product")
+  probeWhDocProductionLine_product WhDocProductionLine[] @relation("probe_WhDocProductionLine_product")
+  probeWhDocPriceDocLine_product WhDocPriceDocLine[] @relation("probe_WhDocPriceDocLine_product")
+  probeWhDocImportLine_product WhDocImportLine[] @relation("probe_WhDocImportLine_product")
+  probeErpFact_product ErpFact[] @relation("probe_ErpFact_product")
+  probeWhStockMove_product WhStockMove[] @relation("probe_WhStockMove_product")
+  probeWhBalance_product WhBalance[] @relation("probe_WhBalance_product")
+  probeWhValueEntry_product WhValueEntry[] @relation("probe_WhValueEntry_product")
+  probeWhValueBalance_product WhValueBalance[] @relation("probe_WhValueBalance_product")
 
   @@index([organizationId])
   contractDocumentLines ContractDocumentLine[]
@@ -27420,4 +27504,969 @@ model PlatformEvent {
 
   @@index([at(sort: Desc)])
   @@map("platform_events")
+}
+
+// ===== PROBE (ERP 005): future warehouse and accounting tables — NOT FOR MERGE =====
+
+model ErpLegalEntity {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  voen String
+  state String
+  resetNo Int @default(0)
+  probeErpSettingHistory_legalEntity ErpSettingHistory[] @relation("probe_ErpSettingHistory_legalEntity")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("erp_legal_entities")
+}
+
+model ErpSettingHistory {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key String
+  value Json
+  appliesFrom DateTime
+  authorId String?
+  legalEntityId String
+  legalEntity ErpLegalEntity @relation("probe_ErpSettingHistory_legalEntity", fields: [legalEntityId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([legalEntityId])
+  @@map("erp_setting_history")
+}
+
+model AccAccount {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code String
+  name String
+  kind String
+  parentCode String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("acc_accounts")
+}
+
+model AccRule {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  accountRole String
+  accountGroup String?
+  startsOn DateTime
+  accountCode String
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("acc_rules")
+}
+
+model ErpPostingLock {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  section String
+  lockedUntil DateTime
+  reason String?
+  authorId String?
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("erp_posting_locks")
+}
+
+model WhWarehouse {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  kind String
+  isActive Boolean @default(true)
+  probeWhDocReceipt_warehouse WhDocReceipt[] @relation("probe_WhDocReceipt_warehouse")
+  probeWhDocSale_warehouse WhDocSale[] @relation("probe_WhDocSale_warehouse")
+  probeWhDocReturn_warehouse WhDocReturn[] @relation("probe_WhDocReturn_warehouse")
+  probeWhDocTransfer_warehouse WhDocTransfer[] @relation("probe_WhDocTransfer_warehouse")
+  probeWhDocStocktake_warehouse WhDocStocktake[] @relation("probe_WhDocStocktake_warehouse")
+  probeWhDocWriteoff_warehouse WhDocWriteoff[] @relation("probe_WhDocWriteoff_warehouse")
+  probeWhDocOpening_warehouse WhDocOpening[] @relation("probe_WhDocOpening_warehouse")
+  probeWhDocProduction_warehouse WhDocProduction[] @relation("probe_WhDocProduction_warehouse")
+  probeWhDocPriceDoc_warehouse WhDocPriceDoc[] @relation("probe_WhDocPriceDoc_warehouse")
+  probeWhDocImport_warehouse WhDocImport[] @relation("probe_WhDocImport_warehouse")
+  probeWhStockMove_warehouse WhStockMove[] @relation("probe_WhStockMove_warehouse")
+  probeWhBalance_warehouse WhBalance[] @relation("probe_WhBalance_warehouse")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("wh_warehouses")
+}
+
+model WhUnit {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code String
+  name String
+  ratio Decimal @db.Decimal(18, 4)
+  productId String
+  product Product @relation("probe_WhUnit_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([productId])
+  @@map("wh_units")
+}
+
+model WhPriceType {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  isDefault Boolean @default(false)
+  probeWhPrice_priceType WhPrice[] @relation("probe_WhPrice_priceType")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("wh_price_types")
+}
+
+model WhPrice {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  price Decimal @db.Decimal(18, 2)
+  validFrom DateTime
+  priceTypeId String
+  priceType WhPriceType @relation("probe_WhPrice_priceType", fields: [priceTypeId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhPrice_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([priceTypeId])
+  @@index([productId])
+  @@map("wh_prices")
+}
+
+model WhRecipe {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name String
+  outputQty Decimal @db.Decimal(18, 4)
+  productId String
+  product Product @relation("probe_WhRecipe_product", fields: [productId], references: [id], onDelete: Cascade)
+  probeWhRecipeLine_recipe WhRecipeLine[] @relation("probe_WhRecipeLine_recipe")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([productId])
+  @@map("wh_recipes")
+}
+
+model WhRecipeLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  qty Decimal @db.Decimal(18, 4)
+  recipeId String
+  recipe WhRecipe @relation("probe_WhRecipeLine_recipe", fields: [recipeId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhRecipeLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([recipeId])
+  @@index([productId])
+  @@map("wh_recipe_lines")
+}
+
+model WhDocReceipt {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocReceipt_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocReceipt_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocReceiptLine_doc WhDocReceiptLine[] @relation("probe_WhDocReceiptLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_receipts")
+}
+
+model WhDocReceiptLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocReceipt @relation("probe_WhDocReceiptLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocReceiptLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_receipts_lines")
+}
+
+model WhDocSale {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocSale_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocSale_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocSaleLine_doc WhDocSaleLine[] @relation("probe_WhDocSaleLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_sales")
+}
+
+model WhDocSaleLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocSale @relation("probe_WhDocSaleLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocSaleLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_sales_lines")
+}
+
+model WhDocReturn {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocReturn_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocReturn_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocReturnLine_doc WhDocReturnLine[] @relation("probe_WhDocReturnLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_returns")
+}
+
+model WhDocReturnLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocReturn @relation("probe_WhDocReturnLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocReturnLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_returns_lines")
+}
+
+model WhDocTransfer {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocTransfer_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocTransfer_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocTransferLine_doc WhDocTransferLine[] @relation("probe_WhDocTransferLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_transfers")
+}
+
+model WhDocTransferLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocTransfer @relation("probe_WhDocTransferLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocTransferLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_transfers_lines")
+}
+
+model WhDocStocktake {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocStocktake_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocStocktake_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocStocktakeLine_doc WhDocStocktakeLine[] @relation("probe_WhDocStocktakeLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_stocktakes")
+}
+
+model WhDocStocktakeLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocStocktake @relation("probe_WhDocStocktakeLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocStocktakeLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_stocktakes_lines")
+}
+
+model WhDocWriteoff {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocWriteoff_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocWriteoff_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocWriteoffLine_doc WhDocWriteoffLine[] @relation("probe_WhDocWriteoffLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_writeoffs")
+}
+
+model WhDocWriteoffLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocWriteoff @relation("probe_WhDocWriteoffLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocWriteoffLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_writeoffs_lines")
+}
+
+model WhDocOpening {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocOpening_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocOpening_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocOpeningLine_doc WhDocOpeningLine[] @relation("probe_WhDocOpeningLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_openings")
+}
+
+model WhDocOpeningLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocOpening @relation("probe_WhDocOpeningLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocOpeningLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_openings_lines")
+}
+
+model WhDocProduction {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocProduction_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocProduction_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocProductionLine_doc WhDocProductionLine[] @relation("probe_WhDocProductionLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_productions")
+}
+
+model WhDocProductionLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocProduction @relation("probe_WhDocProductionLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocProductionLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_productions_lines")
+}
+
+model WhDocPriceDoc {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocPriceDoc_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocPriceDoc_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocPriceDocLine_doc WhDocPriceDocLine[] @relation("probe_WhDocPriceDocLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_price_docs")
+}
+
+model WhDocPriceDocLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocPriceDoc @relation("probe_WhDocPriceDocLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocPriceDocLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_price_docs_lines")
+}
+
+model WhDocImport {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  totalAmount Decimal? @db.Decimal(18, 2)
+  vatAmount Decimal? @db.Decimal(18, 2)
+  note String?
+  postedAt DateTime?
+  authorId String?
+  warehouseId String?
+  warehouse WhWarehouse? @relation("probe_WhDocImport_warehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  companyId String?
+  company Company? @relation("probe_WhDocImport_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeWhDocImportLine_doc WhDocImportLine[] @relation("probe_WhDocImportLine_doc")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([warehouseId])
+  @@index([companyId])
+  @@map("wh_doc_imports")
+}
+
+model WhDocImportLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lineNo Int
+  qty Decimal @db.Decimal(18, 4)
+  price Decimal @db.Decimal(18, 2)
+  amount Decimal @db.Decimal(18, 2)
+  vatRate Decimal? @db.Decimal(18, 4)
+  docId String
+  doc WhDocImport @relation("probe_WhDocImportLine_doc", fields: [docId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhDocImportLine_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([docId])
+  @@index([productId])
+  @@map("wh_doc_imports_lines")
+}
+
+model CashDocument {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  kind String
+  amount Decimal @db.Decimal(18, 2)
+  status String
+  postedAt DateTime?
+  companyId String?
+  company Company? @relation("probe_CashDocument_company", fields: [companyId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([companyId])
+  @@map("cash_documents")
+}
+
+model AccOperation {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  note String?
+  postedAt DateTime?
+  probeAccOperationLine_operation AccOperationLine[] @relation("probe_AccOperationLine_operation")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("acc_operations")
+}
+
+model AccOperationLine {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  debitCode String
+  creditCode String
+  amount Decimal @db.Decimal(18, 2)
+  operationId String
+  operation AccOperation @relation("probe_AccOperationLine_operation", fields: [operationId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([operationId])
+  @@map("acc_operation_lines")
+}
+
+model VatOffset {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number String
+  docDate DateTime
+  status String
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("vat_offsets")
+}
+
+model ErpPosting {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  documentType String
+  documentId String
+  postingNo Int
+  kind String
+  isTechnical Boolean @default(false)
+  postedOn DateTime
+  authorId String?
+  txid BigInt
+  recordedAt DateTime @default(now())
+  probeErpFact_posting ErpFact[] @relation("probe_ErpFact_posting")
+  probeWhStockMove_posting WhStockMove[] @relation("probe_WhStockMove_posting")
+  probeWhValueEntry_posting WhValueEntry[] @relation("probe_WhValueEntry_posting")
+  probeSettleEntry_posting SettleEntry[] @relation("probe_SettleEntry_posting")
+  probeCashEntry_posting CashEntry[] @relation("probe_CashEntry_posting")
+  probeVatEvent_posting VatEvent[] @relation("probe_VatEvent_posting")
+  probeAccEntry_posting AccEntry[] @relation("probe_AccEntry_posting")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("erp_postings")
+}
+
+model ErpFact {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  factNo Int
+  kind String
+  factDate DateTime
+  amount Decimal @db.Decimal(18, 2)
+  article String?
+  postingId String
+  posting ErpPosting @relation("probe_ErpFact_posting", fields: [postingId], references: [id], onDelete: Cascade)
+  productId String?
+  product Product? @relation("probe_ErpFact_product", fields: [productId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([postingId])
+  @@index([productId])
+  @@map("erp_facts")
+}
+
+model WhStockMove {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  moveDate DateTime
+  kind String
+  qty Decimal @db.Decimal(18, 4)
+  postingId String
+  posting ErpPosting @relation("probe_WhStockMove_posting", fields: [postingId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhStockMove_product", fields: [productId], references: [id], onDelete: Cascade)
+  warehouseId String
+  warehouse WhWarehouse @relation("probe_WhStockMove_warehouse", fields: [warehouseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([postingId])
+  @@index([productId])
+  @@index([warehouseId])
+  @@map("wh_stock_moves")
+}
+
+model WhBalance {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  qty Decimal @db.Decimal(18, 4)
+  productId String
+  product Product @relation("probe_WhBalance_product", fields: [productId], references: [id], onDelete: Cascade)
+  warehouseId String
+  warehouse WhWarehouse @relation("probe_WhBalance_warehouse", fields: [warehouseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([productId])
+  @@index([warehouseId])
+  @@map("wh_balances")
+}
+
+model WhValueEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryDate DateTime
+  kind String
+  qty Decimal @db.Decimal(18, 4)
+  amount Decimal @db.Decimal(18, 2)
+  costScopeId String?
+  layerDocId String?
+  postingId String
+  posting ErpPosting @relation("probe_WhValueEntry_posting", fields: [postingId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation("probe_WhValueEntry_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([postingId])
+  @@index([productId])
+  @@map("wh_value_entries")
+}
+
+model WhValueBalance {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  qty Decimal @db.Decimal(18, 4)
+  amount Decimal @db.Decimal(18, 2)
+  costScopeId String?
+  productId String
+  product Product @relation("probe_WhValueBalance_product", fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([productId])
+  @@map("wh_value_balances")
+}
+
+model SettleEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryDate DateTime
+  debtKind String
+  contractId String?
+  settleDocId String
+  amount Decimal @db.Decimal(18, 2)
+  postingId String
+  posting ErpPosting @relation("probe_SettleEntry_posting", fields: [postingId], references: [id], onDelete: Cascade)
+  companyId String
+  company Company @relation("probe_SettleEntry_company", fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([postingId])
+  @@index([companyId])
+  @@map("settle_entries")
+}
+
+model CashEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryDate DateTime
+  kind String
+  cashAccountId String
+  amount Decimal @db.Decimal(18, 2)
+  postingId String
+  posting ErpPosting @relation("probe_CashEntry_posting", fields: [postingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([postingId])
+  @@map("cash_entries")
+}
+
+model CashBalance {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cashAccountId String
+  amount Decimal @db.Decimal(18, 2)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("cash_balances")
+}
+
+model VatItem {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  settleDocId String
+  rate Decimal @db.Decimal(18, 4)
+  base Decimal @db.Decimal(18, 2)
+  vat Decimal @db.Decimal(18, 2)
+  companyId String?
+  company Company? @relation("probe_VatItem_company", fields: [companyId], references: [id], onDelete: SetNull)
+  probeVatEvent_item VatEvent[] @relation("probe_VatEvent_item")
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([companyId])
+  @@map("vat_items")
+}
+
+model VatEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  eventDate DateTime
+  kind String
+  settleDocId String
+  amount Decimal @db.Decimal(18, 2)
+  postingId String
+  posting ErpPosting @relation("probe_VatEvent_posting", fields: [postingId], references: [id], onDelete: Cascade)
+  itemId String?
+  item VatItem? @relation("probe_VatEvent_item", fields: [itemId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([postingId])
+  @@index([itemId])
+  @@map("vat_events")
+}
+
+model VatDecision {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  settleDocId String
+  decision String
+  amount Decimal @db.Decimal(18, 2)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("vat_decisions")
+}
+
+model AccEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryDate DateTime
+  debitCode String
+  creditCode String
+  amount Decimal @db.Decimal(18, 2)
+  revision Int
+  isManual Boolean @default(false)
+  checksum String?
+  postingId String?
+  posting ErpPosting? @relation("probe_AccEntry_posting", fields: [postingId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([postingId])
+  @@map("acc_entries")
+}
+
+model AccPeriodBalance {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  period String
+  accountCode String
+  debit Decimal @db.Decimal(18, 2)
+  credit Decimal @db.Decimal(18, 2)
+  isValid Boolean @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("acc_period_balances")
 }
