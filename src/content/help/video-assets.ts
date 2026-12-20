@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261215-loyalty-card"
+const HELP_VIDEO_ASSET_VERSION = "20261220-finance"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -185,7 +185,33 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "settings-voip", routes: ["/settings/voip"] },
   { slug: "invoices", routes: ["/invoices"] },
   { slug: "subscriptions", routes: ["/billing/subscriptions"] },
-  { slug: "finance", routes: ["/finance"], helpSlugs: ["finance-overview"] },
+  // Finance (filmed 2026-12-15 on an example company, owner: «подробные видео гайды… полные циклы»). The overview —
+  // the module's first item — plays the whole path: a client's cycle and a supplier's cycle first, then each tab. The
+  // tabs share one address (/finance?tab=…), so their films are found from this list; recurring invoices have their own.
+  {
+    slug: "finance",
+    routes: ["/finance"],
+    helpSlugs: ["finance-overview"],
+    tour: true,
+    more: [
+      "finance-cycle-client",
+      "finance-cycle-supplier",
+      "finance-receivables",
+      "finance-bills",
+      "finance-payment-orders",
+      "finance-bank",
+      "finance-funds",
+      "finance-recurring",
+    ],
+  },
+  { slug: "finance-cycle-client", routes: [] },
+  { slug: "finance-cycle-supplier", routes: [] },
+  { slug: "finance-receivables", routes: [] },
+  { slug: "finance-bills", routes: [] },
+  { slug: "finance-payment-orders", routes: [] },
+  { slug: "finance-bank", routes: [] },
+  { slug: "finance-funds", routes: [] },
+  { slug: "finance-recurring", routes: ["/invoices/recurring"] },
   { slug: "profitability", routes: ["/profitability"] },
   { slug: "pricing", routes: ["/pricing"] },
   { slug: "invoice-settings", routes: ["/settings/invoice-settings"] },
@@ -290,6 +316,15 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "email-log": "Email Log",
   "email-templates": "Email Templates",
   "finance-notifications": "Finance Notifications",
+  finance: "Finance Overview",
+  "finance-cycle-client": "A Client's Whole Cycle",
+  "finance-cycle-supplier": "A Supplier's Whole Cycle",
+  "finance-receivables": "Receivables",
+  "finance-bills": "Supplier Bills",
+  "finance-payment-orders": "Payment Orders",
+  "finance-bank": "Bank Statement",
+  "finance-funds": "Funds",
+  "finance-recurring": "Recurring Invoices",
   "forecast-snapshots": "Forecast Snapshots",
   "forecast-velocity": "Forecast Velocity",
   "forecast-waterfall": "Forecast Waterfall",
@@ -530,6 +565,15 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "loyalty-earn-rules": { az: "Qazanma qaydaları", ru: "Правила начисления" },
   "loyalty-promo-codes": { az: "Promo kodlar", ru: "Промокоды" },
   "loyalty-pos": { az: "Loyallıq kassası", ru: "Касса лояльности" },
+  finance: { az: "Maliyyə icmalı", ru: "Обзор финансов" },
+  "finance-cycle-client": { az: "Müştəri ilə tam dövrə", ru: "Весь цикл с клиентом" },
+  "finance-cycle-supplier": { az: "Təchizatçı ilə tam dövrə", ru: "Весь цикл с поставщиком" },
+  "finance-receivables": { az: "Debitor borcları", ru: "Дебиторка" },
+  "finance-bills": { az: "Təchizatçı hesabları", ru: "Счета поставщиков" },
+  "finance-payment-orders": { az: "Ödəniş tapşırıqları", ru: "Платёжные поручения" },
+  "finance-bank": { az: "Bank çıxarışı", ru: "Выписка банка" },
+  "finance-funds": { az: "Fondlar", ru: "Фонды" },
+  "finance-recurring": { az: "Təkrarlanan hesab-fakturalar", ru: "Регулярные счета" },
 }
 
 export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
