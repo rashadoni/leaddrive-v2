@@ -67,6 +67,40 @@ export function isSignalKind(value: unknown): value is SignalKind {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(SIGNAL_KINDS, value)
 }
 
+/**
+ * What the queue can show. The first five split what waits for a supervisor (`good` and `all` also keep what
+ * was already confirmed); the last three are a tile's own calls.
+ *
+ * A tile is counted and its calls are picked by the SAME test (`TILE_SIGNALS`), so the number on a tile is the
+ * number of calls it opens (owner 2026-12-20: «при нажатии на них будет переход?» — «Şikayət niyyəti: 1» used to
+ * open every customer signal). A new tile with its own calls is a row here and its label in the three languages.
+ */
+export const TILE_SIGNALS = {
+  left_upset: (signal: { kind: string; area: string }) => signal.kind === "left_upset",
+  complaint: (signal: { kind: string; area: string }) => signal.kind === "complaint_intent",
+  conduct: (signal: { kind: string; area: string }) => signal.area === "operator",
+} as const
+export type TileFilter = keyof typeof TILE_SIGNALS
+export const QUEUE_FILTERS = ["attention", "customer", "operator", "good", "all"] as const
+export type QueueFilter = (typeof QUEUE_FILTERS)[number]
+export type BoardFilter = QueueFilter | TileFilter
+export const BOARD_FILTERS: readonly BoardFilter[] = [...QUEUE_FILTERS, ...(Object.keys(TILE_SIGNALS) as TileFilter[])]
+
+export function isTileFilter(value: unknown): value is TileFilter {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(TILE_SIGNALS, value)
+}
+export function isBoardFilter(value: unknown): value is BoardFilter {
+  return typeof value === "string" && (BOARD_FILTERS as readonly string[]).includes(value)
+}
+
+/** Whether a signal belongs to what a filter shows — the row a call is listed for. Its status is the server's matter. */
+export function signalFitsFilter(signal: { kind: string; area: string }, filter: BoardFilter): boolean {
+  if (isTileFilter(filter)) return TILE_SIGNALS[filter](signal)
+  if (filter === "good") return signal.area === "good"
+  if (filter === "customer" || filter === "operator") return signal.area === filter
+  return true
+}
+
 /** What the operator did well, each with the words that show it. */
 export const GOOD_KINDS = ["empathy", "ownership", "next_step"] as const
 export type GoodKind = (typeof GOOD_KINDS)[number]

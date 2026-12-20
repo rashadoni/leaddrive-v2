@@ -26,7 +26,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yuxarıda dövr düymələri var: <HelpKey>Bu gün</HelpKey>, <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>, <HelpKey>Son 90 gün</HelpKey>. Altında iki tab: <HelpKey>Diqqət tələb edənlər</HelpKey> (səhifə bununla açılır) və <HelpKey>Bütün zənglər</HelpKey>. Birinci tabda salamlama — neçə zəng təhlil edilib, neçəsinə baxmaq yaxşı olar və nə yaxşı gedib — və altı rəngli göstərici durur. Göstəriciyə klik növbənin ona aid hissəsini açır:
+          Yuxarıda dövr düymələri var: <HelpKey>Bu gün</HelpKey>, <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>, <HelpKey>Son 90 gün</HelpKey>. Altında iki tab: <HelpKey>Diqqət tələb edənlər</HelpKey> (səhifə bununla açılır) və <HelpKey>Bütün zənglər</HelpKey>. Birinci tabda salamlama — neçə zəng təhlil edilib, neçəsinə baxmaq yaxşı olar və nə yaxşı gedib — və altı rəngli göstərici durur. Göstəriciyə klik <strong>məhz onun saydığı zəngləri</strong> açır: siyahının üstündə nəyin göstərildiyi və neçə zəng olduğu yazılır (məsələn, «Şikayət niyyəti · 1 zəng»), telefonda səhifə özü siyahıya enir:
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Təhlil edilib">Mətni olan zənglərin neçə faizi təhlil olunub. Zəng bitəndən bir neçə dəqiqə sonra təhlil özü başlayır.</HelpDef>
@@ -66,6 +66,14 @@ export default function voipinsightsHelpAz() {
             Zəngin kartı açılır — aşağıdakı bölməyə baxın.
           </HelpCallout>
         </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Siyahıya qayıtmadan davam edin: kartın yuxarısında və söhbətin altında <HelpKey>Növbəti zəng</HelpKey> var.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Yanında siyahıdakı yeriniz yazılır — «Siyahıda 3 / 12»; <HelpKey>Əvvəlki</HelpKey> bir zəng geri aparır. Sonuncu zəngdə <HelpKey>Siyahıya qayıt</HelpKey> görünür. Geri qayıdanda siyahı seçdiyiniz dövr və süzgəclə açılır və baxdığınız zəng bir anlıq çərçivə ilə seçilir.
+          </HelpCallout>
+        </HelpStep>
       </HelpSection>
 
       <HelpSection title="Zəngin kartı">
@@ -98,7 +106,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpCallout kind="tip">
         <p>
-          Müştəri cəmi bir neçə söz deyibsə, zəng «Qiymətləndirmək üçün az danışılıb» kimi qeyd olunur. Bu aşağı qiymət deyil — belə söhbətə görə nəticə çıxarılmır. Boş növbə də normaldır: «Hər şey qaydasındadır» — seçilmiş dövrdə baxılmalı zəng yoxdur.
+          Müştəri cəmi bir neçə söz deyibsə, zəng «Qiymətləndirmək üçün az danışılıb» kimi qeyd olunur. Bu aşağı qiymət deyil — belə söhbətə görə nəticə çıxarılmır. Boş növbə də normaldır: «Hər şey qaydasındadır» — seçilmiş dövrdə baxılmalı zəng yoxdur. Səhifə açıq olanda yeni təhlil edilmiş zəngləri özü yoxlayır: saylar yenilənir, siyahı isə əlinizin altında yerindən tərpənmir — üstündə <HelpKey>1 yeni zəng — göstər</HelpKey> düyməsi görünür.
         </p>
       </HelpCallout>
 

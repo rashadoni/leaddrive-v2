@@ -15,8 +15,11 @@ import {
   ATTENTION_SEVERITIES,
   SIGNAL_KINDS,
   SIGNAL_KIND_LIST,
+  TILE_SIGNALS,
   TRUST_MIN_REVIEWED,
   isSignalKind,
+  isTileFilter,
+  type BoardFilter,
   type CallQualityResult,
   type CallTurn,
   type Mood,
@@ -120,7 +123,7 @@ export interface Board {
   mayReview: boolean
 }
 
-export type BoardFilter = "attention" | "customer" | "operator" | "good" | "all"
+export type { BoardFilter } from "./types"
 
 // The application's `prisma` is untyped (src/lib/prisma.ts): every read below names the rows it returns.
 interface SignalFields {
@@ -206,9 +209,12 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
     ...callsOf(input),
   }
 
+  const readableWhere: Prisma.CallLogWhereInput = { ...callWhere, callMode: "ai", status: "completed", transcription: { not: null }, AND: [notDemoCall] }
+
   const [readable, analysed, signalRows, trustRows]: [number, number, SignalRow[], TrustRow[]] = await Promise.all([
-    prisma.callLog.count({ where: { ...callWhere, callMode: "ai", status: "completed", transcription: { not: null }, AND: [notDemoCall] } }),
-    prisma.callQuality.count({ where: { organizationId: input.organizationId, status: { in: ["analysed", "not_enough"] }, call: callWhere } }),
+    prisma.callLog.count({ where: readableWhere }),
+    // Of the calls the analysis can read — the same calls, so «analysed» never exceeds «readable».
+    prisma.callQuality.count({ where: { organizationId: input.organizationId, status: { in: ["analysed", "not_enough"] }, call: readableWhere } }),
     prisma.callQualitySignal.findMany({
       where: { organizationId: input.organizationId, call: callWhere },
       select: { id: true, callLogId: true, kind: true, area: true, severity: true, speaker: true, quote: true, turnIndex: true, status: true, call: { select: { createdAt: true } } },
@@ -234,13 +240,15 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
     analysed,
     attention: callsWith((row) => open(row) && ATTENTION_SEVERITIES.includes(row.severity as SignalSeverity)),
     urgent: callsWith((row) => open(row) && row.severity === "critical"),
-    leftUpset: callsWith((row) => row.kind === "left_upset"),
+    leftUpset: callsWith(TILE_SIGNALS.left_upset),
     saved: callsWith((row) => row.kind === "saved_call"),
-    complaintIntent: callsWith((row) => row.kind === "complaint_intent"),
-    operatorConduct: callsWith((row) => row.area === "operator"),
+    complaintIntent: callsWith(TILE_SIGNALS.complaint),
+    operatorConduct: callsWith(TILE_SIGNALS.conduct),
   }
 
   const wanted = (row: SignalRow): boolean => {
+    // A tile's calls are picked by the test that counted the tile: its number is the number of rows.
+    if (isTileFilter(input.filter)) return row.status !== "dismissed" && TILE_SIGNALS[input.filter](row)
     if (input.filter === "all") return row.status !== "dismissed"
     if (input.filter === "good") return row.area === "good" && row.status !== "dismissed"
     if (!open(row) || !ATTENTION_SEVERITIES.includes(row.severity as SignalSeverity)) return false

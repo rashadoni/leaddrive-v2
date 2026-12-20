@@ -441,6 +441,48 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       expect((await readBoard("&filter=all")).body.data.calls.map((row: { id: string }) => row.id)).toEqual(["c-complaint", "c-saved"])
     })
 
+    it("opens with a tile exactly the calls the tile counts — a confirmed signal still counted, a mistake gone", async () => {
+      await seeded()
+      // Two more calls with one signal each: a customer who says they will leave, an operator who was rude.
+      const lone = async (id: string, kind: string, area: string, severity: string) => {
+        await call(id, CALM(id))
+        const row = await admin.callQuality.create({ data: { organizationId: BANK, callLogId: id, status: "not_enough" } })
+        return admin.callQualitySignal.create({ data: { organizationId: BANK, callLogId: id, qualityId: row.id, kind, area, severity, status: "open" } })
+      }
+      await lone("c-leaving", "leaving_intent", "customer", "warning")
+      const rude = await lone("c-rude", "rude_language", "operator", "critical")
+      as("u-manager")
+      const calls = async (filter: string) => (await readBoard(`&filter=${filter}`)).body.data.calls.map((row: { id: string }) => row.id).sort()
+      const tiles = async () => (await readBoard()).body.data.tiles
+
+      // The part of the queue about customers holds every customer signal; the tile holds its own.
+      expect(await calls("customer")).toEqual(["c-complaint", "c-leaving"])
+      expect(await calls("complaint")).toEqual(["c-complaint"])
+      expect(await calls("left_upset")).toEqual(["c-complaint"])
+      expect(await calls("conduct")).toEqual(["c-complaint", "c-rude"])
+      expect(await tiles()).toMatchObject({ complaintIntent: 1, leftUpset: 1, operatorConduct: 2 })
+      // In a call listed for the operator's conduct the operator's signals are there to be shown.
+      const conduct = (await readBoard("&filter=conduct")).body.data.calls.find((row: { id: string }) => row.id === "c-complaint")
+      expect(conduct.signals.some((signal: { area: string }) => signal.area === "operator")).toBe(true)
+
+      // Confirmed: it no longer waits in the queue, and the tile still counts it — and still opens it.
+      const decide = (id: string, status: string) => review.POST(post(`/api/v1/conversation-insights/signals/${id}`, { status }), params(id))
+      expect((await decide(rude.id, "confirmed")).status).toBe(200)
+      expect(await calls("operator")).toEqual(["c-complaint"])
+      expect(await calls("conduct")).toEqual(["c-complaint", "c-rude"])
+      expect((await tiles()).operatorConduct).toBe(2)
+      // A mistake is counted nowhere and opened by nothing.
+      expect((await decide(rude.id, "dismissed")).status).toBe(200)
+      expect(await calls("conduct")).toEqual(["c-complaint"])
+      expect((await tiles()).operatorConduct).toBe(1)
+
+      // A filter the server does not know reads as the queue itself, never as «everything».
+      expect(await calls("everything")).toEqual(await calls("attention"))
+      // Another organization opens nothing with a tile either.
+      as("u-other")
+      expect(await calls("conduct")).toEqual([])
+    })
+
     it("shows a person who is not a manager their own calls only, and another organization nothing", async () => {
       await seeded()
       as("u-support")

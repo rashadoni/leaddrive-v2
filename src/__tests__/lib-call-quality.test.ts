@@ -11,7 +11,11 @@ import { CallReadingError, judgeCall, moodEnds, quoteInText, turningPointsOf } f
 import { PROMPT_TURNS_MAX, promptTurns, readingFromText } from "@/lib/call-quality/read"
 import { isCallQualityMinute } from "@/lib/call-quality/tick"
 import { enoughToJudge, measureTurns, turnsOfTranscript, wordsOf } from "@/lib/call-quality/turns"
-import { CONFIDENCES, GOOD_KINDS, OUTCOMES, SIGNAL_KIND_LIST, SIGNAL_KINDS, type RawCallReading } from "@/lib/call-quality/types"
+import {
+  BOARD_FILTERS, CONFIDENCES, GOOD_KINDS, OUTCOMES, QUEUE_FILTERS, SIGNAL_KIND_LIST, SIGNAL_KINDS, TILE_SIGNALS, isBoardFilter,
+  isTileFilter, signalFitsFilter, type RawCallReading,
+} from "@/lib/call-quality/types"
+import { choiceFromParams, insightsHref, placeInQueue } from "@/components/call-quality/queue-walk"
 
 /** A bank's call that goes wrong: the third call about a blocked card. Turn numbers in the comments are from 1. */
 const BLOCKED_CARD = [
@@ -297,5 +301,46 @@ describe("the schedule and the words", () => {
 
   it("derives by code exactly the signals that are about the course of a conversation", () => {
     expect(SIGNAL_KIND_LIST.filter((kind) => SIGNAL_KINDS[kind].from === "course").sort()).toEqual(["left_upset", "no_solution", "saved_call"])
+  })
+})
+
+describe("what the queue shows and where a supervisor is in it", () => {
+  const signalOf = (kind: keyof typeof SIGNAL_KINDS) => ({ kind, area: SIGNAL_KINDS[kind].area })
+
+  it("opens with a tile the signals the tile is about, and with a part of the queue that part", () => {
+    expect([...BOARD_FILTERS]).toEqual([...QUEUE_FILTERS, "left_upset", "complaint", "conduct"])
+    // «Şikayət niyyəti» is one kind of customer signal, not all of them.
+    expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "complaint"))).toEqual(["complaint_intent"])
+    expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "left_upset"))).toEqual(["left_upset"])
+    expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "conduct")).sort()).toEqual(["no_solution", "passes_responsibility", "rude_language"])
+    expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "good"))).toEqual(["saved_call"])
+    expect(SIGNAL_KIND_LIST.filter((kind) => signalFitsFilter(signalOf(kind), "customer"))).toHaveLength(6)
+    expect(SIGNAL_KIND_LIST.every((kind) => signalFitsFilter(signalOf(kind), "attention") && signalFitsFilter(signalOf(kind), "all"))).toBe(true)
+    for (const filter of Object.keys(TILE_SIGNALS)) expect(isTileFilter(filter) && isBoardFilter(filter)).toBe(true)
+    // Not a property of the table's prototype either.
+    expect([isBoardFilter("everything"), isBoardFilter("toString"), isTileFilter("constructor"), isBoardFilter(null)]).toEqual([false, false, false, false])
+  })
+
+  it("reads the choice an address names and writes back only what is not the default", () => {
+    const params = (text: string) => new URLSearchParams(text)
+    expect(choiceFromParams(params("days=30&view=calls&filter=conduct"))).toEqual({ days: 30, view: "calls", filter: "conduct" })
+    expect(choiceFromParams(params("days=5&view=charts&filter=everything"))).toEqual({ days: 7, view: "attention", filter: "attention" })
+    expect(choiceFromParams(null)).toEqual({ days: 7, view: "attention", filter: "attention" })
+    expect(insightsHref({ days: 7, view: "attention", filter: "attention" })).toBe("/voip/insights")
+    expect(insightsHref({ days: 30, view: "attention", filter: "operator" })).toBe("/voip/insights?days=30&filter=operator")
+    expect(insightsHref({ days: 90, view: "calls", filter: "attention" })).toBe("/voip/insights?days=90&view=calls")
+    // What it would not read back it does not write.
+    expect(insightsHref({ days: 5, filter: "everything" as never })).toBe("/voip/insights")
+  })
+
+  it("says where a call stands in the remembered queue — and nothing for a call that is not in it", () => {
+    const queue = JSON.stringify(["a", "b", "c"])
+    expect(placeInQueue(queue, "a")).toEqual({ position: 1, total: 3, previous: null, next: "b" })
+    expect(placeInQueue(queue, "b")).toEqual({ position: 2, total: 3, previous: "a", next: "c" })
+    expect(placeInQueue(queue, "c")).toEqual({ position: 3, total: 3, previous: "b", next: null })
+    expect(placeInQueue(queue, "z")).toBeNull()
+    // What the tab kept may be anything: nothing of it may throw or lead somewhere odd.
+    expect([placeInQueue("", "a"), placeInQueue("not json", "a"), placeInQueue('{"a":1}', "a")]).toEqual([null, null, null])
+    expect(placeInQueue(JSON.stringify(["a", 7, null, "b"]), "a")).toEqual({ position: 1, total: 2, previous: null, next: "b" })
   })
 })

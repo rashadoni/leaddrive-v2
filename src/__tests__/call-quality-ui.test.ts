@@ -12,10 +12,13 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
+// The page reads its choice from the address; here the address is jsdom's own.
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }))
 
 import ConversationInsightsPage from "@/app/(dashboard)/voip/insights/page"
 import { CallCard } from "@/components/call-quality/call-card"
 import { QualityBoard } from "@/components/call-quality/quality-board"
+import { noteOpened } from "@/components/call-quality/queue-walk"
 import az from "../../messages/az.json"
 
 const signal = (id: string, kind: string, over: Record<string, unknown> = {}) => ({
@@ -81,12 +84,16 @@ describe("«Söhbət analitikası»", () => {
     root = createRoot(container)
     requests = []
     ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    window.history.replaceState(null, "", "/voip/insights")
+    window.sessionStorage.clear()
   })
 
   afterEach(async () => {
     await act(async () => root.unmount())
     container.remove()
     vi.unstubAllGlobals()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve() })
@@ -275,19 +282,125 @@ describe("«Söhbət analitikası»", () => {
       expect(byTest("quality-call-c-leaving")).not.toBeNull()
     })
 
-    it("opens the part of the queue a tile counts", async () => {
-      serve(() => ({ body: { success: true, data: BOARD } }))
+    it("opens exactly the calls a tile counts, and says above the list what is shown", async () => {
+      // «Şikayət niyyəti: 1» opens the one call with that signal — not every customer signal.
+      serve((url) => ({ body: { success: true, data: url.includes("filter=complaint") ? { ...BOARD, calls: [BOARD.calls[0]] } : BOARD } }))
       await render(createElement(QualityBoard, { days: 7 }))
+      expect(words("quality-shown")).toBe("Baxılmalı · 2 zəng")
+      expect(byTest("quality-tile-attention")?.getAttribute("aria-pressed")).toBe("true")
+
+      await click(byTest("quality-tile-complaint"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=complaint")
+      expect(words("quality-shown")).toBe("Şikayət niyyəti · 1 zəng")
+      expect(byTest("quality-tile-complaint")?.getAttribute("aria-pressed")).toBe("true")
+      expect(byTest("quality-tile-attention")?.getAttribute("aria-pressed")).toBe("false")
+      // No part of the queue is chosen while a tile's own calls are shown.
+      expect([...container.querySelectorAll("[data-crm-filter]")].filter((chip) => chip.getAttribute("aria-pressed") === "true")).toEqual([])
+      expect(byTest("quality-call-c-complaint")).not.toBeNull()
+      expect(byTest("quality-call-c-leaving")).toBeNull()
+
+      await click(byTest("quality-tile-conduct"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=conduct")
+      expect(words("quality-shown")).toBe("Operatorun davranışı · 2 zəng")
+      // In a call listed for the operator's conduct the row is about the operator's words.
+      expect(words("quality-call-c-complaint")).toContain("Operator müştərinin problemini başqasının üstünə atdı")
+      await click(byTest("quality-tile-left-upset"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=left_upset")
+      // Tiles that are a part of the queue open that part: its chip is the one pressed.
       await click(byTest("quality-tile-saved"))
       await settle()
       expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=good")
       expect(button("Yaxşı nümunələr")?.getAttribute("aria-pressed")).toBe("true")
+      await click(byTest("quality-tile-analysed"))
+      await settle()
+      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=all")
+    })
+
+    it("brings the list in front of the person when a tile is pressed and the list is below the screen", async () => {
+      serve(() => ({ body: { success: true, data: BOARD } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      const moved: unknown[] = []
+      Element.prototype.scrollIntoView = function scrollIntoView(options?: unknown) { moved.push(options) }
+      const top = vi.spyOn(Element.prototype, "getBoundingClientRect")
+      // On a phone the queue starts below the tiles.
+      top.mockReturnValue({ top: window.innerHeight + 200 } as DOMRect)
       await click(byTest("quality-tile-conduct"))
       await settle()
-      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=operator")
+      expect(moved).toEqual([{ behavior: "smooth", block: "start" }])
+      // On a wide screen it is already there: nothing jumps.
+      top.mockReturnValue({ top: 120 } as DOMRect)
       await click(byTest("quality-tile-complaint"))
       await settle()
-      expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights/quality?days=7&filter=customer")
+      expect(moved).toHaveLength(1)
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    })
+
+    it("looks for new calls by itself while the tab is seen — the numbers follow, the rows wait to be asked for", async () => {
+      vi.useFakeTimers()
+      const grown = {
+        ...BOARD,
+        tiles: { ...BOARD.tiles, analysed: 13, attention: 4 },
+        calls: [{ ...BOARD.calls[1], id: "c-new", customer: "Nigar Əliyeva" }, ...BOARD.calls],
+      }
+      let now = BOARD
+      serve(() => ({ body: { success: true, data: now } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(requests).toHaveLength(1)
+      now = grown
+      // A tab nobody looks at does not ask.
+      const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      await settle()
+      expect(requests).toHaveLength(1)
+      seen.mockReturnValue("visible")
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      await settle()
+      expect(requests).toHaveLength(2)
+      expect(requests[1].url).toBe("/api/v1/conversation-insights/quality?days=7&filter=attention")
+      expect(words("quality-tile-attention")).toContain("4")
+      // The queue under the supervisor's hand did not move.
+      expect(byTest("quality-call-c-new")).toBeNull()
+      expect(words("quality-shown")).toBe("Baxılmalı · 2 zəng")
+      expect(words("quality-fresh").trim()).toBe("1 yeni zəng — göstər")
+
+      await click(byTest("quality-fresh"))
+      await settle()
+      expect(words("quality-call-c-new")).toContain("Nigar Əliyeva")
+      expect(words("quality-shown")).toBe("Baxılmalı · 3 zəng")
+      expect(byTest("quality-fresh")).toBeNull()
+    })
+
+    it("simply fills an empty queue when the first calls are analysed", async () => {
+      vi.useFakeTimers()
+      let now: typeof BOARD | typeof EMPTY_BOARD = EMPTY_BOARD
+      serve(() => ({ body: { success: true, data: now } }))
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(words("quality-empty")).toContain("Zənglər buraya belə düşür")
+      now = BOARD
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      await settle()
+      expect(byTest("quality-empty")).toBeNull()
+      expect(byTest("quality-call-c-complaint")).not.toBeNull()
+      expect(byTest("quality-fresh")).toBeNull()
+    })
+
+    it("comes back to the call that was open", async () => {
+      serve(() => ({ body: { success: true, data: BOARD } }))
+      const moved: Element[] = []
+      Element.prototype.scrollIntoView = function scrollIntoView() { moved.push(this) }
+      noteOpened("c-leaving")
+      await render(createElement(QualityBoard, { days: 7 }))
+      expect(moved).toEqual([byTest("quality-call-c-leaving")])
+      expect(byTest("quality-call-c-leaving")?.hasAttribute("data-returned")).toBe(true)
+      expect(byTest("quality-call-c-complaint")?.hasAttribute("data-returned")).toBe(false)
+      // Once: choosing another part of the queue does not jump back to it.
+      await click(button("Hamısı"))
+      await settle()
+      expect(moved).toHaveLength(1)
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
     })
 
     it("offers to try again when the board could not be read", async () => {
@@ -329,6 +442,72 @@ describe("«Söhbət analitikası»", () => {
       await click(button("Son 30 gün"))
       await settle()
       expect(requests.at(-1)?.url).toBe("/api/v1/conversation-insights?days=30")
+    })
+
+    it("keeps the period, the tab and the part of the queue in the address, and opens on what the address names", async () => {
+      serve((url) => (url.startsWith("/api/v1/conversation-insights/quality") ? { body: { success: true, data: BOARD } } : { body: { calls: [], truncated: false, fetchCap: 100 } }))
+      // A supervisor comes back from a call: the address still says what they had chosen.
+      window.history.replaceState(null, "", "/voip/insights?days=30&filter=operator")
+      await render(createElement(ConversationInsightsPage))
+      expect(requests[0].url).toBe("/api/v1/conversation-insights/quality?days=30&filter=operator")
+      expect(button("Operatorlar")?.getAttribute("aria-pressed")).toBe("true")
+      expect(button("Son 30 gün")?.getAttribute("aria-pressed")).toBe("true")
+
+      await click(button("Müştərilər"))
+      await settle()
+      expect(`${window.location.pathname}${window.location.search}`).toBe("/voip/insights?days=30&filter=customer")
+      await click(byTest("quality-tile-complaint"))
+      await settle()
+      expect(window.location.search).toBe("?days=30&filter=complaint")
+      await click([...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Bütün zənglər"))
+      await settle()
+      expect(window.location.search).toBe("?days=30&view=calls&filter=complaint")
+      // What the page opens on by default is not written at all.
+      await click(button("Son 7 gün"))
+      await click([...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Diqqət tələb edənlər"))
+      await click(button("Baxılmalı"))
+      await settle()
+      expect(`${window.location.pathname}${window.location.search}`).toBe("/voip/insights")
+    })
+
+    it("opens on the queue itself when the address names something it does not know", async () => {
+      serve(() => ({ body: { success: true, data: BOARD } }))
+      window.history.replaceState(null, "", "/voip/insights?days=5&filter=everything&view=charts")
+      await render(createElement(ConversationInsightsPage))
+      expect(requests[0].url).toBe("/api/v1/conversation-insights/quality?days=7&filter=attention")
+    })
+  })
+
+  describe("going through the queue call by call", () => {
+    it("offers the next call of the queue the card was opened from, says the place in it and leads back to the same part of the queue", async () => {
+      serve((url) => {
+        if (url.startsWith("/api/v1/conversation-insights/quality")) return { body: { success: true, data: BOARD } }
+        return { body: { success: true, data: url.endsWith("/c-leaving") ? { ...CARD, id: "c-leaving" } : CARD } }
+      })
+      window.history.replaceState(null, "", "/voip/insights?days=30&filter=operator")
+      await render(createElement(ConversationInsightsPage))
+
+      await render(createElement(CallCard, { callId: "c-complaint" }))
+      const walk = byTest("card-walk")!
+      expect(walk.textContent).toContain("Siyahıda 1 / 2")
+      expect([...walk.querySelectorAll("a")].map((link) => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([["Növbəti zəng", "/voip/insights/c-leaving"]])
+      expect(byTest("card-back")?.getAttribute("href")).toBe("/voip/insights?days=30&filter=operator")
+      // Below the conversation too: the next call is one press from where the reading ended.
+      expect(byTest("card-next")!.querySelector("a")?.getAttribute("href")).toBe("/voip/insights/c-leaving")
+
+      await render(createElement(CallCard, { callId: "c-leaving" }))
+      expect([...byTest("card-walk")!.querySelectorAll("a")].map((link) => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([["Əvvəlki", "/voip/insights/c-complaint"]])
+      expect(byTest("card-walk")!.textContent).toContain("Siyahıda 2 / 2")
+      expect(words("card-next")).toContain("Bu, siyahıdakı sonuncu zəng idi.")
+      expect([...byTest("card-next")!.querySelectorAll("a")].map((link) => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([["Siyahıya qayıt", "/voip/insights?days=30&filter=operator"]])
+    })
+
+    it("offers no next call to a card that was not opened from the queue", async () => {
+      serve(() => ({ body: { success: true, data: CARD } }))
+      await render(createElement(CallCard, { callId: "c-complaint" }))
+      expect(byTest("card-walk")).toBeNull()
+      expect(byTest("card-next")).toBeNull()
+      expect(byTest("card-back")?.getAttribute("href")).toBe("/voip/insights")
     })
   })
 
