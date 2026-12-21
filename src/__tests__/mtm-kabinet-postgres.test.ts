@@ -508,8 +508,17 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect(steady(inTime.body.data)).toEqual(steady((await json(await panel.GET(kab("/panel", { cookie: token })))).body.data))
     expect((await json(await tDocuments.GET(time("/documents", { token })))).body.data).toEqual((await json(await documents.GET(kab("/documents", { cookie: token })))).body.data)
     expect((await json(await tMyData.GET(time("/my-data", { token })))).body.data).toEqual((await json(await myData.GET(kab("/my-data", { cookie: token })))).body.data)
-    const thisMonth = (await json(await tMonth.GET(time("/month", { token })))).body.data
-    expect(thisMonth).toEqual((await json(await month.GET(kab("/month", { cookie: token })))).body.data)
+    // Today's open day keeps counting between the two reads: its seconds may differ by the time between them.
+    type MonthView = { days: { kind: string; workedSeconds: number }[]; totals: { workedSeconds: number } }
+    const steadyMonth = (view: MonthView) => ({
+      ...view,
+      days: view.days.map((day) => (day.kind === "OPEN" ? { ...day, workedSeconds: 0 } : day)),
+      totals: { ...view.totals, workedSeconds: 0 },
+    })
+    const thisMonth: MonthView = (await json(await tMonth.GET(time("/month", { token })))).body.data
+    const kabinetMonth: MonthView = (await json(await month.GET(kab("/month", { cookie: token })))).body.data
+    expect(steadyMonth(thisMonth)).toEqual(steadyMonth(kabinetMonth))
+    expect(Math.abs(thisMonth.totals.workedSeconds - kabinetMonth.totals.workedSeconds)).toBeLessThanOrEqual(60)
     expect(await json(await tMonth.GET(time("/month?month=2026-13", { token })))).toMatchObject({ status: 400, body: { code: "KABINET_MONTH_INVALID" } })
     expect((await json(await tColleagues.GET(time("/colleagues", { token })))).body.data).toEqual((await json(await colleagues.GET(kab("/colleagues", { cookie: token })))).body.data)
     expect((await json(await tTeamLeave.GET(time("/team-leave", { token })))).body.data).toEqual((await json(await teamLeave.GET(kab("/team-leave", { cookie: token })))).body.data)
