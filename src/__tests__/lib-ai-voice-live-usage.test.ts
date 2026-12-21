@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { addLiveUsage, EMPTY_LIVE_USAGE, parseLiveUsage, type LiveUsageMetadata } from "@/lib/ai/voice/live-usage"
-import { LIVE_AUDIO_IN_MINUTE_USD, liveTokenTotals, liveUsageCostUsd } from "@/lib/ai/gateway/pricing"
+import { billedLiveTokens, LIVE_AUDIO_IN_MINUTE_USD, liveTokenTotals, liveUsageCostUsd } from "@/lib/ai/gateway/pricing"
 
 const stand = JSON.parse(readFileSync("src/__tests__/fixtures/gemini-live-stand-usage.json", "utf8")) as {
   orderLine62s: { turns: LiveUsageMetadata[] }
@@ -102,5 +102,33 @@ describe("Gemini Live usage of a voice conversation", () => {
     for (const bad of [{ ...ok, otherIn: -1 }, { ...ok, otherOut: 0.5 }, { ...ok, otherIn: "5" }, { ...ok, otherOut: 60_000_000 }, { ...ok, otherIn: null }]) {
       expect(parseLiveUsage(bad), JSON.stringify(bad)).toBeNull()
     }
+  })
+})
+
+describe("Google's doubled Live count (between 16 and 20 December 2026)", () => {
+  // The totals of two stand calls of the order line, as the station adds them up: five days apart, the same rules.
+  const before = { textIn: 718_795, audioIn: 99_613, otherIn: 78_479, textOut: 12_898, audioOut: 6849, otherOut: 2546, turns: 61 }
+  const after = { textIn: 442_462, audioIn: 32_245, otherIn: 749_998, textOut: 6398, audioOut: 3963, otherOut: 18_158, turns: 36 }
+
+  it("prices a call Google counted double as Google charges it", () => {
+    // By the full count $1.15; its live twin (TS-1022, counted the old way) cost $0.59.
+    expect(liveUsageCostUsd(after)).toBeCloseTo(0.572, 3)
+    expect(liveTokenTotals(after)).toEqual({ inputTokens: 545913, outputTokens: 13469 })
+  })
+
+  it("leaves every call counted the usual way to the cent", () => {
+    expect(billedLiveTokens(before)).toBe(before)
+    expect(liveUsageCostUsd(before)).toBeCloseTo(1.0485, 4)
+    for (const call of [stand.orderLine62s, stand.bookingCall190s]) {
+      const totals = call.turns.reduce(addLiveUsage, EMPTY_LIVE_USAGE)
+      expect(billedLiveTokens(totals)).toBe(totals)
+    }
+  })
+
+  it("never touches a count without labels or without the split", () => {
+    const silent = { ...EMPTY_LIVE_USAGE }
+    expect(billedLiveTokens(silent)).toBe(silent)
+    const old = { textIn: 10_000, audioIn: 9_000, textOut: 300, audioOut: 900 }
+    expect(billedLiveTokens(old)).toBe(old)
   })
 })

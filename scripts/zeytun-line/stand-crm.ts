@@ -17,6 +17,7 @@ import { createInboundPilotHandler, type InboundPilotCatalog } from "../../src/l
 import { resolvePhoneOrderLines, type PhoneOrderLineInput } from "../../src/lib/voice-agent/pharmacy/phone-orders"
 import { createDepartedSearch, nextDeparted } from "../../src/lib/voice-agent/pharmacy/zeytun-departed-items"
 import type { PharmacyHistory } from "../../src/lib/voice-agent/pharmacy/zeytun-pharmacy-history"
+import { billedLiveTokens } from "../../src/lib/ai/gateway/pricing"
 import type { ZeytunSecondEar } from "../../src/lib/voice-agent/pharmacy/zeytun-chirp"
 import type { LearnedNames } from "../../src/lib/voice-agent/pharmacy/zeytun-learned-names"
 import { createLiveOrderReader } from "../../src/lib/voice-agent/pharmacy/zeytun-live-reader"
@@ -57,10 +58,11 @@ export function usageCost(usage: Usage) {
   }
   const input = split(usage.promptTokensDetails, usage.promptTokenCount)
   const output = split(usage.responseTokensDetails, usage.responseTokenCount)
-  const tokens = {
+  // As the CRM prices a call: Google's inflated count of December 2026 is not charged (billedLiveTokens).
+  const tokens = billedLiveTokens({
     textIn: input.text, audioIn: input.audio, otherIn: input.other,
     textOut: output.text + (usage.thoughtsTokenCount ?? 0), audioOut: output.audio, otherOut: output.other,
-  }
+  })
   const usd = ((tokens.textIn + tokens.otherIn) * PRICE.textIn + tokens.audioIn * PRICE.audioIn
     + (tokens.textOut + tokens.otherOut) * PRICE.textOut + tokens.audioOut * PRICE.audioOut) / 1e6
   return { tokens, usd }
