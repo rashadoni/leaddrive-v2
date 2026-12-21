@@ -19,6 +19,10 @@
  *    with them: the recording made of them stays as it was;
  *  - the conversation analysis then takes the call, with the two signals only two tracks can give, and the
  *    card shows the times; a person's call that was NOT recorded is still left alone;
+ *  - what was said on such a call is for the team's lead and the employee who was on it (owner 2026-12-21):
+ *    through every door a call reaches a screen by — the journal, the recording, the timelines of the contact
+ *    and the lead, the lead's call summaries, the customer's thread — a colleague learns that the call was and
+ *    what was noted about it, never its words; a call kept as an example is heard by the whole section;
  *  - the table keeps to its organization for the application's role, and the migration's CHECKs hold.
  *
  * Stood in for: the session cookie, the speech recogniser (it names a piece by the pitch of its tone — the
@@ -197,12 +201,18 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
   let board!: typeof import("@/app/api/v1/conversation-insights/quality/route")
   let playback!: typeof import("@/app/api/v1/calls/[id]/recording/route")
   let allCalls!: typeof import("@/app/api/v1/conversation-insights/route")
+  let journal!: typeof import("@/app/api/v1/calls/route")
+  let contactTimeline!: typeof import("@/app/api/v1/contacts/[id]/timeline/route")
+  let leadTimeline!: typeof import("@/app/api/v1/leads/[id]/timeline/route")
+  let leadSummaries!: typeof import("@/app/api/v1/leads/[id]/call-insights/route")
+  let thread!: typeof import("@/lib/inbox/thread-history")
   /** Where call recordings lie on disk, as the application resolves it; this suite touches its own two organizations there. */
   let recordings = ""
 
   const PEOPLE = {
     "u-manager": { orgId: SHOP, role: "manager", name: "Rəhbər" },
     "u-sales": { orgId: SHOP, role: "sales", name: "Aysel" },
+    "u-colleague": { orgId: SHOP, role: "sales", name: "Kamran" },
     "u-other": { orgId: OTHER, role: "admin", name: "Digər" },
   } as const
   const as = (userId: keyof typeof PEOPLE) => {
@@ -288,7 +298,7 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
     const { PrismaClient: Client } = await import("@prisma/client")
     admin = new Client<Prisma.PrismaClientOptions>({ datasourceUrl: scratch!.adminDb })
     for (const id of [SHOP, OTHER]) {
-      await admin.organization.create({ data: { id, name: id, slug: id, plan: "enterprise", addons: ["voip"], modules: { voip: true, crm: true } } })
+      await admin.organization.create({ data: { id, name: id, slug: id, plan: "enterprise", addons: ["voip"], modules: { voip: true, crm: true, sales: true } } })
     }
     for (const [id, who] of Object.entries(PEOPLE)) {
       await admin.user.create({ data: { id, organizationId: who.orgId, email: `${id}@example.test`, name: who.name, passwordHash: "x", role: who.role } })
@@ -310,6 +320,11 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
     board = await import("@/app/api/v1/conversation-insights/quality/route")
     playback = await import("@/app/api/v1/calls/[id]/recording/route")
     allCalls = await import("@/app/api/v1/conversation-insights/route")
+    journal = await import("@/app/api/v1/calls/route")
+    contactTimeline = await import("@/app/api/v1/contacts/[id]/timeline/route")
+    leadTimeline = await import("@/app/api/v1/leads/[id]/timeline/route")
+    leadSummaries = await import("@/app/api/v1/leads/[id]/call-insights/route")
+    thread = await import("@/lib/inbox/thread-history")
     recordings = (await import("@/lib/runtime-paths")).runtimePrivateUploadDirectory("call-recordings")
   }, 300_000)
 
@@ -801,6 +816,111 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
       const shown = (await (await card.GET(get("/api/v1/conversation-insights/calls/c-coming"), params("c-coming"))).json()).data
       expect(shown).toMatchObject({ state: "transcribing", hasRecording: false, turns: [], timings: null })
     })
+  })
+
+  describe("who hears an employee's recorded call", () => {
+    const WORDS = /sifarişim|kuryer|Yolda olduğunu/
+    const SUMMARY = "Sifariş gecikir, müştəri narazıdır"
+    const NOTE = "Sabah yenidən zəng etməli"
+    type Line = { id: string; subtitle?: string }
+
+    const journalRow = async (id: string) => (await (await journal.GET(get(`/api/v1/calls?id=${id}&limit=1`))).json()).data?.[0]
+    const heard = async (id: string) => (await playback.GET(get(`/api/v1/calls/${id}/recording`), params(id))).status
+    const contactLine = async (id: string): Promise<Line | undefined> =>
+      ((await (await contactTimeline.GET(get("/api/v1/contacts/ct-buyer/timeline"), params("ct-buyer"))).json()).data.timeline as Line[]).find((line) => line.id === `call:${id}`)
+    const leadLine = async (id: string): Promise<Line | undefined> =>
+      ((await (await leadTimeline.GET(get("/api/v1/leads/ld-buyer/timeline"), params("ld-buyer"))).json()).data.timeline as Line[]).find((line) => line.id === `call:${id}`)
+    const summarised = async () =>
+      ((await (await leadSummaries.GET(get("/api/v1/leads/ld-buyer/call-insights"), params("ld-buyer"))).json()).data.calls as Array<{ id: string }>).map((entry) => entry.id).sort()
+    const inThread = async (userId: keyof typeof PEOPLE, id: string) => {
+      const history = await rls.runWithTenant(SHOP, () => thread.loadThreadHistory({
+        organizationId: SHOP, contactId: "ct-buyer", hiddenChannelIds: new Set(), role: PEOPLE[userId].role, userId,
+      }))
+      return ((history?.callLogs ?? []) as Array<Record<string, unknown>>).find((entry) => entry.id === id)
+    }
+
+    it("the team's lead and that employee — a colleague sees that the call was and what was noted, never what was said", async () => {
+      await admin.contact.upsert({ where: { id: "ct-buyer" }, update: {}, create: { id: "ct-buyer", organizationId: SHOP, fullName: "Alıcı" } })
+      // The lead has since been handed to a colleague: its card is hers now, the call on it was Aysel's.
+      await admin.lead.upsert({ where: { id: "ld-buyer" }, update: {}, create: { id: "ld-buyer", organizationId: SHOP, contactName: "Alıcı", assignedTo: "u-colleague" } })
+      await call("c-staff", { contactId: "ct-buyer", leadId: "ld-buyer" })
+      await record("c-staff", PHRASES, CALL_MS)
+      const now = new Date()
+      await transcribe(now)
+      // What the older analysis leaves on a call: a summary written from its words.
+      const insights = { version: 1, sentiment: "negative", summary: SUMMARY, topics: ["çatdırılma"], actionItems: [], competitorMentions: [], coachingHints: [] }
+      await admin.callLog.update({ where: { id: "c-staff" }, data: { insights, insightsAt: now } })
+      // The same employee's call that CRM did not record this way, with what a provider and a person left on it.
+      await call("c-plain", {
+        contactId: "ct-buyer", leadId: "ld-buyer", status: "completed", recordingUrl: "https://provider.example/plain.mp3",
+        transcription: "Müştəri: Qiymət neçədir?", insights: { ...insights, summary: "Qiymət soruşdu" }, insightsAt: now,
+      })
+
+      // ---- A colleague: the call is in her lists, its words are not. ----
+      as("u-colleague")
+      const closed = await journalRow("c-staff")
+      expect(closed).toMatchObject({
+        id: "c-staff", hasRecording: false, recordingPlaybackUrl: null, transcription: null, insights: null, insightsAt: null,
+        keptForLeadAndOperator: true, direction: "outbound", duration: 80,
+      })
+      expect(JSON.stringify(closed)).not.toMatch(WORDS)
+      expect(JSON.stringify(closed)).not.toContain(SUMMARY)
+      expect(await heard("c-staff")).toBe(403)
+      // With nothing noted about it, the lines of the timelines say only that it was.
+      expect(await contactLine("c-staff")).toMatchObject({ id: "call:c-staff" })
+      expect((await contactLine("c-staff"))!.subtitle).toBeUndefined()
+      expect((await leadLine("c-staff"))!.subtitle).toBeUndefined()
+      expect(await summarised()).toEqual(["c-plain"])
+      const threaded = await inThread("u-colleague", "c-staff")
+      expect(threaded).toMatchObject({ hasRecording: false, recordingPlaybackUrl: null, transcription: null, keptForLeadAndOperator: true })
+      expect(JSON.stringify(threaded)).not.toMatch(WORDS)
+      // What a person noted about the call is not the call's words: it stays.
+      await admin.callLog.update({ where: { id: "c-staff" }, data: { notes: NOTE } })
+      expect((await journalRow("c-staff")).notes).toBe(NOTE)
+      expect((await contactLine("c-staff"))!.subtitle).toBe(NOTE)
+      expect((await leadLine("c-staff"))!.subtitle).toBe(NOTE)
+      // The call that was not recorded this way is to her what it always was.
+      expect(await journalRow("c-plain")).toMatchObject({ hasRecording: true, transcription: "Müştəri: Qiymət neçədir?", keptForLeadAndOperator: false })
+      expect((await leadLine("c-plain"))!.subtitle).toBe("Qiymət soruşdu")
+
+      // ---- The employee who was on the call, and the team's lead: all of it. ----
+      for (const who of ["u-sales", "u-manager"] as const) {
+        as(who)
+        const open = await journalRow("c-staff")
+        expect(open).toMatchObject({ hasRecording: true, recordingPlaybackUrl: "/api/v1/calls/c-staff/recording", keptForLeadAndOperator: false })
+        expect(open.transcription).toMatch(WORDS)
+        expect(open.insights).toMatchObject({ summary: SUMMARY })
+        expect(await heard("c-staff")).toBe(200)
+        expect(await inThread(who, "c-staff")).toMatchObject({ hasRecording: true, keptForLeadAndOperator: false })
+      }
+      // The lead's card (the lead is not Aysel's any more, so here it is the team's lead who reads it).
+      as("u-manager")
+      expect((await leadLine("c-staff"))!.subtitle).toBe(SUMMARY)
+      expect(await summarised()).toEqual(["c-plain", "c-staff"])
+      // With no note on the call the contact's line reads from its words — for those who may read them.
+      await admin.callLog.update({ where: { id: "c-staff" }, data: { notes: null } })
+      as("u-sales")
+      expect((await contactLine("c-staff"))!.subtitle).toMatch(WORDS)
+
+      // ---- Kept as an example for the team: heard by everyone who has the section, as before. ----
+      expect(await analyse(minutesOn(now, 2))).toMatchObject({ analysed: 1 })
+      as("u-manager")
+      expect((await card.POST(json("/api/v1/conversation-insights/calls/c-staff", { example: true }), params("c-staff"))).status).toBe(200)
+      as("u-colleague")
+      expect(await heard("c-staff")).toBe(200)
+      expect((await card.GET(get("/api/v1/conversation-insights/calls/c-staff"), params("c-staff"))).status).toBe(200)
+      // No longer an example — closed again.
+      as("u-manager")
+      expect((await card.POST(json("/api/v1/conversation-insights/calls/c-staff", { example: false }), params("c-staff"))).status).toBe(200)
+      as("u-colleague")
+      expect(await heard("c-staff")).toBe(403)
+      expect((await card.GET(get("/api/v1/conversation-insights/calls/c-staff"), params("c-staff"))).status).toBe(404)
+
+      // Another organization: the call does not exist.
+      as("u-other")
+      expect(await journalRow("c-staff")).toBeUndefined()
+      expect(await heard("c-staff")).toBe(404)
+    }, 60_000)
   })
 
   describe("the table under the tenant policy", () => {

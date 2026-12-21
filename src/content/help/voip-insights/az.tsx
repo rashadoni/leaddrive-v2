@@ -126,7 +126,7 @@ export default function voipinsightsHelpAz() {
           </HelpCallout>
         </HelpStep>
         <p>
-          <strong>Operator razı deyilsə.</strong> Operator öz zənginin cavablarını görür. Səhv saydığı cavabın altında <HelpKey>Razı deyiləm</HelpKey> basır və səbəbini yazır — bir cavaba bir dəfə. Rəhbər bunu «Operatorlar» tabının yuxarısındakı zolaqda və zəngin kartında görür, <HelpKey>Qərar ver</HelpKey> basır və ya qəbul edir (düzgün cavabı seçir), ya da rədd edir; operatora bir-iki söz yaza bilər. Etiraz gözlədiyi müddətdə həmin cavabın yanında <HelpKey>Dəyiş</HelpKey> olmur — cavab yalnız qərarla dəyişir. Operator nəticəni həmin cavabın altında görür: «qəbul olunub» və ya «rədd olunub».
+          <strong>Operator razı deyilsə.</strong> Operator öz zənginin cavablarını görür. Səhv saydığı cavabın altında <HelpKey>Razı deyiləm</HelpKey> basır və səbəbini yazır — bir cavaba bir dəfə. Rəhbərə və administratora dərhal bildiriş gəlir — zəng işarəsində və brauzer bildirişi ilə; bildiriş zəngin kartını açır. Etiraz həm də «Operatorlar» tabının yuxarısındakı zolaqda və zəngin kartında görünür. Rəhbər <HelpKey>Qərar ver</HelpKey> basır və ya qəbul edir (düzgün cavabı seçir), ya da rədd edir; operatora bir-iki söz yaza bilər. Etiraz gözlədiyi müddətdə həmin cavabın yanında <HelpKey>Dəyiş</HelpKey> olmur — cavab yalnız qərarla dəyişir. Operator nəticəni həmin cavabın altında görür: «qəbul olunub» və ya «rədd olunub».
         </p>
       </HelpSection>
 
@@ -197,6 +197,7 @@ export default function voipinsightsHelpAz() {
           <HelpDef term="Nə yazılır">Söhbət — iki cığırla: müştəri ayrı, operator ayrı. Buna görə kimin nə dediyi, kimin digəri danışarkən sözə başladığı və harada susulduğu görünür. Söhbətin bir saata qədəri yazılır.</HelpDef>
           <HelpDef term="Zəngdən sonra nə olur">Bir neçə dəqiqəyə yazı replikalarla mətnə çevrilir, daha bir neçə dəqiqəyə zəng təhlil olunur. İş gedərkən kartda «Yazı mətnə çevrilir» yazılır.</HelpDef>
           <HelpDef term="Nə saxlanılır">Dinləmək olan yazı — 90 gün. İki ayrı cığır onlardan mətn alınan kimi silinir.</HelpDef>
+          <HelpDef term="Kim dinləyir və oxuyur">Yazını və mətni — komanda rəhbəri, administrator və zəngi aparan əməkdaş. Həmkarlar zəngin olduğunu və ona yazılmış qeydi jurnalda, müştərinin və lidin kartında görür, yazını, mətni və xülasəni isə yox. Nümunə kimi saxlanmış zəngi bu bölməsi açıq olan hər kəs dinləyə bilər.</HelpDef>
           <HelpDef term="Hansı zənglər bura düşmür">CRM brauzerində qəbul edilməyən (masaüstü telefonda və ya başqa provayderdə) zənglər və açar yandırılmazdan əvvəl edilən zənglər.</HelpDef>
         </dl>
       </HelpSection>

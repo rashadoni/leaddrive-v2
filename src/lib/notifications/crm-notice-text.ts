@@ -908,6 +908,19 @@ export function callNeedsPersonNotice(call: { personal: boolean; name: string })
   })
 }
 
+/**
+ * «Razı deyiləm» under an answer of a call's quality checklist: the employee waits for a supervisor's decision.
+ * Who it is and nothing of what they wrote — a push is read on a locked screen.
+ */
+export function checklistDisputeNotice(dispute: { operator: string | null }): NoticeText {
+  const who = dispute.operator?.trim() || null
+  return say({
+    az: { title: "Əməkdaş cavabla razı deyil", message: `${who ?? "Əməkdaş"} zəngin keyfiyyət siyahısındakı cavabla razı deyil. Qərarınızı gözləyir.` },
+    ru: { title: "Сотрудник не согласен с ответом", message: `${who ?? "Сотрудник"}: несогласие с ответом в чек-листе качества звонка. Ждёт вашего решения.` },
+    en: { title: "An employee disagrees with an answer", message: `${who ?? "An employee"} disagrees with an answer in a call's quality checklist. It waits for your decision.` },
+  })
+}
+
 // ── Tasks, territories, contract requests ──────────────────────────────────
 
 /** `words` — the message itself, as the colleague wrote it. */

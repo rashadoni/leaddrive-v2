@@ -17,6 +17,8 @@ type CallJournalRecord = {
   recordingPlaybackUrl: string | null
   duration: number | null
   outcome: StoredCallOutcome
+  /** An employee's recorded call that this reader is neither the lead of nor the employee on. */
+  keptForLeadAndOperator: boolean
 }
 
 type CallJournalCandidate = {
@@ -25,6 +27,7 @@ type CallJournalCandidate = {
   recordingPlaybackUrl?: unknown
   duration?: unknown
   insights?: unknown
+  keptForLeadAndOperator?: unknown
 }
 
 export function CallJournalDetail() {
@@ -84,6 +87,7 @@ export function CallJournalDetail() {
               : null,
             duration: typeof candidate.duration === "number" ? candidate.duration : null,
             outcome: readCallOutcome(candidate.insights),
+            keptForLeadAndOperator: candidate.keptForLeadAndOperator === true,
           })
         }
       } catch (error) {
@@ -148,6 +152,11 @@ export function CallJournalDetail() {
       ) : !visibleCall ? (
         <p className="mt-4 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
           {t("journal.unavailable")}
+        </p>
+      ) : visibleCall.keptForLeadAndOperator ? (
+        // Not «no transcript»: there is one, and the reader is told who it is for.
+        <p data-testid="call-for-lead-and-operator" className="mt-4 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
+          {t("journal.forLeadAndOperator")}
         </p>
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,0.34fr)]">
