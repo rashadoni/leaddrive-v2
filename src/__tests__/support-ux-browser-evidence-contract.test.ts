@@ -150,7 +150,8 @@ describe("Support UX browser evidence contract", () => {
   });
 
   it("uses the narrow sidebar width before client viewport effects run", () => {
-    expect(sidebar).toContain('effectiveCollapsed ? "w-16" : "w-16 lg:w-64"');
+    // The open menu stays narrow until lg, except the phone drawer the person opened.
+    expect(sidebar).toContain('effectiveCollapsed ? "w-16" : drawer ? "w-64" : "w-16 lg:w-64"');
     expect(sidebar).toContain("overflow-hidden");
   });
 
