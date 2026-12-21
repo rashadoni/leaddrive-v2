@@ -44202,5 +44202,81 @@
       "hideMine": "Gizlət",
       "showMine": "Göstər"
     }
+  },
+  "firstLook": {
+    "sample": "Nümunə",
+    "hide": "Nümunələri gizlət",
+    "show": "Nümunələri göstər",
+    "note": "Nümunələr yalnız bu ekrandadır: hesabata, axtarışa və saylara düşmür.",
+    "contactsCount": "{count} kontakt",
+    "deals": {
+      "title": "Burada sövdələşmələriniz olacaq",
+      "text": "Hər sövdələşmə bir kartdır: müştəri, məbləğ, mərhələ və bağlanma günü. Aşağıdakılar nümunədir — ilk sövdələşmənizlə yox olacaq.",
+      "add": "İlk sövdələşməni əlavə et",
+      "r1": {
+        "name": "«Nümunə Ticarət» MMC",
+        "about": "CRM və satış modulu"
+      },
+      "r2": {
+        "name": "«Nümunə Klinika»",
+        "about": "Görüşlər modulu"
+      },
+      "r3": {
+        "name": "«Nümunə Market»",
+        "about": "Loyallıq proqramı"
+      }
+    },
+    "leads": {
+      "title": "Burada lidləriniz olacaq",
+      "text": "Lid — sizinlə maraqlanan, hələ müştəri olmayan adamdır: saytdan, WhatsApp-dan və ya zəngdən gəlir. Aşağıdakılar nümunədir — ilk lidinizlə yox olacaq.",
+      "add": "İlk lidi əlavə et",
+      "r1": {
+        "name": "Aysel Nümunə",
+        "about": "«Nümunə Klinika» · saytdan"
+      },
+      "r2": {
+        "name": "Tural Nümunə",
+        "about": "«Nümunə Market» · WhatsApp-dan"
+      },
+      "r3": {
+        "name": "Leyla Nümunə",
+        "about": "«Nümunə Ticarət» MMC · zəngdən"
+      }
+    },
+    "contacts": {
+      "title": "Burada kontaktlarınız olacaq",
+      "text": "Kontakt — işlədiyiniz adamdır: adı, telefonu, e-poçtu və şirkəti. Aşağıdakılar nümunədir — ilk kontaktınızla yox olacaq.",
+      "add": "İlk kontaktı əlavə et",
+      "import": "Excel-dən yüklə",
+      "r1": {
+        "name": "Aysel Nümunə",
+        "about": "«Nümunə Klinika» · baş həkim"
+      },
+      "r2": {
+        "name": "Tural Nümunə",
+        "about": "«Nümunə Market» · satınalma"
+      },
+      "r3": {
+        "name": "Leyla Nümunə",
+        "about": "«Nümunə Ticarət» MMC · direktor"
+      }
+    },
+    "companies": {
+      "title": "Burada şirkətləriniz olacaq",
+      "text": "Şirkət — müştəriniz və ya tərəfdaşınızdır: onun kontaktları, sövdələşmələri və müqavilələri bir kartda yığılır. Aşağıdakılar nümunədir — ilk şirkətinizlə yox olacaq.",
+      "add": "İlk şirkəti əlavə et",
+      "r1": {
+        "name": "«Nümunə Ticarət» MMC",
+        "about": "Ticarət · Bakı"
+      },
+      "r2": {
+        "name": "«Nümunə Klinika»",
+        "about": "Səhiyyə · Bakı"
+      },
+      "r3": {
+        "name": "«Nümunə Market»",
+        "about": "Pərakəndə satış · Gəncə"
+      }
+    }
   }
 }

@@ -30,6 +30,8 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
 import { ListTable, ListTableControls, OwnFieldsLine, readSort, useListTableWords } from "@/components/list-columns/list-table"
 import { useListTable } from "@/components/list-columns/use-list-table"
+import { ListFirstLook } from "@/components/list-first-look"
+import { useFirstLookContent } from "@/components/list-first-look-content"
 import { COMPANY_COLUMNS, COMPANY_COLUMN_SORTS, COMPANY_COLUMN_SPECS, companyDefaultColumns } from "@/lib/companies/list-columns"
 import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
 
@@ -205,6 +207,7 @@ export default function CompaniesPage() {
     [table.query],
   )
   const mayWrite = !role || checkPermission(role as Role, "companies", "write")
+  const look = useFirstLookContent("companies")
 
   // Roadmap #20 — saved-view integration. The table's part is the table's own.
   const { readView, pending: tablePending } = table
@@ -530,6 +533,9 @@ export default function CompaniesPage() {
     }
   }
 
+  // Nothing in any category of this list — not «nothing under this search or filter».
+  const firstLook = total === 0 && !search && activeFilter === "all" && Object.values(categoryCounts).every((count) => !count)
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -540,7 +546,7 @@ export default function CompaniesPage() {
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <Upload className="h-4 w-4 mr-1" /> {ti("button")}
             </Button>
-            <Button data-tour-id="companies-new" onClick={() => { setEditData(undefined); setFormOpen(true) }}>
+            <Button variant={firstLook ? "outline" : undefined} data-tour-id="companies-new" onClick={() => { setEditData(undefined); setFormOpen(true) }}>
               <Plus className="h-4 w-4 mr-1" /> {t("add")}
             </Button>
           </div>
@@ -549,6 +555,18 @@ export default function CompaniesPage() {
       <PageDescription text={t("pageDescription")} />
       <DidYouKnow page="companies" variant="disclosure" className="mb-4" />
 
+      {/* A company list with nothing in any category: what the list is and how to start it, not empty tabs. */}
+      {firstLook ? (
+        <ListFirstLook
+          list="companies"
+          title={look.title}
+          text={look.text}
+          primary={mayWrite ? { label: look.add, onClick: () => { setEditData(undefined); setFormOpen(true) } } : undefined}
+          secondary={mayWrite ? { label: ti("button"), onClick: () => setImportOpen(true) } : undefined}
+          examples={look.examples}
+        />
+      ) : (
+      <>
       {/* Status filter tabs — the tour's first stop: how many companies each status holds */}
       <div data-tour-id="companies-stats" className="flex flex-wrap gap-2">
         <Button
@@ -768,6 +786,9 @@ export default function CompaniesPage() {
             {loadingMore ? tc("loading") : tc("loadMore")}
           </Button>
         </div>
+      )}
+
+      </>
       )}
 
       <CompanyForm open={formOpen} onOpenChange={setFormOpen} onSaved={refreshList} initialData={editData} orgId={orgId} />

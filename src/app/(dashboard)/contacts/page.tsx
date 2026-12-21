@@ -29,6 +29,8 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
 import { ListTable, ListTableControls, OwnFieldsLine, readSort, useListTableWords } from "@/components/list-columns/list-table"
 import { useListTable } from "@/components/list-columns/use-list-table"
+import { ListFirstLook } from "@/components/list-first-look"
+import { useFirstLookContent } from "@/components/list-first-look-content"
 import { CONTACT_COLUMNS, CONTACT_COLUMN_SORTS, CONTACT_COLUMN_SPECS, CONTACT_DEFAULT_COLUMNS } from "@/lib/contacts/list-columns"
 import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
 
@@ -156,6 +158,7 @@ export default function ContactsPage() {
 
   const role = session?.user?.role
   const mayWrite = !role || checkPermission(role as Role, "contacts", "write")
+  const look = useFirstLookContent("contacts")
 
   const orgHeaders = useCallback(
     (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {}),
@@ -667,6 +670,9 @@ export default function ContactsPage() {
     )
   }
 
+  // No contact in the organisation at all — not «nothing under this search or filter».
+  const firstLook = !fetching && total === 0 && !search && !categoryFilter && Object.keys(table.columnFilters).length === 0
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -678,7 +684,7 @@ export default function ContactsPage() {
               <BarChart3 className="h-4 w-4" /> Insights
             </Button>
             <Button variant="outline" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4 mr-1" /> {ti("button")}</Button>
-            <Button onClick={handleAdd} data-tour-id="contacts-new"><Plus className="h-4 w-4 mr-1" /> {t("addContact")}</Button>
+            <Button variant={firstLook ? "outline" : undefined} onClick={handleAdd} data-tour-id="contacts-new"><Plus className="h-4 w-4 mr-1" /> {t("addContact")}</Button>
           </>
         }
       />
@@ -686,6 +692,18 @@ export default function ContactsPage() {
       <PageDescription text={t("pageDescription")} />
       <DidYouKnow page="contacts" className="mb-4" />
 
+      {/* A company with no contact at all sees what the list is and how to start it, not four zeros and «nothing found». */}
+      {firstLook ? (
+        <ListFirstLook
+          list="contacts"
+          title={look.title}
+          text={look.text}
+          primary={mayWrite ? { label: look.add, onClick: handleAdd } : undefined}
+          secondary={mayWrite && look.importLabel ? { label: look.importLabel, onClick: () => setImportOpen(true) } : undefined}
+          examples={look.examples}
+        />
+      ) : (
+      <>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 stagger-children" data-tour-id="contacts-stats">
         <ColorStatCard label={t("statTotal")} value={stats?.total ?? total} icon={<Users className="h-4 w-4" />} hint={t("hintTotalContacts")} />
         <ColorStatCard label={t("statActive")} value={stats?.active ?? "—"} icon={<Users className="h-4 w-4" />} hint={t("hintActiveContacts")} />
@@ -954,6 +972,9 @@ export default function ContactsPage() {
             </Button>
           </div>
         </div>
+      )}
+
+      </>
       )}
 
       <ContactForm open={formOpen} onOpenChange={setFormOpen} onSaved={() => refreshList()} initialData={editData} orgId={orgId} />

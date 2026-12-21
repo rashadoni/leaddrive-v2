@@ -8,6 +8,8 @@ import { useTranslations } from "next-intl"
 import { useStageLabel } from "@/lib/status-labels"
 import { Button } from "@/components/ui/button"
 import { KanbanBoard } from "@/components/deals/kanban-board"
+import { ListFirstLook } from "@/components/list-first-look"
+import { useFirstLookContent } from "@/components/list-first-look-content"
 import { Handshake, Plus, BarChart3, Columns3, List, Lock, Sparkles, X, Loader2, Search, Pencil, Trash2, Calendar, CheckSquare, Square, MinusSquare, FileText } from "lucide-react"
 import { EntityBulkBar } from "@/components/entity-bulk-bar"
 import { UserPicker } from "@/components/user-picker"
@@ -107,6 +109,7 @@ export default function DealsPage() {
   const tlc = useTranslations("listColumns")
   const tdn = useTranslations("dealNaming")
   const tlf = useTranslations("listFilters")
+  const look = useFirstLookContent("deals")
   const sumsText = useSumsText()
   const ownProblemText = useOwnFieldProblemText()
   const ownValueText = useOwnValueText()
@@ -839,6 +842,9 @@ export default function DealsPage() {
     )
   }
 
+  // No deal at all under this pipeline — not «nothing under this search or filter».
+  const firstLook = total === 0 && deals.length === 0 && !search && stageFilter === "all" && offerFilter === "all" && Object.keys(columnFilters).length === 0
+
   const tabs = [
     { mode: "analytics" as const, Icon: BarChart3, label: tc("analytics"), tourId: undefined },
     { mode: "kanban"    as const, Icon: Columns3,  label: tc("kanban"),    tourId: "deals-kanban" },
@@ -1241,7 +1247,12 @@ export default function DealsPage() {
           <button
             data-tour-id="deals-new"
             onClick={() => { setEditDeal(undefined); setFormOpen(true) }}
-            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors rounded-lg" data-crm-button="default"
+            className={cn(
+              "flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors rounded-lg",
+              // while the first look carries the filled button, this one is an outline: one filled button a screen
+              firstLook ? "border border-border text-foreground hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90",
+            )}
+            data-crm-button={firstLook ? "outline" : "default"}
           >
             <Plus className="h-4 w-4" />
             {t("newDeal")}
@@ -1259,7 +1270,7 @@ export default function DealsPage() {
           главная цифра, три вспомогательных, полоса и легенда, она же фильтр по
           стадиям) и строка поиска. Блок общий для доски и списка: фильтр по
           стадиям нужен обоим режимам. */}
-      {(tab === "kanban" || tab === "list") && (
+      {(tab === "kanban" || tab === "list") && !firstLook && (
         <>
           <div data-tour-id="deals-summary" className="rounded-xl border border-border bg-card p-4 sm:p-5">
             <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
@@ -1477,7 +1488,16 @@ export default function DealsPage() {
       )}
 
       {/* ── Content ── */}
-      {tab === "analytics" ? (
+      {firstLook && tab !== "analytics" ? (
+        // No deal at all: what a deal is and how to add the first, not an empty board and a zero summary.
+        <ListFirstLook
+          list="deals"
+          title={look.title}
+          text={look.text}
+          primary={{ label: look.add, onClick: () => { setEditDeal(undefined); setFormOpen(true) } }}
+          examples={look.examples}
+        />
+      ) : tab === "analytics" ? (
         <DealsAnalytics
           deals={analyticsDeals.map(d => ({
             id: d.id,
