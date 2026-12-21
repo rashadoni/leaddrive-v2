@@ -102,6 +102,8 @@ const META: Record<string, ActionMeta> = {
   // 2026-10-21: «Sil» on a presentation, and «Yadda saxla» on who sees the chosen ones.
   FIELD_PRODUCT_DELETE: { icon: Trash2, tone: "red" },
   FIELD_PRODUCT_VIEWERS_UPDATE: { icon: UserCog, tone: "sky" },
+  FIELD_PRODUCT_GROUP_RENAME: { icon: PencilLine, tone: "sky" },
+  FIELD_PRODUCT_GROUP_DELETE: { icon: Trash2, tone: "red" },
   ORDER_CREATE:        { icon: ShoppingCart,  tone: "emerald" },
   // 2026-10-10: zones a manager draws by hand on the live map («Свои зоны»).
   // Named from their first day, so the journal never reads «Действие» for them.
@@ -339,6 +341,8 @@ export function activityDataSummary(
     case "FIELD_PRODUCT_PRESENTATION_UPLOAD":
       return typeof data.title === "string" && data.title.trim() ? data.title.trim() : null
     case "FIELD_PRODUCT_DELETE":
+    case "FIELD_PRODUCT_GROUP_RENAME":
+    case "FIELD_PRODUCT_GROUP_DELETE":
       return typeof data.name === "string" && data.name.trim() ? data.name.trim() : null
     case "FIELD_PRODUCT_VIEWERS_UPDATE": {
       const names = Array.isArray(data.productNames)
