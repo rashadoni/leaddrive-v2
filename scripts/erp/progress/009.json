@@ -1,0 +1,142 @@
+{
+ "key": "009",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/009-chart-of-accounts",
+  "taken_at": "2026-12-21",
+  "history": [
+   {
+    "date": "2026-12-21",
+    "what": "take",
+    "branch": "erp/009-chart-of-accounts"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-24"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-26"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-31"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-32"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-33"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-34"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-35"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-21",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "close",
+    "branch": "erp/009-chart-of-accounts"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-21",
+   "branch": "erp/009-chart-of-accounts",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u1-A-24",
+    "u1-A-26",
+    "u1-A-31",
+    "u1-A-32",
+    "u1-A-33",
+    "u1-A-34",
+    "u1-A-35"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-21",
+   "branch": "erp/009-chart-of-accounts"
+  }
+ }
+}
