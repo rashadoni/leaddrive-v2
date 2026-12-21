@@ -16,7 +16,7 @@ import type { PharmacyAssortment } from "./zeytun-pharmacy-assortment"
 import type { DepartedSearch } from "./zeytun-departed-items"
 import type { ArrivedItem } from "./zeytun-arrived-items"
 import type { ArrivalOffer, WaitlistLine } from "./zeytun-waitlist"
-import { CHIRP_PHRASE_LIMIT, namedInCatalog, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
+import { CHIRP_PHRASE_LIMIT, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
 import { namesFormOrStrength, spokenWordsApart } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
 import type { LiveOrderReader } from "./zeytun-live-reader"
@@ -1358,7 +1358,6 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const heard = await ear.heardFor(input.callId).catch(() => null)
         if (heard) {
           const product = pairHeard(input.query.text, heard.products, { fresh: heard.fresh, taken: heard.taken })
-            ?? (heard.fresh ? namedInCatalog(heard.products, heard.taken, (text) => catalog.search({ text }).candidates[0] ?? null) : null)
           if (product) {
             heard.taken.add(product.text)
             const heardFound = catalog.search({ text: product.text }, prefer)

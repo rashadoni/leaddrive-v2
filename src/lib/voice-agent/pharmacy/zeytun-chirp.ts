@@ -297,30 +297,6 @@ export function pairHeard(query: string, products: HeardProduct[], options: { fr
   return best
 }
 
-/** The heard word is the catalog's own name, spelling and alphabet aside («Keday» — «Кедай», «Dyufalak» — «Дюфалак»). */
-const SAME_NAME = 0.15
-
-/**
- * When no heard product sounds like the model's lookup: the one that is a product's own name in the catalog
- * (call 832c46fa, 2026-12-21: «Keday 150 milliqram» was looked up as «Deksalqin» and «Ketonal» — Chirp had it
- * right, but the phrase before it, «150 milliqram», made two heard products, neither like the lookup, and
- * none was offered; 7585d3b7: «Dyufalak 200» looked up as «Qepatrombin»). Exactly one such name, or none: with
- * two the ear cannot tell which the lookup was. What the caller refuses («Gepatrombin yox») is no name to offer.
- */
-export function namedInCatalog(products: HeardProduct[], taken: ReadonlySet<string>,
-  first: (text: string) => { name: string; nameAz?: string | null } | null): HeardProduct | null {
-  const named = new Map<string, HeardProduct>()
-  for (const product of products) {
-    if (taken.has(product.text) || /(?<!\p{L})(?:yox|deyil|demədim|нет)(?!\p{L})/iu.test(product.text)) continue
-    const item = first(product.text)
-    if (!item) continue
-    const brand = [item.nameAz, item.name].map((name) => name?.match(/[\p{L}\p{M}]{4,}/u)?.[0]).filter((word): word is string => Boolean(word))
-    const words = product.words.match(/[\p{L}\p{M}]{4,}/gu) ?? []
-    if (words.some((word) => brand.some((own) => spokenWordsApart(spokenNameKey(word), spokenNameKey(own)) <= SAME_NAME))) named.set(spokenNameKey(brand[0]), product)
-  }
-  return named.size === 1 ? [...named.values()][0] : null
-}
-
 // ---- The call's memory ----
 
 /** `order`: when it arrived among the call's phrases and lookups — the clock may give both the same millisecond. */
