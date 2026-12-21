@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
@@ -55,7 +56,7 @@ export async function storeStationRecording(orgId: string, callLogId: string, wa
   const target = recordingPath(orgId, callLogId)
   await ensureTenantDataKeys(orgId)
   await mkdir(path.dirname(target), { recursive: true, mode: 0o700 })
-  const temporary = `${target}.${process.pid}.${Date.now()}.tmp`
+  const temporary = `${target}.${randomUUID()}.tmp`
   await writeFile(temporary, sealTenantFile(orgId, wave), { mode: 0o600 })
   await rename(temporary, target)
   await runWithTenant(orgId, () => prisma.callLog.updateMany({
