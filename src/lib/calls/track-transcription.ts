@@ -35,6 +35,12 @@ import { deleteTracks, purgeAbandonedTracks, readTracks, TRACK_STALE_MS } from "
 
 export const TRANSCRIPTION_MAX_ATTEMPTS = 3
 export const TRANSCRIPTION_RETRY_AFTER_MS = 15 * 60_000
+/**
+ * A call the AI handed to a person: the person's part is written after the AI's, and the AI's part comes with
+ * the station's call result. Written before it, the person's part would be overwritten by it — so it waits for
+ * it, and no longer than this after the tracks are in: a result that never came does not cost the person's part.
+ */
+export const AI_PART_WAIT_MS = 60 * 60_000
 const CALLS_PER_RUN = 4
 /** Recordings mixed for playing in one run; no AI is asked for these. */
 const MIXES_PER_RUN = 12
@@ -181,9 +187,16 @@ interface WaitingRow {
   callLogId: string
   parts: number
   seconds: number
-  call: { recordingUrl: string | null } | null
+  call: { recordingUrl: string | null; handoffState: string | null } | null
 }
-const WAITING_ROW = { id: true, organizationId: true, callLogId: true, parts: true, seconds: true, call: { select: { recordingUrl: true } } } as const
+const WAITING_ROW = { id: true, organizationId: true, callLogId: true, parts: true, seconds: true, call: { select: { recordingUrl: true, handoffState: true } } } as const
+
+/**
+ * Whether the tracks make the recording a person plays. Not for a call the AI handed to a person: the station
+ * records that one whole, the AI's part included, and the tracks are the person's part only — a mix of them
+ * would stand in for, or race with, the recording of the whole call.
+ */
+const mixesTheRecording = (row: WaitingRow) => !row.call?.recordingUrl && !row.call?.handoffState
 
 function waiting(now: Date): Prisma.CallTrackRecordingWhereInput {
   const retryBefore = new Date(now.getTime() - TRANSCRIPTION_RETRY_AFTER_MS)
@@ -193,6 +206,13 @@ function waiting(now: Date): Prisma.CallTrackRecordingWhereInput {
       { state: "received", OR: [{ lastError: null }, { updatedAt: { lte: retryBefore } }] },
       { state: "failed", attempts: { lt: TRANSCRIPTION_MAX_ATTEMPTS }, updatedAt: { lte: retryBefore }, tracksDeletedAt: null },
     ],
+    AND: [{
+      OR: [
+        { call: { handoffState: null } },
+        { call: { conversationOutcome: { not: null } } },
+        { closedAt: { lte: new Date(now.getTime() - AI_PART_WAIT_MS) } },
+      ],
+    }],
   }
 }
 
@@ -221,7 +241,7 @@ const mixedWave = (tracks: Record<Utterance["speaker"], Int16Array>) => mulawWav
  */
 async function mixWaiting(deadline: number, run: TrackTranscriptionRun): Promise<void> {
   const rows: WaitingRow[] = await prisma.callTrackRecording.findMany({
-    where: { state: { in: ["received", "failed"] }, attempts: { lt: TRANSCRIPTION_MAX_ATTEMPTS }, tracksDeletedAt: null, call: { recordingUrl: null } },
+    where: { state: { in: ["received", "failed"] }, attempts: { lt: TRANSCRIPTION_MAX_ATTEMPTS }, tracksDeletedAt: null, call: { recordingUrl: null, handoffState: null } },
     select: WAITING_ROW,
     orderBy: { lastPartAt: "asc" },
     take: MIXES_PER_RUN,
@@ -301,7 +321,7 @@ export async function runTrackTranscription(
         }
         const duration = Math.max(tracks.customer.length, tracks.operator.length) / PHONE_SAMPLE_RATE * 1000
         // Usually there already (mixWaiting); a call that came in since is mixed here.
-        if (!row.call?.recordingUrl) await storeStationRecording(organizationId, row.callLogId, mixedWave(tracks))
+        if (mixesTheRecording(row)) await storeStationRecording(organizationId, row.callLogId, mixedWave(tracks))
 
         const spans = { customer: speechSpans(tracks.customer), operator: speechSpans(tracks.operator) }
         const timed = measureTimeline(spans.customer, spans.operator, duration)
@@ -347,7 +367,16 @@ export async function runTrackTranscription(
           })
           if (claimed.count === 0) return false
           if (done) {
-            await tx.callLog.updateMany({ where: { id: row.callLogId, organizationId }, data: { transcription: transcriptOf(turns) } })
+            // A call the AI handed to a person: its transcript already holds the AI's part, written by the station
+            // when the AI's leg ended, and the tracks are only the person's part after it. Both stay, in order
+            // (owner, 2026-12-21: «мне нужно чтоб все звонки попадали»).
+            const call: { transcription: string | null; handoffState: string | null } | null = await tx.callLog.findFirst({
+              where: { id: row.callLogId, organizationId },
+              select: { transcription: true, handoffState: true },
+            })
+            const before = call?.handoffState ? call.transcription?.trim() ?? "" : ""
+            const transcription = before ? `${before}\n${transcriptOf(turns)}` : transcriptOf(turns)
+            await tx.callLog.updateMany({ where: { id: row.callLogId, organizationId }, data: { transcription } })
           }
           return true
         })

@@ -244,6 +244,24 @@ describe("what the model is asked and what its answer reads as", () => {
     expect(prompt.content.split("\n").filter((line) => /^q\d+:/u.test(line))).toHaveLength(1)
   })
 
+  it("in a call the AI handed to a person shows the model the AI's turns as the AI's, and other calls as before", () => {
+    const handed = turnsOfTranscript(["Müştəri: Salam, menecer lazımdır.", "AI operator: Salam! Sizi menecerə qoşuram.", ...TURNS.map((turn) => `${turn.speaker === "customer" ? "Müştəri" : "Operator"}: ${turn.text}`)].join("\n"))
+    const prompt = callPrompt(handed, LIST, (text) => text, tags)
+    expect(prompt.content).toContain("\n2 A: Salam! Sizi menecerə qoşuram.\n3 O: Salam, Nümunə Mebel")
+    expect(prompt.system).toContain("The AI's turns are \"A: ...\"")
+    // The AI's greeting is not the person's: a «yes» that quotes it stands under nothing.
+    const greeting = answerChecklist(LIST, [raw(LIST, "ready:greeting", "yes", 1, "Salam! Sizi menecerə qoşuram")], handed, null)
+    expect(greeting.find((answer) => answer.questionId === "ready:greeting")).toMatchObject({ answer: "unknown" })
+    expect(answerChecklist(LIST, [raw(LIST, "ready:greeting", "yes", 1, "Salam!")], handed, null).find((answer) => answer.questionId === "ready:greeting"))
+      .toMatchObject({ answer: "unknown" })
+    // A call only the AI took, and one only a person took, are sent as they always were.
+    for (const turns of [TURNS, turnsOfTranscript("Müştəri: Salam, kartım bloklanıb.\nAI operator: Salam! Yoxlayıram.")]) {
+      const plain = callPrompt(turns, LIST, (text) => text, tags)
+      expect(plain.content).not.toMatch(/\d A: /u)
+      expect(plain.system).not.toContain("\"A: ...\"")
+    }
+  })
+
   it("asks nothing about a checklist when there is none to ask", () => {
     for (const list of [[], [READY_CHECKLIST.find((question) => question.readyKey === "no_interrupting")!]]) {
       const prompt = callPrompt(TURNS, list, (text) => text, tags)

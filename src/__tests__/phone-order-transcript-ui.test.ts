@@ -76,6 +76,15 @@ describe("the call's transcript and the pharmacy's answer on the order's card", 
     expect(container.querySelector('[data-testid="order-transcript"] button')).toBeNull()
   })
 
+  it("names the manager the AI handed the call to as the manager, not the assistant", async () => {
+    await draw(order({ call: { id: "c-1", duration: 120, recordingPlaybackUrl: null, transcript: [
+      { role: "agent", text: "Sizi menecerə qoşuram." }, { role: "manager", text: "Salam, mən Aysel." }, { role: "customer", text: "İki qutu yazın." },
+    ] } }))
+    expect(spoken()).toEqual([["agent", "Sizi menecerə qoşuram."], ["manager", "Salam, mən Aysel."], ["customer", "İki qutu yazın."]])
+    const labels = [...container.querySelectorAll('[data-testid="order-transcript"] li')].map((row) => row.firstElementChild!.textContent)
+    expect(labels).toEqual(["transcriptAgent", "transcriptManager", "transcriptPharmacy"])
+  })
+
   it("opens a long call with its first turns and gives the rest with one press", async () => {
     await draw(order({ call: { id: "c-1", duration: 600, recordingPlaybackUrl: null, transcript: turns(30) } }))
     expect(spoken()).toHaveLength(TRANSCRIPT_TURNS_SHOWN)

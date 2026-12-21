@@ -1322,6 +1322,15 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
       { role: "customer", text: "Ketonal beş ədəd. Bu qədər." },
       { role: "agent", text: "Sifarişiniz qəbul olundu." },
     ])
+    // A call the AI handed to a manager (2026-12-21): the manager's part comes after the AI's, as the manager's.
+    await admin.callLog.update({ where: { id: call.id }, data: { transcription: [
+      "AI operator: Sizi menecerə qoşuram.", "Müştəri: Yaxşı.", "Operator: Salam, mən Aysel. Ketonal geli var.", "Müştəri: Onda iki qutu yazın."].join("\n") } })
+    expect((await read()).transcript).toEqual([
+      { role: "agent", text: "Sizi menecerə qoşuram." },
+      { role: "customer", text: "Yaxşı." },
+      { role: "manager", text: "Salam, mən Aysel. Ketonal geli var." },
+      { role: "customer", text: "Onda iki qutu yazın." },
+    ])
     await admin.callLog.deleteMany({})
   })
 

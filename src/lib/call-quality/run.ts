@@ -76,8 +76,18 @@ function waitingCalls(now: Date): Prisma.CallLogWhereInput {
       notDemoCall,
       {
         OR: [
-          // The first analysis has been written and has settled.
-          { callMode: "ai", status: "completed", insightsAt: { not: null, lte: new Date(now.getTime() - QUALITY_SETTLE_MS) } },
+          // The AI operator's call, settled: its first analysis written, or the call over, a while ago. The order
+          // line's calls get no first analysis at all (they are orders, not sales — call-result stops before it),
+          // nor does a call the customer never spoke in; the end of the call is what says the transcript is whole
+          // (owner, 2026-12-21: «мне нужно чтоб все звонки попадали»).
+          {
+            callMode: "ai",
+            status: "completed",
+            OR: [
+              { insightsAt: { not: null, lte: new Date(now.getTime() - QUALITY_SETTLE_MS) } },
+              { endedAt: { not: null, lte: new Date(now.getTime() - QUALITY_SETTLE_MS) } },
+            ],
+          },
           // A person's call: its transcript is whole the moment it is written.
           { callMode: "human", trackRecording: { is: { state: "transcribed" } } },
         ],

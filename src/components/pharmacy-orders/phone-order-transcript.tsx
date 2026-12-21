@@ -6,7 +6,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export type TranscriptTurn = { role: "customer" | "agent"; text: string }
+export type TranscriptTurn = { role: "customer" | "agent" | "manager"; text: string }
 
 /** A long call opens with this many turns; the rest come with one press — the page scrolls, the block does not. */
 export const TRANSCRIPT_TURNS_SHOWN = 12
@@ -32,7 +32,7 @@ export function PhoneOrderTranscript({ turns, className }: { turns: TranscriptTu
         {shown.map((turn, index) => (
           <li key={index} data-role={turn.role} className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 px-4 py-2 text-sm sm:grid-cols-[112px_minmax(0,1fr)]">
             <span className={cn("text-xs font-semibold uppercase tracking-wide", turn.role === "customer" ? "text-foreground" : "text-muted-foreground")}>
-              {t(turn.role === "customer" ? "transcriptPharmacy" : "transcriptAgent")}
+              {t(turn.role === "customer" ? "transcriptPharmacy" : turn.role === "manager" ? "transcriptManager" : "transcriptAgent")}
             </span>
             <span className={cn("whitespace-pre-wrap break-words leading-6", turn.role === "customer" ? "font-medium text-foreground" : "text-muted-foreground")}>
               {turn.text}

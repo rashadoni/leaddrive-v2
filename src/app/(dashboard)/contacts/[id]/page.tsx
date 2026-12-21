@@ -22,6 +22,7 @@ import { InfoHint } from "@/components/info-hint"
 import { InteractionTimeline } from "@/components/interaction-timeline"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { ClickToCallButton } from "@/components/call-widget"
+import { BrowserCallAction } from "@/components/leads/lead-browser-call-action"
 import { ContactWebActivity } from "@/components/contacts/contact-web-activity"
 import { CardSignatures } from "@/components/signatures/card-signatures"
 import { PartyContracts, usePartyContracts } from "@/components/contracts/company-contracts"
@@ -434,6 +435,11 @@ export default function ContactDetailPage() {
               <div className="flex items-center gap-2 mt-2" data-tour-id="contact-comm">
                 {isVisible("phone") && contact.phone && (
                   <ClickToCallButton phone={contact.phone!} contactId={contact.id} contactName={contact.fullName} />
+                )}
+                {/* A call in the browser is the one «Söhbət analitikası» records; it renders nothing where browser
+                    calls are not on. viewer and ticketing have no voip:write — no button that is sure to 403. */}
+                {isVisible("phone") && contact.phone && !["viewer", "ticketing"].includes(String(role)) && (
+                  <BrowserCallAction contactId={contact.id} phone={contact.phone} />
                 )}
                 {isVisible("email") && contact.email && (
                   <a href={`mailto:${contact.email}`} title={tc("email")} className="h-8 w-8 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex items-center justify-center transition-colors shadow-sm" data-crm-button="default">

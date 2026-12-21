@@ -476,7 +476,7 @@ export function CallCard({ callId }: { callId: string }) {
           turnLink={(turn) => (
             <span className="inline-flex items-center gap-1.5">
               {/* Whose words they are: under a «no» the quote is the occasion, often the customer's. */}
-              {card.turns[turn] && <span>{speakerText(t, card.turns[turn].speaker, card.callMode)} ·</span>}
+              {card.turns[turn] && <span>{speakerText(t, card.turns[turn].speaker, card.callMode, card.turns[turn].ai)} ·</span>}
               <a href={`#turn-${turn}`} className="underline underline-offset-2">{t("turnNo", { n: turn + 1 })}</a>
               {card.timings?.[turn] && moment(card.timings[turn][0])}
             </span>
@@ -499,7 +499,7 @@ export function CallCard({ callId }: { callId: string }) {
                   <p className={`text-xs text-muted-foreground flex items-center gap-2 flex-wrap mb-1 ${mine ? "" : "justify-end"}`}>
                     <span className="tabular-nums">{index + 1}</span>
                     {card.timings?.[index] && moment(card.timings[index][0], `turn-time-${index}`)}
-                    <span className={mine ? "font-semibold text-foreground" : ""}>{speakerText(t, turn.speaker, card.callMode)}</span>
+                    <span className={mine ? "font-semibold text-foreground" : ""}>{speakerText(t, turn.speaker, card.callMode, turn.ai)}</span>
                     {mood !== undefined && <MoodWord mood={mood} word={moodText(t, mood)} />}
                     {turning && <span className="px-1.5 rounded-full bg-muted font-semibold">{t("turningMark", { n: turning })}</span>}
                     {marks.map((signal) => (

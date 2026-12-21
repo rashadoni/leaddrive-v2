@@ -74,8 +74,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       where: {
         id: claims.callLogId,
         organizationId: claims.orgId,
+        // A call the AI handed to a person counts from the moment it rings for them: `callMode` turns human
+        // then, and back to «ai» if nobody answers — so the person's half is taken, the AI's never.
         callMode: "human",
-        handoffState: null,
         createdAt: { gte: new Date(Date.now() - CALL_WINDOW_MS) },
       },
       select: { id: true },

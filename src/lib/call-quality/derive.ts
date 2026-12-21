@@ -35,7 +35,7 @@ import {
   type Speaker,
   type TurningPoint,
 } from "./types"
-import { enoughToJudge, measureTurns } from "./turns"
+import { enoughToJudge, measureTurns, speaksForOperator } from "./turns"
 
 /** The model answered, but nothing in the answer can be used. Counted as a failed attempt. */
 export class CallReadingError extends Error {
@@ -103,12 +103,14 @@ function clip(text: string): string {
 /**
  * Where the quote stands: the named turn if it is that speaker's and holds it, else that speaker's first turn
  * that does. `speaker` null — whoever said it (the occasion a checklist's «no» points at may be either side's words).
+ * The operator's words, in a call the AI handed to a person, are the person's: the AI's turns are not looked in.
  */
 export function locateQuote(turns: readonly CallTurn[], speaker: Speaker | null, turn: number, quote: string): { turn: number; quote: string } | null {
   const order = [turn, ...turns.map((_, index) => index).filter((index) => index !== turn)]
   for (const index of order) {
     const candidate = turns[index]
     if (!candidate || (speaker && candidate.speaker !== speaker)) continue
+    if (speaker === "operator" && !speaksForOperator(turns, candidate)) continue
     const found = quoteInText(candidate.text, quote)
     if (found) return { turn: index, quote: found }
   }
@@ -151,7 +153,7 @@ export function moodEnds(points: readonly MoodPoint[]): { start: Mood; end: Mood
 
 function operatorBefore(turns: readonly CallTurn[], turn: number): { turn: number; quote: string } | null {
   for (let index = turn - 1; index >= 0; index -= 1) {
-    if (turns[index].speaker === "operator") return { turn: index, quote: clip(turns[index].text) }
+    if (speaksForOperator(turns, turns[index])) return { turn: index, quote: clip(turns[index].text) }
   }
   return null
 }
