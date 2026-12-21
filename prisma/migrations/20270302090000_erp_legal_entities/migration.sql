@@ -66,7 +66,7 @@ DECLARE
   org TEXT := current_setting('app.org_id', true);
 BEGIN
   IF COALESCE(org, '') = '' THEN
-    RAISE EXCEPTION 'ERP table read or written without a tenant (app.org_id is empty)' USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'ERP table read or written without a tenant (app.org_id is empty)';
   END IF;
   RETURN org;
 END;
@@ -83,7 +83,7 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM "organizations" WHERE "id" = OLD."organizationId") THEN
     RETURN OLD;
   END IF;
-  RAISE EXCEPTION 'A row of % is deleted only together with its tenant', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+  RAISE EXCEPTION 'A row of % is deleted only together with its tenant', TG_TABLE_NAME;
 END;
 $$;
 

@@ -24,6 +24,7 @@ const scratch = vi.hoisted(() => {
   app.username = role
   app.password = "erp-fixture-only"
   process.env.DATABASE_URL = app.toString()
+  process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
   return { name, role, adminDb: db.toString() }
 })
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
@@ -213,7 +214,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     /** Goods, counterparties, warehouses and the chart of accounts are one for the company; so are the organizations themselves. */
     const SHARED = new Set(["erp_legal_entities"])
     const rows = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(
-      `SELECT table_name, array_agg(column_name::text) AS columns FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ANY($1) GROUP BY table_name`, [...ERP_LEDGER_TABLES],
+      `SELECT table_name::text, array_agg(column_name::text) AS columns FROM information_schema.columns WHERE table_schema = 'public' AND table_name::text = ANY($1::text[]) GROUP BY table_name`, [...ERP_LEDGER_TABLES],
     )) as { table_name: string; columns: string[] }[]
     expect(rows.map((row) => row.table_name).sort()).toEqual([...ERP_LEDGER_TABLES].sort())
     for (const row of rows) {
