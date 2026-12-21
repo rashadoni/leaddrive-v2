@@ -225,6 +225,23 @@ describe("the line keeps the order from the conversation", () => {
     expect(none.saved[0].lines).toEqual([wrong])
   })
 
+  // Call 7585d3b7 (TS-1024, 2026-12-21): the caller corrected the product, the misheard one stayed on the order.
+  it("leaves a product nobody counted to the managers, in words, on the final save only", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const f = routeFixture({ answers: [] })
+    const misheard = { externalId: TABLETS.externalId, quantity: 1, unit: "qutu", spoken: "Nurofen həb" }
+    await f.send({ action: "search", callId, query: { text: "Nurofen" } })
+    await f.send({ action: "search", callId, query: { text: "Adefa" } })
+    await f.send(listen(1, [["caller", "Nurofen"], ["agent", "Nurofen həb, neçə qutu edək?"], ["caller", "Yox, Adefa dedim."],
+      ["agent", "Adefa neçə qutu edək?"], ["caller", "beş qutu"], ["agent", "Adefa, 5 qutu. Daha?"]]))
+    await f.send(order([misheard, ADEFA_LINE]))
+    expect(f.saved[0].lines).toEqual([misheard, ADEFA_LINE])
+    const final = await (await f.send(order([misheard, ADEFA_LINE], true))).json()
+    expect(f.saved[1].lines).toEqual([{ ...misheard, externalId: undefined, spoken: `Nurofen həb${TRANSCRIPT_LINE_MARK}` }, ADEFA_LINE])
+    expect(final.notFound).toEqual([])
+    expect(log.mock.calls.map((call) => call.join(" ")).filter((entry) => entry.includes("uncounted"))).toEqual([`[zeytun-line] uncounted lines {"call":"${callId}","lines":1}`])
+  })
+
   // Owner's call bc4985f9 (TS-1017, 2026-12-13): eight lookups answered, eight wordings saved, a total of 0.00.
   it("gives a line the voice model saved in words alone the product it looked up, on every save and without the reader too", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined)

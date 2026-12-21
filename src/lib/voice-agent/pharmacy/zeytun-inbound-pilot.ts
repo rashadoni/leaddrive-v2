@@ -22,7 +22,7 @@ import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type Ca
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
-import { productsAsSaid } from "./zeytun-said-product"
+import { productsAsSaid, uncountedLines } from "./zeytun-said-product"
 import { withoutRepeats } from "./zeytun-line-repeats"
 import { markOtherForms } from "./zeytun-other-form"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
@@ -1209,6 +1209,15 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
             })
             // How many, never which: the line's quality report counts them.
             console.log("[zeytun-line] said product", JSON.stringify({ call: input.callId, corrected: fixes.length }))
+          }
+          // A product the assistant asked «neçə qutu?» about and the caller answered with another one (TS-1024): the
+          // manager sees it as words to check, the pharmacy's list does not have it (confirmedOnCall).
+          const uncounted = input.final ? uncountedLines(lines, talk.transcript.split("\n").map((turn) => ({
+            agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), talk.lookups) : []
+          if (uncounted.length) {
+            lines = lines.map((entry, index) => (uncounted.includes(index) && !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)
+              ? { ...entry, externalId: undefined, spoken: `${entry.spoken.slice(0, 140)}${TRANSCRIPT_LINE_MARK}` } : entry))
+            console.log("[zeytun-line] uncounted lines", JSON.stringify({ call: input.callId, lines: uncounted.length }))
           }
         }
         const saved = await dependencies.saveOrder({ ...config, orderOrganizationId }, finalCall, orderCatalog, lines,

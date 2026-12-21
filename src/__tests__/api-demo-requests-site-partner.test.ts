@@ -106,12 +106,25 @@ describe("demo request from a partner site", () => {
       to: PARTNER,
       site: "biznesdoktoru.az",
       company: created.company,
+      name: created.name,
+      email: created.email,
+      phone: created.phone,
       at: expect.any(Date),
     })
     // the address is read from the sales organisation, nowhere else
     expect(mocks.findOrganization).toHaveBeenCalledWith(expect.objectContaining({ where: { id: SALES_ORG, isActive: true } }))
     // the prospect's own link goes out as before
     expect(mocks.autoIssue).toHaveBeenCalledTimes(1)
+  })
+
+  it("tells the partner how to reach the person, not what else he wrote", async () => {
+    mocks.create.mockResolvedValue({ ...created, phone: null })
+    await post("https://biznesdoktoru.az")
+
+    const letter = mocks.sendPartner.mock.calls[0][0]
+    expect(letter).toMatchObject({ name: created.name, email: created.email, phone: null })
+    expect(letter).not.toHaveProperty("jobTitle")
+    expect(letter).not.toHaveProperty("message")
   })
 
   it("does not email the partner for requests from other sites or without an Origin", async () => {

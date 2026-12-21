@@ -17387,10 +17387,10 @@
   "admin": {
     "demoCenter": {
       "sitePartnerTitle": "Requests from partner sites",
-      "sitePartnerBody": "When someone sends a demo request from a partner site's form, a short notice goes to this address at once: which site, which company and when. The prospect's contact details are not in it.",
+      "sitePartnerBody": "When someone sends a demo request from a partner site's form, an email goes to this address at once: which site, which company, when, and the prospect's name, phone and email. A reply to it does not reach the prospect.",
       "sitePartnerLabel": "Who gets requests from {site}",
       "sitePartnerSave": "Save",
-      "sitePartnerSaveHint": "Each new request from {site} will send a short notice to this address right away.",
+      "sitePartnerSaveHint": "Each new request from {site} will come to this address right away with the prospect's name, phone and email.",
       "sitePartnerClear": "Stop sending",
       "sitePartnerClearHint": "Requests stay in Demo Center, but nobody gets an email about them.",
       "sitePartnerCurrent": "Now sent to {email}.",

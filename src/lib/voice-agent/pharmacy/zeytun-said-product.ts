@@ -11,6 +11,10 @@
  *
  * Strict on purpose — a line is changed only on the assistant's words about that product, a contradiction in
  * them, and a single candidate that fits. Anything less leaves the line as the model saved it.
+ *
+ * And a product nobody counted is not ordered (call 7585d3b7, TS-1024, 2026-12-21). «Dufalak 200» was heard as
+ * «Qepatrombin 100»; asked «Gepatrombin G məlhəm, neçə qutu edək?», the pharmacy answered «Dufalak, Dufalak…», the
+ * assistant went on with Düfalak and never named Gepatrombin again — and saved one box of it: uncountedLines.
  */
 import { labelFormOf, spokenFormOf, spokenWordsApart } from "./name-search"
 import { formScore } from "./spoken-forms"
@@ -21,6 +25,10 @@ export type SaidCorrection = { index: number; from: string; to: string }
 
 /** The assistant says a line is written: «qeyd etdim», «qeydə aldım», «yazdım», «əlavə etdim». */
 const CLAIM = /qeyd\s+(etdim|elədim|eləmişəm|etmişəm|olundu|edildi)|qeydə\s+ald[ıi]m|yazd[ıi]m|əlavə\s+etdim/iu
+/** The line's later way of saying it: «Trifas 10 mq № 30 neçə qutu edək?» names the product, «Trifas, 2 qutu. Daha?» writes it. */
+const UNIT = "(?:qutu|ədəd|dənə|paket|paçka|flakon|şüşə|tüb|tübik|kisə)"
+const ASKS_COUNT = new RegExp(`neçə\\s+${UNIT}`, "iu")
+const STATES_COUNT = new RegExp(`,\\s*\\d+\\s*${UNIT}(?:\\s|[.!…]|$)`, "iu")
 /** A count with its unit is how many, not which: «10 qutu». */
 const COUNT = /\d+(?:[.,]\d+)?\s*(?:qutu|ədəd|eded|dənə|paket|flakon|şüşə|tüb|kisə)(?![\p{L}])/giu
 const ENDING = /(n[iıuü]n|[iıuü]n|l[əa]r|d[əa]n|d[əa]|[iıuüəa])$/u
@@ -42,9 +50,10 @@ const namesBrand = (word: string, brand: string) => {
 
 /** What the assistant's latest confirmation says about the brand: its form words and numbers; null when it says none. */
 function saidAbout(brand: string, agentTurns: readonly string[]): { forms: string[]; numbers: number[] } | null {
-  for (const turn of [...agentTurns].reverse()) {
+  for (const [back, turn] of [...agentTurns].reverse().entries()) {
     for (const sentence of turn.split(/(?<=[.!?])\s+/u).reverse()) {
-      if (!CLAIM.test(sentence)) continue
+      // A question counts only once the call went on after it: the answer to the last one («yox, şərbət») is not heard yet.
+      if (!CLAIM.test(sentence) && !STATES_COUNT.test(sentence) && !(back > 0 && ASKS_COUNT.test(sentence))) continue
       // «Nurofen həb və Enterol kapsul qeyd etdim»: each product's own part of the sentence.
       const part = sentence.split(/,(?!\d)|\s+və\s+/u).find((piece) => (piece.match(/[\p{L}\p{M}]+/gu) ?? []).some((word) => namesBrand(word, brand)))
       if (!part) continue
@@ -88,4 +97,39 @@ export function productsAsSaid(lines: readonly SaidLine[], agentTurns: readonly 
     if (others.length === 1) corrections.push({ index, from: item.externalId, to: others[0].externalId })
   })
   return corrections
+}
+
+export type CallTurn = { agent: boolean; text: string }
+/** An answer to «neçə qutu?»: a number in digits or words, a count word, or a plain yes or «write it». */
+const COUNTED = /\d|(?<!\p{L})(?:bir|birc[əe]|iki|üç|dörd|beş|altı|yeddi|səkkiz|doqquz|on|iyirmi|otuz|q[ıi]rx|əlli|yüz|dənə|ədəd|qutu|cüt|bəli|hə|aha|olar|olsun|eləyin|edin|edək|yaz\p{L}*|qeyd|один|одн\p{L}*|два|две|три|четыре|пять|десять|да|пишите)(?!\p{L})/iu
+
+/** «iki qutu», «10 qutu» in one phrase with the product's name: it was counted before the question. */
+const COUNT_SAID = new RegExp(`(?:\\d|(?<!\\p{L})(?:bir|iki|üç|dörd|beş|altı|yeddi|səkkiz|doqquz|on|iyirmi|otuz|qırx|əlli|yüz))\\s+${UNIT}`, "iu")
+
+/**
+ * The lines the assistant asked «neçə qutu?» about, got words but no count and no yes, and never named again: their
+ * indexes. The caller corrected the product, and what it corrected stayed on the order. Only for a call that went on
+ * after the question; silence (nothing recognized) is no answer either way and leaves the line.
+ */
+export function uncountedLines(lines: readonly SaidLine[], turns: readonly CallTurn[], lookups: readonly ReaderLookup[]): number[] {
+  const shown = new Map<string, ReaderCandidate>()
+  for (const lookup of lookups) for (const item of lookup.candidates) if (!shown.has(item.externalId)) shown.set(item.externalId, item)
+  const brands = lines.map((line) => { const item = line.externalId ? shown.get(line.externalId) : null; return item ? brandOf(item) : null })
+  const names = (text: string, brand: string) => (text.match(/[\p{L}\p{M}]+/gu) ?? []).some((word) => namesBrand(word, brand))
+  return brands.flatMap((brand, index) => {
+    if (!brand || brands.some((other, at) => at !== index && other && spokenWordsApart(other, brand) <= SAME_BRAND)) return []
+    const named = turns.flatMap((turn, at) => (turn.agent && names(turn.text, brand) ? [at] : []))
+    const asked = named.at(-1)
+    if (asked === undefined) return []
+    // Every sentence of that turn about it is the question: «Naksoder 1 flakon qeyd etdim. Sefekon-D neçə qutu?» wrote it.
+    const about = turns[asked].text.split(/(?<=[.!?])\s+/u).filter((sentence) => names(sentence, brand))
+    if (!about.length || about.some((sentence) => !ASKS_COUNT.test(sentence) || CLAIM.test(sentence) || STATES_COUNT.test(sentence))) return []
+    const next = turns.findIndex((turn, at) => at > asked && turn.agent)
+    if (next < 0) return []
+    const answer = turns.slice(asked + 1, next).map((turn) => turn.text).join(" ").trim()
+    // The caller said the product again after the question, or before it with a count: it wants it.
+    if (!/\p{L}{3,}/u.test(answer) || COUNTED.test(answer) || names(answer, brand)) return []
+    if (turns.slice(0, asked).some((turn) => !turn.agent && names(turn.text, brand) && COUNT_SAID.test(turn.text))) return []
+    return [index]
+  })
 }
