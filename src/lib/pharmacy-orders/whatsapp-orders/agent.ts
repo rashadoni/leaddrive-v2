@@ -40,6 +40,12 @@ export const CHAT_ORDER_SETTLED_MS = 2 * 60 * 60_000
 export const CHAT_ORDER_UNFINISHED_NOTICE_MS = 30 * 60_000
 /** One round of the model at its slowest (model.ts: a request and its one repeat); the lease is renewed before every round. */
 const LEASE_MS = 150_000
+/**
+ * The model gave nothing (its request was already repeated once, model.ts): the chat is held this long and
+ * answered again from the start; the pharmacy is told a person will answer only when that fails too. Owner,
+ * 2026-12-21, on TS-1024's «hazırda cavab verə bilmirəm»: «Да, добавь».
+ */
+export const CHAT_ORDER_RETRY_MS = 60_000
 const MAX_ROUNDS = 8
 const MAX_HISTORY = 30
 /** A list of thirty lines with prices fits; WhatsApp itself takes 4096. */
@@ -77,9 +83,10 @@ export type ChatOrderAgentDeps = {
 }
 
 export type ChatOrderTurn = { conversationId: string
-  status: "answered" | "silent" | "person" | "manager" | "no_model" | "no_answer" | "send_failed" | "nothing_new" }
+  status: "answered" | "silent" | "person" | "manager" | "no_model" | "retrying" | "no_answer" | "send_failed" | "nothing_new" }
 
-type SessionRow = { id: string; conversationId: string; channelConfigId: string; orderSeq: number; orderStartedAt: Date | null; handledAt: Date | null }
+type SessionRow = { id: string; conversationId: string; channelConfigId: string; orderSeq: number; orderStartedAt: Date | null; handledAt: Date | null
+  lastTurn: { status?: unknown } | null }
 
 /** Answers every conversation that waited quietly long enough; then tells managers of orders left unfinished. */
 export async function runChatOrders(deps: ChatOrderAgentDeps, options: { limit?: number } = {}) {
@@ -90,7 +97,7 @@ export async function runChatOrders(deps: ChatOrderAgentDeps, options: { limit?:
   const orgId = config.orderOrganizationId!
   const quietSince = new Date(now() - CHAT_ORDER_QUIET_MS)
   const due = await runWithTenant(orgId, () => deps.db.$queryRaw<SessionRow[]>`
-    SELECT id, "conversationId", "channelConfigId", "orderSeq", "orderStartedAt", "handledAt" FROM pharmacy_chat_sessions
+    SELECT id, "conversationId", "channelConfigId", "orderSeq", "orderStartedAt", "handledAt", "lastTurn" FROM pharmacy_chat_sessions
     WHERE "organizationId" = ${orgId} AND "pendingAt" IS NOT NULL AND "pendingAt" <= ${quietSince}
       AND ("handledAt" IS NULL OR "handledAt" < "pendingAt") AND ("leaseUntil" IS NULL OR "leaseUntil" < ${new Date(now())})
     ORDER BY "pendingAt" LIMIT ${options.limit ?? 20}`)
@@ -115,7 +122,8 @@ export async function runChatOrders(deps: ChatOrderAgentDeps, options: { limit?:
       console.log("[whatsapp-orders] turn", JSON.stringify(lastTurn))
       await runWithTenant(orgId, () => deps.db.pharmacyChatSession.updateMany({
         where: { id: session.id, organizationId: orgId },
-        data: { ...next, leaseUntil: null, lastTurn: { ...lastTurn, at: new Date(now()).toISOString() } as Prisma.InputJsonObject },
+        // A turn to be tried again holds the chat until then: what the pharmacy writes meanwhile is answered with it.
+        data: { ...next, leaseUntil: lastTurn.status === "retrying" ? new Date(now() + CHAT_ORDER_RETRY_MS) : null, lastTurn: { ...lastTurn, at: new Date(now()).toISOString() } as Prisma.InputJsonObject },
       })).catch(() => undefined)
     }
   }
@@ -360,6 +368,11 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
     // No silence (owner's trial, 2026-11-29): the model gave nothing — the team is called and the pharmacy is
     // told a person will answer. Said once: a chat whose last words are these is not told again.
     note.model = "no_answer"
+    // The first time it is only tried again: the message stays unanswered (no handledAt), what the turn did to the
+    // order stays with the order, and nobody is told or called yet.
+    if (session.lastTurn?.status !== "retrying") {
+      return done("retrying", review ? {} : { orderSeq, orderStartedAt })
+    }
     await deps.needsPerson?.(orgId, conversation.id).catch(() => undefined)
     const sorry = NO_ANSWER_TEXT[russian ? "ru" : "az"]
     const lastOut = [...messages].reverse().find((message) => message.direction === "outbound")
