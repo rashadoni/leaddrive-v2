@@ -70,7 +70,8 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
   let panel!: typeof import("@/app/api/finance/panel/route").GET
   let overview!: typeof import("@/app/api/finance/dashboard/route").GET
   let sure!: typeof import("@/app/api/finance/bank/lines/sure/route").POST
-  const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00.000Z")
+  // The panel counts from the organization's day, Baku without a zone of its own: from 20:00 to 24:00 UTC it is already the next one.
+  const today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Baku" }) + "T00:00:00.000Z")
   const days = (n: number) => new Date(today.getTime() + n * 86_400_000)
   // The scratch organization has no currency of its own set, so the figures are asked for in manats by name.
   const read = async (query = "?currency=AZN") => {
