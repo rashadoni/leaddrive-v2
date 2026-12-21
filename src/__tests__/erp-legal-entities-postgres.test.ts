@@ -1,6 +1,6 @@
 /**
- * The organizations of the books on a real Postgres (ERP card 008), the application connected as a
- * role without SUPERUSER and BYPASSRLS, the two tables made by the migration itself. The real routes
+ * The organizations and the chart of the books on a real Postgres (ERP cards 008, 009), the application
+ * connected as a role without SUPERUSER and BYPASSRLS, the tables made by the migrations themselves. The real routes
  * run under the real requireAuth; only the browser session is stood in.
  */
 import { spawnSync } from "node:child_process"
@@ -56,6 +56,8 @@ describe.skipIf(!databaseUrl)("the organizations of the books on a real Postgres
   let card!: typeof import("@/app/api/v1/accounting/legal-entities/[id]/route")
   let signers!: typeof import("@/app/api/v1/accounting/legal-entities/[id]/signers/route")
   let signer!: typeof import("@/app/api/v1/accounting/legal-entities/[id]/signers/[signerId]/route")
+  let chart!: typeof import("@/app/api/v1/accounting/accounts/route")
+  let account!: typeof import("@/app/api/v1/accounting/accounts/[id]/route")
   let runtime = ""
   let logs = ""
   let schemaFolder = ""
@@ -95,8 +97,9 @@ describe.skipIf(!databaseUrl)("the organizations of the books on a real Postgres
     writeFileSync(schema, readFileSync("prisma/schema.prisma", "utf8").split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
     cli(["db", "push", "--schema", schema, "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb, DIRECT_URL: scratch!.adminDb })
     // Our tables as the migration makes them, with its checks, keys, guard and policies.
-    sql(scratch!.adminDb, `DROP TABLE "erp_legal_entity_signers", "erp_legal_entities";
+    sql(scratch!.adminDb, `DROP TABLE "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts";
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "utf8")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -105,6 +108,8 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     card = await import("@/app/api/v1/accounting/legal-entities/[id]/route")
     signers = await import("@/app/api/v1/accounting/legal-entities/[id]/signers/route")
     signer = await import("@/app/api/v1/accounting/legal-entities/[id]/signers/[signerId]/route")
+    chart = await import("@/app/api/v1/accounting/accounts/route")
+    account = await import("@/app/api/v1/accounting/accounts/[id]/route")
     await rls.runWithRlsBypass(async () => {
       for (const id of [ORG, OTHER, PLAIN, DOOMED]) {
         await prisma.organization.create({ data: { id, name: id, slug: id, modules: { crm: true, finance: true, ...(id === PLAIN ? {} : { accounting: true }) } } })
@@ -212,7 +217,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   it("u1-A-04: every table of the books belongs to one organization or is named as shared by all", async () => {
     const { ERP_LEDGER_TABLES } = await import("@/lib/tenant-provisioning")
     /** Goods, counterparties, warehouses and the chart of accounts are one for the company; so are the organizations themselves. */
-    const SHARED = new Set(["erp_legal_entities"])
+    const SHARED = new Set(["erp_legal_entities", "erp_accounts"])
     const rows = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(
       `SELECT table_name::text, array_agg(column_name::text) AS columns FROM information_schema.columns WHERE table_schema = 'public' AND table_name::text = ANY($1::text[]) GROUP BY table_name`, [...ERP_LEDGER_TABLES],
     )) as { table_name: string; columns: string[] }[]
@@ -223,23 +228,87 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     }
   })
 
-  it("a demo reset keeps the organizations; they leave only together with the tenant", async () => {
+  const accountsUrl = "http://localhost:3000/api/v1/accounting/accounts"
+  const addAccount = (body: unknown) => call(chart.POST(new NextRequest(accountsUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })))
+  const dropAccount = (id: string) => call(account.DELETE(new NextRequest(`${accountsUrl}/${encodeURIComponent(id)}`, { method: "DELETE" }), ctx({ id })))
+  const readChart = async () => (await call(chart.GET(new NextRequest(accountsUrl)))).body.data as { accounts: import("@/lib/erp/chart").ChartAccount[]; mayWrite: boolean }
+
+  it("u1-A-34: the chart is laid into the books once, whole, however many open them at the same time", async () => {
+    const { parseSupply } = await import("@/lib/erp/chart")
+    const { CHART_SUPPLY } = await import("@/lib/erp/chart-supply")
+    as("manager")
+    const [first, second] = await Promise.all([readChart(), readChart()])
+    expect(first.mayWrite).toBe(false)
+    expect(second.accounts).toHaveLength(first.accounts.length)
+    const supplied = new Map(parseSupply(CHART_SUPPLY).map(({ area: _area, ...one }) => [one.code, one]))
+    expect(first.accounts).toHaveLength(supplied.size)
+    for (const { id: _id, supplied: mark, ...one } of (await readChart()).accounts) {
+      expect(mark).toBe(true)
+      expect(one).toEqual(supplied.get(one.code))
+    }
+    const [{ area }] = await rls.runWithTenant(ORG, () => prisma.erpAccount.findMany({ where: { organizationId: ORG, code: "217.АВ" } })) as { area: string }[]
+    expect(area).toBe("vat")
+    const { PrismaClient } = await import("@prisma/client")
+    const bare = new PrismaClient()
+    try {
+      await expect(bare.$queryRawUnsafe(`SELECT "id" FROM "erp_accounts"`)).rejects.toThrow(/without a tenant/)
+    } finally {
+      await bare.$disconnect()
+    }
+    // The mark of the section is internal: it does not leave the server.
+    expect(first.accounts[0]).not.toHaveProperty("area")
+  })
+
+  it("u1-A-35: an own subaccount is added to a supplied account and deleted; a supplied one stays, whoever asks", async () => {
+    as("admin")
+    const made = await Promise.all([addAccount({ parentId: "205.01", suffix: "1", name: "Mərkəzi anbar" }), addAccount({ parentId: "205.01", suffix: "1", name: "İkinci" })])
+    expect(made.map((answer) => answer.status).sort()).toEqual([201, 409])
+    expect(made.find((answer) => answer.status === 409)!.body.code).toBe("CODE_TAKEN")
+    const own = made.find((answer) => answer.status === 201)!.body.data.account as { id: string }
+    expect(own).toMatchObject({ code: "205.01.1", parentCode: "205.01", kind: "A", quantity: true, supplied: false, subkonto: [{ kind: "items", turnover: false }, { kind: "batches", turnover: false }] })
+    // The next opening of the books keeps it.
+    expect((await readChart()).accounts.map((one) => one.code)).toContain("205.01.1")
+
+    expect((await addAccount({ parentId: "20", suffix: "9", name: "X" })).body.code).toBe("PARENT_NOT_ALLOWED")
+    expect((await addAccount({ parentId: own.id, suffix: "1", name: "X" })).body.code).toBe("PARENT_NOT_ALLOWED")
+    expect((await addAccount({ parentId: "nothing", suffix: "1", name: "X" })).status).toBe(404)
+    expect((await addAccount({ parentId: "205", suffix: "9.9", name: "X" })).status).toBe(400)
+
+    expect(await dropAccount("205.01")).toMatchObject({ status: 409, body: { code: "SUPPLIED_ACCOUNT" } })
+    await expect(rls.runWithTenant(ORG, () => prisma.erpAccount.deleteMany({ where: { organizationId: ORG, id: "205.01" } }))).rejects.toThrow()
+    await expect(rls.runWithTenant(ORG, () => prisma.erpAccount.updateMany({ where: { organizationId: ORG, id: "205.01" }, data: { code: "205.99" } }))).rejects.toThrow()
+
+    as("manager")
+    expect((await addAccount({ parentId: "205", suffix: "50", name: "X" })).status).toBe(403)
+    expect((await dropAccount(own.id)).status).toBe(403)
+    as("admin", OTHER)
+    expect((await readChart()).accounts.map((one) => one.code)).not.toContain("205.01.1")
+    expect((await dropAccount(own.id)).status).toBe(404)
+    as("admin")
+    expect((await dropAccount(own.id)).status).toBe(200)
+    expect((await readChart()).accounts.map((one) => one.code)).not.toContain("205.01.1")
+  })
+
+  it("a demo reset keeps the organizations and the chart; they leave only together with the tenant", async () => {
     const { id } = await make({ shortName: "Silinən MMC" }, DOOMED)
     await sign(id, { role: "director", validFrom: "2026-01-01", fullName: "Əliyev R.", position: "Direktor" })
+    const chartSize = (await readChart()).accounts.length
+    await addAccount({ parentId: "223", suffix: "50", name: "Bizim bank" })
     const left = () => rls.runWithRlsBypass(async () => [
       await prisma.erpLegalEntity.count({ where: { organizationId: DOOMED } }), await prisma.erpLegalEntitySigner.count({ where: { organizationId: DOOMED } }),
+      await prisma.erpAccount.count({ where: { organizationId: DOOMED } }),
     ])
     const { clearTenantContent, hardDeleteTenant } = await import("@/lib/tenant-provisioning")
     await rls.runWithRlsBypass(() => clearTenantContent(DOOMED))
-    expect(await left()).toEqual([1, 1])
+    expect(await left()).toEqual([1, 1, chartSize + 1])
 
     // A DELETE of its own is refused, with the declaration too.
     await expect(rls.runWithTenant(DOOMED, () => prisma.erpLegalEntity.deleteMany({ where: { organizationId: DOOMED } }))).rejects.toThrow()
     expect(() => sql(scratch!.adminDb, `BEGIN; SET LOCAL app.org_id = '${DOOMED}'; SET LOCAL app.erp_ledger_purge = 'on'; DELETE FROM "erp_legal_entities" WHERE "organizationId" = '${DOOMED}'; COMMIT;`)).toThrow(/only together with its tenant/)
-    expect(await left()).toEqual([1, 1])
+    expect(await left()).toEqual([1, 1, chartSize + 1])
 
     await rls.runWithRlsBypass(() => hardDeleteTenant(DOOMED))
-    expect(await left()).toEqual([0, 0])
+    expect(await left()).toEqual([0, 0, 0])
     as("admin")
     expect((await names()).length).toBeGreaterThan(0)
   }, 120_000)

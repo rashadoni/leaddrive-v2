@@ -18,7 +18,7 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
       { id: "organizations", href: `${HOME}/organizations` },
       { id: "policy" },
       { id: "taxes" },
-      { id: "chart" },
+      { id: "chart", href: `${HOME}/chart` },
     ],
   },
   { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting" }] },
@@ -30,7 +30,7 @@ export const SETUP_ORDER = ["functionality", "parameters", "policy", "taxes", "d
 
 /** «Параметры учёта»: one for the whole tenant, no history. */
 export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms" | "supplierTerms"; href?: string }[] = [
-  { id: "chartSetup" }, { id: "customerTerms" }, { id: "supplierTerms" },
+  { id: "chartSetup", href: `${HOME}/parameters/chart` }, { id: "customerTerms" }, { id: "supplierTerms" },
 ]
 
 export const settingsHref = (id: string): string | undefined =>

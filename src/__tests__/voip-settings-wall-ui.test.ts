@@ -146,6 +146,28 @@ describe("the VoIP settings as a wall of tiles", () => {
     expect(panel("whoAnswers").hidden).toBe(false)
   })
 
+  it("says incoming calls work when only the station's address for calling out is missing", async () => {
+    // Zeytun, 2026-12-21: the order line answers calls, and the tile said only «Doldurulmayıb».
+    const noAri = { ...STATION, ariHost: "", username: "", password: "" }
+    await mount({ settings: noAri, orderLine: { opening: "Salam, Zeytun." } })
+    expect(state("connection")).toBe(az.voipSettings.wall.s.connectionIncomingOnly)
+    await open("connection")
+    expect(panel("connection").textContent).toContain(az.voipSettings.wall.n.connection.incomingOnly)
+    act(() => root.unmount()); root = createRoot(container)
+
+    // The AI answering incoming calls is incoming at work too.
+    await mount({ settings: noAri })
+    expect(state("connection")).toBe(az.voipSettings.wall.s.connectionIncomingOnly)
+    act(() => root.unmount()); root = createRoot(container)
+
+    // Nothing takes incoming calls, or telephony is off: then it is simply not filled in.
+    await mount({ settings: { ...noAri, voiceAgentEnabled: false } })
+    expect(state("connection")).toBe(az.voipSettings.wall.s.connectionEmpty)
+    act(() => root.unmount()); root = createRoot(container)
+    await mount({ settings: noAri, isActive: false, orderLine: { opening: "Salam, Zeytun." } })
+    expect(state("connection")).toBe(az.voipSettings.wall.s.connectionEmpty)
+  })
+
   it("does not offer on another provider what only the station line does", async () => {
     await mount({ settings: { provider: "twilio", accountSid: "AC1", authToken: "t", voiceAgentEnabled: false } })
     for (const id of ["whoAnswers", "greeting", "aiCalls", "aiLeads", "phoneBooking", "operatorAnalysis"]) expect(tile(id), id).toBeNull()

@@ -1180,6 +1180,17 @@ describe("middleware", async () => {
     expect(res.headers.get("location")).toBeNull()
   })
 
+  it("lets the station ask whether to record an employee's phone call, and post it, without a session — and nothing beside", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    for (const pathname of ["/api/internal/asterisk/call-recording-grant", "/api/internal/asterisk/call-tracks"]) {
+      const res = await authMiddleware(makeReq({ pathname, method: "POST", auth: null, headers: { "x-real-ip": "7.7.7.9" } }))
+      expect(res.status, pathname).toBe(200)
+      expect(res.headers.get("location")).toBeNull()
+      const beside = await authMiddleware(makeReq({ pathname: `${pathname}/debug`, method: "POST", auth: null }))
+      expect(beside.status, `${pathname}/debug`).toBe(307)
+    }
+  })
+
   it("lets the relay's recorded call audio reach its own checks without a session, and nothing beside it", async () => {
     vi.mocked(checkRateLimit).mockReturnValue(true)
     // Without this the relay would be answered with the sign-in page, take it for a refusal and give the recording up.

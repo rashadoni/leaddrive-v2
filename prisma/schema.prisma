@@ -27478,3 +27478,32 @@ model ErpLegalEntitySigner {
   @@unique([organizationId, legalEntityId, role, validFrom], map: "erp_legal_entity_signers_day_key")
   @@map("erp_legal_entity_signers")
 }
+
+/// An account of the books' chart, one chart per tenant (ERP card 009, src/lib/erp/chart.ts).
+model ErpAccount {
+  organizationId String
+  id             String   @default(cuid())
+  code           String
+  name           String
+  /// The account it stands under; empty for a section and for the off-balance ones.
+  parentCode     String   @default("")
+  /// "A" active, "P" passive, "AP" both.
+  kind           String
+  /// Which part of the books keeps it; internal, never on a screen.
+  area           String   @default("")
+  currency       Boolean  @default(false)
+  quantity       Boolean  @default(false)
+  offBalance     Boolean  @default(false)
+  /// Analytics keys; a leading "~" — by turnover only.
+  subkonto1      String   @default("")
+  subkonto2      String   @default("")
+  subkonto3      String   @default("")
+  /// Came with the program: not deleted, its code and kind do not change.
+  supplied       Boolean  @default(false)
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@unique([organizationId, code])
+  @@map("erp_accounts")
+}
