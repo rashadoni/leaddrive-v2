@@ -119,26 +119,28 @@ export async function sendDemoRequestNotification(input: {
 
 /**
  * «Saytdan yeni demo sorğusu» for the partner who runs the site the form sits
- * on (src/lib/demo-center/site-partner.ts). It leaves the moment the request is
- * stored, so the prospect's address is not confirmed yet, and it says so. No
- * link into LeadDrive: the partner has no access there; «Reply» goes to the
- * prospect.
- */
-/**
- * A heads-up to the partner whose site the request came from: which site,
- * which company, when. Nothing about the person — no name, email, phone or
- * message, and no reply-to them (owner, 2026-11-25: the partner "just wants to
- * know when someone sends a request through her site"). The prospect is
- * followed up from Demo Center, as every other request.
+ * on (src/lib/demo-center/site-partner.ts): which site, which company, when,
+ * and how to reach the person — name, phone and email (owner, 2026-12-21; from
+ * 2026-11-25 until then the letter named only the site, the company and the
+ * time). The job title and the message stay in Demo Center.
+ *
+ * It leaves the moment the request is stored, so the address is not confirmed
+ * yet, and the letter says so. No reply-to: a «Reply» would look like an answer
+ * to LeadDrive and land with the prospect, so the letter asks to write or call
+ * them directly.
  */
 export async function sendDemoRequestPartnerNotification(input: {
   to: string
   site: string
   company: string
+  name: string
+  email: string
+  phone?: string | null
   at: Date
 }) {
   const site = singleLine(input.site)
   const company = singleLine(input.company)
+  const row = (label: string, value: string) => `<tr><td style="padding:6px 14px 6px 0;color:#667069">${label}</td><td style="padding:6px 0;font-weight:600">${escapeHtml(singleLine(value))}</td></tr>`
   const when = new Intl.DateTimeFormat("az-AZ", {
     timeZone: "Asia/Baku",
     day: "2-digit",
@@ -154,7 +156,13 @@ export async function sendDemoRequestPartnerNotification(input: {
     transactional: true,
     html: emailFrame(`
       <h1 style="margin:0 0 12px;font-size:24px">Saytdan yeni demo sorğusu</h1>
-      <p style="margin:0;font-size:15px;line-height:1.6">${escapeHtml(site)} saytındakı formadan <strong>${escapeHtml(company)}</strong> şirkəti demo istədi — ${escapeHtml(when)} (Bakı vaxtı).</p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.6">${escapeHtml(site)} saytındakı formadan <strong>${escapeHtml(company)}</strong> şirkəti demo istədi — ${escapeHtml(when)} (Bakı vaxtı).</p>
+      <table style="border-collapse:collapse;font-size:15px">
+        ${row("Ad", input.name)}
+        ${row("Telefon", input.phone || "yazılmayıb")}
+        ${row("E-poçt", input.email)}
+      </table>
+      <p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#667069">E-poçt hələ təsdiqlənməyib. Bu məktuba cavab müştəriyə çatmır: ona birbaşa yazın və ya zəng edin.</p>
     `, `Bu məktub ${site} saytının demo formasından avtomatik göndərilib.`),
   })
 }

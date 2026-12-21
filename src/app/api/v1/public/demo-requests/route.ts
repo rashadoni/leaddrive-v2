@@ -129,10 +129,10 @@ export async function POST(request: Request) {
   }
 
   // A request from a partner's own site (biznesdoktoru.az) reaches that
-  // partner now, unconfirmed (owner, 2026-11-25), as a heads-up only: site,
-  // company and time, nothing about the person. The address is set in Demo
-  // Center, not in code. A missing address or a mail outage never costs the
-  // prospect the request.
+  // partner now, unconfirmed (owner, 2026-11-25): site, company, time and how
+  // to reach the person — name, phone, email (owner, 2026-12-21). The address
+  // is set in Demo Center, not in code. A missing address or a mail outage
+  // never costs the prospect the request.
   const partnerSite = demoPartnerSiteForOrigin(request.headers.get("Origin"))
   if (partnerSite) {
     try {
@@ -142,6 +142,9 @@ export async function POST(request: Request) {
           to: partner.email,
           site: partnerSite,
           company: created.company,
+          name: created.name,
+          email: created.email,
+          phone: created.phone,
           at: new Date(),
         })
         const outcome = sent as { success?: boolean; error?: unknown } | null | undefined

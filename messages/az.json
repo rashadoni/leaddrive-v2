@@ -17375,10 +17375,10 @@
   "admin": {
     "demoCenter": {
       "sitePartnerTitle": "Partnyor saytlarından sorğular",
-      "sitePartnerBody": "Partnyor saytının formasından demo sorğusu gələndə bu ünvana dərhal qısa bildiriş gedir: hansı sayt, hansı şirkət və nə vaxt. Müştərinin əlaqə məlumatları orada olmur.",
+      "sitePartnerBody": "Partnyor saytının formasından demo sorğusu gələndə bu ünvana dərhal məktub gedir: hansı sayt, hansı şirkət, nə vaxt, həm də müştərinin adı, telefonu və e-poçtu. Məktuba cavab müştəriyə çatmır.",
       "sitePartnerLabel": "{site} sorğuları kimə gəlsin",
       "sitePartnerSave": "Yadda saxla",
-      "sitePartnerSaveHint": "{site} saytından hər yeni sorğu barədə bu ünvana dərhal qısa bildiriş gələcək.",
+      "sitePartnerSaveHint": "{site} saytından hər yeni sorğu müştərinin adı, telefonu və e-poçtu ilə dərhal bu ünvana gələcək.",
       "sitePartnerClear": "Göndərmə",
       "sitePartnerClearHint": "Sorğular Demo Center-də qalacaq, amma heç kimə məktub getməyəcək.",
       "sitePartnerCurrent": "İndi {email} ünvanına gedir.",
