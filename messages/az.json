@@ -7737,12 +7737,12 @@
       "listDesc": "Qırmızı sətirlər = vaxtı keçib. Xatırlatma göndərmək və ya ödəniş qeyd etmək üçün klikləyin. AI vaxtı keçmiş fakturaları xatırlatma zəncirinə avtomatik qeydiyyat edir."
     },
     "finance": {
-      "tabsTitle": "Maliyyə mərkəziniz",
-      "tabsDesc": "Beş modul bir yerdə. Ümumi mənzərə üçün İcmaldan başlayın, sonra detalları araşdırın.",
-      "overviewTitle": "Ümumi mənzərə",
-      "overviewDesc": "Aylar üzrə daxil olan, ödənilən pul və fərq, müştərilərin və sizin borclarınız. Gecikmələr səhifənin yuxarısında görünür.",
-      "arTitle": "Pulunuzu izləyin",
-      "arDesc": "Borc yaşlanması: cari, 30g, 60g, 90+ gün. Əvvəlcə 90+-a fokuslanın — silinmə riski altındadır."
+      "figuresTitle": "Üç rəqəm",
+      "figuresDesc": "Hesablarda nə qədər pul var, sizə nə qədər borcludurlar və siz nə qədər borclusunuz.",
+      "attentionTitle": "Sizi nə gözləyir",
+      "attentionDesc": "Ən təcili işlər yuxarıdadır. Qalanı növlər üzrə yığılıb, tam siyahı öz bölməsindədir.",
+      "wallTitle": "Bölmələr",
+      "wallDesc": "Hər plitə bir bölmədir: nə üçündür və indi orada nə var. Basın — açılacaq."
     },
     "profitability": {
       "kpiTitle": "Pul qazanırsınız?",
@@ -10627,7 +10627,157 @@
     "roiCurrencyMismatch": "gəlir {revenue}, büdcə {cost} ilə — müqayisə üçün məzənnə yoxdur"
   },
   "finance": {
+    "panel": {
+      "loading": "Yüklənir…",
+      "loadFailed": "Paneli oxumaq alınmadı. Səhifəni yeniləyin.",
+      "back": "Maliyyə paneli",
+      "cash": "Hesablarda",
+      "cashOn": "{day} tarixli çıxarışa görə",
+      "cashNone": "Bank çıxarışı yüklənməyib",
+      "cashUnknown": "{count} hesabın çıxarışı yoxdur",
+      "owedToUs": "Bizə borcludurlar",
+      "owedLate": "ondan {sum} gecikib",
+      "owedFine": "gecikən yoxdur",
+      "weOwe": "Biz borcluyuq",
+      "weOweLate": "ondan {sum} gecikib",
+      "weOweVat": "üstəgəl ƏDV {sum}",
+      "weOweFine": "gecikən yoxdur",
+      "attTitle": "Diqqət tələb edir: {count}",
+      "attTop": "Ən təcililəri. Qalanı növlər üzrə yığılıb.",
+      "attKinds": "Hər növdən ən təcililəri. Tam siyahı öz bölməsindədir.",
+      "attMore": "Daha {count} iş — növlər üzrə göstər",
+      "attLess": "Yığ",
+      "attRest": "Qalan {count} — bölmədə aç",
+      "calmTitle": "Bu gün sizdən heç nə gözlənilmir",
+      "calmText": "Yeni iş yarananda burada görünəcək.",
+      "all": "Hamısı",
+      "kind": {
+        "late": "Gecikmiş hesablar",
+        "pay": "Ödəniləcək hesablar",
+        "vat": "ƏDV sualları",
+        "bank": "Bank sətirləri"
+      },
+      "row": {
+        "lateSub": "{sum} · {count} gün gecikib",
+        "latePill": "Gecikib",
+        "payTitle": "{name} · hesab {number}",
+        "paySub": "{sum} ödəməlisiniz",
+        "daysLeft": "{count} gün qalıb",
+        "today": "Bu gün",
+        "daysLate": "{count} gün gecikib",
+        "vatSub": "{month} bəyannaməsi üçün",
+        "bankSure": "CRM tapıb: sənəd və məbləğ üst-üstə düşür",
+        "bankAsk": "Nə olduğunu siz deyin",
+        "noName": "Adsız"
+      },
+      "open": "Aç",
+      "answer": "Cavab ver",
+      "look": "Bax",
+      "bulkBank": "CRM əmin olduğu {count} sətri təsdiqlə",
+      "bulkBankDone": "{count} sətir təsdiqləndi, ödənişlər yazıldı",
+      "bulkFailed": "Alınmadı. Bank bölməsində yoxlayın.",
+      "bulkVat": "{count} sualı birdən həll et",
+      "block": {
+        "money": "Pul haradadır",
+        "tax": "Vergi",
+        "in": "Bizə borcludurlar",
+        "out": "Biz borcluyuq",
+        "whole": "Ümumi mənzərə"
+      },
+      "tile": {
+        "bank": {
+          "name": "Bank",
+          "what": "Çıxarışı yükləyin, CRM ödənişləri özü tapır"
+        },
+        "payments": {
+          "name": "Ödənişlər",
+          "what": "Bütün gələn və gedən pulun reyestri"
+        },
+        "funds": {
+          "name": "Fondlar",
+          "what": "Vergi, maaş, ehtiyat üçün ayrılan pul"
+        },
+        "eqaime": {
+          "name": "E-qaimə",
+          "what": "e-Taxes-dən oxunan elektron qaimələr"
+        },
+        "vat": {
+          "name": "ƏDV",
+          "what": "Bu ay büdcəyə nə qədər ƏDV ödəyəcəksiniz"
+        },
+        "receivables": {
+          "name": "Debitor borcu",
+          "what": "Müştərilərin ödəmədiyi hesablar və gecikmələr"
+        },
+        "recurring": {
+          "name": "Təkrarlanan hesablar",
+          "what": "Hər ay özü yaranan hesablar"
+        },
+        "payables": {
+          "name": "Kreditor borcu",
+          "what": "Təchizatçıların hesabları və ödəmə vaxtı"
+        },
+        "orders": {
+          "name": "Ödəniş tapşırıqları",
+          "what": "Kim nəyi ödəməyə icazə verib"
+        },
+        "overview": {
+          "name": "İcmal və qrafiklər",
+          "what": "Aylar üzrə gələn və gedən pul, xərclərin bölgüsü, Excel"
+        }
+      },
+      "new": "Yeni",
+      "fig": {
+        "bankWaiting": "{count} sətir gözləyir",
+        "bankDone": "Hamısına baxılıb",
+        "bankNone": "Hesab əlavə edin",
+        "payments": "Bu ay {count} ödəniş",
+        "funds": "{count} fond",
+        "eqaime": "{count} qaimə",
+        "eqaimeRead": "{day} oxunub",
+        "eqaimeNone": "Hələ yüklənməyib",
+        "vatStart": "Başlamaq üçün açın",
+        "vatQuestions": "{count} sual · {days} gün qalıb",
+        "vatReady": "Göndərməyə hazırdır",
+        "vatSent": "Göndərilib",
+        "vatRunning": "Ay davam edir",
+        "vatCheck": "Yoxlamaq lazımdır",
+        "lateCount": "{count} hesab gecikib",
+        "noLate": "Gecikən yoxdur",
+        "dueSoon": "{count} hesab bu həftə",
+        "noDue": "Bu həftə ödəniş yoxdur",
+        "orders": "{count} təsdiq gözləyir",
+        "noOrders": "Gözləyən yoxdur",
+        "recurring": "{count} cədvəl"
+      }
+    },
     "vat": {
+      "sure": {
+        "title": "CRM {count} ödənişin qaiməsini özü tapıb",
+        "text": "Ödənişin təyinatında qaimə nömrəsi yazılıb. Baxın və hamısını bir dəfəyə bağlayın.",
+        "open": "Siyahıya bax",
+        "close": "Yığ",
+        "go": "{count} ödənişi bağla",
+        "done": "{count} ödəniş öz qaiməsinə bağlandı",
+        "part": "{done} bağlandı, {failed} alınmadı"
+      },
+      "one": {
+        "progress": "Sual {done} / {total}",
+        "skip": "Bilmirəm, sonra cavab verəcəm",
+        "skipped": "Yaxşı, bu suala sonra qayıdarıq",
+        "listTitle": "Bütün suallar: {count} qalıb",
+        "listOpen": "Siyahı ilə göstər",
+        "listClose": "Yığ",
+        "pick": "Buna cavab ver",
+        "answeredTitle": "Cavab verdikləriniz"
+      },
+      "step": {
+        "answer": "Suallara cavab verin: {count}",
+        "answered": "Suallar bitdi",
+        "check": "Rəqəmləri yoxlayın",
+        "send": "e-Taxes-də göndərin",
+        "sent": "Göndərilib"
+      },
       "months": {
         "1": "Yanvar",
         "2": "Fevral",

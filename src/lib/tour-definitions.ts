@@ -146,9 +146,9 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
 
   finance: {
     steps: [
-      { targetId: "finance-tabs", titleKey: "tabsTitle", descKey: "tabsDesc" },
-      { targetId: "finance-overview", titleKey: "overviewTitle", descKey: "overviewDesc" },
-      { targetId: "finance-ar", titleKey: "arTitle", descKey: "arDesc" },
+      { targetId: "finance-figures", titleKey: "figuresTitle", descKey: "figuresDesc" },
+      { targetId: "finance-attention", titleKey: "attentionTitle", descKey: "attentionDesc" },
+      { targetId: "finance-wall", titleKey: "wallTitle", descKey: "wallDesc" },
     ],
   },
 

@@ -213,12 +213,13 @@ async function collect(orgId: string, profile: { ownVoen: string; startMonth: st
 type Collected = Awaited<ReturnType<typeof collect>>
 
 /** Which invoice a payment without a number is most likely for: the one it names, else the only one with the same VAT left. */
-function likelyInvoice(payment: Collected["payments"][number], month: MonthResult): { id: string; serial: string; name: string } | null {
+function likelyInvoice(payment: Collected["payments"][number], month: MonthResult): { id: string; serial: string; name: string; sure: boolean } | null {
   const open = month.purchasesView.filter((p) => p.state !== "void" && p.left > 0)
   const named = open.find((p) => (payment.label ?? "").toUpperCase().includes(p.invoice.serial))
   const same = open.filter((p) => p.left - (p.paidNow - p.offset) === payment.vat && (!payment.taxId || p.invoice.party === payment.taxId))
   const found = named ?? (same.length === 1 ? same[0] : null)
-  return found ? { id: found.id, serial: found.invoice.serial, name: found.invoice.name } : null
+  // «Sure» is only a payment that names its invoice itself; the same sum is a guess a person looks at.
+  return found ? { id: found.id, serial: found.invoice.serial, name: found.invoice.name, sure: found === named } : null
 }
 
 function questionsOf(data: Collected, month: MonthResult): VatQuestion[] {

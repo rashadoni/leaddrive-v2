@@ -9,7 +9,7 @@ export const SPECIAL_CASES = ["import", "exempt", "zero_rated", "nonresident", "
 export type MonthState = "sent" | "moved" | "running" | "questions" | "blocked" | "ready"
 
 export type VatQuestion =
-  | { kind: "payment"; id: string; day: string; vat: number; name: string | null; label: string | null; likely: { id: string; serial: string; name: string } | null }
+  | { kind: "payment"; id: string; day: string; vat: number; name: string | null; label: string | null; likely: { id: string; serial: string; name: string; sure: boolean } | null }
   | { kind: "awaiting"; id: string; serial: string; name: string; vat: number }
   | { kind: "receipt"; id: string; day: string; name: string | null; amount: number; mode: "net" | "gross"; label: string | null; source: "invoice" | "bank" }
   | { kind: "special"; id: string }
