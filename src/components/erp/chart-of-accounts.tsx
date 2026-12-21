@@ -122,8 +122,8 @@ export function ChartOfAccounts() {
             </div>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("sections")}>
               {sections.map(({ id, name }) => (
-                <button key={id} type="button" aria-pressed={!query.trim() && section === id} onClick={() => { setQuery(""); setSection(id) }}
-                  className={cn("rounded-lg border px-3 py-1.5 text-left text-sm", !query.trim() && section === id ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/40")}>
+                <button key={id} type="button" data-crm-filter="" data-state={!query.trim() && section === id ? "active" : "inactive"} aria-pressed={!query.trim() && section === id}
+                  onClick={() => { setQuery(""); setSection(id) }} className="px-3 py-1.5 text-left text-sm">
                   {id !== OFF_BALANCE && <b className="mr-1.5">{id}</b>}{name}
                 </button>
               ))}
