@@ -136,7 +136,8 @@ const mt940 = (opening: string, moves: Array<[string, "C" | "D", string, string,
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     // As production has it before the migration: no statement tables, no column for the columns.
-    sql(scratch!.adminDb, `DROP TABLE "bank_statement_lines"; DROP TABLE "bank_statements"; ALTER TABLE "bank_accounts" DROP COLUMN "statementColumns";`)
+    // «ƏDV» payments point at a statement line (a later migration): out of the way before the table is made anew.
+    sql(scratch!.adminDb, `DROP TABLE "vat_payments"; DROP TABLE "bank_statement_lines"; DROP TABLE "bank_statements"; ALTER TABLE "bank_accounts" DROP COLUMN "statementColumns";`)
     sql(scratch!.adminDb, readFileSync(path.join(ROOT, "prisma/migrations/20270221090000_bank_statements/migration.sql"), "utf8"))
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}";

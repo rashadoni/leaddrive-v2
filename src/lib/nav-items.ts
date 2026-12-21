@@ -21,7 +21,7 @@ import {
   Megaphone,
   CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
-  CheckSquare, FileText, FileSpreadsheet, Calculator, Brain,
+  CheckSquare, FileText, FileSpreadsheet, Receipt, Calculator, Brain,
   Ticket, BookOpen, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
@@ -411,6 +411,8 @@ export const navItems: NavItem[] = [
   // support have neither, and a menu entry whose every request is refused is
   // worse than no entry.
   { module: "finance", href: "/finance", icon: Wallet, tKey: "finance", group: "Finance", permissionScope: "finance" },
+  // A tab of «Finance» with a switch of its own in the tenant card: off for everyone until its figures match a sent declaration.
+  { module: "finance", feature: "vat_declaration", href: "/finance/vat", icon: Receipt, tKey: "vatDeclaration", group: "Finance", permissionScope: "finance", partOf: "/finance" },
   { module: "finance", href: "/profitability", icon: Calculator, tKey: "profitability", group: "Finance", permissionScope: "profitability" },
   { module: "finance", href: "/pricing", icon: DollarSign, tKey: "pricing", group: "Finance" },
   // ── Signatures & Requests ────────────────────────────────────────────────

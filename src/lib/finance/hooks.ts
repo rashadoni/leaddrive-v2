@@ -3,6 +3,8 @@ import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSession } from "next-auth/react"
 import { checkPermission, type Role } from "@/lib/permissions"
+import type { AnswerInput } from "./vat/store"
+import type { VatView } from "./vat/types"
 import { isOwnOrderToApprove } from "./payment-order-approval"
 import type {
   FinanceDashboardData,
@@ -774,5 +776,39 @@ export function useBankLineChoices(lineId: string | null) {
     queryKey: ["finance", "bank-choices", orgId, lineId],
     queryFn: () => apiFetch<BankCandidate[]>(`/api/finance/bank/lines/${lineId}/choices`, orgId),
     enabled: !!orgId && !!lineId,
+  })
+}
+
+// ─── «ƏDV» ───────────────────────────────────────────────────────────────────
+
+export function useVat(own: string | null, month: string | null) {
+  const orgId = useOrgId()
+  const params = new URLSearchParams()
+  if (own) params.set("own", own)
+  if (month) params.set("month", month)
+  return useQuery({
+    queryKey: ["finance", "vat", orgId, own, month],
+    queryFn: () => apiFetch<VatView>(`/api/finance/vat?${params}`, orgId),
+    enabled: !!orgId,
+    placeholderData: (previous) => previous,
+  })
+}
+
+export type VatAction =
+  | { path: "profile"; method: "PUT"; body: { ownVoen: string; startMonth: string; openingDebt: number } }
+  | { path: "payments"; method: "POST"; body: { ownVoen: string; invoiceId: string; day: string; vat: number } | { ownVoen: string; invoiceId: string; bankLineId: string } | { ownVoen: string; invoiceId: string; paymentId: string } }
+  | { path: `payments/${string}`; method: "PUT" }
+  | { path: "answers"; method: "PUT"; body: AnswerInput }
+  | { path: "sent"; method: "POST"; body: { ownVoen: string; month: string; registrationNo?: string } }
+  | { path: "sent"; method: "PUT"; body: { ownVoen: string; month: string } }
+
+/** Everything a person does on the tab: one request, then the figures are read again. */
+export function useVatAction() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (action: VatAction) =>
+      apiFetch<unknown>(`/api/finance/vat/${action.path}`, orgId, { method: action.method, ...("body" in action ? { body: JSON.stringify(action.body) } : {}) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["finance", "vat"] }),
   })
 }
