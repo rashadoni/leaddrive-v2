@@ -530,16 +530,19 @@ const recipe = (over: { mdf?: number; people?: [string | null, string | null] } 
   })
 
   it("the report: on time, planned against actual, and money only for those who see costs", async () => {
+    // An order's id is random and may hold any digits, so the money is looked for everywhere but there.
+    const withoutIds = (data: unknown) => JSON.stringify(data, (key, value) => (key === "id" ? undefined : value))
     as("rauf")
     const report = (await call(routes.reports.GET(req(`/reports?from=${inDays(-30)}&to=${inDays(30)}`)))).body.data
     expect(report.totals.orders).toBe(await bypass(() => prisma.productionOrder.count({ where: { organizationId: ORG, status: { not: "cancelled" } } })))
     expect(report.totals.lateNow).toBe(1)
     expect(report.stages[0]).toMatchObject({ name: "Kəsim", planned: 180, actual: 210, count: 1 })
     expect(report.money).toEqual([{ currency: "AZN", revenue: 1780, cost: 498, profit: 1282, orders: 1 }])
+    expect(withoutIds(report)).toMatch(/1780/)
     as("elvin")
     const plain = await call(routes.reports.GET(req(`/reports?from=${inDays(-30)}&to=${inDays(30)}`)))
     expect(plain.body.data.money).toBeNull()
-    expect(plain.text).not.toMatch(/1780|1282|498/)
+    expect(withoutIds(plain.body.data)).not.toMatch(/1780|1282|498/)
     expect((await routes.exported.GET(req("/reports/export"))).status).toBe(403)
     as("rauf")
     const file = await routes.exported.GET(req(`/reports/export?lang=ru&from=${inDays(-30)}&to=${inDays(30)}`))

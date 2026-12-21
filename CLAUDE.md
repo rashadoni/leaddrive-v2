@@ -945,6 +945,10 @@ TCP-поток, и стандартный отправитель ядра (CUBIC
   одной организации; `NOT endsWith "_VIEW"` прятал из журнала MTM `PHOTO_REVIEW`. Служебную строку исключать по точному
   имени, в шаблоне писать `\\_`, слово из поиска — через `containsInsensitive`. Моки Prisma этого не видят: случаи — в
   `crm-notices-language-postgres.test.ts` и `mtm-joint-visit-postgres.test.ts`.
+- **«Этого числа в ответе нет» не ищут по всему тексту ответа** (2026-12-21): в нём случайные id записей (cuid —
+  буквы и цифры), и раз в несколько сотен прогонов в id попадает искомое. Так `not.toMatch(/1780|1282|498/)` уронил
+  гейт «Производства» на выкладке здорового кода. Искать в ответе без полей `id` (образец —
+  `manufacturing-postgres.test.ts`, `withoutIds`) или по самим полям.
 - Конвенции тестов роутов: моки `@/lib/prisma` + `@/lib/api-auth`, реальные
   RLS-обёртки; Next 15 params — `Promise.resolve({id})`; образцы:
   `src/__tests__/s3-sequences.test.ts`, `s3-cadence.test.ts`.
