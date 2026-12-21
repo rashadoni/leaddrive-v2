@@ -70,7 +70,11 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
   let panel!: typeof import("@/app/api/finance/panel/route").GET
   let overview!: typeof import("@/app/api/finance/dashboard/route").GET
   let sure!: typeof import("@/app/api/finance/bank/lines/sure/route").POST
-  const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00.000Z")
+  // The panel counts days on the organization's own day (Baku, as no zone is set here: finance/today.ts), not on UTC.
+  // From 20:00 to 24:00 UTC Baku is already a day ahead, and a fixture built on the UTC day read every invoice one day
+  // later than the test expected (static-checks-db on #2269, 2026-12-21 20:32 UTC).
+  const bakuDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
+  const today = new Date(`${bakuDay}T00:00:00.000Z`)
   const days = (n: number) => new Date(today.getTime() + n * 86_400_000)
   // The scratch organization has no currency of its own set, so the figures are asked for in manats by name.
   const read = async (query = "?currency=AZN") => {
