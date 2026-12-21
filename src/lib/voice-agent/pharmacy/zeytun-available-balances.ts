@@ -8,6 +8,7 @@ import { PharmacyNameSearch } from "./name-search"
 import { itemFormOfKind } from "./spoken-forms"
 import { assortmentExtras, productSound, type ProductSound } from "./zeytun-assortment-ranking"
 import { formKey, innKey, parseSubstituteRequest, sameStrength, strengthOf, SUBSTITUTE_PREFIX } from "./zeytun-substitutes"
+import { NEW_GOODS_PREFIX, ZeytunNewGoods } from "./zeytun-new-goods"
 import { productLeads, PROMOTIONS_PREFIX, ZeytunPromotions } from "./zeytun-promotions"
 
 export const ZEYTUN_BALANCES_MAX_BYTES = 25 * 1024 * 1024
@@ -200,6 +201,8 @@ export class ZeytunAvailableBalances {
   private readonly substances = new Map<string, Set<string>>()
   /** Items with a "buy N, get M" promotion, for `promotions:` only. */
   private readonly promotions = new ZeytunPromotions()
+  /** The newest product cards, for `new goods:` only. */
+  private readonly newGoods = new ZeytunNewGoods()
   /** The same product from other makers, by productWithoutMaker: only products more than one maker sells. */
   private readonly makers = new Map<string, string[]>()
 
@@ -278,6 +281,7 @@ export class ZeytunAvailableBalances {
       // They are searched only by an explicit substitute request.
       if (item.pharmacologicalName && innKey(item.pharmacologicalName)) this.addLookup(this.substances, innKey(item.pharmacologicalName), item.externalId)
       this.promotions.add(item, makersOf(item))
+      this.newGoods.add(item)
       const one = productWithoutMaker(item.name)
       if (one) this.makers.set(one, [...(this.makers.get(one) ?? []), item.externalId])
       yield
@@ -328,6 +332,7 @@ export class ZeytunAvailableBalances {
     else if (request.barcode) ids = [...(this.barcodes.get(request.barcode) ?? [])]
     else if (SUBSTITUTE_PREFIX.test(request.text!)) ids = this.substitutes(request.text!)
     else if (PROMOTIONS_PREFIX.test(request.text!)) ids = this.promotions.find(request.text!, now, (filter) => this.closestLeads(filter))
+    else if (NEW_GOODS_PREFIX.test(request.text!)) ids = this.newGoods.find()
     else {
       if (options.assortment?.ordered.length) {
         const rows = this.names.rank(request.text!, { typed: options.typed })

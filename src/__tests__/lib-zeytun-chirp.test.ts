@@ -407,6 +407,18 @@ describe("the line takes the pharmacy's phrases and searches what Chirp heard", 
     expect(namedInCatalog(heardProducts("Dyufalak 200-dür."), new Set(), () => ({ name: "Дюфалак 667 мг/мл 200 мл (Сироп)" }))?.words).toBe("Dyufalak 200-dür")
   })
 
+  it("keeps what it heard for the next product when the model asks what is new", async () => {
+    const f = routeFixture()
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined)
+    await f.send(utterance(1)); await settle()
+    f.state.now += 1000
+    const asked = await (await f.send(lookup("new goods:"))).json()
+    expect(asked.candidates.some((found: object) => "alsoHeard" in found)).toBe(false)
+    expect(log.mock.calls.filter(([tag]) => tag === "[zeytun-line] new goods")).toHaveLength(1)
+    // The phrase is still there for the lookup it belongs to.
+    expect((await (await f.send(lookup("Deva"))).json()).candidates.map((found: { alsoHeard?: string }) => found.alsoHeard ?? null)).toEqual([null, null, "Adefa", "Adefa"])
+  })
+
   it("waits up to 0.8 s for a phrase that has just arrived", async () => {
     let finish!: (heard: ChirpHeard) => void
     const f = routeFixture({ recognize: () => new Promise(done => { finish = done }) })
