@@ -15,6 +15,7 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { blindIndexForTenant, decryptForTenantBound, encryptForTenantBound } from "@/lib/crypto/tenant-pii-encryption"
+import { birthdayOf } from "@/lib/mtm/announcements"
 import { ATTENDANCE_TRACKED_CARD_WHERE } from "@/lib/mtm/attendance-tracking"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
@@ -53,6 +54,24 @@ async function keptFile(tx: Prisma.TransactionClient, organizationId: string, ag
 /** The file as kept, for a paper the module fills in from it (a hire order); an empty one when there is none. */
 export async function readEmployeeDossierFile(tx: Prisma.TransactionClient, organizationId: string, agentId: string): Promise<EmployeeDossier> {
   return (await keptFile(tx, organizationId, agentId)).dossier
+}
+
+/**
+ * Files kept before «Ad günləri» carry no birthday beside them: each is opened once, its day and month put beside it
+ * and the row marked read. A file that does not open stays unread and is tried again next time — HR's to fix.
+ */
+export async function readBirthdaysOfOldFiles(tx: Prisma.TransactionClient, organizationId: string, limit = 500): Promise<number> {
+  const rows = await tx.mtmEmployeeDossier.findMany({ where: { organizationId, birthdayRead: false }, select: { id: true, dossier: true, version: true }, take: limit })
+  let read = 0
+  for (const row of rows) {
+    let birthday: string | null
+    try { birthday = birthdayOf(open(organizationId, row.dossier).person.birthDate) } catch { continue }
+    // Only the version it was opened at: a save in between already wrote its own. Raw, so the file's «saved at»
+    // (`updatedAt`) stays the time HR saved it.
+    read += await tx.$executeRaw`UPDATE "mtm_employee_dossiers" SET "birthday" = ${birthday}, "birthdayRead" = true
+      WHERE "id" = ${row.id} AND "organizationId" = ${organizationId} AND "version" = ${row.version} AND NOT "birthdayRead"`
+  }
+  return read
 }
 
 /**
@@ -96,7 +115,9 @@ export async function saveEmployeeDossier(actor: AttendanceReviewer, agentId: st
       const kept = await keptFile(tx, organizationId, agentId)
       if (kept.version !== input.expectedVersion) throw new AttendanceRequestError("MTM_ATTENDANCE_DOSSIER_STALE", 409)
       const dossier = dossierToKeep(input, kept.dossier)
-      const data = { dossier: seal(organizationId, dossier), finBlindIndex: finIndex(organizationId, dossier.person.fin), updatedBy: actor.userId }
+      const data = { dossier: seal(organizationId, dossier), finBlindIndex: finIndex(organizationId, dossier.person.fin), updatedBy: actor.userId,
+        // «Ad günləri» reads the day and the month beside the file, never the file (src/lib/mtm/announcements.ts).
+        birthday: birthdayOf(dossier.person.birthDate), birthdayRead: true }
       let version = 1, updatedAt: Date
       if (kept.version === 0) {
         // Two first saves at once: the unique index lets one in, the other is told the file changed (below).

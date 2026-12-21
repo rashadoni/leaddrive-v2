@@ -210,3 +210,16 @@ textarea.kb-input { resize: vertical; }
   .kb-day-h { font-size: 11px; }
   .kb-day-code { min-width: 20px; padding: 0 4px; font-size: 11px; }
 }
+
+/* «Elanlar və ad günləri» (step 6): two lists side by side, one under the other on a phone. */
+.kb-news .mw-cat-head .kb-link { justify-self: end; }
+.kb-news-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 720px) { .kb-news-two { grid-template-columns: 1fr; } }
+.kb-news .mw-sec-icon svg { width: 18px; height: 18px; color: #c2410c; }
+.kb-initials { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: #ffa45c; color: #0a2540; font-size: 12px; font-weight: 800; }
+.kb-news [data-today] b, .kb-row[data-today] b { color: #c2410c; }
+.kb-subhead { margin: 18px 0 8px; font-size: 14px; font-weight: 800; color: #0a2540; }
+.kb-announcement[data-pinned] { background: #fff7ed; }
+.kb-pin { display: inline; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; color: #c2410c; }
+.kb-announcement-body { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.5; font-size: 14px; color: #1e293b; }
+.kb-own-birthday { margin-top: 10px; }

@@ -52,6 +52,9 @@ export const MTM_SETTING_DEFAULTS = {
   // Requests approved in two steps, the manager then HR (owner, 2026-10-21);
   // see attendance-approval-chain.ts.
   attendanceTwoStepApproval: false,
+  // «Ad günləri» on the kabinet panel and in Time: the day and the month, never the year (owner, 2026-12-21, step 6
+  // of the mock «Панель, карточка сотрудника, SİMA»); see src/lib/mtm/announcements.ts.
+  attendanceBirthdaysShown: true,
   // Reliable outside fixes remain accepted and flagged unless the admin opts in.
   attendanceRejectOutsideBranch: false,
   attendanceAllowSharedInstallations: false,

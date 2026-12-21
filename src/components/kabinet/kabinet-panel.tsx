@@ -15,8 +15,9 @@ import { foldText, hoursText, initials, kabinetCall, readStored, RECENT_KEY, sto
 import { AskSection, ClockSection, DocsSection, LeaveSection, MeSection, SignSection } from "@/components/kabinet/kabinet-sections"
 import { ApprovalsSection, ColleaguesSection, TabelSection, TeamLeaveCalendar, TeamTodaySection } from "@/components/kabinet/kabinet-team-sections"
 import { KabinetCodeFlow } from "@/components/kabinet/kabinet-code-flow"
+import { KabinetNewsBlock, NewsSection } from "@/components/kabinet/kabinet-news"
 
-export type SectionId = "clock" | "tabel" | "leave" | "ask" | "sign" | "docs" | "me" | "colleagues" | "approvals" | "team" | "password"
+export type SectionId = "clock" | "tabel" | "leave" | "ask" | "sign" | "docs" | "me" | "colleagues" | "approvals" | "team" | "news" | "password"
 type Block = { id: "work" | "papers" | "lead"; sections: SectionId[] }
 const BASE_BLOCKS: Block[] = [
   { id: "work", sections: ["clock", "tabel", "leave", "ask"] },
@@ -30,7 +31,7 @@ function blocksOf(panel: KabinetPanel): Block[] {
   return lead.length ? [...BASE_BLOCKS, { id: "lead", sections: lead }] : BASE_BLOCKS
 }
 const ICON: Record<SectionId, string> = { clock: "clock", tabel: "tabel", leave: "leave", ask: "ask", sign: "sign", docs: "docs", me: "me", colleagues: "colleagues",
-  approvals: "approvals", team: "team", password: "account" }
+  approvals: "approvals", team: "team", news: "news", password: "account" }
 const LANGUAGES = ["az", "ru", "en"] as const
 
 function Icon({ name, size = 36 }: { name: string; size?: number }) {
@@ -73,8 +74,8 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (opened) panelRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
   }, [opened])
 
-  const name = (id: SectionId) => id === "password" ? t("account.changePassword") : t(`tiles.${id}`)
-  const desc = (id: SectionId) => id === "password" ? t("account.passwordTitle") : t(`tiles.${id}Desc`)
+  const name = (id: SectionId) => id === "password" ? t("account.changePassword") : id === "news" ? t("news.allTitle") : t(`tiles.${id}`)
+  const desc = (id: SectionId) => id === "password" ? t("account.passwordTitle") : id === "news" ? t("news.allDesc") : t(`tiles.${id}Desc`)
   const tz = panel.timezone
   const time = (iso: string) => formatTime(iso, locale, { hour: "2-digit", minute: "2-digit", timeZone: tz })
   const firstName = panel.person.name.split(/\s+/)[0] ?? panel.person.name
@@ -122,6 +123,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "colleagues") return <ColleaguesSection />
     if (id === "approvals") return <ApprovalsSection onChanged={reload} />
     if (id === "team") return <TeamTodaySection />
+    if (id === "news") return <NewsSection />
     if (id === "ask") return <AskSection key={hint?.kind ?? "ask"} panel={panel} onChanged={reload} startKind={hint?.kind ?? null} />
     if (id === "sign") return <SignSection onChanged={reload} />
     if (id === "docs") return <DocsSection />
@@ -146,10 +148,11 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "colleagues") return t("colleagues.about")
     if (id === "approvals") return t("approvals.about")
     if (id === "team") return t("team.about")
+    if (id === "news") return t("news.about")
     return t("account.passwordTitle")
   }
   const panelRow = opened && (
-    <section ref={panelRef} className="mw-block mw-panel kb-panel" style={{ "--mw-caret": opened === "password" ? "50%" : `${caret % 2 === 1 ? 75 : 25}%` } as CSSProperties} data-testid={`kabinet-section-${opened}`}>
+    <section ref={panelRef} className="mw-block mw-panel kb-panel" style={{ "--mw-caret": opened === "password" || opened === "news" ? "50%" : `${caret % 2 === 1 ? 75 : 25}%` } as CSSProperties} data-testid={`kabinet-section-${opened}`}>
       <span className="mw-caret" aria-hidden="true" />
       <div className="mw-about">
         <span className="mw-ico"><Icon name={ICON[opened]} size={40} /></span>
@@ -164,7 +167,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
   const found = useMemo(() => {
     const words = foldText(query.trim())
     if (!words) return null
-    const all: SectionId[] = [...blocks.flatMap((block) => block.sections), "password"]
+    const all: SectionId[] = [...blocks.flatMap((block) => block.sections), ...(panel.news ? ["news" as const] : []), "password"]
     return all.filter((id) => foldText(`${name(id)} ${desc(id)}`).includes(words))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, locale])
@@ -264,9 +267,11 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
                   <div className="mw-tiles">{block.sections.map((id) => tile(id))}</div>
                 </section>
                 {/* The opened section goes under its own pair of blocks, as on the wall of modules. */}
-                {opened && opened !== "password" && caret >= 0 && Math.floor(caret / 2) === Math.floor(index / 2) && (index % 2 === 1 || index === blocks.length - 1) && panelRow}
+                {opened && opened !== "password" && opened !== "news" && caret >= 0 && Math.floor(caret / 2) === Math.floor(index / 2) && (index % 2 === 1 || index === blocks.length - 1) && panelRow}
               </Fragment>)}
             </div>
+            <KabinetNewsBlock news={panel.news} onOpen={() => open("news", {})} />
+            {opened === "news" && panelRow}
           </>}
           {found && opened && opened !== "password" && panelRow}
 

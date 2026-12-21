@@ -90,8 +90,9 @@ pgDescribe("Personnel → an employee's personal file on real PostgreSQL", () =>
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Dossier fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // The table as its own migration makes it: the check, the keys and the tenant policy.
-    sql(scratch!.adminDb, "DROP TABLE mtm_employee_dossiers;")
-    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270224090000_mtm_employee_dossiers"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    // Step 6 adds the birthday columns and «Elanlar» by their own migration, so the table here is the one the release ships.
+    sql(scratch!.adminDb, "DROP TABLE mtm_announcements; DROP TABLE mtm_employee_dossiers;")
+    for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270224090000_mtm_employee_dossiers", "20270302090000_mtm_announcements_birthdays"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
     sql(scratch!.adminDb, readFileSync("scripts/rls/enable-batch-5.sql", "utf8"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";`)
     prisma = (await import("@/lib/prisma")).prisma

@@ -3865,6 +3865,35 @@ Mənim məlumatlarım), «Hesabım». Ссылку для сотрудников
   «MTM attendance database gate» в `static-checks` и в деплое), `kabinet-ui.test.ts` (настоящий кабинет в jsdom, az),
   пути Time — `mtm-attendance-mobile-routing.test.ts` и `mobile-auth-office-attendance.test.ts`.
 
+## «Elanlar və ad günləri» — `src/lib/mtm/announcements.ts`, `announcements-store.ts` (2026-12-21)
+
+Шаг 6 того же макета («потом делай шаг 6»): кадры пишут объявление всей компании или одному отделу на странице
+«Kadr uçotu → Elanlar» (`/mtm/attendance/announcements`), сотрудник читает его на панели «Kabinetim» и в Time, рядом —
+коллеги, у кого день рождения в ближайшие две недели.
+
+- **Объявление** — строка `mtm_announcements` (FORCE RLS): заголовок до 120, текст до 2000, «Sabitlə» (закреплённые
+  первыми), отдел (`departmentId`, пусто — вся компания; уходит вместе с отделом), последний день показа. Пишут
+  администратор и HR (`attendanceEmployeeManager`), каждое изменение — строка журнала MTM в той же транзакции; правка
+  сверяет `expectedUpdatedAt` (409 `…_ANNOUNCEMENT_STALE`). Отказ называет поле (`field`, `problem`), страница говорит
+  его у поля — правила одни (`announcementProblem`).
+- **Пуш — один раз, по галочке**, после коммита, всем, кому объявление (`COLLEAGUE_WHERE` и отдел), на языке каждого;
+  в пуше только заголовок, `target: "OwnKabinet"`. Колонка `notifiedAt` занимается до пуша: второй не уйдёт.
+- **День рождения — только день и месяц, года нет нигде.** Дата рождения лежит в запечатанном личном деле, поэтому
+  рядом с ним колонка `mtm_employee_dossiers.birthday` (`MM-DD`, CHECK), её пишет сохранение дела. Дело, сохранённое до
+  этого шага, открывается один раз при первом чтении дней рождения (`readBirthdaysOfOldFiles`, сырой UPDATE — «сохранено»
+  дела не двигается). 29 февраля в невисокосный год — 28-го (`nextBirthday`). **Новый путь, который пишет дело, пишет
+  и `birthday`.**
+- **Кто видит**: те же люди, что в «Əməkdaşlar». Компания выключает дни рождения галочкой на странице «Elanlar»
+  (`attendanceBirthdaysShown`, по умолчанию включено, — настройка раздела через `/attendance/policy`); сотрудник
+  скрывает свой («Gizlət» в «Bütün elanlar», `birthdayHidden`) — его не видит никто, кадры видят в деле. Скрыть можно
+  только записанный день рождения (409 `MTM_ATTENDANCE_BIRTHDAY_UNKNOWN`).
+- Кабинет: блок на панели (`panel.news`: три первых объявления и дни рождения) и раздел «Bütün elanlar»
+  (`/api/v1/public/kabinet/announcements`, `…/birthday`). Time: `…/route-field/attendance/announcements` (GET) и
+  `…/birthday` (POST) — в обоих списках путей (`mobile-api-path.ts`, `officeAttendanceMobilePath`).
+- Стерегут случай «Elanlar və ad günləri» в `mtm-kabinet-postgres.test.ts` (настоящие маршруты HR, кабинета и Time,
+  миграция `20270302090000_mtm_announcements_birthdays`; шаг «MTM attendance database gate»), `lib-mtm-announcements.test.ts`,
+  `mtm-announcements-ui.test.ts`, случаи шага 6 в `kabinet-ui.test.ts`.
+
 ## MTM: «Parametrlər» — стена плиток: `src/app/(dashboard)/mtm/settings/settings-wall.ts` (2026-12-20)
 
 Владелец: «параметры не все понятны… интерактивнее с понятными иконками и сеткой, как когда нажимаешь все модули»;

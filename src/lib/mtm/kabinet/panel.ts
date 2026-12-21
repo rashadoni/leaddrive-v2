@@ -17,6 +17,7 @@ import { ATTENDANCE_REQUEST_KINDS } from "@/lib/mtm/attendance-request-contract"
 import { readAttendanceDayKinds } from "@/lib/mtm/attendance-day-kind-store"
 import { countColleagues, readOwnMonthFigure } from "@/lib/mtm/kabinet/team"
 import { readLeadFigures } from "@/lib/mtm/kabinet/lead"
+import { readCompanyNews, type CompanyNews } from "@/lib/mtm/announcements-store"
 
 type Tx = Prisma.TransactionClient
 
@@ -46,6 +47,8 @@ export interface KabinetPanel {
   colleagues: number
   /** «Rəhbərlər üçün», only for a manager the CRM lets review or read their people. */
   lead: { pending: number | null; arrived: number | null; expected: number | null } | null
+  /** «Elanlar və ad günləri»: the first announcements for the person today and the coming birthdays. */
+  news: Pick<CompanyNews, "announcements" | "total" | "birthdaysShown" | "birthdays"> | null
   /** What the person may ask for, named as the company named it in its catalogue of day kinds. */
   requestKinds: Array<{ key: (typeof ATTENDANCE_REQUEST_KINDS)[number]; unit: "DAYS" | "HOURS"; names: { az: string; ru: string; en: string } | null }>
 }
@@ -115,7 +118,9 @@ export async function readKabinetPanel(self: AttendanceSelf, now = new Date()): 
   // A figure that does not read leaves its tile without it; the panel itself still opens.
   const month = await readOwnMonthFigure(self, now).catch((error: unknown) => { console.error("[kabinet] month figure:", error instanceof Error ? error.message : typeof error); return null })
   const lead = await readLeadFigures(self, now).catch((error: unknown) => { console.error("[kabinet] lead figures:", error instanceof Error ? error.message : typeof error); return null })
-  return { ...base, leave, month, lead }
+  const news = await readCompanyNews(self, now).then(({ announcements, total, birthdaysShown, birthdays }) => ({ announcements, total, birthdaysShown, birthdays }),
+    (error: unknown) => { console.error("[kabinet] news:", error instanceof Error ? error.message : typeof error); return null })
+  return { ...base, leave, month, lead, news }
 }
 
 /** «Giriş-çıxış»: the person's own marks, today and the days before it — as they marked them, not as HR corrected. */

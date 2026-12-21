@@ -45,6 +45,7 @@ const panel: KabinetPanel = {
   month: { workedDays: 15, lateCount: 1 },
   colleagues: 34,
   lead: null,
+  news: null,
   requestKinds: [
     { key: "ANNUAL_LEAVE", unit: "DAYS", names: { az: "İllik məzuniyyət", ru: "Ежегодный отпуск", en: "Annual leave" } },
     { key: "SICK_LEAVE", unit: "DAYS", names: { az: "Xəstəlik", ru: "Больничный", en: "Sick leave" } },
@@ -89,6 +90,17 @@ const teamToday: KabinetTeamToday = { today: "2026-12-22", timezone: "Asia/Baku"
   { id: "t-orxan", name: "Orxan Qasımov", position: null, department: "Marketinq", team: null, status: "away", since: null, late: false, lateSeconds: 0, away: { az: "Ezamiyyət", ru: "Командировка", en: "Business trip" } },
 ] }
 
+// «Elanlar və ad günləri» (step 6): one pinned announcement for the company, one for the department; two birthdays.
+const holiday = { id: "ann-1", title: "Yeni il tətili: 31 dekabr – 4 yanvar", body: "Ofis bağlıdır.\nNövbətçi: 1-ci mərtəbə.", pinned: true, department: null, showUntil: null,
+  publishedAt: "2026-12-20T09:00:00.000Z", updatedAt: "2026-12-20T09:00:00.000Z", author: "Elçin Quliyev", notified: true }
+const plan = { id: "ann-2", title: "Marketinq planı", body: "", pinned: false, department: { id: "dep-mkt", name: "Marketinq" }, showUntil: "2027-01-10",
+  publishedAt: "2026-12-21T09:00:00.000Z", updatedAt: "2026-12-21T09:00:00.000Z", author: "Elçin Quliyev", notified: false }
+const birthdays = [
+  { agentId: "c-kamran", name: "Kamran Hüseynov", position: "Marketinq rəhbəri", department: "Marketinq", date: "2026-12-22", inDays: 0, me: false },
+  { agentId: "c-gunel", name: "Günel Rzayeva", position: "Mühasib", department: "Maliyyə", date: "2026-12-29", inDays: 7, me: false },
+]
+let newsAll = { today: "2026-12-22", announcements: [holiday, plan], total: 2, birthdaysShown: true, birthdays, myBirthday: { known: true, hidden: false } }
+
 let root: Root, container: HTMLDivElement
 let calls: Array<{ method: string; url: string; body: unknown }>
 let signedIn: boolean, wrongPassword: boolean
@@ -124,6 +136,11 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
     if (body?.decision === "REJECTED" && !(typeof body.note === "string" && body.note.length >= 3)) return answer(null, 400, { code: "MTM_ATTENDANCE_DECISION_INVALID" })
     return answer({ status: body?.decision, passedToHr: false })
   }
+  if (url === `${API}/announcements`) return answer(newsAll)
+  if (url === `${API}/birthday` && method === "POST") {
+    newsAll = { ...newsAll, myBirthday: { known: true, hidden: Boolean(body?.hidden) } }
+    return answer({ hidden: Boolean(body?.hidden) })
+  }
   throw new Error(`unexpected ${method} ${url}`)
 }
 
@@ -144,6 +161,7 @@ async function submit(form: HTMLFormElement | null) { expect(form).toBeTruthy();
 
 beforeEach(() => {
   calls = []; signedIn = false; wrongPassword = false; opened = null
+  newsAll = { today: "2026-12-22", announcements: [holiday, plan], total: 2, birthdaysShown: true, birthdays, myBirthday: { known: true, hidden: false } }
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => server(input, init)))
   vi.spyOn(window, "open").mockImplementation(() => {
     opened = { location: { href: "about:blank" }, opener: window, close: vi.fn() }
@@ -350,5 +368,49 @@ describe("«Kabinetim» step 3b", () => {
     await click([...team.querySelectorAll<HTMLElement>(".kb-chip")].find(chip => chip.textContent?.startsWith("Gecikib")) ?? null)
     expect(team.textContent).toContain("Rauf Əliyev")
     expect(team.textContent).not.toContain("Leyla Həsənova")
+  })
+})
+
+describe("«Kabinetim» step 6 — «Elanlar və ad günləri»", () => {
+  beforeEach(() => { signedIn = true; panel.lead = null; panel.news = { announcements: [holiday], total: 2, birthdaysShown: true, birthdays } })
+  afterEach(() => { panel.news = null })
+
+  it("draws the announcements and today's birthday on the panel, and opens every announcement with its text", async () => {
+    await render("numune")
+    const block = byTest("kabinet-news")!
+    expect(block.textContent).toContain("Elanlar və ad günləri")
+    expect(block.textContent).toContain("Yeni il tətili: 31 dekabr – 4 yanvar")
+    expect(block.textContent).toContain("Sabitlənib · Elçin Quliyev")
+    expect(byTest("kabinet-birthdays")?.textContent).toContain("Kamran HüseynovBu gün ad günüdür")
+    expect(byTest("kabinet-birthdays")?.textContent).toContain("Ad günü · 29 dekabr")
+    // The year is never on the screen.
+    expect(block.textContent).not.toMatch(/19\d\d|20[0-2]\d/)
+    await click(byTest("kabinet-news-all"))
+    const section = byTest("kabinet-section-news")!
+    expect(section.textContent).toContain("Ofis bağlıdır.")
+    expect(section.textContent).toContain("Marketinq planı")
+    expect(section.textContent).toContain("Marketinq")
+    expect(section.textContent).toContain("10 yanvar tarixinədək")
+  })
+
+  it("hides the person's own birthday from colleagues and shows it again", async () => {
+    await render("numune")
+    await click(byTest("kabinet-news-all"))
+    expect(byTest("kabinet-own-birthday")?.textContent).toContain("həmkarlara görünür")
+    await click(byTest("kabinet-own-birthday-toggle"))
+    expect(calls.find(call => call.url === `${API}/birthday`)?.body).toEqual({ hidden: true })
+    expect(byTest("kabinet-own-birthday")?.textContent).toContain("gizlədilib")
+  })
+
+  it("draws nothing when the company has nothing to say, and only the announcements when birthdays are off", async () => {
+    panel.news = { announcements: [], total: 0, birthdaysShown: true, birthdays: [] }
+    await render("numune")
+    expect(byTest("kabinet-news")).toBeNull()
+    await act(async () => root.unmount()); root = createRoot(container)
+    panel.news = { announcements: [holiday], total: 1, birthdaysShown: false, birthdays: [] }
+    await render("numune")
+    expect(byTest("kabinet-news")?.textContent).toContain("Elanlar")
+    expect(byTest("kabinet-news")?.textContent).not.toContain("ad günləri")
+    expect(byTest("kabinet-birthdays")).toBeNull()
   })
 })
