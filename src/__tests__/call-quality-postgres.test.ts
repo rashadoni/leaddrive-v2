@@ -244,15 +244,21 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       await call("c-demo", CALM("demo"), { consentAudit: { via: "demo_center" } })
       await call("c-person", CALM("insan"), { callMode: "human" })
       await call("c-fresh", CALM("təzə"), { insightsAt: minutes(-1) })
+      // Nothing says this call is over: no first analysis and no end.
       await call("c-unanalysed", CALM("təhlilsiz"), { insightsAt: null, insights: undefined })
+      // The order line's call gets no first analysis at all — it is taken once it has been over a while. In the
+      // other organization, so that the share of a run one organization takes does not decide it.
+      const line = { organizationId: OTHER, insightsAt: null, insights: undefined, consentAudit: { pharmacyInboundPreview: { at: "x" } } }
+      await call("c-line", CALM("xətt"), { ...line, endedAt: minutes(-10) })
+      await call("c-line-fresh", CALM("təzə xətt"), { ...line, endedAt: minutes(-1) })
       await call("c-old", CALM("köhnə"), { createdAt: minutes(-8 * 24 * 60) })
       await call("c-ringing", CALM("davam"), { status: "in-progress" })
       await call("c-silent", null)
 
-      expect(await run(NOW)).toEqual({ analysed: 2, notEnough: 1, failed: 0, unavailable: 0 })
+      expect(await run(NOW)).toEqual({ analysed: 3, notEnough: 1, failed: 0, unavailable: 0 })
       // The short call was never sent to the model: nothing to pay for.
-      expect(model.asked).toHaveLength(2)
-      expect((await admin.callQuality.findMany({ select: { callLogId: true } })).map((row) => row.callLogId).sort()).toEqual(["c-complaint", "c-saved", "c-short"])
+      expect(model.asked).toHaveLength(3)
+      expect((await admin.callQuality.findMany({ select: { callLogId: true } })).map((row) => row.callLogId).sort()).toEqual(["c-complaint", "c-line", "c-saved", "c-short"])
 
       const complaint = await quality("c-complaint")
       expect(complaint).toMatchObject({ organizationId: BANK, status: "analysed", attempts: 1, moodStart: -1, moodEnd: -2, moodWorst: -2, outcome: "unresolved", model: "stub-model" })
@@ -270,10 +276,13 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
 
       // Nothing is left to do: a second run reads nothing and asks nothing.
       expect(await run(NOW)).toEqual({ analysed: 0, notEnough: 0, failed: 0, unavailable: 0 })
-      expect(model.asked).toHaveLength(2)
-      // Five minutes on, the call whose first analysis had only just been written has settled: it is its turn.
-      expect(await run(minutes(5))).toEqual({ analysed: 1, notEnough: 0, failed: 0, unavailable: 0 })
+      expect(model.asked).toHaveLength(3)
+      // Five minutes on, the call whose first analysis had only just been written, and the line's call that had
+      // only just ended, have settled: it is their turn.
+      expect(await run(minutes(5))).toEqual({ analysed: 2, notEnough: 0, failed: 0, unavailable: 0 })
       expect(await quality("c-fresh")).toMatchObject({ status: "analysed", moodEnd: 1, signals: [] })
+      expect(await quality("c-line-fresh")).toMatchObject({ status: "analysed", signals: [] })
+      expect(await quality("c-unanalysed")).toBeNull()
     })
 
     it("tries a call the model could not read three times, a quarter of an hour apart, and then leaves it alone", async () => {
