@@ -223,6 +223,28 @@ function replayOrMismatch(
   }
 }
 
+/**
+ * A route with the same stops that is still ahead or under way. At Zeytun
+ * (2026-12-21) an agent visited her one doctor, the route closed itself, and
+ * choosing that doctor again was refused as «identical»; the phone then held
+ * back every route she saved after it. So a finished route is no double, and it
+ * gives up its key: `mtm_routes_active_dedupe_key` lets one live row hold it.
+ */
+async function identicalOpenRoute(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  dedupeKey: string,
+  exceptId?: string,
+) {
+  const same = await tx.mtmRoute.findFirst({
+    where: { organizationId, dedupeKey, deletedAt: null, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true, status: true },
+  })
+  if (!same || !["COMPLETED", "INCOMPLETE", "CANCELLED"].includes(same.status)) return same
+  await tx.mtmRoute.updateMany({ where: { id: same.id, organizationId }, data: { dedupeKey: null } })
+  return null
+}
+
 function routeDateKey(routeDate: Date): string {
   return routeDate.toISOString().slice(0, 10)
 }
@@ -396,10 +418,7 @@ async function applyCreateDraft(
   })
   const ownDraft = await joinOwnDraftOfDay(tx, { ...input, routeDate })
   if (ownDraft) return ownDraft
-  const duplicate = await tx.mtmRoute.findFirst({
-    where: { organizationId: input.auth.orgId, dedupeKey, deletedAt: null },
-    select: { id: true },
-  })
+  const duplicate = await identicalOpenRoute(tx, input.auth.orgId, dedupeKey)
   if (duplicate) return conflict("ROUTE_DUPLICATE", "An identical route already exists")
 
   const route = await tx.mtmRoute.create({
@@ -529,10 +548,7 @@ async function joinOwnDraftOfDay(
     assignments: [{ agentId: input.auth.agentId, role: "PRIMARY" as const }],
     points: merged,
   })
-  const duplicate = await tx.mtmRoute.findFirst({
-    where: { organizationId: input.auth.orgId, dedupeKey, deletedAt: null, id: { not: draft.id } },
-    select: { id: true },
-  })
+  const duplicate = await identicalOpenRoute(tx, input.auth.orgId, dedupeKey, draft.id)
   if (duplicate) return conflict("ROUTE_DUPLICATE", "An identical route already exists")
   if (detectMtmRouteInternalScheduleConflicts(merged).length > 0) {
     return conflict("ROUTE_POINT_TIME_CONFLICT", "Two route stops cannot use the same meeting time")
@@ -631,15 +647,7 @@ async function applyUpdateDraft(
     date: route.date,
     agentIds: [input.auth.agentId],
   })
-  const duplicate = await tx.mtmRoute.findFirst({
-    where: {
-      organizationId: input.auth.orgId,
-      dedupeKey,
-      deletedAt: null,
-      id: { not: route.id },
-    },
-    select: { id: true },
-  })
+  const duplicate = await identicalOpenRoute(tx, input.auth.orgId, dedupeKey, route.id)
   if (duplicate) return conflict("ROUTE_DUPLICATE", "An identical route already exists")
 
   const updated = await tx.mtmRoute.updateMany({
@@ -1023,10 +1031,7 @@ async function applyUpdatePublished(
     assignments,
     points: resultPoints,
   })
-  const duplicate = await tx.mtmRoute.findFirst({
-    where: { organizationId: input.auth.orgId, dedupeKey, deletedAt: null, id: { not: route.id } },
-    select: { id: true },
-  })
+  const duplicate = await identicalOpenRoute(tx, input.auth.orgId, dedupeKey, route.id)
   if (duplicate) return conflict("ROUTE_DUPLICATE", "An identical route already exists")
   const existingRoutes = await tx.mtmRoute.findMany({
     where: {
