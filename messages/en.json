@@ -321,6 +321,10 @@
     "manufacturingReports": "What was on time, planned and actual time, profit",
     "warehousePanel": "The way into stock: balances, receipts, sales",
     "accountingPanel": "The way into the books: accounts, documents, reports",
+    "accountingSettings": "Preparing the books: organizations, policy, taxes",
+    "accountingOrganizations": "Organizations the books are kept for, VÖEN, signatures",
+    "accountingFunctionality": "Which parts of the books work",
+    "accountingParameters": "Parameters shared by every organization",
     "bookingWhatsApp": "The agent books the client itself",
     "bookingTeam": "Working days and whose meetings you see",
     "skillRouting": "Sharing out by skill",
@@ -612,6 +616,10 @@
     "manufacturingReports": "Production report",
     "warehousePanel": "Panel",
     "accountingPanel": "Panel",
+    "accountingSettings": "Settings",
+    "accountingOrganizations": "Organizations",
+    "accountingFunctionality": "Functionality",
+    "accountingParameters": "Accounting parameters",
     "bookingWhatsApp": "WhatsApp",
     "bookingTeam": "Team",
     "skillRouting": "Who takes which request",
@@ -40094,8 +40102,216 @@
     "accounting": {
       "title": "Accounting",
       "subtitle": "Chart of accounts, documents and reports",
-      "emptyTitle": "The section is open, its screens are being built",
-      "emptyText": "The company's details and settings come first, then the chart of accounts and taxes. They will appear here as they are ready."
+      "emptyTitle": "The settings are ready",
+      "emptyText": "Start with your organization and who signs its documents. The chart of accounts, taxes and documents will open here as they are ready.",
+      "openSettings": "Open the settings"
+    }
+  },
+  "accountingSettings": {
+    "title": "Settings",
+    "subtitle": "Main · preparing the books",
+    "soon": "In preparation",
+    "order": {
+      "title": "Order of setup",
+      "text": "Go from left to right. The opening balances come last, when everything else is ready.",
+      "directories": "Directories"
+    },
+    "groups": {
+      "settings": "Settings",
+      "administration": "Administration",
+      "start": "Getting started"
+    },
+    "items": {
+      "functionality": {
+        "name": "Functionality",
+        "text": "Which parts of the books work and which the first version does not have"
+      },
+      "organizations": {
+        "name": "Organizations",
+        "text": "Name, VÖEN, bank account and signatures"
+      },
+      "policy": {
+        "name": "Accounting policy",
+        "text": "How stock is valued and the books are kept"
+      },
+      "taxes": {
+        "name": "Taxes and reports",
+        "text": "The tax system and VAT"
+      },
+      "chart": {
+        "name": "Chart of accounts",
+        "text": "Accounts and their analytics, one for every organization"
+      },
+      "parameters": {
+        "name": "Accounting parameters",
+        "text": "Shared by every organization: accounts and payment terms"
+      },
+      "posting": {
+        "name": "Posting of documents",
+        "text": "How documents are posted to the books"
+      },
+      "opening": {
+        "name": "Opening balances assistant",
+        "text": "What an organization starts its books with"
+      }
+    },
+    "functionality": {
+      "title": "Program functionality",
+      "text": "This page only shows what works. The first version does not let you change it.",
+      "isOn": "On",
+      "notYet": "not in the first version",
+      "areas": {
+        "settlements": "Settlements and VAT",
+        "warehouse": "Warehouse",
+        "money": "Bank and cash",
+        "accounting": "Accounting and reports"
+      },
+      "on": {
+        "settlements": "Settlements with customers and suppliers",
+        "warehouse": "Warehouse",
+        "bankAndCash": "Bank and cash",
+        "cashFlowItems": "Cash flow items"
+      },
+      "later": {
+        "currency": "Foreign currency",
+        "import": "Import and customs declarations",
+        "accountable": "Accountable persons and expense reports",
+        "payouts": "Payroll, loans, credits and dividends",
+        "withholding": "Withholding tax and tax agent",
+        "debtCorrection": "Debt correction",
+        "supplierBills": "Supplier invoices and payment calendar",
+        "debtExtras": "Factoring, penalties, settlement stocktaking",
+        "corrections": "Corrections of sales and receipts",
+        "variants": "Variants, serial numbers, batches, packaging and barcodes",
+        "extraCosts": "Additional costs of a receipt",
+        "regrading": "Regrading, spoilage, kitting, free transfer",
+        "orderWarehouse": "Order warehouse, bins, transfer orders",
+        "priceTypes": "Price types and price list",
+        "reserve": "Stock reservation",
+        "retail": "Retail, consignment, containers and workwear",
+        "shortage": "Shortage with a responsible person and write-down reserve",
+        "secondValuation": "Second stock valuation method",
+        "valuationByWarehouse": "Stock valuation by warehouse",
+        "stockReports": "Cost, gross profit and turnover reports",
+        "paymentOrders": "Payment orders and requests",
+        "cards": "Card payments",
+        "severalCashDesks": "Several cash desks per organization",
+        "cashControl": "Cash stocktaking, cash limit and shifts",
+        "results": "Depreciation, profit tax, balance sheet and income statement",
+        "simplifiedTax": "Simplified tax and VAT-exempt organizations",
+        "chartVariants": "Other charts of accounts and tax accounting",
+        "policyExtras": "Additional accounting policy fields",
+        "accountEditing": "Changing accounts inside a document",
+        "openingExtras": "Balances of fixed assets, payroll and capital",
+        "typicalOperations": "Template entries and manual correction of postings",
+        "groupPosting": "Group reposting and scheduled month closing",
+        "extraReports": "General ledger, chessboard sheet, universal report",
+        "exchange": "Data exchange with 1C"
+      }
+    },
+    "parameters": {
+      "title": "Accounting parameters",
+      "text": "Shared by every organization of the company. They have no history: a change works at once.",
+      "chartSetup": {
+        "name": "Chart of accounts setup",
+        "text": "What the accounts are analysed by"
+      },
+      "customerTerms": {
+        "name": "Customer payment terms",
+        "text": "After how long a customer's debt is overdue"
+      },
+      "supplierTerms": {
+        "name": "Supplier payment term",
+        "text": "After how long our debt to a supplier is overdue"
+      }
+    },
+    "organizations": {
+      "title": "Organizations",
+      "card": "Organization",
+      "text": "Goods, counterparties and warehouses are shared. Documents, balances and reports are kept for each organization separately; the chart of accounts is one.",
+      "add": "Add an organization",
+      "newTitle": "New organization",
+      "emptyTitle": "No organizations yet",
+      "emptyText": "Add the organization the books are kept for. Only the name is required.",
+      "emptyReader": "An administrator adds the organization.",
+      "loading": "Loading",
+      "retry": "Try again",
+      "prefix": "Prefix",
+      "state": {
+        "setup": "Setup",
+        "live": "Live"
+      },
+      "readOnly": "An administrator can change this card.",
+      "tabs": {
+        "general": "General information",
+        "contacts": "Addresses, phones",
+        "print": "Print setup"
+      },
+      "bank": "Main bank account",
+      "fields": {
+        "shortName": "Short name",
+        "fullName": "Full name",
+        "name": "Name in the program",
+        "prefix": "Prefix",
+        "voen": "VÖEN",
+        "bankName": "Bank",
+        "bankAccount": "Account number",
+        "address": "Address",
+        "phone": "Phone"
+      },
+      "hints": {
+        "shortName": "For example: Nümunə MMC. The other names fill in by themselves.",
+        "name": "What lists and documents call the organization",
+        "prefix": "Two letters or digits at the start of a document number",
+        "voen": "10 digits; you can add it later"
+      },
+      "problems": {
+        "required": "Enter the name",
+        "tooLong": "Too long",
+        "prefix": "Two letters or digits at most",
+        "voen": "A VÖEN has exactly 10 digits"
+      },
+      "elsewhere": "Stock valuation and VAT are not set on this card: «Accounting policy» and «Taxes and reports» are for them.",
+      "save": "Save",
+      "saved": "Saved",
+      "unsaved": "There are unsaved changes",
+      "saveFirst": "Save the organization first, then say who signs.",
+      "stale": "Someone else changed this card while it was open. Your changes were not saved.",
+      "reload": "Show the new one"
+    },
+    "signers": {
+      "text": "Who signs the printed forms. A document is printed with the person who signed on its date.",
+      "roles": {
+        "director": "Director",
+        "chief_accountant": "Chief accountant",
+        "cashier": "Cashier"
+      },
+      "nobody": "Not set",
+      "since": "from {date}",
+      "history": "History",
+      "set": "Set",
+      "change": "Change",
+      "fullName": "Full name",
+      "position": "Position",
+      "validFrom": "Valid from",
+      "hint": "The previous entry stays in the history. An empty name means nobody signs from this day.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "remove": "Delete",
+      "saved": "Signature saved"
+    },
+    "filter": {
+      "label": "Organization:",
+      "all": "All organizations",
+      "unknown": "Organization not found"
+    },
+    "errors": {
+      "FAILED": "That did not work. Try again",
+      "OFFLINE": "No connection to the server",
+      "FORBIDDEN": "You do not have access to this",
+      "INVALID": "Check the fields you filled in",
+      "NOT_FOUND": "Organization not found",
+      "STALE": "Someone else has already changed this card"
     }
   },
   "dealFiles": {
