@@ -71,6 +71,19 @@ function folded(text: string): { letters: string; at: number[] } {
   return { letters, at }
 }
 
+/** A quote must be this much of a sentence to be called a piece of it: two words of it are any sentence's. */
+const SCRIPT_MIN_FOLDED = 12
+
+/**
+ * Whether a quote is a piece of a sentence the company told its AI to say (scripted.ts): the same letters in the
+ * same order, whatever the case and the punctuation. The whole quote must lie within one sentence.
+ */
+export function withinScript(quote: string, sentences: readonly string[]): boolean {
+  const letters = folded(quote).letters
+  if (letters.length < SCRIPT_MIN_FOLDED) return false
+  return sentences.some((sentence) => folded(sentence).letters.includes(letters))
+}
+
 /**
  * The transcript's own words for a quote: the same letters and digits in the same order, whatever the model did
  * to case, punctuation and spaces. A quote stitched with «…» is looked up by its longest part. Null — not there.
@@ -218,7 +231,12 @@ function measuredSignals({ timed, timings }: CallTimeline): CallSignal[] {
   return signals
 }
 
-export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null, timeline: CallTimeline | null = null): CallQualityVerdict {
+/**
+ * `scripted` — on a call the AI took, the sentences it was told to say word for word (scripted.ts): a signal about
+ * the operator quoting one of them is the company's own wording, not a fault, and is dropped.
+ */
+export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null, timeline: CallTimeline | null = null,
+  scripted: readonly string[] = []): CallQualityVerdict {
   const measured = measureTurns(turns)
   if (!enoughToJudge(measured)) {
     return { status: "not_enough", moodStart: null, moodEnd: null, moodWorst: null, outcome: null, result: null, signals: [] }
@@ -248,8 +266,10 @@ export function judgeCall(turns: readonly CallTurn[], raw: RawCallReading | null
     if (signals.some((kept) => kept.kind === entry.kind)) continue
     const speaker = SIGNAL_KINDS[entry.kind].speaker
     const found = speaker ? locateQuote(turns, speaker, Number(entry.turn) - 1, String(entry.quote ?? "")) : null
-    if (found) signals.push(signalOf(entry.kind, found.quote, found.turn))
-    else dropped += 1
+    if (!found) dropped += 1
+    // Not a quote the model made up, so the reading is no less trusted — only not the operator's doing.
+    else if (SIGNAL_KINDS[entry.kind].area === "operator" && withinScript(found.quote, scripted)) continue
+    else signals.push(signalOf(entry.kind, found.quote, found.turn))
   }
 
   if (end <= -1) {

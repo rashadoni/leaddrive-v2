@@ -18,11 +18,12 @@
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { isAiUnavailable } from "@/lib/ai/gateway"
-import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
+import { DEMO_AUDIT_VIA, PHARMACY_CALLBACK_AUDIT_KEY, PHARMACY_PREVIEW_AUDIT_KEY } from "@/lib/voice-agent/line-or-demo-call"
 import { readStoredTimed, readStoredTimings } from "@/lib/calls/call-timeline"
 import { answerChecklist, readChecklist, type ChecklistAnswer } from "./checklist"
 import { CallReadingError, judgeCall, type CallTimeline } from "./derive"
 import { readCallWithModel, shownWhole, type CallReader } from "./read"
+import { scriptedSentencesFor } from "./scripted"
 import { enoughToJudge, measureTurns, turnsOfTranscript } from "./turns"
 import type { CallQualityVerdict } from "./types"
 
@@ -204,6 +205,16 @@ export function timelineOf(recording: { timed: unknown; turns: unknown } | null,
   return timed && timings && timings.length === turns ? { timed, timings } : null
 }
 
+/** The sentences the AI of this call was told to say; none on a person's call — a person's words are no one's script. */
+function scriptedOf(call: { callMode: string | null; consentAudit: unknown; channelConfigId: string | null }, organizationSettings: unknown,
+  channels: ReadonlyArray<{ id: string; settings: unknown }>): string[] {
+  if (call.callMode !== "ai") return []
+  const audit = (call.consentAudit && typeof call.consentAudit === "object" ? call.consentAudit : {}) as Record<string, unknown>
+  const orderLine = audit[PHARMACY_PREVIEW_AUDIT_KEY] !== undefined || audit[PHARMACY_CALLBACK_AUDIT_KEY] !== undefined
+  const channelSettings = channels.find((channel) => channel.id === call.channelConfigId)?.settings ?? null
+  return scriptedSentencesFor({ orderLine, organizationSettings, channelSettings })
+}
+
 export async function runCallQuality(now: Date = new Date(), reader: CallReader = readCallWithModel): Promise<CallQualityRun> {
   const run: CallQualityRun = { analysed: 0, notEnough: 0, failed: 0, unavailable: 0 }
   const deadline = Date.now() + RUN_BUDGET_MS
@@ -222,12 +233,19 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
     // The organization's checklist as it is now: a call is answered against the list of the day it is analysed.
     const organization: { settings: unknown } | null = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
     const { questions } = readChecklist(organization?.settings)
-    const calls: Array<{ id: string; organizationId: string; transcription: string | null; trackRecording: { timed: unknown; turns: unknown } | null }> = await prisma.callLog.findMany({
+    const calls: Array<{ id: string; organizationId: string; transcription: string | null; callMode: string | null; consentAudit: unknown;
+      channelConfigId: string | null; trackRecording: { timed: unknown; turns: unknown } | null }> = await prisma.callLog.findMany({
       where: { ...where, organizationId },
-      select: { id: true, organizationId: true, transcription: true, trackRecording: { select: { timed: true, turns: true } } },
+      select: { id: true, organizationId: true, transcription: true, callMode: true, consentAudit: true, channelConfigId: true,
+        trackRecording: { select: { timed: true, turns: true } } },
       orderBy: { createdAt: "desc" },
       take: QUALITY_CALLS_PER_ORG,
     })
+    // What the AI of each call was told to say: its VoIP channel's texts (scripted.ts).
+    const channelIds = [...new Set(calls.filter((call) => call.callMode === "ai").map((call) => call.channelConfigId).filter((id): id is string => Boolean(id)))]
+    const channels: Array<{ id: string; settings: unknown }> = channelIds.length
+      ? await prisma.channelConfig.findMany({ where: { id: { in: channelIds }, organizationId }, select: { id: true, settings: true } })
+      : []
     for (const call of calls) {
       if (read >= QUALITY_CALLS_PER_RUN || Date.now() > deadline) break
       const turns = turnsOfTranscript(call.transcription)
@@ -241,7 +259,7 @@ export async function runCallQuality(now: Date = new Date(), reader: CallReader 
       try {
         read += 1
         const { reading, model } = await reader(call.organizationId, turns, questions)
-        const verdict = judgeCall(turns, reading, timeline)
+        const verdict = judgeCall(turns, reading, timeline, scriptedOf(call, organization?.settings, channels))
         // A call that was not judged gets no checklist either: «not enough» is not seven «no».
         const answers = verdict.status === "analysed" ? answerChecklist(questions, reading.checklist, turns, timeline, shownWhole(turns)) : []
         await storeVerdict(call, verdict, answers, model, now)
