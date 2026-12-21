@@ -22,13 +22,9 @@
     "001"
    ],
    "parallel_ok": true,
-   "rules": [
-    "u4-D-9.1"
-   ],
-   "steps": 8,
-   "evidence_rules": [
-    "u4-D-9.1"
-   ]
+   "prep": true,
+   "rules": [],
+   "steps": 8
   },
   {
    "number": "003",
@@ -185,7 +181,6 @@
    "parallel_ok": false,
    "rules": [],
    "who": [
-    "client",
     "owner"
    ]
   },
@@ -404,7 +399,6 @@
    "parallel_ok": false,
    "rules": [],
    "who": [
-    "client",
     "owner"
    ]
   },
@@ -421,7 +415,6 @@
    "decision_gate": true,
    "rules": [],
    "who": [
-    "client",
     "owner"
    ]
   },
@@ -613,7 +606,6 @@
    "parallel_ok": false,
    "rules": [],
    "who": [
-    "client",
     "owner"
    ]
   },
@@ -857,7 +849,6 @@
    "parallel_ok": false,
    "rules": [],
    "who": [
-    "client",
     "owner"
    ],
    "detail": "outline"
@@ -961,7 +952,6 @@
    "parallel_ok": false,
    "rules": [],
    "who": [
-    "client",
     "owner"
    ],
    "detail": "outline"
