@@ -14,6 +14,11 @@
  *    A signed one gives the «download my copy» link. Another person's or another company's document is not found.
  *  - The file is shown read-only, the numbers masked.
  *  - A password changed elsewhere ends the kabinet on the next request, and clears the cookie.
+ *  - Step 3b: «Tabelim» gives the month HR's own employee page counts; «Əməkdaşlar» lists the company with the work
+ *    phone HR wrote on the card and never the sign-in number; «Komandanın təqvimi» shows the department's approved
+ *    leave and nothing else; «Rəhbərlər üçün» is a manager's only as far as the CRM lets them — their line's
+ *    requests to decide (by the Time app's own rule: a note to refuse, a stale screen refused, never one's own or
+ *    another line's) and their people today. An employee has no such block and gets 403 on its routes.
  *
  * People and numbers are invented. Runs with MTM_ATTENDANCE_TEST_DATABASE_URL (an admin connection); CI runs it in
  * `static-checks` and in the deploy with the other Personnel database tests («MTM attendance database gate»).
@@ -94,6 +99,14 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
   let language: typeof import("@/app/api/v1/public/kabinet/language/route")
   let employeeDocs: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/documents/route")
   let dossierRoute: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/dossier/route")
+  let month: typeof import("@/app/api/v1/public/kabinet/month/route")
+  let colleagues: typeof import("@/app/api/v1/public/kabinet/colleagues/route")
+  let teamLeave: typeof import("@/app/api/v1/public/kabinet/team-leave/route")
+  let teamToday: typeof import("@/app/api/v1/public/kabinet/team/today/route")
+  let approvals: typeof import("@/app/api/v1/public/kabinet/team/approvals/route")
+  let decideRoute: typeof import("@/app/api/v1/public/kabinet/team/approvals/[id]/route")
+  let employeeRoute: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/route")
+  let hrDecision: typeof import("@/app/api/v1/mtm/attendance/requests/[id]/decision/route")
   let createdRole = false, createdDb = false
 
   /** A request from the kabinet's own page: same site, and the cookie when there is one. */
@@ -130,6 +143,9 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     // The documents' tables as their own migrations make them: the checks, the keys and the tenant policy.
     sql(scratch!.adminDb, "DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates;")
     for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    // The work phone as its migration makes it, with its check.
+    sql(scratch!.adminDb, 'ALTER TABLE mtm_agents DROP COLUMN "workPhone";')
+    sql(scratch!.adminDb, readFileSync("prisma/migrations/20270301090000_mtm_agent_work_phone/migration.sql", "utf8"))
     sql(scratch!.adminDb, readFileSync("scripts/rls/enable-batch-5.sql", "utf8"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";`)
     prisma = (await import("@/lib/prisma")).prisma
@@ -147,6 +163,14 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     language = await import("@/app/api/v1/public/kabinet/language/route")
     employeeDocs = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/documents/route")
     dossierRoute = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/dossier/route")
+    month = await import("@/app/api/v1/public/kabinet/month/route")
+    colleagues = await import("@/app/api/v1/public/kabinet/colleagues/route")
+    teamLeave = await import("@/app/api/v1/public/kabinet/team-leave/route")
+    teamToday = await import("@/app/api/v1/public/kabinet/team/today/route")
+    approvals = await import("@/app/api/v1/public/kabinet/team/approvals/route")
+    decideRoute = await import("@/app/api/v1/public/kabinet/team/approvals/[id]/route")
+    employeeRoute = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/route")
+    hrDecision = await import("@/app/api/v1/mtm/attendance/requests/[id]/decision/route")
     const hash = await bcrypt.hash(PASSWORD, 10)
     await bypass(async () => {
       // A company with Personnel only — no routes, the usual office — and one with routes, where a field agent works.
@@ -155,12 +179,18 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
       for (const id of ["kab-a", "kab-b"]) await prisma.mtmSetting.create({ data: { organizationId: id, key: "attendanceEnabled", value: true } })
       // HR is the administrator; each office employee has the CRM user Personnel gives — no module, no CRM password.
       for (const [id, org, role, name] of [["kab-admin", "kab-a", "admin", "Elçin Quliyev"], ["kab-aynur-user", "kab-a", "viewer", "Aynur Məmmədova"],
-        ["kab-rauf-user", "kab-a", "viewer", "Rauf Əliyev"], ["kab-other-user", "kab-b", "viewer", "Günel Rzayeva"]] as const)
+        ["kab-rauf-user", "kab-a", "viewer", "Rauf Əliyev"], ["kab-other-user", "kab-b", "viewer", "Günel Rzayeva"],
+        // The head of marketing: a manager's card and a CRM login that may review Personnel requests.
+        ["kab-kamran-user", "kab-a", "manager", "Kamran Hüseynov"]] as const)
         await prisma.user.create({ data: { id, organizationId: org, email: id === "kab-admin" ? "director@example.test" : `${id}@invalid.local`, name, role, passwordHash: "!personnel:sign-in-by-whatsapp-code" } })
       const office = { attendanceParticipant: true, status: "ACTIVE" as const, role: "EMPLOYEE" as const, passwordHash: hash }
+      await prisma.mtmDepartment.createMany({ data: [{ id: "kab-dep-mkt", organizationId: "kab-a", name: "Marketinq" }, { id: "kab-dep-sales", organizationId: "kab-a", name: "Satış" }] })
+      await prisma.mtmAgent.create({ data: { ...office, role: "MANAGER", id: "kab-kamran", organizationId: "kab-a", userId: "kab-kamran-user", name: "Kamran Hüseynov", phone: "+994553334455",
+        email: "kamran@example.test", position: "Marketinq rəhbəri", departmentId: "kab-dep-mkt", workPhone: "+994 12 555 10 10, daxili 105" } })
       await prisma.mtmAgent.createMany({ data: [
-        { ...office, id: "kab-aynur", organizationId: "kab-a", userId: "kab-aynur-user", name: "Aynur Məmmədova", phone: "+994501234567", email: "aynur@example.test", position: "Marketinq mütəxəssisi" },
-        { ...office, id: "kab-rauf", organizationId: "kab-a", userId: "kab-rauf-user", name: "Rauf Əliyev", phone: "+994551112233", email: "rauf@example.test" },
+        { ...office, id: "kab-aynur", organizationId: "kab-a", userId: "kab-aynur-user", name: "Aynur Məmmədova", phone: "+994501234567", email: "aynur@example.test", position: "Marketinq mütəxəssisi",
+          departmentId: "kab-dep-mkt", managerId: "kab-kamran" },
+        { ...office, id: "kab-rauf", organizationId: "kab-a", userId: "kab-rauf-user", name: "Rauf Əliyev", phone: "+994551112233", email: "rauf@example.test", departmentId: "kab-dep-sales" },
         { ...office, id: "kab-other", organizationId: "kab-b", userId: "kab-other-user", name: "Günel Rzayeva", phone: "+994701112233", email: "gunel@example.test" },
         { id: "kab-field", organizationId: "kab-b", role: "AGENT", status: "ACTIVE", passwordHash: hash, name: "Vüsal Əliyev", phone: "+994771112233", email: "vusal@example.test" },
       ] })
@@ -206,9 +236,13 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
       company: { name: "Nümunə MMC", slug: "kab-a" },
       today: { status: "NONE" }, documents: { turn: 0 }, requests: { pending: 0 },
     } } })
-    // The day she marked in Time.
-    await bypass(() => prisma.mtmAgentWorkday.create({ data: { organizationId: "kab-a", agentId: "kab-aynur", workDate: new Date(`${drawn.body.data.today.date}T00:00:00.000Z`),
-      status: "STARTED", startedAt: new Date(Date.now() - 2 * 3600_000) } }))
+    // The day she marked in Time, with its journal (START), as Time writes it.
+    await bypass(async () => {
+      const startedAt = new Date(Date.now() - 2 * 3600_000)
+      const day = await prisma.mtmAgentWorkday.create({ data: { organizationId: "kab-a", agentId: "kab-aynur", workDate: new Date(`${drawn.body.data.today.date}T00:00:00.000Z`), status: "STARTED", startedAt } })
+      await prisma.mtmAgentWorkdayEvent.create({ data: { organizationId: "kab-a", agentId: "kab-aynur", workdayId: day.id, clientEventId: randomUUID(), type: "START",
+        occurredAt: startedAt, appliedAt: startedAt, claimedAt: startedAt, serverReceivedAt: startedAt } })
+    })
     const marked = await json(await days.GET(kab("/days", { cookie: cookie.value })))
     expect(marked.body.data.days[0]).toMatchObject({ date: drawn.body.data.today.date, status: "STARTED", completedAt: null })
     expect(marked.body.data.days[0].workedSeconds).toBeGreaterThan(7000)
@@ -282,6 +316,154 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect(other.status).toBe(200)
     expect((await sign.POST(kab(`/documents/${directorId}/sign`, { method: "POST", cookie: other.cookie.value }), byId(directorId))).status).toBe(404)
     expect((await json(await documents.GET(kab("/documents", { cookie: other.cookie.value })))).body.data).toEqual({ toSign: [], documents: [] })
+  })
+
+  it("«Tabelim» gives the month HR's own employee page counts, and only the last twelve months", async () => {
+    const { cookie } = await signIn("+994501234567", PASSWORD)
+    const read = await json(await month.GET(kab("/month", { cookie: cookie.value })))
+    expect(read.status, JSON.stringify(read.body)).toBe(200)
+    const view = read.body.data
+    expect(view.months).toHaveLength(12)
+    expect(view.month).toBe(view.today.slice(0, 7))
+    expect(view.closed).toBe(false)
+    // Every day of the month, today as the workday she started in Time (the second case).
+    const [year, number] = view.month.split("-").map(Number)
+    expect(view.days).toHaveLength(new Date(Date.UTC(year, number, 0)).getUTCDate())
+    expect(view.days.find((day: { date: string }) => day.date === view.today)).toMatchObject({ kind: "OPEN", completedAt: null })
+    expect(view.days.find((day: { date: string }) => day.date === view.today).startedAt).toEqual(expect.any(String))
+    expect(view.totals.workedDays).toBeGreaterThanOrEqual(1)
+    // The same figures as HR's page of this employee — one projection, not two counts.
+    const hr = await json(await employeeRoute.GET(new NextRequest(`${HR}/employees/kab-aynur`), card("kab-aynur")))
+    expect(hr.status, JSON.stringify(hr.body)).toBe(200)
+    expect(view.totals).toMatchObject({ workedDays: hr.body.data.month.workedDays, lateCount: hr.body.data.month.lateCount,
+      absentCount: hr.body.data.month.absentCount, leaveDays: hr.body.data.month.leaveDays, sickDays: hr.body.data.month.sickDays })
+    // Today is still open: its hours grow between the two reads, so the seconds agree within the seconds between them.
+    expect(Math.abs(view.totals.workedSeconds - hr.body.data.month.workedSeconds)).toBeLessThanOrEqual(120)
+    expect((await json(await panel.GET(kab("/panel", { cookie: cookie.value })))).body.data.month).toEqual({ workedDays: view.totals.workedDays, lateCount: view.totals.lateCount })
+
+    const oldest = view.months.at(-1)
+    expect((await json(await month.GET(kab(`/month?month=${oldest}`, { cookie: cookie.value })))).status).toBe(200)
+    const [oy, om] = oldest.split("-").map(Number)
+    const tooOld = new Date(Date.UTC(oy, om - 2, 1)).toISOString().slice(0, 7)
+    const ahead = new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 7)
+    for (const refused of [tooOld, ahead]) expect(await json(await month.GET(kab(`/month?month=${refused}`, { cookie: cookie.value })))).toMatchObject({ status: 400, body: { code: "KABINET_MONTH_INVALID" } })
+    expect(await json(await month.GET(kab("/month?month=2026-13", { cookie: cookie.value })))).toMatchObject({ status: 400, body: { code: "KABINET_MONTH_INVALID" } })
+  })
+
+  it("«Əməkdaşlar» shows the work phone HR wrote and never the sign-in number; the team calendar shows only leave", async () => {
+    // HR writes Aynur's work phone on her card — the very save of the employee page.
+    const saveCard = (workPhone: unknown) => employeeRoute.POST(new NextRequest(`${HR}/employees/kab-aynur`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Aynur Məmmədova", position: "Marketinq mütəxəssisi", departmentId: "kab-dep-mkt", teamId: null, managerId: "kab-kamran", workPhone }) }), card("kab-aynur"))
+    expect(await json(await saveCard("no digits here"))).toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_EMPLOYEE_WORK_PHONE_INVALID" } })
+    const saved = await saveCard("  +994 12 555 10 11  ")
+    expect(saved.status, await saved.clone().text()).toBe(200)
+    expect(await bypass(() => prisma.mtmAgent.findUnique({ where: { id: "kab-aynur" }, select: { workPhone: true, phone: true } })))
+      .toEqual({ workPhone: "+994 12 555 10 11", phone: "+994501234567" })
+    // A tab opened before the field sends none: the number stays.
+    const keep = await employeeRoute.POST(new NextRequest(`${HR}/employees/kab-aynur`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Aynur Məmmədova", position: "Marketinq mütəxəssisi", departmentId: "kab-dep-mkt", teamId: null, managerId: "kab-kamran" }) }), card("kab-aynur"))
+    expect(keep.status).toBe(200)
+    expect((await bypass(() => prisma.mtmAgent.findUnique({ where: { id: "kab-aynur" }, select: { workPhone: true } })))!.workPhone).toBe("+994 12 555 10 11")
+    const audit = await bypass(() => prisma.mtmAuditLog.findFirst({ where: { organizationId: "kab-a", agentId: "kab-aynur", action: "MTM_ATTENDANCE_EMPLOYEE_UPDATED" }, orderBy: { createdAt: "asc" }, select: { oldData: true, newData: true } }))
+    expect(audit).toMatchObject({ oldData: { workPhone: null }, newData: { workPhone: "+994 12 555 10 11" } })
+    // The database itself keeps a number a number.
+    expect(await bypass(() => prisma.mtmAgent.update({ where: { id: "kab-rauf" }, data: { workPhone: "zəng etməyin" } })).then(() => "written", () => "refused")).toBe("refused")
+
+    // Kamran's leave starts today; his sick leave next month is his own business.
+    const kamran = await signIn("+994553334455", PASSWORD)
+    expect(kamran.status, JSON.stringify(kamran.body)).toBe(200)
+    const today = (await json(await panel.GET(kab("/panel", { cookie: kamran.cookie.value })))).body.data.today.date as string
+    const plus = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+    const ask = async (kind: string, startDate: string, endDate: string) => {
+      const sent = await json(await requests.POST(kab("/requests", { method: "POST", cookie: kamran.cookie.value, body: { clientRequestId: randomUUID(), kind, unit: "DAYS", startDate, endDate, reason: "Uydurma səbəb", attachmentIds: [] } })))
+      expect(sent.status, JSON.stringify(sent.body)).toBe(201)
+      const request = sent.body.data.request as { id: string; version: string }
+      const decided = await json(await hrDecision.POST(new NextRequest(`${HR}/requests/${request.id}/decision`, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ decision: "APPROVED", version: request.version, note: null }) }), byId(request.id)))
+      expect(decided.status, JSON.stringify(decided.body)).toBe(200)
+      return request.id
+    }
+    const leaveId = await ask("ANNUAL_LEAVE", today, plus(4))
+    const sickId = await ask("SICK_LEAVE", plus(30), plus(31))
+
+    const rauf = await signIn("+994551112233", PASSWORD)
+    const listed = await json(await colleagues.GET(kab("/colleagues", { cookie: rauf.cookie.value })))
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200)
+    expect(listed.body.data.people.map((person: { name: string }) => person.name).sort()).toEqual(["Aynur Məmmədova", "Kamran Hüseynov", "Rauf Əliyev"])
+    expect(listed.body.data.people).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "Aynur Məmmədova", department: "Marketinq", workPhone: "+994 12 555 10 11", onLeaveUntil: null, me: false }),
+      expect.objectContaining({ name: "Kamran Hüseynov", workPhone: "+994 12 555 10 10, daxili 105", onLeaveUntil: plus(4) }),
+      expect.objectContaining({ name: "Rauf Əliyev", department: "Satış", workPhone: null, me: true }),
+    ]))
+    // Nobody's sign-in number, no e-mail, nobody of another company, no field agent.
+    for (const secret of ["+994501234567", "+994553334455", "+994551112233", "aynur@example.test", "Günel", "Vüsal"]) expect(JSON.stringify(listed.body)).not.toContain(secret)
+    expect((await json(await panel.GET(kab("/panel", { cookie: rauf.cookie.value })))).body.data.colleagues).toBe(3)
+
+    // Aynur's department is marketing: she sees Kamran's leave, not his sick days; Rauf (sales) sees neither.
+    const aynur = await signIn("+994501234567", PASSWORD)
+    const calendar = await json(await teamLeave.GET(kab("/team-leave", { cookie: aynur.cookie.value })))
+    expect(calendar.status, JSON.stringify(calendar.body)).toBe(200)
+    expect(calendar.body.data).toMatchObject({ unit: { kind: "department", name: "Marketinq" }, spans: [{ id: leaveId, name: "Kamran Hüseynov", from: today, to: plus(4), days: 5, me: false }] })
+    expect(JSON.stringify(calendar.body)).not.toContain(sickId)
+    expect((await json(await teamLeave.GET(kab("/team-leave", { cookie: rauf.cookie.value })))).body.data).toMatchObject({ unit: { kind: "department", name: "Satış" }, spans: [] })
+  })
+
+  it("«Rəhbərlər üçün» is a manager's only as far as the CRM lets them, and decides by the Time app's rule", async () => {
+    const aynur = await signIn("+994501234567", PASSWORD), rauf = await signIn("+994551112233", PASSWORD), kamran = await signIn("+994553334455", PASSWORD)
+    // An employee has no such block, and its routes refuse her.
+    expect((await json(await panel.GET(kab("/panel", { cookie: aynur.cookie.value })))).body.data.lead).toBeNull()
+    expect(await json(await approvals.GET(kab("/team/approvals", { cookie: aynur.cookie.value })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
+    expect(await json(await teamToday.GET(kab("/team/today", { cookie: aynur.cookie.value })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
+
+    const askAs = async (cookie: string | null, reason: string) => {
+      const sent = await json(await requests.POST(kab("/requests", { method: "POST", cookie, body: { clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: "2027-04-05", endDate: "2027-04-06", reason, attachmentIds: [] } })))
+      expect(sent.status, JSON.stringify(sent.body)).toBe(201)
+      return sent.body.data.request.id as string
+    }
+    const hers = await askAs(aynur.cookie.value, "Uydurma xəstəlik")
+    const raufs = await askAs(rauf.cookie.value, "Raufun səbəbi")
+    const own = await askAs(kamran.cookie.value, "Rəhbərin öz müraciəti")
+
+    // His line is Aynur: Rauf's request and his own are not his to decide, and do not show.
+    const figures = (await json(await panel.GET(kab("/panel", { cookie: kamran.cookie.value })))).body.data.lead
+    expect(figures).toMatchObject({ pending: 1 })
+    const queue = await json(await approvals.GET(kab("/team/approvals", { cookie: kamran.cookie.value })))
+    expect(queue.status, JSON.stringify(queue.body)).toBe(200)
+    expect(queue.body.data.items).toEqual([expect.objectContaining({ id: hers, employeeName: "Aynur Məmmədova", kind: "SICK_LEAVE", reason: "Uydurma xəstəlik", passesToHr: false })])
+    const version = queue.body.data.items[0].version as string
+    const decide = (id: string, body: unknown, cookie = kamran.cookie.value) => decideRoute.POST(kab(`/team/approvals/${id}`, { method: "POST", cookie, body }), byId(id))
+    expect((await json(await decide(raufs, { decision: "APPROVED", version, note: null }))).status).toBe(403)
+    expect(await json(await decide(own, { decision: "APPROVED", version, note: null }))).toMatchObject({ status: 403 })
+    // Refusing needs a reason; a screen read before a change is refused; an employee cannot decide at all.
+    expect(await json(await decide(hers, { decision: "REJECTED", version, note: "" }))).toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DECISION_INVALID" } })
+    expect(await json(await decide(hers, { decision: "APPROVED", version: new Date(Date.parse(version) - 60_000).toISOString(), note: null }))).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_REQUEST_CHANGED" } })
+    expect(await json(await decide(hers, { decision: "APPROVED", version, note: null }, aynur.cookie.value))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
+    // A decision from another site writes nothing.
+    expect((await decideRoute.POST(kab(`/team/approvals/${hers}`, { method: "POST", cookie: kamran.cookie.value, origin: "https://evil.example", body: { decision: "APPROVED", version, note: null } }), byId(hers))).status).toBe(403)
+
+    const approved = await json(await decide(hers, { decision: "APPROVED", version, note: null }))
+    expect(approved, JSON.stringify(approved.body)).toMatchObject({ status: 200, body: { data: { status: "APPROVED", passedToHr: false } } })
+    const row = await bypass(() => prisma.mtmHrmRequest.findUnique({ where: { id: hers }, select: { status: true, decidedByUserId: true } }))
+    expect(row).toEqual({ status: "APPROVED", decidedByUserId: "kab-kamran-user" })
+    expect(await bypass(() => prisma.mtmNotification.count({ where: { organizationId: "kab-a", agentId: "kab-aynur", metadata: { path: ["attendanceRequestId"], equals: hers } } }))).toBe(1)
+    expect((await json(await approvals.GET(kab("/team/approvals", { cookie: kamran.cookie.value })))).body.data.items).toEqual([])
+
+    // His people today: Aynur, at work since the second case; not Rauf, not himself.
+    const board = await json(await teamToday.GET(kab("/team/today", { cookie: kamran.cookie.value })))
+    expect(board.status, JSON.stringify(board.body)).toBe(200)
+    expect(board.body.data.people.map((person: { name: string }) => person.name)).toEqual(["Aynur Məmmədova"])
+    expect(board.body.data.people[0]).toMatchObject({ status: "working", department: "Marketinq" })
+    expect(board.body.data).toMatchObject({ arrived: 1 })
+
+    // The CRM makes his login read-only: he may still read his people (the CRM shows them), no longer decide.
+    await bypass(() => prisma.user.update({ where: { id: "kab-kamran-user" }, data: { role: "viewer" } }))
+    expect((await json(await panel.GET(kab("/panel", { cookie: kamran.cookie.value })))).body.data.lead).toEqual({ pending: null, arrived: 1, expected: board.body.data.expected })
+    expect(await json(await approvals.GET(kab("/team/approvals", { cookie: kamran.cookie.value })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
+    // And with Personnel hidden from his login, the whole block goes.
+    await bypass(() => prisma.user.update({ where: { id: "kab-kamran-user" }, data: { role: "manager", hiddenModules: ["personnel"] } }))
+    expect((await json(await panel.GET(kab("/panel", { cookie: kamran.cookie.value })))).body.data.lead).toBeNull()
+    expect((await json(await teamToday.GET(kab("/team/today", { cookie: kamran.cookie.value })))).status).toBe(403)
+    await bypass(() => prisma.user.update({ where: { id: "kab-kamran-user" }, data: { hiddenModules: [] } }))
   })
 
   it("shows the person's file read-only, saves the language, and closes when the password changes elsewhere", async () => {

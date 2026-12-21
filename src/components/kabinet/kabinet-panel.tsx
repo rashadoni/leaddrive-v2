@@ -7,20 +7,30 @@
  * The mock: docs/module-plans/mockups/employee-portal-card-sima.html (owner 2026-12-20 — «такой же нужен как и когда
  * нажимаешь все приложения»).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowRight, ChevronDown, LayoutGrid, LogOut, Search } from "lucide-react"
 import { formatDate, formatTime } from "@/lib/format-date"
 import { foldText, hoursText, initials, kabinetCall, readStored, RECENT_KEY, store, type KabinetPanel } from "@/components/kabinet/kabinet-api"
 import { AskSection, ClockSection, DocsSection, LeaveSection, MeSection, SignSection } from "@/components/kabinet/kabinet-sections"
+import { ApprovalsSection, ColleaguesSection, TabelSection, TeamLeaveCalendar, TeamTodaySection } from "@/components/kabinet/kabinet-team-sections"
 import { KabinetCodeFlow } from "@/components/kabinet/kabinet-code-flow"
 
-export type SectionId = "clock" | "leave" | "ask" | "sign" | "docs" | "me" | "password"
-const BLOCKS: Array<{ id: "work" | "papers"; sections: SectionId[] }> = [
-  { id: "work", sections: ["clock", "leave", "ask"] },
-  { id: "papers", sections: ["sign", "docs", "me"] },
+export type SectionId = "clock" | "tabel" | "leave" | "ask" | "sign" | "docs" | "me" | "colleagues" | "approvals" | "team" | "password"
+type Block = { id: "work" | "papers" | "lead"; sections: SectionId[] }
+const BASE_BLOCKS: Block[] = [
+  { id: "work", sections: ["clock", "tabel", "leave", "ask"] },
+  { id: "papers", sections: ["sign", "docs", "me", "colleagues"] },
 ]
-const ICON: Record<SectionId, string> = { clock: "clock", leave: "leave", ask: "ask", sign: "sign", docs: "docs", me: "me", password: "account" }
+/** «Rəhbərlər üçün»: only what the CRM lets this manager do — the server leaves a half out when it would refuse it. */
+function blocksOf(panel: KabinetPanel): Block[] {
+  const lead: SectionId[] = []
+  if (panel.lead?.pending !== null && panel.lead?.pending !== undefined) lead.push("approvals")
+  if (panel.lead?.expected !== null && panel.lead?.expected !== undefined) lead.push("team")
+  return lead.length ? [...BASE_BLOCKS, { id: "lead", sections: lead }] : BASE_BLOCKS
+}
+const ICON: Record<SectionId, string> = { clock: "clock", tabel: "tabel", leave: "leave", ask: "ask", sign: "sign", docs: "docs", me: "me", colleagues: "colleagues",
+  approvals: "approvals", team: "team", password: "account" }
 const LANGUAGES = ["az", "ru", "en"] as const
 
 function Icon({ name, size = 36 }: { name: string; size?: number }) {
@@ -69,6 +79,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
   const time = (iso: string) => formatTime(iso, locale, { hour: "2-digit", minute: "2-digit", timeZone: tz })
   const firstName = panel.person.name.split(/\s+/)[0] ?? panel.person.name
   const balance = panel.leave
+  const blocks = blocksOf(panel)
 
   // The live figure on each tile's right.
   const more = (id: SectionId): { text: string; count?: number; tone?: string } | null => {
@@ -78,14 +89,17 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "sign") return panel.documents.turn ? { text: t("tiles.waiting"), count: panel.documents.turn } : null
     if (id === "docs") return panel.documents.signed ? { text: t("tiles.documents", { count: panel.documents.signed }) } : null
     if (id === "me") return panel.file ? panel.file.missing ? { text: t("tiles.fileMissing", { count: panel.file.missing }), tone: "amber" } : { text: t("tiles.fileFull") } : null
+    if (id === "tabel") return panel.month ? { text: t("tiles.tabelDays", { count: panel.month.workedDays }) } : null
+    if (id === "colleagues") return panel.colleagues ? { text: t("tiles.people", { count: panel.colleagues }) } : null
+    if (id === "approvals") return panel.lead?.pending ? { text: t("tiles.requests", { count: panel.lead.pending }), count: panel.lead.pending } : { text: t("tiles.noRequests") }
+    if (id === "team") return panel.lead?.expected !== null && panel.lead?.expected !== undefined ? { text: `${panel.lead.arrived ?? 0} / ${panel.lead.expected}` } : null
     return null
   }
 
-  const tile = (id: SectionId, block: number) => {
+  const tile = (id: SectionId) => {
     const figure = more(id)
     return (
-      <button key={id} type="button" className="mw-tile" aria-expanded={opened === id} onClick={() => open(id)} data-testid={`kabinet-tile-${id}`}
-        style={{ "--kb-caret": `${block === 0 ? 25 : 75}%` } as CSSProperties}>
+      <button key={id} type="button" className="mw-tile" aria-expanded={opened === id} onClick={() => open(id)} data-testid={`kabinet-tile-${id}`}>
         <span className="mw-ico"><Icon name={ICON[id]} /></span>
         <span className="mw-tile-text">
           <span className="mw-tile-name">{name(id)}</span>
@@ -99,10 +113,15 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     )
   }
 
-  const caret = BLOCKS.findIndex((block) => opened && block.sections.includes(opened))
+  const caret = blocks.findIndex((block) => opened && block.sections.includes(opened))
+  const askFix = () => open("ask", { kind: "TIME_CORRECTION" })
   const sectionBody = (id: SectionId) => {
-    if (id === "clock") return <ClockSection onAskFix={() => open("ask", { kind: "TIME_CORRECTION" })} />
-    if (id === "leave") return <LeaveSection panel={panel} onChanged={reload} startWriting={Boolean(hint?.write)} />
+    if (id === "clock") return <ClockSection onAskFix={askFix} />
+    if (id === "tabel") return <TabelSection onAskFix={askFix} />
+    if (id === "leave") return <><LeaveSection panel={panel} onChanged={reload} startWriting={Boolean(hint?.write)} /><TeamLeaveCalendar /></>
+    if (id === "colleagues") return <ColleaguesSection />
+    if (id === "approvals") return <ApprovalsSection onChanged={reload} />
+    if (id === "team") return <TeamTodaySection />
     if (id === "ask") return <AskSection key={hint?.kind ?? "ask"} panel={panel} onChanged={reload} startKind={hint?.kind ?? null} />
     if (id === "sign") return <SignSection onChanged={reload} />
     if (id === "docs") return <DocsSection />
@@ -123,10 +142,14 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
     if (id === "sign") return t("sign.about")
     if (id === "docs") return t("docs.about")
     if (id === "me") return t("me.about")
+    if (id === "tabel") return t("tabel.about")
+    if (id === "colleagues") return t("colleagues.about")
+    if (id === "approvals") return t("approvals.about")
+    if (id === "team") return t("team.about")
     return t("account.passwordTitle")
   }
   const panelRow = opened && (
-    <section ref={panelRef} className="mw-block mw-panel kb-panel" style={{ "--mw-caret": opened === "password" ? "50%" : `${caret === 1 ? 75 : 25}%` } as CSSProperties} data-testid={`kabinet-section-${opened}`}>
+    <section ref={panelRef} className="mw-block mw-panel kb-panel" style={{ "--mw-caret": opened === "password" ? "50%" : `${caret % 2 === 1 ? 75 : 25}%` } as CSSProperties} data-testid={`kabinet-section-${opened}`}>
       <span className="mw-caret" aria-hidden="true" />
       <div className="mw-about">
         <span className="mw-ico"><Icon name={ICON[opened]} size={40} /></span>
@@ -141,7 +164,7 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
   const found = useMemo(() => {
     const words = foldText(query.trim())
     if (!words) return null
-    const all: SectionId[] = [...BLOCKS.flatMap((block) => block.sections), "password"]
+    const all: SectionId[] = [...blocks.flatMap((block) => block.sections), "password"]
     return all.filter((id) => foldText(`${name(id)} ${desc(id)}`).includes(words))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, locale])
@@ -235,13 +258,14 @@ export function KabinetPanelView({ panel, reload, onSignedOut }: { panel: Kabine
             </section>
 
             <div className="mw-grid">
-              {BLOCKS.map((block, index) => (
-                <section key={block.id} className="mw-block mw-cat" data-testid={`kabinet-block-${block.id}`}>
+              {blocks.map((block, index) => <Fragment key={block.id}>
+                <section className="mw-block mw-cat" data-testid={`kabinet-block-${block.id}`}>
                   <div className="mw-cat-head"><h3>{t(`blocks.${block.id}`)}</h3><span>{t("sections", { count: block.sections.length })}</span></div>
-                  <div className="mw-tiles">{block.sections.map((id) => tile(id, index))}</div>
+                  <div className="mw-tiles">{block.sections.map((id) => tile(id))}</div>
                 </section>
-              ))}
-              {opened && opened !== "password" && panelRow}
+                {/* The opened section goes under its own pair of blocks, as on the wall of modules. */}
+                {opened && opened !== "password" && caret >= 0 && Math.floor(caret / 2) === Math.floor(index / 2) && (index % 2 === 1 || index === blocks.length - 1) && panelRow}
+              </Fragment>)}
             </div>
           </>}
           {found && opened && opened !== "password" && panelRow}

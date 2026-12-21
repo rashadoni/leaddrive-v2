@@ -15,6 +15,8 @@ import { mtmAppLanguage } from "@/lib/mtm/agent-language"
 import { countOwnDocuments } from "@/lib/mtm/kabinet/documents"
 import { ATTENDANCE_REQUEST_KINDS } from "@/lib/mtm/attendance-request-contract"
 import { readAttendanceDayKinds } from "@/lib/mtm/attendance-day-kind-store"
+import { countColleagues, readOwnMonthFigure } from "@/lib/mtm/kabinet/team"
+import { readLeadFigures } from "@/lib/mtm/kabinet/lead"
 
 type Tx = Prisma.TransactionClient
 
@@ -38,6 +40,12 @@ export interface KabinetPanel {
   documents: { turn: number; signed: number; first: { id: string; title: string } | null }
   requests: { pending: number }
   file: { percent: number; missing: number } | null
+  /** «Tabelim»: days worked and late arrivals this month, as the timesheet counts them. */
+  month: { workedDays: number; lateCount: number } | null
+  /** «Əməkdaşlar»: how many people the company directory lists. */
+  colleagues: number
+  /** «Rəhbərlər üçün», only for a manager the CRM lets review or read their people. */
+  lead: { pending: number | null; arrived: number | null; expected: number | null } | null
   /** What the person may ask for, named as the company named it in its catalogue of day kinds. */
   requestKinds: Array<{ key: (typeof ATTENDANCE_REQUEST_KINDS)[number]; unit: "DAYS" | "HOURS"; names: { az: string; ru: string; en: string } | null }>
 }
@@ -72,6 +80,7 @@ export async function readKabinetPanel(self: AttendanceSelf, now = new Date()): 
     if (!card) throw new Error("kabinet card vanished")
     const day = await tx.mtmAgentWorkday.findFirst({ where: { organizationId: self.organizationId, agentId: self.agentId, workDate: dateOf(today) }, select: DAY_SELECT })
     const pending = await tx.mtmHrmRequest.count({ where: { organizationId: self.organizationId, agentId: self.agentId, status: "PENDING" } })
+    const colleagues = await countColleagues(tx, self)
     const documents = await countOwnDocuments(tx, self, now)
     let file: KabinetPanel["file"] = null
     try {
@@ -98,11 +107,15 @@ export async function readKabinetPanel(self: AttendanceSelf, now = new Date()): 
       today: dayOf(day, today, now),
       documents,
       requests: { pending },
+      colleagues,
       file,
     }
   })
   const leave = await readOwnLeave(self, {}, now).then((own) => own.balance, () => null)
-  return { ...base, leave }
+  // A figure that does not read leaves its tile without it; the panel itself still opens.
+  const month = await readOwnMonthFigure(self, now).catch((error: unknown) => { console.error("[kabinet] month figure:", error instanceof Error ? error.message : typeof error); return null })
+  const lead = await readLeadFigures(self, now).catch((error: unknown) => { console.error("[kabinet] lead figures:", error instanceof Error ? error.message : typeof error); return null })
+  return { ...base, leave, month, lead }
 }
 
 /** «Giriş-çıxış»: the person's own marks, today and the days before it — as they marked them, not as HR corrected. */

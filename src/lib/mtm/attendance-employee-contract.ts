@@ -35,6 +35,12 @@ export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER"] as const
  * sent only when the page offers them (see `loginEditable`). No password: the
  * person sets their own from a WhatsApp code. */
 export const ATTENDANCE_PHONE_PATTERN = /^\+[1-9]\d{6,14}$/
+/** The number colleagues call at work («Kabinetim» → «Əməkdaşlar»), not the sign-in phone: an office line, an
+ * extension («daxili 105»). Empty = none; absent = keep (a tab opened before the field). */
+export const ATTENDANCE_WORK_PHONE_MAX = 40
+export const isWorkPhoneText = (value: string) => /\d/.test(value) && !/[\r\n<>]/.test(value)
+const workPhone = z.string().trim().max(ATTENDANCE_WORK_PHONE_MAX).transform(value => value || null).nullable()
+  .refine(value => value === null || isWorkPhoneText(value)).optional()
 export const AttendanceEmployeeProfileSchema = z.object({
   name: z.string().trim().min(1).max(200),
   /** The WhatsApp number the person signs in by (a code comes there); spaces and dashes are dropped. */
@@ -43,6 +49,7 @@ export const AttendanceEmployeeProfileSchema = z.object({
   position: z.string().trim().max(ATTENDANCE_EMPLOYEE_POSITION_MAX).transform(value => value || null).nullable(),
   personnelNumber,
   ...unitFields, managerId: id.nullable(),
+  workPhone,
   /** Only while the employment history is empty: becomes its first HIRE. */
   hireDate: date.nullable().optional(),
 }).strict().refine(oneUnitEach, { path: ["teamId"] })
@@ -58,6 +65,8 @@ export type AttendanceEmployeeDetail = {
     /** The CRM role behind the card; Personnel removes only its own office employees. */
     crmRole?: string | null
     position: string | null; personnelNumber: string | null; teamId: string | null; teamName: string | null; departmentId: string | null; departmentName: string | null; managerId: string | null
+    /** The number colleagues call at work, shown in «Kabinetim» → «Əməkdaşlar»; not the sign-in phone. */
+    workPhone: string | null
     included: boolean; participationVersion: string | null; history: AttendanceEmploymentHistoryItem[]; todayMark: AttendanceEmployeeToday | null }
   teams: AttendanceSection[]; departments: AttendanceDepartment[]; managers: Array<{ id: string; name: string; position: string | null }>
   month: { from: string; to: string; workedDays: number; workedSeconds: number; lateCount: number; absentCount: number; leaveDays: number; sickDays: number; isComplete: boolean } | null
