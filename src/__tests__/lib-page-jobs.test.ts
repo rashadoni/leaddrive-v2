@@ -53,7 +53,8 @@ describe("Da Vinci's jobs on a page", () => {
         continue
       }
       expect(asked).toBe(id)
-      expect(readFileSync(ANSWERED_BY[id], "utf8"), `${id} is opened by ${ANSWERED_BY[id]}`).toContain(`usePageJob("${id}"`)
+      // by the hook, or — in a form that is a page here and a sheet there — by its component on the page alone
+      expect(readFileSync(ANSWERED_BY[id], "utf8"), `${id} is opened by ${ANSWERED_BY[id]}`).toMatch(new RegExp(`usePageJob\\("${id}"|<PageJob id="${id}"`))
     }
   })
 

@@ -23,7 +23,7 @@ import { MARK_MAX_DATA_URL_CHARS, MARK_SOURCE_MAX_BYTES, MarkBox, markPicture, t
 import { checkPermission, type Role } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { RequisitesFromFileSheet } from "@/components/contracts/requisites-from-file"
-import { usePageJob } from "@/lib/client/page-job"
+import { PageJob } from "@/lib/client/page-job"
 import { OurBankAccounts } from "@/components/contracts/our-bank-accounts"
 import type { ReadField, ReadValues } from "@/lib/clm/requisites-read"
 import { NO_AUTOFILL } from "@/lib/client/no-autofill"
@@ -146,8 +146,6 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
   const [loadError, setLoadError] = useState(false)
   const [saving, setSaving] = useState(false)
   const [fileOpen, setFileOpen] = useState(false)
-  // «Take our requisites from a file» — one of Da Vinci's jobs on the page — is this form's own sheet.
-  usePageJob("requisites-file", canEdit, () => setFileOpen(true))
   const [fromFile, setFromFile] = useState<ReadonlySet<TextField>>(new Set())
 
   useEffect(() => {
@@ -329,6 +327,8 @@ export function OurRequisitesForm({ mode, onSaved, onClose }: { mode: "page" | "
 
   return (
     <div className="space-y-5" data-testid="requisites-page">
+      {/* «Take our requisites from a file» — one of Da Vinci's jobs on the page — is this page's own sheet. */}
+      <PageJob id="requisites-file" ready={canEdit} onOpen={() => setFileOpen(true)} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>

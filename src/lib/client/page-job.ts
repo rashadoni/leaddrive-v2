@@ -22,3 +22,13 @@ export function usePageJob(id: string, ready: boolean, open: () => void): void {
     window.history.replaceState(null, "", `${address.pathname}${address.search}${address.hash}`)
   }, [asked, ready])
 }
+
+/**
+ * The same for a part of a screen that answers a job only in one of its forms — «Наши реквизиты» are a page of their
+ * own and a short sheet inside the contract wizard, and only the page is asked for by an address. A sheet that called
+ * the hook would read the address of whatever page it was opened over.
+ */
+export function PageJob({ id, ready, onOpen }: { id: string; ready: boolean; onOpen: () => void }): null {
+  usePageJob(id, ready, onOpen)
+  return null
+}
