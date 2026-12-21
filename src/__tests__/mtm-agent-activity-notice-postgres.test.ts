@@ -92,6 +92,14 @@ function bakuDay(offset = 0): string {
   return day.toISOString().slice(0, 10)
 }
 
+/** One live route per set of stops: a partial index, as the table has it on production. */
+function activeDedupeIndex(): string {
+  const sql = readFileSync(path.join(ROOT, "prisma/migrations/20260713160000_mtm_routes_phase1_foundation/migration.sql"), "utf8")
+  const statement = sql.match(/CREATE UNIQUE INDEX "mtm_routes_active_dedupe_key"[^;]*;/)?.[0]
+  if (!statement) throw new Error("active dedupe index not found in its migration")
+  return statement
+}
+
 const pgDescribe = scratch ? describe : describe.skip
 
 pgDescribe("what a manager reads about his agent, on a real Postgres", () => {
@@ -396,6 +404,41 @@ pgDescribe("what a manager reads about his agent, on a real Postgres", () => {
     })
     expect(nextDay.status).toBe(201)
     expect(nextDay.body.data.id).not.toBe(first.body.data.id)
+  })
+
+  it("lets the agent choose the same clients again once that route is finished, and only then", async () => {
+    // Zeytun, 2026-12-21: one doctor, visited, the route closed itself; the same
+    // doctor chosen again was refused as a double. The table's own index lets
+    // one live row hold a set of stops, and `db push` does not make it.
+    await bypass(() => prisma.$executeRawUnsafe(activeDedupeIndex()))
+    phoneOf(FREE_AGENT)
+    const save = (operationId: string) => command({
+      operationId,
+      command: "CREATE_DRAFT",
+      payload: { date: bakuDay(6), points: [{ customerId: CLINIC_B }] },
+    })
+    const first = await save("activity-again-first")
+    expect(first.status).toBe(201)
+    const move = (status: "PLANNED" | "COMPLETED") => bypass(() => prisma.mtmRoute.update({ where: { id: first.body.data.id }, data: { status } }))
+
+    await move("PLANNED")
+    const twice = await save("activity-again-while-planned")
+    expect([twice.status, twice.body.code]).toEqual([409, "ROUTE_DUPLICATE"])
+
+    await move("COMPLETED")
+    const again = await save("activity-again-after-finish")
+    expect(again.status).toBe(201)
+    expect(again.body.data.id).not.toBe(first.body.data.id)
+    const published = await command({
+      operationId: "activity-again-publish",
+      command: "PUBLISH",
+      routeId: again.body.data.id,
+      payload: { expectedVersion: again.body.data.version },
+    })
+    expect(published.status).toBe(200)
+    // The finished one is as it was.
+    expect(await bypass(() => prisma.mtmRoute.findUnique({ where: { id: first.body.data.id }, select: { status: true, version: true, deletedAt: true } })))
+      .toEqual({ status: "COMPLETED", version: first.body.data.version, deletedAt: null })
   })
 
   it("answers a second publish of the same version as done, not as an error", async () => {
