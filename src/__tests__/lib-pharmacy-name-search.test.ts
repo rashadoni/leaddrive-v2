@@ -509,3 +509,30 @@ describe("a Russian «ю» or case ending in the catalog's word", () => {
     expect(index.find("Arpeflu")[0]).toBe("arpeflu")
   })
 })
+
+describe("a name 1C glues to «Др» (call 5795054b, 2026-12-16)", () => {
+  const index = new PharmacyNameSearch(true)
+  index.add("laktobas", "ДрЛактобас № 10 (Саше) (Eva Med MMC) (Азербайджан)", ["(Eva Med MMC)", "(Азербайджан)"])
+  index.add("immunet", "Др иммунет 150 мл (Раствор) (Eva Med MMC) (Азербайджан)", ["(Eva Med MMC)", "(Азербайджан)"])
+  index.add("lor", "Doktor lor № 100 (Həb) (Herba Flora) (Azərbaycan)", ["(Herba Flora)", "(Azərbaycan)"])
+  index.add("angilor", "Angilor 30 ml (Sprey) (Dr.Müller Pharma) (Cexiya)", ["(Dr.Müller Pharma)", "(Cexiya)"])
+  index.add("laktober", "Лактобер 200 мл (Сироп) (Pharmex Rom Industry Srl) (Румыния)", ["(Pharmex Rom Industry Srl)", "(Румыния)"])
+  index.add("plavix", "Plaviks 75 mq № 28 /*qutu/*")
+  index.add("coplavix", "CoPlavix № 30 (Həb) (Sanofi Aventis) (Fransa)", ["(Sanofi Aventis)", "(Fransa)"])
+
+  it("is found as the pharmacy says it, with «doktor» or without", () => {
+    for (const said of ["Doktor Laktobaz nömrə 10 saşe", "Doktor Laktobas", "Laktobaz saşe", "Laktobas", "Dr Laktobas"]) {
+      expect(index.find(said)[0], said).toBe("laktobas")
+    }
+    expect(index.find("Doktor İmmunet")[0]).toBe("immunet")
+  })
+
+  it("leaves the names beside it where they were", () => {
+    expect(index.find("Doktor lor")[0]).toBe("lor")
+    expect(index.find("Laktober sirop")[0]).toBe("laktober")
+    // A maker's «Dr.» makes no «doktor» of its product.
+    expect(index.find("Doktor")).not.toContain("angilor")
+    // Other glued names hold other medicines: CoPlavix is not Plavix.
+    expect(index.find("Plavix 75")[0]).toBe("plavix")
+  })
+})
