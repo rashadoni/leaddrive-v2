@@ -32,7 +32,7 @@ export default function SettingsVoipHelpAz() {
       <HelpSection title="Provayderinizi seçin">
         <p>
           <HelpKey>VoIP Provayder</HelpKey> açılan siyahısında dörd seçim var. Hər biri ayrı giriş
-          məlumatları gözləyir, ona görə aşağıdakı forma keçid edəndə dəyişir.
+          məlumatları gözləyir, ona görə <HelpKey>Qoşulma məlumatları</HelpKey> plitəsi keçid edəndə dəyişir.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Twilio">
@@ -54,7 +54,9 @@ export default function SettingsVoipHelpAz() {
 
       <HelpSection title="Giriş məlumatlarını doldurun">
         <p>
-          İkinci kartda yalnız seçdiyiniz provayderə lazım olan sahələr göstərilir. Gizli sahələr
+          VoIP səhifəsi «Marşrut & Sahə»nin parametrləri kimi plitələr divarıdır: plitəyə basın, parametri
+          blokun altında açılır. <HelpKey>Qoşulma məlumatları</HelpKey> plitəsində yalnız seçdiyiniz provayderə
+          lazım olan sahələr göstərilir. Gizli sahələr
           (tokenlər, parollar, SIP sirri) parol sahəsi kimi daxil edilir.
         </p>
         <HelpStep n={1}>
@@ -88,15 +90,15 @@ export default function SettingsVoipHelpAz() {
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            Sahələrin altında iki açar var. <strong>Zəngləri yaz</strong> provayderdən çıxış
-            zənglərini yazmasını istəyir; <strong>VoIP-u aktiv et</strong> konfiqurasiyanı işə
-            salır ki, CRM-in qalan hissəsi ondan istifadə edə bilsin. Konfiqurasiya yaradıldıqda
-            başlıqda <HelpKey>Aktiv</HelpKey> və ya <HelpKey>Deaktiv</HelpKey> nişanı görünür.
+            Açar birbaşa plitənin üstündədir. <strong>Zəngləri yaz</strong> provayderdən çıxış
+            zənglərini yazmasını istəyir; <strong>Telefoniya işləyir</strong> konfiqurasiyanı işə
+            salır ki, CRM-in qalan hissəsi ondan istifadə edə bilsin. Dəyişən plitədə narıncı nöqtə
+            görünür, səhifənin altındakı zolaqda «Saxla» bütün dəyişiklikləri birdən saxlayır.
           </p>
         </HelpCallout>
         <HelpCallout kind="warning">
           <p>
-            Asterisk provayderində onların arasında üçüncü açar var —{" "}
+            Asterisk provayderində «Yazma və təhlil» blokunda daha bir plitə var —{" "}
             <strong>Operatorların danışıqlarını yaz və təhlil et</strong>. Onunla işçilərin CRM
             brauzerində qəbul etdiyi və etdiyi zənglər iki cığırla (müştəri və operator ayrı)
             yazılır, mətnə çevrilir və «Söhbət analitikası»na düşür. Yazı 90 gün saxlanılır.

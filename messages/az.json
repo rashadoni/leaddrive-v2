@@ -12605,6 +12605,128 @@
     }
   },
   "voipSettings": {
+    "wall": {
+      "hero": "Telefon xəttinə aid hər şey bir səhifədə. Plitəyə basın — parametr altında açılır. Plitədəki açar yandırıb-söndürür, aşağıdakı «Saxla» dəyişikliyi saxlayır.",
+      "search": "Parametr axtar: yazma, salamlama, nömrələr…",
+      "searchLabel": "VoIP parametrlərində axtarış",
+      "clearSearch": "Təmizlə",
+      "none": "Belə parametr tapılmadı",
+      "count": "{count} parametr",
+      "close": "Bağla",
+      "now": "İndi",
+      "markMistake": "Saxlamazdan əvvəl burada düzəliş lazımdır",
+      "markChanged": "Dəyişib — hələ saxlanmayıb",
+      "dirty": "Dəyişikliklər var — işləməsi üçün «Saxla» basın",
+      "allSaved": "Hər şey saxlanılıb",
+      "cancel": "Əvvəlki kimi qaytar",
+      "stationOnly": "Zənglərə kim cavab verir, AI-ın ilk sözləri, AI-ın özünün zəngləri, zəngdən lid və yazılış, operatorların danışıqlarının yazılması stansiya xəttində (Asterisk) işləyir.",
+      "goWhoAnswers": "Kim cavab verir — seçin",
+      "needsAiNote": "Bu, gələn zənglərə AI cavab verəndə işləyir. AI operatoru yandırın və «Zənglərə kim cavab verir»də AI-ı seçin.",
+      "needsAiOperatorNote": "Əvvəlcə AI operatoru yandırın — «AI operator» blokunun ilk plitəsi.",
+      "lineOwnNote": "Bu nömrə telefon sifarişləri xəttidir: lid və yazılış yox, sifariş qəbul edir. Onun dedikləri «Sifarişlər → Assistentin nitqi»ndə dəyişir.",
+      "lineTextsNote": "Bu nömrədə AI telefon sifarişləri xətti kimi, xəttin öz mətnləri ilə cavab verir. Onlar «Sifarişlər → Assistentin nitqi»ndə dəyişir.",
+      "testNeedsSave": "Əvvəlcə qoşulmanı saxlayın — sonra yoxlamaq olar.",
+      "testSavedOnly": "Saxlanılan yoxlanılır: əvvəlcə dəyişiklikləri saxlayın.",
+      "testHint": "Saxlanılmış qoşulmanı provayderdə yoxlayır.",
+      "cats": {
+        "line": "Telefon xətti",
+        "ai": "AI operator",
+        "after": "AI-ın götürdüyü zəngdən sonra",
+        "recording": "Yazma və təhlil"
+      },
+      "t": {
+        "provider": "Provayder",
+        "connection": "Qoşulma məlumatları",
+        "numbers": "Nömrələr",
+        "hours": "Zəng saatları",
+        "active": "Telefoniya işləyir",
+        "whatsapp": "WhatsApp zəngləri",
+        "aiOperator": "AI operator",
+        "whoAnswers": "Zənglərə kim cavab verir",
+        "greeting": "İlk sözlər və qaydalar",
+        "knowledge": "AI nə bilir",
+        "aiCalls": "AI özü zəng edir",
+        "aiLeads": "Zəngdən lid",
+        "phoneBooking": "Telefonla yazılış",
+        "recordCalls": "Zəngləri yaz",
+        "operatorAnalysis": "Operator zənglərinin təhlili"
+      },
+      "w": {
+        "provider": "CRM hansı telefon xidməti ilə işləyir.",
+        "connection": "Provayderin ünvanları, girişləri, açarları və qoşulmanın yoxlanması.",
+        "numbers": "Telefon nömrələriniz və hər birinin zəngləri hara gedir.",
+        "hours": "AI və zəng növbəsi müştərilərə nə vaxt zəng edə bilər.",
+        "active": "Bütün şirkət üçün CRM-də zəngləri yandırır və söndürür.",
+        "whatsapp": "WhatsApp-da zənglər öz bölməsində qoşulur.",
+        "aiOperator": "Müştərilərlə telefonda danışan AI.",
+        "whoAnswers": "İnsan, AI, ya da əvvəl insan, sonra AI.",
+        "greeting": "AI cavab verəndə ilk nə deyir və necə danışır.",
+        "knowledge": "AI-ın cavab verdiyi qaydalar və biliklər.",
+        "aiCalls": "AI lidlərə özü zəng edir: zənglərinin ilk sözləri və növbə.",
+        "aiLeads": "AI-ın cavab verdiyi zəngdən sonra CRM lid və tapşırıq yaradır.",
+        "phoneBooking": "Zəng zamanı AI zəng edəni «Görüşlər»ə yazır.",
+        "recordCalls": "Zənglərin yazılarını provayderdə saxlayır.",
+        "operatorAnalysis": "CRM-in brauzerindən edilən və qəbul edilən zənglər iki yolla yazılır və təhlil olunur."
+      },
+      "n": {
+        "active": {
+          "on": "CRM-dən zəng etmək və zəngləri qəbul etmək işləyir.",
+          "off": "Telefoniya söndürülüb: CRM-dən zəng etmək olmur."
+        },
+        "aiOperator": {
+          "on": "AI operator yanılıdır: harada və necə danışdığını bu blokun digər plitələrində seçin.",
+          "off": "AI operator sönülüdür: bütün zəngləri insanlar aparır."
+        },
+        "whoAnswers": {
+          "person": "Gələn zəngə brauzerdə menecer cavab verir, AI qoşulmur.",
+          "ai": "Gələn zəngə dərhal AI cavab verir.",
+          "personThenAi": "Zəng əvvəl menecerlərdə çalır; {count} siqnaldan sonra heç kim götürməsə, AI cavab verir."
+        },
+        "aiCalls": {
+          "on": "Lidin kartında AI ilə zəng düyməsi var: AI lidə özü zəng edir.",
+          "onQueue": "AI lidlərə özü zəng edir, zəng növbəsi də onundur.",
+          "off": "AI özü zəng etmir."
+        },
+        "aiLeads": {
+          "on": "AI-ın cavab verdiyi hər zəngdən sonra CRM lid və tapşırıq yaradır.",
+          "off": "Zəngdən sonra lid yaradılmır, zəng jurnalda qalır."
+        },
+        "phoneBooking": {
+          "on": "Zəng edən yazılmaq istəyəndə AI onu «Görüşlər»ə yazır.",
+          "off": "AI telefonla yazılış etmir."
+        },
+        "recordCalls": {
+          "on": "Provayder dəstəkləyirsə, zənglərin yazıları saxlanılır.",
+          "off": "Provayderdə zənglərin yazısı saxlanılmır."
+        },
+        "operatorAnalysis": {
+          "on": "Brauzerdən edilən və qəbul edilən zənglər yazılır və «Söhbət analitikası»na düşür. İnsanları xəbərdar etmək şirkətin borcudur.",
+          "off": "Operatorların zəngləri yazılmır və təhlil olunmur."
+        }
+      },
+      "s": {
+        "on": "Yanılı",
+        "off": "Sönülü",
+        "connectionFilled": "Doldurulub",
+        "connectionEmpty": "Doldurulmayıb",
+        "numbers": "Nömrələr və zənglərin yolu",
+        "hours": "Günlər və saatlar",
+        "working": "İşləyir",
+        "notWorking": "Söndürülüb",
+        "whatsapp": "Öz bölməsində",
+        "answersPerson": "İnsan cavab verir",
+        "answersAi": "AI cavab verir",
+        "answersPersonThenAi": "İnsan, {count} siqnaldan sonra AI",
+        "needsAi": "AI cavab verəndə",
+        "lineOwn": "Sifariş xəttinin özününkü",
+        "greetingOwn": "Sizin mətniniz",
+        "greetingStandard": "Standart mətn",
+        "knowledgeOwn": "Bilik yazılıb",
+        "knowledgeEmpty": "Bilik hələ yoxdur",
+        "needsAiOperator": "AI operator lazımdır",
+        "aiCallsQueue": "Yanılı, növbə ilə"
+      }
+    },
     "title": "VoIP Parametrləri",
     "description": "Kliklə zəng, zəng yazma və avtomatik zəng qeydiyyatı üçün telefon provayderinizi konfiqurasiya edin.",
     "provider": "VoIP Provayder",

@@ -12609,6 +12609,128 @@
     }
   },
   "voipSettings": {
+    "wall": {
+      "hero": "Everything about your phone line on one page. Press a tile — its settings open under it. A switch on a tile turns it on or off; «Save» below keeps the change.",
+      "search": "Find a setting: recording, greeting, numbers…",
+      "searchLabel": "Search the VoIP settings",
+      "clearSearch": "Clear",
+      "none": "No such setting",
+      "count": "{count, plural, one {# setting} other {# settings}}",
+      "close": "Close",
+      "now": "Now",
+      "markMistake": "Something here needs fixing before saving",
+      "markChanged": "Changed — not saved yet",
+      "dirty": "There are changes — press «Save» for them to work",
+      "allSaved": "Everything is saved",
+      "cancel": "Undo changes",
+      "stationOnly": "Who answers calls, the AI's first words, calls the AI makes itself, leads and bookings from calls and recording operators' calls work on the station line (Asterisk).",
+      "goWhoAnswers": "Choose who answers",
+      "needsAiNote": "This works when the AI answers incoming calls. Turn on the AI operator and choose the AI in «Who answers calls».",
+      "needsAiOperatorNote": "Turn on the AI operator first — the first tile of the «AI operator» block.",
+      "lineOwnNote": "This number is the phone order line: it takes orders, not leads or bookings. What it says is changed in «Orders → Assistant's speech».",
+      "lineTextsNote": "On this number the AI answers as the phone order line, with the line's own texts. They are changed in «Orders → Assistant's speech».",
+      "testNeedsSave": "Save the connection first — then it can be checked.",
+      "testSavedOnly": "Checks what is saved: save your changes first.",
+      "testHint": "Checks the saved connection with the provider.",
+      "cats": {
+        "line": "Phone line",
+        "ai": "AI operator",
+        "after": "After a call the AI took",
+        "recording": "Recording and analysis"
+      },
+      "t": {
+        "provider": "Provider",
+        "connection": "Connection details",
+        "numbers": "Numbers",
+        "hours": "Calling hours",
+        "active": "Telephony on",
+        "whatsapp": "WhatsApp calls",
+        "aiOperator": "AI operator",
+        "whoAnswers": "Who answers calls",
+        "greeting": "First words and rules",
+        "knowledge": "What the AI knows",
+        "aiCalls": "The AI calls itself",
+        "aiLeads": "A lead from the call",
+        "phoneBooking": "Booking by phone",
+        "recordCalls": "Record calls",
+        "operatorAnalysis": "Analysis of operators' calls"
+      },
+      "w": {
+        "provider": "Which telephone service the CRM works through.",
+        "connection": "The provider's addresses, logins and keys, and a check of the connection.",
+        "numbers": "Your phone numbers and where each one's calls go.",
+        "hours": "When the AI and the call queue may call customers.",
+        "active": "Turns calls in the CRM on and off for the whole company.",
+        "whatsapp": "Calls in WhatsApp are connected in a section of their own.",
+        "aiOperator": "The AI that talks to customers on the phone.",
+        "whoAnswers": "A person, the AI, or a person first and then the AI.",
+        "greeting": "What the AI says first when it answers, and how it talks.",
+        "knowledge": "The rules and the knowledge the AI answers with.",
+        "aiCalls": "The AI calls leads itself: the first words of its calls and the queue.",
+        "aiLeads": "After a call the AI answered, the CRM makes a lead and a task.",
+        "phoneBooking": "During the call the AI books the caller in «Meetings».",
+        "recordCalls": "Keeps the recordings of calls with the provider.",
+        "operatorAnalysis": "Calls made and taken in the CRM's browser are recorded in two tracks and analysed."
+      },
+      "n": {
+        "active": {
+          "on": "Calls from and into the CRM work.",
+          "off": "Telephony is off: no calls can be made from the CRM."
+        },
+        "aiOperator": {
+          "on": "The AI operator is on: where and how it talks is chosen in the other tiles of this block.",
+          "off": "The AI operator is off: people take every call."
+        },
+        "whoAnswers": {
+          "person": "A manager answers incoming calls in the browser; the AI does not join.",
+          "ai": "The AI answers incoming calls at once.",
+          "personThenAi": "{count, plural, one {A call rings for the managers first; if nobody picks up after # ring, the AI answers.} other {A call rings for the managers first; if nobody picks up after # rings, the AI answers.}}"
+        },
+        "aiCalls": {
+          "on": "A lead's card has a button for an AI call: the AI calls the lead itself.",
+          "onQueue": "The AI calls leads itself, and the call queue is its too.",
+          "off": "The AI does not call by itself."
+        },
+        "aiLeads": {
+          "on": "After every call the AI answered, the CRM makes a lead and a task.",
+          "off": "No lead is made from a call; the call stays in the journal."
+        },
+        "phoneBooking": {
+          "on": "When the caller wants to book, the AI books them in «Meetings».",
+          "off": "The AI does not book by phone."
+        },
+        "recordCalls": {
+          "on": "Where the provider can, call recordings are kept.",
+          "off": "Call recordings are not kept with the provider."
+        },
+        "operatorAnalysis": {
+          "on": "Calls made and taken in the CRM's browser are recorded and come to Conversation Insights. Telling people is the company's duty.",
+          "off": "Operators' calls are not recorded or analysed."
+        }
+      },
+      "s": {
+        "on": "On",
+        "off": "Off",
+        "connectionFilled": "Filled in",
+        "connectionEmpty": "Not filled in",
+        "numbers": "Numbers and where calls go",
+        "hours": "Days and hours",
+        "working": "Working",
+        "notWorking": "Switched off",
+        "whatsapp": "In its own section",
+        "answersPerson": "A person answers",
+        "answersAi": "The AI answers",
+        "answersPersonThenAi": "{count, plural, one {A person, the AI after # ring} other {A person, the AI after # rings}}",
+        "needsAi": "When the AI answers",
+        "lineOwn": "The order line's own",
+        "greetingOwn": "Your text",
+        "greetingStandard": "The standard text",
+        "knowledgeOwn": "Knowledge written",
+        "knowledgeEmpty": "No knowledge yet",
+        "needsAiOperator": "Needs the AI operator",
+        "aiCallsQueue": "On, with the queue"
+      }
+    },
     "title": "VoIP Configuration",
     "description": "Configure your telephony provider for click-to-call, call recording, and automatic call logging.",
     "provider": "VoIP Provider",

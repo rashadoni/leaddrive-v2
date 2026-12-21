@@ -35,7 +35,7 @@ export default function SettingsVoipHelpEn() {
       <HelpSection title="Pick your provider">
         <p>
           The <HelpKey>VoIP Provider</HelpKey> dropdown offers four options. Each one expects a
-          different set of credentials, so the form below it changes when you switch.
+          different set of credentials, so the <HelpKey>Connection details</HelpKey> tile changes when you switch.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Twilio">
@@ -57,7 +57,9 @@ export default function SettingsVoipHelpEn() {
 
       <HelpSection title="Fill in the credentials">
         <p>
-          The second card shows only the fields your chosen provider needs. Secret fields
+          The VoIP page is a wall of tiles, like the «Route & Field» settings: press a tile and its
+          settings open under its block. The <HelpKey>Connection details</HelpKey> tile shows only the
+          fields your chosen provider needs. Secret fields
           (auth tokens, passwords, the SIP secret) are entered as password inputs.
         </p>
         <HelpStep n={1}>
@@ -91,15 +93,15 @@ export default function SettingsVoipHelpEn() {
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            Below the fields are two switches. <strong>Record Calls</strong> asks the provider to
-            record outbound calls; <strong>Enable VoIP</strong> activates the configuration so the
-            rest of the CRM can use it. A header badge shows{" "}
-            <HelpKey>Active</HelpKey> or <HelpKey>Inactive</HelpKey> once a config exists.
+            A switch stands right on its tile. <strong>Record calls</strong> asks the provider to
+            record outbound calls; <strong>Telephony on</strong> activates the configuration so the
+            rest of the CRM can use it. A changed tile gets an orange dot, and «Save» in the bar at the
+            bottom of the page keeps every change at once.
           </p>
         </HelpCallout>
         <HelpCallout kind="warning">
           <p>
-            With the Asterisk provider there is a third switch between them —{" "}
+            With the Asterisk provider the «Recording and analysis» block has one more tile —{" "}
             <strong>Record and analyse operators&apos; calls</strong>. With it, the calls your
             staff take and make in the CRM browser are recorded as two tracks (the customer and the
             operator apart), turned into text and shown in Conversation analytics. A recording is
