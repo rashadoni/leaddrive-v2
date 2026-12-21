@@ -1,6 +1,6 @@
 /** Links in Da Vinci's answer: only to records a tool returned, never to an address the model wrote by itself. */
 import { describe, expect, it } from "vitest"
-import { RecordLinks, withoutOpenLink } from "@/lib/ai/record-links"
+import { RecordLinks, recordName, withoutOpenLink } from "@/lib/ai/record-links"
 import { markdownToHtml } from "@/lib/simple-markdown"
 import { sanitizeRichHtml } from "@/lib/sanitize"
 
@@ -33,6 +33,19 @@ describe("links in Da Vinci's answer", () => {
     // A customer called like a link is a name, not a link.
     expect(links.resolve("[COMPANY_2] və [COMPANY_2](r1)", (text) => text.replaceAll("[COMPANY_2]", "[Bas](/api/logout)"))).toBe("Bas və [Bas (/api/logout)](/companies/c1)")
     expect(links.resolve("Bax (r3) — [a [b] c](r1)")).toBe("Bax (r3) — [a [b] c]")
+  })
+
+  it("reads a mark written as a word as the record it stands for", () => {
+    // 2026-12-21, the demo organization: «r4 və r5 eyni adla görünür» — the marks are the CRM's, not the person's words.
+    const links = new RecordLinks()
+    links.mark("/deals/d1", "Restoran mebeli")
+    links.mark("/deals/d2", "Uşaq otağı dəsti")
+    links.mark("/deals/d3")
+    expect(links.resolve("r1 və r2 eyni adla görünür; r3 də; r9 yoxdur; Ford r1x və kr2 deyil."))
+      .toBe("[Restoran mebeli](/deals/d1) və [Uşaq otağı dəsti](/deals/d2) eyni adla görünür; [↗](/deals/d3) də; r9 yoxdur; Ford r1x və kr2 deyil.")
+    expect(links.resolve("[Restoran mebeli](r1)")).toBe("[Restoran mebeli](/deals/d1)")
+    expect(recordName({ subject: "Printer", status: "open" })).toBe("Printer")
+    expect(recordName({ invoiceNumber: "INV-7" })).toBe("INV-7")
   })
 
   it("shows only the name while a link is still being written", () => {

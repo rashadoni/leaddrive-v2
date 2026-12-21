@@ -44,11 +44,12 @@ const close = (value: number, known: number) =>
   || (Number.isInteger(value) && Math.round(known) === value)
   || Math.round(known * 10) / 10 === value
 
-export function uncheckedNumbers(reply: string, evidence: readonly string[], question: string): string[] {
-  const known = evidenceValues(evidence)
+export function uncheckedNumbers(reply: string, evidence: readonly string[], question: string, earlier = ""): string[] {
+  const known = evidenceValues(earlier ? [...evidence, earlier] : evidence)
   const asked = new Set(numbersIn(question).flatMap(readingsOf))
   const readSomething = evidence.length > 0
   const prose = reply
+    .replace(/\[[^\]]*\]\(\/[^)]*\)/g, " ") // a record's name: the CRM wrote it, and «02.2027 — … 24 yer» is not a figure
     .replace(/\]\([^)]*\)/g, "]") // link targets
     .replace(/(?<!\d)\d{1,2}:\d{2}(?::\d{2})?(?!\d)/g, " ") // clock times
     .replace(/(?<![\p{L}\d])\+\d[\d \-()\u00a0]{5,}\d/gu, " ") // phone numbers: +994 50 123 45 67
@@ -66,6 +67,25 @@ export function uncheckedNumbers(reply: string, evidence: readonly string[], que
     if (!unchecked.includes(token)) unchecked.push(token)
   }
   return unchecked
+}
+
+/**
+ * The figures earlier answers of this conversation stood behind: a follow-up («and the three biggest?») may repeat
+ * what the turn before read, and was marked unchecked for it (2026-12-21, on the demo organization). A figure an
+ * earlier answer itself marked unchecked stays unchecked: its note line names it.
+ */
+export function earlierFigures(answers: readonly string[]): string {
+  const out = new Set<number>()
+  for (const text of answers) {
+    const flagged: number[] = []
+    const body = text.split("\n").filter((line) => {
+      const note = /^⚠️[^:]*:\s*(.+?)\s—\s/u.exec(line.trim())
+      if (note) flagged.push(...note[1].split(", ").flatMap((token) => readingsOf(token.trim())))
+      return !note
+    }).join("\n")
+    for (const token of numbersIn(body)) for (const value of readingsOf(token)) if (!flagged.includes(value)) out.add(value)
+  }
+  return [...out].join(" ")
 }
 
 const NOTE: Record<ReplyLocale, (list: string) => string> = {

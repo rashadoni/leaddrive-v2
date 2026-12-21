@@ -6,7 +6,7 @@ import { anthropicAccess, aiUnavailableText, isAiUnavailable } from "@/lib/ai/ga
 import { ModelStreamStalledError, streamRoundGuarded } from "@/lib/ai/model-stream-guard"
 import { calculateAiCost } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
-import { markUncheckedNumbers, uncheckedNumbers } from "@/lib/ai/number-check"
+import { earlierFigures, markUncheckedNumbers, uncheckedNumbers } from "@/lib/ai/number-check"
 import { DAVINCI_FALLBACK_MODEL, DAVINCI_MODEL, davinciRoundModel, refusesRequestShape } from "@/lib/ai/davinci-model"
 import { jevRoute, toolsForRoute } from "@/lib/ai/jev-router"
 import { COUNT_RECORDS_TOOL, countEntityModule, executeCountRecords } from "@/lib/ai/count-records"
@@ -43,7 +43,7 @@ import {
 } from "@/lib/ai/chat-analytics-executor"
 import { localizedSectionTitle, renderChatAnalyticsEvidence } from "@/lib/ai/chat-analytics-renderer"
 import { STAFF_CHAT_LOG } from "@/lib/ai/interaction-log"
-import { RecordLinks } from "@/lib/ai/record-links"
+import { RecordLinks, recordName } from "@/lib/ai/record-links"
 import { analyticsFamily, namedRecords, periodRecordLines, recordFamilies, sectionLinks, type RecordReader, type SectionKey, type SectionLink } from "@/lib/ai/chat-records"
 import { recordRoute } from "@/lib/ai/voice/record-types"
 import { VOICE_SECTIONS } from "@/lib/ai/voice/sections"
@@ -681,7 +681,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
             const data = read.data as { href?: string | null; activities?: Array<{ href: string | null }> }
             shown = { success: true, data: {
               ...data,
-              ...(data.href ? { href: undefined, link: links.mark(data.href) } : {}),
+              ...(data.href ? { href: undefined, link: links.mark(data.href, recordName(data as Record<string, unknown>)) } : {}),
               ...(data.activities ? { activities: data.activities.map(({ href, ...rest }) => ({ ...rest, ...(href ? { link: links.mark(href) } : {}) })) } : {}),
             } }
           }
@@ -734,7 +734,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
               if (toolBlock.name === "find_record" && Array.isArray(search.matches)) {
                 out.body = { ...out.body, data: { ...search, matches: search.matches.map((match) => {
                   const route = recordRoute(String(search.type), match.id)
-                  return route ? { ...match, link: links.mark(route) } : match
+                  return route ? { ...match, link: links.mark(route, recordName(match as Record<string, unknown>)) } : match
                 }) } }
               }
             }
@@ -824,7 +824,7 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
                   // The table shows phones and e-mails to the person; the model does not need them to answer.
                   rows: queryResult?.rows.map(({ id, href, cells }) => {
                     const { phone: _phone, email: _email, ...said } = cells
-                    return { id, ...said, ...(href ? { link: links.mark(href) } : {}) }
+                    return { id, ...said, ...(href ? { link: links.mark(href, recordName(said)) } : {}) }
                   }),
                 }),
               ),
@@ -994,7 +994,8 @@ Reporting clock: ${requestNow.toISOString()} (local date ${localDate || "unknown
     // Only the day and the year: a month number would let every small figure through.
     const calendar = [-1, 0, 1].map((days) => dateInputValueInTimezone(new Date(requestNow.getTime() + days * 86_400_000), analyticsTimezone))
       .map((day) => `${day.slice(0, 4)} ${day.slice(8, 10)}`)
-    const unchecked = analyticsEvidence || queryError ? [] : uncheckedNumbers(textReply, [...evidence, ...calendar], String(message))
+    const earlier = earlierFigures(historyEntries.filter((h) => h.role === "assistant" && typeof h.content === "string").map((h) => h.content as string))
+    const unchecked = analyticsEvidence || queryError ? [] : uncheckedNumbers(textReply, [...evidence, ...calendar], String(message), earlier)
     textReply = markUncheckedNumbers(textReply, unchecked, locale)
     const sections = queryError ? [] : [...(guideLink ? [guideLink] : []), ...await sectionLinks(reader, families, locale, textReply)]
 

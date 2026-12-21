@@ -16,11 +16,14 @@ export const INTERNAL_PATH = /^\/(?!\/)[A-Za-z0-9/_?=&%.-]+$/
 export class RecordLinks {
   private readonly pages: string[] = []
   private readonly marks = new Map<string, string>()
+  private readonly names = new Map<string, string>()
 
   constructor(private readonly earlier: string = "") {}
 
-  /** The record's mark for this turn; the same page keeps its mark. */
-  mark(page: string): string {
+  /** The record's mark for this turn; the same page keeps its mark. The name, when given, stands in for a bare mark. */
+  mark(page: string, name?: string | null): string {
+    const clean = name?.replace(/[\[\]\n]/g, " ").replace(/ {2,}/g, " ").trim()
+    if (clean && !this.names.has(page)) this.names.set(page, clean)
     const known = this.marks.get(page)
     if (known) return known
     this.pages.push(page)
@@ -58,9 +61,25 @@ export class RecordLinks {
       // A mark left without its name is nobody's to read.
       .replace(/(?<=\])\(r\d+\)/g, "")
       .replace(/ ?\((r\d+)\)/g, (whole, mark: string) => (this.page(mark) ? "" : whole))
+      // A mark written as a word («r4 və r5 eyni adla», 2026-12-21) is the record it stands for: its name, linked.
+      .replace(/(?<![\p{L}\d_/[(])r(\d+)(?![\p{L}\d_])/gu, (whole, n: string) => {
+        const page = this.pages[Number(n) - 1]
+        if (!page) return whole
+        links.push(`[${this.names.get(page) ?? "↗"}](${page})`)
+        return `\uE000${links.length - 1}\uE001`
+      })
       .replace(/\uE000(\d+)\uE001/g, (_whole, n: string) => links[Number(n)])
   }
 }
 
 /** What is shown while the answer is being written: a link not finished yet is only its name. */
+/** The name a tool row, match or record carries, whichever field its kind keeps it in. */
+export function recordName(fields: Record<string, unknown> | null | undefined): string | null {
+  for (const key of ["name", "title", "fullName", "subject", "invoiceNumber", "quoteNumber", "ticketNumber"]) {
+    const value = fields?.[key]
+    if (typeof value === "string" && value.trim()) return value
+  }
+  return null
+}
+
 export const withoutOpenLink = (text: string): string => text.replace(/\[([^\][]*)(?:\](?:\([^)]*)?)?$/, "$1").replace(/\[([^\][]+)\]\(r\d+\)/g, "$1").replace(/\(r\d*\)?$/, "")
