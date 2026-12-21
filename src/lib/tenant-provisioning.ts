@@ -752,9 +752,8 @@ export async function hardDeleteTenant(
  * The tables of the ERP modules — books, accounting rules, the organizations the
  * books are kept for (scripts/erp/README.md). A demo reset must never erase them:
  * the change that creates such a table names it here, in the same pull request.
- * Empty until the first of them exists.
  */
-export const ERP_LEDGER_TABLES: readonly string[] = []
+export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers"]
 
 /**
  * Tables a content purge must SURVIVE. The `organizations` row itself is

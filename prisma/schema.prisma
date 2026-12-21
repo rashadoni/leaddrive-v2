@@ -27312,3 +27312,54 @@ model PlatformEvent {
   @@index([at(sort: Desc)])
   @@map("platform_events")
 }
+
+/// An organization the books are kept for (ERP card 008, src/lib/erp). A tenant may have several.
+/// No relation to Organization on purpose: the foreign key is in the migration, and every relation
+/// to a large model multiplies the generated client.
+model ErpLegalEntity {
+  organizationId String
+  id             String   @default(cuid())
+  shortName      String
+  fullName       String   @default("")
+  /// What lists and documents call it.
+  name           String
+  /// Stands at the beginning of its documents' numbers.
+  prefix         String   @default("")
+  voen           String   @default("")
+  bankName       String   @default("")
+  bankAccount    String   @default("")
+  address        String   @default("")
+  phone          String   @default("")
+  /// "setup" — works on trial data; "live". Only the reset and the launch change it.
+  state          String   @default("setup")
+  resetNumber    Int      @default(0)
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  signers ErpLegalEntitySigner[]
+
+  @@id([organizationId, id])
+  @@map("erp_legal_entities")
+}
+
+/// Who signs an organization's printed forms, from which day.
+model ErpLegalEntitySigner {
+  organizationId String
+  id             String         @default(cuid())
+  legalEntityId  String
+  legalEntity    ErpLegalEntity @relation(fields: [organizationId, legalEntityId], references: [organizationId, id], onDelete: Cascade)
+  /// "director" | "chief_accountant" | "cashier"
+  role           String
+  validFrom      DateTime       @db.Date
+  /// Empty — nobody signs in this role from this day.
+  fullName       String         @default("")
+  position       String         @default("")
+  createdById    String         @default("")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, legalEntityId, role, validFrom], map: "erp_legal_entity_signers_day_key")
+  @@map("erp_legal_entity_signers")
+}

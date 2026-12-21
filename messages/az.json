@@ -321,6 +321,10 @@
     "manufacturingReports": "Vaxtında hazır olanlar, plan və fakt vaxtı, mənfəət",
     "warehousePanel": "Anbara giriş: qalıqlar, mədaxil, satış",
     "accountingPanel": "Mühasibat uçotuna giriş: hesablar, sənədlər, hesabatlar",
+    "accountingSettings": "Uçota hazırlıq: təşkilatlar, uçot siyasəti, vergilər",
+    "accountingOrganizations": "Uçotu aparılan təşkilatlar, VÖEN, imzalar",
+    "accountingFunctionality": "Uçotda hansı hissələr işləyir",
+    "accountingParameters": "Bütün təşkilatlar üçün ümumi parametrlər",
     "bookingWhatsApp": "Süni intellekt müştərini özü yazır",
     "bookingTeam": "İşçilərin iş günləri və kimin görüşlərini görürsünüz",
     "skillRouting": "Bacarığa görə bölüşdürmə",
@@ -612,6 +616,10 @@
     "manufacturingReports": "İstehsal hesabatı",
     "warehousePanel": "Panel",
     "accountingPanel": "Panel",
+    "accountingSettings": "Sazlanmalar",
+    "accountingOrganizations": "Təşkilatlar",
+    "accountingFunctionality": "Funksionallıq",
+    "accountingParameters": "Uçot parametrləri",
     "bookingWhatsApp": "WhatsApp",
     "bookingTeam": "Komanda",
     "skillRouting": "Kim hansı müraciətə baxır",
@@ -40090,8 +40098,216 @@
     "accounting": {
       "title": "Mühasibat uçotu",
       "subtitle": "Hesablar planı, sənədlər və hesabatlar",
-      "emptyTitle": "Bölmə açıqdır, ekranlar hazırlanır",
-      "emptyText": "Əvvəlcə təşkilatın məlumatları və parametrlər, sonra hesablar planı və vergilər əlavə olunacaq. Hazır olan hər şey burada açılacaq."
+      "emptyTitle": "Sazlanmalar açıqdır",
+      "emptyText": "Əvvəlcə təşkilatınızı və imza edənləri yazın. Hesablar planı, vergilər və sənədlər hazır olduqca burada açılacaq.",
+      "openSettings": "Sazlanmaları aç"
+    }
+  },
+  "accountingSettings": {
+    "title": "Sazlanmalar",
+    "subtitle": "Əsas · mühasibat uçotuna hazırlıq",
+    "soon": "Hazırlanır",
+    "order": {
+      "title": "Sazlama ardıcıllığı",
+      "text": "Soldan sağa gedin. Qalıqlar ən sonda, qalan hər şey hazır olanda daxil edilir.",
+      "directories": "Məlumat kitabçaları"
+    },
+    "groups": {
+      "settings": "Sazlanmalar",
+      "administration": "İnzibatçılıq etmə",
+      "start": "İşin başlanması"
+    },
+    "items": {
+      "functionality": {
+        "name": "Funksionallıq",
+        "text": "Uçotda nə işləyir, birinci versiyada nə yoxdur"
+      },
+      "organizations": {
+        "name": "Təşkilatlar",
+        "text": "Ad, VÖEN, bank hesabı və imzalar"
+      },
+      "policy": {
+        "name": "Uçot siyasəti",
+        "text": "Ehtiyatlar necə qiymətləndirilir, uçot necə aparılır"
+      },
+      "taxes": {
+        "name": "Vergilər və hesabatlar",
+        "text": "Vergi sistemi və ƏDV"
+      },
+      "chart": {
+        "name": "Hesablar planı",
+        "text": "Hesablar və onların analitikası, bütün təşkilatlar üçün bir"
+      },
+      "parameters": {
+        "name": "Uçot parametrləri",
+        "text": "Bütün təşkilatlar üçün ümumi: hesablar və ödəniş müddətləri"
+      },
+      "posting": {
+        "name": "Sənədlərin tətbiq edilməsi",
+        "text": "Sənədlər uçotda necə keçirilir"
+      },
+      "opening": {
+        "name": "Qalıqların daxil edilməsi köməkçisi",
+        "text": "Təşkilat uçota nə ilə başlayır"
+      }
+    },
+    "functionality": {
+      "title": "Proqramın funksionallığı",
+      "text": "Burada yalnız nəyin işlədiyi göstərilir. Birinci versiyada tərkibi dəyişmək olmur.",
+      "isOn": "Aktivdir",
+      "notYet": "birinci versiyada yoxdur",
+      "areas": {
+        "settlements": "Hesablaşmalar və ƏDV",
+        "warehouse": "Anbar",
+        "money": "Bank və kassa",
+        "accounting": "Mühasibat və hesabatlar"
+      },
+      "on": {
+        "settlements": "Alıcılar və təchizatçılarla hesablaşmalar",
+        "warehouse": "Anbar",
+        "bankAndCash": "Bank və kassa",
+        "cashFlowItems": "Pulların dövriyyəsi maddələri"
+      },
+      "later": {
+        "currency": "Valyuta ilə uçot",
+        "import": "İdxal və gömrük bəyannamələri",
+        "accountable": "Təhtəlhesab şəxslər və avans hesabatları",
+        "payouts": "Əmək haqqı, borclar, kreditlər və dividendlər",
+        "withholding": "Ödəmə mənbəyində vergi və vergi agenti",
+        "debtCorrection": "Borcun düzəlişi",
+        "supplierBills": "Təchizatçılardan hesablar və ödəniş təqvimi",
+        "debtExtras": "Faktorinq, cərimələr, hesablaşmaların inventarlaşdırılması",
+        "corrections": "Satışın və daxilolmanın düzəlişi",
+        "variants": "Xüsusiyyətlər, seriyalar, partiyalar, qablaşdırma və ştrixkodlar",
+        "extraCosts": "Daxilolmaya əlavə xərclər",
+        "regrading": "Çeşid qarışıqlığı, xarabolma, komplektləşdirmə, əvəzsiz ötürmə",
+        "orderWarehouse": "Orderli anbar, xanalar, yerdəyişmə sifarişləri",
+        "priceTypes": "Qiymət növləri və qiymət cədvəli",
+        "reserve": "Malların rezervi",
+        "retail": "Pərakəndə satış, komissiya, tara və iş geyimi",
+        "shortage": "Təqsirkarı olan əskikgəlmə və dəyərin azalması üzrə ehtiyat",
+        "secondValuation": "Ehtiyatların ikinci qiymətləndirmə metodu",
+        "valuationByWarehouse": "Ehtiyatların anbarlar üzrə qiymətləndirilməsi",
+        "stockReports": "Maya dəyəri, ümumi mənfəət və dövriyyə hesabatları",
+        "paymentOrders": "Ödəniş tapşırıqları və ödəmə tələbləri",
+        "cards": "Ödəniş kartları ilə ödəmə",
+        "severalCashDesks": "Bir təşkilatda bir neçə kassa",
+        "cashControl": "Kassanın inventarlaşdırılması, limiti və növbələri",
+        "results": "Amortizasiya, mənfəət vergisi, balans, mənfəət və zərər hesabatı",
+        "simplifiedTax": "Sadələşdirilmiş vergi və ƏDV-dən azad təşkilatlar",
+        "chartVariants": "Hesablar planının digər variantları və vergi uçotu",
+        "policyExtras": "Uçot siyasətinin əlavə sahələri",
+        "accountEditing": "Uçot hesablarını sənədin özündə dəyişmək",
+        "openingExtras": "Əsas vəsaitlər, əmək haqqı və kapital üzrə qalıqlar",
+        "typicalOperations": "Tipik əməliyyatlar və müxabirləşmələrin əl ilə düzəlişi",
+        "groupPosting": "Sənədlərin qrup şəkilində keçirilməsi, ayın cədvəl üzrə bağlanması",
+        "extraReports": "Baş kitab, şahmat cədvəli, universal hesabat",
+        "exchange": "1C ilə məlumat mübadiləsi"
+      }
+    },
+    "parameters": {
+      "title": "Uçot parametrləri",
+      "text": "Şirkətin bütün təşkilatları üçün ümumidir. Tarixçəsi yoxdur: dəyişiklik dərhal işləyir.",
+      "chartSetup": {
+        "name": "Hesablar planının tənzimlənməsi",
+        "text": "Hesablarda uçot nəyə görə aparılır"
+      },
+      "customerTerms": {
+        "name": "Alıcılar tərəfindən ödəniş müddətləri",
+        "text": "Alıcının borcu hansı müddətdən sonra gecikmiş sayılır"
+      },
+      "supplierTerms": {
+        "name": "Təchizatçılara ödəniş etmə müddəti",
+        "text": "Təchizatçıya borcumuz hansı müddətdən sonra gecikmiş sayılır"
+      }
+    },
+    "organizations": {
+      "title": "Təşkilatlar",
+      "card": "Təşkilat",
+      "text": "Mallar, kontragentlər və anbarlar ümumidir. Sənədlər, qalıqlar və hesabatlar hər təşkilat üzrə ayrıca aparılır, hesablar planı birdir.",
+      "add": "Təşkilat əlavə et",
+      "newTitle": "Yeni təşkilat",
+      "emptyTitle": "Hələ təşkilat yoxdur",
+      "emptyText": "Uçotu aparılan təşkilatı əlavə edin. Yalnız ad mütləqdir.",
+      "emptyReader": "Təşkilatı administrator əlavə edir.",
+      "loading": "Yüklənir",
+      "retry": "Təkrar et",
+      "prefix": "Prefiks",
+      "state": {
+        "setup": "Sazlama",
+        "live": "İşləyir"
+      },
+      "readOnly": "Kartı administrator dəyişə bilər.",
+      "tabs": {
+        "general": "Ümumi məlumat",
+        "contacts": "Ünvanlar, telefonlar",
+        "print": "Çapın tənzimlənməsi"
+      },
+      "bank": "Əsas bank hesabı",
+      "fields": {
+        "shortName": "Qısa ad",
+        "fullName": "Tam ad",
+        "name": "Proqram üzrə ad",
+        "prefix": "Prefiks",
+        "voen": "VÖEN",
+        "bankName": "Bank",
+        "bankAccount": "Hesabın nömrəsi",
+        "address": "Ünvan",
+        "phone": "Telefon"
+      },
+      "hints": {
+        "shortName": "Məsələn: Nümunə MMC. Qalan adlar özü dolacaq.",
+        "name": "Təşkilat siyahılarda və sənədlərdə belə adlanır",
+        "prefix": "Sənəd nömrəsinin əvvəlində iki hərf və ya rəqəm",
+        "voen": "10 rəqəm, sonra da yazmaq olar"
+      },
+      "problems": {
+        "required": "Adı yazın",
+        "tooLong": "Çox uzundur",
+        "prefix": "Ən çoxu iki hərf və ya rəqəm",
+        "voen": "VÖEN düz 10 rəqəmdir"
+      },
+      "elsewhere": "Ehtiyatların qiymətləndirilməsi və ƏDV kartda verilmir: bunun üçün «Uçot siyasəti» və «Vergilər və hesabatlar» var.",
+      "save": "Yadda saxla",
+      "saved": "Yadda saxlandı",
+      "unsaved": "Yadda saxlanmamış dəyişikliklər var",
+      "saveFirst": "Əvvəlcə təşkilatı yadda saxlayın, sonra kimin imzaladığını yazın.",
+      "stale": "Kart açıq olarkən onu başqası dəyişib. Sizin dəyişiklikləriniz yadda saxlanmadı.",
+      "reload": "Yenisini göstər"
+    },
+    "signers": {
+      "text": "Çap formalarını kim imzalayır. Sənəd öz tarixində imzalayan şəxslə çap olunur.",
+      "roles": {
+        "director": "Rəhbər",
+        "chief_accountant": "Baş mühasib",
+        "cashier": "Kassir"
+      },
+      "nobody": "Göstərilməyib",
+      "since": "{date} tarixindən",
+      "history": "Tarixçə",
+      "set": "Əlavə et",
+      "change": "Dəyiş",
+      "fullName": "S.A.A.",
+      "position": "Vəzifə",
+      "validFrom": "Başlama tarixi",
+      "hint": "Əvvəlki yazı tarixçədə qalır. S.A.A. boşdursa, bu gündən heç kim imzalamır.",
+      "save": "Yadda saxla",
+      "cancel": "Ləğv et",
+      "remove": "Sil",
+      "saved": "İmza yadda saxlandı"
+    },
+    "filter": {
+      "label": "Təşkilat:",
+      "all": "Bütün təşkilatlar",
+      "unknown": "Təşkilat tapılmadı"
+    },
+    "errors": {
+      "FAILED": "Alınmadı. Yenidən cəhd edin",
+      "OFFLINE": "Serverlə əlaqə yoxdur",
+      "FORBIDDEN": "Buna icazəniz yoxdur",
+      "INVALID": "Doldurduğunuz sahələri yoxlayın",
+      "NOT_FOUND": "Təşkilat tapılmadı",
+      "STALE": "Kartı artıq başqası dəyişib"
     }
   },
   "dealFiles": {

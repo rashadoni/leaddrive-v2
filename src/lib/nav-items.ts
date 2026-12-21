@@ -35,7 +35,7 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
-  MessageSquareText, Warehouse, NotebookText,
+  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -437,9 +437,14 @@ export const navItems: NavItem[] = [
   // The ERP modules (scripts/erp/README.md), each off unless a tenant is given it.
   // Two groups, not one: the tenant card draws one switch per sidebar group.
   // «Panel» is the name the owner chose for the way in (docs/module-plans/warehouse.md);
-  // the sections behind it come with the next cards.
+  // the sections behind it come with the next cards. The forms of «Настройки» open from
+  // its page (src/lib/erp/settings-menu.ts): out of the sidebar, in the search.
   { module: "warehouse", href: "/warehouse", icon: Warehouse, tKey: "warehousePanel", group: "Warehouse", permissionScope: "warehouse" },
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
+  { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/parameters", icon: ListChecks, tKey: "accountingParameters", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", group: "Analytics" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },

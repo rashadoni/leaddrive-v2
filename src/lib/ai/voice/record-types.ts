@@ -106,6 +106,13 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "forms/[id]": "config",
   // A contract template being written (src/components/contracts/template-page.tsx) — settings, not a record.
   "contracts/templates/[id]": "config",
+  // An organization the books are kept for: its requisites and signatures.
+  "accounting/settings/organizations/[id]": "config",
+  "settings/channels/connect/[channel]": "config",
+  // Reached from the contracts and the personnel section: requisites, a person's own data.
+  "contracts/counterparties/company/[id]": "pending",
+  "contracts/counterparties/person/[id]": "pending",
+  "mtm/attendance/people/[agentId]": "pending",
   "knowledge-base/[id]": "config",
   "surveys/[id]": "config",
   "loyalty/accounts/[id]": "nested",

@@ -12,6 +12,8 @@ import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 const FORMS: Record<string, (element: string) => boolean> = {
   "src/components/contracts/our-requisites-form.tsx": () => true,
   "src/components/contracts/counterparty-requisites.tsx": () => true,
+  "src/components/erp/legal-entity-card.tsx": () => true,
+  "src/components/erp/legal-entity-signers.tsx": () => true,
   "src/components/companies/voen-field.tsx": () => true,
   "src/components/contacts/person-document-panel.tsx": () => true,
   "src/components/contracts/wizard-person.tsx": (el) => !el.includes("wizard-person-search"),
