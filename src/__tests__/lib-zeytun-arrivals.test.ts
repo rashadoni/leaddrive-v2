@@ -173,6 +173,23 @@ describe("the call's news: what this pharmacy waited for or orders, back in stoc
       expect.anything(), NARIMANOV.guid)
   })
 
+  // Line stand 2026-12-21: the opening named the pharmacy, and the agent asked «hansı aptek?» to the end of the call.
+  it("tells the agent the pharmacy its number names, and only then", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const prompt = async (pharmacies: (typeof NARIMANOV)[]) => String((await lineHandler({ pharmacies }).post({ action: "session", callId })).body.prompt)
+    const known = await prompt([NARIMANOV])
+    expect(known).toContain("known by their number, and your greeting said it: «Nərimanov aptek». Never ask which pharmacy")
+    expect(known.length).toBeLessThanOrEqual(LINE_PROMPT_MAX_CHARS)
+    // Nobody's number, or several pharmacies': the opening asks, and so may the agent.
+    expect(await prompt([])).toBe(ZEYTUN_LINE_PROMPT)
+    expect(await prompt([NARIMANOV, { ...NARIMANOV, guid: "eeeeeeee-2222-4111-8111-111111111111", name: "Zəfər aptek" }])).toBe(ZEYTUN_LINE_PROMPT)
+    // Beside the longest arrivals the station's limit still holds.
+    const offers = Array.from({ length: 3 }, (_, i) => ({ externalId: ID(i), name: "X".repeat(200), waited: i === 0 }))
+    const both = String((await lineHandler({ arrivals: async () => offers }).post({ action: "session", callId })).body.prompt)
+    expect(both).toContain("Never ask which pharmacy")
+    expect(both.length).toBeLessThanOrEqual(LINE_PROMPT_MAX_CHARS)
+  })
+
   it("asks nothing for a number 1C shares between pharmacies, or when there is no news", async () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined)
     const shared = lineHandler({ pharmacies: [NARIMANOV, { ...NARIMANOV, guid: "eeeeeeee-2222-4111-8111-111111111111", name: "Zəfər aptek" }],
