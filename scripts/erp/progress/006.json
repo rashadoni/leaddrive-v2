@@ -1,0 +1,15 @@
+{
+ "key": "006",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/006-remove-old-inventory-stub",
+  "taken_at": "2026-12-21",
+  "history": [
+   {
+    "date": "2026-12-21",
+    "what": "take",
+    "branch": "erp/006-remove-old-inventory-stub"
+   }
+  ]
+ }
+}
