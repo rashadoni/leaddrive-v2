@@ -312,7 +312,7 @@ export function QualityBoard({ days, filter: chosenFilter, onFilter }: { days: n
             {QUEUE_FILTERS.map((option) => {
               const Icon = FILTER_ICONS[option]
               return (
-                <Button key={option} size="sm" variant={filter === option ? "selected" : "outline"} className="rounded-full" data-crm-filter="" aria-pressed={filter === option} onClick={() => setFilter(option)}>
+                <Button key={option} size="sm" variant={filter === option ? "selected" : "outline"} className="rounded-full" data-crm-filter="" data-testid={`quality-filter-${option}`} aria-pressed={filter === option} onClick={() => setFilter(option)}>
                   <Icon aria-hidden="true" /> {t(FILTER_KEYS[option])}
                 </Button>
               )

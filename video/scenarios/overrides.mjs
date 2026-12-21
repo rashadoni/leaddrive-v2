@@ -995,6 +995,57 @@ const DL_ACTIVITY_TAB = ["main button:has-text('Fəaliyyətlər')"];
 const DL_TIMELINE = ["main :text('Fəaliyyət zaman cədvəli')", "main"];
 const DL_CONVERT = ["main button:has-text('Sövdələşməyə çevir')"];
 
+// ── voip-insights* — «Söhbət analitikası» (2026-12-21) ──────────────────────
+// Filmed on the example company of scripts/help-video/call-quality-film-seed.ts
+// (a made-up furniture shop): its calls went through the real analysis, only the
+// model was a stand-in. Every anchor is a data-testid, so ru/en reuse the beats.
+const CQ_GREETING = ["[data-testid='quality-greeting']"];
+const CQ_TILES = ["[data-testid='quality-tile-analysed']"];
+const CQ_TILE_ATTENTION = ["[data-testid='quality-tile-attention']"];
+const CQ_TILE_UPSET = ["[data-testid='quality-tile-left-upset']"];
+const CQ_FIRST_QUOTE = ["[data-testid='quality-quote']", "[data-testid^='quality-call-']"];
+const CQ_FILTER_CUSTOMER = ["[data-testid='quality-filter-customer']"];
+const CQ_FILTER_OPERATOR = ["[data-testid='quality-filter-operator']"];
+const CQ_FILTER_GOOD = ["[data-testid='quality-filter-good']"];
+const CQ_FILTER_ATTENTION = ["[data-testid='quality-filter-attention']"];
+const CQ_TRUST = ["[data-testid='quality-trust']"];
+const CQ_PERIOD_30 = ["[data-testid='insights-period-30']"];
+const CQ_PERIOD_7 = ["[data-testid='insights-period-7']"];
+const CQ_TAB_ATTENTION = ["[data-testid='insights-tab-attention']"];
+const CQ_TAB_CALLS = ["[data-testid='insights-tab-calls']"];
+const CQ_TAB_PEOPLE = ["[data-testid='insights-tab-people']"];
+const CQ_TAB_CHECKLIST = ["[data-testid='insights-tab-checklist']"];
+const CQ_ALL_CALLS = ["[data-testid='all-calls']"];
+const CQ_ROW_RAUF = ["[data-testid='quality-call-film-rauf-1']"];
+// The row itself is a card; its title and «Zəngi aç» are the links that open the call.
+const CQ_OPEN_RAUF = ["[data-testid='quality-call-film-rauf-1'] a[href$='/film-rauf-1']"];
+const CQ_GUIDE = ["[data-testid='card-guide']"];
+const CQ_WHY = ["[data-testid='card-why']"];
+const CQ_SECTION = (block) => [`[data-testid='card-section-${block}']`];
+const CQ_EXPLAIN = (block) => [`[data-testid='explain-${block}-toggle']`];
+const CQ_EXPLAIN_PANEL = (block) => [`[data-testid='explain-${block}']`];
+const CQ_TALK_SHARE = ["[data-testid='card-talk-share']"];
+const CQ_MEASURED_TABLE = ["[data-testid='card-measured-table']"];
+const CQ_SIGNAL = ["[data-testid='card-signal-repeat_contact']"];
+const CQ_SIGNAL_JUMP = ["[data-testid='card-signal-repeat_contact'] a[href^='#turn-']"];
+const CQ_SIGNAL_REVIEW = ["[data-testid^='signal-review-']"];
+const CQ_MOOD_JOURNEY = ["[data-testid='card-mood-journey']"];
+const CQ_CHECKLIST_SPLIT = ["[data-testid='card-checklist-split']"];
+const CQ_ANSWER_HOLD = ["[data-testid='answer-ready:hold_warning']"];
+const CQ_TRANSCRIPT_LEGEND = ["[data-testid='card-transcript-legend']"];
+const CQ_TRANSCRIPT = ["[data-testid='card-transcript']"];
+const CQ_WALK = ["[data-testid='card-walk']", "[data-testid='card-back']"];
+const CQ_PEOPLE_DISPUTES = ["[data-testid='people-disputes']"];
+const CQ_PEOPLE_TABLE = ["[data-testid='people-table']"];
+const CQ_PEOPLE_NIGAR = ["[data-testid='people-row-film-u-nigar']"];
+const CQ_PEOPLE_CARD = ["[data-testid='people-card']"];
+const CQ_PEOPLE_EXAMPLE = ["[data-testid^='people-card-example-']"];
+const CQ_PEOPLE_FAIR = ["[data-testid='people-fair']"];
+const CQ_CHECKLIST_SETTINGS = ["[data-testid='checklist-settings']"];
+const CQ_CHECKLIST_OWN = ["[data-testid='checklist-question-7']"];
+const CQ_CHECKLIST_AGREEMENT = ["[data-testid='checklist-agreement']"];
+
+
 export default {
   boards: {
     route: "/boards",
@@ -3868,6 +3919,291 @@ export default {
         do: async (p, l, h) => {
           await h.hover(DL_CONVERT);
           await h.holdUntil(0.8);
+        },
+      },
+    ],
+  },
+  // «Söhbət analitikası», 1 of 3: where to look. Route /voip/insights.
+  "voip-insights": {
+    route: "/voip/insights",
+    title: { az: "Söhbət analitikası" },
+    scenes: [
+      {
+        ready: CQ_GREETING,
+        voice: { az: "Bu, «Söhbət analitikası»dır. Hər gün onlarla zəng olur və hamısını dinləməyə heç kimin vaxtı yoxdur. Burada AI hər bitmiş zəngi bir dəfə oxuyur və sizə yalnız baxmağa dəyən zəngləri göstərir. Yuxarıdakı salam bu həftənin xülasəsidir: neçə zəng təhlil edildi, neçəsinə baxmaq yaxşı olar və hansılar yaxşı bitdi." },
+        do: async (p, l, h) => {
+          await h.moveTo(CQ_GREETING);
+          await h.holdUntil(0.55);
+          await h.hover(CQ_GREETING);
+        },
+      },
+      {
+        voice: { az: "Altındakı kartlar eyni şeyi rəqəmlə deyir: diqqət tələb edən zənglər, narazı ayrılan müştərilər, xilas edilən zənglər, şikayət niyyəti və operatorun davranışı. Hər kart həm də düymədir — basanda siyahıda yalnız o zənglər qalır." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_TILES);
+          await h.holdUntil(0.3);
+          await h.hover(CQ_TILE_ATTENTION);
+          await h.holdUntil(0.65);
+          await h.hover(CQ_TILE_UPSET);
+        },
+      },
+      {
+        voice: { az: "Məsələn, «Müştəri narazı ayrıldı» kartını basaq. Siyahıda yalnız söhbəti narazı bitən zənglər qaldı — günün sonunda kimə geri zəng etmək lazım olduğunu buradan görürsünüz." },
+        do: async (p, l, h) => {
+          await h.click(CQ_TILE_UPSET);
+          await waitFor(p, CQ_FIRST_QUOTE);
+          await h.holdUntil(0.5);
+          await h.moveTo(CQ_FIRST_QUOTE);
+        },
+      },
+      {
+        voice: { az: "Hər sətirdə kimin zəng etdiyi, nə vaxt olduğu, hansı siqnal tapıldığı və ən vacibi — sözlərin özü, sitat kimi görünür. AI uydurmur: sitat zəngin mətnində tapılmasa, siqnal sizə göstərilmir." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_FIRST_QUOTE);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_FIRST_QUOTE);
+        },
+      },
+      {
+        voice: { az: "Düymələrlə siyahını bölürsünüz. «Müştəri haqqında» — şikayət edəcəyini deyən, getmək istəyən, ikinci dəfə zəng edən müştərilər. «Operator haqqında» — kobud söz, problemi başqasının üstünə atmaq, müştərinin sözünü kəsmək." },
+        do: async (p, l, h) => {
+          await h.click(CQ_FILTER_CUSTOMER);
+          await h.holdUntil(0.5);
+          await h.click(CQ_FILTER_OPERATOR);
+        },
+      },
+      {
+        voice: { az: "«Yaxşı nümunələr» isə əksinədir: narazı başlayıb razı bitən zənglər. Komandaya nəyin işlədiyini göstərmək üçün ən yaxşı material budur." },
+        do: async (p, l, h) => {
+          await h.click(CQ_FILTER_GOOD);
+          await waitFor(p, CQ_FIRST_QUOTE);
+          await h.holdUntil(0.55);
+          await h.moveTo(CQ_FIRST_QUOTE);
+        },
+      },
+      {
+        voice: { az: "Sağdakı kart AI-nin nə qədər düz tapdığını göstərir. Siz siqnallara «Düzdür» və ya «Səhvdir» dedikcə, hər növ üzrə dəqiqlik burada görünür. Beləcə nəyə güvənmək, nəyi yoxlamaq lazım olduğunu rəqəmlə bilirsiniz." },
+        do: async (p, l, h) => {
+          await h.click(CQ_FILTER_ATTENTION);
+          await h.holdUntil(0.15);
+          await h.hover(CQ_TRUST);
+        },
+      },
+      {
+        voice: { az: "Dövrü yuxarıdan seçirsiniz: bu gün, son yeddi, otuz və ya doxsan gün. Seçdiyiniz dövr, vərəq və süzgəc ünvanda qalır — linki həmkarınıza göndərsəniz, o da eyni siyahını görəcək." },
+        do: async (p, l, h) => {
+          await h.click(CQ_PERIOD_30);
+          await h.holdUntil(0.6);
+          await h.click(CQ_PERIOD_7);
+        },
+      },
+      {
+        voice: { az: "«Bütün zənglər» vərəqində təhlil edilmiş hər zəng var, siqnalı olmayanlar da: qısa məzmunu, mövzuları və müştərinin əhvalı." },
+        do: async (p, l, h) => {
+          await h.click(CQ_TAB_CALLS);
+          await waitFor(p, CQ_ALL_CALLS);
+          await h.holdUntil(0.5);
+          await h.moveTo(CQ_ALL_CALLS);
+        },
+      },
+      {
+        voice: { az: "Hər hansı zəngi açanda onun kartı açılır: nə ölçüldü, nə deyildi, AI nə düşünür və söhbətin özü. Bu barədə növbəti videoda danışırıq." },
+        do: async (p, l, h) => {
+          await h.click(CQ_TAB_ATTENTION);
+          await waitFor(p, CQ_ROW_RAUF);
+          await h.holdUntil(0.4);
+          await h.hover(CQ_ROW_RAUF);
+        },
+      },
+    ],
+  },
+
+  // «Söhbət analitikası», 2 of 3: one call's card. Opened from the queue, so
+  // «Növbəti zəng» is there. Route /voip/insights/* in video-assets.
+  "voip-insights-call": {
+    route: "/voip/insights",
+    title: { az: "Zəngin kartı" },
+    scenes: [
+      {
+        ready: CQ_ROW_RAUF,
+        voice: { az: "Siyahıdan bir zəngi açaq — Rauf Qasımovun müştəri ilə söhbəti. Kartın yuxarısında «Bu səhifə necə yaranıb?» var: zəng bitdi, AI onu bir dəfə oxudu, CRM hər sitatı zəngin mətnində yoxladı, qərar isə sizindir." },
+        do: async (p, l, h) => {
+          await h.click(CQ_OPEN_RAUF);
+          await waitFor(p, CQ_GUIDE, 30000);
+          await h.holdUntil(0.35);
+          await h.hover(CQ_GUIDE);
+        },
+      },
+      {
+        voice: { az: "«Niyə bu zəng?» bloku qısa cavab verir: müştəri ikinci dəfə zəng etdiyini deyib, operator onun sözünü tez-tez kəsib, söhbətdə uzun sükut olub. Səbəbi basanda səhifə həmin siqnala gedir." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_WHY);
+          await h.holdUntil(0.75);
+          await h.moveTo(CQ_WHY);
+        },
+      },
+      {
+        voice: { az: "«Bu zəngdə» zolağı kartın bölmələridir. «Ölçülüb»ü basaq və «Bu nədir?» düyməsinə baxaq: hər blok özünü üç sətirlə izah edir — nədir, haradan gəlir və siz nə edə bilərsiniz." },
+        do: async (p, l, h) => {
+          await h.click(CQ_SECTION("measured"));
+          await h.holdUntil(0.45);
+          await h.click(CQ_EXPLAIN("measured"));
+          await waitFor(p, CQ_EXPLAIN_PANEL("measured"));
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_EXPLAIN_PANEL("measured"));
+        },
+      },
+      {
+        voice: { az: "Bu blokda rəy yoxdur, yalnız ölçü var. Operatorun və müştərinin səsi ayrıca yazılıb, ona görə CRM kimin nə qədər danışdığını, operatorun müştərinin sözünü neçə dəfə kəsdiyini və ən uzun sükutun nə qədər çəkdiyini saniyəsinə qədər bilir." },
+        do: async (p, l, h) => {
+          await h.click(CQ_EXPLAIN("measured"));
+          await h.hover(CQ_TALK_SHARE);
+          await h.holdUntil(0.45);
+          await h.hover(CQ_MEASURED_TABLE);
+        },
+      },
+      {
+        voice: { az: "«Deyilib» blokunda zəngdə həqiqətən səslənən sözlər var. Hər siqnalın altında sitat və «Söhbətdə göstər» düyməsi durur — basanda səhifə söhbətin həmin yerinə enir və replika işıqlanır." },
+        do: async (p, l, h) => {
+          await h.click(CQ_SECTION("said"));
+          await h.holdUntil(0.3);
+          await h.hover(CQ_SIGNAL);
+          await h.holdUntil(0.55);
+          await h.click(CQ_SIGNAL_JUMP);
+        },
+      },
+      {
+        voice: { az: "Siqnalla razısınızsa «Düzdür», AI səhv edibsə «Səhvdir» basın. Səhv siqnal bütün hesablamalardan çıxır, düz olanlar isə AI-yə nə qədər güvənmək olacağını göstərir." },
+        do: async (p, l, h) => {
+          await h.click(CQ_SECTION("said"));
+          await h.holdUntil(0.25);
+          await h.hover(CQ_SIGNAL_REVIEW);
+        },
+      },
+      {
+        voice: { az: "«AI-nin qiyməti» isə rəydir, ona görə ayrıca rəfdə durur: müştərinin əhvalı əvvəldə, ən pis anda və sonda, söhbətin necə bitdiyi və AI-nin nə qədər əmin olduğu." },
+        do: async (p, l, h) => {
+          await h.click(CQ_SECTION("judged"));
+          await h.holdUntil(0.35);
+          await h.hover(CQ_MOOD_JOURNEY);
+        },
+      },
+      {
+        voice: { az: "«Keyfiyyət siyahısı» şirkətinizin suallarıdır: operator salamlaşdımı, müştərini başa düşdüyünü yoxladımı, gözlətməzdən əvvəl xəbərdarlıq etdimi, növbəti addımı dedimi. «Bəli» yalnız operatorun öz sözü ilə yazılır." },
+        do: async (p, l, h) => {
+          await h.click(CQ_SECTION("checklist"));
+          await h.holdUntil(0.3);
+          await h.hover(CQ_CHECKLIST_SPLIT);
+        },
+      },
+      {
+        voice: { az: "Operator cavabla razı deyilsə, «Razı deyiləm» yazır. Burada Rauf gözlətməzdən əvvəl xəbərdarlıq etdiyini deyir. Qərarı rəhbər verir — qəbul edir və ya rədd edir, hər ikisi jurnalda qalır." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_ANSWER_HOLD);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_ANSWER_HOLD);
+        },
+      },
+      {
+        voice: { az: "Ən aşağıda söhbətin özüdür: solda müştəri, sağda operator, hər replikanın vaxtı ilə. Siqnal olan replikalar işarələnib — işarəni basanda yuxarıda həmin siqnala qayıdırsınız." },
+        do: async (p, l, h) => {
+          await h.click(CQ_SECTION("transcript"));
+          await h.holdUntil(0.3);
+          await h.hover(CQ_TRANSCRIPT_LEGEND);
+          await h.holdUntil(0.6);
+          await h.moveTo(CQ_TRANSCRIPT);
+        },
+      },
+      {
+        voice: { az: "«Növbəti zəng» sizi siyahıdakı növbəti zəngə aparır. Beləcə növbəni siyahıya qayıtmadan, bir-bir keçirsiniz." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_WALK);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_WALK);
+        },
+      },
+    ],
+  },
+
+  // «Söhbət analitikası», 3 of 3: the operators and the company's checklist.
+  "voip-insights-people": {
+    route: "/voip/insights?view=people",
+    title: { az: "Operatorlar və keyfiyyət siyahısı" },
+    scenes: [
+      {
+        ready: CQ_PEOPLE_TABLE,
+        voice: { az: "«Operatorlar» vərəqi hər operatorun işini komandası ilə müqayisə edir. Yuxarıda qərarınızı gözləyən etirazlar var: operator cavabla razı deyil, siz zəngi açıb qərar verirsiniz." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_PEOPLE_DISPUTES);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_PEOPLE_DISPUTES);
+        },
+      },
+      {
+        voice: { az: "Cədvəldə hər operatorun zəngləri, keyfiyyət siyahısının faizi, çətin zənglərin, narazı ayrılanların və xilas edilən zənglərin payı, bir də söz kəsmə var. Faizin yanındakı rəqəm komandadan fərqdir." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_PEOPLE_TABLE);
+          await h.holdUntil(0.6);
+          await h.moveTo(CQ_PEOPLE_NIGAR);
+        },
+      },
+      {
+        voice: { az: "Operatoru seçin — sağda onun kartı açılır: nəyi yaxşı edir, nə üzərində işləmək lazımdır və hansı zəngləri dinləməyə dəyər. Nigar hər zəngdə salamlaşır, müştərini başa düşdüyünü yoxlayır və növbəti addımı dəqiq deyir." },
+        do: async (p, l, h) => {
+          await h.click(CQ_PEOPLE_NIGAR);
+          await waitFor(p, CQ_PEOPLE_CARD);
+          await h.holdUntil(0.4);
+          await h.hover(CQ_PEOPLE_CARD);
+        },
+      },
+      {
+        voice: { az: "Yaxşı nümunə kimi saxlanan zənglər bütün komandaya açıqdır. Yeni işçi onları dinləyib necə danışmaq lazım olduğunu öyrənir." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_PEOPLE_EXAMPLE);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_PEOPLE_EXAMPLE);
+        },
+      },
+      {
+        voice: { az: "Ədalət üçün iki qayda var: müştərinin operatoru təhqir etdiyi zənglər qiymətə daxil edilmir, beşdən az zəngi olan operatorun faizi isə göstərilmir — təsadüf qiymət sayılmasın." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_PEOPLE_FAIR);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_PEOPLE_FAIR);
+        },
+      },
+      {
+        voice: { az: "«Keyfiyyət siyahısı» vərəqində sualları şirkətiniz özü müəyyən edir. Hazır suallar var: salamlaşma, müştərini başa düşmək, söz kəsməmək, empatiya, gözlətməzdən əvvəl xəbərdarlıq, növbəti addım və sağollaşma." },
+        do: async (p, l, h) => {
+          await h.click(CQ_TAB_CHECKLIST);
+          await waitFor(p, CQ_CHECKLIST_SETTINGS);
+          await h.holdUntil(0.4);
+          await h.moveTo(CQ_CHECKLIST_SETTINGS);
+        },
+      },
+      {
+        voice: { az: "Öz sualınızı da yazırsınız. Bu mağaza, məsələn, operatorun sifarişin tarixini və ya nömrəsini müştəriyə dəqiq deyib-demədiyini yoxlayır. Yeni sual növbəti zənglərdən başlayaraq soruşulur, köhnə zənglər dəyişmir." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_CHECKLIST_OWN);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_CHECKLIST_OWN);
+        },
+      },
+      {
+        voice: { az: "Bu rəqəm AI ilə rəhbərin nə qədər razılaşdığını göstərir: siyahısına baxdığınız zənglərdə AI-nin cavablarından neçəsini dəyişmədiyiniz. Rəqəm yüksəkdirsə, siyahıya güvənmək olar." },
+        do: async (p, l, h) => {
+          await h.hover(CQ_CHECKLIST_AGREEMENT);
+          await h.holdUntil(0.7);
+          await h.moveTo(CQ_CHECKLIST_AGREEMENT);
+        },
+      },
+      {
+        voice: { az: "Beləliklə, «Söhbət analitikası» hər zəngi dinləmədən vacib olanı göstərir, sitatla sübut edir və qərarı sizə buraxır." },
+        do: async (p, l, h) => {
+          await h.click(CQ_TAB_PEOPLE);
+          await waitFor(p, CQ_PEOPLE_TABLE);
+          await h.holdUntil(0.5);
+          await h.moveTo(CQ_PEOPLE_TABLE);
         },
       },
     ],
