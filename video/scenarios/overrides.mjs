@@ -42,6 +42,8 @@
  *  - NEVER click «Təsdiqlə» in the queue: approving really executes the action.
  *    The cursor rests on it while the narration explains it — that is enough.
  */
+// «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
+import personnel from "./personnel.mjs";
 const showDetail = (p) => p.evaluate(() => {
   const d = document.querySelector("[data-tour-id='ai-actions-detail']");
   if (d) d.scrollIntoView({ block: "start" }); else window.scrollTo(0, 320);
@@ -996,6 +998,7 @@ const DL_TIMELINE = ["main :text('Fəaliyyət zaman cədvəli')", "main"];
 const DL_CONVERT = ["main button:has-text('Sövdələşməyə çevir')"];
 
 export default {
+  ...personnel,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },
