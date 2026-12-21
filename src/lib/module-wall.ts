@@ -217,6 +217,36 @@ export function navItemModuleId(item: Pick<NavItem, "href" | "group">): string |
   return MODULE_BY_HREF.get(item.href) ?? navGroupModuleId(item.group)
 }
 
+const BLOCK_BY_MODULE = new Map(WALL_MODULES.map((def) => [def.id, def.block] as const))
+const MODULE_PLACE = new Map(WALL_MODULES.map((def, index) => [def.id, index] as const))
+
+export interface SidebarGroupBlock {
+  /** The wall's block the groups stand under; null — groups no module names, kept after the rest. */
+  block: WallBlockId | null
+  groups: string[]
+}
+
+/**
+ * The sidebar's groups in the wall's order (owner 2026-12-21, mock «Меню, помощник настройки…» — «Давай»): block
+ * after block as «Все модули» lays them out, a block's groups in the order of its modules, the settings last and
+ * apart. One order for the two screens, so a module is found in the same place on both; a company with many modules
+ * gets the blocks' names as captions. A group no module names is not lost: it stands after the blocks.
+ */
+export function sidebarGroupOrder(groups: readonly string[]): { blocks: SidebarGroupBlock[]; settings: boolean } {
+  const placed = groups.filter((group) => group !== WALL_SETTINGS_GROUP)
+  const moduleOf = (group: string) => MODULE_BY_GROUP.get(group) ?? null
+  const blocks: SidebarGroupBlock[] = []
+  for (const block of WALL_BLOCK_ORDER) {
+    const own = placed
+      .filter((group) => BLOCK_BY_MODULE.get(moduleOf(group) ?? "") === block)
+      .sort((left, right) => (MODULE_PLACE.get(moduleOf(left)!) ?? 0) - (MODULE_PLACE.get(moduleOf(right)!) ?? 0))
+    if (own.length > 0) blocks.push({ block, groups: own })
+  }
+  const unnamed = placed.filter((group) => moduleOf(group) === null)
+  if (unnamed.length > 0) blocks.push({ block: null, groups: unnamed })
+  return { blocks, settings: groups.includes(WALL_SETTINGS_GROUP) }
+}
+
 /** The picture of a group or an entry's module; the common one when none is named. */
 export function moduleIconFor(id: string | null): string {
   return moduleIconSrc(id ?? "group:")

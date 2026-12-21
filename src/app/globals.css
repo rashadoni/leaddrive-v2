@@ -32,13 +32,13 @@
     --ring: 20 90% 48%;               /* brand orange for focus rings */
     --radius: 0.625rem;
 
-    /* Sidebar — deep navy (restored per user; was #191c23 charcoal after the
-       HubSpot-style redesign, now back to the pre-redesign #001E3C navy). */
-    --sidebar-bg: 210 100% 12%;        /* #001E3C deep navy */
-    --sidebar-text: 210 20% 75%;
+    /* Sidebar — warm black, the brand's own dark (owner 2026-12-21, mock «Меню, помощник настройки…»: beside a
+       competitor's menu the blue-grey read as someone else's colour). It was deep navy #001E3C before. */
+    --sidebar-bg: 24 29% 10%;          /* #211812 warm black */
+    --sidebar-text: 24 16% 78%;
     --sidebar-text-active: 0 0% 100%;
-    --sidebar-hover: 210 55% 18%;      /* slightly lighter navy */
-    --sidebar-active: 210 55% 22%;     /* active item bg */
+    --sidebar-hover: 24 22% 15%;
+    --sidebar-active: 24 22% 19%;      /* active item bg */
 
     /* AI accent colors */
     --ai-from: 265 48% 55%;           /* #7D55C7 */
@@ -77,10 +77,10 @@
     --input: 215 25% 20%;
     --ring: 20 90% 48%;
 
-    /* sidebar stays deep navy in dark mode too (it's always one dark colour) */
-    --sidebar-bg: 210 100% 10%;
-    --sidebar-hover: 210 55% 16%;
-    --sidebar-active: 210 55% 20%;
+    /* the sidebar is one warm black in dark mode too (it's always one dark colour) */
+    --sidebar-bg: 24 29% 9%;
+    --sidebar-hover: 24 22% 14%;
+    --sidebar-active: 24 22% 18%;
     --ai-from: 265 55% 62%;
     --ai-to: 261 100% 75%;
   }
@@ -337,12 +337,12 @@
   background: rgba(255, 255, 255, 0.28);
 }
 
-/* Sidebar gradient — HubSpot 2025 style: deep navy top → charcoal bottom */
+/* Sidebar gradient — warm black, a shade lighter at the top (#211812 → #17110d) */
 .bg-sidebar-bg {
   background: linear-gradient(
     180deg,
-    hsl(224 30% 9%) 0%,
-    hsl(220 14% 13%) 100%
+    hsl(24 29% 10%) 0%,
+    hsl(24 28% 7%) 100%
   ) !important;
 }
 
@@ -556,10 +556,10 @@ html[data-wallpaper][data-wallpaper-scope="dashboard"] {
   --border: 215 20% 30%;
   --input: 215 20% 30%;
   --ring: 20 90% 48%;
-  /* sidebar stays deep navy here too (always one dark colour) */
-  --sidebar-bg: 210 100% 10%;
-  --sidebar-hover: 210 55% 16%;
-  --sidebar-active: 210 55% 20%;
+  /* the sidebar is the same warm black here too (always one dark colour) */
+  --sidebar-bg: 24 29% 9%;
+  --sidebar-hover: 24 22% 14%;
+  --sidebar-active: 24 22% 18%;
 }
 
 /* Wallpaper stays visible behind the canvas; content keeps solid surfaces. */
@@ -592,7 +592,7 @@ html[data-wallpaper][data-wallpaper-scope="dashboard"] .bg-secondary {
 }
 
 html[data-wallpaper][data-wallpaper-scope="dashboard"] .bg-sidebar-bg {
-  background-color: hsl(215 35% 8% / 0.5) !important;
+  background-color: hsl(24 30% 7% / 0.5) !important;
   backdrop-filter: blur(28px) saturate(1.25) !important;
   -webkit-backdrop-filter: blur(28px) saturate(1.25) !important;
 }
