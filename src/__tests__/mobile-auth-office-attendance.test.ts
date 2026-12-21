@@ -50,12 +50,25 @@ describe("office attendance fresh mobile access", () => {
     ["GET", "/attachments/00000000-0000-4000-8000-000000000001"],
     ["GET", "/location-consent"], ["POST", "/location-consent"], ["GET", "/installation"], ["POST", "/installation"],
     ["GET", "/explanations"], ["POST", "/explanations"], ["GET", "/marks"], ["GET", "/leave"],
+    // «Kabinetim» in the Time app (step 4).
+    ["GET", "/panel"], ["GET", "/documents"], ["GET", "/my-data"], ["GET", "/month"], ["GET", "/colleagues"],
+    ["GET", "/team-leave"], ["GET", "/team-today"],
+    ["POST", "/documents/ckabinetfixturedoc000000001/sign"], ["POST", "/documents/ckabinetfixturedoc000000001/copy"],
   ])("admits the new own attendance endpoint %s %s with fresh office credentials", async (method, suffix) => {
     expect((await resolveMobileAuth(request(`/api/v2/mtm/mobile/route-field/attendance${suffix}`, method)))?.role).toBe("EMPLOYEE")
     expect(await resolveMobileAuth(request(`/api/v1/mtm/mobile/attendance${suffix}`, method))).toBeNull()
   })
   it.each(["PATCH", "PUT", "DELETE"])("does not admit an unsupported explanations method %s", async method => {
     expect(await resolveMobileAuth(request("/api/v2/mtm/mobile/route-field/attendance/explanations", method))).toBeNull()
+  })
+  it("reads the kabinet's own sections and writes nothing there but «İmzala» and the signed copy", async () => {
+    for (const section of ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today"])
+      for (const method of ["POST", "PUT", "PATCH", "DELETE"])
+        expect(await resolveMobileAuth(request(`/api/v2/mtm/mobile/route-field/attendance/${section}`, method))).toBeNull()
+    for (const path of ["/documents/ckabinetfixturedoc000000001/sign", "/documents/ckabinetfixturedoc000000001/copy"])
+      expect(await resolveMobileAuth(request(`/api/v2/mtm/mobile/route-field/attendance${path}`, "GET"))).toBeNull()
+    for (const path of ["/documents/ckabinetfixturedoc000000001", "/documents/ckabinetfixturedoc000000001/decline", "/documents/a.b/sign", "/documents/x/sign"])
+      expect(await resolveMobileAuth(request(`/api/v2/mtm/mobile/route-field/attendance${path}`, "POST"))).toBeNull()
   })
   it("reads the own leave balance and writes nothing there", async () => {
     expect(await resolveMobileAuth(request("/api/v2/mtm/mobile/route-field/attendance/leave", "POST"))).toBeNull()

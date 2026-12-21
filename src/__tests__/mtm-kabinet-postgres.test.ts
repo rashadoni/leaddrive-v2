@@ -79,6 +79,7 @@ function sql(url: string, statement: string) {
 const pgDescribe = adminUrl ? describe : describe.skip
 const KAB = "http://localhost/api/v1/public/kabinet"
 const HR = "http://localhost/api/v1/mtm/attendance"
+const TIME = "http://localhost/api/v2/mtm/mobile/route-field/attendance"
 const PASSWORD = "Fictional-Kabinet-2026!"
 const json = async (response: Response) => ({ status: response.status, body: await response.json() })
 const pdfOf = async () => { const made = await PDFDocument.create(); made.addPage([595.28, 841.89]); return Buffer.from(await made.save()) }
@@ -107,6 +108,16 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
   let decideRoute: typeof import("@/app/api/v1/public/kabinet/team/approvals/[id]/route")
   let employeeRoute: typeof import("@/app/api/v1/mtm/attendance/employees/[agentId]/route")
   let hrDecision: typeof import("@/app/api/v1/mtm/attendance/requests/[id]/decision/route")
+  // «Kabinetim» in the Time app (step 4): the same stores, read with the Time token.
+  let tPanel: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/panel/route")
+  let tDocuments: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/documents/route")
+  let tSign: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/documents/[id]/sign/route")
+  let tCopy: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/documents/[id]/copy/route")
+  let tMyData: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/my-data/route")
+  let tMonth: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/month/route")
+  let tColleagues: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/colleagues/route")
+  let tTeamLeave: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-leave/route")
+  let tTeamToday: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-today/route")
   let createdRole = false, createdDb = false
 
   /** A request from the kabinet's own page: same site, and the cookie when there is one. */
@@ -124,6 +135,10 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     const response = await session.POST(kab("/session", { method: "POST", body: { company, phone, password } }))
     return { status: response.status, body: await response.json(), cookie: cookieOf(response) }
   }
+  /** A request from the Time app: its own token as a bearer, no cookie, no page. */
+  const time = (path: string, init: { method?: string; token?: string | null } = {}) => new NextRequest(`${TIME}${path}`, {
+    method: init.method ?? "GET", headers: { host: "localhost", "x-real-ip": "198.51.100.8", ...(init.token ? { authorization: `Bearer ${init.token}` } : {}) },
+  })
   const byId = (id: string) => ({ params: Promise.resolve({ id }) })
   const card = (agentId: string) => ({ params: Promise.resolve({ agentId }) })
   const sendPdf = async (agentId: string, input: unknown) => {
@@ -171,6 +186,15 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     decideRoute = await import("@/app/api/v1/public/kabinet/team/approvals/[id]/route")
     employeeRoute = await import("@/app/api/v1/mtm/attendance/employees/[agentId]/route")
     hrDecision = await import("@/app/api/v1/mtm/attendance/requests/[id]/decision/route")
+    tPanel = await import("@/app/api/v2/mtm/mobile/route-field/attendance/panel/route")
+    tDocuments = await import("@/app/api/v2/mtm/mobile/route-field/attendance/documents/route")
+    tSign = await import("@/app/api/v2/mtm/mobile/route-field/attendance/documents/[id]/sign/route")
+    tCopy = await import("@/app/api/v2/mtm/mobile/route-field/attendance/documents/[id]/copy/route")
+    tMyData = await import("@/app/api/v2/mtm/mobile/route-field/attendance/my-data/route")
+    tMonth = await import("@/app/api/v2/mtm/mobile/route-field/attendance/month/route")
+    tColleagues = await import("@/app/api/v2/mtm/mobile/route-field/attendance/colleagues/route")
+    tTeamLeave = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-leave/route")
+    tTeamToday = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-today/route")
     const hash = await bcrypt.hash(PASSWORD, 10)
     await bypass(async () => {
       // A company with Personnel only — no routes, the usual office — and one with routes, where a field agent works.
@@ -464,6 +488,62 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect((await json(await panel.GET(kab("/panel", { cookie: kamran.cookie.value })))).body.data.lead).toBeNull()
     expect((await json(await teamToday.GET(kab("/team/today", { cookie: kamran.cookie.value })))).status).toBe(403)
     await bypass(() => prisma.user.update({ where: { id: "kab-kamran-user" }, data: { hiddenModules: [] } }))
+  })
+
+  it("the Time app reads the same stores with its own token: one panel, one list of documents, one file, one month", async () => {
+    const aynur = await signIn("+994501234567", PASSWORD), kamran = await signIn("+994553334455", PASSWORD)
+    // The kabinet's cookie holds Time's own token: the app sends it as a bearer.
+    const token = aynur.cookie.value!
+    expect((await tPanel.GET(time("/panel"))).status).toBe(401)
+    expect((await tPanel.GET(time("/panel", { token: "not-a-token" }))).status).toBe(401)
+
+    // The working seconds of today tick between two reads; every other figure is the same answer.
+    const steady = ({ today, ...rest }: { today: { date: string; status: string } }) => ({ ...rest, today: { date: today.date, status: today.status } })
+    const inTime = await json(await tPanel.GET(time("/panel", { token })))
+    expect(inTime.status, JSON.stringify(inTime.body)).toBe(200)
+    expect(steady(inTime.body.data)).toEqual(steady((await json(await panel.GET(kab("/panel", { cookie: token })))).body.data))
+    expect((await json(await tDocuments.GET(time("/documents", { token })))).body.data).toEqual((await json(await documents.GET(kab("/documents", { cookie: token })))).body.data)
+    expect((await json(await tMyData.GET(time("/my-data", { token })))).body.data).toEqual((await json(await myData.GET(kab("/my-data", { cookie: token })))).body.data)
+    const thisMonth = (await json(await tMonth.GET(time("/month", { token })))).body.data
+    expect(thisMonth).toEqual((await json(await month.GET(kab("/month", { cookie: token })))).body.data)
+    expect(await json(await tMonth.GET(time("/month?month=2026-13", { token })))).toMatchObject({ status: 400, body: { code: "KABINET_MONTH_INVALID" } })
+    expect((await json(await tColleagues.GET(time("/colleagues", { token })))).body.data).toEqual((await json(await colleagues.GET(kab("/colleagues", { cookie: token })))).body.data)
+    expect((await json(await tTeamLeave.GET(time("/team-leave", { token })))).body.data).toEqual((await json(await teamLeave.GET(kab("/team-leave", { cookie: token })))).body.data)
+    // «Komandam bu gün» is a manager's, as far as his CRM login reads: an employee gets the kabinet's refusal.
+    expect(await json(await tTeamToday.GET(time("/team-today", { token })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
+    const board = await json(await tTeamToday.GET(time("/team-today", { token: kamran.cookie.value })))
+    expect(board.status, JSON.stringify(board.body)).toBe(200)
+    expect(board.body.data.people.map((person: { name: string }) => person.name)).toEqual(["Aynur Məmmədova"])
+
+    // «İmzala» from the phone: the same fresh signing link, written in the journal as opened from Time.
+    const sent = await sendPdf("kab-aynur", { source: "file", title: "Telefondan imzalanan sənəd" })
+    expect(sent.status, JSON.stringify(sent.body)).toBe(201)
+    const id = sent.body.data.documentId as string
+    const raufs = (await sendPdf("kab-rauf", { source: "file", title: "Raufun ikinci sənədi" })).body.data.documentId as string
+    const signer = await bypass(() => prisma.esignSigner.findFirst({ where: { envelope: { signDocumentId: id }, role: "signer" }, orderBy: { order: "desc" }, select: { id: true } }))
+    const opened = await json(await tSign.POST(time(`/documents/${id}/sign`, { method: "POST", token }), byId(id)))
+    expect(opened, JSON.stringify(opened.body)).toMatchObject({ status: 200 })
+    expect(opened.body.data.url).toMatch(/^https:\/\/app\.example\.test\/sign\/.+/)
+    const { verifySigningLink } = await import("@/lib/esign/signing-session")
+    expect(await bypass(() => verifySigningLink(opened.body.data.url.split("/sign/")[1]))).toMatchObject({ ok: true })
+    const audit = await bypass(() => prisma.esignAuditEvent.findFirst({ where: { signerId: signer!.id, eventType: "signer_reminded" }, orderBy: { createdAt: "desc" }, select: { actorType: true, metadata: true } }))
+    expect(audit).toMatchObject({ actorType: "signer", metadata: { by: "time" } })
+    // Another person's document is not found; nothing is signed yet, so there is no copy.
+    expect((await tSign.POST(time(`/documents/${raufs}/sign`, { method: "POST", token }), byId(raufs))).status).toBe(404)
+    expect(await json(await tCopy.POST(time(`/documents/${id}/copy`, { method: "POST", token }), byId(id)))).toMatchObject({ status: 409, body: { code: "KABINET_DOCUMENT_NOT_SIGNED" } })
+
+    // Signed: the copy link comes whole, for the phone's browser to open.
+    await bypass(async () => {
+      await prisma.esignSigner.update({ where: { id: signer!.id }, data: { status: "signed", signedAt: new Date() } })
+      await prisma.esignEnvelope.updateMany({ where: { signDocumentId: id }, data: { status: "completed", completedAt: new Date() } })
+    })
+    const copied = await json(await tCopy.POST(time(`/documents/${id}/copy`, { method: "POST", token }), byId(id)))
+    expect(copied.body.data.url).toMatch(/^https:\/\/app\.example\.test\/api\/v1\/sign\/copy\/.+/)
+    const { verifyCopyToken } = await import("@/lib/esign/copy-token")
+    expect(verifyCopyToken(process.env.ESIGN_SECRET!, copied.body.data.url.split("/copy/")[1])).toMatchObject({ ok: true, sid: signer!.id })
+    // Another company's employee finds none of it.
+    const other = await signIn("+994701112233", PASSWORD, "kab-b")
+    expect((await tCopy.POST(time(`/documents/${id}/copy`, { method: "POST", token: other.cookie.value }), byId(id))).status).toBe(404)
   })
 
   it("shows the person's file read-only, saves the language, and closes when the password changes elsewhere", async () => {

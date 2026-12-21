@@ -130,7 +130,7 @@ async function ownDocument(tx: Tx, self: AttendanceSelf, documentId: string, now
  * A fresh signing link for the person's own turn. It is the signing page every signer gets — with the WhatsApp code
  * where the document asks for it — so the kabinet proves nothing the link did not prove before.
  */
-export async function openOwnSigning(req: NextRequest, self: AttendanceSelf, documentId: string, now = new Date()): Promise<{ url: string }> {
+export async function openOwnSigning(req: NextRequest, self: AttendanceSelf, documentId: string, now = new Date(), via: "kabinet" | "time" = "kabinet"): Promise<{ url: string }> {
   const secret = process.env.ESIGN_SECRET
   if (!secret) throw new AttendanceRequestError("KABINET_SIGNING_UNAVAILABLE", 503)
   const opened = await prisma.$transaction(async (tx: Tx) => {
@@ -145,8 +145,8 @@ export async function openOwnSigning(req: NextRequest, self: AttendanceSelf, doc
       organizationId: self.organizationId, envelopeId: own.envelopeId, signerId: own.signerId,
       eventType: "signer_reminded", actorType: "signer", actorId: own.signerId,
       ipAddress: req.headers.get("x-real-ip") ?? null, userAgent: req.headers.get("user-agent") ?? null,
-      // Not a reminder from HR: the person opened their own document from the kabinet.
-      metadata: { by: "kabinet" }, at: now,
+      // Not a reminder from HR: the person opened their own document — from the kabinet or from the Time app.
+      metadata: { by: via }, at: now,
     })
     if (!audit.ok) throw new AttendanceRequestError("KABINET_FAILED", 500)
     const cas = await tx.esignSigner.updateMany({

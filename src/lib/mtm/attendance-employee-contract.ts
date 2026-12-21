@@ -118,6 +118,12 @@ export function officeAttendanceMobilePath(method: string, path: string) {
   if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/attendance/desk-pairing") return true
   if (method === "GET" && path === "/api/v2/mtm/mobile/route-field/attendance/desks") return true
   if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/desks\/[a-f0-9-]{36}\/revoke$/.test(path)) return true
+  // «Kabinetim» in the Time app (step 4, 2026-12-21): the kabinet's own stores, read with the Time token. Each one
+  // asks `requireAttendanceSelf` again; «Komandam bu gün» also asks the card's CRM login, so an employee gets 403.
+  if (method === "GET" && ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today"]
+    .some(section => path === `/api/v2/mtm/mobile/route-field/attendance/${section}`)) return true
+  // A signature document is a cuid, not a uuid.
+  if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[a-z0-9]{20,40}\/(?:sign|copy)$/.test(path)) return true
   // The app's language, chosen in Time's profile, for the employee's own notices.
   if (method === "PUT" && path === "/api/v1/mtm/mobile/language") return true
   if (method === "GET" && ["/api/v1/mtm/mobile/bootstrap", "/api/v1/mtm/mobile/ping", "/api/v1/mtm/mobile/profile",
