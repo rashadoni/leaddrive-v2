@@ -24,6 +24,11 @@ const messages = english.mtmAttendance
 const pt = key => { const value = key.split('.').reduce((node, part) => node?.[part], english.personnel); assert.equal(typeof value, 'string', `Missing label personnel.${key}`); return value }
 /** The branch screen's own labels (`attendanceBranchScreen.*`). */
 const st = key => { const value = english.attendanceBranchScreen?.[key]; assert.equal(typeof value, 'string', `Missing label attendanceBranchScreen.${key}`); return value }
+/** Every film the first-visit window can offer on a Personnel screen, read from the registry the window reads. */
+const personnelVideoSlugs = [...(await readFile('src/content/help/video-assets.ts', 'utf8')).matchAll(/slug: "([a-z0-9-]+)", routes: \[([^\]]*)\]/g)]
+  .filter(([, , paths]) => paths.includes('"/mtm/attendance')).map(([, slug]) => slug)
+assert.ok(personnelVideoSlugs.includes('personnel-leave'), 'the help-video registry is not read as expected')
+assert.ok(personnelVideoSlugs.length <= 50, 'more Personnel films than one preference write takes')
 const lt = key => { const value = english.personnelLeave[key]; assert.equal(typeof value, 'string', `Missing label personnelLeave.${key}`); return value }
 const t = (key, vars = {}) => {
   assert.equal(typeof messages[key], 'string', `Missing label ${key}`)
@@ -201,6 +206,11 @@ async function login(context, user, slug) {
   const session = await (await context.request.get('/api/auth/session')).json()
   assert.equal(session.user.id, user.id)
   assert.equal(session.user.organizationId, user.organizationId)
+  // A film on a Personnel screen opens its «first time here» window over that page, and every click
+  // behind it times out: «personnel-leave» (2026-12-20) did this to three scenarios. Marked as seen, as
+  // the boards and contracts runs do; the window itself is proven there.
+  const seen = await context.request.fetch('/api/v1/users/me/preferences', { method: 'PUT', timeout: 120000, data: { helpVideoSeen: personnelVideoSlugs } })
+  assert.equal(seen.status(), 200, 'the help-video preference was not saved')
 }
 async function mobileLogin(role) {
   const response = await request(sessions[role], '/api/v1/mtm/mobile/auth', { method: 'POST', body: { email: fixture.users[role].email, password: fixture.password, organizationSlug: fixture.organization.slug } })

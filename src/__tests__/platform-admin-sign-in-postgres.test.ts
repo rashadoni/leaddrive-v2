@@ -548,7 +548,10 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
       expect(await again(token)).toBeNull()
 
       token = await visit()
-      await bypass(() => prisma.platformVisit.updateMany({ where: { endedAt: null }, data: { createdAt: new Date(Date.now() - 31 * 60_000), expiresAt: new Date(Date.now() - 60_000) } }))
+      // One clock reading for both ends: two `Date.now()` a millisecond apart made the visit 30 min + 1 ms,
+      // and `platform_visits_length_check` refused the row (static-checks, 2026-12-21).
+      const lapsed = Date.now()
+      await bypass(() => prisma.platformVisit.updateMany({ where: { endedAt: null }, data: { createdAt: new Date(lapsed - 31 * 60_000), expiresAt: new Date(lapsed - 60_000) } }))
       expect(await again(token)).toBeNull()
 
       token = await visit()
