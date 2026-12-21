@@ -27610,7 +27610,7 @@
       "step1": "AI operator və ya işçi CRM brauzerində müştəri ilə danışır.",
       "step2": "Zəng bitəndən bir neçə dəqiqə sonra özü təhlil olunur.",
       "step3": "Baxılmalı zənglər burada görünür — nə deyildiyi ilə birlikdə.",
-      "emptyNoAnalysisDesc": "İşçilərin zəngləri administrator «Ayarlar → VoIP» bölməsində operator danışıqlarının yazılmasını və təhlilini yandırdıqda təhlil olunur: onda müştəri və operator ayrı-ayrı cığırlara yazılır.",
+      "emptyNoAnalysisDesc": "İşçilərin zəngləri administrator «Parametrlər → VoIP» bölməsində operator danışıqlarının yazılmasını və təhlilini yandırdıqda təhlil olunur: onda müştəri və operator ayrı-ayrı cığırlara yazılır.",
       "emptyCalmTitle": "Hər şey qaydasındadır",
       "emptyCalmDesc": "Bu dövrdə baxılmalı zəng yoxdur. Yeni zənglər bitəndən bir neçə dəqiqə sonra burada görünəcək.",
       "emptyCalmGood": "Yaxşı nümunələrə bax",
@@ -27627,7 +27627,7 @@
       "rule3": "AI təklif edir, qərarı siz verirsiniz. «Səhvdir» kimi qeyd edilən siqnal bütün saylardan çıxır.",
       "rule4": "Az danışılıbsa, bu aşağı qiymət deyil: belə zəng «qiymətləndirmək üçün azdır» kimi kənara qoyulur.",
       "rule5": "Sükut və söz kəsmələr iki cığırla — müştəri və operator ayrı — yazılmış zənglərdə ölçülür. Qalan zənglərdə bu rəqəmlər yoxdur və ekran onları göstərmir.",
-      "scopeNote": "AI operatorun qəbul etdiyi zənglər və — yazılma yandırılıbsa («Ayarlar → VoIP») — işçilərin CRM brauzerindəki zəngləri təhlil olunur.",
+      "scopeNote": "AI operatorun qəbul etdiyi zənglər və — yazılma yandırılıbsa («Parametrlər → VoIP») — işçilərin CRM brauzerindəki zəngləri təhlil olunur.",
       "back": "Söhbət analitikası",
       "operatorIs": "Operator: {name}",
       "recording": "Səs yazısı",
@@ -27719,11 +27719,11 @@
         },
         "unreadable": {
           "title": "Bu zəngi hələ təhlil etmək olmur",
-          "desc": "Mətnində kimin danışdığı görünmür. İşçilərin zəngləri iki cığırla yazıldıqda təhlil olunur — bu, «Ayarlar → VoIP» bölməsində yandırılır."
+          "desc": "Mətnində kimin danışdığı görünmür. İşçilərin zəngləri iki cığırla yazıldıqda təhlil olunur — bu, «Parametrlər → VoIP» bölməsində yandırılır."
         },
         "outside": {
           "title": "Təhlil bu zəngi əhatə etmir",
-          "desc": "Son 7 günün zəngləri təhlil olunur: AI operatorun qəbul etdikləri və operator danışıqlarının yazılması yandırılıbsa («Ayarlar → VoIP») işçilərin CRM brauzerində apardıqları."
+          "desc": "Son 7 günün zəngləri təhlil olunur: AI operatorun qəbul etdikləri və operator danışıqlarının yazılması yandırılıbsa («Parametrlər → VoIP») işçilərin CRM brauzerində apardıqları."
         },
         "transcribing": {
           "title": "Yazı mətnə çevrilir",
@@ -38493,7 +38493,7 @@
     "callersPhone": "Zəng edilən telefon",
     "callersLabelPlaceholder": "Kimin telefonudur",
     "callersTaken": "Bu telefonun zənglərini artıq «{holder}» qəbul edir.",
-    "callersNoChannel": "Bu təşkilatın telefon kanalı yoxdur. Əvvəlcə onu bu təşkilatın «Ayarlar → VoIP» bölməsində qoşun.",
+    "callersNoChannel": "Bu təşkilatın telefon kanalı yoxdur. Əvvəlcə onu bu təşkilatın «Parametrlər → VoIP» bölməsində qoşun.",
     "taken": "Bu nömrə artıq «{holder}» təşkilatındadır.",
     "invalid": "Nömrə telefon nömrəsinə oxşamır: +994… və ya 012… yazın",
     "generic": "Alınmadı, yenidən cəhd edin."

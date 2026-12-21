@@ -191,7 +191,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpSection title="İşçilərinizin zəngləri">
         <p>
-          İşçilərin <strong>CRM brauzerində</strong> qəbul etdiyi və etdiyi zənglər AI operatorun zəngləri kimi təhlil olunur — administrator <strong>Ayarlar → VoIP</strong> bölməsində <HelpKey>Operatorların danışıqlarını yaz və təhlil et</HelpKey> açarını yandırdıqda. Standart olaraq o söndürülüb və heç bir söhbət yazılmır.
+          İşçilərin <strong>CRM brauzerində</strong> qəbul etdiyi və etdiyi zənglər AI operatorun zəngləri kimi təhlil olunur — administrator <strong>Parametrlər → VoIP</strong> bölməsində <HelpKey>Operatorların danışıqlarını yaz və təhlil et</HelpKey> açarını yandırdıqda. Standart olaraq o söndürülüb və heç bir söhbət yazılmır.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Nə yazılır">Söhbət — iki cığırla: müştəri ayrı, operator ayrı. Buna görə kimin nə dediyi, kimin digəri danışarkən sözə başladığı və harada susulduğu görünür. Söhbətin bir saata qədəri yazılır.</HelpDef>

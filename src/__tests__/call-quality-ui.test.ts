@@ -263,7 +263,7 @@ describe("«Söhbət analitikası»", () => {
       expect(words("quality-empty")).toContain("AI operator və ya işçi CRM brauzerində müştəri ilə danışır.")
       expect(words("quality-empty")).toContain("Zəng bitəndən bir neçə dəqiqə sonra özü təhlil olunur.")
       // How a company's own staff get here: the switch an administrator turns on, named where it is.
-      expect(words("quality-empty")).toContain("İşçilərin zəngləri administrator «Ayarlar → VoIP» bölməsində operator danışıqlarının yazılmasını və təhlilini yandırdıqda təhlil olunur")
+      expect(words("quality-empty")).toContain("İşçilərin zəngləri administrator «Parametrlər → VoIP» bölməsində operator danışıqlarının yazılmasını və təhlilini yandırdıqda təhlil olunur")
       expect(words("quality-trust")).toContain("pay bir növ üzrə 5 yoxlamadan sonra görünəcək")
       // No «all is well» boast when nothing was read at all.
       expect(words("quality-sentence")).toBe("Analitika hazırdır — ilk zəngləri gözləyir")
