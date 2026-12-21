@@ -44,6 +44,8 @@ describe("links in Da Vinci's answer", () => {
     expect(links.resolve("r1 və r2 eyni adla görünür; r3 də; r9 yoxdur; Ford r1x və kr2 deyil."))
       .toBe("[Restoran mebeli](/deals/d1) və [Uşaq otağı dəsti](/deals/d2) eyni adla görünür; [↗](/deals/d3) də; r9 yoxdur; Ford r1x və kr2 deyil.")
     expect(links.resolve("[Restoran mebeli](r1)")).toBe("[Restoran mebeli](/deals/d1)")
+    // …and in brackets of its own: «(r1 и r2)», the Russian answer of the same day.
+    expect(links.resolve("Проверьте две сделки (r1 и r2).")).toBe("Проверьте две сделки ([Restoran mebeli](/deals/d1) и [Uşaq otağı dəsti](/deals/d2)).")
     expect(recordName({ subject: "Printer", status: "open" })).toBe("Printer")
     expect(recordName({ invoiceNumber: "INV-7" })).toBe("INV-7")
   })
