@@ -157,7 +157,7 @@ describe("MTM field ownership scope", () => {
 
   it("builds a stable display name when no explicit display name is supplied", () => {
     expect(contactDisplayName({ firstName: "Farid", lastName: "Mammadov", middleName: "Rashad" }))
-      .toBe("Mammadov Farid Rashad")
+      .toBe("Farid Mammadov Rashad")
     expect(contactDisplayName({ firstName: "Farid", lastName: "Mammadov", displayName: "Dr Farid" }))
       .toBe("Dr Farid")
   })

@@ -1,5 +1,6 @@
 import type { MtmRouteStatus, Prisma } from "@prisma/client"
 import type { MtmRouteActor } from "@/lib/mtm/route-permissions"
+import { composePersonName } from "@/lib/mtm/person-name"
 
 export function activeFieldAssignmentWindow(date: Date) {
   return {
@@ -245,6 +246,5 @@ export function contactDisplayName(input: {
   middleName?: string | null
   displayName?: string | null
 }): string {
-  return input.displayName?.trim()
-    || [input.lastName, input.firstName, input.middleName].filter(Boolean).join(" ")
+  return input.displayName?.trim() || composePersonName(input)
 }

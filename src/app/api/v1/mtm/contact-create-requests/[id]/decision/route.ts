@@ -7,6 +7,7 @@ import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { canManageFieldMasterData } from "@/lib/mtm/field-scope"
 import { rankContactDuplicates, splitContactName } from "@/lib/mtm/contact-create-request"
 import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
+import { composePersonName } from "@/lib/mtm/person-name"
 
 type RouteContext = { params: Promise<{ id: string }> }
 const decisionSchema = z.object({
@@ -136,7 +137,7 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
         data: {
           organizationId: auth.orgId,
           ...names,
-          displayName: requestRecord.displayName,
+          displayName: composePersonName(names),
           type: "DOCTOR",
           specialtyName: requestRecord.specialtyName,
           phone: requestRecord.phone,

@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto"
+import { personNameKey } from "@/lib/mtm/excel-doctors"
+import { splitPersonName } from "@/lib/mtm/person-name"
 
 export interface ContactDuplicateSource {
   id: string
@@ -23,18 +25,19 @@ export function contactRequestHash(value: Record<string, unknown>): string {
 }
 
 export function splitContactName(displayName: string): { firstName: string; lastName: string } {
-  const parts = displayName.trim().replace(/\s+/g, " ").split(" ")
-  return { firstName: parts.shift() || displayName.trim(), lastName: parts.join(" ") || "—" }
+  const { firstName, lastName } = splitPersonName(displayName)
+  return { firstName, lastName: lastName || "—" }
 }
 
 export function rankContactDuplicates(
   input: { displayName: string; phone?: string | null },
   contacts: ContactDuplicateSource[],
 ) {
-  const name = normalizeContactText(input.displayName)
+  // The order of the words aside: the same doctor is asked for as «Name Surname» and «Surname Name».
+  const name = personNameKey(input.displayName)
   const phone = normalizeContactPhone(input.phone)
   return contacts.flatMap((contact) => {
-    const sameName = normalizeContactText(contact.displayName) === name
+    const sameName = personNameKey(contact.displayName) === name
     const samePhone = Boolean(phone) && normalizeContactPhone(contact.phone) === phone
     if (!sameName && !samePhone) return []
     return [{

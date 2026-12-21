@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client"
 import type { MtmExcelRowError, ParsedMtmWorkbook } from "@/lib/mtm/excel-contract"
+import { composePersonName, splitPersonName } from "@/lib/mtm/person-name"
 
 /**
  * Doctors from Excel (Zeytun, 2026-11-13: the client's list of neurologists,
@@ -105,11 +106,8 @@ function clinicKey(name: string, city: string | null): string {
   return `${foldName(name)}|${foldName(city ?? "")}`
 }
 
-/** «Aliyeva Leyla Kamal» → first word and the rest; the display name is kept as written. */
-export function splitDoctorName(name: string): { firstName: string; lastName: string } {
-  const words = name.split(" ").filter(Boolean)
-  return { firstName: words[0] ?? name, lastName: words.slice(1).join(" ") }
-}
+/** The file writes the name in one cell, in either order; it is kept as «Name Surname». */
+export const splitDoctorName = splitPersonName
 
 export async function validateDoctorImport(
   db: DbClient,
@@ -361,7 +359,7 @@ export async function applyDoctorImportRows(
           externalCode: data.code,
           firstName: data.firstName,
           lastName: data.lastName,
-          displayName: data.doctorName,
+          displayName: composePersonName(data),
           type: "DOCTOR",
           specialtyName: data.specialty,
           source: "EXCEL_IMPORT",

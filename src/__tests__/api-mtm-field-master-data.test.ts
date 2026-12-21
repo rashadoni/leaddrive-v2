@@ -119,7 +119,7 @@ describe("MTM contacts and organizations", () => {
       organizationId: ORG,
       firstName: "Farid",
       lastName: "Mammadov",
-      displayName: "Mammadov Farid",
+      displayName: "Farid Mammadov",
       type: "DOCTOR",
     } as any)
 
@@ -133,7 +133,7 @@ describe("MTM contacts and organizations", () => {
     expect(prisma.mtmContact.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         organizationId: ORG,
-        displayName: "Mammadov Farid",
+        displayName: "Farid Mammadov",
         specialtyCode: "PE",
       }),
     })
@@ -147,7 +147,7 @@ describe("MTM contacts and organizations", () => {
       organizationId: ORG,
       firstName: "Aysel",
       lastName: "Aliyeva",
-      displayName: "Aliyeva Aysel",
+      displayName: "Aysel Aliyeva",
       type: "DOCTOR",
     } as any)
 
@@ -170,7 +170,7 @@ describe("MTM contacts and organizations", () => {
     })
     expect(prisma.mtmContact.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        displayName: "Aliyeva Aysel",
+        displayName: "Aysel Aliyeva",
         workplaces: {
           create: expect.objectContaining({
             organizationId: ORG,

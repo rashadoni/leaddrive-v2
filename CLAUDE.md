@@ -3348,6 +3348,16 @@ HRM при этом не включается, лицо и отпечатки н
 - Стерегут `lib-mtm-phone-per-module.test.ts` и случай «one number … each app opening its own» в
   `mtm-mobile-login-code-postgres.test.ts` (гейт в `static-checks` и в деплое).
 
+## MTM: клиент — «Имя Фамилия» — `src/lib/mtm/person-name.ts` (2026-12-21)
+
+Владелец: «поменяй местами для всех клиентов сначала имя потом фамилия». `MtmContact.displayName` хранится готовой строкой, её
+читают веб, Route Field и отчёты; миграция `20270228090000_mtm_contact_name_first` перевернула только строки, собранные как
+«Фамилия Имя».
+
+- **Имя клиента собирает `composePersonName`**, имя из одного поля делит `splitPersonName`: агенты пишут и «Abbasova Ülviyyə»,
+  фамилия узнаётся по окончанию. Новый путь, который создаёт клиента, берёт их.
+- **Поиск по имени — `personNameContains`** (по словам): «Abbasova Rəna» находит «Rəna Abbasova».
+
 ## MTM: где начат день — `src/lib/mtm/workday-start-place.ts` (2026-12-08)
 
 Владелец: «когда нажимаю начать день, он должен показывать, где я начал день — может, я дома сидел». Приложение с START
