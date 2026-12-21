@@ -95,6 +95,23 @@ vi.mock("@/lib/email", async (importOriginal) => ({
 vi.mock("@/lib/push-send", () => ({
   sendPushToUser: vi.fn(async () => ({ sent: 1, removed: 0 })),
 }))
+// The bell rows of a new-doctor request are written after the answer has gone
+// (the route does not await them). The test awaits the very sending it started
+// instead of guessing from a count that stood still for a while: on a loaded
+// runner the rows came more than 200 ms apart, and the third one landed after
+// the test had counted two (deploy 50887760003, 2026-12-21).
+const doctorRequestTold = vi.hoisted(() => ({ pending: [] as Promise<unknown>[] }))
+vi.mock("@/lib/mtm/contact-create-request-notify", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/mtm/contact-create-request-notify")>()
+  return {
+    ...actual,
+    notifyContactCreateRequestReviewers: (...args: Parameters<typeof actual.notifyContactCreateRequestReviewers>) => {
+      const sending = actual.notifyContactCreateRequestReviewers(...args)
+      doctorRequestTold.pending.push(sending)
+      return sending
+    },
+  }
+})
 // The tenant's plan is not what is under test.
 vi.mock("@/lib/tenant-capability-access", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/tenant-capability-access")>(),
@@ -3206,15 +3223,10 @@ pgDescribe("client categories on a real Postgres", () => {
       orderBy: { userId: "asc" },
     }))
     // Fire-and-forget: the answer goes out before the bell rows are written —
-    // wait until the count has stood still for a while.
-    const settle = async (requestId: string) => {
-      let last = -1
-      let still = 0
-      for (let attempt = 0; attempt < 100 && still < 5; attempt++) {
-        const count = (await toldAbout(requestId)).length
-        still = count === last && count > 0 ? still + 1 : 0
-        last = count
-        await new Promise((resolve) => setTimeout(resolve, 40))
+    // wait for every sending the route started (see doctorRequestTold above).
+    const settle = async () => {
+      while (doctorRequestTold.pending.length > 0) {
+        await Promise.all(doctorRequestTold.pending.splice(0))
       }
     }
 
@@ -3238,7 +3250,7 @@ pgDescribe("client categories on a real Postgres", () => {
       const first = await submit("doctor-request-0001")
       expect(first.status, JSON.stringify(first.body).slice(0, 300)).toBe(201)
       const requestId = first.body.data.id as string
-      await settle(requestId)
+      await settle()
       const told = await toldAbout(requestId)
       const users = told.map((row) => row.userId)
       expect(users).toContain("doctor-lead")
@@ -3256,7 +3268,8 @@ pgDescribe("client categories on a real Postgres", () => {
       // The phone repeats the sending: the same request, nobody told twice.
       const again = await submit("doctor-request-0001")
       expect(again.body.idempotent).toBe(true)
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      // A repeat that told anybody again would have started a sending: await it too.
+      await settle()
       expect((await toldAbout(requestId)).length).toBe(told.length)
     })
 
