@@ -506,10 +506,6 @@ model Organization {
   paymentIntents                   PaymentIntent[]
   paymentRefunds                   PaymentRefund[]
   paymentWebhookEvents             PaymentWebhookEvent[]
-  warehouses                       Warehouse[]
-  inventoryItems                   InventoryItem[]
-  stockMovements                   StockMovement[]
-  lowStockAlerts                   LowStockAlert[]
   promoCodes                       PromoCode[]
   promoCodeRedemptions             PromoCodeRedemption[]
   loyaltyAccounts                  LoyaltyAccount[]
@@ -5375,10 +5371,6 @@ model Product {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  // D7 back-relation — InventoryItem.productId has an ON DELETE RESTRICT
-  // FK at the SQL level (see migration 20260517210000_inventory). Keeps
-  // the Prisma client navigation in sync with the underlying FK.
-  inventoryItems         InventoryItem[]
   // M4 back-relation — PerformanceObligation.productId is optional;
   // ON DELETE SET NULL preserves the PO row if the product is removed.
   performanceObligations PerformanceObligation[]
@@ -15140,169 +15132,6 @@ model PaymentWebhookEvent {
   @@index([organizationId, receivedAt])
   @@index([status, receivedAt])
   @@map("payment_webhook_events")
-}
-
-// D7: Inventory Management (Phase 6 Block A).
-// Salesforce Inventory Cloud analogue. Tracks per-warehouse stock,
-// append-only movement audit, and per-item low-stock alerts.
-//
-// Slice 1 ships schema + pure helpers (movement-validator, available-
-// quantity calculator, reservation engine, low-stock detector) +
-// admin warehouse/inventory-item CRUD routes. Slice 2 wires the
-// StockMovement POST routes + reservation hooks for D1/D2 carts +
-// the low-stock alert cron. Slice 3 wires multi-warehouse transfers
-// and Slack/email notification dispatch.
-model Warehouse {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  /**
-   * Human-readable warehouse code — uppercase alnum + hyphens, 2-32 chars (DB CHECK). Unique per tenant.
-   */
-  code           String
-  name           String
-  address        String?
-  isActive       Boolean      @default(true)
-  createdBy      String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  inventoryItems InventoryItem[]
-
-  @@unique([organizationId, code])
-  @@index([organizationId, isActive])
-  @@map("warehouses")
-}
-
-// Per-(warehouse, product) stock row. Stock math is split into
-// `quantityOnHand` (physical count) and `quantityReserved` (allocated
-// to open carts / orders). "Available" = onHand - reserved, computed
-// by the slice-1 helper.
-//
-// Invariants (DB CHECK + helper):
-//   • quantityOnHand >= 0
-//   • quantityReserved >= 0
-//   • quantityReserved <= quantityOnHand  ← "promise what you have"
-//   • lowStockThreshold IS NULL OR >= 0
-//
-// Product FK uses RESTRICT — deleting a Product with extant inventory
-// is blocked at the DB level; operator must zero out + delete the
-// inventory item first.
-model InventoryItem {
-  id                String       @id @default(cuid())
-  organizationId    String
-  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  warehouseId       String
-  warehouse         Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
-  productId         String
-  // ON DELETE RESTRICT at the SQL level (see migration). Architect P1
-  // closure: previously declared as plain String without @relation —
-  // SQL FK was orphaned from the Prisma navigation. Now in sync.
-  product           Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
-  /**
-   * Physical stock in this warehouse.
-   */
-  quantityOnHand    Int          @default(0)
-  /**
-   * Allocated to open carts/orders — not yet shipped.
-   */
-  quantityReserved  Int          @default(0)
-  /**
-   * Per-item override; NULL = use tenant default at alert-cron level.
-   */
-  lowStockThreshold Int?
-  /**
-   * Optional human-readable SKU snapshot for cross-system reference.
-   */
-  sku               String?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-
-  movements      StockMovement[]
-  lowStockAlerts LowStockAlert[]
-
-  @@unique([warehouseId, productId])
-  @@index([organizationId, warehouseId])
-  @@index([productId])
-  @@map("inventory_items")
-}
-
-// Append-only audit trail. Every change to InventoryItem.quantityOnHand
-// or quantityReserved emits one row. `quantityDelta` is SIGNED:
-//   receipt / release / transfer_in / adjustment_in → positive
-//   shipment / reservation / loss / transfer_out / adjustment_out → negative
-// `column` records which inventory column moved (onHand vs reserved).
-//
-// DB CHECK guarantees:
-//   • type IN allowed enum
-//   • column IN ('onHand', 'reserved')
-//   • quantityDelta ≠ 0
-//   • sign matches type (sign_check)
-model StockMovement {
-  id              String        @id @default(cuid())
-  organizationId  String
-  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  inventoryItemId String
-  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
-  /**
-   * Business-reason enum — see migration CHECK.
-   */
-  type            String
-  /**
-   * Signed delta. Positive for inbound, negative for outbound. Never zero.
-   */
-  quantityDelta   Int
-  /**
-   * "onHand" | "reserved" — which inventory column moved.
-   */
-  column          String
-  reason          String?
-  /**
-   * App-level reference: Cart.id / BuyerOrder.id / etc. — opaque, type-specific.
-   */
-  referenceId     String?
-  createdBy       String?
-  createdAt       DateTime      @default(now())
-
-  @@index([organizationId, createdAt])
-  @@index([inventoryItemId, createdAt])
-  @@index([referenceId])
-  @@map("stock_movements")
-}
-
-// Per-item alert state. One open alert per InventoryItem at a time
-// (partial UNIQUE on resolvedAt IS NULL). Cron flow:
-//   1. Poll inventory_items where availableQty <= threshold
-//   2. INSERT alert if no open alert exists (P2002 dedupes concurrent fires)
-//   3. Dispatch notification (Slack/email — slice 3)
-//   4. Operator acknowledges (sets acknowledgedAt + acknowledgedBy)
-//   5. Receipt event resolves the alert (sets resolvedAt; cron may
-//      auto-resolve when availableQty climbs back above threshold)
-model LowStockAlert {
-  id                 String        @id @default(cuid())
-  organizationId     String
-  organization       Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  inventoryItemId    String
-  inventoryItem      InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
-  /**
-   * Snapshot of threshold at fire time — history is immutable to later threshold changes.
-   */
-  thresholdAtTrigger Int
-  /**
-   * Snapshot of (onHand - reserved) at fire time.
-   */
-  availableAtTrigger Int
-  triggeredAt        DateTime      @default(now())
-  acknowledgedAt     DateTime?
-  /**
-   * Operator who acknowledged. Set TOGETHER with acknowledgedAt (DB ack-coherence CHECK).
-   */
-  acknowledgedBy     String?
-  resolvedAt         DateTime?
-
-  @@index([organizationId, triggeredAt])
-  @@index([inventoryItemId, triggeredAt])
-  @@map("low_stock_alerts")
 }
 
 // D8: Promo Codes / Loyalty Management (Phase 6 Block A — final D-track item).

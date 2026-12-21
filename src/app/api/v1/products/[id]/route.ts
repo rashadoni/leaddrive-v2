@@ -84,12 +84,11 @@ export const DELETE = withRls(async (_req, { orgId }, { params }: { params: Prom
 
     return NextResponse.json({ success: true })
   } catch (err) {
-    // InventoryItem.productId -> Product is onDelete: Restrict (prisma/schema.prisma),
-    // so deleting a product that still has inventory_items rows throws a P2003 FK
-    // violation. Surface it as a clean 409 instead of an unhandled 500.
+    // A row that still points at the product with a restricting foreign key
+    // throws P2003: surface it as a clean 409 instead of an unhandled 500.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") {
       return NextResponse.json(
-        { error: "Cannot delete a product that still has inventory stock. Remove or reassign its inventory first." },
+        { error: "Cannot delete a product that other records still use." },
         { status: 409 },
       )
     }

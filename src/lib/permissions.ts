@@ -75,11 +75,6 @@ export type Module =
   // payment-method operators (treasury / finance ops) have a tighter
   // permission boundary than billing operators.
   | "payments"
-  // Inventory Management (D7) — warehouses, per-(warehouse, product)
-  // stock, append-only movement audit, low-stock alerts. Distinct
-  // from `commerce` because warehouse operators (logistics / supply-
-  // chain) are not the same role as order/cart operators.
-  | "inventory"
   // Promo Codes / Loyalty Management (D8) — discount-code engine +
   // per-customer points wallet + tier rules. Distinct from
   // `commerce` because marketing operators (campaign managers,
@@ -209,7 +204,6 @@ export const MODULES: readonly Module[] = [
   "commerce",
   "subscriptions",
   "payments",
-  "inventory",
   "loyalty",
   "data-cloud",
   "revenue-recognition",
@@ -304,7 +298,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     commerce: ["read", "write", "delete"],
     subscriptions: ["read", "write", "delete"],
     payments: ["read", "write", "delete"],
-    inventory: ["read", "write", "delete"],
     loyalty: ["read", "write", "delete"],
     "data-cloud": ["read", "write", "delete"],
     // Manager controls obligations + scheduling; revenue-accountant
@@ -408,9 +401,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     // Sales sees payment status (own deals) but cannot write — payments
     // are a finance-only mutation surface (PCI-adjacent + audit-sensitive).
     payments: ["read"],
-    // Sales reads inventory (to know "is this in stock?" before quoting)
-    // but doesn't author warehouse / movement writes — that's logistics.
-    inventory: ["read"],
     // Sales reads loyalty data (see customer tier + balance during a
     // call to know what discounts/perks to offer) but doesn't author
     // promo codes / earn adjustments — that's marketing's RBAC.
@@ -502,7 +492,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     commerce: ["read"],
     subscriptions: ["read"],
     payments: ["read"],
-    inventory: ["read"],
     loyalty: ["read"],
     "data-cloud": ["read"],
     // Support doesn't typically need revenue-recognition visibility;
@@ -586,7 +575,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     commerce: [],
     subscriptions: [],
     payments: [],
-    inventory: [],
     loyalty: [],
     "data-cloud": [],
     "revenue-recognition": [],
@@ -872,10 +860,6 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   "/api/v1/payment-intents": "payments",
   "/api/v1/payment-refunds": "payments",
   "/api/v1/payment-webhooks": "payments",
-  "/api/v1/warehouses": "inventory",
-  "/api/v1/inventory-items": "inventory",
-  "/api/v1/stock-movements": "inventory",
-  "/api/v1/low-stock-alerts": "inventory",
   "/api/v1/promo-codes": "loyalty",
   "/api/v1/promo-code-redemptions": "loyalty",
   // Per-id sub-routes (/api/v1/loyalty-accounts/<id>, /<id>/earn, /<id>/redeem)
