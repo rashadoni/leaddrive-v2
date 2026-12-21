@@ -37,7 +37,7 @@ export default function ContactdetailHelpRu() {
           название компании (кликабельная ссылка). Ниже — e-mail и телефоны, затем{" "}
           <strong>кнопки действий</strong> (иконка звонка, оранжевая иконка e-mail, зелёная иконка
           WhatsApp) и, если есть, <strong>теги</strong>. Под шапкой — полоса действий: плитки <HelpKey>Добавить активность</HelpKey> и{" "}
-          <HelpKey>В сценарий</HelpKey>, правка — под <HelpKey>Ещё</HelpKey>.
+          <HelpKey>В сценарий</HelpKey>, <HelpKey>Редактировать</HelpKey> — справа от имени.
           Рядом с именем может также появиться цветной значок <strong>оценки здоровья</strong>.
         </p>
         <p>
@@ -211,7 +211,7 @@ export default function ContactdetailHelpRu() {
       <HelpSection title="Шаг за шагом: отредактировать контакт">
         <HelpStep n={1}>
           <p>
-            Нажмите <HelpKey>Ещё</HelpKey> под шапкой и выберите <HelpKey>Редактировать</HelpKey>.
+            Нажмите <HelpKey>Редактировать</HelpKey> справа от имени.
           </p>
           <HelpCallout kind="see" label="Что вы увидите">
             Откроется форма «Редактировать», предзаполненная текущими значениями: <strong>Полное имя *</strong>,{" "}

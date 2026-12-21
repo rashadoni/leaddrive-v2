@@ -26,6 +26,7 @@ import {
   ArrowLeft, Pencil, Trash2, AlertCircle, Tag, Loader2, Layers3, Banknote, Wallet, UserRound, CalendarClock,
   Building2, Megaphone, Phone, Plus, Sparkles, Package, History, Check, Contact, Copy, Send, FilePlus2, Receipt, MessageSquareReply, NotebookPen,
 } from "lucide-react"
+import { EditableRecordName, RecordEditButton } from "@/components/record-actions/record-title"
 import { ActionTile, MoreActions, NextStepAction, RecordActionBar, RecordDocTiles, type DocTile, type MoreItem } from "@/components/record-actions/record-actions"
 import { dealNextAction } from "@/lib/deals/deal-next-action"
 import { DealCustomerDetails } from "@/components/deals/deal-customer-details"
@@ -364,10 +365,12 @@ export default function DealDetailPage() {
   const canSeeInvoices = may("invoices", "read")
   const orgId = session?.user?.organizationId ? String(session.user.organizationId) : undefined
 
-  const { isVisible } = useFieldPermissions("deal")
+  const { isVisible, isEditable } = useFieldPermissions("deal")
   const [deal, setDeal] = useState<Deal | null>(null)
   const [loading, setLoading] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
+  // Names assembled by the organisation's rule are not typed (src/lib/deals/deal-naming.ts).
+  const [nameByRule, setNameByRule] = useState(false)
   // The organisation's own fields of a deal and what this person may do with them.
   const [ownFields, setOwnFields] = useState<OwnFieldsAccess>(NO_OWN_FIELDS)
   // Product lines: a remount key for «Next best offers» adding one, and
@@ -452,7 +455,7 @@ export default function DealDetailPage() {
     const read = async (url: string) => {
       try { const res = await fetch(url, { headers }); return res.ok ? await res.json() : null } catch { return null }
     }
-    const [offersJson, quotesJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson, contractsJson, filesJson] = await Promise.all([
+    const [offersJson, quotesJson, invoicesJson, tasksJson, doneJson, rivalsJson, ownFieldsJson, contractsJson, filesJson, namingJson] = await Promise.all([
       read(`/api/v1/deals/${id}/offers`),
       may("offers", "read") ? read(`/api/v1/quotes?dealId=${encodeURIComponent(id)}&limit=1`) : null,
       canSeeInvoices ? read(`/api/v1/invoices?dealId=${id}&limit=100`) : null,
@@ -462,7 +465,9 @@ export default function DealDetailPage() {
       read("/api/v1/deals/own-fields"),
       may("contracts", "read") ? read(`/api/v1/contracts?dealId=${encodeURIComponent(id)}&limit=20`) : null,
       read(`/api/v1/deals/${id}/files`),
+      canWrite ? read("/api/v1/deals/naming") : null,
     ])
+    setNameByRule(namingJson?.data?.name?.enabled === true)
     const contractRows = Array.isArray(contractsJson?.data?.contracts) ? contractsJson.data.contracts as Array<{ contractNumber: string; status: string }> : null
     setContracts(contractRows ? { count: typeof contractsJson?.data?.total === "number" ? contractsJson.data.total : contractRows.length, latest: contractRows[0] ?? null } : null)
     setFilesCount(Array.isArray(filesJson?.data) ? filesJson.data.length : null)
@@ -563,6 +568,28 @@ export default function DealDetailPage() {
       setCopyError(td("copyFailed"))
     } finally {
       setCopyBusy(false)
+    }
+  }
+
+  /** The name typed in the title: `null` — saved, otherwise what to tell the person. */
+  const saveName = async (name: string): Promise<string | null> => {
+    try {
+      const res = await fetch(`/api/v1/deals/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ name }),
+      })
+      const json = await res.json().catch(() => null)
+      if (res.ok) {
+        setDeal(current => (current ? { ...current, name: json?.data?.name ?? name } : current))
+        setTimelineKey(k => k + 1)
+        toast.success(td("nameSaved"))
+        return null
+      }
+      if (json?.code === "NAME_BY_RULE") { setNameByRule(true); return td("nameByRuleHint") }
+      return td("actionFailed")
+    } catch {
+      return td("actionFailed")
     }
   }
 
@@ -753,7 +780,6 @@ export default function DealDetailPage() {
   const moreItems: MoreItem[] = [
     { id: "note", label: td("addRecord"), sub: td("addRecordSub"), icon: <NotebookPen />, onClick: () => openSection("history", "feed"), testId: "deal-add-record" },
     ...(canWrite ? [
-      { id: "edit", label: t("editDeal"), sub: td("editSub"), icon: <Pencil />, onClick: () => setEditOpen(true), testId: "deal-edit-open" },
       { id: "copy", label: td("copyDeal"), sub: td("copySub"), icon: <Copy />, onClick: () => openInline({ kind: "copy" }), testId: "deal-copy-open" },
     ] : []),
     ...(may("deals", "delete") ? [{ id: "delete", label: t("deleteDeal"), sub: td("deleteSub"), icon: <Trash2 />, onClick: () => setDeleteOpen(true), danger: true, testId: "deal-delete-open" }] : []),
@@ -987,7 +1013,13 @@ export default function DealDetailPage() {
         </Hint>
         <div className="min-w-0 flex-1 basis-[280px]">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 truncate text-xl font-bold tracking-tight">{deal.name}</h1>
+            <EditableRecordName
+              testId="deal-name"
+              name={deal.name}
+              canEdit={canWrite && isEditable("name")}
+              onSave={saveName}
+              instead={nameByRule ? { onClick: () => setEditOpen(true), hint: td("nameByRuleHint") } : undefined}
+            />
             {deal.code && <DealCodeChip code={deal.code} />}
             <Badge data-crm-color-role="status" className="text-white text-[11px]" style={{ backgroundColor: stageInfo?.color }}>
               {stageInfo?.label ?? deal.stage}
@@ -1012,6 +1044,7 @@ export default function DealDetailPage() {
             </span>
           </div>
         </div>
+        {canWrite && <RecordEditButton label={t("editDeal")} hint={td("editSub")} onClick={() => setEditOpen(true)} testId="deal-edit-open" />}
       </div>
 
       {/* ── What the deal waits for, the frequent actions as tiles, the rare ones under «Daha çox» (owner 2026-12-15) ── */}

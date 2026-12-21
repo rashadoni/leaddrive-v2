@@ -65,8 +65,9 @@ export default function ContractDetailHelpEn() {
           "view source" chip appears under the number. Under the title is the actions bar: in the full view, when the status fits, the filled
           <HelpKey>Submit for Approval</HelpKey>; big tiles <HelpKey>Discussion</HelpKey>,{" "}
           <HelpKey>View document</HelpKey>, and for a contract in force <HelpKey>Letter to client</HelpKey> and{" "}
-          <HelpKey>Renew</HelpKey> — each says in a line what it is; the rare ones — editor, edit, amendment,
+          <HelpKey>Renew</HelpKey> — each says in a line what it is; the rare ones — editor, amendment,
           invoice, termination, cancelling, deleting — wait under <HelpKey>More</HelpKey>, each with a line of what it does.
+          The parties, the amount and the dates are changed with <HelpKey>Edit</HelpKey> next to the status.
         </p>
         <p>
           Below the title sit four stat cards: <strong>Days active</strong>, <strong>Value</strong>,{" "}

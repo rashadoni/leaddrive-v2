@@ -36,7 +36,7 @@ export default function LeadDetailHelpRu() {
           лида со значками статуса и приоритета. Если есть — ниже показываются название компании и email.
           Под шапкой — полоса действий: залитая кнопка <HelpKey>Конвертировать в сделку</HelpKey> (пока лид не
           конвертирован; после — <HelpKey>Открыть сделку</HelpKey>), плитка сценария продаж, а{" "}
-          <HelpKey>Редактировать</HelpKey> и <HelpKey>Удалить</HelpKey> — под <HelpKey>Ещё</HelpKey>.
+          <HelpKey>Удалить</HelpKey> — под <HelpKey>Ещё</HelpKey>. <HelpKey>Редактировать</HelpKey> — справа от имени.
         </p>
         <p>
           Ниже — <strong>полоса статуса</strong> (pipeline) из пяти стадий:{" "}
@@ -287,7 +287,7 @@ export default function LeadDetailHelpRu() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Чтобы изменить любые поля, нажмите <HelpKey>Ещё</HelpKey> → <HelpKey>Редактировать</HelpKey>.
+            Чтобы изменить любые поля, нажмите <HelpKey>Редактировать</HelpKey> справа от имени.
           </p>
           <HelpCallout kind="see" label="Что вы увидите">
             Откроется форма лида, заранее заполненная текущими значениями. После сохранения окно

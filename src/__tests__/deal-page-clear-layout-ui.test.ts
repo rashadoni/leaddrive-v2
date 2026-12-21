@@ -51,7 +51,7 @@ vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => {} }))
 vi.mock("@/components/tour/tour-replay-button", () => ({ TourReplayButton: () => null }))
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 vi.mock("@/components/ui/motion", () => ({ MotionPage: ({ children, className }: { children: unknown; className?: string }) => createElement("div", { className }, children as never) }))
-vi.mock("@/components/deal-form", () => ({ DealForm: () => null }))
+vi.mock("@/components/deal-form", () => ({ DealForm: ({ open }: { open: boolean }) => (open ? createElement("div", { "data-stand-in": "edit-window" }) : null) }))
 vi.mock("@/components/delete-confirm-dialog", () => ({ DeleteConfirmDialog: () => null }))
 vi.mock("@/components/deals/deal-customer-details", () => ({ DealCustomerDetails: standIn("customer") }))
 vi.mock("@/components/deals/quick-action-bar", () => ({ QuickActionBar: standIn("composer") }))
@@ -109,6 +109,9 @@ let world: {
   /** What the contact search finds instead of the usual person. */
   contacts: null | unknown[]
   dealContracts: Array<{ id: string; contractNumber: string; title: string; status: string }>
+  /** The organisation assembles deal names by its rule; `refuseName` — the server says so only on saving. */
+  nameByRule: boolean
+  refuseName: null | { status: number; code?: string }
 }
 let sent: Array<{ method: string; url: string; body: Record<string, unknown> }>
 let container: HTMLDivElement
@@ -122,7 +125,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 21, 15, 0, 0))
   Element.prototype.scrollIntoView = () => {}
   vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => { run(0); return 0 })
-  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null, steps: [], ticks: {}, quotes: [], contacts: null, dealContracts: [], lines: [
+  world = { deal: ownerDeal(), invoices: [ownerInvoice()], tasks: [], rules: {}, refuseStage: null, steps: [], ticks: {}, quotes: [], contacts: null, dealContracts: [], nameByRule: false, refuseName: null, lines: [
     { id: "l1", productId: "p1", name: "Visitor Analytics", sku: null, quantity: 8, unitPrice: 20, discountPct: 5, billingPeriod: "month", unit: "камера", priceTiers: null },
     { id: "l2", productId: null, name: "Интеграция", sku: null, quantity: 1, unitPrice: null, discountPct: 0, billingPeriod: null, unit: null, priceTiers: null },
   ] }
@@ -133,6 +136,7 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
     if (method !== "GET") sent.push({ method, url, body })
     if (url === "/api/v1/deals/deal-1" && method === "PUT") {
+      if (body.name && world.refuseName) return new Response(JSON.stringify({ error: "refused", code: world.refuseName.code }), { status: world.refuseName.status })
       if (body.stage && world.refuseStage) return json(null, 422, { validationErrors: world.refuseStage })
       Object.assign(world.deal, body)
       if (body.assignedTo) world.deal.assignedToName = "Nazrin Shirinova"
@@ -172,6 +176,7 @@ beforeEach(() => {
     if (url.startsWith("/api/v1/contracts?")) return json({ contracts: world.dealContracts, total: world.dealContracts.length })
     if (url.startsWith("/api/v1/quotes?")) return new Response(JSON.stringify({ quotes: world.quotes, total: world.quotes.length }), { status: 200 })
     if (url === "/api/v1/quotes" && method === "POST") return new Response(JSON.stringify({ quote: { id: "q-new" } }), { status: 201 })
+    if (url === "/api/v1/deals/naming") return json({ code: { enabled: false }, name: { enabled: world.nameByRule, parts: ["company"], separator: " — " } })
     if (url === "/api/v1/deals/deal-1/line-items") return json({ currency: "AZN", total: 1824, lines: world.lines })
     if (url.startsWith("/api/v1/contacts") && world.contacts) return json({ contacts: world.contacts })
     if (url.startsWith("/api/v1/contacts")) return json({ contacts: [{ id: "ct-aysel", fullName: "Aysel Mammadova", position: "Satınalma", companyId: "c-zeytun" }] })
@@ -471,11 +476,71 @@ describe("the top of the card: one next step, big tiles, the rest under «Ещё
     expect(container.querySelector('[data-testid="record-more-menu"]')).toBeNull()
     await press(container.querySelector('[data-testid="record-more"]'))
     const menu = container.querySelector('[data-testid="record-more-menu"]')!
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("data-testid"))).toEqual(["deal-add-record", "deal-edit-open", "deal-copy-open", "deal-delete-open"])
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("data-testid"))).toEqual(["deal-add-record", "deal-copy-open", "deal-delete-open"])
     expect(menu.textContent).toContain(copy.deleteSub)
     await press(container.querySelector('[data-testid="deal-add-record"]'))
     expect(container.querySelector('[data-testid="record-more-menu"]')).toBeNull()
     expect(container.querySelector('[role="tabpanel"] [data-stand-in="timeline"]'), "the feed opens").not.toBeNull()
+  })
+
+  it("the name is changed right in the title: pressed, typed, saved; Esc and an empty name send nothing", async () => {
+    await open()
+    const name = () => container.querySelector('[data-testid="deal-name"]')
+    const field = () => container.querySelector('[data-testid="deal-name-form"] input') as HTMLInputElement | null
+    const names = () => sent.filter((call) => call.method === "PUT" && "name" in call.body)
+    expect(name()?.closest("h1")?.textContent).toBe("Zeytunpharma — New Deal")
+    expect(await readHint(name())).toBe(ras.renameHint)
+
+    await press(name())
+    expect(field()?.value).toBe("Zeytunpharma — New Deal")
+    await type(field(), "Другое")
+    await act(async () => { field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })) })
+    expect(field()).toBeNull()
+    expect(name()?.textContent).toBe("Zeytunpharma — New Deal")
+
+    await press(name())
+    await type(field(), "   ")
+    await submit(field()!.closest("form"))
+    expect(container.querySelector('[data-testid="deal-name-form"] [role="alert"]')?.textContent).toBe(ras.nameEmpty)
+    expect(names()).toEqual([])
+
+    await type(field(), "  Zeytun: камеры на складе ")
+    await submit(field()!.closest("form"))
+    expect(names().map((call) => call.body)).toEqual([{ name: "Zeytun: камеры на складе" }])
+    expect(field()).toBeNull()
+    expect(name()?.textContent).toBe("Zeytun: камеры на складе")
+  })
+
+  it("a name the server refused stays in the field with the reason", async () => {
+    world.refuseName = { status: 500 }
+    await open()
+    await press(container.querySelector('[data-testid="deal-name"]'))
+    const field = () => container.querySelector('[data-testid="deal-name-form"] input') as HTMLInputElement | null
+    await type(field(), "Новое имя")
+    await submit(field()!.closest("form"))
+    expect(field()?.value).toBe("Новое имя")
+    expect(container.querySelector('[data-testid="deal-name-form"] [role="alert"]')?.textContent).toBe(copy.actionFailed)
+
+    world.refuseName = { status: 409, code: "NAME_BY_RULE" }
+    await submit(field()!.closest("form"))
+    expect(container.querySelector('[data-testid="deal-name-form"] [role="alert"]')?.textContent).toBe(copy.nameByRuleHint)
+  })
+
+  it("a name assembled by the company's rule is not typed: pressing it opens the edit window", async () => {
+    world.nameByRule = true
+    await open()
+    expect(await readHint(container.querySelector('[data-testid="deal-name"]'))).toBe(copy.nameByRuleHint)
+    await press(container.querySelector('[data-testid="deal-name"]'))
+    expect(container.querySelector('[data-testid="deal-name-form"]')).toBeNull()
+    expect(container.querySelector('[data-stand-in="edit-window"]')).not.toBeNull()
+  })
+
+  it("«Редактировать» stands by the title in words and opens the edit window", async () => {
+    await open()
+    const edit = container.querySelector('[data-testid="deal-edit-open"]')
+    expect(edit?.textContent).toBe((ru.deals as Record<string, string>).editDeal)
+    await press(edit)
+    expect(container.querySelector('[data-stand-in="edit-window"]')).not.toBeNull()
   })
 
   it("«Новое» stands on the new tiles for two weeks and goes once pressed", async () => {
