@@ -59,6 +59,7 @@ export type UserHideableId = GroupModuleId | typeof WORKFORCE_HIDEABLE_ID | type
 const HIDEABLE_GROUP_IDS = [
   "crm", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
   "voip", "support", "finance", "approvals", "procurement", "manufacturing",
+  "warehouse", "accounting",
   "analytics", "mtm", "health", "insurance", "public-sector", "media",
   "energy",
 ] as const satisfies readonly GroupModuleId[]
@@ -97,9 +98,10 @@ const HIDEABLE = new Set<string>(USER_HIDEABLE_MODULE_IDS)
  * 20270127090000_user_hidden_procurement hid it from every restricted card.
  *
  * İstehsal (manufacturing) starts the same way: it is the workshop's, and the admin ticks it for
- * the people who work there (20270210090100_user_hidden_manufacturing).
+ * the people who work there (20270210090100_user_hidden_manufacturing). So do Anbar (warehouse) and Mühasibat uçotu
+ * (accounting): the storekeeper's and the accountant's (20270301090100_user_hidden_erp_modules).
  */
-export const NEW_USER_HIDDEN_MODULES: readonly UserHideableId[] = ["procurement", "manufacturing"]
+export const NEW_USER_HIDDEN_MODULES: readonly UserHideableId[] = ["procurement", "manufacturing", "warehouse", "accounting"]
 
 /**
  * Admins are never restricted: the mask is something an admin sets, and an

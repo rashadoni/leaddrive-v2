@@ -35,7 +35,7 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
-  MessageSquareText,
+  MessageSquareText, Warehouse, NotebookText,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -433,6 +433,13 @@ export const navItems: NavItem[] = [
   { module: "manufacturing", href: "/manufacturing/my-work", icon: Hammer, tKey: "manufacturingMyWork", group: "Manufacturing", permissionScope: "manufacturing" },
   { module: "manufacturing", href: "/manufacturing/specs", icon: Layers3, tKey: "manufacturingSpecs", group: "Manufacturing", permissionScope: "manufacturing" },
   { module: "manufacturing", href: "/manufacturing/reports", icon: BarChart3, tKey: "manufacturingReports", group: "Manufacturing", permissionScope: "manufacturing" },
+  // ── Warehouse, Accounting ────────────────────────────────────────────────
+  // The ERP modules (scripts/erp/README.md), each off unless a tenant is given it.
+  // Two groups, not one: the tenant card draws one switch per sidebar group.
+  // «Panel» is the name the owner chose for the way in (docs/module-plans/warehouse.md);
+  // the sections behind it come with the next cards.
+  { module: "warehouse", href: "/warehouse", icon: Warehouse, tKey: "warehousePanel", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", group: "Analytics" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
@@ -661,6 +668,8 @@ export const GROUP_LAUNCHER_STYLE: Record<string, { chip: string; icon: string; 
   Finance:              { chip: "bg-amber-500/15",   icon: "text-amber-600",   dot: "bg-amber-500" },
   Procurement:          { chip: "bg-orange-500/15",  icon: "text-orange-600",  dot: "bg-orange-500" },
   Manufacturing:        { chip: "bg-stone-500/15",   icon: "text-stone-600",   dot: "bg-stone-500" },
+  Warehouse:            { chip: "bg-sky-500/15",     icon: "text-sky-600",     dot: "bg-sky-500" },
+  Accounting:           { chip: "bg-green-500/15",   icon: "text-green-600",   dot: "bg-green-500" },
   "Signatures & Requests": { chip: "bg-indigo-500/15", icon: "text-indigo-500", dot: "bg-indigo-500" },
   Analytics:            { chip: "bg-purple-500/15",  icon: "text-purple-500",  dot: "bg-purple-500" },
   ERP:                  { chip: "bg-indigo-500/15",  icon: "text-indigo-500",  dot: "bg-indigo-500" },
@@ -850,10 +859,10 @@ export function matchNavItem(pathname: string): NavItem | undefined {
 
 /**
  * The permission scopes behind /api/finance, /api/cost-model and
- * /api/budgeting. A page gated by one of them is refused by URL to a role that
+ * /api/budgeting, and those of the two ERP modules. A page gated by one of them is refused by URL to a role that
  * cannot read it, wherever the page sits in the menu.
  */
-const URL_REFUSED_SCOPES: ReadonlySet<string> = new Set(["finance", "profitability", "budgeting"])
+const URL_REFUSED_SCOPES: ReadonlySet<string> = new Set(["finance", "profitability", "budgeting", "warehouse", "accounting"])
 
 /**
  * Whether the dashboard layout must refuse this URL to this person on ROLE

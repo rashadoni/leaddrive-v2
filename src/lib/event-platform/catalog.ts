@@ -175,6 +175,26 @@ export const EVENT_DOMAIN_CATALOG = [
     implementation: planned,
   },
   {
+    domainId: "warehouse",
+    title: "Warehouse",
+    // ERP stock and its documents, a tenant module of its own since 2026-12-21
+    // (scripts/erp/README.md); off unless given. Its stock book is append-only.
+    scopes: ["warehouse"],
+    profiles: ["B"],
+    migrationWave: 2,
+    implementation: planned,
+  },
+  {
+    domainId: "accounting",
+    title: "Accounting",
+    // ERP books: postings and reports, a tenant module of its own since
+    // 2026-12-21 (scripts/erp/README.md); off unless given.
+    scopes: ["accounting"],
+    profiles: ["B"],
+    migrationWave: 2,
+    implementation: planned,
+  },
+  {
     domainId: "approvals",
     title: "Signatures and requests",
     // Documents sent for signature, a tenant module of its own since

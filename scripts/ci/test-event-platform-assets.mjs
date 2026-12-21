@@ -221,8 +221,9 @@ const expectedDomains = sorted(new Set([
 // 29 since 2026-11-10: meetings became the tenant module `booking` of its own;
 // 30 since 2026-11-17: purchasing for a customer order, `procurement`;
 // 31 since 2026-12-13: signatures and requests, `approvals`;
-// 32 the same day: the workshop, `manufacturing`.
-assert.equal(expectedDomains.length, 32, "the governed product-domain boundary changed")
+// 32 the same day: the workshop, `manufacturing`;
+// 34 since 2026-12-21: the ERP modules, `warehouse` and `accounting`.
+assert.equal(expectedDomains.length, 34, "the governed product-domain boundary changed")
 
 const topics = await readJson("ops/event-platform/topics.v1.json")
 assert.equal(topics.status, "template-not-applied")
@@ -283,8 +284,9 @@ for (const topic of topics.controlTopics) {
   expandedNames.push(topic.name.replace("<env>", "ci"))
 }
 // 29 domains x 3 topic families, plus the control topics: 92 since 2026-11-10;
-// 95 since 2026-11-17 (the `procurement` domain); 98 since 2026-12-13 (`approvals`); 101 the same day (`manufacturing`).
-assert.equal(expandedNames.length, 101)
+// 95 since 2026-11-17 (the `procurement` domain); 98 since 2026-12-13 (`approvals`); 101 the same day (`manufacturing`);
+// 107 since 2026-12-21 (`warehouse` and `accounting`).
+assert.equal(expandedNames.length, 107)
 unique(expandedNames, "expanded physical topic names")
 
 const connector = await readJson("ops/event-platform/debezium/event-outbox-connector.template.json")

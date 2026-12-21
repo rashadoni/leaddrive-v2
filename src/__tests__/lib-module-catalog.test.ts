@@ -12,9 +12,9 @@ import { navItems, accessibleNavItems } from "@/lib/nav-items"
 describe("group-module registry", () => {
   it("has exactly the sidebar group-modules", () => {
     expect([...GROUP_MODULE_IDS].sort()).toEqual([
-      "analytics", "approvals", "boards", "booking", "contracts", "crm", "energy", "finance", "health",
+      "accounting", "analytics", "approvals", "boards", "booking", "contracts", "crm", "energy", "finance", "health",
       "insurance", "loyalty", "manufacturing", "marketing", "media", "mtm", "omnichannel", "procurement",
-      "public-sector", "sales", "settings", "social", "support", "voip",
+      "public-sector", "sales", "settings", "social", "support", "voip", "warehouse",
     ])
   })
   it("every group-module is in MODULE_REGISTRY and Support requires the shared customer base", () => {

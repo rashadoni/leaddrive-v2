@@ -697,12 +697,14 @@ export async function hardDeleteTenant(
         // The parent lock prevents new child FKs while this complete manifest
         // is collected; the names stay available for byte deletion after commit.
         const lockedFileNames = await collectTenantFileNames(orgId, tx)
-        // Both immutable audit history and canonical event history require a
+        // Immutable audit history, canonical event history and the ERP books
+        // (their tables come with later cards, scripts/erp/README.md) require a
         // visible, transaction-local declaration that this is the nested FK
         // cascade of a deliberate tenant deletion. Their triggers still verify
         // trigger depth and that the parent Organization is being removed.
         await tx.$executeRawUnsafe(`SET LOCAL app.audit_log_purge = 'on'`)
         await tx.$executeRawUnsafe(`SET LOCAL app.event_history_purge = 'on'`)
+        await tx.$executeRawUnsafe(`SET LOCAL app.erp_ledger_purge = 'on'`)
         if (eraseWorkHistory) await tx.$executeRawUnsafe(`SET LOCAL app.work_history_purge = 'on'`)
         await tx.organization.delete({ where: { id: orgId } })
         return { existing, lockedFileNames }
@@ -747,6 +749,14 @@ export async function hardDeleteTenant(
 }
 
 /**
+ * The tables of the ERP modules — books, accounting rules, the organizations the
+ * books are kept for (scripts/erp/README.md). A demo reset must never erase them:
+ * the change that creates such a table names it here, in the same pull request.
+ * Empty until the first of them exists.
+ */
+export const ERP_LEDGER_TABLES: readonly string[] = []
+
+/**
  * Tables a content purge must SURVIVE. The `organizations` row itself is
  * preserved implicitly (no `organizationId` column → never in the purge set;
  * its config columns features/branding/settings/addons/plan are untouched).
@@ -767,6 +777,7 @@ export async function hardDeleteTenant(
  * on re-run. The dialog text says so explicitly so the operator isn't misled.
  */
 const CONTENT_PURGE_PRESERVE = new Set<string>([
+  ...ERP_LEDGER_TABLES,
   // auth / login
   "organizations", "users", "accounts", "sessions", "verification_tokens", "_prisma_migrations",
   // integrations & secrets (external breakage). NB: `accounting_imports` is

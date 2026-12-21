@@ -319,6 +319,8 @@
     "manufacturingMyWork": "The stages given to you: started, done, problem",
     "manufacturingSpecs": "The materials and stages a product is made of",
     "manufacturingReports": "What was on time, planned and actual time, profit",
+    "warehousePanel": "The way into stock: balances, receipts, sales",
+    "accountingPanel": "The way into the books: accounts, documents, reports",
     "bookingWhatsApp": "The agent books the client itself",
     "bookingTeam": "Working days and whose meetings you see",
     "skillRouting": "Sharing out by skill",
@@ -608,6 +610,8 @@
     "manufacturingMyWork": "My work",
     "manufacturingSpecs": "Compositions",
     "manufacturingReports": "Production report",
+    "warehousePanel": "Panel",
+    "accountingPanel": "Panel",
     "bookingWhatsApp": "WhatsApp",
     "bookingTeam": "Team",
     "skillRouting": "Who takes which request",
@@ -841,6 +845,8 @@
       "Booking": "Meetings",
       "Procurement": "Procurement",
       "Manufacturing": "Manufacturing",
+      "Warehouse": "Warehouse",
+      "Accounting": "Accounting",
       "Signatures & Requests": "Signatures & Requests",
       "Sales": "Sales",
       "Contracts Control": "Contracts Control",
@@ -6007,6 +6013,8 @@
     "module_purchase-requests": "Purchase requests",
     "module_procurement-costs": "Purchase prices and margin",
     "module_manufacturing": "Manufacturing",
+    "module_warehouse": "Warehouse",
+    "module_accounting": "Accounting",
     "moduleHint_finance": "Vendor bills and their payments, payment orders and their approval, bank accounts, funds.",
     "module_users": "Users",
     "module_audit": "Audit log",
@@ -30154,6 +30162,20 @@
           "The worker’s phone, due dates and cost"
         ]
       },
+      "warehouse": {
+        "name": "Warehouse",
+        "summary": "Stock by warehouse, with the documents that change it.",
+        "benefits": [
+          "The section is open; its screens are being built"
+        ]
+      },
+      "accounting": {
+        "name": "Accounting",
+        "summary": "The company's books: chart of accounts, documents, reports.",
+        "benefits": [
+          "The section is open; its screens are being built"
+        ]
+      },
       "approvals": {
         "name": "Signatures & Requests",
         "summary": "Send any PDF for signature — the other side signs on their phone.",
@@ -40046,6 +40068,20 @@
       "TOO_MANY": "Wait a minute and try again"
     }
   },
+  "erpSections": {
+    "warehouse": {
+      "title": "Warehouse",
+      "subtitle": "Balances, receipts, sales and stocktaking",
+      "emptyTitle": "The section is open, its screens are being built",
+      "emptyText": "Products and warehouses come first, then receipts, sales and balances. They will appear here as they are ready."
+    },
+    "accounting": {
+      "title": "Accounting",
+      "subtitle": "Chart of accounts, documents and reports",
+      "emptyTitle": "The section is open, its screens are being built",
+      "emptyText": "The company's details and settings come first, then the chart of accounts and taxes. They will appear here as they are ready."
+    }
+  },
   "dealFiles": {
     "tab": "Files",
     "add": "Add file",
@@ -42354,6 +42390,14 @@
       "manufacturing": {
         "name": "Manufacturing",
         "desc": "Orders, stages, cost"
+      },
+      "warehouse": {
+        "name": "Warehouse",
+        "desc": "Balances, receipts, sales, stocktaking"
+      },
+      "accounting": {
+        "name": "Accounting",
+        "desc": "Chart of accounts, documents, reports"
       },
       "boards": {
         "name": "Boards",

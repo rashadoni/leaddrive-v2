@@ -28,6 +28,12 @@ export type Module =
   | "procurement" | "purchase-requests" | "procurement-costs"
   // Production to a customer's order (docs/module-plans/manufacturing.md).
   | "manufacturing"
+  // ERP: stock and its documents; the books (scripts/erp/README.md). What a person
+  // may do inside comes from an access profile of their own, which a later card
+  // brings; until then the roles below only read and an administrator does the rest.
+  // Neither is a member of MODULES: an API key acts as an administrator with no
+  // person behind it, and a posted document must name the person who posted it.
+  | "warehouse" | "accounting"
   // «İmzalar» (docs/module-plans/sign-approvals.md): documents sent for
   // signature. Not a member of MODULES either: a document goes out in the name
   // of a person, never of the organization's API key. Which documents a person
@@ -283,6 +289,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     "procurement-costs": ["read", "export"],
     // The manager is the workshop's foreman: recipes, orders, who does what.
     manufacturing: ["read", "write", "delete", "export"],
+    warehouse: ["read"],
+    accounting: ["read"],
     // Everybody who works in the CRM sends a document and signs their own.
     signatures: ["read", "write"],
     requests: ["read", "write"],
@@ -370,6 +378,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     // Sales hands a deal's line to the workshop and follows it; recipes, stages
     // and costs are not its work (src/lib/manufacturing/access.ts).
     manufacturing: ["read"],
+    warehouse: [],
+    accounting: [],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     tickets: ["read"],
@@ -538,6 +548,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     "purchase-requests": [],
     "procurement-costs": [],
     manufacturing: [],
+    warehouse: [],
+    accounting: [],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     workforce: [],
@@ -591,6 +603,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     "purchase-requests": [],
     "procurement-costs": [],
     manufacturing: [],
+    warehouse: [],
+    accounting: [],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     workforce: [],
@@ -615,6 +629,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     "procurement-costs": ["read", "export"],
     // What the workshop is waiting for.
     manufacturing: ["read"],
+    warehouse: ["read"],
+    accounting: [],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     reports: ["read", "export"],
@@ -640,6 +656,8 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     "purchase-requests": ["read"],
     "procurement-costs": ["read", "export"],
     manufacturing: ["read", "export"],
+    warehouse: ["read"],
+    accounting: ["read"],
     signatures: ["read", "write"],
     requests: ["read", "write"],
     reports: ["read", "export"],
@@ -679,6 +697,8 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   "/api/v1/leads": "leads",
   "/api/v1/procurement": "procurement",
   "/api/v1/manufacturing": "manufacturing",
+  "/api/v1/warehouse": "warehouse",
+  "/api/v1/accounting": "accounting",
   "/api/v1/signatures": "signatures",
   "/api/v1/requests": "requests",
   "/api/v1/tasks": "tasks",
@@ -1213,6 +1233,8 @@ export const ALL_MODULES: { id: Module; group: string }[] = [
   { id: "purchase-requests", group: "Procurement" },
   { id: "procurement-costs", group: "Procurement" },
   { id: "manufacturing", group: "Manufacturing" },
+  { id: "warehouse", group: "Warehouse" },
+  { id: "accounting", group: "Accounting" },
   { id: "signatures", group: "Signatures & Requests" },
   { id: "requests", group: "Signatures & Requests" },
   { id: "revenue-recognition", group: "Finance" },

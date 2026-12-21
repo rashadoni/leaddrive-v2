@@ -319,6 +319,8 @@
     "manufacturingMyWork": "Sizə verilən mərhələlər: başladım, hazırdır, problem var",
     "manufacturingSpecs": "Bir məhsula gedən materiallar və mərhələlər",
     "manufacturingReports": "Vaxtında hazır olanlar, plan və fakt vaxtı, mənfəət",
+    "warehousePanel": "Anbara giriş: qalıqlar, mədaxil, satış",
+    "accountingPanel": "Mühasibat uçotuna giriş: hesablar, sənədlər, hesabatlar",
     "bookingWhatsApp": "Süni intellekt müştərini özü yazır",
     "bookingTeam": "İşçilərin iş günləri və kimin görüşlərini görürsünüz",
     "skillRouting": "Bacarığa görə bölüşdürmə",
@@ -608,6 +610,8 @@
     "manufacturingMyWork": "Mənim işlərim",
     "manufacturingSpecs": "Məhsulun tərkibi",
     "manufacturingReports": "İstehsal hesabatı",
+    "warehousePanel": "Panel",
+    "accountingPanel": "Panel",
     "bookingWhatsApp": "WhatsApp",
     "bookingTeam": "Komanda",
     "skillRouting": "Kim hansı müraciətə baxır",
@@ -841,6 +845,8 @@
       "Booking": "Görüşlər",
       "Procurement": "Təchizat",
       "Manufacturing": "İstehsal",
+      "Warehouse": "Anbar",
+      "Accounting": "Mühasibat uçotu",
       "Signatures & Requests": "İmza və sorğular",
       "Sales": "Satış",
       "Contracts Control": "Müqavilə nəzarəti",
@@ -6007,6 +6013,8 @@
     "module_purchase-requests": "Satınalma sorğuları",
     "module_procurement-costs": "Alış qiymətləri və marja",
     "module_manufacturing": "İstehsal",
+    "module_warehouse": "Anbar",
+    "module_accounting": "Mühasibat uçotu",
     "moduleHint_finance": "Təchizatçı hesabları və onların ödənişi, ödəniş tapşırıqları və onların təsdiqi, bank hesabları, fondlar.",
     "module_users": "İstifadəçilər",
     "module_audit": "Audit log",
@@ -30150,6 +30158,20 @@
           "İşçinin telefonu, müddət və maya dəyəri"
         ]
       },
+      "warehouse": {
+        "name": "Anbar",
+        "summary": "Anbarlar üzrə qalıqlar və onları dəyişən sənədlər.",
+        "benefits": [
+          "Bölmə açıqdır, ekranlar hazırlanır"
+        ]
+      },
+      "accounting": {
+        "name": "Mühasibat uçotu",
+        "summary": "Şirkətin uçotu: hesablar planı, sənədlər, hesabatlar.",
+        "benefits": [
+          "Bölmə açıqdır, ekranlar hazırlanır"
+        ]
+      },
       "approvals": {
         "name": "İmza və sorğular",
         "summary": "İstənilən PDF-i imzaya göndərin, qarşı tərəf telefonunda imzalasın.",
@@ -40042,6 +40064,20 @@
       "TOO_MANY": "Bir dəqiqə gözləyin və təkrar edin"
     }
   },
+  "erpSections": {
+    "warehouse": {
+      "title": "Anbar",
+      "subtitle": "Qalıqlar, mədaxil, satış və sayım",
+      "emptyTitle": "Bölmə açıqdır, ekranlar hazırlanır",
+      "emptyText": "Əvvəlcə məhsullar və anbarlar, sonra mədaxil, satış və qalıqlar əlavə olunacaq. Hazır olan hər şey burada açılacaq."
+    },
+    "accounting": {
+      "title": "Mühasibat uçotu",
+      "subtitle": "Hesablar planı, sənədlər və hesabatlar",
+      "emptyTitle": "Bölmə açıqdır, ekranlar hazırlanır",
+      "emptyText": "Əvvəlcə təşkilatın məlumatları və parametrlər, sonra hesablar planı və vergilər əlavə olunacaq. Hazır olan hər şey burada açılacaq."
+    }
+  },
   "dealFiles": {
     "tab": "Fayllar",
     "add": "Fayl əlavə et",
@@ -42350,6 +42386,14 @@
       "manufacturing": {
         "name": "İstehsal",
         "desc": "Sifarişlər, mərhələlər, maya dəyəri"
+      },
+      "warehouse": {
+        "name": "Anbar",
+        "desc": "Qalıqlar, mədaxil, satış, sayım"
+      },
+      "accounting": {
+        "name": "Mühasibat uçotu",
+        "desc": "Hesablar planı, sənədlər, hesabatlar"
       },
       "boards": {
         "name": "Lövhələr",
