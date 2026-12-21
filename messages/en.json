@@ -328,6 +328,8 @@
     "accountingOrganizations": "Organizations the books are kept for, VÖEN, signatures",
     "accountingFunctionality": "Which parts of the books work",
     "accountingParameters": "Parameters shared by every organization",
+    "accountingPolicy": "The organization’s accounting rules: inventory valuation, cost account, VAT separation",
+    "accountingTaxes": "The organization’s tax system and VAT with a history by month",
     "accountingChart": "Accounts of the books, their analytics and your own subaccounts",
     "accountingChartSetup": "What stock, VAT and money are analysed by",
     "bookingWhatsApp": "The agent books the client itself",
@@ -627,6 +629,8 @@
     "accountingOrganizations": "Organizations",
     "accountingFunctionality": "Functionality",
     "accountingParameters": "Accounting parameters",
+    "accountingPolicy": "Accounting policy",
+    "accountingTaxes": "Taxes and reports",
     "accountingChart": "Chart of accounts",
     "accountingChartSetup": "Chart of accounts setup",
     "bookingWhatsApp": "WhatsApp",
@@ -40754,6 +40758,67 @@
       "openSettings": "Open the settings"
     }
   },
+  "erpSettings": {
+    "month": "Month",
+    "year": "Year",
+    "appliesFrom": "Applies from",
+    "history": "History of changes",
+    "historyOf": "History of changes: {title}",
+    "applyFrom": "Apply from:",
+    "ok": "OK",
+    "cancel": "Cancel",
+    "create": "Create",
+    "save": "Save",
+    "close": "Close",
+    "retry": "Try again",
+    "loading": "Loading",
+    "written": "Saved: applies from {month}",
+    "laterRecord": "After that the record “{month}” applies: this change does not touch it.",
+    "notYet": "not available in the first version",
+    "readOnly": "An administrator can change this setting.",
+    "policy": {
+      "title": "Accounting policy",
+      "text": "The accounting rules of the organization. Earlier rules stay in the history: a document takes the record of its month.",
+      "note": "The accounting policy sets the rules of bookkeeping. Taxes are set up separately:",
+      "valuation": "Inventory valuation method",
+      "valuations": {
+        "average": "Average",
+        "fifo": "FIFO"
+      },
+      "costAccount": "Main cost account",
+      "vatFromIncome": "VAT separated from the organization’s income",
+      "wholesale": "Wholesale",
+      "retail": "Retail",
+      "retailAlone": "This switch alone is not saved. It is saved together with another change.",
+      "vatAccount": "VAT account for separate calculation",
+      "empty": "Not chosen",
+      "findAccount": "Account code or name",
+      "noAccount": "No such account"
+    },
+    "repost": {
+      "title": "The accounting policy has changed",
+      "text": "The accounting policy has changed. The documents of “{organization}” for this period have to be posted again: {from} – {to}",
+      "note": "The program posts nothing again by itself."
+    },
+    "taxes": {
+      "title": "Taxes and reports",
+      "text": "The tax system and VAT of the organization. Each page keeps its own history by month.",
+      "tax_system": {
+        "name": "Tax system",
+        "heading": "Tax system",
+        "historyTitle": "Tax system",
+        "general": "General",
+        "simplified": "Simplified"
+      },
+      "vat": {
+        "name": "VAT",
+        "heading": "Value added tax (VAT)",
+        "exempt": "The organization is exempt from VAT",
+        "advance": "How invoices for an advance are registered",
+        "always": "Always register invoices when an advance is received"
+      }
+    }
+  },
   "erpChart": {
     "title": "Chart of accounts",
     "text": "One chart for every organization. Supplied accounts are not deleted; you can add a subaccount of your own to any account. Press an account to open its description.",
@@ -41083,9 +41148,16 @@
     "filter": {
       "label": "Organization:",
       "all": "All organizations",
+      "none": "Add an organization first:",
       "unknown": "Organization not found"
     },
     "errors": {
+      "SETTINGS_STALE": "Someone else changed the setting while the form was open. The new one is shown.",
+      "MONTH_TAKEN": "There is already a record from this month. Choose another month",
+      "MONTH_CLOSED": "This month is closed. Choose a later month",
+      "MONTH_HAS_DOCUMENTS": "This month already has posted documents. Choose a later month",
+      "NOT_IN_FIRST_VERSION": "This is not available in the first version",
+      "ACCOUNT_IN_USE": "The accounting policy names this account",
       "ACCOUNT_NOT_FOUND": "There is no such account any more",
       "PARENT_NOT_ALLOWED": "A subaccount cannot stand under this account",
       "CODE_TAKEN": "An account with this code already exists",

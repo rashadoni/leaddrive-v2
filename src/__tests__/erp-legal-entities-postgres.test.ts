@@ -1,5 +1,5 @@
 /**
- * The organizations and the chart of the books on a real Postgres (ERP cards 008, 009), the application
+ * The organizations, the chart and the settings of the books on a real Postgres (ERP cards 008–010), the application
  * connected as a role without SUPERUSER and BYPASSRLS, the tables made by the migrations themselves. The real routes
  * run under the real requireAuth; only the browser session is stood in.
  */
@@ -29,6 +29,12 @@ const scratch = vi.hoisted(() => {
 })
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
+/** Nothing is posted and nothing is closed before the cards that bring it: here the books say what a test needs. */
+const books = vi.hoisted(() => ({ posted: null as string | null, closed: null as string | null }))
+vi.mock("@/lib/erp/books-state", () => ({
+  lastPostedDay: async (_orgId: string, _entity: string, from: string) => (books.posted && books.posted >= from ? books.posted : null),
+  closedThrough: async () => books.closed,
+}))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
 
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -58,6 +64,8 @@ describe.skipIf(!databaseUrl)("the organizations of the books on a real Postgres
   let signer!: typeof import("@/app/api/v1/accounting/legal-entities/[id]/signers/[signerId]/route")
   let chart!: typeof import("@/app/api/v1/accounting/accounts/route")
   let account!: typeof import("@/app/api/v1/accounting/accounts/[id]/route")
+  let policy!: typeof import("@/app/api/v1/accounting/legal-entities/[id]/policy/route")
+  let taxes!: typeof import("@/app/api/v1/accounting/legal-entities/[id]/taxes/route")
   let runtime = ""
   let logs = ""
   let schemaFolder = ""
@@ -97,9 +105,10 @@ describe.skipIf(!databaseUrl)("the organizations of the books on a real Postgres
     writeFileSync(schema, readFileSync("prisma/schema.prisma", "utf8").split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
     cli(["db", "push", "--schema", schema, "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb, DIRECT_URL: scratch!.adminDb })
     // Our tables as the migration makes them, with its checks, keys, guard and policies.
-    sql(scratch!.adminDb, `DROP TABLE "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts";
+    sql(scratch!.adminDb, `DROP TABLE "erp_tax_settings", "erp_accounting_policies", "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts";
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migration.sql", "utf8")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -110,6 +119,8 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     signer = await import("@/app/api/v1/accounting/legal-entities/[id]/signers/[signerId]/route")
     chart = await import("@/app/api/v1/accounting/accounts/route")
     account = await import("@/app/api/v1/accounting/accounts/[id]/route")
+    policy = await import("@/app/api/v1/accounting/legal-entities/[id]/policy/route")
+    taxes = await import("@/app/api/v1/accounting/legal-entities/[id]/taxes/route")
     await rls.runWithRlsBypass(async () => {
       for (const id of [ORG, OTHER, PLAIN, DOOMED]) {
         await prisma.organization.create({ data: { id, name: id, slug: id, modules: { crm: true, finance: true, ...(id === PLAIN ? {} : { accounting: true }) } } })
@@ -289,26 +300,187 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     expect((await readChart()).accounts.map((one) => one.code)).not.toContain("205.01.1")
   })
 
+  type History = { records: Record<string, unknown>[]; seen: string }
+  const readPolicy = async (id: string) => (await call(policy.GET(req(`/${id}/policy`), ctx({ id })))).body.data as { policy: History; mayWrite: boolean }
+  const readTaxes = async (id: string) => (await call(taxes.GET(req(`/${id}/taxes`), ctx({ id })))).body.data as { taxSystem: History; vat: History; mayWrite: boolean }
+  const postPolicy = (id: string, body: unknown) => call(policy.POST(req(`/${id}/policy`, "POST", body), ctx({ id })))
+  const postTaxes = (id: string, body: unknown) => call(taxes.POST(req(`/${id}/taxes`, "POST", body), ctx({ id })))
+  const NEW = { stockValuation: "average", costAccount: "721", vatWholesale: false, vatRetail: false, vatAccount: "" }
+  /** An organization entered in October 2026, as the ones the program was watched on. */
+  const entered = async (shortName: string) => {
+    books.posted = null
+    books.closed = null
+    const { id } = await make({ shortName })
+    await rls.runWithTenant(ORG, () => prisma.erpLegalEntity.updateMany({ where: { organizationId: ORG, id }, data: { createdAt: new Date("2026-10-08T09:00:00Z") } }))
+    return id
+  }
+  /** Writes over what the form shows now, as the bar «Apply from» does. */
+  const writePolicy = async (id: string, validFrom: string, part: object = {}, isNew = false) => {
+    const { records, seen } = (await readPolicy(id)).policy
+    const { id: _id, validFrom: _month, ...shown } = records[0]
+    return postPolicy(id, { ...shown, ...part, validFrom, seen, isNew })
+  }
+  const months = (history: History) => history.records.map((record) => record.validFrom)
+
+  it("u1-A-17, u1-A-18: an organization has its settings from the start, and a change is a new record that leaves the earlier ones", async () => {
+    const id = await entered("Siyasət MMC")
+    // Two people open the forms at once: the first records are written once.
+    const [one, two] = await Promise.all([readPolicy(id), readPolicy(id), readTaxes(id), readTaxes(id)])
+    expect(one.policy).toEqual(two.policy)
+    expect(one.policy.records).toEqual([{ id: expect.any(String), validFrom: "2025-01", ...NEW }])
+    const tax = await readTaxes(id)
+    expect([tax.taxSystem.records, tax.vat.records]).toEqual([
+      [{ id: expect.any(String), validFrom: "2025-01", taxSystem: "general" }], [{ id: expect.any(String), validFrom: "2025-01", vatExempt: false, advanceInvoices: "always" }],
+    ])
+
+    // Posting does not lock the policy.
+    books.posted = "2026-05-20"
+    expect((await writePolicy(id, "2026-03", { costAccount: "721.05" })).status).toBe(200)
+    const after = (await readPolicy(id)).policy
+    expect(after.records.map((record) => [record.validFrom, record.costAccount])).toEqual([["2026-03", "721.05"], ["2025-01", "721"]])
+    // The month of a record itself: that record is corrected, a second one is not added.
+    expect((await writePolicy(id, "2026-03", { costAccount: "721.04" })).status).toBe(200)
+    expect(months((await readPolicy(id)).policy)).toEqual(["2026-03", "2025-01"])
+    expect(await writePolicy(id, "2026-03", {}, true)).toMatchObject({ status: 409, body: { code: "MONTH_TAKEN" } })
+    expect((await postPolicy(id, { ...NEW, seen: after.seen, isNew: false })).status).toBe(400)
+  })
+
+  it("u1-A-10, u1-A-12: a document of January takes January's record, one of March the record from March", async () => {
+    const id = await entered("Tarixçə MMC")
+    await readTaxes(id)
+    const { readSettingsOn } = await import("@/lib/erp/accounting-settings-store")
+    const on = (day: string) => rls.runWithTenant(ORG, () => readSettingsOn(ORG, id, day))
+    expect((await writePolicy(id, "2026-03", { vatWholesale: true, vatAccount: "217.АВ" })).status).toBe(200)
+    // The table keeps the exemption by month; the form does not take such a record in the first version.
+    await rls.runWithTenant(ORG, () => prisma.erpTaxSetting.create({ data: { organizationId: ORG, legalEntityId: id, page: "vat", validFrom: new Date("2026-03-01T00:00:00Z"), vatExempt: true, advanceInvoices: "always" } }))
+    const seen = (await readTaxes(id)).vat.seen
+    expect(await postTaxes(id, { page: "vat", vatExempt: true, advanceInvoices: "always", validFrom: "2026-06", seen, isNew: true })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
+
+    const january = await on("2026-01-15")
+    expect([january.policy?.validFrom, january.policy?.vatWholesale, january.vat?.vatExempt, january.taxSystem?.taxSystem]).toEqual(["2025-01", false, false, "general"])
+    const february = await on("2026-02-28")
+    expect([february.policy?.vatWholesale, february.vat?.vatExempt]).toEqual([false, false])
+    const march = await on("2026-03-01")
+    expect([march.policy?.vatWholesale, march.policy?.vatAccount, march.vat?.vatExempt]).toEqual([true, "217.АВ", true])
+    expect(await on("2024-12-31")).toEqual({ policy: null, taxSystem: null, vat: null })
+  })
+
+  it("u1-A-09, u1-A-11, u1-A-15: the two tax pages keep separate histories, and only «General» is taken", async () => {
+    const id = await entered("Vergi MMC")
+    const before = await readTaxes(id)
+    expect(await postTaxes(id, { page: "tax_system", taxSystem: "simplified", validFrom: "2026-02", seen: before.taxSystem.seen, isNew: true })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
+    const written = await postTaxes(id, { page: "vat", vatExempt: false, advanceInvoices: "always", validFrom: "2026-02", seen: before.vat.seen, isNew: true })
+    expect(written.status).toBe(200)
+    const after = await readTaxes(id)
+    expect([months(after.taxSystem), months(after.vat)]).toEqual([["2025-01"], ["2026-02", "2025-01"]])
+    expect(after.vat.records.map((record) => record.advanceInvoices)).toEqual(["always", "always"])
+    // A record never carries the other page's values, whoever writes it.
+    await expect(rls.runWithTenant(ORG, () => prisma.erpTaxSetting.create({ data: { organizationId: ORG, legalEntityId: id, page: "vat", validFrom: new Date("2026-07-01T00:00:00Z"), taxSystem: "general" } }))).rejects.toThrow()
+    await expect(rls.runWithTenant(ORG, () => prisma.erpTaxSetting.create({ data: { organizationId: ORG, legalEntityId: id, page: "tax_system", validFrom: new Date("2026-07-15T00:00:00Z"), taxSystem: "general" } }))).rejects.toThrow()
+  })
+
+  it("u1-A-16#010: over a month with posted documents the record is taken, the months are named and nothing else in the books changes", async () => {
+    const id = await entered("Yenidən MMC")
+    const { ERP_LEDGER_TABLES } = await import("@/lib/tenant-provisioning")
+    /** Every table of the books but the policy itself: postings join it with the card that brings them. */
+    const rest = async () => Object.fromEntries(await Promise.all(ERP_LEDGER_TABLES.filter((table) => table !== "erp_accounting_policies").map(async (table) => [
+      table, await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(`SELECT md5(COALESCE(string_agg(x::text, '|' ORDER BY x::text), '')) AS sum FROM "${table}" x`)),
+    ])))
+    expect((await writePolicy(id, "2025-01", { vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" })).body.data.repost).toBeNull()
+    const before = await rest()
+    books.posted = "2026-01-20"
+    const answer = await writePolicy(id, "2026-01", { vatWholesale: false, vatRetail: false })
+    expect(answer.status).toBe(200)
+    expect(answer.body.data.repost).toEqual({ from: "2026-02", to: "2026-12" })
+    expect(months(answer.body.data.policy)).toEqual(["2026-01", "2025-01"])
+    expect(await rest()).toEqual(before)
+    // A month after the last posted document asks for nothing.
+    expect((await writePolicy(id, "2026-02", { vatWholesale: true })).body.data.repost).toBeNull()
+  })
+
+  it("u1-A-16a#pre: until it is seen, a VAT record over posted documents and a policy of a closed month are not taken", async () => {
+    const id = await entered("Bağlı MMC")
+    books.posted = "2026-04-10"
+    const vat = async (validFrom: string) => postTaxes(id, { page: "vat", vatExempt: false, advanceInvoices: "always", validFrom, seen: (await readTaxes(id)).vat.seen, isNew: true })
+    expect(await vat("2026-04")).toMatchObject({ status: 409, body: { code: "MONTH_HAS_DOCUMENTS" } })
+    expect((await vat("2026-05")).status).toBe(200)
+    books.closed = "2026-03-31"
+    expect(await writePolicy(id, "2026-03", { costAccount: "721.05" })).toMatchObject({ status: 409, body: { code: "MONTH_CLOSED" } })
+    expect((await writePolicy(id, "2026-04", { costAccount: "721.05" })).status).toBe(200)
+    books.posted = null
+    books.closed = null
+  })
+
+  it("u1-A-19#010, u1-A-21, u1-A-22#010: the valuation, the cost account and the VAT fields live in the history", async () => {
+    const id = await entered("Sahələr MMC")
+    expect(await writePolicy(id, "2026-02", { stockValuation: "fifo" })).toMatchObject({ status: 409, body: { code: "NOT_IN_FIRST_VERSION" } })
+    expect((await writePolicy(id, "2026-02", { costAccount: "721.05" })).status).toBe(200)
+    expect((await writePolicy(id, "2026-03", { vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" })).status).toBe(200)
+    expect((await readPolicy(id)).policy.records.map(({ id: _id, ...record }) => record)).toEqual([
+      { validFrom: "2026-03", stockValuation: "average", costAccount: "721.05", vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" },
+      { validFrom: "2026-02", ...NEW, costAccount: "721.05" },
+      { validFrom: "2025-01", ...NEW },
+    ])
+    // An account that is not in the chart is not taken, and one the policy names stays in it.
+    expect((await writePolicy(id, "2026-04", { costAccount: "721.99" })).body.code).toBe("ACCOUNT_NOT_FOUND")
+    const own = (await addAccount({ parentId: "721", suffix: "77", name: "Ofis xərcləri" })).body.data.account as { id: string }
+    expect((await writePolicy(id, "2026-04", { costAccount: "721.77" })).status).toBe(200)
+    expect(await dropAccount(own.id)).toMatchObject({ status: 409, body: { code: "ACCOUNT_IN_USE" } })
+    await expect(rls.runWithTenant(ORG, () => prisma.erpAccount.deleteMany({ where: { organizationId: ORG, id: own.id } }))).rejects.toThrow()
+  })
+
+  it("u1-A-22a, u1-A-22b#010: each switch is written by itself, and «Wholesale» with the account empty is a record too", async () => {
+    const id = await entered("Qeydlər MMC")
+    expect((await writePolicy(id, "2026-01", { vatWholesale: true })).status).toBe(200)
+    expect((await writePolicy(id, "2026-02", { vatWholesale: false, vatRetail: true })).status).toBe(200)
+    expect((await writePolicy(id, "2026-03", { vatWholesale: true, vatRetail: true })).status).toBe(200)
+    expect((await readPolicy(id)).policy.records.map((record) => [record.validFrom, record.vatWholesale, record.vatRetail, record.vatAccount])).toEqual([
+      ["2026-03", true, true, ""], ["2026-02", false, true, ""], ["2026-01", true, false, ""], ["2025-01", false, false, ""],
+    ])
+  })
+
+  it("two people at once: the second is told, and nobody but the administrator of this company writes", async () => {
+    const id = await entered("İki nəfər MMC")
+    const { seen } = (await readPolicy(id)).policy
+    const both = await Promise.all(["721.04", "721.05"].map((costAccount) => postPolicy(id, { ...NEW, costAccount, validFrom: "2026-02", seen, isNew: false })))
+    expect(both.map((answer) => answer.status).sort()).toEqual([200, 409])
+    expect(both.find((answer) => answer.status === 409)!.body.code).toBe("SETTINGS_STALE")
+
+    as("manager")
+    expect([(await readPolicy(id)).mayWrite, (await readTaxes(id)).mayWrite]).toEqual([false, false])
+    expect((await writePolicy(id, "2026-05")).status).toBe(403)
+    as("admin", OTHER)
+    expect((await call(policy.GET(req(`/${id}/policy`), ctx({ id })))).status).toBe(404)
+    expect((await postPolicy(id, { ...NEW, validFrom: "2026-05", seen, isNew: false })).status).toBe(404)
+    expect(await rls.runWithTenant(OTHER, () => prisma.erpAccountingPolicy.count({ where: { legalEntityId: id } }))).toBe(0)
+    as("admin")
+  })
+
   it("a demo reset keeps the organizations and the chart; they leave only together with the tenant", async () => {
     const { id } = await make({ shortName: "Silinən MMC" }, DOOMED)
     await sign(id, { role: "director", validFrom: "2026-01-01", fullName: "Əliyev R.", position: "Direktor" })
     const chartSize = (await readChart()).accounts.length
     await addAccount({ parentId: "223", suffix: "50", name: "Bizim bank" })
+    await readPolicy(id)
+    await readTaxes(id)
     const left = () => rls.runWithRlsBypass(async () => [
       await prisma.erpLegalEntity.count({ where: { organizationId: DOOMED } }), await prisma.erpLegalEntitySigner.count({ where: { organizationId: DOOMED } }),
       await prisma.erpAccount.count({ where: { organizationId: DOOMED } }),
+      await prisma.erpAccountingPolicy.count({ where: { organizationId: DOOMED } }), await prisma.erpTaxSetting.count({ where: { organizationId: DOOMED } }),
     ])
     const { clearTenantContent, hardDeleteTenant } = await import("@/lib/tenant-provisioning")
     await rls.runWithRlsBypass(() => clearTenantContent(DOOMED))
-    expect(await left()).toEqual([1, 1, chartSize + 1])
+    expect(await left()).toEqual([1, 1, chartSize + 1, 1, 2])
 
     // A DELETE of its own is refused, with the declaration too.
     await expect(rls.runWithTenant(DOOMED, () => prisma.erpLegalEntity.deleteMany({ where: { organizationId: DOOMED } }))).rejects.toThrow()
+    await expect(rls.runWithTenant(DOOMED, () => prisma.erpAccountingPolicy.deleteMany({ where: { organizationId: DOOMED } }))).rejects.toThrow()
+    await expect(rls.runWithTenant(DOOMED, () => prisma.erpTaxSetting.deleteMany({ where: { organizationId: DOOMED } }))).rejects.toThrow()
     expect(() => sql(scratch!.adminDb, `BEGIN; SET LOCAL app.org_id = '${DOOMED}'; SET LOCAL app.erp_ledger_purge = 'on'; DELETE FROM "erp_legal_entities" WHERE "organizationId" = '${DOOMED}'; COMMIT;`)).toThrow(/only together with its tenant/)
-    expect(await left()).toEqual([1, 1, chartSize + 1])
+    expect(await left()).toEqual([1, 1, chartSize + 1, 1, 2])
 
     await rls.runWithRlsBypass(() => hardDeleteTenant(DOOMED))
-    expect(await left()).toEqual([0, 0, 0])
+    expect(await left()).toEqual([0, 0, 0, 0, 0])
     as("admin")
     expect((await names()).length).toBeGreaterThan(0)
   }, 120_000)

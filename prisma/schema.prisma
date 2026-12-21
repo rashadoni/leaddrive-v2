@@ -27507,3 +27507,49 @@ model ErpAccount {
   @@unique([organizationId, code])
   @@map("erp_accounts")
 }
+
+/// A page of «Налоги и отчёты» of an organization of the books, from a month (ERP card 010, src/lib/erp/settings-store.ts).
+model ErpTaxSetting {
+  organizationId  String
+  id              String   @default(cuid())
+  legalEntityId   String
+  /// "tax_system" | "vat": each page keeps a history of its own and its own values, the others are null.
+  page            String
+  /// The first day of the month it applies from.
+  validFrom       DateTime @db.Date
+  /// "general" | "simplified"
+  taxSystem       String?
+  vatExempt       Boolean?
+  /// "always"
+  advanceInvoices String?
+  createdById     String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, legalEntityId, page, validFrom], map: "erp_tax_settings_month_key")
+  @@map("erp_tax_settings")
+}
+
+/// «Учётная политика» of an organization of the books, from a month (ERP card 010, src/lib/erp/settings-store.ts).
+model ErpAccountingPolicy {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  /// The first day of the month it applies from.
+  validFrom      DateTime @db.Date
+  /// "average" | "fifo"
+  stockValuation String   @default("average")
+  /// Codes of the chart of accounts.
+  costAccount    String
+  vatWholesale   Boolean  @default(false)
+  vatRetail      Boolean  @default(false)
+  vatAccount     String?
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, legalEntityId, validFrom], map: "erp_accounting_policies_month_key")
+  @@map("erp_accounting_policies")
+}

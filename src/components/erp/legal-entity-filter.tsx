@@ -1,9 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useId, useState } from "react"
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react"
+import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { erpRequest } from "@/components/erp/request"
+import { Loader2 } from "lucide-react"
+import { erpRequest, useErpProblem } from "@/components/erp/request"
+import { Button } from "@/components/ui/button"
 import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 
 /**
@@ -52,5 +55,58 @@ export function LegalEntityFilter() {
         {chosen && organizations && !known && <option value={chosen}>{t("unknown")}</option>}
       </select>
     </label>
+  )
+}
+
+/**
+ * «Организация:» over a form that belongs to one of them: no «all», the first of the list until another is
+ * chosen. While something in the form is being changed the choice is locked, as in 1C.
+ */
+export function OneLegalEntity({ locked, children }: { locked: boolean; children: (organization: { id: string; name: string }) => ReactNode }) {
+  const t = useTranslations("accountingSettings")
+  const problem = useErpProblem()
+  const id = useId()
+  const [chosen, choose] = useLegalEntityFilter()
+  const [organizations, setOrganizations] = useState<{ id: string; name: string }[] | null>(null)
+  const [failed, setFailed] = useState("")
+  const load = useCallback(async () => {
+    try {
+      setOrganizations((await erpRequest<{ organizations: { id: string; name: string }[] }>("/legal-entities")).organizations)
+      setFailed("")
+    } catch (error) {
+      setFailed(problem(error))
+    }
+  }, [problem])
+  useEffect(() => { void load() }, [load])
+
+  if (failed) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-4 text-sm">
+        {failed}<Button variant="outline" size="sm" onClick={() => void load()}>{t("organizations.retry")}</Button>
+      </div>
+    )
+  }
+  if (!organizations) return <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("organizations.loading")} />
+  const one = organizations.find((organization) => organization.id === chosen) ?? organizations[0]
+  if (!one) {
+    return (
+      <p className="rounded-xl border border-dashed p-6 text-sm">
+        {t("filter.none")} <Link href="/accounting/settings/organizations" className="font-medium underline underline-offset-4">{t("items.organizations.name")}</Link>
+      </p>
+    )
+  }
+  return (
+    <>
+      <label htmlFor={id} className="inline-flex items-center gap-2 text-sm font-medium">
+        {t("filter.label")}
+        <select
+          id={id} value={one.id} disabled={locked} onChange={(event) => choose(event.target.value)} data-testid="erp-one-organization"
+          className="h-9 min-w-44 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60"
+        >
+          {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+        </select>
+      </label>
+      {children(one)}
+    </>
   )
 }

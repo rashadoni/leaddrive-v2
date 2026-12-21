@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** ERP cards 008 and 009: «Главное → Настройки» as a person sees it, on the real components. The API is `fetch`. */
+/** ERP cards 008–010: «Главное → Настройки» as a person sees it, on the real components. The API is `fetch`. */
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { act, createElement, Suspense, type ComponentProps, type FunctionComponent, type ReactNode } from "react"
@@ -23,9 +23,12 @@ import FunctionalityPage from "@/app/(dashboard)/accounting/settings/functionali
 import ParametersPage from "@/app/(dashboard)/accounting/settings/parameters/page"
 import ChartPage from "@/app/(dashboard)/accounting/settings/chart/page"
 import ChartSetupPage from "@/app/(dashboard)/accounting/settings/parameters/chart/page"
+import PolicyPage from "@/app/(dashboard)/accounting/settings/policy/page"
+import TaxesPage from "@/app/(dashboard)/accounting/settings/taxes/page"
 import OrganizationsPage from "@/app/(dashboard)/accounting/settings/organizations/page"
 import OrganizationPage from "@/app/(dashboard)/accounting/settings/organizations/[id]/page"
 import { LegalEntityFilter } from "@/components/erp/legal-entity-filter"
+import { NEW_POLICY, type PolicyRecord } from "@/lib/erp/accounting-settings"
 import { parseSupply, type ChartAccount } from "@/lib/erp/chart"
 import { CHART_SUPPLY } from "@/lib/erp/chart-supply"
 import { FUNCTIONALITY } from "@/lib/erp/functionality"
@@ -273,6 +276,239 @@ describe("the chart of accounts", () => {
   })
 })
 
+describe("«Учётная политика»", () => {
+  const ACCOUNTS = parseSupply(CHART_SUPPLY).map(({ code, name }) => ({ code, name }))
+  const FIRST: PolicyRecord = { id: "p1", validFrom: "2025-01", ...NEW_POLICY }
+  const SEEN = "2026-12-21T10:00:00.000Z"
+  let records: PolicyRecord[] = []
+  let repost: { from: string; to: string } | null = null
+  /** The server of these screens: a written record joins the history. */
+  const server = (mayWrite = true) => (call: Call) => {
+    const data = (value: unknown) => ({ body: { success: true, data: value } })
+    if (call.url.endsWith("/legal-entities")) return data({ organizations: [{ id: "a", name: "LD TEST MMC" }, { id: "b", name: "LD TEST3 MMC" }], mayWrite })
+    if (call.url.endsWith("/accounts")) return data({ accounts: ACCOUNTS, mayWrite })
+    if (call.method === "GET") return data({ policy: { records, seen: SEEN }, mayWrite })
+    const { validFrom, seen: _seen, isNew: _isNew, ...fields } = call.body as unknown as PolicyRecord & { seen: string; isNew: boolean }
+    records = [{ ...fields, id: `p-${validFrom}`, validFrom }, ...records.filter((record) => record.validFrom !== validFrom)].sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1))
+    return data({ policy: { records, seen: SEEN }, repost })
+  }
+  beforeEach(() => { records = [FIRST]; repost = null; nav.query = "organization=b" })
+  const bar = () => container.querySelector('[data-testid="erp-apply-from"]')
+  const months = (testId: string) => [...at(`[data-testid="${testId}"]`).querySelectorAll("select")].map((select) => select.value)
+  const pick = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })) }) }
+  const setMonth = async (testId: string, month: string) => {
+    const [year, number] = month.split("-")
+    await pick(at(`[data-testid="${testId}"]`).querySelectorAll("select")[0], number)
+    await pick(at(`[data-testid="${testId}"]`).querySelectorAll("select")[1], year)
+  }
+  /** What the choice of an account offers for what is typed. */
+  const offered = async (field: string, query: string) => {
+    if (!document.querySelector('input[placeholder="Hesabın kodu və ya adı"]')) await press(at(field))
+    const search = document.querySelector<HTMLInputElement>('input[placeholder="Hesabın kodu və ya adı"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, query)
+      search.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    return [...search.closest(".fixed, [style*=fixed]")!.querySelectorAll("button")]
+  }
+
+  it("u1-A-17: the form has no «save»: a change raises «Apply from», and «OK» writes it with that month", async () => {
+    respond = server()
+    await show(createElement(PolicyPage))
+    expect(calls.map((call) => call.url)).toContain("/api/v1/accounting/legal-entities/b/policy")
+    expect(at("h1").textContent).toBe("Uçot siyasəti")
+    expect(bar()).toBeNull()
+    button("Dəyişikliklərin tarixçəsi")
+    expect([...container.querySelectorAll("button")].map((el) => el.textContent?.trim())).not.toContain("Yadda saxla")
+
+    await press(at("#erp-policy-wholesale"))
+    expect(at("h1").textContent).toBe("Uçot siyasəti *")
+    expect(bar()!.textContent).toContain("İlə tətbiq et:")
+    // The program offers the month of the record itself; the organization is not switched and the history is not opened meanwhile.
+    expect(months("erp-apply-month")).toEqual(["01", "2025"])
+    expect(at<HTMLSelectElement>('[data-testid="erp-one-organization"]').disabled).toBe(true)
+    expect([...container.querySelectorAll("button")].map((el) => el.textContent?.trim())).not.toContain("Dəyişikliklərin tarixçəsi")
+    await press(button("Ləğv etmək"))
+    expect([bar(), at("h1").textContent, at<HTMLInputElement>("#erp-policy-wholesale").checked]).toEqual([null, "Uçot siyasəti", false])
+
+    await press(at("#erp-policy-wholesale"))
+    await setMonth("erp-apply-month", "2026-03")
+    await press(button("OK"))
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: "/api/v1/accounting/legal-entities/b/policy", body: { ...NEW_POLICY, vatWholesale: true, validFrom: "2026-03", seen: SEEN, isNew: false } })
+    expect(bar()).toBeNull()
+    await press(button("Dəyişikliklərin tarixçəsi"))
+    expect([...container.querySelectorAll("tr[data-month] td:first-child")].map((cell) => cell.textContent)).toEqual(["Mart 2026", "Yanvar 2025"])
+  })
+
+  it("u1-A-16#010: over posted documents the record is taken, and a window names the months to post again", async () => {
+    respond = server()
+    repost = { from: "2026-02", to: "2026-12" }
+    records = [{ ...FIRST, vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" }]
+    await show(createElement(PolicyPage), "ru")
+    await press(at("#erp-policy-wholesale"))
+    await press(at("#erp-policy-retail"))
+    await setMonth("erp-apply-month", "2026-01")
+    await press(button("OK"))
+    const said = at('[data-testid="erp-repost"]').textContent!
+    expect(said).toContain("Документы организации «LD TEST3 MMC» за период нужно перепровести: Февраль 2026 г. – Декабрь 2026 г.")
+    expect(records.map((record) => record.validFrom)).toEqual(["2026-01", "2025-01"])
+  })
+
+  it("says that a later record still applies when the month chosen is before it", async () => {
+    respond = server()
+    records = [{ ...FIRST, id: "p2", validFrom: "2026-02" }, FIRST]
+    await show(createElement(PolicyPage), "ru")
+    await press(at("#erp-policy-wholesale"))
+    expect(bar()!.textContent).not.toContain("Дальше действует")
+    await setMonth("erp-apply-month", "2026-01")
+    expect(bar()!.textContent).toContain("Дальше действует запись «Февраль 2026 г.»")
+  })
+
+  it("u1-A-19#010: both ways to value stock are seen, «Average» stands and the other cannot be chosen", async () => {
+    respond = server()
+    await show(createElement(PolicyPage))
+    const ways = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
+    expect(ways.map((way) => [way.closest("label")!.textContent, way.checked, way.disabled])).toEqual([
+      ["Orta üzrə", true, false], ["FİFO üzrə— birinci versiyada mümkün deyil", false, true],
+    ])
+  })
+
+  it("u1-A-21: the main cost account is 721 until the accountant takes a subaccount", async () => {
+    respond = server()
+    await show(createElement(PolicyPage))
+    expect(at("#erp-policy-cost").textContent).toBe("721 İnzibati xərclər")
+    await press((await offered("#erp-policy-cost", "721.05"))[0])
+    expect(at("#erp-policy-cost").textContent).toContain("721.05 ")
+    await press(button("OK"))
+    expect(calls.at(-1)!.body).toMatchObject({ costAccount: "721.05", validFrom: "2025-01" })
+    // A section of the chart is not an account to post to.
+    expect((await offered("#erp-policy-cost", "72")).map((el) => el.textContent)).not.toContain("72 İnzibati xərclər")
+  })
+
+  it("u1-A-22a: the VAT account opens with «Wholesale», is not filled in by itself, and 217.АВ stands last without a name", async () => {
+    respond = server()
+    await show(createElement(PolicyPage))
+    const account = () => at<HTMLButtonElement>("#erp-policy-vat")
+    expect([account().disabled, account().textContent]).toEqual([true, "Seçilməyib"])
+    await press(at("#erp-policy-retail"))
+    expect(account().disabled).toBe(true)
+    await press(at("#erp-policy-wholesale"))
+    expect([account().disabled, account().textContent]).toEqual([false, "Seçilməyib"])
+
+    const list = (await offered("#erp-policy-vat", "217")).map((el) => el.textContent!)
+    expect(list.slice(-2)).toEqual(["217.АВ", "217.АВ.B"])
+    expect(list).toContain("217.01 Alınmış veksellər")
+    await press((await offered("#erp-policy-vat", "217")).at(-2)!)
+    await press(button("OK"))
+    expect(calls.at(-1)!.body).toMatchObject({ vatWholesale: true, vatRetail: true, vatAccount: "217.АВ" })
+    // The history does not show them.
+    await press(button("Dəyişikliklərin tarixçəsi"))
+    expect([...container.querySelectorAll('[data-testid="erp-settings-history"] th')].map((th) => th.textContent)).toEqual(["Tətbiq edilir", "MİE-ın qiymətləndirmə metodu", "Uçot xərclərinin əsas hesabı"])
+  })
+
+  it("u1-A-22b#010: «Retail» alone marks the form changed and leaves nothing to write it with", async () => {
+    respond = server()
+    await show(createElement(PolicyPage), "ru")
+    await press(at("#erp-policy-retail"))
+    expect(at("h1").textContent).toBe("Учётная политика *")
+    expect(bar()).toBeNull()
+    expect(at('[data-testid="erp-retail-alone"]').textContent).toContain("вместе с другим изменением")
+    expect(at<HTMLButtonElement>("#erp-policy-vat").disabled).toBe(true)
+    // Together with «Wholesale» it goes.
+    await press(at("#erp-policy-wholesale"))
+    expect(bar()).toBeTruthy()
+    expect(container.querySelector('[data-testid="erp-retail-alone"]')).toBeNull()
+  })
+
+  it("adds a record from a new month in the history, and says when that month is taken", async () => {
+    const answers = server()
+    let taken = true
+    respond = (call) => (call.method === "POST" && taken ? { status: 409, body: { code: "MONTH_TAKEN" } } : answers(call))
+    await show(createElement(PolicyPage))
+    await press(button("Dəyişikliklərin tarixçəsi"))
+    await press(button("Yarat"))
+    expect(calls.filter((call) => call.method === "POST")).toEqual([])
+    expect(months("erp-new-record-month")).toEqual(["01", String(new Date().getUTCFullYear())])
+    await setMonth("erp-new-record-month", "2026-05")
+    await press(at("#erp-new-policy-wholesale"))
+    await submit(at('[data-testid="erp-settings-history"]'))
+    expect(at('[data-testid="field-problem"]').textContent).toBe("Bu aydan yazı artıq var. Başqa ay seçin")
+    taken = false
+    await submit(at('[data-testid="erp-settings-history"]'))
+    expect(calls.at(-1)!.body).toMatchObject({ validFrom: "2026-05", vatWholesale: true, isNew: true })
+    expect([...container.querySelectorAll("tr[data-month]")].map((row) => row.getAttribute("data-month"))).toEqual(["2026-05", "2025-01"])
+  })
+
+  it("shows a reader the policy and its history, and nothing the server would refuse", async () => {
+    respond = server(false)
+    await show(createElement(PolicyPage), "ru")
+    for (const control of container.querySelectorAll<HTMLInputElement>("input, #erp-policy-cost, #erp-policy-vat")) expect(control.disabled).toBe(true)
+    expect(container.textContent).toContain("Менять настройку может администратор.")
+    await press(button("История изменений"))
+    expect([...container.querySelectorAll('[data-testid="erp-settings-history"] button')].map((el) => el.textContent?.trim())).not.toContain("Создать")
+  })
+})
+
+describe("«Налоги и отчёты»", () => {
+  const SEEN = { tax: "2026-12-21T10:00:00.000Z", vat: "2026-12-21T11:00:00.000Z" }
+  let vat: { id: string; validFrom: string; vatExempt: boolean; advanceInvoices: "always" }[] = []
+  const server = (call: Call) => {
+    const data = (value: unknown) => ({ body: { success: true, data: value } })
+    if (call.url.endsWith("/legal-entities")) return data({ organizations: [{ id: "a", name: "LD TEST2 MMC" }], mayWrite: true })
+    if (call.method === "POST") vat = [{ id: "v3", validFrom: String(call.body!.validFrom), vatExempt: false, advanceInvoices: "always" }, ...vat]
+    return data({ taxSystem: { records: [{ id: "t1", validFrom: "2025-01", taxSystem: "general" }], seen: SEEN.tax }, vat: { records: vat, seen: SEEN.vat }, mayWrite: true })
+  }
+  beforeEach(() => {
+    vat = [{ id: "v2", validFrom: "2024-01", vatExempt: false, advanceInvoices: "always" }, { id: "v1", validFrom: "2023-01", vatExempt: false, advanceInvoices: "always" }]
+    respond = server
+  })
+
+  it("u1-A-09: one organization over it, two pages in the first version", async () => {
+    await show(createElement(TaxesPage))
+    expect(at("h1").textContent).toBe("Vergilərin və hesabatların tənzimlənməsi")
+    expect([...at<HTMLSelectElement>('[data-testid="erp-one-organization"]').options].map((option) => option.text)).toEqual(["LD TEST2 MMC"])
+    expect([...container.querySelectorAll('[data-testid^="erp-tax-page-"]')].map((el) => el.textContent)).toEqual(["Vergi sistemi", "ƏDV"])
+  })
+
+  it("u1-A-11: «General» is chosen, «Simplified» is seen, and nothing of the Russian form is left", async () => {
+    await show(createElement(TaxesPage))
+    const page = at('[data-testid="erp-tax-system"]')
+    expect([...page.querySelectorAll("input")].map((input) => [input.closest("label")!.textContent, input.checked, input.disabled])).toEqual([
+      ["Ümumi", true, false], ["Sadələşdirilmiş— birinci versiyada mümkün deyil", false, true],
+    ])
+    expect(container.textContent).not.toMatch(/gəlirlər|Ticarət yığımı/)
+  })
+
+  it("u1-A-12, u1-A-15: the exemption is off, and an advance is always registered on receipt", async () => {
+    await show(createElement(TaxesPage))
+    await press(at('[data-testid="erp-tax-page-vat"]'))
+    const page = at('[data-testid="erp-vat"]')
+    const exempt = page.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect([exempt.checked, exempt.closest("label")!.textContent]).toEqual([false, "Təşkilat ƏDV ödəməkdən azaddır— birinci versiyada mümkün deyil"])
+    expect(page.textContent).toContain("Avansa hesab-fakturaların qeydiyyat qaydası")
+    expect([...page.querySelector("select")!.options].map((option) => option.text)).toEqual(["Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq"])
+  })
+
+  it("u1-A-10: each page has its history with the month and the values, and «Create» adds a record from a new month", async () => {
+    await show(createElement(TaxesPage))
+    const rows = () => [...container.querySelectorAll("tr[data-month]")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent))
+    await press(button("Dəyişikliklərin tarixçəsi"))
+    expect(rows()).toEqual([["Yanvar 2025", "Ümumi"]])
+    await press(button("Bağla"))
+
+    await press(at('[data-testid="erp-tax-page-vat"]'))
+    await press(button("Dəyişikliklərin tarixçəsi"))
+    const always = "Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq"
+    expect([...container.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Tətbiq edilir", "Təşkilat ƏDV ödəməkdən azaddır", "Avansa hesab-fakturaların qeydiyyat qaydası"])
+    expect(rows()).toEqual([["Yanvar 2024", "—", always], ["Yanvar 2023", "—", always]])
+    await press(button("Yarat"))
+    await submit(at('[data-testid="erp-settings-history"]'))
+    const year = new Date().getUTCFullYear()
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: "/api/v1/accounting/legal-entities/a/taxes", body: { page: "vat", vatExempt: false, advanceInvoices: "always", validFrom: `${year}-01`, seen: SEEN.vat, isNew: true } })
+    expect(rows()[0][0]).toBe(`Yanvar ${year}`)
+  })
+})
+
 describe("the organizations", () => {
   it("lists them; a reader is not offered what the server would refuse", async () => {
     respond = () => ({ body: { success: true, data: { organizations: [], mayWrite: false } } })
@@ -366,6 +602,8 @@ describe("the «Organization» filter", () => {
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",
       "accounting/settings/chart": "one chart for every organization",
+      "accounting/settings/policy": "a form of one organization, chosen over it (OneLegalEntity)",
+      "accounting/settings/taxes": "a form of one organization, chosen over it (OneLegalEntity)",
       "accounting/settings/organizations": "the organizations themselves",
       "accounting/settings/organizations/[id]": "the organization itself",
       "warehouse": "the way in, no data",
