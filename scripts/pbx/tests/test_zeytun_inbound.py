@@ -3732,6 +3732,71 @@ class ProductAfterFarewellTests(StationClipCutTests):
         time.sleep(1.8)
         self.assertEqual(self.hung, ["farewell"])  # nothing was looked up: it was a long goodbye
 
+    def talk_near_the_phone(self, seconds):
+        """People going on talking: phrases with pauses shorter than the quiet the station waits for."""
+        until = time.monotonic() + seconds
+        while time.monotonic() < until and not self.hung:
+            self.the_caller_says(0.7)
+            time.sleep(0.5)
+
+    def test_talk_near_the_phone_does_not_keep_a_closed_call_open(self):
+        # Pharmacy 443's call 2026-12-21 (832c46fa): four minutes of it after a closing heard in full.
+        self.session.PHARMACY_CLOSED_CAP_SECONDS = 4.0
+        self.the_closing_is_heard()
+        self.talk_near_the_phone(3.0)
+        self.assertEqual(self.hung, [])
+        self.talk_near_the_phone(3.0)
+        self.assertEqual(self.hung, ["farewell_cap"])
+
+    def test_the_agent_answering_after_the_closing_is_never_cut_and_starts_the_count_again(self):
+        self.session.PHARMACY_CLOSED_CAP_SECONDS = 4.0
+        self.the_closing_is_heard()
+        self.talk_near_the_phone(3.0)
+        self.answer("Sifarişinizi menecer təsdiq edəcək. ")
+        time.sleep(0.4)
+        self.talk_near_the_phone(2.4)  # past the first count, inside the new one
+        self.assertEqual(self.hung, [])
+        self.talk_near_the_phone(4.0)
+        self.assertEqual(self.hung, ["farewell_cap"])
+
+    def test_an_answer_without_words_does_not_start_the_count_again(self):
+        # Line stand 2026-12-21: the model "answered" the talk with "..." and "<no speech>", and the call stayed open.
+        session = self.session
+        session.PHARMACY_CLOSED_CAP_SECONDS = 2.0
+        self.the_closing_is_heard()
+        overdue = lambda text, now: (setattr(session, "active_output_text", text),
+                                     session._pharmacy_closing_overdue("playing", now))[1]
+        for empty in ("...", "…", "<no speech>", "<no "):
+            session.pharmacy_closed_since = None
+            self.assertFalse(overdue(empty, 100.0), empty)
+            self.assertTrue(overdue(empty, 102.1), empty)
+        session.pharmacy_closed_since = 100.0
+        self.assertFalse(overdue("", 102.1))  # words may be on their way: neither ended nor counted again
+        self.assertEqual(session.pharmacy_closed_since, 100.0)
+        self.assertFalse(overdue("Menecer təsdiq edəcək.", 102.1))
+        self.assertIsNone(session.pharmacy_closed_since)
+        self.assertFalse(overdue("...", 103.0))
+
+    def test_talk_the_model_answers_with_nothing_ends_too(self):
+        # The same two stand calls whole: a phrase near the phone, an empty "answer" voiced, the next phrase.
+        self.session.PHARMACY_CLOSED_CAP_SECONDS = 6.0
+        self.the_closing_is_heard()
+        until = time.monotonic() + 12
+        while time.monotonic() < until and not self.hung:
+            self.the_caller_says(0.7)
+            self.answer("... ")
+            time.sleep(0.5)
+        self.assertEqual(self.hung, ["farewell_cap"])
+
+    def test_an_order_reopened_after_the_closing_is_not_ended_by_the_count(self):
+        self.session.PHARMACY_CLOSED_CAP_SECONDS = 3.0
+        self.the_closing_is_heard()
+        self.the_caller_says(1.8, "Bir də Salbutamol, beş qutu.")
+        self.looked_up()
+        self.assertTrue(self.decided("reopened"))
+        self.talk_near_the_phone(4.0)
+        self.assertEqual(self.hung, [])
+
     def test_a_product_looked_up_after_the_closing_reopens_the_call_until_the_next_closing(self):
         session = self.session
         self.the_closing_is_heard()
@@ -4836,6 +4901,11 @@ class ArtifactTests(unittest.TestCase):
                               ("CALL_FAREWELL_HANGUP_DELAY_SECONDS", "2.0")]:
             self.assertEqual(loop.count(f">= {wait}:"), 1, wait)
             loop = loop.replace(f">= {wait}:", f">= ({shorter} if self.pharmacy_preview else {wait}):")
+        # And talk near the phone does not keep a closed pharmacy call open (2026-12-21).
+        answering = "        if farewell == 'caller':\n            farewell_done_at = None\n"
+        self.assertEqual(loop.count(answering), 1)
+        loop = loop.replace(answering, "        if self._pharmacy_closing_overdue(farewell, now):\n"
+                                       "            self._end_call_at_deadline('farewell_cap')\n            return\n" + answering)
         # (ast.unparse writes the method from column 0.)
         quiet = "            if not caller_quiet:\n                caller_quiet_since = None\n"
         self.assertEqual(loop.count(quiet), 1)
@@ -5017,7 +5087,7 @@ class ArtifactTests(unittest.TestCase):
             "_pharmacy_drop_spare", "_pharmacy_prepare_spare", "_pharmacy_swap_quiet_locked",
             "_pharmacy_note_audio", "_pharmacy_release_unanswered_boundary",
             "_pharmacy_farewell_wait", "_pharmacy_reopen_after_closing", "_pharmacy_decide_after_closing",
-            "_pharmacy_reopen_closing"})
+            "_pharmacy_reopen_closing", "_pharmacy_closing_overdue"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other
