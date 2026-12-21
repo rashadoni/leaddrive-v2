@@ -8,7 +8,7 @@ import { aiKeyOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
 import { notifyConversationNeedsPerson } from "@/lib/inbox/escalation"
 import { sendConversationReply } from "@/lib/inbox/send-conversation-reply"
 import { announceCallOrder } from "@/lib/pharmacy-orders/manager-notice"
-import { CHAT_ORDER_QUIET_MS, runChatOrders, type ChatOrderAgentDeps, type ChatOrderHost } from "@/lib/pharmacy-orders/whatsapp-orders/agent"
+import { CHAT_ORDER_QUIET_MS, CHAT_ORDER_RETRY_MS, runChatOrders, type ChatOrderAgentDeps, type ChatOrderHost } from "@/lib/pharmacy-orders/whatsapp-orders/agent"
 import { readChatOrderPhoto } from "@/lib/pharmacy-orders/whatsapp-orders/photo"
 import { geminiChatModel } from "@/lib/pharmacy-orders/whatsapp-orders/model"
 import { lineHosts } from "@/lib/voice-agent/pharmacy/line-order-organizations"
@@ -64,17 +64,24 @@ async function run() {
   return { status: worst.status, turns: results.flatMap((result) => result.turns), waiting: results.reduce((sum, result) => sum + result.waiting, 0) }
 }
 
-const quiet = () => new Promise((resolve) => setTimeout(resolve, CHAT_ORDER_QUIET_MS + 500))
-const stillWaiting = (result: Awaited<ReturnType<typeof run>>) => result.waiting > 0
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms + 500))
+const toRetry = (result: Awaited<ReturnType<typeof run>>) => result.turns.some((turn) => turn.status === "retrying")
 
 /**
  * A message that came while its chat was being answered (owner's trial, 2026-11-29: three of them waited
- * for the quarter-hour): the chat is answered again once it is quiet, a few passes at most.
+ * for the quarter-hour): the chat is answered again once it is quiet, a few passes at most. A chat the model
+ * gave no answer to is answered again a minute later (CHAT_ORDER_RETRY_MS) — also when messages of other
+ * chats are answered in between; a run that did not live to do it leaves it to the quarter-hour.
  */
-async function runTheRest() {
-  for (let pass = 0; pass < 3; pass++) {
-    await quiet()
-    if (!stillWaiting(await run())) return
+async function runTheRest(result: Awaited<ReturnType<typeof run>>) {
+  let retryAt: number | null = null
+  for (let pass = 0; pass < 5; pass++) {
+    if (toRetry(result)) retryAt = Date.now() + CHAT_ORDER_RETRY_MS
+    if (result.waiting > 0) await pause(CHAT_ORDER_QUIET_MS)
+    else if (retryAt !== null) await pause(Math.max(0, retryAt - Date.now()))
+    else return
+    if (retryAt !== null && Date.now() >= retryAt) retryAt = null
+    result = await run()
   }
 }
 
@@ -88,12 +95,12 @@ export async function POST(req: NextRequest) {
   if (cronError) return cronError
   if (req.nextUrl.searchParams.get("poke") === "1") {
     after(async () => {
-      await quiet()
-      if (stillWaiting(await run())) await runTheRest()
+      await pause(CHAT_ORDER_QUIET_MS)
+      await runTheRest(await run())
     })
     return NextResponse.json({ status: "queued" }, { status: 202 })
   }
   const result = await run()
-  if (stillWaiting(result)) after(runTheRest)
+  if (result.waiting > 0 || toRetry(result)) after(() => runTheRest(result))
   return NextResponse.json({ status: result.status, turns: result.turns.map((turn) => turn.status) })
 }
