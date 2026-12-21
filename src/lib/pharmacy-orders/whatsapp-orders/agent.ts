@@ -249,7 +249,12 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
     if (photo) photos.set(message.id, photo)
   }
   if (history.some((row) => row.direction === "inbound" && row.messageType === "image")) note.photos = photos.size
-  const contents = chatContents(history, photos)
+  // What is being answered goes last. A message that came while the last answer was being written is stored before
+  // that answer, and a chat ending in the agent's own words is refused by the model («Requests ending with a model
+  // turn», TS-1024, 2026-12-21: «Grindeks» was never read and the pharmacy got «hazırda cavab verə bilmirəm»).
+  const unanswered = new Set(fresh.map((message) => message.id))
+  const contents = chatContents([...history.filter((message) => !unanswered.has(message.id)),
+    ...history.filter((message) => unanswered.has(message.id))], photos)
   let searched = 0, saved: PhoneOrderSaveResult | null = null, finalSaved = false, changed = false, managerHasIt = false
   const tools = {
     search_products: (args: Record<string, unknown>) => {

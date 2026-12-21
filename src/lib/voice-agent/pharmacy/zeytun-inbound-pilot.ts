@@ -16,13 +16,13 @@ import type { PharmacyAssortment } from "./zeytun-pharmacy-assortment"
 import type { DepartedSearch } from "./zeytun-departed-items"
 import type { ArrivedItem } from "./zeytun-arrived-items"
 import type { ArrivalOffer, WaitlistLine } from "./zeytun-waitlist"
-import { CHIRP_PHRASE_LIMIT, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
+import { CHIRP_PHRASE_LIMIT, namedInCatalog, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
 import { namesFormOrStrength, spokenWordsApart } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
-import { productsAsSaid } from "./zeytun-said-product"
+import { productsAsSaid, uncountedLines } from "./zeytun-said-product"
 import { withoutRepeats } from "./zeytun-line-repeats"
 import { markOtherForms } from "./zeytun-other-form"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
@@ -1210,6 +1210,15 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
             // How many, never which: the line's quality report counts them.
             console.log("[zeytun-line] said product", JSON.stringify({ call: input.callId, corrected: fixes.length }))
           }
+          // A product the assistant asked «neçə qutu?» about and the caller answered with another one (TS-1024): the
+          // manager sees it as words to check, the pharmacy's list does not have it (confirmedOnCall).
+          const uncounted = input.final ? uncountedLines(lines, talk.transcript.split("\n").map((turn) => ({
+            agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), talk.lookups) : []
+          if (uncounted.length) {
+            lines = lines.map((entry, index) => (uncounted.includes(index) && !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)
+              ? { ...entry, externalId: undefined, spoken: `${entry.spoken.slice(0, 140)}${TRANSCRIPT_LINE_MARK}` } : entry))
+            console.log("[zeytun-line] uncounted lines", JSON.stringify({ call: input.callId, lines: uncounted.length }))
+          }
         }
         const saved = await dependencies.saveOrder({ ...config, orderOrganizationId }, finalCall, orderCatalog, lines,
           input.pharmacy, { seq: input.seq, afterCall: finalCall.endedAt !== null, final: input.final, ...(waiting ? { waiting } : {}) })
@@ -1349,6 +1358,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const heard = await ear.heardFor(input.callId).catch(() => null)
         if (heard) {
           const product = pairHeard(input.query.text, heard.products, { fresh: heard.fresh, taken: heard.taken })
+            ?? (heard.fresh ? namedInCatalog(heard.products, heard.taken, (text) => catalog.search({ text }).candidates[0] ?? null) : null)
           if (product) {
             heard.taken.add(product.text)
             const heardFound = catalog.search({ text: product.text }, prefer)

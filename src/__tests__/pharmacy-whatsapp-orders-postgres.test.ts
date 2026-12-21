@@ -489,7 +489,10 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     expect(JSON.stringify(requests.at(-1)!.contents)).not.toContain("ketonal")
     expect(first).toMatchObject({ waiting: 1 })
     rounds = [(request) => {
-      expect(JSON.stringify(request.contents)).toContain("ketonal 2 qutu da")
+      // TS-1024, 2026-12-21: the message was stored before the answer it interrupted, so the chat ended in the agent's
+      // own words — Gemini refuses that («Requests ending with a model turn»), and the pharmacy got «cavab verə bilmirəm».
+      expect(request.contents.at(-1)).toMatchObject({ role: "user", parts: [{ text: expect.stringContaining("ketonal 2 qutu da") }] })
+      expect(request.contents.at(-2)).toMatchObject({ role: "model" })
       return said("Ketonal — hansı forma: ampula, yoxsa gel?")
     }]
     const second = await quietly()
