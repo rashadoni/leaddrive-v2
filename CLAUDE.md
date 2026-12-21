@@ -3814,9 +3814,9 @@ Mənim məlumatlarım), «Hesabım». Ссылку для сотрудников
     одной. Своих правил «кто руководитель» кабинет не заводит. **Новое действие руководителя в кабинете — через те же
     функции, что CRM и Time**, иначе кабинет даст больше прав, чем CRM.
 - **Те же разделы в приложении Time (шаг 4, 2026-12-21, «Начинай шаг 4»)**: `/api/v2/mtm/mobile/route-field/attendance/`
-  `panel`, `documents`, `documents/<id>/sign|copy`, `my-data`, `month`, `colleagues`, `team-leave`, `team-today` — токен
-  Time (`withMobileRls`, `personnel`) и **те же хранилища кабинета**, поэтому приложение и кабинет не покажут человеку двух
-  разных цифр. Очередь одобрений руководителя в Time — прежняя (`/api/v1/mtm/mobile/manager/approvals`). Ссылку на
+  `panel`, `documents`, `documents/<id>/sign|copy`, `my-data`, `month`, `colleagues`, `team-leave`, `team-today`,
+  `team-approvals` (и `team-approvals/<uuid>` — решение) — токен Time (`withMobileRls`, `personnel`) и **те же хранилища
+  кабинета**, поэтому приложение и кабинет не покажут человеку двух разных цифр. Ссылку на
   подписанную копию маршрут Time отдаёт целым адресом (`signingBaseUrl`): у браузера телефона своего адреса CRM нет.
   **Новый раздел кабинета — два тонких маршрута над одной функцией** (кабинета и Time), путь Time — в оба списка
   (`mobile-api-path.ts`, `officeAttendanceMobilePath`; документ подписи — cuid, не uuid). Экраны — в репозитории

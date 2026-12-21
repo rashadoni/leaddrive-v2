@@ -118,6 +118,8 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
   let tColleagues: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/colleagues/route")
   let tTeamLeave: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-leave/route")
   let tTeamToday: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-today/route")
+  let tApprovals: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/route")
+  let tDecide: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/[id]/route")
   let createdRole = false, createdDb = false
 
   /** A request from the kabinet's own page: same site, and the cookie when there is one. */
@@ -195,6 +197,8 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     tColleagues = await import("@/app/api/v2/mtm/mobile/route-field/attendance/colleagues/route")
     tTeamLeave = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-leave/route")
     tTeamToday = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-today/route")
+    tApprovals = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/route")
+    tDecide = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/[id]/route")
     const hash = await bcrypt.hash(PASSWORD, 10)
     await bypass(async () => {
       // A company with Personnel only — no routes, the usual office — and one with routes, where a field agent works.
@@ -514,6 +518,22 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     const board = await json(await tTeamToday.GET(time("/team-today", { token: kamran.cookie.value })))
     expect(board.status, JSON.stringify(board.body)).toBe(200)
     expect(board.body.data.people.map((person: { name: string }) => person.name)).toEqual(["Aynur Məmmədova"])
+    // «Təsdiq gözləyənlər» from the phone: the kabinet's queue, decided by the same rule.
+    expect(await json(await tApprovals.GET(time("/team-approvals", { token })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
+    const asked = await json(await requests.POST(kab("/requests", { method: "POST", cookie: token, body: { clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: "2027-05-10", endDate: "2027-05-11", reason: "Telefondan baxılan müraciət", attachmentIds: [] } })))
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201)
+    const askedId = asked.body.data.request.id as string
+    const queue = await json(await tApprovals.GET(time("/team-approvals", { token: kamran.cookie.value })))
+    expect(queue.body.data).toEqual((await json(await approvals.GET(kab("/team/approvals", { cookie: kamran.cookie.value })))).body.data)
+    const item = queue.body.data.items.find((entry: { id: string }) => entry.id === askedId)
+    expect(item).toMatchObject({ employeeName: "Aynur Məmmədova", kind: "SICK_LEAVE" })
+    const decideInTime = (body: unknown, who = kamran.cookie.value) => tDecide.POST(new NextRequest(`${TIME}/team-approvals/${askedId}`, {
+      method: "POST", headers: { host: "localhost", authorization: `Bearer ${who}`, "content-type": "application/json" }, body: JSON.stringify(body) }), byId(askedId))
+    expect(await json(await decideInTime({ decision: "APPROVED", version: item.version, note: null }, token))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
+    expect(await json(await decideInTime({ decision: "REJECTED", version: item.version, note: "" }))).toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DECISION_INVALID" } })
+    const decided = await json(await decideInTime({ decision: "REJECTED", version: item.version, note: "Həmin günlər planlaşdırılıb" }))
+    expect(decided, JSON.stringify(decided.body)).toMatchObject({ status: 200, body: { data: { status: "REJECTED" } } })
+    expect(await bypass(() => prisma.mtmHrmRequest.findUnique({ where: { id: askedId }, select: { status: true, decidedByUserId: true } }))).toEqual({ status: "REJECTED", decidedByUserId: "kab-kamran-user" })
 
     // «İmzala» from the phone: the same fresh signing link, written in the journal as opened from Time.
     const sent = await sendPdf("kab-aynur", { source: "file", title: "Telefondan imzalanan sənəd" })

@@ -33,6 +33,7 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   "/api/v2/mtm/mobile/route-field/attendance/colleagues",
   "/api/v2/mtm/mobile/route-field/attendance/team-leave",
   "/api/v2/mtm/mobile/route-field/attendance/team-today",
+  "/api/v2/mtm/mobile/route-field/attendance/team-approvals",
   "/api/v2/mtm/mobile/route-field/contact-create-requests",
   "/api/v2/mtm/mobile/route-field/contacts",
   "/api/v2/mtm/mobile/route-field/device-tokens",
@@ -48,7 +49,7 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   "/api/v2/mtm/mobile/sync/workforce",
 ])
 const V2_MTM_MOBILE_DETAIL_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/(?:contacts|organizations)\/[^/%]+$/
-const V2_MTM_MOBILE_ATTENDANCE_DETAIL_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/(?:requests|attachments)\/[^/%]+$/
+const V2_MTM_MOBILE_ATTENDANCE_DETAIL_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/(?:requests|attachments|team-approvals)\/[^/%]+$/
 const V2_MTM_MOBILE_ATTENDANCE_DESK_REVOKE_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/desks\/[^/%]+\/revoke$/
 // «İmzala» and «my signed copy» of one of the person's own documents, from the Time app.
 const V2_MTM_MOBILE_ATTENDANCE_DOCUMENT_PATH = /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[^/%]+\/(?:sign|copy)$/
