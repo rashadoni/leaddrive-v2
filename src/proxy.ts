@@ -180,6 +180,10 @@ const VOICE_AGENT_INTERNAL_PATHS = new Set([
   "/api/internal/asterisk/station-heartbeat",
   // A finished line call's recording (owner, 2026-10-31); same bearer token.
   "/api/internal/asterisk/call-recording",
+  // Whether to record a call an employee's own phone took (owner, 2026-12-21); same bearer token.
+  "/api/internal/asterisk/call-recording-grant",
+  // That call's two tracks, a minute at a time; same bearer token and the call's grant.
+  "/api/internal/asterisk/call-tracks",
   VOICE_AGENT_RUNTIME_CONFIG_PATH,
   VOICE_AGENT_CALL_RESULT_PATH,
   VOICE_AGENT_CALL_SOURCE_PATH,

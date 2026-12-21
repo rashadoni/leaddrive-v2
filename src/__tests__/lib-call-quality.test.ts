@@ -7,7 +7,9 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { CallReadingError, judgeCall, locateQuote, moodEnds, quoteInText, turningPointsOf } from "@/lib/call-quality/derive"
+import { CallReadingError, judgeCall, locateQuote, moodEnds, quoteInText, turningPointsOf, withinScript } from "@/lib/call-quality/derive"
+import { LINE_SCRIPTED_SENTENCES, quotedSentences, scriptedSentencesFor } from "@/lib/call-quality/scripted"
+import { ZEYTUN_INBOUND_CLOSING, ZEYTUN_LINE_PROMPT } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { PROMPT_TURNS_MAX, promptTurns, readingFromText } from "@/lib/call-quality/read"
 import { isCallQualityMinute } from "@/lib/call-quality/tick"
 import { enoughToJudge, handedToPerson, measureTurns, speaksForOperator, turnsOfTranscript, wordsOf } from "@/lib/call-quality/turns"
@@ -91,6 +93,30 @@ describe("a stored transcript as turns", () => {
     expect(enoughToJudge(measureTurns(turnsOfTranscript("AI operator: Salam\nMüştəri: Mənim kartım bloklanıb, pulumu çıxara bilmirəm, kömək edin")))).toBe(false)
     expect(enoughToJudge(measureTurns(turnsOfTranscript("Müştəri: Mənim kartım bloklanıb, pulumu çıxara bilmirəm\nMüştəri: Kömək edin, xahiş edirəm")))).toBe(false)
     expect(enoughToJudge(measureTurns(turnsOfTranscript(BLOCKED_CARD)))).toBe(true)
+  })
+})
+
+describe("what a company told its AI to say word for word", () => {
+  it("keeps the order line's sentences as the line's own rules say them", () => {
+    expect(ZEYTUN_LINE_PROMPT).toContain(`"${LINE_SCRIPTED_SENTENCES[0]}"`)
+    expect(LINE_SCRIPTED_SENTENCES[1]).toBe(ZEYTUN_INBOUND_CLOSING)
+  })
+
+  it("takes the sentences a rule puts in quotes, never a tool's word", () => {
+    expect(quotedSentences("Soruşanda de: «Qiyməti menecer bildirəcək.» Axtarışa \"history:\" yaz. Və “bir də deyin zəhmət olmasa”."))
+      .toEqual(["Qiyməti menecer bildirəcək.", "bir də deyin zəhmət olmasa"])
+  })
+
+  it("collects the line's sentences for a line call, and the channel's greetings and quoted sentences for any AI call", () => {
+    const organizationSettings = { pharmacyPhoneOrders: { lineSpeech: { greeting: "Aptek xətti, salam!", closing: "Xoş günlər!",
+      manner: "", knowledge: "", rules: "Gecikmə olsa de: «Sifarişiniz sabah çatacaq.»" } } }
+    const channelSettings = { voiceAgentInboundGreeting: "Salam, buyurun.", voiceAgentPrompt: "Həmişə de: «Sizi menecerlə birləşdirirəm.»" }
+    expect(scriptedSentencesFor({ orderLine: true, organizationSettings, channelSettings })).toEqual([
+      ...LINE_SCRIPTED_SENTENCES, "Aptek xətti, salam!", "Xoş günlər!", "Sifarişiniz sabah çatacaq.", "Salam, buyurun.", "Sizi menecerlə birləşdirirəm.",
+    ])
+    // Not a line call: the organization's line speech is not this AI's.
+    expect(scriptedSentencesFor({ orderLine: false, organizationSettings, channelSettings })).toEqual(["Salam, buyurun.", "Sizi menecerlə birləşdirirəm."])
+    expect(scriptedSentencesFor({ orderLine: false, organizationSettings: null, channelSettings: null })).toEqual([])
   })
 })
 
@@ -186,6 +212,42 @@ describe("what is believed of the model's reading", () => {
   it("does not ask the reading at all when too little was said: «not enough» is a verdict, not a low mark", () => {
     const short = turnsOfTranscript("AI operator: Salam, buyurun\nMüştəri: Alo\nMüştəri: Səhv düşmüşəm")
     expect(judgeCall(short, null)).toEqual({ status: "not_enough", moodStart: null, moodEnd: null, moodWorst: null, outcome: null, result: null, signals: [] })
+  })
+
+  it("drops a signal about the operator that quotes what the company told its AI to say, and nothing else", () => {
+    const line = turnsOfTranscript([
+      "AI operator: Satış şöbəsi, salam!",
+      "Müştəri: Siz robotsunuz? Mən şikayət etmək istəyirəm, bu nə xidmətdir.",
+      "AI operator: Mən yalnız sifariş qəbul edirəm, nə əlavə edək?",
+      "Müştəri: Yaxşı, iki qutu Nurofen yazın zəhmət olmasa.",
+    ].join("\n"))
+    const offTopic = reading({
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: 0 }],
+      signals: [
+        { kind: "complaint_intent", turn: 2, quote: "Mən şikayət etmək istəyirəm" },
+        { kind: "rude_language", turn: 3, quote: "Mən yalnız sifariş qəbul edirəm" },
+      ],
+      outcome: "resolved",
+    })
+    const scripted = judgeCall(line, offTopic, null, LINE_SCRIPTED_SENTENCES)
+    expect(scripted.signals.map((signal) => signal.kind)).toEqual(["complaint_intent"])
+    // Not a made-up quote: the reading is trusted as before.
+    expect(scripted.result?.confidence).toBe("high")
+    // Without the script — a person's call — the same words are judged as said.
+    expect(judgeCall(line, offTopic).signals.map((signal) => signal.kind)).toEqual(["complaint_intent", "rude_language"])
+    // A customer's words are never anyone's script, whatever sentence they repeat.
+    expect(judgeCall(line, offTopic, null, ["Siz robotsunuz? Mən şikayət etmək istəyirəm, bu nə xidmətdir."]).signals.map((signal) => signal.kind))
+      .toEqual(["complaint_intent", "rude_language"])
+  })
+
+  it("calls a quote the script's only when all of it lies within one sentence, and not a word or two of one", () => {
+    const sentences = ["Mən yalnız sifariş qəbul edirəm, nə əlavə edək?"]
+    expect(withinScript("mən yalnız SİFARİŞ qəbul edirəm", sentences)).toBe(true)
+    expect(withinScript("Mən yalnız sifariş qəbul edirəm, nə əlavə edək?", sentences)).toBe(true)
+    // More than the sentence: what was said around it may be the fault.
+    expect(withinScript("Axmaq sualdır. Mən yalnız sifariş qəbul edirəm", sentences)).toBe(false)
+    expect(withinScript("nə əlavə", sentences)).toBe(false)
+    expect(withinScript("Mən yalnız sifariş qəbul edirəm", [])).toBe(false)
   })
 
   it("lowers its confidence when most of what the model quoted was not in the conversation", () => {

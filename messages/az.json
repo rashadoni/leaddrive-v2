@@ -13117,6 +13117,9 @@
         "operatorAnalysis": "CRM-in brauzerindən edilən və qəbul edilən zənglər iki yolla yazılır və təhlil olunur."
       },
       "n": {
+        "connection": {
+          "incomingOnly": "Gələn zənglər bu məlumatlar olmadan da işləyir: stansiya özü CRM-ə müraciət edir. CRM-in özü zəng etməsi üçün — yaşıl dəstək, «Brauzerdən zəng et», «AI özü zəng edir» — ARI ünvanını, istifadəçi adını və şifrəni doldurun."
+        },
         "active": {
           "on": "CRM-dən zəng etmək və zəngləri qəbul etmək işləyir.",
           "off": "Telefoniya söndürülüb: CRM-dən zəng etmək olmur."
@@ -13157,6 +13160,7 @@
         "off": "Sönülü",
         "connectionFilled": "Doldurulub",
         "connectionEmpty": "Doldurulmayıb",
+        "connectionIncomingOnly": "Gələn zənglər işləyir · CRM-dən zəng üçün doldurun",
         "numbers": "Nömrələr və zənglərin yolu",
         "hours": "Günlər və saatlar",
         "working": "İşləyir",
