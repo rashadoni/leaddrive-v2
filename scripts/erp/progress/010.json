@@ -1,0 +1,15 @@
+{
+ "key": "010",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/010-taxes-and-accounting-policy",
+  "taken_at": "2026-12-21",
+  "history": [
+   {
+    "date": "2026-12-21",
+    "what": "take",
+    "branch": "erp/010-taxes-and-accounting-policy"
+   }
+  ]
+ }
+}
