@@ -233,11 +233,19 @@ def build(source, bridge):
         # longest pause was 3.44 s of 3.5), and the line listened to them for four minutes, paid for all the way.
         # A closed call ends this long after the agent's last word, whoever talks. Something more ordered gets its
         # lookup long before that and reopens the call (_pharmacy_reopen_after_closing), which ends this count.
+        # An answer in words is heard out and starts the count again. To talk not meant for it the model also
+        # "answers" with "..." or "<no speech>" (line stand the same day, 2 calls of 4): that is no answer.
         with self.state_lock:
-            if (not self.pharmacy_preview or self.closing_response_seq is None or farewell == "playing"
-                    or self.pharmacy_closing_deciding):
+            if not self.pharmacy_preview or self.closing_response_seq is None or self.pharmacy_closing_deciding:
                 self.pharmacy_closed_since = None
                 return False
+            if farewell == "playing":
+                saying = self.active_output_text or ""
+                if any(c.isalpha() for c in re.sub(r"<[^>]*>?", " ", saying)):
+                    self.pharmacy_closed_since = None
+                    return False
+                if not saying.strip():
+                    return False  # its first words are still on their way
             if self.pharmacy_closed_since is None:
                 self.pharmacy_closed_since = now
             return now - self.pharmacy_closed_since >= self.PHARMACY_CLOSED_CAP_SECONDS

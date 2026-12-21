@@ -3759,6 +3759,35 @@ class ProductAfterFarewellTests(StationClipCutTests):
         self.talk_near_the_phone(4.0)
         self.assertEqual(self.hung, ["farewell_cap"])
 
+    def test_an_answer_without_words_does_not_start_the_count_again(self):
+        # Line stand 2026-12-21: the model "answered" the talk with "..." and "<no speech>", and the call stayed open.
+        session = self.session
+        session.PHARMACY_CLOSED_CAP_SECONDS = 2.0
+        self.the_closing_is_heard()
+        overdue = lambda text, now: (setattr(session, "active_output_text", text),
+                                     session._pharmacy_closing_overdue("playing", now))[1]
+        for empty in ("...", "…", "<no speech>", "<no "):
+            session.pharmacy_closed_since = None
+            self.assertFalse(overdue(empty, 100.0), empty)
+            self.assertTrue(overdue(empty, 102.1), empty)
+        session.pharmacy_closed_since = 100.0
+        self.assertFalse(overdue("", 102.1))  # words may be on their way: neither ended nor counted again
+        self.assertEqual(session.pharmacy_closed_since, 100.0)
+        self.assertFalse(overdue("Menecer təsdiq edəcək.", 102.1))
+        self.assertIsNone(session.pharmacy_closed_since)
+        self.assertFalse(overdue("...", 103.0))
+
+    def test_talk_the_model_answers_with_nothing_ends_too(self):
+        # The same two stand calls whole: a phrase near the phone, an empty "answer" voiced, the next phrase.
+        self.session.PHARMACY_CLOSED_CAP_SECONDS = 6.0
+        self.the_closing_is_heard()
+        until = time.monotonic() + 12
+        while time.monotonic() < until and not self.hung:
+            self.the_caller_says(0.7)
+            self.answer("... ")
+            time.sleep(0.5)
+        self.assertEqual(self.hung, ["farewell_cap"])
+
     def test_an_order_reopened_after_the_closing_is_not_ended_by_the_count(self):
         self.session.PHARMACY_CLOSED_CAP_SECONDS = 3.0
         self.the_closing_is_heard()
