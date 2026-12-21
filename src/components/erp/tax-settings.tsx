@@ -85,7 +85,7 @@ export function TaxSettings({ organization }: { organization: { id: string; name
   )
 }
 
-const NotYet = ({ children }: { children: ReactNode }) => <span className="text-muted-foreground">— {children}</span>
+const NotYet = ({ children }: { children: ReactNode }) => <span className="ml-2 text-muted-foreground">— {children}</span>
 
 function TaxSystemPage({ value }: { value: TaxSystemRecord }) {
   const t = useTranslations("erpSettings")
@@ -93,10 +93,10 @@ function TaxSystemPage({ value }: { value: TaxSystemRecord }) {
     <fieldset className="space-y-2" data-testid="erp-tax-system">
       <legend className="sr-only">{t("taxes.tax_system.heading")}</legend>
       {TAX_SYSTEMS.map((system) => (
-        <label key={system} className="flex items-center gap-2.5 text-sm">
+        <label key={system} className="flex items-start gap-2.5 text-sm">
           {/* One of them works in the first version: there is nothing to change to. */}
-          <input type="radio" value={system} checked={value.taxSystem === system} readOnly disabled={system !== "general"} className="size-4" />
-          {t(`taxes.tax_system.${system}` as never)}{system !== "general" && <NotYet>{t("notYet")}</NotYet>}
+          <input type="radio" value={system} checked={value.taxSystem === system} readOnly disabled={system !== "general"} className="mt-0.5 size-4 shrink-0" />
+          <span>{t(`taxes.tax_system.${system}` as never)}{system !== "general" && <NotYet>{t("notYet")}</NotYet>}</span>
         </label>
       ))}
     </fieldset>
@@ -107,9 +107,9 @@ function VatPage({ value }: { value: VatRecord }) {
   const t = useTranslations("erpSettings")
   return (
     <div className="space-y-4 text-sm" data-testid="erp-vat">
-      <label className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <input type="checkbox" checked={value.vatExempt} readOnly disabled className="size-4" />
-        {t("taxes.vat.exempt")}<NotYet>{t("notYet")}</NotYet>
+      <label className="flex items-start gap-2.5">
+        <input type="checkbox" checked={value.vatExempt} readOnly disabled className="mt-0.5 size-4 shrink-0" />
+        <span>{t("taxes.vat.exempt")}<NotYet>{t("notYet")}</NotYet></span>
       </label>
       <label className="block space-y-1.5">
         <span className="block font-medium">{t("taxes.vat.advance")}</span>

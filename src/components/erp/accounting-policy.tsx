@@ -128,6 +128,7 @@ export function AccountingPolicy({ organization, onEditing }: { organization: { 
           <p className="text-sm leading-6" data-testid="erp-repost">
             {repost && t("repost.text", { organization: organization.name, from: monthName(repost.from), to: monthName(repost.to) })}
           </p>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">{t("repost.note")}</p>
         </DialogContent>
         <DialogFooter><Button onClick={() => setRepost(null)}>{t("ok")}</Button></DialogFooter>
       </Dialog>
@@ -168,18 +169,17 @@ function PolicyForm({ idPrefix, value, accounts, disabled, onChange, retailAlone
         <span className="text-sm font-medium" aria-hidden>{t("policy.valuation")}</span>
         <div className="space-y-2">
           {STOCK_VALUATIONS.map((valuation) => (
-            <label key={valuation} className="flex items-center gap-2.5 text-sm">
+            <label key={valuation} className="flex items-start gap-2.5 text-sm">
               <input type="radio" name={`${idPrefix}-valuation`} value={valuation} checked={value.stockValuation === valuation} disabled={disabled || valuation !== WORKING_VALUATION}
-                onChange={() => set({ stockValuation: valuation })} className="size-4" />
-              {t(`policy.valuations.${valuation}` as never)}
-              {valuation !== WORKING_VALUATION && <span className="text-muted-foreground">— {t("notYet")}</span>}
+                onChange={() => set({ stockValuation: valuation })} className="mt-0.5 size-4 shrink-0" />
+              <span>{t(`policy.valuations.${valuation}` as never)}{valuation !== WORKING_VALUATION && <span className="ml-2 text-muted-foreground">— {t("notYet")}</span>}</span>
             </label>
           ))}
         </div>
       </fieldset>
       <div className={ROW}>
         <label htmlFor={`${idPrefix}-cost`} className="text-sm font-medium">{t("policy.costAccount")}</label>
-        <div className="max-w-md">
+        <div className="min-w-0 max-w-md">
           <SearchableSelect id={`${idPrefix}-cost`} value={value.costAccount} options={options} disabled={disabled} onValueChange={(costAccount) => set({ costAccount })} {...choice} />
         </div>
       </div>
@@ -200,7 +200,7 @@ function PolicyForm({ idPrefix, value, accounts, disabled, onChange, retailAlone
       </fieldset>
       <div className={ROW}>
         <label htmlFor={`${idPrefix}-vat`} className="text-sm font-medium">{t("policy.vatAccount")}</label>
-        <div className="max-w-md">
+        <div className="min-w-0 max-w-md">
           <SearchableSelect id={`${idPrefix}-vat`} value={value.vatAccount} options={options} placeholder={t("policy.empty")} disabled={disabled || !value.vatWholesale} onValueChange={(vatAccount) => set({ vatAccount })} {...choice} />
         </div>
       </div>

@@ -40719,7 +40719,8 @@
     },
     "repost": {
       "title": "Uçot siyasəti dəyişdirilib",
-      "text": "Uçot siyasətinin parametrləri dəyişdirilib. «{organization}» təşkilatının dövr ərzindəki sənədlərini yenidən tətbiq etmək tələb olunur: {from} – {to}. Proqram özü heç nəyi yenidən tətbiq etmir."
+      "text": "Uçot siyasətinin parametrləri dəyişdirilib. «{organization}» təşkilatının dövr ərzindəki sənədlərini yenidən tətbiq etmək tələb olunur: {from} – {to}",
+      "note": "Proqram özü heç nəyi yenidən tətbiq etmir."
     },
     "taxes": {
       "title": "Vergilərin və hesabatların tənzimlənməsi",

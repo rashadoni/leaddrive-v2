@@ -40723,7 +40723,8 @@
     },
     "repost": {
       "title": "The accounting policy has changed",
-      "text": "The accounting policy has changed. The documents of “{organization}” for this period have to be posted again: {from} – {to}. The program posts nothing again by itself."
+      "text": "The accounting policy has changed. The documents of “{organization}” for this period have to be posted again: {from} – {to}",
+      "note": "The program posts nothing again by itself."
     },
     "taxes": {
       "title": "Taxes and reports",
