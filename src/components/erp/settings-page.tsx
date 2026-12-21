@@ -32,5 +32,6 @@ export function SettingsPage({ title, description, actions, back, children }: {
 /** A form of the settings that is not there yet. */
 export function SoonMark() {
   const t = useTranslations("accountingSettings")
-  return <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{t("soon")}</span>
+  // On a phone it stands under the text instead of squeezing it.
+  return <span className="max-sm:order-last max-sm:w-full"><span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{t("soon")}</span></span>
 }

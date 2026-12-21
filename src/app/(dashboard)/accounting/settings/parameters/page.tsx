@@ -12,8 +12,8 @@ export default function AccountingParametersPage() {
     <SettingsPage title={t("title")} description={t("text")}>
       <ul className="max-w-3xl divide-y rounded-xl border bg-card">
         {ACCOUNTING_PARAMETERS.map(({ id, href }) => (
-          <li key={id} className="flex items-start gap-3 p-4" data-testid={`erp-parameter-${id}`}>
-            <div className="min-w-0 flex-1">
+          <li key={id} className="flex items-start gap-3 p-4 max-sm:flex-wrap" data-testid={`erp-parameter-${id}`}>
+            <div className="min-w-0 flex-1 max-sm:basis-full">
               {href
                 ? <Link href={href} className="font-semibold underline-offset-4 hover:underline">{t(`${id}.name` as never)}</Link>
                 : <span className="font-semibold">{t(`${id}.name` as never)}</span>}

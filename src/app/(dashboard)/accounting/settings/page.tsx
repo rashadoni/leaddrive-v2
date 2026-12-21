@@ -56,7 +56,7 @@ export default function AccountingSettingsPage() {
                 <li key={id} data-testid={`erp-settings-item-${id}`}>
                   {href
                     ? <Link href={href} className="flex h-full items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/30">{inside}</Link>
-                    : <div className="flex h-full items-start gap-3 rounded-xl border border-dashed p-4">{inside}</div>}
+                    : <div className="flex h-full items-start gap-3 rounded-xl border border-dashed p-4 max-sm:flex-wrap">{inside}</div>}
                 </li>
               )
             })}
