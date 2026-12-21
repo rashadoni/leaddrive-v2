@@ -24,6 +24,13 @@
  * quantity of 24 and «180.00 AZN» printed as «24 180.00 AZN» — one number.
  * The item column takes what is left and wraps long names.
  *
+ * Look and page breaks (2026-12-21, owner on KP-2026-006: «что за ужасное оформление… чтоб таких
+ * косяков не было с переходом страниц»): what the customer pays stands at the top, under the two
+ * parties; a line's description runs the whole width of the table instead of the narrow item column;
+ * and nothing is left alone at a page's edge — a block's title and its table header go with their
+ * first row, a short row is never cut, a long one keeps at least two lines on each side, a block's
+ * total stays with its last row and the note's title with its text (`QUOTE_ROW_SPLITS_ABOVE`).
+ *
  * Rejection reason: NOT included in the customer-facing PDF — it's an
  * internal audit field stored under bound-AAD encryption. The route
  * layer would never decrypt it just to ship in a buyer's email.
@@ -187,6 +194,8 @@ const WORDS: Record<QuotePdfLang, {
   /** No VAT: a private person, or a seller that charges none (2026-12-13: not «VAT inside»). */
   vatIncludedNote: string
   unit: string
+  /** Over the rest of a long line that goes on over the page. */
+  continued: string
 }> = {
   az: {
     title: "KOMMERSİYA TƏKLİFİ",
@@ -224,6 +233,7 @@ const WORDS: Record<QuotePdfLang, {
     unit: "Vahid",
     vatNote: (pct) => `Qiymətlər ƏDV-siz göstərilib. ƏDV ${pct}% ayrıca sətirdə hesablanıb və cəmə daxildir.`,
     vatIncludedNote: "ƏDV tətbiq edilmir.",
+    continued: "davamı",
   },
   ru: {
     title: "КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ",
@@ -261,6 +271,7 @@ const WORDS: Record<QuotePdfLang, {
     unit: "Ед.",
     vatNote: (pct) => `Цены указаны без НДС. НДС ${pct}% начислен отдельной строкой и входит в итог.`,
     vatIncludedNote: "НДС не начисляется.",
+    continued: "продолжение",
   },
   en: {
     title: "QUOTE",
@@ -298,6 +309,7 @@ const WORDS: Record<QuotePdfLang, {
     unit: "Unit",
     vatNote: (pct) => `Prices exclude VAT. ${pct}% VAT is added on its own line and included in the total.`,
     vatIncludedNote: "VAT is not charged.",
+    continued: "continued",
   },
 }
 
@@ -450,6 +462,23 @@ export function layoutQuoteTable(
   return layout!
 }
 
+type RGB = [number, number, number]
+
+const INK: RGB = [29, 26, 24]
+const MUTED: RGB = [112, 106, 100]
+const SOFT: RGB = [150, 144, 138]
+const HAIR: RGB = [226, 222, 216]
+const PAPER: RGB = [247, 245, 242]
+const HEAD_FILL: RGB = [240, 237, 233]
+const HEAD_INK: RGB = [84, 79, 74]
+
+/** A row taller than this (mm) may go on over the page; a shorter one moves to the next page whole. */
+export const QUOTE_ROW_SPLITS_ABOVE = 50
+/** The lowest a line of the document may stand, mm from the top of an A4 page; the footer is below. */
+export const QUOTE_PAGE_BOTTOM = 277
+
+const BULLET = /^[•·\-–—*]\s+(.+)$/
+
 export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   const { quote, organization } = input
   const lang = quotePdfLanguage({ query: input.lang })
@@ -457,7 +486,10 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   numberStyle = lang
   const branding = readBranding(organization.branding)
   const requisites = readRequisites(organization.settings)
-  const accent = parseHexColor(branding.primaryColor) ?? [60, 60, 60] // neutral grey fallback
+  const accent: RGB = parseHexColor(branding.primaryColor) ?? INK
+  // Words on the accent: dark on a light brand colour, white on a dark one.
+  const onAccent: RGB = accent[0] * 0.299 + accent[1] * 0.587 + accent[2] * 0.114 > 165 ? INK : [255, 255, 255]
+  const onAccentSoft: RGB = [0, 1, 2].map((i) => Math.round(onAccent[i] * 0.72 + accent[i] * 0.28)) as RGB
   const sellerName = requisites.name ?? branding.companyName ?? organization.name
   const currency = quote.currency
 
@@ -466,67 +498,80 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   const FONT = registerUnicodeFont(doc)
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 14
-  const bottomLimit = pageHeight - 22
-  let y = 18
+  const margin = 16
+  const right = pageWidth - margin
+  const contentWidth = pageWidth - margin * 2
+  const pageTop = 22
+  const bottomLimit = QUOTE_PAGE_BOTTOM
+  let y = 0
 
+  const setText = (size: number, bold = false, color: RGB = INK) => {
+    doc.setFont(FONT, bold ? "bold" : "normal")
+    doc.setFontSize(size)
+    doc.setTextColor(color[0], color[1], color[2])
+  }
+  /** Wraps in the font `setText` chose last. */
+  const wrap = (text: string, width: number) => doc.splitTextToSize(text, width) as string[]
+  const fill = (color: RGB) => doc.setFillColor(color[0], color[1], color[2])
+  const hairline = (at: number) => {
+    doc.setDrawColor(HAIR[0], HAIR[1], HAIR[2])
+    doc.setLineWidth(0.2)
+    doc.line(margin, at, right, at)
+  }
   const newPage = () => {
     doc.addPage()
-    y = 20
+    y = pageTop
   }
 
-  // ── Header band ─────────────────────────────────────────────────
-  doc.setFillColor(accent[0], accent[1], accent[2])
-  doc.rect(0, 0, pageWidth, 10, "F")
-
-  // Quote number + version + status (right-aligned)
-  doc.setFontSize(10)
-  doc.setFont(FONT, "normal")
-  doc.setTextColor(20, 20, 20)
+  // ── Title, number, dates ────────────────────────────────────────
+  setText(11, true)
   const numberText = `${quote.quoteNumber}${quote.version > 1 ? ` · ${w.version(quote.version)}` : ""}`
-  doc.text(numberText, pageWidth - margin, y, { align: "right" })
+  doc.text(numberText, right, 18.5, { align: "right" })
   const numberWidth = doc.getTextWidth(numberText)
-  doc.setTextColor(accent[0], accent[1], accent[2])
-  doc.setFont(FONT, "bold")
   // Draft, sent and viewed are the CRM's own bookkeeping: the customer's copy says nothing of them.
   const decided = quote.status === "accepted" || quote.status === "rejected" || quote.status === "expired"
   const statusText = decided ? (w.status[quote.status] ?? quote.status.toUpperCase()) : ""
-  if (statusText) doc.text(statusText, pageWidth - margin, y + 6, { align: "right" })
+  setText(9, true, accent)
+  if (statusText) doc.text(statusText, right, 24, { align: "right" })
   const statusWidth = doc.getTextWidth(statusText)
-  doc.setTextColor(20, 20, 20)
 
   // Title — shrinks rather than run into the number block on the right.
-  doc.setFont(FONT, "bold")
-  const titleRoom = pageWidth - margin * 2 - Math.max(numberWidth, statusWidth) - 8
+  setText(20, true)
+  const titleRoom = contentWidth - Math.max(numberWidth, statusWidth) - 8
   let titleSize = 20
-  doc.setFontSize(titleSize)
   while (titleSize > 12 && doc.getTextWidth(w.title) > titleRoom) {
     titleSize -= 1
     doc.setFontSize(titleSize)
   }
-  doc.text(w.title, margin, y + 4)
+  doc.text(w.title, margin, 22)
 
-  y += 18
+  y = 30
+  setText(9, false, MUTED)
+  let dateX = margin
+  for (const [label, date] of [[w.issued, quote.createdAt], [w.sent, quote.sentAt]] as const) {
+    if (!date) continue
+    const text = `${label}: ${fmtDate(date)}`
+    doc.text(text, dateX, y)
+    dateX += doc.getTextWidth(text) + 8
+  }
+  if (quote.validUntil) {
+    setText(9, true)
+    doc.text(`${w.validUntil}: ${fmtDate(quote.validUntil)}`, right, y, { align: "right" })
+  }
+  y += 5.5
 
-  // ── Seller / Buyer ──────────────────────────────────────────────
-  doc.setFont(FONT, "bold")
-  doc.setFontSize(9)
-  doc.setTextColor(120, 120, 120)
-  doc.text(w.from, margin, y)
-  doc.text(w.to, pageWidth / 2 + 4, y)
-
-  y += 5
-  doc.setFont(FONT, "normal")
-  doc.setFontSize(11)
-  doc.setTextColor(20, 20, 20)
-
-  // Each column spans to the page midpoint (seller) or the right margin
-  // (buyer) with a 4 mm gap; long names wrap instead of overflowing.
-  const colWidth = pageWidth / 2 - margin - 4
-  const sellerLines = doc.splitTextToSize(sellerName, colWidth) as string[]
-  sellerLines.forEach((ln, i) => doc.text(ln, margin, y + i * 5))
-  const buyerLines = resolveBuyerName(quote, w.deal).flatMap((ln) => doc.splitTextToSize(ln, colWidth) as string[])
-  buyerLines.forEach((line, i) => doc.text(line, pageWidth / 2 + 4, y + i * 5))
+  // ── Seller / buyer, a card each ─────────────────────────────────
+  const gap = 6
+  const colWidth = (contentWidth - gap) / 2
+  const col2 = margin + colWidth + gap
+  const pad = 4.5
+  const inner = colWidth - pad * 2
+  setText(11, true)
+  const sellerLines = wrap(sellerName, inner)
+  const buyer = resolveBuyerName(quote, w.deal)
+  const buyerHead = wrap(buyer[0], inner)
+  setText(9.5)
+  const buyerRest = buyer.slice(1).flatMap((line) => wrap(line, inner))
   // Under the seller's name: its requisites and the person to talk to (owner 2026-12-05: the PDF named the
   // company and nothing else — no VÖEN, no phone, nobody to call).
   const manager = [quote.creator?.name?.trim(), quote.creator?.email?.trim()].filter(Boolean).join(", ")
@@ -536,31 +581,27 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
     [requisites.phone, requisites.email].filter(Boolean).join(" · ") || null,
     manager ? `${w.manager}: ${manager}` : null,
   ].filter((line): line is string => Boolean(line))
-  doc.setFontSize(9)
-  doc.setTextColor(90, 90, 90)
-  const detailLines = details.flatMap((line) => doc.splitTextToSize(line, colWidth) as string[])
-  const detailTop = y + sellerLines.length * 5
-  detailLines.forEach((line, i) => doc.text(line, margin, detailTop + i * 4.2))
-  doc.setFontSize(11)
-  doc.setTextColor(20, 20, 20)
-  y += Math.max(sellerLines.length * 5 + detailLines.length * 4.2, buyerLines.length * 5) + 6
-
-  // ── Dates row ───────────────────────────────────────────────────
-  doc.setFontSize(9)
-  doc.setTextColor(120, 120, 120)
-  let dateX = margin
-  for (const [label, date] of [[w.issued, quote.createdAt], [w.sent, quote.sentAt]] as const) {
-    if (!date) continue
-    const text = `${label}: ${fmtDate(date)}`
-    doc.text(text, dateX, y)
-    dateX += doc.getTextWidth(text) + 8
-  }
-  if (quote.validUntil) {
-    doc.setFont(FONT, "bold")
-    doc.text(`${w.validUntil}: ${fmtDate(quote.validUntil)}`, pageWidth - margin, y, { align: "right" })
-    doc.setFont(FONT, "normal")
-  }
-  y += 10
+  setText(8.5)
+  const detailLines = details.flatMap((line) => wrap(line, inner))
+  const sellerBody = (sellerLines.length - 1) * 5.2 + (detailLines.length > 0 ? 4.9 + (detailLines.length - 1) * 4.1 : 0)
+  const buyerBody = (buyerHead.length - 1) * 5.2 + (buyerRest.length > 0 ? 5 + (buyerRest.length - 1) * 4.6 : 0)
+  const cardTop = y
+  const cardHeight = pad + 2.4 + 6 + Math.max(sellerBody, buyerBody) + pad - 0.6
+  fill(PAPER)
+  doc.roundedRect(margin, cardTop, colWidth, cardHeight, 2, 2, "F")
+  doc.roundedRect(col2, cardTop, colWidth, cardHeight, 2, 2, "F")
+  setText(7.5, true, SOFT)
+  doc.text(w.from, margin + pad, cardTop + pad + 2.4)
+  doc.text(w.to, col2 + pad, cardTop + pad + 2.4)
+  const nameTop = cardTop + pad + 2.4 + 6
+  setText(11, true)
+  sellerLines.forEach((line, i) => doc.text(line, margin + pad, nameTop + i * 5.2))
+  buyerHead.forEach((line, i) => doc.text(line, col2 + pad, nameTop + i * 5.2))
+  setText(8.5, false, MUTED)
+  detailLines.forEach((line, i) => doc.text(line, margin + pad, nameTop + (sellerLines.length - 1) * 5.2 + 4.9 + i * 4.1))
+  setText(9.5, false, MUTED)
+  buyerRest.forEach((line, i) => doc.text(line, col2 + pad, nameTop + (buyerHead.length - 1) * 5.2 + 5 + i * 4.6))
+  y = cardTop + cardHeight + gap
 
   // ── Lines, in blocks ────────────────────────────────────────────
   // What is paid every month, every year and once never share a sum; what is
@@ -589,9 +630,68 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   }
   const linesOf = (key: BillingPeriod | "optional") => sortedLines.filter((line) => blockOf(line) === key)
   const optionalLines = linesOf("optional")
-  // A quote that is one one-time block with nothing optional prints as it always did:
-  // one table, one total — no block title over the only block.
+  // A quote that is one one-time block with nothing optional prints one table and one total —
+  // no block title over the only block, no sums at the top.
   const plain = !blocks.hasRecurring && optionalLines.length === 0
+
+  // ── What the totals do not say by themselves ────────────────────
+  const remarks: string[] = []
+  if (quote.trialDays && quote.trialDays > 0) remarks.push(w.trial(quote.trialDays))
+  remarks.push(blocks.vatPct > 0 ? w.vatNote(String(blocks.vatPct)) : w.vatIncludedNote)
+
+  // ── What the customer pays, side by side — never added into one sum ──
+  // It stands at the top: the price is the first thing the customer looks for.
+  if (!plain) {
+    const boxes: Array<{ label: string; value: string; term?: boolean }> = []
+    for (const key of BLOCK_KEYS) {
+      if (blocks[key].lineCount > 0) boxes.push({ label: w.block[key], value: fmtMoney(blocks[key].total, currency) })
+    }
+    // The sum over the term only when the seller ticked it on this quote (owner 2026-12-11: «годовая сумма пугает»,
+    // then «чтоб при желании можно указывать»). 12 months when the quote names no term, as the quote counts it.
+    if (quote.showTermTotal && blocks.hasRecurring) boxes.push({ label: w.forMonths(blocks.countedMonths), value: fmtMoney(blocks.contractValue, currency), term: true })
+    const boxHeight = boxes.length > 0 ? 20 : 0
+    const boxWidth = boxes.length === 1 ? colWidth : (contentWidth - gap * (boxes.length - 1)) / Math.max(1, boxes.length)
+    boxes.forEach((box, index) => {
+      const x = margin + index * (boxWidth + gap)
+      if (box.term) {
+        // The term's sum is what the payments add up to, not one more payment: an outline, not a filled card.
+        doc.setDrawColor(accent[0], accent[1], accent[2])
+        doc.setLineWidth(0.5)
+        doc.roundedRect(x + 0.25, y + 0.25, boxWidth - 0.5, boxHeight - 0.5, 2, 2, "S")
+        doc.setLineWidth(0.2)
+      } else {
+        fill(accent)
+        doc.roundedRect(x, y, boxWidth, boxHeight, 2, 2, "F")
+      }
+      setText(8.5, false, box.term ? MUTED : onAccentSoft)
+      doc.text(box.label, x + pad, y + 6.8)
+      setText(16, true, box.term ? INK : onAccent)
+      let valueSize = 16
+      while (valueSize > 9 && doc.getTextWidth(box.value) > boxWidth - pad * 2) {
+        valueSize -= 1
+        doc.setFontSize(valueSize)
+      }
+      doc.text(box.value, x + pad, y + 15)
+    })
+    setText(9, false, MUTED)
+    if (boxes.length === 1) {
+      // One sum: what it does not say stands beside it.
+      const lines = remarks.flatMap((remark) => wrap(remark, colWidth - pad))
+      const top = y + Math.max(5.5, (boxHeight - (lines.length - 1) * 4.4) / 2 + 1.2)
+      lines.forEach((line, i) => doc.text(line, col2 + pad, top + i * 4.4))
+      y = Math.max(y + boxHeight, top + (lines.length - 1) * 4.4 + 2)
+    } else {
+      y += boxHeight
+      for (const line of remarks.flatMap((remark) => wrap(remark, contentWidth))) {
+        y += boxes.length > 0 || line !== remarks[0] ? 5 : 3
+        doc.text(line, margin, y)
+      }
+    }
+    y += 11
+  } else {
+    y += 4
+  }
+
   const pricedLines = sortedLines.filter((line) => !line.priceOnRequest)
   // What one price is for («kamera», «filial») gets a column of its own, as «Ед. изм.» does in
   // an invoice: «8 камера» beside a number is wrong in every language that declines its nouns.
@@ -602,7 +702,7 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
   const showDiscount = pricedLines.some((line) => shownOf(line).discount > 0.0001)
   const table = layoutQuoteTable(doc, FONT, {
     left: margin,
-    right: pageWidth - margin,
+    right,
     rowCount: sortedLines.length,
     noHeader: w.no,
     columns: [
@@ -616,97 +716,193 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
     ],
   })
   const size = table.fontSize
-  // Matches `lineHeightFactor: 1.15` below (1 pt = 0.3528 mm).
-  const lineHeight = size * 1.15 * 0.3528
-  const descSize = size - 1
-  const descLineHeight = descSize * 1.15 * 0.3528
+  const MM = 0.3528 // one point
+  const nameSize = size + 0.5
+  const nameStep = nameSize * 1.2 * MM
+  // One point under the table's size, but never under 7.5: a table that stepped down to fit its columns keeps a readable description.
+  const descSize = Math.min(size, Math.max(7.5, size - 1))
+  const descStep = descSize * 1.36 * MM
+  // The description runs under the whole row, not under the name alone: the narrow item column
+  // made a paragraph a ragged strip and left half the page empty beside it.
+  const descWidth = right - TABLE_PAD - table.item.left
+  const BULLET_INDENT = 3.2
+  const HEADER_STEP = 9.2
+  const ROW_FOOT = 3 // under a row's last baseline, to its hairline
+  const ROW_GAP = 5.6 // from the hairline to the next row's first baseline
 
   const tableHeader = () => {
-    doc.setFillColor(accent[0], accent[1], accent[2])
-    doc.rect(margin, y - 4.5, pageWidth - margin * 2, 7, "F")
-    doc.setFont(FONT, "bold")
-    doc.setFontSize(size)
-    doc.setTextColor(255, 255, 255)
+    fill(HEAD_FILL)
+    doc.roundedRect(margin, y - 4.9, contentWidth, 7.4, 1, 1, "F")
+    setText(size, true, HEAD_INK)
     doc.text(w.no, table.no.left, y)
     doc.text(w.item, table.item.left, y)
     for (const col of table.columns) doc.text(col.header, col.right, y, { align: "right" })
-    doc.setTextColor(20, 20, 20)
-    doc.setFont(FONT, "normal")
-    y += 7.5
+    y += HEADER_STEP
   }
 
-  /** The grey lines under a name: the description, then the price scale of a stepped price. */
-  const underLines = (line: PdfLine): string[] => {
-    doc.setFontSize(descSize)
-    const out = line.description ? (doc.splitTextToSize(line.description, table.item.width) as string[]) : []
+  interface Under { text: string; bullet: boolean; step: number }
+  interface Row { line: PdfLine; index: number; name: string[]; under: Under[]; height: number }
+
+  /** The grey lines under a name: the description by its paragraphs and bullets, then the price scale of a stepped price. */
+  const underLines = (line: PdfLine): Under[] => {
+    setText(descSize)
+    const out: Under[] = []
+    const paragraphs = (line.description ?? "").split(/\r?\n/).map((part) => part.trim()).filter(Boolean)
     const tiers = line.priceOnRequest ? null : readPriceTiers(line.priceTiers)
     if (tiers && tiers.length > 1) {
       // ASCII only («1-5: 25.00; 6+: 20.00»), for the reason the discount's minus below is ASCII:
       // a glyph the font lacks prints the whole string letter by letter.
       const scale = tierRanges(tiers).map((r) => `${r.to === null ? `${r.from}+` : r.from === r.to ? `${r.from}` : `${r.from}-${r.to}`}: ${fmtNumber(r.price)}`).join("; ")
-      out.push(...(doc.splitTextToSize(`${w.priceScale}: ${scale}`, table.item.width) as string[]))
+      paragraphs.push(`${w.priceScale}: ${scale}`)
+    }
+    for (const paragraph of paragraphs) {
+      const bullet = BULLET.exec(paragraph)
+      const lines = wrap(bullet ? bullet[1] : paragraph, descWidth - (bullet ? BULLET_INDENT : 0))
+      lines.forEach((text, i) => {
+        // The first line under the name stands a little off it; a new paragraph a little off the last.
+        const step = out.length === 0 ? descStep + 1.1 : descStep + (i === 0 ? 0.8 : 0)
+        out.push({ text: bullet ? (i === 0 ? `• ${text}` : `  ${text}`) : text, bullet: Boolean(bullet), step })
+      })
     }
     return out
   }
 
-  const drawRows = (lines: PdfLine[], withHeader: boolean) => {
-    if (withHeader) tableHeader()
-    lines.forEach((line, index) => {
-      doc.setFont(FONT, "normal")
-      doc.setFontSize(size)
-      const nameLines = doc.splitTextToSize(line.productName, table.item.width) as string[]
-      const descLines = underLines(line)
-      const rowHeight = nameLines.length * lineHeight + descLines.length * descLineHeight + 3
-      if (y + rowHeight > bottomLimit) {
-        newPage()
-        if (withHeader) tableHeader()
-      }
-      doc.setFontSize(size)
-      doc.setTextColor(20, 20, 20)
-      doc.text(String(index + 1), table.no.left, y)
-      doc.text(nameLines, table.item.left, y, { lineHeightFactor: 1.15 })
-      if (line.priceOnRequest) {
-        doc.text(w.onRequest, pageWidth - margin - 2, y, { align: "right" })
-      } else {
-        const cells: Record<QuoteTableColumnKey, string> = {
-          unit: unitText(line),
-          qty: fmtQty(line.quantity),
-          price: fmtNumber(line.unitPrice),
-          discount: fmtNumber(shownOf(line).discount),
-          total: fmtNumber(shownOf(line).total),
-        }
-        for (const col of table.columns) {
-          doc.setFont(FONT, col.key === "total" ? "bold" : "normal")
-          doc.text(cells[col.key], col.right, y, { align: "right" })
-        }
-      }
-      doc.setFont(FONT, "normal")
-      if (descLines.length > 0) {
-        doc.setFontSize(descSize)
-        doc.setTextColor(120, 120, 120)
-        doc.text(descLines, table.item.left, y + nameLines.length * lineHeight, { lineHeightFactor: 1.15 })
-        doc.setTextColor(20, 20, 20)
-      }
-      y += rowHeight
-      doc.setDrawColor(230)
-      doc.line(margin, y - 3, pageWidth - margin, y - 3)
-    })
+  const rowOf = (line: PdfLine, index: number): Row => {
+    setText(nameSize, true)
+    const name = wrap(line.productName, table.item.width)
+    const under = underLines(line)
+    const height = (name.length - 1) * nameStep + under.reduce((sum, item) => sum + item.step, 0) + ROW_FOOT + ROW_GAP
+    return { line, index, name, under, height }
   }
 
-  const blockTitle = (title: string, aside?: string) => {
-    if (y + 26 > bottomLimit) newPage()
-    doc.setFont(FONT, "bold")
-    doc.setFontSize(12)
-    doc.setTextColor(20, 20, 20)
-    doc.text(title, margin, y)
-    if (aside) {
-      doc.setFont(FONT, "normal")
-      doc.setFontSize(9)
-      doc.setTextColor(120, 120, 120)
-      doc.text(aside, pageWidth - margin, y, { align: "right" })
-      doc.setTextColor(20, 20, 20)
+  const drawHead = (row: Row) => {
+    const { line } = row
+    setText(size, false, SOFT)
+    doc.text(String(row.index + 1), table.no.left, y)
+    setText(nameSize, true)
+    row.name.forEach((text, i) => doc.text(text, table.item.left, y + i * nameStep))
+    if (line.priceOnRequest) {
+      setText(size, false, MUTED)
+      doc.text(w.onRequest, right - TABLE_PAD, y, { align: "right" })
+      return
     }
-    y += 7
+    const cells: Record<QuoteTableColumnKey, string> = {
+      unit: unitText(line),
+      qty: fmtQty(line.quantity),
+      price: fmtNumber(line.unitPrice),
+      // A line without a discount leaves the cell empty: a column of «0,00» reads as a column of prices.
+      discount: shownOf(line).discount > 0.0001 ? fmtNumber(shownOf(line).discount) : "",
+      total: fmtNumber(shownOf(line).total),
+    }
+    for (const col of table.columns) {
+      setText(size, col.key === "total", col.key === "unit" ? MUTED : INK)
+      doc.text(cells[col.key], col.right, y, { align: "right" })
+    }
+  }
+
+  const drawUnder = (item: Under, at: number) => {
+    setText(descSize, false, MUTED)
+    if (!item.bullet) {
+      doc.text(item.text, table.item.left, at)
+      return
+    }
+    // One run a line: the bullet is a part of the first line's text, the next lines hang under its words.
+    const first = item.text.startsWith("• ")
+    doc.text(first ? "•" : "", table.item.left, at)
+    doc.text(item.text.slice(2), table.item.left + BULLET_INDENT, at)
+  }
+
+  /**
+   * One row at `y`. `tail` is what must stand on the same page under the row's end (its block's
+   * total): the row takes it along rather than leave it alone at the top of the next page.
+   */
+  const drawRow = (row: Row, tail: number) => {
+    const close = (last: number) => {
+      y = last + ROW_FOOT
+      hairline(y)
+      y += ROW_GAP
+    }
+    const whole = () => {
+      drawHead(row)
+      let at = y + (row.name.length - 1) * nameStep
+      for (const item of row.under) {
+        at += item.step
+        drawUnder(item, at)
+      }
+      close(at)
+    }
+    const room = (height: number) => y + height - ROW_GAP + tail <= bottomLimit
+    if (room(row.height)) return whole()
+    if (row.height <= QUOTE_ROW_SPLITS_ABOVE) {
+      // A short row is never cut in two.
+      newPage()
+      tableHeader()
+      return whole()
+    }
+    // A long row goes on over the page: its name with at least three lines here …
+    const head = (row.name.length - 1) * nameStep + row.under.slice(0, 3).reduce((sum, item) => sum + item.step, 0)
+    if (y + head > bottomLimit) {
+      newPage()
+      tableHeader()
+    }
+    drawHead(row)
+    let at = y + (row.name.length - 1) * nameStep
+    row.under.forEach((item, i) => {
+      const rest = row.under.slice(i).reduce((sum, next) => sum + next.step, 0) + ROW_FOOT + tail
+      const left = row.under.length - i
+      // … and at least two on the next one, the block's total with them.
+      const lonely = left === 2 && at + rest > bottomLimit
+      if (i > 0 && (at + item.step > bottomLimit || lonely)) {
+        newPage()
+        tableHeader()
+        setText(descSize, true, MUTED)
+        doc.text(`${wrap(row.line.productName, descWidth - 30)[0]} (${w.continued})`, table.item.left, y)
+        at = y + 1.2
+      }
+      at += item.step
+      drawUnder(item, at)
+    })
+    close(at)
+  }
+
+  /** The rows of one table; `tail` goes with the last of them. */
+  const drawRows = (lines: PdfLine[], tail: number) => {
+    const rows = lines.map(rowOf)
+    // The table's header never stands without a row under it: with the whole first row, or with
+    // the start of a long one.
+    const first = rows[0]
+    if (first) {
+      const firstNeed = first.height > QUOTE_ROW_SPLITS_ABOVE
+        ? (first.name.length - 1) * nameStep + first.under.slice(0, 3).reduce((sum, item) => sum + item.step, 0)
+        : first.height - ROW_GAP + (rows.length === 1 ? tail : 0)
+      if (y + HEADER_STEP + firstNeed > bottomLimit) newPage()
+    }
+    tableHeader()
+    rows.forEach((row, i) => drawRow(row, i === rows.length - 1 ? tail : 0))
+  }
+
+  /** What a block's title needs under it on its page: the header and the first row (or its start). */
+  const blockStart = (lines: PdfLine[], tail: number): number => {
+    const first = lines[0] ? rowOf(lines[0], 0) : null
+    if (!first) return HEADER_STEP
+    const firstNeed = first.height > QUOTE_ROW_SPLITS_ABOVE
+      ? (first.name.length - 1) * nameStep + first.under.slice(0, 3).reduce((sum, item) => sum + item.step, 0)
+      : first.height - ROW_GAP + (lines.length === 1 ? tail : 0)
+    return HEADER_STEP + firstNeed
+  }
+
+  const TITLE_STEP = 8.4
+  const blockTitle = (title: string, aside: string | undefined, need: number) => {
+    if (y + TITLE_STEP + need > bottomLimit) newPage()
+    fill(accent)
+    doc.rect(margin, y - 4.2, 1.3, 5.4, "F")
+    setText(12.5, true)
+    doc.text(title, margin + 3.8, y)
+    if (aside) {
+      setText(8.5, false, MUTED)
+      doc.text(aside, right, y, { align: "right" })
+    }
+    y += TITLE_STEP
   }
 
   // ASCII `-` (not U+2212): a font lacking the Unicode minus falls back to
@@ -721,190 +917,150 @@ export function generateQuotePdf(input: QuotePdfInput): Uint8Array {
     return rows
   }
 
+  const FIGURE_STEP = 5.4
+  const STRONG_HEIGHT = 8.6
+  const STRONG_GAP = 2.6 // between the last plain figure and the total's band
+  /** The height of a block's figures under its last row, to their lowest ink. */
+  const figuresHeight = (rows: number) => rows * FIGURE_STEP + (rows > 0 ? STRONG_GAP : 0) + STRONG_HEIGHT - 2.4
+
   /** Right-aligned label / value rows; the value column is as wide as its widest value. */
-  const drawFigureRows = (rows: Array<{ label: string; value: string }>, strong: { label: string; value: string } | null) => {
-    doc.setFont(FONT, "normal")
-    doc.setFontSize(10)
+  const drawFigureRows = (rows: Array<{ label: string; value: string }>, strong: { label: string; value: string }) => {
+    setText(9.5)
     const plainWidth = Math.max(0, ...rows.map((r) => doc.getTextWidth(r.value)))
-    doc.setFont(FONT, "bold")
-    const strongWidth = strong ? doc.getTextWidth(strong.value) : 0
-    const valueX = pageWidth - margin - 2
+    setText(11.5, true)
+    const strongWidth = doc.getTextWidth(strong.value)
+    const valueX = right - TABLE_PAD
     const labelX = valueX - Math.max(plainWidth, strongWidth, 28) - 8
-    doc.setFont(FONT, "normal")
     for (const row of rows) {
+      setText(9.5, false, MUTED)
       doc.text(row.label, labelX, y, { align: "right" })
+      setText(9.5)
       doc.text(row.value, valueX, y, { align: "right" })
-      y += 5.5
+      y += FIGURE_STEP
     }
-    if (strong) {
-      doc.setFont(FONT, "bold")
-      doc.text(strong.label, labelX, y, { align: "right" })
-      doc.text(strong.value, valueX, y, { align: "right" })
-      doc.setFont(FONT, "normal")
-      y += 5.5
-    }
+    if (rows.length > 0) y += STRONG_GAP
+    setText(9.5, false, MUTED)
+    const labelWidth = doc.getTextWidth(strong.label)
+    fill(PAPER)
+    doc.roundedRect(labelX - labelWidth - 4, y - 5.6, right - (labelX - labelWidth - 4), STRONG_HEIGHT, 1.5, 1.5, "F")
+    doc.text(strong.label, labelX, y, { align: "right" })
+    setText(11.5, true)
+    doc.text(strong.value, valueX, y, { align: "right" })
+    y += STRONG_HEIGHT - 2.4
   }
 
   if (plain) {
-    drawRows(linesOf("once"), true)
-    y += 4
+    const rows = figureRows(blocks.once, true)
+    const TOTAL_BAND = 9.5
+    drawRows(linesOf("once"), rows.length * 6 + 2 + TOTAL_BAND)
 
     // ── Totals panel (right-aligned) ──────────────────────────────
-    if (y > bottomLimit - 30) newPage()
-    const rows = figureRows(blocks.once, true)
     const totalValue = fmtMoney(blocks.once.total, currency)
     // The value column is as wide as its widest value, so a long total cannot
     // run into its label.
-    doc.setFont(FONT, "normal")
-    doc.setFontSize(10)
+    setText(10)
     const plainWidth = Math.max(...rows.map((r) => doc.getTextWidth(r.value)))
-    doc.setFont(FONT, "bold")
-    doc.setFontSize(12)
+    setText(12, true)
     const totalWidth = doc.getTextWidth(totalValue)
     const totalLabelWidth = doc.getTextWidth(w.total)
-    const valueX = pageWidth - margin
+    const valueX = right - TABLE_PAD
     const labelX = valueX - Math.max(plainWidth, totalWidth, 30) - 8
-
-    doc.setFont(FONT, "normal")
-    doc.setFontSize(10)
     for (const row of rows) {
+      setText(10, false, MUTED)
       doc.text(row.label, labelX, y, { align: "right" })
+      setText(10)
       doc.text(row.value, valueX, y, { align: "right" })
       y += 6
     }
-
+    y += 2
     // Total band — starts left of the right-aligned label by its own width,
     // so the whole label sits inside the band at any language and font.
-    doc.setFillColor(accent[0], accent[1], accent[2])
-    doc.setFont(FONT, "bold")
-    doc.setFontSize(12)
+    fill(accent)
     const bandLeft = labelX - totalLabelWidth - 6
-    doc.rect(bandLeft, y - 4, pageWidth - margin - bandLeft, 9, "F")
-    doc.setTextColor(255, 255, 255)
-    doc.text(w.total, labelX, y + 2, { align: "right" })
-    doc.text(totalValue, valueX - 2, y + 2, { align: "right" })
-    doc.setTextColor(20, 20, 20)
-    doc.setFont(FONT, "normal")
-    doc.setFontSize(10)
-    y += 16
+    doc.roundedRect(bandLeft, y - 4.5, right - bandLeft, TOTAL_BAND, 1.5, 1.5, "F")
+    setText(12, true, onAccent)
+    doc.text(w.total, labelX, y + 1.8, { align: "right" })
+    doc.text(totalValue, valueX, y + 1.8, { align: "right" })
+    y += TOTAL_BAND + 3
+    setText(9, false, MUTED)
+    for (const line of remarks.flatMap((remark) => wrap(remark, contentWidth))) {
+      if (y + 2 > bottomLimit) newPage()
+      doc.text(line, margin, y)
+      y += 4.5
+    }
+    y += 6
   } else {
     for (const key of BLOCK_KEYS) {
       const figures = blocks[key]
       if (figures.lineCount === 0) continue
-      blockTitle(w.block[key])
-      drawRows(linesOf(key), true)
-      y += 2
-      if (y + 20 > bottomLimit) newPage()
-      drawFigureRows(figureRows(figures, figures.discount > 0), { label: w.blockTotal[key], value: fmtMoney(figures.total, currency) })
-      y += 7
+      const rows = figureRows(figures, figures.discount > 0)
+      const tail = figuresHeight(rows.length)
+      blockTitle(w.block[key], undefined, blockStart(linesOf(key), tail))
+      drawRows(linesOf(key), tail)
+      drawFigureRows(rows, { label: w.blockTotal[key], value: fmtMoney(figures.total, currency) })
+      y += 12
     }
     if (optionalLines.length > 0) {
-      blockTitle(w.optionalTitle, w.notInTotal)
-      drawRows(optionalLines, true)
-      if (optionalLines.some((line) => !line.priceOnRequest && optionalLineFigures(line.lineTotal, blocks.optionalDiscountPct).discount > 0)) {
-        y += 2
-        if (y + 8 > bottomLimit) newPage()
-        doc.setFont(FONT, "normal")
-        doc.setFontSize(10)
-        doc.text(w.optionalDiscount(blocks.optionalDiscountPct.toFixed(2)), pageWidth - margin - 2, y, { align: "right" })
+      const discounted = optionalLines.some((line) => !line.priceOnRequest && optionalLineFigures(line.lineTotal, blocks.optionalDiscountPct).discount > 0)
+      const tail = discounted ? 2 : 0
+      blockTitle(w.optionalTitle, w.notInTotal, blockStart(optionalLines, tail))
+      drawRows(optionalLines, tail)
+      if (discounted) {
+        setText(9, false, MUTED)
+        doc.text(w.optionalDiscount(blocks.optionalDiscountPct.toFixed(2)), right - TABLE_PAD, y, { align: "right" })
         y += 5.5
       }
-      y += 6
-    }
-
-    // ── What the customer pays, side by side — never added into one sum ──
-    const boxes: Array<{ label: string; value: string; strong?: boolean }> = []
-    if (blocks.once.lineCount > 0) boxes.push({ label: w.block.once, value: fmtMoney(blocks.once.total, currency) })
-    if (blocks.month.lineCount > 0) boxes.push({ label: w.block.month, value: fmtMoney(blocks.month.total, currency) })
-    if (blocks.year.lineCount > 0) boxes.push({ label: w.block.year, value: fmtMoney(blocks.year.total, currency) })
-    // The sum over the term only when the seller ticked it on this quote (owner 2026-12-11: «годовая сумма пугает»,
-    // then «чтоб при желании можно указывать»). 12 months when the quote names no term, as the quote counts it.
-    if (quote.showTermTotal && blocks.hasRecurring) boxes.push({ label: w.forMonths(blocks.countedMonths), value: fmtMoney(blocks.contractValue, currency), strong: true })
-    if (boxes.length > 0) {
-      const boxHeight = 16
-      if (y + boxHeight + 4 > bottomLimit) newPage()
-      const gap = 4
-      const boxWidth = (pageWidth - margin * 2 - gap * (boxes.length - 1)) / boxes.length
-      boxes.forEach((box, index) => {
-        const x = margin + index * (boxWidth + gap)
-        if (box.strong) {
-          doc.setDrawColor(accent[0], accent[1], accent[2])
-          doc.setLineWidth(0.6)
-        } else {
-          doc.setDrawColor(200)
-          doc.setLineWidth(0.2)
-        }
-        doc.roundedRect(x, y, boxWidth, boxHeight, 1.5, 1.5, "S")
-        doc.setFont(FONT, "normal")
-        doc.setFontSize(8)
-        doc.setTextColor(120, 120, 120)
-        doc.text(box.label, x + 3, y + 5.5)
-        doc.setFont(FONT, "bold")
-        doc.setTextColor(20, 20, 20)
-        let valueSize = 12
-        doc.setFontSize(valueSize)
-        while (valueSize > 8 && doc.getTextWidth(box.value) > boxWidth - 6) {
-          valueSize -= 1
-          doc.setFontSize(valueSize)
-        }
-        doc.text(box.value, x + 3, y + 12)
-      })
-      doc.setLineWidth(0.2)
-      doc.setFont(FONT, "normal")
-      y += boxHeight + 8
-    }
-  }
-
-  // ── What the totals do not say by themselves ────────────────────
-  const remarks: string[] = []
-  if (quote.trialDays && quote.trialDays > 0) remarks.push(w.trial(quote.trialDays))
-  remarks.push(blocks.vatPct > 0 ? w.vatNote(String(blocks.vatPct)) : w.vatIncludedNote)
-  if (remarks.length > 0) {
-    doc.setFont(FONT, "normal")
-    doc.setFontSize(9)
-    doc.setTextColor(60, 60, 60)
-    for (const remark of remarks) {
-      for (const remarkLine of doc.splitTextToSize(remark, pageWidth - margin * 2) as string[]) {
-        if (y > bottomLimit) newPage()
-        doc.text(remarkLine, margin, y)
-        y += 4.5
-      }
-    }
-    doc.setTextColor(20, 20, 20)
-    y += 4
-  }
-
-  // ── Notes ───────────────────────────────────────────────────────
-  if (quote.notes) {
-    doc.setFontSize(9)
-    const noteLines = doc.splitTextToSize(quote.notes, pageWidth - margin * 2) as string[]
-    if (y + 10 > bottomLimit) newPage()
-    doc.setFont(FONT, "bold")
-    doc.setTextColor(120, 120, 120)
-    doc.text(w.notes, margin, y)
-    y += 5
-    doc.setFont(FONT, "normal")
-    doc.setTextColor(60, 60, 60)
-    for (const noteLine of noteLines) {
-      if (y > bottomLimit) newPage()
-      doc.text(noteLine, margin, y)
       y += 4
     }
   }
 
-  // ── Footer on every page ────────────────────────────────────────
+  // ── Notes, a card ───────────────────────────────────────────────
+  if (quote.notes) {
+    setText(9)
+    const noteStep = 4.4
+    let lines = quote.notes.split(/\r?\n/).flatMap((part) => (part.trim() ? wrap(part.trim(), contentWidth - pad * 2) : []))
+    let titled = false
+    while (lines.length > 0) {
+      const titleRoom = titled ? 0 : 5.6
+      const fits = Math.floor((bottomLimit - y - pad * 2 - titleRoom + 2) / noteStep)
+      // Never the title alone, never one line alone on either side of a page.
+      let take = Math.min(lines.length, fits)
+      if (lines.length - take === 1) take -= 1
+      if (take < Math.min(2, lines.length)) {
+        newPage()
+        continue
+      }
+      const height = pad + titleRoom + (take - 1) * noteStep + 3 + pad - 0.5
+      fill(PAPER)
+      doc.roundedRect(margin, y, contentWidth, height, 2, 2, "F")
+      let at = y + pad + 2.4
+      if (!titled) {
+        setText(7.5, true, SOFT)
+        doc.text(w.notes, margin + pad, at)
+        at += titleRoom
+        titled = true
+      }
+      setText(9, false, [66, 61, 57])
+      lines.slice(0, take).forEach((line, i) => doc.text(line, margin + pad, at + i * noteStep))
+      lines = lines.slice(take)
+      y += height + 4
+      if (lines.length > 0) newPage()
+    }
+  }
+
+  // ── The accent line and the footer, on every page ───────────────
   const pages = doc.getNumberOfPages()
-  doc.setFontSize(8)
-  doc.setFont(FONT, "normal")
+  setText(8, false, SOFT)
   // One line, clear of the page number on the right, however long the seller's name.
-  const generated = (doc.splitTextToSize(`${w.generated} ${fmtDate(new Date())} · ${sellerName} · ${quote.quoteNumber}`, pageWidth - margin * 2 - 30) as string[])[0]
+  const generated = wrap(`${w.generated} ${fmtDate(new Date())} · ${sellerName} · ${quote.quoteNumber}`, contentWidth - 30)[0]
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page)
-    doc.setFontSize(8)
-    doc.setTextColor(150, 150, 150)
-    doc.setFont(FONT, "normal")
-    doc.text(generated, margin, pageHeight - 8)
-    doc.text(`${w.page} ${page} / ${pages}`, pageWidth - margin, pageHeight - 8, { align: "right" })
+    fill(accent)
+    doc.rect(0, 0, pageWidth, 3, "F")
+    hairline(pageHeight - 14)
+    setText(8, false, SOFT)
+    doc.text(generated, margin, pageHeight - 8.5)
+    doc.text(`${w.page} ${page} / ${pages}`, right, pageHeight - 8.5, { align: "right" })
   }
 
   return new Uint8Array(doc.output("arraybuffer"))
