@@ -1,6 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { execFileSync } from "node:child_process"
 import { describe, expect, it, vi } from "vitest"
 
 import { createLineHealthCheck, type InboundPilotCatalog } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
@@ -234,5 +235,23 @@ describe("the line watch", () => {
     const timer = readFileSync(join(process.cwd(), "ops/zeytun-line/watch/ld-line-watch.timer"), "utf8")
     expect(timer).toContain("OnCalendar=*-*-* *:*:20")
     expect(readFileSync(join(process.cwd(), "ops/zeytun-line/watch/ld-line-watch.service"), "utf8")).toContain("OnFailure=ld-line-watch-failed.service")
+  })
+})
+
+describe("the watch as systemd runs it: no HOME (backup host, 2026-12-21)", () => {
+  it("starts and tells the owner it failed, without HOME in its environment", () => {
+    const dir = mkdtempSync(join(tmpdir(), "line-watch-home-"))
+    try {
+      const told = join(dir, "told.txt")
+      const notify = join(dir, "notify.sh")
+      writeFileSync(notify, `#!/bin/sh\nprintf '%s\\n' "$1" >> '${told}'\n`)
+      chmodSync(notify, 0o755)
+      const env = { PATH: process.env.PATH ?? "", LD_LINE_WATCH_ROLE: "backup", LD_LINE_WATCH_STATE: join(dir, "state"),
+        LD_LINE_WATCH_NOTIFY: notify, LD_LINE_WATCH_HEARTBEAT: join(dir, "heartbeat") }
+      execFileSync(process.execPath, [join(process.cwd(), "scripts/zeytun-line/watch.mjs"), "--notify-failure"], { env, timeout: 20_000 })
+      expect(readFileSync(told, "utf8")).toContain("Сторож линии Зейтуна сам сломался")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
