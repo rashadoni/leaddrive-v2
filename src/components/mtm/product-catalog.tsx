@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNo
 import { useLocale, useTranslations } from "next-intl"
 import Link from "next/link"
 import {
-  AlertTriangle, Check, CheckCircle2, Download, FileText, FolderOpen, FolderPlus, Loader2,
+  AlertTriangle, Check, CheckCircle2, Download, FileText, FolderOpen, FolderPlus, Loader2, Pencil,
   Presentation, Search, Stethoscope, Trash2, UploadCloud, Users, X,
 } from "lucide-react"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
@@ -118,6 +118,8 @@ export function MtmProductCatalog() {
   const [pending, setPending] = useState<Map<string, boolean>>(() => new Map())
   const [viewerSave, setViewerSave] = useState<SaveState>("idle")
   const [deleting, setDeleting] = useState<Product | null>(null)
+  const [deletingGroup, setDeletingGroup] = useState<ProductGroup | null>(null)
+  const [groupRefusal, setGroupRefusal] = useState("")
   const [leavingFor, setLeavingFor] = useState<string | null>(null)
 
   const load = useCallback(async (select?: string) => {
@@ -179,6 +181,7 @@ export function MtmProductCatalog() {
     setChosenIds(new Set())
     setPending(new Map())
     setViewerSave("idle")
+    setGroupRefusal("")
   }, [selectedGroupId])
 
   /** Another group, unless ticks not saved would be lost without a word. */
@@ -222,6 +225,45 @@ export function MtmProductCatalog() {
     } finally {
       setGroupBusy(false)
     }
+  }
+
+  /** Resolves to what went wrong, in words, or to nothing. */
+  const renameGroup = async (group: ProductGroup, name: string): Promise<string | null> => {
+    const response = await fetch(`/api/v1/mtm/product-groups/${group.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).catch(() => null)
+    if (response?.status === 409) return t("groupNameTaken")
+    if (!response?.ok) return t("saveFailed")
+    setGroups((current) => current.map((candidate) => candidate.id === group.id ? { ...candidate, name } : candidate))
+    setNotice(t("groupRenamed", { name }))
+    return null
+  }
+
+  const notEmpty = (group: ProductGroup, products: number, subgroups: number) =>
+    t("groupNotEmpty", { name: group.name, products, subgroups, both: products && subgroups ? "yes" : "no" })
+
+  /** A group that is not empty is told so at once, not after a question. */
+  const askDeleteGroup = (group: ProductGroup) => {
+    const inside = products.filter((product) => product.groupId === group.id).length
+    const subgroups = groups.filter((candidate) => candidate.parentId === group.id).length
+    if (inside || subgroups) {
+      setGroupRefusal(notEmpty(group, inside, subgroups))
+      return
+    }
+    setGroupRefusal("")
+    setDeletingGroup(group)
+  }
+
+  const deleteGroup = async (group: ProductGroup) => {
+    const response = await fetch(`/api/v1/mtm/product-groups/${group.id}`, { method: "DELETE" }).catch(() => null)
+    const body = await response?.json().catch(() => null)
+    // Somebody added to it meanwhile: say what is inside now.
+    if (body?.code === "MTM_PRODUCT_GROUP_NOT_EMPTY") throw new Error(notEmpty(group, Number(body.products) || 0, Number(body.subgroups) || 0))
+    if (!response?.ok) throw new Error(t("deleteGroupFailed"))
+    setNotice(t("groupDeleted", { name: group.name }))
+    await load(group.parentId ?? undefined)
   }
 
   const toggleChosen = (productId: string, on: boolean) => {
@@ -490,6 +532,9 @@ export function MtmProductCatalog() {
               onDiscard={() => { setPending(new Map()); setViewerSave("idle") }}
               onDelete={setDeleting}
               onNewSubgroup={() => openGroupForm(selectedGroup.id)}
+              onRename={(name) => renameGroup(selectedGroup, name)}
+              onDeleteGroup={() => askDeleteGroup(selectedGroup)}
+              groupRefusal={groupRefusal}
               draft={draft}
               draftBusy={draftBusy}
               draftError={draftError}
@@ -512,6 +557,16 @@ export function MtmProductCatalog() {
         onConfirm={() => deleting ? deleteProduct(deleting) : Promise.resolve()}
         title={deleting ? t("deleteTitle", { name: deleting.name }) : undefined}
         description={deleting ? t("deleteText", { count: deleting._count.presentationSessions }) : undefined}
+        confirmLabel={t("deleteConfirm")}
+        loadingLabel={t("deleting")}
+        icon={<Trash2 className="h-5 w-5 text-destructive" aria-hidden="true" />}
+      />
+      <ConfirmDialog
+        open={deletingGroup != null}
+        onOpenChange={(open) => { if (!open) setDeletingGroup(null) }}
+        onConfirm={() => deletingGroup ? deleteGroup(deletingGroup) : Promise.resolve()}
+        title={deletingGroup ? t("deleteGroupTitle", { name: deletingGroup.name }) : undefined}
+        description={t("deleteGroupText")}
         confirmLabel={t("deleteConfirm")}
         loadingLabel={t("deleting")}
         icon={<Trash2 className="h-5 w-5 text-destructive" aria-hidden="true" />}
@@ -586,6 +641,51 @@ function agentNames(agentIds: string[], fieldAgents: Agent[]): string[] {
  * the pointer); the agents who see nothing wait behind one line; and the list
  * of groups speaks only when a group needs something.
  */
+/** The group's name being changed, in its own place on the screen. */
+function RenameGroup({ name, onRename, onClose }: {
+  name: string
+  onRename: (name: string) => Promise<string | null>
+  onClose: () => void
+}) {
+  const t = useTranslations("mtmProductCatalog")
+  const [value, setValue] = useState(name)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  const submit = async () => {
+    const next = value.trim()
+    if (!next) return setError(t("groupNameRequired"))
+    if (next === name) return onClose()
+    setBusy(true)
+    const problem = await onRename(next)
+    setBusy(false)
+    if (problem) setError(problem)
+    else onClose()
+  }
+
+  return (
+    <form className="flex flex-wrap items-center gap-2" data-testid="mtm-product-group-rename-form" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <Input
+        autoFocus
+        aria-label={t("groupName")}
+        aria-invalid={error ? true : undefined}
+        value={value}
+        maxLength={160}
+        disabled={busy}
+        onChange={(event) => { setValue(event.target.value); setError("") }}
+        onKeyDown={(event) => { if (event.key === "Escape") onClose() }}
+        className="w-full max-w-sm"
+        data-testid="mtm-product-group-rename-name"
+      />
+      <Button type="submit" disabled={busy}>
+        {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check aria-hidden="true" />}{t("save")}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+      {error ? <p role="alert" className="w-full text-sm text-red-700 dark:text-red-300">{error}</p> : null}
+    </form>
+  )
+}
+
 function GroupDetail(props: {
   group: ProductGroup
   groups: ProductGroup[]
@@ -608,6 +708,9 @@ function GroupDetail(props: {
   onDiscard: () => void
   onDelete: (product: Product) => void
   onNewSubgroup: () => void
+  onRename: (name: string) => Promise<string | null>
+  onDeleteGroup: () => void
+  groupRefusal: string
   draft: Draft | null
   draftBusy: boolean
   draftError: string
@@ -624,6 +727,7 @@ function GroupDetail(props: {
   const locale = useLocale()
   const { group, groups, products, groupProducts, fieldAgents, draft, chosen, pending } = props
   const [showIdle, setShowIdle] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const readiness = productGroupReadiness(products, group.id)
   const parents = productGroupAncestry(groups, group.id).slice(1).reverse()
   const managers = group.members.filter((member) => member.role === "MANAGER")
@@ -646,6 +750,9 @@ function GroupDetail(props: {
           {parents.length ? (
             <p className="truncate text-xs text-muted-foreground">{parents.map((parent) => parent.name).join(" › ")} ›</p>
           ) : null}
+          {renaming ? (
+            <RenameGroup name={group.name} onRename={props.onRename} onClose={() => setRenaming(false)} />
+          ) : (
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-xl font-semibold">{group.name}</h2>
             <Hint text={t(`readinessHint.${readiness}`)}>
@@ -657,6 +764,7 @@ function GroupDetail(props: {
               </span>
             </Hint>
           </div>
+          )}
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
             <span>{t("groupSummary", { products: groupProducts.length, agents: viewers.size })}</span>
             <span aria-hidden="true">·</span>
@@ -674,13 +782,28 @@ function GroupDetail(props: {
           </p>
         </div>
         {group.canManage ? (
-          <Hint text={t("newSubgroupHint", { name: group.name })}>
-            <Button variant="outline" onClick={props.onNewSubgroup} data-testid="mtm-product-subgroup-new">
-              <FolderPlus aria-hidden="true" />{t("newSubgroup")}
-            </Button>
-          </Hint>
+          <div className="flex flex-wrap gap-2">
+            <Hint text={t("renameGroupHint")}>
+              <Button variant="outline" onClick={() => setRenaming(true)} disabled={renaming} data-testid="mtm-product-group-rename">
+                <Pencil aria-hidden="true" />{t("renameGroup")}
+              </Button>
+            </Hint>
+            <Hint text={t("newSubgroupHint", { name: group.name })}>
+              <Button variant="outline" onClick={props.onNewSubgroup} data-testid="mtm-product-subgroup-new">
+                <FolderPlus aria-hidden="true" />{t("newSubgroup")}
+              </Button>
+            </Hint>
+            <Hint text={t("deleteGroupHint")}>
+              <Button variant="outline" onClick={props.onDeleteGroup} className="text-destructive hover:text-destructive" data-testid="mtm-product-group-delete">
+                <Trash2 aria-hidden="true" />{t("deleteGroup")}
+              </Button>
+            </Hint>
+          </div>
         ) : null}
       </div>
+      {props.groupRefusal ? (
+        <p role="alert" data-testid="mtm-product-group-refusal" className="rounded-xl border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground dark:border-l-amber-500">{props.groupRefusal}</p>
+      ) : null}
 
       <StepCard
         testId="mtm-product-step-presentations"
