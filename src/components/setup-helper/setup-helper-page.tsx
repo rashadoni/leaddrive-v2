@@ -323,7 +323,8 @@ function TaxStep({ facts, registerVat, onSaved, onSkip }: { facts: SetupFacts; r
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t("steps.tax.title")}>
+      {/* One under another: three across left each too narrow for an invoice's line and its sum. */}
+      <div className="grid gap-3" role="radiogroup" aria-label={t("steps.tax.title")}>
         {TAX_REGIMES.map((option) => {
           const on = regime === option
           const vat = option === "vat"
@@ -332,18 +333,20 @@ function TaxStep({ facts, registerVat, onSaved, onSkip }: { facts: SetupFacts; r
             <button
               key={option} type="button" role="radio" aria-checked={on} data-testid="setup-tax-option" data-regime={option}
               onClick={() => { setRegime(option); setProblem(null) }}
-              className={`flex flex-col rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
+              className={`flex flex-col gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center ${on ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
             >
-              <span className="flex items-center justify-between">
-                <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${on ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`} aria-hidden><Mark className="h-4 w-4" /></span>
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`} aria-hidden>{on && <Check className="h-3 w-3" />}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-border"}`} aria-hidden>{on && <Check className="h-3 w-3" />}</span>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${on ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`} aria-hidden><Mark className="h-[18px] w-[18px]" /></span>
+                <span className="min-w-0">
+                  <b className="block text-sm font-semibold leading-snug">{t(`tax.${option}`)}</b>
+                  <small className="block text-xs text-muted-foreground">{t(`tax.${option}Text`)}</small>
+                </span>
               </span>
-              <b className="mt-2.5 text-sm font-semibold leading-snug">{t(`tax.${option}`)}</b>
-              <small className="mt-0.5 text-xs text-muted-foreground">{t(`tax.${option}Text`)}</small>
-              <span className="mt-3 block space-y-1 rounded-lg border border-dashed border-border bg-background p-2.5 text-xs tabular-nums" aria-hidden>
-                <span className="flex justify-between"><span>{t("tax.service")}</span><span>1 000,00 ₼</span></span>
-                {vat && <span className="flex justify-between text-muted-foreground"><span>{t("tax.vatLine")}</span><span>180,00 ₼</span></span>}
-                <span className="flex justify-between border-t border-border pt-1 font-semibold"><span>{t("tax.total")}</span><span>{vat ? "1 180,00" : "1 000,00"} ₼</span></span>
+              <span className="block w-full shrink-0 space-y-1 rounded-lg border border-dashed border-border bg-background p-2.5 text-xs tabular-nums sm:w-56" aria-hidden>
+                <span className="flex justify-between gap-3 whitespace-nowrap"><span>{t("tax.service")}</span><span>1 000,00 ₼</span></span>
+                {vat && <span className="flex justify-between gap-3 whitespace-nowrap text-muted-foreground"><span>{t("tax.vatLine")}</span><span>180,00 ₼</span></span>}
+                <span className="flex justify-between gap-3 whitespace-nowrap border-t border-border pt-1 font-semibold"><span>{t("tax.total")}</span><span>{vat ? "1 180,00" : "1 000,00"} ₼</span></span>
               </span>
             </button>
           )
