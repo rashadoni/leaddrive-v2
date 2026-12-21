@@ -631,6 +631,7 @@
     "escalationRulesFormer": "Правила эскалации",
     "expand": "Развернуть навигацию",
     "collapse": "Свернуть навигацию",
+    "openMenu": "Меню",
     "searchPlaceholder": "Поиск по меню… ({shortcut})",
     "searchClear": "Очистить поиск",
     "searchNoResults": "Ничего не найдено",

@@ -3,9 +3,8 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react"
+import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react"
 import {
-  NAV_GROUP_LABEL,
   NAV_ACTIVE_ICON,
   NAV_ACTIVE_BAR,
   RAW_LOCATION_CHANGE_EVENT,
@@ -32,6 +31,9 @@ import { REQUESTS_CHANGED } from "@/lib/requests/requests-changed"
 import { SEQUENCE_TOUCHES_CHANGED } from "@/lib/client/sequence-touch-events"
 import { PLANOGRAM_QUEUE_CHANGED, planogramRequest } from "@/components/mtm/planogram/planogram-client"
 import { SidebarBoardTree } from "@/components/sidebar-board-tree"
+import { ModuleTile, SIDEBAR_TILE_FILL } from "@/components/module-tile"
+import { navGroupModuleId, navItemModuleId } from "@/lib/module-wall"
+import { createPortal } from "react-dom"
 
 // Hoisted out of their own group and shown directly under /dashboard. Both are
 // AI surfaces a director opens first thing, and both lived in Analytics — which
@@ -523,7 +525,73 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       return next
     })
   }
-  const effectiveCollapsed = collapsed || isNarrowViewport
+  // A narrow screen keeps the folded column; «Menyu» opens the whole menu over the page (a drawer) and it closes again
+  // on the next page, on Esc and on a press beside it (owner 2026-12-20: the «D» on top never opened the panel).
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawer = isNarrowViewport && drawerOpen
+  const effectiveCollapsed = isNarrowViewport ? !drawerOpen : collapsed
+  const expandMenu = () => (isNarrowViewport ? setDrawerOpen(true) : setCollapsed(false))
+  const foldMenu = () => (isNarrowViewport ? setDrawerOpen(false) : setCollapsed(true))
+  useEffect(() => setDrawerOpen(false), [pathname, isNarrowViewport])
+  useEffect(() => {
+    if (!drawer) return
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false) }
+    document.addEventListener("keydown", escape)
+    return () => document.removeEventListener("keydown", escape)
+  }, [drawer])
+
+  // What a menu entry's own badge counts — the same numbers the entries show; the folded sidebar and a closed group
+  // carry a dot when any entry under them has one (mock «Панель с иконками модулей», owner 2026-12-20).
+  const itemBadge = (href: string): number => {
+    switch (href) {
+      case "/tickets": return newTicketCount
+      case "/inbox/web-chat": return webChatUnread
+      case "/inbox": return inboxNotifCount
+      case "/signatures": return mySignatures
+      case "/requests": return myRequests
+      case "/sequences": return sequenceTouches.due
+      case "/mtm/planograms": return planogramPhotos
+      default: return 0
+    }
+  }
+  const groupHasBadge = (group: string) => (sidebarItemsByGroup.get(group) ?? []).some((item) => itemBadge(item.href) > 0)
+
+  // Folded, the sidebar is a column of module tiles; a tile opens its group's entries beside it (a flyout), so on a
+  // narrow screen, where the sidebar is always folded, every entry is still a tap away.
+  const [flyout, setFlyout] = useState<{ group: string; top: number; left: number } | null>(null)
+  const flyoutRef = useRef<HTMLDivElement>(null)
+  const flyoutTile = useRef<HTMLElement | null>(null)
+  const openFlyout = (group: string, tile: HTMLElement) => {
+    if (flyout?.group === group) return setFlyout(null)
+    flyoutTile.current = tile
+    const rect = tile.getBoundingClientRect()
+    const asideRight = tile.closest("aside")?.getBoundingClientRect().right ?? rect.right
+    setFlyout({ group, top: Math.max(8, Math.min(rect.top, window.innerHeight - 260)), left: asideRight + 6 })
+  }
+  useEffect(() => setFlyout(null), [pathname, effectiveCollapsed])
+  useEffect(() => {
+    if (!flyout) return
+    // the first entry takes the keyboard, so Tab and Enter work at once
+    requestAnimationFrame(() => flyoutRef.current?.querySelector<HTMLElement>("a")?.focus({ preventScroll: true }))
+    const away = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (flyoutRef.current?.contains(target)) return
+      if ((target as Element).closest?.("[data-testid='sidebar-module-tile']")) return
+      setFlyout(null)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setFlyout(null)
+      flyoutTile.current?.focus()
+    }
+    document.addEventListener("pointerdown", away)
+    document.addEventListener("keydown", escape)
+    return () => {
+      document.removeEventListener("pointerdown", away)
+      document.removeEventListener("keydown", escape)
+    }
+  }, [flyout])
+
   const toggleSupportSection = (section: SupportNavSection) => {
     setOpenSupportSections((previous) => {
       const next = new Set(previous)
@@ -535,7 +603,8 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   // With the folders listed under it, «all boards» is lit only on the list
   // itself; on a board the board's own row carries the mark.
   const boardTreeShown = !effectiveCollapsed && openGroups.has("Boards")
-  const renderSidebarItem = (item: NavItem) => {
+  const renderSidebarItem = (item: NavItem, inFlyout = false) => {
+    const showLabel = !effectiveCollapsed || inFlyout
     const isActive = item.href === "/boards" && boardTreeShown ? pathname === "/boards" : isItemActive(item)
     const Icon = item.icon
     return (
@@ -554,7 +623,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
             ? cn("font-medium text-white bg-white/[0.12] before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-5 before:w-[3px] before:rounded-r", NAV_ACTIVE_BAR)
             : "text-white/60 hover:bg-white/[0.06] hover:text-white/90"
         )}
-        title={effectiveCollapsed ? t(item.tKey) : undefined}
+        title={showLabel ? undefined : t(item.tKey)}
       >
         <div className={cn(
           "relative flex h-6 w-6 items-center justify-center rounded-md shrink-0 transition-colors motion-reduce:transition-none",
@@ -609,39 +678,65 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
             </span>
           )}
         </div>
-        {!effectiveCollapsed && <span>{t(item.tKey)}</span>}
+        {showLabel && <span>{t(item.tKey)}</span>}
       </Link>
     )
   }
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
+    <>
+    {drawer && (
+      <>
+        {/* the page keeps its place under the open menu */}
+        <div aria-hidden="true" className="w-16 shrink-0" />
+        <div aria-hidden="true" data-testid="sidebar-drawer-scrim" className="fixed inset-0 z-[60] bg-black/45" onClick={() => setDrawerOpen(false)} />
+      </>
+    )}
     <aside
       data-testid="sidebar"
+      data-drawer={drawer ? "open" : undefined}
       className={cn(
         "flex flex-col overflow-hidden bg-sidebar-bg backdrop-blur-xl transition-[width,padding] duration-200 motion-reduce:transition-none",
-        effectiveCollapsed ? "w-16" : "w-16 lg:w-64"
+        effectiveCollapsed ? "w-16" : drawer ? "w-64" : "w-16 lg:w-64",
+        drawer && "fixed inset-y-0 left-0 z-[61] shadow-2xl",
       )}
     >
-      {/* Logo header */}
-      <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
-        {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
-            CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
-        <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
-          <Logo collapsed={effectiveCollapsed} size="sm" sidebar />
-        </Link>
-        {!isNarrowViewport && (
+      {/* Header. Folded, it is one button that opens the menu — the «D» logo there led to the home page, and the arrow
+          beside it did not fit the column, so pressing the top of the folded menu never opened it (owner 2026-12-20). */}
+      {effectiveCollapsed ? (
+        <div className="flex h-14 items-center justify-center border-b border-white/10">
           <button
             type="button"
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? t("expand") : t("collapse")}
-            title={collapsed ? t("expand") : t("collapse")}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
+            data-testid="sidebar-expand"
+            onClick={expandMenu}
+            aria-label={t("expand")}
+            title={t("expand")}
+            className="flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
           >
-            <ChevronLeft className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", collapsed && "rotate-180")} />
+            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-none">{t("openMenu")}</span>
           </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
+          {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
+              CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
+          <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
+            <Logo size="sm" sidebar />
+          </Link>
+          <button
+            type="button"
+            data-testid="sidebar-collapse"
+            onClick={foldMenu}
+            aria-label={t("collapse")}
+            title={t("collapse")}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
+          >
+            <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Menu search — hidden when sidebar is collapsed (no room for input) */}
       {!effectiveCollapsed && (
@@ -764,53 +859,84 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                       )}
                     </div>
                     <span className="flex-1 truncate">{t(item.tKey)}</span>
-                    <span className={cn(
-                      "text-[10px] uppercase tracking-wider opacity-50 shrink-0",
-                      NAV_GROUP_LABEL,
-                    )}>
-                      {t(`groups.${item.group}`)}
+                    {/* the module the page belongs to: its picture, as in «Все модули»; its name for a screen reader */}
+                    <span className="shrink-0" title={t(`groups.${item.group}`)} data-testid="sidebar-search-result-module">
+                      <ModuleTile moduleId={navItemModuleId(item)} size={20} tone="muted" fill={SIDEBAR_TILE_FILL} className="rounded-md" />
+                      <span className="sr-only">{t(`groups.${item.group}`)}</span>
                     </span>
                   </Link>
                 )
               })}
             </div>
           )
+        ) : effectiveCollapsed ? (
+          // Folded: one tile per module, its picture as in «Все модули»; the module the page is in is ringed. A tile
+          // opens its entries beside it.
+          <div className="flex flex-col items-center gap-1.5 pt-1" data-testid="sidebar-module-rail">
+            {groups.map((group) => {
+              const name = t(`groups.${group}`)
+              return (
+                <button
+                  key={group}
+                  type="button"
+                  data-testid="sidebar-module-tile"
+                  data-group={group}
+                  data-active={group === activeGroup ? "true" : undefined}
+                  aria-label={name}
+                  title={name}
+                  aria-haspopup="true"
+                  aria-expanded={flyout?.group === group}
+                  onClick={(event) => openFlyout(group, event.currentTarget)}
+                  className={cn(
+                    "relative flex h-11 w-11 items-center justify-center rounded-xl transition-colors hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none",
+                    flyout?.group === group && "bg-white/[0.1]",
+                  )}
+                >
+                  <ModuleTile moduleId={navGroupModuleId(group)} size={36} tone={group === activeGroup ? "active" : "muted"} fill={SIDEBAR_TILE_FILL} className="rounded-[10px]" />
+                  {groupHasBadge(group) && (
+                    <span data-testid="sidebar-module-badge" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-black/60" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
         ) : (
         groups.map((group, groupIndex) => {
-          const isOpen = effectiveCollapsed || openGroups.has(group)
+          const isOpen = openGroups.has(group)
+          const entries = sidebarItemsByGroup.get(group) ?? []
           return (
             <div
               key={group}
               className={cn(
-                groupIndex > 0 && "border-t border-white/[0.06] pt-3 mt-3"
+                groupIndex > 0 && "border-t border-white/[0.06] pt-1 mt-1"
               )}
             >
-              {/* Group header — clickable toggle in expanded mode */}
-              {!effectiveCollapsed ? (
-                <button
-                  type="button"
-                  data-testid="sidebar-group-toggle"
-                  data-group={group}
-                  aria-expanded={openGroups.has(group)}
-                  onClick={() => toggleGroup(group)}
+              {/* Group header: the module's picture, its name in plain letters, how many entries it holds */}
+              <button
+                type="button"
+                data-testid="sidebar-group-toggle"
+                data-group={group}
+                aria-expanded={isOpen}
+                onClick={() => toggleGroup(group)}
+                className={cn(
+                  "mb-0.5 flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1 text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                  "transition-colors hover:bg-white/[0.06] motion-reduce:transition-none",
+                  isOpen && "bg-white/[0.04]",
+                )}
+              >
+                <ModuleTile moduleId={navGroupModuleId(group)} size={30} tone={group === activeGroup ? "active" : "muted"} fill={SIDEBAR_TILE_FILL} />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white/90">{t(`groups.${group}`)}</span>
+                {!isOpen && groupHasBadge(group) && (
+                  <span data-testid="sidebar-group-badge" className="h-2 w-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
+                )}
+                <span className="shrink-0 text-[11px] tabular-nums text-white/35" data-testid="sidebar-group-count">{entries.length}</span>
+                <ChevronRight
                   className={cn(
-                    "mb-1.5 flex min-h-11 w-full items-center justify-between rounded-md px-3 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-                    "text-[11px] font-semibold uppercase tracking-wider select-none",
-                    "transition-colors hover:bg-white/[0.05] motion-reduce:transition-none",
-                    NAV_GROUP_LABEL
+                    "h-3.5 w-3.5 shrink-0 text-white/45 transition-transform duration-200 motion-reduce:transition-none",
+                    isOpen && "rotate-90"
                   )}
-                >
-                  <span>{t(`groups.${group}`)}</span>
-                  <ChevronRight
-                    className={cn(
-                      "h-3 w-3 shrink-0 opacity-60 transition-transform duration-200 motion-reduce:transition-none",
-                      openGroups.has(group) && "rotate-90"
-                    )}
-                  />
-                </button>
-              ) : (
-                groupIndex > 0 && <hr className="border-white/[0.06] mx-3 my-1" />
-              )}
+                />
+              </button>
 
               {/* Items — smooth CSS grid height animation */}
               <div
@@ -819,8 +945,8 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                   isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
                 )}
               >
-                <div className="overflow-hidden">
-                  {group === "Support" && !effectiveCollapsed ? (
+                <div className="overflow-hidden pl-2.5">
+                  {group === "Support" ? (
                     <div data-testid="support-navigation-sections" className="space-y-1">
                       {SUPPORT_NAV_SECTION_ORDER.map((section) => {
                         const sectionItems = (sidebarItemsByGroup.get(group) ?? []).filter((item) => item.supportSection === section)
@@ -840,7 +966,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                               <ChevronRight className={cn("h-3 w-3 transition-transform motion-reduce:transition-none", sectionOpen && "rotate-90")} aria-hidden="true" />
                             </button>
                             <div className={cn("grid transition-[grid-template-rows] duration-150 motion-reduce:transition-none", sectionOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-                              <div className="overflow-hidden pl-1">{sectionItems.map(renderSidebarItem)}</div>
+                              <div className="overflow-hidden pl-1">{sectionItems.map((item) => renderSidebarItem(item))}</div>
                             </div>
                           </section>
                         )
@@ -870,6 +996,25 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         })
         )}
       </nav>
+      {flyout && effectiveCollapsed && typeof document !== "undefined" && createPortal(
+        <div
+          ref={flyoutRef}
+          role="menu"
+          aria-label={t(`groups.${flyout.group}`)}
+          data-testid="sidebar-module-flyout"
+          data-group={flyout.group}
+          className="bg-sidebar-bg fixed z-[70] w-64 overflow-y-auto rounded-xl border border-white/10 p-2 shadow-2xl"
+          style={{ top: flyout.top, left: flyout.left, maxHeight: `calc(100vh - ${flyout.top + 8}px)` }}
+        >
+          <div className="mb-1 flex items-center gap-2.5 border-b border-white/[0.08] px-2 pb-2 pt-1">
+            <ModuleTile moduleId={navGroupModuleId(flyout.group)} size={28} tone={flyout.group === activeGroup ? "active" : "muted"} fill={SIDEBAR_TILE_FILL} />
+            <b className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{t(`groups.${flyout.group}`)}</b>
+          </div>
+          {(sidebarItemsByGroup.get(flyout.group) ?? []).map((item) => renderSidebarItem(item, true))}
+        </div>,
+        document.body,
+      )}
     </aside>
+    </>
   )
 }

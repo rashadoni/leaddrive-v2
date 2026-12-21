@@ -199,17 +199,34 @@ function gather(defs: readonly WallGroupDef[], sections: readonly WallSection[])
   return groups.filter((g) => g.work.length + g.setup.length > 0)
 }
 
+const MODULE_BY_HREF = new Map(WALL_MODULES.flatMap((def) => (def.hrefs ?? []).map((href) => [href, def.id] as const)))
+const MODULE_BY_GROUP = new Map(WALL_MODULES.flatMap((def) => (def.groups ?? []).map((group) => [group, def.id] as const)))
+
+/**
+ * The module whose picture a sidebar group carries (owner 2026-12-20, mock «Панель с иконками модулей» — «Давай»):
+ * the module the wall files the group under; the settings — their own picture; a group no module names — null, and
+ * the common picture stands for it (`moduleIconSrc`), so a new group is never drawn without one.
+ */
+export function navGroupModuleId(group: string): string | null {
+  if (group === WALL_SETTINGS_GROUP) return "settings"
+  return MODULE_BY_GROUP.get(group) ?? null
+}
+
+/** The module a menu entry belongs to, as the wall files it: by its address first, then by its group. */
+export function navItemModuleId(item: Pick<NavItem, "href" | "group">): string | null {
+  return MODULE_BY_HREF.get(item.href) ?? navGroupModuleId(item.group)
+}
+
+/** The picture of a group or an entry's module; the common one when none is named. */
+export function moduleIconFor(id: string | null): string {
+  return moduleIconSrc(id ?? "group:")
+}
+
 /**
  * Lays the given menu entries out as the wall. Pass what the person may open —
  * a module with nothing in it is not drawn, a block with no modules neither.
  */
 export function buildModuleWall(items: readonly NavItem[]): ModuleWall {
-  const byHref = new Map<string, string>()
-  const byGroup = new Map<string, string>()
-  for (const def of WALL_MODULES) {
-    for (const href of def.hrefs ?? []) byHref.set(href, def.id)
-    for (const group of def.groups ?? []) byGroup.set(group, def.id)
-  }
 
   const taken = new Map<string, NavItem[]>()
   const strays = new Map<string, NavItem[]>()
@@ -220,7 +237,7 @@ export function buildModuleWall(items: readonly NavItem[]): ModuleWall {
     else map.set(key, [item])
   }
   for (const item of items) {
-    const owner = byHref.get(item.href) ?? byGroup.get(item.group)
+    const owner = MODULE_BY_HREF.get(item.href) ?? MODULE_BY_GROUP.get(item.group)
     if (owner) put(taken, owner, item)
     else if (item.group === WALL_SETTINGS_GROUP) settings.push(item)
     else put(strays, item.group, item)

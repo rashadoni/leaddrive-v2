@@ -631,6 +631,7 @@
     "escalationRulesFormer": "Escalation Rules",
     "expand": "Expand navigation",
     "collapse": "Collapse navigation",
+    "openMenu": "Menu",
     "searchPlaceholder": "Search menu… ({shortcut})",
     "searchClear": "Clear search",
     "searchNoResults": "No menu items match",
