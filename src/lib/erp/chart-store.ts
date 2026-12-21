@@ -59,6 +59,9 @@ export async function removeAccount(orgId: string, userId: string, id: string): 
   const row: ErpAccount | null = await prisma.erpAccount.findFirst({ where: { organizationId: orgId, id } })
   if (!row) throw new ErpRefusal("ACCOUNT_NOT_FOUND", 404)
   if (row.supplied) throw new ErpRefusal("SUPPLIED_ACCOUNT", 409)
+  // The accounting policy of any month may name it; the database holds the same.
+  const named = await prisma.erpAccountingPolicy.count({ where: { organizationId: orgId, OR: [{ costAccount: row.code }, { vatAccount: row.code }] } })
+  if (named > 0) throw new ErpRefusal("ACCOUNT_IN_USE", 409)
   await prisma.erpAccount.deleteMany({ where: { organizationId: orgId, id, supplied: false } })
   await logAudit(orgId, "delete", "erp_account", id, `${row.code} ${row.name}`, { oldValue: { code: row.code, name: row.name }, userId })
 }

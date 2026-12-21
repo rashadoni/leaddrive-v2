@@ -1,0 +1,209 @@
+"use client"
+
+/** «Учётная политика» (ERP card 010): one page per organization; a change is written only together with the month it applies from. */
+import { useCallback, useEffect, useMemo, useState } from "react"
+import Link from "next/link"
+import { useTranslations } from "next-intl"
+import { Loader2 } from "lucide-react"
+import { toast } from "sonner"
+import { LeaveGuardDialog, useLeaveGuard } from "@/components/contracts/use-leave-guard"
+import { MonthField, useMonthName } from "@/components/erp/month-field"
+import { ErpError, erpRequest, useErpProblem } from "@/components/erp/request"
+import { SettingsHistory } from "@/components/erp/settings-history"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { SearchableSelect } from "@/components/ui/searchable-select"
+import {
+  latest, needsMonth, STOCK_VALUATIONS, WORKING_VALUATION, type Month, type PolicyFields, type PolicyRecord,
+} from "@/lib/erp/accounting-settings"
+
+interface Account { code: string; name: string }
+interface PolicyData { policy: { records: PolicyRecord[]; seen: string }; mayWrite: boolean }
+interface Written { policy: PolicyData["policy"]; repost: { from: Month; to: Month } | null }
+
+const fieldsOf = ({ stockValuation, costAccount, vatWholesale, vatRetail, vatAccount }: PolicyFields): PolicyFields => ({ stockValuation, costAccount, vatWholesale, vatRetail, vatAccount })
+const ROW = "grid gap-2 p-4 md:grid-cols-[20rem_1fr] md:gap-6 md:p-5"
+
+export function AccountingPolicy({ organization, onEditing }: { organization: { id: string; name: string }; onEditing: (editing: boolean) => void }) {
+  const t = useTranslations("erpSettings")
+  const problem = useErpProblem()
+  const monthName = useMonthName()
+  const [data, setData] = useState<PolicyData | null>(null)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [form, setForm] = useState<PolicyFields | null>(null)
+  const [month, setMonth] = useState<Month>("")
+  const [failed, setFailed] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [repost, setRepost] = useState<Written["repost"]>(null)
+  /** The values of a record being added in the history; null — the history is closed. */
+  const [draft, setDraft] = useState<PolicyFields | null>(null)
+
+  const show = useCallback((policy: PolicyData["policy"]) => {
+    setData((now) => ({ mayWrite: now?.mayWrite ?? false, policy }))
+    setForm(fieldsOf(latest(policy.records)))
+    setMonth(latest(policy.records).validFrom)
+  }, [])
+  const load = useCallback(async () => {
+    try {
+      const read = await erpRequest<PolicyData>(`/legal-entities/${encodeURIComponent(organization.id)}/policy`)
+      const chart = await erpRequest<{ accounts: Account[] }>("/accounts")
+      setAccounts(chart.accounts)
+      setData(read)
+      show(read.policy)
+      setFailed("")
+    } catch (error) {
+      setFailed(problem(error))
+    }
+  }, [organization.id, problem, show])
+  useEffect(() => { void load() }, [load])
+
+  const saved = data ? latest(data.policy.records) : null
+  const changed = Boolean(saved && form && JSON.stringify(fieldsOf(saved)) !== JSON.stringify(form))
+  const bar = Boolean(saved && form && needsMonth(saved, form))
+  useEffect(() => { onEditing(changed) }, [changed, onEditing])
+  const guard = useLeaveGuard(changed)
+
+  const write = async (fields: PolicyFields, validFrom: Month, isNew: boolean) => {
+    const written = await erpRequest<Written>(`/legal-entities/${encodeURIComponent(organization.id)}/policy`, { method: "POST", body: { ...fields, validFrom, seen: data!.policy.seen, isNew } })
+    show(written.policy)
+    if (written.repost) setRepost(written.repost)
+    else toast.success(t("written", { month: monthName(validFrom) }))
+  }
+  const apply = async () => {
+    if (!form) return
+    setBusy(true)
+    try {
+      await write(form, month, false)
+    } catch (error) {
+      toast.error(problem(error))
+      if (error instanceof ErpError && error.code === "SETTINGS_STALE") await load()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (failed) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-4 text-sm">
+        {failed}<Button variant="outline" size="sm" onClick={() => void load()}>{t("retry")}</Button>
+      </div>
+    )
+  }
+  if (!data || !form || !saved) return <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("loading")} />
+  return (
+    <div className="max-w-4xl space-y-4">
+      {bar ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm dark:border-rose-900 dark:bg-rose-950/40" data-testid="erp-apply-from">
+          <span className="font-medium">{t("applyFrom")}</span>
+          <MonthField value={month} onChange={setMonth} label={t("applyFrom")} testId="erp-apply-month" disabled={busy} />
+          <Button size="sm" onClick={() => void apply()} disabled={busy}>{busy && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}{t("ok")}</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setForm(fieldsOf(saved)); setMonth(saved.validFrom) }}>{t("cancel")}</Button>
+          {month < saved.validFrom && <span className="basis-full text-muted-foreground">{t("laterRecord", { month: monthName(saved.validFrom) })}</span>}
+        </div>
+      ) : !changed && (
+        <button type="button" className="text-sm font-medium underline underline-offset-4" onClick={() => setDraft(fieldsOf(saved))}>{t("history")}</button>
+      )}
+
+      <PolicyForm idPrefix="erp-policy" value={form} accounts={accounts} disabled={!data.mayWrite || busy} onChange={setForm}
+        retailAlone={changed && !bar} />
+
+      <p className="text-sm leading-6 text-muted-foreground">
+        {t("policy.note")} <Link href={`/accounting/settings/taxes?organization=${encodeURIComponent(organization.id)}`} className="font-medium text-foreground underline underline-offset-4">{t("taxes.title")}</Link>
+      </p>
+      {!data.mayWrite && <p className="text-sm text-muted-foreground">{t("readOnly")}</p>}
+
+      {draft && (
+        <SettingsHistory title={t("policy.title")} organization={organization.name} records={data.policy.records} mayWrite={data.mayWrite}
+          columns={[
+            { name: t("policy.valuation"), value: (record: PolicyRecord) => t(`policy.valuations.${record.stockValuation}` as never) },
+            { name: t("policy.costAccount"), value: (record: PolicyRecord) => record.costAccount },
+          ]}
+          onStart={() => setDraft(fieldsOf(saved))} onCreate={(from) => write(draft, from, true)} onClose={() => setDraft(null)}>
+          <PolicyForm idPrefix="erp-new-policy" value={draft} accounts={accounts} disabled={false} onChange={setDraft} />
+        </SettingsHistory>
+      )}
+      <Dialog open={repost !== null} onOpenChange={(open) => { if (!open) setRepost(null) }}>
+        <DialogHeader><DialogTitle>{t("repost.title")}</DialogTitle></DialogHeader>
+        <DialogContent>
+          <p className="text-sm leading-6" data-testid="erp-repost">
+            {repost && t("repost.text", { organization: organization.name, from: monthName(repost.from), to: monthName(repost.to) })}
+          </p>
+        </DialogContent>
+        <DialogFooter><Button onClick={() => setRepost(null)}>{t("ok")}</Button></DialogFooter>
+      </Dialog>
+      <LeaveGuardDialog guard={guard} />
+    </div>
+  )
+}
+
+/** The accounts of a choice by code; those 1C keeps in a group of their own stand last and without a name. */
+function useAccountOptions(accounts: readonly Account[]) {
+  return useMemo(() => {
+    const own = (account: Account) => account.code.startsWith("217.АВ")
+    const usable = accounts.filter((account) => /^\d{3}/.test(account.code))
+    return [
+      ...usable.filter((account) => !own(account)).map((account) => ({ value: account.code, label: `${account.code} ${account.name}` })),
+      ...usable.filter(own).map((account) => ({ value: account.code, label: account.code })),
+    ]
+  }, [accounts])
+}
+
+function PolicyForm({ idPrefix, value, accounts, disabled, onChange, retailAlone = false }: {
+  idPrefix: string
+  value: PolicyFields
+  accounts: readonly Account[]
+  disabled: boolean
+  onChange: (value: PolicyFields) => void
+  /** Only «Розничная продажа» was changed: there is nothing to write it with. */
+  retailAlone?: boolean
+}) {
+  const t = useTranslations("erpSettings")
+  const options = useAccountOptions(accounts)
+  const set = (part: Partial<PolicyFields>) => onChange({ ...value, ...part })
+  const choice = { searchPlaceholder: t("policy.findAccount"), noResultsLabel: t("policy.noAccount") }
+  return (
+    <div className="divide-y rounded-xl border bg-card">
+      <fieldset className={ROW}>
+        <legend className="sr-only">{t("policy.valuation")}</legend>
+        <span className="text-sm font-medium" aria-hidden>{t("policy.valuation")}</span>
+        <div className="space-y-2">
+          {STOCK_VALUATIONS.map((valuation) => (
+            <label key={valuation} className="flex items-center gap-2.5 text-sm">
+              <input type="radio" name={`${idPrefix}-valuation`} value={valuation} checked={value.stockValuation === valuation} disabled={disabled || valuation !== WORKING_VALUATION}
+                onChange={() => set({ stockValuation: valuation })} className="size-4" />
+              {t(`policy.valuations.${valuation}` as never)}
+              {valuation !== WORKING_VALUATION && <span className="text-muted-foreground">— {t("notYet")}</span>}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className={ROW}>
+        <label htmlFor={`${idPrefix}-cost`} className="text-sm font-medium">{t("policy.costAccount")}</label>
+        <div className="max-w-md">
+          <SearchableSelect id={`${idPrefix}-cost`} value={value.costAccount} options={options} disabled={disabled} onValueChange={(costAccount) => set({ costAccount })} {...choice} />
+        </div>
+      </div>
+      <fieldset className={ROW}>
+        <legend className="sr-only">{t("policy.vatFromIncome")}</legend>
+        <span className="text-sm font-medium" aria-hidden>{t("policy.vatFromIncome")}</span>
+        <div className="space-y-2">
+          <label className="flex items-center gap-2.5 text-sm">
+            <input id={`${idPrefix}-wholesale`} type="checkbox" checked={value.vatWholesale} disabled={disabled} onChange={(event) => set({ vatWholesale: event.target.checked })} className="size-4" />
+            {t("policy.wholesale")}
+          </label>
+          <label className="flex items-center gap-2.5 text-sm">
+            <input id={`${idPrefix}-retail`} type="checkbox" checked={value.vatRetail} disabled={disabled} onChange={(event) => set({ vatRetail: event.target.checked })} className="size-4" />
+            {t("policy.retail")}
+          </label>
+          {retailAlone && <p className="text-sm text-muted-foreground" data-testid="erp-retail-alone">{t("policy.retailAlone")}</p>}
+        </div>
+      </fieldset>
+      <div className={ROW}>
+        <label htmlFor={`${idPrefix}-vat`} className="text-sm font-medium">{t("policy.vatAccount")}</label>
+        <div className="max-w-md">
+          <SearchableSelect id={`${idPrefix}-vat`} value={value.vatAccount} options={options} placeholder={t("policy.empty")} disabled={disabled || !value.vatWholesale} onValueChange={(vatAccount) => set({ vatAccount })} {...choice} />
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -326,6 +326,8 @@
     "accountingOrganizations": "Uçotu aparılan təşkilatlar, VÖEN, imzalar",
     "accountingFunctionality": "Uçotda hansı hissələr işləyir",
     "accountingParameters": "Bütün təşkilatlar üçün ümumi parametrlər",
+    "accountingPolicy": "Təşkilatın uçot qaydaları: ehtiyatların qiymətləndirilməsi, xərc hesabı, ƏDV-nin ayrılması",
+    "accountingTaxes": "Təşkilatın vergi sistemi və ƏDV, aylar üzrə tarixçə ilə",
     "accountingChart": "Uçot hesabları, onların analitikası və öz subhesablarınız",
     "accountingChartSetup": "Ehtiyatların, ƏDV-nin və pulun uçotu nəyə görə aparılır",
     "bookingWhatsApp": "Süni intellekt müştərini özü yazır",
@@ -625,6 +627,8 @@
     "accountingOrganizations": "Təşkilatlar",
     "accountingFunctionality": "Funksionallıq",
     "accountingParameters": "Uçot parametrləri",
+    "accountingPolicy": "Uçot siyasəti",
+    "accountingTaxes": "Vergilər və hesabatlar",
     "accountingChart": "Hesablar planı",
     "accountingChartSetup": "Hesablar planının tənzimlənməsi",
     "bookingWhatsApp": "WhatsApp",
@@ -40676,6 +40680,66 @@
       "openSettings": "Sazlanmaları aç"
     }
   },
+  "erpSettings": {
+    "month": "Ay",
+    "year": "İl",
+    "appliesFrom": "Tətbiq edilir",
+    "history": "Dəyişikliklərin tarixçəsi",
+    "historyOf": "Dəyişiklik tarixi: {title}",
+    "applyFrom": "İlə tətbiq et:",
+    "ok": "OK",
+    "cancel": "Ləğv etmək",
+    "create": "Yarat",
+    "save": "Yadda saxla",
+    "close": "Bağla",
+    "retry": "Təkrar et",
+    "loading": "Yüklənir",
+    "written": "Yadda saxlandı: {month} ayından tətbiq edilir",
+    "laterRecord": "Sonra «{month}» yazısı işləyir: bu dəyişiklik ona toxunmur.",
+    "notYet": "birinci versiyada mümkün deyil",
+    "readOnly": "Tənzimləməni administrator dəyişə bilər.",
+    "policy": {
+      "title": "Uçot siyasəti",
+      "text": "Təşkilatın mühasibat uçotu qaydaları. Əvvəlki qaydalar tarixçədə qalır: sənəd öz ayının yazısını götürür.",
+      "note": "Uçot siyasəti mühasibat uçotunun qaydalarını müəyyənləşdirir. Vergilər və rüsumlar ayrıca tənzimlənir:",
+      "valuation": "MİE-ın qiymətləndirmə metodu",
+      "valuations": {
+        "average": "Orta üzrə",
+        "fifo": "FİFO üzrə"
+      },
+      "costAccount": "Uçot xərclərinin əsas hesabı",
+      "vatFromIncome": "Təşkilatın gəlirindən ƏDV məbləğinin ayrılması",
+      "wholesale": "Topdan satış",
+      "retail": "Pərakəndə satış",
+      "retailAlone": "Təkcə bu qeyd yadda saxlanmır. O, başqa dəyişikliklə birlikdə yazılır.",
+      "vatAccount": "Ayrı-ayrı hesablama üçün ƏDV hesabı",
+      "empty": "Seçilməyib",
+      "findAccount": "Hesabın kodu və ya adı",
+      "noAccount": "Belə hesab yoxdur"
+    },
+    "repost": {
+      "title": "Uçot siyasəti dəyişdirilib",
+      "text": "Uçot siyasətinin parametrləri dəyişdirilib. «{organization}» təşkilatının dövr ərzindəki sənədlərini yenidən tətbiq etmək tələb olunur: {from} – {to}. Proqram özü heç nəyi yenidən tətbiq etmir."
+    },
+    "taxes": {
+      "title": "Vergilərin və hesabatların tənzimlənməsi",
+      "text": "Təşkilatın vergi sistemi və ƏDV. Hər səhifənin aylar üzrə öz tarixçəsi var.",
+      "tax_system": {
+        "name": "Vergi sistemi",
+        "heading": "Vergi sistemi",
+        "historyTitle": "Vergitutma sistemi",
+        "general": "Ümumi",
+        "simplified": "Sadələşdirilmiş"
+      },
+      "vat": {
+        "name": "ƏDV",
+        "heading": "Əlavə dəyər vergisi (ƏDV)",
+        "exempt": "Təşkilat ƏDV ödəməkdən azaddır",
+        "advance": "Avansa hesab-fakturaların qeydiyyat qaydası",
+        "always": "Avansın alınması zamanı hesab-fakturaları həmişə qeydiyyata almaq"
+      }
+    }
+  },
   "erpChart": {
     "title": "Mühasibat uçotunun hesablar planı",
     "text": "Plan bütün təşkilatlar üçün birdir. Hazır gələn hesablar silinmir, istənilən hesaba öz subhesabınızı əlavə edə bilərsiniz. Hesabın təsvirini açmaq üçün ona basın.",
@@ -41005,9 +41069,16 @@
     "filter": {
       "label": "Təşkilat:",
       "all": "Bütün təşkilatlar",
+      "none": "Əvvəlcə təşkilat əlavə edin:",
       "unknown": "Təşkilat tapılmadı"
     },
     "errors": {
+      "SETTINGS_STALE": "Forma açıq olarkən tənzimləməni başqası dəyişib. Yenisi göstərilir.",
+      "MONTH_TAKEN": "Bu aydan yazı artıq var. Başqa ay seçin",
+      "MONTH_CLOSED": "Bu ay bağlanıb. Daha sonrakı ayı seçin",
+      "MONTH_HAS_DOCUMENTS": "Bu ayda artıq keçirilmiş sənədlər var. Daha sonrakı ayı seçin",
+      "NOT_IN_FIRST_VERSION": "Birinci versiyada bu mümkün deyil",
+      "ACCOUNT_IN_USE": "Bu hesab uçot siyasətində göstərilib",
       "ACCOUNT_NOT_FOUND": "Belə hesab artıq yoxdur",
       "PARENT_NOT_ALLOWED": "Bu hesaba subhesab əlavə olunmur",
       "CODE_TAKEN": "Bu kodla hesab artıq var",

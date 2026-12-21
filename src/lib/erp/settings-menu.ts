@@ -16,8 +16,8 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
     items: [
       { id: "functionality", href: `${HOME}/functionality` },
       { id: "organizations", href: `${HOME}/organizations` },
-      { id: "policy" },
-      { id: "taxes" },
+      { id: "policy", href: `${HOME}/policy` },
+      { id: "taxes", href: `${HOME}/taxes` },
       { id: "chart", href: `${HOME}/chart` },
     ],
   },
