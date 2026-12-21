@@ -33,6 +33,8 @@ const endpoints = [
   ["GET", "/panel"], ["GET", "/documents"], ["POST", "/documents/ckabinetfixturedoc000000001/sign"],
   ["POST", "/documents/ckabinetfixturedoc000000001/copy"], ["GET", "/my-data"], ["GET", "/month?month=2026-11"],
   ["GET", "/colleagues"], ["GET", "/team-leave"], ["GET", "/team-today"], ["GET", "/team-approvals"], ["POST", `/team-approvals/${fixtureId}`],
+  // «Elanlar və ad günləri» (step 6).
+  ["GET", "/announcements"], ["POST", "/birthday"],
 ] as const
 
 function request(path: string, method: string, body?: unknown) {

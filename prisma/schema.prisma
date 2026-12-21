@@ -339,6 +339,7 @@ model Organization {
   employeeFiles MtmEmployeeFile[]
   employeeSignDocuments MtmEmployeeSignDocument[]
   employeeDocTemplates MtmEmployeeDocTemplate[]
+  mtmAnnouncements MtmAnnouncement[]
   mtmAttendanceBranches MtmAttendanceBranch[]
   mtmAttendanceBranchRevisions MtmAttendanceBranchRevision[]
   mtmAttendancePrimaryBranchRevisions MtmAttendancePrimaryBranchRevision[]
@@ -7470,6 +7471,7 @@ model MtmDepartment {
 
   teams  MtmTeam[]
   agents MtmAgent[]
+  announcements MtmAnnouncement[]
 
   @@unique([organizationId, id])
   @@index([organizationId])
@@ -25614,6 +25616,12 @@ model MtmEmployeeDossier {
   agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
   dossier String
   finBlindIndex String?
+  /// `MM-DD` of the birth date — the day and the month only, for «Ad günləri» (src/lib/mtm/announcements.ts).
+  birthday String?
+  /// The birthday above was taken from the sealed file; false on a row kept before it, read once and then set.
+  birthdayRead Boolean @default(false)
+  /// The person asked not to show their birthday to colleagues (kabinet / Time).
+  birthdayHidden Boolean @default(false)
   version Int @default(1)
   updatedBy String?
   createdAt DateTime @default(now())
@@ -25686,6 +25694,30 @@ model MtmEmployeeDocTemplate {
   @@unique([organizationId, fileKey])
   @@index([organizationId, createdAt])
   @@map("mtm_employee_doc_templates")
+}
+
+/// «Elanlar» of Personnel: HR's announcement for the whole company or one department (src/lib/mtm/announcements-store.ts).
+model MtmAnnouncement {
+  id String @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title String
+  body String @default("")
+  pinned Boolean @default(false)
+  /// Null — the whole company; an announcement for a department goes with it.
+  departmentId String?
+  department MtmDepartment? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  /// The last day it is shown; null — until HR deletes it.
+  showUntil DateTime? @db.Date
+  /// When a push about it went out (once, on the first publishing).
+  notifiedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([organizationId, createdAt])
+  @@index([departmentId])
+  @@map("mtm_announcements")
 }
 
 model MtmLeaveOrder {

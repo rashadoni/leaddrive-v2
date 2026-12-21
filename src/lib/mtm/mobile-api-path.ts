@@ -34,6 +34,9 @@ const V2_MTM_MOBILE_EXACT_PATHS = new Set([
   "/api/v2/mtm/mobile/route-field/attendance/team-leave",
   "/api/v2/mtm/mobile/route-field/attendance/team-today",
   "/api/v2/mtm/mobile/route-field/attendance/team-approvals",
+  // «Elanlar və ad günləri» (step 6): the announcements and hiding one's own birthday.
+  "/api/v2/mtm/mobile/route-field/attendance/announcements",
+  "/api/v2/mtm/mobile/route-field/attendance/birthday",
   "/api/v2/mtm/mobile/route-field/contact-create-requests",
   "/api/v2/mtm/mobile/route-field/contacts",
   "/api/v2/mtm/mobile/route-field/device-tokens",

@@ -149,7 +149,7 @@ export interface KabinetColleague {
   me: boolean
 }
 
-const COLLEAGUE_WHERE = (organizationId: string) => ({ organizationId, status: "ACTIVE" as const, attendanceExcluded: false, ...ATTENDANCE_TRACKED_CARD_WHERE })
+export const COLLEAGUE_WHERE = (organizationId: string) => ({ organizationId, status: "ACTIVE" as const, attendanceExcluded: false, ...ATTENDANCE_TRACKED_CARD_WHERE })
 
 /** Leave spans (annual and additional leave, approved, whole days) of these cards that touch [from, to]. */
 async function leaveSpans(tx: Tx, organizationId: string, agentIds: readonly string[], from: string, to: string) {

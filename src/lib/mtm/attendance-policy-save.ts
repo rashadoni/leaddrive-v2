@@ -6,6 +6,7 @@ import { writeMtmAudit } from "@/lib/mtm-audit"
 import { mtmSettingValuesEqual, validateMtmSettingChanges } from "@/lib/mtm/settings-validation"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import { ATTENDANCE_TWO_STEP_SETTING_KEY } from "@/lib/mtm/attendance-approval-chain"
+import { ATTENDANCE_BIRTHDAYS_SETTING_KEY } from "@/lib/mtm/announcements"
 import { ATTENDANCE_AUTO_CLOSE_BY_KEY, ATTENDANCE_AUTO_CLOSE_SETTING_KEY } from "@/lib/mtm/attendance-auto-close"
 import { ATTENDANCE_INSTALLATION_RULE_KEY, saveAttendanceInstallationRule } from "@/lib/mtm/attendance-installation-policy"
 import { ATTENDANCE_OUTSIDE_RULE_KEY, saveAttendanceOutsideRule } from "@/lib/mtm/attendance-outside-rule"
@@ -23,6 +24,7 @@ import { ATTENDANCE_RISK_SETTING_KEYS, saveAttendanceRiskPolicy } from "@/lib/mt
 export const ATTENDANCE_POLICY_KEYS = [
   ...ATTENDANCE_REMINDER_KEYS,
   ATTENDANCE_TWO_STEP_SETTING_KEY,
+  ATTENDANCE_BIRTHDAYS_SETTING_KEY,
   ATTENDANCE_AUTO_CLOSE_SETTING_KEY,
   ATTENDANCE_OUTSIDE_RULE_KEY,
   ATTENDANCE_INSTALLATION_RULE_KEY,
@@ -57,7 +59,7 @@ export async function saveAttendancePolicy(
   const differs = (key: string) => !mtmSettingValuesEqual(body[key], previous[key])
   const errors = validateMtmSettingChanges(Object.fromEntries(Object.entries(body).filter(([key]) => differs(key))), MTM_SETTING_DEFAULTS)
   if (errors.length > 0) throw invalid(errors[0].code)
-  for (const key of [ATTENDANCE_OUTSIDE_RULE_KEY, ATTENDANCE_INSTALLATION_RULE_KEY, ATTENDANCE_QR_RULE_KEY, ATTENDANCE_TWO_STEP_SETTING_KEY, ATTENDANCE_AUTO_CLOSE_SETTING_KEY]) {
+  for (const key of [ATTENDANCE_OUTSIDE_RULE_KEY, ATTENDANCE_INSTALLATION_RULE_KEY, ATTENDANCE_QR_RULE_KEY, ATTENDANCE_TWO_STEP_SETTING_KEY, ATTENDANCE_AUTO_CLOSE_SETTING_KEY, ATTENDANCE_BIRTHDAYS_SETTING_KEY]) {
     if (body[key] !== undefined && typeof body[key] !== "boolean") throw invalid("MTM_ATTENDANCE_POLICY_INVALID")
   }
   const reminders = Object.fromEntries(ATTENDANCE_REMINDER_KEYS.filter(key => body[key] !== undefined).map(key => [key, body[key]]))

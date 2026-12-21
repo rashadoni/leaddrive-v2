@@ -503,6 +503,7 @@
     "personnelLeave": "Müraciətlər, komandanın təqvimi, qalıqlar və əmrlər",
     "personnelPeople": "Əməkdaşlar, filiallar və telefonlar",
     "personnelDocuments": "İmza üçün göndərilən əmr və sənədlər, əməkdaşların faylları",
+    "personnelAnnouncements": "Kadrlar şöbəsinin elanları və yaxın ad günləri",
     "personnelExplanations": "Niyə gecikib və ya gəlməyib — əməkdaşların cavabları",
     "personnelReports": "N-1t tabeli, xülasələr, gecikmələr, məzuniyyətlər, Excel/PDF",
     "personnelSettings": "İş vaxtı, qrafiklər, məzuniyyətlər və yoxlamalar"
@@ -921,6 +922,7 @@
     "personnelLeave": "Məzuniyyətlər",
     "personnelPeople": "Əməkdaşlar",
     "personnelDocuments": "Sənədlər",
+    "personnelAnnouncements": "Elanlar",
     "personnelExplanations": "İzahatlar",
     "personnelReports": "Hesabatlar",
     "personnelSettings": "Parametrlər"
@@ -36376,6 +36378,7 @@
       "personnelLeave": "Məzuniyyətlər: qərar gözləyən müraciətlər, komandanın təqvimi, hər kəsin qalığı və əmrlər.",
       "personnelPeople": "Uçotda olan əməkdaşlar, filiallar və telefonlar.",
       "personnelDocuments": "Sənədlər: əməkdaşlara imza üçün göndərilən əmr və sənədlər, kim imzalayıb, kimə xatırlatmaq lazımdır.",
+      "personnelAnnouncements": "Elanlar: əməkdaşlara yazılan elanlar, sabitlənənlər və yaxın ad günləri.",
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
       "personnelReports": "Bütün hesabatlar: gecikmələr, gəlməyənlər, mühasibatlıq üçün tabel və başqaları.",
       "personnelSettings": "İş saatları, bayramlar, gün növləri, müraciətlər və yoxlamalar."
@@ -42671,6 +42674,85 @@
     "linesNone": "Bir neçə məhsul satılırsa, onları sövdələşmə səhifəsində «Satış» → «Məhsullar» hissəsində əlavə edin — məbləğ özü hesablanacaq.",
     "openDeal": "Sövdələşməni aç"
   },
+  "personnelAnnouncements": {
+    "pageTitle": "Elanlar",
+    "pageHint": "Elan bütün şirkətə və ya bir şöbəyə yazılır; əməkdaşlar onu «Kabinetim»də və Time tətbiqində görür. Vacib olanı sabitləyin — həmişə yuxarıda qalır.",
+    "managersOnly": "Elanları kadrlar şöbəsi və administrator yazır.",
+    "loading": "Yüklənir…",
+    "new": "Yeni elan",
+    "newTitle": "Yeni elan",
+    "editTitle": "Elanı dəyiş",
+    "fields": {
+      "title": "Başlıq",
+      "titlePlaceholder": "Məsələn: Yeni il tətili 31 dekabr – 4 yanvar",
+      "body": "Mətn",
+      "bodyPlaceholder": "Əməkdaşlar nəyi bilməlidir — tarixlər, nə etmək lazımdır, kimə müraciət etmək olar.",
+      "bodyCount": "{count} / {max} simvol",
+      "audience": "Kimə",
+      "wholeCompany": "Bütün şirkət",
+      "showUntil": "Son göstərilmə günü",
+      "showUntilHint": "Boş qalsa, siz silənədək görünür.",
+      "pinned": "Sabitlə",
+      "pinnedHint": "elan siyahının başında qalır.",
+      "notify": "Əməkdaşlara bildiriş göndər",
+      "notifyHint": "Time tətbiqi olanlara telefonda yalnız başlıq görünür.",
+      "alreadyTold": "Bu elan barədə bildiriş artıq göndərilib."
+    },
+    "problems": {
+      "title": {
+        "EMPTY": "Başlıq yazın.",
+        "TOO_LONG": "Başlıq 120 simvoldan uzun ola bilməz.",
+        "INVALID": "Başlığı yoxlayın."
+      },
+      "body": {
+        "EMPTY": "Mətn yazın.",
+        "TOO_LONG": "Mətn 2000 simvoldan uzun ola bilməz.",
+        "INVALID": "Mətni yoxlayın."
+      },
+      "showUntil": {
+        "EMPTY": "Tarix seçin.",
+        "TOO_LONG": "Tarixi yoxlayın.",
+        "PAST": "Bu gün və ya sonrakı gün seçin.",
+        "INVALID": "Tarixi yoxlayın."
+      },
+      "departmentId": {
+        "EMPTY": "Şöbə seçin.",
+        "TOO_LONG": "Şöbəni yoxlayın.",
+        "PAST": "Şöbəni yoxlayın.",
+        "INVALID": "Bu şöbə artıq yoxdur — başqasını seçin."
+      }
+    },
+    "publish": "Dərc et",
+    "save": "Yadda saxla",
+    "saving": "Saxlanılır…",
+    "cancel": "Ləğv et",
+    "edit": "Dəyiş",
+    "delete": "Sil",
+    "deleteConfirm": "Bəli, sil",
+    "published": "Elan dərc olundu.",
+    "publishedAndTold": "Elan dərc olundu, əməkdaşlara bildiriş getdi.",
+    "saved": "Dəyişiklik saxlanıldı.",
+    "deleted": "Elan silindi.",
+    "shownNow": "İndi görünür ({count})",
+    "none": "Hələ elan yoxdur. «Yeni elan» düyməsi ilə ilkini yazın.",
+    "pinned": "Sabitlənib",
+    "until": "{date} tarixinədək",
+    "over": "Müddəti bitib, görünmür",
+    "told": "Bildiriş göndərilib",
+    "birthdays": {
+      "title": "Yaxın ad günləri",
+      "switch": "Ad günlərini əməkdaşlara göstər",
+      "switchHint": "«Kabinetim»də və Time-da yalnız gün və ay görünür, il heç vaxt.",
+      "none": "Bir ay ərzində ad günü yoxdur.",
+      "today": "Bu gün",
+      "where": "Doğum tarixi əməkdaşın şəxsi işindən götürülür. Əməkdaş öz ad gününü həmkarlardan gizlədə bilər."
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "stale": "Bu elanı başqası dəyişib. Səhifəni yeniləyib yenidən cəhd edin.",
+      "full": "Elan çox olub (200). Köhnələri silin."
+    }
+  },
   "kabinet": {
     "pageTitle": "Kabinetim",
     "languageLabel": "Dil",
@@ -42750,7 +42832,8 @@
       "MTM_ATTENDANCE_REQUEST_AWAITING_HR": "Siz artıq təsdiqləmisiniz — indi kadrlar şöbəsi qərar verir.",
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "Öz müraciətiniz barədə qərar verə bilməzsiniz.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "Müraciət tapılmadı — geri götürülmüş ola bilər.",
-      "MTM_ATTENDANCE_SCOPE_DENIED": "Bu əməkdaş sizin komandanızda deyil."
+      "MTM_ATTENDANCE_SCOPE_DENIED": "Bu əməkdaş sizin komandanızda deyil.",
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "Ad gününüz kadrlar şöbəsində hələ yazılmayıb."
     },
     "bar": {
       "signOut": "Çıxış"
@@ -43025,6 +43108,28 @@
         "check": "Yoxlanılır"
       },
       "howCounted": "Komandanız — CRM-də sizə tabe olan əməkdaşlar. Gecikmə iş rejiminin başlanğıc vaxtından sayılır."
+    },
+    "news": {
+      "title": "Elanlar və ad günləri",
+      "titleNoBirthdays": "Elanlar",
+      "announcements": "Elanlar",
+      "birthdays": "Ad günləri",
+      "all": "Bütün elanlar ({count})",
+      "allTitle": "Elanlar və ad günləri",
+      "allDesc": "Kadrlar şöbəsinin elanları, yaxın ad günləri",
+      "about": "Kadrlar şöbəsinin bütün şirkətə və ya şöbənizə yazdığı elanlar. Yanında — iki həftə ərzində ad günü olan həmkarlar: yalnız gün və ay.",
+      "pinned": "Sabitlənib",
+      "until": "{date} tarixinədək",
+      "noAnnouncements": "Hələ elan yoxdur.",
+      "noBirthdays": "İki həftə ərzində ad günü yoxdur.",
+      "birthdayToday": "Bu gün ad günüdür",
+      "birthdayTomorrow": "Sabah ad günüdür",
+      "birthdayOn": "Ad günü · {date}",
+      "you": "{name} (siz)",
+      "ownShown": "Sizin ad gününüz həmkarlara görünür (yalnız gün və ay).",
+      "ownHidden": "Sizin ad gününüz həmkarlardan gizlədilib.",
+      "hideMine": "Gizlət",
+      "showMine": "Göstər"
     }
   }
 }

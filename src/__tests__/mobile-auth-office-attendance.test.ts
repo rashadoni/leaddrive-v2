@@ -55,6 +55,8 @@ describe("office attendance fresh mobile access", () => {
     ["GET", "/team-leave"], ["GET", "/team-today"], ["GET", "/team-approvals"],
     ["POST", "/documents/ckabinetfixturedoc000000001/sign"], ["POST", "/documents/ckabinetfixturedoc000000001/copy"],
     ["POST", "/team-approvals/00000000-0000-4000-8000-000000000001"],
+    // «Elanlar və ad günləri» (step 6).
+    ["GET", "/announcements"], ["POST", "/birthday"],
   ])("admits the new own attendance endpoint %s %s with fresh office credentials", async (method, suffix) => {
     expect((await resolveMobileAuth(request(`/api/v2/mtm/mobile/route-field/attendance${suffix}`, method)))?.role).toBe("EMPLOYEE")
     expect(await resolveMobileAuth(request(`/api/v1/mtm/mobile/attendance${suffix}`, method))).toBeNull()
@@ -63,7 +65,7 @@ describe("office attendance fresh mobile access", () => {
     expect(await resolveMobileAuth(request("/api/v2/mtm/mobile/route-field/attendance/explanations", method))).toBeNull()
   })
   it("reads the kabinet's own sections and writes nothing there but «İmzala», the signed copy and a manager's decision", async () => {
-    for (const section of ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today", "team-approvals"])
+    for (const section of ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today", "team-approvals", "announcements"])
       for (const method of ["POST", "PUT", "PATCH", "DELETE"])
         expect(await resolveMobileAuth(request(`/api/v2/mtm/mobile/route-field/attendance/${section}`, method))).toBeNull()
     for (const path of ["/documents/ckabinetfixturedoc000000001/sign", "/documents/ckabinetfixturedoc000000001/copy"])
@@ -72,6 +74,11 @@ describe("office attendance fresh mobile access", () => {
     for (const path of ["/documents/ckabinetfixturedoc000000001", "/documents/ckabinetfixturedoc000000001/decline", "/documents/a.b/sign", "/documents/x/sign",
       "/team-approvals/not-a-uuid", "/team-approvals/00000000-0000-4000-8000-000000000001/decision"])
       expect(await resolveMobileAuth(request(`/api/v2/mtm/mobile/route-field/attendance${path}`, "POST"))).toBeNull()
+  })
+  it("hides or shows one's own birthday with a POST, and nothing else there", async () => {
+    for (const method of ["GET", "PUT", "PATCH", "DELETE"])
+      expect(await resolveMobileAuth(request("/api/v2/mtm/mobile/route-field/attendance/birthday", method))).toBeNull()
+    expect(await resolveMobileAuth(request("/api/v2/mtm/mobile/route-field/attendance/birthday/x", "POST"))).toBeNull()
   })
   it("reads the own leave balance and writes nothing there", async () => {
     expect(await resolveMobileAuth(request("/api/v2/mtm/mobile/route-field/attendance/leave", "POST"))).toBeNull()

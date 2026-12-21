@@ -503,6 +503,7 @@
     "personnelLeave": "Requests, the team's calendar, balances and orders",
     "personnelPeople": "Employees, branches and phones",
     "personnelDocuments": "Orders and documents sent to employees to sign, their files",
+    "personnelAnnouncements": "HR's announcements and the coming birthdays",
     "personnelExplanations": "Why someone was late or absent — employees' answers",
     "personnelReports": "N-1t timesheet, summaries, lateness, leave, Excel/PDF",
     "personnelSettings": "Work hours, schedules, leave and checks"
@@ -921,6 +922,7 @@
     "personnelLeave": "Leave",
     "personnelPeople": "Employees",
     "personnelDocuments": "Documents",
+    "personnelAnnouncements": "Announcements",
     "personnelExplanations": "Explanations",
     "personnelReports": "Reports",
     "personnelSettings": "Settings"
@@ -36380,6 +36382,7 @@
       "personnelLeave": "Leave: requests waiting for a decision, the team's calendar, everyone's balance and orders.",
       "personnelPeople": "Employees in time tracking, branches and phones.",
       "personnelDocuments": "Documents: orders and documents sent to employees for signature, who signed and whom to remind.",
+      "personnelAnnouncements": "Announcements: what HR writes to employees, the pinned ones and the coming birthdays.",
       "personnelExplanations": "Every explanation of the month: asked for or written unasked, with the decision.",
       "personnelReports": "Every report: late arrivals, absences, the timesheet for accounting and more.",
       "personnelSettings": "Working hours, holidays, day kinds, requests and checks."
@@ -42675,6 +42678,85 @@
     "linesNone": "Selling several products? Add them on the deal’s page in «Sale» → «Products» — the amount is counted by itself.",
     "openDeal": "Open the deal"
   },
+  "personnelAnnouncements": {
+    "pageTitle": "Announcements",
+    "pageHint": "An announcement goes to the whole company or to one department; employees read it in «My page» and in the Time app. Pin what matters — it stays on top.",
+    "managersOnly": "Announcements are written by HR and an administrator.",
+    "loading": "Loading…",
+    "new": "New announcement",
+    "newTitle": "New announcement",
+    "editTitle": "Change the announcement",
+    "fields": {
+      "title": "Title",
+      "titlePlaceholder": "For example: New Year days off from 31 December to 4 January",
+      "body": "Text",
+      "bodyPlaceholder": "What employees need to know — the dates, what to do, whom to ask.",
+      "bodyCount": "{count} / {max} characters",
+      "audience": "For",
+      "wholeCompany": "The whole company",
+      "showUntil": "Last day shown",
+      "showUntilHint": "Left empty, it stays until you delete it.",
+      "pinned": "Pin",
+      "pinnedHint": "the announcement stays at the top of the list.",
+      "notify": "Send employees a notification",
+      "notifyHint": "those with Time see only the title on the phone.",
+      "alreadyTold": "A notification about this announcement has already gone out."
+    },
+    "problems": {
+      "title": {
+        "EMPTY": "Write a title.",
+        "TOO_LONG": "A title is at most 120 characters.",
+        "INVALID": "Check the title."
+      },
+      "body": {
+        "EMPTY": "Write the text.",
+        "TOO_LONG": "The text is at most 2000 characters.",
+        "INVALID": "Check the text."
+      },
+      "showUntil": {
+        "EMPTY": "Choose a date.",
+        "TOO_LONG": "Check the date.",
+        "PAST": "Choose today or a later day.",
+        "INVALID": "Check the date."
+      },
+      "departmentId": {
+        "EMPTY": "Choose a department.",
+        "TOO_LONG": "Check the department.",
+        "PAST": "Check the department.",
+        "INVALID": "That department is gone — choose another."
+      }
+    },
+    "publish": "Publish",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "edit": "Change",
+    "delete": "Delete",
+    "deleteConfirm": "Yes, delete",
+    "published": "The announcement is published.",
+    "publishedAndTold": "The announcement is published and employees were notified.",
+    "saved": "Changes saved.",
+    "deleted": "The announcement is deleted.",
+    "shownNow": "Shown now ({count})",
+    "none": "No announcements yet. Write the first with «New announcement».",
+    "pinned": "Pinned",
+    "until": "until {date}",
+    "over": "Its time is over, not shown",
+    "told": "Notification sent",
+    "birthdays": {
+      "title": "Coming birthdays",
+      "switch": "Show birthdays to employees",
+      "switchHint": "«My page» and Time show the day and the month only, never the year.",
+      "none": "No birthdays in the coming month.",
+      "today": "Today",
+      "where": "The birth date comes from the employee's personal file. An employee can hide their own birthday from colleagues."
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "stale": "Someone changed this announcement. Reload the page and try again.",
+      "full": "Too many announcements (200). Delete old ones."
+    }
+  },
   "kabinet": {
     "pageTitle": "My kabinet",
     "languageLabel": "Language",
@@ -42754,7 +42836,8 @@
       "MTM_ATTENDANCE_REQUEST_AWAITING_HR": "You have already approved it — HR decides now.",
       "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "You cannot decide your own request.",
       "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "The request was not found — it may have been withdrawn.",
-      "MTM_ATTENDANCE_SCOPE_DENIED": "This employee is not in your team."
+      "MTM_ATTENDANCE_SCOPE_DENIED": "This employee is not in your team.",
+      "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN": "HR have not written your birthday yet."
     },
     "bar": {
       "signOut": "Sign out"
@@ -43029,6 +43112,28 @@
         "check": "Being checked"
       },
       "howCounted": "Your team — the employees who report to you in the CRM. Lateness counts from the start of the work schedule."
+    },
+    "news": {
+      "title": "Announcements and birthdays",
+      "titleNoBirthdays": "Announcements",
+      "announcements": "Announcements",
+      "birthdays": "Birthdays",
+      "all": "All announcements ({count})",
+      "allTitle": "Announcements and birthdays",
+      "allDesc": "HR's announcements, coming birthdays",
+      "about": "Announcements HR wrote to the whole company or to your department. Beside them, colleagues whose birthday comes in the next two weeks: the day and the month only.",
+      "pinned": "Pinned",
+      "until": "until {date}",
+      "noAnnouncements": "No announcements yet.",
+      "noBirthdays": "No birthdays in the next two weeks.",
+      "birthdayToday": "Birthday today",
+      "birthdayTomorrow": "Birthday tomorrow",
+      "birthdayOn": "Birthday · {date}",
+      "you": "{name} (you)",
+      "ownShown": "Colleagues see your birthday (the day and the month only).",
+      "ownHidden": "Your birthday is hidden from colleagues.",
+      "hideMine": "Hide",
+      "showMine": "Show"
     }
   }
 }

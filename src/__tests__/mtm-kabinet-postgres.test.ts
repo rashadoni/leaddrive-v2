@@ -69,6 +69,13 @@ vi.mock("@/lib/runtime-paths", async original => {
 // No WhatsApp number on this host: signing links go by e-mail, without a code.
 vi.mock("@/lib/mtm/whatsapp-login-code", async original => ({ ...await original<typeof import("@/lib/mtm/whatsapp-login-code")>(), loginCodeSender: vi.fn(async () => null) }))
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn(async () => ({ success: true })) }))
+// What Time would be told, kept to look at: no push service here.
+const pushes = vi.hoisted(() => [] as Array<{ organizationId: string; agentIds: readonly string[]; title: string; body: string; data?: Record<string, string> }>)
+vi.mock("@/lib/mtm/push-notify", async original => ({ ...await original<typeof import("@/lib/mtm/push-notify")>(),
+  notifyAgents: vi.fn(async (input: { organizationId: string; agentIds: readonly string[]; title: string; body: string; data?: Record<string, string> }) => {
+    pushes.push({ organizationId: input.organizationId, agentIds: [...input.agentIds].sort(), title: input.title, body: input.body, data: input.data })
+    return { sent: input.agentIds.length, failed: 0, retired: 0 }
+  }) }))
 vi.mock("@/lib/push-send", async original => ({ ...await original<typeof import("@/lib/push-send")>(), sendPushToUser: vi.fn(async () => ({ sent: 0, removed: 0 })) }))
 
 function sql(url: string, statement: string) {
@@ -120,6 +127,14 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
   let tTeamToday: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-today/route")
   let tApprovals: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/route")
   let tDecide: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/[id]/route")
+  // «Elanlar və ad günləri» (step 6).
+  let hrAnnouncements: typeof import("@/app/api/v1/mtm/attendance/announcements/route")
+  let hrAnnouncement: typeof import("@/app/api/v1/mtm/attendance/announcements/[id]/route")
+  let hrPolicy: typeof import("@/app/api/v1/mtm/attendance/policy/route")
+  let kAnnouncements: typeof import("@/app/api/v1/public/kabinet/announcements/route")
+  let kBirthday: typeof import("@/app/api/v1/public/kabinet/birthday/route")
+  let tAnnouncements: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/announcements/route")
+  let tBirthday: typeof import("@/app/api/v2/mtm/mobile/route-field/attendance/birthday/route")
   let createdRole = false, createdDb = false
 
   /** A request from the kabinet's own page: same site, and the cookie when there is one. */
@@ -160,6 +175,9 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     // The documents' tables as their own migrations make them: the checks, the keys and the tenant policy.
     sql(scratch!.adminDb, "DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates;")
     for (const migration of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates"]) sql(scratch!.adminDb, readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+    // The announcements and the birthday beside the file as their migration makes them: checks and the tenant policy.
+    sql(scratch!.adminDb, 'DROP TABLE mtm_announcements; ALTER TABLE mtm_employee_dossiers DROP COLUMN "birthday", DROP COLUMN "birthdayRead", DROP COLUMN "birthdayHidden";')
+    sql(scratch!.adminDb, readFileSync("prisma/migrations/20270302090000_mtm_announcements_birthdays/migration.sql", "utf8"))
     // The work phone as its migration makes it, with its check.
     sql(scratch!.adminDb, 'ALTER TABLE mtm_agents DROP COLUMN "workPhone";')
     sql(scratch!.adminDb, readFileSync("prisma/migrations/20270301090000_mtm_agent_work_phone/migration.sql", "utf8"))
@@ -199,6 +217,13 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     tTeamToday = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-today/route")
     tApprovals = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/route")
     tDecide = await import("@/app/api/v2/mtm/mobile/route-field/attendance/team-approvals/[id]/route")
+    hrAnnouncements = await import("@/app/api/v1/mtm/attendance/announcements/route")
+    hrAnnouncement = await import("@/app/api/v1/mtm/attendance/announcements/[id]/route")
+    hrPolicy = await import("@/app/api/v1/mtm/attendance/policy/route")
+    kAnnouncements = await import("@/app/api/v1/public/kabinet/announcements/route")
+    kBirthday = await import("@/app/api/v1/public/kabinet/birthday/route")
+    tAnnouncements = await import("@/app/api/v2/mtm/mobile/route-field/attendance/announcements/route")
+    tBirthday = await import("@/app/api/v2/mtm/mobile/route-field/attendance/birthday/route")
     const hash = await bcrypt.hash(PASSWORD, 10)
     await bypass(async () => {
       // A company with Personnel only — no routes, the usual office — and one with routes, where a field agent works.
@@ -573,6 +598,100 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     // Another company's employee finds none of it.
     const other = await signIn("+994701112233", PASSWORD, "kab-b")
     expect((await tCopy.POST(time(`/documents/${id}/copy`, { method: "POST", token: other.cookie.value }), byId(id))).status).toBe(404)
+  })
+
+  it("«Elanlar və ad günləri»: HR writes, everyone it is for reads the same in the kabinet and in Time; a birthday is the day and the month", async () => {
+    const { addDateKeyDays, currentDateKey } = await import("@/lib/mtm/mobile-week")
+    const today = currentDateKey(new Date(), "Asia/Baku")
+    const hr = (path: string, method = "GET", body?: unknown) => new NextRequest(`${HR}${path}`, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) })
+    pushes.length = 0
+
+    const empty = await json(await hrAnnouncements.GET(hr("/announcements")))
+    expect(empty, JSON.stringify(empty.body)).toMatchObject({ status: 200, body: { data: { announcements: [], birthdaysShown: true, today } } })
+    expect(empty.body.data.departments.map((one: { name: string }) => one.name)).toEqual(["Marketinq", "Satış"])
+    // A refusal names the field it is about; nothing is kept.
+    expect(await json(await hrAnnouncements.POST(hr("/announcements", "POST", { title: "   " })))).toMatchObject({ status: 400, body: { field: "title", problem: "EMPTY" } })
+    expect(await json(await hrAnnouncements.POST(hr("/announcements", "POST", { title: "Köhnə", showUntil: addDateKeyDays(today, -1) })))).toMatchObject({ status: 400, body: { field: "showUntil", problem: "PAST" } })
+    expect(await json(await hrAnnouncements.POST(hr("/announcements", "POST", { title: "Başqa şöbəyə", departmentId: "no-such-department" })))).toMatchObject({ status: 400, body: { field: "departmentId", problem: "INVALID" } })
+    expect(await bypass(() => prisma.mtmAnnouncement.count())).toBe(0)
+
+    // The whole company, pinned and told: a push to each of the company's three employees, the title only.
+    const holiday = await json(await hrAnnouncements.POST(hr("/announcements", "POST", { title: "Yeni il tətili: 31 dekabr – 4 yanvar", body: "Ofis bağlıdır.\nNövbətçi: 1-ci mərtəbə.", pinned: true, notify: true })))
+    expect(holiday, JSON.stringify(holiday.body)).toMatchObject({ status: 201, body: { data: { pinned: true, notified: true, department: null, author: "Elçin Quliyev" } } })
+    expect(pushes).toEqual([{ organizationId: "kab-a", agentIds: ["kab-aynur", "kab-kamran", "kab-rauf"], title: "Yeni elan", body: "Yeni il tətili: 31 dekabr – 4 yanvar",
+      data: { target: "OwnKabinet", channel: "team-messages", announcementId: holiday.body.data.id } }])
+    // Sales only, not told; changed later, it is not told again either.
+    const plan = await json(await hrAnnouncements.POST(hr("/announcements", "POST", { title: "Satış planı", departmentId: "kab-dep-sales", showUntil: addDateKeyDays(today, 10) })))
+    expect(plan.status).toBe(201)
+    expect(pushes).toHaveLength(1)
+    const changed = await json(await hrAnnouncement.PATCH(hr(`/announcements/${plan.body.data.id}`, "PATCH", { title: "Satış planı: yanvar", departmentId: "kab-dep-sales",
+      showUntil: addDateKeyDays(today, 10), expectedUpdatedAt: plan.body.data.updatedAt }), byId(plan.body.data.id)))
+    expect(changed, JSON.stringify(changed.body)).toMatchObject({ status: 200, body: { data: { title: "Satış planı: yanvar", notified: false } } })
+    // A form read before the change is told the announcement changed; its text is not kept.
+    expect(await json(await hrAnnouncement.PATCH(hr(`/announcements/${plan.body.data.id}`, "PATCH", { title: "Köhnə forma", expectedUpdatedAt: plan.body.data.updatedAt }), byId(plan.body.data.id))))
+      .toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_ANNOUNCEMENT_STALE" } })
+    expect(pushes).toHaveLength(1)
+    expect(await bypass(() => prisma.mtmAuditLog.count({ where: { entity: "mtm_announcement" } }))).toBe(3)
+
+    // A birthday in three days, written in Rauf's file; Kamran's file has none.
+    const inThree = addDateKeyDays(today, 3), birth = `1992-${inThree.slice(5)}`
+    const raufFile = emptyDossier(); raufFile.person.birthDate = birth
+    const savedRauf = await dossierRoute.PUT(new NextRequest(`${HR}/employees/kab-rauf/dossier`, { method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify(dossierBody(raufFile, {}, 0)) }), card("kab-rauf"))
+    expect(savedRauf.status, await savedRauf.clone().text()).toBe(200)
+    // Only the day and the month lie beside the sealed file.
+    expect(await bypass(() => prisma.mtmEmployeeDossier.findFirst({ where: { agentId: "kab-rauf" }, select: { birthday: true, birthdayRead: true } }))).toEqual({ birthday: inThree.slice(5), birthdayRead: true })
+
+    // Aynur works in marketing: the company's announcement, not the sales one; the same in the kabinet, the panel and Time.
+    const aynur = await signIn("+994501234567", PASSWORD)
+    const hers = await json(await kAnnouncements.GET(kab("/announcements", { cookie: aynur.cookie.value })))
+    expect(hers.status, JSON.stringify(hers.body)).toBe(200)
+    expect(hers.body.data.announcements.map((row: { title: string }) => row.title)).toEqual(["Yeni il tətili: 31 dekabr – 4 yanvar"])
+    expect(hers.body.data.announcements[0].body).toBe("Ofis bağlıdır.\nNövbətçi: 1-ci mərtəbə.")
+    expect(hers.body.data.birthdays).toEqual([{ agentId: "kab-rauf", name: "Rauf Əliyev", position: null, department: "Satış", date: inThree, inDays: 3, me: false }])
+    expect(JSON.stringify(hers.body)).not.toContain(birth)
+    expect(hers.body.data.myBirthday).toEqual({ known: false, hidden: false })
+    expect((await json(await tAnnouncements.GET(time("/announcements", { token: aynur.cookie.value })))).body.data).toEqual(hers.body.data)
+    const onPanel = (await json(await panel.GET(kab("/panel", { cookie: aynur.cookie.value })))).body.data.news
+    expect(onPanel).toMatchObject({ total: 1, birthdaysShown: true, birthdays: [{ name: "Rauf Əliyev", inDays: 3 }] })
+    // Rauf works in sales: both, the pinned one first, and his own birthday marked as his.
+    const rauf = await signIn("+994551112233", PASSWORD)
+    const his = (await json(await kAnnouncements.GET(kab("/announcements", { cookie: rauf.cookie.value })))).body.data
+    expect(his.announcements.map((row: { title: string }) => row.title)).toEqual(["Yeni il tətili: 31 dekabr – 4 yanvar", "Satış planı: yanvar"])
+    expect(his.birthdays).toMatchObject([{ agentId: "kab-rauf", me: true }])
+    expect(his.myBirthday).toEqual({ known: true, hidden: false })
+
+    // A file kept before the birthday column is read once and its day put beside it — the file's «saved at» untouched.
+    const before = await bypass(() => prisma.mtmEmployeeDossier.findFirstOrThrow({ where: { agentId: "kab-rauf" }, select: { updatedAt: true } }))
+    sql(scratch!.adminDb, `UPDATE mtm_employee_dossiers SET "birthday" = NULL, "birthdayRead" = false WHERE "agentId" = 'kab-rauf';`)
+    expect((await json(await kAnnouncements.GET(kab("/announcements", { cookie: aynur.cookie.value })))).body.data.birthdays).toMatchObject([{ agentId: "kab-rauf", inDays: 3 }])
+    expect(await bypass(() => prisma.mtmEmployeeDossier.findFirstOrThrow({ where: { agentId: "kab-rauf" }, select: { birthday: true, birthdayRead: true, updatedAt: true } })))
+      .toEqual({ birthday: inThree.slice(5), birthdayRead: true, updatedAt: before.updatedAt })
+
+    // Rauf hides his birthday from Time: nobody sees it, HR still does; Aynur has no birthday on file to hide.
+    expect(await json(await tBirthday.POST(new NextRequest(`${TIME}/birthday`, { method: "POST", headers: { host: "localhost", "x-real-ip": "198.51.100.8", authorization: `Bearer ${rauf.cookie.value}`,
+      "content-type": "application/json" }, body: JSON.stringify({ hidden: true }) })))).toMatchObject({ status: 200, body: { data: { hidden: true } } })
+    expect((await json(await kAnnouncements.GET(kab("/announcements", { cookie: aynur.cookie.value })))).body.data.birthdays).toEqual([])
+    expect((await json(await kAnnouncements.GET(kab("/announcements", { cookie: rauf.cookie.value })))).body.data.myBirthday).toEqual({ known: true, hidden: true })
+    expect((await json(await hrAnnouncements.GET(hr("/announcements")))).body.data.birthdays).toEqual([])
+    expect(await json(await kBirthday.POST(kab("/birthday", { method: "POST", cookie: aynur.cookie.value, body: { hidden: true } }))))
+      .toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_BIRTHDAY_UNKNOWN" } })
+    expect(await json(await kBirthday.POST(kab("/birthday", { method: "POST", cookie: rauf.cookie.value, body: { hidden: "no" } })))).toMatchObject({ status: 400 })
+    expect(await json(await kBirthday.POST(kab("/birthday", { method: "POST", cookie: rauf.cookie.value, body: { hidden: false } })))).toMatchObject({ status: 200, body: { data: { hidden: false } } })
+
+    // The company turns birthdays off: none in the kabinet, none in Time; HR's page still lists the month's.
+    expect((await hrPolicy.PUT(hr("/policy", "PUT", { attendanceBirthdaysShown: false }))).status).toBe(200)
+    const off = (await json(await tAnnouncements.GET(time("/announcements", { token: aynur.cookie.value })))).body.data
+    expect(off).toMatchObject({ birthdaysShown: false, birthdays: [] })
+    expect((await json(await hrAnnouncements.GET(hr("/announcements")))).body.data).toMatchObject({ birthdaysShown: false, birthdays: [{ agentId: "kab-rauf" }] })
+    expect((await hrPolicy.PUT(hr("/policy", "PUT", { attendanceBirthdaysShown: true }))).status).toBe(200)
+
+    // Another company reads none of it; deleting takes it away for everyone.
+    const other = await signIn("+994701112233", PASSWORD, "kab-b")
+    expect((await json(await kAnnouncements.GET(kab("/announcements", { cookie: other.cookie.value })))).body.data).toMatchObject({ announcements: [], total: 0, birthdays: [] })
+    expect((await hrAnnouncement.DELETE(hr(`/announcements/${holiday.body.data.id}`, "DELETE"), byId(holiday.body.data.id))).status).toBe(200)
+    expect((await hrAnnouncement.DELETE(hr(`/announcements/${holiday.body.data.id}`, "DELETE"), byId(holiday.body.data.id))).status).toBe(404)
+    expect((await json(await kAnnouncements.GET(kab("/announcements", { cookie: rauf.cookie.value })))).body.data.announcements.map((row: { title: string }) => row.title)).toEqual(["Satış planı: yanvar"])
   })
 
   it("shows the person's file read-only, saves the language, and closes when the password changes elsewhere", async () => {
