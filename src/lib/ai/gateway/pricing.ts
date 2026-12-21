@@ -154,15 +154,37 @@ export type LiveTokenCounts = {
   otherOut?: number
 }
 
-export function liveUsageCostUsd(tokens: LiveTokenCounts): number {
+/**
+ * Between 16 and 20 December 2026 Google began to report about twice the tokens for the same Live turn — the
+ * line's first turn 3,984 before, 7,969 after, its TEXT and AUDIO labels unchanged — and does not charge for
+ * them: its bill for 20 December was $3.24 for everything, while that day's stand calls came to $5.46 of Live
+ * by the full count and to $2.81 by the rule below. The two reports cannot be mistaken for each other: the
+ * unlabelled input was at most 0.20 of the labelled one in 161 calls before, at least 1.20 in 11 calls after.
+ * So a call whose unlabelled input is over half of the labelled is counted with the shares the calls before
+ * had (0.145 in, 0.276 out); every other call is priced as it was.
+ */
+export const LIVE_INFLATED_FROM = 0.5
+export const LIVE_USUAL_OTHER = { in: 0.15, out: 0.3 } as const
+
+/** The call's tokens as Google charges them: the inflated unlabelled part cut to its usual share. */
+export function billedLiveTokens<T extends LiveTokenCounts>(tokens: T): T {
+  const labelledIn = tokens.textIn + tokens.audioIn, labelledOut = tokens.textOut + tokens.audioOut
+  if (!labelledIn || (tokens.otherIn ?? 0) <= LIVE_INFLATED_FROM * labelledIn) return tokens
+  return { ...tokens, otherIn: Math.round(LIVE_USUAL_OTHER.in * labelledIn),
+    otherOut: Math.min(tokens.otherOut ?? 0, Math.round(LIVE_USUAL_OTHER.out * labelledOut)) }
+}
+
+export function liveUsageCostUsd(counted: LiveTokenCounts): number {
+  const tokens = billedLiveTokens(counted)
   const textIn = tokens.textIn + (tokens.otherIn ?? 0)
   const textOut = tokens.textOut + (tokens.otherOut ?? 0)
   return (textIn * LIVE_TOKEN_PRICING.textIn + tokens.audioIn * LIVE_TOKEN_PRICING.audioIn
     + textOut * LIVE_TOKEN_PRICING.textOut + tokens.audioOut * LIVE_TOKEN_PRICING.audioOut) / 1_000_000
 }
 
-/** Every token of the conversation's input and output, whatever its kind — what the journal row shows. */
-export function liveTokenTotals(tokens: LiveTokenCounts): { inputTokens: number; outputTokens: number } {
+/** Every charged token of the conversation's input and output, whatever its kind — what the journal row shows. */
+export function liveTokenTotals(counted: LiveTokenCounts): { inputTokens: number; outputTokens: number } {
+  const tokens = billedLiveTokens(counted)
   return {
     inputTokens: tokens.textIn + tokens.audioIn + (tokens.otherIn ?? 0),
     outputTokens: tokens.textOut + tokens.audioOut + (tokens.otherOut ?? 0),
