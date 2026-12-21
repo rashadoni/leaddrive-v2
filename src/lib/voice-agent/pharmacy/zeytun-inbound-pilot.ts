@@ -7,6 +7,7 @@ import { openingForCandidates, salesDesk, ZEYTUN_SALES_DESK, type PharmacyCandid
 import { PHONE_ORDER_MAX_LINES, phoneOrderLabel, phoneOrderLineInputSchema, type PhoneOrderCatalog,
   type PhoneOrderLineInput, type PhoneOrderSaveResult } from "./phone-orders"
 import { SUBSTITUTE_PREFIX } from "./zeytun-substitutes"
+import { NEW_GOODS_PREFIX } from "./zeytun-new-goods"
 import { PROMOTIONS_PREFIX, runningPromotion } from "./zeytun-promotions"
 import { HISTORY_PREFIX, historyCandidates, type PharmacyHistory } from "./zeytun-pharmacy-history"
 import { stationState, type StationReport, type StationState } from "./station-heartbeat"
@@ -679,6 +680,11 @@ export const ZEYTUN_LINE_PROMPT = [
   ["and add lines only after a clear yes. If it returns none or pharmacy_unknown, say you cannot see an earlier order and ask what to write.",
     "and add lines only after a clear yes. Otherwise say you cannot see an earlier order and ask what to write."],
   ["Promotions: when the caller asks what is on promotion, search text", "Promotions: asked what is on promotion, search text"],
+  // Calls of 2026-12-21 (832c46fa, TS-1025): «Yeni malların nə var?» was answered with a promotion, twice (zeytun-new-goods.ts).
+  // The room is made in the promotions' own rule: the same sentence in fewer words.
+  ["When the caller's chosen form or strength has no promotion but a returned item of the same name does, say so in one short sentence (\"for ampoules no, but Ketonal gel has 10+2 until 30 noyabr\"), once per product. ",
+    "If that form has none but a returned item of the same name does, say so once (\"ampoules no, Ketonal gel 10+2\"). " +
+    "New goods: asked what is new (\"yeni mal var?\"), search text \"new goods:\" and name three returned, more if asked. "],
 ].reduce((prompt, [from, to]) => {
   if (!prompt.includes(from)) throw new Error("zeytun_line_prompt_drift")
   return prompt.replace(from, to)
@@ -801,6 +807,8 @@ const LISTEN_BODY_MAX_BYTES = 49_152
  * whatever it missed the reading of the transcript after the call adds (zeytun-transcript-recovery.ts). */
 export const FINAL_READ_WAIT_MS = 1_000
 /** The assistant's turns in the conversation the station sends (listen), as the readers get it. */
+/** A request for a list (a substitute, the promotions, what is new), not a wording of a product. */
+const isListRequest = (text: string) => SUBSTITUTE_PREFIX.test(text) || PROMOTIONS_PREFIX.test(text) || NEW_GOODS_PREFIX.test(text)
 const AGENT_TURN = "AI operator: "
 /** Every action but a phrase's audio stays this small. */
 const BODY_MAX_BYTES = 16_384, UTTERANCE_BODY_MAX_BYTES = Math.ceil(UTTERANCE_MAX_BYTES / 3) * 4 + 512
@@ -1305,7 +1313,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       }
       // The calling pharmacy's products the five lack, when the caller's word sounds like one (zeytun-assortment-ranking.ts);
       // a substitute, promotions or code lookup is no wording of a product and is searched as before.
-      const productWords = isLineGrant(config) && input.query.text && !SUBSTITUTE_PREFIX.test(input.query.text) && !PROMOTIONS_PREFIX.test(input.query.text)
+      const productWords = isLineGrant(config) && input.query.text && !isListRequest(input.query.text)
       const assortment = productWords && isLineGrant(config) ? dependencies.pharmacyAssortment?.(config, finalCall) ?? null : null
       const prefer = assortment ? { assortment } : undefined
       const found = catalog.search(input.query, prefer)
@@ -1321,7 +1329,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       }
       // A wording its managers already confirmed leads to that product first;
       // a substitute or promotions request is no wording of a product.
-      const learned = isLineGrant(config) && input.query.text && !SUBSTITUTE_PREFIX.test(input.query.text) && !PROMOTIONS_PREFIX.test(input.query.text)
+      const learned = isLineGrant(config) && input.query.text && !isListRequest(input.query.text)
         ? dependencies.learnedNames?.(config)?.productFor(input.query.text) : null
       const known = learned ? catalog.search({ externalId: learned }).candidates[0] : undefined
       const result = known ? { status: "candidates_only", candidateCount: Math.max(found.candidateCount, 1),
@@ -1334,6 +1342,8 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       } else if (input.query.text && PROMOTIONS_PREFIX.test(input.query.text)) {
         // Not a product lookup: kept out of the quality report's search counts.
         console.log("[zeytun-line] promotions", JSON.stringify({ call: input.callId, query: input.query.text.slice(0, 240), found: result.candidateCount }))
+      } else if (input.query.text && NEW_GOODS_PREFIX.test(input.query.text)) {
+        console.log("[zeytun-line] new goods", JSON.stringify({ call: input.callId, found: result.candidateCount }))
       } else if (input.query.text && isLineGrant(config)) {
         // Owner's call 2026-10-29: the agent called a found product missing,
         // and nothing showed what it had searched. Product words and the
@@ -1355,7 +1365,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       const alsoHeard: Array<ReturnType<typeof candidate> & { alsoHeard: string }> = []
       // The pharmacy's products what Chirp heard sounds like, as for the model's words.
       let heardUsual: InboundPilotCatalogItem[] = []
-      const ear = isLineGrant(config) && input.query.text && !SUBSTITUTE_PREFIX.test(input.query.text) && !PROMOTIONS_PREFIX.test(input.query.text)
+      const ear = isLineGrant(config) && input.query.text && !isListRequest(input.query.text)
         ? dependencies.secondEar : undefined
       if (ear && input.query.text) {
         const heard = await ear.heardFor(input.callId).catch(() => null)
@@ -1383,8 +1393,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       // cac2adb9, 2026-11-04: Adefa ran out by noon, the search heard only Ademta and Adenuric, and the
       // agent said "not found". When the caller's word is its name and the five lack it, it comes after
       // them with stock 0 and no price; the station takes seven candidates, so Chirp's make room.
-      const departed = isLineGrant(config) && catalog.departed && input.query.text && !SUBSTITUTE_PREFIX.test(input.query.text)
-        && !PROMOTIONS_PREFIX.test(input.query.text) ? catalog.departed.find(input.query.text) : []
+      const departed = isLineGrant(config) && catalog.departed && input.query.text && !isListRequest(input.query.text) ? catalog.departed.find(input.query.text) : []
       // One the catalog has after all (a list newer than the snapshot it serves) is no sold-out product.
       const soldOut = departed.filter(item => !shown.some(own => own.externalId === item.externalId)
         && !catalog.search({ externalId: item.externalId }).candidates.length).flatMap(item => {
@@ -1395,7 +1404,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
       })
       if (soldOut.length) console.log("[zeytun-line] sold out", JSON.stringify({ call: input.callId, found: soldOut.length }))
       // The same product from another maker (call e92a3909): before Chirp's, in the station's seven.
-      const makers = (known ? [] : found.otherMakers ?? []).filter(item => !shown.some(own => own.externalId === item.externalId))
+      const makers = (known || (input.query.text && NEW_GOODS_PREFIX.test(input.query.text)) ? [] : found.otherMakers ?? []).filter(item => !shown.some(own => own.externalId === item.externalId))
         .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length)).map(candidate)
       const heardShown = alsoHeard.filter(item => !makers.some(own => own.externalId === item.externalId))
         .slice(0, Math.max(0, STATION_CANDIDATES_MAX - shown.length - soldOut.length - makers.length))
