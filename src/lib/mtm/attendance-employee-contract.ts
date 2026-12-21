@@ -122,8 +122,8 @@ export function officeAttendanceMobilePath(method: string, path: string) {
   // asks `requireAttendanceSelf` again; «Rəhbərlər üçün» also asks the card's CRM login, so an employee gets 403.
   if (method === "GET" && ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today", "team-approvals"]
     .some(section => path === `/api/v2/mtm/mobile/route-field/attendance/${section}`)) return true
-  // A signature document is a cuid, not a uuid.
-  if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[a-z0-9]{20,40}\/(?:sign|copy)$/.test(path)) return true
+  // A signature document is a cuid; a uuid is admitted too, and the handler answers 404 for any id not the person's own.
+  if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[a-z0-9][a-z0-9-]{19,39}\/(?:sign|copy)$/.test(path)) return true
   // A manager's decision on his person's request: the kabinet's `decideTeamRequest`, so the CRM's review rights decide.
   if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/team-approvals\/[a-f0-9-]{36}$/.test(path)) return true
   // The app's language, chosen in Time's profile, for the employee's own notices.
