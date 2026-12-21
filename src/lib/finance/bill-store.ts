@@ -97,7 +97,7 @@ export async function createBill(orgId: string, userId: string | null, input: Ne
         vendorId: input.vendorId || null,
         vendorName,
         title: input.title,
-        status: billStatus({ status: "pending", total: total.toNumber(), paid: 0, dueDate }, organizationToday(org?.settings, new Date()).today),
+        status: billStatus({ status: input.status === "draft" ? "draft" : "pending", total: total.toNumber(), paid: 0, dueDate }, organizationToday(org?.settings, new Date()).today),
         totalAmount: total,
         balanceDue: total,
         currency,

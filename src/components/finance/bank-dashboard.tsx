@@ -5,6 +5,7 @@
  * account is what the bank says; every movement is found to be the payment of an invoice or a bill, a payment already
  * recorded, or named — and the person confirms it. Nothing is decided by itself.
  */
+import { usePageJob } from "@/lib/client/page-job"
 import { useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowDownLeft, ArrowUpRight, Check, FileText, Landmark, RotateCcw, Search, Trash2, Upload } from "lucide-react"
@@ -50,6 +51,8 @@ export function BankDashboard() {
   const [view, setView] = useState<"todo" | "done">("todo")
   const [account, setAccount] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  // «Upload a bank statement» — one of Da Vinci's jobs on the page — is this screen's own window.
+  usePageJob("bank-statement", canWrite, () => setUploading(true))
   const [accountsOpen, setAccountsOpen] = useState(false)
   const { data, isLoading } = useBank(view, account)
   const confirmSure = useConfirmSureLines()

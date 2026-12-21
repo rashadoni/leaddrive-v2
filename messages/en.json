@@ -10640,6 +10640,51 @@
     "roiNoCost": "no budget entered",
     "roiCurrencyMismatch": "revenue in {revenue}, budget in {cost} — no exchange rates to compare"
   },
+  "pageJobs": {
+    "button": "Da Vinci",
+    "count": "{count, plural, one {# job} other {# jobs}}",
+    "open": "What Da Vinci can do on this page",
+    "title": "Da Vinci on this page",
+    "close": "Close",
+    "jobsNone": "No file jobs on this page — you can ask a question.",
+    "askLabel": "Ask Da Vinci",
+    "askPlaceholder": "Type your question",
+    "ask": "Ask",
+    "example": "For example:",
+    "readsOnly": "Da Vinci changes nothing by itself: a job opens on its own screen, and you save with your own button.",
+    "jobs": {
+      "bill-file": {
+        "title": "Read a supplier's bill from a file",
+        "text": "A PDF or a photo → a draft for you to check."
+      },
+      "bank-statement": {
+        "title": "Upload a bank statement",
+        "text": "Matches payments to invoices and bills; you confirm."
+      },
+      "requisites-file": {
+        "title": "Take our requisites from a file",
+        "text": "A PDF, Word file or photo → the company's requisites."
+      },
+      "template-word": {
+        "title": "Make a template from a Word contract",
+        "text": "Finds the blanks itself and turns them into fields."
+      },
+      "price-list": {
+        "title": "Paste a price list",
+        "text": "Lays the text out as packages — the AI agent learns prices here."
+      }
+    },
+    "questions": {
+      "stuckDeals": "Which deals are stuck?",
+      "leadSources": "Where did this month's leads come from?",
+      "newContacts": "Which contacts were added this week?",
+      "overdueTasks": "Who has overdue tasks?",
+      "openTickets": "How do open requests split by priority?",
+      "silentQuotes": "Which quotes still have no answer?",
+      "overdueInvoices": "Which invoices are past their due date?",
+      "weekDeals": "Which deals should close this week?"
+    }
+  },
   "finance": {
     "panel": {
       "loading": "Loading…",
@@ -11582,6 +11627,32 @@
       "expenseOther": "Other"
     },
     "ap": {
+      "readTitle": "Fill the bill in from a file",
+      "readText": "Choose a PDF or a photo — Da Vinci fills the fields in, you check and save.",
+      "readChoose": "Choose a file",
+      "readAnother": "Another file",
+      "readAgain": "Try again",
+      "readReading": "Reading {name}…",
+      "readWait": "Usually up to half a minute.",
+      "readDone": "Fields filled in from the file: {count}. Check and save.",
+      "readAttached": "The file is added below, to the bill's files — remove it there if you do not need it.",
+      "readNote": "Da Vinci saves and pays nothing by itself. What the file does not say stays empty — it is never made up.",
+      "readType": "Only a PDF or a photo (JPG, PNG, WEBP) can be read.",
+      "readImageTooBig": "The photo is larger than 5 MB.",
+      "readBusy": "Too many files in a row — try again in a minute.",
+      "readNothing": "No bill was found in this file. Choose another file or fill the fields in by hand.",
+      "readFailed": "The file could not be read. Try again or fill the fields in by hand.",
+      "readVat": "including VAT {sum}",
+      "markFile": "from the file",
+      "markAbsent": "not in the file",
+      "markUnreadable": "not readable",
+      "saveDraft": "Save as a draft",
+      "draftSaved": "The draft is saved. Nothing is paid — it becomes a debt once you press «Activate».",
+      "previewTitle": "The bill's file",
+      "previewPages": "page 1 of {count}",
+      "previewShow": "Show the file",
+      "previewHide": "Hide the file",
+      "previewFailed": "The file could not be shown here — check the fields against the file itself.",
       "totalPayables": "Total Payables",
       "overdueTotal": "Overdue",
       "overdueCount": "Overdue Bills",

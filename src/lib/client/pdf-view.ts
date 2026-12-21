@@ -48,6 +48,12 @@ export async function openPdf(url: string): Promise<PdfDocument> {
   return lib.getDocument({ data, isEvalSupported: false, standardFontDataUrl: `${BASE}/standard_fonts/` }).promise
 }
 
+/** Opens a PDF the person has just chosen — its bytes, before anything is uploaded. */
+export async function openPdfBytes(data: Uint8Array): Promise<PdfDocument> {
+  const lib = await pdfJs()
+  return lib.getDocument({ data, isEvalSupported: false, standardFontDataUrl: `${BASE}/standard_fonts/` }).promise
+}
+
 /** The drawing is never larger than this: phones refuse a bigger canvas and show a blank page. */
 const MAX_CANVAS_PIXELS = 12_000_000
 

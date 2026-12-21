@@ -10636,6 +10636,51 @@
     "roiNoCost": "büdcə daxil edilməyib",
     "roiCurrencyMismatch": "gəlir {revenue}, büdcə {cost} ilə — müqayisə üçün məzənnə yoxdur"
   },
+  "pageJobs": {
+    "button": "Da Vinci",
+    "count": "{count} iş",
+    "open": "Da Vinci bu səhifədə nə edə bilər",
+    "title": "Da Vinci bu səhifədə",
+    "close": "Bağla",
+    "jobsNone": "Bu səhifədə faylla iş yoxdur — sual verə bilərsiniz.",
+    "askLabel": "Da Vinci-dən soruşun",
+    "askPlaceholder": "Sualınızı yazın",
+    "ask": "Soruş",
+    "example": "Məsələn:",
+    "readsOnly": "Da Vinci özü heç nə dəyişmir: iş öz ekranında açılır, saxlamaq düyməsini siz basırsınız.",
+    "jobs": {
+      "bill-file": {
+        "title": "Təchizatçı hesabını fayldan oxu",
+        "text": "PDF və ya şəkil → yoxlamağınız üçün qaralama."
+      },
+      "bank-statement": {
+        "title": "Bank çıxarışını yüklə",
+        "text": "Ödənişləri hesablara uyğunlaşdırır, siz təsdiqləyirsiniz."
+      },
+      "requisites-file": {
+        "title": "Rekvizitlərimizi fayldan götür",
+        "text": "PDF, Word və ya şəkil → şirkətin rekvizit sahələri."
+      },
+      "template-word": {
+        "title": "Word müqaviləsindən şablon düzəlt",
+        "text": "Boş yerləri özü tapır və sahəyə çevirir."
+      },
+      "price-list": {
+        "title": "Qiymət siyahısını yapışdır",
+        "text": "Mətni paketlərə ayırır — AI agent qiymətləri buradan bilir."
+      }
+    },
+    "questions": {
+      "stuckDeals": "Hansı sövdələşmələr ilişib?",
+      "leadSources": "Bu ay lidlər hansı mənbədən gəlib?",
+      "newContacts": "Bu həftə hansı kontaktlar əlavə olunub?",
+      "overdueTasks": "Kimin vaxtı keçmiş tapşırığı var?",
+      "openTickets": "Açıq müraciətlər prioritetə görə necə bölünür?",
+      "silentQuotes": "Hansı kommersiya təkliflərinə hələ cavab gəlməyib?",
+      "overdueInvoices": "Hansı hesab-fakturaların ödəniş vaxtı keçib?",
+      "weekDeals": "Bu həftə hansı sövdələşmələr bağlanmalıdır?"
+    }
+  },
   "finance": {
     "panel": {
       "loading": "Yüklənir…",
@@ -11578,6 +11623,32 @@
       "expenseOther": "Digər"
     },
     "ap": {
+      "readTitle": "Hesabı fayldan doldurun",
+      "readText": "PDF və ya şəkil seçin — Da Vinci sahələri doldurur, siz yoxlayıb saxlayırsınız.",
+      "readChoose": "Fayl seçin",
+      "readAnother": "Başqa fayl",
+      "readAgain": "Yenidən cəhd et",
+      "readReading": "{name} oxunur…",
+      "readWait": "Adətən yarım dəqiqəyə qədər çəkir.",
+      "readDone": "Fayldan doldurulan sahələr: {count}. Yoxlayın və saxlayın.",
+      "readAttached": "Fayl aşağıda hesabın fayllarına əlavə olunub — lazım deyilsə, oradan silin.",
+      "readNote": "Da Vinci özü heç nə saxlamır və ödəmir. Faylda olmayan sahə boş qalır — uydurulmur.",
+      "readType": "Yalnız PDF və ya şəkil (JPG, PNG, WEBP) oxunur.",
+      "readImageTooBig": "Şəkil 5 MB-dan böyükdür.",
+      "readBusy": "Çox fayl göndərildi — bir dəqiqədən sonra yenə cəhd edin.",
+      "readNothing": "Bu faylda hesab tapılmadı. Başqa fayl seçin və ya sahələri əllə doldurun.",
+      "readFailed": "Faylı oxumaq alınmadı. Yenidən cəhd edin və ya sahələri əllə doldurun.",
+      "readVat": "o cümlədən ƏDV {sum}",
+      "markFile": "fayldan",
+      "markAbsent": "faylda yoxdur",
+      "markUnreadable": "oxunmadı",
+      "saveDraft": "Qaralama kimi saxla",
+      "draftSaved": "Qaralama saxlanıldı. Heç nə ödənilməyib — «İşə sal» basandan sonra borc sayılacaq.",
+      "previewTitle": "Hesabın faylı",
+      "previewPages": "1-ci səhifə, cəmi {count}",
+      "previewShow": "Fayla bax",
+      "previewHide": "Faylı gizlət",
+      "previewFailed": "Faylı burada göstərmək alınmadı — sahələri faylın özü ilə tutuşdurun.",
       "totalPayables": "Ümumi kreditor",
       "overdueTotal": "Gecikmiş",
       "overdueCount": "Gecikmiş hesablar",
