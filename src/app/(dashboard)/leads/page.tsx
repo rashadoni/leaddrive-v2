@@ -40,6 +40,8 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
 import { ListTable, ListTableControls, OwnFieldsLine, readSort, useListTableWords } from "@/components/list-columns/list-table"
 import { useListTable } from "@/components/list-columns/use-list-table"
+import { ListFirstLook } from "@/components/list-first-look"
+import { useFirstLookContent } from "@/components/list-first-look-content"
 import { useOwnFieldProblemText } from "@/components/custom-fields/own-field-inputs"
 import { LEAD_COLUMNS, LEAD_COLUMN_SORTS, LEAD_COLUMN_SPECS, LEAD_DEFAULT_COLUMNS } from "@/lib/leads/list-columns"
 
@@ -238,6 +240,7 @@ export default function LeadsPage() {
   })
   const role = session?.user?.role
   const mayWrite = !role || checkPermission(role as Role, "leads", "write")
+  const look = useFirstLookContent("leads")
 
   // Roadmap #20 — saved-view integration. The table's part is the table's own.
   const { readView, pending: tablePending } = table
@@ -821,6 +824,9 @@ export default function LeadsPage() {
     )
   }
 
+  // No lead in the organisation at all (the board reads them unfiltered) — not «nothing under this filter».
+  const firstLook = leads.length === 0 && total === 0
+
   return (
     <div className={"space-y-5"}>
 
@@ -889,7 +895,12 @@ export default function LeadsPage() {
           {/* New Lead — only this button gets orange */}
           <button
             onClick={() => { setEditData(undefined); setShowForm(true) }}
-            className="flex items-center gap-1.5 text-sm font-semibold bg-primary text-primary-foreground px-4 py-1.5 rounded-lg hover:bg-primary/90 transition-colors" data-crm-button="default"
+            className={cn(
+              "flex items-center gap-1.5 text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors",
+              // while the first look carries the filled button, this one is an outline: one filled button a screen
+              firstLook ? "border border-border text-foreground hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90",
+            )}
+            data-crm-button={firstLook ? "outline" : "default"}
           >
             <Plus className="h-4 w-4" />
             {t("newLead")}
@@ -924,6 +935,15 @@ export default function LeadsPage() {
           }}
         />
         </>
+      ) : firstLook ? (
+        // A company with no lead at all sees what a lead is and how to add the first, not an empty board.
+        <ListFirstLook
+          list="leads"
+          title={look.title}
+          text={look.text}
+          primary={mayWrite ? { label: look.add, onClick: () => { setEditData(undefined); setShowForm(true) } } : undefined}
+          examples={look.examples}
+        />
       ) : (
         <>
           <PageDescription text={t("pageDescription")} />

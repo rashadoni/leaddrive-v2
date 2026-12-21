@@ -44237,5 +44237,81 @@
       "hideMine": "Hide",
       "showMine": "Show"
     }
+  },
+  "firstLook": {
+    "sample": "Example",
+    "hide": "Hide the examples",
+    "show": "Show the examples",
+    "note": "The examples are on this screen only: reports, search and counters do not include them.",
+    "contactsCount": "{count} contacts",
+    "deals": {
+      "title": "Your deals will be here",
+      "text": "Each deal is a card: the customer, the amount, the stage and the closing day. Below are examples — they go away with your first deal.",
+      "add": "Add the first deal",
+      "r1": {
+        "name": "Example Trade LLC",
+        "about": "CRM and the sales module"
+      },
+      "r2": {
+        "name": "Example Clinic",
+        "about": "Meetings module"
+      },
+      "r3": {
+        "name": "Example Market",
+        "about": "Loyalty program"
+      }
+    },
+    "leads": {
+      "title": "Your leads will be here",
+      "text": "A lead is someone who showed interest and is not a customer yet: they come from the site, WhatsApp or a call. Below are examples — they go away with your first lead.",
+      "add": "Add the first lead",
+      "r1": {
+        "name": "Aysel Example",
+        "about": "Example Clinic · from the site"
+      },
+      "r2": {
+        "name": "Tural Example",
+        "about": "Example Market · from WhatsApp"
+      },
+      "r3": {
+        "name": "Leyla Example",
+        "about": "Example Trade LLC · from a call"
+      }
+    },
+    "contacts": {
+      "title": "Your contacts will be here",
+      "text": "A contact is a person you work with: their name, phone, e-mail and company. Below are examples — they go away with your first contact.",
+      "add": "Add the first contact",
+      "import": "Import from Excel",
+      "r1": {
+        "name": "Aysel Example",
+        "about": "Example Clinic · head doctor"
+      },
+      "r2": {
+        "name": "Tural Example",
+        "about": "Example Market · purchasing"
+      },
+      "r3": {
+        "name": "Leyla Example",
+        "about": "Example Trade LLC · director"
+      }
+    },
+    "companies": {
+      "title": "Your companies will be here",
+      "text": "A company is your customer or partner: its contacts, deals and contracts are gathered on one card. Below are examples — they go away with your first company.",
+      "add": "Add the first company",
+      "r1": {
+        "name": "Example Trade LLC",
+        "about": "Trade · Baku"
+      },
+      "r2": {
+        "name": "Example Clinic",
+        "about": "Healthcare · Baku"
+      },
+      "r3": {
+        "name": "Example Market",
+        "about": "Retail · Ganja"
+      }
+    }
   }
 }
