@@ -166,7 +166,7 @@ export const LEGACY_MODULE_MAP: Record<string, GroupModuleId> = {
   reports: "analytics",
   workflows: "settings", "custom-fields": "settings", currencies: "settings",
   audit: "settings", users: "settings", settings: "settings",
-  inventory: "mtm", "energy-utilities": "energy",
+  "energy-utilities": "energy",
 }
 
 /** Scopes that stay module-UNGATED on purpose (nav-less backend verticals +

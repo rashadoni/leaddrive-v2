@@ -342,9 +342,9 @@ describe("DELETE /api/v1/products/:id", () => {
     expect(deleteCall.where).toEqual({ id: "prod-1", organizationId: "org-1" })
   })
 
-  it("returns 409 when the product still has inventory stock (P2003 FK violation)", async () => {
+  it("returns 409 when another record still points at the product (P2003 FK violation)", async () => {
     const fkError = new Prisma.PrismaClientKnownRequestError(
-      "Foreign key constraint failed on the field: `InventoryItem_productId_fkey`",
+      "Foreign key constraint failed on the field: `product_costs_productId_fkey`",
       { code: "P2003", clientVersion: "test" } as any,
     )
     vi.mocked(prisma.product.deleteMany).mockRejectedValue(fkError)
@@ -355,7 +355,7 @@ describe("DELETE /api/v1/products/:id", () => {
     )
     expect(res.status).toBe(409)
     const body = await res.json()
-    expect(body.error).toContain("inventory")
+    expect(body.error).toContain("other records")
   })
 
   it("returns 500 with the canonical shape on an unexpected error", async () => {
