@@ -146,6 +146,18 @@ export function openingForCandidates(base: string, candidates: PharmacyCandidate
   return base
 }
 
+/**
+ * What the agent is told of a pharmacy the opening names by the caller's number. The opening is only a text the model
+ * was given to read out, and it asked «hansı aptek?» all the same (line stand 2026-12-21, 2 of ~25 calls): the station
+ * then answers every lookup pharmacy_first, and the call goes round that question to its end with nothing written.
+ */
+export function knownPharmacyNote(candidates: PharmacyCandidate[]): string {
+  if (candidates.length !== 1) return ""
+  const name = spokenPharmacyName(candidates[0].name).replace(/[<>\n]/gu, " ")
+  return `\nThe caller's pharmacy is known by their number, and your greeting said it: «${name}». Never ask which pharmacy it is or `
+    + "its name, whatever they answer: a product or quantity right away means yes, take the order. Only if they name another pharmacy, take that one."
+}
+
 /** The order's pharmacy: the number's own pharmacy when the caller did not
  * name another; on a shared number, the one candidate the caller named. */
 export function identifyPharmacy(candidates: PharmacyCandidate[], spoken: string | undefined): PharmacyIdentity {

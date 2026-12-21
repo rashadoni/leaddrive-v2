@@ -3,7 +3,7 @@ import { z } from "zod"
 import { readJsonRequestWithinLimit } from "../../request-body-limit"
 import { zeytunBalanceQuerySchema } from "./zeytun-available-balances"
 import { searchResponse, searchRestrictions } from "./zeytun-search-boundary"
-import { openingForCandidates, salesDesk, ZEYTUN_SALES_DESK, type PharmacyCandidate } from "./zeytun-pharmacy-identity"
+import { knownPharmacyNote, openingForCandidates, salesDesk, ZEYTUN_SALES_DESK, type PharmacyCandidate } from "./zeytun-pharmacy-identity"
 import { PHONE_ORDER_MAX_LINES, phoneOrderLabel, phoneOrderLineInputSchema, type PhoneOrderCatalog,
   type PhoneOrderLineInput, type PhoneOrderSaveResult } from "./phone-orders"
 import { SUBSTITUTE_PREFIX } from "./zeytun-substitutes"
@@ -1116,6 +1116,9 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         // goes on with the code's notes-free rules rather than being refused.
         if (prompt.length > LINE_PROMPT_MAX_CHARS) prompt = composeLinePrompt({ ...speech, manner: "", knowledge: "", rules: "" })
         if (callbackPromised === true) prompt = promisingCallback(prompt)
+        // The pharmacy the opening names (not a callback's nor a returned call's opening).
+        const known = line && !call.callbackMarker && call.handoffState !== "returned" ? knownPharmacyNote(candidates) : ""
+        if (prompt.length + known.length <= LINE_PROMPT_MAX_CHARS) prompt += known
         // Owner's client, 2026-11-06: what this pharmacy waited for or orders and 1C has again
         // (zeytun-waitlist.ts). Only the pharmacy the caller's number alone names; a slow or
         // failed read, or a prompt without room for it, costs the call nothing.
