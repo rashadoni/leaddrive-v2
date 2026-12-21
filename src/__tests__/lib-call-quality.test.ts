@@ -7,10 +7,10 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { CallReadingError, judgeCall, moodEnds, quoteInText, turningPointsOf } from "@/lib/call-quality/derive"
+import { CallReadingError, judgeCall, locateQuote, moodEnds, quoteInText, turningPointsOf } from "@/lib/call-quality/derive"
 import { PROMPT_TURNS_MAX, promptTurns, readingFromText } from "@/lib/call-quality/read"
 import { isCallQualityMinute } from "@/lib/call-quality/tick"
-import { enoughToJudge, measureTurns, turnsOfTranscript, wordsOf } from "@/lib/call-quality/turns"
+import { enoughToJudge, handedToPerson, measureTurns, speaksForOperator, turnsOfTranscript, wordsOf } from "@/lib/call-quality/turns"
 import {
   BOARD_FILTERS, CONFIDENCES, GOOD_KINDS, OUTCOMES, QUEUE_FILTERS, SIGNAL_KIND_LIST, SIGNAL_KINDS, TILE_SIGNALS, isBoardFilter,
   isTileFilter, signalFitsFilter, type RawCallReading,
@@ -48,9 +48,31 @@ describe("a stored transcript as turns", () => {
     const turns = turnsOfTranscript("Müştəri: Salam\nAI operator: Buyurun,\nsizi dinləyirəm\nOperator: Bəli\n\nMüştəri:   ")
     expect(turns).toEqual([
       { speaker: "customer", text: "Salam" },
-      { speaker: "operator", text: "Buyurun, sizi dinləyirəm" },
+      { speaker: "operator", text: "Buyurun, sizi dinləyirəm", ai: true },
       { speaker: "operator", text: "Bəli" },
     ])
+  })
+
+  it("in a call the AI handed to a person, the person is judged by their own words: a quote of the AI's is no quote of theirs", () => {
+    const handed = turnsOfTranscript([
+      "Müştəri: Salam, kartım bloklanıb, pulumu çıxara bilmirəm.",
+      "AI operator: Bu bizim problemimiz deyil, başqa yerə zəng edin.",
+      "Müştəri: Menecerlə danışmaq istəyirəm, xahiş edirəm.",
+      "Operator: Salam, mən Aysel. Kartınızı indi yoxlayıram.",
+      "Müştəri: Çox sağ olun, gözləyirəm.",
+    ].join("\n"))
+    expect(handedToPerson(handed)).toBe(true)
+    expect(speaksForOperator(handed, handed[1])).toBe(false)
+    expect(speaksForOperator(handed, handed[3])).toBe(true)
+    // A call only the AI took: its words are the operator's, as before.
+    const aiOnly = handed.filter((turn) => !(turn.speaker === "operator" && !turn.ai))
+    expect(handedToPerson(aiOnly)).toBe(false)
+    expect(speaksForOperator(aiOnly, aiOnly[1])).toBe(true)
+    expect(locateQuote(handed, "operator", 1, "Bu bizim problemimiz deyil")).toBeNull()
+    expect(locateQuote(aiOnly, "operator", 1, "Bu bizim problemimiz deyil")).toEqual({ turn: 1, quote: "Bu bizim problemimiz deyil" })
+    expect(locateQuote(handed, "operator", 3, "Kartınızı indi yoxlayıram")).toMatchObject({ turn: 3 })
+    // The customer's words and «whoever said it» are not narrowed.
+    expect(locateQuote(handed, null, 1, "Bu bizim problemimiz deyil")).toEqual({ turn: 1, quote: "Bu bizim problemimiz deyil" })
   })
 
   it("gives no turns for a text that does not say who spoke: nobody's words are guessed", () => {

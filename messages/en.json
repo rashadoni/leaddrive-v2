@@ -38223,6 +38223,7 @@
     "transcriptHint": "What the pharmacy and the AI operator said — to read instead of listening to the recording",
     "transcriptPharmacy": "Pharmacy",
     "transcriptAgent": "AI operator",
+    "transcriptManager": "Manager",
     "transcriptShowAll": "Show the whole call ({count, plural, one {# turn} other {# turns}})",
     "historyPharmacyAgreed": "The pharmacy read its list on WhatsApp and confirmed it",
     "historyPharmacyCorrected": "The pharmacy sent corrections on WhatsApp — the list was updated ({count, plural, one {# time} other {# times}})",

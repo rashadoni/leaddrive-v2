@@ -15,6 +15,7 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 import { CallReadingError } from "./derive"
 import { askedQuestions, type ChecklistQuestion, type RawChecklistAnswer } from "./checklist"
+import { handedToPerson } from "./turns"
 import { GOOD_KINDS, SAID_SIGNAL_KINDS, type CallTurn, type RawCallReading } from "./types"
 
 /** A longer conversation is read by its beginning and its end; the numbers stay the conversation's own. */
@@ -71,6 +72,14 @@ Add "checklist" to the JSON object: for EVERY question, what the OPERATOR did in
  "no" - the conversation called for it and the operator did not do it. You may add the turn and the exact quote that show the occasion (the customer's words or the operator's).
  "na" - the conversation gave no occasion for it.
 Do not lean towards "yes": an operator who did not do it gets "no". A question you cannot judge from the words gets "na".`
+
+/**
+ * Said only of a call the AI handed to a person: its first part is the AI's, and the operator is the person.
+ * Other calls are sent exactly as before.
+ */
+const HANDED_RULES = `
+
+In this conversation an AI assistant answered first and then handed the customer to the operator, a person. The AI's turns are "A: ...". "O" is the person only: never quote an A turn as the operator's, never judge the operator by it.`
 
 /** The turns the model is shown, with the numbers they have in the whole conversation. */
 export function promptTurns(turns: readonly CallTurn[]): Array<{ number: number; turn: CallTurn }> {
@@ -137,14 +146,17 @@ export type CallReader = (organizationId: string, turns: readonly CallTurn[], qu
 
 /** What is sent for one call: the rules and the data between tags nobody can guess. Exported for the tests. */
 export function callPrompt(turns: readonly CallTurn[], questions: readonly ChecklistQuestion[], mask: (text: string) => string, tags: { call: string; checklist: string }): { system: string; content: string } {
+  const handed = handedToPerson(turns)
+  const who = (turn: CallTurn) => (turn.speaker === "customer" ? "C" : handed && turn.ai ? "A" : "O")
   const lines = promptTurns(turns).map(({ number, turn }) =>
-    `${number} ${turn.speaker === "customer" ? "C" : "O"}: ${mask(turn.text.slice(0, PROMPT_TURN_CHARS))}`)
+    `${number} ${who(turn)}: ${mask(turn.text.slice(0, PROMPT_TURN_CHARS))}`)
   const asked = askedQuestions(questions)
   const conversation = `<${tags.call}>\n${lines.join("\n")}\n</${tags.call}>`
-  if (asked.length === 0) return { system: RULES, content: conversation }
+  const rules = handed ? `${RULES}${HANDED_RULES}` : RULES
+  if (asked.length === 0) return { system: rules, content: conversation }
   // One line a question: a line break inside one would read as the next question.
   const list = asked.map(({ n, ask }) => `q${n}: ${ask.replace(/\s+/gu, " ").slice(0, QUESTION_PROMPT_CHARS)}`)
-  return { system: `${RULES}${CHECKLIST_RULES}`, content: `${conversation}\n<${tags.checklist}>\n${list.join("\n")}\n</${tags.checklist}>` }
+  return { system: `${rules}${CHECKLIST_RULES}`, content: `${conversation}\n<${tags.checklist}>\n${list.join("\n")}\n</${tags.checklist}>` }
 }
 
 export const readCallWithModel: CallReader = async (organizationId, turns, questions = []) => {

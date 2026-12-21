@@ -127,15 +127,15 @@ export async function POST(request: Request): Promise<NextResponse> {
 /**
  * Whether this call is to be recorded as two tracks (src/lib/calls/track-recordings.ts), and the relay's leave
  * to do it. The organization's own decision — `operatorCallAnalysis` on the call's VoIP channel, off until an
- * administrator turns it on — read when the browser joins. A call the AI handed to a person is not one of
- * these: the station already records it, the AI's part included. Never fails the call: a switch that could
- * not be read is a call that is not recorded.
+ * administrator turns it on — read when the browser joins. A call the AI handed to a person is one of these
+ * too (owner, 2026-12-21: «мне нужно чтоб все звонки попадали»): the tracks are the person's part, written
+ * after the AI's part of the transcript; the station's recording of the whole call stays the one that is played.
+ * Never fails the call: a switch that could not be read is a call that is not recorded.
  */
 async function recordingGrantFor(
   orgId: string,
   call: { id: string; channelConfigId: string | null; handoffState: string | null },
 ): Promise<string | null> {
-  if (call.handoffState) return null
   try {
     const channel: { settings: unknown } | null = await runWithRlsBypass(() => prisma.channelConfig.findFirst({
       where: {

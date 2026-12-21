@@ -184,7 +184,7 @@ describe("POST /api/v1/calls/[id]/transcribe — an employee's recorded call", (
     vi.mocked(prisma.callLog.findFirst).mockResolvedValue(null)
     await postWithClient(makeReq(), params("c1"), stubClient({ transcript: "x" }))
     expect(prisma.callLog.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      select: expect.objectContaining({ userId: true, trackRecording: { select: { id: true } } }),
+      select: expect.objectContaining({ userId: true, trackRecording: { select: { id: true, call: { select: { handoffState: true } } } } }),
     }))
   })
 

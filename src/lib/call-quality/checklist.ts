@@ -23,6 +23,7 @@
  * Pure: the page imports this file. src/__tests__/lib-call-quality-checklist.test.ts.
  */
 import { interruptsOften, locateQuote, quoteInText, type CallTimeline } from "./derive"
+import { speaksForOperator } from "./turns"
 import type { CallTurn } from "./types"
 
 export const CHECKLIST_MAX_QUESTIONS = 12
@@ -196,7 +197,7 @@ function operatorWords(turns: readonly CallTurn[], turn: number, quote: string):
   const found = locateQuote(turns, "operator", turn, quote)
   if (found) return found
   const named = turns[turn]
-  if (!named || named.speaker !== "operator") return null
+  if (!named || !speaksForOperator(turns, named)) return null
   const short = quoteInText(named.text, quote, SHORT_QUOTE_MIN_LETTERS)
   return short ? { turn, quote: short } : null
 }

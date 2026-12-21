@@ -27,6 +27,11 @@ export type Speaker = "customer" | "operator"
 export interface CallTurn {
   speaker: Speaker
   text: string
+  /**
+   * An operator turn the AI operator said. Read from the transcript's «AI operator:» label; in a call the AI
+   * handed to a person both stand on the operator's side, and the person is judged by their own words only.
+   */
+  ai?: true
 }
 
 export type SignalArea = "customer" | "operator" | "good"

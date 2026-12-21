@@ -17,10 +17,13 @@ export const signalText = (t: Words, kind: SignalKind): string => t(`kinds.${kin
 /** The signal in two or three words — a chip, a row of the trust card. */
 export const signalShort = (t: Words, kind: SignalKind): string => t(`kindsShort.${kind}`)
 
-/** Who spoke. A call the AI operator took has no person on the operator's side. */
-export function speakerText(t: Words, speaker: Speaker, callMode: string): string {
+/**
+ * Who spoke. A call the AI operator took has no person on the operator's side; a call it handed to a person
+ * has both, and `ai` names the AI's turns.
+ */
+export function speakerText(t: Words, speaker: Speaker, callMode: string, ai?: boolean): string {
   if (speaker === "customer") return t("speakerCustomer")
-  return callMode === "ai" ? t("speakerAi") : t("speakerOperator")
+  return callMode === "ai" || ai ? t("speakerAi") : t("speakerOperator")
 }
 
 export const SEVERITY_TONE: Record<SignalSeverity, { badge: string; edge: string; ring: string }> = {

@@ -15,7 +15,7 @@ import { readableProductName } from "@/lib/pharmacy-orders/product-label"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { PHONE_ORDERS_TABLE, phoneOrderLabel } from "@/lib/voice-agent/pharmacy/phone-orders"
-import { customerTurnsFromTranscript } from "@/lib/voice-agent/post-call"
+import { storedTranscriptTurns } from "@/lib/voice-agent/post-call"
 import { pharmacyNeedsManagerCheck } from "./pharmacy-identity-trust"
 
 /** Organization feature flag (Organization.features) that opens phone orders. */
@@ -126,7 +126,10 @@ export async function getPhoneOrder(orgId: string, id: string) {
   })
   // What was said on the call, turn by turn (owner 2026-12-13: the manager has no time to listen to every
   // recording to learn what was ordered): the transcript the call's end stored, read instead of heard.
-  const transcript = call?.transcription ? customerTurnsFromTranscript(call.transcription).map(turn => ({ role: turn.role, text: turn.text })) : []
+  // A call the AI handed to a manager has the manager's words after the AI's.
+  const transcript = call?.transcription
+    ? storedTranscriptTurns(call.transcription).map(turn => ({ role: turn.role === "person" ? "manager" as const : turn.role, text: turn.text }))
+    : []
   return {
     id: order.id, label: phoneOrderLabel(order.number), status: order.status, revision: order.revision,
     createdAt: order.createdAt.toISOString(), updatedAt: order.updatedAt.toISOString(),

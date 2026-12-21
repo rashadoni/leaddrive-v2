@@ -233,8 +233,8 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
   const recordingOn = (on: boolean) => admin.channelConfig.update({ where: { id: SHOP_VOIP }, data: { settings: { provider: "asterisk", ...(on ? { operatorCallAnalysis: true } : {}) } } })
 
   /** What the relay does when a browser joins: asks who it is — and learns whether to record. */
-  async function joined(callId: string, userId = "u-sales", orgId = SHOP): Promise<{ status: number; grant: string | null }> {
-    const parked = ticket.issueParkTicket({ callLogId: callId, userId, orgId })!
+  async function joined(callId: string, userId = "u-sales", orgId = SHOP, claimToken?: string): Promise<{ status: number; grant: string | null }> {
+    const parked = ticket.issueParkTicket({ callLogId: callId, userId, orgId, ...(claimToken ? { claimToken } : {}) })!
     const response = await verify.POST(json("/api/internal/softphone/verify-ticket", { ticket: parked }, { "x-relay-secret": RELAY_SECRET }))
     const body = await response.json()
     return { status: response.status, grant: body?.recording?.grant ?? null }
@@ -247,8 +247,8 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
     ))
   }
   /** A whole call through the real routes: its two tracks cut into parts of `partMs`. */
-  async function record(callId: string, phrases: Phrase[], ms: number, partMs = 60_000) {
-    const { grant } = await joined(callId)
+  async function record(callId: string, phrases: Phrase[], ms: number, partMs = 60_000, claimToken?: string) {
+    const { grant } = await joined(callId, "u-sales", SHOP, claimToken)
     if (!grant) throw new Error("the call was not to be recorded")
     const tracks = tracksOf(phrases, ms)
     const customer = audio.encodeMulaw(tracks.customer)
@@ -367,10 +367,65 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
       await admin.channelConfig.update({ where: { id: SHOP_VOIP }, data: { isActive: true } })
     })
 
-    it("a call the AI handed to a person is not recorded here: the station already records it", async () => {
-      await call("c-handed", { handoffState: "connected" })
-      expect(await joined("c-handed")).toEqual({ status: 200, grant: null })
-    })
+    it("a call the AI handed to a person: the person's part is recorded too, written after the AI's — and the station's recording of the whole call is the one played", async () => {
+      // Owner, 2026-12-21: «мне нужно чтоб все звонки попадали». Until then such a call was not recorded here at all,
+      // and «Söhbət analitikası» knew only the AI's part of it.
+      const aiPart = "Müştəri: Salam, sifarişimlə bağlı menecerlə danışmaq istəyirəm.\nAI operator: Bir dəqiqə, sizi menecerə qoşuram."
+      // As the browser joins it: the AI has handed it over, it rings, and this salesperson's browser took it.
+      // The AI's part has come with the station's call result.
+      const handed = (claim: string) => ({
+        direction: "inbound", status: "ringing", handoffState: "ringing", transcription: aiPart, conversationOutcome: "customer_spoke",
+        claimedByUserId: "u-sales", browserAnswerClaimToken: claim, browserAnswerClaimExpiresAt: new Date(Date.now() + 60_000),
+      })
+      await call("c-handed", handed("6f1d2c3b-4a5e-4f60-8a7b-1c2d3e4f5a60"))
+      // The station recorded the whole call — the AI's part included — and sent it already.
+      const whole = audio.mulawWave(new Uint8Array(8_000).fill(0xff))
+      await (await import("@/lib/calls/station-recordings")).storeStationRecording(SHOP, "c-handed", whole)
+      await record("c-handed", PHRASES, CALL_MS, 60_000, "6f1d2c3b-4a5e-4f60-8a7b-1c2d3e4f5a60")
+      // The same, before the station's recording has come: the tracks do not stand in for it.
+      await call("c-handed-early", handed("7a2e3d4c-5b6f-4071-9b8c-2d3e4f5a6b71"))
+      await record("c-handed-early", PHRASES, CALL_MS, 60_000, "7a2e3d4c-5b6f-4071-9b8c-2d3e4f5a6b71")
+      // And one whose AI part has not come yet: written now, the person's part would be overwritten by it.
+      await call("c-handed-waiting", { ...handed("8b3f4e5d-6c7a-4182-8c9d-3e4f5a6b7c82"), transcription: null, conversationOutcome: null })
+      await record("c-handed-waiting", PHRASES, CALL_MS, 60_000, "8b3f4e5d-6c7a-4182-8c9d-3e4f5a6b7c82")
+      const now = new Date()
+
+      expect(await transcribe(now)).toEqual({ transcribed: 2, noSpeech: 0, failed: 0, unavailable: 0 })
+      expect((await row("c-handed-waiting"))!.state).toBe("received")
+      for (const id of ["c-handed", "c-handed-early"]) {
+        const lines = (await admin.callLog.findUnique({ where: { id }, select: { transcription: true } }))!.transcription!.split("\n")
+        expect(lines.slice(0, 2)).toEqual(aiPart.split("\n"))
+        expect(lines.slice(2, 4)).toEqual(["Müştəri: Salam, sifarişim üç gündür gəlməyib, nə vaxt çatacaq?", "Operator: Salam, bir dəqiqə, sifarişinizi yoxlayıram."])
+        expect(lines).toHaveLength(2 + PHRASES.length)
+      }
+      // The recording played is the station's, whole — not a mix of the person's part.
+      expect(await played("c-handed")).toEqual({ status: 200, bytes: whole.length })
+      expect((await admin.callLog.findUnique({ where: { id: "c-handed-early" }, select: { recordingUrl: true } }))!.recordingUrl).toBeNull()
+      // Heard as before, by whoever may read the call: the station's recording of it — the person's voice in it —
+      // was a colleague's to play before the person's part was recorded, and the order card plays it to its checker.
+      as("u-colleague")
+      expect((await playback.GET(get("/api/v1/calls/c-handed/recording"), params("c-handed"))).status).toBe(200)
+      expect((await (await journal.GET(get("/api/v1/calls?id=c-handed&limit=1"))).json()).data?.[0]).toMatchObject({ keptForLeadAndOperator: false })
+
+      // The AI's part comes, and the person's is written after it; one that never comes waits no more than an hour.
+      await admin.callLog.update({ where: { id: "c-handed-waiting" }, data: { transcription: aiPart, conversationOutcome: "customer_spoke" } })
+      expect(await transcribe(minutesOn(now, 1))).toMatchObject({ transcribed: 1 })
+      expect((await admin.callLog.findUnique({ where: { id: "c-handed-waiting" }, select: { transcription: true } }))!.transcription!.split("\n").slice(0, 3))
+        .toEqual([...aiPart.split("\n"), "Müştəri: Salam, sifarişim üç gündür gəlməyib, nə vaxt çatacaq?"])
+      await call("c-handed-lost", { ...handed("9c4a5f6e-7d8b-4293-9dae-4f5a6b7c8d93"), transcription: null, conversationOutcome: null })
+      await record("c-handed-lost", PHRASES, CALL_MS, 60_000, "9c4a5f6e-7d8b-4293-9dae-4f5a6b7c8d93")
+      expect(await transcribe(minutesOn(now, 30))).toMatchObject({ transcribed: 0 })
+      expect(await transcribe(minutesOn(now, 61))).toMatchObject({ transcribed: 1 })
+      expect((await admin.callLog.findUnique({ where: { id: "c-handed-lost" }, select: { transcription: true } }))!.transcription!.split("\n")).toHaveLength(PHRASES.length)
+      await admin.callLog.deleteMany({ where: { id: { in: ["c-handed-waiting", "c-handed-lost"] } } })
+
+      // And the conversation analysis reads the whole conversation: the AI's part, then the person's.
+      expect(await analyse(minutesOn(now, 2))).toEqual({ analysed: 2, notEnough: 0, failed: 0, unavailable: 0 })
+      expect(model.asked[0]).toHaveLength(2 + PHRASES.length)
+      // The AI's turn is known as the AI's: the person is judged by their own words only.
+      expect(model.asked[0].slice(0, 3)).toMatchObject([{ speaker: "customer" }, { speaker: "operator", ai: true }, { speaker: "customer" }])
+      expect(model.asked[0].slice(2).some((turn) => turn.ai)).toBe(false)
+    }, 60_000)
 
     it("the relay's leave opens one call and no other, and is no use without the relay's own secret", async () => {
       await call("c-mine")

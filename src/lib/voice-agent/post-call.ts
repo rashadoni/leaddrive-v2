@@ -185,18 +185,33 @@ export function formatVoiceTranscript(turns: VoiceAgentTurn[]): string {
     .join("\n")
 }
 
-/**
- * The customer's turns back out of a stored transcript. A call handed to a
- * person and returned has two AI legs, and only the stored text holds both.
- */
-export function customerTurnsFromTranscript(transcript: string): VoiceAgentTurn[] {
-  const turns: VoiceAgentTurn[] = []
+/** A turn of a stored transcript: the AI's, the customer's, or the person's the AI handed the call to. */
+export type StoredTranscriptTurn = { role: VoiceAgentTurn["role"] | "person"; text: string }
+
+const TRANSCRIPT_LABELS: ReadonlyArray<readonly [string, StoredTranscriptTurn["role"]]> = [
+  ["Müştəri: ", "customer"],
+  ["AI operator: ", "agent"],
+  // The person's part of a call the AI handed over, written after the AI's (src/lib/calls/track-transcription.ts).
+  ["Operator: ", "person"],
+]
+
+/** Every turn of a stored transcript; a line with no label continues the turn before it. */
+export function storedTranscriptTurns(transcript: string): StoredTranscriptTurn[] {
+  const turns: StoredTranscriptTurn[] = []
   for (const line of transcript.split("\n")) {
-    if (line.startsWith("Müştəri: ")) turns.push({ role: "customer", text: line.slice("Müştəri: ".length) })
-    else if (line.startsWith("AI operator: ")) turns.push({ role: "agent", text: line.slice("AI operator: ".length) })
+    const label = TRANSCRIPT_LABELS.find(([prefix]) => line.startsWith(prefix))
+    if (label) turns.push({ role: label[1], text: line.slice(label[0].length) })
     else if (line.trim() && turns.length > 0) turns[turns.length - 1].text += ` ${line.trim()}`
   }
   return turns
+}
+
+/**
+ * The customer's and the AI's turns back out of a stored transcript. A call handed to a person and returned
+ * has two AI legs, and only the stored text holds both. The person's turns are not the AI's and are left out.
+ */
+export function customerTurnsFromTranscript(transcript: string): VoiceAgentTurn[] {
+  return storedTranscriptTurns(transcript).flatMap((turn) => (turn.role === "person" ? [] : [{ role: turn.role, text: turn.text }]))
 }
 
 function outputText(body: unknown): string | null {

@@ -38223,6 +38223,7 @@
     "transcriptHint": "Что сказали аптека и ИИ-оператор — текстом, без прослушивания записи",
     "transcriptPharmacy": "Аптека",
     "transcriptAgent": "ИИ-оператор",
+    "transcriptManager": "Менеджер",
     "transcriptShowAll": "Показать весь разговор ({count, plural, one {# реплика} few {# реплики} many {# реплик} other {# реплики}})",
     "historyPharmacyAgreed": "Аптека прочитала список в WhatsApp и подтвердила: всё верно",
     "historyPharmacyCorrected": "Аптека прислала поправки в WhatsApp — список обновлён ({count, plural, one {# раз} few {# раза} many {# раз} other {# раза}})",
