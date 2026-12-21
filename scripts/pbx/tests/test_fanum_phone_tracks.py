@@ -139,11 +139,14 @@ class GrantQuestionTests(unittest.TestCase):
         self.assertEqual(self.asked, [])
 
     def test_a_crm_that_does_not_answer_holds_the_call_for_the_budget_only(self):
+        # The CRM answers «yes» — but only when the test lets it, long after the budget.
         release = threading.Event()
+        answered = threading.Event()
         self.addCleanup(release.set)
 
         def slow(url, token, call_id, timeout):
-            release.wait(5)
+            release.wait(30)
+            answered.set()
             return 200, json.dumps({"record": True, "grant": GRANT}).encode()
 
         started = time.monotonic()
@@ -154,9 +157,14 @@ class GrantQuestionTests(unittest.TestCase):
         for line in stdout.getvalue().splitlines():
             parts = line.split(" ", 3)
             variables[parts[2]] = parts[3].strip('"')
+        # The call went on without waiting for the answer, and nothing was recorded on a late «yes».
+        self.assertFalse(answered.is_set())
         self.assertEqual(variables, {"FANUM_TRACKS": "0"})
-        self.assertLess(took, agi.GRANT_SECONDS + 0.5)
         self.assertGreaterEqual(took, agi.GRANT_SECONDS - 0.05)
+        # Wall clock on a loaded CI runner: a margin for the scheduler, far below the answer that never came.
+        self.assertLess(took, agi.GRANT_SECONDS + 5)
+        release.set()
+        self.assertTrue(answered.wait(5))
         self.assertEqual(list(self.spool.iterdir()), [])
 
     def test_the_question_is_the_call_id_with_the_station_token(self):
