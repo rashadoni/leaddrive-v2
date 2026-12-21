@@ -44,6 +44,65 @@
     "date": "2026-12-21",
     "what": "step",
     "step": 7
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-01"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-02"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "part",
+    "rule": "u1-A-03"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-04"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-05"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-06"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-07"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-08"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "done",
+    "rule": "u1-A-23"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-21",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "close",
+    "branch": "erp/008-organization-and-settings-menu"
    }
   ],
   "steps_done": [
@@ -53,7 +112,43 @@
    4,
    5,
    6,
-   7
-  ]
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-21",
+   "branch": "erp/008-organization-and-settings-menu",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u1-A-01",
+    "u1-A-02",
+    "u1-A-04",
+    "u1-A-05",
+    "u1-A-06",
+    "u1-A-07",
+    "u1-A-08",
+    "u1-A-23",
+    "u1-A-03"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-21",
+   "branch": "erp/008-organization-and-settings-menu"
+  }
  }
 }

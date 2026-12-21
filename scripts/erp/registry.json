@@ -26,7 +26,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e5842623ead460bd791acf7f1a326463a9630d91a47f58407c8ba75ef8427590",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e5842623ead460bd791acf7f1a326463a9630d91a47f58407c8ba75ef8427590",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "«Настройки» of the books u1-A-01: names the forms where the accountant looks for them, in az",
+     "«Настройки» of the books u1-A-01: names the forms where the accountant looks for them, in ru",
+     "«Настройки» of the books u1-A-01: names the forms where the accountant looks for them, in en",
+     "«Настройки» of the books u1-A-01: every address the menu gives has its page"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-02",
@@ -37,7 +52,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "027402d8dbdec52b2097496934601fa244b6e5ff3910c7246e32a925ef64b3b3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "027402d8dbdec52b2097496934601fa244b6e5ff3910c7246e32a925ef64b3b3",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "«Настройки» of the books u1-A-02: shows the order the books are set up in, balances last",
+     "the order of the settings u1-A-02: opening balances come after everything else"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-03",
@@ -48,7 +76,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "008": {
+     "hash": "b698c0c16c9196581ca8f29983daa0ab0e1a049cbd4a03144ba90f40927d5225",
+     "date": "2026-12-21",
+     "card": "008",
+     "branch": "erp/008-organization-and-settings-menu",
+     "tests": [
+      "the organizations of the books on a real Postgres u1-A-03#008: an organization starts in the setup state, and nobody sends another one"
+     ],
+     "run_id": "50788131287",
+     "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+    }
+   }
   },
   {
    "id": "А-04",
@@ -59,7 +100,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8d04b6443b6042f773e861bbee4ba988c48e8c8eaf0f353737886cc50cdaf142",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8d04b6443b6042f773e861bbee4ba988c48e8c8eaf0f353737886cc50cdaf142",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "the «Organization» filter u1-A-04: offers every organization and keeps the choice in the address",
+     "the «Organization» filter u1-A-04: stands on every page of the books that is not one of the shared ones",
+     "the organizations of the books on a real Postgres u1-A-04: every table of the books belongs to one organization or is named as shared by all",
+     "the «Organization» filter u1-A-04: narrows a list to the chosen organization and leaves it whole without one"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-05",
@@ -70,7 +126,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d0989a2a3e22a739cb1f3d5d424c76cfbcd67a05b502f346874c72e9478bfa05",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "d0989a2a3e22a739cb1f3d5d424c76cfbcd67a05b502f346874c72e9478bfa05",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "the organizations u1-A-05: the card has general information, addresses and print setup, and sends valuation and VAT elsewhere",
+     "the card of an organization u1-A-05: has no field for stock valuation or VAT, and refuses one that is sent"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-06",
@@ -81,7 +150,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a69477c07137dfb1a77b66b473d07cf43737e38d5371ee6e89088bc9941807dc",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "a69477c07137dfb1a77b66b473d07cf43737e38d5371ee6e89088bc9941807dc",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "the organizations u1-A-06: three signatures, each with a name, a position and the day it starts, and a history",
+     "the organizations of the books on a real Postgres u1-A-06: the signatures keep their history, and a form is printed with those of its date",
+     "who signs the printed forms u1-A-06: a form carries the director, the chief accountant and the cashier of its own date"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-07",
@@ -92,7 +175,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9318aabbb7ee65336f01b89d2632918befb8a162d65d4b10090cdcb71fedea1d",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9318aabbb7ee65336f01b89d2632918befb8a162d65d4b10090cdcb71fedea1d",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "the organizations u1-A-07: a new card fills in the names, takes an empty VÖEN and says what is wrong at the field",
+     "the organizations of the books on a real Postgres u1-A-07: an organization is written with an empty VÖEN, its names filled in, and changed by one person at a time",
+     "the card of an organization u1-A-07: the short name fills in the other two, as the program offers them",
+     "the card of an organization u1-A-07: is written with an empty VÖEN; only the name is required"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-08",
@@ -103,7 +201,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b04c6e79e16727437ffdcacfbb0425f57799c200c061a8a707fc59ebd93c5ed0",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b04c6e79e16727437ffdcacfbb0425f57799c200c061a8a707fc59ebd93c5ed0",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "«Настройки» of the books u1-A-08: «Функциональность» says what works and what the first version lacks, and changes nothing"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-09",
@@ -312,7 +422,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "10746fb890aa95d61512c382e3608852e63e60017b8d24a8a8dbe4ac15410cc2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "10746fb890aa95d61512c382e3608852e63e60017b8d24a8a8dbe4ac15410cc2",
+    "date": "2026-12-21",
+    "card": "008",
+    "branch": "erp/008-organization-and-settings-menu",
+    "kind": "tests",
+    "tests": [
+     "«Настройки» of the books u1-A-23: «Параметры учёта» are three links, shared by the whole company, without a history"
+    ],
+    "run_id": "50788131287",
+    "sha": "b5332f2abf21792f5621310681dc655ccf3802b1"
+   }
   },
   {
    "id": "А-24",
