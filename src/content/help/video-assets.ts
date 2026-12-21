@@ -22,13 +22,14 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261220-odoo-guides"
+const HELP_VIDEO_ASSET_VERSION = "20261221-davinci"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
   // «Bütün modullar» opens from the header on every screen, so its film lives in the dashboard's list (2026-12-20).
-  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"], more: ["all-modules"] },
+  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"], more: ["all-modules", "davinci"] },
   { slug: "all-modules", routes: [] },
+  { slug: "davinci", routes: [], helpSlugs: ["ai-assistant"] },
   { slug: "deals", routes: ["/deals"] },
   // «Müzakirə» is a panel of the deal and contract cards, not a screen: its film plays from both lists (2026-12-20).
   { slug: "deal-detail", routes: ["/deals/*"], more: ["record-discussion"] },
@@ -371,6 +372,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "settings-voip": "Settings VoIP",
   "signatures-everyone": "Templates & a Copy for Everyone",
   "all-modules": "All Modules",
+  davinci: "Da Vinci",
   "record-discussion": "Discussion on a Card",
   "personnel-leave": "Personnel · Leave",
   "skill-routing": "Skill Routing",
@@ -569,6 +571,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "signatures-everyone": { az: "Şablon və hərəyə öz nüsxəsi", ru: "Шаблон и каждому свой экземпляр" },
   requests: { az: "Sorğular", ru: "Заявки" },
   "all-modules": { az: "Bütün modullar", ru: "Все модули" },
+  davinci: { az: "Da Vinci", ru: "Da Vinci" },
   "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },
   "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
