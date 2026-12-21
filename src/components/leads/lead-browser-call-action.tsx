@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { Headphones, PhoneOff } from "lucide-react"
 import { toast } from "sonner"
@@ -66,6 +66,24 @@ function toDateTimeLocalValue(date: Date): string {
  * phone rings somewhere else is the same defect wearing a different hat.
  */
 export function LeadBrowserCallAction({ leadId, phone }: { leadId: string; phone?: string | null }) {
+  return <BrowserCallAction leadId={leadId} phone={phone} />
+}
+
+/**
+ * The same call from a contact's or a company's card (owner, 2026-12-21: «мне нужно чтоб все звонки попадали»).
+ * Only a call in the browser is recorded as two tracks for «Söhbət analitikası»; the phone icon on these cards
+ * rings the salesperson's own phone first, and nothing records that call. A lead's call also claims the lead,
+ * so two people do not call it at once; a contact or a company is not claimed — the server does not claim
+ * them either.
+ */
+export function BrowserCallAction({ leadId, contactId, companyId, phone }: {
+  leadId?: string
+  contactId?: string
+  companyId?: string
+  phone?: string | null
+}) {
+  const target = useMemo(() => (leadId ? { leadId } : contactId ? { contactId } : companyId ? { companyId } : null), [leadId, contactId, companyId])
+  const targetKey = leadId ?? contactId ?? companyId ?? ""
   const t = useTranslations("voip")
   const voiceT = useTranslations("voice")
   const locale = useLocale()
@@ -169,7 +187,7 @@ export function LeadBrowserCallAction({ leadId, phone }: { leadId: string; phone
     setLabelling(null)
     setCallbackAt(null)
     setCallbackError(null)
-  }, [leadId, stopLeadClaim])
+  }, [targetKey, stopLeadClaim])
 
   // A tab that closes mid-call must not leave the microphone or heartbeat
   // running. The server lease expires if the PBX cannot later confirm terminal
@@ -303,7 +321,7 @@ export function LeadBrowserCallAction({ leadId, phone }: { leadId: string; phone
           "Content-Type": "application/json",
           "Idempotency-Key": crypto.randomUUID(),
         },
-        body: JSON.stringify({ provider: "voip", toNumber: phone, leadId, browserAudio: true }),
+        body: JSON.stringify({ provider: "voip", toNumber: phone, ...target, browserAudio: true }),
       })
       const json = await res.json().catch(() => ({}))
       // Read the id BEFORE anything that can throw: it is the only handle on a
@@ -313,7 +331,8 @@ export function LeadBrowserCallAction({ leadId, phone }: { leadId: string; phone
         ? json.leadCallClaimToken
         : null
 
-      if (!res.ok || !callLogId || !leadCallClaimToken || !json?.parkTicket || !json?.relayUrl) {
+      // Only a lead is claimed: a lead's call without its claim is a call nobody can hold.
+      if (!res.ok || !callLogId || (leadId && !leadCallClaimToken) || !json?.parkTicket || !json?.relayUrl) {
         const key = typeof json?.error === "string" ? json.error : ""
         const known = [
           "voice_contact_blocked",
@@ -329,7 +348,7 @@ export function LeadBrowserCallAction({ leadId, phone }: { leadId: string; phone
         return
       }
 
-      leadClaim = { callLogId, token: leadCallClaimToken }
+      leadClaim = leadCallClaimToken ? { callLogId, token: leadCallClaimToken } : null
 
       if (!mountedRef.current) {
         prepared.dispose()
@@ -339,7 +358,7 @@ export function LeadBrowserCallAction({ leadId, phone }: { leadId: string; phone
       }
 
       const startedFor = callLogId
-      startLeadClaimHeartbeat(leadClaim)
+      if (leadClaim) startLeadClaimHeartbeat(leadClaim)
       callRef.current = connectBrowserCall(prepared, {
         relayUrl: json.relayUrl,
         ticket: json.parkTicket,
@@ -391,9 +410,9 @@ export function LeadBrowserCallAction({ leadId, phone }: { leadId: string; phone
     } finally {
       setBusy(false)
     }
-  }, [busy, leadId, onCall, phone, startLeadClaimHeartbeat, stopLeadClaim, t, voiceT])
+  }, [busy, leadId, onCall, phone, startLeadClaimHeartbeat, stopLeadClaim, t, target, voiceT])
 
-  if (!available || !phone) return null
+  if (!available || !phone || !target) return null
 
   // The outcome panel replaces the call button rather than sitting beside it.
   // The next call cannot start until this one is labelled or skipped, which is

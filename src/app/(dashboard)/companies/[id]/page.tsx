@@ -31,6 +31,7 @@ import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { checkPermission, type Role } from "@/lib/permissions"
 import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
 import { ClickToCallButton } from "@/components/call-widget"
+import { BrowserCallAction } from "@/components/leads/lead-browser-call-action"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { CompanyMonitoringLink } from "@/components/social/company-monitoring-link"
 import { CompanyPhoneOrders, PharmacySourceNote } from "@/components/pharmacy-orders/company-phone-orders"
@@ -291,6 +292,11 @@ export default function CompanyDetailPage() {
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 {company.industry && <span>{company.industry}</span>}
                 <Badge variant={company.status === "active" ? "default" : "secondary"} className="text-xs">{COMPANY_STATUS_KEYS[company.status] ? t(COMPANY_STATUS_KEYS[company.status]) : company.status}</Badge>
+                {/* A call in the browser is the one «Söhbət analitikası» records; it renders nothing where browser
+                    calls are not on. viewer and ticketing have no voip:write — no button that is sure to 403. */}
+                {isVisible("phone") && company.phone && !["viewer", "ticketing"].includes(String(role)) && (
+                  <BrowserCallAction companyId={company.id} phone={company.phone} />
+                )}
               </div>
             </div>
           </div>
