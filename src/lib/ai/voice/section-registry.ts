@@ -338,6 +338,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   attribution_models: "surface",
   profitability: "surface",
   finance: "surface",
+  // A tab of «Finance» behind the tenant's own switch; its figures are worked out, not rows to list.
+  finance_vat: "surface",
   pricing: "surface",
   procurement_suppliers: "surface",
   procurement_settings: "config",
