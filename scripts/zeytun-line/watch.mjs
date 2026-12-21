@@ -26,6 +26,7 @@
 // correctly say the workstation went silent.
 import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -206,18 +207,21 @@ export function heartbeatArgs(address, { key, knownHosts }) {
 }
 
 async function main() {
-  const stateDir = process.env.LD_LINE_WATCH_STATE ?? path.join(process.env.HOME, '.local/state/ld-line-watch')
-  const notify = process.env.LD_LINE_WATCH_NOTIFY ?? path.join(process.env.HOME, 'bin/notify-telegram')
+  // systemd gives a unit no HOME: on the backup host (OVH) path.join(undefined, …) crashed every pass, and the
+  // failure notice with it (2026-12-21). The account's home from the password database is the same directory.
+  const home = process.env.HOME || homedir()
+  const stateDir = process.env.LD_LINE_WATCH_STATE ?? path.join(home, '.local/state/ld-line-watch')
+  const notify = process.env.LD_LINE_WATCH_NOTIFY ?? path.join(home, 'bin/notify-telegram')
   const dryRun = process.argv.includes('--dry-run')
   // Marks a live drill's messages, e.g. "[проверка] ", run with its own state dir.
   const prefix = process.env.LD_LINE_WATCH_PREFIX ?? (process.env.LD_LINE_WATCH_ROLE === 'backup' ? BACKUP_PREFIX : '')
   const url = process.env.LD_LINE_WATCH_URL ?? HEALTH_URL
   const backup = process.env.LD_LINE_WATCH_ROLE === 'backup'
   const heartbeatFile = process.env.LD_LINE_WATCH_HEARTBEAT ?? '/var/lib/ld-kafka-watch/primary-heartbeat'
-  const opState = process.env.LD_LINE_WATCH_OPSTATE ?? path.join(process.env.HOME, '.leaddrive-kafka')
+  const opState = process.env.LD_LINE_WATCH_OPSTATE ?? path.join(home, '.leaddrive-kafka')
   const inventoryFile = path.join(opState, 'inventory.json')
   const knownHosts = path.join(opState, 'known_hosts')
-  const heartbeatKey = process.env.LD_LINE_WATCH_KEY ?? path.join(process.env.HOME, '.ssh/leaddrive_kafka_watch')
+  const heartbeatKey = process.env.LD_LINE_WATCH_KEY ?? path.join(home, '.ssh/leaddrive_kafka_watch')
   mkdirSync(stateDir, { recursive: true, mode: 0o700 })
 
   if (process.argv.includes('--notify-failure')) {
