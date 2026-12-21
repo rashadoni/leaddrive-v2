@@ -185,6 +185,32 @@ const fold = (text: string) => text.toLocaleLowerCase("az").replaceAll("ə", "e"
 const brand = (text: string) => fold(text).split(/\s+/).find((word) => word.length >= 3 && !/^\d+$/.test(word)) ?? ""
 
 /** Whether a call's order may still take lines from its transcript: none yet, or one nobody has acted on. */
+/**
+ * When the reading after the call is tried again: the model gave no answer (owner 2026-12-21, «Да, сделай»).
+ * On 2026-12-19 (Biznesdoktor's demo line, 15:13 UTC) gemini-3.8-flash did not answer one request in 20 s for
+ * minutes on end — eight readings during the call and the one after it — while the same request answered in
+ * 1.7 s two days later. Nothing waits after a call, so the reading is tried again two and ten minutes later.
+ * Only a missing answer: an answer that lists nothing, or a saved or refused reading, is the reading's word.
+ */
+export const AFTER_CALL_READ_AGAIN_MS = [2 * 60_000, 10 * 60_000] as const
+
+/** Runs the reading after the call, again after each delay while it comes back "no_answer"; the last outcome. */
+export async function readAfterCallAgainWhenSilent<Outcome extends { status: string }>(
+  read: () => Promise<Outcome>,
+  options: { delays?: readonly number[]; wait?: (ms: number) => Promise<void>; onOutcome?: (outcome: Outcome, attempt: number) => void } = {},
+): Promise<Outcome> {
+  const delays = options.delays ?? AFTER_CALL_READ_AGAIN_MS
+  const wait = options.wait ?? ((ms: number) => new Promise<void>((done) => { setTimeout(done, ms).unref?.() }))
+  let outcome = await read()
+  options.onOutcome?.(outcome, 1)
+  for (let index = 0; index < delays.length && outcome.status === "no_answer"; index++) {
+    await wait(delays[index])
+    outcome = await read()
+    options.onOutcome?.(outcome, index + 2)
+  }
+  return outcome
+}
+
 export function transcriptRecoveryNeeded(order: { status: string; erpState: string | null; revision: number; stationRevision: number | null } | null) {
   return !order || (order.status === "pending_review" && order.erpState === null && order.revision === order.stationRevision)
 }
