@@ -1,5 +1,7 @@
 {
   "recordActions": {
+    "renameHint": "Press to change the name",
+    "nameEmpty": "Write a name",
     "nextStep": "Do this now",
     "more": "More",
     "newMark": "New",
@@ -41038,6 +41040,8 @@
     "note": "Note"
   },
   "dealPage": {
+    "nameSaved": "Name changed",
+    "nameByRuleHint": "The name is assembled by the company's rule. Press to change its parts and its note",
     "docFilesHint": "Layouts, PDFs, a photo of the customer's order: opens in the «History» section",
     "docContractsHint": "The deal's contracts: the list opens in the «Sale» section",
     "docInvoicesHint": "Invoices and payments: the list opens in the «Money» section",

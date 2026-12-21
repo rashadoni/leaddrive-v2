@@ -9,7 +9,7 @@ import { contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowLeft, Pencil, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, FileX, Ban, Lock, Mail } from "lucide-react"
+import { ArrowLeft, Trash2, FileText, Calendar, DollarSign, Hash, Clock, AlertTriangle, CheckSquare, Plus, X, Sparkles, GitBranch, PenLine, Send, RefreshCw, Check, Users, ThumbsUp, ThumbsDown, FilePen, ShieldAlert, ListChecks, Flag, TrendingUp, ChevronDown, ChevronRight, FileX, Ban, Lock, Mail } from "lucide-react"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { RecordDiscussion } from "@/components/discussions/record-discussion"
@@ -54,6 +54,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { ActionTile, MoreActions, NextStepAction, RecordActionBar, type MoreItem } from "@/components/record-actions/record-actions"
+import { RecordEditButton } from "@/components/record-actions/record-title"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -1676,7 +1677,6 @@ export default function ContractDetailPage() {
     // the words of a signed contract are the administrator's to correct (contract-safety-rules.ts)
     ...(canWriteContracts && canAmend && !signedTextRefusal({ status: contract.status, signedAt: contract.signedAt ?? null }, userRole ?? "")
       ? [{ id: "amend", label: t("amendContract"), sub: t("actions.amendSub"), icon: <FilePen />, onClick: openAmendDialog, testId: "contract-menu-amend" }] : []),
-    ...(canWriteContracts ? [{ id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: () => router.push(contractEditHref({ id: contract.id, status: contract.status, signedAt: contract.signedAt ?? null })), testId: "contract-menu-edit" }] : []),
     // Create / view the invoice — finance users of an organization with Finance.
     ...(canInvoice ? [createdInvoiceId
       ? { id: "invoice", label: t("viewInvoice"), sub: t("actions.viewInvoiceSub"), icon: <FileText />, onClick: () => router.push(`/invoices/${createdInvoiceId}`), testId: "contract-menu-invoice" }
@@ -1733,6 +1733,15 @@ export default function ContractDetailPage() {
                 )}
                 <Badge variant={statusColors[contract.status] || "secondary"}>{statusLabels[contract.status] || contract.status}</Badge>
                 <HelpButton slug="contract-detail" variant="label" />
+                {canWriteContracts && (
+                  <RecordEditButton
+                    className="h-8"
+                    label={tc("edit")}
+                    hint={t("actions.editSub")}
+                    onClick={() => router.push(contractEditHref({ id: contract.id, status: contract.status, signedAt: contract.signedAt ?? null }))}
+                    testId="contract-edit-open"
+                  />
+                )}
               </div>
               {/* Slice-3 piece-4.5: provenance backlink when this contract
                   was auto-spawned from an accepted Quote. Renders as a

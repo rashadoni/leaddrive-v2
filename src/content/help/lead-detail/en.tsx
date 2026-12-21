@@ -35,7 +35,7 @@ export default function LeadDetailHelpEn() {
           initials, then the lead's name with status and priority badges. If present, the company name
           and email show underneath. Under the header is the actions bar:{" "}
           the filled <HelpKey>Convert to deal</HelpKey> (while the lead is not converted; then it opens the deal),{" "}
-          a sales-sequence tile, and <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey> under <HelpKey>More</HelpKey>.
+          a sales-sequence tile, and <HelpKey>Delete</HelpKey> under <HelpKey>More</HelpKey>. <HelpKey>Edit</HelpKey> stands to the right of the name.
         </p>
         <p>
           Below sits the <strong>status pipeline bar</strong> with five stages:{" "}
@@ -281,7 +281,7 @@ export default function LeadDetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To change any fields, click <HelpKey>More</HelpKey> → <HelpKey>Edit</HelpKey>.
+            To change any fields, click <HelpKey>Edit</HelpKey> to the right of the name.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The lead form opens pre-filled with the current values. After saving, the dialog closes and

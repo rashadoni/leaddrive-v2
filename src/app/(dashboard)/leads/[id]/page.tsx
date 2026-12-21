@@ -28,6 +28,7 @@ import {
   Activity as ActivityIcon, Plus, MessageSquare, Zap,
 } from "lucide-react"
 import { ActionTile, MoreActions, NextStepAction, RecordActionBar } from "@/components/record-actions/record-actions"
+import { RecordEditButton } from "@/components/record-actions/record-title"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
 import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { useLocale } from "next-intl"
@@ -803,6 +804,8 @@ export default function LeadDetailPage() {
                   <Badge className={cn("text-xs", priorityColors[lead.priority])}>
                     {priorityLabels[lead.priority] || lead.priority}
                   </Badge>
+                  {/* In the wrapping line of badges, not beside the title: buttons never squeeze the name. */}
+                  <RecordEditButton className="h-8" label={tc("edit")} hint={t("actions.editSub")} onClick={() => setShowForm(true)} testId="lead-edit-open" />
                 </div>
                 {(lead.company || lead.companyName) && (
                   <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -846,7 +849,6 @@ export default function LeadDetailPage() {
           ) : null}
           <ActionTile testId="lead-action-sequence" icon={<Zap />} tint="orange" title={t("addToSequence")} sub={t("actions.sequenceSub")} onClick={() => setShowEnroll(true)} />
           <MoreActions testId="lead-more" items={[
-            { id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: () => setShowForm(true), testId: "lead-edit-open" },
             { id: "delete", label: tc("delete"), sub: t("actions.deleteSub"), icon: <Trash2 />, onClick: () => setShowDelete(true), danger: true, testId: "lead-delete-open" },
           ]} />
         </RecordActionBar>

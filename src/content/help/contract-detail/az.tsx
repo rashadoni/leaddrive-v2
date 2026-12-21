@@ -68,8 +68,9 @@ export default function ContractDetailHelpAz() {
           altında yaşıl «mənbəyə bax» çipi görünür. Başlığın altında əməllər zolağı var: tam görünüşdə status uyğundursa dolu düymə
           <HelpKey>Razılaşdırmaya göndər</HelpKey>; iri plitələr <HelpKey>Müzakirə</HelpKey>,{" "}
           <HelpKey>Sənədə bax</HelpKey>, qüvvədə olan müqavilədə <HelpKey>Müştəriyə məktub</HelpKey> və{" "}
-          <HelpKey>Uzat</HelpKey> — hər birinin altında nə olduğu yazılıb; nadir işlər — redaktor, düzəliş, əlavə razılaşma,
-          hesab, xitam, ləğv, silmək — <HelpKey>Daha çox</HelpKey> düyməsinin altındadır, hər bəndin nə edəcəyi yazılıb.
+          <HelpKey>Uzat</HelpKey> — hər birinin altında nə olduğu yazılıb; nadir işlər — redaktor, düzəliş,
+          hesab, xitam, ləğv, silmək — <HelpKey>Daha çox</HelpKey> düyməsinin altındadır, hər bəndin nə edəcəyi yazılıb. Müqavilənin tərəflərini, məbləğini və tarixlərini status nişanının yanındakı{" "}
+          <HelpKey>Redaktə et</HelpKey> dəyişir.
         </p>
         <p>
           Başlığın altında dörd statistika kartı sıralanır: <strong>Aktiv günlər</strong>,{" "}

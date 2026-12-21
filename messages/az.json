@@ -1,5 +1,7 @@
 {
   "recordActions": {
+    "renameHint": "Adı dəyişmək üçün basın",
+    "nameEmpty": "Adı yazın",
     "nextStep": "Əsas addım",
     "more": "Daha çox",
     "newMark": "Yeni",
@@ -41034,6 +41036,8 @@
     "note": "Qeyd"
   },
   "dealPage": {
+    "nameSaved": "Ad dəyişdirildi",
+    "nameByRuleHint": "Ad şirkətin qaydası ilə yığılır. Basın: tərkibini və əlavəsini dəyişin",
     "docFilesHint": "Plan, PDF, müştərinin sifarişinin şəkli: «Tarixçə» bölməsində açılır",
     "docContractsHint": "Bu sövdələşmənin müqavilələri: siyahı «Satış» bölməsində açılır",
     "docInvoicesHint": "Hesab-fakturalar və ödənişlər: siyahı «Pul» bölməsində açılır",
