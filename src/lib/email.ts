@@ -236,6 +236,7 @@ export async function sendEmail({
   allowProviderFallback = true,
   companyMailOnly = false,
   oneTimeLink = false,
+  fromName,
 }: {
   to: string
   subject: string
@@ -273,6 +274,11 @@ export async function sendEmail({
    * organization's staff, so the log keeps that the letter went, not what it said.
    */
   oneTimeLink?: boolean
+  /**
+   * Who the letter says it is from when it leaves from the platform's shared address (a partner's demo,
+   * src/lib/demo-center/brand.ts). A company's own verified address keeps the name set with it.
+   */
+  fromName?: string
 }) {
   let safeHeaders: Record<string, string> | undefined
   try {
@@ -357,8 +363,8 @@ export async function sendEmail({
   let centralFromStr: string | null = null
   const explicitFrom = platformSenderAddress()
   if (explicitFrom) {
-    let orgName = EMAIL_FROM_NAME_FALLBACK
-    if (organizationId) {
+    let orgName = fromName ? assertSafeMailHeaderValue("Sender name", fromName).replaceAll('"', "") : EMAIL_FROM_NAME_FALLBACK
+    if (organizationId && !fromName) {
       const org = await prisma.organization.findUnique({
         where: { id: organizationId },
         select: { name: true },

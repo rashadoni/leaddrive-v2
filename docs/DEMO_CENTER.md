@@ -39,6 +39,35 @@ progress, and a terminal completion screen.
    2026-10-18 this was a six-digit code sent in a second email.)
 8. Admins can follow the access event history or revoke the grant immediately.
 
+## A partner's demo
+
+A request from a partner's own site carries that site as its `source`
+(`demoPartnerSiteForOrigin`, the browser's `Origin`; a body field cannot set
+it), and `src/lib/demo-center/brand.ts` turns the source into a brand: the
+company, the product's name, the site and the logo. Owner, 2026-12-21, on
+biznesdoktoru.az: the partner sells under its own name, so LeadDrive is named
+nowhere after its form.
+
+- **Texts.** `demoBrandText` replaces LeadDrive's name with its Azerbaijani
+  case ending. The letter, the story and the assistant's answers go through it
+  on the server; `DemoBrandProvider` watches the page itself, so a sentence
+  added to any scene later is covered. Text shown in a field is a value, not
+  page text: the scene brands it (`ai-agent-scene.tsx`).
+- **Off in a partner's demo**, whoever issues it: the live call, the WhatsApp
+  thread and the Facebook Page connection (they run on LeadDrive's own number
+  and Meta app), and the chapters' clips (filmed on LeadDrive's screens).
+- **The guide's voice.** A line that names LeadDrive has a second recording
+  under the branded text's key; `demo-guide-voice.test.ts` fails while one is
+  missing.
+- **The letter** says it is from the partner. It leaves from the partner's own
+  address once an organisation here has proven the site's domain in
+  «Настройки → Почта компании»; until then from the platform's shared address.
+  The link itself still opens on `app.leaddrivecrm.org`.
+- A new partner: its origins in `site-partner.ts`, its brand in `brand.ts`, its
+  logo under `public/icons/partners/`, and the recordings.
+- `demo-journey-walk.test.ts` walks the partner's whole demo and fails on any
+  screen that names LeadDrive.
+
 ## One-session contract
 
 - The invitation token is stored only as a SHA-256 hash; the raw token exists

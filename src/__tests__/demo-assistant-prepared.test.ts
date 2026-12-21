@@ -7,6 +7,8 @@
  * the Claude call are stand-ins; the order of checks, the allowances, what is
  * recorded and what the prospect reads are the route's own.
  */
+import { existsSync } from "node:fs"
+import path from "node:path"
 import { NextRequest } from "next/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -167,6 +169,32 @@ describe("the grant's own story", () => {
     const sent = JSON.stringify(mocks.claude.mock.calls[0][0].messages)
     expect(sent).not.toContain("123 45 67")
     expect(sent).not.toContain("nigar@example.az")
+  })
+})
+
+describe("in a partner's demo (src/lib/demo-center/brand.ts)", () => {
+  beforeEach(() => {
+    mocks.findGrant.mockResolvedValue({
+      id: "grant-1", status: "ACTIVE", sessionHash: "h", linkExpiresAt: new Date(Date.now() + 86_400_000),
+      request: { name: "Nigar Əliyeva", company: "Xəzər Logistika MMC", jobTitle: null, email: "nigar@example.az", phone: null, source: "biznesdoktoru.az" },
+    })
+  })
+
+  it("the approved answer names the partner's product, with a recording that says the same", async () => {
+    jevAnswers({ choice: "azerbaijan_languages", confidence: 0.99 })
+    const body = await (await ask("Azərbaycan üçün uyğundur?")).json()
+    expect(body.answer).toMatch(/^AI CRM — Bakı və bütün Azərbaycan/)
+    expect(body.audio).toBe(demoVoiceUrl(body.answer))
+    expect(existsSync(path.join(process.cwd(), "public", body.audio))).toBe(true)
+  })
+
+  it("Da Vinci is told whose product it is, and a slip is corrected before the prospect reads it", async () => {
+    jevAnswers({ choice: "other", confidence: 0.99 })
+    mocks.claude.mockResolvedValue({ content: [{ type: "text", text: "LeadDrive-da bu bal avtomatik hesablanır." }], usage: { input_tokens: 900, output_tokens: 60 } })
+    const body = await (await ask("Bu lidin balı niyə belədir?")).json()
+    expect(body.answer).toBe("AI CRM-də bu bal avtomatik hesablanır.")
+    expect(mocks.claude.mock.calls[0][0].system).toContain("Sən AI CRM-in bələdçili demosunda köməkçisən.")
+    expect(mocks.claude.mock.calls[0][0].system).not.toMatch(/lead\s?drive/iu)
   })
 })
 

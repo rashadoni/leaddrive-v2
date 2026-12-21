@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 import { expireDemoGrantIfNeeded } from "@/lib/demo-center/access"
 import { demoGrantManifest } from "@/lib/demo-center/grant-manifest"
+import { demoBrandOf, demoBrandStory } from "@/lib/demo-center/brand"
 import { demoSessionCookieName, secureHashMatches } from "@/lib/demo-center/security"
 import { hashOneTimeToken } from "@/lib/one-time-token"
 import { prisma } from "@/lib/prisma"
@@ -30,9 +31,11 @@ export async function loadActiveDemoGrant(request: NextRequest, token: string, n
   }
   // The grant's own story: with the live call when it has one, so a question
   // asked on the call step is answered about the call step.
-  const manifest: DemoJourneyManifest = demoGrantManifest(grant)
+  // A partner's demo tells it under the partner's name, as its page does.
+  const brand = demoBrandOf(grant.request.source)
+  const manifest: DemoJourneyManifest = demoBrandStory(demoGrantManifest(grant), brand)
   if (!manifest.capabilities.assistant) return { ok: false as const, status: 403 as const }
-  return { ok: true as const, grant, manifest }
+  return { ok: true as const, grant, manifest, brand }
 }
 
 export type ActiveDemoGrant = Extract<Awaited<ReturnType<typeof loadActiveDemoGrant>>, { ok: true }>["grant"]

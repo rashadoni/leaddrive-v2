@@ -42,7 +42,7 @@ const LIVE_GRANT_STATUSES = ["ISSUING", "SENT", "OTP_SENT", "OTP_VERIFIED", "ACT
 export type AutoIssueOutcome = "issued" | "already_sent" | "unavailable" | "failed"
 
 export async function autoIssueDemoGrant(params: {
-  request: { id: string; name: string; company: string; email: string; emailNormalized: string; locale: string }
+  request: { id: string; name: string; company: string; email: string; emailNormalized: string; locale: string; source: string }
   now?: Date
 }): Promise<AutoIssueOutcome> {
   const now = params.now ?? new Date()
