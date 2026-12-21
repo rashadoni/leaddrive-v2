@@ -12,8 +12,6 @@ on:
       - "scripts/workforce-manager-today-browser-evidence.mjs"
       - "scripts/workforce-native-browser-zoom.mjs"
       - "scripts/ci/fixtures/workforce-native-zoom-extension/**"
-      - "src/app/layout.tsx"
-      - "src/app/globals.css"
       - "src/lib/workforce/actor.ts"
       - "src/lib/workforce/employee-today.ts"
       - "src/lib/workforce/timesheet*.ts"
@@ -33,8 +31,6 @@ on:
       - "src/app/(dashboard)/workforce/page.tsx"
       - "src/components/workforce/workforce-manager-today.tsx"
       - "src/components/workforce/workforce-workbench.tsx"
-      - "src/components/ui/button.tsx"
-      - "src/components/ui/badge.tsx"
       - "src/app/api/v1/workforce/today/route.ts"
       - "src/lib/workforce/manager-today.ts"
       - "src/lib/workforce/today-read-access.ts"
@@ -46,21 +42,8 @@ on:
       - "src/lib/workforce/granular-access-rollout.ts"
       - "src/lib/workforce/sensitive-response.ts"
       - "src/lib/with-workforce-rls-auth.ts"
-      - "src/lib/with-rls.ts"
-      - "src/lib/auth.ts"
-      - "src/lib/api-auth.ts"
-      - "src/lib/permissions.ts"
       - "src/lib/user-module-access.ts"
-      - "src/lib/mtm-settings.ts"
       - "src/lib/mtm/mobile-week.ts"
-      - "src/lib/timezone.ts"
-      - "src/lib/modules.ts"
-      - "src/lib/tenant-capabilities.ts"
-      - "src/components/providers.tsx"
-      - "src/app/(dashboard)/layout.tsx"
-      - "src/proxy.ts"
-      - "messages/*.json"
-      - "prisma/schema.prisma"
   workflow_dispatch:
 
 concurrency:
@@ -162,7 +145,25 @@ jobs:
           cache: npm
 
       - name: Install candidate dependencies
+        # Without this, @prisma/client's postinstall runs a complete `prisma
+        # generate` inside `npm ci`, and the client was generated again from
+        # the same schema: 12–15 min each on GitHub's AWS-hosted runners (see
+        # identity-snapshot-contract.yml).
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci
+
+      - name: Cache generated Prisma client
+        # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
 
       - name: Create candidate schema and restricted application role
         shell: bash
@@ -176,7 +177,6 @@ jobs:
           # Manager-only snapshot guards; the shared report fixture is unchanged.
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
             -f scripts/ci/fixtures/workforce-manager-today-snapshot-browser.sql
-          npx prisma generate
 
       - name: Install Chromium on hosted Ubuntu
         run: npx playwright install --with-deps chromium

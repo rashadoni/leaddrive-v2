@@ -15,6 +15,7 @@ import { Layers, CheckCircle2, AlertTriangle, Clock, Loader2, BarChart3, Trendin
 import { KpiCard } from "@/components/dashboard/kpi-card"
 import { MiniBarChart, MiniDonut } from "@/components/charts/mini-charts"
 import type { Tier1Analytics, ValueRollup, Burnup, MonteCarlo } from "@/lib/tasks/board-analytics"
+import { useTaskTypes } from "@/components/tasks/use-task-types"
 import type { FlowMetrics, Cfd, CfdPoint, ReopenedStats, SlaStats } from "@/lib/tasks/board-flow"
 
 type SlaData = SlaStats & { isBoardDefault: boolean }
@@ -107,6 +108,13 @@ function ReportCard({ title, sub, icon, children }: { title: string; sub?: strin
 
 export function BoardReports({ divisionId, assignees, onOpenTask, reloadKey, canEditSla, sectionsParam }: { divisionId: string; assignees: Assignee[]; onOpenTask?: (id: string) => void; reloadKey?: number; canEditSla?: boolean; sectionsParam?: string }) {
   const t = useTranslations("boardReports")
+  // The company's own types (a team's «Reels», «Kommersiya təklifi»…) by their names, not as a
+  // missing translation key; the five built-in ones keep their translated names.
+  const { types: catalogue, typeMap } = useTaskTypes(true)
+  const isBuiltIn = (name: string) => (REPORT_TYPES as readonly string[]).includes(name)
+  const typeLabel = (name: string) => (isBuiltIn(name) ? t(`type_${name}`) : typeMap.get(name)?.displayName ?? name)
+  const typeColor = (name: string) => TYPE_COLOR[name] ?? typeMap.get(name)?.color ?? "#94A3B8"
+  const typeChoices = catalogue.length ? catalogue.map((type) => type.name) : [...REPORT_TYPES]
   const [range, setRange] = useState<string>("30d")
   const [assignee, setAssignee] = useState("")
   const [type, setType] = useState("")
@@ -161,7 +169,7 @@ export function BoardReports({ divisionId, assignees, onOpenTask, reloadKey, can
         </select>
         <select value={type} onChange={(e) => setType(e.target.value)} className={selectCls}>
           <option value="">{t("allTypes")}</option>
-          {REPORT_TYPES.map((ty) => <option key={ty} value={ty}>{t(`type_${ty}`)}</option>)}
+          {typeChoices.map((ty) => <option key={ty} value={ty}>{typeLabel(ty)}</option>)}
         </select>
         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
         <button
@@ -188,7 +196,17 @@ export function BoardReports({ divisionId, assignees, onOpenTask, reloadKey, can
           {/* KPI row */}
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <KpiCard title={t("kpiWip")} value={data.totals.wip} sub={t("kpiWipSub")} icon={<Layers className="h-5 w-5" />} />
-            <KpiCard title={t("kpiClosed")} value={data.totals.throughputThisWeek} sub={t("kpiClosedSub")} icon={<CheckCircle2 className="h-5 w-5" />} />
+            {/* Work in pieces: a task's closed subtasks count one each (Elvira, 2026-11-12: «45 ədəd vinil»). */}
+            {data.units ? (
+              <KpiCard
+                title={t("kpiUnits")}
+                value={data.units.thisWeek}
+                sub={t("kpiUnitsSub", { tasks: data.units.tasksThisWeek, subtasks: data.units.subtasksThisWeek })}
+                icon={<CheckCircle2 className="h-5 w-5" />}
+              />
+            ) : (
+              <KpiCard title={t("kpiClosed")} value={data.totals.throughputThisWeek} sub={t("kpiClosedSub")} icon={<CheckCircle2 className="h-5 w-5" />} />
+            )}
             <KpiCard title={t("kpiOverdue")} value={data.totals.overdue} sub={t("kpiOverdueSub")} icon={<AlertTriangle className="h-5 w-5" />} />
             <KpiCard title={t("kpiDueSoon")} value={data.totals.dueSoon} sub={t("kpiDueSoonSub")} icon={<Clock className="h-5 w-5" />} />
           </div>
@@ -217,10 +235,10 @@ export function BoardReports({ divisionId, assignees, onOpenTask, reloadKey, can
               <DualLine weeks={data.createdVsResolved} createdLabel={t("created")} resolvedLabel={t("resolved")} />
             </ReportCard>
 
-            <ReportCard title={t("assigneeThroughputTitle")} sub={`${rangeSub} · ${t("byCompletedDate")}`} icon={<Users className="h-4 w-4" />}>
+            <ReportCard title={data.units ? t("unitsByAssigneeTitle") : t("assigneeThroughputTitle")} sub={`${rangeSub} · ${t("byCompletedDate")}`} icon={<Users className="h-4 w-4" />}>
               <HBars
                 empty={t("noClosed")}
-                items={data.assigneeThroughput.map((a) => ({ label: a.name ?? t("unassigned"), value: a.count, color: "#EA580C" }))}
+                items={(data.units?.byAssignee ?? data.assigneeThroughput).map((a) => ({ label: a.name ?? t("unassigned"), value: a.count, color: "#EA580C" }))}
               />
             </ReportCard>
 
@@ -262,11 +280,11 @@ export function BoardReports({ divisionId, assignees, onOpenTask, reloadKey, can
             <ReportCard title={t("workMixTitle")} sub={t("workMixSub")} icon={<PieChart className="h-4 w-4" />}>
               {data.workMix.length ? (
                 <div className="flex items-center gap-4">
-                  <MiniDonut size={96} thickness={10} segments={data.workMix.map((m) => ({ value: m.count, color: TYPE_COLOR[m.type] || "#94A3B8" }))} />
+                  <MiniDonut size={96} thickness={10} segments={data.workMix.map((m) => ({ value: m.count, color: typeColor(m.type) }))} />
                   <div className="space-y-1">
                     {data.workMix.map((m) => (
                       <div key={m.type} className="flex items-center gap-2 text-xs">
-                        <Legend color={TYPE_COLOR[m.type] || "#94A3B8"} label={t(`type_${m.type}`)} />
+                        <Legend color={typeColor(m.type)} label={typeLabel(m.type)} />
                         <span className="ml-auto font-medium tabular-nums">{m.count}</span>
                       </div>
                     ))}

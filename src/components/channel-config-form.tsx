@@ -15,6 +15,8 @@ import { buildChannelPayload, type ChannelConfigFormData, type ChannelFormType, 
 import { channelConnectionState } from "@/lib/channels/live-connection"
 import { metaConnectionReason } from "@/lib/channels/connection-reason"
 import { WhatsAppEmbeddedSignup } from "@/components/channels/whatsapp-embedded-signup"
+import { WhatsAppNumberPurposeCards, saveWhatsAppNumberPurpose, whatsappNumberPurposeCopy } from "@/components/channels/whatsapp-number-purpose"
+import { NEW_WHATSAPP_NUMBER_PURPOSE, WHATSAPP_INBOUND_PURPOSE_KEY, whatsappInboundPurpose, type WhatsAppInboundPurpose } from "@/lib/channels/whatsapp-inbound-purpose"
 
 type Loc = "en" | "ru" | "az"
 
@@ -88,12 +90,17 @@ const localCopy: Record<Loc, Record<string, string>> = {
     copiedValue: "Copied",
     whatsappEsTitle: "Connect with Meta (recommended)",
     whatsappEsDescription: "Sign in with Facebook, choose or create your WhatsApp Business Account and pick the phone number. LeadDrive sets up the webhook and registers the number for you — nothing to copy.",
-    whatsappEsButton: "Connect WhatsApp with Meta",
     whatsappEsWorking: "Finishing the connection…",
     whatsappEsConnected: "Connected: {number}. Send a test message to this number and check Inbox.",
     whatsappEsPaymentHint: "To start conversations, add a payment method for the account in",
     whatsappEsCancelled: "The Meta window was closed before the signup finished.",
     whatsappEsFailed: "The connection did not finish. Try again, or enter the credentials below.",
+    whatsappEsKeepAppButton: "Keep my WhatsApp Business app",
+    whatsappEsKeepAppHint: "The same number keeps working in the WhatsApp Business app on your phone, and LeadDrive answers alongside it. Needs the WhatsApp Business app 2.24.17 or newer, and the phone in your hand to confirm.",
+    whatsappEsMoveButton: "Move the number to the API",
+    whatsappEsMoveHint: "For teams that will work only from LeadDrive. The number moves to the official API and can no longer be used in the WhatsApp Business app.",
+    whatsappEsAgentBlockedHint: "If Meta says its AI agent is already linked to this number, turn the agent off in the WhatsApp Business app on your phone: Tools → Meta Business Agent → Reply settings.",
+    whatsappEsOffboardingHint: "If Meta says the account is being released, wait a few minutes and press again.",
     whatsappEsManaged: "Connected through Meta: {number}. LeadDrive manages the webhook and the number's registration, so there is no Verify Token or App Secret to enter. To switch the account or number, connect again with Meta.",
     whatsappMessagingOnly: "This connects WhatsApp Business messaging: inbound inbox messages, approved templates, and notifications. WhatsApp Business Calling is prepared separately from the Channels readiness guide; use Settings -> VoIP only for regular phone providers and call logs.",
     whatsappWebhookTitle: "Meta webhook callback on the test domain",
@@ -189,12 +196,17 @@ const localCopy: Record<Loc, Record<string, string>> = {
     copiedValue: "Скопировано",
     whatsappEsTitle: "Подключение через Meta (рекомендуем)",
     whatsappEsDescription: "Войдите через Facebook, выберите или создайте WhatsApp Business Account и выберите номер. LeadDrive сам настроит вебхук и зарегистрирует номер — ничего копировать не нужно.",
-    whatsappEsButton: "Подключить WhatsApp через Meta",
     whatsappEsWorking: "Завершаем подключение…",
     whatsappEsConnected: "Подключено: {number}. Отправьте тестовое сообщение на этот номер и проверьте Inbox.",
     whatsappEsPaymentHint: "Чтобы начинать переписку первыми, добавьте способ оплаты для аккаунта в",
     whatsappEsCancelled: "Окно Meta закрыли до завершения подключения.",
     whatsappEsFailed: "Подключение не завершилось. Попробуйте ещё раз или введите данные вручную ниже.",
+    whatsappEsKeepAppButton: "Оставить приложение WhatsApp Business",
+    whatsappEsKeepAppHint: "Тот же номер продолжает работать в приложении WhatsApp Business на телефоне, а LeadDrive отвечает рядом. Нужны приложение версии 2.24.17 или новее и телефон под рукой для подтверждения.",
+    whatsappEsMoveButton: "Перенести номер в API",
+    whatsappEsMoveHint: "Для команд, которые будут работать только из LeadDrive. Номер переедет на официальный API, и приложением WhatsApp Business пользоваться будет нельзя.",
+    whatsappEsAgentBlockedHint: "Если Meta ответит, что на номере уже подключён её ИИ-агент, выключите его в приложении WhatsApp Business на телефоне: Инструменты → Meta Business Agent → Настройки ответов.",
+    whatsappEsOffboardingHint: "Если Meta ответит, что аккаунт отвязывается, подождите несколько минут и нажмите снова.",
     whatsappEsManaged: "Подключено через Meta: {number}. Вебхуком и регистрацией номера управляет LeadDrive, поэтому Verify Token и App Secret вводить не нужно. Чтобы сменить аккаунт или номер, подключитесь через Meta ещё раз.",
     whatsappMessagingOnly: "Здесь подключается WhatsApp Business messaging: входящие сообщения в inbox, одобренные шаблоны и уведомления. WhatsApp Business Calling готовится отдельно через чеклист в Каналах; Настройки -> VoIP используйте только для обычной телефонии и журнала звонков.",
     whatsappWebhookTitle: "Meta webhook callback на тестовом домене",
@@ -290,12 +302,17 @@ const localCopy: Record<Loc, Record<string, string>> = {
     copiedValue: "Kopyalandı",
     whatsappEsTitle: "Meta ilə qoşulma (tövsiyə olunur)",
     whatsappEsDescription: "Facebook ilə daxil olun, WhatsApp Business Account seçin və ya yaradın və nömrəni seçin. LeadDrive webhook-u özü qurur və nömrəni qeydiyyatdan keçirir — heç nə köçürmək lazım deyil.",
-    whatsappEsButton: "WhatsApp-ı Meta ilə qoş",
     whatsappEsWorking: "Qoşulma tamamlanır…",
     whatsappEsConnected: "Qoşuldu: {number}. Bu nömrəyə test mesajı göndərin və gələn qutusunu yoxlayın.",
     whatsappEsPaymentHint: "Yazışmanı ilk siz başlamaq üçün hesaba ödəniş üsulu əlavə edin:",
     whatsappEsCancelled: "Meta pəncərəsi qoşulma bitmədən bağlandı.",
     whatsappEsFailed: "Qoşulma tamamlanmadı. Yenidən cəhd edin və ya məlumatları aşağıda əl ilə daxil edin.",
+    whatsappEsKeepAppButton: "WhatsApp Business tətbiqim qalsın",
+    whatsappEsKeepAppHint: "Həmin nömrə telefonunuzdakı WhatsApp Business tətbiqində işləməyə davam edir, LeadDrive isə onunla birgə cavab verir. Tətbiqin 2.24.17 və ya daha yeni versiyası və təsdiq üçün telefon lazımdır.",
+    whatsappEsMoveButton: "Nömrəni API-yə köçür",
+    whatsappEsMoveHint: "Yalnız LeadDrive-dan işləyəcək komandalar üçün. Nömrə rəsmi API-yə keçir və WhatsApp Business tətbiqində istifadə edilə bilməyəcək.",
+    whatsappEsAgentBlockedHint: "Meta bu nömrəyə öz süni intellekt agentinin artıq qoşulduğunu bildirsə, agenti telefonunuzdakı WhatsApp Business tətbiqində söndürün: Alətlər → Meta Business Agent → Cavab parametrləri.",
+    whatsappEsOffboardingHint: "Meta hesabın ayrıldığını bildirsə, bir neçə dəqiqə gözləyin və yenidən basın.",
     whatsappEsManaged: "Meta ilə qoşulub: {number}. Webhook-u və nömrənin qeydiyyatını LeadDrive idarə edir, ona görə Verify Token və App Secret daxil etmək lazım deyil. Hesabı və ya nömrəni dəyişmək üçün Meta ilə yenidən qoşulun.",
     whatsappMessagingOnly: "Burada WhatsApp Business messaging qoşulur: inbox-a gələn mesajlar, təsdiqlənmiş şablonlar və bildirişlər. WhatsApp Business Calling Kanallardakı checklist ilə ayrıca hazırlanır; Tənzimləmələr -> VoIP yalnız adi telefon provayderləri və zəng jurnalı üçündür.",
     whatsappWebhookTitle: "Test domenində Meta webhook callback",
@@ -936,6 +953,10 @@ export function ChannelConfigForm({
   const [smsTestNumber, setSmsTestNumber] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  // What a WhatsApp number is for — the inbox only, or Service Desk tickets
+  // (lib/channels/whatsapp-inbound-purpose). Chosen here beside the number's other settings, but
+  // stored by its own endpoint: this form's Save can neither write nor erase it.
+  const [whatsappPurpose, setWhatsappPurpose] = useState<WhatsAppInboundPurpose>(NEW_WHATSAPP_NUMBER_PURPOSE)
   // The save succeeded, but the webhook will deliver this account's DMs to another workspace. Held on
   // screen until acknowledged: navigating straight to the catalog is how the warning got missed before.
   const [savedClaimedElsewhere, setSavedClaimedElsewhere] = useState(false)
@@ -949,6 +970,9 @@ export function ChannelConfigForm({
   useEffect(() => {
     if (open) {
       const settings = initialData?.settings || {}
+      // An existing number shows what it does today (nothing stored — it files tickets); a number
+      // being connected starts as «Переписка».
+      setWhatsappPurpose(initialData?.id ? whatsappInboundPurpose(initialData.settings) : NEW_WHATSAPP_NUMBER_PURPOSE)
       const normalizedChannelType = initialData?.channelType === "tiktok" ? "chatwoot" : initialData?.channelType || "email"
       const normalizedSettings =
         initialData?.channelType === "tiktok"
@@ -1063,16 +1087,24 @@ export function ChannelConfigForm({
     try {
       const url = isEdit ? `/api/v1/channels/${initialData!.id}` : "/api/v1/channels"
       const payload = buildChannelPayload(form)
+      // A number connected by hand is created with the purpose chosen above. On an edit the key
+      // is server-owned, so it goes to its own endpoint below instead.
+      const body = !isEdit && form.channelType === "whatsapp"
+        ? { ...payload, settings: { ...((payload as { settings?: Record<string, unknown> }).settings ?? {}), [WHATSAPP_INBOUND_PURPOSE_KEY]: whatsappPurpose } }
+        : payload
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
           ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>),
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || tc("failedToSave"))
+      if (isEdit && form.channelType === "whatsapp" && whatsappPurpose !== whatsappInboundPurpose(initialData?.settings)) {
+        if (!(await saveWhatsAppNumberPurpose(initialData!.id!, whatsappPurpose))) throw new Error(tc("failedToSave"))
+      }
       if (json?.data?.claimedElsewhere === true) {
         setSavedClaimedElsewhere(true)
         return
@@ -1680,6 +1712,16 @@ export function ChannelConfigForm({
             )}
 
             {form.channelType === "whatsapp" && (
+              <section className="space-y-3 rounded-3xl border border-border bg-card p-4 shadow-sm" data-testid="channel-form-whatsapp-purpose">
+                <h3 className="text-sm font-semibold text-foreground">{whatsappNumberPurposeCopy(locale).title}</h3>
+                <WhatsAppNumberPurposeCards value={whatsappPurpose} onChange={setWhatsappPurpose} locale={locale} />
+                {isEdit && whatsappPurpose === "conversations" && whatsappInboundPurpose(initialData?.settings) === "support" && (
+                  <p className="text-sm text-muted-foreground">{whatsappNumberPurposeCopy(locale).toConversationsNote}</p>
+                )}
+              </section>
+            )}
+
+            {form.channelType === "whatsapp" && (
               <section className="space-y-5 rounded-3xl border border-border bg-zinc-50/70 p-4 shadow-sm">
                 <div
                   id="whatsappProviderGuide"
@@ -1698,14 +1740,26 @@ export function ChannelConfigForm({
                   labels={{
                     title: c.whatsappEsTitle,
                     description: c.whatsappEsDescription,
-                    button: c.whatsappEsButton,
                     working: c.whatsappEsWorking,
                     connected: c.whatsappEsConnected,
                     paymentHint: c.whatsappEsPaymentHint,
                     cancelled: c.whatsappEsCancelled,
                     failed: c.whatsappEsFailed,
+                    keepAppButton: c.whatsappEsKeepAppButton,
+                    keepAppHint: c.whatsappEsKeepAppHint,
+                    moveButton: c.whatsappEsMoveButton,
+                    moveHint: c.whatsappEsMoveHint,
+                    agentBlockedHint: c.whatsappEsAgentBlockedHint,
+                    offboardingHint: c.whatsappEsOffboardingHint,
                   }}
-                  onConnected={() => onSaved()}
+                  onConnected={(channelId) => {
+                    // Meta's dialog creates the number as «Переписка»; «Поддержка» picked above is stored now.
+                    const stored = whatsappPurpose === NEW_WHATSAPP_NUMBER_PURPOSE
+                      ? Promise.resolve(true)
+                      : saveWhatsAppNumberPurpose(channelId, whatsappPurpose)
+                    void stored.finally(() => onSaved())
+                  }}
+                  locale={locale}
                 />
                 {whatsappEmbeddedNumber !== null && (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800" data-testid="whatsapp-embedded-managed">

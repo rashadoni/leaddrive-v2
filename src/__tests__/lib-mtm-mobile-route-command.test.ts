@@ -506,6 +506,63 @@ describe("MTM mobile route-command state machine", () => {
     expect(prisma.mtmRoute.updateMany).not.toHaveBeenCalled()
   })
 
+  it("answers a second START of a route already started as started, not as a conflict", async () => {
+    // Zeytun, 2026-11-24: a double tap sent two START operations; the second
+    // one's 409 parked on the phone and held back every later route command.
+    const startedAt = new Date("2026-09-02T09:58:00.000Z")
+    vi.mocked(prisma.mtmRoute.findFirst).mockResolvedValue({
+      id: "route-1",
+      agentId: "agent-1",
+      date: new Date("2026-09-02T00:00:00.000Z"),
+      status: "IN_PROGRESS",
+      version: 5,
+      publishedVersion: 4,
+      startedAt,
+      totalPoints: 3,
+      assignments: [{ agentId: "agent-1" }],
+    } as never)
+    const repeat = MtmMobileRouteCommandSchema.parse({
+      operationId: "route-command-start-repeat-001",
+      command: "START",
+      routeId: "route-1",
+      payload: { expectedVersion: 4 },
+    })
+
+    await expect(executeMtmMobileRouteCommand({ auth, deviceId: "rf-device-1", command: repeat, now }))
+      .resolves.toMatchObject({
+        responseStatus: 200,
+        result: {
+          success: true,
+          data: { id: "route-1", status: "IN_PROGRESS", version: 5, startedAt: startedAt.toISOString() },
+        },
+      })
+    expect(prisma.mtmRoute.updateMany).not.toHaveBeenCalled()
+    expect(prisma.mtmMobileRouteCommandReceipt.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ command: "START", outcome: "APPLIED", responseStatus: 200 }),
+    })
+
+    // A finished route is not «already started»: starting it again stays refused.
+    vi.mocked(prisma.mtmMobileRouteCommandReceipt.findUnique).mockResolvedValue(null as never)
+    vi.mocked(prisma.mtmRoute.findFirst).mockResolvedValue({
+      id: "route-1",
+      agentId: "agent-1",
+      date: new Date("2026-09-02T00:00:00.000Z"),
+      status: "COMPLETED",
+      version: 6,
+      publishedVersion: 4,
+      startedAt,
+      totalPoints: 3,
+      assignments: [{ agentId: "agent-1" }],
+    } as never)
+    await expect(executeMtmMobileRouteCommand({
+      auth,
+      deviceId: "rf-device-1",
+      command: MtmMobileRouteCommandSchema.parse({ ...repeat, operationId: "route-command-start-repeat-002" }),
+      now,
+    })).resolves.toMatchObject({ responseStatus: 409, result: { code: "ROUTE_TRANSITION_INVALID" } })
+    expect(prisma.mtmRoute.updateMany).not.toHaveBeenCalled()
+  })
+
   it("does not start a stale, future, or out-of-scope route", async () => {
     const start = MtmMobileRouteCommandSchema.parse({
       operationId: "route-command-start-001",

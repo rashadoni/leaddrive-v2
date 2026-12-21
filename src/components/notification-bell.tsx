@@ -4,6 +4,7 @@ import { MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_ENTITY, MTM_ATTENDANCE_INSTALL
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_URL, MTM_ATTENDANCE_RISK_NOTIFICATION_KIND } from "@/lib/mtm/attendance-risk-notification"
 
 
+import { ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_KIND, ATTENDANCE_EXPLANATION_NOTIFICATION_URL } from "@/lib/mtm/attendance-explanation-notification"
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL, MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/attendance-request-notification"
 
 
@@ -17,10 +18,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { readJsonSafely } from "@/lib/http/read-json-safely"
+import { useShellRefresh } from "@/components/shell-events-provider"
+import { calledInDiscussion } from "@/lib/discussions/model"
 import { deriveSection } from "@/lib/notifications/taxonomy"
+import { onNotificationPreferencesChanged } from "@/lib/notifications/preferences-changed"
 import {
   MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY,
   MTM_LOCATION_REQUEST_NOTIFICATION_KIND,
@@ -28,6 +32,20 @@ import {
   MTM_LOCATION_REQUEST_TOAST_MS,
 } from "@/lib/mtm/customer-location-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
+import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
+import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
+import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
+import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
+import { localizeTaskNotification, recogniseTaskNotification } from "@/lib/tasks/task-notification-text"
+
+/**
+ * How long an ordinary pop-up stays, and how long a pop-up of the same kind
+ * keeps absorbing new arrivals instead of a second one being stacked under it.
+ * Zeytun, 2026-12-03: three «Задача выполнена» for tasks other people closed
+ * piled down the right edge over the header and the table.
+ */
+export const NOTIFICATION_TOAST_MS = 6_000
 
 interface Notification {
   id: string
@@ -58,6 +76,10 @@ const entityUrls: Record<string, string> = {
   contract:  "/contracts",
   complaint: "/complaints",
   invoice:   "/invoices",
+  purchase_order:   "/procurement/orders",
+  purchase_request: "/procurement/requests",
+  production_order: "/manufacturing/orders",
+  call_quality_dispute: "/voip/insights",
 }
 
 function getEntityUrl(type?: string, id?: string) {
@@ -65,8 +87,15 @@ function getEntityUrl(type?: string, id?: string) {
   if (type === MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_ENTITY) return MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_URL
   if (type === MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY) return MTM_ATTENDANCE_RISK_NOTIFICATION_URL
   if (type === MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY) return MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL
+  if (type === ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY) return ATTENDANCE_EXPLANATION_NOTIFICATION_URL
   if (type === MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY) return MTM_LOCATION_REQUEST_NOTIFICATION_URL
   if (type === MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY) return MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL
+  if (type === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(id)
+  if (type === BOOKING_REQUEST_NOTIFICATION_ENTITY) return bookingRequestNotificationUrl()
+  if (type === BOOKING_BIRTHDAY_NOTIFICATION_ENTITY) return bookingBirthdayNotificationUrl()
+  if (type === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
+  if (type === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
+  if (type === "production_stage") return "/manufacturing/my-work"
   if (!type || !id) return null
   const base = entityUrls[type]
   return base ? `${base}/${id}` : null
@@ -79,12 +108,21 @@ function getNotificationUrl(notification: Notification) {
 
 export function NotificationBell() {
   const t = useTranslations("notifications")
+  const locale = useLocale()
   const router = useRouter()
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [open, setOpen] = useState(false)
   const orgId = session?.user?.organizationId
+  // Who is signed in, not the session object. The object is new on every
+  // session read, and next-auth reads it twice on each page load (its own
+  // broadcast echoes back), every 15 minutes, and whenever a page loads in
+  // another tab of the same browser. Keyed on the object, each read refetched
+  // the preferences and the list in every open tab. null while the first read
+  // is in flight; update() keeps the user, so it does not move the key.
+  const userId = session?.user?.id
+  const identityKey = userId ? `${userId}:${orgId ?? ""}` : status === "loading" ? null : "signed-out"
 
   // De-dup: track seen notification IDs to avoid toasting historical or already-seen ones.
   const seenIds = useRef<Set<string>>(new Set())
@@ -99,9 +137,13 @@ export function NotificationBell() {
   // What the button of a pop-up does. A ref, because the pop-up is raised by the
   // poll, which must not restart every time the click handler is rebuilt.
   const openFromToast = useRef<(n: Notification, url: string) => void>(() => {})
+  // Pop-ups on the screen now, by kind: what each already says, and until when
+  // a newcomer of the same kind joins it rather than raising its own.
+  const shownGroups = useRef<Map<string, { lines: string[]; count: number; until: number }>>(new Map())
 
   useEffect(() => {
-    fetch("/api/v1/users/me/notification-preferences")
+    if (identityKey === null) return
+    const load = () => fetch("/api/v1/users/me/notification-preferences")
       .then((r) => readJsonSafely<ApiEnvelope<{ sections: Array<{ key: string; push: boolean; types?: Array<{ key: string; enabled: boolean }> }> }>>(r))
       .then((json) => {
         if (json?.success && json.data) {
@@ -116,7 +158,44 @@ export function NotificationBell() {
         }
       })
       .catch(() => {/* best-effort: keep toasting if fetch fails */})
-  }, [session])
+    void load()
+    // Read once per sign-in, and again when the settings page saves them here
+    // or in another tab of this browser.
+    return onNotificationPreferencesChanged(() => { void load() })
+  }, [identityKey])
+
+  // One pop-up per kind of event, in the viewer's language. A kind already on
+  // the screen is updated in place («3 tasks completed»), not stacked.
+  const raiseGrouped = useCallback((arrived: Notification[], room: number) => {
+    const now = Date.now()
+    for (const [key, group] of shownGroups.current) if (group.until <= now) shownGroups.current.delete(key)
+    const byKind = new Map<string, { title: string; message: string; taskKind: string | null; lines: string[] }>()
+    for (const n of arrived) {
+      const shown = localizeTaskNotification(n, locale)
+      const task = n.entityType === "task" ? recogniseTaskNotification(n.title, n.message) : null
+      const key = task ? `task:${task.kind}` : `${n.entityType ?? ""}|${shown.title}`
+      const entry = byKind.get(key) ?? { title: shown.title, message: shown.message, taskKind: task?.kind ?? null, lines: [] }
+      entry.lines.push(task ? `«${task.taskTitle}»` : shown.message || shown.title)
+      byKind.set(key, entry)
+    }
+    for (const [key, entry] of [...byKind].slice(0, Math.max(0, room))) {
+      const earlier = shownGroups.current.get(key)
+      const lines = [...entry.lines, ...(earlier?.lines ?? [])] // newest first, as the list
+      const count = (earlier?.count ?? 0) + entry.lines.length
+      shownGroups.current.set(key, { lines: lines.slice(0, 2), count, until: now + NOTIFICATION_TOAST_MS })
+      let title = entry.title
+      let description = entry.message
+      if (count > 1) {
+        title = entry.taskKind === "completed" ? t("groupTasksCompleted", { count })
+          : entry.taskKind === "assigned" ? t("groupTasksAssigned", { count })
+          : entry.taskKind === "created" ? t("groupTasksCreated", { count })
+          : t("groupTitle", { title: entry.title, count })
+        const rest = count - Math.min(count, 2)
+        description = lines.slice(0, 2).join(", ") + (rest > 0 ? ` ${t("groupMore", { count: rest })}` : "")
+      }
+      toast(title, { id: `notifications:${key}`, description: description || undefined, duration: NOTIFICATION_TOAST_MS })
+    }
+  }, [locale, t])
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -132,7 +211,8 @@ export function NotificationBell() {
           initialized.current = true
         } else {
           // Subsequent polls — toast only unread notifications we haven't seen yet.
-          // Cap at 3 toasts per poll to avoid flooding.
+          // Ordinary ones of one kind become ONE pop-up, however many arrive.
+          const ordinary: Notification[] = []
           let toasted = 0
           for (const n of incoming) {
             if (!seenIds.current.has(n.id)) {
@@ -147,12 +227,15 @@ export function NotificationBell() {
                 const urgentKind = n.entityType === MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY ? MTM_LOCATION_REQUEST_NOTIFICATION_KIND
                   : n.entityType === MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_ENTITY ? MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_KIND
                   : n.entityType === MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY ? MTM_ATTENDANCE_RISK_NOTIFICATION_KIND
-                  : n.entityType === MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY ? MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND : null
+                  : n.entityType === MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY ? MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND
+                  : n.entityType === ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY ? ATTENDANCE_EXPLANATION_NOTIFICATION_KIND : null
                 const waitingAgent = urgentKind !== null
-                const prefAllows = waitingAgent
+                // Called with @ in a record's «Müzakirə»: somebody waits for this person's answer.
+                const calledKind = calledInDiscussion(n.entityType, n.entityId)
+                const prefAllows = waitingAgent || calledKind
                   // Not the section's switch (off by default for «Route & Field»): this
                   // one is shown until the person switches off this very kind.
-                  ? !kindsOff.current.has(urgentKind!)
+                  ? !kindsOff.current.has((urgentKind ?? calledKind)!)
                   : pushPrefs.current === null ||
                     (section !== null && (pushPrefs.current[section] ?? true))
                 if (prefAllows) {
@@ -166,31 +249,31 @@ export function NotificationBell() {
                       closeButton: true,
                       action: url ? { label: t("openRequest"), onClick: () => openFromToast.current(n, url) } : undefined,
                     })
+                    toasted++
                   } else {
-                    toast(n.title, { description: n.message || undefined })
+                    ordinary.push(n)
                   }
-                  toasted++
                 }
               }
             }
           }
+          // Still no more than three pop-ups per read — now three kinds, not three rows.
+          raiseGrouped(ordinary, 3 - toasted)
         }
         setNotifications(incoming)
         setUnreadCount(json.data.unreadCount)
       }
     } catch {}
-  }, [orgId, t])
+  }, [orgId, t, raiseGrouped])
 
-  useEffect(() => {
-    const initialLoad = setTimeout(() => { void fetchNotifications() }, 0)
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") void fetchNotifications()
-    }, 10000) // 10s — snappier toast popups for inbound + participant notifications (was 30s)
-    return () => {
-      clearTimeout(initialLoad)
-      clearInterval(interval)
-    }
-  }, [session, fetchNotifications])
+  // Read when the shell's event stream says a notification arrived for this
+  // person; without the stream, every 10 s (snappier toast popups for inbound +
+  // participant notifications, was 30s). On screen only; a tab coming back
+  // reads at once, so what arrived meanwhile pops up on return.
+  useShellRefresh("notifications", () => void fetchNotifications(), 10000, identityKey !== null, {
+    // Read in another tab lowers the count without an event: catch up when shown.
+    readOnReturnAfterMs: 30_000,
+  })
 
   const handleOpenChange = useCallback((nextOpen: boolean) => {
     setOpen(nextOpen)
@@ -275,6 +358,7 @@ export function NotificationBell() {
           ) : (
             notifications.slice(0, 20).map(n => {
               const url = getNotificationUrl(n)
+              const shown = localizeTaskNotification(n, locale)
               return (
                 <div
                   key={n.id}
@@ -284,8 +368,8 @@ export function NotificationBell() {
                   <div className="flex items-start gap-2">
                     <div className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${typeColors[n.type] || "bg-muted-foreground/50"}`} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{n.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">{n.message}</p>
+                      <p className="text-sm font-medium">{shown.title}</p>
+                      <p className="truncate text-xs text-muted-foreground">{shown.message}</p>
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         {new Date(n.createdAt).toLocaleString()}
                       </p>

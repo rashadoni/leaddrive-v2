@@ -72,8 +72,9 @@ export default function InvoiceCreateHelpAz() {
             yazmağa başlayın və açılan siyahıdan birini seçin. Bu — yeganə məcburi sahədir (yanında *).
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Yazdıqca uyğun şirkətlərin açılan siyahısı çıxır (ən çox 15 nəticə). Uyğun gələn yoxdursa
-            «No companies found» mətni görünür. Şirkət seçəndən sonra yandakı{" "}
+            Yazdıqca sahənin altında uyğun şirkətlərin siyahısı çıxır (ən çox 8). Belə şirkət hələ yoxdursa,
+            siyahının altında <HelpKey>«…» şirkətini yarat</HelpKey> olacaq — şirkət yaranır, dərhal sahəyə
+            düşür, VÖEN-i isə alıcının rekvizitlərinə yazılır. Şirkət seçəndən sonra yandakı{" "}
             <HelpKey>Əlaqədar şəxs</HelpKey> və <HelpKey>Sövdələşmə</HelpKey> açılan siyahıları
             işəyararlı olur və həmin şirkətin kontaktları ilə sövdələşmələri ilə dolur.
           </HelpCallout>

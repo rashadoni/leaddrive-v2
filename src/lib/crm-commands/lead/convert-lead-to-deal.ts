@@ -1,9 +1,11 @@
+import { namedDealData } from "@/lib/deals/deal-naming-store"
 import type { Contact, Deal, Lead, Pipeline, PipelineStage, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { leadConvertedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { triggerSurveysOnLeadConverted } from "@/lib/survey-triggers"
 import type { CrmCommandActorContext } from "../actor-context"
@@ -18,6 +20,11 @@ import {
   type ConvertLeadToDealCommandInput,
 } from "../schemas/lead"
 import { dispatchDealCreatedEffects } from "../deal/effects"
+import { readLinkableCompany } from "@/lib/leads/lead-company"
+import { readOrgChosenCurrency } from "@/lib/org-default-currency"
+import { withDealEvents } from "@/lib/deals/deal-events"
+import { leadPhoneSpellings } from "@/lib/inbox/lead-contact"
+import { carriedOwnFields, newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
 
 const OMNICHANNEL_LEAD_SOURCES = new Set([
   "facebook",
@@ -150,11 +157,10 @@ function dispatchLeadConvertedEffects(
     userId: actorUserId ?? undefined,
   })
   executeWorkflows(organizationId, "lead", "status_changed", lead).catch(() => {})
-  createNotification({
+  notifyInLanguage({
     organizationId,
     type: "success",
-    title: "Лид конвертирован!",
-    message: `Лид «${lead.contactName}» преобразован в сделку «${result.deal.name}»`,
+    text: leadConvertedNotice({ lead: lead.contactName, deal: result.deal.name }),
     entityType: "lead",
     entityId: lead.id,
   }).catch(() => {})
@@ -188,6 +194,10 @@ export async function convertLeadToDealCommand(
     id: leadId,
     organizationId: orgId,
   })
+
+  // The deal starts in the currency the organisation chose, as one made in the deal form does; an
+  // organisation that chose none keeps the column's default. Read before the transaction: it goes through the global client.
+  const currency = await readOrgChosenCurrency(orgId)
 
   const executeConversion = async (tx: Prisma.TransactionClient) => {
     const lead = await tx.lead.findFirst({ where: visibleWhere })
@@ -232,30 +242,59 @@ export async function convertLeadToDealCommand(
       throw staleWriteError()
     }
 
-    let companyId: string | undefined
-    if (lead.companyName && parsed.data.createCompany !== false) {
-      const company = await tx.company.findFirst({
-        where: {
-          organizationId: orgId,
-          name: { equals: lead.companyName, mode: "insensitive" },
-        },
-        select: { id: true },
-      }) ?? await tx.company.create({
-        data: { organizationId: orgId, name: lead.companyName, status: "active" },
-        select: { id: true },
+    // Which company the deal and the contact get (src/lib/leads/lead-company.ts): the card the person
+    // chose in the dialog, else the card the lead is linked to, else one found or made by the lead's
+    // company text — as before the link existed. The lead keeps the card it was converted with.
+    let company: { id: string; name: string } | null = null
+    if (parsed.data.companyId) {
+      company = await readLinkableCompany(tx, actor, parsed.data.companyId)
+    } else if (parsed.data.createCompany !== false) {
+      // A name typed in the dialog is a decision against the linked card, not an addition to it.
+      if (lead.companyId && !parsed.data.companyName) {
+        company = await tx.company.findFirst({
+          where: { id: lead.companyId, organizationId: orgId },
+          select: { id: true, name: true },
+        })
+      }
+      const byName = parsed.data.companyName ?? lead.companyName
+      if (!company && byName) {
+        company = await tx.company.findFirst({
+          where: {
+            organizationId: orgId,
+            name: { equals: byName, mode: "insensitive" },
+          },
+          select: { id: true, name: true },
+        }) ?? await tx.company.create({
+          data: { organizationId: orgId, name: byName, status: "active", customFields: await newRecordOwnFields(tx, orgId, "company") },
+          select: { id: true, name: true },
+        })
+      }
+    }
+    const companyId = company?.id
+    if (company && lead.companyId !== company.id) {
+      await tx.lead.update({
+        where: { id: lead.id },
+        data: { companyId: company.id, companyName: company.name },
       })
-      companyId = company.id
     }
 
-    const existingContact = lead.email || lead.phone
+    // The lead's number in every spelling a contact may hold it under: a lead made from a
+    // conversation already has its card in «Контакты», written «+994…» whatever the manager typed
+    // (src/lib/inbox/lead-contact.ts), and a second card for the same person must not appear here.
+    // A lead may hold only its WhatsApp number: that is then the contact's phone, or the quote made next
+    // would have nobody's number to go to.
+    const contactPhone = lead.phone || lead.phoneWhatsApp
+    const phoneSpellings = leadPhoneSpellings(contactPhone)
+    const existingContact = lead.email || contactPhone
       ? await tx.contact.findFirst({
           where: {
             organizationId: orgId,
             OR: [
               ...(lead.email ? [{ email: { equals: lead.email, mode: "insensitive" as const } }] : []),
-              ...(lead.phone ? [{ phone: lead.phone }] : []),
+              ...(phoneSpellings.length > 0 ? [{ phone: { in: phoneSpellings } }] : []),
             ],
           },
+          orderBy: { createdAt: "asc" },
         })
       : null
     const contact = existingContact ?? await tx.contact.create({
@@ -263,9 +302,10 @@ export async function convertLeadToDealCommand(
         organizationId: orgId,
         fullName: lead.contactName,
         email: lead.email || undefined,
-        phone: lead.phone || undefined,
+        phone: contactPhone || undefined,
         source: lead.source || undefined,
         companyId,
+        customFields: await newRecordOwnFields(tx, orgId, "contact"),
       },
     })
     if (existingContact && companyId && !existingContact.companyId) {
@@ -275,22 +315,28 @@ export async function convertLeadToDealCommand(
       })
     }
 
-    const deal = await tx.deal.create({
-      data: {
-        organizationId: orgId,
-        name: parsed.data.dealTitle,
-        stage: conversionStage?.name || parsed.data.dealStage || "QUALIFIED",
-        valueAmount: parsed.data.dealValue ?? lead.estimatedValue ?? 0,
-        contactId: contact.id,
-        companyId,
-        pipelineId: pipeline?.id ?? null,
-        probability: conversionStage?.probability ?? 25,
-        customerNeed: lead.interest || lead.notes || null,
-        assignedTo: lead.assignedTo || userId,
-        // The ad click travels with the sale: a won deal is reported to the
-        // organization's ad platform with it (src/lib/ad-conversions/worker.ts).
-        ...(lead.adAttribution ? { metadata: { adAttribution: lead.adAttribution, sourceLeadId: lead.id } as Prisma.InputJsonValue } : {}),
-      },
+    const deal = await withDealEvents(tx, orgId, [], async (t) => {
+      const created = await t.deal.create({
+        // The code and the organisation's name rule, as for any new deal (src/lib/deals/deal-naming.ts).
+        data: await namedDealData(t, orgId, {
+          organizationId: orgId,
+          name: parsed.data.dealTitle,
+          stage: conversionStage?.name || parsed.data.dealStage || "QUALIFIED",
+          valueAmount: parsed.data.dealValue ?? lead.estimatedValue ?? 0,
+          ...(currency ? { currency } : {}),
+          contactId: contact.id,
+          companyId,
+          pipelineId: pipeline?.id ?? null,
+          probability: conversionStage?.probability ?? 25,
+          customerNeed: lead.interest || lead.notes || null,
+          assignedTo: lead.assignedTo || userId,
+          customFields: await carriedOwnFields(t, orgId, { from: "lead", to: "deal", values: lead.customFields, role }),
+          // The ad click travels with the sale: a won deal is reported to the
+          // organization's ad platform with it (src/lib/ad-conversions/worker.ts).
+          ...(lead.adAttribution ? { metadata: { adAttribution: lead.adAttribution, sourceLeadId: lead.id } as Prisma.InputJsonValue } : {}),
+        }),
+      })
+      return { value: created, createdIds: [created.id] }
     })
     const convertedLead = await tx.lead.findFirst({
       where: { id: leadId, organizationId: orgId },

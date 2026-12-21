@@ -2,7 +2,7 @@
 
 /**
  * D8 Loyalty — fərdi hesab səhifəsi (Azərbaycanca).
- * Sadiqlik proqramı idarə panelindəki top siyahıdan açılan drill-down:
+ * Loyallıq proqramı idarə panelindəki top siyahıdan açılan drill-down:
  * üzv başlığı (ad, e-poçt, telefon, səviyyə nişanı, mövcud + ümumi
  * ballar), iki admin əməliyyatı (əl ilə bal yazma və silmə, böyük
  * əməliyyat üçün təsdiq kartı ilə) və tam əməliyyat tarixçəsi («Daha
@@ -21,12 +21,12 @@ export default function loyaltyaccountdetailHelpAz() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="Sadiqlik proqramı administratoru və ya müştəri xidməti operatorusunuz"
+        persona="Loyallıq proqramı administratoru və ya müştəri xidməti operatorusunuz"
         goal="Bir üzvün bal balansına baxmaq, əl ilə bal yazmaq və ya silmək və hər dəyişikliyin əməliyyat tarixçəsində iz buraxdığını yoxlamaq"
       >
-        Bu səhifəyə Sadiqlik proqramının idarə panelindəki üzv siyahısından bir adın üstünə klikləməklə
+        Bu səhifəyə Loyallıq proqramının idarə panelindəki üzv siyahısından bir adın üstünə klikləməklə
         çatırsınız (URL-də hesabın id-si olur). Yuxarı solda{" "}
-        <HelpKey>Sadiqlik proqramına qayıt</HelpKey> keçidi sizi idarə panelinə geri qaytarır. Bütün hesab,
+        <HelpKey>Loyallıq proqramına qayıt</HelpKey> keçidi sizi idarə panelinə geri qaytarır. Bütün hesab,
         balans və əməliyyatlar yalnız sizin təşkilatınıza aiddir. Etdiyiniz hər bal yazma/silmə dərhal
         yadda saxlanır və yuxarıdakı balans rəqəmləri ilə aşağıdakı tarixçə avtomatik yenilənir.
       </HelpScenario>
@@ -135,6 +135,33 @@ export default function loyaltyaccountdetailHelpAz() {
             balansın silinməsinin qarşısını alır.
           </HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: müştərinin kartı və mesajlar">
+        <HelpStep n={1}>
+          <p>
+            <strong>Müştəri kartı və mesajlar</strong> blokunda müştərinin kartına şəxsi link var: kassa üçün
+            QR, balans, səviyyə, hədiyyələr və tarixçə. Onu istənilən yolla vermək üçün{" "}
+            <HelpKey>Linki kopyala</HelpKey>, ya da <HelpKey>Kartı WhatsApp-a göndər</HelpKey> düyməsini basın.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Linkin yanında — müştərinin kartı sonuncu dəfə nə vaxt açdığı. Aşağıda — müştəriyə gedən mesajlar
+            və onların Meta-dakı statusu: göndərildi, çatdı, oxundu, çatmadı (səbəbi ilə).
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Müştəri telefonunu dəyişibsə və ya linki kiməsə göndəribsə, <HelpKey>Yeni link</HelpKey> düyməsini
+            basın və kartı yenidən göndərin.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Əvvəlki link açılmır, onun QR-ı kassada artıq qəbul olunmur.
+          </HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="warning">
+          Müştəri STOP yazıbsa və ya mesajları öz kartında söndürübsə, mesajlar ona getmir və onları yenidən
+          yalnız özü yandıra bilər — WhatsApp-da START yazmaqla.
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Addım-addım: əməliyyat tarixçəsinə bax">

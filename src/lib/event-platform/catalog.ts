@@ -63,7 +63,8 @@ export const EVENT_DOMAIN_CATALOG = [
   {
     domainId: "crm",
     title: "CRM",
-    scopes: ["crm"],
+    // `boards` follows crm for the tenant; it is split off only per user (modules.ts).
+    scopes: ["crm", "boards"],
     profiles: ["B"],
     migrationWave: 3,
     implementation: planned,
@@ -73,6 +74,16 @@ export const EVENT_DOMAIN_CATALOG = [
     title: "Sales",
     scopes: ["sales"],
     profiles: ["A", "B"],
+    migrationWave: 3,
+    implementation: planned,
+  },
+  {
+    domainId: "booking",
+    title: "Booking",
+    // Meetings became a tenant module of their own on 2026-11-10; for a tenant
+    // that never bought it the switch still follows `sales` (modules.ts).
+    scopes: ["booking"],
+    profiles: ["B"],
     migrationWave: 3,
     implementation: planned,
   },
@@ -142,6 +153,56 @@ export const EVENT_DOMAIN_CATALOG = [
       status: "implemented",
       boundaries: ["fund"],
     },
+  },
+  {
+    domainId: "procurement",
+    title: "Procurement",
+    // Purchasing for a customer order, a tenant module of its own since
+    // 2026-11-17 (docs/sales-procurement/README.md); off unless given.
+    scopes: ["procurement"],
+    profiles: ["B"],
+    migrationWave: 3,
+    implementation: planned,
+  },
+  {
+    domainId: "manufacturing",
+    title: "Manufacturing",
+    // Production to a customer's order, a tenant module of its own since
+    // 2026-12-13 (docs/module-plans/manufacturing.md); off unless given.
+    scopes: ["manufacturing"],
+    profiles: ["B"],
+    migrationWave: 3,
+    implementation: planned,
+  },
+  {
+    domainId: "warehouse",
+    title: "Warehouse",
+    // ERP stock and its documents, a tenant module of its own since 2026-12-21
+    // (scripts/erp/README.md); off unless given. Its stock book is append-only.
+    scopes: ["warehouse"],
+    profiles: ["B"],
+    migrationWave: 2,
+    implementation: planned,
+  },
+  {
+    domainId: "accounting",
+    title: "Accounting",
+    // ERP books: postings and reports, a tenant module of its own since
+    // 2026-12-21 (scripts/erp/README.md); off unless given.
+    scopes: ["accounting"],
+    profiles: ["B"],
+    migrationWave: 2,
+    implementation: planned,
+  },
+  {
+    domainId: "approvals",
+    title: "Signatures and requests",
+    // Documents sent for signature, a tenant module of its own since
+    // 2026-12-13 (docs/module-plans/sign-approvals.md); off unless given.
+    scopes: ["approvals"],
+    profiles: ["B"],
+    migrationWave: 3,
+    implementation: planned,
   },
   {
     domainId: "analytics",

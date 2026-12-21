@@ -13,9 +13,13 @@ import { calculateDistance } from "@/lib/geo-utils"
 import { liveMapTrailSegments, outlineCrossesItself, type LiveMapTrails } from "@/lib/mtm/live-map-trails"
 import { clusterLiveMapClients, liveMapClientColor, type LiveMapClient, type LiveMapClientNode } from "@/lib/mtm/live-map-clients"
 import { liveMapAgentMarker, liveMapMarkerGlides } from "@/lib/mtm/live-map-agent-marker"
+import { compassPoint, liveMtmMovement, readMtmMovement, type MtmLiveMovement, type MtmMovementMode } from "@/lib/mtm/movement-mode"
+import { modeRuns, type ModeRun } from "@/lib/mtm/history-replay"
+import { MovementArrows, movementLineStyle } from "./movement-arrows"
 import { liveMapZoneHex, liveMapZonesLargestFirst, zoneAreaSquareMeters, type LiveMapZone, type LiveMapZoneChange } from "@/lib/mtm/live-map-zones"
 import { formatMtmArea } from "@/lib/mtm/visit-place-check"
 import { mtmSpeedKmh } from "@/lib/mtm/gps-speed"
+import { liveMapDuration } from "@/lib/mtm/live-map-state-since"
 
 // F-24: rewritten on Leaflet. Google Maps + AdvancedMarker had been the
 // source of 5 hotfixes in a month — Vector tiles need a real Map ID, the React
@@ -67,6 +71,8 @@ interface Props {
   geofenceRadius?: number
   plannedRoute?: RouteStop[]
   focusAgentId?: string | null
+  /** Bumped by «Все сотрудники» to frame the whole team again. */
+  everyoneTurn?: number
   etaSeconds?: number | null
   timeZone?: string
   showWorkdayStatus?: boolean
@@ -78,6 +84,11 @@ interface Props {
   onAgentSelect?: (agentId: string) => void
   /** The stop of the selected employee's day that is in focus, by its order in the route. */
   focusStopOrder?: number | null
+  /**
+   * Where the selected employee pressed «Начать день» (owner, 2026-12-08:
+   * «может, я дома сидел и начал день»), with the words for its balloon.
+   */
+  dayStart?: { latitude: number; longitude: number; label: string } | null
   onStopSelect?: (orderIndex: number) => void
   /** Keep the selected employee in the middle of the map as his position updates. */
   followAgent?: boolean
@@ -85,6 +96,11 @@ interface Props {
   showLabels?: boolean
   /** Where each employee has just been: positions this page has itself seen (live-map-trails.ts). */
   trails?: LiveMapTrails | null
+  /**
+   * How each employee is moving now, as the page read it for its list too.
+   * An employee it has no entry for is read here, from his position and tail.
+   */
+  movements?: ReadonlyMap<string, MtmLiveMovement | null>
   /** Markers glide to a new position instead of jumping there. */
   glideMarkers?: boolean
   /**
@@ -151,8 +167,14 @@ const BASE_MAP_TILE_ERROR_THRESHOLD = 3
 // What the marker looks like — the freshness of the GPS point in its fill and
 // shape, the employee's own colour as a ring around it — is written down, and
 // tested, in src/lib/mtm/live-map-agent-marker.ts.
-function agentIcon(name: string, freshness: LiveMapAgent["freshness"], focused: boolean, mapColor?: string | null) {
-  const { html, size } = liveMapAgentMarker({ name, freshness, focused, mapColor })
+function agentIcon(
+  name: string,
+  freshness: LiveMapAgent["freshness"],
+  focused: boolean,
+  mapColor?: string | null,
+  movement?: { mode: MtmMovementMode; heading: number | null } | null,
+) {
+  const { html, size } = liveMapAgentMarker({ name, freshness, focused, mapColor, movement })
   return L.divIcon({
     className: "mtm-agent-marker",
     html,
@@ -214,6 +236,19 @@ function referenceIcon() {
     "></div>`,
     iconSize: [22, 22],
     iconAnchor: [11, 22],
+  })
+}
+
+/** Where the selected employee started his day: a flag, apart from the client stops and the reference pin. */
+function dayStartIcon() {
+  return L.divIcon({
+    className: "mtm-day-start-marker",
+    html: `<div style="
+      width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+      background:#0f172a;border:2px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);color:white;
+    "><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   })
 }
 
@@ -361,24 +396,33 @@ function InvalidateSize() {
   return null
 }
 
-function FitBounds({ agents, plannedRoute, focusAgentId, hold }: {
+function FitBounds({ agents, plannedRoute, focusAgentId, hold, everyoneTurn }: {
   agents: LiveMapAgent[]
   plannedRoute: RouteStop[]
   focusAgentId: string | null
   /** A tool is in use on the map — a ruler, a picked point: the view is the dispatcher's, not ours. */
   hold: boolean
+  /** Bumped by «Все сотрудники»: frame the whole team now, whatever was framed before. */
+  everyoneTurn: number
 }) {
   const map = useMap()
   const lastFitRef = useRef("")
+  const lastFocusRef = useRef<string | null>(null), lastTurnRef = useRef(everyoneTurn)
   useEffect(() => {
+    // Leaving an employee, or asking for everyone, frames the team again: the
+    // map used to stay on the one employee, and the frame of «all» had not
+    // changed, so nothing brought the others back (owner, 2026-10-30).
+    const asked = lastTurnRef.current !== everyoneTurn
+    if ((lastFocusRef.current && !focusAgentId) || asked) lastFitRef.current = ""
+    lastFocusRef.current = focusAgentId; lastTurnRef.current = everyoneTurn
     // Nothing is recorded while held, so what changed meanwhile is framed once
     // the tool is put down. Held is the framing of the whole team only: an
     // employee selected meanwhile still gets his day's stops in view — that
     // frame changes on a selection, never on a movement.
     if (hold && !(focusAgentId && plannedRoute.length > 0)) return
-    // With an employee selected and their day's stops loaded, frame that
-    // employee and those stops — not the whole fleet, which zoomed back out
-    // and hid the route the manager had just asked for.
+    // With an employee selected and their day's stops loaded, the frame is
+    // his — never the whole fleet, which zoomed back out and hid the route the
+    // manager had just asked for. He himself is shown up close (below).
     const focusedAgent = focusAgentId && plannedRoute.length > 0
       ? agents.find((a) => a.agentId === focusAgentId)
       : undefined
@@ -403,8 +447,24 @@ function FitBounds({ agents, plannedRoute, focusAgentId, hold }: {
     const sig = focusMode
       ? `focus:${focusAgentId}:${focusedAgent ? "agent" : "no-agent"}:${plannedRoute.map((s) => `${s.orderIndex}@${s.latitude.toFixed(4)},${s.longitude.toFixed(4)}`).join("|")}`
       : `all:${framedAgents.map((agent) => agent.agentId).sort().join("|")}:${plannedRoute.map((s) => `${s.orderIndex}@${s.latitude.toFixed(4)},${s.longitude.toFixed(4)}`).join("|")}`
+    // An employee pressed in the list or on the map is shown up close, where
+    // he is — not framed together with every stop of his day, which on a day
+    // across the city or the country zoomed the map back out and made the
+    // manager zoom in by hand (owner, 2026-12-08: «при нажатии на имя он опять
+    // показывает из далека»). FocusAgent flies to him; his stops stay drawn and
+    // each one is a press away in the day's list. Only somebody with no
+    // position on the map gets his stops framed: there is nothing else to show.
+    if (focusMode && focusedAgent) {
+      lastFitRef.current = sig
+      return
+    }
     if (focusMode && points.length === 1) {
       if (sig === lastFitRef.current) return
+      lastFitRef.current = sig
+      map.setView(points[0], 15)
+      return
+    }
+    if (!focusMode && points.length === 1 && lastFitRef.current === "") {
       lastFitRef.current = sig
       map.setView(points[0], 15)
       return
@@ -414,9 +474,12 @@ function FitBounds({ agents, plannedRoute, focusAgentId, hold }: {
     if (sig === lastFitRef.current) return
     lastFitRef.current = sig
     map.fitBounds(L.latLngBounds(points), { padding: [60, 60], maxZoom: 16 })
-  }, [map, agents, plannedRoute, focusAgentId, hold])
+  }, [map, agents, plannedRoute, focusAgentId, hold, everyoneTurn])
   return null
 }
+
+/** How close an employee pressed in the list is shown: his street and the next one. */
+const AGENT_FOCUS_ZOOM = 16
 
 function FocusAgent({ agents, focusAgentId }: { agents: LiveMapAgent[]; focusAgentId: string | null }) {
   const map = useMap()
@@ -432,7 +495,8 @@ function FocusAgent({ agents, focusAgentId }: { agents: LiveMapAgent[]; focusAge
     const agent = agents.find((a) => a.agentId === focusAgentId)
     if (!agent) return
     lastFocusedRef.current = focusAgentId
-    map.flyTo([agent.latitude, agent.longitude], 15, { duration: 0.5 })
+    // Street level, or closer if the manager is already closer.
+    map.flyTo([agent.latitude, agent.longitude], Math.max(map.getZoom(), AGENT_FOCUS_ZOOM), { duration: 0.5 })
   }, [map, focusAgentId, agents])
   return null
 }
@@ -829,6 +893,7 @@ export default function MtmLiveMap({
   geofenceRadius = 100,
   plannedRoute = [],
   focusAgentId = null,
+  everyoneTurn = 0,
   etaSeconds = null,
   timeZone,
   showWorkdayStatus = true,
@@ -838,6 +903,7 @@ export default function MtmLiveMap({
   followAgent = false,
   showLabels = false,
   trails = null,
+  movements,
   glideMarkers = false,
   pressMode = null,
   onMapPress,
@@ -849,6 +915,7 @@ export default function MtmLiveMap({
   canEditZones = false,
   onZoneAction,
   focusZone = null,
+  dayStart = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const stopMarkersRef = useRef(new Map<number, L.Marker>())
@@ -1017,6 +1084,29 @@ export default function MtmLiveMap({
     () => clusterLiveMapViewportAgents(agents, viewport, zoom, focusAgentId),
     [agents, focusAgentId, viewport, zoom],
   )
+  // Car, on foot or standing, and which way, for each employee drawn on his
+  // own — read off his position now and the tail this page saw behind him
+  // (src/lib/mtm/movement-mode.ts). His tail is drawn in pieces by the way he
+  // moved along it: a walk to the car and the drive after it are two lines.
+  const movementByAgent = useMemo(() => {
+    const found = new Map<string, { movement: ReturnType<typeof liveMtmMovement>; tail: ModeRun[] }>()
+    for (const marker of markerSelection.markers) {
+      if (marker.kind !== "AGENT") continue
+      const agent = marker.agent
+      const trail = trails?.get(agent.agentId) ?? []
+      const movement = movements?.has(agent.agentId) ? movements.get(agent.agentId) ?? null : liveMtmMovement({ ...agent, trail })
+      const tail = trails ? liveMapTrailSegments(trail).flatMap((segment) => {
+        const reading = readMtmMovement(segment)
+        return modeRuns(segment.map((point, fixIndex) => ({ latitude: point.latitude, longitude: point.longitude, fixIndex })), reading.modes)
+      }) : []
+      found.set(agent.agentId, { movement, tail })
+    }
+    return found
+  }, [markerSelection.markers, movements, trails])
+  const trailArrowLines = useMemo(
+    () => [...movementByAgent.values()].flatMap((entry) => entry.tail),
+    [movementByAgent],
+  )
   // Reuse the capped, viewport-aware clustering selection so the density layer
   // never mounts hundreds of extra Leaflet nodes on phones or tablets.
   const heatPoints = useMemo(
@@ -1049,7 +1139,7 @@ export default function MtmLiveMap({
           scrollWheelZoom
         >
           <InvalidateSize />
-          <FitBounds agents={agents} plannedRoute={plannedRoute} focusAgentId={focusAgentId} hold={pressMode != null || rulerPoints.length > 0 || referencePoint != null} />
+          <FitBounds agents={agents} plannedRoute={plannedRoute} focusAgentId={focusAgentId} hold={pressMode != null || rulerPoints.length > 0 || referencePoint != null} everyoneTurn={everyoneTurn} />
           <FocusAgent agents={agents} focusAgentId={focusAgentId} />
           <FocusStop stops={plannedRoute} focusStopOrder={focusStopOrder} markers={stopMarkersRef} />
           <FollowAgent agents={agents} focusAgentId={focusAgentId} enabled={followAgent} />
@@ -1216,15 +1306,20 @@ export default function MtmLiveMap({
               in a cluster has one — a cluster is a count, not a person. */}
           {trails ? markerSelection.markers.flatMap((marker) => {
             if (marker.kind !== "AGENT") return []
-            return liveMapTrailSegments(trails.get(marker.agent.agentId) ?? []).map((segment, index) => (
+            const tail = movementByAgent.get(marker.agent.agentId)?.tail ?? []
+            const focused = marker.agent.agentId === focusAgentId
+            return tail.map((run, index) => (
               <Polyline
                 key={`trail-${marker.agent.agentId}-${index}`}
-                positions={segment.map((point) => [point.latitude, point.longitude] as L.LatLngTuple)}
+                positions={run.path as L.LatLngTuple[]}
                 interactive={false}
-                pathOptions={{ color: marker.agent.agentId === focusAgentId ? "#1d4ed8" : "#2563eb", weight: marker.agent.agentId === focusAgentId ? 4 : 3, opacity: 0.55, lineCap: "round", lineJoin: "round" }}
+                pathOptions={{ ...movementLineStyle(run.mode, focused ? 1 : 0.8), opacity: focused ? 0.85 : 0.6 }}
               />
             ))
           }) : null}
+          {trails ? (
+            <MovementArrows keyPrefix="trail" lines={trailArrowLines} />
+          ) : null}
 
           {/* The ruler: a line through the points pressed, and the place they add up to. */}
           {/* From three points the ruler also reads an area: the shape it is the
@@ -1246,6 +1341,14 @@ export default function MtmLiveMap({
               pathOptions={{ color: "#0f172a", weight: 2, fillColor: "#ffffff", fillOpacity: 1 }}
             />
           ))}
+
+          {dayStart && Number.isFinite(dayStart.latitude) && Number.isFinite(dayStart.longitude) ? (
+            <Marker position={[dayStart.latitude, dayStart.longitude]} icon={dayStartIcon()} zIndexOffset={900} alt={dayStart.label}>
+              <Tooltip direction="top" offset={[0, -14]} opacity={1}>
+                <span data-testid="live-map-day-start" style={{ fontWeight: 700 }}>{dayStart.label}</span>
+              </Tooltip>
+            </Marker>
+          ) : null}
 
           {/* The place the dispatcher picked: an address found, a point pressed. */}
           {referencePoint ? (
@@ -1283,6 +1386,17 @@ export default function MtmLiveMap({
             // A grey last known point has no speed now: the last fix before a
             // break may have been taken on the move.
             const speedKmh = agent.freshness === "STALE" ? null : mtmSpeedKmh(agent.speed)
+            const moving = movementByAgent.get(agent.agentId)?.movement
+            const movingWords = moving && moving.mode !== "STAY"
+              ? ` · ${tMap(`movement.${moving.mode}`)}${moving.heading != null ? ` ${tMap(`compass.${compassPoint(moving.heading)}`)}` : ""}`
+              : ""
+            // The label beside the marker says what the list says first: how
+            // fast he goes, or how long he has stood (the mockup's «34 км/ч»,
+            // «18 мин») — up to his last position, a few seconds old on a live one.
+            const standing = statusKey === "STOPPED" ? liveMapDuration(agent.stationarySince, Date.parse(agent.recordedAt)) : null
+            const labelDetail = moving && moving.mode !== "STAY"
+              ? (speedKmh ? tMap("roster.kmh", { value: speedKmh }) : tMap(`movement.${moving.mode}`))
+              : standing ? tMap(`since.duration.${standing.unit}`, { ...standing }) : ""
             return (
               <GlidingMarker
                 key={marker.id}
@@ -1290,7 +1404,7 @@ export default function MtmLiveMap({
                 longitude={agent.longitude}
                 glide={glideMarkers}
                 lastKnown={agent.freshness === "STALE"}
-                icon={agentIcon(agent.name, agent.freshness, isFocused, agent.mapColor)}
+                icon={agentIcon(agent.name, agent.freshness, isFocused, agent.mapColor, movementByAgent.get(agent.agentId)?.movement)}
                 zIndexOffset={isFocused ? 1000 : 500}
                 alt={agent.name}
                 // …and so is a press on an employee: the ruler starts from where he is.
@@ -1301,7 +1415,9 @@ export default function MtmLiveMap({
                     reads `permanent` once, so the two are different tooltips. */}
                 <Tooltip direction="top" key={showLabels ? "label" : "hover"} permanent={showLabels} offset={[0, -16]} opacity={showLabels ? 0.92 : 1}>
                   <span style={{ fontWeight: 700 }}>{agent.name}</span>
-                  {showLabels ? null : <>{" · "}{tMap(`fieldStatus.${statusLabelKeys[statusKey]}`)}</>}
+                  {showLabels
+                    ? labelDetail ? <span style={{ color: "#64748b", fontWeight: 500 }}>{` ${labelDetail}`}</span> : null
+                    : <>{" · "}{tMap(`fieldStatus.${statusLabelKeys[statusKey]}`)}{movingWords}</>}
                 </Tooltip>
                 {pressMode ? null : <Popup>
                   <div style={{ fontFamily: "system-ui,sans-serif", minWidth: 170 }}>
@@ -1310,6 +1426,7 @@ export default function MtmLiveMap({
                     </div>
                     <div style={{ fontSize: 12, color: "#64748b", marginBottom: 2 }}>
                       {tMap(`fieldStatus.${statusLabelKeys[statusKey]}`)}
+                      {movingWords}
                       {speedKmh ? ` · ${tMap("roster.kmh", { value: speedKmh })}` : ""}
                       {agent.battery != null ? ` · 🔋${agent.battery}%` : ""}
                     </div>
@@ -1373,7 +1490,7 @@ export default function MtmLiveMap({
       ) : null}
       {ready && markerSelection.truncated ? (
         <div
-          className="pointer-events-none absolute bottom-8 right-3 z-[500] max-w-[min(320px,calc(100%-24px))] rounded-md border border-zinc-300 bg-background/95 px-2.5 py-1.5 text-[11px] font-medium text-foreground shadow-sm dark:border-zinc-700"
+          className="pointer-events-none absolute bottom-8 right-3 z-[500] max-w-[min(320px,calc(100%-24px))] rounded-md border border-zinc-300 bg-background/95 px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm dark:border-zinc-700"
           role="status"
         >
           {tMap("markerWindowLimited", {

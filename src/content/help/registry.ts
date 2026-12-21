@@ -16,6 +16,17 @@ import type { Locale } from "@/i18n/routing"
 export type HelpLocale = Locale
 export type HelpSlug =
   | "quotes"
+  | "manufacturing-orders"
+  | "manufacturing-my-work"
+  | "manufacturing-specs"
+  | "manufacturing-reports"
+  | "signatures"
+  | "requests"
+  | "procurement-requests"
+  | "procurement-orders"
+  | "procurement-suppliers"
+  | "procurement-reports"
+  | "procurement-settings"
   | "quote-detail"
   | "contracts"
   | "contracts-lifecycle"
@@ -54,6 +65,7 @@ export type HelpSlug =
   | "loyalty-tiers"
   | "loyalty-earn-rules"
   | "loyalty-promo-codes"
+  | "loyalty-pos"
   | "cdp-insights"
   | "cdp-merge-queue"
   | "ai-scoring"
@@ -77,10 +89,14 @@ export type HelpSlug =
   | "chatbot-rules"
   | "inbox-analytics"
   | "inbox-ai-agent"
+  | "inbox-ai-training"
+  | "ai-own-key"
   | "loyalty-builder"
   | "invoices"
   | "subscriptions"
   | "finance-overview"
+  | "finance-bills"
+  | "finance-bank"
   | "profitability"
   | "pricing"
   | "forecast"
@@ -97,6 +113,7 @@ export type HelpSlug =
   | "mtm-routes"
   | "mtm-promotions"
   | "mtm-tasks"
+  | "mtm-planograms"
   | "mtm-visits"
   | "mtm-customers"
   | "mtm-agents"
@@ -212,11 +229,7 @@ interface ArticleEntry {
 
 export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "skill-routing": {
-    title: {
-      en: "Skill Routing",
-      ru: "Маршрутизация по навыкам",
-      az: "Bacarıq marşrutlaşdırması",
-    },
+    title: { en: "Who takes which request", ru: "Кто берёт какое обращение", az: "Kim hansı müraciətə baxır" },
     subtitle: {
       en: "Assign agent skills and configure the queues that route tickets to them.",
       ru: "Назначайте навыки агентам и настраивайте очереди, которые направляют им тикеты.",
@@ -262,6 +275,193 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       az: lazy(() => import("./inbox-automation/az")),
     },
   },
+  "manufacturing-orders": {
+    title: {
+      en: "Production orders",
+      ru: "Производственные заказы",
+      az: "İstehsal sifarişləri",
+    },
+    subtitle: {
+      en: "What the workshop makes, who does each stage now, what is missing and when it is due.",
+      ru: "Что делает цех, кто на каком этапе, чего не хватает и к какому дню.",
+      az: "Sex nə hazırlayır, hansı mərhələdə kim işləyir, nə çatmır və müddət nə vaxtdır.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-orders/en")),
+      ru: lazy(() => import("./manufacturing-orders/ru")),
+      az: lazy(() => import("./manufacturing-orders/az")),
+    },
+  },
+  "manufacturing-my-work": {
+    title: {
+      en: "My work",
+      ru: "Мои работы",
+      az: "Mənim işlərim",
+    },
+    subtitle: {
+      en: "The worker's phone: started, done, there is a problem.",
+      ru: "Телефон рабочего: начал, готово, есть проблема.",
+      az: "İşçinin telefonu: başladım, hazırdır, problem var.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-my-work/en")),
+      ru: lazy(() => import("./manufacturing-my-work/ru")),
+      az: lazy(() => import("./manufacturing-my-work/az")),
+    },
+  },
+  "manufacturing-specs": {
+    title: {
+      en: "What products are made of",
+      ru: "Состав изделий",
+      az: "Məhsulun tərkibi",
+    },
+    subtitle: {
+      en: "Materials and stages of one piece, its versions, the drawing and the cost.",
+      ru: "Материалы и этапы одной штуки, версии, чертёж и себестоимость.",
+      az: "Bir ədədin materialları və mərhələləri, versiyalar, çertyoj və maya dəyəri.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-specs/en")),
+      ru: lazy(() => import("./manufacturing-specs/ru")),
+      az: lazy(() => import("./manufacturing-specs/az")),
+    },
+  },
+  "manufacturing-reports": {
+    title: {
+      en: "Production report",
+      ru: "Отчёт по производству",
+      az: "İstehsal hesabatı",
+    },
+    subtitle: {
+      en: "On time or not, planned and actual time, planned profit.",
+      ru: "Вовремя или нет, время по плану и по факту, плановая прибыль.",
+      az: "Vaxtında olub-olmadığı, plan və fakt vaxt, planlanan mənfəət.",
+    },
+    content: {
+      en: lazy(() => import("./manufacturing-reports/en")),
+      ru: lazy(() => import("./manufacturing-reports/ru")),
+      az: lazy(() => import("./manufacturing-reports/az")),
+    },
+  },
+  "requests": {
+    title: {
+      en: "Requests",
+      ru: "Заявки",
+      az: "Sorğular",
+    },
+    subtitle: {
+      en: "Leave, expenses, purchases: who asks, who decides, and what was decided.",
+      ru: "Отпуск, расход, покупка: кто просит, кто решает и что решили.",
+      az: "Məzuniyyət, xərc, satınalma: kim istəyir, kim qərar verir və nə qərar verilib.",
+    },
+    content: {
+      en: lazy(() => import("./requests/en")),
+      ru: lazy(() => import("./requests/ru")),
+      az: lazy(() => import("./requests/az")),
+    },
+  },
+  "signatures": {
+    title: {
+      en: "Signatures",
+      ru: "Подписи",
+      az: "İmzalar",
+    },
+    subtitle: {
+      en: "Any PDF sent for signature: places on the page, a code to the phone, the signed file for everybody.",
+      ru: "Любой PDF на подпись: места на странице, код в телефон, подписанный файл для всех.",
+      az: "İstənilən PDF imzaya: səhifədə imza yerləri, telefona kod, hamıya imzalı fayl.",
+    },
+    content: {
+      en: lazy(() => import("./signatures/en")),
+      ru: lazy(() => import("./signatures/ru")),
+      az: lazy(() => import("./signatures/az")),
+    },
+  },
+  "procurement-requests": {
+    title: {
+      en: "Purchase requests",
+      ru: "Заявки на закупку",
+      az: "Satınalma sorğuları",
+    },
+    subtitle: {
+      en: "Buying for a customer order: a request from the deal, supplier quotes side by side, the order from the best one.",
+      ru: "Закупка под заказ клиента: заявка из сделки, предложения поставщиков рядом, заказ из лучшего.",
+      az: "Müştəri sifarişi altında alış: sövdələşmədən sorğu, təchizatçı təklifləri yan-yana, ən yaxşısından sifariş.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-requests/en")),
+      ru: lazy(() => import("./procurement-requests/ru")),
+      az: lazy(() => import("./procurement-requests/az")),
+    },
+  },
+  "procurement-orders": {
+    title: {
+      en: "Purchase orders",
+      ru: "Заказы поставщикам",
+      az: "Təchizatçı sifarişləri",
+    },
+    subtitle: {
+      en: "Approval by amount, sending with the PDF, delivery dates, receipt in parts and the full history.",
+      ru: "Согласование по сумме, отправка с PDF, сроки поставки, приёмка частями и полная история.",
+      az: "Məbləğə görə təsdiq, PDF ilə göndərmə, çatdırılma müddətləri, hissə-hissə qəbul və tam tarixçə.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-orders/en")),
+      ru: lazy(() => import("./procurement-orders/ru")),
+      az: lazy(() => import("./procurement-orders/az")),
+    },
+  },
+  "procurement-suppliers": {
+    title: {
+      en: "Suppliers",
+      ru: "Поставщики",
+      az: "Təchizatçılar",
+    },
+    subtitle: {
+      en: "The companies you buy from — kept apart from clients, imported from Excel, linked to products.",
+      ru: "Компании, у которых вы покупаете: отдельно от клиентов, импорт из Excel, связь с товарами.",
+      az: "Alış etdiyiniz şirkətlər: müştərilərdən ayrı, Excel-dən idxal, məhsullarla əlaqə.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-suppliers/en")),
+      ru: lazy(() => import("./procurement-suppliers/ru")),
+      az: lazy(() => import("./procurement-suppliers/az")),
+    },
+  },
+  "procurement-reports": {
+    title: {
+      en: "Purchasing reports",
+      ru: "Отчёты по закупкам",
+      az: "Təchizat hesabatları",
+    },
+    subtitle: {
+      en: "Spend, on-time delivery, delays, margin by deal and approval time for a period — with Excel and PDF.",
+      ru: "Расход, своевременность, опоздания, маржа по сделкам и время согласования за период — с Excel и PDF.",
+      az: "Dövr üzrə xərc, vaxtında çatdırılma, gecikmələr, sövdələşmələr üzrə marja və təsdiq müddəti — Excel və PDF ilə.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-reports/en")),
+      ru: lazy(() => import("./procurement-reports/ru")),
+      az: lazy(() => import("./procurement-reports/az")),
+    },
+  },
+  "procurement-settings": {
+    title: {
+      en: "Approval limits",
+      ru: "Лимиты согласования",
+      az: "Təsdiq limitləri",
+    },
+    subtitle: {
+      en: "Who approves a purchase order and in what order, by its amount.",
+      ru: "Кто и в каком порядке согласует заказ поставщику в зависимости от суммы.",
+      az: "Təchizatçı sifarişini məbləğə görə kim və hansı ardıcıllıqla təsdiqləyir.",
+    },
+    content: {
+      en: lazy(() => import("./procurement-settings/en")),
+      ru: lazy(() => import("./procurement-settings/ru")),
+      az: lazy(() => import("./procurement-settings/az")),
+    },
+  },
   quotes: {
     title: {
       en: "Quotes (CPQ)",
@@ -270,7 +470,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
     subtitle: {
       en: "Configure, price, and quote — the offer document between deal and contract.",
-      ru: "Документ между сделкой и контрактом: что продаёте, по какой цене, как долго цена действительна.",
+      ru: "Документ между сделкой и договором: что продаёте, по какой цене, как долго цена действительна.",
       az: "Konfiqurasiya et, qiymət ver, təklif elə — satış və müqavilə arasındakı təklif sənədi.",
     },
     content: {
@@ -282,9 +482,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "quote-detail": {
     title: { en: "Quote detail", ru: "Детали предложения", az: "Təklif detalı" },
     subtitle: {
-      en: "Build, send, and track one quote's lifecycle — line items, discount, PDF, tracking pixel.",
-      ru: "Соберите, отправьте и отследите жизненный цикл одного предложения — позиции, скидка, PDF, пиксель отслеживания.",
-      az: "Bir təklifi qur, göndər və status həyat dövrünü izlə — sətirlər, endirim, PDF, izləmə pikseli.",
+      en: "Build one quote, send it to the customer by a link and follow the answer — line items, discount, PDF.",
+      ru: "Соберите предложение, отправьте его клиенту ссылкой и следите за ответом — позиции, скидка, PDF.",
+      az: "Təklifi qurun, müştəriyə keçidlə göndərin və cavabı izləyin — sətirlər, endirim, PDF.",
     },
     content: {
       en: lazy(() => import("./quote-detail/en")),
@@ -293,10 +493,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   contracts: {
-    title: { en: "Contracts", ru: "Контракты", az: "Müqavilələr" },
+    title: { en: "Contracts", ru: "Договоры", az: "Müqavilələr" },
     subtitle: {
       en: "The register of every agreement — create, filter, and open a contract.",
-      ru: "Реестр всех договоров — создание, фильтры и открытие контракта.",
+      ru: "Реестр всех договоров — создание, фильтры и открытие договора.",
       az: "Bütün müqavilələrin reyestri — yaradın, süzün və müqaviləni açın.",
     },
     content: {
@@ -306,7 +506,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-lifecycle": {
-    title: { en: "Contract lifecycle", ru: "Жизненный цикл контрактов", az: "Müqavilə həyat dövrü" },
+    title: { en: "Renewals and delays", ru: "Продления и задержки", az: "Uzadılma və ləngimələr" },
     subtitle: {
       en: "The board for approvals and renewals — what's pending, at-risk, and due.",
       ru: "Доска согласований и продлений — что в ожидании, под риском и к продлению.",
@@ -319,10 +519,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-milestones": {
-    title: { en: "Contract milestones", ru: "Вехи контрактов", az: "Müqavilə mərhələləri" },
+    title: { en: "Contract milestones", ru: "Вехи договоров", az: "Müqavilə mərhələləri" },
     subtitle: {
       en: "Track deliverables and payment milestones across contracts.",
-      ru: "Отслеживайте поставки и платёжные вехи по контрактам.",
+      ru: "Отслеживайте поставки и платёжные вехи по договорам.",
       az: "Müqavilələr üzrə təhvil və ödəniş mərhələlərini izləyin.",
     },
     content: {
@@ -332,10 +532,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-analytics": {
-    title: { en: "Contract analytics", ru: "Аналитика контрактов", az: "Müqavilə analitikası" },
+    title: { en: "Contract analytics", ru: "Аналитика договоров", az: "Müqavilə analitikası" },
     subtitle: {
       en: "Value, status mix, renewals and expirations across your contract book.",
-      ru: "Стоимость, распределение статусов, продления и истечения по портфелю контрактов.",
+      ru: "Стоимость, распределение статусов, продления и истечения по портфелю договоров.",
       az: "Müqavilə portfeli üzrə dəyər, status payı, yenilənmələr və bitmələr.",
     },
     content: {
@@ -345,10 +545,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contracts-request": {
-    title: { en: "Contract request", ru: "Запрос контракта", az: "Müqavilə sorğusu" },
+    title: { en: "Contract request", ru: "Запрос договора", az: "Müqavilə sorğusu" },
     subtitle: {
       en: "Submit a request for a new contract to be drafted and approved.",
-      ru: "Подайте запрос на создание и согласование нового контракта.",
+      ru: "Подайте запрос на создание и согласование нового договора.",
       az: "Yeni müqavilənin hazırlanması və təsdiqi üçün sorğu göndərin.",
     },
     content: {
@@ -459,9 +659,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "voip-insights": {
     title: { en: "Conversation Intelligence", ru: "Аналитика разговоров", az: "Söhbət analitikası" },
     subtitle: {
-      en: "AI insights across your calls — sentiment, action items, competitors, coaching.",
-      ru: "ИИ-аналитика по звонкам — настроение, задачи, конкуренты, подсказки.",
-      az: "Zənglər üzrə süni intellekt analitikası — əhval, tapşırıqlar, rəqiblər, təlim.",
+      en: "Which calls need attention and why — signals with their quotes, the customer's mood, how the call ended.",
+      ru: "Какие звонки требуют внимания и почему — сигналы с цитатами, настроение клиента, чем закончился разговор.",
+      az: "Hansı zənglər diqqət tələb edir və niyə — sitatlı siqnallar, müştərinin əhvalı, söhbətin necə bitdiyi.",
     },
     content: {
       en: lazy(() => import("./voip-insights/en")),
@@ -483,11 +683,11 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "chatbot-rules": {
-    title: { en: "Chatbot rules", ru: "Правила чат-бота", az: "Çatbot qaydaları" },
+    title: { en: "Auto-replies", ru: "Автоответы", az: "Avtomatik cavablar" },
     subtitle: {
-      en: "Keyword auto-reply rules that the bot answers with before a human steps in.",
-      ru: "Правила автоответа по ключевым словам, которыми бот отвечает до подключения человека.",
-      az: "Bot insandan əvvəl cavab verən açar-söz avtocavab qaydaları.",
+      en: "Rules by which the bot answers by itself and hands the conversation to the right person.",
+      ru: "Правила, по которым бот отвечает сам и передаёт переписку нужному человеку.",
+      az: "Botun özü cavab verdiyi və yazışmanı lazımi adama verdiyi qaydalar.",
     },
     content: {
       en: lazy(() => import("./chatbot-rules/en")),
@@ -496,7 +696,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "inbox-analytics": {
-    title: { en: "Inbox analytics", ru: "Аналитика инбокса", az: "Gələnlər analitikası" },
+    title: { en: "Inbox analytics", ru: "Аналитика переписки", az: "Gələnlər analitikası" },
     subtitle: {
       en: "Volume, response times, and channel mix across your inbox conversations.",
       ru: "Объём, время ответа и распределение по каналам по диалогам инбокса.",
@@ -509,16 +709,42 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "inbox-ai-agent": {
-    title: { en: "Inbox AI agent", ru: "ИИ-агент инбокса", az: "Gələnlər süni intellekt agenti" },
+    title: { en: "AI agent", ru: "ИИ-агент", az: "AI agent" },
     subtitle: {
-      en: "Configure the AI persona, auto-reply, follow-up, and escalation for the inbox.",
-      ru: "Настройте ИИ-персону, автоответ, фолоу-ап и эскалацию для инбокса.",
-      az: "Gələnlər üçün süni intellekt personasını, avtocavabı, təqibi və eskalasiyanı qurun.",
+      en: "Who answers each channel, what the AI says and knows, how it learns — on one page.",
+      ru: "Кто отвечает на каждом канале, что ИИ говорит и знает, как он учится — на одной странице.",
+      az: "Hər kanalda kim cavab verir, AI nə deyir və nə bilir, necə öyrənir — bir səhifədə.",
     },
     content: {
       en: lazy(() => import("./inbox-ai-agent/en")),
       ru: lazy(() => import("./inbox-ai-agent/ru")),
       az: lazy(() => import("./inbox-ai-agent/az")),
+    },
+  },
+  "ai-own-key": {
+    title: { en: "Your own Gemini key", ru: "Свой ключ Gemini", az: "Öz Gemini açarı" },
+    subtitle: {
+      en: "For administrators: get a key from Google, turn billing on and enter it — step by step.",
+      ru: "Для администраторов: получить ключ у Google, включить оплату и ввести его — по шагам.",
+      az: "Administratorlar üçün: Google-dan açar almaq, ödənişi qoşmaq və onu daxil etmək — addım-addım.",
+    },
+    content: {
+      en: lazy(() => import("./ai-own-key/en")),
+      ru: lazy(() => import("./ai-own-key/ru")),
+      az: lazy(() => import("./ai-own-key/az")),
+    },
+  },
+  "inbox-ai-training": {
+    title: { en: "AI training", ru: "Обучение ИИ", az: "AI-ın öyrədilməsi" },
+    subtitle: {
+      en: "The AI learns from how your team answers; readiness, character, knowledge and handing the channel over.",
+      ru: "ИИ учится на ответах сотрудников: готовность, характер, знания и передача канала ИИ.",
+      az: "AI əməkdaşların cavablarından öyrənir: hazırlıq, xarakter, biliklər və kanalın AI-a ötürülməsi.",
+    },
+    content: {
+      en: lazy(() => import("./inbox-ai-training/en")),
+      ru: lazy(() => import("./inbox-ai-training/ru")),
+      az: lazy(() => import("./inbox-ai-training/az")),
     },
   },
   "loyalty-builder": {
@@ -535,11 +761,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   macros: {
-    title: {
-      en: "Macros (ticket automation)",
-      ru: "Макросы (автоматизация тикетов)",
-      az: "Makrolar (ticket avtomatlaşdırması)",
-    },
+    title: { en: "One-click actions", ru: "Действия одной кнопкой", az: "Bir düyməlik əməliyyatlar" },
     subtitle: {
       en: "Save a sequence of ticket actions, fire it in one click.",
       ru: "Сохраните цепочку действий над тикетом, запускайте одним кликом.",
@@ -725,11 +947,11 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "loyalty-dashboard": {
-    title: { en: "Loyalty overview", ru: "Обзор лояльности", az: "Sadiqlik proqramı icmalı" },
+    title: { en: "Loyalty dashboard", ru: "Панель лояльности", az: "Loyallıq paneli" },
     subtitle: {
-      en: "Read program health: KPI cards, tier distribution, top members, recent transactions.",
-      ru: "Читаем здоровье программы: KPI, уровни, топ-участники, последние транзакции.",
-      az: "Proqramın sağlamlığı: KPI kartları, səviyyə paylanması, top üzvlər, son əməliyyatlar.",
+      en: "How the program is going: who came and came back, sales on cards, what to do now and the till's operations.",
+      ru: "Как идёт программа: кто пришёл и вернулся, продажи по картам, что сделать сейчас и операции кассы.",
+      az: "Proqram necə gedir: kim gəldi və qayıtdı, kartla satışlar, indi nə etmək lazımdır və kassa əməliyyatları.",
     },
     content: {
       en: lazy(() => import("./loyalty-dashboard/en")),
@@ -737,8 +959,21 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       az: lazy(() => import("./loyalty-dashboard/az")),
     },
   },
+  "loyalty-pos": {
+    title: { en: "Loyalty till", ru: "Касса лояльности", az: "Loyallıq kassası" },
+    subtitle: {
+      en: "Find the customer, type the amount — a promo code and points if needed; the program works out the rest.",
+      ru: "Найдите клиента, введите сумму — при желании промокод и баллы; остальное посчитает программа.",
+      az: "Müştərini tapın, məbləği yazın — istəsəniz promokod və xal; qalanını proqram hesablayacaq.",
+    },
+    content: {
+      en: lazy(() => import("./loyalty-pos/en")),
+      ru: lazy(() => import("./loyalty-pos/ru")),
+      az: lazy(() => import("./loyalty-pos/az")),
+    },
+  },
   "loyalty-tiers": {
-    title: { en: "Loyalty tiers", ru: "Уровни лояльности", az: "Sadiqlik səviyyələri" },
+    title: { en: "Loyalty tiers", ru: "Уровни лояльности", az: "Loyallıq səviyyələri" },
     subtitle: {
       en: "Set up the tier ladder — code, name, threshold and earn multiplier per tier.",
       ru: "Настройте лестницу уровней — код, название, порог и множитель начисления.",
@@ -751,7 +986,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "loyalty-earn-rules": {
-    title: { en: "Earn rules", ru: "Правила начисления", az: "Qazanma qaydaları" },
+    title: { en: "What earns points", ru: "За что дают баллы", az: "Xallar nəyə görə verilir" },
     subtitle: {
       en: "Define which events earn how many points, and the conditions that apply.",
       ru: "Задайте, какие события сколько баллов начисляют и при каких условиях.",
@@ -897,11 +1132,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "ai-scoring": {
-    title: {
-      en: "Da Vinci Lead Scoring",
-      ru: "Da Vinci: скоринг лидов",
-      az: "Da Vinci lid skorinqi",
-    },
+    title: { en: "Lead ranking", ru: "Рейтинг лидов", az: "Lidlərin reytinqi" },
     subtitle: {
       en: "How the AI ranks leads by conversion likelihood, and what drives the score.",
       ru: "Как ИИ ранжирует лидов по вероятности конверсии и что влияет на оценку.",
@@ -1067,11 +1298,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "agent-desktop": {
-    title: {
-      en: "Agent Desktop",
-      ru: "Рабочий стол агента",
-      az: "Agent Masaüstü",
-    },
+    title: { en: "Operator workspace", ru: "Рабочее место оператора", az: "Operatorun iş yeri" },
     subtitle: {
       en: "Your support home screen — availability toggle, live KPI cards, team gauges, open-cases queue, and the agent leaderboard.",
       ru: "Домашний экран поддержки — переключатель статуса, живые KPI-карточки, командные шкалы, очередь открытых обращений и рейтинг агентов.",
@@ -1101,11 +1328,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "agent-calendar": {
-    title: {
-      en: "Agent Calendar",
-      ru: "Календарь агента",
-      az: "Agent Təqvimi",
-    },
+    title: { en: "Operator calendar", ru: "Календарь операторов", az: "Operatorların təqvimi" },
     subtitle: {
       en: "Review tickets, tasks, events and activities by week or selected day. Select an item for details, then open its source record when a link is available.",
       ru: "Просматривайте тикеты, задачи, мероприятия и активности за неделю или выбранный день. Откройте подробности элемента, затем исходную запись, если для неё есть ссылка.",
@@ -1158,6 +1381,32 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./subscriptions/en")),
       ru: lazy(() => import("./subscriptions/ru")),
       az: lazy(() => import("./subscriptions/az")),
+    },
+  },
+  "finance-bills": {
+    title: { en: "Supplier bills", ru: "Счета поставщиков", az: "Təchizatçı hesabları" },
+    subtitle: {
+      en: "Enter a bill, attach its file, correct a mistake and record the payment.",
+      ru: "Внесите счёт, приложите файл, исправьте ошибку и запишите оплату.",
+      az: "Hesabı daxil edin, faylını əlavə edin, səhvi düzəldin və ödənişi qeyd edin.",
+    },
+    content: {
+      en: lazy(() => import("./finance-bills/en")),
+      ru: lazy(() => import("./finance-bills/ru")),
+      az: lazy(() => import("./finance-bills/az")),
+    },
+  },
+  "finance-bank": {
+    title: { en: "Bank statements", ru: "Банковская выписка", az: "Bank çıxarışı" },
+    subtitle: {
+      en: "Upload the bank's statement, see the money on the accounts, sort out what was paid.",
+      ru: "Загрузите выписку банка, увидьте остаток на счетах, разберите оплаты.",
+      az: "Bank çıxarışını yükləyin, hesablardakı qalığı görün, ödənişlərə baxın.",
+    },
+    content: {
+      en: lazy(() => import("./finance-bank/en")),
+      ru: lazy(() => import("./finance-bank/ru")),
+      az: lazy(() => import("./finance-bank/az")),
     },
   },
   "finance-overview": {
@@ -1213,7 +1462,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "forecast-snapshots": {
-    title: { en: "Forecast Snapshots", ru: "Снимки прогноза", az: "Proqnoz anlıq görüntüləri" },
+    title: { en: "Forecast history", ru: "История прогноза", az: "Proqnozun tarixçəsi" },
     subtitle: {
       en: "Freeze today's forecast as a snapshot, then measure accuracy when the period closes.",
       ru: "Зафиксируйте сегодняшний прогноз снимком и измерьте точность по закрытии периода.",
@@ -1226,7 +1475,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "forecast-waterfall": {
-    title: { en: "Pipeline Waterfall", ru: "Воронка движений", az: "Satış boru xətti şəlaləsi" },
+    title: { en: "What changed in the period", ru: "Что изменилось за период", az: "Dövr ərzində nə dəyişdi" },
     subtitle: {
       en: "Read how your pipeline moved over the chosen period — bars per transition type, net delta, and a detailed table.",
       ru: "Читайте, как двигалась воронка за выбранный период — столбцы по типам перехода, чистое изменение и подробная таблица.",
@@ -1239,7 +1488,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "forecast-velocity": {
-    title: { en: "Deal Velocity", ru: "Скорость сделок", az: "Sövdələşmə Sürəti" },
+    title: { en: "How long a sale takes", ru: "Сколько дней идёт продажа", az: "Satış neçə gün çəkir" },
     subtitle: {
       en: "Read how long deals sit in each stage, spot p90-over-30-days bottlenecks, and see which stage slows your funnel most.",
       ru: "Узнайте, сколько сделки сидят на каждой стадии, найдите узкие места (p90 > 30 дней) и какая стадия тормозит воронку сильнее всего.",
@@ -1374,6 +1623,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./mtm-promotions/en")),
       ru: lazy(() => import("./mtm-promotions/ru")),
       az: lazy(() => import("./mtm-promotions/az")),
+    },
+  },
+  "mtm-planograms": {
+    title: { en: "Planogram", ru: "Планограмма", az: "Planoqram" },
+    subtitle: {
+      en: "Lay a shelf out, send it to stores and check the photos beside it.",
+      ru: "Разложите полку, отправьте в магазины и проверьте фото рядом с ней.",
+      az: "Rəfi düzün, mağazalara göndərin və fotoları onunla yan-yana yoxlayın.",
+    },
+    content: {
+      en: lazy(() => import("./mtm-planograms/en")),
+      ru: lazy(() => import("./mtm-planograms/ru")),
+      az: lazy(() => import("./mtm-planograms/az")),
     },
   },
   "mtm-tasks": {
@@ -1874,14 +2136,14 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   },
   smtp: {
     title: {
-      en: "SMTP Settings (managed email, presets, own server, test)",
-      ru: "Настройки SMTP (управляемая почта, пресеты, свой сервер, тест)",
-      az: "SMTP parametrləri (idarə olunan e-poçt, hazır şablonlar, öz server, test)",
+      en: "Company mail (address, domain records, check)",
+      ru: "Почта компании (адрес, записи домена, проверка)",
+      az: "Şirkət poçtu (ünvan, domen qeydləri, yoxlama)",
     },
     subtitle: {
-      en: "LeadDrive sends email for you by default — connect your own SMTP server only if From must read as your domain, then send a test to verify.",
-      ru: "LeadDrive отправляет почту за вас по умолчанию — подключайте свой SMTP-сервер, только если From должен выглядеть как ваш домен, затем проверьте тестовым письмом.",
-      az: "LeadDrive e-poçtu standart olaraq sizin üçün göndərir — öz SMTP serverinizi yalnız From sizin domen kimi görünməli olduqda qoşun, sonra test məktubu ilə yoxlayın.",
+      en: "Campaigns and letters to customers leave from an address on your company's domain. Connect it in three steps: the address, three DNS records, the check.",
+      ru: "Рассылки и письма клиентам уходят с адреса на домене компании. Подключение в три шага: адрес, три записи DNS, проверка.",
+      az: "Göndərişlər və müştərilərə məktublar şirkətin domenindəki ünvandan gedir. Üç addımda qoşulur: ünvan, üç DNS qeydi, yoxlama.",
     },
     content: {
       en: lazy(() => import("./smtp/en")),
@@ -1903,7 +2165,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "lead-rules": {
-    title: { en: "Lead Assignment Rules", ru: "Правила назначения лидов", az: "Lid təyinat qaydaları" },
+    title: { en: "Lead distribution", ru: "Распределение лидов", az: "Lidlərin bölüşdürülməsi" },
     subtitle: {
       en: "Route leads to team members automatically by conditions or round-robin.",
       ru: "Направляйте лиды сотрудникам автоматически по условиям или по очереди.",
@@ -1916,11 +2178,11 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "message-snippets": {
-    title: { en: "Message Snippets", ru: "Сниппеты сообщений", az: "Mesaj snippetləri" },
+    title: { en: "Saved replies", ru: "Готовые ответы", az: "Hazır cavablar" },
     subtitle: {
-      en: "Create saved inbox replies that agents insert with a /shortcut.",
-      ru: "Создавайте готовые ответы для инбокса, которые агенты вставляют через /ярлык.",
-      az: "Agentlərin inbox-da /qısayol ilə daxil etdiyi hazır cavabları yaradın.",
+      en: "Answers you send often: type / in a conversation and pick one.",
+      ru: "Частые ответы клиентам: наберите / в переписке и выберите нужный.",
+      az: "Tez-tez yazılan cavablar: yazışmada / yazın və lazım olanı seçin.",
     },
     content: {
       en: lazy(() => import("./message-snippets/en")),
@@ -1929,7 +2191,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "web-to-lead": {
-    title: { en: "Web-to-Lead", ru: "Web-to-Lead", az: "Web-to-Lead" },
+    title: { en: "Website lead form", ru: "Форма лида на сайт", az: "Saytdan lid forması" },
     subtitle: {
       en: "Generate and embed a lead-capture form for your website.",
       ru: "Сгенерируйте и встройте форму захвата лидов для вашего сайта.",
@@ -1942,10 +2204,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "intake-forms": {
-    title: { en: "Contract Intake Forms", ru: "Формы запроса контрактов", az: "Müqavilə sorğu formaları" },
+    title: { en: "Contract Intake Forms", ru: "Формы запроса договоров", az: "Müqavilə sorğu formaları" },
     subtitle: {
       en: "Build intake forms with questions, contract-field mapping, and default approval stages.",
-      ru: "Создавайте формы запроса с вопросами, привязкой к полям контракта и этапами согласования.",
+      ru: "Создавайте формы запроса с вопросами, привязкой к полям договора и этапами согласования.",
       az: "Suallar, müqavilə sahəsinə bağlama və standart təsdiq mərhələləri olan sorğu formaları qurun.",
     },
     content: {
@@ -2033,7 +2295,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "approval-delegates": {
-    title: { en: "Approval Delegation", ru: "Делегирование согласований", az: "Təsdiqlə Nümayəndəlik" },
+    title: { en: "Who approves for me", ru: "Кто согласует за меня", az: "Mən olmayanda kim razılaşdırır" },
     subtitle: {
       en: "Route your contract approvals to a trusted colleague while out of office.",
       ru: "Перенаправьте согласования договоров доверенному коллеге на время отсутствия.",
@@ -2046,7 +2308,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "sla-policies": {
-    title: { en: "SLA Policies", ru: "SLA Политики", az: "SLA Siyasətləri" },
+    title: { en: "Response times (SLA)", ru: "Сроки ответа (SLA)", az: "Cavab müddətləri (SLA)" },
     subtitle: {
       en: "Set response and resolution time targets for tickets, split by priority.",
       ru: "Задайте целевые сроки ответа и решения для тикетов, разделив по приоритету.",
@@ -2072,7 +2334,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "web-chat-settings": {
-    title: { en: "Web Chat Widget", ru: "Веб-чат виджет", az: "Veb Çat Vidceti" },
+    title: { en: "Website chat", ru: "Чат на сайте", az: "Saytda çat" },
     subtitle: {
       en: "Enable the widget, copy the embed snippet, and tune appearance, behavior, hours, origins.",
       ru: "Включите виджет, скопируйте код встраивания и настройте вид, поведение, часы, домены.",
@@ -2124,7 +2386,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   escalation: {
-    title: { en: "Escalation Rules", ru: "Правила эскалации", az: "Eskalasiya Qaydaları" },
+    title: { en: "Who is told about a delay", ru: "Кому сообщать о просрочке", az: "Gecikəndə kimə xəbər verilir" },
     subtitle: {
       en: "Rules that auto-escalate tickets when SLA deadlines are breached.",
       ru: "Правила автоэскалации тикетов при нарушении сроков SLA.",
@@ -2215,11 +2477,11 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   marketplace: {
-    title: { en: "App Marketplace", ru: "Магазин приложений", az: "Tətbiq Mağazası" },
+    title: { en: "LeadDrive capabilities", ru: "Возможности LeadDrive", az: "LeadDrive imkanları" },
     subtitle: {
-      en: "Install, disable, or uninstall apps from the catalog.",
-      ru: "Устанавливайте, отключайте или удаляйте приложения из каталога.",
-      az: "Kataloqdan tətbiqlər quraşdırın, söndürün və ya silin.",
+      en: "Explore available modules and open their existing settings.",
+      ru: "Посмотрите доступные модули и откройте существующие настройки.",
+      az: "Əlçatan modullara baxın və mövcud parametrləri açın.",
     },
     content: {
       en: lazy(() => import("./marketplace/en")),
@@ -2527,7 +2789,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "loyalty-account-detail": {
-    title: { en: "Loyalty account detail", ru: "Карточка счёта лояльности", az: "Sadiqlik hesabı detalları" },
+    title: { en: "Loyalty account detail", ru: "Карточка счёта лояльности", az: "Loyallıq hesabı detalları" },
     subtitle: {
       en: "Review a member's points balance, manually credit or redeem points, track history.",
       ru: "Просмотр баланса баллов участника, ручное начисление или списание баллов, история транзакций.",
@@ -2618,10 +2880,10 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   "contract-editor": {
-    title: { en: "Contract body editor", ru: "Редактор тела контракта", az: "Müqavilə mətn redaktoru" },
+    title: { en: "Contract body editor", ru: "Редактор тела договора", az: "Müqavilə mətn redaktoru" },
     subtitle: {
       en: "Write, format, fill in variables, and export the contract body to PDF — with autosave.",
-      ru: "Пишите, форматируйте, заполняйте переменные и экспортируйте тело контракта в PDF — с автосохранением.",
+      ru: "Пишите, форматируйте, заполняйте переменные и экспортируйте тело договора в PDF — с автосохранением.",
       az: "Müqavilə mətnini yazın, formatlayın, dəyişənləri doldurun və PDF ixrac edin — avtomatik saxlama ilə.",
     },
     content: {
@@ -2657,7 +2919,7 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
     },
   },
   quotas: {
-    title: { en: "Quotas", ru: "Квоты", az: "Kvotalar" },
+    title: { en: "Sales targets", ru: "Планы продаж", az: "Satış planları" },
     subtitle: {
       en: "Set a quarterly quota per rep and watch live attainment against won deals.",
       ru: "Поставьте менеджеру квоту на квартал и следите за выполнением по выигранным сделкам.",
@@ -2723,9 +2985,9 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       az: "AI Avtomatlaşdırma",
     },
     subtitle: {
-      en: "Delegate CRM work in three tiers — Analytics watches, Review drafts for your approval, Autopilot acts. Plus the daily AI budget, delivery channels, briefing subscriptions, and the shadow-action review queue.",
-      ru: "Передавайте рутину CRM на трёх уровнях: Аналитика наблюдает, Проверка готовит черновик на ваше подтверждение, Автопилот действует. А также дневной бюджет ИИ, каналы доставки, подписки на сводки и очередь shadow-действий на согласование.",
-      az: "CRM işini üç səviyyədə ötürün: Analitika izləyir, Baxış sizin təsdiqiniz üçün qaralama hazırlayır, Avtopilot icra edir. Həmçinin gündəlik AI büdcəsi, çatdırılma kanalları, xülasə abunələri və shadow-əməliyyat təsdiq növbəsi.",
+      en: "Delegate CRM work in three tiers — Analytics watches, Review drafts for your approval, Autopilot acts. Plus the monthly AI budget, delivery channels, briefing subscriptions, and the shadow-action review queue.",
+      ru: "Передавайте рутину CRM на трёх уровнях: Аналитика наблюдает, Проверка готовит черновик на ваше подтверждение, Автопилот действует. А также месячный бюджет ИИ, каналы доставки, подписки на сводки и очередь shadow-действий на согласование.",
+      az: "CRM işini üç səviyyədə ötürün: Analitika izləyir, Baxış sizin təsdiqiniz üçün qaralama hazırlayır, Avtopilot icra edir. Həmçinin aylıq AI büdcəsi, çatdırılma kanalları, xülasə abunələri və shadow-əməliyyat təsdiq növbəsi.",
     },
     content: {
       en: lazy(() => import("./ai-automation/en")),
@@ -2736,12 +2998,12 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
   "contract-templates": {
     title: {
       en: "Contract Templates & Clauses",
-      ru: "Шаблоны контрактов и пункты",
+      ru: "Шаблоны договоров и пункты",
       az: "Müqavilə şablonları və bəndlər",
     },
     subtitle: {
       en: "Build reusable contract blueprints with {{variables}}, manage the governed clause library, and generate versioned contracts in seconds.",
-      ru: "Создавайте переиспользуемые шаблоны договоров с {{переменными}}, управляйте библиотекой согласованных пунктов и генерируйте версионированные контракты за секунды.",
+      ru: "Создавайте переиспользуемые шаблоны договоров с {{переменными}}, управляйте библиотекой согласованных пунктов и генерируйте версионированные договоры за секунды.",
       az: "{{dəyişənlər}} ilə təkrar istifadəli müqavilə şablonları qurun, idarə olunan bənd kitabxanasını idarə edin və versiyalanmış müqavilələri saniyələr ərzində yaradın.",
     },
     content: {

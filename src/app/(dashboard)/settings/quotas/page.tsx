@@ -56,7 +56,7 @@ export default function QuotaSettingsPage() {
     setLoading(true)
     Promise.all([
       fetch(`/api/v1/sales-quotas?year=${year}`).then(r => r.json()),
-      fetch("/api/v1/users?limit=100").then(r => r.json()),
+      fetch("/api/v1/users?limit=100&module=sales").then(r => r.json()),
     ])
       .then(([q, u]) => {
         if (q.success) setQuotas(q.data)

@@ -84,6 +84,15 @@ export function maskCustomerPhones(payload: unknown, orgId: string, secret: stri
   return visit(payload)
 }
 
+/**
+ * Whether this principal reads customer phones masked. A route that searches
+ * or sorts by a phone column must not do it for them either: a search for a
+ * number answers "this contact has it" as plainly as the number itself would.
+ */
+export function customerPhonesHiddenFrom(auth: AuthResult | null): boolean {
+  return isPhoneRestrictedPrincipal(auth) && auth?.hideCustomerPhoneForOperators === true
+}
+
 /** Must run inside the existing tenant scope, after authorization and before handler execution.
  * All three RLS wrappers share this boundary, including alternate read and JSON write routes.
  * Files/exports cannot be reliably scrubbed; do not generate or expose them to restricted users. */
@@ -114,8 +123,9 @@ export async function withCustomerPhonePrivacy(
   const response = await handler()
   if (response.status === 204) return response
   if (response.status === 304) return NextResponse.json({ error: "Reload customer data after a privacy policy change" }, { status: 409, headers: { "cache-control": "private, no-store" } })
-  // The inbox stream only sends refresh/count signals; the JSON refresh remains guarded.
-  if (path === "/api/v1/inbox/stream" && response.headers.get("content-type")?.includes("text/event-stream")) return response
+  // The inbox and shell streams only send refresh/count signals; the JSON
+  // refresh each of them triggers remains guarded.
+  if ((path === "/api/v1/inbox/stream" || path === "/api/v1/shell/events") && response.headers.get("content-type")?.includes("text/event-stream")) return response
   if (!response.headers.get("content-type")?.includes("application/json")) {
     await response.body?.cancel().catch(() => {})
     return NextResponse.json({ error: "This response is unavailable while customer phone privacy is enabled" }, { status: 403 })

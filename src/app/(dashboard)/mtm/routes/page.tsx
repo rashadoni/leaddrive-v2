@@ -19,17 +19,19 @@ import { MtmRouteTravelPanel } from "@/components/mtm/route-travel-panel"
 import { MtmCustomerCreateRequestPanel } from "@/components/mtm/customer-create-request-panel"
 import { MtmCustomerRequestQueue } from "@/components/mtm/customer-request-queue"
 import { MtmCustomerLocationRequestQueue } from "@/components/mtm/customer-location-request-queue"
+import { MtmCustomerHoursRequestQueue } from "@/components/mtm/customer-hours-request-queue"
 import { MtmExcelExchangePanel } from "@/components/mtm/excel-exchange-panel"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { MtmRouteRepeatDialog } from "@/components/mtm/route-repeat-dialog"
 import dynamic from "next/dynamic"
 import type { MtmRouteAssignment, MtmRoutePoint, MtmRouteRecord } from "@/components/mtm/route-types"
 import {
   Route, MapPin, User, CheckCircle2, Plus, Pencil, Trash2, Send,
   ArrowLeft, List, CalendarDays, Clock, Navigation, RefreshCw, X, Columns3, ClipboardCheck, Users, UserRound, FileSpreadsheet, TableProperties,
-  Camera, PenLine, StickyNote, ArrowDownUp,
+  Camera, PenLine, StickyNote, ArrowDownUp, Repeat,
 } from "lucide-react"
 import { mtmRouteReturnTarget, type MtmRouteAssignmentDirection } from "@/lib/mtm/route-links"
 import { fetchMtmRoutesInRange } from "@/lib/mtm/route-range-client"
@@ -52,6 +54,8 @@ import { mtmCalendarDayKey } from "@/lib/mtm/calendar-day-tone"
 import { mtmDurationParts, summarizeMtmRouteExecution } from "@/lib/mtm/route-point-execution"
 import { visitPlaceSummary } from "@/lib/mtm/visit-place-check"
 import { VisitPlaceBadge } from "@/components/mtm/visit-place-badge"
+import { MtmWord } from "@/components/mtm/button-word"
+import { MtmPageTitle } from "@/components/mtm/page-header"
 
 const MtmRouteMap = dynamic(() => import("@/components/mtm/route-map"), { ssr: false })
 
@@ -180,7 +184,7 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
   // Routes audit 2026-09-26, «Согласования»: with nothing pending the tab
   // showed three blocks each saying «nothing» — the first titled «Требует
   // внимания» — and with something pending the tab itself did not say so.
-  const [approvalCounts, setApprovalCounts] = useState<{ routeChanges: number; customerRequests: number; customerLocationRequests: number } | null>(null)
+  const [approvalCounts, setApprovalCounts] = useState<{ routeChanges: number; customerRequests: number; customerLocationRequests: number; customerHoursRequests: number } | null>(null)
   const [removalPointId, setRemovalPointId] = useState<string | null>(null)
   const [removalReason, setRemovalReason] = useState("")
   const [requestingRemoval, setRequestingRemoval] = useState(false)
@@ -406,6 +410,7 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
           customerRequests: Number(categories.customerRequests?.count) || 0,
           // «Клиент здесь»: requests to move a customer's pin, sent from the spot.
           customerLocationRequests: Number(categories.customerLocationRequests?.count) || 0,
+          customerHoursRequests: Number(categories.customerHoursRequests?.count) || 0,
         } : null)
       })
       .catch((error: unknown) => {
@@ -627,7 +632,9 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
   }, [routes, selectedRouteId])
 
   const todayKey = mtmCalendarDayKey(new Date())
-  const approvalTotal = approvalCounts ? approvalCounts.routeChanges + approvalCounts.customerRequests + approvalCounts.customerLocationRequests : 0
+  // «Повторить маршрут» (Zeytun 2026-11-13): the route open in the details.
+  const [repeatOpen, setRepeatOpen] = useState(false)
+  const approvalTotal = approvalCounts ? approvalCounts.routeChanges + approvalCounts.customerRequests + approvalCounts.customerLocationRequests + approvalCounts.customerHoursRequests : 0
   const filtered = routes.filter(r => {
     if (activeFilter !== "all" && r.status !== activeFilter) return false
     if (search) {
@@ -916,11 +923,11 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
           heading, the row wrapped and its second line lay over the heading.
           The heading keeps its own line; the tabs and actions take the next. */}
       <header data-testid="mtm-route-header" className="flex flex-col gap-3 border-b border-border pb-3">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5">
-          <Route className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-          <div className="min-w-0">
-            <h1 className="text-lg font-semibold leading-6 text-foreground">{t(calendarSurface ? "calendarTitle" : "title")}</h1>
-          </div>
+        {/* One header for the module (owner, 2026-10-31): the large title, the
+            quiet «Kömək» with its word on the right — not an orange icon and a
+            round «?». */}
+        <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+          <MtmPageTitle title={t(calendarSurface ? "calendarTitle" : "title")} />
           {/*
             Audit W-05 / task C5. Measured on the owner's screen at 1470x675:
             the first row of data began at y=312, so 46 % of the window was
@@ -931,7 +938,7 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
             The Definition of Done puts the explanation behind "?", which is
             where it now lives.
           */}
-          <HelpButton slug="mtm-routes" className="shrink-0" />
+          <HelpButton slug="mtm-routes" variant="quiet" className="shrink-0" />
         </div>
         <div data-testid="mtm-route-toolbar" className="flex w-full min-w-0 flex-col gap-2 md:flex-row md:items-center">
           {/* Owner 2026-09-25: «if I as the architect can't make sense of it, an
@@ -946,7 +953,7 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
               {!calendarSurface ? <Hint text={t("hint.viewList")}><Button data-testid="mtm-routes-view-list" aria-pressed={viewMode === "list"} variant="ghost" size="sm" className={viewTabClass(viewMode === "list")} onClick={() => setViewMode("list")}><List className="mr-1 h-4 w-4" />{t(capabilities.canReview ? "viewList" : "viewMyRoutes")}</Button></Hint> : null}
               {/* Shown only when something waits, or while it is open: an empty
                   tab was one more place to look for nothing. */}
-              {showApprovalsTab ? <Hint text={t("hint.viewApprovals")}><Button data-testid="mtm-routes-view-approvals" aria-pressed={viewMode === "approvals"} variant="ghost" size="sm" className={viewTabClass(viewMode === "approvals")} onClick={() => setViewMode("approvals")}><ClipboardCheck className="mr-1 h-4 w-4" />{t("viewApprovals")}{approvalTotal > 0 ? <span data-testid="mtm-routes-approvals-count" className="ml-1.5 min-w-5 rounded-full border border-zinc-300 px-1.5 text-center text-[11px] font-semibold leading-5 text-foreground dark:border-zinc-600">{approvalTotal}</span> : null}</Button></Hint> : null}
+              {showApprovalsTab ? <Hint text={t("hint.viewApprovals")}><Button data-testid="mtm-routes-view-approvals" aria-pressed={viewMode === "approvals"} variant="ghost" size="sm" className={viewTabClass(viewMode === "approvals")} onClick={() => setViewMode("approvals")}><ClipboardCheck className="mr-1 h-4 w-4" />{t("viewApprovals")}{approvalTotal > 0 ? <span data-testid="mtm-routes-approvals-count" className="ml-1.5 min-w-5 rounded-full border border-zinc-300 px-1.5 text-center text-xs font-semibold leading-5 text-foreground dark:border-zinc-600">{approvalTotal}</span> : null}</Button></Hint> : null}
               {/* A view without a tab, opened by a name or a link: lit while it is open, with a way back. */}
               {viewMode === "agent" || viewMode === "matrix" ? (
                 <span data-testid="mtm-routes-side-view" className="-mb-px inline-flex min-h-10 items-center gap-1 border-b-2 border-primary px-3 text-sm font-semibold text-foreground">
@@ -959,6 +966,10 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
             ) : null}
           </nav>
           <div className="flex shrink-0 items-center justify-end gap-2">
+            {/* Zeytun 2026-11-13: «общий календарь… не нашёл — либо кнопку, либо в
+                маршруте посмотреть весь календарь». The sidebar has it; the
+                routes page now opens it with a button that says so. */}
+            {!calendarSurface ? <Hint text={t("hint.openCalendar")}><Button data-testid="mtm-routes-open-calendar" asChild variant="outline" className="min-h-11 whitespace-nowrap px-3 lg:min-h-10"><Link href="/mtm/calendar"><CalendarDays className="mr-1 h-4 w-4" />{t("openCalendar")}</Link></Button></Hint> : null}
             {returnTarget ? <Hint text={t("hint.returnBack")}><Button asChild variant="outline" className="min-h-11 whitespace-nowrap px-3 lg:min-h-10"><Link href={returnTarget.href}><ArrowLeft className="mr-1 h-4 w-4" />{t(returnTarget.label)}</Link></Button></Hint> : null}
             {capabilities.canReview ? <Hint text={t("hint.excel")}><Button data-testid="mtm-routes-excel-exchange" variant="outline" className="min-h-11 whitespace-nowrap px-3 lg:min-h-10" onClick={() => setExcelOpen(true)}><FileSpreadsheet className="mr-1 h-4 w-4" />{t("excelExchange")}</Button></Hint> : null}
             <Hint wrap text={capabilities.canCreateRoute ? t("hint.addRoute") : t("selfPlanningDisabled")}><Button data-testid="mtm-route-builder-open" className="min-h-11 flex-1 whitespace-nowrap px-4 sm:flex-none lg:min-h-10" onClick={() => openPlanner()} disabled={!capabilities.canCreateRoute}><Plus className="mr-1 h-4 w-4" /> {t("add")}</Button></Hint>
@@ -1042,6 +1053,27 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
         onRouteChanged={refreshRouteViews}
       />
 
+      <MtmRouteRepeatDialog
+        open={repeatOpen && selectedRoute !== null}
+        source={selectedRoute ? {
+          date: String(selectedRoute.date),
+          name: selectedRoute.name ?? null,
+          agentId: selectedRoute.agentId ?? null,
+          assignments: (selectedRoute.assignments ?? []).map((assignment: MtmRouteAssignment) => ({ agentId: assignment.agentId, role: assignment.role })),
+          points: selectedRoutePoints.flatMap((point: MtmRoutePoint) => (point.customerId ?? point.customer?.id) ? [{
+            customerId: (point.customerId ?? point.customer?.id) as string,
+            contactId: point.contactId ?? null,
+            orderIndex: point.orderIndex,
+            plannedTime: point.plannedTime ? String(point.plannedTime) : null,
+          }] : []),
+        } : null}
+        today={todayKey}
+        publish={capabilities.canPublish && selectedRoute?.status !== "DRAFT"}
+        orgId={orgId ? String(orgId) : undefined}
+        onClose={() => setRepeatOpen(false)}
+        onCreated={refreshRouteViews}
+      />
+
       <MtmExcelExchangePanel
         open={excelOpen}
         orgId={orgId ? String(orgId) : undefined}
@@ -1075,22 +1107,25 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
                 {capabilities.canRequestCustomer && selectedRoute.historicalAccessOnly !== true ? <Button size="sm" variant="outline" onClick={() => { setCustomerRequestRouteId(selectedRoute.id); setCustomerRequestOpen(true) }}>
                   <User className="mr-1 h-4 w-4" />{t("requestNewCustomer")}
                 </Button> : null}
+                {capabilities.canCreateRoute && selectedRoute.historicalAccessOnly !== true && selectedRoute.agentId && selectedRoutePoints.length > 0 ? (
+                  <Hint text={t("hint.repeat")}><Button data-testid="mtm-route-repeat" size="sm" variant="outline" onClick={() => setRepeatOpen(true)}><Repeat className="mr-1 h-4 w-4" />{t("repeatButton")}</Button></Hint>
+                ) : null}
                 {canEditRoute(selectedRoute) ? (
                   <>
                     <Hint text={t("hint.edit")}><Button data-testid="mtm-route-edit" size="sm" variant="outline" onClick={() => openRouteEditor(selectedRoute)}><Pencil className="mr-1 h-4 w-4" />{t("edit")}</Button></Hint>
                     {selectedRoute.status === "DRAFT" && capabilities.canPublish ? <Hint text={t("hint.publish")}><Button data-testid="mtm-route-publish" size="sm" onClick={() => publishRoute(selectedRoute)}><Send className="mr-1 h-4 w-4" />{t("publishRoute")}</Button></Hint> : null}
                   </>
                 ) : null}
-                <Hint text={t("hint.close")}><Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={closeRouteDetails} aria-label={t("closeRouteDetails")}><X className="h-4 w-4" /></Button></Hint>
+                <Hint text={t("hint.close")}><Button variant="ghost" size="sm" className="min-h-11 gap-1.5" onClick={closeRouteDetails} aria-label={t("closeRouteDetails")}><X className="h-4 w-4" /><MtmWord word="close" /></Button></Hint>
               </div>
             </Hint>
           </div>
           <div className="grid grid-cols-2 divide-x divide-y divide-border border-y border-border sm:grid-cols-5 sm:divide-y-0">
-            <div className="p-3 text-center"><CheckCircle2 className="mx-auto mb-1 h-4 w-4 text-green-500" /><div className="text-lg font-bold">{selectedRoute.visitedPoints}/{selectedRoute.totalPoints}</div><div className="text-[10px] text-muted-foreground"><HintValue text={t("hint.completed")}>{t("completed")}</HintValue></div></div>
-            <div className="p-3 text-center"><Navigation className="mx-auto mb-1 h-4 w-4 text-blue-500" /><div className="text-lg font-bold">{routeMetrics?.completion ?? 0}%</div><div className="text-[10px] text-muted-foreground"><HintValue text={t("hint.execution")}>{t("execution")}</HintValue></div></div>
-            <div className="p-3 text-center"><Clock className="mx-auto mb-1 h-4 w-4 text-amber-500" /><div className="text-lg font-bold">{routeMetrics?.duration ? durationLabel(routeMetrics.duration) : "—"}</div><div className="text-[10px] text-muted-foreground"><HintValue text={t("hint.duration")}>{t("duration")}</HintValue></div></div>
-            <div className="p-3 text-center"><MapPin className="mx-auto mb-1 h-4 w-4 text-fuchsia-500" /><div className="text-lg font-bold">{selectedRoute.totalPoints}</div><div className="text-[10px] text-muted-foreground"><HintValue text={t("hint.points")}>{t("points")}</HintValue></div></div>
-            <div className="p-3 text-center"><Route className="mx-auto mb-1 h-4 w-4 text-cyan-600" /><div className="text-lg font-bold">{selectedRoute.distanceKm ? `${selectedRoute.distanceKm} km` : "—"}</div><div className="text-[10px] text-muted-foreground"><HintValue text={t("hint.distance")}>{t("distance")}</HintValue></div></div>
+            <div className="p-3 text-center"><CheckCircle2 className="mx-auto mb-1 h-4 w-4 text-green-500" /><div className="text-lg font-bold">{selectedRoute.visitedPoints}/{selectedRoute.totalPoints}</div><div className="text-xs text-muted-foreground"><HintValue text={t("hint.completed")}>{t("completed")}</HintValue></div></div>
+            <div className="p-3 text-center"><Navigation className="mx-auto mb-1 h-4 w-4 text-blue-500" /><div className="text-lg font-bold">{routeMetrics?.completion ?? 0}%</div><div className="text-xs text-muted-foreground"><HintValue text={t("hint.execution")}>{t("execution")}</HintValue></div></div>
+            <div className="p-3 text-center"><Clock className="mx-auto mb-1 h-4 w-4 text-amber-500" /><div className="text-lg font-bold">{routeMetrics?.duration ? durationLabel(routeMetrics.duration) : "—"}</div><div className="text-xs text-muted-foreground"><HintValue text={t("hint.duration")}>{t("duration")}</HintValue></div></div>
+            <div className="p-3 text-center"><MapPin className="mx-auto mb-1 h-4 w-4 text-fuchsia-500" /><div className="text-lg font-bold">{selectedRoute.totalPoints}</div><div className="text-xs text-muted-foreground"><HintValue text={t("hint.points")}>{t("points")}</HintValue></div></div>
+            <div className="p-3 text-center"><Route className="mx-auto mb-1 h-4 w-4 text-cyan-600" /><div className="text-lg font-bold">{selectedRoute.distanceKm ? `${selectedRoute.distanceKm} km` : "—"}</div><div className="text-xs text-muted-foreground"><HintValue text={t("hint.distance")}>{t("distance")}</HintValue></div></div>
           </div>
           {selectedRoutePoints.length > 0 && (
             <div className="rounded-lg border border-border overflow-hidden" style={{ height: 360 }}><MtmRouteMap points={selectedRoutePoints} timezone={timezone} /></div>
@@ -1121,15 +1156,15 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
                 return (
                 <div key={p.id} data-testid="mtm-route-detail-stop" className="border-b border-border py-2 text-xs last:border-b-0">
                   <div className="flex items-center gap-2">
-                  <span className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold ${p.status === "VISITED" ? "text-emerald-700 dark:text-emerald-300" : p.status === "SKIPPED" ? "text-red-700 dark:text-red-300" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
+                  <span className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${p.status === "VISITED" ? "text-emerald-700 dark:text-emerald-300" : p.status === "SKIPPED" ? "text-red-700 dark:text-red-300" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
                   <span className="min-w-0 flex-1 font-medium">
                     {visit ? (
                       <Hint text={t("hint.openVisit")}><Link className="hover:underline" href={`/mtm/visits?visitId=${encodeURIComponent(visit.id)}`}>{p.customer?.name || "—"}</Link></Hint>
                     ) : (p.customer?.name || "—")}
                   </span>
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] ${p.status === "VISITED" ? "text-emerald-700 dark:text-emerald-300" : p.status === "SKIPPED" ? "text-red-700 dark:text-red-300" : "text-muted-foreground"}`}>{t(pointStatusLabelKey[p.status] ?? "pointStatusUnknown")}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-xs ${p.status === "VISITED" ? "text-emerald-700 dark:text-emerald-300" : p.status === "SKIPPED" ? "text-red-700 dark:text-red-300" : "text-muted-foreground"}`}>{t(pointStatusLabelKey[p.status] ?? "pointStatusUnknown")}</span>
                   {p.changeRequests?.some((request) => request.changeType === "REMOVE_STOP") ? (
-                    <HintValue className="px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-300" text={t("hint.removalPending")}>{t("removalPending")}</HintValue>
+                    <HintValue className="px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-300" text={t("hint.removalPending")}>{t("removalPending")}</HintValue>
                   ) : null}
                   {selectedRoute.historicalAccessOnly !== true && (selectedRoute.status === "PLANNED" || selectedRoute.status === "IN_PROGRESS") && p.status !== "VISITED" && !p.changeRequests?.some((request) => request.changeType === "REMOVE_STOP") ? (
                     <Hint text={t("hint.requestRemoval")}><Button variant="ghost" size="sm" onClick={() => { setRemovalPointId(p.id); setRemovalReason("") }}>{t("requestRemoval")}</Button></Hint>
@@ -1150,17 +1185,17 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
                       <span>{t("stopFact.notVisited")}</span>
                     ) : null}
                     {fact?.timing === "LATE" && fact.delayMinutes !== null ? (
-                      <HintValue className="rounded px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:text-red-300" text={t("hint.late")}>{t("stopFact.late", { delay: durationLabel(fact.delayMinutes) })}</HintValue>
+                      <HintValue className="rounded px-1.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300" text={t("hint.late")}>{t("stopFact.late", { delay: durationLabel(fact.delayMinutes) })}</HintValue>
                     ) : fact?.timing === "EARLY" && fact.delayMinutes !== null ? (
-                      <HintValue className="rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300" text={t("hint.early")}>{t("stopFact.early", { delay: durationLabel(Math.abs(fact.delayMinutes)) })}</HintValue>
+                      <HintValue className="rounded px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300" text={t("hint.early")}>{t("stopFact.early", { delay: durationLabel(Math.abs(fact.delayMinutes)) })}</HintValue>
                     ) : fact?.timing === "ON_TIME" ? (
-                      <HintValue className="rounded px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300" text={t("hint.onTime")}>{t("stopFact.onTime")}</HintValue>
+                      <HintValue className="rounded px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300" text={t("hint.onTime")}>{t("stopFact.onTime")}</HintValue>
                     ) : null}
                     {fact?.outOfOrder && fact.actualSequence !== null ? (
-                      <HintValue className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300" text={t("hint.outOfOrder")}><ArrowDownUp className="h-3 w-3" />{t("stopFact.outOfOrder", { actual: fact.actualSequence })}</HintValue>
+                      <HintValue className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300" text={t("hint.outOfOrder")}><ArrowDownUp className="h-3 w-3" />{t("stopFact.outOfOrder", { actual: fact.actualSequence })}</HintValue>
                     ) : null}
                     {visit?.locationHidden ? (
-                      <span data-place-verdict="location_hidden" className="text-[10px] text-muted-foreground">{tPlace("locationHidden")}</span>
+                      <span data-place-verdict="location_hidden" className="text-xs text-muted-foreground">{tPlace("locationHidden")}</span>
                     ) : place ? <VisitPlaceBadge place={place} size="xs" /> : null}
                     {visit?.photoCount ? (
                       <span className="inline-flex items-center gap-1"><Camera className="h-3 w-3" />{t("stopFact.photos", { count: visit.photoCount })}</span>
@@ -1258,9 +1293,9 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
                       {route.changeRequests?.length ? <span className="text-xs text-amber-700 dark:text-amber-300">{t("viewApprovals")}: {route.changeRequests.length}</span> : null}
                       {canEditRoute(route) ? (
                         <span className="flex items-center">
-                          <Hint text={t("hint.edit")}><Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("edit")} onClick={() => openRouteEditor(route)}><Pencil className="h-4 w-4" /></Button></Hint>
+                          <Hint text={t("hint.edit")}><Button variant="ghost" size="sm" className="min-h-11 gap-1.5" aria-label={t("edit")} onClick={() => openRouteEditor(route)}><Pencil className="h-4 w-4" /><MtmWord word="edit" /></Button></Hint>
                           {route.status === "DRAFT" ? (
-                            <Hint text={t("hint.delete")}><Button variant="ghost" size="icon" className="min-h-11 min-w-11 text-destructive" aria-label={t("delete")} onClick={() => { setDeleteItem(route); setDeleteOpen(true) }}><Trash2 className="h-4 w-4" /></Button></Hint>
+                            <Hint text={t("hint.delete")}><Button variant="ghost" size="sm" className="min-h-11 text-destructive gap-1.5" aria-label={t("delete")} onClick={() => { setDeleteItem(route); setDeleteOpen(true) }}><Trash2 className="h-4 w-4" /><MtmWord word="delete" /></Button></Hint>
                           ) : null}
                         </span>
                       ) : null}
@@ -1323,6 +1358,7 @@ export function MtmRoutesWorkspace({ surface = "routes" }: { surface?: MtmRouteS
             {!approvalCounts || approvalCounts.routeChanges > 0 ? <MtmRouteApprovalQueue orgId={orgId ? String(orgId) : undefined} active onChanged={refreshApprovalViews} /> : null}
             {!approvalCounts || approvalCounts.customerRequests > 0 ? <MtmCustomerRequestQueue orgId={orgId ? String(orgId) : undefined} active onChanged={refreshApprovalViews} /> : null}
             {!approvalCounts || approvalCounts.customerLocationRequests > 0 ? <MtmCustomerLocationRequestQueue orgId={orgId ? String(orgId) : undefined} active onChanged={refreshApprovalViews} /> : null}
+            {!approvalCounts || approvalCounts.customerHoursRequests > 0 ? <MtmCustomerHoursRequestQueue orgId={orgId ? String(orgId) : undefined} onChanged={refreshApprovalViews} /> : null}
           </div>
         )
       ) : (

@@ -18,8 +18,17 @@
  */
 
 export type RecordDescriptor = {
-  /** Route prefix; the id is appended. */
+  /** Route prefix; the id is appended, unless `param` says otherwise. */
   route: string
+  /**
+   * The id goes in THIS query parameter instead of a path segment.
+   *
+   * A booking has no page of its own: the salon's day is one screen and the
+   * card opens over it (`/meetings?booking=<id>`). Appending the id as a path
+   * would have produced a dead link, and a dead link read out as "open it" is
+   * worse than no link.
+   */
+  param?: string
   /** Prisma model that holds the row. */
   model: string
   /** Columns matched against what the user said, in order of usefulness. */
@@ -47,6 +56,7 @@ export const RECORD_TYPE_NAMES = [
   "complaint",
   "event",
   "task",
+  "booking",
 ] as const
 
 export type VoiceRecordType = (typeof RECORD_TYPE_NAMES)[number]
@@ -71,6 +81,10 @@ export const RECORD_TYPES = {
   complaint: { route: "/complaints", model: "ticket", searchFields: ["subject"] },
   event: { route: "/events", model: "event", searchFields: ["name"] },
   task: { route: "/tasks", model: "task", searchFields: ["title"] },
+  // Встречи (салон, мастер, клиент). Ищется по имени клиента и по номеру —
+  // по тому, что звонящий называет о себе. Карточка открывается параметром,
+  // а не путём: см. `param`.
+  booking: { route: "/meetings", model: "booking", param: "booking", searchFields: ["name", "phone"] },
 } satisfies Record<VoiceRecordType, RecordDescriptor>
 
 /**
@@ -90,6 +104,15 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "cobrowse/[id]": "internal",
   "marketplace/demo/[id]": "internal",
   "forms/[id]": "config",
+  // A contract template being written (src/components/contracts/template-page.tsx) — settings, not a record.
+  "contracts/templates/[id]": "config",
+  // An organization the books are kept for: its requisites and signatures.
+  "accounting/settings/organizations/[id]": "config",
+  "settings/channels/connect/[channel]": "config",
+  // Reached from the contracts and the personnel section: requisites, a person's own data.
+  "contracts/counterparties/company/[id]": "pending",
+  "contracts/counterparties/person/[id]": "pending",
+  "mtm/attendance/people/[agentId]": "pending",
   "knowledge-base/[id]": "config",
   "surveys/[id]": "config",
   "loyalty/accounts/[id]": "nested",
@@ -101,21 +124,54 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   // An employee's own section (their clients). Like the other MTM cards, not
   // registered for voice yet; nothing in it is read aloud until it is.
   "mtm/agents/[id]": "pending",
+  "procurement/requests/[id]": "pending",
+  "procurement/orders/[id]": "pending",
+  "manufacturing/orders/[id]": "pending",
+  // A document out for signature: a file and who signs it, seen only by those it concerns.
+  "signatures/[id]": "pending",
+  // One sending of a file to many people: the same people, the same rule.
+  "signatures/batch/[id]": "pending",
+  // A request and its decision: seen only by the author, the deciders and administrators.
+  "requests/[id]": "pending",
+  // One call as the conversation analysis read it: the customer's words and a supervisor's decisions.
+  // Not registered for voice; nothing in it is read aloud until it is.
+  "voip/insights/[id]": "pending",
+  // What a kind of request asks and who decides it — settings, not a record.
+  "requests/types/[key]": "config",
+  // A boards team (its people's tasks). A grouping of people, not a record the
+  // assistant reads aloud; like the boards themselves, not registered for voice.
+  "boards/team/[teamId]": "pending",
+  // The shelf editor: a drawing to work in, nothing in it to read aloud.
+  "mtm/planograms/[id]": "pending",
   "mtm/contacts/[id]": "pending",
   "mtm/customers/[id]": "pending",
   "mtm/promotions/[id]": "pending",
   "mtm/tasks/[id]": "pending",
   // A pharmacy's phone order: callers' own words and prices, for a manager
   // to check. Not registered for voice, like the MTM cards above.
-  "pharmacy-orders/[id]": "pending",
+  "orders/[id]": "pending",
   // An operational surface for dispatching calls, not a customer record the
   // voice agent reads aloud. Keeping it unopenable holds the read-only line.
   "voip/call-queues/[id]": "internal",
 }
 
+/**
+ * Тот же список, но типом `RecordDescriptor`.
+ *
+ * `satisfies` выше оставляет каждой записи её литеральный тип, и у тех, где
+ * `param` не написан, этого свойства в типе нет вовсе — читать его у
+ * объединения нельзя. Через эту функцию оно читается у всех одинаково.
+ */
+export function recordDescriptor(type: VoiceRecordType): RecordDescriptor {
+  return RECORD_TYPES[type]
+}
+
 export function recordRoute(type: string, id: string): string | null {
-  const d = RECORD_TYPES[type as VoiceRecordType]
-  return d ? `${d.route}/${id}` : null
+  const d = RECORD_TYPES[type as VoiceRecordType] as RecordDescriptor | undefined
+  if (!d) return null
+  return d.param
+    ? `${d.route}?${d.param}=${encodeURIComponent(id)}`
+    : `${d.route}/${id}`
 }
 
 /**
@@ -131,6 +187,11 @@ export function recordFromPath(
   pathname: string,
 ): Readonly<{ type: VoiceRecordType; id: string }> | null {
   for (const type of RECORD_TYPE_NAMES) {
+    // Запись, которую открывают параметром, по одному пути не узнаётся:
+    // консоль передаёт `usePathname()`, где строки запроса нет вовсе. Значит
+    // «та, что открыта на экране» для встреч пока не работает — и это лучше,
+    // чем принять `/meetings` за какую-то одну встречу.
+    if (recordDescriptor(type).param) continue
     const prefix = `${RECORD_TYPES[type].route}/`
     if (!pathname.startsWith(prefix)) continue
     const rest = pathname.slice(prefix.length)
@@ -159,5 +220,6 @@ export const VOICE_READABLE_TYPES = [
   "project",
   "contract",
   "product",
+  "booking",
 ] as const
 export type VoiceReadableType = (typeof VOICE_READABLE_TYPES)[number]

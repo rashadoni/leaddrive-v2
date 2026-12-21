@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { ownFieldsInput } from "./own-fields"
 
 export const createDealCommandSchema = z.strictObject({
   name: z.string().min(1).max(200),
@@ -16,6 +17,9 @@ export const createDealCommandSchema = z.strictObject({
   assignedTo: z.string().min(1).optional(),
   notes: z.string().max(5000).optional(),
   tags: z.array(z.string().min(1).max(100)).max(50).optional(),
+  customFields: ownFieldsInput.optional(),
+  // The note that ends a name assembled by the organisation's rule (src/lib/deals/deal-naming.ts).
+  nameNote: z.string().max(200).optional(),
 })
 
 export type CreateDealCommandInput = z.infer<typeof createDealCommandSchema>
@@ -46,6 +50,8 @@ export const updateDealCommandSchema = z.object({
   // D1 MEDDPICC — free-form object; normalised via parseMeddpicc in the
   // command so only the 8 known blocks with valid scores/bounded strings are stored.
   meddpicc: z.record(z.string(), z.unknown()).nullable().optional(),
+  customFields: ownFieldsInput.optional(),
+  nameNote: z.string().max(200).nullable().optional(),
   expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
 })
 

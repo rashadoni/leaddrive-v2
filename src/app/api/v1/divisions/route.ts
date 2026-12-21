@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { boardReportsOpenFor } from "@/lib/tasks/board-reports-access"
 import { z } from "zod"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
@@ -6,8 +7,10 @@ import { isValidDivisionKey } from "@/lib/tasks/task-key"
 import { isAdminRole } from "@/lib/tasks/board-permission"
 import { getAccessibleDivisionIds } from "@/lib/tasks/board-access"
 import { buildCanonicalColumns } from "@/lib/tasks/board-columns"
+import { myBoardTasksWhere } from "@/lib/tasks/my-work"
 import { validateDivisionHierarchy, isHierarchyConstraintViolation } from "@/lib/tasks/board-hierarchy"
 import { withRlsAuth } from "@/lib/with-rls"
+import { archiveRoots } from "@/lib/tasks/board-archive"
 
 const createDivisionSchema = z.object({
   key: z.string(), // validated via isValidDivisionKey after upper-casing
@@ -21,26 +24,63 @@ const createDivisionSchema = z.object({
   parentDivisionId: z.string().nullable().optional(),
 })
 
-/** GET /api/v1/divisions — list this org's boards (for the board picker). */
-export const GET = withRlsAuth("tasks", "read", async (_req, auth) => {
+/**
+ * GET /api/v1/divisions — list this org's boards (for the board picker).
+ * `?archived=only` — the boards in «Архив» (/boards/archive); `?archived=include`
+ * — live and archived together, for a board page that may be showing an archived
+ * one (board-archive.ts). Without it: the live boards, as every picker wants.
+ */
+export const GET = withRlsAuth("tasks", "read", async (req, auth) => {
+  const archivedParam = new URL(req.url).searchParams.get("archived")
+  const activeWhere = archivedParam === "only" ? { isActive: false } : archivedParam === "include" ? {} : { isActive: true }
   try {
     // Departmental isolation: a user only sees boards they can access
     // (admin → all; others → BoardPermission.canView grants ∪ boards they head).
     const accessible = await getAccessibleDivisionIds(prisma, auth.orgId, auth.userId, auth.role)
+    // The sidebar's «Mənim işlərim» count, read alongside the list it already
+    // asks for. Only a count: a failure leaves the number off, never the boards.
+    const countMine = async (): Promise<number | null> => {
+      if (!auth.userId) return null
+      try {
+        return await prisma.task.count({ where: { organizationId: auth.orgId, deletedAt: null, ...myBoardTasksWhere(auth.userId, true) } })
+      } catch (e) {
+        console.error("[divisions GET] my open tasks", e)
+        return null
+      }
+    }
+    const myOpenTasksRead = countMine()
     const divisions = await prisma.division.findMany({
       where: {
         organizationId: auth.orgId,
-        isActive: true, // archived boards (soft-deleted via DELETE) drop out of the list
+        ...activeWhere, // archived boards (DELETE → «Архив») leave the pickers; ?archived= reads them
         ...(accessible === "all" ? {} : { id: { in: accessible } }),
       },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       include: {
         head: { select: { id: true, name: true, avatar: true } },
+        archivedBy: { select: { id: true, name: true } },
         boardColumns: { orderBy: { sortOrder: "asc" } }, // board reads these as its visible columns (custom columns)
         _count: { select: { tasks: { where: { deletedAt: null } } } }, // soft-delete: extension doesn't reach relation _count (cf. e5112d83)
       },
     })
-    return NextResponse.json({ success: true, data: { divisions } })
+    const myOpenTasks = await myOpenTasksRead
+    // The sidebar lists the teams under «Mənim işlərim» (board-teams.ts) — read with the boards it already asks for.
+    const teams = await prisma.boardTeam.findMany({
+      where: { organizationId: auth.orgId },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true },
+    }).catch(() => [])
+    // Whether the «Hesabatlar» tab is this person's to see (board-reports-access.ts).
+    const boardReports = await boardReportsOpenFor(prisma, auth.orgId, auth.userId, auth.role).catch(() => true)
+    // How many entries «Архив» holds for this person — the menu shows it beside the link.
+    const archivedCount = await prisma.division.findMany({
+      where: { organizationId: auth.orgId, isActive: false, ...(accessible === "all" ? {} : { id: { in: accessible } }) },
+      select: { id: true, isActive: true, parentDivisionId: true },
+    }).then((rows: Array<{ id: string; isActive: boolean; parentDivisionId: string | null }>) => archiveRoots(rows).length).catch(() => null)
+    return NextResponse.json({
+      success: true,
+      data: { divisions, myOpenTasks, teams, archivedCount, canManageTeams: isAdminRole(auth.role), canManageBoards: isAdminRole(auth.role) || auth.role === "manager", me: { boardReports } },
+    })
   } catch (e) {
     console.error("[divisions GET]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

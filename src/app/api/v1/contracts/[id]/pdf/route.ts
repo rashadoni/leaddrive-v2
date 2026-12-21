@@ -9,67 +9,38 @@
  * Query params:
  *   ?download=1 → forces `Content-Disposition: attachment` (save to disk);
  *                default is `inline` (open in browser tab).
+ *   ?lang=az|ru|en → the PDF's own labels (default az); the text is as written.
+ *   ?signed=1&envelope=<id> → the signed copy: the text of the immutable
+ *                version that envelope produced when its last signer signed,
+ *                plus the signature sheet as the last page. Without
+ *                `envelope`, the contract's canonical signed version. 404 when
+ *                there is none — never the live (possibly amended) text
+ *                under a signature sheet.
+ *   ?tz=<IANA zone> → the sheet's times (the browser's zone); UTC otherwise.
  *
  * Auth: org-scoped via getOrgId. Gated by the "contracts" module.
  */
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
-import { generateContractPdf } from "@/lib/clm/contract-pdf"
 import { withRls } from "@/lib/with-rls"
+import { buildContractPdfFile } from "@/lib/clm/contract-pdf-files"
+import { pdfResponseHeaders } from "@/lib/pdf/response-headers"
 
 export const GET = withRls(async (req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   if (session?.role !== "superadmin" && !(await orgHasModule(orgId, "contracts")))
     return moduleDisabledResponse("contracts")
 
   const { id } = await params
-
   try {
-    const [contract, organization] = await Promise.all([
-      prisma.contract.findFirst({
-        where: { id, organizationId: orgId },
-        include: {
-          company: { select: { name: true } },
-        },
-      }),
-      prisma.organization.findUnique({
-        where: { id: orgId },
-        select: { name: true, logo: true, branding: true },
-      }),
-    ])
-
-    if (!contract) return NextResponse.json({ error: "Not found" }, { status: 404 })
-    if (!organization) return NextResponse.json({ error: "Org not found" }, { status: 500 })
-
-    // FIX 5: PDF body-size guard — reject oversized bodies before generation to
-    // prevent shared-infra DoS (pdfmake linearises the whole body in memory).
-    // 300 000 chars ≈ ~200 A4 pages; real contracts rarely exceed 50 pages.
-    const PDF_BODY_CHAR_LIMIT = 300_000
-    const bodyLen = (contract.renderedBody ?? "").length
-    if (bodyLen > PDF_BODY_CHAR_LIMIT) {
-      return NextResponse.json(
-        { error: "Contract body too large to render as PDF — use the export/download option instead" },
-        { status: 413 },
-      )
-    }
-
-    const pdf = generateContractPdf({ contract, organization })
-
-    const { searchParams } = new URL(req.url)
-    const disposition = searchParams.get("download") === "1" ? "attachment" : "inline"
-
-    // Sanitize contractNumber for Content-Disposition header.
-    const safeNumber = contract.contractNumber.replace(/[^\w.\-]/g, "_").slice(0, 50)
-    const filename = `${safeNumber}.pdf`
-
-    return new NextResponse(Buffer.from(pdf), {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `${disposition}; filename="${filename}"`,
-        // Contracts are sensitive — do not let a CDN cache them.
-        "Cache-Control": "private, no-store",
-      },
+    const search = new URL(req.url).searchParams
+    const file = await buildContractPdfFile(orgId, id, {
+      lang: search.get("lang"),
+      tz: search.get("tz"),
+      signed: search.get("signed") === "1",
+      envelopeId: search.get("envelope"),
     })
+    if (!file.ok) return NextResponse.json({ error: file.error }, { status: file.status })
+    return new NextResponse(Buffer.from(file.bytes), { headers: pdfResponseHeaders(file.filename, search.get("download") === "1") })
   } catch (e) {
     console.error("[contracts/:id/pdf GET]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

@@ -165,6 +165,8 @@ describe("VoiceConsole Gemini Live lifecycle", () => {
   const fetchMock = vi.fn<typeof fetch>()
 
   beforeEach(() => {
+    // Приветствие — раз в день в браузере; каждый тест — новый день.
+    try { window.localStorage.removeItem("ld.voice.greetedOn") } catch { /* ignore */ }
     vi.useFakeTimers()
     container = document.createElement("div")
     document.body.appendChild(container)
@@ -391,6 +393,77 @@ describe("VoiceConsole Gemini Live lifecycle", () => {
       String(input).endsWith("/voice/trace")
       && JSON.parse(String(init?.body)).outcome === "provider_interrupted",
     )).toBe(true)
+  })
+
+  // Голос линии (владелец 2026-11-09: «точь-в-точь, какой на звонке»):
+  // ответ модели звучит озвучкой сервера, собственный звук модели — нет.
+  describe("with the phone line's voice", () => {
+    function relayedSession() {
+      const base = fetchMock.getMockImplementation()!
+      const spoken: string[] = []
+      fetchMock.mockImplementation(async (input, init) => {
+        const url = String(input)
+        if (url.endsWith("/api/v1/ai/voice/session")) {
+          return json({ data: {
+            voiceSessionId: "voice-session-1",
+            maxSessionSeconds: 3_600,
+            heartbeatIntervalSeconds: 15,
+            remainingSeconds: 7_200,
+            firstName: "Rashad",
+            allowedSections: ["leads"],
+            speechRelay: true,
+          } })
+        }
+        if (url.endsWith("/api/v1/ai/voice/speech")) {
+          spoken.push(JSON.parse(String(init?.body)).text)
+          return new Response(new Uint8Array([0, 0x40, 0, 0x40]), { status: 200 })
+        }
+        return base(input, init)
+      })
+      return spoken
+    }
+
+    const AUDIO = { inlineData: { data: "AAA=", mimeType: "audio/pcm;rate=24000" } }
+    const audioSent = (port: FakePort) => port.sent.filter(({ message }) => (message as { type?: string }).type === "audio")
+
+    it("speaks the model's answer in the line's voice, not the model's own", async () => {
+      const spoken = relayedSession()
+      await start()
+      const playback = FakeWorkletNode.nodes.get("gemini-live-playback")!
+      const before = audioSent(playback.port).length
+      act(() => gemini.callbacks!.onmessage({
+        serverContent: { modelTurn: { parts: [AUDIO] }, outputTranscription: { text: "Bu gün üç sövdələşmə var. " } },
+      }))
+      // The model's own sound is held back, not played.
+      expect(audioSent(playback.port)).toHaveLength(before)
+      await act(async () => { await flush() })
+      expect(spoken).toEqual(["Bu gün üç sövdələşmə var."])
+      const relayed = audioSent(playback.port).slice(before)
+      expect(relayed).toHaveLength(1)
+      expect([...(relayed[0].message as { samples: Float32Array }).samples]).toEqual([0.5, 0.5])
+      expect(container.textContent).toContain("Speaking")
+    })
+
+    it("plays the model's own voice for the turn when the line's voice fails", async () => {
+      const base = fetchMock.getMockImplementation()!
+      relayedSession()
+      const relayedImpl = fetchMock.getMockImplementation()!
+      fetchMock.mockImplementation(async (input, init) => (String(input).endsWith("/api/v1/ai/voice/speech")
+        ? new Response("{}", { status: 502 })
+        : relayedImpl(input, init)))
+      void base
+      await start()
+      const playback = FakeWorkletNode.nodes.get("gemini-live-playback")!
+      const before = audioSent(playback.port).length
+      act(() => gemini.callbacks!.onmessage({
+        serverContent: { modelTurn: { parts: [AUDIO, AUDIO] }, outputTranscription: { text: "Salam. " } },
+      }))
+      await act(async () => { await flush() })
+      // Nothing was heard in the line's voice, so the turn plays from its start.
+      expect(audioSent(playback.port).length - before).toBe(2)
+      act(() => gemini.callbacks!.onmessage({ serverContent: { modelTurn: { parts: [AUDIO] } } }))
+      expect(audioSent(playback.port).length - before).toBe(3)
+    })
   })
 
   it("keeps queued playback when local loudness has not been confirmed as speech", async () => {
@@ -1011,6 +1084,125 @@ describe("VoiceConsole Gemini Live lifecycle", () => {
       await advance(30_000)
       expect(traced("assistant_stayed_silent")).toBe(0)
       expect(container.textContent).toContain("Listening")
+    })
+  })
+
+  // 2026-12-07, показ клиенту: деплой посреди разговора и ссылка мимо роутера
+  // перезагружали страницу, и помощник умирал — «надо заново включать».
+  describe("across a page reload", () => {
+    const AUDIO = { inlineData: { data: "AAA=", mimeType: "audio/pcm;rate=24000" } }
+    const RESUME_KEY = "leaddrive:voice-resume"
+    const texts = () => gemini.session.sendRealtimeInput.mock.calls
+      .map(([input]) => (input as { text?: string }).text)
+      .filter((text): text is string => typeof text === "string")
+    const traced = (outcome: string | RegExp) => fetchMock.mock.calls.filter(([input, init]) => {
+      if (!String(input).endsWith("/voice/trace")) return false
+      const value = JSON.parse(String(init?.body)).outcome as string
+      return typeof outcome === "string" ? value === outcome : outcome.test(value)
+    })
+
+    beforeEach(() => { window.sessionStorage.clear() })
+
+    it("remembers what was said, though the model never says a phrase is finished", async () => {
+      await start()
+      act(() => {
+        gemini.callbacks!.onmessage({ serverContent: { inputTranscription: { text: "lidləri " } } })
+        gemini.callbacks!.onmessage({ serverContent: { inputTranscription: { text: "göstər" } } })
+        gemini.callbacks!.onmessage({ serverContent: { outputTranscription: { text: "3 lid var." } } })
+        gemini.callbacks!.onmessage({ serverContent: { turnComplete: true } })
+        gemini.callbacks!.onmessage({ serverContent: { inputTranscription: { text: "birincini aç" } } })
+      })
+
+      act(() => { window.dispatchEvent(new Event("pagehide")) })
+
+      const record = JSON.parse(window.sessionStorage.getItem(RESUME_KEY)!)
+      expect(record.lines).toEqual([
+        { who: "user", text: "lidləri göstər" },
+        { who: "assistant", text: "3 lid var." },
+        { who: "user", text: "birincini aç" },
+      ])
+      expect(record.audioMode).toBe("auto")
+      const beacon = vi.mocked(navigator.sendBeacon).mock.calls.at(-1)!
+      expect(JSON.parse(await (beacon[1] as Blob).text()).reason).toBe("page_unload")
+    })
+
+    it("does not offer to continue after the person stopped the conversation", async () => {
+      await start()
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>("[data-testid=voice-assistant-launcher]")!.click()
+        await flush()
+      })
+      act(() => { window.dispatchEvent(new Event("pagehide")) })
+      expect(window.sessionStorage.getItem(RESUME_KEY)).toBeNull()
+    })
+
+    it("comes back by itself and tells the model what was said instead of greeting", async () => {
+      window.sessionStorage.setItem(RESUME_KEY, JSON.stringify({
+        savedAt: Date.now(),
+        lines: [{ who: "user", text: "lidləri göstər" }, { who: "assistant", text: "3 lid var." }],
+        audioMode: "noisy",
+      }))
+      await start()
+
+      const sent = texts()
+      expect(sent).toHaveLength(1)
+      expect(sent[0]).toContain("page in the user's browser reloaded")
+      expect(sent[0]).toContain("User: lidləri göstər\nAssistant: 3 lid var.")
+      expect(sent[0]).not.toContain("Greet the user")
+      expect(container.textContent).toContain("resumedAfterReload")
+      // The mode the conversation had is the mode it goes on with.
+      expect(container.querySelector("[data-testid=voice-orb-audio-mode]")?.getAttribute("data-mode")).toBe("noisy")
+      // Once: the next page load starts a fresh conversation.
+      expect(window.sessionStorage.getItem(RESUME_KEY)).toBeNull()
+    })
+
+    it("waits for a tap when the browser will not play sound without one", async () => {
+      class SuspendedAudioContext extends FakeAudioContext {
+        state: AudioContextState = "suspended"
+      }
+      vi.stubGlobal("AudioContext", SuspendedAudioContext)
+      window.sessionStorage.setItem(RESUME_KEY, JSON.stringify({ savedAt: Date.now(), lines: [], audioMode: "auto" }))
+      await act(async () => {
+        root.render(createElement(VoiceConsole, { variant: "orb", autoStart: true }))
+        await flush()
+      })
+      expect(gemini.connectArgs).toHaveLength(0)
+      expect(container.textContent).toContain("resumeTap")
+
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>("[data-testid=voice-assistant-launcher]")!.click()
+        await flush()
+      })
+      expect(gemini.connectArgs).toHaveLength(1)
+      expect(texts()[0]).toContain("page in the user's browser reloaded")
+    })
+
+    it("lets the person stop an answer with a worded button, and plays the next one", async () => {
+      await start()
+      const playback = FakeWorkletNode.nodes.get("gemini-live-playback")!
+      const audio = () => playback.port.sent.filter(({ message }) => (message as { type?: string }).type === "audio").length
+      act(() => gemini.callbacks!.onmessage({ serverContent: { modelTurn: { parts: [AUDIO] } } }))
+      expect(audio()).toBe(1)
+
+      act(() => container.querySelector<HTMLButtonElement>("[data-testid=voice-silence-assistant]")!.click())
+      expect(playback.port.sent.at(-1)?.message).toEqual({ type: "interrupt", generation: 1 })
+      expect(traced("user_silenced")).toHaveLength(1)
+
+      // The rest of the silenced answer stays silent…
+      act(() => gemini.callbacks!.onmessage({ serverContent: { modelTurn: { parts: [AUDIO] } } }))
+      expect(audio()).toBe(1)
+      // …and the next answer is heard.
+      act(() => gemini.callbacks!.onmessage({ serverContent: { turnComplete: true } }))
+      act(() => gemini.callbacks!.onmessage({ serverContent: { modelTurn: { parts: [AUDIO] } } }))
+      expect(audio()).toBe(2)
+    })
+
+    it("measures the wait from the end of the person's phrase to the first sound", async () => {
+      await start()
+      act(() => gemini.callbacks!.onmessage({ voiceActivity: { type: "ACTIVITY_END" } }))
+      act(() => { vi.advanceTimersByTime(1_240) })
+      act(() => gemini.callbacks!.onmessage({ serverContent: { modelTurn: { parts: [AUDIO] } } }))
+      expect(traced(/^first_audio_ms_/).map(([, init]) => JSON.parse(String(init?.body)).outcome)).toEqual(["first_audio_ms_1200"])
     })
   })
 })

@@ -56,12 +56,21 @@ describe("what one person gets — modules", () => {
     expect(finance.parts[finance.parts.length - 1].level).toBe("none")
   })
 
-  it("a viewer reads every module and changes none", () => {
-    expect([...new Set(Object.values(outcomes("viewer")))]).toEqual(["view"])
+  // Meetings are the one exception in checkPermission: no role deletes them and
+  // the viewer's read-everything wildcard does not reach them. Since 2026-11-10
+  // they are their own row rather than a part of Sales, so the card states that
+  // exception on the Meetings row and promises «everything» on Sales again.
+  it("a viewer reads every module and changes none — except Meetings, which they do not see", () => {
+    const result = outcomes("viewer")
+    expect([...new Set(Object.entries(result).filter(([id]) => id !== "booking").map(([, outcome]) => outcome))]).toEqual(["view"])
+    expect(moduleAccessOutcome("viewer", [], "booking")).toMatchObject({ outcome: "none", parts: [] })
+    expect(moduleAccessOutcome("viewer", [], "sales")).toMatchObject({ outcome: "view", parts: [] })
   })
 
-  it("an admin gets everything whatever ticks are stored on the row", () => {
-    expect([...new Set(Object.values(outcomes("admin", ROUTE_AND_FIELD_ONLY)))]).toEqual(["full"])
+  it("an admin gets everything whatever ticks are stored on the row — Meetings without delete", () => {
+    const result = outcomes("admin", ROUTE_AND_FIELD_ONLY)
+    expect([...new Set(Object.entries(result).filter(([id]) => id !== "booking").map(([, outcome]) => outcome))]).toEqual(["full"])
+    expect(moduleAccessOutcome("admin", [], "booking")).toMatchObject({ outcome: "edit", parts: [] })
   })
 
   it("a role the engine does not know gets nothing in any visible module", () => {
@@ -169,10 +178,27 @@ describe("the card's rows cannot drift from enforcement or from the copy", () =>
       expect(scopes.length).toBeGreaterThan(0)
       for (const scope of scopes) {
         const gate = hideableIdForGateModule(PERMISSION_MODULE_TO_MODULE_ID[scope] ?? scope)
-        if (gate !== id) misfiled.push(`${scope}: card says ${id}, gate says ${gate}`)
+        // Personnel has its own tick but shares the `mtm` permission scope; its routes' wrapper
+        // (withPersonnelWebRlsAuth) checks that tick instead of the gate's.
+        if (gate !== (id === "personnel" ? "mtm" : id)) misfiled.push(`${scope}: card says ${id}, gate says ${gate}`)
       }
     }
     expect(misfiled).toEqual([])
+  })
+
+  // Audit 2026-11-07: «Görüşlər» (/meetings) had a sidebar page and its own rule
+  // in checkPermission, and no row anywhere — the role table said nothing about
+  // who may book. A page that names a permission scope is now listed under its tick.
+  it("lists every scope a sidebar page is gated by", () => {
+    const missing: string[] = []
+    for (const item of navItems) {
+      if (!item.permissionScope) continue
+      const id = hideableIdForGateModule(PERMISSION_MODULE_TO_MODULE_ID[item.permissionScope] ?? item.permissionScope)
+      // Settings pages have no tick; the table lists settings/users/audit itself.
+      if (!(USER_HIDEABLE_MODULE_IDS as readonly string[]).includes(id)) continue
+      if (!HIDEABLE_MODULE_SCOPES[id as UserHideableId].includes(item.permissionScope)) missing.push(`${item.tKey}: ${item.permissionScope} under ${id}`)
+    }
+    expect(missing).toEqual([])
   })
 
   it.each(["en", "ru", "az"])("%s has every label a row can show", (locale) => {
@@ -211,11 +237,11 @@ describe("the card's rows cannot drift from enforcement or from the copy", () =>
   })
 
   it("the user card and the role table both read the enforced level, not a copy of it", () => {
-    const card = readFileSync("src/app/(dashboard)/settings/users/page.tsx", "utf8")
+    const card = readFileSync("src/components/settings/user-card-dialogs.tsx", "utf8")
     const table = readFileSync("src/app/(dashboard)/settings/roles/page.tsx", "utf8")
 
     expect(card).toContain("moduleAccessOutcome(form.role, form.hiddenModules, option.id)")
-    expect(card).toContain("settingsAccessOutcome(form.role, form.hiddenModules)")
+    expect(card).toContain("settingsAccessOutcome(form.role, form.hiddenModules, form.settingsSections)")
     expect(table).toContain("const enforcedLevel = enforcedAccessLevel")
   })
 })

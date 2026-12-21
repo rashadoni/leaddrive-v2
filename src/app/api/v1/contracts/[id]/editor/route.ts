@@ -10,6 +10,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getOrSeedBodyHtml } from "@/lib/clm/seed-body-html"
 import { withRlsAuth } from "@/lib/with-rls"
+import { isSignedContract, signedTextRefusal } from "@/lib/clm/contract-safety-rules"
 
 export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params }: { params: Promise<{ id: string }> }) => {
   const { orgId } = auth
@@ -23,6 +24,7 @@ export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params 
         title: true,
         contractNumber: true,
         status: true,
+        signedAt: true,
         bodyHtml: true,
         renderedBody: true,
       },
@@ -37,6 +39,9 @@ export const GET = withRlsAuth("contracts", "read", async (_req, auth, { params 
         contractNumber: contract.contractNumber,
         status: contract.status,
         bodyHtml: getOrSeedBodyHtml(contract), // seeded → editable even for legacy
+        // A signed text opens locked; only an administrator may unlock it (signedTextRefusal).
+        signed: isSignedContract(contract),
+        maySignedEdit: signedTextRefusal(contract, auth.role) === null,
       },
     })
   } catch (e) {

@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { runnableCronLines } from "./helpers/installed-cron"
 
 const script = readFileSync(
   join(process.cwd(), "scripts/install-resilience-crons.sh"),
@@ -46,6 +47,8 @@ fi
     chmodSync(join(bin, "flock"), 0o755)
     writeFileSync(join(scripts, "cron-trigger.sh"), "#!/bin/sh\nexit 0\n")
     chmodSync(join(scripts, "cron-trigger.sh"), 0o755)
+    writeFileSync(join(scripts, "cron-dispatch.sh"), "#!/bin/sh\nexit 0\n")
+    chmodSync(join(scripts, "cron-dispatch.sh"), 0o755)
 
     execFileSync(
       "bash",
@@ -69,23 +72,55 @@ fi
 }
 
 function activeSchedules(crontab: string, endpoint: string) {
-  return crontab
-    .split("\n")
-    .filter(
-      (line) =>
-        !line.trimStart().startsWith("#") &&
-        line.includes(`cron-trigger.sh ${endpoint}`),
-    )
+  return runnableCronLines(crontab).filter((line) =>
+    line.includes(`cron-trigger.sh ${endpoint}`),
+  )
 }
 
 describe("durable Social Monitoring queue schedule", () => {
-  it("installs a dedicated minute runner without accelerating cadence collection", () => {
+  it("installs a dedicated five-minute runner without accelerating cadence collection", () => {
     expect(script).toContain(
-      "* * * * * $TRIGGER /api/cron/social-monitoring-run-jobs",
+      "3-59/5 * * * * $TRIGGER /api/cron/social-monitoring-run-jobs",
     )
     expect(script).toContain(
-      "*/5 * * * * $TRIGGER /api/cron/social-monitoring-sources",
+      "4-59/5 * * * * $TRIGGER /api/cron/social-monitoring-sources",
     )
+  })
+
+  // Owner 2026-11-08: «максимально оптимизировать мусор в этом модуле». A week
+  // on prod: poll-all brought 0 mentions, the relevance judge decided nothing,
+  // and the minute queues found work in a handful of ticks out of thousands.
+  it("removes the idle social schedules a previous release installed", () => {
+    const installed = installCrontab(`# BEGIN LEADDRIVE RESILIENCE CRONS
+* * * * * /old/cron-trigger.sh /api/cron/social-monitoring-run-jobs >> /x.log 2>&1
+*/15 * * * * /old/cron-trigger.sh /api/cron/social-relevance-judge >> /x.log 2>&1
+2,17,32,47 * * * * /old/cron-trigger.sh /api/v1/social/cron/poll-all >> /x.log 2>&1
+*/5 * * * * /old/cron-trigger.sh /api/cron/social-monitoring-sources >> /x.log 2>&1
+*/2 * * * * /old/cron-trigger.sh /api/v1/social/cron/reconcile-providers >> /x.log 2>&1
+*/2 * * * * /old/cron-trigger.sh /api/v1/social/cron/process-media >> /x.log 2>&1
+25 3 * * * /old/cron-trigger.sh /api/v1/social/cron/purge-observations >> /x.log 2>&1
+* * * * * /old/cron-trigger.sh /api/v1/social/cron/process-outbound >> /x.log 2>&1
+*/5 * * * * /old/cron-trigger.sh /api/cron/social-negative-spikes >> /x.log 2>&1
+# END LEADDRIVE RESILIENCE CRONS
+* * * * * /by/hand/cron-trigger.sh social-negative-spikes >> /x.log 2>&1
+`)
+    expect(activeSchedules(installed, "/api/v1/social/cron/poll-all")).toHaveLength(0)
+    expect(activeSchedules(installed, "/api/cron/social-relevance-judge")).toHaveLength(0)
+    const only = (endpoint: string) => {
+      const lines = activeSchedules(installed, endpoint)
+      expect(lines).toHaveLength(1)
+      return lines[0].split(" ").slice(0, 5).join(" ")
+    }
+    expect(only("/api/cron/social-monitoring-run-jobs")).toBe("3-59/5 * * * *")
+    expect(only("/api/v1/social/cron/process-outbound")).toBe("4-59/5 * * * *")
+    expect(only("/api/v1/social/cron/process-media")).toBe("4-59/5 * * * *")
+    expect(only("/api/v1/social/cron/reconcile-providers")).toBe("10-59/15 * * * *")
+    expect(only("/api/cron/social-monitoring-sources")).toBe("4-59/5 * * * *")
+    expect(only("/api/v1/social/cron/purge-observations")).toBe("25 3 * * *")
+    // «Всплеск негатива» (owner, 2026-12-14): the alarm alone, without the account polling it used to hang on.
+    expect(only("/api/cron/social-negative-spikes")).toBe("26,56 * * * *")
+    expect(activeSchedules(installed, "social-negative-spikes")).toHaveLength(0)
+    expect(activeSchedules(installed, "/api/cron/social-poll")).toHaveLength(0)
   })
 
   it("keeps exactly one queue drain active while legacy social crons stay disabled", () => {
@@ -102,13 +137,14 @@ describe("durable Social Monitoring queue schedule", () => {
     expect(
       activeSchedules(installed, "/api/cron/social-monitoring-sources"),
     ).toHaveLength(0)
+    expect(activeSchedules(installed, "/api/cron/social-negative-spikes")).toHaveLength(0)
     expect(installed).toContain("# LEADDRIVE SOCIAL CRONS DISABLED")
     expect(
       installed
         .split("\n")
         .some(
           (line) =>
-            line.trimStart().startsWith("#") &&
+            line.startsWith("# ") &&
             line.includes(
               "cron-trigger.sh /api/cron/social-monitoring-sources",
             ),
@@ -279,7 +315,7 @@ describe("manual callback commitment reminder schedule", () => {
 describe("MTM mobile sync retention schedule", () => {
   it("installs one bounded retention heartbeat and removes legacy duplicates", () => {
     expect(script).toContain(
-      "*/15 * * * * $TRIGGER /api/cron/mtm-cleanup",
+      "5-59/15 * * * * $TRIGGER /api/cron/mtm-cleanup",
     )
 
     const installed = installCrontab(`# BEGIN LEADDRIVE RESILIENCE CRONS

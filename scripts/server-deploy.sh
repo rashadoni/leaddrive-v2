@@ -25,13 +25,41 @@ DEPLOY_LOCK_FILE="${DEPLOY_LOCK_FILE:-/run/lock/leaddrive-deploy.lock}"
 MIGRATION_ENV_FILE="${MIGRATION_ENV_FILE:-/etc/leaddrive/migration.env}"
 HEALTH_URL="http://localhost:3001"
 PM2_PROCESS="leaddrive-v2"
+# The scheduler's own server process (ecosystem.config.cjs): the same bundle on
+# loopback :3002, so scheduled jobs never hold the web process's thread.
+JOBS_PM2_PROCESS="leaddrive-v2-jobs"
+JOBS_HEALTH_URL="http://localhost:3002"
+# The phone station's own process (ecosystem.config.cjs). It runs from a copy of
+# its release under $APP_DIR/line-releases, in slot a (:3004) or b (:3005), and
+# a deploy replaces it without a gap (Step 7c). nginx sends the station's routes
+# to the active slot, the web app is its fallback
+# (ops/nginx/leaddrive-station-*.conf). LINE_PM2_PROCESS/LINE_PORT name the
+# first form of it (PR #1160: standalone, :3003), retired by the first Step 7c.
+LINE_PM2_PROCESS="leaddrive-v2-line"
+LINE_SLOT_A_PROCESS="leaddrive-v2-line-a"
+LINE_SLOT_B_PROCESS="leaddrive-v2-line-b"
+LINE_SLOT_A_PORT=3004
+LINE_SLOT_B_PORT=3005
+LINE_RELEASES_DIR="$APP_DIR/line-releases"
+# The web app and the scheduler run from a copy of their release too (Step 4):
+# Step 2 unpacks the next build over .next/standalone minutes before Step 4
+# stops them, and a process reading that tree served the new build's files for
+# every page it had not opened yet — "Internal Server Error" (2026-11-02).
+WEB_RELEASES_DIR="$APP_DIR/web-releases"
+WEB_RELEASE_NEW_DIR=""
+LINE_ACTIVE_PORT_FILE="/var/lib/leaddrive-v2/line-active-port"
+LINE_NGINX_UPSTREAM="/etc/nginx/conf.d/leaddrive-station-upstream.conf"
+# People's pages fall back to the line's live slot while the web restarts.
+WEB_NGINX_UPSTREAM="/etc/nginx/conf.d/leaddrive-web-upstream.conf"
 PM2_HOME="/root/.pm2"
 # Production health and the PM2 fence are bound to one canonical name/port.
 # Never let an ambient CI variable rename the process or move it off the port
 # that the handoff proves. App dotenv files are denied these keys below too.
-unset PM2_NAME
+unset PM2_NAME PM2_JOBS_NAME PM2_LINE_NAME
 APP_PORT=3001
-export PM2_HOME APP_PORT
+JOBS_PORT=3002
+LINE_PORT=3003
+export PM2_HOME APP_PORT JOBS_PORT LINE_PORT
 MAX_BACKUPS=5
 DEFAULT_RUNTIME_DIR="/var/lib/leaddrive-v2"
 DEFAULT_LOG_DIR="/var/lib/leaddrive-v2-logs"
@@ -50,7 +78,7 @@ OPS_ACTIVATION_JOURNAL="$OPS_ROOT/activation.journal"
 SYSTEMD_UNIT_DIR="/etc/systemd/system"
 LOGROTATE_DIR="/etc/logrotate.d"
 HELP_VIDEO_PUBLIC_BASE_URL_DEFAULT="https://app.leaddrivecrm.org/api/help-videos"
-HELP_VIDEO_ASSETS_COPIED=false
+HELP_VIDEO_PULL_ACTION="unknown"
 LEGACY_HELP_VIDEO_PATH_RECOGNIZED=false
 STANDALONE_REPLACED=false
 RUNTIME_CUTOVER_APPLIED=false
@@ -152,7 +180,7 @@ BACKUP_AWS_PROVENANCE="$BACKUP_AWS_ROOT/LEADDRIVE_PROVENANCE"
 BACKUP_CUSTODY_VERIFIER_SHA256="a02101a2e9ae313c7486d31337b9efe771ea2127d565b059d6e2427df86eca91"
 BACKUP_ARCHIVE_VERIFIER_SHA256="028d52f8c22c7690a3523ea9db960d5d001ac478bc634063d6065d46c78b4abf"
 BACKUP_POSTGRES_SCRIPT_SHA256="cb1ca4edf130be15ae1d3e76ec431b20fe8ab19d2e1686468d554d027c6802f5"
-BACKUP_SECRETS_SCRIPT_SHA256="c43f3d14fcd68c95b56585ae3844fb8db21db4aefac06b5f210861fd3e2b3907"
+BACKUP_SECRETS_SCRIPT_SHA256="2efda4aa77c291fe014a6e9795a709ed776f1d217c954ba617abf017743f77e5"
 BACKUP_RUNTIME_FILES_SCRIPT_SHA256="e32fa4fdab76e4ad162d7c1463916a3847824c3d438a972051b095da4b4e8330"
 BACKUP_RESTORE_CANARY_SHA256="fc028191f18ee58233ab6fdbaa0a450789d47ca7c9b81567a99fb62161f66355"
 BACKUP_PII_PROOF_SHA256="e83f3fc65c56e0dc8db7eb26e47780c0901917908c05d7aa6552792a37f99e18"
@@ -193,7 +221,45 @@ OPERATIONS_TIMERS=(
   leaddrive-runtime-files-snapshot.timer
   leaddrive-secrets-snapshot.timer
 )
+# The rest of ops/systemd belongs to the release, not to the commissioning
+# ceremony, and the split is one the repository already draws: these seven are
+# the units NOT listed in ops/backup/recovery-program-set.files, so changing
+# one needs no new offline drill signature, and their programs — the WAL
+# archive pair and the uploads mirror — are the ones that actually run on this
+# host today. The deploy owns them end to end and installs them on every run.
+#
+# This list exists because nothing compared the installed file with the
+# release. On 2026-11-01 commit 1281f9e7e taught the WAL watch to report its
+# verdicts as exit 10 and 20 and fixed `SuccessExitStatus=0 1 2` in
+# leaddrive-wal-check.service; the deploy shipped the new SCRIPT to
+# ops/current/backup/ that same evening, but the unit on the host was
+# hand-installed eight minutes earlier and stayed. For a week systemd read
+# every critical verdict as the watch crashing and fired OnFailure, and no
+# deploy said a word — the only comparison in this file was release-tree
+# against artifact, which matched perfectly while /etc disagreed with both.
+OPERATIONS_RELEASE_MANAGED_UNITS=(
+  leaddrive-uploads-offsite.service
+  leaddrive-uploads-offsite.timer
+  leaddrive-wal-backup.service
+  leaddrive-wal-backup.timer
+  leaddrive-wal-check-failed.service
+  leaddrive-wal-check.service
+  leaddrive-wal-check.timer
+)
+# Every unit file ops/systemd ships. Snapshot, rollback-state verification and
+# restore cover this whole set: which of them a given host may have installed
+# is a question of commissioning, but a unit that is on the host at all must be
+# restorable to exactly the bytes it had before this activation.
+OPERATIONS_ALL_RELEASE_UNITS=(
+  "${OPERATIONS_SYSTEMD_UNITS[@]}"
+  "${OPERATIONS_RELEASE_MANAGED_UNITS[@]}"
+)
+# OPERATIONS_TIMERS stays the ceremony's four on purpose: the uncommissioned
+# branch of install_release_owned_operations disables every timer it names, and
+# the WAL and uploads timers are live, enabled schedules on this host.
 OPERATIONS_LOGROTATE_FILES=(leaddrive-v2 leaddrive-cron-logs)
+# Reported in the Step 10 SUMMARY line as systemd-units=…
+SYSTEMD_UNITS_STATUS="not-reached"
 
 # The deployment and environment locks are held for the complete run. This is
 # intentionally broader than GitHub Actions concurrency: the documented on-box
@@ -204,6 +270,16 @@ export APP_ENV_FILE
 # Default health-probe vars so the Step 10 SUMMARY line is safe under
 # `set -u` if any future refactor reaches it before the health loop
 # populates these.
+#
+# Every status probe in this script is written
+#   X=$(curl … -w '%{http_code}' …) || X="${X:-000}+curl-exit-$?"
+# so X is the bare status ("200") only when curl finished the transfer. curl
+# prints the status it saw even when it then fails, and the old
+# `… || echo "000"` glued its fallback onto that: a 200 whose body stalled read
+# "200000", a refused connection "000000" (deploy run 46508918891, 2026-11-30,
+# the same form in deploy.yml). Those now read "200+curl-exit-28" and
+# "000+curl-exit-7". Neither ever equalled an expected status, so no probe
+# passes or fails differently — the log says which of the two happened.
 HTTP_CODE=000
 CSS_CODE=000
 DB_CODE=000
@@ -230,6 +306,12 @@ assert_dotenv_key_allowed() {
     APP_DIR|APP_ENV_FILE|APP_ENV_LOCK_FILE|APP_ENV_SOURCE_FILE|\
     DEPLOY_TAR|DEPLOY_LOCK_FILE|DEPLOY_PREFLIGHT_ONLY|DEPLOY_MODE|EXPECTED_DEPLOY_SHA_ARG|DEPLOY_SHA|DEPLOY_SHA_FILE|\
     ARTIFACT_DEPLOY_SHA|BACKUP_DIR|BACKUP_PATH|MAX_BACKUPS|HEALTH_URL|PM2_PROCESS|PM2_HOME|PM2_NAME|APP_PORT|\
+    JOBS_PM2_PROCESS|JOBS_HEALTH_URL|PM2_JOBS_NAME|JOBS_PORT|\
+    LINE_PM2_PROCESS|LINE_HEALTH_URL|PM2_LINE_NAME|LINE_PORT|LINE_SLOT|LINE_RELEASE_DIR|\
+    LINE_SLOT_A_PROCESS|LINE_SLOT_B_PROCESS|LINE_SLOT_A_PORT|LINE_SLOT_B_PORT|\
+    LINE_RELEASES_DIR|LINE_ACTIVE_PORT_FILE|LINE_NGINX_UPSTREAM|WEB_NGINX_UPSTREAM|\
+    WEB_RELEASES_DIR|WEB_RELEASE_NEW_DIR|WEB_RELEASE_DIR|\
+    STATIC_HISTORY_DIR|STATIC_HISTORY_KEEP_DAYS|STATIC_HISTORY_STATUS|\
     DEFAULT_RUNTIME_DIR|DEFAULT_LOG_DIR|RUNTIME_DIR|RUNTIME_UPLOADS_DIR|\
     RUNTIME_STATE_DIR|RUNTIME_ARCHIVE_DIR|LOG_DIR|HELP_VIDEO_ASSET_DIR_DEFAULT|\
     HELP_VIDEO_RUNTIME_ROOT|VOICE_OPERATOR_STATE_DIR_RESOLVED|OPS_ROOT|\
@@ -1097,7 +1179,20 @@ wait_for_migration_window() {
   # Five minutes of five-second polls instead. This waits for quiet, it does not
   # force it: a genuinely stuck lease still fails the deploy rather than letting
   # a migration run underneath live work.
-  local attempts=${MIGRATION_WINDOW_ATTEMPTS:-60}
+  #
+  # Eight minutes since 2026-11-30, and the number is not a guess. The previous
+  # deploy stops the jobs process without releasing what it held, and a lease
+  # nobody renews is disregarded only once its last heartbeat is older than
+  # half its TTL (below). The longest TTL withJobLease accepts is fifteen
+  # minutes (MAX_JOB_LEASE_TTL_MS, src/lib/cron/job-lease.ts), so an orphan
+  # can hold the window for up to 450 seconds after the process died — and five
+  # minutes is 300. A deploy queued right behind another one therefore depended
+  # on how long the first took to finish. Ninety-six polls sleep 480 seconds:
+  # whatever the previous deploy killed has become an orphan before this gives
+  # up, so only work that is really running can fail it.
+  # src/__tests__/server-deploy-migration-window.test.ts holds the two numbers
+  # together.
+  local attempts=${MIGRATION_WINDOW_ATTEMPTS:-96}
 
   for attempt in $(seq 1 "$attempts"); do
     active_transactions=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
@@ -1107,14 +1202,66 @@ wait_for_migration_window() {
          AND state <> 'idle'" 2>/dev/null) || fatal "cannot inspect active database transactions"
 
     live_system_jobs=0
+    stale_system_jobs=0
+    system_job_detail=""
     table_exists=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
       "SELECT to_regclass('public.system_job_leases') IS NOT NULL" 2>/dev/null) || \
       fatal "cannot inspect system job lease availability"
     if [ "$table_exists" = "t" ]; then
+      # A lease counts as live only while it is being RENEWED, not merely
+      # because its expiry is still in the future.
+      #
+      # Why: every deploy stops the scheduler process (pm2 delete
+      # leaddrive-v2-jobs) without releasing what it held, so a job caught
+      # mid-run leaves status='running' with an expiry up to its whole TTL
+      # ahead — and those TTLs are 10 and 15 minutes (finance-deadlines,
+      # social-poll-all, mtm-auto-checkout). Nothing holds that lease any more,
+      # but the old check saw a future expiry and waited for it. One deploy
+      # could therefore block the NEXT deploy's migration for a quarter of an
+      # hour; it did on 2026-11-02, five minutes of `system=1` with tx=0.
+      #
+      # withJobLease renews every ttlMs/3 (src/lib/cron/job-lease.ts), and each
+      # renewal writes both "leaseUntil" and "updatedAt" from the same
+      # CURRENT_TIMESTAMP — so a lease carries its own TTL as
+      # "leaseUntil" - "updatedAt", and a living one is never older than a
+      # third of it. Half the TTL is a missed heartbeat and a half of slack:
+      # generous for a stalled event loop, and far short of the whole TTL an
+      # orphan would otherwise claim. Measured against a real PostgreSQL on
+      # 2026-11-02: a 15-minute lease killed eight minutes ago reads as
+      # orphaned, one renewed a minute ago reads as live.
+      #
+      # All of it rests on the HOLDER being the only writer of "updatedAt" on
+      # a running lease. Until 2026-11-30 the tick that found a lease taken
+      # stamped it too (recordSkipped), so a five-minute schedule kept a dead
+      # fifteen-minute lease reading «renewed 12s ago, ttl 600s, live» and the
+      # deploy behind it lost its release (run 46452276158). The store no
+      # longer does that, and the test below runs the real store, not rows
+      # written by hand: src/__tests__/deploy-migration-window-postgres.test.ts.
+      #
+      # Nothing is deleted here: an orphan expires on its own and a later tick
+      # recovers it. This only stops the deploy from waiting for a worker that
+      # no longer exists.
       live_system_jobs=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
         "SELECT count(*) FROM system_job_leases
-         WHERE status = 'running' AND \"leaseUntil\" > now()" 2>/dev/null) || \
+         WHERE status = 'running' AND \"leaseUntil\" > now()
+           AND \"updatedAt\" > now() - ((\"leaseUntil\" - \"updatedAt\") * 0.5)" 2>/dev/null) || \
         fatal "cannot inspect system job leases"
+      stale_system_jobs=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
+        "SELECT count(*) FROM system_job_leases
+         WHERE status = 'running' AND \"leaseUntil\" > now()
+           AND \"updatedAt\" <= now() - ((\"leaseUntil\" - \"updatedAt\") * 0.5)" 2>/dev/null) || \
+        fatal "cannot inspect abandoned system job leases"
+      # Named, not counted: the one thing missing when this gate failed was
+      # knowing WHICH lease was in the way and whether anybody still held it.
+      system_job_detail=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
+        "SELECT coalesce(string_agg(
+           name || ' (renewed ' || round(extract(epoch from now() - \"updatedAt\")) ||
+           's ago, ttl ' || round(extract(epoch from \"leaseUntil\" - \"updatedAt\")) || 's, ' ||
+           CASE WHEN \"updatedAt\" > now() - ((\"leaseUntil\" - \"updatedAt\") * 0.5)
+                THEN 'live' ELSE 'abandoned' END || ')', ', ' ORDER BY name), '')
+         FROM system_job_leases
+         WHERE status = 'running' AND \"leaseUntil\" > now()" 2>/dev/null) || \
+        system_job_detail=""
     fi
 
     live_collector_jobs=0
@@ -1145,7 +1292,11 @@ wait_for_migration_window() {
        [ "$live_system_jobs" = "0" ] && \
        [ "$live_collector_jobs" = "0" ] && \
        [ "$live_outbound_jobs" = "0" ]; then
-      log "Migration quiet window verified: no active transactions or live job leases"
+      if [ "${stale_system_jobs:-0}" != "0" ]; then
+        log "Migration quiet window verified; $stale_system_jobs abandoned job lease(s) disregarded: $system_job_detail"
+      else
+        log "Migration quiet window verified: no active transactions or live job leases"
+      fi
       return 0
     fi
 
@@ -1155,12 +1306,14 @@ wait_for_migration_window() {
       # line that matters.
       if [ $((attempt % 6)) -eq 1 ] || [ "$attempt" -eq 1 ]; then
         log "Waiting for migration quiet window (tx=$active_transactions system=$live_system_jobs collector=$live_collector_jobs outbound=$live_outbound_jobs; attempt $attempt/$attempts)"
+        [ -z "$system_job_detail" ] || log "  job leases: $system_job_detail"
       fi
       sleep 5
     fi
   done
 
-  fatal "migration quiet window unavailable after $((attempts * 5)) seconds (tx=$active_transactions system=$live_system_jobs collector=$live_collector_jobs outbound=$live_outbound_jobs)"
+  [ -z "$system_job_detail" ] || log "Job leases at the last attempt: $system_job_detail"
+  fatal "migration quiet window unavailable after $((attempts * 5)) seconds (tx=$active_transactions system=$live_system_jobs collector=$live_collector_jobs outbound=$live_outbound_jobs stale_system=$stale_system_jobs)"
 }
 
 cleanup_event_platform_cutover_lock() {
@@ -1707,7 +1860,13 @@ persist_event_platform_pm2_stop_fence() {
     rm -f -- "$live_state"
     fatal_after_standalone_replacement "cannot inspect live PM2 state before the Fund fence"
   }
-  protected_ids=$(node - "$live_state" "$PM2_PROCESS" softphone-relay \
+  # The phone line's slots (leaddrive-v2-line-a/-b, :3004/:3005) are left
+  # running on purpose: they run from their own release copy, not from the tree
+  # this deploy replaces, write no Fund or booking state, and keep answering
+  # the station until Step 7c hands it to the new release (owner, 2026-10-28:
+  # «обновление без перерыва»; the 2026-10-28 deploy that stopped them here cost
+  # the station 8 s of 502s). Only the first, standalone form of the line is fenced.
+  protected_ids=$(node - "$live_state" "$PM2_PROCESS" softphone-relay "$JOBS_PM2_PROCESS" "$LINE_PM2_PROCESS" \
     "$APP_DIR/.next/standalone" <<'NODE'
 const fs = require("node:fs")
 const path = require("node:path")
@@ -1720,7 +1879,7 @@ const underStandalone = (value) => {
   const resolved = path.resolve(value)
   return resolved === standaloneRoot || resolved.startsWith(`${standaloneRoot}${path.sep}`)
 }
-const usesProtectedPort = (env) => String((env.env && env.env.PORT) ?? env.PORT ?? "") === "3001"
+const usesProtectedPort = (env) => ["3001", "3002", "3003"].includes(String((env.env && env.env.PORT) ?? env.PORT ?? ""))
 for (const item of processes) {
   const env = item && item.pm2_env ? item.pm2_env : (item || {})
   if (protectedNames.has(item.name || env.name)
@@ -1749,9 +1908,19 @@ NODE
   done <<< "$protected_ids"
   pm2 delete "$PM2_PROCESS" 2>/dev/null || true
   pm2 delete softphone-relay 2>/dev/null || true
+  pm2 delete "$JOBS_PM2_PROCESS" 2>/dev/null || true
+  pm2 delete "$LINE_PM2_PROCESS" 2>/dev/null || true
   fuser -k 3001/tcp 2>/dev/null || true
+  fuser -k "$JOBS_PORT/tcp" 2>/dev/null || true
+  fuser -k "$LINE_PORT/tcp" 2>/dev/null || true
   if fuser 3001/tcp >/dev/null 2>&1; then
     fatal_after_standalone_replacement "a process still owns the protected web port after the Fund fence"
+  fi
+  if fuser "$JOBS_PORT/tcp" >/dev/null 2>&1; then
+    fatal_after_standalone_replacement "a process still owns the jobs port after the Fund fence"
+  fi
+  if fuser "$LINE_PORT/tcp" >/dev/null 2>&1; then
+    fatal_after_standalone_replacement "a process still owns the line port after the Fund fence"
   fi
 
   live_state=$(mktemp /tmp/leaddrive-event-platform-pm2-live.XXXXXX) || \
@@ -1760,7 +1929,7 @@ NODE
     rm -f -- "$live_state"
     fatal_after_standalone_replacement "cannot inspect live PM2 state after the Fund fence"
   }
-  live_processes=$(node - "$live_state" "$PM2_PROCESS" softphone-relay \
+  live_processes=$(node - "$live_state" "$PM2_PROCESS" softphone-relay "$JOBS_PM2_PROCESS" "$LINE_PM2_PROCESS" \
     "$APP_DIR/.next/standalone" <<'NODE'
 const fs = require("node:fs")
 const path = require("node:path")
@@ -1773,7 +1942,7 @@ const underStandalone = (value) => {
   const resolved = path.resolve(value)
   return resolved === standaloneRoot || resolved.startsWith(`${standaloneRoot}${path.sep}`)
 }
-const usesProtectedPort = (env) => String((env.env && env.env.PORT) ?? env.PORT ?? "") === "3001"
+const usesProtectedPort = (env) => ["3001", "3002", "3003"].includes(String((env.env && env.env.PORT) ?? env.PORT ?? ""))
 process.stdout.write(String(processes.filter((item) => {
   const env = item && item.pm2_env ? item.pm2_env : (item || {})
   return protectedNames.has(item.name || env.name)
@@ -1795,7 +1964,7 @@ NODE
     fatal_after_standalone_replacement "cannot persist the stopped PM2 state before replacing standalone"
   harden_pm2_reboot_dump || \
     fatal_after_standalone_replacement "cannot harden the stopped PM2 reboot fence"
-  saved_processes=$(node - "$saved_dump" "$PM2_PROCESS" softphone-relay \
+  saved_processes=$(node - "$saved_dump" "$PM2_PROCESS" softphone-relay "$JOBS_PM2_PROCESS" "$LINE_PM2_PROCESS" \
     "$APP_DIR/.next/standalone" <<'NODE'
 const fs = require("node:fs")
 const path = require("node:path")
@@ -1808,7 +1977,7 @@ const underStandalone = (value) => {
   const resolved = path.resolve(value)
   return resolved === standaloneRoot || resolved.startsWith(`${standaloneRoot}${path.sep}`)
 }
-const usesProtectedPort = (env) => String((env.env && env.env.PORT) ?? env.PORT ?? "") === "3001"
+const usesProtectedPort = (env) => ["3001", "3002", "3003"].includes(String((env.env && env.env.PORT) ?? env.PORT ?? ""))
 process.stdout.write(String(processes.filter((item) => {
   const env = item && item.pm2_env ? item.pm2_env : (item || {})
   return protectedNames.has(item.name || env.name)
@@ -4119,8 +4288,23 @@ SQL
 # no-op anyway — instead of failing the whole deploy when a social collector
 # lease simply never drops to 0 within 60s. The window is still enforced in full
 # whenever there IS a migration to apply.
+#
+# The lookup is a table held in this shell, NOT `printf "$applied" | grep -q`.
+# grep -q leaves at its first match; printf, still writing the rest of a list
+# that outgrew one pipe write long ago (678 names, 28 KB), dies of SIGPIPE; and
+# under `set -o pipefail` that death is the pipeline's status. So a migration
+# that WAS applied read as pending — a different one each time, always an old
+# one near the top of the list, where grep leaves earliest. Twelve production
+# deploys out of the twelve read back for 29–30 November 2026 «found» one, and
+# eleven different names between them (20260319130000_add_reset_token,
+# 20260422020000_whatsapp_multitenant, 20260525210000_d8_promo_float_to_decimal
+# …). Every deploy therefore waited for the quiet window, and the release
+# behind run 46452276158 was lost to a window it had no migration for.
+# Behaviour is pinned by src/__tests__/server-deploy-pending-migrations.test.ts,
+# which runs this function.
 new_build_has_pending_migrations() {
   local build_migs applied m
+  local -A applied_names=()
   [ -f "$DEPLOY_TAR" ] || { log "migration precheck: $DEPLOY_TAR not found — will wait for quiet window"; return 0; }
   # Migration dir names shipped in the tarball (./prisma/migrations/<name>/migration.sql).
   # tar|sed|sort in a pipefail-off subshell (mirrors the tarball checks below).
@@ -4134,13 +4318,19 @@ new_build_has_pending_migrations() {
   applied=$(psql "$MIGRATION_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c \
     "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL" 2>/dev/null) \
     || { log "migration precheck: cannot read _prisma_migrations — will wait for quiet window"; return 0; }
+  # Whole names as keys: a match is the name itself, never a prefix of a longer
+  # one, and no process is started per name.
+  while IFS= read -r m; do
+    [ -z "$m" ] && continue
+    applied_names["$m"]=1
+  done <<< "$applied"
   # here-string (no subshell) so `return` exits the function, not just a loop
   while IFS= read -r m; do
     [ -z "$m" ] && continue
-    printf '%s\n' "$applied" | grep -qxF -- "$m" || {
+    if [ -z "${applied_names["$m"]:-}" ]; then
       log "migration precheck: pending migration in new build: $m"
       return 0
-    }
+    fi
   done <<< "$build_migs"
   log "migration precheck: all shipped migration(s) already applied — skipping quiet window"
   return 1
@@ -5334,6 +5524,14 @@ backup_runtime_directory() {
     log "No $label runtime directory to back up"
     return 0
   }
+  # The copy guards the one-time move of a checkout directory to its runtime
+  # home. Once the checkout path is a link, nothing is moved and the copy is
+  # read by nothing — and it was every client file: from 2026-08-30 each deploy
+  # copied all of uploads into its backup, five kept, 42 GiB on 2026-11-13.
+  if [ -L "$source" ]; then
+    log "$label already lives outside the release ($(readlink -- "$source")); nothing is moved, so nothing is copied"
+    return 0
+  fi
   resolved_source="$(readlink -f -- "$source")" || fatal "cannot resolve $label backup source"
   [ -d "$resolved_source" ] || fatal "$label backup source is not a directory: $source"
   [ ! -e "$destination" ] && [ ! -L "$destination" ] || \
@@ -5347,21 +5545,15 @@ backup_runtime_directory() {
 validate_release_owned_operations_artifact() {
   local artifact_root="$1"
   local script helper unit rotate manifest name
-  local -a backup_scripts=(hash-recovery-db-contract.sh hash-recovery-program-set.sh postgres-backup.sh postgres-restore-canary.sh prove-source-database.sh ship-logs.sh snapshot-runtime-files.sh snapshot-secrets.sh)
+  local -a backup_scripts=(hash-recovery-db-contract.sh hash-recovery-program-set.sh postgres-backup.sh postgres-restore-canary.sh prove-source-database.sh release-artifact-restore.sh release-artifact-upload.sh ship-logs.sh snapshot-runtime-files.sh snapshot-secrets.sh)
   local -a backup_helpers=(
     bootstrap-backup-role.sql canary.sql migration-ledger.sql prove-restored-pii.mjs
     recovery-db-contract.tsv
   )
-  local -a units=(
-    leaddrive-log-ship.service
-    leaddrive-log-ship.timer
-    leaddrive-postgres-backup.service
-    leaddrive-postgres-backup.timer
-    leaddrive-runtime-files-snapshot.service
-    leaddrive-runtime-files-snapshot.timer
-    leaddrive-secrets-snapshot.service
-    leaddrive-secrets-snapshot.timer
-  )
+  # Every unit ops/systemd ships, not just the ceremony's eight: the deploy
+  # installs the release-managed seven itself, so a missing one must fail the
+  # artifact rather than silently leave the host on yesterday's unit.
+  local -a units=("${OPERATIONS_ALL_RELEASE_UNITS[@]}")
   local -a rotate_files=(leaddrive-v2 leaddrive-cron-logs)
 
   for script in "${backup_scripts[@]}"; do
@@ -5385,6 +5577,21 @@ validate_release_owned_operations_artifact() {
     && [ -f "$artifact_root/ops/backup/recovery-program-set.files" ] \
     && [ ! -L "$artifact_root/ops/backup/recovery-program-set.files" ] || \
     fatal "release artifact is missing the recovery-program contract"
+
+  # The help-video masters are not in the artifact any more (2026-11-02): the
+  # release pulls them from object storage, so the puller, the version it pulls
+  # and the exact set it must match are part of the release — like the backup
+  # scripts above. Stage one shipped the puller nowhere and reported it in a
+  # WARNING at the very end of the deploy, which is why it went unnoticed for a
+  # day while every deploy quietly published nothing.
+  [ -x "$artifact_root/scripts/help-videos/assets-sync.sh" ] \
+    && [ ! -L "$artifact_root/scripts/help-videos/assets-sync.sh" ] || \
+    fatal "release artifact is missing executable help-video sync script"
+  [ -s "$artifact_root/help-videos/masters.sha256" ] \
+    && [ ! -L "$artifact_root/help-videos/masters.sha256" ] || \
+    fatal "release artifact is missing the help-video master manifest"
+  [ -s "$artifact_root/help-videos/asset-version" ] || \
+    fatal "release artifact is missing the help-video asset version"
 
   manifest="$artifact_root/scripts/release-cron-script-manifest.txt"
   [ -s "$manifest" ] || fatal "release artifact is missing its cron-script manifest"
@@ -5469,21 +5676,15 @@ validate_installed_release_operations() {
   local artifact_root="$2"
   local script helper unit rotate manifest name expected_program_set_sha installed_program_set_sha
   local expected_db_contract_sha installed_db_contract_sha
-  local -a backup_scripts=(hash-recovery-db-contract.sh hash-recovery-program-set.sh postgres-backup.sh postgres-restore-canary.sh prove-source-database.sh ship-logs.sh snapshot-runtime-files.sh snapshot-secrets.sh)
+  local -a backup_scripts=(hash-recovery-db-contract.sh hash-recovery-program-set.sh postgres-backup.sh postgres-restore-canary.sh prove-source-database.sh release-artifact-restore.sh release-artifact-upload.sh ship-logs.sh snapshot-runtime-files.sh snapshot-secrets.sh)
   local -a backup_helpers=(
     bootstrap-backup-role.sql canary.sql migration-ledger.sql prove-restored-pii.mjs
     recovery-db-contract.tsv
   )
-  local -a units=(
-    leaddrive-log-ship.service
-    leaddrive-log-ship.timer
-    leaddrive-postgres-backup.service
-    leaddrive-postgres-backup.timer
-    leaddrive-runtime-files-snapshot.service
-    leaddrive-runtime-files-snapshot.timer
-    leaddrive-secrets-snapshot.service
-    leaddrive-secrets-snapshot.timer
-  )
+  # Every unit ops/systemd ships, not just the ceremony's eight: the deploy
+  # installs the release-managed seven itself, so a missing one must fail the
+  # artifact rather than silently leave the host on yesterday's unit.
+  local -a units=("${OPERATIONS_ALL_RELEASE_UNITS[@]}")
   local -a rotate_files=(leaddrive-v2 leaddrive-cron-logs)
 
   expected_program_set_sha="$(
@@ -6329,7 +6530,7 @@ reconcile_log_genesis_before_operations_switch() {
 
 validate_staged_operations_systemd_units() {
   local release_root="$1"
-  local stage unit source rendered script
+  local stage unit source rendered script args
 
   # The release-owned service units intentionally execute through the stable
   # `current` pointer.  On the first installation that pointer does not exist
@@ -6339,14 +6540,28 @@ validate_staged_operations_systemd_units() {
   # at `current` and are re-validated after the journalled pointer switch.
   stage="$(mktemp -d "$OPS_ROOT/.systemd-verify-${DEPLOY_SHA}.XXXXXX")" || \
     fatal "cannot create staged systemd validation directory"
-  for unit in "${OPERATIONS_SYSTEMD_UNITS[@]}"; do
+  for unit in "${OPERATIONS_ALL_RELEASE_UNITS[@]}"; do
     source="$release_root/systemd/$unit"
     rendered="$stage/$unit"
+    args=""
     case "$unit" in
       leaddrive-log-ship.service) script="ship-logs.sh" ;;
       leaddrive-postgres-backup.service) script="postgres-backup.sh" ;;
       leaddrive-runtime-files-snapshot.service) script="snapshot-runtime-files.sh" ;;
       leaddrive-secrets-snapshot.service) script="snapshot-secrets.sh" ;;
+      leaddrive-uploads-offsite.service) script="uploads-offsite-mirror.sh"; args=" --run" ;;
+      leaddrive-wal-backup.service) script="wal-archive-backup.sh" ;;
+      leaddrive-wal-check.service) script="wal-archive-check.sh" ;;
+      leaddrive-wal-check-failed.service)
+        # The one unit whose ExecStart is not a release program: it runs
+        # /bin/sh with the owner's notify command, so there is no stable
+        # pointer to rebind and the literal file is what systemd will load.
+        install -m 0644 -- "$source" "$rendered" || {
+          rm -rf -- "$stage"
+          fatal "cannot stage immutable operations notifier for systemd validation: $unit"
+        }
+        continue
+        ;;
       *.timer)
         install -m 0644 -- "$source" "$rendered" || {
           rm -rf -- "$stage"
@@ -6364,8 +6579,8 @@ validate_staged_operations_systemd_units() {
     # Each service has exactly one expected ExecStart and only that literal
     # stable-pointer path is rebound in the throwaway validation copy.
     if ! awk \
-      -v expected="ExecStart=$OPS_CURRENT_LINK/backup/$script" \
-      -v replacement="ExecStart=$release_root/backup/$script" '
+      -v expected="ExecStart=$OPS_CURRENT_LINK/backup/$script$args" \
+      -v replacement="ExecStart=$release_root/backup/$script$args" '
         $0 == expected { matches += 1; print replacement; next }
         /^[[:space:]]*ExecStart[[:space:]]*=/ { unexpected += 1 }
         { print }
@@ -6380,7 +6595,7 @@ validate_staged_operations_systemd_units() {
     }
   done
 
-  if ! systemd-analyze verify "${OPERATIONS_SYSTEMD_UNITS[@]/#/$stage/}"; then
+  if ! systemd-analyze verify "${OPERATIONS_ALL_RELEASE_UNITS[@]/#/$stage/}"; then
     rm -rf -- "$stage"
     fatal "staged systemd unit validation failed for the immutable operations release"
   fi
@@ -6552,7 +6767,7 @@ validate_operations_system_config_snapshot() {
     "operations system configuration recovery snapshot" \
     "$OPERATIONS_SYSTEM_CONFIG_BACKUP_DIR"
 
-  for unit in "${OPERATIONS_SYSTEMD_UNITS[@]}"; do
+  for unit in "${OPERATIONS_ALL_RELEASE_UNITS[@]}"; do
     state_file="$OPERATIONS_SYSTEM_CONFIG_BACKUP_DIR/systemd/$unit.state"
     snapshot="$OPERATIONS_SYSTEM_CONFIG_BACKUP_DIR/systemd/$unit"
     [ -f "$state_file" ] && [ ! -L "$state_file" ] || \
@@ -6866,7 +7081,7 @@ snapshot_operations_system_config() {
     "$OPERATIONS_SYSTEM_CONFIG_BACKUP_DIR/logrotate" || \
     fatal "cannot create operations system configuration snapshot"
 
-  for unit in "${OPERATIONS_SYSTEMD_UNITS[@]}"; do
+  for unit in "${OPERATIONS_ALL_RELEASE_UNITS[@]}"; do
     snapshot_operations_config_file \
       "systemd unit $unit" \
       "$SYSTEMD_UNIT_DIR/$unit" \
@@ -6952,7 +7167,7 @@ verify_operations_system_config_rollback_state() {
   local unit rotate failures=0
 
   [ "$OPERATIONS_SYSTEM_CONFIG_SNAPSHOT" = "true" ] || return 1
-  for unit in "${OPERATIONS_SYSTEMD_UNITS[@]}"; do
+  for unit in "${OPERATIONS_ALL_RELEASE_UNITS[@]}"; do
     if ! operations_config_file_matches_rollback_state \
       systemd "$unit" "$SYSTEMD_UNIT_DIR/$unit"; then
       log "FATAL: systemd unit $unit changed outside this operations activation; refusing rollback overwrite"
@@ -7035,7 +7250,7 @@ restore_operations_config_file() {
 restore_operations_system_config_files() {
   local unit rotate failures=0
 
-  for unit in "${OPERATIONS_SYSTEMD_UNITS[@]}"; do
+  for unit in "${OPERATIONS_ALL_RELEASE_UNITS[@]}"; do
     restore_operations_config_file systemd "$unit" "$SYSTEMD_UNIT_DIR/$unit" || failures=1
   done
   for rotate in "${OPERATIONS_LOGROTATE_FILES[@]}"; do
@@ -7664,6 +7879,34 @@ install_release_owned_operations() {
         "$SYSTEMD_UNIT_DIR/$unit"
     done
   fi
+  # The release-managed seven are installed in BOTH modes, because their
+  # programs are the ones this activation is switching: `ExecStart` points at
+  # $OPS_CURRENT_LINK/backup/, and the pointer moves a few lines below. A unit
+  # left behind on the host therefore drives a program it was not written for
+  # — which is exactly what happened to leaddrive-wal-check.service for the
+  # week after 2026-11-01 (see OPERATIONS_RELEASE_MANAGED_UNITS).
+  #
+  # Installing, not failing. A `fatal` on drift would turn a forgotten manual
+  # step into a frozen production line: the release is already merged and
+  # green, prod would stay on the previous code, and the only way out would be
+  # an SSH session — for every unrelated release queued behind it. Writing the
+  # file also schedules nothing: `systemctl enable` is what puts a timer on the
+  # clock, so a host that does not run these schedules is unaffected, and a
+  # host that does gets the definition the release was tested with. Rollback is
+  # covered: these units are in OPERATIONS_ALL_RELEASE_UNITS, so the
+  # pre-activation snapshot and the restore path own them like any other.
+  #
+  # Their timers are deliberately NOT quiesced above. A running oneshot keeps
+  # the definition it started with until it exits, so the worst case is that
+  # the 5-minute WAL check finishes under the old unit and the next run uses
+  # the new one — and wal-archive-check.sh holds its own lock anyway. Stopping
+  # the live archive watch for the length of a deploy would cost more.
+  for unit in "${OPERATIONS_RELEASE_MANAGED_UNITS[@]}"; do
+    install_operations_config_file_atomically \
+      "systemd-$unit" \
+      "$release_root/systemd/$unit" \
+      "$SYSTEMD_UNIT_DIR/$unit"
+  done
   for rotate in "${OPERATIONS_LOGROTATE_FILES[@]}"; do
     install_operations_config_file_atomically \
       "logrotate-$rotate" \
@@ -7683,9 +7926,16 @@ install_release_owned_operations() {
     systemd-analyze verify "${OPERATIONS_SYSTEMD_UNITS[@]/#/$SYSTEMD_UNIT_DIR/}" || \
       fatal "systemd unit validation failed for the immutable operations release"
   fi
+  # Ungated: these seven are on the host in both modes, so the literal files
+  # systemd will load are always there to verify against the live pointer.
+  systemd-analyze verify "${OPERATIONS_RELEASE_MANAGED_UNITS[@]/#/$SYSTEMD_UNIT_DIR/}" || \
+    fatal "systemd unit validation failed for the release-managed operations units"
   systemctl daemon-reload
   release_operations_runner_locks || \
     fatal "cannot release recovery-runner locks after atomic operations activation"
+  # Before any of the three return paths below: say out loud what is now in
+  # /etc/systemd/system and how it compares with this release.
+  report_installed_systemd_unit_drift "$release_root"
   if [ "$recovery_scope" = log-genesis-bootstrap-only ]; then
     # Do not convert an operations-only genesis ceremony into a backup outage.
     # The first log object has not been root-anchored yet, so only its timer
@@ -7736,6 +7986,88 @@ install_release_owned_operations() {
     systemctl is-active --quiet "$timer" || fatal "$timer is not active after installation"
   done
   log "Installed immutable release-owned operations for $recovery_scope; stage-ineligible timers remain fenced"
+}
+
+# Nobody compared /etc/systemd/system with the release until 2026-11-08, so a
+# unit could rot on the host for a week while every other check was green: the
+# deploy verified artifact-against-release-tree, which matched, and the units in
+# /etc were whatever the last pair of hands had put there. This reports the one
+# comparison that was missing, and it reports it in three different registers,
+# because the three groups mean three different things.
+#
+#  1. OPERATIONS_RELEASE_MANAGED_UNITS — the deploy just installed these, so a
+#     mismatch here is not drift, it is something changing /etc underneath a
+#     running activation. fatal.
+#  2. OPERATIONS_SYSTEMD_UNITS on a COMMISSIONED host — likewise installed a few
+#     lines above. fatal.
+#  3. OPERATIONS_SYSTEMD_UNITS on an UNCOMMISSIONED host — deliberately not
+#     installed (see the install loop), so whatever sits in /etc is a leftover
+#     from an earlier, commissioned life. On this production host they are
+#     dated 2026-09-05 and differ in StateDirectory/RuntimeDirectory naming.
+#     Warning, never fatal: these units are inert — the branch below asserts
+#     every one of their timers is disabled and inactive, so stale bytes cannot
+#     run — and their contents belong to the signed recovery-program set, which
+#     only the commissioning ceremony may install. Failing here would freeze
+#     production over files that do nothing; commissioning is what fixes them.
+report_installed_systemd_unit_drift() {
+  local release_root="$1"
+  local unit installed stale=0 absent=0 foreign=0 managed=0 ceremony=0
+  # Host-owned units that are not ours and must not be reported as drift.
+  # leaddrive-daily-backup.* runs /usr/local/sbin/leaddrive-backup.sh — the
+  # owner's own age-encrypted nightly dump, whose schedule is not this
+  # repository's (docs/BACKUP_RUNBOOK.md). A watch that is always red stops
+  # being read, so an intentional exception is named, not warned about.
+  local -a host_owned=(leaddrive-daily-backup.service leaddrive-daily-backup.timer)
+  # One lookup string rather than a pipe into grep -q: grep -q exits on the
+  # first match, and under `set -o pipefail` a SIGPIPE'd printf would turn a
+  # successful lookup into a failed pipeline.
+  local known=" ${OPERATIONS_ALL_RELEASE_UNITS[*]} ${host_owned[*]} "
+
+  for unit in "${OPERATIONS_RELEASE_MANAGED_UNITS[@]}"; do
+    cmp -s -- "$release_root/systemd/$unit" "$SYSTEMD_UNIT_DIR/$unit" || \
+      fatal "release-managed systemd unit does not match the release after installation: $unit"
+    managed=$((managed + 1))
+  done
+
+  if operations_backup_subsystem_is_commissioned; then
+    for unit in "${OPERATIONS_SYSTEMD_UNITS[@]}"; do
+      cmp -s -- "$release_root/systemd/$unit" "$SYSTEMD_UNIT_DIR/$unit" || \
+        fatal "commissioned backup systemd unit does not match the release after installation: $unit"
+      ceremony=$((ceremony + 1))
+    done
+  else
+    for unit in "${OPERATIONS_SYSTEMD_UNITS[@]}"; do
+      if [ ! -e "$SYSTEMD_UNIT_DIR/$unit" ] && [ ! -L "$SYSTEMD_UNIT_DIR/$unit" ]; then
+        absent=$((absent + 1))
+        continue
+      fi
+      if cmp -s -- "$release_root/systemd/$unit" "$SYSTEMD_UNIT_DIR/$unit"; then
+        ceremony=$((ceremony + 1))
+        continue
+      fi
+      stale=$((stale + 1))
+      log "WARNING: $SYSTEMD_UNIT_DIR/$unit differs from this release and is NOT being updated — the backup subsystem is not commissioned on this host, so the deploy does not own that file; its timer stays disabled (docs/BACKUP_RUNBOOK.md)"
+    done
+  fi
+
+  # The reverse drift: a leaddrive-* unit in /etc that this release does not
+  # ship and that is not a named host-owned exception. Either someone placed
+  # it by hand, or the release stopped shipping a unit nobody removed.
+  for installed in "$SYSTEMD_UNIT_DIR"/leaddrive-*.service "$SYSTEMD_UNIT_DIR"/leaddrive-*.timer; do
+    [ -f "$installed" ] || continue
+    unit="$(basename -- "$installed")"
+    case "$known" in
+      *" $unit "*) continue ;;
+    esac
+    foreign=$((foreign + 1))
+    log "WARNING: $installed is not shipped by this release and is not a known host-owned unit; nothing in the deploy maintains it"
+  done
+
+  SYSTEMD_UNITS_STATUS="release=$managed+$ceremony"
+  [ "$stale" = "0" ] || SYSTEMD_UNITS_STATUS="$SYSTEMD_UNITS_STATUS,stale=$stale"
+  [ "$absent" = "0" ] || SYSTEMD_UNITS_STATUS="$SYSTEMD_UNITS_STATUS,absent=$absent"
+  [ "$foreign" = "0" ] || SYSTEMD_UNITS_STATUS="$SYSTEMD_UNITS_STATUS,unowned=$foreign"
+  log "systemd units: $SYSTEMD_UNITS_STATUS (release-managed $managed, matching release $ceremony, stale $stale, absent $absent, unowned $foreign)"
 }
 
 validate_bootstrap_recovery_authority() {
@@ -8079,6 +8411,15 @@ recover_application_handoff() {
   load_dotenv_file "$APP_ENV_FILE"
   pm2 delete "$PM2_PROCESS" 2>/dev/null || true
   pm2 delete softphone-relay 2>/dev/null || true
+  # The failed release's jobs process would otherwise keep running its code
+  # from a tree that is about to be replaced, and an older artifact has no
+  # entry for it at all. Without it the schedule falls back to the web port.
+  pm2 delete "$JOBS_PM2_PROCESS" 2>/dev/null || true
+  fuser -k "$JOBS_PORT/tcp" 2>/dev/null || true
+  # The same for the line's process; an older artifact without it leaves the
+  # station on the web port, where nginx falls back.
+  pm2 delete "$LINE_PM2_PROCESS" 2>/dev/null || true
+  fuser -k "$LINE_PORT/tcp" 2>/dev/null || true
   rollback_config="$APP_DIR/.next/standalone/ecosystem.config.cjs"
   if [ ! -f "$rollback_config" ]; then
     log "FATAL: rollback PM2 configuration is missing from standalone backup"
@@ -8094,12 +8435,12 @@ recover_application_handoff() {
   fi
   harden_pm2_reboot_dump || return 1
   sleep 5
-  rollback_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null || echo "000")"
+  rollback_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null)" || rollback_code="${rollback_code:-000}+curl-exit-$?"
   if [ "$rollback_code" != "200" ] && [ "$rollback_code" != "307" ]; then
     log "FATAL: rollback handoff page health check failed: $rollback_code"
     return 1
   fi
-  rollback_ping_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null || echo "000")"
+  rollback_ping_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null)" || rollback_ping_code="${rollback_ping_code:-000}+curl-exit-$?"
   if [ "$rollback_ping_code" != "200" ]; then
     log "FATAL: rollback handoff API health check failed: $rollback_ping_code"
     return 1
@@ -8160,6 +8501,120 @@ rollback_replaced_standalone_on_exit() {
 # remains down.
 trap rollback_replaced_standalone_on_exit EXIT
 
+# ── The files of replaced builds stay served ───────────────
+# nginx serves /_next/static/ straight from .next/standalone/.next/static
+# (nginx/wildcard.leaddrivecrm.org.conf), not through the app. Until 2026-12-07
+# Step 2 removed that tree and unpacked the new build into it while the old web
+# process went on answering for another 30 seconds to 8 minutes (the migration
+# quiet window) — and every page it served in that time asked for scripts that
+# were gone. Deploy bfe0f19 unpacked at 10:50:18 and stopped the old process at
+# 10:50:47; at 10:50:36 a Zeytun employee's /boards got 404 for its webpack
+# runtime, main-app and a shared chunk: a page with no script at all, which not
+# even the error page could report. After the deploy, a tab opened before it
+# lost every file it had not loaded yet: the next dialog or prefetched page that
+# loads a chunk showed «Xəta baş verdi» (ChunkLoadError in error.log). Next
+# itself reloads a tab that fetches a new page from a newer build, so what broke
+# is what the open page had prefetched or loads lazily.
+#
+# Now the new build is unpacked beside the live one, gets symbolic links to the
+# files of every build replaced within STATIC_HISTORY_KEEP_DAYS, and takes the
+# live tree's place with a rename. Each build's own files are kept in
+# static-history/<sha> as hard links (no extra space while the build is live);
+# static-history/<sha>.replaced holds when it stopped being live. Links, not
+# copies: Step 1 backs .next/standalone up with cp -a, which copies a symlink
+# as a symlink, and an old build's files would otherwise land in every backup.
+# Three days cover a tab left open over a weekend. Chunk names carry their
+# content hash, so a name two builds share is the same bytes.
+STATIC_HISTORY_DIR="$APP_DIR/static-history"
+STATIC_HISTORY_KEEP_DAYS=3
+STATIC_HISTORY_STATUS="none"
+
+# Record the live build's and the incoming build's own static files, forget the
+# builds replaced more than STATIC_HISTORY_KEEP_DAYS ago, and link the rest into
+# the incoming build. Never writes to the live tree. Returns non-zero on any
+# failure; the caller treats that as a warning, since the release itself is fine.
+keep_replaced_static() {
+  local incoming="$1" sha="$2"
+  local live="$APP_DIR/.next/standalone" history="$STATIC_HISTORY_DIR"
+  local now keep_seconds live_sha entry name marker replaced builds=0 links before after
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+  [ -d "$incoming/.next/static" ] || return 1
+  now=$(date +%s) || return 1
+  keep_seconds=$(( STATIC_HISTORY_KEEP_DAYS * 86400 ))
+  install -d -m 0755 -- "$history" || return 1
+  rm -rf -- "$history"/*.partial || return 1
+
+  # The live build. On the first deploy with this step it has no entry, and its
+  # tree holds only its own files; a later live tree also holds the links this
+  # step made, which are not its own and are left out.
+  live_sha=$(tr -d '\r\n' 2>/dev/null < "$live/.deploy-sha") || live_sha=""
+  if [[ "$live_sha" =~ ^[0-9a-f]{40}$ ]] && [ "$live_sha" != "$sha" ]; then
+    if [ ! -d "$history/$live_sha" ] && [ -d "$live/.next/static" ]; then
+      cp -al -- "$live/.next/static" "$history/$live_sha.partial" || return 1
+      find "$history/$live_sha.partial" -type l -delete || return 1
+      mv -T -- "$history/$live_sha.partial" "$history/$live_sha" || return 1
+    fi
+    printf '%s\n' "$now" > "$history/$live_sha.replaced" || return 1
+  fi
+
+  # The incoming build's own files, before anything is linked among them.
+  if [ ! -d "$history/$sha" ]; then
+    cp -al -- "$incoming/.next/static" "$history/$sha.partial" || return 1
+    mv -T -- "$history/$sha.partial" "$history/$sha" || return 1
+  fi
+  rm -f -- "$history/$sha.replaced" || return 1
+
+  before=$(find "$incoming/.next/static" -type l | wc -l) || return 1
+  for entry in "$history"/*; do
+    name=${entry##*/}
+    [[ "$name" =~ ^[0-9a-f]{40}$ ]] && [ -d "$entry" ] || continue
+    [ "$name" != "$sha" ] || continue
+    marker="$entry.replaced"
+    # A build with no mark never stayed live: a deploy that failed and rolled
+    # back. Its pages were served for a minute at most; it counts from now.
+    if [ ! -f "$marker" ]; then
+      printf '%s\n' "$now" > "$marker" || return 1
+    fi
+    replaced=$(tr -dc '0-9' < "$marker") || return 1
+    if [ -z "$replaced" ] || [ $(( now - replaced )) -gt "$keep_seconds" ]; then
+      rm -rf -- "$entry" "$marker" || return 1
+      continue
+    fi
+    # Absolute targets: cp -s makes a link to exactly the path it is given.
+    cp -as --update=none -T -- "$entry" "$incoming/.next/static" || return 1
+    builds=$((builds + 1))
+  done
+  after=$(find "$incoming/.next/static" -type l | wc -l) || return 1
+  links=$((after - before))
+  STATIC_HISTORY_STATUS="builds=$builds,links=$links"
+  log "Static files of $builds replaced build(s) kept beside the new one: $links link(s)"
+}
+
+# Unpack the artifact beside the live tree, keep the replaced builds' static
+# files in it, and put it in .next/standalone's place. The path is missing for
+# the moment between two renames, not for the time an extraction takes; the
+# live tree is untouched until then, so a failed extraction leaves it serving.
+replace_standalone_from_artifact() {
+  local incoming="$APP_DIR/.next/standalone.incoming"
+  local outgoing="$APP_DIR/.next/standalone.outgoing-$$" leftover
+  safe_remove_tree "$incoming"
+  for leftover in "$APP_DIR"/.next/standalone.outgoing-*; do
+    safe_remove_tree "$leftover"
+  done
+  mkdir -p "$incoming"
+  tar --no-same-owner -xzf "$DEPLOY_TAR" -C "$incoming"
+  if ! keep_replaced_static "$incoming" "$ARTIFACT_DEPLOY_SHA"; then
+    STATIC_HISTORY_STATUS="failed"
+    log "WARNING: the replaced builds' static files were not kept; tabs opened before this deploy may miss chunks"
+  fi
+  STANDALONE_REPLACED=true
+  if [ -e "$APP_DIR/.next/standalone" ] || [ -L "$APP_DIR/.next/standalone" ]; then
+    mv -T -- "$APP_DIR/.next/standalone" "$outgoing"
+  fi
+  mv -T -- "$incoming" "$APP_DIR/.next/standalone"
+  safe_remove_tree "$outgoing"
+}
+
 # ── Step 2: Extract new build ──────────────────────────────
 log "Extracting new build..."
 
@@ -8219,7 +8674,9 @@ verify_runtime_cutover_preflight
 BOOKING_RELEASE_CONTROL_DIR="$BACKUP_PATH/booking-release-controller"
 mkdir -p "$BOOKING_RELEASE_CONTROL_DIR/scripts/booking" "$BOOKING_RELEASE_CONTROL_DIR/scripts/event-platform"
 chmod 700 "$BOOKING_RELEASE_CONTROL_DIR"
-for booking_control_file in scripts/booking/release-contract.mjs scripts/booking/release-state.sql scripts/booking/activate-workspace.sql scripts/event-platform/inspect-production.sh; do
+for booking_control_file in scripts/booking/release-contract.mjs scripts/booking/release-state.sql \
+  scripts/booking/activate-workspace.sql scripts/booking/schema-lineage.json \
+  scripts/event-platform/inspect-production.sh; do
   tar -xOzf "$DEPLOY_TAR" "./$booking_control_file" > "$BOOKING_RELEASE_CONTROL_DIR/$booking_control_file" \
     || fatal_after_standalone_replacement "booking controller is missing from the immutable artifact"
 done
@@ -8304,10 +8761,7 @@ fi
 backup_runtime_directory "$APP_DIR/logs" "$BACKUP_PATH/logs" "PM2 logs"
 backup_runtime_directory "$APP_DIR/help-videos" "$BACKUP_PATH/help-videos" "help-video assets"
 
-STANDALONE_REPLACED=true
-safe_remove_tree "$APP_DIR/.next/standalone"
-mkdir -p "$APP_DIR/.next/standalone"
-tar --no-same-owner -xzf "$DEPLOY_TAR" -C "$APP_DIR/.next/standalone"
+replace_standalone_from_artifact
 
 # Verify extraction
 test -f "$APP_DIR/.next/standalone/server.js" || { log "FATAL: server.js missing after extract"; exit 1; }
@@ -8341,8 +8795,9 @@ EXTRACTED_DEPLOY_SHA="$(tr -d '\r\n' < "$DEPLOY_SHA_FILE")"
 # the plain-mode precondition check instead; see "Recovery gate mode".
 validate_event_platform_backup_preconditions
 
-CSS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -name '*.css' | wc -l)
-JS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -name '*.js' | wc -l)
+# This build's own files: the links to replaced builds' files are not counted.
+CSS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -type f -name '*.css' | wc -l)
+JS_COUNT=$(find "$APP_DIR/.next/standalone/.next/static" -type f -name '*.js' | wc -l)
 log "Verified: $CSS_COUNT CSS, $JS_COUNT JS files"
 [ "$CSS_COUNT" -gt 0 ] || { log "FATAL: No CSS files"; exit 1; }
 [ "$JS_COUNT" -gt 0 ] || { log "FATAL: No JS files"; exit 1; }
@@ -8364,7 +8819,10 @@ log "Prisma engine verified: $(ls $PRISMA_ENGINE_PATTERN | head -1 | xargs basen
 # Source code now reads the external runtime root directly. The final move is
 # deliberately later, during the existing process handoff: copying while the
 # old artifact is still dual-writing would create a last-write-loss race.
-BUNDLED_HELP_VIDEO_DIR="$APP_DIR/.next/standalone/help-videos/player"
+#
+# The help-video masters are no longer part of that move: they are not in the
+# artifact at all since 2026-11-02 and arrive from object storage before the
+# handoff starts.
 
 # ── Step 3: Prisma migrate deploy ──────────────────────────
 log "Running Prisma migrations..."
@@ -9059,6 +9517,97 @@ if [ -s "$BOOKING_RELEASE_CONTROL_DIR/activation.sql" ]; then
 fi
 
 # ── Step 4: Stop old process, cut over runtime, restart PM2 ─────────
+# Everything from the web process's stop to the new one listening is 502 for
+# every caller, the phone station's calls for Zeytun's line among them.
+# Measured on the deploy of 2026-10-28 10:30 UTC: 23 s, of which 10.6 s pm2
+# waiting for the old process to exit, 1.3 s stopping the relay and the jobs
+# process after it, 2 s of a fixed sleep and ~5 s of the Fund fence below, most
+# of that its fsync of a disk full of the artifact just unpacked. So: the disk
+# is flushed while the old release still answers, the two processes nobody
+# browses to go first, and the web process last.
+sync || true
+
+# The new release's own copy for the web app and the scheduler, made while the
+# old process still answers: hard links, a few seconds, outside the 502 window.
+# They run from it (ecosystem.config.cjs, WEB_RELEASE_DIR), so the next deploy's
+# Step 2 replaces .next/standalone under nobody — the old web process keeps
+# reading the files of the build it started with until Step 4 stops it. Before
+# this, it was reading the new build's for 4 minutes (2026-11-02: extract
+# 10:10:19, stop 10:14:36) and answered "Internal Server Error" on every page it
+# had not loaded yet. The name is unique, so redeploying the running SHA never
+# removes the tree the live process runs from.
+WEB_RELEASE_NEW_DIR="$WEB_RELEASES_DIR/${DEPLOY_SHA:-unknown}-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p -- "$WEB_RELEASES_DIR" && chmod 0750 -- "$WEB_RELEASES_DIR" \
+  || fatal_after_standalone_replacement "cannot create $WEB_RELEASES_DIR"
+cp -al -- "$APP_DIR/.next/standalone" "$WEB_RELEASE_NEW_DIR" \
+  || fatal_after_standalone_replacement "cannot make the web process's release copy"
+test -f "$WEB_RELEASE_NEW_DIR/server.js" \
+  || fatal_after_standalone_replacement "the web process's release copy has no server.js"
+log "Web release copy: $WEB_RELEASE_NEW_DIR"
+
+# ── Pull the help-video masters while the old release still answers ─
+# The videos left the artifact on 2026-11-02: 265 MB in every tarball, twice on
+# the production disk, and copied once more on every deploy with PM2 already
+# stopped. Object storage holds them now, and this is where they arrive — the
+# old process is still serving, so the transfer costs no downtime at all.
+#
+# No staging directory, deliberately: the puller installs each file under its
+# final name only after its sha256 matches the manifest, and that install is an
+# atomic rename inside the one directory. A reader that already opened the old
+# file keeps reading it. A staging copy would mean a second 265 MB on the same
+# disk to buy nothing.
+#
+# --expect pins the set: the manifest in the bucket must equal the one this
+# release was built against, or nothing is fetched. The per-file sha256 check
+# cannot see that — it only proves the bytes match the manifest it was handed.
+#
+# Skipped while the checkout still owns $APP_DIR/help-videos as a real
+# directory: the runtime cutover further down refuses an implicit merge when
+# both the source and the target exist, and creating the target here would be
+# exactly that. Such a host gets its masters from the publish after the health
+# checks instead.
+#
+# A failure here is a WARNING, not a fatal: the release is healthy without it
+# and the help library keeps serving whatever is already on disk. It is not
+# silent either — it lands in the SUMMARY line as help-videos=failed.
+HELP_VIDEO_SYNC_SCRIPT="$APP_DIR/.next/standalone/scripts/help-videos/assets-sync.sh"
+HELP_VIDEO_MASTERS_MANIFEST="$APP_DIR/.next/standalone/help-videos/masters.sha256"
+HELP_VIDEO_VERSION_FILE="$APP_DIR/.next/standalone/help-videos/asset-version"
+HELP_VIDEO_ASSET_VERSION="$(tr -d '\r\n' < "$HELP_VIDEO_VERSION_FILE")"
+if [ ! -f "/etc/leaddrive/wal-archive.env" ]; then
+  HELP_VIDEO_PULL_ACTION="no-storage-config"
+  log "No object-storage configuration; the help-video masters were not pulled"
+elif [ -e "$APP_DIR/help-videos" ] && [ ! -L "$APP_DIR/help-videos" ]; then
+  HELP_VIDEO_PULL_ACTION="deferred-pre-cutover"
+  log "Help-video runtime cutover has not happened yet; deferring to the post-health publish"
+else
+  HELP_VIDEO_SYNC_RC=0
+  HELP_VIDEO_SYNC_OUTPUT="$(
+    "$HELP_VIDEO_SYNC_SCRIPT" --pull-only \
+      --version "$HELP_VIDEO_ASSET_VERSION" \
+      --dir "$HELP_VIDEO_ASSET_DIR_DEFAULT" \
+      --expect "$HELP_VIDEO_MASTERS_MANIFEST" 2>&1
+  )" || HELP_VIDEO_SYNC_RC=$?
+  while IFS= read -r help_video_line; do
+    [ -n "$help_video_line" ] && log "$help_video_line"
+  done <<<"$HELP_VIDEO_SYNC_OUTPUT"
+  if [ "$HELP_VIDEO_SYNC_RC" -ne 0 ]; then
+    HELP_VIDEO_PULL_ACTION="failed"
+    log "WARNING: pulling the help-video masters failed; the release goes on and the help library serves what is already on disk"
+  else
+    HELP_VIDEO_SYNC_SUMMARY="$(grep -E '^SUMMARY help-video-sync ' <<<"$HELP_VIDEO_SYNC_OUTPUT" | tail -1)"
+    # The reason, where the script gives one, IS the state worth reporting.
+    # Otherwise "none" means "storage and disk agree", and an empty bucket is
+    # not agreement: on 2026-11-02 the first deploy of this change reported
+    # help-videos=none while storage held nothing at all. One line is how a
+    # deploy gets read, so those two states must not share a word.
+    HELP_VIDEO_PULL_ACTION="$(sed -nE 's/.* reason=([a-z-]+).*/\1/p' <<<"$HELP_VIDEO_SYNC_SUMMARY")"
+    [ -n "$HELP_VIDEO_PULL_ACTION" ] || \
+      HELP_VIDEO_PULL_ACTION="$(sed -nE 's/.* action=([a-z-]+).*/\1/p' <<<"$HELP_VIDEO_SYNC_SUMMARY")"
+    [ -n "$HELP_VIDEO_PULL_ACTION" ] || HELP_VIDEO_PULL_ACTION="unreported"
+  fi
+fi
+
 log "Stopping old processes..."
 cd "$APP_DIR"
 
@@ -9066,9 +9615,6 @@ cd "$APP_DIR"
 # state. Any implicit failure must restore the previous artifact and restart
 # it; do not leave production without a PM2 process after a failed handoff.
 HANDOFF_STARTED=true
-
-# Delete existing PM2 process (ignore errors if not found)
-pm2 delete "$PM2_PROCESS" 2>/dev/null || true
 
 # The softphone relay is a SECOND app in the same ecosystem file, present only
 # when the server holds its secrets. Two reasons this line exists:
@@ -9080,9 +9626,28 @@ pm2 delete "$PM2_PROCESS" 2>/dev/null || true
 # drops in-flight web requests. Harmless when the app is absent.
 pm2 delete softphone-relay 2>/dev/null || true
 
+# The scheduler's server process is the third app in the same file, and the
+# same `pm2 start` refusal applies to it. While the web process is down for the
+# next seconds, cron-trigger.sh finds 3002 closed and sends the schedule to 3001.
+pm2 delete "$JOBS_PM2_PROCESS" 2>/dev/null || true
+# The phone line's process is NOT stopped here: it keeps answering the station
+# until Step 7c has its successor warm and checked (owner, 2026-10-28:
+# «обновление без перерыва»).
+
+# Delete the web process last (ignore errors if not found). It now exits about
+# two seconds after SIGINT (src/lib/server-shutdown-deadline.ts) instead of
+# being SIGKILLed at pm2's kill_timeout.
+pm2 delete "$PM2_PROCESS" 2>/dev/null || true
+
 # Kill ANY process holding port 3001 (orphan from previous deploys)
 fuser -k 3001/tcp 2>/dev/null || true
-sleep 2
+fuser -k "$JOBS_PORT/tcp" 2>/dev/null || true
+# A killed process releases its port within milliseconds; wait for that rather
+# than a fixed two seconds, and no longer than the fixed wait used to be.
+for _ in $(seq 1 20); do
+  ss -tln | grep -qE ":(3001|$JOBS_PORT) " || break
+  sleep 0.1
+done
 
 # Double-check port is free
 if ss -tlnp | grep -q ":3001 "; then
@@ -9101,12 +9666,10 @@ log "Starting PM2..."
 # bytes without a dual-write/fallback race. Old artifacts remain compatible
 # through source-path symlinks if health rollback becomes necessary.
 finalize_runtime_data_cutover
+# The directory is created, never filled, here: the masters arrived from object
+# storage before the handoff, and the 265 MB copy that used to happen on this
+# line — with PM2 stopped — is gone.
 mkdir -p "$HELP_VIDEO_ASSET_DIR_DEFAULT"
-if [ -d "$BUNDLED_HELP_VIDEO_DIR" ]; then
-  cp -a "$BUNDLED_HELP_VIDEO_DIR/." "$HELP_VIDEO_ASSET_DIR_DEFAULT/"
-  HELP_VIDEO_ASSETS_COPIED=true
-  log "Bundled help video assets copied → $HELP_VIDEO_ASSET_DIR_DEFAULT"
-fi
 
 PM2_CONFIG="$APP_DIR/.next/standalone/ecosystem.config.cjs"
 [ -f "$PM2_CONFIG" ] || fatal "PM2 configuration is missing from the standalone artifact"
@@ -9119,6 +9682,9 @@ TENANT_PII_MASTER_KEY_FILE="$(realpath -e -- "$APP_ENV_FILE")" \
   || fatal "cannot resolve the env file that holds TENANT_PII_MASTER_KEY"
 export TENANT_PII_MASTER_KEY_FILE
 unset TENANT_PII_MASTER_KEY
+# Inline, never exported: a rollback's `pm2 start` must run the restored
+# .next/standalone, not this release's copy.
+WEB_RELEASE_DIR="$WEB_RELEASE_NEW_DIR" \
 pm2 start "$PM2_CONFIG" 2>/dev/null || {
   log "FATAL: PM2 start failed"
   exit 1
@@ -9128,18 +9694,70 @@ pm2 start "$PM2_CONFIG" 2>/dev/null || {
 pm2 save 2>/dev/null || fatal "cannot persist PM2 application state"
 harden_pm2_reboot_dump || fatal "cannot harden persisted PM2 application state"
 
+# The routes the phone station calls in the middle of a call. A process that
+# has just started loads a route's module on that route's first request, so each
+# is asked once here before a call can be: unauthenticated, answered 401 before
+# anything is read. One list for every process that answers the station - the
+# web process (Step 6) and the line's own slot (Step 7c). Until 2026-11-23 only
+# the web process got it, while the station had been answered by the line's slot
+# since 2026-10-28: the first call after every deploy loaded these modules itself
+# (10:39 UTC that day: 1.4 s for the first request, 6 s before the greeting).
+# Started in the background; the caller waits for WARM_PIDS.
+warm_station_route_modules() {
+  local base="$1" warm_route
+  for warm_route in \
+    "POST /api/internal/asterisk/call-lifecycle" \
+    "POST /api/internal/asterisk/inbound-handoff" \
+    "POST /api/internal/asterisk/inbound-browser-ready" \
+    "POST /api/internal/asterisk/station-heartbeat" \
+    "POST /api/internal/asterisk/call-recording" \
+    "POST /api/internal/voice-agent/pharmacy-inbound" \
+    "POST /api/internal/voice-agent/call-result" \
+    "GET /api/internal/voice-agent/runtime-config" \
+    "GET /api/internal/voice-agent/call-source" \
+    "GET /api/internal/voice-agent/call-continuation"; do
+    curl -s -o /dev/null --max-time 20 -X "${warm_route%% *}" "$base${warm_route#* }" 2>/dev/null &
+    WARM_PIDS+=("$!")
+  done
+}
+
 # ── Step 6: Health check (5 retries, longer warmup) ──────
 log "Health check (waiting for startup)..."
-sleep 15
-
-# Warm up the app — first requests to Next.js 16 standalone can 500
-curl -s -o /dev/null --max-time 10 "$HEALTH_URL/login" 2>/dev/null || true
-sleep 5
+# nginx sends traffic to the new process the moment it listens, so the first
+# requests after the restart are real calls, not this check. Wait for the port
+# (it opened ~2 s after `pm2 start` on 2026-10-28), then load the modules of the
+# routes the phone station calls (warm_station_route_modules: the web process is
+# the station's fallback when the line's slot does not take a connection) and of
+# the two pages people open first. The old fixed 15 + 5 s wait stays as the
+# outer bound.
+for _ in $(seq 1 80); do
+  ss -tln | grep -q ":3001 " && break
+  sleep 0.25
+done
+WARM_PIDS=()
+warm_station_route_modules "$HEALTH_URL"
+for warm_route in \
+  "GET /api/v1/ping" \
+  "GET /login"; do
+  curl -s -o /dev/null --max-time 20 -X "${warm_route%% *}" "$HEALTH_URL${warm_route#* }" 2>/dev/null &
+  WARM_PIDS+=("$!")
+done
+# Da Vinci's chat code (the tool layer, 1.7 s to load on production): the first
+# question after a deploy waited 13.2 s for its first word on 2026-11-08, the
+# next 1.2 s. An anonymous request is redirected to /login by the proxy before
+# the route loads, so this one carries the cron secret. It reads nothing and
+# calls no model; a release without the route answers 404 and changes nothing.
+curl -s -o /dev/null --max-time 30 -X POST -H "x-cron-secret: ${CRON_SECRET:-}" \
+  "$HEALTH_URL/api/cron/ai-chat-warm" 2>/dev/null &
+WARM_PIDS+=("$!")
+# Only these: a Fund cutover keeps its own lock holder in the background.
+wait "${WARM_PIDS[@]}" || true
+log "Warmed the phone station's routes and Da Vinci's chat on the new process"
 
 HEALTHY=false
 for i in 1 2 3 4 5; do
   log "Health check attempt $i/5..."
-  HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null || echo "000")
+  HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/login" 2>/dev/null) || HTTP_CODE="${HTTP_CODE:-000}+curl-exit-$?"
 
   if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "307" ]; then
     # Page responds — now verify CSS actually loads.
@@ -9151,7 +9769,7 @@ for i in 1 2 3 4 5; do
     CSS_URL=$( set +o pipefail; curl -s --max-time 10 "$HEALTH_URL/login" 2>/dev/null | grep -o '/_next/static/[^"]*\.css' | head -1 )
 
     if [ -n "$CSS_URL" ]; then
-      CSS_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "${HEALTH_URL}${CSS_URL}" 2>/dev/null || echo "000")
+      CSS_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "${HEALTH_URL}${CSS_URL}" 2>/dev/null) || CSS_CODE="${CSS_CODE:-000}+curl-exit-$?"
       if [ "$CSS_CODE" = "200" ]; then
         # DB-path probe — hits /api/v1/ping which runs prisma.organization.count().
         # Routine releases retain the historical soft behavior because an old
@@ -9161,7 +9779,7 @@ for i in 1 2 3 4 5; do
         # the candidate's actual web-role Prisma client/engine/URL path works.
         # Five outer attempts provide the warm-up allowance before the already
         # proven-compatible previous artifact is restored.
-        DB_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null || echo "000")
+        DB_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$HEALTH_URL/api/v1/ping" 2>/dev/null) || DB_CODE="${DB_CODE:-000}+curl-exit-$?"
         if [ "$DB_CODE" = "200" ]; then
           log "DB probe: 200 (Prisma engine loaded, DB reachable)"
           HEALTHY=true
@@ -9226,6 +9844,160 @@ HANDOFF_STARTED=false
 HANDOFF_RECOVERY_COMPLETE=true
 STANDALONE_REPLACED=false
 
+# The web app and the scheduler run from this release's copy now; earlier
+# copies are links nobody uses (a failed deploy's, too: its rollback runs the
+# restored .next/standalone).
+for dir in "$WEB_RELEASES_DIR"/*; do
+  [ -d "$dir" ] && [ "$dir" != "$WEB_RELEASE_NEW_DIR" ] && rm -rf -- "$dir"
+done
+
+# ── Step 7b: The scheduler's own process ───────────────────
+# Checked after the web handoff and never as part of it: a jobs process that
+# fails must not roll back a healthy CRM. It is taken out instead, and
+# scripts/cron-trigger.sh then runs the schedule on the web process exactly as
+# before this process existed — slower for people, but no job stops. The key
+# probe matters as much here as on the web: most jobs read encrypted fields.
+JOBS_STATUS="down"
+JOBS_PING_CODE="000"
+JOBS_KEY_STATUS=""
+for i in 1 2 3 4 5 6; do
+  JOBS_PING_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$JOBS_HEALTH_URL/api/v1/ping" 2>/dev/null) || JOBS_PING_CODE="${JOBS_PING_CODE:-000}+curl-exit-$?"
+  if [ "$JOBS_PING_CODE" = "200" ]; then
+    JOBS_KEY_STATUS="$(curl -s --max-time 10 -X POST -H "x-cron-secret: ${CRON_SECRET:-}" \
+      "$JOBS_HEALTH_URL/api/cron/pii-key-check" 2>/dev/null || true)"
+    if [ "$JOBS_KEY_STATUS" = '{"ok":true,"source":"file"}' ]; then
+      JOBS_STATUS="ok"
+    fi
+    break
+  fi
+  [ "$i" -lt 6 ] && sleep 5
+done
+if [ "$JOBS_STATUS" = "ok" ]; then
+  log "Jobs process: healthy on $JOBS_HEALTH_URL (ping 200, PII master key from its env file)"
+else
+  log "WARNING: jobs process unhealthy (ping=$JOBS_PING_CODE, key=${JOBS_KEY_STATUS:-no response}); removing it so the schedule runs on the web process"
+  pm2 delete "$JOBS_PM2_PROCESS" 2>/dev/null || true
+  fuser -k "$JOBS_PORT/tcp" 2>/dev/null || true
+  pm2 save --force 2>/dev/null || fatal "cannot persist PM2 application state without the jobs process"
+  harden_pm2_reboot_dump || fatal "cannot harden persisted PM2 application state"
+  JOBS_STATUS="fallback-to-web"
+fi
+
+# ── Step 7c: The phone line's own process, replaced without a gap ──
+# Owner, 2026-10-28: «обновление без перерыва». The line is never stopped first.
+# The new release gets its own copy (hard links: the next deploy removes
+# .next/standalone, never this), starts in the free slot, is checked like the
+# web app, parses Zeytun's catalog, and only then does nginx send the station
+# there; the old slot answers until that moment and gets a drain period after.
+# Checked after the web handoff and never part of it: whatever fails here keeps
+# the line that was answering, and never rolls the web app back.
+line_port_of() { case "$1" in "$LINE_SLOT_A_PROCESS") echo "$LINE_SLOT_A_PORT" ;; "$LINE_SLOT_B_PROCESS") echo "$LINE_SLOT_B_PORT" ;; *) echo "$LINE_PORT" ;; esac; }
+
+line_ready() {
+  local url="$1" ping key warm
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    ping=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$url/api/v1/ping" 2>/dev/null) || ping="${ping:-000}+curl-exit-$?"
+    [ "$ping" = "200" ] && break
+    sleep 5
+  done
+  [ "$ping" = "200" ] || { log "WARNING: new line slot at $url never answered ping"; return 1; }
+  key="$(curl -s --max-time 10 -X POST -H "x-cron-secret: ${CRON_SECRET:-}" "$url/api/cron/pii-key-check" 2>/dev/null || true)"
+  [ "$key" = '{"ok":true,"source":"file"}' ] || { log "WARNING: new line slot at $url: PII key check said ${key:-nothing}"; return 1; }
+  # This slot, not the web process, answers the station: its routes' modules are
+  # loaded here, before nginx sends it a call (warm_station_route_modules).
+  local WARM_PIDS=()
+  warm_station_route_modules "$url"
+  wait "${WARM_PIDS[@]}" || true
+  # The catalog must be in memory before the first call reaches this slot, and
+  # so must everything else a call's first answer reads: the same request
+  # rehearses one (`session` and `route` in its answer; warmZeytunLine).
+  warm="$(curl -s --max-time 180 -X POST -H "x-cron-secret: ${CRON_SECRET:-}" "$url/api/cron/zeytun-line-warm" 2>/dev/null || true)"
+  printf '%s\n' "$warm" | grep -Eq '"outcome":"(warm|not_configured)"' \
+    || { log "WARNING: new line slot at $url did not load the catalog: ${warm:-no response}"; return 1; }
+  log "Line slot at $url: ping 200, PII key from its env file, station routes loaded, catalog $warm"
+}
+
+# Point nginx's station upstream at a port. Only where the station routes are
+# installed (scripts/nginx-install-station-routes.sh); elsewhere the station is
+# answered by the web app and there is nothing to switch.
+line_point_nginx() {
+  local port="$1" backup web_backup=""
+  [ -f "$LINE_NGINX_UPSTREAM" ] || return 0
+  grep -Eq '^    server 127\.0\.0\.1:[0-9]+ max_fails=1 fail_timeout=5s;$' "$LINE_NGINX_UPSTREAM" \
+    || { log "WARNING: $LINE_NGINX_UPSTREAM has no primary server line to switch"; return 1; }
+  backup="$(mktemp /tmp/leaddrive-station-upstream.XXXXXX)" || return 1
+  cp -p "$LINE_NGINX_UPSTREAM" "$backup"
+  sed -i -E "s|^    server 127\.0\.0\.1:[0-9]+ max_fails=1 fail_timeout=5s;$|    server 127.0.0.1:${port} max_fails=1 fail_timeout=5s;|" "$LINE_NGINX_UPSTREAM"
+  # The web's backup follows the same slot: the old one is deleted below.
+  if [ -n "${WEB_NGINX_UPSTREAM:-}" ] && [ -f "$WEB_NGINX_UPSTREAM" ]; then
+    web_backup="$(mktemp /tmp/leaddrive-web-upstream.XXXXXX)" || { cp -p "$backup" "$LINE_NGINX_UPSTREAM"; rm -f "$backup"; return 1; }
+    cp -p "$WEB_NGINX_UPSTREAM" "$web_backup"
+    sed -i -E "s|^    server 127\.0\.0\.1:[0-9]+ backup; # line slot$|    server 127.0.0.1:${port} backup; # line slot|" "$WEB_NGINX_UPSTREAM"
+  fi
+  if ! nginx -t >/dev/null 2>&1; then
+    cp -p "$backup" "$LINE_NGINX_UPSTREAM"; rm -f "$backup"
+    if [ -n "$web_backup" ]; then cp -p "$web_backup" "$WEB_NGINX_UPSTREAM"; rm -f "$web_backup"; fi
+    log "WARNING: nginx -t refused the station upstream on :$port; restored"
+    return 1
+  fi
+  rm -f "$backup" ${web_backup:+"$web_backup"}
+  # A reload is graceful: old workers finish the requests they hold.
+  systemctl reload nginx || { log "WARNING: nginx reload failed"; return 1; }
+}
+
+LINE_STATUS="kept-previous"
+LINE_OLD_PROCESS=""
+for candidate in "$LINE_SLOT_A_PROCESS" "$LINE_SLOT_B_PROCESS" "$LINE_PM2_PROCESS"; do
+  if pm2 describe "$candidate" 2>/dev/null | grep -q "status.*online"; then
+    active_port="$(cat "$LINE_ACTIVE_PORT_FILE" 2>/dev/null || true)"
+    # Two slots online after an interrupted deploy: the one in the state file.
+    if [ -z "$LINE_OLD_PROCESS" ] || [ "$(line_port_of "$candidate")" = "$active_port" ]; then
+      LINE_OLD_PROCESS="$candidate"
+    fi
+  fi
+done
+if [ "$LINE_OLD_PROCESS" = "$LINE_SLOT_A_PROCESS" ]; then LINE_NEW_SLOT=b; else LINE_NEW_SLOT=a; fi
+LINE_NEW_PROCESS="leaddrive-v2-line-$LINE_NEW_SLOT"
+LINE_NEW_PORT="$(line_port_of "$LINE_NEW_PROCESS")"
+LINE_NEW_DIR="$LINE_RELEASES_DIR/${DEPLOY_SHA:-unknown}-$LINE_NEW_SLOT"
+log "Line: replacing ${LINE_OLD_PROCESS:-nothing} with $LINE_NEW_PROCESS on :$LINE_NEW_PORT"
+
+# A leftover in the free slot (an interrupted deploy) is not answering anyone.
+pm2 delete "$LINE_NEW_PROCESS" 2>/dev/null || true
+fuser -k "$LINE_NEW_PORT/tcp" 2>/dev/null || true
+mkdir -p "$LINE_RELEASES_DIR" && chmod 0750 "$LINE_RELEASES_DIR"
+rm -rf -- "$LINE_NEW_DIR"
+if cp -al -- "$APP_DIR/.next/standalone" "$LINE_NEW_DIR" \
+   && LINE_RELEASE_DIR="$LINE_NEW_DIR" LINE_SLOT="$LINE_NEW_SLOT" \
+      pm2 start "$PM2_CONFIG" --only "$LINE_NEW_PROCESS" >/dev/null 2>&1 \
+   && line_ready "http://127.0.0.1:$LINE_NEW_PORT" \
+   && line_point_nginx "$LINE_NEW_PORT"; then
+  printf '%s\n' "$LINE_NEW_PORT" > "$LINE_ACTIVE_PORT_FILE.tmp" && mv -f "$LINE_ACTIVE_PORT_FILE.tmp" "$LINE_ACTIVE_PORT_FILE"
+  if [ -n "$LINE_OLD_PROCESS" ]; then
+    # Requests the old slot already holds finish there; nginx sends nothing new.
+    sleep 20
+    pm2 delete "$LINE_OLD_PROCESS" 2>/dev/null || true
+  fi
+  # The first form of the line (standalone, :3003) may also be running beside a
+  # slot — an older artifact's rollback starts it — answering nobody.
+  pm2 delete "$LINE_PM2_PROCESS" 2>/dev/null || true
+  LINE_STATUS="ok"
+  log "Line process: $LINE_NEW_PROCESS on :$LINE_NEW_PORT answers the station"
+  # Only the new release runs now; earlier copies are links nobody uses.
+  for dir in "$LINE_RELEASES_DIR"/*; do
+    [ -d "$dir" ] && [ "$dir" != "$LINE_NEW_DIR" ] && rm -rf -- "$dir"
+  done
+else
+  log "WARNING: new line release not admitted; ${LINE_OLD_PROCESS:-the web app (nothing else)} keeps answering the station"
+  pm2 delete "$LINE_NEW_PROCESS" 2>/dev/null || true
+  fuser -k "$LINE_NEW_PORT/tcp" 2>/dev/null || true
+  # The answering slot runs from its own, earlier copy: only this one goes.
+  rm -rf -- "$LINE_NEW_DIR"
+  [ -n "$LINE_OLD_PROCESS" ] || LINE_STATUS="fallback-to-web"
+fi
+pm2 save --force 2>/dev/null || fatal "cannot persist PM2 application state after the line handover"
+harden_pm2_reboot_dump || fatal "cannot harden persisted PM2 application state"
+
 # ── Step 8: Install external singleton/outbox schedules ─────
 RESILIENCE_CRON_INSTALLER="$APP_DIR/.next/standalone/scripts/install-resilience-crons.sh"
 [ -x "$RESILIENCE_CRON_INSTALLER" ] || fatal "Resilience cron installer is missing or not executable"
@@ -9261,18 +10033,20 @@ fi
 finalize_operations_activation_after_genesis
 
 # ── Step 9: Purge replaced help-video assets at Cloudflare ─
-if [ "$HELP_VIDEO_ASSETS_COPIED" = true ]; then
+# Only when the pull actually replaced bytes. That is the one case Cloudflare
+# cannot see for itself: the URL carries ?v=<version>, so new bytes under a new
+# version are a new URL, but a re-published master under the SAME version keeps
+# the URL and changes the body. Until 2026-11-02 this ran on every deploy,
+# because the artifact copied the same 132 files into place every time.
+if [ "$HELP_VIDEO_PULL_ACTION" = "pull" ]; then
   HELP_VIDEO_PURGE_SCRIPT="$APP_DIR/.next/standalone/scripts/cf-purge-help-videos.mjs"
-  HELP_VIDEO_VERSION_FILE="$APP_DIR/.next/standalone/help-videos/asset-version"
 
   [ -f "$HELP_VIDEO_PURGE_SCRIPT" ] || fatal "Help-video purge helper is missing from the standalone bundle"
-  [ -s "$HELP_VIDEO_VERSION_FILE" ] || fatal "Help-video asset version is missing from the standalone bundle"
   require_env CLOUDFLARE_ZONE_ID
   require_env CLOUDFLARE_API_TOKEN
 
-  HELP_VIDEO_ASSET_VERSION="$(tr -d '\r\n' < "$HELP_VIDEO_VERSION_FILE")"
   mapfile -d '' -t HELP_VIDEO_FILES < <(
-    find "$BUNDLED_HELP_VIDEO_DIR" -maxdepth 1 -type f \
+    find "$HELP_VIDEO_ASSET_DIR_DEFAULT" -maxdepth 1 -type f \
       \( -name '*.VOICE.mp4' -o -name '*.poster.jpg' \) \
       -printf '%f\0' | sort -z
   )
@@ -9289,8 +10063,59 @@ if [ "$HELP_VIDEO_ASSETS_COPIED" = true ]; then
       log "WARNING: Cloudflare help-video purge failed after the app became healthy; continuing the deploy because the application and database health checks passed"
     fi
   else
-    log "No bundled help-video assets matched the purge patterns"
+    log "No help-video assets matched the purge patterns"
   fi
+fi
+
+# ── Step 9b: Keep a runnable artifact outside GitHub ──────
+# The build artifact lives only in GitHub Actions for 30 days. Thirty-one days
+# after the last deploy a full restore had nothing runnable, because production
+# cannot build itself by design. This copies the tarball production just
+# accepted into the WAL archive bucket — after every health, database and
+# PII-key check passed, so the backup holds the artifact that actually served
+# traffic. It must stay before Step 10, which deletes $DEPLOY_TAR.
+#
+# A failed upload does NOT fail the deploy: the release is healthy and this is
+# a backup copy. It is not allowed to pass silently either — the WAL watch
+# checks that the bucket holds an artifact for the live deploy SHA, so the
+# outcome is judged by state, not by this step reporting on itself.
+ARTIFACT_UPLOAD_SCRIPT="$OPS_CURRENT_LINK/backup/release-artifact-upload.sh"
+if [ ! -f "/etc/leaddrive/wal-archive.env" ]; then
+  log "No WAL archive configuration; skipping the release-artifact backup copy"
+elif [ ! -x "$ARTIFACT_UPLOAD_SCRIPT" ]; then
+  log "WARNING: $ARTIFACT_UPLOAD_SCRIPT is missing; the release artifact was NOT copied to object storage"
+elif [ ! -f "$DEPLOY_TAR" ]; then
+  log "WARNING: $DEPLOY_TAR is gone; the release artifact was NOT copied to object storage"
+elif "$ARTIFACT_UPLOAD_SCRIPT" --tarball "$DEPLOY_TAR" --sha "$DEPLOY_SHA"; then
+  log "Release artifact copied to object storage"
+else
+  log "WARNING: copying the release artifact to object storage failed; the deploy stands, the WAL watch will report the gap"
+fi
+
+# ── Step 9c: Publish the help-video masters to object storage ─
+# Stage one of taking 266 MB out of every artifact and out of git history: the
+# masters go to storage from the copy production is already serving. Serving
+# itself is untouched — the application keeps streaming from disk behind
+# requireAuth, so no file becomes a bearer link (owner's decision 2026-11-01).
+#
+# Deliberately HERE and not where the artifact's videos are copied into the
+# runtime directory: that copy happens with PM2 stopped, and moving 266 MB in
+# that window would add minutes of downtime to every deploy. By this point the
+# release is healthy and nothing is waiting on us.
+#
+# The pull direction is written and tested in the same script but is NOT on the
+# deploy path yet. It belongs before PM2 stops, with a staged directory and a
+# cheap rename at cutover, so a fresh host does not serve 404 while 266 MB
+# arrive. That is stage two.
+if [ ! -f "/etc/leaddrive/wal-archive.env" ]; then
+  log "No object-storage configuration; skipping the help-video master publish"
+elif "$HELP_VIDEO_SYNC_SCRIPT" \
+  --version "$HELP_VIDEO_ASSET_VERSION" \
+  --dir "$HELP_VIDEO_ASSET_DIR_DEFAULT" \
+  --expect "$HELP_VIDEO_MASTERS_MANIFEST"; then
+  log "Help-video masters are in object storage"
+else
+  log "WARNING: publishing the help-video masters failed; the deploy stands and serving is unaffected"
 fi
 
 # ── Step 10: Cleanup ──────────────────────────────────────
@@ -9302,5 +10127,5 @@ rm -f "$DEPLOY_TAR" /tmp/server-deploy.sh
 # ── Step 11: Deploy summary (greppable single-line audit row) ──
 COMMIT_SHORT="${DEPLOY_SHA:0:7}"
 PRISMA_ENGINE_NAME=$(ls $PRISMA_ENGINE_PATTERN 2>/dev/null | head -1 | xargs basename 2>/dev/null || echo "missing")
-log "SUMMARY commit=$COMMIT_SHORT backup=$(basename "$BACKUP_PATH") css_files=$CSS_COUNT js_files=$JS_COUNT prisma_engine=$PRISMA_ENGINE_NAME health=$HTTP_CODE css_check=$CSS_CODE db_probe=$DB_CODE"
+log "SUMMARY commit=$COMMIT_SHORT backup=$(basename "$BACKUP_PATH") css_files=$CSS_COUNT js_files=$JS_COUNT prisma_engine=$PRISMA_ENGINE_NAME health=$HTTP_CODE css_check=$CSS_CODE db_probe=$DB_CODE jobs=$JOBS_STATUS line=$LINE_STATUS help-videos=$HELP_VIDEO_PULL_ACTION systemd-units=$SYSTEMD_UNITS_STATUS static-kept=$STATIC_HISTORY_STATUS"
 log "Deploy complete! App running on $HEALTH_URL"

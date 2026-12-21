@@ -7,10 +7,13 @@ import { CAPABILITY_GATED_PERMISSION_SCOPES, PERMISSION_MODULE_TO_MODULE_ID, ROU
 
 const GROUPS = new Set<string>(GROUP_MODULE_IDS)
 const FLAGS = new Set<string>([...ADDON_FLAG_IDS, "sms-otp"])
+// Derived modules gate like a group (they are in MODULE_REGISTRY) but follow one
+// for the tenant: boards follow crm (modules.ts BOARDS_MODULE_ID).
 
 /** A scope counts as classified iff: translates (pre-membership!) to a group/flag,
  *  is itself a group/flag (identity), or is intentionally ungated. */
-// NOTE: relies on PERMISSION_MODULE_TO_MODULE_ID === spread of LEGACY_MODULE_MAP (permissions.ts) — if an alias is ever added to one map only, this invariant silently weakens.
+// NOTE: PERMISSION_MODULE_TO_MODULE_ID is the spread of LEGACY_MODULE_MAP plus ONE override, `tasks → boards`
+// (permissions.ts); the test below pins that, so any other alias added to one map only fails here.
 function classified(scope: string): boolean {
   const translated = (PERMISSION_MODULE_TO_MODULE_ID as Record<string, string>)[scope] ?? scope
   if (GROUPS.has(translated) || FLAGS.has(translated)) return true
@@ -37,6 +40,18 @@ function explicitRequireAuthScopes(): Set<string> {
 }
 
 describe("module-catalog totality (blocking invariant)", () => {
+  it("the live gate is the legacy map plus the two sections that became modules", () => {
+    const overrides = Object.entries(PERMISSION_MODULE_TO_MODULE_ID).filter(([scope, id]) => (LEGACY_MODULE_MAP as Record<string, string>)[scope] !== id)
+    // Each override is a section a tenant can now buy on its own, and nothing
+    // else belongs here: an override that is not one of these takes a scope
+    // away from the module it was sold with.
+    expect(overrides.sort()).toEqual([["bookings", "booking"], ["tasks", "boards"]])
+    // Boards are a group module of their own since 2026-11-08, no longer derived from CRM;
+    // meetings and booking since 2026-11-10, no longer derived from sales.
+    expect(GROUPS.has("boards")).toBe(true)
+    expect(GROUPS.has("booking")).toBe(true)
+  })
+
   it("every scope in the full gate universe is classified", () => {
     const universe = new Set<string>([
       ...Object.keys(MODULE_REGISTRY),

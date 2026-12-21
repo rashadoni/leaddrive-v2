@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
@@ -8,7 +9,7 @@ import { pageChosenWidgetLang, widgetLangMetadata } from "@/lib/web-chat-visitor
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { sendPushToUser } from "@/lib/push-send"
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import { anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { calculateAiCost, checkConversationAiLimits } from "@/lib/ai/budget"
 import { scoreAiResponse, qualityMetadata, type AiQualityMetadata } from "@/lib/ai/response-scorer"
@@ -16,6 +17,7 @@ import { decideAiReplyAction, isInAiRollout } from "@/lib/inbox/ai-reply-gate"
 import { saveConversationAiDraft } from "@/lib/inbox/ai-draft"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newWebChatMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { maybeClassifyCustomerStage } from "@/lib/inbox/customer-stage-classifier"
 import {
   OMNICHANNEL_COMMITMENT_RULES,
@@ -118,8 +120,7 @@ export async function POST(req: NextRequest) {
       )
       await notifyConversationRecipients(session.organizationId, conv.id, session.assignedUserId ?? null, {
         type: "info",
-        title: "New message",
-        message: `New web-chat message from ${session.visitorName || "a visitor"}`,
+        text: newWebChatMessageNotice({ visitor: session.visitorName }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",
@@ -208,6 +209,8 @@ export async function POST(req: NextRequest) {
                 draftMode: widget.aiDraftMode === true,
                 aiThreshold: typeof widget.aiThreshold === "number" ? widget.aiThreshold : null,
                 aiRolloutPercent: null, // rollout is enforced above, before generation
+                // The widget has no channel row; «Черновики в Telegram» is a channel's switch.
+                telegramDrafts: false,
               },
               reply.quality,
             )
@@ -296,9 +299,6 @@ async function generateAiReply(
   lang: "en" | "ru" | "az",
   maxOutputTokens = 400,
 ): Promise<{ text: string; quality: AiQualityMetadata; logId?: string; forceHandoff: boolean } | null> {
-  const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) return null
-
   const history = await prisma.webChatMessage.findMany({
     where: { sessionId },
     orderBy: { createdAt: "asc" },
@@ -313,6 +313,12 @@ async function generateAiReply(
     }))
 
   if (!messages.length) messages.push({ role: "user", content: userText })
+  // An attack in what the model would read: no AI reply, the visitor waits for an operator (inbound-screen.ts).
+  const screen = screenInboundCustomerTexts([userText, ...messages.filter((m) => m.role === "user").map((m) => m.content)])
+  if (!screen.allowed) {
+    recordInboundAttack(orgId, "web-chat", sessionId, screen)
+    return null
+  }
 
   const piiMasker = new PiiMasker()
   const maskedMessages: Anthropic.MessageParam[] = messages.map((m) => ({
@@ -321,13 +327,16 @@ async function generateAiReply(
   }))
 
   try {
-    const client = getAnthropicClient({ apiKey })
+    const client = await anthropicFor(orgId, "web-chat")
     const model = "claude-haiku-4-5-20251001"
     const startTime = Date.now()
+    // Чату сайта модель не получает ни базы знаний, ни прайса: любая цена или
+    // скидка в его ответе — выдумка, и правило цены (offer-grounding) уберёт её.
+    const systemPrompt = (SYSTEM_PROMPTS[lang] || SYSTEM_PROMPTS.en) + OMNICHANNEL_COMMITMENT_RULES
     const res = await client.messages.create({
       model,
       max_tokens: Math.min(400, maxOutputTokens),
-      system: (SYSTEM_PROMPTS[lang] || SYSTEM_PROMPTS.en) + OMNICHANNEL_COMMITMENT_RULES,
+      system: systemPrompt,
       messages: maskedMessages,
     })
     const generatedText = res.content
@@ -338,6 +347,7 @@ async function generateAiReply(
     const commitmentGuard = guardOmnichannelCommitments(generatedText, {
       customerText: userText,
       locale: detectOmnichannelReplyLocale(userText, lang),
+      facts: systemPrompt,
     })
     const text = commitmentGuard.text
     // A1 — judge the reply before the visitor sees it; fail-soft (failure shape is persisted too).
@@ -345,7 +355,7 @@ async function generateAiReply(
       ? await scoreAiResponse({ organizationId: orgId, question: userText, response: text, sessionId })
       : null
     // Budget accounting — this generation was invisible to checkAiBudget before A1;
-    // without the log the org's daily AI cap never sees web-chat spend.
+    // without the log the org's monthly AI cap never sees web-chat spend.
     const usage = res.usage
     const logRow = await prisma.aiInteractionLog
       .create({

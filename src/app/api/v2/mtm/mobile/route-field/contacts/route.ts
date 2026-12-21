@@ -7,6 +7,7 @@ import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { contactScopeForActor, customerScopeForActor } from "@/lib/mtm/field-scope"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
+import { personNameContains } from "@/lib/mtm/person-name"
 import { isValidTimezone } from "@/lib/timezone"
 import {
   issueRouteFieldContactPage,
@@ -68,7 +69,7 @@ function contactSearchWhere(search: string, customerScope: Prisma.MtmCustomerWhe
   if (!search) return null
   return {
     OR: [
-      { displayName: { contains: search, mode: "insensitive" } },
+      personNameContains(search),
       { specialtyName: { contains: search, mode: "insensitive" } },
       {
         workplaces: {

@@ -8,24 +8,58 @@ import { prisma } from "@/lib/prisma"
 import { sendPushToUser } from "@/lib/push-send"
 import { sendStaffTelegramNotice } from "@/lib/telegram-staff/notify"
 import { deriveSection } from "@/lib/notifications/taxonomy"
-import { canNotifyEntityType } from "@/lib/notifications/access"
+import { canNotifyEntityType, entityTypeHiddenFromUser } from "@/lib/notifications/access"
+import { effectiveHiddenModules } from "@/lib/user-module-access"
 import { shouldPush, type NotificationPrefs } from "@/lib/notifications/prefs"
 import { getOrgModuleContext } from "@/lib/api-auth"
 import type { Role } from "@/lib/permissions"
 import { sendEmail } from "@/lib/email"
+import { recipientWantsTaskEmails } from "@/lib/notifications/task-emails"
 import { APP_URL } from "@/lib/domains"
 import {
   MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY,
   MTM_LOCATION_REQUEST_NOTIFICATION_URL,
 } from "@/lib/mtm/customer-location-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
+import {
+  MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
+  contactChangeRequestNotificationUrl,
+} from "@/lib/mtm/client-request-notification"
+import { PUBLIC_CALENDAR_NOTIFICATION_ENTITY, PUBLIC_CALENDAR_NOTIFICATION_URL } from "@/lib/mtm/az-calendar-notification"
+import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
+import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
+import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
+import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
+import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
+import { discussionNoticeUrl } from "@/lib/discussions/model"
+import { FINANCE_NOTICE_PATHS } from "@/lib/finance/notice-paths"
 
 /** Derive a click-through URL from the entity type + id. */
 function deriveNotificationUrl(entityType?: string, entityId?: string): string {
+  // A bill, a payment order and the coming deadlines open a tab of «Finance», with a record of their own or without.
+  if (entityType && Object.hasOwn(FINANCE_NOTICE_PATHS, entityType)) return FINANCE_NOTICE_PATHS[entityType as keyof typeof FINANCE_NOTICE_PATHS]
+  // «Overdue invoices: 3» is about no single one of them.
+  if (entityType === "invoice" && !entityId) return "/invoices"
   if (!entityType || !entityId) return "/notifications"
+  const discussion = discussionNoticeUrl(entityType, entityId)
+  if (discussion) return discussion
   switch (entityType) {
     // Phase 1 — CRM core entities
     case "booking": return `/meetings?booking=${encodeURIComponent(entityId)}`
+    // The booking agent reached its reply limit: the client is waiting in this conversation.
+    case BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY: return bookingReplyLimitNotificationUrl(entityId)
+    // A WhatsApp client's time is held for a person: the queue «Ждут подтверждения» on «Встречи».
+    case BOOKING_REQUEST_NOTIFICATION_ENTITY: return bookingRequestNotificationUrl()
+    // A client's birthday tomorrow: the block «Ad günləri» over the client list.
+    case BOOKING_BIRTHDAY_NOTIFICATION_ENTITY: return bookingBirthdayNotificationUrl()
+    // The monthly AI limit is used up: it is raised in «Настройки → ИИ и расходы».
+    case AI_BUDGET_NOTIFICATION_ENTITY: return AI_BUDGET_NOTIFICATION_URL
+    // The company mail got connected, stopped working or was given up: «Настройки → Почта компании».
+    case COMPANY_MAIL_NOTIFICATION_ENTITY: return COMPANY_MAIL_NOTIFICATION_URL
+    case SEQUENCE_DIGEST_ENTITY: return SEQUENCE_DIGEST_URL
     case "task":    return `/tasks/${entityId}`
     // A link that lands on the notifications page when the notification is
     // ABOUT a lead is a small lie the recipient pays for with a search.
@@ -38,6 +72,18 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // Phase 2a — CRM + Finance
     case "quote":   return `/quotes/${entityId}`
     case "invoice": return `/invoices/${entityId}`
+    // «İmzalar» — the document itself (src/app/(dashboard)/signatures/[id]).
+    case "sign_document":  return `/signatures/${entityId}`
+    case "approval_request": return `/requests/${entityId}`
+    // A disagreement with an answer of the quality checklist: the call's card, where it is decided.
+    case "call_quality_dispute": return `/voip/insights/${encodeURIComponent(entityId)}`
+    // Procurement — the order or request card itself.
+    case "phone_order":      return `/orders/${entityId}`
+    case "purchase_order":   return `/procurement/orders/${entityId}`
+    case "purchase_request": return `/procurement/requests/${entityId}`
+    case "production_order": return `/manufacturing/orders/${entityId}`
+    // A worker's stage is started and finished on their own list.
+    case "production_stage": return `/manufacturing/my-work`
     // Phase 2b — Support + Communication
     case "complaint":     return `/complaints`
     case "inbox_message": return `/inbox`
@@ -47,9 +93,13 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_ENTITY: return MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_URL
     case MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY: return MTM_ATTENDANCE_RISK_NOTIFICATION_URL
     case MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY: return MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL
+    case PUBLIC_CALENDAR_NOTIFICATION_ENTITY: return PUBLIC_CALENDAR_NOTIFICATION_URL
     case MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY: return MTM_LOCATION_REQUEST_NOTIFICATION_URL
     // «Yeni həkim»: decided in the queue above the clients list.
     case MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY: return MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL
+    // A change to a doctor: decided on the doctor's card; a new place: in «Routes → Approvals».
+    case MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY: return contactChangeRequestNotificationUrl(entityId)
+    case MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY: return MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL
     case "survey":  return `/surveys`
     case "loyalty": return `/loyalty/dashboard`
     default:        return "/notifications"
@@ -80,7 +130,7 @@ async function resolvePushDecision(
     if (!section) return false // unknown entityType → don't push (fail-closed)
 
     const [recipient, orgCtx, prefRow] = await Promise.all([
-      prisma.user.findUnique({ where: { id: recipientUserId }, select: { role: true } }),
+      prisma.user.findUnique({ where: { id: recipientUserId }, select: { role: true, hiddenModules: true } }),
       getOrgModuleContext(orgId),
       prisma.userPreference.findUnique({ where: { userId: recipientUserId } }),
     ])
@@ -90,6 +140,8 @@ async function resolvePushDecision(
     const ctx = { role: recipient.role as Role, ...orgCtx }
     // Use canNotifyEntityType (per-entity gate) for delivery, not canNotifySection (per-section).
     if (!canNotifyEntityType(ctx, entityType)) return false
+    // Nor from a module an admin hid from this person — the bell does not list it either.
+    if (entityTypeHiddenFromUser(entityType, effectiveHiddenModules(recipient.role, recipient.hiddenModules))) return false
 
     const prefs: NotificationPrefs =
       ((prefRow?.data as { notificationPreferences?: NotificationPrefs } | null)?.notificationPreferences) ?? {}
@@ -271,6 +323,8 @@ export async function createNotification({
             select: { email: true },
           })
           if (!recipient?.email) return
+          // A person may switch off mail about tasks; the bell and push stay (task-emails.ts).
+          if (entityType === "task" && !(await recipientWantsTaskEmails(userId))) return
           const link = `${APP_URL}${deriveNotificationUrl(entityType, entityId)}`
           await sendEmail({
             to: recipient.email,

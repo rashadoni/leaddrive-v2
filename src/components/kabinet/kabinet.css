@@ -1,0 +1,225 @@
+/* «Kabinetim» — what the kabinet adds to the wall's own styles (src/components/app-launcher.css, `mw-`): the
+   «Bu gün» row, the sign-in card and the sections' lists and forms. The colours are the wall's variables, so the
+   kabinet and «Bütün modullar» are one look. */
+
+.kb-screen { z-index: 1; }
+.kb-center { text-align: center; margin: 24px auto; }
+.kb-stack { display: grid; gap: 12px; justify-items: center; padding: 40px 16px; }
+
+/* top bar */
+.kb-bar-company { font-weight: 600; color: #cfd9e5; }
+.kb-bar-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.kb-bar-date { font-size: 13px; color: #cfd9e5; white-space: nowrap; }
+.kb-user { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #ffffff; white-space: nowrap; }
+.kb-user i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: #ffa45c; color: #0a2540; font-style: normal; font-size: 12px; font-weight: 800; }
+
+/* «Bu gün»: three tiles in a row */
+.kb-today .mw-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kb-today .mw-tiles > :last-child:nth-child(odd) { grid-column: auto; }
+.mw-tile[data-hot] { border-color: var(--mw-accent); background: var(--mw-row-hover); box-shadow: 0 0 0 4px var(--mw-accent-soft); }
+.kb-go {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px;
+  background: var(--mw-action); color: var(--mw-action-text); font-size: 13px; font-weight: 700;
+}
+.kb-go svg { width: 15px; height: 15px; }
+.kb-count {
+  display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px;
+  background: var(--mw-accent); color: #ffffff; font-size: 12.5px; font-weight: 800;
+}
+.mw-tile-more [data-tone="amber"] { color: #b45309; }
+.dark .mw-tile-more [data-tone="amber"] { color: #fbbf24; }
+
+/* the opened section */
+.kb-panel .mw-about { margin-bottom: 16px; }
+.kb-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 24px; align-items: start; }
+.kb-card { padding: 16px; border: 1.5px solid var(--mw-line); border-radius: 16px; background: var(--mw-field); }
+.kb-h { margin: 18px 0 10px; font-size: 15px; font-weight: 800; color: var(--mw-ink); }
+.kb-h:first-child { margin-top: 4px; }
+.kb-list { display: grid; gap: 6px; }
+.kb-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--mw-row); }
+.kb-row[data-state="turn"] { background: var(--mw-row-hover); box-shadow: inset 0 0 0 1.5px var(--mw-accent); }
+.kb-row-main { display: grid; gap: 2px; min-width: 0; }
+.kb-row-main b { font-size: 14px; font-weight: 700; color: var(--mw-ink); overflow-wrap: anywhere; }
+.kb-row-main small { font-size: 12.5px; color: var(--mw-muted); overflow-wrap: anywhere; }
+.kb-row-side { display: flex; align-items: center; gap: 10px; flex: none; }
+.kb-badge { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--mw-line); color: var(--mw-ink); }
+.kb-badge[data-tone="green"] { background: #dcfce7; color: #166534; }
+.kb-badge[data-tone="amber"] { background: #fef3c7; color: #92400e; }
+.kb-badge[data-tone="red"] { background: #fee2e2; color: #991b1b; }
+.dark .kb-badge[data-tone="green"] { background: #14532d; color: #bbf7d0; }
+.dark .kb-badge[data-tone="amber"] { background: #78350f; color: #fde68a; }
+.dark .kb-badge[data-tone="red"] { background: #7f1d1d; color: #fecaca; }
+.kb-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.kb-table th { padding: 6px 10px; text-align: left; font-size: 12px; font-weight: 700; color: var(--mw-muted); border-bottom: 1px solid var(--mw-line); }
+.kb-table td { padding: 8px 10px; border-bottom: 1px solid var(--mw-line); color: var(--mw-text); }
+.kb-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kb-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.kb-facts > div { padding: 9px 12px; border-radius: 12px; background: var(--mw-row); min-width: 0; }
+.kb-facts > div[data-strong="true"] { background: var(--mw-accent-soft); }
+.kb-facts dt { font-size: 12px; font-weight: 600; color: var(--mw-muted); }
+.kb-facts dd { margin: 2px 0 0; font-size: 14.5px; font-weight: 700; color: var(--mw-ink); overflow-wrap: anywhere; }
+.kb-me { display: grid; gap: 18px; }
+.kb-empty { padding: 14px 4px; color: var(--mw-muted); font-size: 14px; }
+.kb-note { margin-top: 12px; font-size: 13px; color: var(--mw-muted); }
+.kb-ok { margin-top: 8px; font-size: 13.5px; font-weight: 700; color: #15803d; }
+.kb-error { margin-top: 8px; font-size: 13.5px; font-weight: 700; color: #b91c1c; }
+.dark .kb-ok { color: #4ade80; }
+.dark .kb-error { color: #f87171; }
+
+/* forms */
+.kb-form { display: grid; gap: 12px; }
+.kb-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kb-field { display: grid; gap: 5px; min-width: 0; }
+.kb-label { font-size: 13px; font-weight: 700; color: var(--mw-ink); }
+.kb-hint { font-size: 12.5px; color: var(--mw-muted); }
+.kb-input {
+  width: 100%; min-height: 42px; padding: 8px 12px; border: 1.5px solid var(--mw-line); border-radius: 11px;
+  background: var(--mw-block); color: var(--mw-text); font: inherit; font-size: 14.5px; outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.kb-input:hover { border-color: var(--mw-line-strong); }
+.kb-input:focus { border-color: var(--mw-accent); box-shadow: 0 0 0 4px var(--mw-accent-soft); }
+textarea.kb-input { resize: vertical; }
+.kb-code { font-size: 22px; letter-spacing: 0.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.kb-link { justify-self: start; padding: 2px 0; border: 0; background: none; font-size: 13.5px; font-weight: 700; color: #c2410c; text-decoration: underline; text-underline-offset: 3px; }
+.kb-link:disabled { opacity: 0.6; cursor: default; }
+.kb-quiet { color: var(--mw-muted); font-weight: 600; }
+.kb-wide { width: 100%; justify-content: center; height: 46px; font-size: 15px; }
+.mw-btn:disabled { opacity: 0.55; cursor: default; }
+
+/* sign-in */
+.kb-signin { display: grid; place-items: start center; min-height: 100%; padding: 32px 16px 56px; }
+.kb-signin-card { width: 100%; max-width: 440px; display: grid; gap: 14px; padding: 26px 26px 22px; }
+.kb-signin-head { display: flex; align-items: center; gap: 14px; }
+.kb-title { font-size: 24px; font-weight: 800; color: var(--mw-ink); letter-spacing: -0.02em; }
+.kb-company { font-size: 14.5px; font-weight: 700; color: var(--mw-group); }
+.kb-lead { font-size: 14px; color: var(--mw-muted); }
+.kb-sub { font-size: 15px; font-weight: 800; color: var(--mw-ink); }
+.kb-flow { display: grid; gap: 12px; }
+.kb-languages { display: flex; justify-content: flex-end; gap: 6px; padding: 14px 18px 0; }
+.kb-languages a { display: inline-grid; place-items: center; min-width: 40px; min-height: 36px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--mw-muted); }
+.kb-languages a[aria-current="true"] { background: var(--mw-block); color: var(--mw-ink); box-shadow: var(--mw-shadow); }
+
+/* the language choice in «Hesabım»: the select sits over the words */
+.kb-lang { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.kb-lang select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.kb-sec { width: 100%; border: 0; background: none; text-align: left; }
+
+@media (max-width: 1180px) {
+  .kb-today .mw-tiles { grid-template-columns: 1fr; }
+  .kb-split { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  /* The «İmzala» of the day goes under its words, so the document's name keeps the width. */
+  .kb-today .mw-tile[data-hot] { flex-wrap: wrap; }
+  .kb-today .mw-tile[data-hot] .mw-tile-text { min-width: calc(100% - 67px); }
+  .kb-today .mw-tile[data-hot] .kb-go { margin-left: 67px; }
+}
+@media (max-width: 900px) {
+  .kb-bar-date, .kb-user span { display: none; }
+  .kb-two { grid-template-columns: 1fr; }
+  .kb-row { flex-wrap: wrap; }
+  .kb-table th:nth-child(4), .kb-table td:nth-child(4) { display: none; }
+}
+
+/* step 3b — «Tabelim»: the month as a calendar, a day's detail beside it */
+.kb-month-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.kb-icon-btn { width: 42px; height: 42px; padding: 0; justify-content: center; }
+.kb-icon-btn svg { width: 18px; height: 18px; }
+.kb-month-pick { width: auto; min-width: 190px; font-weight: 700; text-transform: capitalize; }
+.kb-split-tabel { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); margin-top: 14px; }
+.kb-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.kb-cal-head { padding: 0 2px 2px; font-size: 12px; font-weight: 700; color: var(--mw-muted); text-transform: capitalize; }
+.kb-day {
+  position: relative; display: grid; align-content: space-between; gap: 4px; min-height: 64px; padding: 7px 8px; border: 1.5px solid var(--mw-line);
+  border-radius: 12px; background: var(--mw-block); text-align: left; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.kb-day:hover { border-color: var(--mw-line-strong); }
+.kb-day[aria-pressed="true"] { border-color: var(--mw-accent); box-shadow: 0 0 0 3px var(--mw-accent-soft); }
+.kb-day[data-today] .kb-day-n { background: var(--mw-accent); color: #ffffff; }
+.kb-day[data-kind="WEEKEND"], .kb-day[data-kind="NOT_EMPLOYED"] { background: var(--mw-row); }
+.kb-day[data-kind="UPCOMING"] { border-style: dashed; }
+.kb-day[data-kind="ABSENT"] { border-color: #fca5a5; }
+.kb-day-n { justify-self: start; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 999px; font-size: 13px; font-weight: 800; color: var(--mw-ink); }
+.kb-day-h { font-size: 13px; font-weight: 700; color: var(--mw-text); font-variant-numeric: tabular-nums; }
+.kb-day-code {
+  justify-self: start; display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 7px;
+  background: color-mix(in srgb, var(--kb-code, #64748b) 18%, transparent); color: var(--kb-code, #64748b); font-size: 12px; font-weight: 800;
+}
+.dark .kb-day-code { background: color-mix(in srgb, var(--kb-code, #94a3b8) 30%, transparent); color: #ffffff; }
+.kb-day-late { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 999px; background: #f59e0b; }
+.kb-day-detail { display: grid; gap: 8px; align-content: start; }
+.kb-day-kind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--mw-ink); }
+.kb-facts-tight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kb-note[data-tone="amber"], small[data-tone="amber"] { color: #b45309; font-weight: 700; }
+.dark .kb-note[data-tone="amber"], .dark small[data-tone="amber"] { color: #fbbf24; }
+.kb-note-top { margin: 0 0 10px; }
+
+/* «Əməkdaşlar» and «Komandam bu gün»: people in two columns */
+.kb-filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.kb-search { position: relative; flex: 1 1 260px; display: flex; align-items: center; }
+.kb-search svg { position: absolute; left: 12px; width: 17px; height: 17px; color: var(--mw-muted); pointer-events: none; }
+.kb-search .kb-input { padding-left: 38px; }
+.kb-filter-pick { flex: 0 1 260px; }
+.kb-grid-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kb-people > section { margin-top: 18px; }
+.kb-person { justify-content: flex-start; }
+.kb-person .kb-row-main { flex: 1; }
+.kb-person[data-me] { box-shadow: inset 0 0 0 1.5px var(--mw-accent-soft); }
+.kb-avatar { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; background: #ffa45c; color: #0a2540; font-size: 13px; font-weight: 800; }
+.kb-phone { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--mw-block); font-size: 13px; font-weight: 700; color: var(--mw-ink); white-space: nowrap; }
+.kb-phone:hover { box-shadow: inset 0 0 0 1.5px var(--mw-accent); }
+.kb-phone svg { width: 15px; height: 15px; color: #12a594; }
+.kb-phone-none { flex: none; font-size: 12.5px; }
+.kb-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.kb-chip { height: 34px; padding: 0 14px; border: 1.5px solid var(--mw-line); border-radius: 999px; background: var(--mw-block); font-size: 13px; font-weight: 700; color: var(--mw-text); }
+.kb-chip[aria-pressed="true"] { border-color: var(--mw-ink); color: var(--mw-ink); }
+.kb-badge[data-tone="blue"] { background: #dbeafe; color: #1e40af; }
+.kb-badge[data-tone="grey"] { background: var(--mw-line); color: var(--mw-muted); }
+.dark .kb-badge[data-tone="blue"] { background: #1e3a8a; color: #bfdbfe; }
+
+/* «Komandanın təqvimi»: who is away, on a three-month track */
+.kb-team-leave { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--mw-line); }
+.kb-track-scale { display: flex; justify-content: space-between; margin: 0 0 4px; padding-left: 40%; font-size: 12px; color: var(--mw-muted); }
+.kb-leave-row .kb-row-main { flex: 0 0 38%; }
+.kb-track { position: relative; flex: 1; height: 12px; border-radius: 999px; background: var(--mw-line); overflow: hidden; }
+.kb-track-bar { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: #6fd6c4; }
+.kb-track-bar[data-now] { background: #f59e0b; }
+
+/* «Təsdiq gözləyənlər» */
+.kb-approval { align-items: flex-start; }
+.kb-approval .kb-row-main { flex: 1; gap: 4px; }
+.kb-kind { font-size: 12.5px; color: var(--mw-ink); }
+.kb-actions { align-self: center; }
+.kb-danger { border-color: #fca5a5; color: #b91c1c; }
+.dark .kb-danger { color: #fca5a5; }
+
+@media (max-width: 1180px) {
+  .kb-split-tabel { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .kb-grid-list { grid-template-columns: 1fr; }
+  .kb-track-scale { padding-left: 0; }
+  .kb-leave-row .kb-row-main { flex-basis: 100%; }
+  .kb-actions { width: 100%; justify-content: flex-end; }
+}
+@media (max-width: 640px) {
+  .kb-tabel .kb-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kb-cal { gap: 4px; }
+  .kb-day { min-height: 52px; padding: 5px; }
+  .kb-day-h { font-size: 11px; }
+  .kb-day-code { min-width: 20px; padding: 0 4px; font-size: 11px; }
+}
+
+/* «Elanlar və ad günləri» (step 6): two lists side by side, one under the other on a phone. */
+.kb-news .mw-cat-head .kb-link { justify-self: end; }
+.kb-news-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 720px) { .kb-news-two { grid-template-columns: 1fr; } }
+.kb-news .mw-sec-icon svg { width: 18px; height: 18px; color: #c2410c; }
+.kb-initials { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: #ffa45c; color: #0a2540; font-size: 12px; font-weight: 800; }
+.kb-news [data-today] b, .kb-row[data-today] b { color: #c2410c; }
+.kb-subhead { margin: 18px 0 8px; font-size: 14px; font-weight: 800; color: #0a2540; }
+.kb-announcement[data-pinned] { background: #fff7ed; }
+.kb-pin { display: inline; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; color: #c2410c; }
+.kb-announcement-body { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.5; font-size: 14px; color: #1e293b; }
+.kb-own-birthday { margin-top: 10px; }

@@ -9,14 +9,18 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select } from "@/components/ui/select"
-import { Save, Settings, Building2, FileSpreadsheet, Loader2, CheckCircle, AlertCircle, Upload, X, Mail } from "lucide-react"
+import { Save, Settings, Building2, FileSpreadsheet, Loader2, CheckCircle, AlertCircle, Mail, Stamp, ChevronDown } from "lucide-react"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { DEFAULT_EMAIL_TEMPLATES } from "@/lib/invoice-html"
-import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
+import { CURRENCY_SYMBOLS } from "@/lib/constants"
+import { defaultCurrencyCode } from "@/lib/currency"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { OnlinePaymentSettingsCard } from "@/components/invoices/online-payment-settings-card"
+import { MARK_MAX_DATA_URL_CHARS, MARK_SOURCE_MAX_BYTES, MarkBox, markPicture, type MarkField } from "@/components/settings/company-mark-picker"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 type Loc = "en" | "ru" | "az"
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
@@ -46,21 +50,35 @@ const COPY: Record<Loc, Record<string, string>> = {
     bankCode: "Code (MFO)",
     bankAccount: "Account number",
     bankCorrAccount: "Correspondent account",
-    signer: "Signer and stamp",
-    signerDesc: "Details of the person signing the invoice and the company stamp.",
-    signerName: "Full name",
+    signer: "Signature and stamp",
+    signerDesc: "Used on letters to clients, invoices and contract documents. Only an administrator can change it.",
+    signerName: "Who signs",
     signerTitle: "Title",
-    companyStamp: "Company stamp (scan)",
-    stampHint: "Upload a PNG/JPG stamp image. It is added when generating a stamped PDF.",
-    stampUploaded: "Stamp uploaded",
+    companyStamp: "Stamp",
     replace: "Replace",
-    uploadStamp: "Upload stamp image",
-    fileHint: "PNG, JPG — max 2MB",
-    actSigner: "Act signer (handover act)",
-    signature: "Signature (scan)",
-    signatureHint: "Upload a PNG/JPG signature image. It is added to the act document.",
-    signatureUploaded: "Signature uploaded",
-    uploadSignature: "Upload signature image",
+    remove: "Remove",
+    uploadStamp: "Upload the stamp",
+    fileHint: "PNG or JPG",
+    actSigner: "An invoice act is signed by another person",
+    actSignerDesc: "Optional. Name, title and signature for acts.",
+    signature: "Signature",
+    uploadSignature: "Upload the signature",
+    marksHint: "A photo or scan on white paper, PNG or JPG. The white background is removed by itself — the checkerboard shows what is left.",
+    whereUsed: "Where it goes",
+    useLetterEmail: "Letter to a client — by e-mail",
+    useLetterEmailWhat: "name, signature, stamp",
+    useLetterPaper: "Letter to a client — on paper",
+    useLetterPaperWhat: "name and the place for the stamp (L.S.)",
+    useInvoice: "Invoice — «Download PDF with stamp»",
+    useInvoiceWhat: "name, stamp",
+    useContractDocs: "Protocol, act, amendment of a contract",
+    useContractDocsWhat: "name and title",
+    adminOnly: "Only an administrator can change the signature and the stamp.",
+    markNotShown: "Uploaded",
+    markTooLarge: "The picture is too large — choose a smaller file.",
+    markInvalid: "This file is not a PNG or JPG picture.",
+    markUnreadable: "This picture could not be read — try another file.",
+    markFileTooLarge: "The file is larger than 15 MB — choose a smaller one.",
     defaultText: "Default text",
     defaultTextDesc: "Default terms and footer text included on every invoice.",
     terms: "Default terms and conditions",
@@ -92,21 +110,35 @@ const COPY: Record<Loc, Record<string, string>> = {
     bankCode: "Код (MFO)",
     bankAccount: "Номер счета",
     bankCorrAccount: "Корреспондентский счет",
-    signer: "Подписант и печать",
-    signerDesc: "Данные подписанта счета и печать компании.",
-    signerName: "Имя и фамилия",
+    signer: "Подпись и печать",
+    signerDesc: "Для писем клиенту, счетов и документов договора. Менять может только администратор.",
+    signerName: "Кто подписывает",
     signerTitle: "Должность",
-    companyStamp: "Печать компании (скан)",
-    stampHint: "Загрузите PNG/JPG изображение печати. Оно добавится при генерации PDF с печатью.",
-    stampUploaded: "Печать загружена",
+    companyStamp: "Печать",
     replace: "Заменить",
-    uploadStamp: "Загрузить изображение печати",
-    fileHint: "PNG, JPG — максимум 2MB",
-    actSigner: "Подписант акта (акт приема-передачи)",
-    signature: "Подпись (скан)",
-    signatureHint: "Загрузите PNG/JPG изображение подписи. Оно добавится в акт.",
-    signatureUploaded: "Подпись загружена",
-    uploadSignature: "Загрузить изображение подписи",
+    remove: "Убрать",
+    uploadStamp: "Загрузить печать",
+    fileHint: "PNG или JPG",
+    actSigner: "Акт по счёту подписывает другой человек",
+    actSignerDesc: "Необязательно. ФИО, должность и подпись для актов.",
+    signature: "Подпись",
+    uploadSignature: "Загрузить подпись",
+    marksHint: "Фото или скан на белой бумаге, PNG или JPG. Белый фон убирается сам — на шахматке видно, что осталось.",
+    whereUsed: "Где это будет стоять",
+    useLetterEmail: "Письмо клиенту — почтой",
+    useLetterEmailWhat: "имя, подпись, печать",
+    useLetterPaper: "Письмо клиенту — на бумаге",
+    useLetterPaperWhat: "имя и место для печати (М.П.)",
+    useInvoice: "Счёт — «Скачать PDF с печатью»",
+    useInvoiceWhat: "имя, печать",
+    useContractDocs: "Протокол, акт, доп. соглашение договора",
+    useContractDocsWhat: "имя и должность",
+    adminOnly: "Подпись и печать меняет только администратор.",
+    markNotShown: "Загружено",
+    markTooLarge: "Картинка слишком большая — выберите файл поменьше.",
+    markInvalid: "Этот файл не картинка PNG или JPG.",
+    markUnreadable: "Картинку не удалось прочитать — попробуйте другой файл.",
+    markFileTooLarge: "Файл больше 15 МБ — выберите поменьше.",
     defaultText: "Текст по умолчанию",
     defaultTextDesc: "Условия и нижний текст, которые добавляются в каждый счет.",
     terms: "Условия оплаты по умолчанию",
@@ -138,21 +170,35 @@ const COPY: Record<Loc, Record<string, string>> = {
     bankCode: "Kod (MFO)",
     bankAccount: "Hesab nömrəsi",
     bankCorrAccount: "Müxbir hesab",
-    signer: "İmzalayan və möhür",
-    signerDesc: "Hesab-fakturanı imzalayan şəxsin məlumatları və şirkət möhürü.",
-    signerName: "Ad Soyad",
+    signer: "İmza və möhür",
+    signerDesc: "Müştəriyə məktublarda, hesab-fakturalarda və müqavilə sənədlərində istifadə olunur. Yalnız administrator dəyişə bilər.",
+    signerName: "Kim imzalayır",
     signerTitle: "Vəzifə",
-    companyStamp: "Şirkət möhürü (skan)",
-    stampHint: "PNG/JPG formatında möhür şəkli yükləyin. Möhürlü PDF yaradılarkən əlavə ediləcək.",
-    stampUploaded: "Möhür yüklənib",
+    companyStamp: "Möhür",
     replace: "Dəyişdir",
-    uploadStamp: "Möhür şəklini yükləyin",
-    fileHint: "PNG, JPG — maks 2MB",
-    actSigner: "Akt imzalayan (təhvil-təslim aktı)",
-    signature: "İmza (skan)",
-    signatureHint: "PNG/JPG formatında imza şəkli yükləyin. Akt sənədinə əlavə ediləcək.",
-    signatureUploaded: "İmza yüklənib",
-    uploadSignature: "İmza şəklini yükləyin",
+    remove: "Sil",
+    uploadStamp: "Möhürü yükləyin",
+    fileHint: "PNG və ya JPG",
+    actSigner: "Hesab üzrə aktı başqa şəxs imzalayır",
+    actSignerDesc: "İstəyə bağlıdır. Aktlar üçün ad soyad, vəzifə və imza.",
+    signature: "İmza",
+    uploadSignature: "İmzanı yükləyin",
+    marksHint: "Ağ kağız üzərində foto və ya skan, PNG və ya JPG. Ağ fon özü silinir — şahmat fonunda nə qaldığı görünür.",
+    whereUsed: "Harada olacaq",
+    useLetterEmail: "Müştəriyə məktub — e-poçtla",
+    useLetterEmailWhat: "ad, imza, möhür",
+    useLetterPaper: "Müştəriyə məktub — kağızda",
+    useLetterPaperWhat: "ad və möhür yeri (M.Y.)",
+    useInvoice: "Hesab-faktura — «Möhürlü PDF yüklə»",
+    useInvoiceWhat: "ad, möhür",
+    useContractDocs: "Müqavilənin protokolu, aktı, əlavə razılaşması",
+    useContractDocsWhat: "ad və vəzifə",
+    adminOnly: "İmza və möhürü yalnız administrator dəyişir.",
+    markNotShown: "Yüklənib",
+    markTooLarge: "Şəkil çox böyükdür — daha kiçik fayl seçin.",
+    markInvalid: "Bu fayl PNG və ya JPG şəkli deyil.",
+    markUnreadable: "Şəkli oxumaq olmadı — başqa fayl seçin.",
+    markFileTooLarge: "Fayl 15 MB-dan böyükdür — daha kiçiyini seçin.",
     defaultText: "Defolt mətn",
     defaultTextDesc: "Hər hesab-fakturaya əlavə olunan defolt şərtlər və alt mətn.",
     terms: "Defolt şərtlər",
@@ -170,10 +216,13 @@ export default function InvoiceSettingsPage() {
   const locale = (useLocale() as Loc) || "en"
   const c = COPY[locale] ?? COPY.en
   const orgId = (session?.user as { organizationId?: string })?.organizationId
+  // the stamp and the signatures change only with settings write (admin) — the server says the same
+  const canChangeMarks = checkPermission(((session?.user as { role?: string })?.role || "viewer") as Role, "settings", "write")
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [actOpen, setActOpen] = useState<boolean | null>(null)
   const [templateLang, setTemplateLang] = useState<"az" | "ru" | "en">("az")
   const [emailTemplates, setEmailTemplates] = useState<Record<string, { greeting: string; body: string; closing: string; note: string }>>({
     az: { ...DEFAULT_EMAIL_TEMPLATES.az },
@@ -191,7 +240,7 @@ export default function InvoiceSettingsPage() {
     numberPrefix: "INV-",
     defaultPaymentTerms: "net30",
     defaultTaxRate: 0.18,
-    defaultCurrency: DEFAULT_CURRENCY,
+    defaultCurrency: defaultCurrencyCode(),
     bankName: "",
     bankCode: "",
     bankSwift: "",
@@ -201,12 +250,16 @@ export default function InvoiceSettingsPage() {
     signerName: "",
     signerTitle: "",
     companyStampUrl: "",
+    signerSignatureUrl: "",
     actSignerName: "",
     actSignerTitle: "",
     actSignerSignatureUrl: "",
     termsAndConditions: "",
     footerNote: "",
   })
+
+  // the act section opens by itself once someone else is named to sign acts
+  const showActSigner = actOpen ?? Boolean(settings.actSignerName || settings.actSignerTitle || settings.actSignerSignatureUrl)
 
   useEffect(() => {
     if (!orgId) return
@@ -239,55 +292,24 @@ export default function InvoiceSettingsPage() {
     setSettings((prev) => ({ ...prev, [field]: value }))
   }
 
-  function removeWhiteBackground(dataUrl: string): Promise<string> {
-    return new Promise((resolve) => {
-      const img = new Image()
-      img.onload = () => {
-        const canvas = document.createElement("canvas")
-        canvas.width = img.width
-        canvas.height = img.height
-        const ctx = canvas.getContext("2d")!
-        ctx.drawImage(img, 0, 0)
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-        const data = imageData.data
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i], g = data[i + 1], b = data[i + 2]
-          // Remove white and near-white pixels
-          if (r > 200 && g > 200 && b > 200) {
-            // Soft edge: partially transparent for grey pixels
-            const brightness = (r + g + b) / 3
-            data[i + 3] = Math.round(255 - ((brightness - 200) / 55) * 255)
-          }
-        }
-        ctx.putImageData(imageData, 0, 0)
-        resolve(canvas.toDataURL("image/png"))
+  async function uploadMark(field: MarkField, file: File | undefined) {
+    if (!file) return
+    setMsg(null)
+    if (file.size > MARK_SOURCE_MAX_BYTES) {
+      setMsg({ type: "error", text: c.markFileTooLarge })
+      return
+    }
+    try {
+      const picture = await markPicture(file)
+      // the server takes up to 2 MB of picture; its base64 is a third longer
+      if (picture.length > MARK_MAX_DATA_URL_CHARS) {
+        setMsg({ type: "error", text: c.markTooLarge })
+        return
       }
-      img.src = dataUrl
-    })
-  }
-
-  function handleStampUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = async (ev) => {
-      const dataUrl = ev.target?.result as string
-      const transparent = await removeWhiteBackground(dataUrl)
-      updateField("companyStampUrl", transparent)
+      updateField(field, picture)
+    } catch {
+      setMsg({ type: "error", text: c.markUnreadable })
     }
-    reader.readAsDataURL(file)
-  }
-
-  function handleSignatureUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = async (ev) => {
-      const dataUrl = ev.target?.result as string
-      const transparent = await removeWhiteBackground(dataUrl)
-      updateField("actSignerSignatureUrl", transparent)
-    }
-    reader.readAsDataURL(file)
   }
 
   async function handleSave() {
@@ -302,8 +324,17 @@ export default function InvoiceSettingsPage() {
         },
         body: JSON.stringify({ ...settings, emailTemplates }),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("failedToSave"))
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const known = json.code === "MARK_TOO_LARGE" ? c.markTooLarge : json.code === "MARK_INVALID" ? c.markInvalid : null
+        throw new Error(known || json.error || tc("failedToSave"))
+      }
+      // the pictures come back as their addresses: a second save keeps them instead of sending them again
+      if (json.data) {
+        const rest = { ...json.data }
+        delete rest.emailTemplates
+        setSettings((prev) => ({ ...prev, ...rest }))
+      }
       setMsg({ type: "success", text: tc("savedSuccessfully") })
     } catch (err) {
       setMsg({ type: "error", text: errorMessage(err) })
@@ -380,7 +411,7 @@ export default function InvoiceSettingsPage() {
         <CardContent className="space-y-4">
           <div>
             <Label className="text-sm">{c.companyName}</Label>
-            <Input
+            <Input autoComplete={NO_AUTOFILL}
               value={settings.companyName}
               onChange={(e) => updateField("companyName", e.target.value)}
               placeholder="Your Company LLC"
@@ -389,7 +420,7 @@ export default function InvoiceSettingsPage() {
           </div>
           <div>
             <Label className="text-sm">{c.companyAddress}</Label>
-            <Textarea
+            <Textarea autoComplete={NO_AUTOFILL}
               value={settings.companyAddress}
               onChange={(e) => updateField("companyAddress", e.target.value)}
               placeholder="123 Main St, Baku, Azerbaijan"
@@ -400,7 +431,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">VÖEN</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.companyVoen}
                 onChange={(e) => updateField("companyVoen", e.target.value)}
                 placeholder="1406777811"
@@ -409,7 +440,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.companyEmail}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 type="email"
                 value={settings.companyEmail}
                 onChange={(e) => updateField("companyEmail", e.target.value)}
@@ -421,7 +452,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">{c.companyPhone}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.companyPhone}
                 onChange={(e) => updateField("companyPhone", e.target.value)}
                 placeholder="+994 12 000 00 00"
@@ -532,7 +563,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">{c.bankName}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankName}
                 onChange={(e) => updateField("bankName", e.target.value)}
                 placeholder="Example Bank ASC"
@@ -541,7 +572,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.bankCode}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankCode}
                 onChange={(e) => updateField("bankCode", e.target.value)}
                 placeholder="200087"
@@ -552,7 +583,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">SWIFT</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankSwift}
                 onChange={(e) => updateField("bankSwift", e.target.value)}
                 placeholder="AIIBAZ2X"
@@ -561,7 +592,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.bankAccount}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankAccount}
                 onChange={(e) => updateField("bankAccount", e.target.value)}
                 placeholder="AZ00AIIB00000000000000000000"
@@ -572,7 +603,7 @@ export default function InvoiceSettingsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-sm">VÖEN</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankVoen}
                 onChange={(e) => updateField("bankVoen", e.target.value)}
                 placeholder="1234567890"
@@ -581,7 +612,7 @@ export default function InvoiceSettingsPage() {
             </div>
             <div>
               <Label className="text-sm">{c.bankCorrAccount}</Label>
-              <Input
+              <Input autoComplete={NO_AUTOFILL}
                 value={settings.bankCorrAccount}
                 onChange={(e) => updateField("bankCorrAccount", e.target.value)}
                 placeholder="AZ00NABZ00000000000000000000"
@@ -594,167 +625,135 @@ export default function InvoiceSettingsPage() {
 
       <OnlinePaymentSettingsCard />
 
-      {/* Signer */}
-      <Card>
+      {/* Signature and stamp — src/lib/company-marks.ts */}
+      <Card data-testid="signature-and-stamp">
         <CardHeader>
-          <CardTitle>{c.signer}</CardTitle>
+          <div className="flex items-center gap-2">
+            <Stamp className="h-5 w-5 text-muted-foreground" />
+            <CardTitle>{c.signer}</CardTitle>
+          </div>
           <CardDescription>
             {c.signerDesc}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label className="text-sm">{c.signerName}</Label>
-              <Input
+              <Label className="text-sm" htmlFor="signer-name">{c.signerName}</Label>
+              <Input autoComplete={NO_AUTOFILL}
+                id="signer-name"
                 value={settings.signerName}
                 onChange={(e) => updateField("signerName", e.target.value)}
-                placeholder="Yusif Rzayev"
+                placeholder="Aytən Quliyeva"
                 className="mt-1"
               />
             </div>
             <div>
-              <Label className="text-sm">{c.signerTitle}</Label>
-              <Input
+              <Label className="text-sm" htmlFor="signer-title">{c.signerTitle}</Label>
+              <Input autoComplete={NO_AUTOFILL}
+                id="signer-title"
                 value={settings.signerTitle}
                 onChange={(e) => updateField("signerTitle", e.target.value)}
-                placeholder="Director of LeadDrive Inc."
+                placeholder="Direktor"
                 className="mt-1"
               />
             </div>
           </div>
-          <div>
-            <Label className="text-sm">{c.companyStamp}</Label>
-            <p className="text-xs text-muted-foreground mt-0.5 mb-2">
-              {c.stampHint}
-            </p>
-            {settings.companyStampUrl ? (
-              <div className="flex items-start gap-4 mt-1">
-                <div className="relative border border-border rounded-lg p-2 bg-muted/30">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={settings.companyStampUrl}
-                    alt="Company stamp"
-                    className="w-32 h-32 object-contain"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => updateField("companyStampUrl", "")}
-                    className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-0.5 hover:bg-destructive/80"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <MarkBox
+              testId="mark-signature"
+              label={c.signature}
+              url={settings.signerSignatureUrl}
+              uploadText={c.uploadSignature}
+              canChange={canChangeMarks}
+              c={c}
+              onPick={(file) => uploadMark("signerSignatureUrl", file)}
+              onRemove={() => updateField("signerSignatureUrl", "")}
+            />
+            <MarkBox
+              testId="mark-stamp"
+              label={c.companyStamp}
+              url={settings.companyStampUrl}
+              uploadText={c.uploadStamp}
+              canChange={canChangeMarks}
+              c={c}
+              onPick={(file) => uploadMark("companyStampUrl", file)}
+              onRemove={() => updateField("companyStampUrl", "")}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{canChangeMarks ? c.marksHint : c.adminOnly}</p>
+
+          <div className="rounded-lg border">
+            <p className="px-3 pt-2.5 pb-1 text-xs font-semibold text-muted-foreground">{c.whereUsed}</p>
+            <dl className="divide-y text-sm">
+              {([
+                [c.useLetterEmail, c.useLetterEmailWhat],
+                [c.useLetterPaper, c.useLetterPaperWhat],
+                [c.useInvoice, c.useInvoiceWhat],
+                [c.useContractDocs, c.useContractDocsWhat],
+              ] as const).map(([where, what]) => (
+                <div key={where} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2">
+                  <dt>{where}</dt>
+                  <dd className="text-muted-foreground">{what}</dd>
                 </div>
-                <div className="flex-1">
-                  <p className="text-sm text-green-600 font-medium mb-2">✓ {c.stampUploaded}</p>
-                  <label className="cursor-pointer">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground border border-border rounded-md px-3 py-2 hover:bg-muted/50 w-fit">
-                      <Upload className="h-4 w-4" />
-                      {c.replace}
-                    </div>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/jpg,image/webp"
-                      className="hidden"
-                      onChange={handleStampUpload}
-                    />
-                  </label>
-                </div>
-              </div>
-            ) : (
-              <label className="cursor-pointer mt-1 block">
-                <div className="flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-6 hover:bg-muted/30 transition-colors">
-                  <Upload className="h-8 w-8 text-muted-foreground mb-2" />
-                  <span className="text-sm font-medium">{c.uploadStamp}</span>
-                  <span className="text-xs text-muted-foreground mt-1">{c.fileHint}</span>
-                </div>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/jpg,image/webp"
-                  className="hidden"
-                  onChange={handleStampUpload}
-                />
-              </label>
-            )}
+              ))}
+            </dl>
           </div>
 
-          {/* Act signer section */}
-          <div className="border-t pt-4 mt-4">
-            <h4 className="text-sm font-semibold mb-3">{c.actSigner}</h4>
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div>
-                <Label className="text-sm">{c.signerName}</Label>
-                <Input
-                  value={settings.actSignerName || ""}
-                  onChange={(e) => updateField("actSignerName", e.target.value)}
-                  placeholder="Rəşad Rəhimov"
-                  className="mt-1"
-                />
-              </div>
-              <div>
-                <Label className="text-sm">{c.signerTitle}</Label>
-                <Input
-                  value={settings.actSignerTitle || ""}
-                  onChange={(e) => updateField("actSignerTitle", e.target.value)}
-                  placeholder="Biznes və strateji şirkətlər üzrə xüsusi nümayəndə"
-                  className="mt-1"
-                />
-              </div>
-            </div>
-            <div>
-              <Label className="text-sm">{c.signature}</Label>
-              <p className="text-xs text-muted-foreground mt-0.5 mb-2">
-                {c.signatureHint}
-              </p>
-              {settings.actSignerSignatureUrl ? (
-                <div className="flex items-start gap-4 mt-1">
-                  <div className="relative border border-border rounded-lg p-2 bg-muted/30">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={settings.actSignerSignatureUrl}
-                      alt="Signature"
-                      className="w-32 h-20 object-contain"
+          {/* An act for an invoice may be signed by someone else */}
+          <div className="rounded-lg border">
+            <button
+              type="button"
+              onClick={() => setActOpen(!showActSigner)}
+              aria-expanded={showActSigner}
+              className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left"
+              data-testid="act-signer-toggle"
+            >
+              <span>
+                <span className="block text-sm font-semibold">{c.actSigner}</span>
+                <span className="block text-xs text-muted-foreground">{c.actSignerDesc}</span>
+              </span>
+              <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", showActSigner && "rotate-180")} />
+            </button>
+            {showActSigner && (
+              <div className="space-y-4 border-t px-3 py-3">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label className="text-sm" htmlFor="act-signer-name">{c.signerName}</Label>
+                    <Input autoComplete={NO_AUTOFILL}
+                      id="act-signer-name"
+                      value={settings.actSignerName || ""}
+                      onChange={(e) => updateField("actSignerName", e.target.value)}
+                      placeholder="Elvin Məmmədov"
+                      className="mt-1"
                     />
-                    <button
-                      type="button"
-                      onClick={() => updateField("actSignerSignatureUrl", "")}
-                      className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-0.5 hover:bg-destructive/80"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-sm text-green-600 font-medium mb-2">✓ {c.signatureUploaded}</p>
-                    <label className="cursor-pointer">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground border border-border rounded-md px-3 py-2 hover:bg-muted/50 w-fit">
-                        <Upload className="h-4 w-4" />
-                        {c.replace}
-                      </div>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/jpg,image/webp"
-                        className="hidden"
-                        onChange={handleSignatureUpload}
-                      />
-                    </label>
+                  <div>
+                    <Label className="text-sm" htmlFor="act-signer-title">{c.signerTitle}</Label>
+                    <Input autoComplete={NO_AUTOFILL}
+                      id="act-signer-title"
+                      value={settings.actSignerTitle || ""}
+                      onChange={(e) => updateField("actSignerTitle", e.target.value)}
+                      placeholder="Satış şöbəsinin rəhbəri"
+                      className="mt-1"
+                    />
                   </div>
                 </div>
-              ) : (
-                <label className="cursor-pointer mt-1 block">
-                  <div className="flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-6 hover:bg-muted/30 transition-colors">
-                    <Upload className="h-8 w-8 text-muted-foreground mb-2" />
-                    <span className="text-sm font-medium">{c.uploadSignature}</span>
-                    <span className="text-xs text-muted-foreground mt-1">{c.fileHint}</span>
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/jpg,image/webp"
-                    className="hidden"
-                    onChange={handleSignatureUpload}
+                <div className="sm:w-1/2 sm:pr-2">
+                  <MarkBox
+                    testId="mark-act-signature"
+                    label={c.signature}
+                    url={settings.actSignerSignatureUrl}
+                    uploadText={c.uploadSignature}
+                    canChange={canChangeMarks}
+                    c={c}
+                    onPick={(file) => uploadMark("actSignerSignatureUrl", file)}
+                    onRemove={() => updateField("actSignerSignatureUrl", "")}
                   />
-                </label>
-              )}
-            </div>
+                </div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

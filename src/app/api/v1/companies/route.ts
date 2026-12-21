@@ -1,13 +1,33 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
+import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { createNotification } from "@/lib/notifications"
+import { newCompanyNotice } from "@/lib/contract-lifecycle/notification-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { routeNewCompanyToTerritories } from "@/lib/territory-routing"
-import { getFieldPermissions, filterEntityFields, filterWritableFields } from "@/lib/field-filter"
+import { getFieldPermissions, filterEntityFields, filterWritableFields, isFieldVisible } from "@/lib/field-filter"
+import {
+  LIST_IDS_MAX,
+  LIST_VIEW_MAX_LIMIT,
+  containsInsensitive,
+  isListView,
+  listPaging,
+  listSearchTerm,
+} from "@/lib/list-view"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
 import { voenInput } from "@/lib/companies/az-taxpayer-registry"
+import { companyBankFields } from "@/lib/companies/bank-requisites"
+import { NON_CUSTOMER_COMPANY_CATEGORIES } from "@/lib/procurement/suppliers"
+import { ownFieldsInput } from "@/lib/crm-commands/schemas/own-fields"
+import { CrmCommandError } from "@/lib/crm-commands/errors"
+import { newRecordOwnFields } from "@/lib/custom-fields/own-fields-store"
+import { ownFieldRefusal } from "@/lib/custom-fields/own-fields-response"
+import { COMPANY_COLUMN_SPECS } from "@/lib/companies/list-columns"
+import { pageByValue, readListQuery } from "@/lib/list-query"
+import { countListGroups } from "@/lib/list-groups"
+import { inOrderOf } from "@/lib/list-own-sort"
 
 const createCompanySchema = z.object({
   name: z.string().min(1).max(200),
@@ -25,33 +45,204 @@ const createCompanySchema = z.object({
   creditCurrency: z.string().max(10).nullable().optional(),
   voen: z.string().max(40).nullable().optional(),
   director: z.string().max(200).nullable().optional(),
+  ...companyBankFields,
+  customFields: ownFieldsInput.optional(),
 })
+
+/** What a card or a table row of the list screen shows — and nothing else (`view=list`). */
+const COMPANY_LIST_SELECT = {
+  id: true,
+  name: true,
+  industry: true,
+  city: true,
+  website: true,
+  phone: true,
+  email: true,
+  voen: true,
+  customFields: true,
+  createdAt: true,
+  status: true,
+  category: true,
+  leadStatus: true,
+  leadScore: true,
+  leadTemperature: true,
+  userCount: true,
+  slaPolicy: { select: { id: true, name: true } },
+  _count: { select: { contacts: true, deals: true } },
+} satisfies Prisma.CompanySelect
+
+/*
+ * «Hot → Cold» sorts by the score, because that is what the card's HOT / WARM /
+ * COLD badge is drawn from (≥ 70 / ≥ 40 / below). The separate, hand-set
+ * `leadTemperature` column has no order Postgres can sort by without a CASE.
+ */
+const COMPANY_LIST_SORTS: Record<string, Prisma.CompanyOrderByWithRelationInput[]> = {
+  name_asc: [{ name: "asc" }],
+  name_desc: [{ name: "desc" }],
+  hot_cold: [{ leadScore: "desc" }, { name: "asc" }],
+  cold_hot: [{ leadScore: "asc" }, { name: "asc" }],
+  score: [{ leadScore: "desc" }, { name: "asc" }],
+  contacts: [{ contacts: { _count: "desc" } }, { name: "asc" }],
+  contacts_asc: [{ contacts: { _count: "asc" } }, { name: "asc" }],
+  deals_desc: [{ deals: { _count: "desc" } }, { name: "asc" }],
+  deals_asc: [{ deals: { _count: "asc" } }, { name: "asc" }],
+  created_desc: [{ createdAt: "desc" }],
+  created_asc: [{ createdAt: "asc" }],
+  status_asc: [{ status: "asc" }, { name: "asc" }],
+  status_desc: [{ status: "desc" }, { name: "asc" }],
+}
+
+/** The field a sort reads: ordering by a column the role cannot see would leak it. */
+const sortFieldOf = (sortKey: string): string =>
+  sortKey === "hot_cold" || sortKey === "cold_hot" || sortKey === "score" ? "leadScore" : sortKey.replace(/_(asc|desc)$/, "")
+
+const COMPANY_STATUSES = new Set(["active", "inactive", "prospect"])
+
+/** The categories the companies screen lists and counts (suppliers have their own screen). */
+const LISTED_CATEGORIES = ["client", "partner", "prospect", "inactive"]
+
+/** Pickers across the app ask for up to 500 companies; nothing asks for more. */
+const LEGACY_MAX_LIMIT = 500
 
 export const GET = withRlsAuth("companies", "read", async (req, auth) => {
   const { orgId, role, userId } = auth
 
   const { searchParams } = new URL(req.url)
-  const search = searchParams.get("search") || ""
-  const page = parseInt(searchParams.get("page") || "1")
-  const limit = parseInt(searchParams.get("limit") || "50")
+  const listView = isListView(searchParams)
+  const search = listSearchTerm(searchParams)
+  const { page, limit, skip } = listPaging(searchParams, {
+    defaultLimit: 50,
+    maxLimit: listView ? LIST_VIEW_MAX_LIMIT : LEGACY_MAX_LIMIT,
+  })
   const category = searchParams.get("category") // client, partner, prospect, all
+  const status = searchParams.get("status") || ""
+  if (status && !COMPANY_STATUSES.has(status)) {
+    return NextResponse.json({ error: "Invalid status" }, { status: 400 })
+  }
 
   try {
+    const categoryWhere = category && category !== "all" ? { category } : { category: { notIn: [...NON_CUSTOMER_COMPANY_CATEGORIES] } }
+
+    // The screen's tabs count every status of the chosen category, whatever
+    // is typed in the search box — the same set the "All" tab shows.
+    const tabsWhere = (await applyRecordFilter(orgId, userId, role, "company", {
+      organizationId: orgId,
+      ...categoryWhere,
+    })) as Prisma.CompanyWhereInput
+
     let where: any = {
       organizationId: orgId,
-      ...(search ? { name: { contains: search, mode: "insensitive" as const } } : {}),
-      ...(category && category !== "all" ? { category } : { category: { not: "partner" } }),
+      ...(search ? { name: containsInsensitive(search) } : {}),
+      ...categoryWhere,
+      ...(status ? { status } : {}),
     }
+
+    // Field permissions decide the visible columns, what the list may be
+    // filtered and grouped by, and what it may be sorted by.
+    const fieldPerms = await getFieldPermissions(orgId, role, "company")
+    const visible = (field: string) => isFieldVisible(fieldPerms, role, field)
+    const locale = req.cookies?.get("NEXT_LOCALE")?.value || "az"
+
+    // Filters by column, grouping and orders by a value (src/lib/list-query.ts) — the list screen only.
+    const query = listView
+      ? await readListQuery({
+          params: searchParams, db: prisma, orgId, entity: "company", specs: COMPANY_COLUMN_SPECS, visible, locale,
+          textSorts: ["industry", "city", "phone", "email", "voen"],
+        })
+      : undefined
+    if (query === null) {
+      return NextResponse.json({ error: "This column cannot group the list", code: "NOT_GROUPABLE" }, { status: 400 })
+    }
+    if (query && query.where.length > 0) where.AND = query.where
 
     // Apply record-level sharing rules
     where = await applyRecordFilter(orgId, userId, role, "company", where)
 
-    const baseWhere = { organizationId: orgId, category: { not: "partner" } }
+    if (query?.groupBy) {
+      const { groupBy } = query
+      const [{ groups, capped }, total] = await Promise.all([
+        countListGroups({
+          specs: COMPANY_COLUMN_SPECS,
+          groupBy,
+          ownFields: query.ownDefs,
+          locale,
+          countBy: async (field) => {
+            const rows = await prisma.company.groupBy({ by: [field as "status"], where, _count: { _all: true } })
+            return rows.map((row: Record<string, unknown> & { _count: { _all: number } }) => ({ value: row[field], count: row._count._all }))
+          },
+          readOwn: (take) => prisma.company.findMany({ where, select: { customFields: true }, orderBy: { id: "asc" }, take }),
+        }),
+        prisma.company.count({ where }),
+      ])
+      return NextResponse.json({ success: true, data: { groupBy, groups, total, capped } })
+    }
+
+    if (listView && searchParams.get("idsOnly") === "1") {
+      const rows = await prisma.company.findMany({ where, select: { id: true }, orderBy: { id: "asc" }, take: LIST_IDS_MAX })
+      return NextResponse.json({ success: true, data: { ids: rows.map((r) => r.id), capped: rows.length === LIST_IDS_MAX } })
+    }
+
+    if (query) {
+      const { sortKey, valueSort } = query
+      // A sort by a hidden column would leak its order — it falls back to the name.
+      const sort = (visible(sortFieldOf(sortKey)) ? COMPANY_LIST_SORTS[sortKey] : undefined) ?? COMPANY_LIST_SORTS.name_asc
+      // The page's ids in the order of a value; null — more companies match than are sorted.
+      const ownPage = valueSort
+        ? await pageByValue(query, valueSort, {
+            read: (select, take) => prisma.company.findMany({ where, select, orderBy: { id: "asc" }, take }),
+            nameField: "name", skip, take: limit,
+          })
+        : undefined
+      // How many companies each category holds for this reader — the screen's
+      // category choice shows them, so a company moved to «Partner» can be found.
+      const categoriesWhere = (await applyRecordFilter(orgId, userId, role, "company", {
+        organizationId: orgId,
+        category: { in: LISTED_CATEGORIES },
+      })) as Prisma.CompanyWhereInput
+      const [companies, total, byStatus, byCategory] = await Promise.all([
+        ownPage
+          ? prisma.company.findMany({ where: { AND: [where, { id: { in: ownPage } }] }, select: COMPANY_LIST_SELECT })
+              .then((rows: { id: string }[]) => inOrderOf(ownPage, rows))
+          : prisma.company.findMany({
+              where,
+              skip,
+              take: limit,
+              // id last: equal names must not swap places between two pages.
+              orderBy: [...sort, { id: "asc" }],
+              select: COMPANY_LIST_SELECT,
+            }),
+        prisma.company.count({ where }),
+        prisma.company.groupBy({ by: ["status"], where: tabsWhere, _count: { _all: true } }),
+        prisma.company.groupBy({ by: ["category"], where: categoriesWhere, _count: { _all: true } }),
+      ])
+      // Every category the screen can switch to, with zero for an empty one.
+      const categoryCounts: Record<string, number> = Object.fromEntries(LISTED_CATEGORIES.map((c) => [c, 0]))
+      for (const row of byCategory) categoryCounts[row.category] = row._count._all
+      const statusCounts: Record<string, number> = {}
+      for (const row of byStatus) statusCounts[row.status] = row._count._all
+      const allCount = Object.values(statusCounts).reduce((n, c) => n + c, 0)
+      return NextResponse.json({
+        success: true,
+        data: {
+          companies: companies.map((c) => filterEntityFields(c, fieldPerms, role)),
+          total,
+          page,
+          limit,
+          search,
+          statusCounts,
+          allCount,
+          categoryCounts,
+          ...(ownPage === null ? { sortDeclined: true } : {}),
+        },
+      })
+    }
+
+    const baseWhere = { organizationId: orgId, category: { notIn: [...NON_CUSTOMER_COMPANY_CATEGORIES] } }
 
     const [companies, total, agg] = await Promise.all([
       prisma.company.findMany({
         where,
-        skip: (page - 1) * limit,
+        skip,
         take: limit,
         orderBy: { name: "asc" },
         include: {
@@ -68,7 +259,6 @@ export const GET = withRlsAuth("companies", "read", async (req, auth) => {
     ])
 
     // Apply field-level permissions
-    const fieldPerms = await getFieldPermissions(orgId, role, "company")
     const filteredCompanies = companies.map((c: any) => filterEntityFields(c, fieldPerms, role))
 
     const totalUsers = agg._sum.userCount || 0
@@ -99,15 +289,19 @@ export const POST = withRlsAuth("companies", "write", async (req, { orgId, role 
     const fieldPerms = await getFieldPermissions(orgId, role, "company")
     const allowedData = filterWritableFields({ ...parsed.data, voen: voen.value, director: parsed.data.director?.trim() || null }, fieldPerms, role)
 
+    // The organisation's own fields: sent by the form — every required one is asked for;
+    // not sent (an integration) or not this role's to write — the defaults.
+    const { customFields: sentOwnFields, ...columns } = allowedData as Record<string, unknown> & { customFields?: Record<string, unknown> }
+    const customFields = await newRecordOwnFields(prisma, orgId, "company", sentOwnFields && { patch: sentOwnFields, role })
+
     const company = await prisma.company.create({
-      data: { organizationId: orgId, ...allowedData },
+      data: { organizationId: orgId, ...columns, customFields },
     })
     logAudit(orgId, "create", "company", company.id, company.name)
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       type: "info",
-      title: "Новая компания",
-      message: `Добавлена компания «${company.name}»`,
+      text: (locale) => newCompanyNotice(locale, company.name),
       entityType: "company",
       entityId: company.id,
     }).catch(() => {})
@@ -125,6 +319,7 @@ export const POST = withRlsAuth("companies", "write", async (req, { orgId, role 
     }).catch(() => {})
     return NextResponse.json({ success: true, data: company }, { status: 201 })
   } catch (e) {
+    if (e instanceof CrmCommandError) return ownFieldRefusal(e)
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

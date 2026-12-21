@@ -200,8 +200,11 @@ describe("MTM organization picker in the new contact form", () => {
 
     expect(container.querySelectorAll("input[role='combobox']")).toHaveLength(1)
     expect(container.querySelector("#contact-create-workplace-select")).toBeNull()
-    // Only the category list is a <select> now.
-    expect(Array.from(container.querySelectorAll("select")).map((select) => select.id)).toEqual(["contact-create-type"])
+    // Only the category list is a <select> now — besides the phone field's
+    // own country list (2026-12-08), which is the phone's, not a workplace's.
+    expect(Array.from(container.querySelectorAll("select"))
+      .filter((select) => select.dataset.testid !== "phone-country")
+      .map((select) => select.id)).toEqual(["contact-create-type"])
   })
 
   it("finds an organization beyond the first rows as the user types, without Enter", async () => {

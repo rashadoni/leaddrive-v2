@@ -1,5 +1,6 @@
 import { logOperationalFailure } from "./telemetry/operational-failure"
 import { NextRequest, NextResponse } from "next/server"
+import { orgRoleAccess } from "./role-access-server"
 import {
   getOrgId,
   getSession,
@@ -11,14 +12,17 @@ import {
 } from "./api-auth"
 import {
   checkPermission,
+  isCatalogApiPath,
   methodToAction,
   resolveModuleFromPath,
+  roleReadsCatalog,
   type Module,
   type Action,
 } from "./permissions"
 import { runWithTenant, runWithRlsBypass } from "./rls-context"
 import { withCustomerPhonePrivacy } from "./customer-phone-privacy"
 import { runWithAuditActor } from "./audit-actor-context"
+import { settingsGrantAllows } from "./settings-sections"
 
 /** What withRls hands the wrapped handler: the resolved tenant + (when present)
  *  the full session. Resolved ONCE under bypass so the handler never re-calls
@@ -105,7 +109,11 @@ function roleDenial(req: NextRequest, session: AuthResult | null): NextResponse 
   if (!resolvedModule) return null
 
   const action = methodToAction(req.method)
-  if (checkPermission(session.role, resolvedModule, action)) return null
+  if (checkPermission(session.role, resolvedModule, action, orgRoleAccess(session.orgId))) return null
+  // The product catalog is read by everyone who picks lines from it (permissions.ts, CATALOG_READ_SCOPES).
+  if (action === "read" && isCatalogApiPath(pathname) && roleReadsCatalog(session.role, orgRoleAccess(session.orgId))) return null
+  // A section of Settings an admin ticked for this person (lib/settings-sections.ts).
+  if (settingsGrantAllows(session, pathname, resolvedModule, action)) return null
 
   return NextResponse.json(
     {

@@ -8,7 +8,11 @@ import { clearDeletedMentionRefs } from "@/lib/social/mention-refs"
 import { clearTaskRelations } from "@/lib/tasks/clear-task-relations"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
+import { ownFieldProblemOf } from "@/lib/custom-fields/own-fields-store"
+import { ownFieldRefusal } from "@/lib/custom-fields/own-fields-response"
 import { updateLeadCommand } from "@/lib/crm-commands/lead/update-lead"
+import { withLeadCompanyVisibility } from "@/lib/leads/lead-company"
+import { readConvertedDeal } from "@/lib/leads/converted-deal"
 
 export const GET = withRlsAuth("leads", "read", async (_req, auth, { params }: { params: Promise<{ id: string }> }) => {
   const { orgId, role, userId } = auth
@@ -21,7 +25,7 @@ export const GET = withRlsAuth("leads", "read", async (_req, auth, { params }: {
     })
     const lead = await prisma.lead.findFirst({
       where,
-      include: { pipeline: { select: { name: true } } },
+      include: { pipeline: { select: { name: true } }, company: { select: { id: true, name: true } } },
     })
     if (!lead) return NextResponse.json({ error: "Not found" }, { status: 404 })
     const assignee = lead.assignedTo
@@ -32,8 +36,9 @@ export const GET = withRlsAuth("leads", "read", async (_req, auth, { params }: {
       : null
     const fieldPerms = await getFieldPermissions(orgId, role, "lead")
     const filteredLead = {
-      ...filterEntityFields(lead, fieldPerms, role),
+      ...withLeadCompanyVisibility(filterEntityFields(lead, fieldPerms, role)),
       assignedToName: assignee?.name || assignee?.email || null,
+      convertedDeal: await readConvertedDeal({ organizationId: orgId, userId, role }, lead),
     }
     if (!Object.prototype.hasOwnProperty.call(filteredLead, "customerStage")) {
       delete filteredLead.salesCallOutcomes
@@ -68,6 +73,7 @@ export const PUT = withRlsAuth("leads", "write", async (req, auth, { params }: {
     })
   } catch (error) {
     if (error instanceof CrmCommandError) {
+      if (ownFieldProblemOf(error)) return ownFieldRefusal(error)
       const publicCode = typeof error.safeDetails?.publicCode === "string"
         ? error.safeDetails.publicCode
         : error.code

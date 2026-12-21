@@ -40,12 +40,14 @@ function lookup(query = "") {
   return getPlanningTargets(request(query))
 }
 
-function organization(id = "customer-1", name = "North Clinic") {
+function organization(id = "customer-1", name = "North Clinic", objectType = "CLINIC", doctors = 0) {
   return {
     id,
     name,
     address: "Baku, route-safe address",
     city: "Baku",
+    objectType,
+    _count: { contactWorkplaces: doctors },
     managingManager: { name: "must-never-serialize manager" },
     agentAssignments: [{ agentId: "other-agent" }],
     latitude: 40.4,
@@ -136,7 +138,7 @@ describe("GET /api/v2/mtm/mobile/route-field/planning-targets", () => {
       expect(serializedWhere).not.toContain(ignoredFilter)
     }
     expect(firstArgs.take).toBe(2)
-    expect(firstArgs.select).toEqual({ id: true, name: true, address: true, city: true })
+    expect(firstArgs.select).toMatchObject({ id: true, name: true, address: true, city: true, objectType: true })
     expect(prisma.mtmCustomer.count).not.toHaveBeenCalled()
     expect(prisma.mtmContact.findMany).not.toHaveBeenCalled()
 
@@ -199,7 +201,7 @@ describe("GET /api/v2/mtm/mobile/route-field/planning-targets", () => {
     expect(directArgs.select.phone).toBeUndefined()
     expect(directArgs.select.agentAssignments).toBeUndefined()
     expect(directArgs.select.fieldPotentials).toBeUndefined()
-    expect(directArgs.select.workplaces).toMatchObject({ take: 2, select: { customerId: true, isPrimary: true } })
+    expect(directArgs.select.workplaces).toMatchObject({ take: 6, select: { customerId: true, isPrimary: true } })
     const directWorkplace = directArgs.select.workplaces as { select: Record<string, unknown> }
     expect(directWorkplace.select.startedOn).toBeUndefined()
     expect(directWorkplace.select.endedOn).toBeUndefined()
@@ -281,6 +283,44 @@ describe("GET /api/v2/mtm/mobile/route-field/planning-targets", () => {
     expect(await replay.json()).toMatchObject({ code: "MTM_ROUTE_FIELD_PLANNING_TARGET_PAGE_INVALID" })
   })
 
+  it("says, on every organization row, its type and how many doctors work there on the route date (Zeytun 2026-11-13)", async () => {
+    // «Bütün müştərilər» lists clinics too; the app opens a clinic's doctors
+    // from there only if the row says it has some.
+    vi.mocked(prisma.mtmCustomer.findMany).mockResolvedValueOnce([
+      organization("clinic-1", "ATU Tədris Cərrahiyyə Klinikası", "CLINIC", 4),
+      organization("pharmacy-1", "Aptek 12", "PHARMACY", 0),
+    ] as never)
+
+    const response = await lookup("?kind=organization&date=2026-08-30")
+    expect(response.status).toBe(200)
+    const args = vi.mocked(prisma.mtmCustomer.findMany).mock.calls[0][0] as { select: Record<string, unknown> }
+    const counted = JSON.stringify(args.select)
+    // Only doctors who work there on the route date and are active.
+    expect(counted).toContain('"contactWorkplaces":{"where":')
+    expect(counted).toContain('"type":"DOCTOR"')
+    expect(counted).toContain('"status":"ACTIVE"')
+    expect(counted).toContain('"endedOn":{"gt":"2026-08-30T00:00:00.000Z"}')
+    expect((await response.json()).data.targets).toEqual([
+      expect.objectContaining({ customerId: "clinic-1", objectType: "CLINIC", doctorCount: 4 }),
+      expect.objectContaining({ customerId: "pharmacy-1", objectType: "PHARMACY", doctorCount: 0 }),
+    ])
+  })
+
+  it("offers a clinic where one of the agent's own doctors works, even if the clinic is not his (Zeytun 2026-11-13)", async () => {
+    await lookup("?kind=organization&date=2026-08-30&objectType=CLINIC")
+    const args = vi.mocked(prisma.mtmCustomer.findMany).mock.calls[0][0] as { where: { AND: Array<Record<string, any>> } }
+    const scope = args.where.AND[0]
+    expect(scope.OR).toHaveLength(2)
+    const viaDoctor = scope.OR[1]
+    // Not a pharmacy: a pharmacy is a stop of its own, and only its own scope may offer it.
+    expect(viaDoctor.objectType).toEqual({ not: "PHARMACY" })
+    const doctor = viaDoctor.contactWorkplaces.some.contact
+    expect(doctor).toMatchObject({ organizationId: ORG, deletedAt: null, status: "ACTIVE", type: "DOCTOR" })
+    expect(doctor.agentAssignments.some).toMatchObject({ agentId: "agent-1", deletedAt: null, effectiveFrom: { lte: new Date("2026-08-30T00:00:00.000Z") } })
+    // The doctor works there on the route date.
+    expect(JSON.stringify(viaDoctor.contactWorkplaces.some)).toContain('"endedOn":{"gt":"2026-08-30T00:00:00.000Z"}')
+  })
+
   it("looks up one exact date-eligible organization for quick route add", async () => {
     vi.mocked(prisma.mtmCustomer.findMany).mockResolvedValueOnce([
       organization("customer-quick", "Quick Clinic"),
@@ -296,26 +336,103 @@ describe("GET /api/v2/mtm/mobile/route-field/planning-targets", () => {
     })
   })
 
-  it("fails closed for an ambiguous direct workplace and never falls through in the same request", async () => {
-    const ambiguous = contact("contact-ambiguous", "Dr. Ambiguous", [
+  it("opens one clinic's doctors, each placed at that clinic, and binds the clinic into the cursor (Zeytun 2026-11-13)", async () => {
+    // The database answers with the workplace the query asked for: Klinika 3.
+    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([
+      contact("contact-1", "Dr. Əliyeva", [workplace("clinic-3", false)]),
+    ] as never)
+
+    const response = await lookup("?kind=contact&date=2026-08-30&customerId=clinic-3")
+    expect(response.status).toBe(200)
+    const query = vi.mocked(prisma.mtmContact.findMany).mock.calls[0][0] as {
+      where: { AND?: unknown[] }
+      select: { workplaces: { where: Record<string, unknown> } }
+    }
+    // Only doctors working at the clinic on that day …
+    expect(query.where.AND).toContainEqual({ workplaces: { some: expect.objectContaining({ customerId: "clinic-3" }) } })
+    // … and the clinic, not the doctor's primary place, is the stop.
+    expect(query.select.workplaces.where).toMatchObject({ customerId: "clinic-3" })
+    const payload = await response.json()
+    expect(payload).toMatchObject({ success: true, data: { targets: [{ kind: "contact", contactId: "contact-1", customerId: "clinic-3" }] } })
+
+    // The next page belongs to that clinic only.
+    const elsewhere = await lookup(`?kind=contact&date=2026-08-30&customerId=clinic-7&page=${encodeURIComponent(payload.data.nextPage)}`)
+    expect(elsewhere.status).toBe(400)
+  })
+
+  it("takes a clinic only with doctors", async () => {
+    const response = await lookup("?kind=organization&date=2026-08-30&customerId=clinic-3")
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: "MTM_ROUTE_FIELD_PLANNING_TARGET_FILTER_INVALID" })
+    expect(prisma.mtmCustomer.findMany).not.toHaveBeenCalled()
+  })
+
+  // Zeytun 2026-11-13: «некоторые врачи бывают в разных клиниках… чтоб агент
+  // сам принимал решение». Without a single primary clinic such a doctor used
+  // to vanish from the planner; the client's file has no primary at all.
+  it("lists a doctor with two clinics: the clinic of his last visit first, both offered to the agent", async () => {
+    const twoClinics = contact("contact-two", "Dr. Two Clinics", [
       workplace("customer-a", false),
       workplace("customer-b", false),
     ])
-    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([ambiguous] as never)
+    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([twoClinics, contact("contact-one", "Dr. One")] as never)
+    vi.mocked(prisma.mtmVisit.findMany).mockResolvedValueOnce([{ contactId: "contact-two", customerId: "customer-b" }] as never)
 
-    const directResponse = await lookup("?kind=contact&date=2026-08-30")
-    const directPayload = await directResponse.json()
-    expect(directResponse.status).toBe(200)
-    expect(directPayload).toMatchObject({ success: true, data: { targets: [] } })
-    expect(directPayload.data.nextPage).toMatch(/^v1:/)
-    expect(prisma.mtmContact.findMany).toHaveBeenCalledTimes(1)
+    const response = await lookup("?kind=contact&date=2026-08-30")
+    expect(response.status).toBe(200)
+    const payload = await response.json()
+    expect(payload.data.targets).toEqual([
+      expect.objectContaining({
+        contactId: "contact-two",
+        customerId: "customer-b",
+        workplaces: [
+          { customerId: "customer-b", name: "North Clinic", address: "Baku, route-safe address", lastVisited: true },
+          { customerId: "customer-a", name: "North Clinic", address: "Baku, route-safe address", lastVisited: false },
+        ],
+      }),
+      expect.objectContaining({ contactId: "contact-one", customerId: "customer-1" }),
+    ])
+    // One clinic: nothing to choose, and the row stays as older apps read it.
+    expect(payload.data.targets[1].workplaces).toBeUndefined()
+    // The last visit is asked only for the doctor with several clinics, inside the tenant.
+    const visitQuery = vi.mocked(prisma.mtmVisit.findMany).mock.calls[0][0] as { where: Record<string, unknown>; distinct: unknown }
+    expect(visitQuery.where).toMatchObject({ organizationId: ORG, deletedAt: null, contactId: { in: ["contact-two"] } })
+    expect(visitQuery.distinct).toEqual(["contactId"])
+  })
 
-    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([])
-    const customerResponse = await lookup(`?kind=contact&date=2026-08-30&page=${encodeURIComponent(directPayload.data.nextPage)}`)
-    expect(customerResponse.status).toBe(200)
-    const customerArgs = vi.mocked(prisma.mtmContact.findMany).mock.calls[1][0] as { where: Record<string, unknown> }
-    expect(customerArgs.where.agentAssignments).toMatchObject({ none: { agentId: AGENT } })
-    expect(await customerResponse.json()).toMatchObject({ success: true, data: { targets: [], nextPage: null } })
+  it("never visited: the primary clinic first, and no visit query for single-clinic doctors", async () => {
+    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([
+      contact("contact-two", "Dr. Two Clinics", [workplace("customer-main", true), workplace("customer-side", false)]),
+    ] as never)
+    vi.mocked(prisma.mtmVisit.findMany).mockResolvedValueOnce([] as never)
+    const payload = await (await lookup("?kind=contact&date=2026-08-30")).json()
+    expect(payload.data.targets[0]).toMatchObject({ customerId: "customer-main" })
+    expect(payload.data.targets[0].workplaces.map((place: { customerId: string }) => place.customerId)).toEqual(["customer-main", "customer-side"])
+
+    vi.mocked(prisma.mtmVisit.findMany).mockClear()
+    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([contact("contact-one", "Dr. One")] as never)
+    await lookup("?kind=contact&date=2026-08-30")
+    expect(prisma.mtmVisit.findMany).not.toHaveBeenCalled()
+  })
+
+  // Zeytun, 2026-12-08: «Marşrut qurarkən həkim ixtisasları görünmür… adının
+  // yanında ya aşağısında olsa yaxşı olar». The doctor's row says what he treats.
+  it("says each doctor's specialty, and nothing when the card has none", async () => {
+    vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([
+      { ...contact("contact-gastro", "Dr. Gastro"), specialtyName: " Qastroenteroloq " },
+      { ...contact("contact-blank", "Dr. Blank"), specialtyName: "   " },
+      { ...contact("contact-none", "Dr. None"), specialtyName: null },
+    ] as never)
+
+    const response = await lookup("?kind=contact&date=2026-08-30")
+    expect(response.status).toBe(200)
+    const query = vi.mocked(prisma.mtmContact.findMany).mock.calls[0][0] as { select: Record<string, unknown> }
+    expect(query.select.specialtyName).toBe(true)
+    const [gastro, blank, none] = (await response.json()).data.targets
+    expect(gastro).toMatchObject({ contactId: "contact-gastro", specialty: "Qastroenteroloq" })
+    expect(blank.contactId).toBe("contact-blank")
+    expect(blank).not.toHaveProperty("specialty")
+    expect(none).not.toHaveProperty("specialty")
   })
 
   it("rejects unavailable tenant capability, invalid principal, disabled self planning and invalid dates before candidate queries", async () => {

@@ -7,6 +7,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     deal: {
       findFirst: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
@@ -50,6 +53,7 @@ describe("executeTool: update_deal_stage", () => {
       "org-1",
       "u-1",
       true, // skip approval gate
+      "admin",
     )
     expect(res.success).toBe(true)
 
@@ -81,6 +85,7 @@ describe("executeTool: update_deal_stage", () => {
       "org-1",
       "u-1",
       true,
+      "admin",
     )
     expect(res.success).toBe(true)
 
@@ -99,6 +104,7 @@ describe("executeTool: update_deal_stage", () => {
       "org-1",
       "u-1",
       true,
+      "admin",
     )
     expect(res.success).toBe(false)
     expect(prisma.deal.update).not.toHaveBeenCalled()

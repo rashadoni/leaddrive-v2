@@ -40,6 +40,16 @@ vi.mock("@/lib/ai/anthropic-client", () => ({
   },
 }))
 
+// The gateway's key, budget and journal live in the database; here only the
+// client it hands out matters, so it hands out the mocked one directly.
+vi.mock("@/lib/ai/gateway", async () => {
+  const { getAnthropicClient } = await import("@/lib/ai/anthropic-client")
+  return {
+    anthropicFor: async (_orgId: string, _feature: string, options?: Record<string, unknown>) => getAnthropicClient(options as never),
+    isAiUnavailable: () => false,
+  }
+})
+
 import { classifyIntent } from "@/lib/ai/intent-classifier"
 import { aiSentiment, aiSentimentDetailed } from "@/lib/sentiment"
 
@@ -53,23 +63,20 @@ beforeEach(() => {
 })
 
 describe("AI classifier PII masking", () => {
-  it("masks raw chat message PII before intent classification", async () => {
-    h.responseText = JSON.stringify({ intent: "support_request", confidence: 0.92 })
+  it("classifies a chat message's intent without sending it anywhere", async () => {
+    // Since 2026-11-09 the intent is read from the words: the message, PII
+    // and all, never leaves the process.
+    const result = classifyIntent("Need help for aysel@example.com, the export is broken, call +994 50 123 45 67")
 
-    const result = await classifyIntent("Need help for aysel@example.com, call +994 50 123 45 67")
-    const payload = h.lastRequest?.messages[0]?.content ?? ""
-
-    expect(result).toEqual({ intent: "support_request", confidence: 0.92 })
-    expect(payload).toContain("[EMAIL_")
-    expect(payload).toContain("[PHONE_")
-    expect(payload).not.toContain("aysel@example.com")
-    expect(payload).not.toContain("+994 50 123 45 67")
+    expect(result.intent).toBe("support_request")
+    expect(h.lastRequest).toBeNull()
+    expect(h.clientOptions).toBeNull()
   })
 
   it("masks social/survey sentiment text PII before Anthropic", async () => {
     h.responseText = "negative"
 
-    const result = await aiSentiment("Terrible service. Email me at leyla@example.com or call +994 55 111 22 33.")
+    const result = await aiSentiment("org-1", "Terrible service. Email me at leyla@example.com or call +994 55 111 22 33.")
     const payload = h.lastRequest?.messages[0]?.content ?? ""
 
     expect(result).toBe("negative")
@@ -83,7 +90,7 @@ describe("AI classifier PII masking", () => {
     vi.useFakeTimers()
     h.hangUntilAbort = true
 
-    const pending = aiSentimentDetailed("🙄", { timeoutMs: 1_000, logErrors: false })
+    const pending = aiSentimentDetailed("org-1", "🙄", { timeoutMs: 1_000, logErrors: false })
     await vi.advanceTimersByTimeAsync(1_000)
 
     await expect(pending).resolves.toEqual({ sentiment: null, errorClass: "TIMEOUT" })

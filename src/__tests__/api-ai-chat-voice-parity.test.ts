@@ -33,8 +33,16 @@ describe("chat/voice parity", () => {
     expect(CHAT_ROUTE).toContain('name !== "explain_section"')
   })
 
-  it("gates the voice toolset exactly like Smart AI Search", () => {
-    expect(CHAT_ROUTE).toMatch(/smartSearchEnabled && isManagerOrAbove\(session\.role\)/)
+  it("keeps the organization-wide voice toolset with managers", () => {
+    // The summaries count the whole organization, so they stay with managers
+    // and above in every organization (the `ai_smart_search` flag was dropped
+    // 2026-11-26); the record lists are narrowed per person by the executor.
+    // Behaviour is pinned in api-ai-chat-current-state.test.ts.
+    expect(CHAT_ROUTE).toMatch(/const crmReadsOffered = isManagerOrAbove\(session\.role\)/)
+    expect(CHAT_ROUTE).toMatch(/crmReadsOffered \|\| \(name === "get_attendance_summary" && attendanceOffered\)/)
+    // Only an offered tool runs.
+    expect(CHAT_ROUTE).toMatch(/const isVoiceReadTool = voiceChatTools\.some\(/)
+    expect(CHAT_ROUTE).not.toMatch(/ai_smart_search"\]/)
   })
 
   it("grounds advisory questions in the tenant's data, not the model's erudition", () => {

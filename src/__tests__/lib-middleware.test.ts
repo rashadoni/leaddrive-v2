@@ -11,6 +11,8 @@ vi.mock("@/lib/rate-limit", () => ({
     apiKey: { maxRequests: 300, windowMs: 60000 },
     webhook: { maxRequests: 600, windowMs: 60000 },
     inboundReadiness: { maxRequests: 3600, windowMs: 60000 },
+    attendanceScreen: { maxRequests: 300, windowMs: 60000 },
+    mobileAuth: { maxRequests: 300, windowMs: 60000 },
   },
 }))
 
@@ -120,6 +122,11 @@ describe("middleware", async () => {
     expect(res.status).toBe(307)
     expect(res.headers.get("location")).toContain("/login")
     expect(res.headers.get("location")).toContain("callbackUrl=%2Fdashboard")
+  })
+
+  it("a page's query survives the login: a colleague's link names the task in it", async () => {
+    const res = await authMiddleware(makeReq({ pathname: "/boards/b1?task=t1", auth: null }))
+    expect(new URL(res.headers.get("location")!).searchParams.get("callbackUrl")).toBe("/boards/b1?task=t1")
   })
 
   it("redirects unauthenticated root '/' to /login", async () => {
@@ -640,7 +647,7 @@ describe("middleware", async () => {
     expect(forwardedRequestHeader(res, "x-nonce")).toBeTruthy()
   })
 
-  it("allows same-origin camera access only on the loyalty POS scanner", async () => {
+  it("lets any signed-in page use the camera: the till is opened from the menu, under the first page's policy", async () => {
     const session = { user: { id: "u1", organizationId: "org-1", role: "superadmin" } }
 
     const posResponse = await authMiddleware(makeReq({ pathname: "/loyalty/pos", auth: session }))
@@ -650,7 +657,7 @@ describe("middleware", async () => {
 
     const dashboardResponse = await authMiddleware(makeReq({ pathname: "/dashboard", auth: session }))
     expect(dashboardResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
   })
 
@@ -661,19 +668,19 @@ describe("middleware", async () => {
 
     const voiceResponse = await authMiddleware(makeReq({ pathname: "/ai/voice", auth: session }))
     expect(voiceResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // Nested paths under the console keep the grant …
     const nestedResponse = await authMiddleware(makeReq({ pathname: "/ai/voice/history", auth: session }))
     expect(nestedResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // A sibling dashboard page gets the same persistent-orb grant.
     const siblingResponse = await authMiddleware(makeReq({ pathname: "/ai/voicemail", auth: session }))
     expect(siblingResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // Public `/contact` must not capture the authenticated `/contacts` route.
@@ -681,13 +688,13 @@ describe("middleware", async () => {
     // every later SPA navigation, so this exact response must opt in.
     const contactsResponse = await authMiddleware(makeReq({ pathname: "/contacts", auth: session }))
     expect(contactsResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // /inbox also hosts the same signed-in app shell.
     const inboxResponse = await authMiddleware(makeReq({ pathname: "/inbox", auth: session }))
     expect(inboxResponse.headers.get("permissions-policy")).toBe(
-      "camera=(), microphone=(self), geolocation=(self)",
+      "camera=(self), microphone=(self), geolocation=(self)",
     )
 
     // API responses must never carry the grant, even under the same prefix.
@@ -708,7 +715,7 @@ describe("middleware", async () => {
 
     const signedIn = ["/mtm/customers/c-1", "/mtm", "/dashboard"]
     expect(await Promise.all(signedIn.map((pathname) => policy(pathname, session))))
-      .toEqual(signedIn.map(() => "camera=(), microphone=(self), geolocation=(self)"))
+      .toEqual(signedIn.map(() => "camera=(self), microphone=(self), geolocation=(self)"))
 
     const elsewhere = [
       await policy("/api/v1/mtm/geocode", session),
@@ -716,6 +723,16 @@ describe("middleware", async () => {
       await policy("/portal/login", null),
     ]
     expect(elsewhere.filter((value) => !value.includes("geolocation=()"))).toEqual([])
+  })
+
+  // The branch screen has no account, yet must say where it stands before it is
+  // given a code (owner, 2026-10-30). Only that page asks; its API does not.
+  it("lets the branch screen page ask for its location, and not its API or a look-alike path", async () => {
+    const policy = async (pathname: string) =>
+      (await authMiddleware(makeReq({ pathname, auth: null, host: "app.leaddrivecrm.org" }))).headers.get("permissions-policy") ?? ""
+    expect(await policy("/screen")).toBe("camera=(), microphone=(), geolocation=(self)")
+    expect(await policy("/screenshots")).not.toContain("geolocation=(self)")
+    expect(await policy("/api/v1/public/attendance-screen/qr")).not.toContain("geolocation=(self)")
   })
 
   // «Səslə soruşun» (owner, 2026-10-20): the private demo's button records a
@@ -825,6 +842,48 @@ describe("middleware", async () => {
 
     expect(res.status).toBe(200)
     expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("public:203.0.113.12")
+  })
+
+  it("gives branch and desk screens their own bucket, not the 10/min lead-form one", async () => {
+    // A desk waiting for the phone asks every 3 s; in `public:` it was refused every other time.
+    for (const route of ["desk-pair", "desk-break", "qr", "pair"]) {
+      vi.mocked(checkRateLimit).mockClear()
+      vi.mocked(checkRateLimit).mockImplementation((key: string) => !key.startsWith("public:"))
+      const req = makeReq({ pathname: `/api/v1/public/attendance-screen/${route}`, method: "POST", auth: null, headers: { "x-real-ip": "203.0.113.21" } })
+      const res = await authMiddleware(req)
+      expect(res.status, route).not.toBe(429)
+      expect(vi.mocked(checkRateLimit).mock.calls.map(call => call[0]), route).toEqual(["attendance-screen:203.0.113.21"])
+      expect(vi.mocked(checkRateLimit).mock.calls[0]?.[1]).toEqual({ maxRequests: 300, windowMs: 60000 })
+    }
+  })
+
+  it("still refuses a screen flood from one address", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(false)
+    const req = makeReq({ pathname: "/api/v1/public/attendance-screen/desk-pair", method: "POST", auth: null, headers: { "x-real-ip": "203.0.113.22" } })
+    const res = await authMiddleware(req)
+    expect(res.status).toBe(429)
+  })
+
+  it("gives sign-in to the phone apps its own bucket, not the 10/min web sign-in one", async () => {
+    // Fifty people signing in to Time at one meeting share the office address.
+    for (const route of ["", "/code", "/code/verify", "/password"]) {
+      vi.mocked(checkRateLimit).mockClear()
+      vi.mocked(checkRateLimit).mockImplementation((key: string) => !key.startsWith("auth:"))
+      const req = makeReq({ pathname: `/api/v1/mtm/mobile/auth${route}`, method: "POST", auth: null, headers: { "x-real-ip": "203.0.113.31" } })
+      const res = await authMiddleware(req)
+      expect(res.status, route).not.toBe(429)
+      expect(vi.mocked(checkRateLimit).mock.calls.map(call => call[0]), route).toEqual(["mobile-auth:203.0.113.31"])
+      expect(vi.mocked(checkRateLimit).mock.calls[0]?.[1]).toEqual({ maxRequests: 300, windowMs: 60000 })
+    }
+  })
+
+  it("keeps web sign-in in the 10/min bucket and still refuses a phone sign-in flood", async () => {
+    vi.mocked(checkRateLimit).mockClear()
+    await authMiddleware(makeReq({ pathname: "/api/auth/callback/credentials", method: "POST", auth: null, headers: { "x-real-ip": "203.0.113.32" } }))
+    expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("auth:203.0.113.32")
+    vi.mocked(checkRateLimit).mockReturnValue(false)
+    const res = await authMiddleware(makeReq({ pathname: "/api/v1/mtm/mobile/auth/code", method: "POST", auth: null, headers: { "x-real-ip": "203.0.113.33" } }))
+    expect(res.status).toBe(429)
   })
 
   it("isolates Demo Center events in a hashed capability bucket", async () => {
@@ -1093,6 +1152,47 @@ describe("middleware", async () => {
     )
   })
 
+  it("lets the line watch reach its yes/no health route without a session, rate limited", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    const res = await authMiddleware(makeReq({
+      pathname: "/api/internal/voice-agent/line-health", method: "GET", auth: null, headers: { "x-real-ip": "7.7.7.8" },
+    }))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("location")).toBeNull()
+    expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("webhook:voice-agent-runtime:7.7.7.8")
+  })
+
+  it("lets the station's heartbeat reach its bearer check without a session", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    const res = await authMiddleware(makeReq({
+      pathname: "/api/internal/asterisk/station-heartbeat", method: "POST", auth: null, headers: { "x-real-ip": "7.7.7.9" },
+    }))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("location")).toBeNull()
+  })
+
+  it("lets the station's call recording reach its bearer check without a session", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    const res = await authMiddleware(makeReq({
+      pathname: "/api/internal/asterisk/call-recording", method: "POST", auth: null, headers: { "x-real-ip": "7.7.7.9" },
+    }))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("location")).toBeNull()
+  })
+
+  it("lets the relay's recorded call audio reach its own checks without a session, and nothing beside it", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    // Without this the relay would be answered with the sign-in page, take it for a refusal and give the recording up.
+    const res = await authMiddleware(makeReq({
+      pathname: "/api/internal/softphone/call-audio", method: "POST", auth: null, headers: { "x-real-ip": "127.0.0.1" },
+    }))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("location")).toBeNull()
+    const beside = await authMiddleware(makeReq({ pathname: "/api/internal/softphone/call-audio/debug", method: "POST", auth: null }))
+    expect(beside.status).toBe(307)
+    expect(beside.headers.get("location")).toContain("/login")
+  })
+
   it("keeps paths adjacent to the pharmacy pilot route behind a session", async () => {
     const req = makeReq({
       pathname: "/api/internal/voice-agent/pharmacy-inbound/debug",
@@ -1217,6 +1317,20 @@ describe("middleware", async () => {
       windowMs: 60000,
     })
     expect(vi.mocked(checkRateLimit)).toHaveBeenCalledTimes(1)
+  })
+
+  it("lets the exact inbound AI handoff route reach bearer auth without a session", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(true)
+    const req = makeReq({
+      pathname: "/api/internal/asterisk/inbound-handoff",
+      method: "POST",
+      auth: null,
+      headers: { "x-real-ip": "7.7.7.7" },
+    })
+    const res = await authMiddleware(req)
+    expect(res.status).toBe(200)
+    expect(res.headers.get("location")).toBeNull()
+    expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("webhook:voice-agent-runtime:7.7.7.7")
   })
 
   it("keeps paths adjacent to inbound browser readiness behind a session", async () => {
@@ -1419,7 +1533,10 @@ describe("middleware", async () => {
     })
     const res = await authMiddleware(req)
     expect(res.status).toBe(401)
-    expect(await res.json()).toMatchObject({ code: "session_expired" })
+    // Its own code, and both slugs: the tab turns this into a sentence naming the organisation the
+    // browser is actually signed into (components/cross-tenant-notice). `session_expired` would be
+    // the wrong sentence — the session is alive, it just belongs elsewhere.
+    expect(await res.json()).toMatchObject({ code: "cross_tenant", sessionSlug: "zeytun", hostSlug: "leaddrive" })
     expect(res.headers.get("set-cookie")).toBeNull()
     expect(forwardedRequestHeader(res, "x-organization-id")).toBeNull()
     expect(warnSpy).toHaveBeenCalledWith(
@@ -1580,6 +1697,43 @@ describe("middleware", async () => {
     const res = await authMiddleware(req)
     expect(res.status).toBe(403)
     expect((await res.json()).message).toBe('Module "finance" is not enabled for your organization.')
+  })
+
+  // The product catalog resolves to `pricing`, which is Finance's — but quotes, deal lines, contract
+  // protocols and purchase requests pick their lines from it. Until 2026-12-05 a tenant with Sales and
+  // no Finance was refused its own catalog here, before the route was asked.
+  it.each([
+    ["Sales without Finance", { crm: false, sales: true, finance: false }],
+    ["CRM alone", { crm: true, sales: false, finance: false }],
+    ["Contracts alone", { crm: false, sales: false, finance: false, contracts: true }],
+    ["Finance alone", { crm: false, sales: false, finance: true }],
+  ])("lets the product catalog through for a tenant with %s", async (_label, modules) => {
+    for (const pathname of ["/api/v1/products", "/api/v1/products/p-1", "/api/v1/products/ai-fill"]) {
+      const req = makeReq({
+        pathname,
+        host: "app.leaddrivecrm.org",
+        auth: { user: { id: "u1", organizationId: "org-1", role: "admin", plan: "starter", addons: [], modules } },
+      })
+      expect((await authMiddleware(req)).status, pathname).not.toBe(403)
+    }
+  })
+
+  it("still closes the product catalog when no module that picks from it is on", async () => {
+    const req = makeReq({
+      pathname: "/api/v1/products",
+      host: "app.leaddrivecrm.org",
+      auth: { user: { id: "u1", organizationId: "org-1", role: "admin", plan: "starter", addons: [], modules: { crm: false, sales: false, finance: false, contracts: false, procurement: false, booking: true } } },
+    })
+    expect((await authMiddleware(req)).status).toBe(403)
+  })
+
+  it("the catalog's exception is the catalog's alone: the rest of `pricing` still answers to Finance", async () => {
+    const req = makeReq({
+      pathname: "/api/v1/pricing/profiles",
+      host: "app.leaddrivecrm.org",
+      auth: { user: { id: "u1", organizationId: "org-1", role: "admin", plan: "starter", addons: [], modules: { crm: true, sales: true, finance: false } } },
+    })
+    expect((await authMiddleware(req)).status).toBe(403)
   })
 
   it.each([

@@ -25,6 +25,7 @@ import { timingSafeEqual } from "node:crypto"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { readParkTicket } from "@/lib/voip/browser-softphone"
+import { issueRecordingGrant, operatorCallAnalysisOn } from "@/lib/calls/track-recordings"
 
 export const dynamic = "force-dynamic"
 
@@ -96,6 +97,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       createdAt: true,
       endedAt: true,
       providerCallId: true,
+      channelConfigId: true,
+      handoffState: true,
     },
   }))
   if (!call) return NextResponse.json({ error: "unknown_call" }, { status: 404 })
@@ -103,6 +106,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (call.direction === "outbound" && Date.now() - call.createdAt.getTime() > PARK_WINDOW_MS) {
     return NextResponse.json({ error: "park_window_expired" }, { status: 409 })
   }
+
+  const recordingGrant = await recordingGrantFor(claims.orgId, call)
 
   return NextResponse.json({
     orgId: claims.orgId,
@@ -114,5 +119,37 @@ export async function POST(request: Request): Promise<NextResponse> {
     ...(call.direction === "inbound" && claims.claimToken
       ? { claimToken: claims.claimToken }
       : {}),
+    // The relay records a call only when it is told to, here, for this call.
+    ...(recordingGrant ? { recording: { grant: recordingGrant } } : {}),
   })
+}
+
+/**
+ * Whether this call is to be recorded as two tracks (src/lib/calls/track-recordings.ts), and the relay's leave
+ * to do it. The organization's own decision — `operatorCallAnalysis` on the call's VoIP channel, off until an
+ * administrator turns it on — read when the browser joins. A call the AI handed to a person is one of these
+ * too (owner, 2026-12-21: «мне нужно чтоб все звонки попадали»): the tracks are the person's part, written
+ * after the AI's part of the transcript; the station's recording of the whole call stays the one that is played.
+ * Never fails the call: a switch that could not be read is a call that is not recorded.
+ */
+async function recordingGrantFor(
+  orgId: string,
+  call: { id: string; channelConfigId: string | null; handoffState: string | null },
+): Promise<string | null> {
+  try {
+    const channel: { settings: unknown } | null = await runWithRlsBypass(() => prisma.channelConfig.findFirst({
+      where: {
+        organizationId: orgId,
+        channelType: "voip",
+        isActive: true,
+        ...(call.channelConfigId ? { id: call.channelConfigId } : {}),
+      },
+      orderBy: { createdAt: "asc" },
+      select: { settings: true },
+    }))
+    if (!operatorCallAnalysisOn(channel?.settings)) return null
+    return issueRecordingGrant({ callLogId: call.id, orgId })
+  } catch {
+    return null
+  }
 }

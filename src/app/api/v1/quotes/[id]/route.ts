@@ -1,8 +1,10 @@
 /**
  * S6 CPQ — Quote single-row endpoints.
  *
- * Auth: org-scoped via `withRls` (uses the passed { orgId, session }). See parent
- * `route.ts` header for the `cpq:*` permission key carve-out.
+ * Auth: `withRlsAuth("offers", read | write | delete)` — role and the `sales`
+ * module, see the parent `route.ts` header. Deleting needs `offers` delete,
+ * which the built-in matrix gives only to admin (as for contracts); an
+ * organization can grant it per role with «Tam» in the roles table.
  *
  * GET    /api/v1/quotes/[id]   — fetch one quote with line items
  * PATCH  /api/v1/quotes/[id]   — update fields + state transitions + line-item replace + auto-rollup
@@ -21,77 +23,50 @@
  * pattern.
  *
  * Auto-rollup: any PATCH that touches lineItems, discountAmount, or
- * discountPct triggers a `rollUpQuote()` recompute inside the same
+ * discountPct or the quote's terms triggers a `rollUpQuoteBlocks()` recompute inside the same
  * `prisma.$transaction` so subtotal/totalAmount/per-line lineTotal
  * stay consistent.
  */
 import { NextResponse } from "next/server"
 import { Prisma, type QuoteLineItem } from "@prisma/client"
 import { z } from "zod"
-import { prisma } from "@/lib/prisma"
-import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
-import { withRls } from "@/lib/with-rls"
-import { rollUpQuote } from "@/lib/cpq/totals"
-import { isValidLineQuantity, LINE_TYPES } from "@/lib/cpq/line-types"
+import { prisma, logAudit } from "@/lib/prisma"
+import { withRlsAuth } from "@/lib/with-rls"
+import { asNonNegative, asPositive, lineItemSchema, quoteTermsProblem, quoteTermsShape, resolveQuoteLines, rollUpQuoteBlocks } from "@/lib/cpq/line-input"
 import {
   transitionQuote,
   timestampFieldFor,
 } from "@/lib/cpq/state-machine"
-import { buildSpawnedContractData } from "@/lib/cpq/spawn-contract"
-import { organizationLocale } from "@/lib/ticketing/customer-locale"
+import { acceptedLineOf, spawnContractFromQuote } from "@/lib/cpq/accept-quote"
+import { quoteHistory } from "@/lib/cpq/client-link"
+import { QUOTE_CUSTOMER_INCLUDE, resolveQuoteCustomer } from "@/lib/cpq/quote-customer"
+import { saysTheSameToDeal } from "@/lib/cpq/deal-from-quote"
+import { updateDealFromQuote } from "@/lib/cpq/deal-from-quote-store"
+import { checkPermission } from "@/lib/permissions"
+import { orgRoleAccess } from "@/lib/role-access-server"
 import {
   encryptForTenantBoundOrNull,
   softDecryptForTenantBound,
 } from "@/lib/crypto/tenant-pii-encryption"
-import { createNotification } from "@/lib/notifications"
+import { quoteStatusNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 
 const TABLE = "quotes"
-
-/** See identical helpers in `route.ts` — same XOR + non-negative semantics. */
-function asPositive(v: unknown): boolean {
-  if (v === undefined || v === null) return false
-  const n = typeof v === "string" ? Number(v) : (v as number)
-  return Number.isFinite(n) && n > 0
-}
-function asNonNegative(v: unknown): boolean {
-  if (v === undefined || v === null) return true
-  const n = typeof v === "string" ? Number(v) : (v as number)
-  return Number.isFinite(n) && n >= 0
-}
-
-const lineItemSchema = z
-  .object({
-    productId: z.string().min(1).max(50).nullable().optional(),
-    productName: z.string().min(1).max(200),
-    sku: z.string().max(64).nullable().optional(),
-    productType: z.enum(LINE_TYPES).optional(),
-    description: z.string().max(2000).nullable().optional(),
-    quantity: z.union([z.number(), z.string()]).optional(),
-    unitPrice: z.union([z.number(), z.string()]),
-    lineDiscountAmount: z.union([z.number(), z.string()]).nullable().optional(),
-    lineDiscountPct: z.union([z.number(), z.string()]).nullable().optional(),
-    sortOrder: z.number().int().min(0).max(10_000).optional(),
-  })
-  // Architect P1 fix — XOR enforcement (kept in lockstep with POST route schema).
-  .refine(
-    (li) => !(asPositive(li.lineDiscountAmount) && asPositive(li.lineDiscountPct)),
-    { message: "lineDiscountAmount and lineDiscountPct are mutually exclusive — supply at most one" },
-  )
-  .refine((li) => asNonNegative(li.lineDiscountAmount), { message: "lineDiscountAmount must be ≥ 0" })
-  .refine((li) => asNonNegative(li.lineDiscountPct), { message: "lineDiscountPct must be ≥ 0" })
-  .refine((li) => isValidLineQuantity(li.productType, li.quantity), { message: "quantity must be a whole number ≥ 1 (or > 0 for service)" })
-  .refine((li) => asNonNegative(li.unitPrice), { message: "unitPrice must be ≥ 0" })
 
 const patchSchema = z
   .object({
     status: z.enum(["draft", "sent", "viewed", "accepted", "rejected", "expired"]).optional(),
     dealId: z.string().min(1).max(50).nullable().optional(),
+    /** Who the quote is for when no deal stands behind it (src/lib/cpq/quote-customer.ts). */
+    companyId: z.string().min(1).max(50).nullable().optional(),
+    contactId: z.string().min(1).max(50).nullable().optional(),
     validUntil: z.string().datetime().nullable().optional(),
     notes: z.string().max(5000).nullable().optional(),
     customerName: z.string().max(200).nullable().optional(),
     rejectedReason: z.string().max(5000).nullable().optional(),
     discountAmount: z.union([z.number(), z.string()]).nullable().optional(),
     discountPct: z.union([z.number(), z.string()]).nullable().optional(),
+    ...quoteTermsShape,
     /**
      * If supplied, REPLACES all existing line items in one atomic transaction.
      * To add/remove individual lines without re-sending the whole set,
@@ -105,16 +80,19 @@ const patchSchema = z
   )
   .refine((q) => asNonNegative(q.discountAmount), { message: "discountAmount must be ≥ 0" })
   .refine((q) => asNonNegative(q.discountPct), { message: "discountPct must be ≥ 0" })
+  .superRefine((q, ctx) => {
+    const problem = quoteTermsProblem(q)
+    if (problem) ctx.addIssue({ code: "custom", message: problem })
+  })
 
-export const GET = withRls(async (_req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
-  if (session?.role !== "superadmin" && !(await orgHasModule(orgId, "sales"))) return moduleDisabledResponse("sales")
-
+export const GET = withRlsAuth("offers", "read", async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   try {
     const quote = await prisma.quote.findFirst({
       where: { id, organizationId: orgId },
       include: {
         deal: { select: { id: true, name: true, company: { select: { name: true } } } },
+        ...QUOTE_CUSTOMER_INCLUDE,
         creator: { select: { id: true, name: true } },
         lineItems: { orderBy: { sortOrder: "asc" } },
       },
@@ -122,6 +100,10 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
     if (!quote) {
       return NextResponse.json({ error: "Quote not found" }, { status: 404 })
     }
+    // The contract this quote's acceptance made — the page links to it for good, not only in a toast.
+    const spawnedContract = quote.status === "accepted"
+      ? await prisma.contract.findFirst({ where: { organizationId: orgId, spawnedFromQuoteId: quote.id }, select: { id: true, contractNumber: true, title: true } })
+      : null
     // Bound soft-decrypt rejectedReason; legacy/plaintext rows tolerated.
     //
     // `trackingToken` IS returned in the detail GET. Security model:
@@ -140,6 +122,9 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
         "rejectedReason",
         quote.rejectedReason,
       ),
+      spawnedContract,
+      // Sent how and to whom, opened, asked, answered — what the card's history shows.
+      history: await quoteHistory(orgId, quote.id),
     }
     return NextResponse.json({ quote: response })
   } catch (err) {
@@ -148,9 +133,7 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
   }
 })
 
-export const PATCH = withRls(async (req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
-  if (session?.role !== "superadmin" && !(await orgHasModule(orgId, "sales"))) return moduleDisabledResponse("sales")
-
+export const PATCH = withRlsAuth("offers", "write", async (req, { orgId, userId, role }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   let body: unknown
   try {
@@ -177,16 +160,20 @@ export const PATCH = withRls(async (req, { orgId, session }, { params }: { param
     return NextResponse.json({ error: "Quote not found" }, { status: 404 })
   }
 
-  // Cross-tenant guard — a supplied dealId must belong to this org.
-  // null = unlink (allowed); undefined = leave unchanged.
-  if (input.dealId) {
-    const deal = await prisma.deal.findFirst({
-      where: { id: input.dealId, organizationId: orgId },
-      select: { id: true },
-    })
-    if (!deal) {
-      return NextResponse.json({ error: "Deal not found in this tenant" }, { status: 404 })
-    }
+  // Who the quote is for — a deal, or a company or a person (src/lib/cpq/quote-customer.ts). Whoever
+  // is named anew must be this organization's; null = nobody; undefined = leave unchanged.
+  const roleAccess = orgRoleAccess(orgId)
+  const customer = await resolveQuoteCustomer(prisma, {
+    organizationId: orgId,
+    existing: { dealId: existing.dealId, companyId: existing.companyId, contactId: existing.contactId },
+    named: { dealId: input.dealId, companyId: input.companyId, contactId: input.contactId },
+    may: {
+      companies: checkPermission(role, "companies", "read", roleAccess),
+      contacts: checkPermission(role, "contacts", "read", roleAccess),
+    },
+  })
+  if (!customer.ok) {
+    return NextResponse.json({ error: customer.error, code: customer.code }, { status: customer.status })
   }
 
   // State machine — only validate when status actually changes.
@@ -217,37 +204,24 @@ export const PATCH = withRls(async (req, { orgId, session }, { params }: { param
     }
   }
 
-  // Recompute totals when any cost-affecting field is touched.
-  // If lineItems are NOT supplied, reuse existing line totals for the
-  // subtotal compute; only the quote-level discount changes affect
-  // totalAmount in that case.
-  const linesForRollup =
-    input.lineItems !== undefined
-      ? input.lineItems.map((li) => ({
-          quantity: li.quantity ?? 1,
-          unitPrice: li.unitPrice,
-          lineDiscountAmount: li.lineDiscountAmount,
-          lineDiscountPct: li.lineDiscountPct,
-        }))
-      : existing.lineItems.map((li: QuoteLineItem) => ({
-          quantity: li.quantity.toString(),
-          unitPrice: li.unitPrice.toString(),
-          lineDiscountAmount: li.lineDiscountAmount.toString(),
-          lineDiscountPct: li.lineDiscountPct?.toString() ?? null,
-        }))
+  // Recompute totals when any cost-affecting field is touched. Lines not supplied — the
+  // stored ones (their saved `lineTotal`, block, optional flag) are counted as they are.
+  const resolved = input.lineItems !== undefined ? resolveQuoteLines(input.lineItems) : null
+  const linesForRollup = resolved ?? existing.lineItems.map((li: QuoteLineItem) => ({
+    billingPeriod: li.billingPeriod,
+    optional: li.optional,
+    priceOnRequest: li.priceOnRequest,
+    lineTotal: li.lineTotal.toString(),
+  }))
 
-  const newDiscountAmount =
-    input.discountAmount !== undefined
-      ? input.discountAmount ?? 0
-      : existing.discountAmount.toString()
-  const newDiscountPct =
-    input.discountPct !== undefined
-      ? input.discountPct
-      : existing.discountPct?.toString() ?? null
-
-  const rolled = rollUpQuote(linesForRollup, {
-    discountAmount: newDiscountAmount,
-    discountPct: newDiscountPct,
+  const pick = <T,>(sent: T | undefined, stored: T): T => (sent !== undefined ? sent : stored)
+  const rolled = rollUpQuoteBlocks(linesForRollup, {
+    discountAmount: input.discountAmount !== undefined ? input.discountAmount ?? 0 : existing.discountAmount.toString(),
+    discountPct: pick(input.discountPct, existing.discountPct?.toString() ?? null),
+    monthlyDiscountPct: pick(input.monthlyDiscountPct, existing.monthlyDiscountPct?.toString() ?? null),
+    yearlyDiscountPct: pick(input.yearlyDiscountPct, existing.yearlyDiscountPct?.toString() ?? null),
+    vatPct: pick(input.vatPct, existing.vatPct?.toString() ?? null),
+    termMonths: pick(input.termMonths, existing.termMonths),
   })
 
   try {
@@ -255,19 +229,27 @@ export const PATCH = withRls(async (req, { orgId, session }, { params }: { param
       // Build the update payload. Encrypted rejectedReason goes through
       // the bound-AAD helper; null clears the column.
       const data: Prisma.QuoteUpdateInput = {
-        subtotal: rolled.subtotal.toString(),
-        totalAmount: rolled.totalAmount.toString(),
+        subtotal: rolled.subtotal,
+        totalAmount: rolled.totalAmount,
       }
+      const percent = (value: number | string | null) => (value != null && Number(value) > 0 ? value.toString() : null)
+      if (input.monthlyDiscountPct !== undefined) data.monthlyDiscountPct = percent(input.monthlyDiscountPct)
+      if (input.yearlyDiscountPct !== undefined) data.yearlyDiscountPct = percent(input.yearlyDiscountPct)
+      if (input.optionalDiscountPct !== undefined) data.optionalDiscountPct = percent(input.optionalDiscountPct)
+      if (input.vatPct !== undefined) data.vatPct = percent(input.vatPct)
+      if (input.termMonths !== undefined) data.termMonths = input.termMonths
+      if (input.trialDays !== undefined) data.trialDays = input.trialDays
+      if (input.showTermTotal !== undefined) data.showTermTotal = input.showTermTotal
       if (input.status !== undefined) data.status = input.status
       if (input.validUntil !== undefined) {
         data.validUntil = input.validUntil ? new Date(input.validUntil) : null
       }
       if (input.notes !== undefined) data.notes = input.notes
       if (input.customerName !== undefined) data.customerName = input.customerName
-      if (input.dealId !== undefined) {
-        data.deal = input.dealId
-          ? { connect: { id: input.dealId } }
-          : { disconnect: true }
+      // The three links change in ONE statement: relation writes go one by one, and a deal set while the
+      // company is still there is what `quotes_one_customer_check` refuses.
+      if (customer.changed) {
+        await tx.quote.updateMany({ where: { id, organizationId: orgId }, data: customer.links })
       }
       if (input.rejectedReason !== undefined) {
         data.rejectedReason =
@@ -311,37 +293,28 @@ export const PATCH = withRls(async (req, { orgId, session }, { params }: { param
         where: { id },
         data,
       })
+      // The quote card's history (src/lib/cpq/client-link.ts): a step our own person recorded by hand
+      // stands in it beside what the customer did on the quote's page.
+      if (timestampField !== null && (input.status === "sent" || input.status === "accepted" || input.status === "rejected")) {
+        await tx.quoteEvent.create({ data: { organizationId: orgId, quoteId: id, kind: input.status, userId: userId ?? null } })
+      }
 
       // Atomic replace of line items when supplied.
-      if (input.lineItems !== undefined) {
+      if (resolved !== null) {
         await tx.quoteLineItem.deleteMany({ where: { quoteId: id } })
-        if (input.lineItems.length > 0) {
+        if (resolved.length > 0) {
           await tx.quoteLineItem.createMany({
-            data: input.lineItems.map((li, i) => ({
-              quoteId: id,
-              productId: li.productId ?? null,
-              productName: li.productName,
-              sku: li.sku ?? null,
-              productType: li.productType ?? "other",
-              description: li.description ?? null,
-              quantity: (li.quantity ?? 1).toString(),
-              unitPrice: li.unitPrice.toString(),
-              lineDiscountAmount: (li.lineDiscountAmount ?? 0).toString(),
-              lineDiscountPct: li.lineDiscountPct != null ? li.lineDiscountPct.toString() : null,
-              lineTotal: rolled.lineTotals[i].toString(),
-              sortOrder: li.sortOrder ?? i,
-            })),
+            data: resolved.map((line) => ({ ...line, quoteId: id, priceTiers: line.priceTiers ? (line.priceTiers as unknown as Prisma.InputJsonValue) : undefined })),
           })
         }
       }
 
       // ── Slice-3 piece-4: Quote → Contract auto-spawn on accept ──
       //
-      // Fires only on the `viewed → accepted` transition — the sole
-      // source of `accepted` per `QUOTE_TRANSITIONS` in
-      // `src/lib/cpq/types.ts:43-44`. State machine in this same
-      // route already validated the transition (lines 184-190) before
-      // this block runs.
+      // Fires on any transition to `accepted` (from draft, sent or viewed —
+      // `QUOTE_TRANSITIONS` in `src/lib/cpq/types.ts`). The state machine
+      // in this same route already validated the transition before this
+      // block runs.
       //
       // Done INSIDE the same `$transaction` as the quote update so a
       // Contract.create failure rolls back the status flip — quote
@@ -358,45 +331,36 @@ export const PATCH = withRls(async (req, { orgId, session }, { params }: { param
       // Prisma P2002 into a clean 409.
       let spawnedContract: { id: string; contractNumber: string } | null = null
       if (input.status === "accepted") {
-        // Org-guarded deal lookup — `findUnique({where:{id}})` would
-        // leak company data if dealId were stale and pointed at a
-        // foreign-org deal. The project-wide invariant is "every read
-        // scopes by organizationId"; FK alone is not a tenant boundary.
-        const dealForContract = existing.dealId
-          ? await tx.deal.findFirst({
-              where: { id: existing.dealId, organizationId: orgId },
-              select: { companyId: true },
-            })
-          : null
-        // Data construction extracted to the pure helper
-        // `buildSpawnedContractData` for unit testability — see
-        // `src/lib/cpq/spawn-contract.ts` and the tests under
-        // `src/__tests__/lib-cpq-spawn-contract.test.ts`.
-        const organization = await tx.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
-        const contractData = buildSpawnedContractData({
-          locale: organizationLocale(organization?.settings),
-          organizationId: orgId,
+        // One rule with the customer's own «Согласен» on the quote's page: src/lib/cpq/accept-quote.ts.
+        spawnedContract = await spawnContractFromQuote(tx, {
+          orgId,
           quote: {
             id,
             quoteNumber: existing.quoteNumber,
             currency: existing.currency,
-            dealId: existing.dealId,
+            ...customer.links,
+            customerName: input.customerName !== undefined ? input.customerName : existing.customerName,
           },
-          rolledTotalAmount: rolled.totalAmount.toString(),
-          dealCompanyId: dealForContract?.companyId ?? null,
-          createdByUserId: session?.userId ?? null,
+          lines: (resolved ?? existing.lineItems).map(acceptedLineOf),
+          terms: {
+            discountAmount: input.discountAmount !== undefined ? input.discountAmount ?? 0 : existing.discountAmount.toString(),
+            discountPct: pick(input.discountPct, existing.discountPct?.toString() ?? null),
+            monthlyDiscountPct: pick(input.monthlyDiscountPct, existing.monthlyDiscountPct?.toString() ?? null),
+            yearlyDiscountPct: pick(input.yearlyDiscountPct, existing.yearlyDiscountPct?.toString() ?? null),
+            vatPct: pick(input.vatPct, existing.vatPct?.toString() ?? null),
+            termMonths: pick(input.termMonths, existing.termMonths),
+            trialDays: pick(input.trialDays, existing.trialDays),
+          },
+          rolledTotalAmount: rolled.totalAmount,
+          userId: userId ?? null,
         })
-        const created = await tx.contract.create({
-          data: contractData,
-          select: { id: true, contractNumber: true },
-        })
-        spawnedContract = created
       }
 
       const reloaded = await tx.quote.findUnique({
         where: { id },
         include: {
           deal: { select: { id: true, name: true } },
+          ...QUOTE_CUSTOMER_INCLUDE,
           lineItems: { orderBy: { sortOrder: "asc" } },
         },
       })
@@ -418,50 +382,38 @@ export const PATCH = withRls(async (req, { orgId, session }, { params }: { param
         }
       : null
 
+    // A quote the customer already has and its deal say the same (src/lib/cpq/deal-from-quote.ts): when it is
+    // marked sent or accepted, tied to a deal, or its offer changed. A save of anything else — the notes —
+    // leaves the deal as its people made it.
+    const now = updated.reloaded
+    if (now?.dealId && ["sent", "viewed", "accepted"].includes(now.status)
+      && (now.status !== existing.status || now.dealId !== existing.dealId || !saysTheSameToDeal(existing, now))) {
+      await updateDealFromQuote({ orgId, userId: userId ?? null, quoteId: id })
+    }
+
     // Phase 2a — best-effort notification on quote status transitions.
     // Fires after persistence; never blocks the response.
     if (input.status && input.status !== existing.status) {
-      const notifRecipient = existing.createdBy ?? ""
-      const qNum = existing.quoteNumber ?? id
-      if (input.status === "sent") {
-        createNotification({
+      const status = input.status
+      if (status === "sent" || status === "accepted" || status === "rejected") {
+        notifyInLanguage({
           organizationId: orgId,
-          userId: notifRecipient,
-          type: "info",
-          title: "Quote sent",
-          message: `Quote ${qNum} sent`,
+          userId: existing.createdBy ?? "",
+          type: status === "sent" ? "info" : status === "accepted" ? "success" : "warning",
+          text: quoteStatusNotice({ number: existing.quoteNumber ?? id, status }),
           entityType: "quote",
           entityId: id,
-          kind: "quote.sent",
-          push: true,
-        }).catch(() => {})
-      } else if (input.status === "accepted") {
-        createNotification({
-          organizationId: orgId,
-          userId: notifRecipient,
-          type: "success",
-          title: "Quote accepted",
-          message: `Quote ${qNum} accepted`,
-          entityType: "quote",
-          entityId: id,
-          kind: "quote.accepted",
-          push: true,
-        }).catch(() => {})
-      } else if (input.status === "rejected") {
-        createNotification({
-          organizationId: orgId,
-          userId: notifRecipient,
-          type: "warning",
-          title: "Quote rejected",
-          message: `Quote ${qNum} rejected`,
-          entityType: "quote",
-          entityId: id,
-          kind: "quote.rejected",
+          kind: `quote.${status}`,
           push: true,
         }).catch(() => {})
       }
     }
 
+    logAudit(orgId, "update", "quote", id, `${existing.quoteNumber} v${existing.version}`, {
+      oldValue: { status: existing.status },
+      newValue: { ...(input.status ? { status: input.status } : {}), ...(input.lineItems ? { lines: input.lineItems.length } : {}) },
+      userId,
+    })
     return NextResponse.json({ quote: response, spawnedContract: updated.spawnedContract })
   } catch (err) {
     // Slice-3 piece-4.5: surface unique-constraint violations from the
@@ -490,20 +442,19 @@ export const PATCH = withRls(async (req, { orgId, session }, { params }: { param
   }
 })
 
-export const DELETE = withRls(async (_req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
-  if (session?.role !== "superadmin" && !(await orgHasModule(orgId, "sales"))) return moduleDisabledResponse("sales")
-
+export const DELETE = withRlsAuth("offers", "delete", async (_req, { orgId, userId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   try {
     const existing = await prisma.quote.findFirst({
       where: { id, organizationId: orgId },
-      select: { id: true },
+      select: { id: true, quoteNumber: true, version: true, status: true },
     })
     if (!existing) {
       return NextResponse.json({ error: "Quote not found" }, { status: 404 })
     }
     // Cascade kicks in via FK ON DELETE CASCADE on quote_line_items.
     await prisma.quote.delete({ where: { id } })
+    logAudit(orgId, "delete", "quote", id, `${existing.quoteNumber} v${existing.version}`, { oldValue: { status: existing.status }, userId })
     return NextResponse.json({ ok: true })
   } catch (err) {
     console.error("[quotes/:id] DELETE error:", err)

@@ -12,9 +12,9 @@ import { navItems, accessibleNavItems } from "@/lib/nav-items"
 describe("group-module registry", () => {
   it("has exactly the sidebar group-modules", () => {
     expect([...GROUP_MODULE_IDS].sort()).toEqual([
-      "analytics", "contracts", "crm", "energy", "finance", "health",
-      "insurance", "loyalty", "marketing", "media", "mtm", "omnichannel",
-      "public-sector", "sales", "settings", "social", "support", "voip",
+      "accounting", "analytics", "approvals", "boards", "booking", "contracts", "crm", "energy", "finance", "health",
+      "insurance", "loyalty", "manufacturing", "marketing", "media", "mtm", "omnichannel", "procurement",
+      "public-sector", "sales", "settings", "social", "support", "voip", "warehouse",
     ])
   })
   it("every group-module is in MODULE_REGISTRY and Support requires the shared customer base", () => {
@@ -184,7 +184,8 @@ describe("reconcileModulesWithFeatures (editor is authoritative for module visib
     })
     const org = { plan: "enterprise", modules: merged }
     for (const g of GROUP_MODULE_IDS) {
-      expect(hasModule(org, g), g).toBe(g === "omnichannel")
+      // Settings is always on (2026-11-06): the editor cannot take Users away from a tenant admin.
+      expect(hasModule(org, g), g).toBe(g === "omnichannel" || g === "settings")
     }
   })
 })
@@ -270,7 +271,8 @@ describe("scope→group translation", () => {
 describe("nav re-tag", () => {
   it("every nav item is tagged with a group-module or a dedicated capability", () => {
     for (const i of navItems) {
-      if (i.module) expect([...GROUP_MODULE_IDS], i.href).toContain(i.module)
+      // `boards` is the one derived module: it follows crm for the tenant (modules.ts).
+      if (i.module) expect([...GROUP_MODULE_IDS, "boards"], i.href).toContain(i.module)
       // Personnel is its own tenant capability (2026-10-14), not part of the MTM module.
       else expect(i.capability ?? i.tenantCapability, i.href).toBeDefined()
     }

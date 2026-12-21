@@ -30,8 +30,22 @@ const mocks = vi.hoisted(() => ({
   analyzeVoiceCall: vi.fn(),
   fallbackPostCallAnalysis: vi.fn(),
   recordCallCommitment: vi.fn(async () => ({ created: false, reason: "no-assignee" })),
+  journalLineCallSpend: vi.fn(),
+  journalAiCallSpend: vi.fn(),
+  journalPhoneAgentCallSpend: vi.fn(),
+}))
+// What a leg is priced at is its own suite, on real token counts: lib-voice-call-spend.test.ts.
+vi.mock("@/lib/voice-agent/call-spend", () => ({
+  journalLineCallSpend: mocks.journalLineCallSpend,
+  journalAiCallSpend: mocks.journalAiCallSpend,
+  journalPhoneAgentCallSpend: mocks.journalPhoneAgentCallSpend,
 }))
 vi.mock("@/lib/commitments/record-call-commitment", () => ({ recordCallCommitment: mocks.recordCallCommitment }))
+// Its behaviour is proved on a real database: ai-call-follow-up-postgres.test.ts.
+vi.mock("@/lib/voice-agent/inbound-call-follow-up", () => ({
+  recordInboundCallFollowUp: async () => ({ status: "skipped", reason: "disabled" }),
+  resolveRequestedEmployee: async () => null,
+}))
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -1000,7 +1014,11 @@ describe("POST /api/internal/voice-agent/call-result", () => {
 
     expect(response.status).toBe(404)
     expect(mocks.findCallLog).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ callMode: "ai", direction: "inbound", providerCallId: callId }),
+      where: expect.objectContaining({
+        OR: [{ callMode: "ai" }, { handoffState: { not: null } }],
+        direction: "inbound",
+        providerCallId: callId,
+      }),
     }))
     expect(mocks.callLogUpdateMany).not.toHaveBeenCalled()
     expect(mocks.transaction).not.toHaveBeenCalled()
@@ -1011,10 +1029,11 @@ describe("POST /api/internal/voice-agent/call-result", () => {
     const inboundScope = {
       organizationId: "org-test",
       provider: "asterisk",
-      callMode: "ai",
       direction: "inbound",
       providerCallId: callId,
       callSid: callId,
+      // The AI's part of a call it handed to a salesperson's browser.
+      OR: [{ callMode: "ai" }, { handoffState: { not: null } }],
     }
 
     beforeEach(() => {
@@ -1076,6 +1095,124 @@ describe("POST /api/internal/voice-agent/call-result", () => {
       expect(mocks.maybePlaceCallback).not.toHaveBeenCalled()
     })
 
+    const lineCall = { id: "inbound-call-1", transcription: null, conversationOutcome: null,
+      consentAudit: { pharmacyInboundPreview: { version: 1, grantId: "test-grant", providerCallId: callId } } }
+    const usage = {
+      live: { model: "gemini-3.8-live", textIn: 48434, audioIn: 9640, textOut: 1140, audioOut: 863, turns: 4 },
+      tts: { model: "gemini-3.8-flash-tts", requests: 6, chars: 410, audioSeconds: 31.5 },
+    }
+
+    it("journals the line call's AI spend the station counted, once per AI leg", async () => {
+      // Owner, 2026-11-11: «почему расходов 0?» — the line's Live and speech never reached the report.
+      mocks.findCallLog.mockResolvedValue(lineCall)
+      const body = { callId, durationSeconds: 62, usage, turns: [{ role: "customer", text: "Adefa, iki qutu." }] }
+      const response = await POST(request(body))
+      await expect(response.json()).resolves.toEqual({ success: true, analysisStatus: "test_preview" })
+      expect(mocks.journalLineCallSpend).toHaveBeenCalledTimes(1)
+      expect(mocks.journalLineCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 62, usage })
+
+      // The station retries a result whose answer it lost: the stored one is not spent again.
+      mocks.journalLineCallSpend.mockClear()
+      mocks.callLogUpdateMany.mockResolvedValueOnce({ count: 0 })
+      mocks.findCallLog
+        .mockResolvedValueOnce(lineCall)
+        .mockResolvedValueOnce({ transcription: "Müştəri: Adefa, iki qutu.", conversationOutcome: "customer_spoke", handoffState: null })
+      const replay = await POST(request(body))
+      expect(replay.status).toBe(200)
+      expect(mocks.journalLineCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("journals the AI's second leg after an unanswered handoff, and not its replay", async () => {
+      const first = "AI operator: Salam!\nMüştəri: Menecerlə danışmaq istəyirəm."
+      const second = { callId, durationSeconds: 30, usage, turns: [{ role: "customer", text: "Onda iki qutu Mukorin yazın." }] }
+      mocks.callLogUpdateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 })
+      mocks.findCallLog
+        .mockResolvedValueOnce({ ...lineCall, transcription: first, conversationOutcome: "customer_spoke" })
+        .mockResolvedValueOnce({ transcription: first, conversationOutcome: "customer_spoke", handoffState: "returned" })
+      expect((await POST(request(second))).status).toBe(200)
+      expect(mocks.journalLineCallSpend).toHaveBeenCalledTimes(1)
+
+      const both = `${first}\n\nMüştəri: Onda iki qutu Mukorin yazın.`
+      mocks.journalLineCallSpend.mockClear()
+      mocks.callLogUpdateMany.mockResolvedValueOnce({ count: 0 })
+      mocks.findCallLog
+        .mockResolvedValueOnce({ ...lineCall, transcription: both, conversationOutcome: "customer_spoke" })
+        .mockResolvedValueOnce({ transcription: both, conversationOutcome: "customer_spoke", handoffState: "returned" })
+      expect((await POST(request(second))).status).toBe(200)
+      expect(mocks.journalLineCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("journals an inbound AI call that is not the line's as an AI call, once per AI leg", async () => {
+      // Owner, 2026-11-22: until then an organization's AI calls left no Live spend at all.
+      const body = { callId, durationSeconds: 40, providerOutcome: "connected",
+        turns: [{ role: "customer", text: "Qiyməti öyrənmək istəyirəm." }] }
+      expect((await POST(request(body))).status).toBe(200)
+      expect(mocks.journalAiCallSpend).toHaveBeenCalledTimes(1)
+      expect(mocks.journalAiCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 40, usage: undefined })
+      expect(mocks.journalLineCallSpend).not.toHaveBeenCalled()
+
+      // The station retries a result whose answer it lost: the stored one is not spent again.
+      mocks.journalAiCallSpend.mockClear()
+      mocks.callLogUpdateMany.mockResolvedValueOnce({ count: 0 })
+      mocks.findCallLog
+        .mockResolvedValueOnce({ id: "inbound-call-1", transcription: null, conversationOutcome: null, consentAudit: null })
+        .mockResolvedValueOnce({ transcription: "Müştəri: Qiyməti öyrənmək istəyirəm.", conversationOutcome: "customer_spoke", handoffState: null })
+      expect((await POST(request(body))).status).toBe(200)
+      expect(mocks.journalAiCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("journals a call the phone agent served in the agent's row alone — never twice", async () => {
+      // The agent's call runs on the station's bridge, which counts its tokens; the same result
+      // must not also leave an estimate by its length.
+      mocks.findCallLog.mockResolvedValue({ id: "inbound-call-1", transcription: null, conversationOutcome: null,
+        consentAudit: { phoneAgent: { version: 1, providerCallId: callId, services: [{ code: "s1", pageId: "page-1" }] } } })
+      const response = await POST(request({ callId, durationSeconds: 62, usage,
+        turns: [{ role: "customer", text: "Sabah saat on birə yazın." }] }))
+      expect(response.status).toBe(200)
+      expect(mocks.journalPhoneAgentCallSpend).toHaveBeenCalledTimes(1)
+      expect(mocks.journalPhoneAgentCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 62, usage })
+      expect(mocks.journalAiCallSpend).not.toHaveBeenCalled()
+      expect(mocks.journalLineCallSpend).not.toHaveBeenCalled()
+
+      // Another call's marker on the row is not this call's: it is an ordinary AI call.
+      mocks.journalPhoneAgentCallSpend.mockClear()
+      mocks.findCallLog.mockResolvedValue({ id: "inbound-call-1", transcription: null, conversationOutcome: null,
+        consentAudit: { phoneAgent: { version: 1, providerCallId: "aaaaaaaa-1111-4111-8111-111111111111", services: [] } } })
+      expect((await POST(request({ callId, durationSeconds: 62, turns: [{ role: "customer", text: "Salam." }] }))).status).toBe(200)
+      expect(mocks.journalPhoneAgentCallSpend).not.toHaveBeenCalled()
+      expect(mocks.journalAiCallSpend).toHaveBeenCalledTimes(1)
+    })
+
+    it("journals a call in which the caller never spoke: the greeting was paid for", async () => {
+      const response = await POST(request({ callId, durationSeconds: 6, providerOutcome: "connected",
+        turns: [{ role: "agent", text: "Salam!" }] }))
+      await expect(response.json()).resolves.toEqual({ success: true, analysisStatus: "not_applicable" })
+      expect(mocks.journalAiCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 6, usage: undefined })
+    })
+
+    it("passes on the tokens of such a call the day the station counts them, the unmarked ones apart", async () => {
+      const counted = { live: { ...usage.live, audioIn: 5156, otherIn: 4484, audioOut: 596, otherOut: 267 } }
+      const response = await POST(request({ callId, durationSeconds: 62, usage: counted,
+        turns: [{ role: "customer", text: "Qiyməti öyrənmək istəyirəm." }] }))
+      expect(response.status).toBe(200)
+      expect(mocks.journalAiCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 62, usage: counted })
+    })
+
+    it("rejects a usage report outside the agreed shape", async () => {
+      mocks.findCallLog.mockResolvedValue(lineCall)
+      for (const bad of [
+        { live: { ...usage.live, extra: 1 } },
+        { live: { ...usage.live, textIn: -1 } },
+        { tts: { ...usage.tts, audioSeconds: "31" } },
+        { live: { ...usage.live, model: "Gemini Live!" } },
+        { other: {} },
+      ]) {
+        const response = await POST(request({ callId, durationSeconds: 62, usage: bad, turns: [{ role: "customer", text: "x" }] }))
+        expect(response.status).toBe(400)
+      }
+      expect(mocks.journalLineCallSpend).not.toHaveBeenCalled()
+    })
+
     it("does not analyse a call in which the customer never spoke", async () => {
       const response = await POST(request({
         callId,
@@ -1106,6 +1243,94 @@ describe("POST /api/internal/voice-agent/call-result", () => {
 
       expect(response.status).toBe(409)
       expect(mocks.analyzeVoiceCall).not.toHaveBeenCalled()
+    })
+
+    it("adds the AI's second part after a handoff nobody answered, once", async () => {
+      const first = "Agent: Salam!\nMüştəri: Menecerlə danışmaq istəyirəm."
+      mocks.callLogUpdateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 })
+      mocks.findCallLog
+        .mockResolvedValueOnce({ id: "inbound-call-1", transcription: first, conversationOutcome: "customer_spoke", consentAudit: null })
+        .mockResolvedValueOnce({ transcription: first, conversationOutcome: "customer_spoke", handoffState: "returned" })
+
+      const response = await POST(request({ callId, durationSeconds: 70,
+        turns: [{ role: "customer", text: "Onda iki qutu Mukorin yazın." }] }))
+
+      expect(response.status).toBe(200)
+      const append = mocks.callLogUpdateMany.mock.calls[1]?.[0]
+      expect(append.where).toEqual({ ...inboundScope, id: "inbound-call-1", transcription: first, conversationOutcome: "customer_spoke" })
+      expect(append.data.transcription.startsWith(`${first}\n\n`)).toBe(true)
+      expect(append.data.transcription).toContain("Onda iki qutu Mukorin yazın.")
+      expect(append.data.conversationOutcome).toBe("customer_spoke")
+
+      // The same second result again changes nothing.
+      mocks.callLogUpdateMany.mockClear()
+      mocks.callLogUpdateMany.mockResolvedValueOnce({ count: 0 })
+      mocks.findCallLog
+        .mockResolvedValueOnce({ id: "inbound-call-1", transcription: append.data.transcription, conversationOutcome: "customer_spoke", consentAudit: null })
+        .mockResolvedValueOnce({ transcription: append.data.transcription, conversationOutcome: "customer_spoke", handoffState: "returned" })
+      const replay = await POST(request({ callId, durationSeconds: 70,
+        turns: [{ role: "customer", text: "Onda iki qutu Mukorin yazın." }] }))
+      expect(replay.status).toBe(200)
+      expect(mocks.callLogUpdateMany.mock.calls.filter(([args]) => "transcription" in (args.data ?? {}))).toHaveLength(1)
+    })
+  })
+
+  describe("what an outbound AI call spent", () => {
+    it("is journaled once, when the answered call is closed", async () => {
+      // Owner, 2026-11-22: no outbound AI call reached the spend report before.
+      expect((await POST(request(connectedPayload()))).status).toBe(200)
+      expect(mocks.journalAiCallSpend).toHaveBeenCalledTimes(1)
+      expect(mocks.journalAiCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 37, usage: undefined })
+      expect(mocks.journalLineCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("is not journaled again by a callback that lost the terminal claim to an earlier one", async () => {
+      mocks.callLogUpdateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 })
+      mocks.findCallLog.mockResolvedValue({ providerOutcome: "connected", insightsAt: null,
+        transcription: "AI operator: Salam.\nMüştəri: Sabah danışaq.", duration: 37, conversationOutcome: "customer_spoke" })
+      expect((await POST(request(connectedPayload()))).status).toBe(200)
+      expect(mocks.journalAiCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("is not journaled by a retry of a result already stored", async () => {
+      mocks.findSession.mockResolvedValue(persistedConnectedSession())
+      expect((await POST(request(connectedPayload()))).status).toBe(200)
+      expect(mocks.journalAiCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("is nothing for a call nobody answered: no conversation was opened", async () => {
+      for (const providerOutcome of ["no_answer", "busy", "failed", "cancelled"]) {
+        mocks.journalAiCallSpend.mockClear()
+        expect((await POST(request({ callId, durationSeconds: 18, providerOutcome, turns: [] }))).status).toBe(200)
+        expect(mocks.journalAiCallSpend, providerOutcome).not.toHaveBeenCalled()
+      }
+      expect(mocks.journalLineCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("goes to the order line's own row for the line's call back to a pharmacy", async () => {
+      const session = matchingSession()
+      mocks.findSession.mockResolvedValue({ ...session, callLog: { ...session.callLog,
+        consentAudit: { pharmacyWaitlistCallback: { version: 1, providerCallId: callId, grantId: "test-grant",
+          orderOrganizationId: "org-orders", pharmacyName: null, items: [{ externalId: "item-1", name: "Adefa" }] } } } })
+      const usage = { live: { textIn: 48434, audioIn: 5156, otherIn: 4484, textOut: 1140, audioOut: 596, otherOut: 267, turns: 4 },
+        tts: { requests: 6, chars: 410, audioSeconds: 31.5 } }
+      const response = await POST(request({ ...connectedPayload(), usage }))
+      await expect(response.json()).resolves.toEqual({ success: true, analysisStatus: "test_preview" })
+      expect(mocks.journalLineCallSpend).toHaveBeenCalledTimes(1)
+      expect(mocks.journalLineCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 37, usage })
+      expect(mocks.journalAiCallSpend).not.toHaveBeenCalled()
+    })
+
+    it("goes to the order line's own row for the line's rehearsal on a dispatcher session", async () => {
+      const session = matchingSession()
+      mocks.findSession.mockResolvedValue({ ...session, callLog: { ...session.callLog,
+        consentAudit: { pharmacyInboundPreview: { version: 1, grantId: "test-grant", providerCallId: callId } } } })
+      const usage = { live: { textIn: 48434, audioIn: 9640, textOut: 1140, audioOut: 863, turns: 4 } }
+      const response = await POST(request({ ...connectedPayload(), usage }))
+      await expect(response.json()).resolves.toEqual({ success: true, analysisStatus: "test_preview" })
+      expect(mocks.journalLineCallSpend).toHaveBeenCalledTimes(1)
+      expect(mocks.journalLineCallSpend).toHaveBeenCalledWith("org-test", { durationSeconds: 37, usage })
+      expect(mocks.journalAiCallSpend).not.toHaveBeenCalled()
     })
   })
 

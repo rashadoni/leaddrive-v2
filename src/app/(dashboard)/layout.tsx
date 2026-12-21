@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useSession } from "next-auth/react"
-import { usePathname } from "next/navigation"
+import { setClientRoleAccess } from "@/lib/role-access"
+import { usePathname, useRouter } from "next/navigation"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { Plus_Jakarta_Sans } from "next/font/google"
+import { dashboardFont } from "@/lib/fonts/dashboard-font"
 import { Sidebar } from "@/components/sidebar"
 import { SupportMobileNavigation } from "@/components/support-mobile-navigation"
 import { Header } from "@/components/header"
@@ -12,7 +13,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { CommandSearch } from "@/components/command-search"
 import { AppLauncher } from "@/components/app-launcher"
 import { LauncherPrefsProvider } from "@/contexts/launcher-prefs-context"
-import { isNavItemEnabled, isNavPathRoleBlocked, matchNavItem } from "@/lib/nav-items"
+import { isBoardsOnlyWorkspace, isNavItemEnabled, isNavPathRoleBlocked, matchNavItem } from "@/lib/nav-items"
 import { useNavOrgContext } from "@/hooks/use-mtm-org-settings"
 import { ModuleDisabled } from "@/components/module-disabled"
 import { AiAssistantPanel } from "@/components/ai-assistant-panel"
@@ -24,22 +25,21 @@ import { DashboardHeroProvider, useDashboardHero } from "@/contexts/dashboard-he
 import { TicketBadgeProvider } from "@/contexts/ticket-badge-context"
 import { DashboardWallpaper } from "@/components/dashboard-wallpaper"
 import { TicketNotifier } from "@/components/ticket-notifier"
+import { CrossTenantNotice } from "@/components/cross-tenant-notice"
 import { VoipCallProvider } from "@/components/voip-call-provider"
+import { ShellEventsProvider } from "@/components/shell-events-provider"
 import { TourProvider } from "@/components/tour/tour-provider"
 import { TourRenderer } from "@/components/tour/tour-renderer"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { HelpVideoLauncher } from "@/components/help/help-video-launcher"
+import { HelpVideoFirstVisitPrompt } from "@/components/help/help-video-first-visit"
 import { PharmacyPromotionOutboxSync } from "@/components/mtm/pharmacy-promotion-outbox-sync"
 import { dashboardAssistantVisibility } from "@/lib/dashboard-assistant-visibility"
 import { ReviewerWatermark } from "@/components/reviewer-watermark"
+import { PlatformVisitStrip } from "@/components/platform-admin/visit-strip"
 import { CrmAppearanceProvider } from "@/components/ui/crm-appearance"
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-dashboard",
-})
+import { PageSkeleton } from "@/components/ui/page-skeleton"
+import { WebVitalsReporter } from "@/components/web-vitals-reporter"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -59,6 +59,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   useEffect(() => { mainRef.current?.scrollTo?.({ top: 0 }) }, [pathname])
   const { heroCommandVisible } = useDashboardHero()
   const user = session?.user
+  // The organization's own rights for its roles reach every checkPermission on
+  // the page before any page renders (lib/role-access.ts): pages wait for the
+  // session below, and the buttons must say what the server will allow.
+  setClientRoleAccess(user?.roleAccess)
   const outboxSession = user as { id?: string; email?: string; organizationId?: string; role?: string } | undefined
   // Who the session belongs to. Stable for as long as the same person is
   // signed in — deliberately without `iat`, see pageIdentityKey below.
@@ -136,6 +140,15 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const roleBlocked = !!session && !moduleBlocked && isNavPathRoleBlocked(org, pathname)
   const pageBlocked = moduleBlocked || roleBlocked
 
+  // Someone who was given the boards and nothing else: the CRM home is not
+  // theirs, send it to the boards. The sidebar stays — its «Boards» section
+  // lists their folders and boards (owner, 2026-11-08).
+  const boardsOnly = !!session && sessionLoaded && isBoardsOnlyWorkspace(org)
+  const router = useRouter()
+  useEffect(() => {
+    if (boardsOnly && (pathname === "/dashboard" || pathname === "/")) router.replace("/boards")
+  }, [boardsOnly, pathname, router])
+
   // Page-fetch race fix (44 pages): child pages do raw `fetch()` in
   // `useEffect([session])`. If a page mounts BEFORE the session is authenticated,
   // its fetch races to a 401 (cookie not ready), the response isn't retried, and
@@ -167,6 +180,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         <QueryClientProvider client={queryClient}>
           <TicketBadgeProvider>
           <TourProvider>
+          <ShellEventsProvider>
           <VoipCallProvider>
           <TooltipProvider delayDuration={200}>
           <LauncherPrefsProvider>
@@ -184,17 +198,16 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 fake "User" identity (recurring bug report 2026-06-11). */}
             <Sidebar org={org} sessionLoaded={sessionLoaded} />
             <div data-crm-workspace="" className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              <PlatformVisitStrip />
               <Header
                 orgName={user?.organizationName}
                 userName={user?.name ?? undefined}
                 sessionLoaded={sessionLoaded}
                 onOpenLauncher={() => setLauncherOpen(true)}
               />
-              <main className={`font-dashboard relative flex-1 overflow-x-hidden overflow-y-auto bg-background p-3 sm:p-4 lg:p-8 ${jakarta.variable}`} data-crm-workspace="" ref={mainRef}>
+              <main className={`font-dashboard relative flex-1 overflow-x-hidden overflow-y-auto bg-background p-3 sm:p-4 lg:p-8 ${dashboardFont.variable}`} data-crm-workspace="" ref={mainRef}>
                 {!childrenReady ? (
-                  <div className="flex h-full items-center justify-center" aria-busy="true">
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none" aria-hidden="true" />
-                  </div>
+                  <PageSkeleton />
                 ) : pageBlocked ? (
                   <ModuleDisabled reason={roleBlocked ? "role" : "module"} />
                 ) : (
@@ -207,6 +220,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                         content (never a floating overlay), so it doesn't cover
                         the work area. Expands into a modal on click. */}
                     <HelpVideoLauncher />
+                    {/* First visit to a section with a video: offer it once (help-video-first-visit.tsx). */}
+                    <HelpVideoFirstVisitPrompt />
                     {/* Keyed on WHO is signed in, never on the token.
                         This used to be `key={outboxSessionKey}`, which carries
                         `session.iat`. Every GET /api/auth/session re-signs the
@@ -227,8 +242,16 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 )}
               </main>
               <CommandSearch />
-              <AppLauncher org={org} open={launcherOpen} onOpenChange={setLauncherOpen} />
-              <AiAssistantPanel showFloatingLauncher={showFloatingAiLauncher} />
+              <AppLauncher
+                org={org}
+                open={launcherOpen}
+                onOpenChange={setLauncherOpen}
+                userName={user?.name}
+                className={`font-dashboard ${dashboardFont.variable}`}
+              />
+              <div className={`font-dashboard contents ${dashboardFont.variable}`}>
+                <AiAssistantPanel showFloatingLauncher={showFloatingAiLauncher} />
+              </div>
               {/* The voice orb renders nothing unless the pilot gate allows
                   this user. MTM moves its control into the in-flow AI bar so
                   it cannot intercept bottom/sticky operational actions. */}
@@ -237,13 +260,19 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 inlineLauncherAvailable={contentSearchVisible}
               />
             </div>
+            {/* Where a card's «Müzakirə» stands: beside the page, which gives way to it, or over the page
+                when they do not both fit (components/discussions/record-discussion.tsx). Empty otherwise. */}
+            <div id="dashboard-side-panel" data-crm-workspace="" className={`font-dashboard flex-none ${dashboardFont.variable}`} />
           </div>
           <TourRenderer />
           <TicketNotifier />
+          <CrossTenantNotice />
+          <WebVitalsReporter />
           {status === "authenticated" && mtmSyncEnabled ? <PharmacyPromotionOutboxSync sessionKey={outboxSessionKey} /> : null}
           </LauncherPrefsProvider>
           </TooltipProvider>
           </VoipCallProvider>
+          </ShellEventsProvider>
           </TourProvider>
           </TicketBadgeProvider>
         </QueryClientProvider>

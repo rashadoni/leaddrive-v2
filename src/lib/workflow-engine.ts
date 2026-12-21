@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { automationNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { requestOutboundWebhook } from "@/lib/integrations/webhook-url-guard"
 import { sendSlackNotification, formatGenericNotification } from "@/lib/slack"
@@ -9,6 +10,7 @@ import { sanitizeLog } from "@/lib/sanitize"
 import { sendSms } from "@/lib/sms"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { recordStageTransition } from "@/lib/revenue-intelligence/transition-recorder"
+import { withDealEvents } from "@/lib/deals/deal-events"
 
 /**
  * Apply a deal stage change from an automation (workflow / scheduled action)
@@ -23,10 +25,12 @@ async function applyDealStageUpdate(orgId: string, dealId: string, newStage: str
   })
   if (!deal) return
   const changes = deal.stage !== newStage
-  await prisma.deal.updateMany({
-    where: { id: dealId, organizationId: orgId },
-    data: { stage: newStage, ...(changes && { stageChangedAt: new Date() }) },
-  })
+  await withDealEvents(prisma, orgId, [dealId], async (tx) => ({
+    value: await tx.deal.updateMany({
+      where: { id: dealId, organizationId: orgId },
+      data: { stage: newStage, ...(changes && { stageChangedAt: new Date() }) },
+    }),
+  }))
   if (changes) {
     const amount = decimalToNumber(deal.valueAmount)
     recordStageTransition(prisma, {
@@ -261,12 +265,11 @@ async function executeAction(
     case "send_notification":
     case "notify":
       // userId: "" means visible to all users in the org
-      await createNotification({
+      await notifyInLanguage({
         organizationId: orgId,
         userId: "",
         type: "info",
-        title: config.title || "Workflow",
-        message: config.message || config.value || `Action triggered for ${entityName}`,
+        text: automationNotice({ title: config.title, message: config.message || config.value, about: entity.title || entity.name || entity.fullName || entity.contactName }),
         entityType,
         entityId: entity.id,
       })

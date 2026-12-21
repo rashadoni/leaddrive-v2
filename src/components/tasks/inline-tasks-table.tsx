@@ -15,7 +15,7 @@
  * per-cell loading indicators, column visibility toggle.
  */
 
-import { Fragment, useState, useRef, useEffect, useMemo, KeyboardEvent, type ReactNode } from "react"
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, KeyboardEvent, type ReactNode } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { formatDate as formatDateI18n } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
@@ -30,6 +30,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { useEventTypes, useTaskTypes, type TaskTypeInfo } from "@/components/tasks/use-task-types"
 import { CLOSED_STATUSES } from "@/lib/tasks/status"
+import { sharedGetJson } from "@/lib/client/shared-get"
+import { shownTaskColumns, taskColumnField, TASK_COLUMNS, type TaskColumn } from "@/lib/tasks/table-columns"
 
 export interface InlineTask {
   id: string
@@ -49,6 +51,8 @@ export interface InlineTask {
   project?: { id: string; name: string; color?: string | null } | null
   customFields?: Record<string, unknown> | null
   checklist?: { completed: boolean }[]
+  /** The board the task lives on — set only by a folder's list, which mixes several boards. */
+  board?: { key: string; name: string; color?: string | null } | null
   _count?: { comments?: number; checklist?: number }
 }
 
@@ -83,7 +87,8 @@ interface Props {
   onToggleSelect: (id: string) => void
   onToggleSelectAll: () => void
   onUpdate: (taskId: string, patch: Record<string, unknown>) => Promise<void>
-  onCreate: (patch: Record<string, unknown>) => Promise<void>
+  /** Absent = no «add task» row (a folder holds no tasks of its own). */
+  onCreate?: (patch: Record<string, unknown>) => Promise<void>
   onDelete: (taskId: string) => void
   onEdit: (task: InlineTask) => void
   onOpenDetail: (taskId: string) => void
@@ -114,6 +119,74 @@ interface Props {
   statusOptions?: string[]
   sortBy: string
   onSortChange: (sort: string) => void
+  /** The caller is still reading the tasks: say so instead of «0 results» and
+      empty groups (owner, 2026-11-08 — a board opened from the sidebar showed
+      «0 nəticə» and an empty table for a moment before its 93 tasks). */
+  loading?: boolean
+  /** The search text, when the caller keeps it — a board keeps it in its URL
+      (`?q=`) and shares it between its Lövhə and Siyahı views. Without these
+      the table keeps its own; with them, a link carrying `?q=` opened in the
+      list showed the whole board under an empty box (found 2026-11-09). */
+  search?: string
+  onSearchChange?: (search: string) => void
+  /**
+   * The boards' list in Bordio's make (the client, 2026-11-13: «дизайн намного
+   * красивее в бордио… расстояние между строк, оформление строк, величина
+   * шрифтов»; measured on Bordio's live page): 49px rows, 14px in every cell,
+   * the column names on each group's own line instead of a header band, thin
+   * lines between the columns, Status · Due date · Priority · Assignee first.
+   * /tasks keeps the CRM look.
+   */
+  look?: "bordio"
+  /**
+   * The columns to draw, in order (src/lib/tasks/table-columns.ts), when the caller keeps the
+   * choice — /tasks does, with its saved views. Without it the table keeps its own.
+   */
+  columns?: readonly string[]
+}
+
+/** Columns in the order the table shows them; Bordio leads with status and date. */
+const BORDIO_COLUMN_ORDER = ["status", "dueDate", "priority", "assignee", "category", "type", "eventType", "project"] as const
+type ColumnKey = TaskColumn
+/** One column after the name: a standard one, or one of the organisation's own fields. */
+type ShownColumn = { id: string; key: ColumnKey; field?: undefined } | { id: string; key?: undefined; field: CustomFieldDef }
+
+// Bordio's measures, applied from the table down: cell padding 12/14, one text
+// size, 26px avatars, a line between columns, the tick and the row buttons on hover.
+const BORDIO_TABLE_CLASSES = [
+  // One quiet line colour for the whole list. The shared border is two to three times louder
+  // against the page than Bordio's own lines — on both themes — and the list read as a ruled
+  // notebook (owner, 2026-11-13: «как обычная тетрадь в линию»). Zeytun works on the light one.
+  "[--ld-line:hsl(var(--border)/0.55)] dark:[--ld-line:hsl(var(--border)/0.45)]",
+  "[&_tr]:border-[color:var(--ld-line)] [&_td]:border-[color:var(--ld-line)]",
+  "[&_tr[data-row]_td]:px-3.5 [&_tr[data-row]_td]:py-1.5 [&_tr[data-row]]:h-[49px]",
+  "[&_tr[data-row]_td[data-col]]:border-l",
+  "[&_tr[data-row]_.text-xs]:text-sm [&_tr[data-row]_td]:text-sm",
+  // The task's name gets the room: without the header band nothing else asks for it, and the
+  // name was squeezed to 143px between eight shrink-to-fit columns.
+  "[&_td[data-title]]:min-w-[260px]",
+  "[&_td[data-col=status]]:min-w-[130px] [&_td[data-col=dueDate]]:min-w-[112px] [&_td[data-col=priority]]:min-w-[112px] [&_td[data-col=assignee]]:min-w-[172px]",
+  "[&_[data-assignee-trigger]]:max-w-[148px]",
+  "[&_[data-avatar]]:h-[26px] [&_[data-avatar]]:w-[26px] [&_[data-avatar]]:text-[11px]",
+  "[&_td[data-select]_input]:opacity-0 [&_tr:hover_td[data-select]_input]:opacity-100 [&_td[data-select]_input:checked]:opacity-100 [&_td[data-select]_input:focus-visible]:opacity-100",
+  // No column of row buttons, as in Bordio: it took 86px from the name and made the list wider
+  // than the page. A click opens the task (its card deletes it); the tick selects several.
+  "[&_[data-actions]]:hidden",
+].join(" ")
+
+/** Faces shown before «+N» when several people are on one task. */
+const MAX_FACES = 4
+// A solid fill: overlapping faces must cover each other, and a tint of the page colour was invisible on the light theme.
+// Its own size and a 3px overlap: at 6px the next face covered the second letter («GA» read as «G» on the live board).
+const FACE_CLASSES = "flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-zinc-200 text-[10px] font-medium tracking-tight ring-[1.5px] ring-background dark:bg-zinc-700"
+const FACE_OVERLAP = "-ml-[3px]"
+/** «Gullu Alekberova» → «GA»: two people of one task often share a first letter. */
+function initialsOf(name: string | null | undefined): string {
+  const words = (name ?? "").trim().split(/\s+/u).filter(Boolean)
+  if (words.length === 0) return "?"
+  const first = [...words[0]][0] ?? ""
+  const last = words.length > 1 ? [...words[words.length - 1]][0] ?? "" : ""
+  return (first + last).toLocaleUpperCase("az")
 }
 
 const STATUS_OPTIONS = ["pending", "in_progress", "completed", "cancelled"] as const
@@ -125,6 +198,8 @@ const PRIORITY_OPTIONS = ["low", "medium", "high", "urgent"] as const
 // the detail view + tasks page.
 
 const PRIORITY_BADGE_CLASSES: Record<string, string> = {
+  // A board's top priority is «critical» (Bordio's word); it reads as urgent.
+  critical: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
   urgent: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
   high:   "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
   medium: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
@@ -185,6 +260,7 @@ function StatusGlyph({ status }: { status: string }) {
 }
 
 const PRIORITY_ICONS: Record<string, { Icon: typeof ChevronUp; cls: string }> = {
+  critical: { Icon: ChevronsUp, cls: "text-red-600" },
   urgent: { Icon: ChevronsUp,  cls: "text-red-600" },
   high:   { Icon: ChevronUp,   cls: "text-orange-500" },
   medium: { Icon: Equal,       cls: "text-amber-500" },
@@ -204,7 +280,7 @@ function statusIconMap(statuses: string[]): Record<string, ReactNode> {
 // Column-visibility (Roadmap #12): keys that can be hidden via the "Columns" menu.
 // _select / title / _actions are intentionally NOT hideable.
 // "project" added with Phase 2 (Task→Project relations + rollup).
-export const HIDEABLE_COLUMN_KEYS = ["category", "type", "eventType", "priority", "status", "dueDate", "assignee", "project"] as const
+export const HIDEABLE_COLUMN_KEYS = TASK_COLUMNS
 type HideableKey = typeof HIDEABLE_COLUMN_KEYS[number]
 export const LOCAL_STORAGE_COLUMNS_KEY = "tasks-table-hidden-columns"
 // Reserved shared SavedView (entityType "tasks") holding the ORG-WIDE default
@@ -265,19 +341,16 @@ function daysOverdueOf(d: string | null): number {
   return diff > 0 ? diff : 0
 }
 
-export function InlineTasksTable({
-  tasks, selectedIds, onToggleSelect, onToggleSelectAll,
-  onUpdate, onCreate, onDelete, onEdit, onOpenDetail,
-  rowClassName, categoryColumnLabel, statusLabels, priorityLabels,
-  customFieldDefs, users, projects = [], groupOpenClosed = false, customGroups, groupKeyOf, statusOptions, sortBy, onSortChange,
-}: Props) {
-  const t = useTranslations("tasks")
-  const tc = useTranslations("common")
-  const [search, setSearch] = useState("")
-
+/**
+ * The columns a person hid, or — while they chose nothing — the organisation's default, or the
+ * lean one. `personal` — the choice is the person's own. `enabled: false` reads nothing: the
+ * caller keeps the columns.
+ */
+export function useHiddenTaskColumns(customFieldDefs: readonly CustomFieldDef[], enabled = true) {
   // Column visibility (Roadmap #12). Hidden = explicitly excluded by user via
   // the "Columns" popover. Persisted to localStorage so the user's choice
   // survives reload. Custom fields use "cf:<defId>" as the key.
+  const [personal, setPersonal] = useState(false)
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set())
 
   // Column visibility — three tiers, strongest first:
@@ -293,11 +366,12 @@ export function InlineTasksTable({
   // Re-runs when customFieldDefs load so async-fetched custom fields are
   // hidden in the lean tier too.
   useEffect(() => {
+    if (!enabled) return
     try {
       const raw = typeof window !== "undefined" ? window.localStorage.getItem(LOCAL_STORAGE_COLUMNS_KEY) : null
       if (raw) {
         const arr = JSON.parse(raw)
-        if (Array.isArray(arr)) { setHiddenColumns(new Set(arr)); return }
+        if (Array.isArray(arr)) { setHiddenColumns(new Set(arr)); setPersonal(true); return }
       }
     } catch { /* ignore corrupted localStorage */ }
     let cancelled = false
@@ -305,8 +379,9 @@ export function InlineTasksTable({
       const customFieldKeys = customFieldDefs.filter(d => d.isActive).map(d => `cf:${d.id}`)
       setHiddenColumns(new Set(["category", "project", ...customFieldKeys]))
     }
-    fetch(`/api/v1/saved-views?entityType=tasks`, { credentials: "include" })
-      .then(r => (r.ok ? r.json() : null))
+    // Shared with the saved-view bar above the table, which reads the same list (lib/client/shared-get).
+    sharedGetJson<{ data?: Array<{ name: string; isShared: boolean; filters?: unknown }> }>(`/api/v1/saved-views?entityType=tasks`)
+      .then(r => (r.ok ? r.json : null))
       .then(j => {
         if (cancelled) return
         const v = (j?.data ?? []).find((x: { name: string; isShared: boolean }) => x.name === ORG_DEFAULT_VIEW_NAME && x.isShared)
@@ -316,23 +391,41 @@ export function InlineTasksTable({
       })
       .catch(() => { if (!cancelled) leanDefault() })
     return () => { cancelled = true }
-  }, [customFieldDefs])
+  }, [customFieldDefs, enabled])
 
   // Persist on change
   const updateHiddenColumns = (next: Set<string>) => {
     setHiddenColumns(next)
+    setPersonal(true)
     try {
       if (typeof window !== "undefined") {
         window.localStorage.setItem(LOCAL_STORAGE_COLUMNS_KEY, JSON.stringify([...next]))
       }
     } catch { /* localStorage full or disabled — non-fatal */ }
   }
+  return { hidden: hiddenColumns, setHidden: updateHiddenColumns, personal }
+}
 
-  const isVisible = (key: string) => !hiddenColumns.has(key)
+export function InlineTasksTable({
+  tasks, selectedIds, onToggleSelect, onToggleSelectAll,
+  onUpdate, onCreate, onDelete, onEdit, onOpenDetail,
+  rowClassName, categoryColumnLabel, statusLabels, priorityLabels,
+  customFieldDefs, users, projects = [], groupOpenClosed = false, customGroups, groupKeyOf, statusOptions, sortBy, onSortChange,
+  loading = false, search: searchProp, onSearchChange,
+  look, columns,
+}: Props) {
+  const t = useTranslations("tasks")
+  const tc = useTranslations("common")
+  const waiting = loading && tasks.length === 0
+  const [ownSearch, setOwnSearch] = useState("")
+  const search = searchProp ?? ownSearch
+  const setSearch = onSearchChange ?? setOwnSearch
+
+  const { hidden: hiddenColumns, setHidden: updateHiddenColumns } = useHiddenTaskColumns(customFieldDefs, columns === undefined)
 
   const filtered = useMemo(() => {
-    if (!search) return tasks
-    const q = search.toLowerCase()
+    const q = search.trim().toLowerCase()
+    if (!q) return tasks
     return tasks.filter(task => task.title.toLowerCase().includes(q))
   }, [tasks, search])
 
@@ -342,22 +435,24 @@ export function InlineTasksTable({
     [customFieldDefs]
   )
 
-  // Visible custom fields (after column-visibility filter).
-  // Inline the hiddenColumns.has check (don't go through isVisible helper)
-  // to make the useMemo dep graph explicit — ESLint exhaustive-deps wouldn't
-  // see the indirect closure ref to hiddenColumns through isVisible.
-  const visibleCustomFields = useMemo(
-    () => activeCustomFields.filter(d => !hiddenColumns.has(`cf:${d.id}`)),
-    [activeCustomFields, hiddenColumns]
-  )
+  const bordio = look === "bordio"
+  /** What is drawn after the name, in order: standard columns and custom fields alike. */
+  const shown = useMemo(() => {
+    const ids = columns ?? shownTaskColumns(hiddenColumns, activeCustomFields, bordio ? BORDIO_COLUMN_ORDER : [])
+    return ids.flatMap((id): ShownColumn[] => {
+      const field = taskColumnField(id, activeCustomFields)
+      if (field) return [{ id, field }]
+      const key = TASK_COLUMNS.find((column) => column === id)
+      return key ? [{ id, key }] : []
+    })
+  }, [columns, hiddenColumns, activeCustomFields, bordio])
 
   // Event-type (channel) label/color map for the read-only Event column.
   const { typeMap: eventTypeMap } = useEventTypes(true)
   const { typeMap: taskTypeMap } = useTaskTypes(true)
   // Total column count for empty-state colspan + AddTaskRow.
-  // _select + title + actions (always 3) + hideable visible + custom-fields visible.
-  const visibleStandardCount = HIDEABLE_COLUMN_KEYS.filter(k => isVisible(k)).length
-  const totalCols = 3 + visibleStandardCount + visibleCustomFields.length
+  // _select + title + actions (always 3) + what is shown between them.
+  const totalCols = 3 + shown.length
 
   // Open/Closed grouping (Bordio table view). Closed = done/completed/cancelled.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -377,6 +472,31 @@ export function InlineTasksTable({
     }
     return { known, extra }
   }, [customGroups, groupKeyOf, filtered])
+  // One column name, for the header band (th) or for a group's own line (td, Bordio's make).
+  const headCell = (key: ColumnKey, Tag: "th" | "td"): ReactNode => {
+    const plain = Tag === "th" ? "w-px whitespace-nowrap px-2 py-2.5 text-left" : "w-px whitespace-nowrap px-3.5 text-left text-sm font-normal text-muted-foreground"
+    const sortable = Tag === "th" ? "w-px whitespace-nowrap text-left" : "w-px whitespace-nowrap px-3.5 py-0 text-left text-sm font-normal text-muted-foreground"
+    switch (key) {
+      case "category": return <Tag key={key} className={plain}>{categoryColumnLabel ?? t("colCategory")}</Tag>
+      case "type": return <Tag key={key} className={plain}>{t("opGbType")}</Tag>
+      case "eventType": return <Tag key={key} className={plain}>{t("opGbEvent")}</Tag>
+      case "priority": return <SortableHeader key={key} as={Tag} label={t("colPriority")} columnKey="priority" currentSort={sortBy} onSort={onSortChange} className={sortable} />
+      case "status": return <SortableHeader key={key} as={Tag} label={t("colStatus")} columnKey="status" currentSort={sortBy} onSort={onSortChange} className={sortable} />
+      case "dueDate": return <SortableHeader key={key} as={Tag} label={t("colDueDate")} columnKey="dueDate" currentSort={sortBy} onSort={onSortChange} className={sortable} />
+      case "assignee": return <Tag key={key} className={plain}>{t("colAssignee")}</Tag>
+      case "project": return <Tag key={key} className={plain}>{t("colProject")}</Tag>
+    }
+  }
+  // Bordio's make: each group's line carries the column names; the header band is for screen readers only.
+  const grouped = Boolean((groupedByKey && customGroups) || groupOpenClosed)
+  const groupHead = bordio ? (
+    <>
+      {shown.map((column) => column.key
+        ? headCell(column.key, "td")
+        : <td key={column.id} className="w-px whitespace-nowrap px-3.5 text-left text-sm font-normal text-muted-foreground">{column.field.fieldLabel}</td>)}
+      <td data-actions="" />
+    </>
+  ) : null
   const renderRow = (task: InlineTask) => (
     <TaskRow
       key={task.id}
@@ -390,13 +510,13 @@ export function InlineTasksTable({
       rowClassName={rowClassName}
       statusLabels={statusLabels}
       priorityLabels={priorityLabels}
-      customFieldDefs={visibleCustomFields}
       users={users}
       projects={projects}
-      hiddenColumns={hiddenColumns}
       taskTypeMap={taskTypeMap}
       eventTypeMap={eventTypeMap}
       statusOptions={statusOptions}
+      shown={shown}
+      stackPeople={bordio}
     />
   )
 
@@ -414,14 +534,14 @@ export function InlineTasksTable({
           />
         </div>
         <span className="text-sm text-muted-foreground">
-          {tc("results", { count: filtered.length })}
+          {waiting ? tc("loading") : tc("results", { count: filtered.length })}
         </span>
-        {activeCustomFields.length > 0 && (
+        {columns === undefined && activeCustomFields.length > 0 && (
           <span className="text-xs text-muted-foreground border-l border-border pl-3 ml-1">
             + {activeCustomFields.length} custom field{activeCustomFields.length === 1 ? "" : "s"}
           </span>
         )}
-        <ColumnVisibilityMenu
+        {columns === undefined && <ColumnVisibilityMenu
           activeCustomFields={activeCustomFields}
           hiddenColumns={hiddenColumns}
           onChange={updateHiddenColumns}
@@ -435,16 +555,20 @@ export function InlineTasksTable({
             assignee: t("colAssignee"),
             project: t("colProject"),
           }}
-        />
+        />}
       </div>
 
       {/* Mobile stacked-card view — shown below md: breakpoint. Tap-friendly
           summary that opens the task detail page (where full inline-editing
           works); avoids the 9-column horizontal scroll on narrow screens. */}
       <div className="md:hidden space-y-2">
-        {filtered.length === 0 ? (
+        {waiting ? (
+          <div data-testid="tasks-table-loading" className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card p-8 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {tc("loading")}
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-            {search ? tc("noResults") : t("noTasks") || tc("noData")}
+            {search ? tc("noResults") : t("noTasks")}
           </div>
         ) : (
           filtered.map((task) => (
@@ -465,18 +589,23 @@ export function InlineTasksTable({
       </div>
 
       {/* Desktop table — hidden below md: breakpoint (mobile cards take over) */}
-      <div className="hidden md:block rounded-xl border border-border bg-card overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+      <div data-testid="tasks-table-frame" className={cn("hidden md:block overflow-hidden", !bordio && "rounded-xl border border-border bg-card shadow-[0_1px_3px_rgba(0,0,0,0.05)]")}>
         <div className="overflow-x-auto">
           {/* Column sizing relies on AUTO table layout: w-px+nowrap columns
               shrink to content, the w-full/max-w-0 title column absorbs the
               rest. Adding `table-fixed` here would break title truncation. */}
-          <table className="w-full text-sm">
+          <table className={cn("w-full text-sm", bordio && BORDIO_TABLE_CLASSES)} data-look={look}>
             <thead>
               {/* Compact header (Bordio reference): every data column is
                   shrink-to-fit (w-px + nowrap) so it's exactly as wide as its
                   content; the Task column absorbs the remaining width. More
                   columns fit on screen without horizontal scrolling. */}
-              <tr className="border-b border-border bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <tr className={cn(
+                "border-b border-border text-muted-foreground",
+                bordio ? "text-sm font-normal" : "bg-muted/40 text-xs font-semibold uppercase tracking-wider",
+                // The groups carry the column names themselves; the band stays for screen readers.
+                bordio && grouped && "sr-only",
+              )}>
                 <th className="w-8 px-2 py-2.5">
                   <input
                     type="checkbox"
@@ -492,52 +621,10 @@ export function InlineTasksTable({
                   onSort={onSortChange}
                   className="w-full min-w-[220px] text-left"
                 />
-                {isVisible("category") && (
-                  <th className="w-px whitespace-nowrap px-2 py-2.5 text-left">{categoryColumnLabel ?? t("colCategory")}</th>
-                )}
-                {isVisible("type") && (
-                  <th className="w-px whitespace-nowrap px-2 py-2.5 text-left">{t("opGbType")}</th>
-                )}
-                {isVisible("eventType") && (
-                  <th className="w-px whitespace-nowrap px-2 py-2.5 text-left">{t("opGbEvent")}</th>
-                )}
-                {isVisible("priority") && (
-                  <SortableHeader
-                    label={t("colPriority")}
-                    columnKey="priority"
-                    currentSort={sortBy}
-                    onSort={onSortChange}
-                    className="w-px whitespace-nowrap text-left"
-                  />
-                )}
-                {isVisible("status") && (
-                  <SortableHeader
-                    label={t("colStatus")}
-                    columnKey="status"
-                    currentSort={sortBy}
-                    onSort={onSortChange}
-                    className="w-px whitespace-nowrap text-left"
-                  />
-                )}
-                {isVisible("dueDate") && (
-                  <SortableHeader
-                    label={t("colDueDate")}
-                    columnKey="dueDate"
-                    currentSort={sortBy}
-                    onSort={onSortChange}
-                    className="w-px whitespace-nowrap text-left"
-                  />
-                )}
-                {isVisible("assignee") && (
-                  <th className="w-px whitespace-nowrap px-2 py-2.5 text-left">{t("colAssignee")}</th>
-                )}
-                {isVisible("project") && (
-                  <th className="w-px whitespace-nowrap px-2 py-2.5 text-left">{t("colProject")}</th>
-                )}
-                {visibleCustomFields.map(def => (
-                  <th key={def.id} className="w-px whitespace-nowrap px-2 py-2.5 text-left">
-                    {def.fieldLabel}
-                    {def.isRequired && <span className="text-red-500 ml-0.5">*</span>}
+                {shown.map((column) => column.key ? headCell(column.key, "th") : (
+                  <th key={column.id} className="w-px whitespace-nowrap px-2 py-2.5 text-left">
+                    {column.field.fieldLabel}
+                    {column.field.isRequired && <span className="text-red-500 ml-0.5">*</span>}
                   </th>
                 ))}
                 <th className="w-px px-2 py-2.5"></th>
@@ -547,45 +634,51 @@ export function InlineTasksTable({
               {/* Add-task row always renders FIRST (above all groups): with
                   long lists the bottom placement forced scrolling past every
                   row just to create a task (user feedback 2026-06-12). */}
-              {groupedByKey && customGroups ? (
+              {waiting ? (
+                <tr data-testid="tasks-table-loading">
+                  <td colSpan={totalCols} className="px-3 py-10 text-center text-muted-foreground">
+                    <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {tc("loading")}</span>
+                  </td>
+                </tr>
+              ) : groupedByKey && customGroups ? (
                 <>
-                  <AddTaskRow onCreate={onCreate} totalCols={totalCols} />
+                  {onCreate && <AddTaskRow onCreate={onCreate} totalCols={totalCols} />}
                   {customGroups.map((g) => {
                     const rows = groupedByKey.known.get(g.key) ?? []
                     if (g.optional && rows.length === 0) return null
                     return (
                       <Fragment key={g.key}>
-                        <GroupHeaderRow label={g.label} count={rows.length} collapsed={collapsed.has(g.key)} onToggle={() => toggleGroup(g.key)} colSpan={totalCols} />
+                        <GroupHeaderRow label={g.label} count={rows.length} collapsed={collapsed.has(g.key)} onToggle={() => toggleGroup(g.key)} colSpan={totalCols} head={groupHead} />
                         {!collapsed.has(g.key) && rows.map(renderRow)}
                       </Fragment>
                     )
                   })}
                   {[...groupedByKey.extra].map(([k, rows]) => (
                     <Fragment key={k}>
-                      <GroupHeaderRow label={k} count={rows.length} collapsed={collapsed.has(k)} onToggle={() => toggleGroup(k)} colSpan={totalCols} />
+                      <GroupHeaderRow label={k} count={rows.length} collapsed={collapsed.has(k)} onToggle={() => toggleGroup(k)} colSpan={totalCols} head={groupHead} />
                       {!collapsed.has(k) && rows.map(renderRow)}
                     </Fragment>
                   ))}
                 </>
               ) : groupOpenClosed ? (
                 <>
-                  <AddTaskRow onCreate={onCreate} totalCols={totalCols} />
-                  <GroupHeaderRow label={t("openTasks")} count={openTasks.length} collapsed={collapsed.has("open")} onToggle={() => toggleGroup("open")} colSpan={totalCols} />
+                  {onCreate && <AddTaskRow onCreate={onCreate} totalCols={totalCols} />}
+                  <GroupHeaderRow label={t("openTasks")} count={openTasks.length} collapsed={collapsed.has("open")} onToggle={() => toggleGroup("open")} colSpan={totalCols} head={groupHead} />
                   {!collapsed.has("open") && openTasks.map(renderRow)}
-                  <GroupHeaderRow label={t("closedTasks")} count={closedTasks.length} collapsed={collapsed.has("closed")} onToggle={() => toggleGroup("closed")} colSpan={totalCols} />
+                  <GroupHeaderRow label={t("closedTasks")} count={closedTasks.length} collapsed={collapsed.has("closed")} onToggle={() => toggleGroup("closed")} colSpan={totalCols} head={groupHead} />
                   {!collapsed.has("closed") && closedTasks.map(renderRow)}
                 </>
               ) : (
                 <>
-                  <AddTaskRow onCreate={onCreate} totalCols={totalCols} />
+                  {onCreate && <AddTaskRow onCreate={onCreate} totalCols={totalCols} />}
                   {filtered.map(renderRow)}
                 </>
               )}
 
-              {filtered.length === 0 && (
+              {!waiting && filtered.length === 0 && (
                 <tr>
                   <td colSpan={totalCols} className="px-3 py-10 text-center text-muted-foreground">
-                    {search ? tc("noResults") : t("noTasks") || tc("noData")}
+                    {search ? tc("noResults") : t("noTasks")}
                   </td>
                 </tr>
               )}
@@ -598,9 +691,25 @@ export function InlineTasksTable({
 }
 
 // ─── Open/Closed group header row (Bordio table view) ────────────
-function GroupHeaderRow({ label, count, collapsed, onToggle, colSpan }: {
+function GroupHeaderRow({ label, count, collapsed, onToggle, colSpan, head }: {
   label: string; count: number; collapsed: boolean; onToggle: () => void; colSpan: number
+  /** Bordio's make: the column names, on the group's own line. */
+  head?: ReactNode
 }) {
+  if (head) {
+    return (
+      <tr className="h-[54px] border-b border-border" data-group-head="">
+        <td colSpan={2} className="px-3.5">
+          <button type="button" onClick={onToggle} className="flex items-center gap-2 text-base font-medium text-foreground hover:opacity-80">
+            {collapsed ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+            {label}
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[13px] font-medium leading-none text-muted-foreground">{count}</span>
+          </button>
+        </td>
+        {head}
+      </tr>
+    )
+  }
   return (
     <tr className="bg-muted/30 border-b border-border">
       <td colSpan={colSpan} className="px-2 py-2">
@@ -616,8 +725,9 @@ function GroupHeaderRow({ label, count, collapsed, onToggle, colSpan }: {
 
 // ─── Sortable Header ─────────────────────────────────────────────
 function SortableHeader({
-  label, columnKey, currentSort, onSort, className,
+  label, columnKey, currentSort, onSort, className, as: Tag = "th",
 }: {
+  as?: "th" | "td"
   label: string
   columnKey: string
   currentSort: string
@@ -626,13 +736,13 @@ function SortableHeader({
 }) {
   const keys = COLUMN_SORT_KEYS[columnKey]
   if (!keys) {
-    return <th className={cn("px-2 py-2.5", className)}>{label}</th>
+    return <Tag className={cn("px-2 py-2.5", className)}>{label}</Tag>
   }
   const isAsc = currentSort === keys.asc
   const isDesc = currentSort === keys.desc
   const Icon = isAsc ? ArrowUp : isDesc ? ArrowDown : ArrowUpDown
   return (
-    <th className={cn("px-2 py-2.5", className)}>
+    <Tag className={cn("px-2 py-2.5", className)}>
       <button
         type="button"
         onClick={() => onSort(isAsc ? keys.desc : keys.asc)}
@@ -645,7 +755,7 @@ function SortableHeader({
           (isAsc || isDesc) ? "opacity-100 text-primary" : "opacity-40"
         )} />
       </button>
-    </th>
+    </Tag>
   )
 }
 
@@ -661,82 +771,35 @@ interface TaskRowProps {
   rowClassName?: (task: InlineTask) => string
   statusLabels: Record<string, string>
   priorityLabels: Record<string, string>
-  customFieldDefs: CustomFieldDef[]
   users: InlineUser[]
   projects: InlineProject[]
-  hiddenColumns: Set<string>
   taskTypeMap: Map<string, TaskTypeInfo>
   eventTypeMap: Map<string, TaskTypeInfo>
   statusOptions?: string[]
+  shown: readonly ShownColumn[]
+  /** Bordio's make: several people on a task are a row of overlapping faces, not a name and «+N». */
+  stackPeople?: boolean
 }
 
 function TaskRow({
   task, isSelected, onToggleSelect, onUpdate, onDelete, onEdit, onOpenDetail,
-  rowClassName, statusLabels, priorityLabels, customFieldDefs, users, projects, hiddenColumns, taskTypeMap, eventTypeMap, statusOptions,
+  rowClassName, statusLabels, priorityLabels, users, projects, taskTypeMap, eventTypeMap, statusOptions, shown, stackPeople,
 }: TaskRowProps) {
-  const isVisible = (key: string) => !hiddenColumns.has(key)
+  const isVisible = (key: ColumnKey) => shown.some((column) => column.key === key)
   const tc = useTranslations("common")
   const extraClass = rowClassName?.(task) || ""
   // Status vocabulary: caller-supplied (board → canonical stages) or legacy 4.
   // The todo→pending display-fold only applies when "todo" isn't a real option.
   const statusOpts = statusOptions ?? [...STATUS_OPTIONS]
 
-  return (
-    <tr className={cn(
-      "border-b border-border last:border-0 transition-colors hover:bg-muted/40 group",
-      // Checkbox-selected rows get a light orange wash so the selection is
-      // obvious at a glance (user feedback 2026-06-12). Hover deepens (not
-      // greys) it; overdue red tint (rowClassName, !important) wins on overlap.
-      isSelected && "bg-orange-50 dark:bg-orange-900/15 hover:bg-orange-100/60 dark:hover:bg-orange-900/25",
-      extraClass,
-    )}>
-      {/* Bulk select */}
-      <td className="w-8 px-2 py-2 align-middle" onClick={e => e.stopPropagation()}>
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={onToggleSelect}
-          className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-600"
-        />
-      </td>
-
-      {/* Title (click = open detail, double-click = rename inline) + meta
-          counters (comments / checklist) right after the name, Bordio-style.
-          w-full + max-w-0 lets this cell absorb the leftover width while the
-          inner truncate still works (auto table layout). */}
-      <td className="w-full max-w-0 px-2 py-2 align-middle">
-        <div className="flex min-w-0 items-center gap-2">
-          <InlineTitleCell
-            value={task.title}
-            status={task.status}
-            onSave={(newValue) => onUpdate(task.id, { title: newValue })}
-            onOpen={onOpenDetail}
-            className="min-w-0 flex-1 max-w-none"
-          />
-          {(task._count?.comments ?? 0) > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground" title={`${task._count!.comments}`}>
-              <MessageSquare className="h-3.5 w-3.5" />
-              {task._count!.comments}
-            </span>
-          )}
-          {(task._count?.checklist ?? 0) > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground">
-              <ListChecks className="h-3.5 w-3.5" />
-              {task.checklist
-                ? `${task.checklist.filter(c => c.completed).length}/${task._count!.checklist}`
-                : task._count!.checklist}
-            </span>
-          )}
-        </div>
-      </td>
-
-      {/* Category (read-only). Board quarter-axis tasks (category mapped into
+  const columnCells: Record<ColumnKey, ReactNode> = {
+    /* Category (read-only). Board quarter-axis tasks (category mapped into
           relatedType, values Q1–Q4) render as the compact amber Q-badge from
           the kanban featured cards — no emoji fallback, no missing-i18n-key
           text, no 100px reserve, so the Rüb/Quarter column shrinks to badge
-          width. */}
-      {isVisible("category") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle text-xs text-muted-foreground">
+          width. */
+    category: isVisible("category") && (
+        <td data-col="category" className="whitespace-nowrap px-2 py-2 align-middle text-xs text-muted-foreground">
           {task.relatedType ? (
             QUARTER_RE.test(task.relatedType) ? (
               <span className="inline-block rounded bg-[#FF8B00] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
@@ -752,12 +815,12 @@ function TaskRow({
             )
           ) : "—"}
         </td>
-      )}
+    ),
 
-      {/* Task type (read-only — functional category). Colored rounded square
-          + truncated label = the reference's Type chip. */}
-      {isVisible("type") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle text-xs">
+    /* Task type (read-only — functional category). Colored rounded square
+          + truncated label = the reference's Type chip. */
+    type: isVisible("type") && (
+        <td data-col="type" className="whitespace-nowrap px-2 py-2 align-middle text-xs">
           {task.type ? (
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={taskTypeMap.get(task.type)?.displayName ?? task.type}>
               <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: taskTypeMap.get(task.type)?.color ?? "#9CA3AF" }} />
@@ -765,11 +828,11 @@ function TaskRow({
             </span>
           ) : <span className="text-muted-foreground">—</span>}
         </td>
-      )}
+    ),
 
-      {/* Event type (read-only — channel/source axis) */}
-      {isVisible("eventType") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle text-xs">
+    /* Event type (read-only — channel/source axis) */
+    eventType: isVisible("eventType") && (
+        <td data-col="eventType" className="whitespace-nowrap px-2 py-2 align-middle text-xs">
           {task.eventType ? (
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={eventTypeMap.get(task.eventType)?.displayName ?? task.eventType}>
               <span className="h-3.5 w-3.5 shrink-0 rounded-[4px]" style={{ background: eventTypeMap.get(task.eventType)?.color ?? "#9CA3AF" }} />
@@ -777,11 +840,11 @@ function TaskRow({
             </span>
           ) : <span className="text-muted-foreground">—</span>}
         </td>
-      )}
+    ),
 
-      {/* Priority (editable) — colored direction icon + plain label */}
-      {isVisible("priority") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle">
+    /* Priority (editable) — colored direction icon + plain label */
+    priority: isVisible("priority") && (
+        <td data-col="priority" className="whitespace-nowrap px-2 py-2 align-middle">
           <InlineSelectCell
             value={task.priority}
             options={[...PRIORITY_OPTIONS]}
@@ -791,11 +854,11 @@ function TaskRow({
             onSave={(newValue) => onUpdate(task.id, { priority: newValue })}
           />
         </td>
-      )}
+    ),
 
-      {/* Status (editable) — status icon + plain label (reference look) */}
-      {isVisible("status") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle">
+    /* Status (editable) — status icon + plain label (reference look) */
+    status: isVisible("status") && (
+        <td data-col="status" className="whitespace-nowrap px-2 py-2 align-middle">
           <InlineSelectCell
             value={statusOpts.includes(task.status) ? task.status : task.status === "todo" ? "pending" : task.status}
             options={statusOpts}
@@ -805,11 +868,11 @@ function TaskRow({
             onSave={(newValue) => onUpdate(task.id, { status: newValue })}
           />
         </td>
-      )}
+    ),
 
-      {/* Due date (editable) */}
-      {isVisible("dueDate") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle">
+    /* Due date (editable) */
+    dueDate: isVisible("dueDate") && (
+        <td data-col="dueDate" className="whitespace-nowrap px-2 py-2 align-middle">
           <InlineDateCell
             value={task.dueDate}
             status={task.status}
@@ -817,11 +880,11 @@ function TaskRow({
             onSave={(newValue) => onUpdate(task.id, { dueDate: newValue })}
           />
         </td>
-      )}
+    ),
 
-      {/* Assignee (editable) — co-assignees shown as a "+N" chip (names on hover) */}
-      {isVisible("assignee") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle">
+    /* Assignee (editable) — co-assignees shown as a "+N" chip (names on hover) */
+    assignee: isVisible("assignee") && (
+        <td data-col="assignee" className="whitespace-nowrap px-2 py-2 align-middle">
           <span className="inline-flex items-center gap-1">
             <InlineAssigneeCell
               value={task.assignedTo}
@@ -839,8 +902,9 @@ function TaskRow({
                 return onUpdate(task.id, patch)
               }}
               onSaveCollaborators={(ids) => onUpdate(task.id, { collaboratorIds: ids })}
+              stacked={stackPeople}
             />
-            {(task.collaborators?.length ?? 0) > 0 && (
+            {!stackPeople && (task.collaborators?.length ?? 0) > 0 && (
               <span
                 className="rounded-full border bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
                 title={task.collaborators!.map((c) => c.name).join(", ")}
@@ -850,11 +914,11 @@ function TaskRow({
             )}
           </span>
         </td>
-      )}
+    ),
 
-      {/* Project (editable; Phase 2 Notion-tasks plan) */}
-      {isVisible("project") && (
-        <td className="whitespace-nowrap px-2 py-2 align-middle">
+    /* Project (editable; Phase 2 Notion-tasks plan) */
+    project: isVisible("project") && (
+        <td data-col="project" className="whitespace-nowrap px-2 py-2 align-middle">
           <InlineProjectCell
             value={task.projectId ?? null}
             project={task.project ?? null}
@@ -862,16 +926,72 @@ function TaskRow({
             onSave={(newValue) => onUpdate(task.id, { projectId: newValue })}
           />
         </td>
-      )}
+    ),
+  }
 
-      {/* Custom fields */}
-      {customFieldDefs.map(def => {
-        const value = task.customFields?.[def.fieldName]
+  return (
+    <tr data-row="" className={cn(
+      "border-b border-border last:border-0 transition-colors hover:bg-muted/40 group",
+      // Checkbox-selected rows get a light orange wash so the selection is
+      // obvious at a glance (user feedback 2026-06-12). Hover deepens (not
+      // greys) it; overdue red tint (rowClassName, !important) wins on overlap.
+      isSelected && "bg-orange-50 dark:bg-orange-900/15 hover:bg-orange-100/60 dark:hover:bg-orange-900/25",
+      extraClass,
+    )}>
+      {/* Bulk select */}
+      <td data-select="" className="w-8 px-2 py-2 align-middle" onClick={e => e.stopPropagation()}>
+        <input
+          type="checkbox"
+          checked={isSelected}
+          onChange={onToggleSelect}
+          className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-600"
+        />
+      </td>
+
+      {/* Title (click = open detail, double-click = rename inline) + meta
+          counters (comments / checklist) right after the name, Bordio-style.
+          w-full + max-w-0 lets this cell absorb the leftover width while the
+          inner truncate still works (auto table layout). */}
+      <td data-title="" className="w-full max-w-0 px-2 py-2 align-middle">
+        <div className="flex min-w-0 items-center gap-2">
+          <InlineTitleCell
+            value={task.title}
+            status={task.status}
+            onSave={(newValue) => onUpdate(task.id, { title: newValue })}
+            onOpen={onOpenDetail}
+            className="min-w-0 flex-1 max-w-none"
+          />
+          {task.board && (
+            <span data-testid="task-row-board" className="inline-flex max-w-[180px] shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={task.board.name}>
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: task.board.color || "#6554C0" }} />
+              <span className="truncate">{task.board.name}</span>
+            </span>
+          )}
+          {(task._count?.comments ?? 0) > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground" title={`${task._count!.comments}`}>
+              <MessageSquare className="h-3.5 w-3.5" />
+              {task._count!.comments}
+            </span>
+          )}
+          {(task._count?.checklist ?? 0) > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground">
+              <ListChecks className="h-3.5 w-3.5" />
+              {task.checklist
+                ? `${task.checklist.filter(c => c.completed).length}/${task._count!.checklist}`
+                : task._count!.checklist}
+            </span>
+          )}
+        </div>
+      </td>
+
+      {shown.map((column) => {
+        if (column.key) return <Fragment key={column.id}>{columnCells[column.key]}</Fragment>
+        const def = column.field
         return (
-          <td key={def.id} className="whitespace-nowrap px-2 py-2 align-middle">
+          <td key={column.id} className="whitespace-nowrap px-2 py-2 align-middle">
             <InlineCustomFieldCell
               def={def}
-              value={value}
+              value={task.customFields?.[def.fieldName]}
               onSave={(newValue) => onUpdate(task.id, { customFields: { [def.fieldName]: newValue } })}
             />
           </td>
@@ -879,7 +999,7 @@ function TaskRow({
       })}
 
       {/* Actions */}
-      <td className="whitespace-nowrap px-2 py-2 align-middle">
+      <td data-actions="" className="whitespace-nowrap px-2 py-2 align-middle">
         <div className="flex items-center gap-0.5 opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
           <button type="button" onClick={onEdit} title={tc("edit")} className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
             <Pencil className="h-3.5 w-3.5" />
@@ -1057,11 +1177,13 @@ function MobileTaskCard({
 // dblclick=rename pattern. The `status` prop is optional — only used for the
 // line-through styling when status === "completed" (tasks-only). For other
 // entities, omit it.
-export function InlineTitleCell({ value, status, onSave, onOpen, className }: {
+export function InlineTitleCell({ value, status, onSave, onOpen, className, readOnly }: {
   value: string
   status?: string
   onSave: (v: string) => Promise<void>
   onOpen: () => void
+  /** The title is not typed here (a deal named by its organisation's rule): a click opens, a double click does nothing. */
+  readOnly?: boolean
   /** Extra classes merged onto the cell root (e.g. `max-w-none flex-1` when the
       column itself bounds the width). Default keeps the legacy 300px cap. */
   className?: string
@@ -1082,6 +1204,7 @@ export function InlineTitleCell({ value, status, onSave, onOpen, className }: {
   }, [])
 
   const handleClick = () => {
+    if (readOnly) { onOpen(); return }
     if (clickTimerRef.current) clearTimeout(clickTimerRef.current)
     clickTimerRef.current = setTimeout(() => {
       clickTimerRef.current = null
@@ -1091,6 +1214,7 @@ export function InlineTitleCell({ value, status, onSave, onOpen, className }: {
 
   const handleDoubleClick = (e: React.MouseEvent) => {
     e.preventDefault()
+    if (readOnly) return
     // Cancel any pending single-click navigation
     if (clickTimerRef.current) {
       clearTimeout(clickTimerRef.current)
@@ -1175,6 +1299,28 @@ export function InlineSelectCell({ value, options, labels, badgeClasses, onSave,
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // A list's last rows sit at the bottom of a scrolling table, which clips anything below it: the menu of the
+  // deals list's next-to-last row showed two of its four choices (recording the deals guide, 2026-12-07). Such a menu
+  // opens upwards when there is more room above it than below, inside whatever clips it.
+  const [upwards, setUpwards] = useState(false)
+  useLayoutEffect(() => {
+    if (!open) { setUpwards(false); return }
+    const menu = menuRef.current
+    const anchor = containerRef.current
+    if (!menu || !anchor) return
+    let clip: Element | null = anchor.parentElement
+    while (clip && clip !== document.body) {
+      const style = getComputedStyle(clip)
+      if (style.overflowY !== "visible" || style.overflowX !== "visible") break
+      clip = clip.parentElement
+    }
+    const box = anchor.getBoundingClientRect()
+    const bounds = clip && clip !== document.body ? clip.getBoundingClientRect() : { top: 0, bottom: window.innerHeight }
+    const below = bounds.bottom - box.bottom
+    const above = box.top - bounds.top
+    setUpwards(menu.offsetHeight > below && above > below)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -1220,7 +1366,7 @@ export function InlineSelectCell({ value, options, labels, badgeClasses, onSave,
         {saving && <Loader2 className="h-3 w-3 animate-spin" />}
       </button>
       {open && (
-        <div className="absolute z-50 mt-1 min-w-[160px] rounded-lg border border-border bg-popover shadow-md py-1">
+        <div ref={menuRef} data-inline-select-menu={upwards ? "up" : "down"} className={cn("absolute z-50 min-w-[160px] rounded-lg border border-border bg-popover shadow-md py-1", upwards ? "bottom-full mb-1" : "mt-1")}>
           {placeholder && (
             <button
               type="button"
@@ -1261,13 +1407,15 @@ export function InlineSelectCell({ value, options, labels, badgeClasses, onSave,
 
 // ─── Inline Date Cell ────────────────────────────────────────────
 // Exported for reuse across entity tables (deals expectedClose, etc.).
-export function InlineDateCell({ value, status, onSave, overdueDays = false }: {
+export function InlineDateCell({ value, status, onSave, overdueDays = false, text }: {
   value: string | null; status: string; onSave: (v: string | null) => Promise<void>
   /** When true, an overdue date shows "{n}d overdue" instead of the date
       (task due-date semantics — user feedback 2026-06-12). Default false
       keeps the plain date for other consumers (deals expectedClose, custom
       date fields), where the actual date is what the user wants to see. */
   overdueDays?: boolean
+  /** The date as the caller writes it, in place of «15 mar»: an organisation's own day may be years away. */
+  text?: string | null
 }) {
   const t = useTranslations("tasks")
   const tcommon = useTranslations("common")
@@ -1314,7 +1462,7 @@ export function InlineDateCell({ value, status, onSave, overdueDays = false }: {
         <CalendarIcon className={cn("h-3.5 w-3.5 shrink-0", overdue ? "text-red-600" : "text-muted-foreground")} />
         {overdue && overdueDays
           ? t("dueOverdue", { days: daysOverdueOf(value) })
-          : value && isTodayStr(value) ? tcommon("today") : formatDate(value, locale)}
+          : value && isTodayStr(value) ? tcommon("today") : text ?? formatDate(value, locale)}
         {saving && <Loader2 className="h-3 w-3 animate-spin" />}
       </button>
       {open && (
@@ -1343,7 +1491,7 @@ export function InlineDateCell({ value, status, onSave, overdueDays = false }: {
 }
 
 // ─── Inline Assignee Cell ────────────────────────────────────────
-function InlineAssigneeCell({ value, assignee, users, onSave, collaborators = [], onSaveCollaborators }: {
+function InlineAssigneeCell({ value, assignee, users, onSave, collaborators = [], onSaveCollaborators, stacked = false }: {
   value: string | null
   assignee?: { id: string; name: string; avatar?: string | null } | null
   users: InlineUser[]
@@ -1352,6 +1500,8 @@ function InlineAssigneeCell({ value, assignee, users, onSave, collaborators = []
       list so a task can be assigned to several people from the table. */
   collaborators?: { id: string; name: string }[]
   onSaveCollaborators?: (ids: string[]) => Promise<void> | void
+  /** Several people → their faces overlapping, names on hover (Bordio's make). One person keeps the name. */
+  stacked?: boolean
 }) {
   const t = useTranslations("tasks")
   const [open, setOpen] = useState(false)
@@ -1400,6 +1550,8 @@ function InlineAssigneeCell({ value, assignee, users, onSave, collaborators = []
   }
 
   const displayName = assignee?.name || (value ? "—" : "")
+  // The primary first, then the co-assignees: the same order the card shows.
+  const faces = stacked && assignee && collaborators.length > 0 ? [{ id: assignee.id, name: assignee.name }, ...collaborators] : null
 
   return (
     <div ref={containerRef} className="relative inline-block">
@@ -1407,12 +1559,26 @@ function InlineAssigneeCell({ value, assignee, users, onSave, collaborators = []
         type="button"
         onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
         disabled={saving}
-        title={t("inlineSelectTooltip")}
+        title={faces ? faces.map((p) => p.name).join(", ") : t("inlineSelectTooltip")}
+        data-assignee-trigger=""
         className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs hover:bg-muted transition max-w-[160px] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       >
-        {assignee ? (
+        {faces ? (
+          <span data-testid="assignee-faces" className="flex items-center">
+            {faces.slice(0, MAX_FACES).map((p, i) => (
+              <span key={p.id} data-face="" className={cn(FACE_CLASSES, "text-zinc-700 dark:text-zinc-100", i > 0 && FACE_OVERLAP)}>
+                {initialsOf(p.name)}
+              </span>
+            ))}
+            {faces.length > MAX_FACES && (
+              <span data-face="" className={cn(FACE_CLASSES, FACE_OVERLAP, "text-zinc-500 dark:text-zinc-300")}>
+                +{faces.length - MAX_FACES}
+              </span>
+            )}
+          </span>
+        ) : assignee ? (
           <>
-            <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-medium text-primary shrink-0">
+            <div data-avatar="" className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-medium text-primary shrink-0">
               {assignee.name?.charAt(0)?.toUpperCase() || "?"}
             </div>
             <span className="truncate">{displayName}</span>
@@ -1476,7 +1642,7 @@ function InlineAssigneeCell({ value, assignee, users, onSave, collaborators = []
                     onClick={(e) => { e.stopPropagation(); pick(u.id) }}
                     className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left text-xs"
                   >
-                    <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-medium text-primary shrink-0">
+                    <div data-avatar="" className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-medium text-primary shrink-0">
                       {u.name?.charAt(0)?.toUpperCase() || "?"}
                     </div>
                     <span className="truncate flex-1">{u.name}</span>
@@ -1681,7 +1847,7 @@ export function InlineCustomFieldCell({ def, value, onSave }: {
         <InlineTextCell
           value={value === null || value === undefined ? "" : String(value)}
           inputType="number"
-          placeholder="0"
+          placeholder="—"
           onSave={(v) => onSave(v === "" ? null : Number(v))}
         />
       )
@@ -1804,17 +1970,27 @@ function AddTaskRow({ onCreate, totalCols }: {
   useEffect(() => { if (active) inputRef.current?.focus() }, [active])
 
   const reset = () => { setTitle(""); setActive(false) }
+  // One save at a time. Enter disables the input while it saves, a disabled
+  // input loses focus, and that blur called commit again with the same title
+  // before the first save had cleared it: every Enter made the task twice
+  // (seen on prod 2026-11-08 while recording the Boards guide).
+  const busy = useRef(false)
 
   const commit = async (keepOpen = false) => {
+    if (busy.current) return
     const trimmed = title.trim()
     if (!trimmed) { reset(); return }
+    busy.current = true
     setSaving(true)
     try {
       await onCreate({ title: trimmed, priority: "medium", status: "pending" })
       setTitle("")
       if (keepOpen) setTimeout(() => inputRef.current?.focus(), 50)
       else setActive(false)
-    } finally { setSaving(false) }
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
   }
 
   const handleKey = (e: KeyboardEvent<HTMLInputElement>) => {

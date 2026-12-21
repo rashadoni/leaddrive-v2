@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
-import { Webhook, Calendar, MessageSquare, Zap, Plus, Trash2, Check, X, ExternalLink, Copy } from "lucide-react"
+import { Webhook, Calendar, CalendarClock, MessageSquare, Zap, Plus, Trash2, Check, X, ExternalLink, Copy, Megaphone } from "lucide-react"
+import Link from "next/link"
+import { accessibleNavItems, orgFromSession } from "@/lib/nav-items"
 import { cn } from "@/lib/utils"
 import { PageDescription } from "@/components/page-description"
 import { WebTrackingCard } from "@/components/settings/web-tracking-card"
@@ -46,6 +48,7 @@ const WEBHOOK_EVENTS = [
   "whatsapp.message_received", "whatsapp.message_status",
   "contact.created", "contact.updated", "contact.deleted",
   "deal.created", "deal.updated", "deal.stage_changed",
+  "purchase_request.submitted", "purchase_order.status_changed",
   "lead.created", "lead.updated",
   "ticket.created", "ticket.updated", "ticket.resolved",
   "company.created", "company.updated",
@@ -60,10 +63,7 @@ const LOCAL_COPY: Record<Loc, Record<string, string>> = {
     noWebhooksHint: "Start here for custom channels, Zapier, Make, n8n, or any system that needs CRM events.",
     noSlackHint: "Paste a Slack incoming webhook URL to send contract and CRM alerts into a channel.",
     noTeamsHint: "Paste a Microsoft Teams incoming webhook URL to send the same alerts into a Teams channel.",
-    nativeESignHint: "Built-in HMAC token flow. No setup is required for native LeadDrive signing.",
-    docuSignSetup: "Use credentials from your DocuSign developer/admin account. Native LeadDrive e-sign remains available even if DocuSign is not configured.",
-    docuSignFieldsHint: "Client ID, client secret, and account ID identify your DocuSign app and account. Store them here only for this tenant.",
-    docuSignConnectedHint: "OAuth credentials are saved for this tenant. Sending through DocuSign still requires a configured DocuSign app.",
+    nativeESignHint: "Each signer gets a personal link and signs in the browser. Nothing to set up.",
   },
   ru: {
     webhookIntro: "Используйте вебхуки, когда внешняя система должна реагировать на изменения в CRM. LeadDrive отправит выбранные события POST-запросом на ваш URL.",
@@ -72,10 +72,7 @@ const LOCAL_COPY: Record<Loc, Record<string, string>> = {
     noWebhooksHint: "Начните здесь для кастомных каналов, Zapier, Make, n8n или любой системы, которой нужны события из CRM.",
     noSlackHint: "Вставьте входящий webhook URL Slack, чтобы отправлять договорные и CRM-уведомления в канал.",
     noTeamsHint: "Вставьте входящий webhook URL Microsoft Teams, чтобы отправлять те же уведомления в канал Teams.",
-    nativeESignHint: "Встроенная HMAC-подпись. Для нативного подписания LeadDrive ничего настраивать не нужно.",
-    docuSignSetup: "Используйте данные из вашего DocuSign developer/admin аккаунта. Нативная e-sign подпись LeadDrive останется доступна даже без DocuSign.",
-    docuSignFieldsHint: "Client ID, client secret и account ID связывают этот тенант с вашим приложением и аккаунтом DocuSign.",
-    docuSignConnectedHint: "OAuth-данные сохранены для этого тенанта. Отправка через DocuSign всё равно требует настроенного DocuSign app.",
+    nativeESignHint: "Каждый подписант получает личную ссылку и подписывает в браузере. Настраивать ничего не нужно.",
   },
   az: {
     webhookIntro: "Xarici sistem CRM dəyişikliklərinə reaksiya verməlidirsə vebhuklardan istifadə edin. LeadDrive seçilmiş hadisələri URL-inizə POST edəcək.",
@@ -84,16 +81,14 @@ const LOCAL_COPY: Record<Loc, Record<string, string>> = {
     noWebhooksHint: "Fərdi kanallar, Zapier, Make, n8n və ya CRM hadisələrinə ehtiyacı olan istənilən sistem üçün buradan başlayın.",
     noSlackHint: "Müqavilə və CRM bildirişlərini kanala göndərmək üçün Slack incoming webhook URL yerləşdirin.",
     noTeamsHint: "Eyni bildirişləri Teams kanalına göndərmək üçün Microsoft Teams incoming webhook URL yerləşdirin.",
-    nativeESignHint: "Daxili HMAC imza axını. LeadDrive native imzası üçün əlavə quraşdırma lazım deyil.",
-    docuSignSetup: "DocuSign developer/admin hesabınızdakı məlumatlardan istifadə edin. DocuSign qurulmasa da LeadDrive native e-sign aktiv qalır.",
-    docuSignFieldsHint: "Client ID, client secret və account ID bu tenantı sizin DocuSign tətbiqi və hesabınızla bağlayır.",
-    docuSignConnectedHint: "OAuth məlumatları bu tenant üçün saxlanılıb. DocuSign ilə göndərmək üçün DocuSign app yenə də konfiqurasiya olunmalıdır.",
+    nativeESignHint: "Hər imzalayan şəxsi link alır və brauzerdə imzalayır. Heç nə qurmaq lazım deyil.",
   },
 }
 
 export default function IntegrationsPage() {
   const { data: session } = useSession()
   const t = useTranslations("integrationsPage")
+  const adConversionsOpen = accessibleNavItems(orgFromSession(session?.user)).some((item) => item.href === "/settings/ad-conversions")
   const locale = (useLocale() as Loc) || "en"
   const c = LOCAL_COPY[locale] ?? LOCAL_COPY.en
   useAutoTour("integrations")
@@ -111,6 +106,13 @@ export default function IntegrationsPage() {
   const [gcalConnected, setGcalConnected] = useState(false)
   const [gcalLoading, setGcalLoading] = useState(false)
 
+  // Microsoft Outlook. `configured` is the server's answer about the
+  // application registration, not about this person: without it the button
+  // would send them to Microsoft only to be refused there.
+  const [outlookConnected, setOutlookConnected] = useState(false)
+  const [outlookConfigured, setOutlookConfigured] = useState(true)
+  const [outlookLoading, setOutlookLoading] = useState(false)
+
   // Slack
   const [slackConfigs, setSlackConfigs] = useState<SlackConfig[]>([])
   const [showSlackForm, setShowSlackForm] = useState(false)
@@ -127,15 +129,10 @@ export default function IntegrationsPage() {
   const [teamsContractAlerts, setTeamsContractAlerts] = useState(false)
   const [teamsTestResult, setTeamsTestResult] = useState<string | null>(null)
 
-  // E-sign provider (DocuSign)
-  const [esignProviderConnected, setEsignProviderConnected] = useState(false)
-  const [showDocuSignForm, setShowDocuSignForm] = useState(false)
-  const [docuSignClientId, setDocuSignClientId] = useState("")
-  const [docuSignClientSecret, setDocuSignClientSecret] = useState("")
-  const [docuSignAccountId, setDocuSignAccountId] = useState("")
-  const [docuSignBasePath, setDocuSignBasePath] = useState("")
-  const [docuSignSaving, setDocuSignSaving] = useState(false)
-  const [docuSignSaved, setDocuSignSaved] = useState(false)
+  // DocuSign sends nothing yet (src/lib/esign/providers: a stub, and the send
+  // route answers 501 to any external provider), so the page does not offer to
+  // connect it. Credentials an organization stored earlier can still be removed.
+  const [docuSignConfigId, setDocuSignConfigId] = useState<string | null>(null)
 
   const headers = useMemo(
     () => orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
@@ -171,9 +168,9 @@ export default function IntegrationsPage() {
       const res = await fetch("/api/v1/integrations/esign-provider", { headers })
       const json = await res.json()
       if (json.success) {
-        const hasDocuSign = (json.data as Array<{ provider: string; isActive: boolean }>)
-          .some((c) => c.provider === "docusign" && c.isActive)
-        setEsignProviderConnected(hasDocuSign)
+        const stored = (json.data as Array<{ id: string; provider: string }>)
+          .find((c) => c.provider === "docusign")
+        setDocuSignConfigId(stored?.id ?? null)
       }
     } catch {}
   }, [headers])
@@ -185,6 +182,32 @@ export default function IntegrationsPage() {
       if (json.success) setGcalConnected(json.data.connected)
     } catch {}
   }, [headers])
+
+  const fetchOutlookStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/integrations/outlook-calendar/status", { headers })
+      const json = await res.json()
+      if (json.success) { setOutlookConnected(json.data.connected); setOutlookConfigured(json.data.configured) }
+    } catch {}
+  }, [headers])
+
+  const connectOutlook = async () => {
+    setOutlookLoading(true)
+    try {
+      const res = await fetch("/api/v1/integrations/outlook-calendar/connect", { headers })
+      const json = await res.json()
+      if (json.success && json.url) window.location.href = json.url
+    } catch {} finally { setOutlookLoading(false) }
+  }
+
+  const disconnectOutlook = async () => {
+    if (!confirm(t("outlookDisconnectConfirm"))) return
+    setOutlookLoading(true)
+    try {
+      await fetch("/api/v1/integrations/outlook-calendar/status", { method: "DELETE", headers })
+      setOutlookConnected(false)
+    } catch {} finally { setOutlookLoading(false) }
+  }
 
   const connectGcal = async () => {
     setGcalLoading(true)
@@ -211,14 +234,19 @@ export default function IntegrationsPage() {
     fetchSlack()
     fetchTeams()
     fetchGcalStatus()
+    fetchOutlookStatus()
     fetchEsignProvider()
-    // Check for gcal callback result in URL
+    // Check for a calendar callback result in URL
     const params = new URLSearchParams(window.location.search)
     if (params.get("gcal") === "success") {
       setGcalConnected(true)
       window.history.replaceState({}, "", window.location.pathname)
     }
-  }, [fetchEsignProvider, fetchGcalStatus, fetchSlack, fetchTeams, fetchWebhooks])
+    if (params.get("outlook") === "success") {
+      setOutlookConnected(true)
+      window.history.replaceState({}, "", window.location.pathname)
+    }
+  }, [fetchEsignProvider, fetchGcalStatus, fetchOutlookStatus, fetchSlack, fetchTeams, fetchWebhooks])
 
   const createWebhook = async () => {
     if (!webhookUrl || webhookEvents.length === 0) return
@@ -340,38 +368,12 @@ export default function IntegrationsPage() {
     fetchTeams()
   }
 
-  const saveDocuSign = async () => {
-    if (!docuSignClientId || !docuSignClientSecret || !docuSignAccountId) return
-    setDocuSignSaving(true)
+  const removeDocuSign = async () => {
+    if (!docuSignConfigId || !confirm(t("esignProviderRemoveConfirm"))) return
     try {
-      const creds: Record<string, string> = {
-        clientId: docuSignClientId,
-        clientSecret: docuSignClientSecret,
-        accountId: docuSignAccountId,
-      }
-      if (docuSignBasePath) creds.basePath = docuSignBasePath
-      await fetch("/api/v1/integrations/esign-provider", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({ provider: "docusign", creds }),
-      })
-      setDocuSignSaved(true)
-      setShowDocuSignForm(false)
-      setDocuSignClientId("")
-      setDocuSignClientSecret("")
-      setDocuSignAccountId("")
-      setDocuSignBasePath("")
-      setTimeout(() => setDocuSignSaved(false), 3000)
-      fetchEsignProvider()
-    } catch {} finally { setDocuSignSaving(false) }
-  }
-
-  const removeDocuSign = async (configId?: string) => {
-    if (!confirm(t("esignProviderRemoveConfirm"))) return
-    if (configId) {
-      await fetch(`/api/v1/integrations/esign-provider?id=${configId}`, { method: "DELETE", headers })
-    }
-    setEsignProviderConnected(false)
+      await fetch(`/api/v1/integrations/esign-provider?id=${encodeURIComponent(docuSignConfigId)}`, { method: "DELETE", headers })
+    } catch {}
+    // What is left is what the server says is left.
     fetchEsignProvider()
   }
 
@@ -410,6 +412,24 @@ export default function IntegrationsPage() {
             )}
           </CardContent>
         </Card>
+        <Card className={outlookConnected ? "border-green-200 dark:border-green-800" : ""}>
+          <CardContent className="pt-6 text-center">
+            <CalendarClock className={cn("h-8 w-8 mx-auto mb-2", outlookConnected ? "text-green-500" : "text-blue-500")} />
+            <h3 className="font-semibold">{t("outlookCalendar")}</h3>
+            <p className="text-sm text-muted-foreground mb-3">
+              {outlookConnected ? t("outlookConnected") : outlookConfigured ? t("outlookNotConnected") : t("outlookNotConfigured")}
+            </p>
+            {outlookConnected ? (
+              <Button size="sm" variant="outline" onClick={disconnectOutlook} disabled={outlookLoading} className="gap-1 text-red-600 border-red-200 hover:bg-red-50">
+                <X className="h-3 w-3" /> {t("outlookDisconnect")}
+              </Button>
+            ) : (
+              <Button size="sm" onClick={connectOutlook} disabled={outlookLoading || !outlookConfigured} className="gap-1">
+                <ExternalLink className="h-3 w-3" /> {t("outlookConnect")}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
         <Card>
           <CardContent className="pt-6 text-center">
             <MessageSquare className="h-8 w-8 mx-auto mb-2 text-purple-500" />
@@ -431,16 +451,28 @@ export default function IntegrationsPage() {
             <p className="text-sm text-muted-foreground">{t("useWebhookUrls")}</p>
           </CardContent>
         </Card>
-        <Card className={esignProviderConnected ? "border-indigo-200 dark:border-indigo-800" : ""}>
+        {/* Ad conversions moved here from the Marketing menu (mockup «Маркетинг», 2026-12-05): a connection like the others. */}
+        {adConversionsOpen && (
+          <Card>
+            <CardContent className="pt-6 text-center">
+              <Megaphone className="h-8 w-8 mx-auto mb-2 text-pink-500" />
+              <h3 className="font-semibold">{t("adConversions")}</h3>
+              <p className="text-sm text-muted-foreground mb-3">{t("adConversionsText")}</p>
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/settings/ad-conversions">{t("adConversionsOpen")}</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+        <Card className="border-indigo-200 dark:border-indigo-800">
           <CardContent className="pt-6 text-center">
-            <Check className={cn("h-8 w-8 mx-auto mb-2", esignProviderConnected ? "text-indigo-500" : "text-zinc-400")} />
+            <Check className="h-8 w-8 mx-auto mb-2 text-indigo-500" />
             <h3 className="font-semibold">{t("esignProvider")}</h3>
-            <p className="text-sm text-muted-foreground">
-              {esignProviderConnected ? t("esignProviderConnected") : t("esignProviderNotConnected")}
-            </p>
+            <p className="text-sm text-muted-foreground">{t("esignProviderBuiltInOn")}</p>
           </CardContent>
         </Card>
       </div>
+      <p className="text-sm text-muted-foreground">{t("calendarSyncHint")}</p>
 
       {/* Webhooks Section */}
       <Card>
@@ -609,11 +641,6 @@ export default function IntegrationsPage() {
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-1">{t("esignProviderSubtitle")}</p>
           </div>
-          {!esignProviderConnected && (
-            <Button size="sm" onClick={() => setShowDocuSignForm(true)}>
-              <Plus className="h-4 w-4 mr-1" /> {t("esignProviderDocuSign")}
-            </Button>
-          )}
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -628,35 +655,21 @@ export default function IntegrationsPage() {
                 {t("esignProviderConnected")}
               </span>
             </div>
-            {/* DocuSign — optional */}
-            <div className={cn(
-              "flex items-center justify-between p-3 border rounded-lg",
-              esignProviderConnected
-                ? "border-indigo-200 dark:border-indigo-800 bg-indigo-50/30 dark:bg-indigo-950/20"
-                : "border-border"
-            )}>
+            {/* DocuSign — not sending yet */}
+            <div data-testid="esign-docusign-row" className="flex items-center justify-between gap-3 p-3 border border-dashed border-border rounded-lg">
               <div>
                 <p className="text-sm font-medium">{t("esignProviderDocuSign")}</p>
                 <p className="text-xs text-muted-foreground">
-                  {esignProviderConnected
-                    ? c.docuSignConnectedHint
-                    : t("esignProviderOAuthNote")}
+                  {docuSignConfigId ? t("esignProviderDocuSignStoredHint") : t("esignProviderDocuSignSoonHint")}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                {esignProviderConnected ? (
-                  <>
-                    <span className="flex items-center gap-1 text-xs text-indigo-600 font-medium">
-                      <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block" />
-                      {t("esignProviderConnected")}
-                    </span>
-                    <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => removeDocuSign()}>
-                      {t("esignProviderRemove")}
-                    </Button>
-                  </>
-                ) : (
-                  <Button size="sm" variant="outline" onClick={() => setShowDocuSignForm(true)}>
-                    <Plus className="h-3.5 w-3.5 mr-1" /> {t("esignProviderSave")}
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {t("esignProviderSoon")}
+                </span>
+                {docuSignConfigId && (
+                  <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={removeDocuSign}>
+                    {t("esignProviderRemove")}
                   </Button>
                 )}
               </div>
@@ -784,70 +797,6 @@ export default function IntegrationsPage() {
         <DialogFooter>
           <Button variant="outline" onClick={() => setShowTeamsForm(false)}>{t("cancel")}</Button>
           <Button onClick={createTeams} disabled={!teamsName || !teamsWebhookUrl}>{t("addIntegration")}</Button>
-        </DialogFooter>
-      </Dialog>
-
-      {/* DocuSign Provider Form Dialog */}
-      <Dialog open={showDocuSignForm} onOpenChange={setShowDocuSignForm}>
-        <DialogHeader>
-          <DialogTitle>{t("esignProviderDocuSign")}</DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          <div className="grid gap-4">
-            <p className="text-sm text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md p-3">
-              {t("esignProviderOAuthNote")}
-            </p>
-            <p className="text-sm text-muted-foreground">{c.docuSignSetup}</p>
-            <div>
-              <Label>{t("esignProviderClientId")}</Label>
-              <Input
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                value={docuSignClientId}
-                onChange={e => setDocuSignClientId(e.target.value)}
-                autoComplete="off"
-              />
-            </div>
-            <div>
-              <Label>{t("esignProviderClientSecret")}</Label>
-              <Input
-                type="password"
-                placeholder="••••••••••••••••"
-                value={docuSignClientSecret}
-                onChange={e => setDocuSignClientSecret(e.target.value)}
-                autoComplete="new-password"
-              />
-            </div>
-            <div>
-              <Label>{t("esignProviderAccountId")}</Label>
-              <Input
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                value={docuSignAccountId}
-                onChange={e => setDocuSignAccountId(e.target.value)}
-                autoComplete="off"
-              />
-              <p className="text-xs text-muted-foreground mt-1">{c.docuSignFieldsHint}</p>
-            </div>
-            <div>
-              <Label>{t("esignProviderBasePath")}</Label>
-              <Input
-                placeholder="https://www.docusign.net"
-                value={docuSignBasePath}
-                onChange={e => setDocuSignBasePath(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground mt-1">{t("esignProviderBasePathHint")}</p>
-            </div>
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setShowDocuSignForm(false)} disabled={docuSignSaving}>
-            {t("cancel")}
-          </Button>
-          <Button
-            onClick={saveDocuSign}
-            disabled={!docuSignClientId || !docuSignClientSecret || !docuSignAccountId || docuSignSaving}
-          >
-            {docuSignSaving ? t("esignProviderSaving") : docuSignSaved ? t("esignProviderSaved") : t("esignProviderSave")}
-          </Button>
         </DialogFooter>
       </Dialog>
 

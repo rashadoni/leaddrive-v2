@@ -22,13 +22,21 @@
  * receipt. Recomputing or defaulting them here would defeat the whole check.
  */
 
+// Только тип: в клиентский бандл реестр действий от этого не попадает.
+import type { AiVoiceActionEntityType } from "./action-registry"
 export type VoiceCommitOutcome =
   /** The CRM record exists. `replayed` means this click found an earlier success. */
   | Readonly<{
     kind: "succeeded"
-    entityType: "task" | "lead" | "deal"
+    entityType: AiVoiceActionEntityType
     entityId: string
     replayed: boolean
+    /**
+     * Подтверждение телефонного заказа: что ответила 1С. `none` — у
+     * организации 1С нет, заказ подтверждён в CRM; `refused` — 1С ничего не
+     * записала, причины на карточке; `unknown` — ясного ответа нет.
+     */
+    erp?: "none" | "created" | "refused" | "unknown"
   }>
   /** The action is finished and will not succeed. Editing or a new draft is the way out. */
   | Readonly<{ kind: "failed"; code: string; message: string }>
@@ -189,7 +197,11 @@ export async function commitVoiceReceipt(
     !isRecord(result)
     || typeof result.entityId !== "string"
     || !result.entityId
-    || (result.entityType !== "task" && result.entityType !== "lead" && result.entityType !== "deal")
+    // Любой вид результата, у которого есть страница. До 2026-11-10 здесь
+    // стояли только задача, лид и сделка: компания, контакт, тикет, запись в
+    // ленту и всё MTM, уже записанные, показывались «не вышло, повторите».
+    || typeof result.entityType !== "string"
+    || !Object.prototype.hasOwnProperty.call(RESULT_ROUTES, result.entityType)
   ) {
     // The server said 200, so the record exists; we simply cannot link to it.
     // Reporting this as a failure would tell the user a lie in the one
@@ -197,11 +209,15 @@ export async function commitVoiceReceipt(
     return { kind: "retriable", code: "RESULT_MALFORMED" }
   }
 
+  const phoneOrder = isRecord(data) && isRecord(data.phoneOrder) ? data.phoneOrder.erp : undefined
   return {
     kind: "succeeded",
-    entityType: result.entityType,
+    entityType: result.entityType as AiVoiceActionEntityType,
     entityId: result.entityId,
     replayed: isRecord(data) && data.replayed === true,
+    ...(phoneOrder === "none" || phoneOrder === "created" || phoneOrder === "refused" || phoneOrder === "unknown"
+      ? { erp: phoneOrder }
+      : {}),
   }
 }
 
@@ -270,7 +286,24 @@ export async function cancelVoiceReceipt(
 }
 
 /** Where the created or updated record lives, for the success link. */
-export function voiceResultHref(entityType: "task" | "lead" | "deal", entityId: string): string {
-  const base = entityType === "task" ? "/tasks" : entityType === "lead" ? "/leads" : "/deals"
-  return `${base}/${encodeURIComponent(entityId)}`
+const RESULT_ROUTES: Record<AiVoiceActionEntityType, (id: string) => string> = {
+  task: (id) => `/tasks/${id}`,
+  lead: (id) => `/leads/${id}`,
+  deal: (id) => `/deals/${id}`,
+  company: (id) => `/companies/${id}`,
+  mtm_task: (id) => `/mtm/tasks/${id}`,
+  // У переписки и у заявки нет своей страницы: ссылка ведёт туда, где их
+  // видит начальник, — «Операции» и «Решения».
+  mtm_message: () => "/mtm/operations",
+  mtm_attendance_request: () => "/mtm/attendance/decisions",
+  // У маршрута дня нет своей страницы: он открывается в плане маршрутов.
+  mtm_route: () => "/mtm/routes",
+  mtm_contact: (id) => `/mtm/contacts/${id}`,
+  contact: (id) => `/contacts/${id}`,
+  ticket: (id) => `/tickets/${id}`,
+  phone_order: (id) => `/orders/${id}`,
+}
+
+export function voiceResultHref(entityType: AiVoiceActionEntityType, entityId: string): string {
+  return RESULT_ROUTES[entityType](encodeURIComponent(entityId))
 }

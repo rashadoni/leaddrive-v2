@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    teamMessageFile: { findMany: async () => [] },
     contract: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -49,6 +50,11 @@ function makeParams(id: string): { params: Promise<{ id: string }> } {
   return { params: Promise.resolve({ id }) }
 }
 
+/** The cross-tenant guard's lookups of the company (select id) — not the journal's reads of its name. */
+function fkGuardLookups(): unknown[] {
+  return vi.mocked(prisma.company.findFirst).mock.calls.filter((call: unknown[]) => (call[0] as { select?: { id?: boolean } })?.select?.id === true)
+}
+
 /** Happy-path auth result (admin with contracts module enabled) */
 const AUTH_OK = { orgId: "org-1", userId: "u-1", role: "admin", email: "a@b.com", name: "Admin" }
 
@@ -71,7 +77,18 @@ beforeEach(() => {
       contract: {
         updateMany: vi.mocked(prisma.contract.updateMany),
         update: vi.mocked(prisma.contract.update),
+        deleteMany: vi.mocked(prisma.contract.deleteMany),
+        count: vi.mocked(prisma.contract.count),
       },
+      // DELETE runs under the contract's row lock and asks what keeps the contract: signed chain
+      // documents and invoices that went out (contract-safety.ts). Nothing of either here; the
+      // refusals themselves are proven on real Postgres (contract-safety-postgres.test.ts).
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      contractDocument: { count: vi.fn().mockResolvedValue(0) },
+      invoice: { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      paymentRegistryEntry: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      // the delete's journal row is written inside the transaction
+      auditLog: { create: vi.mocked(prisma.auditLog.create) },
     }
     return cb(txPrisma)
   })
@@ -134,9 +151,10 @@ describe("GET /api/v1/contracts", () => {
 
     const call = vi.mocked(prisma.contract.findMany).mock.calls[0][0] as any
     expect(call.where.organizationId).toBe("org-1")
-    // Slice 4b-1: search is now a 5-field OR (title, contractNumber, notes, renderedBody, company.name)
+    // Slice 4b-1: search is an OR over title, contractNumber, notes, renderedBody, company.name — and, since
+    // 2026-12-02, the private person's name (contact.fullName)
     expect(call.where.OR).toBeDefined()
-    expect(call.where.OR).toHaveLength(5)
+    expect(call.where.OR).toHaveLength(6)
     const titleClause = call.where.OR.find((c: any) => c.title)
     expect(titleClause.title).toEqual({ contains: "test", mode: "insensitive" })
     expect(call.where.status).toBe("active")
@@ -677,8 +695,9 @@ describe("PUT /api/v1/contracts/:id", () => {
       makeParams("c1"),
     )
     expect(res.status).toBe(200)
-    // company.findFirst must NOT have been called (no lookup for null/clear)
-    expect(prisma.company.findFirst).not.toHaveBeenCalled()
+    // No FK-guard lookup for null/clear. The journal reads the old company's NAME afterwards
+    // (select name) — that is a different question and not what this case is about.
+    expect(fkGuardLookups()).toHaveLength(0)
   })
 
   it("FIX 1: same-org FK on PUT → proceeds normally", async () => {
@@ -699,7 +718,16 @@ describe("PUT /api/v1/contracts/:id", () => {
       makeParams("c1"),
     )
     expect(res.status).toBe(200)
-    expect(prisma.company.findFirst).toHaveBeenCalledOnce()
+    expect(fkGuardLookups()).toHaveLength(1)
+  })
+
+  it("a body that is not JSON is the caller's mistake: 400, and nothing is written", async () => {
+    const res = await PUT(
+      makeReq("http://localhost:3000/api/v1/contracts/c1", { method: "PUT", body: "{not json", headers: { "content-type": "application/json" } }),
+      makeParams("c1"),
+    )
+    expect(res.status).toBe(400)
+    expect(prisma.contract.updateMany).not.toHaveBeenCalled()
   })
 
   it("returns 500 on unexpected error", async () => {
@@ -733,7 +761,8 @@ describe("DELETE /api/v1/contracts/:id", () => {
   })
 
   it("deletes contract and logs audit", async () => {
-    const contract = { id: "c1", title: "To Delete", organizationId: "org-1" }
+    // Only a contract never signed and never in force is deleted (src/lib/clm/contract-safety.ts).
+    const contract = { id: "c1", title: "To Delete", organizationId: "org-1", status: "draft", signedAt: null }
     vi.mocked(prisma.contract.findFirst).mockResolvedValue(contract as any)
     vi.mocked(prisma.contract.deleteMany).mockResolvedValue({ count: 1 } as any)
     vi.mocked(prisma.auditLog.create).mockResolvedValue({} as any)
@@ -748,6 +777,14 @@ describe("DELETE /api/v1/contracts/:id", () => {
     const auditCall = vi.mocked(prisma.auditLog.create).mock.calls[0][0] as any
     expect(auditCall.data.action).toBe("delete")
     expect(auditCall.data.entityType).toBe("contract")
+  })
+
+  it("refuses a signed contract: it is terminated or cancelled, not deleted", async () => {
+    vi.mocked(prisma.contract.findFirst).mockResolvedValue({ id: "c2", title: "Signed", organizationId: "org-1", status: "active", signedAt: new Date() } as any)
+    const res = await DELETE(makeReq("http://localhost:3000/api/v1/contracts/c2"), makeParams("c2"))
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("CONTRACT_DELETE_LOCKED")
+    expect(prisma.contract.deleteMany).not.toHaveBeenCalled()
   })
 
   it("returns 404 when deleteMany count is 0", async () => {

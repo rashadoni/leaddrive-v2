@@ -39,7 +39,9 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
-    journeyStep: { deleteMany: vi.fn(), createMany: vi.fn() },
+    // Saving steps keeps the ones that exist (src/lib/journeys/replace-steps.ts): it reads them first.
+    journeyStep: { deleteMany: vi.fn(), createMany: vi.fn(), findMany: vi.fn(async () => []), update: vi.fn() },
+    journeyEnrollment: { updateMany: vi.fn(async () => ({ count: 0 })) },
     $transaction: vi.fn(),
   },
 }))
@@ -899,9 +901,11 @@ describe("PUT /api/v1/journeys/:id", () => {
     expect(json.success).toBe(true)
     expect(json.data.steps).toHaveLength(2)
 
-    // Verify parent + destructive replacement share one transaction.
+    // Parent update and step replacement share one transaction. A journey without steps yet has
+    // nothing to remove: the new steps are written, nothing is deleted.
     expect(prisma.$transaction).toHaveBeenCalledOnce()
-    expect(prisma.journeyStep.deleteMany).toHaveBeenCalledWith({ where: { journeyId: "j1" } })
+    expect(prisma.journeyStep.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { journeyId: "j1" } }))
+    expect(prisma.journeyStep.deleteMany).not.toHaveBeenCalled()
     expect(prisma.journeyStep.createMany).toHaveBeenCalled()
   })
 
@@ -925,9 +929,31 @@ describe("PUT /api/v1/journeys/:id", () => {
         where: { id: "j1", organizationId: "org-1" },
         data: { updatedAt: expect.any(Date) },
       })
-      expect(prisma.journeyStep.deleteMany).toHaveBeenCalledWith({ where: { journeyId: "j1" } })
+      expect(prisma.journeyStep.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { journeyId: "j1" } }))
     },
   )
+
+  it("keeps a step saved under its id and removes only the step that is gone", async () => {
+    vi.mocked(prisma.journey.updateMany).mockResolvedValue({ count: 1 } as any)
+    vi.mocked(prisma.journey.findFirst).mockResolvedValue({ id: "j1", steps: [] } as never)
+    vi.mocked(prisma.journeyStep.findMany).mockResolvedValueOnce([
+      { id: "s1", stepOrder: 1 },
+      { id: "s2", stepOrder: 2 },
+    ] as never)
+
+    const res = await PUT_JOURNEY(
+      makeReq("http://localhost:3000/api/v1/journeys/j1", {
+        method: "PUT",
+        body: JSON.stringify({ steps: [{ id: "s1", stepType: "wait", stepOrder: 1, config: { days: 2 } }] }),
+      }),
+      makeParams("j1"),
+    )
+
+    expect(res.status).toBe(200)
+    expect(prisma.journeyStep.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "s1" } }))
+    expect(prisma.journeyStep.deleteMany).toHaveBeenCalledWith({ where: { journeyId: "j1", id: { in: ["s2"] } } })
+    expect(prisma.journeyStep.createMany).not.toHaveBeenCalled()
+  })
 
   it("does not replace steps when the parent is missing or belongs to another organization", async () => {
     vi.mocked(prisma.journey.updateMany).mockResolvedValue({ count: 0 })

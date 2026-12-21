@@ -35,6 +35,11 @@ export function organizationLocale(settings: unknown): Locale {
   return asLocale(record.language) ?? asLocale(record.locale) ?? defaultLocale
 }
 
+/** The language of a screen: the one its reader chose (the `NEXT_LOCALE` cookie), else the organization's. */
+export function screenLocale(cookie: string | null | undefined, settings: unknown): Locale {
+  return asLocale(cookie) ?? organizationLocale(settings)
+}
+
 export function customerLocale(input: { contactLanguage?: string | null; organizationSettings?: unknown }): Locale {
   return asLocale(input.contactLanguage) ?? organizationLocale(input.organizationSettings)
 }
@@ -81,5 +86,16 @@ export async function loadOrganizationLocale(organizationId: string): Promise<Lo
   } catch (error) {
     console.error("[customer-locale] falling back to the default language:", error)
     return defaultLocale
+  }
+}
+
+/** The organization's clock for planning its team's days; Baku when it has not set one. */
+export async function loadOrganizationZone(organizationId: string): Promise<string> {
+  try {
+    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
+    return organizationTimezone(organization?.settings) ?? "Asia/Baku"
+  } catch (error) {
+    console.error("[customer-locale] falling back to Baku's time:", error)
+    return "Asia/Baku"
   }
 }

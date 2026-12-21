@@ -27,7 +27,7 @@ async function actorAndVisibleGroups(auth: {
   if (!actor) return null
 
   const groups = await prisma.mtmProductGroup.findMany({
-    where: { organizationId: auth.orgId },
+    where: { organizationId: auth.orgId, systemKey: null, isActive: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     select: {
       id: true,
@@ -101,7 +101,6 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
   }
   if (
     parsed.data.parentId &&
-    access.actor.role !== "ADMIN" &&
     !access.managedIds.has(parsed.data.parentId)
   ) {
     return NextResponse.json({ error: "Parent group is outside your scope", code: "MTM_PRODUCT_GROUP_FORBIDDEN" }, { status: 403 })

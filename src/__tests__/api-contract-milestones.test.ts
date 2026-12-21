@@ -167,7 +167,7 @@ describe("POST /milestones", () => {
     const res  = await createMilestone(makeReq(`/api/v1/contracts/${CTR}/milestones`, "POST", body), contractParams)
     expect(res.status).toBe(400)
     const json = await res.json()
-    expect(json.error).toContain("ownerUserId")
+    expect(json.code).toBe("OWNER_NOT_FOUND")
   })
 
   it("returns 404 when contract not in org", async () => {
@@ -262,7 +262,7 @@ describe("PATCH /milestones/[milestoneId]", () => {
     const res = await patchMilestone(makeReq(`/api/v1/contracts/${CTR}/milestones/${MLSTN}`, "PATCH", { ownerUserId: "foreign-owner" }), msParams)
     expect(res.status).toBe(400)
     const json = await res.json()
-    expect(json.error).toContain("ownerUserId")
+    expect(json.code).toBe("OWNER_NOT_FOUND")
   })
 
   it("returns 403 for viewer (requireAuth write)", async () => {

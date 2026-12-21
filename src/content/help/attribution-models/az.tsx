@@ -24,7 +24,7 @@ export default function AttributionmodelsHelpAz() {
         persona="Marketinq administratoru və ya satış əməliyyatları üzrə məsulsunuz"
         goal="Udulmuş sövdənin gəlirini ona töhfə vermiş kampaniyalar arasında necə bölüşdürəcəyini təyin etmək və hər kampaniyanın real qazanca töhfəsini görmək"
       >
-        Səhifəyə <HelpKey>Atribusiya</HelpKey> → <HelpKey>Modellər</HelpKey> yolu ilə çatırsınız. Burada
+        Səhifəyə <HelpKey>Göndərişlər</HelpKey> → <HelpKey>Nəticələr</HelpKey> tabı → «Gəlir toxunuşlar arasında necə bölünür — atribusiya modelləri» keçidi ilə çatırsınız. Burada
         bütün modellər, hesablamalar və gəlir rəqəmləri yalnız sizin təşkilatınıza aiddir. Səhifə açılanda
         modellər siyahısı bir dəfə yüklənir; istənilən dəyişiklikdən (yaratma, redaktə, status) sonra və ya
         sağ yuxarıdakı yeniləmə düyməsini basanda yuxarıdakı statistika kartları dərhal təzələnir.
@@ -46,7 +46,7 @@ export default function AttributionmodelsHelpAz() {
           <HelpDef term="Cəmi model">Yaratdığınız bütün modellərin sayı (aktiv, qaralama və arxivlənmiş birlikdə).</HelpDef>
           <HelpDef term="Aktiv">Hazırda aktiv vəziyyətdə olan modellərin sayı.</HelpDef>
           <HelpDef term="Tutulmuş təmas nöqtələri">Sistemin qeydə aldığı marketinq təmas nöqtələrinin ümumi sayı — modellərin bölüşdürdüyü material.</HelpDef>
-          <HelpDef term="Default model">Hər sövdə irəlilədikdə kampaniya töhfəsini avtomatik yenidən hesablayan model. Eyni anda yalnız bir model default ola bilər; kartında ulduzlu «Default» nişanı görünür.</HelpDef>
+          <HelpDef term="Default model">«Göndərişlər»dəki «Nəticələr» tabının atribusiya gəlirini göstərdiyi model. Eyni anda yalnız bir model default ola bilər; kartında ulduzlu «Default» nişanı görünür.</HelpDef>
           <HelpDef term="Təsirlər (influences)">Modelin yazdığı «bu kampaniya bu sövdəyə bu qədər töhfə verdi» qeydlərinin sayı.</HelpDef>
           <HelpDef term="Atribusiya edilmiş gəlir">Udulmuş sövdələrdən bu modelə görə kampaniyalara paylanmış ümumi gəlir.</HelpDef>
         </dl>
@@ -150,6 +150,13 @@ export default function AttributionmodelsHelpAz() {
       </HelpSection>
 
       <HelpSection title="Addım-addım: təsirləri hesablat və nəticəni oxu">
+        <HelpCallout kind="tip" label="Özü hesablanır">
+          Təşkilatın ilk göndərişi yarananda «Bütün təmaslar (standart)» modeli də özü yaranır: udulmuş
+          sövdələşmənin gəliri müştəriyə toxunan bütün kampaniyalar arasında bölünür. Hər aktiv model özü
+          yenidən hesablanır — udulmuş sövdələşmə «Nəticələr»ə on beş dəqiqə ərzində düşür, qalanı (birbaşa
+          udulmuş kimi yaradılan sövdələşmə, yeni təmaslar) — gecə. <HelpKey>Yenidən hesabla</HelpKey> yalnız
+          nəticəni dərhal görmək istəyəndə lazımdır.
+        </HelpCallout>
         <HelpStep n={1}>
           <p>
             Arxivlənməmiş bir model kartında <HelpKey>Yenidən hesabla</HelpKey> (kalkulyator ikonalı, mavi)
@@ -190,7 +197,7 @@ export default function AttributionmodelsHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Modeli avtomatik yenidən hesablanan əsas model etmək üçün <HelpKey>Defolt et</HelpKey> (ulduz
+            «Nəticələr»in gəliri bu model üzrə göstərməsi üçün <HelpKey>Defolt et</HelpKey> (ulduz
             ikonalı) düyməsini basın. Bu düymə yalnız hələ default olmayan və arxivlənməmiş modellərdə görünür.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">

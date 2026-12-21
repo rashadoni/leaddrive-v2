@@ -1,8 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
+
+// «Код и название сделки» is off for the deals here (src/lib/deals/deal-naming.ts): these mocked
+// clients have no organisation row to read it from. The rule itself is proven on Postgres —
+// deal-code-name-postgres.test.ts.
+vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/deals/deal-naming-store")>()),
+  loadDealNaming: async () => (await import("@/lib/deals/deal-naming")).DEAL_NAMING_DEFAULT,
+  namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
+}))
 import { NextRequest } from "next/server"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+    teamMessageFile: { findMany: vi.fn().mockResolvedValue([]) },
     deal: { groupBy: vi.fn().mockResolvedValue([]), findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     pipeline: { findFirst: vi.fn() },
     // No product lines: the deal's amount stays the typed one (src/lib/deals/line-items.ts).
@@ -12,10 +25,13 @@ vi.mock("@/lib/prisma", () => ({
     contact: { findMany: vi.fn(), findFirst: vi.fn() },
     company: { findFirst: vi.fn() },
     campaign: { findFirst: vi.fn() },
+    quote: { count: vi.fn(async () => 0) },
     dealContactRole: { findMany: vi.fn() },
     task: { count: vi.fn(), updateMany: vi.fn() },
     activity: { createMany: vi.fn() },
     channelConfig: { findMany: vi.fn() },
+    // The organisation has no own fields of a deal (src/lib/custom-fields/own-fields.ts).
+    customField: { findMany: vi.fn().mockResolvedValue([]) },
   },
   logAudit: vi.fn(),
 }))
@@ -149,7 +165,11 @@ describe("GET /api/v1/deals", () => {
 
     const call = vi.mocked(prisma.deal.findMany).mock.calls[0][0] as any
     expect(call.where.organizationId).toBe("org-1")
-    expect(call.where.name).toEqual({ contains: "test", mode: "insensitive" })
+    // The name, or the deal's code («2291» finds AZE-02291 — src/lib/deals/deal-naming.ts).
+    expect(call.where.AND).toEqual([{ OR: [
+      { name: { contains: "test", mode: "insensitive" } },
+      { code: { contains: "test", mode: "insensitive" } },
+    ] }])
     expect(call.where.stage).toBe("WON")
     expect(call.where.companyId).toBe("c1")
     expect(call.where.pipelineId).toBe("p1")
@@ -519,6 +539,25 @@ describe("GET /api/v1/deals/:id", () => {
     expect(json.data.contact).toBeDefined()
     expect(json.data.contact.fullName).toBe("John Doe")
     expect(json.data.contactRoles).toHaveLength(1)
+  })
+
+  it("names the owner instead of handing the screen the id stored in assignedTo", async () => {
+    vi.mocked(prisma.deal.findFirst).mockResolvedValue({
+      id: "d1", name: "Deal One", stage: "QUALIFIED", contactId: null, assignedTo: "u9",
+      teamMembers: [], company: null, campaign: null,
+    } as any)
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: "u9", name: "Səbinə Rzayeva", email: "s@b.com", avatar: null, role: "manager" }] as any)
+    vi.mocked(prisma.dealContactRole.findMany).mockResolvedValue([] as any)
+    const json = await (await GET_BY_ID(makeReq("http://localhost:3000/api/v1/deals/d1"), makeParams("d1"))).json()
+    expect(json.data.assignedTo).toBe("u9")
+    expect(json.data.assignedToName).toBe("Səbinə Rzayeva")
+    // The owner is looked up inside the organization, with the team.
+    expect(vi.mocked(prisma.user.findMany).mock.calls.at(-1)?.[0]).toMatchObject({ where: { id: { in: ["u9"] }, organizationId: "org-1" } })
+
+    // An owner who is not a person of the organization (a legacy free-text value) gets no name.
+    vi.mocked(prisma.user.findMany).mockResolvedValue([] as any)
+    const legacy = await (await GET_BY_ID(makeReq("http://localhost:3000/api/v1/deals/d1"), makeParams("d1"))).json()
+    expect(legacy.data.assignedToName).toBeUndefined()
   })
 
   it("contact sub-query scopes to organizationId", async () => {

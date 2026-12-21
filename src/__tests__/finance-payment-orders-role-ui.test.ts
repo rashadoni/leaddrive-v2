@@ -94,7 +94,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     const body = url.startsWith("/api/finance/payment-orders") ? { data: ORDERS }
-      : url.startsWith("/api/finance/registry") ? { data: [], stats: {}, total: 0, page: 1, limit: 50 }
+      : url.startsWith("/api/finance/registry") ? { data: [], stats: { byCurrency: [{ currency: "AZN", incoming: 0, outgoing: 0, net: 0 }], pendingOrdersCount: 0 }, total: 0, page: 1, limit: 50 }
       : { data: [] }
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })
   }))

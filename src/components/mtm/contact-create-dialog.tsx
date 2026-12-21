@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { isFullPhone, PhoneInput } from "@/components/ui/phone-input"
 import { ContactSpecialtyInput } from "@/components/mtm/contact-specialty-input"
 import { MtmOrganizationPicker, type MtmOrganizationOption } from "@/components/mtm/organization-picker"
 import { Select } from "@/components/ui/select"
@@ -151,6 +152,10 @@ export function MtmContactCreateDialog({
       setError(t("categoryFieldRequired", { field: localized(missingCategoryField.labels, locale) }))
       return
     }
+    if (shows("phone") && form.phone.trim() && !isFullPhone(form.phone)) {
+      setError(t("phoneInvalid"))
+      return
+    }
 
     setSaving(true)
     setError("")
@@ -232,8 +237,8 @@ export function MtmContactCreateDialog({
                   </Select>
                 )}
               </div>
-              <div className="space-y-1.5"><Label htmlFor="contact-create-last-name">{t("lastName")} *</Label><Input id="contact-create-last-name" value={form.lastName} onChange={(event) => update("lastName", event.target.value)} autoComplete="family-name" /></div>
               <div className="space-y-1.5"><Label htmlFor="contact-create-first-name">{t("firstName")} *</Label><Input id="contact-create-first-name" value={form.firstName} onChange={(event) => update("firstName", event.target.value)} autoComplete="given-name" /></div>
+              <div className="space-y-1.5"><Label htmlFor="contact-create-last-name">{t("lastName")} *</Label><Input id="contact-create-last-name" value={form.lastName} onChange={(event) => update("lastName", event.target.value)} autoComplete="family-name" /></div>
               {shows("middleName") ? <div className="space-y-1.5"><Label htmlFor="contact-create-middle-name">{t("middleName")}</Label><Input id="contact-create-middle-name" value={form.middleName} onChange={(event) => update("middleName", event.target.value)} autoComplete="additional-name" /></div> : null}
               {form.type === "DOCTOR" && shows("specialtyName") && !selectedClientType?.fields?.some((field) => field.key === "specialty") ? <div className="space-y-1.5"><Label htmlFor="contact-create-specialty">{t("specialty")}</Label><ContactSpecialtyInput id="contact-create-specialty" value={form.specialtyName} onChange={(value) => update("specialtyName", value)} specialties={specialties} chooseLabel={t("specialtyChoose")} placeholder={t("specialtyPlaceholder")} /></div> : null}
               {[...(selectedClientType?.fields ?? [])].sort((left, right) => left.order - right.order).map((field) => (
@@ -265,7 +270,7 @@ export function MtmContactCreateDialog({
                 <MtmOrganizationPicker id="contact-create-workplace-search" labelId="contact-create-workplace-label" value={organization} onChange={(next) => { setOrganization(next); setError("") }} disabled={saving} />
               </div>
               <div className="space-y-1.5"><Label htmlFor="contact-create-job-title">{t("jobTitle")}</Label><Input id="contact-create-job-title" value={form.jobTitle} onChange={(event) => update("jobTitle", event.target.value)} placeholder={t(`jobTitlePlaceholder.${form.type}`)} /></div>
-              {shows("phone") ? <div className="space-y-1.5"><Label htmlFor="contact-create-phone">{t("phone")}</Label><Input id="contact-create-phone" value={form.phone} onChange={(event) => update("phone", event.target.value)} inputMode="tel" autoComplete="tel" placeholder="+994 50 000 00 00" /></div> : null}
+              {shows("phone") ? <div className="space-y-1.5"><Label htmlFor="contact-create-phone">{t("phone")}</Label><PhoneInput id="contact-create-phone" value={form.phone} onValueChange={(phone) => update("phone", phone)} autoComplete="tel" placeholder="+994500000000" /></div> : null}
             </div>
           </section>
 

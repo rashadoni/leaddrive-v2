@@ -208,10 +208,34 @@ describe("accessibleNavItems", () => {
     expect(items.find((item) => item.href === "/cdp/insights")?.group).toBe("CRM")
     expect(items.find((item) => item.href === "/cdp/merge-queue")?.group).toBe("CRM")
   })
+
+  // Owner 2026-12-05: «переместить его в модуль продажи». What a quote is written from stands
+  // next to the quotes; an organization without Sales still writes contract protocols from the
+  // same catalog, so there it stays where it was.
+  it("the catalog of products stands in Sales, right after the quotes", () => {
+    const items = accessibleNavItems({ plan: "starter", role: "manager", modules: { crm: true, sales: true, settings: true } })
+    const sales = items.filter((item) => item.group === "Sales").map((item) => item.href)
+    expect(sales.indexOf("/products")).toBe(sales.indexOf("/quotes") + 1)
+    expect(items.filter((item) => item.href === "/products")).toHaveLength(1)
+    expect(items.find((item) => item.href === "/products")?.module).toBe("sales")
+  })
+
+  it("without Sales the catalog stays in CRM; without both it is nowhere", () => {
+    const crmOnly = accessibleNavItems({ plan: "starter", role: "manager", modules: { crm: true, settings: true, sales: false } })
+    const catalog = crmOnly.find((item) => item.href === "/products")
+    expect(catalog?.group).toBe("CRM")
+    expect(catalog?.module).toBe("crm")
+    expect(crmOnly.some((item) => item.group === "Sales")).toBe(false)
+
+    const neither = accessibleNavItems({ plan: "starter", role: "manager", modules: { contracts: true, settings: true, crm: false, sales: false } })
+    expect(neither.some((item) => item.href === "/products")).toBe(false)
+  })
 })
 
 describe("Personnel sidebar", () => {
-  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/people", "/mtm/attendance/reports", "/mtm/attendance/settings"]
+  // «İzahatlar» became the sixth on 2026-11-20 (owner: «нет отдельного блока izahatlar»), «Məzuniyyətlər» the seventh on 2026-12-13,
+  // «Sənədlər» the eighth on 2026-12-20 (mock «Панель, карточка сотрудника, SİMA»).
+  const personnelHrefs = ["/mtm/attendance", "/mtm/attendance/timesheet", "/mtm/attendance/leave", "/mtm/attendance/people", "/mtm/attendance/documents", "/mtm/attendance/announcements", "/mtm/attendance/explanations", "/mtm/attendance/reports", "/mtm/attendance/settings"]
   const context = (role: string, attendanceEnabled?: boolean) => ({
     plan: "enterprise", role, modules: { "route-field": true, personnel: true },
     orgSettings: attendanceEnabled === undefined ? {} : { attendanceEnabled },
@@ -219,7 +243,7 @@ describe("Personnel sidebar", () => {
   const personnelItems = (org: Parameters<typeof accessibleNavItems>[0]) =>
     accessibleNavItems(org).filter(item => item.href === "/mtm/attendance" || item.href.startsWith("/mtm/attendance/"))
 
-  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly five destinations in its own section for %s", role => {
+  it.each(["admin", "superadmin", "manager", "sales", "support", "viewer"])("shows exactly nine destinations in its own section for %s", role => {
     const items = personnelItems(context(role, true))
     expect(items.map(item => item.href)).toEqual(personnelHrefs)
     expect(items.every(item => item.group === "Personnel" && item.module === undefined
@@ -250,7 +274,7 @@ describe("Personnel sidebar", () => {
   })
 
   it.each(["admin", "superadmin"])("needs its own Personnel capability, not Route & Field, for %s", role => {
-    // Sold on its own: a tenant with Personnel and no routes sees all five.
+    // Sold on its own: a tenant with Personnel and no routes sees all six.
     expect(personnelItems({ ...context(role, true), modules: { personnel: true } }).map(item => item.href)).toEqual(personnelHrefs)
     expect(personnelItems({ ...context(role, true), modules: { "route-field": true, personnel: false } })).toEqual([])
     // Tenants that had attendance through the MTM bundle keep it.
@@ -388,11 +412,13 @@ describe("nav grouping", () => {
     expect(hrefs("admin", { ai: true })).not.toContain("/support/ai-settings")
   })
 
-  it("places all 9 contract items under the Contracts Control group (not CRM)", () => {
+  it("places all 11 contract items under the Contracts Control group (not CRM)", () => {
     // 7 operational + approval-rules + approval-delegates (config relocated from
-    // Parametrlər into the contracts module's group).
+    // Parametrlər into the contracts module's group) + «Bizim rekvizitlər» (2026-12-03:
+    // our side of a contract, reachable without the Finance module) + «Контрагенты»
+    // (2026-12-03: the other side, the same companies and contacts as the CRM).
     const contractItems = navItems.filter((i) => i.module === "contracts")
-    expect(contractItems.length).toBe(9)
+    expect(contractItems.length).toBe(11)
     for (const item of contractItems) {
       expect(item.group, `${item.href} must be in Contracts Control`).toBe("Contracts Control")
     }
@@ -404,12 +430,23 @@ describe("nav grouping", () => {
     expect(hrefs).toContain("/contracts/analytics")
   })
 
-  it("Sales then Contracts Control follow CRM in NAV_GROUP_ORDER", () => {
+  // Boards became a section of their own right under the core one (owner,
+  // 2026-11-08: «убери из главного раздела доски и пусть он будет отдельным модулем»).
+  it("Boards, Booking, then Sales and Contracts Control follow CRM in NAV_GROUP_ORDER", () => {
     const crmIdx = NAV_GROUP_ORDER.indexOf("CRM")
+    const boardsIdx = NAV_GROUP_ORDER.indexOf("Boards")
+    const bookingIdx = NAV_GROUP_ORDER.indexOf("Booking")
     const salesIdx = NAV_GROUP_ORDER.indexOf("Sales")
     const ccIdx = NAV_GROUP_ORDER.indexOf("Contracts Control")
     expect(crmIdx).toBeGreaterThanOrEqual(0)
-    expect(salesIdx).toBe(crmIdx + 1)
+    expect(boardsIdx).toBe(crmIdx + 1)
+    expect(navItems.filter((i) => i.module === "boards").map((i) => [i.href, i.group]))
+      .toEqual([["/boards", "Boards"], ["/boards/my-time", "Boards"], ["/settings/task-templates", "Boards"]])
+    // Booking is its own section since 2026-11-10 and stands above Sales: a
+    // salon lives in it, and reaching it past leads and deals is the wrong way
+    // round for them.
+    expect(bookingIdx).toBe(boardsIdx + 1)
+    expect(salesIdx).toBe(bookingIdx + 1)
     expect(ccIdx).toBe(salesIdx + 1)
   })
 })
@@ -424,7 +461,7 @@ describe("admin sidebar catalog (derived — no drift from navItems)", () => {
     // real IA regression — a group silently added, removed, or reordered —
     // rather than just a bug in the catalog's own .map.
     expect(SIDEBAR_SECTIONS.map((s) => s.group)).toEqual([
-      "CRM", "Sales", "Contracts Control", "Marketing", "Loyalty Program", "Communication", "Social Monitoring", "VoIP", "Support", "Finance", "Analytics",
+      "CRM", "Boards", "Booking", "Sales", "Contracts Control", "Marketing", "Loyalty Program", "Communication", "Social Monitoring", "VoIP", "Support", "Finance", "Signatures & Requests", "Procurement", "Manufacturing", "Warehouse", "Accounting", "Analytics",
       "Route & Field", "Health Cloud", "Insurance Cloud", "Public Sector",
       "Media Cloud", "Energy & Utilities", "Settings",
     ])
@@ -636,7 +673,11 @@ describe("booking menu discovery across the staged release", () => {
       const visible = accessibleNavItems({ plan: "enterprise", role: "admin" })
       for (const name of [labels.onlineBooking, labels.bookingWorkspace]) {
         const found = visible.filter((item) => navItemMatchesSearch(item, ` ${name} `, (key) => labels[key]))
-        expect(found.filter((item) => item.permissionScope === "bookings").map((item) => item.href)).toEqual([expected])
+        const hrefs = found.filter((item) => item.permissionScope === "bookings").map((item) => item.href)
+        // The section's own name lands on its main screen; since 2026-11-10 the
+        // rest of the section are pages of it, and nothing outside it answers.
+        expect(hrefs[0]).toBe(expected)
+        for (const href of hrefs) expect(href.startsWith(expected), href).toBe(true)
       }
     })
   }
@@ -725,13 +766,12 @@ describe("activeNavBase — one selected destination", () => {
   })
 
   it("ignores items the org cannot see, so a rendered item still wins", () => {
-    // Org without the `settings` module: /settings/users is not rendered, so
-    // its URL must select nothing. (Other /settings/* items survive here —
-    // /settings/pipelines belongs to the base `sales` module — but none of them
-    // is an ancestor of /settings/users, so none may win it.)
+    // Org without the `analytics` module: /reports/builder is not rendered, so
+    // its URL must select nothing. (Settings used to be the example; it is
+    // always on since 2026-11-06.)
     const limited = accessibleNavItems({ plan: "enterprise", role: "admin", modules: { crm: true } })
-    expect(limited.some((i) => i.href === "/settings/users")).toBe(false)
-    expect(activeNavBase(limited, "/settings/users")).toBe("")
+    expect(limited.some((i) => i.href.startsWith("/reports"))).toBe(false)
+    expect(activeNavBase(limited, "/reports/builder")).toBe("")
   })
 })
 

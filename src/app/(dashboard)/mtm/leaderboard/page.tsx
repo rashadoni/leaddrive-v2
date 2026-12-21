@@ -4,8 +4,7 @@ import { Hint } from "@/components/hint"
 import { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { useSession } from "next-auth/react"
 import { toast } from "sonner"
-import { PageDescription } from "@/components/page-description"
-import { HelpButton } from "@/components/help/help-button"
+import { MtmPageHeader } from "@/components/mtm/page-header"
 import { Button } from "@/components/ui/button"
 import { Trophy, Zap, Camera, Target, Heart, Star, ChevronDown, ChevronUp, Info } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -147,19 +146,20 @@ export default function MtmLeaderboardPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <PageDescription icon={Trophy} title={t("title")} description={t("description")} />
-          <HelpButton slug="mtm-leaderboard" variant="label" />
-        </div>
-        <div className="flex gap-1 flex-wrap">
-          {(["weekly", "monthly", "all"] as const).map(p => (
-            <Hint key={p} text={t("hint.period")}><Button variant="outline" size="sm" onClick={() => setPeriod(p)} className={mtmChipClass(period === p)}>
-              {p === "weekly" ? t("weekly") : p === "monthly" ? t("monthly") : t("allTime")}
-            </Button></Hint>
-          ))}
-        </div>
-      </div>
+      <MtmPageHeader
+        title={t("title")}
+        description={t("description")}
+        help="mtm-leaderboard"
+        actions={(
+          <div className="flex gap-1 flex-wrap">
+            {(["weekly", "monthly", "all"] as const).map(p => (
+              <Hint key={p} text={t("hint.period")}><Button variant="outline" size="sm" onClick={() => setPeriod(p)} className={mtmChipClass(period === p)}>
+                {p === "weekly" ? t("weekly") : p === "monthly" ? t("monthly") : t("allTime")}
+              </Button></Hint>
+            ))}
+          </div>
+        )}
+      />
 
       {loading ? (
         <div className="animate-pulse space-y-4"><div className="h-48 bg-muted rounded-lg" /><div className="h-64 bg-muted rounded-lg" /></div>
@@ -210,7 +210,7 @@ export default function MtmLeaderboardPage() {
                         <td className="px-2 py-2 text-right tabular-nums">{agent.visits}</td>
                         <td className="px-2 py-2 text-right tabular-nums">{agent.completedTasks}</td>
                         <td className="px-2 py-2 text-right tabular-nums">{agent.approvedPhotos}</td>
-                        <td className="px-2 py-2 text-right"><span className="font-bold text-primary tabular-nums">{agent.score}</span><span className="ml-1 text-[10px] text-muted-foreground">{t("pointsSuffix")}</span></td>
+                        <td className="px-2 py-2 text-right"><span className="font-bold text-primary tabular-nums">{agent.score}</span><span className="ml-1 text-xs text-muted-foreground">{t("pointsSuffix")}</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -239,10 +239,10 @@ export default function MtmLeaderboardPage() {
                         <div className="h-8 w-8 rounded-full flex items-center justify-center"><Icon className={`h-4 w-4 ${completed ? meta.color : "text-muted-foreground"}`} /></div>
                         <div className="flex-1 min-w-0">
                           <div className="text-xs font-medium">{t(`ach_${ach.id}_label`)}</div>
-                          <div className="text-[10px] text-muted-foreground">{t(`ach_${ach.id}_desc`)}</div>
+                          <div className="text-xs text-muted-foreground">{t(`ach_${ach.id}_desc`)}</div>
                           <div className="w-full bg-muted rounded-full h-1 mt-1"><div className={`h-1 rounded-full ${completed ? "bg-green-500" : "bg-amber-500"}`} style={{ width: `${Math.min((ach.progress / ach.total) * 100, 100)}%` }} /></div>
                         </div>
-                        <span className="text-[10px] text-muted-foreground">{ach.progress}/{ach.total}</span>
+                        <span className="text-xs text-muted-foreground">{ach.progress}/{ach.total}</span>
                       </div>
                     )
                   })}
@@ -254,7 +254,7 @@ export default function MtmLeaderboardPage() {
             {rankings.length >= 2 && (
               <div className="rounded-lg border border-border bg-card p-4">
                 <h3 className="font-semibold text-sm mb-1">{t("top3Weekly")}</h3>
-                <p className="mb-3 text-[11px] text-muted-foreground">{t("top3FromRanking")}</p>
+                <p className="mb-3 text-xs text-muted-foreground">{t("top3FromRanking")}</p>
                 <div className="space-y-2" data-testid="mtm-leaderboard-top3">
                   {/* `rankings`, never `sortedRankings`: see the note on the memo. */}
                   {rankings.slice(0, 3).map((agent: any) => (

@@ -148,6 +148,19 @@ export default function PipelinesHelpAz() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Mərhələnin addımları — menecer nə edir">
+        <p>
+          Mərhələni açın: qaydaların üstündə <strong>Mərhələnin addımları</strong> bloku var. Menecerin bu mərhələdə nə
+          etdiyini yazın, ən çox 8 addım. Menecer onları sövdələşmənin səhifəsində, mərhələ zolağının altında görür:
+          ««Danışıqlar» mərhələsində · 3 addımdan 1 edilib».
+        </p>
+        <HelpDef term="Menecer qeyd edir">Məsələn, «Qərar verən şəxslə danışıb büdcəni təsdiqləmək». Menecer işarə qoyur, sövdələşmə onu yadda saxlayır.</HelpDef>
+        <HelpDef term="Sahə dolduqda özü">Məsələn, «Çatdırılma tarixini yazmaq». Sövdələşmənin sahəsi dolanda addım özü qeyd olunur; yanında «Doldur» düyməsi var.</HelpDef>
+        <HelpCallout kind="tip">
+          <p>Addımlar məsləhətdir, qadağa deyil: sövdələşməni işarələnməmiş addımlarla da irəli keçirmək olar. Mərhələyə buraxmamaq üçün aşağıdakı qaydalardan istifadə edin.</p>
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Hər şey necə bir araya gəlir">
         <ol className="list-decimal pl-5 space-y-1">
           <li>Burada <strong>hunini</strong> və onun <strong>mərhələlərini</strong> təyin edirsiniz.</li>

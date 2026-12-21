@@ -4,6 +4,8 @@ import { canReviewMtmRouteRequest, resolveMtmRouteActor } from "@/lib/mtm/route-
 import { locationRequestReviewers } from "@/lib/mtm/customer-location-request-notify"
 import { MTM_TEAM_MESSAGES_PUSH_CHANNEL, notifyAgents } from "@/lib/mtm/push-notify"
 import { pushConfigured } from "@/lib/mtm/push-send"
+import { isToldOfAgentRequests } from "@/lib/mtm/agent-request-notify-roles"
+import { readAgentRequestNotifyRoles } from "@/lib/mtm/agent-request-recipients"
 import {
   MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY,
   MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_KIND,
@@ -18,11 +20,14 @@ const MAX_CARDS = 50
  * The MTM cards that may decide a request sent by `requestedByAgentId`, asked
  * of the rule the decision route applies — the role, the requesting agent in
  * the card's scope, not the requester himself. A card without a CRM login is
- * included: its phone is the only place its holder can be reached.
+ * included: its phone is the only place its holder can be reached. Given
+ * `roles` (the company's «who is told of agents' requests»), a card whose role
+ * is not ticked there is left out.
  */
 export async function contactCreateRequestReviewerCards(input: {
   organizationId: string
   requestedByAgentId: string
+  roles?: readonly string[]
 }): Promise<Array<{ id: string; userId: string | null }>> {
   const cards: Array<{ id: string; userId: string | null }> = await prisma.mtmAgent.findMany({
     where: {
@@ -43,7 +48,7 @@ export async function contactCreateRequestReviewerCards(input: {
       webRole: "",
       agentId: card.id,
     })
-    if (actor && canReviewMtmRouteRequest(actor, input.requestedByAgentId)) reviewers.push(card)
+    if (actor && canReviewMtmRouteRequest(actor, input.requestedByAgentId) && (!input.roles || isToldOfAgentRequests(input.roles, actor.role))) reviewers.push(card)
   }
   return reviewers
 }
@@ -67,8 +72,9 @@ export async function notifyContactCreateRequestReviewers(
   let web = 0
   let phones = 0
   try {
+    const roles = await readAgentRequestNotifyRoles(input.organizationId)
     const [reviewers, agent] = await Promise.all([
-      locationRequestReviewers({ organizationId: input.organizationId, requestedByAgentId: input.requestedByAgentId }),
+      locationRequestReviewers({ organizationId: input.organizationId, requestedByAgentId: input.requestedByAgentId, roles }),
       prisma.mtmAgent.findFirst({
         where: { id: input.requestedByAgentId, organizationId: input.organizationId },
         select: { name: true },
@@ -95,7 +101,7 @@ export async function notifyContactCreateRequestReviewers(
 
     // The phone: only where pushes are configured — otherwise nothing to reach.
     if (deps.configured ?? pushConfigured()) {
-      const cards = await contactCreateRequestReviewerCards(input)
+      const cards = await contactCreateRequestReviewerCards({ organizationId: input.organizationId, requestedByAgentId: input.requestedByAgentId, roles })
       // A card's language is its login's; a card without a login is told in Azerbaijani, the app's default.
       const language = new Map(reviewers.map((reviewer) => [reviewer.userId, reviewer.preferredLanguage]))
       const byLanguage = new Map<string, string[]>()

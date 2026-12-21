@@ -4,6 +4,7 @@ import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
 import { createPortal } from "react-dom"
+import { peekConsoleResume } from "@/lib/ai/voice/console-resume"
 import { Mic } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { VoiceInlineStatus } from "@/components/ai/voice-inline-status"
@@ -72,6 +73,30 @@ export function VoiceOrb({
   const [loadFailed, setLoadFailed] = useState(false)
   const [inlineHost, setInlineHost] = useState<HTMLElement | null>(null)
   const [inlineHostVisible, setInlineHostVisible] = useState(false)
+
+  /**
+   * Разговор, оборванный перезагрузкой этой вкладки, продолжается сам: деплой
+   * посреди показа клиенту или ссылка мимо роутера больше не требуют снова
+   * нажимать микрофон. Консоль сама решит, включать ли звук сразу или ждать
+   * «Продолжить» (console-resume.ts).
+   */
+  useEffect(() => {
+    if (!allowed || armed) return
+    let storage: Storage | null = null
+    try {
+      storage = window.sessionStorage
+    } catch {
+      return
+    }
+    if (!peekConsoleResume(storage, Date.now())) return
+    let cancelled = false
+    void loadConsole().then((ok) => {
+      if (!cancelled && ok) setArmed(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [allowed, armed])
 
   useEffect(() => {
     if (status !== "authenticated") return
@@ -186,10 +211,11 @@ export function VoiceOrb({
         data-placement={activeInlineHost ? "inline" : "floating"}
         aria-label={loadFailed ? t("staleBuild") : t("start")}
         title={loadFailed ? t("staleBuild") : t("start")}
-        className={`relative flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${activeInlineHost ? "h-9 w-9" : "h-14 w-14"}`}
+        className={`relative flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${activeInlineHost ? "h-9" : "h-14 w-14"}`}
       >
-        <span className={`relative flex items-center justify-center rounded-full text-white shadow-lg shadow-black/20 animate-[pulse_3s_ease-in-out_infinite] ${loadFailed ? "bg-destructive" : "bg-muted-foreground/70"} ${activeInlineHost ? "h-9 w-9 shadow-sm" : "h-14 w-14"}`}>
+        <span className={`relative flex items-center justify-center rounded-full text-white shadow-lg ${loadFailed ? "bg-destructive shadow-destructive/40" : "bg-primary shadow-primary/30"} ${activeInlineHost ? "h-9 gap-1.5 px-3.5 text-sm font-semibold shadow-sm" : "h-14 w-14"}`}>
           <Mic className={activeInlineHost ? "h-4 w-4" : "h-5 w-5"} />
+          {activeInlineHost && <span data-testid="voice-assistant-launcher-label">{t("orbLabel")}</span>}
         </span>
       </button>
 

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { Zap, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { announceSequenceTouchesChanged } from "@/lib/client/sequence-touch-events"
 
 interface SequenceOption {
   id: string
@@ -74,6 +75,7 @@ export function EnrollInSequenceDialog({
             (blocked > 0 ? " " + t("enroll.blockedOtherBulk", { count: blocked }) : ""),
         )
         onDone?.()
+        announceSequenceTouchesChanged()
         return
       }
       // E6 — the person is already in another active sequence (single-active policy).
@@ -85,6 +87,8 @@ export function EnrollInSequenceDialog({
       if (!res.ok) { setMessage(body.error ?? t("enroll.failed")); return }
       setMessage(t("enroll.enrolled", { name: entityName ?? "" }))
       onDone?.()
+      // The menu's number of today's touches is read again: a sequence's first touch is often today.
+      announceSequenceTouchesChanged()
     } catch {
       setMessage(t("enroll.failed"))
     } finally {
@@ -94,15 +98,15 @@ export function EnrollInSequenceDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
+      <DialogHeader>
+        <DialogTitle>
+          {entityIds.length > 1
+            ? t("enrollDialog.titleBulk", { count: entityIds.length })
+            : t("enroll.title", { name: entityName ?? "" })}
+        </DialogTitle>
+      </DialogHeader>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {entityIds.length > 1
-              ? t("enrollDialog.titleBulk", { count: entityIds.length })
-              : t("enroll.title", { name: entityName ?? "" })}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+        <div className="space-y-2">
           {message && <p className="text-sm text-muted-foreground">{message}</p>}
           {loading ? (
             <p className="text-sm text-muted-foreground text-center py-4">{t("loading")}</p>
@@ -129,10 +133,10 @@ export function EnrollInSequenceDialog({
             ))
           )}
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("form.cancel")}</Button>
-        </DialogFooter>
       </DialogContent>
+      <DialogFooter>
+        <Button variant="outline" onClick={onClose}>{t("form.cancel")}</Button>
+      </DialogFooter>
     </Dialog>
   )
 }

@@ -65,6 +65,16 @@ vi.mock("@/lib/notifications", () => ({
 
 const mockVersionFindUnique = vi.fn()
 
+// The contract's other envelopes are voided on completion (src/lib/clm/envelope-guards.ts). What that
+// does to the rows is proved on Postgres (contract-signing-code-postgres.test.ts); here it is a spy.
+const mockVoidOthers = vi.fn().mockResolvedValue(0)
+vi.mock("@/lib/clm/envelope-guards", () => ({
+  voidOtherContractEnvelopes: (...args: unknown[]) => mockVoidOthers(...args),
+}))
+// Who hears of a signature: the author while an active user, else admins and managers.
+const mockUserFindFirst = vi.fn()
+const mockUserFindMany = vi.fn()
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     esignSigner: {
@@ -88,6 +98,10 @@ vi.mock("@/lib/prisma", () => ({
     contractVersion: {
       create: (...args: unknown[]) => mockVersionCreate(...args),
       findUnique: (...args: unknown[]) => mockVersionFindUnique(...args),
+    },
+    user: {
+      findFirst: (...args: unknown[]) => mockUserFindFirst(...args),
+      findMany: (...args: unknown[]) => mockUserFindMany(...args),
     },
     $transaction: (...args: unknown[]) => mockTransaction(...args),
     $queryRaw: (...args: unknown[]) => mockQueryRaw(...args),
@@ -264,6 +278,10 @@ beforeEach(() => {
 
   // Default: no existing versions
   mockQueryRaw.mockResolvedValue([{ max: null }])
+  mockVoidOthers.mockResolvedValue(0)
+  // Default: the contract's author still works here
+  mockUserFindFirst.mockImplementation(async (args: { where: { id: string } }) => ({ id: args.where.id }))
+  mockUserFindMany.mockResolvedValue([])
   mockSignerUpdate.mockResolvedValue({ ...baseSigner, status: "viewed", viewedAt: new Date() })
   // FIX 2: CAS returns count=1 by default (success path)
   mockSignerUpdateMany.mockResolvedValue({ count: 1 })
@@ -377,6 +395,7 @@ describe("GET /api/v1/sign/[token] — load signing page", () => {
     expect(res.status).toBe(401)
     const json = await res.json()
     expect(json.error).toBeTruthy()
+    expect(json.code).toBe("LINK_INVALID")
     // Must not leak any details about which field failed
     expect(json.data).toBeUndefined()
   })
@@ -386,6 +405,7 @@ describe("GET /api/v1/sign/[token] — load signing page", () => {
     expect(res.status).toBe(410)
     const json = await res.json()
     expect(json.error).toMatch(/expired/i)
+    expect(json.code).toBe("LINK_EXPIRED")
   })
 
   it("signer not in DB → 401 (no info leak)", async () => {
@@ -401,7 +421,79 @@ describe("GET /api/v1/sign/[token] — load signing page", () => {
     mockSignerFindFirst.mockResolvedValue({ ...baseSigner, tokenHash: "totally-wrong-hash-value" })
     const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
     expect(res.status).toBe(401)
-    expect((await res.json()).data).toBeUndefined()
+    const json = await res.json()
+    expect(json.data).toBeUndefined()
+    expect(json.code).toBe("LINK_INVALID")
+  })
+
+  it("the link that signed keeps reading: 200, the signer's state and the token of their copy", async () => {
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, status: "signed", signedAt: new Date(), tokenHash: `signed:${VALID_TOKEN_HASH}` })
+    mockEnvelopeFindFirst.mockResolvedValue({ ...baseEnvelope, status: "in_progress" })
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(200)
+    const json = await res.json()
+    expect(json.data.signer.status).toBe("signed")
+    expect(typeof json.data.copyToken).toBe("string")
+    expect(json.data.copyToken).not.toBe(VALID_TOKEN)
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  it("a link that has not signed carries no copy token", async () => {
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(200)
+    expect((await res.json()).data.copyToken).toBeUndefined()
+  })
+
+  it("an older link of a signer who signed with a newer one stays dead: 401 LINK_INVALID", async () => {
+    // the row carries the mark of ANOTHER link (the one that signed after «Исправить номер»)
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, status: "signed", tokenHash: "signed:the-hash-of-the-newer-link" })
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(401)
+    const json = await res.json()
+    expect(json.code).toBe("LINK_INVALID")
+    expect(json.data).toBeUndefined()
+    expect(json.copyToken).toBeUndefined()
+  })
+
+  it("the mark of a signature is not a live link for a signer who has not signed", async () => {
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, status: "viewed", tokenHash: `signed:${VALID_TOKEN_HASH}` })
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(401)
+  })
+
+  it("a link killed by a voided envelope says so: 410 ENVELOPE_VOIDED, nothing of the document", async () => {
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, tokenHash: null })
+    mockEnvelopeFindFirst.mockResolvedValue({ ...baseEnvelope, status: "voided" })
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(410)
+    const json = await res.json()
+    expect(json.code).toBe("ENVELOPE_VOIDED")
+    expect(json.data).toBeUndefined()
+    expect(json.copyToken).toBeUndefined()
+  })
+
+  it("no stored hash while the envelope is open is still 401", async () => {
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, tokenHash: null })
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(401)
+    expect((await res.json()).code).toBe("LINK_INVALID")
+  })
+
+  it("a declined envelope is over for the page too: 410 ENVELOPE_DECLINED", async () => {
+    mockEnvelopeFindFirst.mockResolvedValue({ ...baseEnvelope, status: "declined" })
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(410)
+    expect((await res.json()).code).toBe("ENVELOPE_DECLINED")
+  })
+
+  it("a completed envelope gives the signer who signed the token of their copy", async () => {
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, status: "signed", signedAt: new Date(), tokenHash: `signed:${VALID_TOKEN_HASH}` })
+    mockEnvelopeFindFirst.mockResolvedValue({ ...baseEnvelope, status: "completed", completedAt: new Date() })
+    const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(410)
+    const json = await res.json()
+    expect(json.code).toBe("ENVELOPE_COMPLETED")
+    expect(typeof json.copyToken).toBe("string")
   })
 
   it("signer already signed → 200 with terminal state (no downgrade, shows signed status)", async () => {
@@ -428,7 +520,11 @@ describe("GET /api/v1/sign/[token] — load signing page", () => {
     })
     const res = await GET(makeGETReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
     expect(res.status).toBe(410)
-    expect((await res.json()).error).toMatch(/completed/i)
+    const json = await res.json()
+    expect(json.error).toMatch(/completed/i)
+    expect(json.code).toBe("ENVELOPE_COMPLETED")
+    // this link's signer has not signed: no copy
+    expect(json.copyToken).toBeUndefined()
   })
 
   it("ESIGN_SECRET missing → 401", async () => {
@@ -649,8 +745,8 @@ describe("POST /api/v1/sign/[token] — sign", () => {
     expect(casCall.data.status).toBe("signed")
     expect(casCall.data.signatureMethod).toBe("typed")
     expect(casCall.data.signedAt).toBeInstanceOf(Date)
-    // FIX 2: tokenHash cleared on terminal transition (single-use)
-    expect(casCall.data.tokenHash).toBeNull()
+    // FIX 2: the live hash is replaced → single-use; the mark of the link that signed is left
+    expect(casCall.data.tokenHash).toBe(`signed:${VALID_TOKEN_HASH}`)
 
     // Audit
     const auditCall = capturedAudits[0] as any
@@ -728,6 +824,30 @@ describe("POST /api/v1/sign/[token] — sign", () => {
       makeRouteParams(VALID_TOKEN)
     )
     expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("ALREADY_SIGNED")
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  it("the link that signed cannot sign again: 409 ALREADY_SIGNED", async () => {
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, status: "signed", signedAt: new Date(), tokenHash: `signed:${VALID_TOKEN_HASH}` })
+    mockEnvelopeFindFirst.mockResolvedValue({ ...baseEnvelope, status: "in_progress" })
+    const res = await POST(
+      makePOSTReq(VALID_TOKEN, { method: "typed", payload: { typedName: "Alice", font: "dancing-script" } }),
+      makeRouteParams(VALID_TOKEN)
+    )
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("ALREADY_SIGNED")
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  it("not this signer's turn → 409 NOT_YOUR_TURN", async () => {
+    mockSignerCount.mockResolvedValue(1)
+    const res = await POST(
+      makePOSTReq(VALID_TOKEN, { method: "typed", payload: { typedName: "Alice", font: "dancing-script" } }),
+      makeRouteParams(VALID_TOKEN)
+    )
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("NOT_YOUR_TURN")
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 
@@ -738,6 +858,22 @@ describe("POST /api/v1/sign/[token] — sign", () => {
       makeRouteParams(VALID_TOKEN)
     )
     expect(res.status).toBe(410)
+    expect((await res.json()).code).toBe("ENVELOPE_COMPLETED")
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["voided", "ENVELOPE_VOIDED"],
+    ["declined", "ENVELOPE_DECLINED"],
+    ["expired", "ENVELOPE_EXPIRED"],
+  ])("envelope %s → 410 %s", async (status, code) => {
+    mockEnvelopeFindFirst.mockResolvedValue({ ...baseEnvelope, status })
+    const res = await POST(
+      makePOSTReq(VALID_TOKEN, { method: "typed", payload: { typedName: "Alice", font: "dancing-script" } }),
+      makeRouteParams(VALID_TOKEN)
+    )
+    expect(res.status).toBe(410)
+    expect((await res.json()).code).toBe(code)
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 
@@ -1148,8 +1284,8 @@ describe("POST /api/v1/sign/[token]/decline — decline", () => {
     expect(casCall.data.status).toBe("declined")
     expect(casCall.data.declinedAt).toBeInstanceOf(Date)
     expect(casCall.data.declineReason).toBe("Terms not acceptable")
-    // FIX 2: tokenHash cleared → single-use
-    expect(casCall.data.tokenHash).toBeNull()
+    // FIX 2: the live hash is gone → single-use; what is left is the mark of the link that declined
+    expect(casCall.data.tokenHash).toBe(`declined:${VALID_TOKEN_HASH}`)
 
     // Audit
     const auditTypes = (capturedAudits as any[]).map((a) => a.data?.eventType)
@@ -1193,18 +1329,42 @@ describe("POST /api/v1/sign/[token]/decline — decline", () => {
     })
     const res = await DECLINE(makeDeclineReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
     expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("ALREADY_DECLINED")
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  it("the link that declined, and the link that signed, cannot decline: 409 with the code", async () => {
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, status: "declined", tokenHash: `declined:${VALID_TOKEN_HASH}` })
+    const again = await DECLINE(makeDeclineReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(again.status).toBe(409)
+    expect((await again.json()).code).toBe("ALREADY_DECLINED")
+
+    mockSignerFindFirst.mockResolvedValue({ ...baseSigner, status: "signed", tokenHash: `signed:${VALID_TOKEN_HASH}` })
+    const signed = await DECLINE(makeDeclineReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(signed.status).toBe(409)
+    expect((await signed.json()).code).toBe("ALREADY_SIGNED")
+    expect(mockTransaction).not.toHaveBeenCalled()
+  })
+
+  it("declining on an envelope that is over → 410 with its code", async () => {
+    mockEnvelopeFindFirst.mockResolvedValue({ ...baseEnvelope, status: "voided" })
+    const res = await DECLINE(makeDeclineReq(VALID_TOKEN), makeRouteParams(VALID_TOKEN))
+    expect(res.status).toBe(410)
+    expect((await res.json()).code).toBe("ENVELOPE_VOIDED")
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 
   it("tampered token → 401", async () => {
     const res = await DECLINE(makeDeclineReq(TAMPERED_TOKEN), makeRouteParams(TAMPERED_TOKEN))
     expect(res.status).toBe(401)
+    expect((await res.json()).code).toBe("LINK_INVALID")
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 
   it("expired token → 410", async () => {
     const res = await DECLINE(makeDeclineReq(EXPIRED_TOKEN), makeRouteParams(EXPIRED_TOKEN))
     expect(res.status).toBe(410)
+    expect((await res.json()).code).toBe("LINK_EXPIRED")
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 
@@ -1302,8 +1462,9 @@ describe("FIX 2 — CAS single-use: concurrent sign → 409, no duplicate audit"
 
     expect(res.status).toBe(200)
     const casCall = capturedCas[0] as any
-    // tokenHash must be explicitly set to null on the CAS write
-    expect(casCall.data.tokenHash).toBeNull()
+    // the live hash must be replaced on the CAS write — by the mark of the link that signed
+    expect(casCall.data.tokenHash).toBe(`signed:${VALID_TOKEN_HASH}`)
+    expect(casCall.where.tokenHash).toBe(VALID_TOKEN_HASH)
   })
 })
 
@@ -1321,6 +1482,7 @@ describe("FIX 3 — CC/copy role cannot sign or decline", () => {
     expect(res.status).toBe(403)
     const json = await res.json()
     expect(json.error).toMatch(/only signers may submit/i)
+    expect(json.code).toBe("NOT_A_SIGNER")
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 
@@ -1346,6 +1508,7 @@ describe("FIX 3 — CC/copy role cannot sign or decline", () => {
     expect(res.status).toBe(403)
     const json = await res.json()
     expect(json.error).toMatch(/only signers may decline/i)
+    expect(json.code).toBe("NOT_A_SIGNER")
     expect(mockTransaction).not.toHaveBeenCalled()
   })
 })

@@ -26,6 +26,13 @@
  * tenant explicitly. Only outbound side effects (workflows, webhooks,
  * notifications, contact events, fetch) are stubbed.
  *
+ * And since 2026-11-21 the question before all of those — whether a message
+ * becomes a ticket at all. A WhatsApp number is connected either for the
+ * Omni-Channel inbox («Переписка») or for Service Desk («Поддержка»,
+ * lib/channels/whatsapp-inbound-purpose); until then every number filed a
+ * ticket for every message, with no setting. The last block delivers real
+ * webhook payloads to one number of each kind and reads the tables.
+ *
  * Set WHATSAPP_TICKET_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
  *   WHATSAPP_TICKET_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
@@ -34,6 +41,7 @@
  * `WHATSAPP_TICKET_DB_GATE=required` turns a missing URL into a failure.
  */
 import { spawnSync } from "node:child_process"
+import { createHmac } from "node:crypto"
 import { createRequire } from "node:module"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -66,6 +74,9 @@ const scratch = vi.hoisted(() => {
   // `@/lib/prisma` builds its client from DATABASE_URL on first import, which
   // happens after the database and the role exist (dynamic imports below).
   process.env.DATABASE_URL = app.toString()
+  // The webhook verifies Meta's signature with the app secret (no `?t=`: the env one).
+  process.env.WHATSAPP_APP_SECRET = "wa-ticket-path-test-app-secret" // gitleaks:allow — not a secret
+  delete process.env.WHATSAPP_EMBEDDED_SIGNUP_APP_SECRET
   return { name, role, password, adminDbUrl: adminDb.toString() }
 })
 
@@ -111,6 +122,9 @@ function schemaWithoutEmbeddings(): string {
 
 const ORG = "org-wa"
 const OTHER_ORG = "org-other"
+/** Two numbers of one workspace: one from before the choice existed (nothing stored), one set to «Переписка». */
+const SUPPORT_NUMBER = { id: "wa-number-support", phoneNumberId: "100000000000001" }
+const CHAT_NUMBER = { id: "wa-number-chat", phoneNumberId: "100000000000002" }
 const CONTACT = "contact-aysel"
 const PHONE = "994501234567"
 
@@ -125,6 +139,9 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
   let lockKey!: typeof import("@/lib/inbox/whatsapp-inbound-ticket").whatsappIntakeLockKey
   let createClosureRequest!: typeof import("@/lib/ticketing/closure-requests").createTicketClosureRequestForTicket
   let answerClosureLink!: typeof import("@/app/api/v1/public/ticket-closure/[token]/route").POST
+  let webhook!: typeof import("@/app/api/v1/webhooks/whatsapp/route")
+  let selectWhatsAppAutomationChannel!: typeof import("@/lib/channels/whatsapp-settings-channel").selectWhatsAppAutomationChannel
+  let selectWhatsAppTicketChannel!: typeof import("@/lib/channels/whatsapp-settings-channel").selectWhatsAppTicketChannel
   let sequence = 0
 
   beforeAll(async () => {
@@ -172,6 +189,16 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     await bypass(() => prisma.contact.create({
       data: { id: CONTACT, organizationId: ORG, fullName: "Aysel Məmmədova", phone: `+${PHONE}` },
     }))
+    // People answer on both numbers (`replyMode: "agent"`), so no AI turn runs: what is read below
+    // is the intake alone. The support number has NO `inboundPurpose` — a row from before the choice.
+    await bypass(() => prisma.channelConfig.createMany({
+      data: [
+        { id: SUPPORT_NUMBER.id, organizationId: ORG, channelType: "whatsapp", configName: "Dəstək", isActive: true, phoneNumberId: SUPPORT_NUMBER.phoneNumberId, accessToken: "token-not-used", settings: { replyMode: "agent" } },
+        { id: CHAT_NUMBER.id, organizationId: ORG, channelType: "whatsapp", configName: "Satış", isActive: true, phoneNumberId: CHAT_NUMBER.phoneNumberId, accessToken: "token-not-used", settings: { replyMode: "agent", inboundPurpose: "conversations" } },
+      ],
+    }))
+    webhook = await import("@/app/api/v1/webhooks/whatsapp/route")
+    ;({ selectWhatsAppAutomationChannel, selectWhatsAppTicketChannel } = await import("@/lib/channels/whatsapp-settings-channel"))
   }, 300_000)
 
   afterAll(async () => {
@@ -439,5 +466,271 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
 
     expect(await ticket(toClose.id)).toMatchObject({ status: "closed", closedAt: expect.any(Date) })
     expect(await ticket(toReturn.id)).toMatchObject({ status: "open", resolvedAt: null, reopenCount: 1 })
+  })
+
+  // ── What the number is for ────────────────────────────────────────────────
+  // The real webhook, a real signed delivery, the tables read afterwards.
+
+  /** Meta delivers one text from `phone` to the number `to`. */
+  async function metaDelivers(to: { phoneNumberId: string }, phone: string, text: string) {
+    const body = JSON.stringify({
+      object: "whatsapp_business_account",
+      entry: [{
+        id: "waba-1",
+        changes: [{
+          field: "messages",
+          value: {
+            messaging_product: "whatsapp",
+            metadata: { display_phone_number: to.phoneNumberId, phone_number_id: to.phoneNumberId },
+            contacts: [{ profile: { name: `Customer ${phone}` }, wa_id: phone }],
+            messages: [{ from: phone, id: `wamid.${++sequence}`, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
+          },
+        }],
+      }],
+    })
+    const signature = "sha256=" + createHmac("sha256", process.env.WHATSAPP_APP_SECRET!).update(body).digest("hex")
+    const res = await webhook.POST(new NextRequest("http://localhost/api/v1/webhooks/whatsapp", {
+      method: "POST",
+      body,
+      headers: { "content-type": "application/json", "x-hub-signature-256": signature },
+    }))
+    expect(res.status).toBe(200)
+  }
+
+  /** What the webhook stored of a customer's messages, per number — the proof a delivery was processed at all. */
+  const storedInbound = (phone: string) => bypass(() => prisma.channelMessage.findMany({
+    where: { organizationId: ORG, channelType: "whatsapp", direction: "inbound", metadata: { path: ["waPhone"], equals: phone } },
+    orderBy: { createdAt: "asc" },
+    select: { channelConfigId: true, body: true },
+  }))
+
+  const ticketsByPhone = (phone: string) => bypass(() => prisma.ticket.findMany({
+    where: { organizationId: ORG, sourceMeta: { path: ["phone"], equals: phone } },
+    orderBy: { createdAt: "asc" },
+    include: { comments: { orderBy: { createdAt: "asc" } } },
+  }))
+
+  it("keeps a «Переписка» number's message in the inbox and opens no ticket for it", async () => {
+    const phone = "994551110001"
+
+    await metaDelivers(CHAT_NUMBER, phone, "Salam, qiymətlər necədir?")
+
+    // The message arrived and was stored on that number — so the empty ticket list below is the
+    // number's choice, not a delivery that never ran.
+    expect(await storedInbound(phone)).toEqual([{ channelConfigId: CHAT_NUMBER.id, body: "Salam, qiymətlər necədir?" }])
+    expect(await allTickets()).toEqual([])
+  })
+
+  // Orders written in WhatsApp (lib/pharmacy-orders/whatsapp-orders): on a number that takes pharmacy orders the
+  // order agent answers the sender, so the support number files no ticket for it; a sender outside a trial's
+  // «only from» list takes the ordinary path.
+  it("hands a pharmacy's message on an order number to the order agent instead of a ticket", async () => {
+    const pharmacy = "994551110009", other = "994551110010"
+    const before = await bypass(() => prisma.channelConfig.findUniqueOrThrow({ where: { id: SUPPORT_NUMBER.id }, select: { settings: true } }))
+    await bypass(() => prisma.channelConfig.update({ where: { id: SUPPORT_NUMBER.id },
+      data: { settings: { ...(before.settings as Record<string, unknown>), pharmacyOrders: { enabled: true, onlyFrom: [`+${pharmacy}`] } } } }))
+    try {
+      await metaDelivers(SUPPORT_NUMBER, pharmacy, "Nospa 10 qutu, Ketonal 2 qutu")
+      await metaDelivers(SUPPORT_NUMBER, other, "Printer işləmir")
+      expect(await storedInbound(pharmacy)).toEqual([{ channelConfigId: SUPPORT_NUMBER.id, body: "Nospa 10 qutu, Ketonal 2 qutu" }])
+      expect(await ticketsByPhone(pharmacy)).toEqual([])
+      expect(await ticketsByPhone(other)).toHaveLength(1)
+      const sessions = await bypass(() => prisma.pharmacyChatSession.findMany({ where: { organizationId: ORG }, select: { channelConfigId: true, pendingAt: true } }))
+      expect(sessions).toEqual([{ channelConfigId: SUPPORT_NUMBER.id, pendingAt: expect.any(Date) }])
+      // Stamped for the order agent: the booking agent's deferred turn does not take it.
+      const stamped = await bypass(() => prisma.channelMessage.findFirstOrThrow({ where: { organizationId: ORG, metadata: { path: ["waPhone"], equals: pharmacy } }, select: { deferredTurnAt: true } }))
+      expect(stamped.deferredTurnAt).not.toBeNull()
+    } finally {
+      await bypass(() => prisma.channelConfig.update({ where: { id: SUPPORT_NUMBER.id }, data: { settings: before.settings as Prisma.InputJsonValue } }))
+      await bypass(() => prisma.pharmacyChatSession.deleteMany({ where: { organizationId: ORG } }))
+    }
+  })
+
+  it("files a ticket for a number that predates the choice, and the ticket remembers its number", async () => {
+    const phone = "994551110002"
+
+    await metaDelivers(SUPPORT_NUMBER, phone, "Printer işləmir")
+
+    expect(await storedInbound(phone)).toEqual([{ channelConfigId: SUPPORT_NUMBER.id, body: "Printer işləmir" }])
+    const tickets = await ticketsByPhone(phone)
+    expect(tickets).toHaveLength(1)
+    expect(tickets[0]).toMatchObject({ status: "open", source: "whatsapp", tags: expect.arrayContaining(["whatsapp", "inbound_whatsapp"]) })
+    expect(tickets[0].sourceMeta).toMatchObject({ phone, channelConfigId: SUPPORT_NUMBER.id })
+    expect(tickets[0].comments.map((comment: { comment: string }) => comment.comment)).toEqual(["[Клиент (WhatsApp)] Printer işləmir"])
+  })
+
+  it("does not extend or reopen a customer's support ticket from the «Переписка» number", async () => {
+    const phone = "994551110003"
+    await metaDelivers(SUPPORT_NUMBER, phone, "Hesab-faktura gəlməyib")
+    const [open] = await ticketsByPhone(phone)
+    const resolved = await seedTicket("resolved", { contactId: null, phone: "994551110004" })
+
+    // The same customer writes to the sales number; another customer, whose ticket is resolved, too.
+    await metaDelivers(CHAT_NUMBER, phone, "Yeni məhsul var?")
+    await metaDelivers(CHAT_NUMBER, "994551110004", "Salam")
+
+    expect((await storedInbound(phone)).map((message: { channelConfigId: string | null }) => message.channelConfigId)).toEqual([SUPPORT_NUMBER.id, CHAT_NUMBER.id])
+    expect((await ticket(open.id)).comments).toHaveLength(1)
+    expect(await ticket(resolved.id)).toMatchObject({ status: "resolved", reopenCount: 0, comments: [] })
+    expect(await allTickets()).toHaveLength(2)
+
+    // ...and the support number still takes the next message onto the open ticket.
+    await metaDelivers(SUPPORT_NUMBER, phone, "Hələ də gəlməyib")
+    expect((await ticket(open.id)).comments).toHaveLength(2)
+    expect(await allTickets()).toHaveLength(2)
+  })
+
+  it("writes the customer from the ticket's own number, where the rule by messages has no answer", async () => {
+    const phone = "994551110005"
+    await metaDelivers(SUPPORT_NUMBER, phone, "Şifrəni unutmuşam")
+    await metaDelivers(CHAT_NUMBER, phone, "Endirim var?")
+    const [filed] = await ticketsByPhone(phone)
+
+    // The customer has written to both numbers: the automatic rule refuses to pick one — which is
+    // how a status notice used to be silently not sent.
+    expect(await tenant(ORG, () => selectWhatsAppAutomationChannel(ORG, phone))).toMatchObject({ id: null, error: "whatsapp_channel_required" })
+    expect(await tenant(ORG, () => selectWhatsAppTicketChannel(ORG, phone, filed.sourceMeta))).toMatchObject({ id: SUPPORT_NUMBER.id })
+    // A ticket that does not know its number keeps the old rule, here still without an answer.
+    expect(await tenant(ORG, () => selectWhatsAppTicketChannel(ORG, phone, { phone }))).toMatchObject({ id: null })
+    // A recorded number that has since been disconnected is not written from: the old rule again.
+    await bypass(() => prisma.channelConfig.update({ where: { id: SUPPORT_NUMBER.id }, data: { isActive: false } }))
+    try {
+      expect(await tenant(ORG, () => selectWhatsAppTicketChannel(ORG, phone, filed.sourceMeta))).toMatchObject({ id: null })
+    } finally {
+      await bypass(() => prisma.channelConfig.update({ where: { id: SUPPORT_NUMBER.id }, data: { isActive: true } }))
+    }
+  })
+
+  /*
+   * A send that names no number (owner, 2026-11-27). A salon connects a second number just for
+   * bookings; everything else it sends without naming a number must stay on the number it has used
+   * all along. The newer number is inserted FIRST and carries the smaller id, so an unordered
+   * lookup — what this replaced — hands back the new number here.
+   */
+  describe("a send that names no number goes out from the oldest live one", () => {
+    const SALON = "org-salon"
+    const BOOKING_NUMBER = { id: "a-salon-booking", phoneNumberId: "200000000000001", createdAt: new Date("2026-11-20T09:00:00Z") }
+    const MAIN_NUMBER = { id: "z-salon-main", phoneNumberId: "200000000000002", createdAt: new Date("2026-10-01T09:00:00Z") }
+    let resolveWhatsAppConfig!: typeof import("@/lib/whatsapp").resolveWhatsAppConfig
+    const sender = (channelConfigId?: string) => tenant(SALON, () => resolveWhatsAppConfig(SALON, channelConfigId ? { channelConfigId } : {}))
+    const setNumber = (id: string, data: Prisma.ChannelConfigUpdateInput) => bypass(() => prisma.channelConfig.update({ where: { id }, data }))
+
+    beforeAll(async () => {
+      resolveWhatsAppConfig = (await import("@/lib/whatsapp")).resolveWhatsAppConfig
+      await bypass(() => prisma.organization.create({ data: { id: SALON, name: "Salon", slug: SALON } }))
+      for (const number of [BOOKING_NUMBER, MAIN_NUMBER]) {
+        await bypass(() => prisma.channelConfig.create({
+          data: { ...number, organizationId: SALON, channelType: "whatsapp", configName: number.id, isActive: true, accessToken: `token-${number.id}`, settings: {} },
+        }))
+      }
+    })
+
+    beforeEach(async () => {
+      for (const number of [BOOKING_NUMBER, MAIN_NUMBER]) {
+        await setNumber(number.id, { isActive: true, createdAt: number.createdAt, settings: {} })
+      }
+    })
+
+    it("answers with the number the organization had first, not the one connected for bookings", async () => {
+      expect(await sender()).toMatchObject({ id: MAIN_NUMBER.id, phoneNumberId: MAIN_NUMBER.phoneNumberId, accessToken: `token-${MAIN_NUMBER.id}` })
+    })
+
+    it("still sends from a number that is named", async () => {
+      expect(await sender(BOOKING_NUMBER.id)).toMatchObject({ id: BOOKING_NUMBER.id, phoneNumberId: BOOKING_NUMBER.phoneNumberId })
+    })
+
+    it("moves to the next oldest when the first number is disconnected", async () => {
+      await setNumber(MAIN_NUMBER.id, { isActive: false })
+      expect(await sender()).toMatchObject({ id: BOOKING_NUMBER.id })
+    })
+
+    it("holds the sends while Meta pauses the oldest number, instead of handing them to another", async () => {
+      await setNumber(MAIN_NUMBER.id, { settings: { cloudApiPaused: true } })
+      expect(await sender()).toBeNull()
+    })
+
+    it("answers the same on every call when two numbers share a timestamp", async () => {
+      await setNumber(MAIN_NUMBER.id, { createdAt: BOOKING_NUMBER.createdAt })
+      for (let call = 0; call < 3; call++) expect(await sender()).toMatchObject({ id: BOOKING_NUMBER.id })
+    })
+  })
+
+
+  /*
+   * «Автоответы» (owner, 2026-11-27): a rule answers by the words of a real WhatsApp delivery, with
+   * the customer's name in the reply, and hands the conversation to a person — on the real webhook,
+   * the real conversation row and the real notifications table, under the tenant policies.
+   */
+  describe("an auto-reply rule that hands the conversation to a person", () => {
+    const AGENT = "user-leyla"
+    const sentToMeta: string[] = []
+
+    beforeAll(async () => {
+      await bypass(() => prisma.user.create({ data: { id: AGENT, organizationId: ORG, email: "leyla@autoreply.test", name: "Leyla", passwordHash: "-", role: "support", isActive: true } }))
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { features: ["chatbotAutoReply"] } }))
+      await bypass(() => prisma.chatbotRule.create({ data: {
+        id: "rule-delivery", organizationId: ORG, name: "Çatdırılma", status: "active", triggerType: "contains",
+        triggerValue: "çatdırılma, доставка", responseText: "Salam, {{contact.first_name}}! Ünvanı yazın.", handoffUserIds: [AGENT],
+      } }))
+      // Meta accepts the bot's message; every other outbound request still fails the test.
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        if (/graph\.facebook\.com\/.+\/messages$/.test(url)) {
+          sentToMeta.push(String(init?.body ?? ""))
+          return new Response(JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: `wamid.bot.${sentToMeta.length}` }] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        }
+        throw new Error(`unexpected outbound request to ${url}`)
+      })
+    })
+
+    afterAll(async () => {
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        throw new Error(`unexpected outbound request to ${String(input instanceof Request ? input.url : input)}`)
+      })
+      await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { features: [] } }))
+      await bypass(() => prisma.chatbotRule.deleteMany({ where: { organizationId: ORG } }))
+    })
+
+    const conversationOf = (phone: string) => bypass(() => prisma.socialConversation.findFirst({
+      where: { organizationId: ORG, platform: "whatsapp", externalId: phone },
+      select: { id: true, assignedTo: true },
+    }))
+
+    it("answers with the customer's name, gives the conversation to the person and tells them", async () => {
+      const phone = "994551110009"
+      vi.mocked((await import("@/lib/notifications")).createNotification).mockClear()
+      await metaDelivers(CHAT_NUMBER, phone, "Salam, çatdirilma neçəyədir?")
+
+      expect(sentToMeta).toHaveLength(1)
+      expect(JSON.parse(sentToMeta[0]).text.body).toBe(`Salam, Customer! Ünvanı yazın.`)
+      const conversation = await conversationOf(phone)
+      expect(conversation?.assignedTo).toBe(AGENT)
+      const bot = await bypass(() => prisma.channelMessage.findMany({
+        where: { organizationId: ORG, conversationId: conversation!.id, direction: "outbound" },
+        select: { body: true, metadata: true },
+      }))
+      expect(bot).toEqual([{ body: "Salam, Customer! Ünvanı yazın.", metadata: expect.objectContaining({ autoReply: true, chatbotRuleId: "rule-delivery" }) }])
+      // Notifications are stubbed in this file (outbound side effects): the call is what is read.
+      const { createNotification } = await import("@/lib/notifications")
+      expect(vi.mocked(createNotification).mock.calls.map(([notice]) => notice)).toEqual([expect.objectContaining({
+        organizationId: ORG, userId: AGENT, entityId: conversation!.id, title: "Вам передана переписка", message: expect.stringContaining("«Çatdırılma»"),
+      })])
+      expect((await bypass(() => prisma.chatbotRule.findUnique({ where: { id: "rule-delivery" } })))?.matchCount).toBe(1)
+    })
+
+    it("leaves a conversation an operator already holds with that operator", async () => {
+      const phone = "994551110010"
+      await metaDelivers(CHAT_NUMBER, phone, "Salam")
+      const conversation = await conversationOf(phone)
+      const { createNotification } = await import("@/lib/notifications")
+      vi.mocked(createNotification).mockClear()
+      await bypass(() => prisma.socialConversation.update({ where: { id: conversation!.id }, data: { assignedTo: "someone-else" } }))
+
+      await metaDelivers(CHAT_NUMBER, phone, "доставка есть?")
+      expect((await conversationOf(phone))?.assignedTo).toBe("someone-else")
+      expect(sentToMeta.at(-1)).toContain("Ünvanı yazın")
+      // The holder still hears «New message» as always; nobody is told the conversation was handed over.
+      expect(vi.mocked(createNotification).mock.calls.map(([notice]) => notice.title)).not.toContain("Вам передана переписка")
+    })
   })
 })

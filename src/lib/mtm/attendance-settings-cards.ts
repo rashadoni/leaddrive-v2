@@ -5,15 +5,15 @@
 export const ATTENDANCE_SETTINGS_GROUPS = [
   // «reminders», «approval» and «checks» came from MTM → Settings → Company
   // (owner, 2026-10-18: settings of the time module belong to the module).
-  { key: "workday", cards: ["hours", "holidays", "shifts", "day-kinds", "reminders"] },
-  { key: "leave", cards: ["leave", "requests", "approval"] },
+  { key: "workday", cards: ["hours", "holidays", "shifts", "day-kinds", "breaks", "reminders"] },
+  { key: "leave", cards: ["requests", "approval"] },
   // Suspicious marks are a daily queue on Today (/mtm/attendance/review), not a setting.
   { key: "marks", cards: ["qr", "location", "checks"] },
   { key: "access", cards: ["access"] },
 ] as const
 export type AttendanceSettingsCard = (typeof ATTENDANCE_SETTINGS_GROUPS)[number]["cards"][number]
 export const ATTENDANCE_SETTINGS_CARDS: readonly AttendanceSettingsCard[] = ATTENDANCE_SETTINGS_GROUPS.flatMap(group => [...group.cards])
-/** Administrator-only like their endpoints. */
+/** For whoever runs Personnel, like their endpoints: an administrator or HR. */
 export const ATTENDANCE_ADMIN_SETTINGS: readonly AttendanceSettingsCard[] = ["location", "reminders", "approval", "checks"]
 
 /** Working days as runs: [1,2,3,4,5] → "Mon–Fri", [1,2,4] → "Mon, Tue, Thu".

@@ -19,6 +19,7 @@
  *     answered are not to be kept anywhere, there either.
  * Nothing here logs a key, a text, an answer or audio.
  */
+import { platformAiKey } from "@/lib/ai/gateway/platform-key"
 
 const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -36,8 +37,9 @@ export function geminiSpeechReadsTextVerbatim(model: string): boolean {
  * for the recording scripts' rotation; the first one is the key.
  */
 export function geminiApiKey(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
-  const first = (env.GEMINI_API_KEY ?? "").split(",")[0]?.trim()
-  return first ? first : null
+  // The platform's key, read in one place (src/lib/ai/gateway/platform-key.ts):
+  // the speaking demo serves prospects, not an organization.
+  return platformAiKey("gemini", env)
 }
 
 function headers(apiKey: string): Record<string, string> {
@@ -216,7 +218,7 @@ export const GEMINI_TRANSCRIBE_LANGUAGES = ["az-AZ", "ru-RU", "en-US"] as const
 /** Names a prospect says that no dictionary has; a nudge, not a filter. */
 export const GEMINI_TRANSCRIBE_VOCABULARY = ["LeadDrive", "Da Vinci", "CRM", "WhatsApp", "Instagram", "Telegram"] as const
 
-export function geminiTranscribeRequest({ model, wav }: { model: string; wav: Buffer }): { url: string; body: unknown } {
+export function geminiTranscribeRequest({ model, wav, vocabulary }: { model: string; wav: Buffer; vocabulary?: readonly string[] }): { url: string; body: unknown } {
   return {
     url: `${GEMINI_API}/interactions`,
     body: {
@@ -227,7 +229,8 @@ export function geminiTranscribeRequest({ model, wav }: { model: string; wav: Bu
       generation_config: {
         transcription_config: {
           language_codes: [...GEMINI_TRANSCRIBE_LANGUAGES],
-          custom_vocabulary: [...GEMINI_TRANSCRIBE_VOCABULARY],
+          // A caller with its own names to nudge (a company's phone call is not a question about LeadDrive).
+          custom_vocabulary: [...(vocabulary?.length ? vocabulary : GEMINI_TRANSCRIBE_VOCABULARY)],
           // Fillers and false starts removed: the text is shown as the question.
           mode: "smart",
         },
@@ -262,8 +265,10 @@ export async function transcribeGeminiAudio(input: {
   readonly wav: Buffer
   readonly model?: string
   readonly timeoutMs?: number
+  /** Names to nudge the recogniser towards; the demo's own when none are given. */
+  readonly vocabulary?: readonly string[]
 }): Promise<{ ok: true; text: string } | { ok: false; reason: GeminiTranscribeFailure; status?: number }> {
-  const { url, body } = geminiTranscribeRequest({ model: input.model ?? GEMINI_TRANSCRIBE_MODEL, wav: input.wav })
+  const { url, body } = geminiTranscribeRequest({ model: input.model ?? GEMINI_TRANSCRIBE_MODEL, wav: input.wav, vocabulary: input.vocabulary })
   let response: Response
   try {
     response = await fetch(url, {

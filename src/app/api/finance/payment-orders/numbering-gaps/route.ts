@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
+import { orderNumberOf, orderPrefix } from "@/lib/finance/payment-order-number"
 
-// GET — find gaps in payment order numbering (e.g. ПП-001, ПП-003 → gap at ПП-002)
+// GET — find gaps in payment order numbering (e.g. ÖT-001, ÖT-003 → gap at ÖT-002), in the organization's prefix
 export const GET = withRlsAuth("finance", "read", async (_req, { orgId }) => {
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+  const prefix = orderPrefix(org?.settings)
   const orders = await prisma.paymentOrder.findMany({
     where: { organizationId: orgId },
     select: { orderNumber: true, status: true, createdAt: true },
@@ -33,10 +36,10 @@ export const GET = withRlsAuth("finance", "read", async (_req, { orgId }) => {
 
   return NextResponse.json({
     data: {
-      gaps: gaps.map((n) => `ПП-${String(n).padStart(3, "0")}`),
+      gaps: gaps.map((n) => orderNumberOf(prefix, n)),
       totalOrders: orders.length,
       lastNumber: maxNum,
-      nextNumber: `ПП-${String(maxNum + 1).padStart(3, "0")}`,
+      nextNumber: orderNumberOf(prefix, maxNum + 1),
     },
   })
 })

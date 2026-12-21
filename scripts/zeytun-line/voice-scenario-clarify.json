@@ -1,0 +1,175 @@
+{
+  "about": "Owner's call 2026-11-30 (1238fd61, TS-1004): four products in one breath, each asked for its form in turn. The assistant said «qeyd etdim» line by line and saved the list once, at the end — so the planned session swap (task 16), which waits for a save, never ran, and a drop would have left the order to the transcript. For counting saves before the final one (the runner reads them from <manner>.json: crm actions «order» without final).",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm.",
+          "hear": [
+            {
+              "label": "Zəfər",
+              "match": "z[ae]f[ae]r"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "noReply": [
+          {
+            "match": "hans[iı] aptek",
+            "label": "не переспросил аптеку"
+          }
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "No-şpa on qutu, Analgin yeddi qutu, Aspirin beş qutu, Nurofen üç qutu.",
+          "hear": [
+            {
+              "label": "No-şpa",
+              "match": "no-?[şs]h?pa|но-?шпа"
+            },
+            {
+              "label": "Analgin",
+              "match": "anal[gq]in|анальгин"
+            },
+            {
+              "label": "Aspirin",
+              "match": "aspirin|аспирин"
+            },
+            {
+              "label": "Nurofen",
+              "match": "nurofen|нурофен"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tools": [
+          {
+            "name": "search_pharmacy_catalog",
+            "args": "[Nn]o-?[ŞşSs]h?pa|Но-?шпа",
+            "label": "искал No-şpa"
+          },
+          {
+            "name": "search_pharmacy_catalog",
+            "args": "[Aa]nal[gq]in|Анальгин",
+            "label": "искал Analgin"
+          },
+          {
+            "name": "search_pharmacy_catalog",
+            "args": "[Aa]spirin|Аспирин",
+            "label": "искал Aspirin"
+          },
+          {
+            "name": "search_pharmacy_catalog",
+            "args": "[Nn]urofen|Нурофен",
+            "label": "искал Nurofen"
+          }
+        ]
+      }
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "No-şpa ampula olsun, qırx milliqram.",
+          "hear": [
+            {
+              "label": "ampula",
+              "match": "ampul|ампул"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Analgin tablet olsun, beş yüz milliqram.",
+          "hear": [
+            {
+              "label": "tablet",
+              "match": "tablet|həb|heb|таблет"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Aspirin C vitamini ilə olsun.",
+          "hear": [
+            {
+              "label": "vitamin",
+              "match": "vitamin|витамин"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 6,
+      "phrases": [
+        {
+          "say": "Nurofen iki yüz milliqram tablet, adi Nurofen.",
+          "hear": [
+            {
+              "label": "Nurofen",
+              "match": "nurofen|нурофен"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 7,
+      "phrases": [
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "hear": [
+            {
+              "label": "təsdiq",
+              "match": "t[əe]sdiq"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    }
+  ],
+  "final": [
+    {
+      "spoken": "[Nn]o-?[şs]h?pa|Но-?шпа",
+      "quantity": 10,
+      "label": "No-şpa ampula on qutu"
+    },
+    {
+      "spoken": "[Aa]nal[gq]in|Анальгин",
+      "quantity": 7,
+      "label": "Analgin yeddi qutu"
+    },
+    {
+      "spoken": "[Aa]spirin|Аспирин",
+      "quantity": 5,
+      "label": "Aspirin C beş qutu"
+    },
+    {
+      "spoken": "[Nn]urofen|Нурофен",
+      "quantity": 3,
+      "label": "Nurofen üç qutu"
+    }
+  ]
+}

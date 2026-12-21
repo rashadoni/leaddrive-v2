@@ -44,7 +44,7 @@ export function resetLiveMapPlaceCacheForTests(): void {
  */
 export function LiveMapAgentPlace({
   position, inVisit, stops, stopsReady, delayed = false, formatDistance = (meters) => `${Math.round(meters)} m`,
-  settleMs = SETTLE_MS,
+  settleMs = SETTLE_MS, title, testId = "live-map-agent-place",
 }: {
   /** Null when the live map shows no current position for him. */
   position: LiveMapPlacePosition | null
@@ -57,6 +57,9 @@ export function LiveMapAgentPlace({
   formatDistance?: (meters: number) => string
   /** How long the position must rest before the street is asked for. */
   settleMs?: number
+  /** What the line is about; «Где сейчас» by default. The card says where the day was started with the same line. */
+  title?: string
+  testId?: string
 }) {
   const tMap = useTranslations("mtmMap")
   const place = useMemo(() => liveMapPlace({ position, inVisit, stops }), [position, inVisit, stops])
@@ -164,13 +167,13 @@ export function LiveMapAgentPlace({
     <div
       className={cn("flex items-start gap-1.5", delayed ? "text-amber-700 dark:text-amber-300" : "text-foreground")}
       title={delayed ? tMap("place.delayedHint") : undefined}
-      data-testid="live-map-agent-place"
+      data-testid={testId}
       data-place={place.kind}
     >
       <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0">
-        <span className="font-medium">{tMap("place.title")}: </span>
-        <span data-testid="live-map-agent-place-text">{text}</span>
+        <span className="font-medium">{title ?? tMap("place.title")}: </span>
+        <span data-testid={`${testId}-text`}>{text}</span>
         {detail ? <span className="text-muted-foreground"> · {detail}</span> : null}
         {delayed ? <span className="sr-only"> · {tMap("place.delayedHint")}</span> : null}
       </span>

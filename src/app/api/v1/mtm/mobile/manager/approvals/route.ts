@@ -5,6 +5,7 @@ import { hasMobilePermission, requireMobileCapability } from "@/lib/mtm/mobile-c
 import { resolveAgentScope } from "@/lib/mtm/territory-scope"
 import { listAttendanceRequestsForReview, type AttendanceReviewItem } from "@/lib/mtm/attendance-request-review"
 import { mobileAttendanceReviewer } from "@/lib/mtm/mobile-attendance-reviewer"
+import { workplaceRequestViews } from "@/lib/mtm/contact-workplace-request-view"
 
 export const GET = withMobileRls(async (_req, auth) => {
   const forbidden = requireMobileCapability(auth, "TEAM_READ")
@@ -51,5 +52,11 @@ export const GET = withMobileRls(async (_req, auth) => {
       ? prisma.mtmContactChangeRequest.findMany({ where: { organizationId: auth.orgId, status: { in: ["SUBMITTED", "IN_REVIEW", "NEEDS_INFO"] }, ...(agentFilter ? { requestedByAgentId: agentFilter } : {}) }, orderBy: { updatedAt: "desc" }, take: 100, select: { id: true, contactId: true, requestedByAgentId: true, kind: true, reason: true, payload: true, status: true, submittedAt: true, contact: { select: { displayName: true } }, requestedByAgent: { select: { name: true } } } })
       : Promise.resolve([]),
   ])
-  return NextResponse.json({ success: true, data: { scope: scope.agentIds ? "TEAM_OR_REGION" : "ORGANIZATION", counts: { hrm: hrm.length, routeChanges: routeChanges.length, customers: customers.length, contactChanges: contactChanges.length, attendance: attendance.length }, hrm, routeChanges, customers, contactChanges, attendance } })
+  // «Было → стало» for a doctor's workplace request (owner 2026-12-02).
+  const workplaceViews = await workplaceRequestViews(prisma, auth.orgId, contactChanges)
+  const contactChangeRows = contactChanges.map((row: { id: string }) => {
+    const workplace = workplaceViews.get(row.id)
+    return workplace ? { ...row, workplace } : row
+  })
+  return NextResponse.json({ success: true, data: { scope: scope.agentIds ? "TEAM_OR_REGION" : "ORGANIZATION", counts: { hrm: hrm.length, routeChanges: routeChanges.length, customers: customers.length, contactChanges: contactChanges.length, attendance: attendance.length }, hrm, routeChanges, customers, contactChanges: contactChangeRows, attendance } })
 })

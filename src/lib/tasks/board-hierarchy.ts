@@ -161,25 +161,27 @@ export function resolveEffectiveBoardPermission(
 export interface DepartmentSectionsClient {
   division: {
     findMany(args: {
-      where: { organizationId: string; parentDivisionId: string; isActive: boolean }
+      where: { organizationId: string; parentDivisionId: string; isActive?: boolean }
       select: { id: true }
     }): Promise<Array<{ id: string }>>
   }
 }
 
 /**
- * The ACTIVE child section ids of a department — the set the department's combined
- * board + Reports aggregate over. Callers intersect this with the user's accessible
- * set (so a section-scoped user only aggregates their own sections) and with an
- * optional `?sections=` UI filter.
+ * The child section ids of a department — the set the department's combined
+ * board + Reports aggregate over: the ACTIVE ones, or, for a department in
+ * «Архив» (`archived`), all of its own (they went to the archive with it).
+ * Callers intersect this with the user's accessible set (so a section-scoped
+ * user only aggregates their own sections) and with an optional `?sections=` UI filter.
  */
 export async function getDepartmentSectionIds(
   client: DepartmentSectionsClient,
   organizationId: string,
   departmentId: string,
+  opts: { archived?: boolean } = {},
 ): Promise<string[]> {
   const rows = await client.division.findMany({
-    where: { organizationId, parentDivisionId: departmentId, isActive: true },
+    where: { organizationId, parentDivisionId: departmentId, ...(opts.archived ? {} : { isActive: true }) },
     select: { id: true },
   })
   return rows.map((r) => r.id)

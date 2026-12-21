@@ -8,7 +8,7 @@
  * detector was correct, the tool schema was correct, the executor was correct,
  * and the turn still ended with nothing. So these cases drive the route itself.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { NextRequest, NextResponse } from "next/server"
 
 const { anthropicCreate, executeVoiceReadToolMock } = vi.hoisted(() => ({
@@ -72,6 +72,8 @@ vi.mock("@/lib/ai/predictive", () => ({
 }))
 vi.mock("@/lib/ai/next-best-action", () => ({ generateNextBestActions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/lib/sharing-rules", () => ({ applyRecordFilter: vi.fn(async (_o, _u, _r, _e, where) => where) }))
+// Records by name are read from the base: davinci-conversations-postgres.test.ts.
+vi.mock("@/lib/ai/chat-records", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), namedRecords: async () => null }))
 vi.mock("@/lib/ai/agent-router", () => ({
   routeToAgent: vi.fn().mockResolvedValue({ agent: null, intent: "general", confidence: 0.9, isHandoff: false }),
 }))
@@ -161,5 +163,206 @@ describe("a state question reaches a snapshot tool", () => {
     const body = await (await ask("сколько лидов создали", "ru")).json()
     expect(body.data.reply).toContain("нужен период")
     expect(body.data.queryError).toBe("This report needs a period.")
+  })
+})
+
+/**
+ * 2026-11-26, Fanumsec: "Hansı sövdələşmələrimiz var" answered "CRM
+ * məlumatlarını təsdiqləyə bilmədim" and a failed-search card. Nothing bound
+ * the question to a tool, the model reached for the period report on its own,
+ * and that call - refused by design, since only a server-bound report counts -
+ * replaced the whole answer, with the record tools unused beside it. The same
+ * dead end waited behind any "which X do we have" question in any module.
+ */
+describe("a report the question did not ask for", () => {
+  /** Round 0: the model picks `first`; round 1: `second` (or text); then text. */
+  function modelPicks(first: { name: string; input: object }, second: { name: string; input: object } | null, text: string) {
+    anthropicCreate.mockImplementation(async () => {
+      const round = anthropicCreate.mock.calls.length
+      const call = round === 1 ? first : round === 2 ? second : null
+      if (call) {
+        return {
+          content: [{ type: "tool_use", id: `tu_${round}`, name: call.name, input: call.input }],
+          usage: { input_tokens: 10, output_tokens: 5 },
+        }
+      }
+      return { content: [{ type: "text", text }], usage: { input_tokens: 10, output_tokens: 5 } }
+    })
+  }
+
+  function toolResultsSentInRound(round: number): Array<{ content: string; is_error?: boolean }> {
+    const messages = anthropicCreate.mock.calls[round][0].messages as Array<{ role: string; content: unknown }>
+    const last = messages[messages.length - 1]
+    return last.content as Array<{ content: string; is_error?: boolean }>
+  }
+
+  it("lets the model read the deals after the refusal and keeps its answer", async () => {
+    executeVoiceReadToolMock.mockResolvedValue({
+      body: { data: { stages: [{ stage: "Təklif", count: 1, deals: [{ name: "Fanum PBX" }] }] } },
+    })
+    modelPicks(
+      { name: "get_crm_period_report", input: { metric: "deals_created", period: "this_month" } },
+      { name: "get_pipeline_by_stage", input: {} },
+      "Hazırda 1 sövdələşmə var: Fanum PBX, «Təklif» mərhələsində.",
+    )
+
+    const body = await (await ask("Hansı sövdələşmələrimiz var")).json()
+
+    expect(anthropicCreate.mock.calls[0][0].tool_choice).toBeUndefined()
+    // The refusal reached the model as guidance toward the record tools.
+    const refusal = toolResultsSentInRound(1)[0]
+    expect(refusal.is_error).toBe(true)
+    expect(refusal.content).toContain("Read the records with the other read tools")
+    expect(executeChatAnalyticsTool).not.toHaveBeenCalled()
+    expect(executeVoiceReadToolMock).toHaveBeenCalledWith(
+      expect.objectContaining({ toolName: "get_pipeline_by_stage" }),
+    )
+    expect(body.data.reply).toBe("Hazırda 1 sövdələşmə var: Fanum PBX, «Təklif» mərhələsində.")
+    expect(body.data.queryError).toBeUndefined()
+  })
+
+  it("works the same for another module", async () => {
+    executeVoiceReadToolMock.mockResolvedValue({ body: { data: { boards: [{ name: "Satış", open: 4 }] } } })
+    modelPicks(
+      { name: "get_crm_ranking", input: { metric: "tasks_completed", direction: "desc" } },
+      { name: "get_boards_summary", input: {} },
+      "Сейчас открыто 4 задачи на доске «Satış».",
+    )
+
+    const body = await (await ask("Какие у нас задачи", "ru")).json()
+    expect(body.data.reply).toBe("Сейчас открыто 4 задачи на доске «Satış».")
+    expect(body.data.queryError).toBeUndefined()
+  })
+
+  it("still refuses to speak when the model read nothing after the refusal", async () => {
+    modelPicks(
+      { name: "get_crm_period_report", input: { metric: "deals_created", period: "this_month" } },
+      null,
+      "Bu ay 12 sövdələşmə var.",
+    )
+
+    const body = await (await ask("Hansı sövdələşmələrimiz var")).json()
+    expect(body.data.reply).toContain("təsdiqləyə bilmədim")
+    expect(body.data.reply).not.toContain("12")
+    expect(body.data.queryError).toBe("Verified CRM data is unavailable.")
+  })
+
+  it("still refuses to speak when the read after the refusal was itself refused", async () => {
+    executeVoiceReadToolMock.mockResolvedValue({ body: { data: { error: "ACCESS_SCOPE_UNAVAILABLE" } } })
+    modelPicks(
+      { name: "get_crm_period_report", input: { metric: "deals_created", period: "this_month" } },
+      { name: "get_pipeline_by_stage", input: {} },
+      "Bu ay 12 sövdələşmə var.",
+    )
+
+    const body = await (await ask("Hansı sövdələşmələrimiz var")).json()
+    expect(body.data.reply).toContain("təsdiqləyə bilmədim")
+  })
+})
+
+/**
+ * Until 2026-11-26 the read tools reached the model only behind the
+ * `ai_smart_search` flag, which nothing in the product could switch on. On
+ * that day Fanumsec and Zeytun Pharma had asked Da Vinci 45 questions in a
+ * month with no tool able to see a single record. The owner: "Да, для всех".
+ */
+describe("reading the CRM without the old smart-search flag", () => {
+  const WITHOUT_FLAG = {
+    plan: "pro",
+    addons: ["ai"],
+    modules: { ai: true, crm: true, sales: true, support: true, leads: true, tasks: true },
+  }
+  const WITH_FLAG = { ...WITHOUT_FLAG, modules: { ...WITHOUT_FLAG.modules, ai_smart_search: true } }
+
+  beforeEach(async () => {
+    const { getOrgModuleContext } = await import("@/lib/api-auth")
+    vi.mocked(getOrgModuleContext).mockResolvedValue(WITHOUT_FLAG as never)
+  })
+
+  afterEach(async () => {
+    const { getOrgModuleContext } = await import("@/lib/api-auth")
+    vi.mocked(getOrgModuleContext).mockResolvedValue(WITH_FLAG as never)
+  })
+
+  function offeredTools(round = 0): string[] {
+    const tools = (anthropicCreate.mock.calls[round][0].tools ?? []) as Array<{ name: string }>
+    return tools.map((tool) => tool.name)
+  }
+
+  it("offers an admin the record and summary tools and answers which deals there are", async () => {
+    executeVoiceReadToolMock.mockResolvedValue({
+      body: { data: { stages: [{ stage: "Təklif", count: 1, deals: [{ name: "Fanum PBX" }] }] } },
+    })
+    anthropicCreate.mockImplementation(async () => anthropicCreate.mock.calls.length === 1
+      ? { content: [{ type: "tool_use", id: "tu_1", name: "get_pipeline_by_stage", input: {} }], usage: { input_tokens: 1, output_tokens: 1 } }
+      : { content: [{ type: "text", text: "Hazırda 1 sövdələşmə var: Fanum PBX." }], usage: { input_tokens: 1, output_tokens: 1 } })
+
+    const body = await (await ask("Hansı sövdələşmələrimiz var")).json()
+
+    expect(offeredTools()).toEqual(expect.arrayContaining([
+      "list_deals", "list_contacts", "list_tasks", "list_tickets",
+      "get_pipeline_by_stage", "find_record", "read_record",
+    ]))
+    expect(body.data.reply).toBe("Hazırda 1 sövdələşmə var: Fanum PBX.")
+    expect(body.data.queryError).toBeUndefined()
+  })
+
+  it("still keeps a module the tenant did not buy out of reach", async () => {
+    anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: "Salam" }], usage: { input_tokens: 1, output_tokens: 1 } })
+    await ask("Salam")
+    // No finance module: no invoice list.
+    expect(offeredTools()).not.toContain("list_invoices")
+  })
+
+  it("offers attendance to anyone who may open Personnel, and runs no summary that was not offered", async () => {
+    const { getOrgModuleContext } = await import("@/lib/api-auth")
+    vi.mocked(getOrgModuleContext).mockResolvedValue({
+      ...WITHOUT_FLAG, modules: { ...WITHOUT_FLAG.modules, mtm: true },
+    } as never)
+    const SALES = { ...SESSION, role: "sales" }
+    vi.mocked(getSession).mockResolvedValue(SALES as never)
+    vi.mocked(requireAuth).mockResolvedValue(SALES as never)
+    // The model names a summary it was not given.
+    anthropicCreate.mockImplementation(async () => anthropicCreate.mock.calls.length === 1
+      ? { content: [{ type: "tool_use", id: "tu_1", name: "get_pipeline_by_stage", input: {} }], usage: { input_tokens: 1, output_tokens: 1 } }
+      : { content: [{ type: "text", text: "Bunu görə bilmirəm." }], usage: { input_tokens: 1, output_tokens: 1 } })
+
+    await ask("Hansı sövdələşmələrimiz var")
+
+    const offered = offeredTools()
+    expect(offered).toContain("get_attendance_summary")
+    expect(offered).not.toContain("get_pipeline_by_stage")
+    expect(executeVoiceReadToolMock).not.toHaveBeenCalled()
+  })
+
+  it("does not offer attendance to a role without MTM", async () => {
+    const { getOrgModuleContext } = await import("@/lib/api-auth")
+    vi.mocked(getOrgModuleContext).mockResolvedValue({
+      ...WITHOUT_FLAG, modules: { ...WITHOUT_FLAG.modules, mtm: true },
+    } as never)
+    const TICKETING = { ...SESSION, role: "ticketing" }
+    vi.mocked(getSession).mockResolvedValue(TICKETING as never)
+    vi.mocked(requireAuth).mockResolvedValue(TICKETING as never)
+    anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: "Salam" }], usage: { input_tokens: 1, output_tokens: 1 } })
+
+    await ask("Salam")
+    expect(offeredTools()).not.toContain("get_attendance_summary")
+  })
+
+  it("offers a salesperson the record lists, but not the organization-wide summaries", async () => {
+    const SALES = { ...SESSION, role: "sales" }
+    vi.mocked(getSession).mockResolvedValue(SALES as never)
+    vi.mocked(requireAuth).mockResolvedValue(SALES as never)
+    anthropicCreate.mockResolvedValue({ content: [{ type: "text", text: "Salam" }], usage: { input_tokens: 1, output_tokens: 1 } })
+
+    await ask("Salam")
+
+    const offered = offeredTools()
+    // Lists are narrowed to the salesperson's own screen by the executor.
+    expect(offered).toEqual(expect.arrayContaining(["list_deals", "list_contacts", "list_tasks", "list_tickets"]))
+    // Summaries and record cards still count the whole organization.
+    for (const name of ["get_pipeline_by_stage", "get_sales_by_manager", "read_record", "find_record", "get_daily_briefing"]) {
+      expect(offered).not.toContain(name)
+    }
   })
 })

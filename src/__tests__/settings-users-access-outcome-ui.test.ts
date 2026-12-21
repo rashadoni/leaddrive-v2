@@ -63,11 +63,12 @@ import { USER_HIDEABLE_MODULE_IDS } from "@/lib/user-module-access"
 
 const person = {
   id: "u-1", name: "Field Manager", email: "field@example.az", role: "manager",
-  hiddenModules: USER_HIDEABLE_MODULE_IDS.filter((id) => id !== "mtm"),
+  hiddenModules: USER_HIDEABLE_MODULE_IDS.filter((id) => id !== "mtm") as string[],
   phone: null, department: null, isActive: true, totpEnabled: false, require2fa: false, smsAuthEnabled: false,
   verifiedPhone: null, skills: [], maxTickets: 20, isAvailable: true, preferredLanguage: null,
   createdAt: "2026-10-02T10:00:00Z", lastLogin: null,
 }
+const FIELD_ONLY = [...person.hiddenModules]
 const roles = ["admin", "manager", "sales", "support", "ticketing", "viewer"]
   .map((id) => ({ id, name: id, color: "blue", isSystem: true, assignable: true }))
 
@@ -76,8 +77,11 @@ const spareCard: Card = { id: "card-spare", name: "Seymur", role: "AGENT", statu
 const takenCard: Card = { id: "card-taken", name: "Togrul", role: "MANAGER", status: "ACTIVE", userId: "u-admin", createdAt: "2026-08-01T00:00:00Z" }
 const ownCard: Card = { id: "card-own", name: "Field Manager", role: "SUPERVISOR", status: "ACTIVE", userId: "u-1", createdAt: "2026-09-10T00:00:00Z" }
 let cards: Card[] = []
+let people: Array<Omit<typeof person, "hiddenModules"> & { hiddenModules: string[] }> = [person]
 let writes: { url: string; method: string; body: unknown }[] = []
 let cardWriteStatus = 200
+/** Personnel's HR-grant list (GET /mtm/attendance/access); null = the section is off for the tenant. */
+let hrUsers: { id: string; allEmployees: boolean; version: string }[] | null = null
 
 let root: Root
 let container: HTMLDivElement
@@ -95,8 +99,12 @@ const rows = () => Object.fromEntries([...block().querySelectorAll("li")].map((r
 
 beforeEach(async () => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  person.hiddenModules = [...FIELD_ONLY]
   writes = []
+  people = [person]
+  session.data.user.role = "admin"
   cardWriteStatus = 200
+  hrUsers = null
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: { method?: string; body?: string }) => {
     const url = String(input)
     const method = init?.method ?? "GET"
@@ -107,10 +115,11 @@ beforeEach(async () => {
       if (url.includes("/mtm/agents") && cardWriteStatus !== 200) return reply(cardWriteStatus, { error: "Seat limit reached" })
       return reply(200, { success: true, data: { id: "u-1" } })
     }
+    if (url.includes("/mtm/attendance/access")) return hrUsers ? reply(200, { success: true, data: { users: hrUsers, hasMore: false } }) : reply(404, { error: "Not found" })
     if (url.includes("/mtm/agents")) return reply(200, { success: true, data: { agents: cards, total: cards.length } })
     if (url.includes("/settings/roles")) return reply(200, { success: true, data: { roles, permissions: {} } })
     if (url.includes("/voice-budget")) return reply(200, { success: true, data: {} })
-    return reply(200, { success: true, data: [person] })
+    return reply(200, { success: true, data: people })
   }))
   container = document.createElement("div")
   document.body.appendChild(container)
@@ -154,11 +163,50 @@ describe("user card — what this person gets", () => {
     expect(rows()).not.toHaveProperty("Кадры")
     expect(rows()).toEqual({
       "Основная": [false, "Скрыт", null],
+      // Boards come with CRM and have a tick of their own (owner, 2026-11-06),
+      // named after their own sidebar section since 2026-11-08. Meetings the
+      // same way since 2026-11-10: a salon buys the booking section and no
+      // Sales, so hiding one must not touch the other.
+      "Встречи": [false, "Скрыт", null],
+      "Доски": [false, "Скрыт", null],
       "Продажи": [false, "Скрыт", null],
       "Финансы": [false, "Скрыт", null],
-      "Маршруты и поле · Персонал": [true, "Всё, включая удаление", "В поле — Вся организация."],
-      "Настройки": [null, "Только свои уведомления", "У «Настроек» галочки нет: доступ к ним даёт только роль."],
+      "Маршруты и поле": [true, "Всё, включая удаление", "В поле — Вся организация."],
+      "Персонал": [false, "Скрыт", null],
+      "Настройки": [null, "Только свои уведомления", null],
     })
+  })
+
+  // Owner, 2026-11-11: sections of Settings without making the person an admin
+  // (lib/settings-sections.ts). One tick per section, under the Settings row.
+  it("ticks a section of Settings, names it on the Settings row and sends it on save", async () => {
+    await openCard()
+    const sectionsBlock = () => document.querySelector('[data-testid="user-settings-sections"]') as HTMLElement | null
+    const sectionTicks = () => Object.fromEntries([...(sectionsBlock()?.querySelectorAll("label") ?? [])]
+      .map((label) => [label.textContent?.split("—")[0].trim(), label.querySelector("input")!.checked]))
+    // Every section this organization has a page for, in the menu's order; VoIP
+    // and AI automation are add-ons this test organization does not have.
+    expect(Object.keys(sectionTicks())).toEqual([
+      "Уведомления", "Организация", "Автоматизации", "Пользовательские поля", "Настройки виджетов", "Каналы", "Почта компании",
+      "Интеграции", "Пользовательские домены", "Настройки KPI Arena", "Задачи из звонков", "ИИ и расходы",
+    ])
+    expect(Object.values(sectionTicks())).toEqual([true, false, false, false, false, false, false, false, false, false, false, false])
+    expect(sectionsBlock()?.textContent).toContain("Только у админа")
+
+    const workflows = [...sectionsBlock()!.querySelectorAll("label")].find((label) => label.textContent?.includes("Автоматизации"))
+    await act(async () => { workflows?.querySelector("input")?.click() })
+    expect(rows()["Настройки"].slice(1)).toEqual(["Свои уведомления, Автоматизации, Шаблоны автоматизаций", null])
+
+    await save()
+    const sent = writes.find((write) => write.method === "PUT" && write.url === "/api/v1/users/u-1")?.body as { settingsSections: string[] }
+    expect(sent.settingsSections).toEqual(["workflows"])
+  })
+
+  it("offers no section ticks to an admin, who has every section already", async () => {
+    await openCard()
+    const role = [...document.querySelectorAll("select")].find((select) => select.value === "manager")
+    await choose(role, "admin")
+    expect(document.querySelector('[data-testid="user-settings-sections"]')).toBeNull()
   })
 
   it("ticking a module back shows at once what the role allows in it", async () => {
@@ -176,13 +224,17 @@ describe("user card — what this person gets", () => {
     const role = [...document.querySelectorAll("select")].find((select) => select.value === "manager")
 
     await choose(role, "sales")
-    expect(rows()["Маршруты и поле · Персонал"].slice(0, 2)).toEqual([true, "Просмотр и правка"])
+    expect(rows()["Маршруты и поле"].slice(0, 2)).toEqual([true, "Просмотр и правка"])
 
     await choose(role, "admin")
     const admin = rows()
     expect([...new Set(Object.values(admin).map(([tick]) => tick))]).toEqual([null])
+    // Meetings are their own row now, so Sales is plainly everything and the
+    // exception is stated where it applies: nobody deletes a meeting, the
+    // admin included (checkPermission).
     expect(admin["Продажи"]).toEqual([null, "Всё, включая удаление", null])
-    expect(admin["Маршруты и поле · Персонал"]).toEqual([
+    expect(admin["Встречи"]).toEqual([null, "Просмотр и правка", null])
+    expect(admin["Маршруты и поле"]).toEqual([
       null, "Всё, включая удаление", "Администратор видит всё поле без карточки сотрудника.",
     ])
     expect(fieldCard()).toBeNull()
@@ -208,7 +260,7 @@ describe("user card — the employee card behind Route & Field", () => {
     await openCard([spareCard])
     await choose(fieldCard(), "none")
 
-    expect(rows()["Маршруты и поле · Персонал"]).toEqual([
+    expect(rows()["Маршруты и поле"]).toEqual([
       true,
       "Нужна карточка сотрудника",
       "Без карточки сотрудника списки клиентов, маршрутов и визитов ответят отказом: чьи данные видит человек, решает она. Выберите карточку или создайте новую.",
@@ -222,7 +274,7 @@ describe("user card — the employee card behind Route & Field", () => {
     await choose([...document.querySelectorAll("select")].find((select) => select.value === "manager"), "sales")
 
     expect(fieldCard()?.value).toBe("none")
-    expect(rows()["Маршруты и поле · Персонал"].slice(0, 2)).toEqual([true, "Нужна карточка сотрудника"])
+    expect(rows()["Маршруты и поле"].slice(0, 2)).toEqual([true, "Нужна карточка сотрудника"])
   })
 
   it("offers this person's own card and the unlinked ones, never a colleague's", async () => {
@@ -230,11 +282,11 @@ describe("user card — the employee card behind Route & Field", () => {
 
     expect(fieldCard()?.value).toBe("card-own")
     expect([...(fieldCard()?.options ?? [])].map((option) => option.textContent)).toEqual([
-      "Нет карточки", "Seymur — Агент", "Field Manager — Админ", "Создать новую карточку",
+      "Нет карточки", "Seymur — Агент", "Field Manager — Руководитель команды", "Создать новую карточку",
     ])
-    expect(rows()["Маршруты и поле · Персонал"].slice(0, 2)).toEqual([true, "Всё, включая удаление"])
+    expect(rows()["Маршруты и поле"].slice(0, 2)).toEqual([true, "Всё, включая удаление"])
     expect(document.querySelector('[data-testid="user-field-card"]')?.textContent)
-      .toContain("В поле — Админ: своя команда.")
+      .toContain("В поле — Руководитель команды: своя команда.")
   })
 
   it("saving without touching the card writes nothing to the field module", async () => {
@@ -249,7 +301,7 @@ describe("user card — the employee card behind Route & Field", () => {
     await choose(fieldCard(), "new")
     await choose(document.querySelector<HTMLSelectElement>("#fieldRole"), "MANAGER")
 
-    expect(rows()["Маршруты и поле · Персонал"].slice(0, 2)).toEqual([true, "Всё, включая удаление"])
+    expect(rows()["Маршруты и поле"].slice(0, 2)).toEqual([true, "Всё, включая удаление"])
     await save()
 
     expect(cardWrites()).toEqual([
@@ -290,6 +342,95 @@ describe("user card — the employee card behind Route & Field", () => {
     expect(block()).not.toBeNull()
   })
 
+  // Zeytun, 2026-11-19: a new user's card went as a second request after the user, and with
+  // attendance on the database had already given the user a card of its own — «Пользователь
+  // сохранён, но карточку сотрудника привязать не удалось». On create the card goes with the user.
+  it("a new user's card goes in the same request as the user, not after it", async () => {
+    cards = [spareCard, takenCard]
+    await act(async () => { root.render(createElement(TooltipProvider, null, createElement(UsersPage))) })
+    await settle()
+    const add = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Добавить"))
+    await act(async () => { add?.click() })
+    await settle()
+    const type = async (id: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(`#${id}`)
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value)
+        input?.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    }
+    await type("name", "Aytan")
+    await type("email", "aytan@example.invalid")
+    await type("password", "Fixture-Pass-2026!")
+    await choose([...document.querySelectorAll("select")].find((select) => select.value === "viewer"), "manager")
+    await settle()
+    expect(fieldCard()?.value).toBe("new")
+    await choose(fieldCard(), "card-spare")
+    const create = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Создать")
+    await act(async () => { create?.click() })
+    await settle()
+
+    expect(writes.map((write) => write.url)).toEqual(["/api/v1/users"])
+    expect(writes[0].body).toMatchObject({ email: "aytan@example.invalid", role: "manager", fieldCard: { kind: "existing", id: "card-spare" } })
+    expect(document.body.textContent).not.toContain("привязать не удалось")
+  })
+
+  // Zeytun, 2026-11-19: attendance gives every login an EMPLOYEE card it will not release; a
+  // manager left with only that card met the app's lock screen. A field role is that card's role.
+  it("gives the automatic employee card the chosen field role instead of releasing it", async () => {
+    const employeeCard: Card = { ...ownCard, id: "card-employee", role: "EMPLOYEE" }
+    await openCard([employeeCard, spareCard])
+    expect(fieldCard()?.value).toBe("card-employee")
+    await choose(fieldCard(), "new")
+    await choose(document.querySelector<HTMLSelectElement>("#fieldRole"), "MANAGER")
+    await save()
+
+    expect(cardWrites()).toEqual([
+      { url: "/api/v1/mtm/agents/card-employee", method: "PUT", body: { role: "MANAGER" } },
+    ])
+  })
+
+  // Zeytun, 2026-11-20: Ayshan, a manager with only the automatic employee card, met «page not
+  // found» in Personnel whatever was ticked, and was made an administrator. The HR grant is here now.
+  it("says Personnel will not open without HR access or a manager's card, and saves the HR tick", async () => {
+    hrUsers = [{ id: "u-1", allEmployees: false, version: "2026-11-20T10:00:00.000Z" }]
+    person.hiddenModules = FIELD_ONLY.filter((id) => id !== "personnel")
+    await openCard([])
+    await choose(fieldCard(), "none")
+    const hr = () => document.querySelector<HTMLInputElement>('[data-testid="user-personnel-hr"]')
+    expect(hr()?.checked).toBe(false)
+    expect(document.querySelector('[data-testid="user-personnel-closed"]')).not.toBeNull()
+    await act(async () => { hr()!.click() })
+    expect(document.querySelector('[data-testid="user-personnel-closed"]')).toBeNull()
+    await save()
+
+    expect(writes.filter((write) => write.url.includes("/mtm/attendance/access"))).toEqual([
+      { url: "/api/v1/mtm/attendance/access/u-1", method: "PATCH", body: { allEmployees: true, version: "2026-11-20T10:00:00.000Z" } },
+    ])
+  })
+
+  // Owner, 2026-11-21: «они не агенты» — HR gets Personnel with Route & Field unticked and no card.
+  it("keeps the HR tick on the Personnel row when Route & Field is hidden", async () => {
+    hrUsers = [{ id: "u-1", allEmployees: false, version: "2026-11-21T10:00:00.000Z" }]
+    person.hiddenModules = [...FIELD_ONLY.filter((id) => id !== "personnel"), "mtm"]
+    await openCard([])
+    const hr = document.querySelector<HTMLInputElement>('[data-testid="user-personnel-hr"]')
+    expect(hr?.closest("li")?.textContent).toContain("Персонал")
+    expect(fieldCard()).toBeNull()
+    await act(async () => { hr!.click() })
+    await save()
+
+    expect(cardWrites()).toEqual([])
+    expect(writes.filter((write) => write.url.includes("/mtm/attendance/access"))).toEqual([
+      { url: "/api/v1/mtm/attendance/access/u-1", method: "PATCH", body: { allEmployees: true, version: "2026-11-21T10:00:00.000Z" } },
+    ])
+  })
+
+  it("shows no HR tick while the tenant's attendance is off", async () => {
+    await openCard([])
+    expect(document.querySelector('[data-testid="user-personnel-access"]')).toBeNull()
+  })
+
   it("leaves the card alone while the module is hidden from the person", async () => {
     await openCard([ownCard])
     const field = [...block().querySelectorAll("li")].find((row) => row.textContent?.includes("Маршруты и поле"))
@@ -298,5 +439,126 @@ describe("user card — the employee card behind Route & Field", () => {
     expect(fieldCard()).toBeNull()
     await save()
     expect(cardWrites()).toEqual([])
+  })
+})
+
+// Audit of the section, owner 2026-11-07: «нет галочки снять со всех» and «при
+// наборе не показывает, что именно не соблюдается».
+const type = async (input: HTMLInputElement | null, value: string) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value)
+    input?.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+const allModules = () => document.querySelector<HTMLInputElement>('[data-testid="user-modules-all"] input')
+const ticks = () => Object.fromEntries(Object.entries(rows()).filter(([, [tick]]) => tick !== null).map(([label, [tick]]) => [label, tick]))
+const ruleStates = () => Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-testid="password-rules"] li')]
+  .map((rule) => [rule.dataset.rule, rule.dataset.state]))
+
+describe("user card — every module with one tick", () => {
+  it("takes every module off at once, then one can be ticked back", async () => {
+    await openCard()
+    await act(async () => { allModules()?.click() }) // some on → all on
+    expect(Object.values(ticks()).every(Boolean)).toBe(true)
+    expect(allModules()?.checked).toBe(true)
+
+    await act(async () => { allModules()?.click() }) // all on → all off
+    expect(Object.values(ticks()).some(Boolean)).toBe(false)
+    expect(block().textContent).toContain("Не отмечен ни один модуль")
+
+    const sales = [...block().querySelectorAll("li")].find((row) => row.textContent?.includes("Продажи"))
+    await act(async () => { sales?.querySelector<HTMLInputElement>("input")?.click() })
+    expect(Object.entries(ticks()).filter(([, on]) => on).map(([label]) => label)).toEqual(["Продажи"])
+    expect(allModules()?.indeterminate).toBe(true)
+    // Seven ticks since 2026-11-21: Personnel has its own.
+    expect(document.querySelector('[data-testid="user-modules-all"]')?.textContent).toContain("отмечено 1 из 7")
+
+    await save()
+    const sent = writes.find((write) => write.method === "PUT")?.body as { hiddenModules: string[] }
+    expect(sent.hiddenModules).not.toContain("sales")
+    expect(sent.hiddenModules).toEqual(expect.arrayContaining(["crm", "finance", "mtm"]))
+  })
+})
+
+describe("new user — the password says what is missing while it is typed", () => {
+  async function openNew() {
+    cards = []
+    await act(async () => { root.render(createElement(TooltipProvider, null, createElement(UsersPage))) })
+    await settle()
+    const add = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Добавить"))
+    await act(async () => { add?.click() })
+    await settle()
+  }
+  const password = () => document.querySelector<HTMLInputElement>("#password")
+
+  it("shows the rules, ticks them as they are met, and can show the password", async () => {
+    await openNew()
+    expect(password()?.type).toBe("password")
+    expect(ruleStates()).toEqual({ length: "todo", uppercase: "todo", lowercase: "todo", digit: "todo", special: "todo" })
+
+    await type(password(), "zeytun 2026")
+    expect(ruleStates()).toEqual({
+      length: "bad", uppercase: "bad", lowercase: "ok", digit: "ok", special: "bad", noSpaces: "bad",
+    })
+
+    const eye = [...document.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Показать пароль")
+    await act(async () => { eye?.click() })
+    expect(password()?.type).toBe("text")
+
+    await type(password(), "Zeytun-2026-Baku")
+    expect(document.querySelector('[data-testid="password-rules"]')?.textContent).toBe("Пароль подходит")
+  })
+
+  it("does not send a password the server would refuse, and says so next to the button", async () => {
+    await openNew()
+    await type(document.querySelector<HTMLInputElement>("#name"), "Aytan")
+    await type(document.querySelector<HTMLInputElement>("#email"), "aytan@zeytun.az")
+    await type(password(), "Zeytun2026")
+    const create = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Создать"))
+    await act(async () => { create?.closest("form")?.requestSubmit() })
+    await settle()
+
+    expect(writes.filter((write) => write.method === "POST")).toEqual([])
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Пароль не подходит")
+  })
+
+  it("a generated password passes and is shown so it can be handed over", async () => {
+    await openNew()
+    const generate = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Сгенерировать"))
+    await act(async () => { generate?.click() })
+    expect(password()?.type).toBe("text")
+    expect(password()?.value.length).toBeGreaterThanOrEqual(12)
+    expect(document.querySelector('[data-testid="password-rules"]')?.textContent).toBe("Пароль подходит")
+  })
+})
+
+// Owner, 2026-12-13: the platform administrator's account is a row of an ordinary company, and that
+// company's administrators do not manage it (lib/platform-admin-protection.ts).
+describe("the platform administrator's row", () => {
+  const platform = { ...person, id: "u-platform", name: "Platform Owner", email: "owner@example.az", role: "superadmin", hiddenModules: [] }
+  const rowOf = (name: string) => [...container.querySelectorAll("tr")].find((row) => row.textContent?.includes(name))!
+  const open = async () => {
+    people = [person, platform]
+    await act(async () => { root.render(createElement(TooltipProvider, null, createElement(UsersPage))) })
+    await settle()
+  }
+  /** What a person can still press in a row: `inert` takes the rest away from the mouse and the keyboard. */
+  const pressable = (name: string) => [...rowOf(name).querySelectorAll("button")].filter((button) => !button.closest("[inert]"))
+
+  it("offers a company's administrator nothing to press and says why", async () => {
+    await open()
+    expect(rowOf("Platform Owner").textContent).toContain("Под защитой платформы")
+    expect(pressable("Platform Owner")).toEqual([])
+    expect(rowOf("Platform Owner").querySelector("[data-crm-color-role=status]")?.closest("[inert]")).not.toBeNull()
+    // A colleague's row is as it was.
+    expect(pressable("Field Manager").length).toBeGreaterThan(5)
+    expect(rowOf("Field Manager").querySelector("[inert]")).toBeNull()
+  })
+
+  it("leaves the platform administrator their own row", async () => {
+    session.data.user.role = "superadmin"
+    await open()
+    expect(rowOf("Platform Owner").textContent).not.toContain("Под защитой платформы")
+    expect(pressable("Platform Owner").length).toBeGreaterThan(5)
   })
 })

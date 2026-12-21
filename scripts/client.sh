@@ -131,7 +131,10 @@ cmd_status() {
     local pm2_status=$($SSH "pm2 jlist 2>/dev/null | jq -r '.[] | select(.name==\"$pm2name\") | .pm2_env.status' 2>/dev/null" || echo "unknown")
 
     # Check HTTP
-    local http_code=$($SSH "curl -s -o /dev/null -w '%{http_code}' http://localhost:$port 2>/dev/null" || echo "000")
+    # The bare status only when the remote curl finished; `|| echo "000"` glued
+    # its fallback onto the status curl had already printed ("000000").
+    local http_code
+    http_code=$($SSH "curl -s -o /dev/null -w '%{http_code}' http://localhost:$port 2>/dev/null") || http_code="${http_code:-000}+exit-$?"
 
     if [ "$pm2_status" = "online" ] && [ "$http_code" = "200" -o "$http_code" = "307" ]; then
       ok "PM2: $pm2_status | HTTP: $http_code | $domain"
@@ -191,7 +194,8 @@ cmd_deploy() {
   # Step 4: Health check
   info "[4/4] Health check..."
   sleep 8
-  local http_code=$($SSH "curl -s -o /dev/null -w '%{http_code}' http://localhost:$port" || echo "000")
+  local http_code
+  http_code=$($SSH "curl -s -o /dev/null -w '%{http_code}' http://localhost:$port") || http_code="${http_code:-000}+exit-$?"
   if [ "$http_code" = "200" ] || [ "$http_code" = "307" ]; then
     ok "HTTP $http_code — https://$domain"
   else
@@ -243,7 +247,8 @@ cmd_deploy_all() {
       pm2 save >/dev/null 2>&1
     " 2>/dev/null; then
       sleep 5
-      local http_code=$($SSH "curl -s -o /dev/null -w '%{http_code}' http://localhost:$port" 2>/dev/null || echo "000")
+      local http_code
+      http_code=$($SSH "curl -s -o /dev/null -w '%{http_code}' http://localhost:$port" 2>/dev/null) || http_code="${http_code:-000}+exit-$?"
       if [ "$http_code" = "200" ] || [ "$http_code" = "307" ]; then
         ok "$domain (HTTP $http_code)"
         results+="${GREEN}✓${NC} $name — $domain\n"

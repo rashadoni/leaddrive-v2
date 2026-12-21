@@ -35,6 +35,10 @@ export const VOICE_RECORD_ACCESS: Record<VoiceRecordType, VoiceDataAccess> = {
   complaint: { module: "support", permission: "tickets", feature: "complaints_register" },
   event: { module: "marketing", permission: "events" },
   task: { module: "crm", permission: "tasks" },
+  // Модуль «Встречи» покупается отдельно (салон берёт записи без воронки).
+  // Права роли — `bookings`; КТО из мастеров слышен, решает не это, а
+  // BookingAccess в booking-read.ts.
+  booking: { module: "booking", permission: "bookings" },
 }
 
 export type VoiceOverduePart = "tasks" | "invoices" | "deals"
@@ -101,10 +105,12 @@ export function canAccessVoiceSection(
   org: VoiceOrgModuleContext,
   section: string,
 ): boolean {
-  const path = VOICE_SECTIONS[section]
-  if (!path) return false
+  // A tab's own data key (finance_bills) is visible exactly when its menu
+  // page is: the page decides, the key only names which table it reads.
+  const navKey = VOICE_SECTIONS[section] ? section : SECTION_DESCRIPTORS[section]?.navSection
+  if (!navKey || !VOICE_SECTIONS[navKey]) return false
 
-  const item = voiceSectionNavItem(section)
+  const item = voiceSectionNavItem(navKey)
   const visibleInNavigation = Boolean(item
     && isNavItemEnabled(org, item)
     && (!item.permissionScope || checkPermission(role, item.permissionScope, "read")))

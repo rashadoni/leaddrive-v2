@@ -16,7 +16,9 @@ describe("inbound browser station bundle", () => {
       ["-m", "unittest", "discover", "-s", "scripts/pbx/tests", "-p", "test_*.py"],
       { encoding: "utf8", stdio: "pipe" },
     )).not.toThrow()
-  })
+    // The whole station suite (~200 tests, ~23 s locally) runs in this one
+    // test: vitest's default 30 s cut it on a busy CI runner (#1365).
+  }, 120_000)
 
   it("routes the station-local exact DID and answers after readiness", () => {
     const dialplan = readFileSync(dialplanPath, "utf8")
@@ -43,6 +45,8 @@ describe("inbound browser station bundle", () => {
     expect(dialplan).toContain("AudioSocket(${FANUM_SAFE_CALL_ID},127.0.0.1:9093)")
     expect(dialplan).toContain("hangup_handler_push")
     expect(dialplan).toContain("fanum-inbound-browser-agi.py,terminal")
+    // Owner, 2026-10-31: the AI line's conversation is recorded, the file named by the call id only.
+    expect(dialplan).toContain("MixMonitor(/var/spool/asterisk/fanum-recordings/${FANUM_SAFE_CALL_ID}.wav)")
   })
 
   it("creates the AudioSocket UUID in the AGI without func_uuid.so", () => {

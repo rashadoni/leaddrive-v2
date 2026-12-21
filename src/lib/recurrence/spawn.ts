@@ -27,9 +27,12 @@ interface SpawnArgs {
     organizationId: string
     title: string
     description: string | null
+    descriptionHtml?: string | null
     priority: string
     dueDate: Date | null
     assignedTo: string | null
+    // «Tapşırığı verən» stays the same on every occurrence.
+    reporterId?: string | null
     relatedType: string | null
     relatedId: string | null
     projectId: string | null
@@ -69,10 +72,12 @@ export async function spawnNextRecurringTask({ task }: SpawnArgs): Promise<{ id:
         organizationId: task.organizationId,
         title: task.title,
         description: task.description,
+        descriptionHtml: task.descriptionHtml ?? null,
         priority: task.priority,
         status: "pending",
         dueDate: next,
         assignedTo: task.assignedTo,
+        reporterId: task.reporterId ?? null,
         relatedType: task.relatedType,
         relatedId: task.relatedId,
         projectId: task.projectId,

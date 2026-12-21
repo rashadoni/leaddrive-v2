@@ -17,11 +17,24 @@ vi.mock("@/lib/cron-auth", () => ({ requireCronAuth: vi.fn(() => null) }))
 vi.mock("@/lib/marketing-attribution/recompute-worker", () => ({
   recomputeModel: vi.fn(async () => ({ status: "succeeded", influencesWritten: 3 })),
 }))
+vi.mock("@/lib/marketing-attribution/default-model", () => ({
+  ensureDefaultAttributionModels: vi.fn(async () => ({ created: [] })),
+}))
+// The lease itself is job-lease.test.ts's; here it is taken, or found taken.
+const lease = vi.hoisted(() => ({ taken: false, names: [] as string[] }))
+vi.mock("@/lib/cron/job-lease", () => ({
+  withJobLease: vi.fn(async (options: { name: string }, job: () => Promise<unknown>) => {
+    lease.names.push(options.name)
+    if (lease.taken) return { status: "skipped", reason: "already_running" }
+    return { status: "completed", value: await job() }
+  }),
+}))
 
 import { POST } from "@/app/api/cron/attribution-drain/route"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { recomputeModel } from "@/lib/marketing-attribution/recompute-worker"
+import { ensureDefaultAttributionModels } from "@/lib/marketing-attribution/default-model"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const pr = prisma as any
@@ -29,6 +42,8 @@ const req = () => new NextRequest("http://localhost/api/cron/attribution-drain",
 
 beforeEach(() => {
   vi.clearAllMocks()
+  lease.taken = false
+  lease.names = []
   vi.mocked(requireCronAuth).mockReturnValue(null)
   pr.attributionModel.updateMany.mockResolvedValue({ count: 1 })
 })
@@ -87,6 +102,30 @@ describe("C9 #17 — attribution-drain cron", () => {
       where: { id: "m2", recomputeRequestedAt: ts },
       data: { recomputeRequestedAt: null },
     })
+  })
+
+  it("gives organizations their default model before it looks for dirty ones", async () => {
+    const order: string[] = []
+    vi.mocked(ensureDefaultAttributionModels).mockImplementationOnce(async () => {
+      order.push("defaults")
+      return { created: ["org-new"] }
+    })
+    pr.attributionModel.findMany.mockImplementation(async () => {
+      order.push("dirty")
+      return []
+    })
+    const json = await (await POST(req())).json()
+    expect(order).toEqual(["defaults", "dirty"])
+    expect(json.defaultModelsCreated).toBe(1)
+  })
+
+  it("skips its tick while the nightly sweep holds the shared lease", async () => {
+    lease.taken = true
+    const json = await (await POST(req())).json()
+    expect(json).toMatchObject({ ok: true, skipped: "already_running" })
+    expect(lease.names).toEqual(["attribution-recompute"])
+    expect(ensureDefaultAttributionModels).not.toHaveBeenCalled()
+    expect(recomputeModel).not.toHaveBeenCalled()
   })
 
   it("propagates cron-auth failure", async () => {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { clearTaskRelationsMany } from "@/lib/tasks/clear-task-relations"
 import { z } from "zod"
+import { discussionFileNames, removeDiscussionFiles } from "@/lib/discussions/files"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { checkPermission } from "@/lib/permissions"
@@ -8,6 +9,7 @@ import { fireWebhooks } from "@/lib/webhooks"
 import { updateDealCommand } from "@/lib/crm-commands/deal/update-deal"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
+import { withDealEvents } from "@/lib/deals/deal-events"
 
 /**
  * Bulk-actions endpoint for the deals list page.
@@ -88,7 +90,9 @@ export const POST = withRlsAuth("deals", "write", async (req: NextRequest, authR
             { status: 403 },
           )
         }
-        const result = await prisma.deal.deleteMany({ where })
+        const discussionFiles = await discussionFileNames(orgId, { deals: ids })
+        const result = await withDealEvents(prisma, orgId, ids, async (tx) => ({ value: await tx.deal.deleteMany({ where }) }))
+        await removeDiscussionFiles(discussionFiles)
         logAudit(orgId, "bulk_delete", "deal", ids.join(","), `Deleted ${result.count} deals`)
         fireWebhooks(orgId, "deal.deleted", { ids, count: result.count }).catch(() => {})
         await clearTaskRelationsMany(orgId, "deal", ids)

@@ -130,6 +130,14 @@ function liveNameIndex(): string {
   return statement
 }
 
+/** A name is unique among the groups at the top, too: a partial index as well. */
+function rootNameIndex(): string {
+  const sql = readFileSync(path.join(ROOT, "prisma/migrations/20260919150000_mtm_product_presentations/migration.sql"), "utf8")
+  const statement = sql.match(/CREATE UNIQUE INDEX "mtm_product_groups_root_name_key"[^;]*;/)?.[0]
+  if (!statement) throw new Error("root group name index not found in its migration")
+  return statement
+}
+
 /** The migration's own backfill, as it will run on production. */
 function backfill(): string {
   const statement = migrationSql.match(/INSERT INTO "mtm_product_viewers"[\s\S]*?ON CONFLICT DO NOTHING;/)?.[0]
@@ -146,6 +154,9 @@ pgDescribe("presentation viewers and deletion on a real Postgres", () => {
   let catalog!: typeof import("@/app/api/v1/mtm/products/route")
   let viewers!: typeof import("@/app/api/v1/mtm/products/viewers/route").PUT
   let remove!: typeof import("@/app/api/v1/mtm/products/[id]/route").DELETE
+  let groupsList!: typeof import("@/app/api/v1/mtm/product-groups/route").GET
+  let groupCreate!: typeof import("@/app/api/v1/mtm/product-groups/route").POST
+  let groupOne!: typeof import("@/app/api/v1/mtm/product-groups/[id]/route")
   let webFile!: typeof import("@/app/api/v1/mtm/products/[id]/presentation/route").GET
   let phoneCatalog!: typeof import("@/app/api/v1/mtm/mobile/products/route").GET
   let openSession!: typeof import("@/app/api/v1/mtm/mobile/presentation-sessions/route").POST
@@ -161,11 +172,15 @@ pgDescribe("presentation viewers and deletion on a real Postgres", () => {
       { ...process.env, DATABASE_URL: scratch!.url },
     )
     prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, liveNameIndex())
+    prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, rootNameIndex())
     prisma = (await import("@/lib/prisma")).prisma
     bypass = (await import("@/lib/rls-context")).runWithRlsBypass
     catalog = await import("@/app/api/v1/mtm/products/route")
     viewers = (await import("@/app/api/v1/mtm/products/viewers/route")).PUT
     remove = (await import("@/app/api/v1/mtm/products/[id]/route")).DELETE
+    groupsList = (await import("@/app/api/v1/mtm/product-groups/route")).GET
+    groupCreate = (await import("@/app/api/v1/mtm/product-groups/route")).POST
+    groupOne = await import("@/app/api/v1/mtm/product-groups/[id]/route")
     webFile = (await import("@/app/api/v1/mtm/products/[id]/presentation/route")).GET
     phoneCatalog = (await import("@/app/api/v1/mtm/mobile/products/route")).GET
     openSession = (await import("@/app/api/v1/mtm/mobile/presentation-sessions/route")).POST
@@ -500,6 +515,71 @@ pgDescribe("presentation viewers and deletion on a real Postgres", () => {
       // The new «vita» starts with nobody: who sees it is chosen on it.
       expect(await bypass(() => prisma.mtmProductViewer.count({ where: { productId: reused.body.data.id } }))).toBe(0)
       expect(await phoneSees(KAMRAN)).toEqual(["omega"])
+    })
+
+    // Owner, 2026-12-21: «как изменить название либо удалить группу?»
+    describe("a group is renamed and deleted", () => {
+      const rename = (id: string, name: string) => call(groupOne.PATCH as never, `${BASE}/product-groups/${id}`, "PATCH", { name }, params(id))
+      const drop = (id: string) => call(groupOne.DELETE as never, `${BASE}/product-groups/${id}`, "DELETE", undefined, params(id))
+      const listed = async () => (await call(groupsList, `${BASE}/product-groups`)).body.data.groups.map((group: { name: string }) => group.name).sort()
+
+      it("renames only a group the user manages, and never to a name taken beside it", async () => {
+        browserOf("user-viewers-manager")
+        expect((await rename("kardio", "Mine")).status).toBe(404)
+        expect((await rename("abroad", "Mine")).status).toBe(404)
+        expect((await rename("gastro", "   ")).status).toBe(400)
+        const taken = await rename("gastro", "Kardio")
+        expect([taken.status, taken.body.code]).toEqual([409, "MTM_PRODUCT_GROUP_NAME_TAKEN"])
+        expect(await listed()).toEqual(["Gastro"])
+
+        const sees = await viewerRows()
+        browserOf("user-viewers-manager")
+        expect((await rename("gastro", " Qastro ")).body.data).toEqual({ id: "gastro", name: "Qastro" })
+        expect(await listed()).toEqual(["Qastro"])
+        expect(await viewerRows()).toEqual(sees)
+        const journal = await bypass(() => prisma.mtmAuditLog.findMany({ where: { organizationId: ORG, action: "FIELD_PRODUCT_GROUP_RENAME" }, select: { oldData: true, newData: true } }))
+        expect(journal).toEqual([{ oldData: { name: "Gastro" }, newData: { name: "Qastro" } }])
+      })
+
+      it("refuses a group that is not empty and says what is inside; nothing leaves a phone", async () => {
+        browserOf("user-viewers-manager")
+        const child = await call(groupCreate, `${BASE}/product-groups`, "POST", { name: "Kids", parentId: "gastro" })
+        expect(child.status).toBe(201)
+        const live = await bypass(() => prisma.mtmProduct.count({ where: { groupId: "gastro", deletedAt: null } }))
+        const refused = await drop("gastro")
+        expect(refused.status).toBe(409)
+        expect(refused.body).toMatchObject({ code: "MTM_PRODUCT_GROUP_NOT_EMPTY", products: live, subgroups: 1 })
+        expect(await phoneSees(KAMRAN)).toEqual(["omega"])
+
+        browserOf("user-viewers-kamran")
+        expect((await drop(child.body.data.id)).status).toBe(404)
+        browserOf("user-viewers-manager")
+        expect((await drop("kardio")).status).toBe(404)
+
+        // An empty one is gone for good, and its name is free.
+        expect((await drop(child.body.data.id)).status).toBe(200)
+        expect(await bypass(() => prisma.mtmProductGroup.count({ where: { id: child.body.data.id } }))).toBe(0)
+        expect((await drop(child.body.data.id)).status).toBe(404)
+      })
+
+      it("keeps a group whose deleted presentations were shown for the visit history, off every list", async () => {
+        browserOf("user-viewers-admin", "admin")
+        const live = await bypass(() => prisma.mtmProduct.findMany({ where: { groupId: "gastro", deletedAt: null }, select: { id: true } }))
+        for (const { id } of live) expect((await call(remove, `${BASE}/products/${id}`, "DELETE", undefined, params(id))).status).toBe(200)
+
+        expect((await drop("gastro")).status).toBe(200)
+        expect(await listed()).toEqual(["Kardio"])
+        expect(await bypass(() => prisma.mtmProductGroup.findUnique({ where: { id: "gastro" }, select: { isActive: true, parentId: true } }))).toEqual({ isActive: false, parentId: null })
+        expect((await rename("gastro", "Back")).status).toBe(404)
+        expect((await drop("gastro")).status).toBe(404)
+        const under = await call(groupCreate, `${BASE}/product-groups`, "POST", { name: "Under a deleted one", parentId: "gastro" })
+        expect(under.status).toBe(403)
+
+        const visit = await call(review, `${BASE}/visits/${visitKamran}/review`, "GET", undefined, params(visitKamran))
+        expect(JSON.stringify(visit.body.data)).toContain(`"name":"Qastro · `)
+        // The name can be used again.
+        expect((await call(groupCreate, `${BASE}/product-groups`, "POST", { name: "Qastro" })).status).toBe(201)
+      })
     })
   })
 })

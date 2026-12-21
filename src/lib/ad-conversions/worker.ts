@@ -12,7 +12,10 @@
  *     the batch.
  *
  * Which leads count: only inbound ones — a tracked form, a booking, the
- * website, Meta's own channels and WhatsApp. A cold call, a referral, an
+ * website, Meta's own channels and WhatsApp. A booking counts as itself: since
+ * 2026-12-13 a new client of a booking is a contact, not a lead (owner: «Да,
+ * контактом»), so the booking made by the link, by WhatsApp or by the AI on a
+ * call is the "lead" event, as the lead it used to file was. A cold call, a referral, an
  * exhibition list or an import is not an ad's doing, and teaching Meta that it
  * is would make it look for the wrong people. Every won deal counts: Meta
  * decides itself whether the buyer saw an ad.
@@ -25,12 +28,15 @@ import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { storedAttribution } from "./attribution"
+import { bookingRecordId } from "@/lib/booking/client-match"
 import { decryptDestinationSecret } from "./destination"
 import { buildMetaEvent, MAX_EVENT_AGE_MS, sendMetaEvents } from "./meta"
 import { buildGa4Body, GA4_MAX_EVENT_AGE_MS, sendGa4Event } from "./ga4"
 
 const INBOUND_SOURCES = new Set(["web_form", "website", "landing_page", "instagram", "facebook", "messenger", "whatsapp"])
 const INBOUND_PREFIXES = ["form:", "booking:"]
+/** Bookings the client made themselves — not one staff typed in for a walk-in. */
+const INBOUND_BOOKING_SOURCES = ["public_link", "whatsapp", "phone"]
 const MAX_ATTEMPTS = 5
 const BATCH = 200
 
@@ -60,6 +66,17 @@ async function queue(destination: Destination, now: Date): Promise<number> {
     for (const lead of leads as { id: string; contactName: string; createdAt: Date; source: string | null; adAttribution: unknown }[]) {
       if (!isInboundLead(lead)) continue
       rows.push({ eventName: "lead", entityType: "lead", entityId: lead.id, eventTime: lead.createdAt, recordLabel: lead.contactName.slice(0, 120) })
+    }
+    const bookings = await prisma.booking.findMany({
+      where: { organizationId: orgId, createdAt: { gte: since }, source: { in: INBOUND_BOOKING_SOURCES } },
+      select: { id: true, name: true, createdAt: true, leadId: true },
+      take: 1000,
+    })
+    for (const booking of bookings as { id: string; name: string; createdAt: Date; leadId: string | null }[]) {
+      // A booking that filed a lead of its own (made before contacts, or at the plan's contact limit)
+      // is already counted through that lead.
+      if (booking.leadId === bookingRecordId("booking_lead", orgId, booking.id)) continue
+      rows.push({ eventName: "lead", entityType: "booking", entityId: booking.id, eventTime: booking.createdAt, recordLabel: booking.name.slice(0, 120) })
     }
   }
 
@@ -97,6 +114,14 @@ async function queue(destination: Destination, now: Date): Promise<number> {
 }
 
 async function subjectOf(orgId: string, event: { id: string; eventName: string; entityType: string; entityId: string; eventTime: Date }) {
+  if (event.entityType === "booking") {
+    const booking = await prisma.booking.findFirst({
+      where: { id: event.entityId, organizationId: orgId },
+      select: { email: true, phone: true, adAttribution: true },
+    })
+    if (!booking) return null
+    return { email: booking.email, phone: booking.phone, attribution: storedAttribution(booking.adAttribution) }
+  }
   if (event.entityType === "lead") {
     const lead = await prisma.lead.findFirst({
       where: { id: event.entityId, organizationId: orgId },
@@ -170,8 +195,8 @@ async function send(destination: Destination, now: Date): Promise<{ sent: number
   }
   if (ready.length === 0) return totals
 
-  // A name of its own: scripts/rls/find-context-gaps.py keys helpers by name,
-  // and a prisma-writing «fail» taints the 249 calls of the 18 other «fail»s.
+  // A name of its own: until 2026-10-31 scripts/rls/find-context-gaps.py keyed
+  // helpers by bare name, and a prisma-writing «fail» tainted the 18 other «fail»s.
   const recordSendFailure = async (item: { id: string; attempts: number }, error: unknown) => {
     const reason = (error instanceof Error ? error.message : "Send failed").slice(0, 300)
     const attempts = item.attempts + 1

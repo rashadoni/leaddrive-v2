@@ -1,6 +1,8 @@
 import { isNavItemRoleAllowed, navItems } from "./nav-items"
 import { checkPermission, type Role } from "./permissions"
+import type { RoleAccessMap } from "./role-access"
 import { effectiveHiddenModules, type UserHideableId } from "./user-module-access"
+import { effectiveSettingsSections } from "./settings-sections"
 
 /**
  * What ONE person ends up with, once their role and their module ticks are put
@@ -21,8 +23,8 @@ export type AccessLevel = "full" | "edit" | "view" | "none"
  * levels the role table shows. A role the engine does not know (a custom one)
  * is denied everything, which is what "none" in every row says.
  */
-export function enforcedAccessLevel(roleId: string, scope: string): AccessLevel {
-  const can = (action: "read" | "write" | "delete") => checkPermission(roleId as Role, scope, action)
+export function enforcedAccessLevel(roleId: string, scope: string, overrides?: RoleAccessMap | null): AccessLevel {
+  const can = (action: "read" | "write" | "delete") => checkPermission(roleId as Role, scope, action, overrides)
   if (can("delete")) return "full"
   if (can("write")) return "edit"
   if (can("read")) return "view"
@@ -38,16 +40,29 @@ export function enforcedAccessLevel(roleId: string, scope: string): AccessLevel 
  * gate does not put it in.
  */
 export const HIDEABLE_MODULE_SCOPES: Record<UserHideableId, readonly string[]> = {
-  crm: ["companies", "contacts", "tasks", "projects"],
+  crm: ["companies", "contacts", "projects"],
+  boards: ["tasks"],
+  // Meetings are a module of their own since 2026-11-10 — a salon buys the
+  // booking section without any of Sales — so one tick hides the whole section
+  // and nothing of Sales. The scope stays special-cased in checkPermission
+  // (nobody deletes, a viewer has none).
+  booking: ["bookings"],
   sales: ["deals", "leads", "offers"],
   contracts: ["contracts"],
   marketing: ["campaigns", "journeys", "segments", "events"],
   loyalty: ["loyalty"],
   omnichannel: ["inbox"],
-  social: ["social"],
+  // The legal contour is admin-only (viewer reads) — its own row, so a manager's
+  // «Sosial monitorinq» does not read as including the legal cases.
+  social: ["social", "social-legal"],
   voip: ["voip"],
   support: ["tickets", "kb"],
   finance: ["invoices", "finance", "budgeting", "profitability", "pricing"],
+  procurement: ["procurement", "purchase-requests", "procurement-costs"],
+  manufacturing: ["manufacturing"],
+  warehouse: ["warehouse"],
+  accounting: ["accounting"],
+  approvals: ["signatures", "requests"],
   analytics: ["reports"],
   mtm: ["mtm"],
   health: ["health"],
@@ -56,6 +71,7 @@ export const HIDEABLE_MODULE_SCOPES: Record<UserHideableId, readonly string[]> =
   media: ["media"],
   energy: ["energy-utilities"],
   "workforce-hrm": ["workforce"],
+  personnel: ["mtm"],
 }
 
 export interface ModuleAccessOutcome {
@@ -101,15 +117,21 @@ export interface SettingsAccessOutcome {
 }
 
 /**
- * Settings has no tick: the module carries currencies, custom fields and
- * workflows that every form reads, so it cannot be hidden. What a person gets
- * there is the role's doing alone — and, for the audit journal, of whether
- * anything was hidden from them.
+ * Settings as a whole cannot be hidden: the module carries currencies, custom
+ * fields and workflows that every form reads. What a person gets there is the
+ * role's doing, plus the sections an admin ticked for them
+ * (lib/settings-sections.ts) — and, for the audit journal, whether anything was
+ * hidden from them.
  */
-export function settingsAccessOutcome(role: string, hiddenModules: readonly string[]): SettingsAccessOutcome {
+export function settingsAccessOutcome(
+  role: string,
+  hiddenModules: readonly string[],
+  settingsSections: readonly string[] = [],
+): SettingsAccessOutcome {
   if (checkPermission(role as Role, "settings", "write")) return { outcome: "full", pages: [] }
   if (checkPermission(role as Role, "settings", "read")) return { outcome: "view", pages: [] }
-  const person = { plan: "", role, hiddenModules: effectiveHiddenModules(role, hiddenModules) }
+  const granted = effectiveSettingsSections(role, settingsSections)
+  const person = { plan: "", role, hiddenModules: effectiveHiddenModules(role, hiddenModules), settingsSections: granted }
   const pages = navItems
     .filter((item) => item.group === "Settings" && (item.permissionScope || item.allowedRoles))
     .filter((item) => isNavItemRoleAllowed(person, item))

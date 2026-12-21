@@ -6,6 +6,15 @@
  *   B) PATCH /api/v1/account-engagement/:id lifecycle-transition route
  */
 import { describe, it, expect, vi, beforeEach } from "vitest"
+
+// «Код и название сделки» is off for the deals here (src/lib/deals/deal-naming.ts): these mocked
+// clients have no organisation row to read it from. The rule itself is proven on Postgres —
+// deal-code-name-postgres.test.ts.
+vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/deals/deal-naming-store")>()),
+  loadDealNaming: async () => (await import("@/lib/deals/deal-naming")).DEAL_NAMING_DEFAULT,
+  namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
+}))
 import { NextResponse } from "next/server"
 import {
   performSqlHandoff,
@@ -28,6 +37,9 @@ function makeDb(overrides: Partial<HandoffDb> = {}): HandoffDb {
     deal: {
       create: vi.fn().mockResolvedValue({ id: "deal-1", name: "Acme Corp — SQL Handoff", stage: "QUALIFIED" }),
     },
+    // The deal's event is written through raw SQL (src/lib/deals/deal-events.ts):
+    // no rows come back here, so no event is written.
+    ...({ $queryRawUnsafe: vi.fn().mockResolvedValue([]), $executeRawUnsafe: vi.fn().mockResolvedValue(0) } as object),
     ...overrides,
   }
 }
@@ -150,6 +162,9 @@ describe("performSqlHandoff — null companyId / ownerUserId", () => {
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     marketingAccount: {
       findFirst: vi.fn(),
       update: vi.fn(),

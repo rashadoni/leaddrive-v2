@@ -83,3 +83,37 @@ export function videoEmbedUrl(mediaUrl: string | null | undefined): string | nul
   }
   return null
 }
+
+/**
+ * A voice note or audio file plays in the thread instead of sitting there as «Attachment» — the
+ * transcript is written under it (lib/inbox/inbound-voice-transcript), the player is above.
+ * WhatsApp marks voice notes "audio"/"voice"; Telegram leaves the type empty and the stored file
+ * carries the extension; Meta and TikTok mark "audio".
+ */
+const AUDIO_EXT_RE = /\.(oga|ogg|opus|mp3|m4a|aac|amr|wav|weba)(\?|#|$)/i
+
+export function isAudioPreview(
+  messageType: string | null | undefined,
+  mediaUrl: string | null | undefined,
+): boolean {
+  if (!mediaUrl) return false
+  if (messageType === "audio" || messageType === "voice") return true
+  if (messageType && messageType !== "text" && messageType !== "document") return false
+  return AUDIO_EXT_RE.test(mediaUrl)
+}
+
+/**
+ * A post or reel the customer shared (`instagram.com/p/…`, `/reel/…`) is a page, not a file: it is
+ * named for what it is instead of «Attachment».
+ */
+export function sharedPostLabel(mediaUrl: string | null | undefined): string | null {
+  if (!mediaUrl) return null
+  try {
+    const { hostname, pathname } = new URL(mediaUrl)
+    if (/(^|\.)instagram\.com$/i.test(hostname)) return /^\/reels?\//.test(pathname) ? "Instagram reel" : "Instagram post"
+    if (/(^|\.)facebook\.com$/i.test(hostname)) return "Facebook post"
+  } catch {
+    return null
+  }
+  return null
+}

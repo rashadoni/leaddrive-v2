@@ -166,6 +166,8 @@ vi.mock("@/lib/prisma", () => ({
     emailTemplate: {
       findFirst: vi.fn(async () => null),
     },
+    organization: { findUnique: vi.fn(async () => ({ name: "Acme", settings: {} })) },
+    user: { findFirst: vi.fn(async () => null) },
     channelConfig: {
       findMany: vi.fn(async () => [{ id: "wa_cfg_1" }]),
       findFirst: channelConfigFindFirst,

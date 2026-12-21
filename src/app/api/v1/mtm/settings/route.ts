@@ -16,17 +16,22 @@ import { coerceMtmContactHiddenFields, isMtmContactSwitchableField } from "@/lib
 import { parseMtmContactSpecialties } from "@/lib/mtm/contact-specialties"
 import { parseMtmContactClasses } from "@/lib/mtm/contact-classes"
 import { parseMtmRouteTargetTypes } from "@/lib/mtm/route-target-types"
+import { parseMtmVisitEvaluationQuestions } from "@/lib/mtm/visit-evaluation-questions"
 import { mtmSettingValuesEqual, validateMtmSettingChanges } from "@/lib/mtm/settings-validation"
 import { AGENT_PERMISSION_ADMIN_ONLY_KEYS } from "@/lib/mtm/agent-permissions"
 import { locationShareLinkAliveWhere } from "@/lib/mtm/location-share-link"
+import { CUSTOMER_ETA_MAX_AGENTS, coerceCustomerEtaAgentIds } from "@/lib/mtm/customer-eta-link"
+import { MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY, parseAgentRequestNotifyRoles } from "@/lib/mtm/agent-request-notify-roles"
 import { ATTENDANCE_OUTSIDE_RULE_KEY, saveAttendanceOutsideRule } from "@/lib/mtm/attendance-outside-rule"
 import { ATTENDANCE_RISK_SETTING_KEYS, saveAttendanceRiskPolicy } from "@/lib/mtm/attendance-risk-policy"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import { ATTENDANCE_AUTO_CLOSE_BY_KEY, ATTENDANCE_AUTO_CLOSE_SETTING_KEY } from "@/lib/mtm/attendance-auto-close"
+import { ATTENDANCE_TWO_STEP_SETTING_KEY } from "@/lib/mtm/attendance-approval-chain"
+import { WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY, WORKDAY_AUTO_CLOSE_SINCE_KEY } from "@/lib/mtm/workday-auto-close"
 
 const MODULE_TOGGLE_ROLES = ["admin", "superadmin"]
 // Whole-feature visibility switches. Only an administrator changes them.
-const MODULE_TOGGLE_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled"] as const
+const MODULE_TOGGLE_KEYS = ["fieldContactsEnabled", "pharmacyPromotionsEnabled", "attendanceEnabled", "planogramsEnabled"] as const
 // Technical GPS-history thresholds, shown in the collapsed «Qabaqcıl (yalnız
 // administrator)» section. Same rule as the module switches.
 const ADVANCED_KEYS = [
@@ -71,7 +76,7 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
     )
     // Unlike legacy menu switches, attendance enables new personal-data access.
     // Refuse the entire unauthorized request before any setting can be written.
-    if ((body.attendanceEnabled !== undefined || ATTENDANCE_REMINDER_KEYS.some(key => body[key] !== undefined) || body[ATTENDANCE_QR_RULE_KEY] !== undefined || body[ATTENDANCE_INSTALLATION_RULE_KEY] !== undefined || body[ATTENDANCE_OUTSIDE_RULE_KEY] !== undefined || ATTENDANCE_RISK_SETTING_KEYS.some(key => body[key] !== undefined) || body[ATTENDANCE_AUTO_CLOSE_SETTING_KEY] !== undefined) && !MODULE_TOGGLE_ROLES.includes(auth.role)) {
+    if ((body.attendanceEnabled !== undefined || ATTENDANCE_REMINDER_KEYS.some(key => body[key] !== undefined) || body[ATTENDANCE_QR_RULE_KEY] !== undefined || body[ATTENDANCE_INSTALLATION_RULE_KEY] !== undefined || body[ATTENDANCE_OUTSIDE_RULE_KEY] !== undefined || ATTENDANCE_RISK_SETTING_KEYS.some(key => body[key] !== undefined) || body[ATTENDANCE_TWO_STEP_SETTING_KEY] !== undefined || body[ATTENDANCE_AUTO_CLOSE_SETTING_KEY] !== undefined) && !MODULE_TOGGLE_ROLES.includes(auth.role)) {
       return NextResponse.json({ error: "Forbidden", code: "MTM_ATTENDANCE_ADMIN_REQUIRED" }, { status: 403 })
     }
     // Hiding a whole module surface for every manager and field agent is an
@@ -82,7 +87,9 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
     // `data.ignoredKeys` so the current page can say so (old pages ignore it).
     const ignoredKeys: string[] = []
     // Same rule for what a field agent may ask for ("Access & permissions").
-    for (const key of [...ADVANCED_KEYS, ...MODULE_TOGGLE_KEYS, ...AGENT_PERMISSION_ADMIN_ONLY_KEYS]) {
+    // Who is told of agents' requests reaches every administrator's and
+    // manager's bell, so it is an administrator's choice like the module switches.
+    for (const key of [...ADVANCED_KEYS, ...MODULE_TOGGLE_KEYS, ...AGENT_PERMISSION_ADMIN_ONLY_KEYS, WORKDAY_AUTO_CLOSE_ENABLED_KEY, WORKDAY_AUTO_CLOSE_HOUR_KEY, MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY]) {
       if (body[key] !== undefined && !MODULE_TOGGLE_ROLES.includes(auth.role)) {
         delete body[key]
         ignoredKeys.push(key)
@@ -155,6 +162,39 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
         return NextResponse.json({ error: targetTypes.error }, { status: 400 })
       }
       body.routeTargetTypes = targetTypes.data
+    }
+    if (body.visitEvaluationQuestions !== undefined) {
+      const questions = parseMtmVisitEvaluationQuestions(body.visitEvaluationQuestions)
+      if (!questions.success) {
+        return NextResponse.json({ error: questions.error, code: "MTM_VISIT_EVALUATION_QUESTIONS_INVALID", key: "visitEvaluationQuestions" }, { status: 400 })
+      }
+      body.visitEvaluationQuestions = questions.data
+    }
+    // «Агент едет к вам» for the chosen agents only: ids of this company's
+    // agents, each once. An id that is not one of them is refused rather than
+    // dropped — the page showed a name, and a silently missing name would
+    // leave a customer waiting for a message nobody will send.
+    if (body.customerEtaAgentIds !== undefined) {
+      const ids = body.customerEtaAgentIds
+      const wellFormed = Array.isArray(ids) && ids.length <= CUSTOMER_ETA_MAX_AGENTS
+        && ids.every((id) => typeof id === "string" && id.length > 0 && id.length <= 64)
+      const unique = wellFormed ? coerceCustomerEtaAgentIds(ids) : []
+      const known = unique.length
+        ? await prisma.mtmAgent.count({ where: { organizationId: orgId, id: { in: unique } } })
+        : 0
+      if (!wellFormed || known !== unique.length) {
+        return NextResponse.json({ error: "Choose agents of this company", code: "MTM_CUSTOMER_ETA_AGENTS_INVALID", key: "customerEtaAgentIds" }, { status: 400 })
+      }
+      body.customerEtaAgentIds = unique
+    }
+    // At least one role, and only roles that may decide: with none ticked a
+    // request would wait unseen.
+    if (body[MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY] !== undefined) {
+      const roles = parseAgentRequestNotifyRoles(body[MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY])
+      if (!roles.success) {
+        return NextResponse.json({ error: "Choose who is told of agents' requests", code: roles.code, key: MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY }, { status: 400 })
+      }
+      body[MTM_AGENT_REQUEST_NOTIFY_ROLES_KEY] = roles.data
     }
     if (body.timezone !== undefined && !isValidTimezone(body.timezone)) {
       return NextResponse.json({ error: "Invalid IANA timezone" }, { status: 400 })
@@ -259,21 +299,45 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
       const [, ended] = await prisma.$transaction([
         storeSetting("locationShareLinksEnabled", false),
         prisma.mtmLocationShareLink.updateMany({
-          where: { organizationId: orgId, ...locationShareLinkAliveWhere(endedAt) },
+          where: { organizationId: orgId, purpose: "MANAGER", ...locationShareLinkAliveWhere(endedAt) },
           data: { revokedAt: endedAt, revokedBy: auth.userId },
         }),
       ])
       locationShareLinksEnded = ended.count
     }
+    // «Агент едет к вам» the same way, for the links the bot sent customers:
+    // the switch and the end of every such link in one transaction. The
+    // job reads the switch FOR SHARE before it makes a link
+    // (customer-eta-link-job.ts), so a link being made right now waits for
+    // this save or is ended by it.
+    const endsCustomerEtaLinks = previous.customerEtaLinksEnabled === true && body.customerEtaLinksEnabled === false
+    let customerEtaLinksEnded = 0
+    if (endsCustomerEtaLinks) {
+      const endedAt = new Date()
+      const [, ended] = await prisma.$transaction([
+        storeSetting("customerEtaLinksEnabled", false),
+        prisma.mtmLocationShareLink.updateMany({
+          where: { organizationId: orgId, purpose: "CUSTOMER_ETA", ...locationShareLinkAliveWhere(endedAt) },
+          data: { revokedAt: endedAt, revokedBy: auth.userId },
+        }),
+      ])
+      customerEtaLinksEnded = ended.count
+    }
     await Promise.all(
       Object.entries(body)
-        .filter(([key]) => key !== ATTENDANCE_OUTSIDE_RULE_KEY && key !== ATTENDANCE_INSTALLATION_RULE_KEY && !ATTENDANCE_REMINDER_KEYS.includes(key as typeof ATTENDANCE_REMINDER_KEYS[number]) && key !== ATTENDANCE_QR_RULE_KEY && !(ATTENDANCE_RISK_SETTING_KEYS as readonly string[]).includes(key) && !(endsLocationShareLinks && key === "locationShareLinksEnabled"))
+        .filter(([key]) => key !== ATTENDANCE_OUTSIDE_RULE_KEY && key !== ATTENDANCE_INSTALLATION_RULE_KEY && !ATTENDANCE_REMINDER_KEYS.includes(key as typeof ATTENDANCE_REMINDER_KEYS[number]) && key !== ATTENDANCE_QR_RULE_KEY && !(ATTENDANCE_RISK_SETTING_KEYS as readonly string[]).includes(key) && !(endsLocationShareLinks && key === "locationShareLinksEnabled") && !(endsCustomerEtaLinks && key === "customerEtaLinksEnabled"))
         .map(([key, value]) => storeSetting(key, value)),
     )
 
     // Who switched auto-approval on is who its approvals are recorded for.
     if (body[ATTENDANCE_AUTO_CLOSE_SETTING_KEY] === true && differs(ATTENDANCE_AUTO_CLOSE_SETTING_KEY)) {
       await storeSetting(ATTENDANCE_AUTO_CLOSE_BY_KEY, auth.userId)
+    }
+
+    // From this moment, and not before it: the days already behind it stay as
+    // they are (workday-auto-close.ts). Written each time it is switched on.
+    if (body[WORKDAY_AUTO_CLOSE_ENABLED_KEY] === true && differs(WORKDAY_AUTO_CLOSE_ENABLED_KEY)) {
+      await storeSetting(WORKDAY_AUTO_CLOSE_SINCE_KEY, new Date().toISOString())
     }
 
     // Audit only real changes: an old page's whole-object save would otherwise
@@ -294,6 +358,7 @@ export const PUT = withRlsAuth(undefined, undefined, async (req, auth) => {
         // How many links this save ended — the row that says who switched
         // them off is this one; no row is written per link.
         ...(endsLocationShareLinks ? { locationShareLinksEnded } : {}),
+        ...(endsCustomerEtaLinks ? { customerEtaLinksEnded } : {}),
       },
       req,
     }).catch((e) => console.warn("[MTM/settings PUT] audit failed", e))

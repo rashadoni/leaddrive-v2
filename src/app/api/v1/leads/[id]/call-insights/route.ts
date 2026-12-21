@@ -8,7 +8,9 @@ import type {
 } from "@/lib/conversation-intel/types"
 import { prisma } from "@/lib/prisma"
 import { applyRecordFilter } from "@/lib/sharing-rules"
+import { readCallOutcome } from "@/lib/voice-agent/call-outcome"
 import { withRlsAuth } from "@/lib/with-rls"
+import { mayHearStaffCall, STAFF_CALL_MARK } from "@/lib/calls/access"
 
 const FETCH_LIMIT = 20
 type LeadInsightRow = {
@@ -18,6 +20,8 @@ type LeadInsightRow = {
   insights: unknown
   insightsAt: Date | null
   createdAt: Date
+  userId: string | null
+  trackRecording: { id: string } | null
 }
 const SENTIMENTS = new Set<Sentiment>([
   "very_positive",
@@ -90,8 +94,13 @@ function insightForLead(value: unknown) {
   if (candidate.version !== 1 || !summary || !SENTIMENTS.has(candidate.sentiment as Sentiment)) {
     return null
   }
+  // The name only: which user it resolved to is not something this card shows.
+  const stored = readCallOutcome(value)
 
   return {
+    outcome: stored.outcome,
+    requestedName: stored.requestedEmployee?.spokenName ?? null,
+    requestedMatched: stored.requestedEmployee?.match === "matched",
     sentiment: candidate.sentiment as Sentiment,
     summary,
     topics: Array.isArray(candidate.topics)
@@ -139,12 +148,19 @@ export const GET = withRlsAuth(
           insights: true,
           insightsAt: true,
           createdAt: true,
+          userId: true,
+          ...STAFF_CALL_MARK,
         },
         orderBy: [{ insightsAt: "desc" }, { createdAt: "desc" }],
         take: FETCH_LIMIT + 1,
       }) as LeadInsightRow[]
 
+      // The summary, the topics and the coaching hints are written from the call's words. An employee's
+      // recorded call is read by the team's lead and by that employee (lib/calls/access): for a colleague
+      // such a call is simply not in this list.
+      const viewer = { role: auth.role, userId: auth.userId }
       const calls = rows.slice(0, FETCH_LIMIT).flatMap((row) => {
+        if (!mayHearStaffCall(viewer, row)) return []
         const insight = insightForLead(row.insights)
         if (!insight) return []
         return [{

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
-  ACCESS_NONE, accessChoiceOf, accessWrites, buildAccessRoster, type AccessCard, type AccessUser,
+  ACCESS_NONE, accessChoiceOf, accessManagerOptions, accessWrites, buildAccessRoster, type AccessCard, type AccessUser,
 } from "@/lib/mtm/access-roster"
 
 // The roster behind Route & Field → "Access & permissions". Field scope is the
@@ -37,9 +37,29 @@ describe("buildAccessRoster", () => {
     expect(rows[0]).toMatchObject({ kind: "card", role: "SUPERVISOR", card: { id: "c-old" } })
   })
 
-  it("says the module is hidden rather than offering access the person could not use", () => {
-    const { rows } = buildAccessRoster([user("office", "support", { hiddenModules: ["mtm"] })], [])
+  // Owner, 2026-12-02: «показаны другие пользователи, которые не имеют отношение к модулю… надо их ограничить».
+  it("leaves out the logins the section is closed to, and counts them", () => {
+    const { rows, withoutAccess } = buildAccessRoster([
+      user("admin", "admin", { hiddenModules: ["mtm"] }),
+      user("office", "support", { hiddenModules: ["mtm"] }),
+      // The timesheet card (EMPLOYEE) is not field work: still not this section's.
+      user("marketing", "sales", { hiddenModules: ["mtm", "crm"] }),
+      user("boss", "manager"),
+      user("gone", "sales", { isActive: false, hiddenModules: ["mtm"] }),
+    ], [card("c-marketing", { userId: "marketing", role: "EMPLOYEE" })])
+
+    // An administrator is never masked; a switched-off login is not counted at all.
+    expect(rows.map((row) => [row.user.id, row.kind])).toEqual([["admin", "organization"], ["boss", "none"]])
+    expect(withoutAccess).toBe(2)
+  })
+
+  it("keeps a person who still works in the field on a card although their user card hides the section", () => {
+    const { rows, withoutAccess } = buildAccessRoster(
+      [user("rep", "sales", { hiddenModules: ["mtm"] })],
+      [card("c-rep", { userId: "rep", role: "AGENT" })],
+    )
     expect(rows[0].kind).toBe("hidden")
+    expect(withoutAccess).toBe(0)
   })
 
   it("leaves out people who can no longer sign in", () => {
@@ -64,7 +84,7 @@ describe("accessWrites", () => {
   const [reuse] = buildAccessRoster([user("rep", "sales")], [card("c-rep", { email: "rep@example.az" })]).rows
   const [held] = buildAccessRoster([user("boss", "manager")], [card("c-boss", { userId: "boss", role: "MANAGER" })]).rows
   const [admin] = buildAccessRoster([user("admin", "admin")], []).rows
-  const [hidden] = buildAccessRoster([user("office", "support", { hiddenModules: ["mtm"] })], []).rows
+  const [hidden] = buildAccessRoster([user("office", "support", { hiddenModules: ["mtm"] })], [card("c-office", { userId: "office" })]).rows
 
   it("creates a card for a person who has none", () => {
     expect(accessWrites(none, "ADMIN")).toEqual([
@@ -96,5 +116,33 @@ describe("accessWrites", () => {
 
   it("refuses a level the field engine does not know", () => {
     expect(accessWrites(none, "OWNER" as never)).toEqual([])
+  })
+})
+
+describe("accessManagerOptions", () => {
+  // Who a card may report to, in its row (owner 2026-12-03): leaders only,
+  // never itself nor anyone under it — the server refuses a cycle.
+  const cards = [
+    card("bm", { name: "Bayram", role: "MANAGER" }),
+    card("pm", { name: "Saida", role: "MANAGER", managerId: "bm" }),
+    card("tn", { name: "Elina", role: "SUPERVISOR", managerId: "pm" }),
+    card("agent", { name: "Afat", managerId: "tn" }),
+    card("boss", { name: "Togrul", role: "ADMIN" }),
+    card("gone", { name: "Former", role: "MANAGER", status: "INACTIVE" }),
+    card("peer", { name: "Zaur" }),
+  ]
+
+  it("offers the active leaders, alphabetically", () => {
+    expect(accessManagerOptions("agent", cards).map((option) => option.name)).toEqual(["Bayram", "Elina", "Saida", "Togrul"])
+  })
+
+  it("never offers the card itself or anyone in its line below", () => {
+    expect(accessManagerOptions("pm", cards).map((option) => option.id)).toEqual(["bm", "boss"])
+    expect(accessManagerOptions("bm", cards).map((option) => option.id)).toEqual(["boss"])
+  })
+
+  it("keeps the current manager offered whatever its role, so the select shows the truth", () => {
+    const withAgentManager = [...cards, card("odd", { name: "Odd", managerId: "peer" })]
+    expect(accessManagerOptions("odd", withAgentManager).map((option) => option.id)).toContain("peer")
   })
 })

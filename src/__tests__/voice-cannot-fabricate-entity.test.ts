@@ -16,12 +16,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
  */
 
 const DB_IDS = {
+  booking: "db-booking-0001",
   user: "db-user-0001",
   lead: "db-lead-0001",
   company: "db-company-0001",
   contact: "db-contact-0001",
   task: "db-task-0001",
   deal: "db-deal-0001",
+  checklistItem: "db-checklist-0001",
+  fieldAgent: "db-field-agent-0001",
+  attendanceRequest: "00000000-0000-4000-8000-000000000001",
+  fieldRoute: "db-field-route-0001",
+  fieldContact: "db-field-contact-0001",
+  ticket: "db-ticket-0001",
+  phoneOrder: "db-phone-order-0001",
+  phoneOrderLine: "db-phone-order-line-0001",
+  catalogItem: "00000000-0000-4000-8000-0000000000aa",
 } as const
 
 const mocks = vi.hoisted(() => ({
@@ -34,6 +44,17 @@ const mocks = vi.hoisted(() => ({
   pipeline: vi.fn(),
   stage: vi.fn(),
   stages: vi.fn(),
+  checklist: vi.fn(),
+  fieldAgents: vi.fn(),
+  hrmRequests: vi.fn(),
+  fieldRoutes: vi.fn(),
+  fieldContacts: vi.fn(),
+  tickets: vi.fn(),
+  phoneOrders: vi.fn(),
+  phoneOrderLines: vi.fn(),
+  catalog: vi.fn(),
+  bookings: vi.fn(),
+  bookingGrants: vi.fn(),
 }))
 
 vi.mock("@/lib/prisma", () => ({
@@ -46,7 +67,40 @@ vi.mock("@/lib/prisma", () => ({
     contact: { findMany: mocks.contacts },
     pipeline: { findFirst: mocks.pipeline },
     pipelineStage: { findFirst: mocks.stage, findMany: mocks.stages },
+    taskChecklist: { findMany: mocks.checklist },
+    mtmAgent: { findMany: mocks.fieldAgents },
+    mtmHrmRequest: { findMany: mocks.hrmRequests },
+    mtmRoute: { findMany: mocks.fieldRoutes },
+    mtmContact: { findMany: mocks.fieldContacts },
+    ticket: { findMany: mocks.tickets },
+    pharmacyPhoneOrder: { findMany: mocks.phoneOrders, findFirst: vi.fn(async () => null) },
+    pharmacyPhoneOrderLine: { findMany: mocks.phoneOrderLines },
+    booking: { findMany: mocks.bookings },
+    bookingCoordinatorGrant: { findMany: mocks.bookingGrants },
+    organization: { findFirst: vi.fn(async () => ({ settings: {} })) },
   },
+}))
+// Пояс отчётности — свой модуль; встречи произносят в нём время.
+vi.mock("@/lib/ai/voice/reporting-timezone", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/ai/voice/reporting-timezone")>(),
+  loadVoiceReportingTimezone: vi.fn(async () => "Asia/Baku"),
+}))
+// Телефонные заказы (этап 5): раздел открыт, звонок окончен, каталог отвечает
+// своим товаром — не тем, что сказала модель.
+vi.mock("@/lib/pharmacy-orders/orders", () => ({
+  PhoneOrderError: class PhoneOrderError extends Error {},
+  phoneOrdersEnabled: vi.fn(async () => true),
+  callStillRunning: vi.fn(async () => false),
+  searchPhoneOrderCatalog: mocks.catalog,
+}))
+// Начальник в «Маршрутах и поле» со всей организацией в команде.
+vi.mock("@/lib/mtm/route-permissions", () => ({
+  resolveMtmRouteActor: vi.fn(async () => ({ agentId: "db-manager-agent", role: "MANAGER", scopedAgentIds: null })),
+}))
+vi.mock("@/lib/mtm-settings", () => ({ getMtmSettings: vi.fn(async () => ({ timezone: "Asia/Baku" })) }))
+// Предпросмотр привязки — свой модуль со своими тестами; здесь клиента можно привязать.
+vi.mock("@/lib/mtm/contact-bulk-assignment", () => ({
+  buildContactAssignmentPreview: vi.fn(async () => ({ previewToken: "p".repeat(64), rows: [{ assignable: true, issues: [] }] })),
 }))
 vi.mock("@/lib/sharing-rules", () => ({
   applyRecordFilter: vi.fn(async (_o: string, _u: string, _r: string, _t: string, where: object) => where),
@@ -62,6 +116,10 @@ const auth = {
   role: "manager",
   email: "me@example.com",
   name: "Me",
+  // Подготовка действия принципиально сессионная (withRlsSessionAuth), и у
+  // встреч операторами могут быть только люди: без этого поля доступ к ним
+  // закрыт — как и должно быть у ключа интеграции.
+  principalType: "session",
 } as unknown as AuthResult
 
 /** Looks exactly like a CRM id. If one of these reaches a reference field, the
@@ -69,7 +127,11 @@ const auth = {
 const POISON = "clxpoisoned0000000000001"
 
 /** Fields the CRM reads as a reference to another record. */
-const REFERENCE_FIELDS = ["assignedTo", "companyId", "contactId", "relatedId", "pipelineId", "campaignId"]
+const REFERENCE_FIELDS = [
+  "assignedTo", "companyId", "contactId", "relatedId", "pipelineId", "campaignId", "checklistItemId",
+  "agentId", "attendanceRequestId", "routeId", "fieldContactId",
+  "orderId", "lineId", "externalId",
+]
 
 /** Every string argument each tool accepts, filled with the poison. */
 const POISONED_ARGS: Record<VoiceProposeToolName, Record<string, unknown>> = {
@@ -98,6 +160,45 @@ const POISONED_ARGS: Record<VoiceProposeToolName, Record<string, unknown>> = {
   // A real stage word, because an unmatched stage is a question to the user
   // rather than a draft; the poisoned-stage case has its own test below.
   propose_move_deal_stage: { dealName: POISON, stage: "negotiation", lostReason: POISON },
+  // У компании полей-ссылок нет вовсе: сказанное человеком остаётся текстом, и
+  // отраве некуда превратиться в чужую запись. Сайт и почта здесь не отравлены
+  // намеренно — их форма проверяется схемой, и строка-идентификатор просто не
+  // пройдёт как URL, то есть этот путь закрыт раньше резолвера.
+  // Встречу называют словами клиента: ссылок в полях команды нет вовсе, а
+  // отрава в имени остаётся текстом вопроса «какую именно».
+  propose_cancel_booking: { clientName: POISON, reason: POISON },
+  propose_set_booking_outcome: { clientName: POISON, outcome: "completed", note: POISON },
+  propose_set_booking_deposit: { clientName: POISON, deposit: "paid" },
+  propose_create_company: {
+    name: POISON, industry: POISON, address: POISON, city: POISON, country: POISON, description: POISON,
+  },
+  // Работа внутри задачи (2026-11-08): задача и подзадача — только словами,
+  // и находит их сервер среди своих строк.
+  propose_add_task_comment: { taskTitle: POISON, content: POISON },
+  propose_add_task_checklist_item: { taskTitle: POISON, title: POISON, assigneeName: POISON },
+  propose_set_task_checklist_item_done: { taskTitle: POISON, itemTitle: POISON },
+  propose_log_task_time: { taskTitle: POISON, minutes: 30, note: POISON },
+  // Начальник в «Маршрутах и поле»: агент и заявка — только словами.
+  propose_give_field_task: { agentName: POISON, title: POISON, due: "tomorrow" },
+  propose_send_field_message: { agentName: POISON, message: POISON },
+  propose_decide_attendance_request: { agentName: POISON, decision: "reject", reason: POISON },
+  propose_publish_field_route: { agentName: POISON, day: "tomorrow", overrideReason: POISON },
+  propose_assign_field_contact: { clientName: POISON, agentName: POISON, reason: POISON },
+  // Этап 3: компания и контакт — словами; карточка ленты — тоже словами.
+  propose_create_contact: { fullName: POISON, position: POISON, companyName: POISON },
+  propose_update_contact: { contactName: POISON, fullName: POISON, position: POISON, companyName: POISON },
+  propose_log_activity: { recordType: "contact", recordName: POISON, kind: "call", subject: POISON, details: POISON },
+  // Этап 4: тикет — номером или словами темы; клиент и ответственный — по имени.
+  propose_create_ticket: { subject: POISON, description: POISON, contactName: POISON, companyName: POISON, assigneeName: POISON },
+  propose_add_ticket_note: { ticket: POISON, note: POISON },
+  propose_reply_to_ticket: { ticket: POISON, message: POISON },
+  propose_update_ticket: { ticket: POISON, status: "in_progress", assigneeName: POISON },
+  // Этап 5: заказ, строка и товар — словами; id и товар каталога находит сервер.
+  propose_change_phone_order_line: { order: POISON, line: POISON, product: POISON, quantity: 3 },
+  propose_add_phone_order_line: { order: POISON, product: POISON, quantity: 2, unit: "qutu" },
+  propose_remove_phone_order_line: { order: POISON, line: POISON },
+  propose_confirm_phone_order: { order: POISON },
+  propose_reject_phone_order: { order: POISON, reason: POISON },
 }
 
 beforeEach(() => {
@@ -108,6 +209,42 @@ beforeEach(() => {
   mocks.contacts.mockResolvedValue([{ id: DB_IDS.contact, fullName: POISON }])
   mocks.tasks.mockResolvedValue([{ id: DB_IDS.task, title: POISON, divisionId: null }])
   mocks.deals.mockResolvedValue([{ id: DB_IDS.deal, name: POISON }])
+  // Встреча находится по имени клиента — и её идентификатор приходит из базы.
+  mocks.bookings.mockResolvedValue([{
+    id: DB_IDS.booking,
+    name: POISON,
+    startsAt: new Date("2026-11-20T10:00:00Z"),
+    status: "confirmed",
+    hostUserId: DB_IDS.user,
+    bookingPage: { title: "Manikür" },
+  }])
+  mocks.bookingGrants.mockResolvedValue([])
+  mocks.checklist.mockResolvedValue([{ id: DB_IDS.checklistItem, title: POISON }])
+  mocks.fieldAgents.mockResolvedValue([{ id: DB_IDS.fieldAgent, name: POISON }])
+  mocks.fieldRoutes.mockResolvedValue([{
+    id: DB_IDS.fieldRoute, name: POISON, status: "DRAFT", version: 2, date: new Date("2026-11-10T00:00:00Z"),
+  }])
+  mocks.fieldContacts.mockResolvedValue([{
+    id: DB_IDS.fieldContact, displayName: POISON, firstName: POISON, lastName: POISON, middleName: null,
+  }])
+  mocks.tickets.mockResolvedValue([{ id: DB_IDS.ticket, ticketNumber: "TK-0001", subject: POISON }])
+  mocks.phoneOrders.mockResolvedValue([{
+    id: DB_IDS.phoneOrder, number: 1015, status: "pending_review", revision: 4, providerCallId: "call-1",
+    pharmacyName: POISON, totalAmount: null, currency: "AZN", company: { name: POISON },
+  }])
+  mocks.phoneOrderLines.mockResolvedValue([{
+    id: DB_IDS.phoneOrderLine, position: 1, productName: POISON, sourceName: null, spokenText: POISON, quantity: 1, unit: "qutu",
+  }])
+  mocks.catalog.mockResolvedValue({ observedAt: "2026-11-10T00:00:00Z", items: [{
+    externalId: DB_IDS.catalogItem, itemCode: "0001", name: POISON, sourceName: POISON, price: { amount: "1.50", per: "qutu" },
+  }] })
+  mocks.hrmRequests.mockResolvedValue([{
+    id: DB_IDS.attendanceRequest,
+    startDate: new Date("2026-11-10T00:00:00Z"),
+    endDate: new Date("2026-11-12T00:00:00Z"),
+    updatedAt: new Date("2026-11-08T10:00:00Z"),
+    attendanceDetails: { kind: "ANNUAL_LEAVE" },
+  }])
   mocks.pipeline.mockResolvedValue({ id: "db-pipeline-0001" })
   mocks.stage.mockResolvedValue(null)
   mocks.stages.mockResolvedValue([

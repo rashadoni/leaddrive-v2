@@ -22,7 +22,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
+import { CURRENCY_SYMBOLS } from "@/lib/constants"
+import { defaultCurrencyCode } from "@/lib/currency"
 import { formatBucket, formatExtras, leadBucket, type MoneyBucket } from "@/lib/deal-money"
 import type { InvoiceMoney } from "@/lib/invoices/stats"
 
@@ -123,7 +124,7 @@ export default function InvoicesPage() {
   const [stats, setStats] = useState<InvoiceStats>({
     totalCount: 0, draftCount: 0, sentCount: 0, paidCount: 0, overdueCount: 0,
     partiallyPaidCount: 0, cancelledCount: 0, thisMonthCount: 0, thisYearCount: 0,
-    money: NO_MONEY, currency: DEFAULT_CURRENCY,
+    money: NO_MONEY, currency: defaultCurrencyCode(),
   })
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
@@ -189,7 +190,7 @@ export default function InvoicesPage() {
       fetchStats()
       fetchInvoices()
     }
-  }, [session, statusFilter])
+  }, [session?.user?.id, session?.user?.organizationId, statusFilter])
 
   const handleDelete = async () => {
     if (!deleteId) return
@@ -210,7 +211,7 @@ export default function InvoicesPage() {
       issueDate: "",
       dueDate: item.dueDate ? new Date(item.dueDate).toISOString().split("T")[0] : "",
       paymentTerms: "",
-      currency: item.currency || DEFAULT_CURRENCY,
+      currency: item.currency || defaultCurrencyCode(),
       notes: "",
     })
   }
@@ -567,14 +568,14 @@ export default function InvoicesPage() {
       />
 
       {/* Edit Dialog */}
-      <Dialog open={!!editInvoice} onOpenChange={(open) => { if (!open) setEditInvoice(null) }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Pencil className="h-5 w-5" />
-              {tc("edit")} — {editInvoice?.invoiceNumber}
-            </DialogTitle>
-          </DialogHeader>
+      <Dialog open={!!editInvoice} onOpenChange={(open) => { if (!open) setEditInvoice(null) }} widthClassName="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-5 w-5" />
+            {tc("edit")} — {editInvoice?.invoiceNumber}
+          </DialogTitle>
+        </DialogHeader>
+        <DialogContent>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>{t("title")}</Label>
@@ -610,13 +611,13 @@ export default function InvoicesPage() {
               <Textarea value={editForm.notes} onChange={(e) => setEditForm(p => ({ ...p, notes: e.target.value }))} rows={3} />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditInvoice(null)} disabled={editLoading}>{tc("cancel")}</Button>
-            <Button onClick={handleSaveEdit} disabled={editLoading}>
-              {editLoading ? <span className="flex items-center gap-2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />{tc("saving")}</span> : tc("save")}
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setEditInvoice(null)} disabled={editLoading}>{tc("cancel")}</Button>
+          <Button onClick={handleSaveEdit} disabled={editLoading}>
+            {editLoading ? <span className="flex items-center gap-2"><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />{tc("saving")}</span> : tc("save")}
+          </Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

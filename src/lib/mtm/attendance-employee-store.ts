@@ -1,3 +1,4 @@
+import { hrMayChangeLogin, isCrmAdminRole, isOfficeLogin, isPersonnelManager } from "@/lib/mtm/attendance-manager"
 import { identityDirectoryPhone } from "@/lib/identity/directory-contact"
 import { createHash, randomUUID } from "node:crypto"
 import { ATTENDANCE_TRACKED_CARD_WHERE, attendanceTrackedCardSql, isAttendanceTrackedCard } from "@/lib/mtm/attendance-tracking"
@@ -6,7 +7,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { withLegacyCredentialMaintenance } from "@/lib/identity/legacy-credential-write"
 import { readLegacyPhoneAssignmentBoundaryInTransaction } from "@/lib/identity/legacy-credential-boundary"
-import { findPhoneOwner } from "@/lib/mtm/mobile-login-phone"
+import { phoneTakenInModule } from "@/lib/mtm/mobile-login-phone"
 import { readAttendanceProjectionInTransaction } from "@/lib/mtm/attendance-report-store"
 import { summarizeMtmAttendanceRows } from "@/lib/mtm/attendance-report"
 import { isValidTimezone, localDateTimeToUnambiguousUtc } from "@/lib/timezone"
@@ -19,27 +20,59 @@ import { lockMtmWorkdayTransitions } from "@/lib/mtm/workday"
 import { recordWorkforceEmploymentEventInTransaction, WorkforceEmploymentHistoryError } from "@/lib/workforce/employment-history"
 import type { AttendanceReviewer } from "@/lib/mtm/attendance-request-decision"
 import { resolveAttendanceReviewerScope } from "@/lib/mtm/attendance-request-decision"
+import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { ATTENDANCE_FEATURE_SETTING_KEY } from "@/lib/mtm/attendance-feature"
 import { managerAssignmentCreatesCycle } from "@/lib/mtm/agent-administration"
 import { agentHistory } from "@/lib/mtm/agent-deletion"
 import { readAttendanceEmployeePreparation } from "@/lib/mtm/attendance-employee-preparation"
+import { issueAttendancePersonnelNumbers } from "@/lib/mtm/attendance-personnel-number"
 
 type EmploymentRow = { id: string; agentId: string; kind: "HIRE" | "TERMINATION" | "REHIRE"; effectiveAt: Date; recordedByUserId: string; recordedDate: string | null }
 function employmentDate(event: EmploymentRow, timezone: string) {
   if (event.recordedDate && isDateKey(event.recordedDate)) return event.recordedDate
   return event.kind === "TERMINATION" ? addDateKeyDays(currentDateKey(event.effectiveAt, timezone), -1) : currentDateKey(event.effectiveAt, timezone)
 }
+/** People, CRM users, sections and departments one Personnel list reads at most. */
+export const ATTENDANCE_DIRECTORY_MAX = 5000
+
 export async function requireAttendanceEmployeeAdmin(tx: Prisma.TransactionClient, actor: AttendanceReviewer) {
+  return (await attendanceEmployeeManager(tx, actor)).timezone
+}
+/** The same check, also saying whether this is an administrator or HR (attendance-manager.ts). */
+export async function attendanceEmployeeManager(tx: Prisma.TransactionClient, actor: AttendanceReviewer) {
   await tx.$executeRaw`SELECT set_config('lock_timeout', '3s', true)`
   await tx.$queryRaw`SELECT "id" FROM mtm_settings WHERE "organizationId" = ${actor.organizationId} AND "key" IN (${ATTENDANCE_FEATURE_SETTING_KEY}, 'timezone') ORDER BY "key" FOR SHARE`
   await resolveAttendanceReviewerScope(tx, actor)
-  // Managing participation is tenant administration, not a team-manager grant.
-  const [user] = await tx.$queryRaw<Array<{ role: string }>>`SELECT "role" FROM "users" WHERE "organizationId" = ${actor.organizationId} AND "id" = ${actor.userId} AND "isActive" AND "anonymizedAt" IS NULL FOR SHARE`
-  if (!user || !["admin", "superadmin"].includes(user.role)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_ADMIN_REQUIRED", 403)
+  // Managing people is for an administrator or HR, not a team manager's card.
+  const [user] = await tx.$queryRaw<Array<{ role: string; hiddenModules: string[]; mtmAttendanceAll: boolean }>>`SELECT "role", "hiddenModules", "mtmAttendanceAll" FROM "users" WHERE "organizationId" = ${actor.organizationId} AND "id" = ${actor.userId} AND "isActive" AND "anonymizedAt" IS NULL FOR SHARE`
+  if (!user || !isPersonnelManager(user)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_ADMIN_REQUIRED", 403)
   const setting = await tx.mtmSetting.findUnique({ where: { organizationId_key: { organizationId: actor.organizationId, key: "timezone" } }, select: { value: true } })
   const timezone = setting?.value ?? "Asia/Baku"
   if (typeof timezone !== "string" || !isValidTimezone(timezone)) throw new AttendanceRequestError("MTM_ATTENDANCE_TIMEZONE_INVALID")
-  return timezone
+  return { timezone, isAdmin: isCrmAdminRole(user.role), role: user.role }
+}
+/**
+ * What a manager's or supervisor's card sees in Route & Field follows from its
+ * team, the team's region and everyone reporting under it, at any depth. HR who
+ * also hold such a card may not grow that by editing people here, so the scope
+ * is measured before and after the write, inside the transaction. An
+ * administrator already sees everyone.
+ */
+export async function ownFieldScope(tx: Prisma.TransactionClient, actor: AttendanceReviewer, access: { isAdmin: boolean; role: string }): Promise<ReadonlySet<string> | null> {
+  if (access.isAdmin) return null
+  const field = await resolveMtmRouteActor(tx, { organizationId: actor.organizationId, userId: actor.userId, webRole: access.role })
+  return field && (field.role === "MANAGER" || field.role === "SUPERVISOR") ? new Set(field.scopedAgentIds ?? []) : null
+}
+export async function refuseWiderFieldScope(tx: Prisma.TransactionClient, actor: AttendanceReviewer, access: { isAdmin: boolean; role: string }, before: ReadonlySet<string> | null) {
+  if (!before) return
+  const after = await ownFieldScope(tx, actor, access)
+  if (after && [...after].some(id => !before.has(id))) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_MANAGER_INVALID", 422)
+}
+/** Whether one counts in the timesheet and one's employment dates are not HR's to set for themselves. */
+async function refuseOwnRecord(tx: Prisma.TransactionClient, actor: AttendanceReviewer, access: { isAdmin: boolean }, agentId: string) {
+  if (access.isAdmin) return
+  const own = await tx.mtmAgent.findFirst({ where: { organizationId: actor.organizationId, id: agentId, userId: actor.userId }, select: { id: true } })
+  if (own) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_ADMIN_REQUIRED", 403)
 }
 async function history(tx: Prisma.TransactionClient, organizationId: string, agentIds: string[]): Promise<EmploymentRow[]> {
   if (!agentIds.length) return []
@@ -48,52 +81,93 @@ async function history(tx: Prisma.TransactionClient, organizationId: string, age
       WHERE audit."organizationId" = event."organizationId" AND audit."metadataKind" = 'mtm_attendance_employment'
         AND audit."newData"->>'eventId' = event."id" ORDER BY audit."createdAt", audit."id" LIMIT 1) AS "recordedDate"
     FROM workforce_employment_events AS event
-    WHERE event."organizationId" = ${organizationId} AND event."agentId" IN (${Prisma.join(agentIds)}) ORDER BY event."effectiveAt", CASE WHEN event."kind" = 'REHIRE' THEN 1 ELSE 0 END, event."id" LIMIT 10001`
-  if (rows.length > 10000) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_TOO_LARGE", 422)
+    WHERE event."organizationId" = ${organizationId} AND event."agentId" IN (${Prisma.join(agentIds)}) ORDER BY event."effectiveAt", CASE WHEN event."kind" = 'REHIRE' THEN 1 ELSE 0 END, event."id" LIMIT 50001`
+  if (rows.length > 50000) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_TOO_LARGE", 422)
   return rows
 }
+/** The latest hire or re-hire of each person, by the date HR wrote: the start of their work years (leave-year.ts). */
+export async function readAttendanceHireDates(tx: Prisma.TransactionClient, organizationId: string, agentIds: string[], timezone: string): Promise<Map<string, string>> {
+  const dates = new Map<string, string>()
+  for (const event of await history(tx, organizationId, agentIds)) if (event.kind !== "TERMINATION") dates.set(event.agentId, employmentDate(event, timezone))
+  return dates
+}
+/**
+ * When each person first got into the phone app (owner, 2026-11-05: rolling Time
+ * out to a thousand people, HR has to see who has not yet). Either signal is
+ * enough: they set their own password by the WhatsApp code (the canonical
+ * account's CREDENTIAL_CHANGED by the person, or the legacy card's
+ * MOBILE_PASSWORD_SET_BY_CODE), or they signed in (MOBILE_LOGIN).
+ */
+async function firstAppSignIns(tx: Prisma.TransactionClient, organizationId: string, cards: ReadonlyArray<{ id: string; userId: string | null }>) {
+  const result = new Map<string, string>()
+  if (!cards.length) return result
+  const keep = (agentId: string, at: Date) => { const iso = at.toISOString(), seen = result.get(agentId); if (!seen || iso < seen) result.set(agentId, iso) }
+  const logins = await tx.$queryRaw<Array<{ agentId: string; at: Date }>>`SELECT "agentId", MIN("createdAt") AS at FROM mtm_audit_logs
+    WHERE "organizationId" = ${organizationId} AND "agentId" = ANY(${cards.map(card => card.id)}::text[]) AND action IN ('MOBILE_LOGIN', 'MOBILE_PASSWORD_SET_BY_CODE') GROUP BY "agentId"`
+  for (const row of logins) keep(row.agentId, row.at)
+  const byUser = new Map(cards.flatMap(card => card.userId ? [[card.userId, card.id] as const] : []))
+  if (byUser.size) {
+    const own = await tx.$queryRaw<Array<{ userId: string; at: Date }>>`SELECT "userId", MIN("createdAt") AS at FROM identity_events
+      WHERE "organizationId" = ${organizationId} AND action = 'CREDENTIAL_CHANGED' AND "actorUserId" = "userId" AND application IS NOT NULL
+        AND "userId" = ANY(${[...byUser.keys()]}::text[]) GROUP BY "userId"`
+    for (const row of own) keep(byUser.get(row.userId)!, row.at)
+  }
+  return result
+}
+
 /** Today's mark per employee for the list: on the job since, on a break, gone at. */
 async function todayMarks(tx: Prisma.TransactionClient, organizationId: string, agentIds: string[], today: string) {
   if (!agentIds.length) return new Map<string, AttendanceEmployeeToday>()
   const days = await tx.mtmAgentWorkday.findMany({ where: { organizationId, agentId: { in: agentIds }, workDate: new Date(`${today}T00:00:00.000Z`) },
-    select: { agentId: true, status: true, startedAt: true, completedAt: true }, take: 2001 })
+    select: { agentId: true, status: true, startedAt: true, completedAt: true }, take: ATTENDANCE_DIRECTORY_MAX + 1 })
   return new Map(days.map(day => [day.agentId, { status: day.status, startedAt: day.startedAt?.toISOString() ?? null, completedAt: day.completedAt?.toISOString() ?? null }]))
 }
 export async function readAttendanceEmployees(actor: AttendanceReviewer): Promise<AttendanceEmployeeDirectory> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const timezone = await requireAttendanceEmployeeAdmin(tx, actor), organizationId = actor.organizationId
-    const users = await tx.user.findMany({ where: { organizationId, isActive: true, anonymizedAt: null }, select: { id: true, name: true, phone: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 1001 })
-    const cards = await tx.mtmAgent.findMany({ where: { organizationId }, select: { id: true, name: true, phone: true, position: true, managerId: true, userId: true, role: true, status: true, attendanceParticipant: true, attendanceExcluded: true, attendanceIncludedFrom: true, teamId: true, team: { select: { name: true } }, departmentId: true, department: { select: { name: true } },
+    const users = await tx.user.findMany({ where: { organizationId, isActive: true, anonymizedAt: null }, select: { id: true, name: true, phone: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: ATTENDANCE_DIRECTORY_MAX + 1 })
+    const cards = await tx.mtmAgent.findMany({ where: { organizationId }, select: { id: true, name: true, phone: true, position: true, personnelNumber: true, managerId: true, userId: true, role: true, status: true, attendanceParticipant: true, attendanceExcluded: true, attendanceIncludedFrom: true, teamId: true, team: { select: { name: true } }, departmentId: true, department: { select: { name: true } },
       user: { select: { identityAccount: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } },
       identityActorBinding: { select: { account: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } },
       auditLogs: { where: { organizationId, metadataKind: "mtm_attendance_employment", OR: [
         { action: { in: ["MTM_ATTENDANCE_EMPLOYEE_CREATED", "MTM_ATTENDANCE_EMPLOYEE_ENROLLED", "MTM_IDENTITY_TIME_ENROLLED"] } },
         { action: "MTM_ATTENDANCE_EMPLOYMENT_RECORDED", newData: { path: ["kind"], equals: "HIRE" } },
       ] }, select: { id: true }, take: 1 },
-    }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 1001 })
-    const teams = await tx.mtmTeam.findMany({ where: { organizationId }, select: { id: true, name: true, departmentId: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 1001 })
-    const departments = await tx.mtmDepartment.findMany({ where: { organizationId }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 1001 })
-    if (users.length > 1000 || cards.length > 1000 || teams.length > 1000 || departments.length > 1000) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_TOO_LARGE", 422)
+    }, orderBy: [{ name: "asc" }, { id: "asc" }], take: ATTENDANCE_DIRECTORY_MAX + 1 })
+    const teams = await tx.mtmTeam.findMany({ where: { organizationId }, select: { id: true, name: true, departmentId: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: ATTENDANCE_DIRECTORY_MAX + 1 })
+    const departments = await tx.mtmDepartment.findMany({ where: { organizationId }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: ATTENDANCE_DIRECTORY_MAX + 1 })
+    // Zeytun alone has about 1000 people (2026-11-05): at 1000 the whole list refused.
+    if (users.length > ATTENDANCE_DIRECTORY_MAX || cards.length > ATTENDANCE_DIRECTORY_MAX || teams.length > ATTENDANCE_DIRECTORY_MAX || departments.length > ATTENDANCE_DIRECTORY_MAX) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_TOO_LARGE", 422)
     // A CRM login receives a technical attendance card automatically; it is
     // not an HR enrollment. Keep pre-automation manual staff and explicit HR
     // additions, including staff excluded from tracking or later dismissed.
     // Neither the user's CRM role nor a missing job title proves membership.
     const tracked = cards.filter(card => isAttendanceTrackedCard(card)
       && (card.attendanceIncludedFrom === null || card.auditLogs.length > 0))
+    // Everyone the timesheet lists has a number (owner, 2026-11-03: «Да, всем
+    // в табеле»), this list and the CRM users tracked automatically alike:
+    // whoever got there by a path that issues none — a CRM user's card comes
+    // from a database trigger — gets theirs here, once.
+    const timesheet = cards.filter(card => isAttendanceTrackedCard(card) && !card.personnelNumber).map(card => card.id)
+    const issued = await issueAttendancePersonnelNumbers(tx, { organizationId, actorUserId: actor.userId, agentIds: timesheet })
+    for (const card of tracked) card.personnelNumber ??= issued.get(card.id) ?? null
     const events = await history(tx, organizationId, tracked.map(card => card.id))
     const participation = await readAttendanceParticipationHistory(tx, organizationId, tracked.map(card => card.id))
     const latestParticipation = new Map(participation.map(event => [event.agentId, event.id]))
     const names = new Map(users.map(user => [user.id, user.name])), phones = new Map(users.map(user => [user.id, user.phone]))
     const marks = await todayMarks(tx, organizationId, tracked.map(card => card.id), currentDateKey(new Date(), timezone))
+    const signedIn = await firstAppSignIns(tx, organizationId, tracked)
     const managers = cards.filter(card => card.status === "ACTIVE" && (ATTENDANCE_MANAGER_ROLES as readonly string[]).includes(card.role))
       .map(card => ({ id: card.id, name: card.name, position: card.position ?? null }))
-    return { timezone, teams, departments, managers, users: users.map(user => {
+    const company = await tx.organization.findUnique({ where: { id: organizationId }, select: { slug: true } })
+    return { timezone, companySlug: company?.slug ?? null, teams, departments, managers, users: users.map(user => {
       const linked = cards.filter(card => card.userId === user.id), card = linked[0]
       return { id: user.id, name: user.name, existingRole: card?.role ?? null, existingTeamId: card?.teamId ?? null,
         eligible: false }
     }), employees: tracked.map(card => ({ id: card.id, name: card.name, role: card.role, status: card.status, teamName: card.team?.name ?? null,
-      departmentId: card.departmentId, departmentName: card.department?.name ?? null, position: card.position ?? null, teamId: card.teamId, managerId: card.managerId,
+      departmentId: card.departmentId, departmentName: card.department?.name ?? null, position: card.position ?? null, personnelNumber: card.personnelNumber ?? null, teamId: card.teamId, managerId: card.managerId,
       phone: identityDirectoryPhone({ userAccount: card.user?.identityAccount, boundAccount: card.identityActorBinding?.account, legacyPhone: card.phone ?? (card.userId ? phones.get(card.userId) ?? null : null) }), todayMark: marks.get(card.id) ?? null,
+      timeSince: signedIn.get(card.id) ?? null,
       included: !card.attendanceExcluded, participationVersion: latestParticipation.get(card.id) ?? null, includedFrom: card.attendanceIncludedFrom?.toISOString() ?? null,
       history: events.filter(event => event.agentId === card.id).map(event => ({ id: event.id, kind: event.kind,
         // A termination instant is the start of the day after the last work day.
@@ -106,7 +180,7 @@ export async function setAttendanceParticipation(actor: AttendanceReviewer, raw:
   if (!parsed.success) throw new AttendanceRequestError("MTM_ATTENDANCE_PARTICIPATION_INVALID", 400)
   const input = parsed.data, organizationId = actor.organizationId
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    await requireAttendanceEmployeeAdmin(tx, actor)
+    await refuseOwnRecord(tx, actor, await attendanceEmployeeManager(tx, actor), input.agentId)
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mtm-attendance-participation-request:${organizationId}:${input.clientRequestId}`}, 0))`
     // Match workday writers and month close: canonical employee locks precede
     // the source fence, so a close cannot hold our row while waiting on us.
@@ -192,6 +266,7 @@ export async function enrollAttendanceEmployee(actor: AttendanceReviewer, raw: u
     if (previous.length && (previous[0].kind !== "HIRE" || employmentDate(previous[0], timezone) !== input.hireDate)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_HISTORY_CHANGED")
     await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "agent", entityId: agentId,
       action: "MTM_ATTENDANCE_EMPLOYEE_ENROLLED", metadataKind: "mtm_attendance_employment", newData: { clientRequestId: input.clientRequestId, hash, reason: input.reason, userId: input.userId, hireDate: input.hireDate, ...(event ? { eventId: event.id, date: input.hireDate, timezone } : {}) } } })
+    await issueAttendancePersonnelNumbers(tx, { organizationId, actorUserId: actor.userId, agentIds: [agentId] })
     return { agentId, idempotent: false }
   }, { timeout: 15_000 })
 }
@@ -200,7 +275,8 @@ export async function recordAttendanceEmployment(actor: AttendanceReviewer, raw:
   if (!parsed.success) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
   const input = parsed.data, organizationId = actor.organizationId
   return prisma.$transaction(async tx => {
-    const timezone = await requireAttendanceEmployeeAdmin(tx, actor)
+    const access = await attendanceEmployeeManager(tx, actor), timezone = access.timezone
+    await refuseOwnRecord(tx, actor, access, input.agentId)
     const { hash, receipt } = await lockOperation(tx, actor, input.clientRequestId, { type: "EMPLOYMENT", ...input })
     if (receipt) {
       if (!receipt.entityId) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_CHANGED")
@@ -229,7 +305,7 @@ export async function updateAttendanceEmployeeCard(actor: AttendanceReviewer, ra
   if (!parsed.success) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
   const input = parsed.data, organizationId = actor.organizationId
   return prisma.$transaction(async tx => {
-    await requireAttendanceEmployeeAdmin(tx, actor)
+    const access = await attendanceEmployeeManager(tx, actor), scopeBefore = await ownFieldScope(tx, actor, access)
     const [card] = await tx.$queryRaw<Array<{ position: string | null; teamId: string | null; departmentId: string | null; managerId: string | null }>>`
       SELECT "position", "teamId", "departmentId", "managerId" FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${input.agentId}
         AND ${attendanceTrackedCardSql()} FOR UPDATE`
@@ -242,12 +318,17 @@ export async function updateAttendanceEmployeeCard(actor: AttendanceReviewer, ra
     const next = { position: input.position, teamId, departmentId, managerId: input.managerId }
     if (next.position === card.position && next.teamId === card.teamId && next.departmentId === card.departmentId && next.managerId === card.managerId) return { agentId: input.agentId, eventId: input.agentId, idempotent: true }
     await tx.mtmAgent.update({ where: { organizationId, id: input.agentId }, data: next })
+    await refuseWiderFieldScope(tx, actor, access, scopeBefore)
     const audit = await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId: input.agentId, entity: "agent", entityId: input.agentId,
       action: "MTM_ATTENDANCE_EMPLOYEE_CARD_CHANGED", metadataKind: "mtm_attendance_employee_card", oldData: card, newData: next }, select: { id: true } })
     return { agentId: input.agentId, eventId: audit.id, idempotent: false }
   }, { timeout: 15_000 })
 }
 
+/** One lock per organization for unit names: creating a unit by name and renaming one (attendance-unit-rename.ts) take it, so neither makes namesakes. */
+export async function lockAttendanceUnitNames(tx: Prisma.TransactionClient, organizationId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mtm-attendance-unit-names:${organizationId}`}, 0))`
+}
 /**
  * Where a card sits (owner, 2026-10-22: «тут есть отдел, но нет департамента»):
  * a department and a section (şöbə, an MTM team) in it, each an existing one or
@@ -258,6 +339,8 @@ export async function updateAttendanceEmployeeCard(actor: AttendanceReviewer, ra
  */
 export async function resolveAttendanceUnit(tx: Prisma.TransactionClient, organizationId: string, input: AttendanceUnitInput, current: string | null = null) {
   const named = input.newDepartmentName !== undefined || input.departmentId !== undefined
+  // A name looked up and created here must not race a rename to the same name.
+  if (input.newDepartmentName || input.newTeamName) await lockAttendanceUnitNames(tx, organizationId)
   let departmentId: string | null
   if (input.newDepartmentName) {
     // A department typed again by name is the same department.
@@ -306,10 +389,10 @@ const SICK_KINDS = new Set(["SICK_LEAVE", "UNPAID_SICK"])
 /** Personnel → Employees → one employee's page (owner, 2026-10-16). */
 export async function readAttendanceEmployee(actor: AttendanceReviewer, agentId: string, now = new Date()): Promise<AttendanceEmployeeDetail> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-    const timezone = await requireAttendanceEmployeeAdmin(tx, actor), organizationId = actor.organizationId
+    const access = await attendanceEmployeeManager(tx, actor), timezone = access.timezone, organizationId = actor.organizationId
     const card = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE },
-      select: { id: true, name: true, phone: true, email: true, role: true, status: true, position: true, teamId: true, managerId: true, attendanceExcluded: true, team: { select: { name: true } }, departmentId: true, department: { select: { name: true } },
-        user: { select: { id: true, name: true, phone: true, email: true, role: true, isActive: true, identityAccount: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } },
+      select: { id: true, name: true, phone: true, email: true, role: true, status: true, position: true, personnelNumber: true, workPhone: true, teamId: true, managerId: true, attendanceExcluded: true, team: { select: { name: true } }, departmentId: true, department: { select: { name: true } },
+        user: { select: { id: true, name: true, phone: true, email: true, role: true, hiddenModules: true, mtmAttendanceAll: true, settingsSections: true, isActive: true, anonymizedAt: true, identityAccount: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } },
         identityActorBinding: { select: { account: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } } } })
     if (!card) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
     const [teams, departments, managerCards, events, participation] = await Promise.all([
@@ -335,15 +418,18 @@ export async function readAttendanceEmployee(actor: AttendanceReviewer, agentId:
       if (!(error instanceof Error) || !error.message.startsWith("MTM_ATTENDANCE_")) throw error
     }
     const marks = await todayMarks(tx, organizationId, [agentId], today)
-    const phone = identityDirectoryPhone({ userAccount: card.user?.identityAccount, boundAccount: card.identityActorBinding?.account, legacyPhone: card.phone ?? card.user?.phone ?? null })
+    // A deleted CRM user's login is nobody's: the card's own number is what HR sees and edits
+    // (Zeytun, 2026-11-19: the page showed the deleted user's old number, and every save failed).
+    const deletedUser = card.user?.anonymizedAt != null
+    const phone = identityDirectoryPhone({ userAccount: deletedUser ? undefined : card.user?.identityAccount, boundAccount: card.identityActorBinding?.account, legacyPhone: card.phone ?? (deletedUser ? null : card.user?.phone) ?? null })
     const preparationCard = card.user?.identityAccount?.cutoverAt || card.identityActorBinding?.account.cutoverAt
       ? { ...card, phone, email: null, user: card.user ? { ...card.user, phone, email: null } : null } : card
     const preparation = await readAttendanceEmployeePreparation(tx, { organizationId, agentId, date: today }, preparationCard, now)
     return { timezone, today, teams, departments, preparation, managers: managerCards.map(manager => ({ id: manager.id, name: manager.name, position: manager.position ?? null })), month,
       employee: { id: card.id, name: card.user?.name ?? card.name, phone, email: realEmail(card.email) ?? realEmail(card.user?.email),
-        role: card.role, status: card.status, crmRole: card.user?.role ?? null, loginEditable: !card.user?.identityAccount?.cutoverAt && !card.identityActorBinding?.account.cutoverAt
-          && (!card.user || !LOGIN_LOCKED_ROLES.has(card.user.role)),
-        position: card.position ?? null, teamId: card.teamId, teamName: card.team?.name ?? null, departmentId: card.departmentId, departmentName: card.department?.name ?? null, managerId: card.managerId,
+        role: card.role, status: card.status, crmRole: deletedUser ? null : card.user?.role ?? null, loginEditable: (access.isAdmin || hrMayChangeLogin(card.role, deletedUser ? null : card.user)) && (deletedUser ? !card.identityActorBinding?.account.cutoverAt
+          : !card.user?.identityAccount?.cutoverAt && !card.identityActorBinding?.account.cutoverAt && (!card.user || !LOGIN_LOCKED_ROLES.has(card.user.role))),
+        position: card.position ?? null, personnelNumber: card.personnelNumber ?? null, workPhone: card.workPhone ?? null, teamId: card.teamId, teamName: card.team?.name ?? null, departmentId: card.departmentId, departmentName: card.department?.name ?? null, managerId: card.managerId,
         included: !card.attendanceExcluded, participationVersion: participation.at(-1)?.id ?? null, todayMark: marks.get(agentId) ?? null,
         history: events.map(event => ({ id: event.id, kind: event.kind, date: employmentDate(event, timezone), at: event.effectiveAt.toISOString(), byName: names.get(event.recordedByUserId) ?? null })) } }
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 15_000 })
@@ -356,7 +442,8 @@ export async function readAttendanceEmployee(actor: AttendanceReviewer, agentId:
  */
 export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentId: string, raw: unknown) {
   const parsed = AttendanceEmployeeProfileSchema.safeParse(raw)
-  if (!parsed.success) throw new AttendanceRequestError(parsed.error.issues.some(issue => issue.path[0] === "phone") ? "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID" : "MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
+  if (!parsed.success) throw new AttendanceRequestError(parsed.error.issues.some(issue => issue.path[0] === "phone") ? "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID"
+    : parsed.error.issues.some(issue => issue.path[0] === "workPhone") ? "MTM_ATTENDANCE_EMPLOYEE_WORK_PHONE_INVALID" : "MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
   const input = parsed.data, organizationId = actor.organizationId
   const editsLogin = input.phone !== undefined || input.email !== undefined
   const save = async (tx: Prisma.TransactionClient) => {
@@ -364,24 +451,27 @@ export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentI
     // actor→User locks while a phone writer holds User→actor locks.
     await tx.$executeRaw`SELECT set_config('lock_timeout', '3s', true)`
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'identity-registry:' + organizationId}, 0))`
-    const timezone = await requireAttendanceEmployeeAdmin(tx, actor)
-    const [card] = await tx.$queryRaw<Array<{ name: string; phone: string | null; email: string | null; userId: string | null; position: string | null; teamId: string | null; departmentId: string | null; managerId: string | null }>>`
-      SELECT name, phone, email, "userId", "position", "teamId", "departmentId", "managerId" FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId}
+    const access = await attendanceEmployeeManager(tx, actor), timezone = access.timezone, scopeBefore = await ownFieldScope(tx, actor, access)
+    const [card] = await tx.$queryRaw<Array<{ name: string; role: string; phone: string | null; email: string | null; userId: string | null; position: string | null; personnelNumber: string | null; workPhone: string | null; teamId: string | null; departmentId: string | null; managerId: string | null }>>`
+      SELECT name, "role", phone, email, "userId", "position", "personnelNumber", "workPhone", "teamId", "departmentId", "managerId" FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId}
         AND ${attendanceTrackedCardSql()} FOR UPDATE`
     if (!card) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
     if (card.userId) await tx.$queryRaw`SELECT id FROM users WHERE "organizationId" = ${organizationId} AND id = ${card.userId} FOR UPDATE`
-    const user = card.userId ? await tx.user.findFirst({ where: { organizationId, id: card.userId }, select: { id: true, name: true, phone: true, email: true, role: true } }) : null
+    // A deleted user's tombstone is not written to and locks nothing: the card stands alone.
+    const user = card.userId ? await tx.user.findFirst({ where: { organizationId, id: card.userId, anonymizedAt: null }, select: { id: true, name: true, phone: true, email: true, role: true, hiddenModules: true, mtmAttendanceAll: true, settingsSections: true } }) : null
     const beforePhone = card.phone ?? user?.phone ?? null, beforeEmail = realEmail(card.email) ?? realEmail(user?.email) ?? null
     const phoneChange = input.phone !== undefined && input.phone !== beforePhone
     const emailChange = input.email !== undefined && input.email !== beforeEmail
     if ((phoneChange || emailChange) && user && LOGIN_LOCKED_ROLES.has(user.role)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_LOGIN_LOCKED", 403)
+    if (!access.isAdmin && (((phoneChange || emailChange) && !hrMayChangeLogin(card.role, user))
+      || (user && LOGIN_LOCKED_ROLES.has(user.role) && input.name !== user.name))) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_LOGIN_LOCKED", 403)
     if (phoneChange) {
       if (await readLegacyPhoneAssignmentBoundaryInTransaction(tx, organizationId, input.phone!) !== "LEGACY") {
         throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_LOGIN_LOCKED", 409)
       }
-      // The number signs a person in: two people with one number would both be refused the code.
-      const owner = await findPhoneOwner(tx, organizationId, input.phone!)
-      if (owner.kind === "ambiguous" || (owner.kind === "found" && owner.agentId !== agentId)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN", 409)
+      // The number signs a person in: two people with one number in one module would both be
+      // refused the code. The same person's card in the other module may share it (2026-12-08).
+      if (await phoneTakenInModule(tx, organizationId, input.phone!, agentId, card.role)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN", 409)
     }
     if (emailChange && input.email) {
       // Another person's CRM login or field card with this email would sign in as them.
@@ -392,15 +482,21 @@ export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentI
       const manager = await tx.mtmAgent.findFirst({ where: { organizationId, id: input.managerId, status: "ACTIVE", role: { in: [...ATTENDANCE_MANAGER_ROLES] } }, select: { id: true } })
       if (!manager || await managerAssignmentCreatesCycle(tx, { organizationId, agentId, managerId: input.managerId })) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_MANAGER_INVALID", 422)
     }
+    // The personnel number is issued, never typed (`attendance-personnel-number.ts`):
+    // a tab opened before 2026-11-03 still sends the field, and it changes nothing.
+    const personnelNumber = card.personnelNumber
     const { teamId, departmentId } = await resolveAttendanceUnit(tx, organizationId, input, card.departmentId)
     // The CRM user needs an address; without a real one it keeps one that reaches nobody.
     const userEmail = emailChange ? input.email ?? `staff-${randomUUID()}@${NO_EMAIL_DOMAIN}` : undefined
     if (user) await tx.user.update({ where: { id: user.id }, data: { name: input.name, ...(phoneChange ? { phone: input.phone } : {}), ...(userEmail ? { email: userEmail } : {}) } })
-    await tx.mtmAgent.update({ where: { organizationId, id: agentId }, data: { name: input.name, position: input.position, teamId, departmentId, managerId: input.managerId,
+    // A tab opened before the work phone sends no such field: the card keeps its number.
+    const workPhone = input.workPhone === undefined ? card.workPhone : input.workPhone
+    await tx.mtmAgent.update({ where: { organizationId, id: agentId }, data: { name: input.name, position: input.position, personnelNumber, workPhone, teamId, departmentId, managerId: input.managerId,
       ...(phoneChange ? { phone: input.phone } : {}), ...(emailChange ? { email: input.email ?? null } : {}) } })
+    await refuseWiderFieldScope(tx, actor, access, scopeBefore)
     const hire = input.hireDate && !(await history(tx, organizationId, [agentId])).length ? await recordAttendanceInitialHire(tx, actor, agentId, input.hireDate, timezone) : null
-    const before = { name: user?.name ?? card.name, phone: beforePhone, email: beforeEmail, position: card.position, teamId: card.teamId, departmentId: card.departmentId, managerId: card.managerId }
-    const after = { name: input.name, phone: phoneChange ? input.phone! : beforePhone, email: emailChange ? input.email ?? null : beforeEmail, position: input.position, teamId, departmentId, managerId: input.managerId }
+    const before = { name: user?.name ?? card.name, phone: beforePhone, email: beforeEmail, position: card.position, personnelNumber: card.personnelNumber, workPhone: card.workPhone, teamId: card.teamId, departmentId: card.departmentId, managerId: card.managerId }
+    const after = { name: input.name, phone: phoneChange ? input.phone! : beforePhone, email: emailChange ? input.email ?? null : beforeEmail, position: input.position, personnelNumber, workPhone, teamId, departmentId, managerId: input.managerId }
     const audit = await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "agent", entityId: agentId,
       action: "MTM_ATTENDANCE_EMPLOYEE_UPDATED", metadataKind: "mtm_attendance_employee_card", oldData: before,
       newData: { ...after, ...(hire ? { hireEventId: hire.id, hireDate: input.hireDate } : {}) } }, select: { id: true } })
@@ -412,12 +508,16 @@ export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentI
   const result = !editsLogin ? await prisma.$transaction(save, { timeout: 15_000 }) : await (async () => {
     // Admission precedes target credential inspection. Repeat authorization
     // inside save after the fence; no locks survive this separate preflight.
-    await runWithTenant(organizationId, () => prisma.$transaction(async tx => {
+    const deletedUser = await runWithTenant(organizationId, () => prisma.$transaction(async tx => {
       await requireAttendanceEmployeeAdmin(tx, actor)
-      if (!await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true } })) {
-        throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
-      }
+      const target = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true, identityActorBinding: { select: { userId: true } }, user: { select: { anonymizedAt: true } } } })
+      if (!target) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
+      return target.user?.anonymizedAt != null && !target.identityActorBinding
     }, { timeout: 15_000 }))
+    // The credential fence calls a card on a deleted user unavailable and refused every save
+    // (Zeytun, 2026-11-19). Such a card is nobody's login: save() takes the registry lock itself,
+    // checks the number is free and writes it to the card only.
+    if (deletedUser) return await runWithTenant(organizationId, () => prisma.$transaction(save, { timeout: 15_000 }))
     const fenced = await runWithTenant(organizationId, () => withLegacyCredentialMaintenance(prisma, organizationId,
       [{ kind: "ACTOR", actorId: agentId }], save))
     if (!fenced.allowed) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_LOGIN_LOCKED", 409)
@@ -448,15 +548,16 @@ export async function removeAttendanceEmployee(actor: AttendanceReviewer, agentI
   if (!parsed.success) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
   const input = parsed.data, organizationId = actor.organizationId
   const result = await prisma.$transaction(async tx => {
-    const timezone = await requireAttendanceEmployeeAdmin(tx, actor)
+    const access = await attendanceEmployeeManager(tx, actor), timezone = access.timezone
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workforce-employment:${organizationId}:${agentId}`}))`
     const [card] = await tx.$queryRaw<Array<{ name: string; userId: string | null; status: string }>>`
       SELECT name, "userId", status FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} AND ${attendanceTrackedCardSql()} FOR UPDATE`
     if (!card) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
     if (card.userId) await tx.$queryRaw`SELECT id FROM users WHERE "organizationId" = ${organizationId} AND id = ${card.userId} FOR UPDATE`
-    const user = card.userId ? await tx.user.findFirst({ where: { organizationId, id: card.userId }, select: { id: true, role: true, isActive: true } }) : null
+    const user = card.userId ? await tx.user.findFirst({ where: { organizationId, id: card.userId }, select: { id: true, role: true, isActive: true, hiddenModules: true, mtmAttendanceAll: true, settingsSections: true } }) : null
     if (user && user.role !== OFFICE_EMPLOYEE_CRM_ROLE) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_CRM_USER", 409)
     if (user?.id === actor.userId) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_CRM_USER", 409)
+    if (user && !access.isAdmin && !isOfficeLogin(user)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_CRM_USER", 409)
     // The office login goes first: the database keeps an active user's card.
     const closeLogin = async () => { if (user?.isActive) await tx.user.update({ where: { id: user.id }, data: { isActive: false, passwordChangedAt: new Date() } }) }
     if (input.mode === "DELETE") {

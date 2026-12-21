@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
+import { conversationAccessDenial } from "@/lib/inbox/channel-access"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { sendWhatsAppCallPermissionRequest } from "@/lib/whatsapp"
 import {
   getLocalWhatsAppCallPermission,
+  recentWhatsAppCallPermissionCheck,
   recordWhatsAppCallPermissionRequest,
   refreshWhatsAppCallPermissionForTarget,
   resolveWhatsAppCallTarget,
 } from "@/lib/whatsapp-call-permissions"
 
-const DEFAULT_PERMISSION_MESSAGE = "We would like to call you on WhatsApp to help with your request."
+// The text above Meta's «allow calls» button, read by the business's
+// customers — in Azerbaijani (owner, 2026-11-10: the English one went out on
+// the first live request). Meta draws the button itself, in the reader's language.
+const DEFAULT_PERMISSION_MESSAGE = "Sorğunuzla bağlı kömək etmək üçün sizə WhatsApp-da zəng etmək istəyirik."
 
 async function readBody(req: NextRequest): Promise<Record<string, unknown>> {
   try {
@@ -42,6 +47,8 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
   const conversationId = req.nextUrl.searchParams.get("conversationId")
   if (!conversationId) return NextResponse.json({ error: "conversationId is required" }, { status: 400 })
 
+  const channelDenied = await conversationAccessDenial(auth, conversationId)
+  if (channelDenied) return channelDenied
   const resolved = await resolveWhatsAppCallTarget(auth.orgId, conversationId)
   if (!resolved.target) {
     return NextResponse.json({ error: resolved.error || "WhatsApp call target not found" }, { status: resolved.status || 400 })
@@ -51,6 +58,33 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
   if (!refresh) {
     const permission = await getLocalWhatsAppCallPermission(resolved.target)
     return NextResponse.json({ success: true, data: { target: resolved.target, permission, provider: null } })
+  }
+
+  // A check made a moment ago answers again (the inbox asks every time it
+  // shows the conversation); `fresh=1` asks Meta regardless — after a call
+  // that failed, the stored answer is the one in doubt.
+  if (req.nextUrl.searchParams.get("fresh") !== "1") {
+    const recent = recentWhatsAppCallPermissionCheck(await getLocalWhatsAppCallPermission(resolved.target))
+    if (recent) {
+      const success = !recent.lastError
+      return NextResponse.json({
+        success,
+        data: {
+          target: resolved.target,
+          permission: recent,
+          provider: {
+            success,
+            status: recent.lastProviderStatus ? Number(recent.lastProviderStatus) || null : null,
+            permissionStatus: recent.status,
+            canRequest: recent.canRequest,
+            canStartCall: recent.canStartCall,
+            actions: recent.actions,
+            error: recent.lastError,
+            checkedAt: recent.lastCheckedAt,
+          },
+        },
+      }, { status: success ? 200 : 502 })
+    }
   }
 
   const { state, permission } = await refreshWhatsAppCallPermissionForTarget(resolved.target)
@@ -68,6 +102,8 @@ export const POST = withRlsAuth("inbox", "write", async (req, auth) => {
   const conversationId = typeof body.conversationId === "string" ? body.conversationId : ""
   if (!conversationId) return NextResponse.json({ error: "conversationId is required" }, { status: 400 })
 
+  const channelDenied = await conversationAccessDenial(auth, conversationId)
+  if (channelDenied) return channelDenied
   const resolved = await resolveWhatsAppCallTarget(auth.orgId, conversationId)
   if (!resolved.target) {
     return NextResponse.json({ error: resolved.error || "WhatsApp call target not found" }, { status: resolved.status || 400 })

@@ -7,8 +7,15 @@
  * Validates the envelope belongs to the contract + org, checks the state-
  * machine transition (created → sent), issues HMAC tokens per signer,
  * stores tokenHash in the DB, marks signers as "sent", marks the envelope
- * as "sent", appends an envelope_sent audit event, and best-effort emails
- * each signer a signing link. All multi-write ops run in a $transaction.
+ * as "sent", appends an envelope_sent audit event, and then gets the link to
+ * each signer — by WhatsApp where a number is known, by e-mail where an address
+ * is (src/lib/esign/invitation-delivery.ts). All multi-write ops run in a
+ * $transaction; delivery is best effort and comes after it.
+ *
+ * A signer with a number must confirm the signature by a code sent to that
+ * number (owner 2026-12-01). That is decided here, once, when the envelope is
+ * sent — and only on a host that can deliver a code: `codeRequired` on a
+ * signer nobody can send a code to would be a contract nobody can sign.
  *
  * FIX B (Slice 4a integrity): at send time, find-or-mint a ContractVersion
  * whose contentHash matches the contract's current renderedBody. The envelope
@@ -44,7 +51,7 @@
  *   • signaturePayload NEVER returned.
  *   • Cross-tenant guard: contract and envelope both validated against orgId.
  */
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 import { createHash } from "crypto"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
@@ -54,20 +61,17 @@ import { findResidualVars } from "@/lib/clm/residual-vars"
 import { canEnvelopeTransition } from "@/lib/esign/state-machine"
 import { issueToken } from "@/lib/esign/token-issuer"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
-import { sendEmail } from "@/lib/email"
-import { signingEmail } from "@/lib/contract-lifecycle/notification-text"
-import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
 import { getContractSignatureEligibilityError } from "@/lib/clm/signature-eligibility"
+import { deliverSigningInvitations } from "@/lib/esign/invitation-delivery"
+import { signingCodeAvailable, signingSender } from "@/lib/esign/whatsapp-delivery"
+import { SIGNER_VIEW_SELECT, signerView, type SignerRow } from "@/lib/esign/signer-view"
+import { signingBaseUrl } from "@/lib/esign/signing-base-url"
+import { voidOtherContractEnvelopes } from "@/lib/clm/envelope-guards"
 
-// ─── Signing-link base URL ────────────────────────────────────────────────────
-
-function getBaseUrl(req: NextRequest): string {
-  // Prefer explicit env var; fall back to request origin for local dev.
-  if (process.env.NEXT_PUBLIC_BASE_URL) return process.env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "")
-  const proto = req.headers.get("x-forwarded-proto") ?? "https"
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "localhost:3000"
-  return `${proto}://${host}`
-}
+// The signing link's host: configuration first, the request only as the last resort
+// (src/lib/esign/signing-base-url.ts).
+const getBaseUrl = signingBaseUrl
 
 class SendConflictError extends Error {
   constructor(message: string) {
@@ -246,6 +250,14 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
       return NextResponse.json({ error: "Internal server error" }, { status: 500 })
     }
 
+    // ── Who can be asked for a code ───────────────────────────────────────────
+    const signerContacts = envelope.signers as Array<{ id: string; role: string; phone: string | null }>
+    const sender = signerContacts.some((signer) => signer.phone) ? await signingSender().catch(() => null) : null
+    const codeAvailable = signingCodeAvailable(sender)
+    const codeRequiredOf = new Map(
+      signerContacts.map((signer) => [signer.id, signer.role === "signer" && Boolean(signer.phone) && codeAvailable]),
+    )
+
     // ── Derive envelope expiry for token exp claim ────────────────────────────
     const expiryUnix = envelope.expiresAt
       ? Math.floor(envelope.expiresAt.getTime() / 1000)
@@ -327,6 +339,21 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
           throw new SendConflictError("Envelope state changed concurrently, retry")
         }
 
+        // This envelope is the invitation now: the contract's earlier ones still out — sent and
+        // unsigned, or created and forgotten — are voided and their links die. Two live invitations
+        // to sign one contract could both be signed, and a forgotten one blocked the text for ever
+        // (src/lib/clm/envelope-guards.ts).
+        await voidOtherContractEnvelopes(tx, {
+          orgId,
+          contractId,
+          keepEnvelopeId: envelope.id,
+          reason: "superseded",
+          actorUserId: userId,
+          at: now,
+          ipAddress,
+          userAgent,
+        })
+
         // 2. Update each signer: tokenHash + status "sent". Each signer also
         // uses a status CAS so a partial/manual transition rolls the tx back.
         for (const signer of envelope.signers as Array<{ id: string }>) {
@@ -340,6 +367,7 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
             data: {
               tokenHash: tokenMap.get(`${signer.id}:hash`) ?? null,
               status: "sent",
+              codeRequired: codeRequiredOf.get(signer.id) ?? false,
             },
           })
           if (signerCas.count !== 1) {
@@ -363,38 +391,51 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
       }
     )
 
-    // ── Build signing links ───────────────────────────────────────────────────
-    const signingLinks = (updatedSigners as Array<{ id: string; fullName: string; email: string }>).map((signer) => ({
+    // ── Get the link to each signer ──────────────────────────────────────────
+    const sentSigners = updatedSigners as Array<{ id: string; fullName: string; email: string | null; phone: string | null }>
+    const signingLinks = sentSigners.map((signer) => ({
       signerId: signer.id,
       fullName: signer.fullName,
       email: signer.email,
+      phone: signer.phone,
       signingLink: `${baseUrl}/sign/${tokenMap.get(signer.id)}`,
     }))
 
-    // ── Best-effort email to each signer ─────────────────────────────────────
-    // Wrapped in try/catch — email failure MUST NOT fail the response.
+    // Best effort: a message that did not go must not fail the response — the
+    // links are in it, and what happened to each is on the signer's row.
+    let delivery: Awaited<ReturnType<typeof deliverSigningInvitations>> = []
     try {
-      // A signer is outside the CRM: the invitation speaks the organization's language.
-      const locale = await loadOrganizationLocale(orgId)
-      for (const link of signingLinks) {
-        const email = signingEmail(locale, {
-          kind: "invitation",
-          fullName: link.fullName,
+      const organization = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, settings: true } })
+      delivery = await deliverSigningInvitations(
+        {
+          organizationId: orgId,
+          organizationName: organization?.name ?? "",
+          // A signer is outside the CRM: the invitation speaks the organization's language.
+          locale: organizationLocale(organization?.settings),
           subject: envelope.subject,
           message: envelope.message,
-          signingLink: link.signingLink,
-        })
-        await sendEmail({
-          to: link.email,
-          subject: email.subject,
-          html: email.html,
-          organizationId: orgId,
-          transactional: true,
-        })
-      }
-    } catch (emailErr) {
-      console.error("[esign/send] Best-effort email failed (non-fatal):", emailErr)
-      // Intentionally swallowed — signing links are returned in the response.
+          expiresAt: envelope.expiresAt,
+          baseUrl,
+          kind: "invitation",
+          signers: sentSigners.map((signer) => ({ ...signer, token: tokenMap.get(signer.id) ?? "" })),
+        },
+        { sender },
+      )
+    } catch (deliveryErr) {
+      console.error("[esign/send] Best-effort delivery failed (non-fatal):", deliveryErr instanceof Error ? deliveryErr.name : typeof deliveryErr)
+    }
+    // Read again for what delivery wrote down; the rows of the transaction
+    // stand in if that read fails — the envelope is sent either way.
+    let signerRows = updatedSigners as SignerRow[]
+    try {
+      const fresh = await prisma.esignSigner.findMany({
+        where: { envelopeId: envelope.id, organizationId: orgId },
+        orderBy: { order: "asc" },
+        select: SIGNER_VIEW_SELECT,
+      })
+      if (Array.isArray(fresh)) signerRows = fresh as SignerRow[]
+    } catch {
+      // the rows of the transaction stand in
     }
 
     return NextResponse.json({
@@ -415,19 +456,9 @@ export const POST = withRls(async (req, { orgId, session }, { params }: { params
           createdAt: updatedEnvelope.createdAt,
           updatedAt: updatedEnvelope.updatedAt,
         },
-        signers: (updatedSigners as Array<{ id: string; fullName: string; email: string; order: number; role: string; status: string; signedAt: Date | null; declinedAt: Date | null; viewedAt: Date | null; createdAt: Date }>).map((s) => ({
-          id: s.id,
-          fullName: s.fullName,
-          email: s.email,
-          order: s.order,
-          role: s.role,
-          status: s.status,
-          signedAt: s.signedAt,
-          declinedAt: s.declinedAt,
-          viewedAt: s.viewedAt,
-          createdAt: s.createdAt,
-          // tokenHash and signaturePayload intentionally omitted
-        })),
+        // tokenHash, codeHash and signaturePayload are never in a signer view.
+        signers: signerRows.map((row) => signerView(row)),
+        delivery,
         signingLinks,
       },
     })

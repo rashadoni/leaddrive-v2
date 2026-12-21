@@ -202,14 +202,14 @@ describe("MTM settings: client categories and their fields", () => {
     await type(field.querySelector("input:not([type=checkbox])"), "Xəstə sayı")
     await choose(field.querySelector("select"), "NUMBER")
 
-    await press(container, "Kateqoriya əlavə et")
+    await press(container, "Növ əlavə et")
     await type(categoryCards()[3].querySelector("input"), "Tibb bacısı")
 
     expect(container.textContent).toContain("Saxlanılmamış dəyişikliklər var")
-    await press(container, "Kateqoriyaları saxla")
+    await press(container, "Növləri saxla")
 
     expect(toast.error).not.toHaveBeenCalled()
-    expect(toast.success).toHaveBeenCalledWith("Kateqoriyalar saxlanıldı")
+    expect(toast.success).toHaveBeenCalledWith("Növlər saxlanıldı")
     expect(dictionaries).toHaveLength(1)
     expect(dictionaries[0]).toMatchObject({ kind: "CLIENT_TYPE", status: "ACTIVE", version: 1 })
     expect(dictionaries[0].entries).toEqual([
@@ -256,10 +256,10 @@ describe("MTM settings: client categories and their fields", () => {
     await render(createElement(ContactCategorySettings))
     await press(categoryCards()[0], "Sahə əlavə et")
     await type(fieldRows(categoryCards()[0])[0].querySelector("input:not([type=checkbox])"), "Xəstə sayı")
-    await press(container, "Kateqoriyaları saxla")
+    await press(container, "Növləri saxla")
 
     await type(fieldRows(categoryCards()[0])[0].querySelector("input:not([type=checkbox])"), "Pasiyent sayı")
-    await press(container, "Kateqoriyaları saxla")
+    await press(container, "Növləri saxla")
 
     expect(dictionaries.map((row) => [row.version, row.status])).toEqual([[1, "RETIRED"], [2, "ACTIVE"]])
     const fields = (dictionaries[1].entries as Array<{ fields: Array<{ key: string; labels: { az: string } }> }>)[0].fields
@@ -273,7 +273,7 @@ describe("MTM settings: client categories and their fields", () => {
     expect(categoryCards()[1].textContent).toContain("7 müştəri")
 
     await press(categoryCards()[1], "Sil")
-    expect(toast.error).toHaveBeenCalledWith("«Əczaçı» kateqoriyasında 7 müştəri var. Əvvəlcə onları başqa kateqoriyaya keçirin.")
+    expect(toast.error).toHaveBeenCalledWith("«Əczaçı» növündə 7 müştəri var. Əvvəlcə onları başqa növə keçirin.")
     expect(categoryNames()).toEqual(["Həkim", "Əczaçı", "Digər müştəri"])
 
     // An empty one goes without questions, and nothing is written until Save.
@@ -285,8 +285,8 @@ describe("MTM settings: client categories and their fields", () => {
   it("does not save a field without a name and says which category it is in", async () => {
     await render(createElement(ContactCategorySettings))
     await press(categoryCards()[0], "Sahə əlavə et")
-    await press(container, "Kateqoriyaları saxla")
-    expect(toast.error).toHaveBeenCalledWith("«Həkim» kateqoriyasındakı sahənin adını yazın.")
+    await press(container, "Növləri saxla")
+    expect(toast.error).toHaveBeenCalledWith("«Həkim» növündəki sahənin adını yazın.")
     expect(dictionaries).toHaveLength(0)
   })
 

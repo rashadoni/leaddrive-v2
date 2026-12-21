@@ -144,6 +144,19 @@ describe("GET /contract-lifecycle — renewal dedup", () => {
     expect(json.approvals.items[0].companyName).toBeNull() // both map sites localized
   })
 
+  it("a contract with a private person names the person, and the route reads it (audit 2026-12-03)", async () => {
+    // A contract by FİN has no company: the list said «Компания не указана» for a person the contract names.
+    const withPerson = <T extends { contract: Record<string, unknown> }>(row: T) => ({ ...row, contract: { ...row.contract, contact: { fullName: "Əli Məmmədov" } } })
+    mockRenewalFindMany.mockResolvedValue([withPerson(alert("p-1", "P", 3, 14, ""))])
+    mockStageFindMany.mockResolvedValue([withPerson(stage("s-p", "P", ""))])
+    const json = await (await GET(makeReq())).json()
+    expect(json.renewals.items[0].companyName).toBe("Əli Məmmədov")
+    expect(json.approvals.items[0].companyName).toBe("Əli Məmmədov")
+    for (const fn of [mockRenewalFindMany, mockStageFindMany]) {
+      expect(JSON.stringify(fn.mock.calls[0][0])).toContain('"contact":{"select":{"fullName":true}}')
+    }
+  })
+
   it("bottleneckStage + bottleneckCount = the busiest approval-stage group", async () => {
     // 2 contracts stuck at "Finance", 1 at "Legal" → Finance is the bottleneck (2).
     mockRenewalFindMany.mockResolvedValue([])

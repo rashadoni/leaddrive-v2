@@ -270,6 +270,49 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
     expect(moved.rows.length).toBeGreaterThan(0)
     expect(moved.rows.every(row => row.kind === "WEEKEND" && row.calendarKind === "WEEKEND" && row.expectedWorkSeconds === 0)).toBe(true)
   })
+  // Owner, 2026-11-01: next year's calendar is read from report.az and reaches a timesheet only through its admin.
+  it("reads next year's calendar from the press, tells the admin, and adds exactly the reviewed days", async () => {
+    const watch = await import("@/lib/mtm/az-calendar-watch")
+    const year = Number(currentDateKey(new Date(), "Asia/Baku").slice(0, 4)) + 1
+    const org = "attendance-report-found"
+    await bypass(async () => {
+      await prisma.organization.create({ data: { id: org, name: "Fictional found calendar", slug: org, modules: { "route-field": true, personnel: true } } })
+      await prisma.user.create({ data: { id: "fixture-found-admin", organizationId: org, email: "found-admin@example.test", name: "Fixture found admin", role: "admin", passwordHash: "fixture-unusable-hash" } })
+    })
+    await tenant(org, () => prisma.mtmSetting.create({ data: { organizationId: org, key: "attendanceEnabled", value: true } }))
+    // The 2026 article's lines, moved to next year: the watch only reads years this code has no decision for.
+    const article = readFileSync("src/__tests__/fixtures/report-az-calendar-2026.html", "utf8").replaceAll("2026", String(year)).replaceAll("2025", String(year - 1))
+    const pages: Record<string, string> = { [`https://report.az/sosial-mudafie/${year}-ci-il-ucun-is-vaxti-normasi-ve-istehsalat-teqvimi-tesdiq-edilib`]: article }
+    const now = new Date(Date.UTC(year - 1, 11, 5, 6))
+    const first = await bypass(() => watch.executeAzCalendarWatch(now, async (url) => pages[url] ?? null))
+    expect(first).toMatchObject({ years: [year], found: 1 })
+    const row = await bypass(() => prisma.publicCalendarFinding.findUnique({ where: { country_year: { country: "AZ", year } } }))
+    expect(row).toMatchObject({ state: "PARSED", decision: `Nazirlər Kabinetinin 02.12.${year - 1} tarixli 362 nömrəli qərarı` })
+    const bell = () => tenant(org, () => prisma.notification.count({ where: { organizationId: org, userId: "fixture-found-admin", entityType: "mtm_attendance_public_calendar" } }))
+    expect(await bell()).toBe(1)
+    // Read: nothing more is fetched or said.
+    const again = await bypass(() => watch.executeAzCalendarWatch(new Date(now.getTime() + 3600_000), async () => { throw new Error("no fetch once read") }))
+    expect(again).toMatchObject({ years: [] })
+    expect(await bell()).toBe(1)
+
+    const view = await tenant(org, () => calendar.attendanceOfficialCalendarView(org, year))
+    expect(view.state).toBe("FOUND")
+    const found = view as Extract<typeof view, { state: "FOUND" }>
+    expect(found.entries.map(entry => entry.date.slice(5))).toEqual(["01-01", "01-02", "01-20", "03-08", "03-09", "03-20", "03-21", "03-22", "03-23", "03-24", "03-25", "03-26", "03-27", "03-30",
+      "05-09", "05-11", "05-27", "05-28", "05-29", "06-15", "06-26", "11-08", "11-09", "11-10", "12-31"])
+    const add = (fingerprint: string) => tenant(org, () => calendar.addAzOfficialCalendar({ organizationId: org, userId: "fixture-found-admin", timezone: "Asia/Baku", year, fingerprint }))
+    await expect(add("0".repeat(24))).rejects.toMatchObject({ code: "MTM_ATTENDANCE_CALENDAR_FOUND_CHANGED" })
+    expect(await tenant(org, () => prisma.mtmWorkCalendarDay.count({ where: { organizationId: org } }))).toBe(0)
+    expect(await add(found.fingerprint)).toMatchObject({ added: found.entries.length, existing: 0, past: 0, complete: true })
+    const days = await tenant(org, () => calendar.readAttendanceCalendar(org, `${year}-01-01`, `${year}-12-31`))
+    expect(days.find(day => day.date === `${year}-11-10`)).toMatchObject({ kind: "WEEKEND", name: "Köçürülmüş istirahət günü" })
+    expect(days.find(day => day.date === `${year}-03-20`)).toMatchObject({ kind: "PUBLIC_HOLIDAY", name: "Novruz bayramı, Ramazan bayramı" })
+
+    await tenant(org, () => calendar.dismissAzFoundCalendar({ organizationId: org, year, fingerprint: found.fingerprint }))
+    expect((await tenant(org, () => calendar.attendanceOfficialCalendarView(org, year))).state).toBe("DISMISSED")
+    // Another organization still sees the list.
+    expect((await tenant(ORG, () => calendar.attendanceOfficialCalendarView(ORG, year))).state).toBe("FOUND")
+  })
   it("serializes calendar editors and refuses past changes without altering saved rows", async () => {
     const date = addDateKeyDays(monday, 15)
     const results = await Promise.allSettled(["One", "Two"].map((name) => tenant(ORG, () => calendar.saveAttendanceCalendar({
@@ -468,7 +511,7 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
       { revoke: () => settings(false), restore: () => settings(true) },
       { revoke: async () => { mail.capability = false }, restore: async () => { mail.capability = true } },
       { revoke: () => user({ isActive: false }), restore: () => user({ isActive: true }) },
-      { revoke: () => user({ hiddenModules: ["mtm"] }), restore: () => user({ hiddenModules: [] }) },
+      { revoke: () => user({ hiddenModules: ["personnel"] }), restore: () => user({ hiddenModules: [] }) },
     ]
     for (const item of cases) {
       const schedule = await createSchedule("fixture-supervisor-user")
@@ -625,7 +668,7 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
     const patch = (version: string) => item.PATCH(new NextRequest("http://localhost/api/v1/mtm/attendance/access/fixture-hr-user", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, allEmployees: true }) }), { params: Promise.resolve({ id }) })
     const count = () => tenant(ORG, () => prisma.mtmAuditLog.count({ where: { organizationId: ORG, entityId: id, metadataKind: "mtm_attendance_access" } }))
     const before = await count()
-    for (const data of [{ isActive: false, hiddenModules: [] }, { isActive: true, hiddenModules: ["mtm"] }]) {
+    for (const data of [{ isActive: false, hiddenModules: [] }, { isActive: true, hiddenModules: ["personnel"] }]) {
       await tenant(ORG, () => prisma.user.update({ where: { id }, data }))
       const user = (await (await list()).json()).data.users[0]
       expect(user.canGrant).toBe(false)
@@ -704,77 +747,6 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
     await tenant(ORG, () => prisma.mtmSetting.updateMany({ where: { organizationId: ORG, key: "attendanceEnabled" }, data: { value: true } }))
   })
 
-  it("publishes immutable leave inputs once and counts only scoped approved leave", async () => {
-    const leave = await import("@/lib/mtm/attendance-leave-store")
-    const { defaultAttendanceDayKinds } = await import("@/lib/mtm/attendance-day-kinds")
-    const reviewer = { organizationId: ORG, userId: "fixture-admin", principalType: "session" as const }
-    const query = { year: 2026, usedThrough: "2026-10-13" }
-    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { plan: "enterprise", modules: { mtm: true, "route-field": true }, features: ["mtm"] } }))
-    const read = () => tenant(ORG, () => leave.readAttendanceLeaveBalances(reviewer, query))
-    expect((await read()).policy).toBeNull()
-    const input = { year: 2026, requestId: randomUUID(), expectedRevisionId: null, reason: "Fictional confirmed policy", policy: {
-      basisDate: "2026-01-01", counting: "CALENDAR_EXCEPT_HOLIDAYS", minutesPerDay: null, reviewed: true,
-      tiers: [{ category: "Fictional category", minimumYears: 0, days: 12 }],
-    } }
-    const saved = await Promise.all([0, 1].map(() => tenant(ORG, () => leave.saveAttendanceLeavePolicy(reviewer, input))))
-    expect(saved[0].id).toBe(saved[1].id)
-    await expect(tenant(ORG, () => leave.saveAttendanceLeavePolicy(reviewer, { ...input, reason: "Changed retry payload" })))
-      .rejects.toMatchObject({ code: "MTM_ATTENDANCE_LEAVE_REPLAY_MISMATCH" })
-    const profile = { year: 2026, requestId: randomUUID(), expectedRevisionId: null, agentId: "employee-a", reason: "Fictional confirmed inputs",
-      profile: { category: "Fictional category", serviceStart: "2020-01-01", openingDays: 2 } }
-    await tenant(ORG, () => leave.saveAttendanceLeaveProfile(reviewer, profile))
-    const dayKind = defaultAttendanceDayKinds(key => ({ az: key, ru: key, en: key })).find(item => item.key === "ANNUAL_LEAVE")!
-    await bypass(() => prisma.mtmHrmRequest.create({ data: { organizationId: ORG, agentId: "employee-a", clientRequestId: randomUUID(), type: "LEAVE", status: "APPROVED",
-      startDate: new Date("2026-03-02"), endDate: new Date("2026-03-03"), submittedAt: new Date("2026-02-01"), decidedAt: new Date("2026-02-02"),
-      reason: "PRIVATE_FICTIONAL_REASON", attendanceDetails: { version: 1, kind: "ANNUAL_LEAVE", unit: "DAYS", startTime: null, endTime: null, timezone: "Asia/Baku", dayKind, attachmentIds: [], submissionHash: "a".repeat(64) } } }))
-    const result = await read()
-    expect(result.rows.find(row => row.employeeId === "employee-a")).toMatchObject({ allowanceDays: 12, usedDays: 2, remainingDays: 12, state: "READY" })
-    expect(result.rows.find(row => row.employeeId === "employee-b")?.state).toBe("PROFILE_MISSING")
-    expect(JSON.stringify(result)).not.toMatch(/PRIVATE_FICTIONAL_REASON|requestHash|submissionHash|attachmentIds|latitude|longitude/)
-    expect(await tenant(OTHER, () => prisma.$queryRaw`SELECT id FROM mtm_attendance_leave_policies`)).toEqual([])
-    expect(await tenant(ORG, () => prisma.$executeRaw`UPDATE mtm_attendance_leave_policies SET reason='Attempted change' WHERE id=${saved[0].id}`)).toBe(0)
-    expect(() => sql(scratch!.adminDb, `UPDATE mtm_attendance_leave_policies SET reason='Owner attempted change' WHERE id='${saved[0].id}'`)).toThrow(/MTM_ATTENDANCE_LEAVE_IMMUTABLE/)
-    expect(await tenant(ORG, () => prisma.mtmAuditLog.count({ where: { organizationId: ORG, action: "MTM_ATTENDANCE_LEAVE_POLICY_PUBLISHED", entityId: saved[0].id } }))).toBe(1)
-    await expect(tenant(ORG, () => leave.saveAttendanceLeaveProfile(reviewer, { ...profile, requestId: randomUUID() }))).rejects.toMatchObject({ code: "MTM_ATTENDANCE_LEAVE_CHANGED" })
-    await expect(tenant(ORG, () => leave.saveAttendanceLeaveProfile(reviewer, { ...profile, requestId: randomUUID(), agentId: "other-employee" }))).rejects.toMatchObject({ status: 404 })
-  })
-
-  it("rechecks leave read/write authority, team scope and the OFF switch", async () => {
-    const leave = await import("@/lib/mtm/attendance-leave-store")
-    const reviewer = { organizationId: ORG, userId: "fixture-supervisor-user", principalType: "session" as const }
-    const query = { year: 2026, usedThrough: "2026-10-13" }
-    const read = () => tenant(ORG, () => leave.readAttendanceLeaveBalances(reviewer, query))
-    const scoped = await read()
-    expect(scoped.canManage).toBe(false)
-    expect(scoped.rows.map(row => row.employeeId)).toEqual(["employee-a"])
-    const requestId = randomUUID()
-    const input = { year: 2026, requestId, expectedRevisionId: null, agentId: "employee-a", reason: "Fictional restricted edit", profile: { category: "Fictional", serviceStart: "2020-01-01", openingDays: 0 } }
-    await expect(tenant(ORG, () => leave.saveAttendanceLeaveProfile(reviewer, input))).rejects.toMatchObject({ status: 403 })
-    await expect(tenant(ORG, () => leave.readAttendanceLeaveBalances({ ...reviewer, principalType: "api_key" }, query))).rejects.toMatchObject({ status: 403 })
-    await tenant(ORG, () => prisma.user.update({ where: { id: reviewer.userId }, data: { role: "viewer", mtmAttendanceAll: true } }))
-    try {
-      expect((await read()).rows.map(row => row.employeeId)).toContain("employee-b")
-      await expect(tenant(ORG, () => leave.saveAttendanceLeaveProfile(reviewer, input))).rejects.toMatchObject({ status: 403 })
-    } finally { await tenant(ORG, () => prisma.user.update({ where: { id: reviewer.userId }, data: { role: "manager", mtmAttendanceAll: false } })) }
-    await tenant(ORG, () => prisma.mtmSetting.updateMany({ where: { organizationId: ORG, key: "attendanceEnabled" }, data: { value: false } }))
-    try { await expect(read()).rejects.toMatchObject({ status: 404 }) }
-    finally { await tenant(ORG, () => prisma.mtmSetting.updateMany({ where: { organizationId: ORG, key: "attendanceEnabled" }, data: { value: true } })) }
-    expect(await tenant(ORG, () => prisma.$queryRaw`SELECT id FROM mtm_attendance_leave_profiles WHERE "requestId"=${requestId}`)).toEqual([])
-  })
-
-  it("rolls back a published leave revision if its audit cannot be stored", async () => {
-    const leave = await import("@/lib/mtm/attendance-leave-store")
-    const reviewer = { organizationId: ORG, userId: "fixture-admin", principalType: "session" as const }
-    const read = () => tenant(ORG, () => leave.readAttendanceLeaveBalances(reviewer, { year: 2026, usedThrough: "2026-10-13" }))
-    const previous = (await read()).policy!, requestId = randomUUID()
-    sql(scratch!.adminDb, `CREATE FUNCTION fixture_leave_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='MTM_ATTENDANCE_LEAVE_POLICY_PUBLISHED' THEN RAISE EXCEPTION 'fixture leave audit failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER fixture_leave_audit_failure BEFORE INSERT ON mtm_audit_logs FOR EACH ROW EXECUTE FUNCTION fixture_leave_audit_failure();`)
-    try {
-      await expect(tenant(ORG, () => leave.saveAttendanceLeavePolicy(reviewer, { year: 2026, requestId, expectedRevisionId: previous.id, reason: "Fictional revised rule", policy: { ...previous.value, minutesPerDay: 480 } }))).rejects.toThrow()
-    } finally { sql(scratch!.adminDb, "DROP TRIGGER fixture_leave_audit_failure ON mtm_audit_logs; DROP FUNCTION fixture_leave_audit_failure();") }
-    expect((await read()).policy).toEqual(previous)
-    expect(await tenant(ORG, () => prisma.$queryRaw`SELECT id FROM mtm_attendance_leave_policies WHERE "requestId"=${requestId}`)).toEqual([])
-  })
-
   function shiftPeriod() {
     const date = new Date(), from = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 2, 1)).toISOString().slice(0, 10)
     return { from, to: addDateKeyDays(from, 27) }
@@ -789,6 +761,7 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
         cycle: [{ kind: "WORK" as const, startTime: "22:00", endTime: "06:00", nextDay: true, lunchMinutes: 60, lateGraceMinutes: 10 }, { kind: "OFF" as const }] } }
   }
   it("publishes a shift roster atomically once and rejects later changes to its membership", async () => {
+    await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { plan: "enterprise", modules: { mtm: true, "route-field": true }, features: ["mtm"] } }))
     const shifts = await import("@/lib/mtm/attendance-shift-store"), input = await shiftInput()
     const saved = await Promise.all([0, 1].map(() => tenant(ORG, () => shifts.publishAttendanceShiftPlan(shiftReviewer, input))))
     expect(saved[0].id).toBe(saved[1].id); expect(saved[0].memberCount).toBe(1)

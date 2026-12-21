@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { isCloudApiPaused } from "@/lib/whatsapp-account-update"
 
 // ═══════════════════════════════════════════════════════════════════════
 // WhatsApp Cloud API — multi-tenant send library
@@ -15,12 +16,16 @@ import { prisma } from "@/lib/prisma"
 
 const GRAPH_API_VERSION = "v21.0"
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`
+/** The same base, for the modules that ask Meta about this number's products. */
+export const WHATSAPP_GRAPH_API_BASE = GRAPH_API_BASE
 const CALLING_GRAPH_API_VERSION = process.env.WHATSAPP_CALLING_GRAPH_API_VERSION || "v25.0"
 const CALLING_GRAPH_API_BASE = `https://graph.facebook.com/${CALLING_GRAPH_API_VERSION}`
 
 // 24h customer service window in WhatsApp policy. We use 23h to stay safely
 // inside the window even with slight clock skew between us and Meta.
 const SESSION_WINDOW_HOURS = 23
+/** The same margin, for the screens that have to say whether free words still go. */
+export const WHATSAPP_SESSION_WINDOW_HOURS = SESSION_WINDOW_HOURS
 
 export interface WhatsAppConfig {
   id: string
@@ -49,6 +54,18 @@ export interface CreateWhatsAppTemplateInput {
  * first with legacy aliases as fallback for the transition period. Returns
  * null when the tenant has no whatsapp row or the essential creds are
  * missing — callers must treat null as "not configured".
+ *
+ * **Without a named channel the answer is the organization's OLDEST live number** (owner,
+ * 2026-11-27: «Да, делай»). An organization may connect several numbers — a second one just for
+ * bookings, say, picked on «Встречи → WhatsApp ilə yazılış». The lookup used to be an unordered
+ * `findFirst`, so with two numbers every send that names none (reminders, notices, invoices…) went
+ * out from whichever row Postgres returned first: connecting a number for bookings could move the
+ * organization's other messages to it — a sender its customers do not know, often in a WABA where
+ * those templates are not approved. The oldest is the number that has been sending all along; with
+ * one number nothing changes. The id breaks a tie in `createdAt`, so every call answers the same.
+ * A disconnected row is not live and drops out; the oldest one paused by Meta answers null (sends
+ * are held) rather than handing its messages to another number. Phone orders and the demo pick
+ * their sender the same way or by name (pharmacy-orders/manager-notice, demo-center/whatsapp-number).
  */
 export async function resolveWhatsAppConfig(
   organizationId: string,
@@ -56,12 +73,24 @@ export async function resolveWhatsAppConfig(
 ): Promise<WhatsAppConfig | null> {
   if (!organizationId) return null
 
-  const row = await prisma.channelConfig.findFirst({
-    where: opts.channelConfigId
-      ? { id: opts.channelConfigId, organizationId, channelType: "whatsapp", isActive: true }
-      : { organizationId, channelType: "whatsapp", isActive: true },
-  })
+  const row = opts.channelConfigId
+    ? await prisma.channelConfig.findFirst({
+      where: { id: opts.channelConfigId, organizationId, channelType: "whatsapp", isActive: true },
+    })
+    : await prisma.channelConfig.findFirst({
+      where: { organizationId, channelType: "whatsapp", isActive: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    })
   if (!row) return null
+
+  // Meta has told us this number's Cloud API side is temporarily down — a coexistence client who
+  // changed phone or re-registered (`ACCOUNT_OFFBOARDED`). Its guidance is to hold sends: they fail
+  // while reonboarding runs, and a failed reminder is retried on every run. Holding them is the
+  // honest answer; the pause is lifted by `ACCOUNT_RECONNECTED` (lib/whatsapp-account-update).
+  if (isCloudApiPaused(row.settings)) {
+    console.warn(`[WhatsApp] channel ${row.id} is paused by Meta (reonboarding) — holding sends`)
+    return null
+  }
 
   // New columns first; fall back to legacy names for un-migrated rows.
   const accessToken   = row.accessToken   || row.apiKey      || null
@@ -229,6 +258,44 @@ export function parseWhatsAppCallPermissionState(
     actions,
     data,
   }
+}
+
+/** Meta's answer to «are calls switched on for this number», reused for a while. */
+const callingEnabledCache = new Map<string, { enabled: boolean | null; until: number }>()
+const CALLING_ENABLED_TTL_MS = 10 * 60_000
+const CALLING_UNKNOWN_TTL_MS = 60_000
+
+/**
+ * Whether Meta has calling switched on for this number (`settings.calling.status`
+ * = ENABLED). `null` — Meta did not say (network, refusal): the caller decides
+ * without it. Calls are switched on per number in Meta, and an organization
+ * may hold numbers that cannot have them at all — a WhatsApp Business app
+ * (coexistence) number, or one below Meta's 2,000 messaging limit.
+ */
+export async function fetchWhatsAppCallingEnabled(config: WhatsAppConfig): Promise<boolean | null> {
+  const key = `${config.phoneNumberId}:${config.id}`
+  const cached = callingEnabledCache.get(key)
+  if (cached && cached.until > Date.now()) return cached.enabled
+  let enabled: boolean | null = null
+  try {
+    const res = await fetch(`${CALLING_GRAPH_API_BASE}/${config.phoneNumberId}/settings?fields=calling`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${config.accessToken}` },
+      signal: AbortSignal.timeout(5_000),
+    })
+    const data = await readJsonObject(res)
+    const calling = isRecord(data.calling) ? data.calling : null
+    if (res.ok && calling) enabled = calling.status === "ENABLED"
+  } catch {
+    enabled = null
+  }
+  callingEnabledCache.set(key, { enabled, until: Date.now() + (enabled === null ? CALLING_UNKNOWN_TTL_MS : CALLING_ENABLED_TTL_MS) })
+  return enabled
+}
+
+/** Test hook: forget what Meta said about calling. */
+export function resetWhatsAppCallingEnabledCache() {
+  callingEnabledCache.clear()
 }
 
 export async function fetchWhatsAppCallPermissionState({
@@ -526,6 +593,9 @@ async function insideSessionWindow(
         channelConfigId,
         direction: "inbound",
         channelType: "whatsapp",
+        // A message from the imported history reached the WhatsApp Business app before the number
+        // joined the Cloud API, and Meta opens the window only for messages to a number already on it.
+        historyImportedAt: null,
         OR: [
           { from: { in: [clean, `+${clean}`] } },
           { metadata: { path: ["waPhone"], equals: clean } },
@@ -550,6 +620,23 @@ async function resolveSendingConfig(organizationId: string, channelConfigId?: st
   return resolveWhatsAppConfig(organizationId)
 }
 
+/**
+ * Whether an ordinary message may go to this phone from the number that will send it.
+ *
+ * Meta counts the 24 hours for each business number on its own: a client who wrote today to the
+ * company's other number has opened nothing here. On 2026-12-14 a visit reminder of LeadDrive
+ * Inc. went out as plain text because the client had written the evening before — to another of
+ * its numbers — and Meta returned it undelivered («Re-engagement message»).
+ */
+export async function whatsAppWindowOpen(
+  organizationId: string,
+  toPhone: string,
+  channelConfigId?: string | null,
+): Promise<boolean> {
+  const sender = await resolveSendingConfig(organizationId, channelConfigId)
+  return sender ? insideSessionWindow(organizationId, toPhone, sender.id) : false
+}
+
 // ─── Free-form text send ─────────────────────────────────────────────
 //
 // Allowed ONLY when the tenant is inside the 24h customer service window
@@ -563,6 +650,7 @@ export async function sendWhatsAppText({
   leadId,
   skipLog,
   channelConfigId,
+  replyToMessageId,
 }: {
   to: string
   body: string
@@ -573,6 +661,8 @@ export async function sendWhatsAppText({
   skipLog?: boolean
   /** The number to answer from (see resolveSendingConfig). */
   channelConfigId?: string | null
+  /** The `wamid` this answers: WhatsApp shows it quoted over the reply (lib/inbox/message-quote). */
+  replyToMessageId?: string | null
 }): Promise<{ success: boolean; messageId?: string; error?: string; hint?: string }> {
   const config = await resolveSendingConfig(organizationId, channelConfigId)
   if (!config) {
@@ -591,6 +681,7 @@ export async function sendWhatsAppText({
 
   try {
     const res = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/messages`, {
+      signal: AbortSignal.timeout(15_000),
       method: "POST",
       headers: {
         Authorization: `Bearer ${config.accessToken}`,
@@ -601,6 +692,7 @@ export async function sendWhatsAppText({
         recipient_type: "individual",
         to: cleanPhone,
         type: "text",
+        ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
         text: { body },
       }),
     })
@@ -636,6 +728,7 @@ export async function sendWhatsAppTemplate({
   contactId,
   leadId,
   channelConfigId,
+  skipLog,
 }: {
   to: string
   templateName: string
@@ -646,6 +739,12 @@ export async function sendWhatsAppTemplate({
   leadId?: string
   /** The number to send from (see resolveSendingConfig). */
   channelConfigId?: string | null
+  /**
+   * The caller records the message itself. The inbox does: its row carries the SENTENCE the
+   * customer got (lib/whatsapp-template-text), where this logger writes «[template:name]» —
+   * two rows, one of them unreadable, in the operator's thread.
+   */
+  skipLog?: boolean
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const config = await resolveSendingConfig(organizationId, channelConfigId)
   if (!config) {
@@ -697,6 +796,7 @@ export async function sendWhatsAppTemplate({
 
   try {
     const res = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/messages`, {
+      signal: AbortSignal.timeout(15_000),
       method: "POST",
       headers: {
         Authorization: `Bearer ${config.accessToken}`,
@@ -717,18 +817,20 @@ export async function sendWhatsAppTemplate({
 
     if (!res.ok) {
       const err = data?.error?.message || `HTTP ${res.status}`
-      await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: err, template: templateName }, leadId)
+      if (!skipLog) await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: err, template: templateName }, leadId)
       return { success: false, error: err }
     }
 
     const messageId = data?.messages?.[0]?.id
-    await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "sent", contactId, {
-      waMessageId: messageId, template: templateName, language: lang,
-    }, leadId)
+    if (!skipLog) {
+      await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "sent", contactId, {
+        waMessageId: messageId, template: templateName, language: lang,
+      }, leadId)
+    }
     return { success: true, messageId }
   } catch (err: any) {
     const msg = err?.message || "network error"
-    await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: msg, template: templateName }, leadId)
+    if (!skipLog) await logMessage(organizationId, config, cleanPhone, `[template:${templateName}]`, "failed", contactId, { error: msg, template: templateName }, leadId)
     return { success: false, error: msg }
   }
 }
@@ -753,6 +855,7 @@ export async function sendWhatsAppMessage({
   extraMetadata,
   channelConfigId,
   conversationId,
+  replyToMessageId,
 }: {
   to: string
   message: string
@@ -775,6 +878,8 @@ export async function sendWhatsAppMessage({
   channelConfigId?: string | null
   /** Native AI replies must participate in conversation caps and the inbox thread. */
   conversationId?: string | null
+  /** The `wamid` this answers (lib/inbox/message-quote). Ignored by a template send. */
+  replyToMessageId?: string | null
 }) {
   if (!organizationId) {
     return { success: false, error: "organizationId required" }
@@ -810,6 +915,7 @@ export async function sendWhatsAppMessage({
           recipient_type: "individual",
           to: cleanPhone,
           type: "text",
+          ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
           text: { body: message },
         }),
         // A hung Graph API must not stall an awaiting caller (e.g. the webhook ingest
@@ -832,7 +938,261 @@ export async function sendWhatsAppMessage({
     }
   }
 
-  return sendWhatsAppText({ to, body: message, organizationId, contactId, leadId, skipLog, channelConfigId })
+  return sendWhatsAppText({ to, body: message, organizationId, contactId, leadId, skipLog, channelConfigId, replyToMessageId })
+}
+
+export interface WhatsAppReplyButton {
+  /** Comes back in `interactive.button_reply.id` when tapped; ≤ 256 characters. */
+  id: string
+  /** What the customer sees on the button; WhatsApp cuts it at 20 characters. */
+  title: string
+}
+
+/**
+ * Up to three reply buttons under a message — the customer taps instead of
+ * typing. Only inside the 24-hour window, like any free-form reply. The tap
+ * returns as `interactive.button_reply` with the button's id: that id, not the
+ * title, is how the sender learns which choice was made.
+ *
+ * Logged like a text reply, with the buttons spelled into the body, so the
+ * inbox thread shows what the customer was offered.
+ */
+export async function sendWhatsAppButtons({
+  to, body, footer, buttons, organizationId, channelConfigId, conversationId, contactId, leadId, extraMetadata,
+}: {
+  to: string
+  body: string
+  footer?: string | null
+  buttons: WhatsAppReplyButton[]
+  organizationId: string
+  channelConfigId?: string | null
+  conversationId?: string | null
+  contactId?: string
+  leadId?: string
+  extraMetadata?: Record<string, unknown>
+}): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  if (buttons.length < 1 || buttons.length > 3) return { success: false, error: "a reply-button message takes 1 to 3 buttons" }
+  const config = await resolveSendingConfig(organizationId, channelConfigId)
+  if (!config) return { success: false, error: "WhatsApp not configured for this tenant" }
+  const cleanPhone = to.replace(/[\s\-\(\)]/g, "").replace(/^\+/, "")
+  const shown = buttons.map((button) => ({ id: button.id.slice(0, 256), title: button.title.slice(0, 20) }))
+  const logged = `${body}\n\n${shown.map((button) => `[ ${button.title} ]`).join(" ")}`
+  const metadata = { interactive: { buttons: shown }, ...(extraMetadata ?? {}) }
+  try {
+    const res = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: cleanPhone,
+        type: "interactive",
+        interactive: {
+          type: "button",
+          body: { text: body.slice(0, 1024) },
+          ...(footer ? { footer: { text: footer.slice(0, 60) } } : {}),
+          action: { buttons: shown.map((button) => ({ type: "reply", reply: button })) },
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      const err = data?.error?.message || `HTTP ${res.status}`
+      await logMessage(organizationId, config, cleanPhone, logged, "failed", contactId, { error: err, ...metadata }, leadId, conversationId)
+      return { success: false, error: err }
+    }
+    const messageId = data?.messages?.[0]?.id
+    await logMessage(organizationId, config, cleanPhone, logged, "sent", contactId, { waMessageId: messageId, ...metadata }, leadId, conversationId)
+    return { success: true, messageId }
+  } catch (err: any) {
+    const message = err?.message || "network error"
+    await logMessage(organizationId, config, cleanPhone, logged, "failed", contactId, { error: message, ...metadata }, leadId, conversationId)
+    return { success: false, error: message }
+  }
+}
+
+export interface WhatsAppListRow {
+  /** Comes back in `interactive.list_reply.id` when tapped; ≤ 200 characters. */
+  id: string
+  /** The line the customer reads; WhatsApp cuts it at 24 characters. */
+  title: string
+  /** The second, grey line under it; cut at 72 characters. */
+  description?: string | null
+}
+
+/**
+ * A menu instead of buttons: one button opens WhatsApp's own sheet with up to
+ * ten rows, each with a title and a grey second line.
+ *
+ * Why this exists next to `sendWhatsAppButtons`: three buttons hold three
+ * words each, so «11:30» fits but «11:30 · Ana · Saç kəsimi 45 dəq» does not,
+ * and a salon with eight free times had to be offered three. A row carries
+ * both lines and there may be ten of them. The tap comes back as
+ * `interactive.list_reply` with the row's id — the same shape as a button
+ * reply, so a sender that already reads button ids needs no new branch.
+ *
+ * Inside the 24-hour window only, like any free-form reply. Logged with the
+ * rows spelled into the body, so the inbox thread shows what was offered.
+ */
+/**
+ * A FORM inside WhatsApp — Meta's Flows.
+ *
+ * The published form is one screen with no times in it; the times travel with
+ * the message, in `data`, so one form serves every service, master and day
+ * (src/lib/booking/whatsapp-flow.ts). The answer comes back as an ordinary
+ * incoming message of type `interactive` → `nfm_reply`, whose `response_json`
+ * holds what the client picked.
+ *
+ * `flowToken` is ours: Meta hands it back untouched inside that JSON, and it
+ * is the only thing tying a submission to the conversation it belongs to.
+ */
+export async function sendWhatsAppFlow({
+  to, body, footer, flowId, flowToken, cta, screen, data, organizationId, channelConfigId, conversationId, contactId, leadId, extraMetadata,
+}: {
+  to: string
+  body: string
+  footer?: string | null
+  flowId: string
+  flowToken: string
+  /** The button that opens the form; WhatsApp cuts it at 20 characters. */
+  cta: string
+  screen: string
+  data: Record<string, unknown>
+  organizationId: string
+  channelConfigId?: string | null
+  conversationId?: string | null
+  contactId?: string
+  leadId?: string
+  extraMetadata?: Record<string, unknown>
+}): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  const config = await resolveSendingConfig(organizationId, channelConfigId)
+  if (!config) return { success: false, error: "WhatsApp not configured for this tenant" }
+  const cleanPhone = to.replace(/[\s\-\(\)]/g, "").replace(/^\+/, "")
+  // The log keeps the words a person would have read; the form itself is not
+  // text, so what it offered goes in the metadata beside it.
+  const logged = body
+  const metadata = { interactive: { flow: { flowId, screen, data } }, ...(extraMetadata ?? {}) }
+  try {
+    const res = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: cleanPhone,
+        type: "interactive",
+        interactive: {
+          type: "flow",
+          body: { text: body.slice(0, 1024) },
+          ...(footer ? { footer: { text: footer.slice(0, 60) } } : {}),
+          action: {
+            name: "flow",
+            parameters: {
+              flow_message_version: "3",
+              flow_id: flowId,
+              flow_token: flowToken,
+              flow_cta: cta.slice(0, 20),
+              flow_action: "navigate",
+              flow_action_payload: { screen, data },
+            },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const payload = await res.json()
+    if (!res.ok) {
+      const err = payload?.error?.message || `HTTP ${res.status}`
+      await logMessage(organizationId, config, cleanPhone, logged, "failed", contactId, { error: err, ...metadata }, leadId, conversationId)
+      return { success: false, error: err }
+    }
+    const messageId = payload?.messages?.[0]?.id
+    await logMessage(organizationId, config, cleanPhone, logged, "sent", contactId, { waMessageId: messageId, ...metadata }, leadId, conversationId)
+    return { success: true, messageId }
+  } catch (err: any) {
+    const error = err?.name === "TimeoutError" ? "timeout" : (err?.message || "request failed")
+    await logMessage(organizationId, config, cleanPhone, logged, "failed", contactId, { error, ...metadata }, leadId, conversationId)
+    return { success: false, error }
+  }
+}
+
+export async function sendWhatsAppList({
+  to, body, footer, buttonLabel, sectionTitle, rows, sections, organizationId, channelConfigId, conversationId, contactId, leadId, extraMetadata,
+}: {
+  to: string
+  body: string
+  footer?: string | null
+  /** The button that opens the sheet; WhatsApp cuts it at 20 characters. */
+  buttonLabel: string
+  sectionTitle?: string | null
+  rows: WhatsAppListRow[]
+  /**
+   * Rows grouped under their own headings — «11 noyabr», «12 noyabr». The
+   * sheet then reads as a picker instead of repeating the date on every row.
+   * `rows` stays the whole set: it is what the 1–10 limit is checked against,
+   * what is logged, and what a provider without sections still receives.
+   */
+  sections?: { title: string; rowIds: string[] }[]
+  organizationId: string
+  channelConfigId?: string | null
+  conversationId?: string | null
+  contactId?: string
+  leadId?: string
+  extraMetadata?: Record<string, unknown>
+}): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  if (rows.length < 1 || rows.length > 10) return { success: false, error: "a list message takes 1 to 10 rows" }
+  const config = await resolveSendingConfig(organizationId, channelConfigId)
+  if (!config) return { success: false, error: "WhatsApp not configured for this tenant" }
+  const cleanPhone = to.replace(/[\s\-\(\)]/g, "").replace(/^\+/, "")
+  const shown = rows.map((row) => ({
+    id: row.id.slice(0, 200),
+    title: row.title.slice(0, 24),
+    ...(row.description ? { description: row.description.slice(0, 72) } : {}),
+  }))
+  const logged = `${body}\n\n${shown.map((row) => `• ${row.title}${row.description ? ` — ${row.description}` : ""}`).join("\n")}`
+  const metadata = { interactive: { list: shown }, ...(extraMetadata ?? {}) }
+  try {
+    const res = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: cleanPhone,
+        type: "interactive",
+        interactive: {
+          type: "list",
+          body: { text: body.slice(0, 1024) },
+          ...(footer ? { footer: { text: footer.slice(0, 60) } } : {}),
+          action: {
+            button: buttonLabel.slice(0, 20),
+            sections: sections?.length
+              ? sections
+                // A section may carry no heading: the last one holds «another
+                // day», which belongs under none of them.
+                .map((section) => ({ ...(section.title ? { title: section.title.slice(0, 24) } : {}), rows: shown.filter((row) => section.rowIds.includes(row.id)) }))
+                .filter((section) => section.rows.length > 0)
+              : [{ ...(sectionTitle ? { title: sectionTitle.slice(0, 24) } : {}), rows: shown }],
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      const err = data?.error?.message || `HTTP ${res.status}`
+      await logMessage(organizationId, config, cleanPhone, logged, "failed", contactId, { error: err, ...metadata }, leadId, conversationId)
+      return { success: false, error: err }
+    }
+    const messageId = data?.messages?.[0]?.id
+    await logMessage(organizationId, config, cleanPhone, logged, "sent", contactId, { waMessageId: messageId, ...metadata }, leadId, conversationId)
+    return { success: true, messageId }
+  } catch (err: any) {
+    const message = err?.message || "network error"
+    await logMessage(organizationId, config, cleanPhone, logged, "failed", contactId, { error: message, ...metadata }, leadId, conversationId)
+    return { success: false, error: message }
+  }
 }
 
 /**
@@ -849,6 +1209,7 @@ export async function sendWhatsAppMedia({
   caption,
   organizationId,
   channelConfigId,
+  replyToMessageId,
 }: {
   to: string
   buffer: Buffer
@@ -858,6 +1219,8 @@ export async function sendWhatsAppMedia({
   organizationId: string
   /** The number to send from (see resolveSendingConfig). */
   channelConfigId?: string | null
+  /** The `wamid` this answers (lib/inbox/message-quote). */
+  replyToMessageId?: string | null
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const config = await resolveSendingConfig(organizationId, channelConfigId)
   if (!config) return { success: false, error: "WhatsApp not configured for this tenant" }
@@ -895,6 +1258,7 @@ export async function sendWhatsAppMedia({
         recipient_type: "individual",
         to: cleanPhone,
         type: waType,
+        ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
         [waType]: mediaObj,
       }),
       signal: AbortSignal.timeout(15_000),
@@ -932,6 +1296,7 @@ export async function syncTemplatesFromMeta(organizationId: string, opts: { chan
   try {
     while (nextUrl) {
       const res: Response = await fetch(nextUrl, {
+        signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${config.accessToken}` },
       })
       const data: any = await res.json()
@@ -1215,7 +1580,7 @@ export async function validateWhatsAppCredentials(
   try {
     const res = await fetch(
       `${GRAPH_API_BASE}/${config.phoneNumberId}?fields=verified_name,display_phone_number`,
-      { headers: { Authorization: `Bearer ${config.accessToken}` } },
+      { signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${config.accessToken}` } },
     )
     const data = await res.json()
     if (!res.ok) return { ok: false, error: data?.error?.message || `HTTP ${res.status}` }

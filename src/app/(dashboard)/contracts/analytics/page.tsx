@@ -25,7 +25,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { fmtCurrencyCompact } from "@/lib/utils"
+import { moneyText } from "@/lib/clm/contract-documents"
+import { contractTypeLabel } from "@/lib/clm/contract-type-label"
+import { formatTime } from "@/lib/format-date"
 import {
   BarChart,
   Bar,
@@ -51,8 +53,22 @@ import {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+// Currencies are never added together (no rates): each figure comes per currency.
+interface CurrencyValue {
+  currency: string
+  count: number
+  total: string
+  mrr: number
+}
+
+interface CurrencyAmount {
+  currency: string
+  amount: string
+}
+
 interface AnalyticsSummary {
   liveCount: number
+  byCurrency?: CurrencyValue[]
   totalValue: string
   mrr: number
   avgCycleTimeDays: number | null
@@ -67,12 +83,14 @@ interface ByTypeRow {
   type: string
   count: number
   totalValue: string
+  values?: CurrencyAmount[]
 }
 
 interface CohortRow {
   period: string
   count: number
   value: number
+  values?: CurrencyAmount[]
 }
 
 interface ApprovalFlowRow {
@@ -124,6 +142,7 @@ const SEVERITY_COLOR: Record<string, string> = {
 
 export default function ContractAnalyticsPage() {
   const t = useTranslations("contractAnalytics")
+  const tc = useTranslations("contracts")
   const locale = useLocale()
 
   const [data, setData] = useState<AnalyticsData | null>(null)
@@ -166,9 +185,20 @@ export default function ContractAnalyticsPage() {
 
   // ─── Helpers ─────────────────────────────────────────────────────────────
 
-  function fmtVal(strVal: string): string {
-    const n = parseFloat(strVal)
-    return isNaN(n) ? "—" : fmtCurrencyCompact(n)
+  // Sums as the card and the list write them («18 600,00 AZN»), not «19K ₼» (audit 2026-12-03).
+  const money = (amount: number, currency: string) => `${moneyText(amount)} ${currency}`
+
+  function fmtAmounts(values: CurrencyAmount[] | undefined): string {
+    if (!values || values.length === 0) return "—"
+    return values.map((v) => money(Number(v.amount), v.currency)).join(" · ")
+  }
+
+  /** The first currency's figure, and the others under it — never one sum of all. */
+  function currencyFigure(key: "total" | "mrr"): { value: string; rest: string | null } {
+    const rows = data?.summary.byCurrency ?? []
+    if (rows.length === 0) return { value: money(0, "AZN"), rest: null }
+    const shown = rows.map((r) => money(Number(r[key]), r.currency))
+    return { value: shown[0], rest: shown.length > 1 ? `+ ${shown.slice(1).join(" · ")}` : null }
   }
 
   function fmtRate(r: number | null): string {
@@ -178,7 +208,7 @@ export default function ContractAnalyticsPage() {
 
   function fmtDays(d: number | null): string {
     if (d === null) return "—"
-    return `${d}d`
+    return t("daysValue", { days: d })
   }
 
   function statusLabel(s: string): string {
@@ -186,7 +216,7 @@ export default function ContractAnalyticsPage() {
   }
 
   function typeLabel(s: string): string {
-    return s.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())
+    return contractTypeLabel(tc, s)
   }
 
   // ─── Render ──────────────────────────────────────────────────────────────
@@ -251,7 +281,7 @@ export default function ContractAnalyticsPage() {
         </div>
         {data?.generatedAt && (
           <span className="text-xs text-muted-foreground ml-auto">
-            {t("generatedAt")}: {new Date(data.generatedAt).toLocaleTimeString(locale)}
+            {t("generatedAt")}: {formatTime(data.generatedAt, locale)}
           </span>
         )}
       </MotionCard>
@@ -275,29 +305,35 @@ export default function ContractAnalyticsPage() {
           {/* Summary cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <ColorStatCard
+              wrapLabel
               label={t("kpiLive")}
               value={data.summary.liveCount}
               icon={<FileText className="h-4 w-4 text-indigo-500" />}
               animate
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiTotalValue")}
-              value={fmtVal(data.summary.totalValue)}
+              value={currencyFigure("total").value}
               icon={<DollarSign className="h-4 w-4 text-emerald-500" />}
+              subValue={currencyFigure("total").rest ?? undefined}
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiMrr")}
-              value={fmtCurrencyCompact(data.summary.mrr)}
+              value={currencyFigure("mrr").value}
               icon={<TrendingUp className="h-4 w-4 text-blue-500" />}
-              subValue={t("kpiMrrSub")}
+              subValue={currencyFigure("mrr").rest ?? t("kpiMrrSub")}
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiCycleTime")}
               value={fmtDays(data.summary.avgCycleTimeDays)}
               icon={<Clock className="h-4 w-4 text-orange-500" />}
               subValue={t("kpiCycleTimeSub")}
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiRenewalRate")}
               value={fmtRate(data.summary.renewalRate)}
               icon={<CheckCircle2 className="h-4 w-4 text-teal-500" />}
@@ -308,6 +344,7 @@ export default function ContractAnalyticsPage() {
               }
             />
             <ColorStatCard
+              wrapLabel
               label={t("kpiOpenDeviations")}
               value={data.summary.openDeviations}
               icon={<AlertTriangle className="h-4 w-4 text-red-500" />}
@@ -315,6 +352,10 @@ export default function ContractAnalyticsPage() {
               animate
             />
           </div>
+
+          {(data.summary.byCurrency?.length ?? 0) > 1 && (
+            <p className="-mt-2 text-xs text-muted-foreground">{t("currencyNote")}</p>
+          )}
 
           {/* Main grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -332,15 +373,15 @@ export default function ContractAnalyticsPage() {
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={data.cohorts} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                     <XAxis dataKey="period" tick={{ fontSize: 11 }} />
-                    <YAxis
-                      tick={{ fontSize: 11 }}
-                      tickFormatter={(v) => fmtCurrencyCompact(v)}
-                    />
+                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                     <Tooltip
-                      formatter={(v: unknown) => [fmtCurrencyCompact(Number(v)), t("cohortsTooltipValue")]}
+                      formatter={(v: unknown, _name: unknown, item: { payload?: CohortRow }) => [
+                        `${Number(v)} · ${fmtAmounts(item?.payload?.values)}`,
+                        t("byTypeCount"),
+                      ]}
                       labelFormatter={(label) => `${label}`}
                     />
-                    <Bar dataKey="value" radius={[4, 4, 0, 0]} fill="#6366f1">
+                    <Bar dataKey="count" radius={[4, 4, 0, 0]} fill="#6366f1">
                       {data.cohorts.map((_, i) => (
                         <Cell key={i} fill={TYPE_COLORS[i % TYPE_COLORS.length]} />
                       ))}
@@ -405,7 +446,7 @@ export default function ContractAnalyticsPage() {
                             {typeLabel(row.type)}
                           </td>
                           <td className="text-right py-1">{row.count}</td>
-                          <td className="text-right py-1">{fmtVal(row.totalValue)}</td>
+                          <td className="text-right py-1">{fmtAmounts(row.values)}</td>
                         </tr>
                       ))}
                     </tbody>

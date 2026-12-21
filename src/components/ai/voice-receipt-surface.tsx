@@ -13,6 +13,7 @@ import { createPortal } from "react-dom"
 import { AlertTriangle, ArrowUpRight, Check, Loader2, X } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { VOICE_STATUS_LAYER_ID } from "@/components/ai/voice-inline-status"
+import { AI_VOICE_RECEIPT_EDIT_CLOSED } from "@/lib/ai/voice/receipt-edit-closed"
 import {
   buildEditedReceiptPayload,
   VoiceReceiptFieldForm,
@@ -27,6 +28,7 @@ import {
   type VoiceReceiptCommandDetail,
   type VoiceReceiptOutcomeDetail,
   type VoiceReceiptStateDetail,
+  voiceMayConfirm,
 } from "@/lib/ai/voice/voice-confirmation"
 import {
   cancelVoiceReceipt,
@@ -81,7 +83,7 @@ const EXPIRY_TICK_MS = 15_000
 export const VOICE_RECEIPT_CHANGED_EVENT = "leaddrive:voice-receipt-changed"
 
 /** Payload fields whose values come from a closed, translatable vocabulary. */
-const ENUM_FIELDS = new Set(["status", "priority", "relatedType"])
+const ENUM_FIELDS = new Set(["status", "priority", "relatedType", "decision", "type"])
 
 type ReceiptLayout = "anchored" | "sheet" | "inline"
 
@@ -244,6 +246,9 @@ function announceOutcome(detail: VoiceReceiptOutcomeDetail) {
 
 function outcomeTone(outcome: VoiceCommitOutcome | null): string {
   if (!outcome) return ""
+  // Квитанция исполнена, но 1С заказ не взяла: это не «готово».
+  if (outcome.kind === "succeeded" && outcome.erp === "refused") return "text-destructive"
+  if (outcome.kind === "succeeded" && outcome.erp === "unknown") return "text-amber-700 dark:text-amber-300"
   if (outcome.kind === "succeeded") return "text-emerald-700 dark:text-emerald-300"
   if (outcome.kind === "rate_limited" || outcome.kind === "retriable") {
     return "text-amber-700 dark:text-amber-300"
@@ -294,6 +299,7 @@ export function VoiceReceiptSurface({
       kind: result.kind,
       entityType: result.kind === "succeeded" ? result.entityType : undefined,
       entityId: result.kind === "succeeded" ? result.entityId : undefined,
+      ...(result.kind === "succeeded" && result.erp ? { erp: result.erp } : {}),
       via,
     })
     const controller = new AbortController()
@@ -371,9 +377,12 @@ export function VoiceReceiptSurface({
   }, [awaitingReceiptId])
   useEffect(() => () => announceState(null), [])
 
-  const commandRef = useRef({ confirm, discard, awaitingReceiptId })
+  const voiceConfirmAllowed = receipt
+    ? voiceMayConfirm(receipt.actionType, (receipt.preview?.fields ?? []).map((field) => field.key))
+    : true
+  const commandRef = useRef({ confirm, discard, awaitingReceiptId, voiceConfirmAllowed })
   useEffect(() => {
-    commandRef.current = { confirm, discard, awaitingReceiptId }
+    commandRef.current = { confirm, discard, awaitingReceiptId, voiceConfirmAllowed }
   })
   useEffect(() => {
     const onCommand = (event: Event) => {
@@ -382,7 +391,11 @@ export function VoiceReceiptSurface({
       // Only the draft that was waiting, and only while it still is: a
       // command for a replaced or edited draft is dropped, not redirected.
       if (!detail || !current.awaitingReceiptId || detail.receiptId !== current.awaitingReceiptId) return
-      if (detail.command === "confirm") void current.confirm("voice")
+      if (detail.command === "confirm") {
+        // Уходит клиенту — голосовое «да» не отправляет, только кнопка.
+        if (!current.voiceConfirmAllowed) return
+        void current.confirm("voice")
+      }
       else void current.discard("voice")
     }
     window.addEventListener(VOICE_RECEIPT_COMMAND_EVENT, onCommand)
@@ -466,7 +479,10 @@ export function VoiceReceiptSurface({
         </div>
         <button
           type="button"
-          onClick={() => store.dismiss()}
+          // Закрыть — значит закрыть. Раньше крестик прятал квитанцию только
+          // на экране, а черновик оставался жить в сессии: пользователь считал
+          // задачу брошенной, а сервер — незавершённой.
+          onClick={() => void discard("button")}
           data-testid="voice-receipt-dismiss"
           aria-label={t("receipt.dismiss")}
           title={t("receipt.dismiss")}
@@ -532,9 +548,13 @@ export function VoiceReceiptSurface({
             role={succeeded ? undefined : "alert"}
             className={`mt-3 flex items-start gap-1.5 ${outcomeTone(outcome)}`}
           >
-            {succeeded && <Check aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+            {succeeded && (outcome.kind !== "succeeded" || !outcome.erp || outcome.erp === "created" || outcome.erp === "none") && (
+              <Check aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            )}
             <span>
-              {outcome.kind === "succeeded"
+              {outcome.kind === "succeeded" && outcome.erp && outcome.erp !== "none"
+                ? t(`receipt.result.erp.${outcome.erp}`)
+                : outcome.kind === "succeeded"
                 ? t(outcome.replayed ? "receipt.result.alreadyDone" : "receipt.result.done")
                 : outcome.kind === "rate_limited"
                   ? t("receipt.result.rateLimited", { seconds: outcome.retryAfterSeconds })
@@ -545,7 +565,7 @@ export function VoiceReceiptSurface({
 
         {!succeeded && (
           <p data-testid="voice-receipt-press-notice" className="mt-3 text-muted-foreground">
-            {t("receipt.pressNotice")}
+            {t(voiceConfirmAllowed ? "receipt.pressNotice" : "receipt.buttonOnlyNotice")}
           </p>
         )}
       </div>
@@ -579,7 +599,8 @@ export function VoiceReceiptSurface({
             </button>
           )}
 
-        {!succeeded && !editing && preview && preview.fields.length > 0 && (
+        {!succeeded && !editing && preview && preview.fields.length > 0
+          && !AI_VOICE_RECEIPT_EDIT_CLOSED.has(receipt.actionType) && (
           <button
             type="button"
             onClick={() => setEditing(true)}

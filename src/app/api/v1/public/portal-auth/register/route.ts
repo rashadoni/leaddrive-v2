@@ -217,6 +217,7 @@ export async function POST(req: NextRequest) {
     deliveryOutcomeAmbiguous = true
     const result = await sendEmail({
       to: email,
+      oneTimeLink: true,
       subject: `${contact.organization.name} — ссылка для входа на портал`,
       html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1f2937;">

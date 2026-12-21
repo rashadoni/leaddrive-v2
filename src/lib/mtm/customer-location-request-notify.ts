@@ -1,10 +1,14 @@
 import { prisma } from "@/lib/prisma"
 import { createNotification } from "@/lib/notifications"
+import { pushLocationRequestToReviewers } from "@/lib/mtm/customer-location-request-push"
 import { canReviewMtmRouteRequest, resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { locales } from "@/i18n/routing"
+import { isToldOfAgentRequests } from "@/lib/mtm/agent-request-notify-roles"
+import { readAgentRequestNotifyRoles } from "@/lib/mtm/agent-request-recipients"
 import {
   MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY,
   MTM_LOCATION_REQUEST_NOTIFICATION_KIND,
+  locationRequestConfirmedNotificationText,
   locationRequestNotificationText,
 } from "@/lib/mtm/customer-location-request-notification"
 
@@ -45,11 +49,14 @@ export function organizationLanguage(choices: ReadonlyArray<{ language: string |
  *
  * Candidates are the organization's web administrators and everyone who holds
  * an active reviewer card; the rule then drops whoever does not have the
- * requesting agent in scope, and the requester himself.
+ * requesting agent in scope, and the requester himself — and, given `roles`
+ * (the company's «who is told of agents' requests»), whoever's MTM role is not
+ * ticked there.
  */
 export async function locationRequestReviewers(input: {
   organizationId: string
   requestedByAgentId: string
+  roles?: readonly string[]
 }): Promise<LocationRequestReviewer[]> {
   const cards: Array<{ userId: string | null }> = await prisma.mtmAgent.findMany({
     where: {
@@ -91,7 +98,7 @@ export async function locationRequestReviewers(input: {
       userId: user.id,
       webRole: user.role,
     })
-    if (actor && canReviewMtmRouteRequest(actor, input.requestedByAgentId)) {
+    if (actor && canReviewMtmRouteRequest(actor, input.requestedByAgentId) && (!input.roles || isToldOfAgentRequests(input.roles, actor.role))) {
       reviewers.push({ userId: user.id, preferredLanguage: user.preferredLanguage ?? fallback })
     }
   }
@@ -115,10 +122,16 @@ export async function notifyLocationRequestReviewers(input: {
   requestedByAgentId: string
   customerName: string
   movedMeters: number | null
+  origin?: "ON_SITE" | "REMOTE"
+  proposedAddress?: string | null
+  /** «submitted» (the request itself) or «confirmed» (an advance one, confirmed at the place). */
+  event?: "submitted" | "confirmed"
 }): Promise<number> {
+  const confirmed = input.event === "confirmed"
   try {
+    const roles = await readAgentRequestNotifyRoles(input.organizationId)
     const [reviewers, agent] = await Promise.all([
-      locationRequestReviewers(input),
+      locationRequestReviewers({ organizationId: input.organizationId, requestedByAgentId: input.requestedByAgentId, roles }),
       prisma.mtmAgent.findFirst({
         where: { id: input.requestedByAgentId, organizationId: input.organizationId },
         select: { name: true },
@@ -128,11 +141,15 @@ export async function notifyLocationRequestReviewers(input: {
     const customerName = input.customerName.trim() || "—"
     let told = 0
     for (const reviewer of reviewers) {
-      const text = locationRequestNotificationText(reviewer.preferredLanguage, {
-        agentName,
-        customerName,
-        movedMeters: input.movedMeters,
-      })
+      const text = confirmed
+        ? locationRequestConfirmedNotificationText(reviewer.preferredLanguage, { agentName, customerName, proposedAddress: input.proposedAddress })
+        : locationRequestNotificationText(reviewer.preferredLanguage, {
+            agentName,
+            customerName,
+            movedMeters: input.movedMeters,
+            origin: input.origin,
+            proposedAddress: input.proposedAddress,
+          })
       const row = await createNotification({
         organizationId: input.organizationId,
         userId: reviewer.userId,
@@ -142,12 +159,25 @@ export async function notifyLocationRequestReviewers(input: {
         entityType: MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY,
         entityId: input.requestId,
         push: true,
-        email: true,
+        // The letter went with the request; the confirmation is a push and the bell.
+        email: !confirmed,
+        // The same kind: on until the manager switches this very kind off.
         kind: MTM_LOCATION_REQUEST_NOTIFICATION_KIND,
-        idempotencyKey: `mtm-location-request-submitted:${input.requestId}`,
+        idempotencyKey: `mtm-location-request-${confirmed ? "confirmed" : "submitted"}:${input.requestId}`,
       })
       if (row) told += 1
     }
+    // And on the manager's phone, for whoever has the field app and no browser
+    // push (customer-location-request-push.ts). Never awaited: a phone push
+    // that is slow or fails costs the agent nothing.
+    void pushLocationRequestToReviewers({
+      organizationId: input.organizationId,
+      requestId: input.requestId,
+      requestedByAgentId: input.requestedByAgentId,
+      agentName,
+      reviewers,
+      event: confirmed ? "confirmed" : "submitted",
+    }).catch((error) => console.warn("[MTM/location-request] phone push failed", error))
     return told
   } catch (error) {
     console.warn("[MTM/location-request] reviewers were not notified", error)

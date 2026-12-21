@@ -6,6 +6,7 @@ import { sanitizeLog } from "@/lib/sanitize"
 import { INBOUND_MESSAGE_MARKER, WHATSAPP_INBOUND_DESCRIPTION_HEAD } from "@/lib/ticketing/chat-transcript"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { whatsappTicketSubject } from "@/lib/ticketing/customer-ticket-text"
+import { attachChannelMediaToTicketComment } from "@/lib/ticketing/ticket-attachment-storage"
 
 export type InboundTicketResult = {
   ticketId: string | null
@@ -72,6 +73,13 @@ export async function ensureInboundWhatsAppTicket(input: {
   companyId: string | null
   channelMessageId: string
   waMessageId?: string
+  /**
+   * The number the message came in on. A ticket opened here records it (`sourceMeta.channelConfigId`),
+   * and what the ticket later sends its customer goes out from that number
+   * (`ticketWhatsAppChannelId`, lib/channels/whatsapp-inbound-purpose). The webhook calls this only
+   * for a number set to «Поддержка»: a «Переписка» number files nothing.
+   */
+  channelConfigId?: string | null
   /** Step 2. The webhook reopens only for a typed text, not for a caption or a button reply. */
   reopenResolved?: boolean
   /** The guided demo's own ticket: its grant, and the ticket its thread holds (null before the first). */
@@ -112,11 +120,12 @@ async function placeInboundMessage({
   companyId,
   channelMessageId,
   waMessageId,
+  channelConfigId,
   reopenResolved,
   demo,
 }: Parameters<typeof ensureInboundWhatsAppTicket>[0]): Promise<InboundTicketResult> {
   if (demo) {
-    return placeDemoMessage({ organizationId, waPhone, senderName, messageText, contactId, leadId, companyId, channelMessageId, waMessageId }, demo)
+    return placeDemoMessage({ organizationId, waPhone, senderName, messageText, contactId, leadId, companyId, channelMessageId, waMessageId, channelConfigId }, demo)
   }
   const comment = `[Клиент (WhatsApp)] ${messageText.trim()}`
 
@@ -132,9 +141,10 @@ async function placeInboundMessage({
   })
 
   if (activeTicket) {
-    await prisma.ticketComment.create({
+    const added = await prisma.ticketComment.create({
       data: { ticketId: activeTicket.id, comment, isInternal: false },
     })
+    if (added?.id) await attachChannelMediaToTicketComment({ organizationId, ticketId: activeTicket.id, commentId: added.id, channelMessageId })
     if (activeTicket.status === "waiting") {
       const answered = await prisma.ticket.updateMany({
         where: { id: activeTicket.id, organizationId, status: "waiting" },
@@ -159,6 +169,9 @@ async function placeInboundMessage({
       fallbackPhone: waPhone,
     })
     if (reopen.reopened && reopen.ticketId) {
+      if (reopen.commentId) {
+        await attachChannelMediaToTicketComment({ organizationId, ticketId: reopen.ticketId, commentId: reopen.commentId, channelMessageId })
+      }
       return { ticketId: reopen.ticketId, ticketNumber: reopen.ticketNumber ?? null, created: false, commentAdded: true, reopened: true }
     }
   }
@@ -181,6 +194,7 @@ async function placeInboundMessage({
       channelMessageId,
       waMessageId: waMessageId || null,
       reasons: ["inbound_message"],
+      ...(channelConfigId ? { channelConfigId } : {}),
     },
     requesterName: senderName,
     requesterPhone: `+${waPhone}`,
@@ -188,9 +202,10 @@ async function placeInboundMessage({
     requesterMeta: { source: "whatsapp", channelMessageId, waMessageId: waMessageId || null },
   })
 
-  await prisma.ticketComment.create({
+  const first = await prisma.ticketComment.create({
     data: { ticketId: ticket.id, comment, isInternal: false },
   })
+  if (first?.id) await attachChannelMediaToTicketComment({ organizationId, ticketId: ticket.id, commentId: first.id, channelMessageId })
 
   console.log(`[WA Webhook] Ticket ${ticket.ticketNumber} created from inbound WhatsApp message ${sanitizeLog(waPhone)}`)
   return { ticketId: ticket.id, ticketNumber: ticket.ticketNumber, created: true, commentAdded: true, reopened: false }
@@ -209,7 +224,7 @@ async function placeDemoMessage(
   input: Omit<Parameters<typeof ensureInboundWhatsAppTicket>[0], "demo" | "reopenResolved">,
   demo: { grantId: string; ticketId: string | null },
 ): Promise<InboundTicketResult> {
-  const { organizationId, waPhone, senderName, messageText, contactId, leadId, companyId, channelMessageId, waMessageId } = input
+  const { organizationId, waPhone, senderName, messageText, contactId, leadId, companyId, channelMessageId, waMessageId, channelConfigId } = input
   const comment = `[Клиент (WhatsApp)] ${messageText.trim()}`
 
   if (demo.ticketId) {
@@ -225,7 +240,8 @@ async function placeDemoMessage(
       // Another message reopened it a moment ago: the helper already stored this one.
       if (reopened.commentAdded) return { ...held, reopened: false }
     }
-    await prisma.ticketComment.create({ data: { ticketId: own.id, comment, isInternal: false } })
+    const added = await prisma.ticketComment.create({ data: { ticketId: own.id, comment, isInternal: false } })
+    if (added?.id) await attachChannelMediaToTicketComment({ organizationId, ticketId: own.id, commentId: added.id, channelMessageId })
     if (own.status === "waiting") {
       const answered = await prisma.ticket.updateMany({ where: { id: own.id, organizationId, status: "waiting" }, data: { status: "open" } })
       if (answered.count > 0) {
@@ -257,6 +273,7 @@ async function placeDemoMessage(
       waMessageId: waMessageId || null,
       reasons: ["inbound_message", "demo_whatsapp"],
       demoGrantId: demo.grantId,
+      ...(channelConfigId ? { channelConfigId } : {}),
     },
     requesterName: senderName,
     requesterPhone: `+${waPhone}`,
@@ -264,7 +281,8 @@ async function placeDemoMessage(
     requesterMeta: { source: "whatsapp", channelMessageId, waMessageId: waMessageId || null },
   })
   try {
-    await prisma.ticketComment.create({ data: { ticketId: ticket.id, comment, isInternal: false } })
+    const first = await prisma.ticketComment.create({ data: { ticketId: ticket.id, comment, isInternal: false } })
+    if (first?.id) await attachChannelMediaToTicketComment({ organizationId, ticketId: ticket.id, commentId: first.id, channelMessageId })
   } catch (err) {
     console.error("[WA Webhook] Demo ticket created, its first comment not stored:", err)
     return { ticketId: ticket.id, ticketNumber: ticket.ticketNumber, created: true, commentAdded: false, reopened: false }

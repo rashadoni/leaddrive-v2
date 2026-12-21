@@ -43,7 +43,15 @@ import { Input } from "@/components/ui/input"
 import { ChannelConfigForm } from "@/components/channel-config-form"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { useWhatsAppEmbeddedSignup } from "@/components/channels/whatsapp-embedded-signup"
+import { WhatsAppHistoryImportStatus } from "@/components/channels/whatsapp-history-import-status"
+import { WhatsAppNumberPurposeDialog, WhatsAppNumberPurposeLine } from "@/components/channels/whatsapp-number-purpose"
+import { WhatsAppDeliveryCheck } from "@/components/channels/whatsapp-delivery-check"
+import { InstagramCommentsLine } from "@/components/channels/instagram-comments-line"
+import { NEW_WHATSAPP_NUMBER_PURPOSE, whatsappInboundPurpose } from "@/lib/channels/whatsapp-inbound-purpose"
+import { WhatsAppKeepAppDialog } from "@/components/channels/whatsapp-keep-app-dialog"
+import { isCoexistenceChannel } from "@/lib/whatsapp-number-onboarding"
 import { metaOAuthReturnBanner } from "@/lib/channels/meta-oauth-return-banner"
+import { channelNumberLabel } from "@/lib/channels/channel-number-label"
 import { HelpButton } from "@/components/help/help-button"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -76,6 +84,25 @@ interface ChannelConfig {
   hasAppSecret?: boolean
   /** Another workspace's claim on this pageId wins inbound routing (computed by the channels API). */
   claimedElsewhere?: boolean
+  /** Facebook/Instagram rows of a workspace with Social Monitoring: whether it collects this page
+   *  (lib/channels/meta-monitoring-state). Absent on every other row. */
+  monitoring?: { state: "on" | "off" | "awaiting_meta"; lastPolledAt: string | null }
+}
+
+/** Where a row's «turn on monitoring» goes: the monitoring Facebook login, landing back on this row. */
+function monitoringStartHref(channel: ChannelConfig): string {
+  const params = new URLSearchParams({ from: "channels-monitoring" })
+  if (channel.channelType === "facebook") params.set("channelId", channel.id)
+  return `/api/v1/social/oauth/facebook/start?${params.toString()}`
+}
+
+/** «11:17» today, «26.10 21:54» on another day. */
+function formatPolledAt(iso: string, locale: string): string {
+  const at = new Date(iso)
+  const sameDay = at.toDateString() === new Date().toDateString()
+  return at.toLocaleString(locale, sameDay
+    ? { hour: "2-digit", minute: "2-digit" }
+    : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
 }
 
 /** `settings.channelClaimedElsewhere.*` from messages — the one state whose copy lives in next-intl. */
@@ -204,7 +231,16 @@ const copy = {
     disconnectTitle: "Disconnect {name}?",
     disconnectBody: "The channel stops receiving and sending messages, and LeadDrive's access to Meta for it is removed. All conversations stay in the CRM. You can connect it again from its card in the catalog.",
     deleteTitle: "Delete {name}?",
-    deleteBody: "The channel's settings are deleted and it stops receiving and sending messages. All conversations stay in the CRM. To connect it again, you will need to enter the settings anew.",
+    deleteBody: "The channel's settings are deleted and it stops receiving and sending messages. All conversations stay in the CRM. To connect it again, set it up from its card in the catalog.",
+    messagingOn: "Messaging",
+    monitoringOn: "Monitoring",
+    monitoringPolled: "posts collected {time}",
+    monitoringOff: "Monitoring off",
+    monitoringAwaiting: "Monitoring: waiting for Meta approval",
+    monitoringAwaitingHint: "Posts and comments of this page will be collected once Meta approves reading them for the LeadDrive app. Messaging already works.",
+    monitoringTurnOn: "Turn on monitoring",
+    disconnectBodySocial: "New messages from this page stop arriving in the Inbox, and Social Monitoring stops collecting its posts and comments. All conversations and collected mentions stay in the CRM. You can connect it again from its card in the catalog.",
+    deleteBodySocial: "The channel's settings are deleted: messages from this page stop arriving and Social Monitoring stops collecting its posts and comments. All conversations and collected mentions stay in the CRM. To connect it again, use its card in the catalog.",
     noResults: "No channels match this search.",
     noResultsHint: "Clear the search or switch back to All to see every provider.",
     active: "active",
@@ -228,11 +264,18 @@ const copy = {
     esConnected: "Connected: {number}",
     esCancelled: "The Meta window was closed before the connection finished.",
     esFailed: "The connection did not finish. Try again, or use manual setup.",
+    esChoosePrompt: "How should this number work?",
+    esKeepApp: "Keep my WhatsApp Business app",
+    esKeepAppHint: "It keeps working on your phone; LeadDrive answers alongside it. Needs the app 2.24.17 or newer.",
+    esMoveToApi: "Move the number to the API",
+    esMoveToApiHint: "The number can no longer be used in the WhatsApp Business app.",
+    esChooseBack: "Cancel",
     cardStatus: "Status",
     cardNextStep: "Next step",
     cardVerify: "Verify",
     cardConnectedHint: "Saved in LeadDrive. Edit credentials or send a controlled test before automation.",
     cardVoipSettingsHint: "Managed in VoIP settings. Change the provider, its credentials or the on/off switch there.",
+    cardWaNumberIdPrefix: "Meta ID",
     cardDraftBadge: "Draft",
     cardDraftStatus: "Connection not finished",
     cardDraftHint: "The channel row is saved, but Meta has not returned a Page yet, so no message will arrive. Finish Connect with Meta.",
@@ -401,7 +444,16 @@ const copy = {
     disconnectTitle: "Отключить {name}?",
     disconnectBody: "Канал перестанет принимать и отправлять сообщения, доступ LeadDrive к Meta для него будет снят. Вся переписка останется в CRM. Подключить его снова можно через карточку в каталоге.",
     deleteTitle: "Удалить {name}?",
-    deleteBody: "Настройки канала будут удалены, он перестанет принимать и отправлять сообщения. Вся переписка останется в CRM. Чтобы подключить его снова, настройки придётся ввести заново.",
+    deleteBody: "Настройки канала будут удалены, он перестанет принимать и отправлять сообщения. Вся переписка останется в CRM. Чтобы подключить его снова, настройте его через карточку в каталоге.",
+    messagingOn: "Переписка",
+    monitoringOn: "Мониторинг",
+    monitoringPolled: "посты собраны {time}",
+    monitoringOff: "Мониторинг выключен",
+    monitoringAwaiting: "Мониторинг: ждёт разрешения Meta",
+    monitoringAwaitingHint: "Посты и комментарии этой страницы начнут собираться, когда Meta разрешит приложению LeadDrive их читать. Переписка уже работает.",
+    monitoringTurnOn: "Включить мониторинг",
+    disconnectBodySocial: "Новые сообщения с этой страницы перестанут приходить во «Входящие», а «Мониторинг соцсетей» перестанет собирать её посты и комментарии. Вся переписка и уже собранные упоминания останутся в CRM. Подключить страницу снова можно через карточку в каталоге.",
+    deleteBodySocial: "Настройки канала будут удалены: сообщения с этой страницы перестанут приходить, а «Мониторинг соцсетей» перестанет собирать её посты и комментарии. Вся переписка и собранные упоминания останутся в CRM. Подключить снова можно через карточку в каталоге.",
     noResults: "По этому поиску каналов нет.",
     noResultsHint: "Очистите поиск или вернитесь во вкладку «Все», чтобы увидеть всех провайдеров.",
     active: "активных",
@@ -425,11 +477,18 @@ const copy = {
     esConnected: "Подключено: {number}",
     esCancelled: "Окно Meta закрыли до завершения подключения.",
     esFailed: "Подключение не завершилось. Попробуйте ещё раз или используйте ручную настройку.",
+    esChoosePrompt: "Как должен работать этот номер?",
+    esKeepApp: "Оставить приложение WhatsApp Business",
+    esKeepAppHint: "Номер продолжит работать на телефоне, LeadDrive отвечает рядом. Нужно приложение 2.24.17 или новее.",
+    esMoveToApi: "Перенести номер в API",
+    esMoveToApiHint: "Приложением WhatsApp Business на этом номере пользоваться будет нельзя.",
+    esChooseBack: "Отмена",
     cardStatus: "Статус",
     cardNextStep: "Следующий шаг",
     cardVerify: "Проверка",
     cardConnectedHint: "Канал сохранён в LeadDrive. Измените ключи или отправьте контролируемый тест перед автоматизацией.",
     cardVoipSettingsHint: "Управляется в настройках VoIP. Провайдера, его ключи и переключатель звонков меняют там.",
+    cardWaNumberIdPrefix: "ID в Meta",
     cardDraftBadge: "Черновик",
     cardDraftStatus: "Подключение не завершено",
     cardDraftHint: "Запись канала сохранена, но Meta ещё не вернула страницу, поэтому сообщения приходить не будут. Завершите «Подключить через Meta».",
@@ -596,7 +655,16 @@ const copy = {
     disconnectTitle: "{name} ayrılsın?",
     disconnectBody: "Kanal mesaj qəbul etməyi və göndərməyi dayandıracaq, LeadDrive-ın bu kanal üçün Meta-ya girişi götürüləcək. Bütün yazışmalar CRM-də qalır. Kataloqdakı kartdan onu yenidən qoşa bilərsiniz.",
     deleteTitle: "{name} silinsin?",
-    deleteBody: "Kanalın ayarları silinəcək və o, mesaj qəbul etməyi və göndərməyi dayandıracaq. Bütün yazışmalar CRM-də qalır. Yenidən qoşmaq üçün ayarları təzədən daxil etməli olacaqsınız.",
+    deleteBody: "Kanalın ayarları silinəcək və o, mesaj qəbul etməyi və göndərməyi dayandıracaq. Bütün yazışmalar CRM-də qalır. Yenidən qoşmaq üçün onu kataloqdakı kartdan quraşdırın.",
+    messagingOn: "Mesajlaşma",
+    monitoringOn: "Monitorinq",
+    monitoringPolled: "paylaşımlar {time} yığılıb",
+    monitoringOff: "Monitorinq söndürülüb",
+    monitoringAwaiting: "Monitorinq: Meta icazəsi gözlənilir",
+    monitoringAwaitingHint: "Meta LeadDrive tətbiqinə oxumağa icazə verəndə bu səhifənin paylaşımları və şərhləri yığılmağa başlayacaq. Mesajlaşma artıq işləyir.",
+    monitoringTurnOn: "Monitorinqi yandır",
+    disconnectBodySocial: "Bu səhifədən yeni mesajlar «Gələn qutusu»na gəlməyəcək, «Sosial Monitorinq» isə onun paylaşımlarını və şərhlərini yığmağı dayandıracaq. Bütün yazışmalar və artıq yığılmış qeydlər CRM-də qalır. Səhifəni kataloqdakı kartdan yenidən qoşa bilərsiniz.",
+    deleteBodySocial: "Kanalın ayarları silinəcək: bu səhifədən mesajlar gəlməyəcək, «Sosial Monitorinq» isə onun paylaşımlarını və şərhlərini yığmağı dayandıracaq. Bütün yazışmalar və yığılmış qeydlər CRM-də qalır. Yenidən qoşmaq üçün kataloqdakı kartdan istifadə edin.",
     noResults: "Bu axtarışa uyğun kanal yoxdur.",
     noResultsHint: "Axtarışı təmizləyin və ya bütün provayderləri görmək üçün Hamısı bölməsinə qayıdın.",
     active: "aktiv",
@@ -620,11 +688,18 @@ const copy = {
     esConnected: "Qoşuldu: {number}",
     esCancelled: "Meta pəncərəsi qoşulma bitmədən bağlandı.",
     esFailed: "Qoşulma tamamlanmadı. Yenidən cəhd edin və ya əl ilə quraşdırmadan istifadə edin.",
+    esChoosePrompt: "Bu nömrə necə işləsin?",
+    esKeepApp: "WhatsApp Business tətbiqim qalsın",
+    esKeepAppHint: "Nömrə telefonda işləməyə davam edir, LeadDrive onunla birgə cavab verir. Tətbiqin 2.24.17 və ya daha yeni versiyası lazımdır.",
+    esMoveToApi: "Nömrəni API-yə köçür",
+    esMoveToApiHint: "Bu nömrədə WhatsApp Business tətbiqindən istifadə etmək mümkün olmayacaq.",
+    esChooseBack: "Ləğv et",
     cardStatus: "Status",
     cardNextStep: "Növbəti addım",
     cardVerify: "Yoxlama",
     cardConnectedHint: "Kanal LeadDrive-da saxlanılıb. Avtomatizasiyadan əvvəl açarları dəyişin və ya kontrollu test göndərin.",
     cardVoipSettingsHint: "VoIP parametrlərində idarə olunur. Provayderi və onun açarlarını orada dəyişin, zəngləri də orada yandırıb-söndürün.",
+    cardWaNumberIdPrefix: "Meta ID",
     cardDraftBadge: "Qaralama",
     cardDraftStatus: "Qoşulma tamamlanmayıb",
     cardDraftHint: "Kanal qeydi saxlanılıb, amma Meta hələ səhifə qaytarmayıb, ona görə mesaj gəlməyəcək. «Meta ilə qoş» addımını tamamlayın.",
@@ -1573,6 +1648,12 @@ function normalizeLocale(locale: string): LocaleKey {
   return "en"
 }
 
+function isInstagramLoginRow(settings: unknown): boolean {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return false
+  const s = settings as Record<string, unknown>
+  return s.igLogin === true && s.appReviewOnly !== true
+}
+
 function channelProvider(channel: ChannelConfig): string | undefined {
   const settings = channel.settings || {}
   if (channel.channelType === "sms") {
@@ -1679,6 +1760,8 @@ function ChannelsPageInner() {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteName, setDeleteName] = useState("")
   const [deleteKind, setDeleteKind] = useState<ChannelRemovalKind>("delete")
+  // Facebook/Instagram rows also feed Social Monitoring; their confirm text says it stops too.
+  const [deleteMonitored, setDeleteMonitored] = useState(false)
   const [testPhone, setTestPhone] = useState("")
   const [testTemplateName, setTestTemplateName] = useState("hello_world")
   const [testLanguageCode, setTestLanguageCode] = useState("en_US")
@@ -1733,11 +1816,27 @@ function ChannelsPageInner() {
   }, [])
 
   // The WhatsApp tile starts Meta's Embedded Signup itself (components/channels/whatsapp-embedded-signup).
+  // What a WhatsApp number is for — the inbox only, or Service Desk tickets
+  // (components/channels/whatsapp-number-purpose). The window opens by itself for a number that was
+  // just connected, and from «Изменить» on a number's row.
+  const [purposeTarget, setPurposeTarget] = useState<{ channelId: string; justConnected: boolean } | null>(null)
   const whatsappSignup = useWhatsAppEmbeddedSignup({
     cancelledMessage: c.esCancelled,
     failedMessage: c.esFailed,
-    onConnected: () => void fetchChannels(),
+    onConnected: (channelId) => {
+      void fetchChannels()
+      setPurposeTarget({ channelId, justConnected: true })
+    },
   })
+  // The tile asks before it decides. One click used to start Meta's dialog on the path that moves the
+  // number to the API — and a number that has moved cannot go back: the Deregister API refuses a
+  // number that lives in the WhatsApp Business app. For a shop run from one phone that is the whole
+  // business's WhatsApp, so the irreversible choice is not something a tile makes on its own.
+  const purposeRow = purposeTarget
+    ? channels.find((channel) => channel.id === purposeTarget.channelId && channel.channelType === "whatsapp") || null
+    : null
+  const [whatsappChoosing, setWhatsappChoosing] = useState(false)
+  const [whatsappExplaining, setWhatsappExplaining] = useState(false)
 
   // Back from Meta's login (lib/social/oauth-return): `?oauth=facebook|instagram` plus what the callback
   // reports — `connected`, `pages`, `ig`, or `error` — and `channelId`, the row it wired or started from.
@@ -2069,6 +2168,43 @@ function ChannelsPageInner() {
       // A plain same-origin navigation, like Social Monitoring's tiles: the session cookie rides along.
       // It stays a way back into Meta's login for a draft or refused row too.
       action = <a href={card.oauthStart} aria-label={ariaLabel} className={actionClass}>{inner}</a>
+    } else if (isWhatsApp && !whatsappManual && whatsappChoosing && !whatsappWorking) {
+      // Not a button wrapping the tile: the tile becomes the question. Both consequences are named,
+      // and the path that keeps the customer's phone working is the first one.
+      action = (
+        <div className={cn(actionClass, "gap-2")} data-testid="whatsapp-connect-choice">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-foreground">{card.title}</div>
+            <div className="text-[11px] leading-4 text-muted-foreground">{c.esChoosePrompt}</div>
+          </div>
+          <button
+            data-crm-color-role="provider"
+            type="button"
+            className="w-full rounded-lg bg-emerald-600 px-2 py-1.5 text-[11px] font-semibold leading-4 text-white transition-colors hover:bg-emerald-700"
+            // What happens in Meta's window is said first (components/channels/whatsapp-keep-app-dialog);
+            // its button opens the window.
+            onClick={() => setWhatsappExplaining(true)}
+          >
+            {c.esKeepApp}
+          </button>
+          <p className="text-[10px] leading-3 text-muted-foreground">{c.esKeepAppHint}</p>
+          <button
+            type="button"
+            className="w-full rounded-lg border border-emerald-300 px-2 py-1.5 text-[11px] font-semibold leading-4 text-emerald-800 transition-colors hover:bg-emerald-50 dark:text-emerald-300"
+            onClick={() => void whatsappSignup.start()}
+          >
+            {c.esMoveToApi}
+          </button>
+          <p className="text-[10px] leading-3 text-muted-foreground">{c.esMoveToApiHint}</p>
+          <button
+            type="button"
+            className="self-start text-[10px] font-medium text-muted-foreground underline"
+            onClick={() => setWhatsappChoosing(false)}
+          >
+            {c.esChooseBack}
+          </button>
+        </div>
+      )
     } else if (isWhatsApp && !whatsappManual) {
       action = (
         <button
@@ -2076,7 +2212,7 @@ function ChannelsPageInner() {
           aria-label={ariaLabel}
           className={actionClass}
           disabled={whatsappSignup.availability === "loading" || whatsappWorking}
-          onClick={() => void whatsappSignup.start()}
+          onClick={() => setWhatsappChoosing(true)}
         >
           {inner}
         </button>
@@ -2161,13 +2297,69 @@ function ChannelsPageInner() {
                   className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
                 >
                   <CheckCircle2 className="h-3 w-3" />
-                  {c.connected}
+                  {channel.monitoring ? c.messagingOn : c.connected}
                 </span>
               )}
+              {channel.monitoring?.state === "on" ? (
+                <span
+                  data-testid="channel-row-monitoring"
+                  data-state="on"
+                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
+                >
+                  <CheckCircle2 className="h-3 w-3" />
+                  {channel.monitoring.lastPolledAt
+                    ? `${c.monitoringOn} · ${c.monitoringPolled.replace("{time}", formatPolledAt(channel.monitoring.lastPolledAt, locale))}`
+                    : c.monitoringOn}
+                </span>
+              ) : channel.monitoring?.state === "off" ? (
+                <span
+                  data-testid="channel-row-monitoring"
+                  data-state="off"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+                >
+                  {c.monitoringOff}
+                </span>
+              ) : channel.monitoring?.state === "awaiting_meta" ? (
+                <span
+                  data-testid="channel-row-monitoring"
+                  data-state="awaiting_meta"
+                  title={c.monitoringAwaitingHint}
+                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
+                >
+                  <Clock3 className="h-3 w-3" />
+                  {c.monitoringAwaiting}
+                </span>
+              ) : null}
             </div>
             <div className="text-xs text-muted-foreground">
-              {[card?.title || channel.channelType, channelProvider(channel), channel.phoneNumber].filter(Boolean).join(" · ")}
+              {[card?.title || channel.channelType, channelProvider(channel), channelNumberLabel(channel, c.cardWaNumberIdPrefix)].filter(Boolean).join(" · ")}
             </div>
+            {/* A number that stays in the WhatsApp Business app brings its contacts and last six months
+                of chats with it (lib/whatsapp-history-import) — over minutes, so where it stands is
+                shown on the number itself, where the person who just connected it is looking. */}
+            {channel.channelType === "whatsapp" && channel.isActive && isCoexistenceChannel(channel.settings) && (
+              <WhatsAppHistoryImportStatus channelId={channel.id} locale={locale} />
+            )}
+            {/* Whether this number's messages stay in the inbox or become Service Desk tickets — said
+                on the number itself, in words, with the way to change it beside them. */}
+            {channel.channelType === "whatsapp" && channel.isActive && (
+              <WhatsAppNumberPurposeLine
+                settings={channel.settings}
+                locale={locale}
+                onChange={() => setPurposeTarget({ channelId: channel.id, justConnected: false })}
+              />
+            )}
+            {/* Whether Meta delivers this number's messages to the CRM at all — asked of Meta on
+                a press, said in words (components/channels/whatsapp-delivery-check). */}
+            {channel.channelType === "whatsapp" && channel.isActive && (
+              <WhatsAppDeliveryCheck channelId={channel.id} locale={locale} />
+            )}
+            {/* Whether comments under this Instagram account's posts reach the CRM, and the button that
+                turns them on (components/channels/instagram-comments-line). Instagram Login rows only:
+                a Facebook-Login row cannot grant the Instagram comments permission. */}
+            {channel.channelType === "instagram" && channel.isActive && isInstagramLoginRow(channel.settings) && (
+              <InstagramCommentsLine channelId={channel.id} settings={channel.settings} locale={locale} />
+            )}
             {ownScreenHref ? (
               <p className="mt-1 text-xs text-muted-foreground">{c.cardVoipSettingsHint}</p>
             ) : rowBrokenBadge && (rowBrokenStatus || rowBrokenHint) ? (
@@ -2184,6 +2376,11 @@ function ChannelsPageInner() {
             </Button>
           ) : (
             <>
+              {channel.monitoring?.state === "off" && (
+                <Button asChild size="sm" className="h-8 bg-primary text-primary-foreground hover:bg-primary/90">
+                  <a href={monitoringStartHref(channel)} data-testid="channel-row-monitoring-on">{c.monitoringTurnOn}</a>
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="secondary"
@@ -2217,10 +2414,11 @@ function ChannelsPageInner() {
                 onClick={() => {
                   setDeleteId(channel.id)
                   setDeleteName(channel.configName)
-                  setDeleteKind(channelRemovalKind(channel.channelType))
+                  setDeleteKind(channelRemovalKind(channel.channelType, channel.isActive))
+                  setDeleteMonitored(Boolean(channel.monitoring))
                 }}
               >
-                {channelRemovalKind(channel.channelType) === "disconnect"
+                {channelRemovalKind(channel.channelType, channel.isActive) === "disconnect"
                   ? <><Unplug className="h-3.5 w-3.5" />{c.disconnect}</>
                   : <><Trash2 className="h-3.5 w-3.5" />{c.delete}</>}
               </Button>
@@ -2233,6 +2431,26 @@ function ChannelsPageInner() {
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-sm">
+      <WhatsAppKeepAppDialog
+        open={whatsappExplaining}
+        locale={locale}
+        onOpenChange={setWhatsappExplaining}
+        onContinue={() => {
+          setWhatsappExplaining(false)
+          void whatsappSignup.start({ keepBusinessApp: true })
+        }}
+      />
+      <WhatsAppNumberPurposeDialog
+        open={purposeTarget !== null}
+        channelId={purposeTarget?.channelId ?? null}
+        numberLabel={purposeRow?.configName ?? null}
+        // A number connected a moment ago may not be in the list yet: it starts as «Переписка».
+        initial={purposeRow ? whatsappInboundPurpose(purposeRow.settings) : NEW_WHATSAPP_NUMBER_PURPOSE}
+        justConnected={purposeTarget?.justConnected ?? false}
+        locale={locale}
+        onOpenChange={(open) => { if (!open) setPurposeTarget(null) }}
+        onSaved={() => void fetchChannels()}
+      />
       {connectCard ? (
         <>
           <div className="border-b border-border bg-card px-6 py-5">
@@ -2736,12 +2954,12 @@ function ChannelsPageInner() {
         widthClassName="max-w-4xl"
         maxHeightClassName="max-h-[92vh]"
       >
+        <DialogHeader>
+          <DialogTitle className="sr-only">
+            {tutorialUi.title} — {connectCard?.title}
+          </DialogTitle>
+        </DialogHeader>
         <DialogContent className="border-border bg-card p-0 text-foreground">
-          <DialogHeader>
-            <DialogTitle className="sr-only">
-              {tutorialUi.title} — {connectCard?.title}
-            </DialogTitle>
-          </DialogHeader>
           {connectTutorial && connectCard && currentTutorialScene && (
             <div className="grid overflow-hidden rounded-xl bg-card lg:grid-cols-[minmax(0,1.35fr)_320px]">
               <div className="bg-background p-5 text-foreground">
@@ -2954,11 +3172,11 @@ function ChannelsPageInner() {
         }}
         widthClassName="max-w-md"
       >
-        <DialogContent className="border-border bg-card text-foreground sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{c.testMessage}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
+        <DialogHeader>
+          <DialogTitle>{c.testMessage}</DialogTitle>
+        </DialogHeader>
+        <DialogContent className="border-border bg-card text-foreground">
+          <div className="space-y-4">
             <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800 dark:bg-orange-950/30 dark:text-orange-300 dark:border-orange-800">
               <p className="font-semibold">{c.testCaveatTitle}</p>
               <p className="mt-1 leading-5">{c.testCaveatBody}</p>
@@ -3016,19 +3234,19 @@ function ChannelsPageInner() {
               </div>
             )}
           </div>
-          <DialogFooter className="gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setTestChannelId(null)}
-              className="border border-border bg-card text-foreground hover:bg-muted"
-            >
-              {c.cancel}
-            </Button>
-            <Button onClick={sendTestWhatsApp} disabled={testSending || !testPhone} className="bg-primary text-primary-foreground hover:bg-primary/90">
-              {testSending ? c.sending : c.send}
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter className="gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => setTestChannelId(null)}
+            className="border border-border bg-card text-foreground hover:bg-muted"
+          >
+            {c.cancel}
+          </Button>
+          <Button onClick={sendTestWhatsApp} disabled={testSending || !testPhone} className="bg-primary text-primary-foreground hover:bg-primary/90">
+            {testSending ? c.sending : c.send}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       {/* Keyed by the row: the dialog keeps its last refusal in its own state, and without a fresh instance per row the
@@ -3039,7 +3257,9 @@ function ChannelsPageInner() {
         onOpenChange={(open) => { if (!open) setDeleteId(null) }}
         onConfirm={handleDelete}
         title={(deleteKind === "disconnect" ? c.disconnectTitle : c.deleteTitle).replace("{name}", deleteName)}
-        description={deleteKind === "disconnect" ? c.disconnectBody : c.deleteBody}
+        description={deleteMonitored
+          ? (deleteKind === "disconnect" ? c.disconnectBodySocial : c.deleteBodySocial)
+          : (deleteKind === "disconnect" ? c.disconnectBody : c.deleteBody)}
         confirmLabel={deleteKind === "disconnect" ? c.disconnect : c.delete}
         loadingLabel={deleteKind === "disconnect" ? c.disconnecting : undefined}
       />

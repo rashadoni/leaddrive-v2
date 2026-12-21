@@ -600,6 +600,15 @@ describe("GET /api/v1/mtm/mobile/bootstrap", () => {
     expect(await classes()).toEqual(["A", "B", "C", "D"])
   })
 
+  it("sends the tenant's specialties, so «Yeni həkim» picks one instead of typing it", async () => {
+    vi.mocked(prisma.mtmSetting.findMany).mockResolvedValue([
+      { key: "contactSpecialties", value: ["Terapevt", "Kardioloq", "Nevropatoloq"] },
+    ] as never)
+    const specialties = (await (await GET(request())).json()).data.policies.contactSpecialties
+    expect(specialties).toEqual(expect.arrayContaining(["Terapevt", "Kardioloq", "Nevropatoloq"]))
+    expect(specialties).toHaveLength(3)
+  })
+
   it("tells the app which functions the organization allows its agents", async () => {
     const permissions = async () => (await (await GET(request())).json()).data.policies.agentPermissions
     // Nothing configured: exactly what agents could do before the matrix existed.

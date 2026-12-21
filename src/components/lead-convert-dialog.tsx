@@ -9,6 +9,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "
 import { ArrowRight } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useStageLabel } from "@/lib/status-labels"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface PipelineStage {
   name: string
@@ -55,28 +56,44 @@ const FALLBACK_STAGES: PipelineStage[] = [
 interface LeadConvertDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConverted: () => void
+  /** The deal that was made: the page opens it — the next thing done with a converted lead is its deal. */
+  onConverted: (deal: { id: string } | null) => void
   lead: {
     id: string
     contactName: string
     companyName?: string
+    /** The linked company card (src/lib/leads/lead-company.ts). */
+    company?: PickedCompany | null
     email?: string
     phone?: string
     estimatedValue?: number
     source?: string
+    /** What the person asked for: with the customer's name it makes the deal's name. The table's rows do not carry it. */
+    interest?: string | null
     pipelineId?: string
   }
   orgId?: string
+}
+
+/** «Oyuncaq mağazası — Visitor Analytics»: a long description of the need is not a name. */
+function dealTitleOf(lead: LeadConvertDialogProps["lead"], newDeal: string): string {
+  const who = lead.company?.name || lead.companyName?.trim() || lead.contactName
+  const what = lead.interest?.trim() ?? ""
+  return `${who} — ${what && what.length <= 60 && !what.includes("\n") ? what : newDeal}`
 }
 
 export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId }: LeadConvertDialogProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
   const stageLabel = useStageLabel()
-  const [dealTitle, setDealTitle] = useState(`Deal from ${lead.contactName}`)
+  const [dealTitle, setDealTitle] = useState(() => dealTitleOf(lead, t("newDealName")))
   const [dealStage, setDealStage] = useState("QUALIFIED")
   const [dealValue, setDealValue] = useState(String(lead.estimatedValue || ""))
-  const [createCompany, setCreateCompany] = useState(!!lead.companyName)
+  // The deal's company: a chosen card, a typed name (found by that exact name or made), or none.
+  const [company, setCompany] = useState<PickedCompany | null>(lead.company ?? null)
+  const [companyText, setCompanyText] = useState(lead.company?.name ?? lead.companyName ?? "")
+  const [noCompany, setNoCompany] = useState(false)
+  const tl = useTranslations("leadCompany")
   const [pipelines, setPipelines] = useState<DealPipeline[]>([])
   const [pipelineId, setPipelineId] = useState("")
   const [pipelineStages, setPipelineStages] = useState<PipelineStage[]>(FALLBACK_STAGES)
@@ -137,16 +154,22 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
           dealTitle,
           dealStage,
           dealValue: dealValue ? parseFloat(dealValue) : undefined,
-          createCompany,
+          ...(noCompany
+            ? { createCompany: false }
+            : company
+              ? { companyId: company.id }
+              : companyText.trim()
+                ? { createCompany: true, companyName: companyText.trim() }
+                : { createCompany: false }),
           pipelineId: pipelineId || undefined,
         }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "Failed to convert")
-      onConverted()
+      if (!res.ok) throw new Error(json.code === "company_not_found" ? tl("companyGone") : json.error || t("convertFailed"))
+      onConverted(typeof json.data?.deal?.id === "string" ? { id: json.data.deal.id } : null)
       onOpenChange(false)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to convert")
+      setError(err instanceof Error ? err.message : t("convertFailed"))
     } finally {
       setSaving(false)
     }
@@ -165,7 +188,7 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
 
           <div className="bg-muted/50 p-3 rounded-lg mb-4">
             <p className="text-sm font-medium">{t("convertingLead")}:</p>
-            <p className="text-sm">{lead.contactName} {lead.companyName ? `(${lead.companyName})` : ""}</p>
+            <p className="text-sm">{lead.contactName} {(lead.company?.name ?? lead.companyName) ? `(${lead.company?.name ?? lead.companyName})` : ""}</p>
             {lead.email && <p className="text-xs text-muted-foreground">{lead.email}</p>}
           </div>
 
@@ -174,12 +197,24 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
 
             <div className="border border-border rounded-lg p-3 space-y-3">
               <p className="text-sm font-medium">1. {t("contactFrom")} {lead.contactName}</p>
-              {lead.companyName && (
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={createCompany} onChange={(e) => setCreateCompany(e.target.checked)} className="rounded" />
-                  <span className="text-sm">2. {t("companyFrom")} {lead.companyName}</span>
+              <div className="space-y-2" data-testid="convert-company">
+                <p className="text-sm font-medium">2. {tl("dealCompany")}</p>
+                {!noCompany && (
+                  <CompanyPicker
+                    id="convert-company"
+                    orgId={orgId}
+                    selected={company}
+                    onSelect={setCompany}
+                    text={companyText}
+                    onTextChange={setCompanyText}
+                    unlinkedHint={tl("willCreate", { name: companyText.trim() })}
+                  />
+                )}
+                <label className="flex items-center gap-2 cursor-pointer text-sm text-muted-foreground">
+                  <input type="checkbox" checked={noCompany} onChange={(e) => setNoCompany(e.target.checked)} className="rounded" />
+                  {tl("withoutCompany")}
                 </label>
-              )}
+              </div>
             </div>
 
             <div>

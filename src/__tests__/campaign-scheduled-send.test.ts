@@ -101,10 +101,18 @@ vi.mock("@/lib/prisma", async () => {
       contactSegment: { findFirst: vi.fn(async () => null) },
       campaignVariant: { findMany: vi.fn(async () => []) },
       emailTemplate: { findFirst: vi.fn(async () => null) },
+      organization: { findUnique: vi.fn(async () => ({ name: "Acme", settings: {} })) },
+      user: { findFirst: vi.fn(async () => null) },
     },
   }
 })
 
+// The org's mail is connected here; whether it is, is the campaign send's own
+// first question (lib/email-sender), tested on Postgres in campaign-send-safety.
+vi.mock("@/lib/email-sender", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email-sender")>()),
+  emailSenderStatus: vi.fn(async () => ({ ready: true, via: "domain", fromName: "Org", fromEmail: "news@org.test", replyTo: "news@org.test" })),
+}))
 vi.mock("@/lib/email", () => ({
   sendEmail: vi.fn(async (opts: { to: string; campaignId?: string; organizationId?: string }) => {
     await tick()

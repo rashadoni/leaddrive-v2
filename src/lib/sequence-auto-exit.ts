@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { createNotification } from "@/lib/notifications"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { REPLY_TASK_TITLES, sequenceWords } from "@/lib/sequence-text"
 
 /**
  * Cadence auto-exit + E2 reply reactions.
@@ -39,12 +41,6 @@ export function resolveReplyReaction(seq: { replyReaction?: string | null; exitO
 const TRIGGER_FLAG: Record<Exclude<CadenceExitTrigger, "replied">, "exitOnMeeting" | "exitOnDealClosed"> = {
   meeting_booked: "exitOnMeeting",
   deal_closed: "exitOnDealClosed",
-}
-
-const NOTIFICATION_TITLE: Record<CadenceExitTrigger, string> = {
-  replied: "Sequence stopped — reply received",
-  meeting_booked: "Sequence stopped — meeting booked",
-  deal_closed: "Sequence stopped — deal closed",
 }
 
 interface EnrollmentHit {
@@ -136,6 +132,12 @@ export async function autoExitSequenceEnrollments(opts: {
     if (enrollments.length === 0) return 0
 
     const now = new Date()
+    // Bell rows and tasks speak the organization's language, and point at the PERSON — the reply is
+    // worked on their card. Until 2026-12-08 they said «sequence» as their entity, which no module
+    // owns (src/lib/notifications/taxonomy.ts), so nobody was ever shown them.
+    const words = sequenceWords(await loadOrganizationLocale(opts.organizationId))
+    const names = await personNames(opts.organizationId, enrollments)
+    const personOf = (e: EnrollmentHit) => names.get(`${e.entityType}:${e.entityId}`) ?? "—"
 
     // ── E2: third-party detection is PER ENROLLMENT — the sender may be a
     // legitimate contact of the org (their OWN enrollments react to their own
@@ -182,10 +184,10 @@ export async function autoExitSequenceEnrollments(opts: {
               organizationId: opts.organizationId,
               userId,
               type: "warning",
-              title: "Third-party reply in sequence thread",
-              message: `«${e.sequence.name}» — ${opts.fromEmail} replied in the thread (not the enrolled person). Cadence keeps running.`,
-              entityType: "sequence",
-              entityId: e.sequenceId,
+              title: words.thirdParty,
+              message: words.thirdPartyBody(e.sequence.name, opts.fromEmail ?? ""),
+              entityType: e.entityType,
+              entityId: e.entityId,
             })
           }),
         )
@@ -248,7 +250,6 @@ export async function autoExitSequenceEnrollments(opts: {
     // against a still-open reply task (a chatty thread or an enrollee in N
     // sequences must not flood the owner's queue). ──
     if (opts.trigger === "replied") {
-      const TASK_MARKER = "Client replied"
       const byEntity = new Map<string, EnrollmentHit[]>()
       for (const e of selfEnrollments) {
         const key = `${e.entityType}:${e.entityId}`
@@ -264,7 +265,7 @@ export async function autoExitSequenceEnrollments(opts: {
                 relatedType: first.entityType,
                 relatedId: first.entityId,
                 status: "pending",
-                title: { startsWith: TASK_MARKER },
+                OR: REPLY_TASK_TITLES.map((title) => ({ title: { startsWith: title } })),
               },
               select: { id: true },
             })
@@ -273,10 +274,8 @@ export async function autoExitSequenceEnrollments(opts: {
             await prisma.task.create({
               data: {
                 organizationId: opts.organizationId,
-                title: `${TASK_MARKER} — «${seqNames}»`,
-                description: opts.fromEmail
-                  ? `Inbound reply from ${opts.fromEmail}. Respond while the conversation is warm.`
-                  : "Inbound reply on the cadence. Respond while the conversation is warm.",
+                title: `${words.replyTask} — «${seqNames}»`,
+                description: words.replyTaskBody(opts.fromEmail ?? null),
                 relatedType: first.entityType,
                 relatedId: first.entityId,
                 status: "pending",
@@ -302,10 +301,10 @@ export async function autoExitSequenceEnrollments(opts: {
           organizationId: opts.organizationId,
           userId,
           type: "info",
-          title: paused ? "Sequence paused — reply received" : NOTIFICATION_TITLE[opts.trigger],
-          message: `«${e.sequence.name}» — enrollment ${paused ? "paused" : "exited"} (${opts.trigger.replace("_", " ")})`,
-          entityType: "sequence",
-          entityId: e.sequenceId,
+          title: paused ? words.paused : words.stopped[opts.trigger],
+          message: paused ? words.pausedBody(e.sequence.name, personOf(e)) : words.stoppedBody(e.sequence.name, personOf(e)),
+          entityType: e.entityType,
+          entityId: e.entityId,
         })
       })
     )
@@ -315,4 +314,27 @@ export async function autoExitSequenceEnrollments(opts: {
     console.error("[sequence-auto-exit] failed (non-fatal):", err)
     return 0
   }
+}
+
+/** «Aynur Məmmədova» for each enrolled lead or contact, to name the person in the bell row. */
+async function personNames(organizationId: string, enrollments: readonly EnrollmentHit[]): Promise<Map<string, string>> {
+  const ids = (type: string) => [...new Set(enrollments.filter((e) => e.entityType === type).map((e) => e.entityId))]
+  const leadIds = ids("lead")
+  const contactIds = ids("contact")
+  const names = new Map<string, string>()
+  try {
+    const [leads, contacts] = await Promise.all([
+      leadIds.length
+        ? prisma.lead.findMany({ where: { organizationId, id: { in: leadIds } }, select: { id: true, contactName: true } })
+        : Promise.resolve([] as { id: string; contactName: string }[]),
+      contactIds.length
+        ? prisma.contact.findMany({ where: { organizationId, id: { in: contactIds } }, select: { id: true, fullName: true } })
+        : Promise.resolve([] as { id: string; fullName: string }[]),
+    ])
+    for (const lead of leads) names.set(`lead:${lead.id}`, lead.contactName)
+    for (const contact of contacts) names.set(`contact:${contact.id}`, contact.fullName)
+  } catch {
+    /* the bell row then names nobody — never a reason to leave the enrollment running */
+  }
+  return names
 }

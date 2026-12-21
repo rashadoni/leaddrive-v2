@@ -62,7 +62,9 @@ export default function DealsHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Sahələri doldurub <HelpKey>Saxla</HelpKey> ilə təsdiqləyin.
+            Sahələri doldurub <HelpKey>Saxla</HelpKey> ilə təsdiqləyin. Şirkəti adı ilə axtarırsınız:
+            yazmağa başlayın və sahənin altındakı siyahıdan seçin; belə şirkət yoxdursa — siyahının altında{" "}
+            <HelpKey>«…» şirkətini yarat</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Forma bağlanır, yeni sövdələşmə dərhal cədvəldə / Kanban
@@ -191,6 +193,100 @@ export default function DealsHelpAz() {
             Cari axtarış, mərhələ filtri, sıralama və boru xətti bir görünüşə
             yığılır; bir kliklə yenidən tətbiq olunur.
           </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: Siyahıda öz sütunlarınız">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>Siyahı</HelpKey> tabında cədvəlin üstündə sağda <HelpKey>Sütunlar</HelpKey> düyməsini basın. Panel açılır: solda — cədvəlin indi göstərdikləri, sağda — əlavə etmək mümkün olanlar: standart sütunlar və şirkətin xüsusi sahələri.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Lazım olan sütunun yanında <HelpKey>Əlavə et</HelpKey> basın, oxlarla yerinə qoyun, artığını <HelpKey>Çıxar</HelpKey> düyməsi ilə götürün. Sövdələşmənin adı həmişə birincidir. Cədvəl dərhal dəyişir.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Cədvəlin üstündə «Sütunlar dəyişdi» sətri görünəcək. <HelpKey>Bu görünüşə saxla</HelpKey> və ya <HelpKey>Yeni görünüş kimi saxla</HelpKey> basın — əks halda səhifə yenilənəndə sütunlar əvvəlki kimi olacaq. «default» işarəli görünüş özü açılır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Xüsusi sahələr birbaşa cədvəlin xanasında dəyişdirilir. Kilidli sahəni yalnız administrator dəyişir.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: sövdələşmənin kodu və adı">
+        <HelpStep n={1}>
+          <p>
+            Administrator «Satış» menyusunda <HelpKey>Sövdələşmənin kodu və adı</HelpKey> bölməsini açır. Solda kod: <HelpKey>Vermək</HelpKey>, prefiks (məsələn, AZE) və nömrədə neçə rəqəm. Sağda ad: <HelpKey>Özü yığılsın</HelpKey>, hissələr ardıcıllıqla — şirkət, kontakt, məsul, satış hunisi və ya istənilən öz sahə — və ayırıcı.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <HelpKey>Yadda saxla</HelpKey> düyməsini basın. Hələ kodu olmayan sövdələşmələr onu yaradılma sırası ilə alacaq — ən köhnədən başlayaraq. Onların adları dəyişmir.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Yeni sövdələşmə formasında ad yazılmır: seçilmiş sahələrdən yığılır və dərhal görünür. <HelpKey>Əlavə qeyd</HelpKey> sahəsinə adın sonuna düşəcək sözləri yazmaq olar.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Kod sövdələşmənin başlığında <HelpKey>Kopyala</HelpKey> düyməsi ilə durur. Siyahıda onu «Kod» sütunu kimi əlavə etmək olar, axtarış isə sövdələşməni kodun bir hissəsi ilə tapır — məsələn, «2291». Şirkət, kontakt, məsul, satış hunisi, qaydadakı öz sahə və ya əlavə qeyd dəyişəndə ad yenidən yığılır; məbləğ və mərhələ ona toxunmur.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: sövdələşmənin surəti, mərhələdə günlər və sahə izahları">
+        <HelpStep n={1}>
+          <p>
+            Mərhələ zolağında cari mərhələnin yanında günlərin sayı görünür: «9 gün» — sövdələşmə bu mərhələdə nə qədərdir. Kursoru gətirin — hansı tarixdən və ümumilikdə nə qədər işdə olduğunu görəcəksiniz. Bağlanmış sövdələşmədə «77 günə» yazılır: yaradılmadan qələbəyə və ya uduzmağa qədər keçən vaxt.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Sövdələşmənin başlığındakı <HelpKey>Surət çıxar</HelpKey> düyməsi eyni müştəriyə təkrar satış və ya oxşar sövdələşmə üçündür. Panel nəyin keçəcəyini göstərir: şirkət və əlaqə, məbləğ, valyuta, satış hunisi, məhsullar, öz sahələriniz və etiketlər. <HelpKey>Surət yarat</HelpKey> düyməsini basın — yeni sövdələşmə dərhal açılacaq.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Surət hunisinin birinci mərhələsindən başlayır, məsul şəxs düyməni basandır, kodu özünündür. Hesablar, kommersiya təklifləri, müqavilələr, lent, tapşırıqlar və fayllar köhnə sövdələşmədə qalır. Rolunuzun dəyişə bilmədiyi sahə köçürülmür.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Administrator öz sahəsi üçün <HelpKey>Bu sahə nə üçündür</HelpKey> sətrini yaza bilər (Parametrlər → Xüsusi sahələr). O, sahənin yanında ⓘ altında görünür. Sahə «Doldurmaq məsləhətdir» olub boş qalarsa, forma yadda saxlamadan əvvəl onu eyni sözlərlə adlandırır: <HelpKey>Doldur</HelpKey> və ya <HelpKey>Belə saxla</HelpKey>.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Sövdələşmə pəncərəsində nəyisə dəyişib onu çarpaz, Esc və ya «Ləğv et» ilə bağlasanız, pəncərə <HelpKey>Yadda saxlamadan bağlansın?</HelpKey> soruşacaq və nəyin dəyişdiyini sadalayacaq. Heç nə dəyişməmisinizsə — dərhal bağlanır.
+          </p>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: mərhələnin addımları, qruplaşdırma və sütun üzrə filtr">
+        <HelpStep n={1}>
+          <p>
+            Mərhələ zolağının altında <HelpKey>«…» mərhələsində</HelpKey> bloku var: bu mərhələdə nə etməli, neçəsindən neçəsi edilib. Addımları administrator «Parametrlər → Satış mərhələləri» bölməsində yazır. Adi addımı özünüz işarələyin — məsələn, «Qərar verən şəxslə danışmaq». Sahəli addım sahə dolanda özü qeyd olunur; yanında <HelpKey>Doldur</HelpKey> düyməsi var. Sövdələşməni işarələnməmiş addımlarla da irəli keçirmək olar.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            «Siyahı» vərəqində <HelpKey>Qruplaşdır</HelpKey> seçin: mərhələ, məsul şəxs, şirkət, bağlanma ayı və ya «siyahı», «bəli/xeyr» tipli öz sahəniz üzrə. Qrupda sövdələşmələrin sayı və hər valyuta üzrə ayrıca məbləğ görünür; qrup klikləməklə yığılır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Qruplar yüklənmiş səhifəni yox, bütün sövdələşmələri sayır: «Leyla» qrupunda onun bütün sövdələşmələri olacaq, 300 olsa belə.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Sütunun adına klikləyin — filtr açılacaq. Siyahıda dəyərlər sövdələşmə sayı ilə işarələnir, məbləğ və tarixdə — «başlanğıc / son», mətndə — «daxildir». Məsələn: «Region: Bakı, Gəncə» və ya «Sövdələşmə dəyəri: 5 000-dən». Aktiv filtrlər cədvəlin üstündə bir sıra durur, hər biri xaç işarəsi ilə götürülür.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Qruplaşdırma və filtrlər sütunlar kimi görünüşdə saxlanılır: <HelpKey>Bu görünüşə saxla</HelpKey>.
+          </p>
         </HelpStep>
       </HelpSection>
 

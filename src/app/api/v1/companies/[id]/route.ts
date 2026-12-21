@@ -10,7 +10,13 @@ import {
   nonNegativeFinancialAmountSchema,
 } from "@/lib/validation/numeric"
 import { voenInput } from "@/lib/companies/az-taxpayer-registry"
+import { companyBankFields } from "@/lib/companies/bank-requisites"
 import { PHARMACY_SOURCE_FIELDS } from "@/lib/pharmacy-orders/pharmacy-source"
+import { pharmacyListSyncedAt, pharmacySyncedAt } from "@/lib/pharmacy-orders/pharmacy-companies"
+import { ownFieldsInput } from "@/lib/crm-commands/schemas/own-fields"
+import { CrmCommandError } from "@/lib/crm-commands/errors"
+import { checkOwnFieldsPatch, mergeOwnFields } from "@/lib/custom-fields/own-fields-store"
+import { ownFieldRefusal } from "@/lib/custom-fields/own-fields-response"
 
 const updateCompanySchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -38,7 +44,11 @@ const updateCompanySchema = z.object({
   creditCurrency: z.string().max(10).nullable().optional(),
   voen: z.string().max(40).nullable().optional(),
   director: z.string().max(200).nullable().optional(),
+  ...companyBankFields,
   managerId: z.string().max(64).nullable().optional(),
+  // The organisation's own fields, by name; only the named ones are touched — on a
+  // company from 1C too: 1C owns its name, address, city and phone, nothing else.
+  customFields: ownFieldsInput.optional(),
 })
 
 /** A change to a field the company's outside register owns (1C for a pharmacy). */
@@ -63,6 +73,9 @@ export const GET = withRlsAuth("companies", "read", async (_req, { orgId, role }
       },
     })
     if (!company) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    // A 1C pharmacy unchanged by the last whole list is not rewritten; the
+    // list's time is kept once (pharmacy-companies.ts).
+    if (company.externalSource) company.externalSyncedAt = pharmacySyncedAt(company, await pharmacyListSyncedAt(prisma, orgId))
     const fieldPerms = await getFieldPermissions(orgId, role, "company")
     const filtered = filterEntityFields(company, fieldPerms, role)
     return NextResponse.json({ success: true, data: filtered })
@@ -85,7 +98,7 @@ export const PUT = withRlsAuth("companies", "write", async (req, { orgId, role }
 
   try {
     const current = await prisma.company.findFirst({ where: { id, organizationId: orgId },
-      select: { externalSource: true, name: true, address: true, city: true, phone: true } })
+      select: { externalSource: true, name: true, address: true, city: true, phone: true, customFields: true } })
     if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 })
     if (current.externalSource) {
       const fields = sourceFieldChanges(current, data)
@@ -97,15 +110,33 @@ export const PUT = withRlsAuth("companies", "write", async (req, { orgId, role }
     }
     const fieldPerms = await getFieldPermissions(orgId, role, "company")
     const allowedData = filterWritableFields(data, fieldPerms, role)
-    const company = await prisma.company.updateMany({
-      where: { id, organizationId: orgId },
-      data: allowedData,
+    const { customFields: sentOwnFields, ...columns } = allowedData as Record<string, unknown> & { customFields?: Record<string, unknown> }
+    const ownFields = sentOwnFields
+      ? await checkOwnFieldsPatch(prisma, orgId, "company", { existing: current.customFields, patch: sentOwnFields, role })
+      : null
+    const company = await prisma.$transaction(async (tx) => {
+      const written = await tx.company.updateMany({
+        where: { id, organizationId: orgId },
+        // Own fields are written by the statement after this one; the row's version moves with them.
+        data: { ...columns, ...(ownFields && ownFields.changes.length > 0 ? { updatedAt: new Date() } : {}) },
+      })
+      if (written.count > 0 && ownFields) await mergeOwnFields(tx, "company", orgId, id, ownFields)
+      return written
     })
     if (company.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
     const updated = await prisma.company.findFirst({ where: { id, organizationId: orgId } })
-    logAudit(orgId, "update", "company", id, updated?.name || "", { newValue: parsed.data })
+    const { customFields: _sent, ...sentColumns } = parsed.data
+    const changed = ownFields?.changes ?? []
+    logAudit(orgId, "update", "company", id, updated?.name || "", {
+      ...(changed.length > 0 ? { oldValue: { customFields: Object.fromEntries(changed.map((change) => [change.field, change.from])) } } : {}),
+      newValue: {
+        ...sentColumns,
+        ...(changed.length > 0 ? { customFields: Object.fromEntries(changed.map((change) => [change.field, change.to])) } : {}),
+      },
+    })
     return NextResponse.json({ success: true, data: updated })
   } catch (e) {
+    if (e instanceof CrmCommandError) return ownFieldRefusal(e)
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

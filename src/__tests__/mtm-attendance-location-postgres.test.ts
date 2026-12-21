@@ -35,6 +35,10 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
  const self=()=>({organizationId:ORG,agentId:identity.agentId,role:identity.role})
  const evidence=()=>tenant(ORG,()=>prisma.$queryRaw<Evidence[]>`SELECT * FROM mtm_attendance_mark_evidence WHERE "agentId"=${identity.agentId} ORDER BY "claimedAt"`)
  async function employee(){const id=randomUUID();await bypass(async()=>{await prisma.user.create({data:{id,organizationId:ORG,email:`${id}@example.invalid`,name:"Fictional employee",role:"sales",passwordHash:"unusable-fixture"}});await prisma.mtmAgent.create({data:{id,organizationId:ORG,userId:id,name:"Fictional employee",role:"EMPLOYEE",attendanceParticipant:true}})});identity.agentId=id;acceptanceId=null;return id}
+ // These cases are about the code itself: with the place of a mark off (as in
+ // production until the organization switches it on), a good code alone confirms the branch.
+ async function setLocationPolicy(enabled:boolean){const result=await tenant(ORG,()=>store.publishAttendanceLocationPolicy(admin,{requestId:randomUUID(),expectedRevisionId:policyId,enabled,texts,legalReviewConfirmed:true}));policyId=result.policy.id}
+ async function withLocationOff(run:()=>Promise<void>){await setLocationPolicy(false);try{await run()}finally{await setLocationPolicy(true)}}
  async function accept(){const before=await tenant(ORG,()=>store.readOwnAttendanceLocation(self()));const request={requestId:randomUUID(),policyRevisionId:policyId,expectedConsentId:before.consent?.id??null,accepted:true};const result=await tenant(ORG,()=>store.recordOwnAttendanceLocationConsent(self(),request));acceptanceId=result.consent.id;return result}
  function packet(at=new Date()):AttendanceMark{return{version:1,installationId:INSTALLATION,locationState:"AVAILABLE",consentRevisionId:acceptanceId??"fixture-unaccepted",location:{latitude:40.4,longitude:49.85,accuracy:5,capturedAt:at.toISOString(),provider:"GPS",isMock:false}}}
  function operation(action:string,workdayId:string,at:Date,mark?:AttendanceMark,qr?:{version:1;token:string|null}){return{operationId:randomUUID(),entity:"workdays",op:"create",clientTimestamp:Date.now(),data:{action,...(action==="START"?{id:workdayId}:{workdayId}),occurredAt:at.toISOString(),...(mark?{attendanceMark:mark}:{}),...(qr?{attendanceQr:qr}:{})}}}
@@ -44,8 +48,8 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
   sql(adminUrl!,`CREATE DATABASE "${scratch!.name}"`);createdDb=true
   schemaDir=mkdtempSync(join(tmpdir(),"mtm-geo-schema-"));const schema=join(schemaDir,"schema.prisma");writeFileSync(schema,readFileSync("prisma/schema.prisma","utf8").split("\n").filter(line=>!/Unsupported\("vector/.test(line)).join("\n"))
   const result=spawnSync(process.execPath,[cli,"db","push","--schema",schema,"--skip-generate"],{env:{...process.env,DATABASE_URL:scratch!.adminDb},encoding:"utf8",timeout:180000,maxBuffer:1024*1024});if(result.status!==0)throw new Error("Location fixture schema push failed")
-  sql(scratch!.adminDb,'DROP TABLE mtm_attendance_qr_evidence; DROP TABLE mtm_attendance_installation_revocations; DROP TABLE mtm_attendance_installation_decisions; DROP TABLE mtm_attendance_installation_requests; DROP TABLE mtm_attendance_stream_integrity; DROP TABLE mtm_attendance_risk_decisions; DROP TABLE mtm_attendance_risk_cases; DROP TABLE mtm_attendance_mark_evidence; DROP TABLE mtm_attendance_location_consents; DROP TABLE mtm_attendance_location_policies; DROP TABLE mtm_attendance_primary_branch_revisions; DROP TABLE mtm_attendance_branch_revisions; DROP TABLE mtm_attendance_branches; ALTER TABLE workforce_time_corrections DROP COLUMN "requestHash";')
-  for(const migration of["20260806120000_mtm_rls_coverage_completion","20260806160000_mtm_rls_bypass_clause_normalization","20261013070000_mtm_attendance_branches","20261013090000_mtm_attendance_location_evidence","20261013120000_mtm_attendance_risks","20261013140000_mtm_attendance_stream_integrity","20261013150000_mtm_attendance_installation_approval","20261013160000_mtm_attendance_branch_qr","20261014010000_mtm_attendance_utc_guard_clocks"])sql(scratch!.adminDb,readFileSync(`prisma/migrations/${migration}/migration.sql`,"utf8"))
+  sql(scratch!.adminDb,'DROP TABLE mtm_attendance_break_labels; DROP TABLE mtm_attendance_qr_evidence; DROP TABLE mtm_attendance_branch_screens; DROP TABLE mtm_attendance_installation_revocations; DROP TABLE mtm_attendance_installation_decisions; DROP TABLE mtm_attendance_installation_requests; DROP TABLE mtm_attendance_stream_integrity; DROP TABLE mtm_attendance_risk_decisions; DROP TABLE mtm_attendance_risk_cases; DROP TABLE mtm_attendance_mark_evidence; DROP TABLE mtm_attendance_location_consents; DROP TABLE mtm_attendance_location_policies; DROP TABLE mtm_attendance_primary_branch_revisions; DROP TABLE mtm_attendance_branch_revisions; DROP TABLE mtm_attendance_branches; ALTER TABLE workforce_time_corrections DROP COLUMN "requestHash";')
+  for(const migration of["20260806120000_mtm_rls_coverage_completion","20260806160000_mtm_rls_bypass_clause_normalization","20261013070000_mtm_attendance_branches","20261013090000_mtm_attendance_location_evidence","20261013120000_mtm_attendance_risks","20261013140000_mtm_attendance_stream_integrity","20261013150000_mtm_attendance_installation_approval","20261013160000_mtm_attendance_branch_qr","20261014010000_mtm_attendance_utc_guard_clocks","20261112090000_mtm_attendance_branch_screens","20261113090000_mtm_attendance_branch_screen_place","20261120090000_mtm_attendance_installation_utc_guard_clock","20261125090000_mtm_attendance_break_labels","20261125100000_mtm_attendance_desk_screens"])sql(scratch!.adminDb,readFileSync(`prisma/migrations/${migration}/migration.sql`,"utf8"))
   const foundation=readFileSync("prisma/migrations/20260828223000_workforce_h3_foundation/migration.sql","utf8");sql(scratch!.adminDb,foundation.slice(foundation.indexOf("-- Tenant data ships fail-closed."),foundation.indexOf("-- A migration runner may own new tables")))
   for(const migration of["20260828224500_workforce_h3_legacy_fact_guard","20260828230000_workforce_direct_correction_contract"])sql(scratch!.adminDb,readFileSync(`prisma/migrations/${migration}/migration.sql`,"utf8"))
   sql(scratch!.adminDb,readFileSync("scripts/rls/enable-batch-5.sql","utf8"));sql(scratch!.adminDb,`GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
@@ -499,6 +503,31 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
   finally {failed.mockRestore()}
   expect((await tenant(ORG,()=>installations.readOwnAttendanceInstallation(self(),`${INSTALLATION}-other`))).state).toBe("NOT_REQUESTED")
  })
+ it.each(["Europe/Berlin","America/Los_Angeles"] as const)("installation queue pages are disjoint and complete in a %s session",async timezone=>{
+  // Production sessions run in Europe/Berlin. The cursor is a naive timestamp
+  // read back as a JS Date; a session-zone cast moved it by the offset, so
+  // page 2 repeated page 1 (east of UTC) or came back empty (west of UTC).
+  await employee();const installations=await import("@/lib/mtm/attendance-installation-store")
+  await tenant(ORG,()=>prisma.$executeRaw`INSERT INTO mtm_attendance_installation_requests (id,"organizationId","agentId","installationId","requestId","requestHash")
+   SELECT gen_random_uuid()::text,${ORG},${identity.agentId},'rf-fictional-paging-'||lpad(n::text,8,'0'),gen_random_uuid()::text,repeat('a',64) FROM generate_series(1,55) n`)
+  sql(scratch!.adminDb,`ALTER ROLE "${scratch!.role}" SET timezone='${timezone}'`)
+  await prisma.$disconnect()
+  try {
+   const [session]=await tenant(ORG,()=>prisma.$queryRaw<{timezone:string}[]>`SELECT current_setting('TimeZone') AS timezone`)
+   expect(session.timezone).toBe(timezone)
+   const first=await tenant(ORG,()=>installations.readAttendanceInstallationQueue(admin,{employeeId:identity.agentId}))
+   expect(first.items).toHaveLength(50);expect(first.nextCursor).toBe(first.items[49].id)
+   const second=await tenant(ORG,()=>installations.readAttendanceInstallationQueue(admin,{employeeId:identity.agentId,cursor:first.nextCursor!}))
+   expect(second.nextCursor).toBeNull()
+   const seen=[...first.items,...second.items].map(item=>item.id)
+   expect(new Set(seen).size).toBe(55)
+   const all=await tenant(ORG,()=>prisma.$queryRaw<{id:string}[]>`SELECT id FROM mtm_attendance_installation_requests WHERE "agentId"=${identity.agentId} ORDER BY "submittedAt" DESC,id DESC`)
+   expect(seen).toEqual(all.map((row:{id:string})=>row.id))
+  } finally {
+   sql(scratch!.adminDb,`ALTER ROLE "${scratch!.role}" RESET timezone`)
+   await prisma.$disconnect()
+  }
+ },60_000)
  it("approval and revocation are immutable, scoped, reasoned and exact retries",async()=>{
   await employee();const installations=await import("@/lib/mtm/attendance-installation-store")
   const request={requestId:randomUUID()};await tenant(ORG,()=>installations.submitAttendanceInstallation(self(),INSTALLATION,request))
@@ -572,14 +601,18 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
   await expect(tenant(ORG,()=>installations.readOwnAttendanceInstallation(self(),INSTALLATION))).rejects.toMatchObject({status:403})
  })
 
- it("QR is opt-in, supports two employees using one code, and preserves accepted replay after expiry and disable",async()=>{
-  const qr=await import("@/lib/mtm/attendance-qr-store"),policy=await import("@/lib/mtm/attendance-qr-policy"),security=await import("@/lib/mtm/attendance-qr-security")
+ it("QR is opt-in, supports two employees using one code, and preserves accepted replay after expiry and disable",()=>withLocationOff(async()=>{
+  const qr=await import("@/lib/mtm/attendance-qr-store"),policy=await import("@/lib/mtm/attendance-qr-policy"),security=await import("@/lib/mtm/attendance-qr-security"),screens=await import("@/lib/mtm/attendance-branch-screen-store")
   expect((await tenant(ORG,()=>qr.readAttendanceQrDirectory(admin))).enabled).toBe(false)
-  await expect(tenant(ORG,()=>qr.issueAttendanceBranchQr(admin,{branchId}))).rejects.toMatchObject({status:404})
+  const paired=await screens.pairAttendanceBranchScreen((await tenant(ORG,()=>screens.startAttendanceBranchScreenPairing(admin,{branchId}))).code)
+  // The screen stands at its branch: the branch's own point, a fresh fine fix.
+  const [point]=await tenant(ORG,()=>prisma.$queryRaw<{latitude:number;longitude:number}[]>`SELECT latitude,longitude FROM mtm_attendance_branch_revisions WHERE id=${branchRevisionId}`)
+  const atBranch={...point,accuracy:15,ageMs:2_000}
+  expect(await screens.issueAttendanceScreenQr(paired!.secret,atBranch)).toMatchObject({state:"QR_OFF",branch:{id:branchId}})
   await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
   try {
-   expect((await tenant(ORG,()=>qr.issueAttendanceBranchQr(admin,{branchId}))).dataUrl).toMatch(/^data:image\/png;base64,/)
-   await expect(tenant(ORG,()=>qr.issueAttendanceBranchQr(admin,{branchId:randomUUID()}))).rejects.toMatchObject({status:404})
+   expect(await screens.issueAttendanceScreenQr(paired!.secret,atBranch)).toMatchObject({state:"SHOWING",branch:{id:branchId},dataUrl:expect.stringMatching(/^data:image\/png;base64,/)})
+   await expect(tenant(ORG,()=>screens.startAttendanceBranchScreenPairing(admin,{branchId:randomUUID()}))).rejects.toMatchObject({status:404})
    const at=new Date(),issued=security.issueAttendanceQrToken(ORG,branchId,branchRevisionId,at)
    const owners:string[]=[]
    for(let i=0;i<2;i++){
@@ -608,7 +641,7 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
    expect(await tenant(ORG,()=>prisma.mtmAttendanceQrEvidence.count({where:{organizationId:ORG,agentId:{in:owners},state:"VERIFIED"}}))).toBe(2)
    expect(()=>sql(scratch!.adminDb,`UPDATE mtm_attendance_qr_evidence SET state='INVALID' WHERE "agentId"='${owners[0]}'`)).toThrow()
   } finally {vi.useRealTimers();await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
- })
+ }))
  it("missing, foreign, expired and changed-branch QR preserve time without claiming a branch",async()=>{
   const policy=await import("@/lib/mtm/attendance-qr-policy"),security=await import("@/lib/mtm/attendance-qr-security")
   await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
@@ -619,7 +652,7 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
    for(const test of cases){await employee();const result=await send(operation("START",randomUUID(),new Date(),undefined,{version:1,token:test.token}));expect(result.body.results).toMatchObject([{status:"ok",serverData:{attendanceQr:{state:test.state,branch:null}}}]);expect(await tenant(ORG,()=>prisma.mtmAgentWorkday.count({where:{agentId:identity.agentId}}))).toBe(1)}
   } finally {await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
  })
- it("ending a paused day never discloses its QR branch, while OFF keeps the old response",async()=>{
+ it("ending a paused day never discloses its QR branch, while OFF keeps the old response",()=>withLocationOff(async()=>{
   const policy=await import("@/lib/mtm/attendance-qr-policy"),security=await import("@/lib/mtm/attendance-qr-security")
   await employee();let at=new Date(),id=randomUUID()
   const off=await send(operation("START",id,at));expect(off.body.results[0].status).toBe("ok");expect(off.body.results[0].serverData).not.toHaveProperty("attendanceQr")
@@ -632,10 +665,11 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
    expect(finish.body.results).toMatchObject([{status:"ok",serverData:{attendanceQr:{state:"NOT_PROVIDED",branch:null}}}])
    const rows=await tenant(ORG,()=>prisma.mtmAttendanceQrEvidence.findMany({where:{agentId:identity.agentId,action:"FINISH"},select:{branchRevisionId:true,nonceFingerprint:true}}));expect(rows).toEqual([{branchRevisionId:null,nonceFingerprint:null}])
   } finally {await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
- })
+ }))
  it("QR setting audit failure rolls back and current employee or HR role cannot issue codes",async()=>{
   await employee();const policy=await import("@/lib/mtm/attendance-qr-policy"),qr=await import("@/lib/mtm/attendance-qr-store")
-  await expect(tenant(ORG,()=>qr.issueAttendanceBranchQr({...admin,userId:identity.agentId},{branchId}))).rejects.toMatchObject({status:403})
+  const screens=await import("@/lib/mtm/attendance-branch-screen-store")
+  await expect(tenant(ORG,()=>screens.startAttendanceBranchScreenPairing({...admin,userId:identity.agentId},{branchId}))).rejects.toMatchObject({status:403})
   await expect(tenant(ORG,()=>policy.saveAttendanceQrRule({...admin,userId:identity.agentId},true))).rejects.toMatchObject({status:403})
   sql(scratch!.adminDb,"CREATE FUNCTION fixture_qr_audit_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='MTM_ATTENDANCE_QR_RULE_CHANGED' THEN RAISE EXCEPTION 'fictional QR audit failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER fixture_qr_audit_fail BEFORE INSERT ON mtm_audit_logs FOR EACH ROW EXECUTE FUNCTION fixture_qr_audit_fail();")
   try {await expect(tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))).rejects.toThrow()}
@@ -643,7 +677,7 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
   expect((await tenant(ORG,()=>qr.readAttendanceQrDirectory(admin))).enabled).toBe(false)
  })
 
- it("does not recycle a QR for the same employee's next workday across midnight",async()=>{
+ it("does not recycle a QR for the same employee's next workday across midnight",()=>withLocationOff(async()=>{
   const policy=await import("@/lib/mtm/attendance-qr-policy"),security=await import("@/lib/mtm/attendance-qr-security")
   await employee();await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
   const at=new Date("2026-10-13T19:59:40Z"),id=randomUUID()
@@ -656,7 +690,7 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
    vi.setSystemTime(new Date(at.getTime()+30000))
    expect((await send(operation("START",randomUUID(),new Date(),undefined,{version:1,token}))).body.results).toMatchObject([{status:"ok",serverData:{attendanceQr:{state:"REUSED",branch:null}}}])
   } finally {vi.useRealTimers();await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
- })
+ }))
 
  it("rolls back time and its sync receipt when the QR evidence cannot be saved",async()=>{
   const policy=await import("@/lib/mtm/attendance-qr-policy")
@@ -669,8 +703,8 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
   } finally {sql(scratch!.adminDb,'DROP TRIGGER fixture_qr_fail ON mtm_attendance_qr_evidence; DROP FUNCTION fixture_qr_fail();');await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
  })
 
- it("QR issuer uses current team assignments and never grants issuance to read-only HR",async()=>{
-  const qr=await import("@/lib/mtm/attendance-qr-store"),policy=await import("@/lib/mtm/attendance-qr-policy")
+ it("the QR screens list follows current team assignments; only an administrator pairs a screen; read-only HR sees none",async()=>{
+  const qr=await import("@/lib/mtm/attendance-qr-store"),policy=await import("@/lib/mtm/attendance-qr-policy"),screens=await import("@/lib/mtm/attendance-branch-screen-store")
   await employee();const target=identity.agentId,managerId=randomUUID(),team=randomUUID()
   await bypass(async()=>{
    await prisma.user.create({data:{id:managerId,organizationId:ORG,email:`${managerId}@example.invalid`,name:"Fictional QR manager",role:"manager",passwordHash:"unusable-fixture"}})
@@ -681,22 +715,24 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
   const manager={...admin,userId:managerId}
   await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
   try {
-   await expect(tenant(ORG,()=>qr.issueAttendanceBranchQr(manager,{branchId}))).rejects.toMatchObject({status:404})
+   expect((await tenant(ORG,()=>screens.readAttendanceBranchScreens(manager))).branches.map(row=>row.id)).not.toContain(branchId)
    await tenant(ORG,()=>branches.saveAttendancePrimaryBranch(admin,{requestId:randomUUID(),expectedRevisionId:null,agentId:target,branchId}))
    expect((await tenant(ORG,()=>qr.readAttendanceQrDirectory(manager))).branches).toMatchObject([{id:branchId}])
-   expect((await tenant(ORG,()=>qr.issueAttendanceBranchQr(manager,{branchId}))).branch.id).toBe(branchId)
+   expect((await tenant(ORG,()=>screens.readAttendanceBranchScreens(manager))).branches.map(row=>row.id)).toContain(branchId)
+   await expect(tenant(ORG,()=>screens.startAttendanceBranchScreenPairing(manager,{branchId}))).rejects.toMatchObject({status:403})
    await bypass(()=>prisma.mtmAgent.update({where:{id:target},data:{teamId:null}}))
-   await expect(tenant(ORG,()=>qr.issueAttendanceBranchQr(manager,{branchId}))).rejects.toMatchObject({status:404})
+   expect((await tenant(ORG,()=>screens.readAttendanceBranchScreens(manager))).branches.map(row=>row.id)).not.toContain(branchId)
    await bypass(()=>prisma.user.update({where:{id:managerId},data:{role:"viewer",mtmAttendanceAll:true}}))
    await expect(tenant(ORG,()=>qr.readAttendanceQrDirectory(manager))).rejects.toMatchObject({status:403})
   } finally {await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
  })
- it("sets UTC only on four attendance guards and preserves their original immutable bodies",async()=>{
+ it("sets UTC only on five attendance guards and preserves their original immutable bodies",async()=>{
   const guards=[
    ["mtm_attendance_location_history_guard","20261013090000_mtm_attendance_location_evidence"],
    ["mtm_attendance_branch_history_guard","20261013070000_mtm_attendance_branches"],
    ["mtm_attendance_risk_guard","20261013120000_mtm_attendance_risks"],
    ["mtm_attendance_qr_guard","20261013160000_mtm_attendance_branch_qr"],
+   ["mtm_attendance_installation_guard","20261013150000_mtm_attendance_installation_approval"],
   ] as const
   for(const [name,migration] of guards){
    const original=readFileSync(`prisma/migrations/${migration}/migration.sql`,"utf8").split(`CREATE FUNCTION ${name}()`)[1].split("$$")[1]
@@ -706,6 +742,32 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
    expect(installed.securityDefiner).toBe(false)
   }
  })
+ it("Europe/Berlin installation request, decision and revocation clocks are UTC, not Berlin wall clock",async()=>{
+  // Production app sessions run in Europe/Berlin (postgresql.conf). Without the
+  // function-local UTC setting the guard wrote Berlin wall clock, 1–2 h ahead.
+  sql(scratch!.adminDb,`ALTER ROLE "${scratch!.role}" SET timezone='Europe/Berlin'`)
+  await prisma.$disconnect()
+  const installations=await import("@/lib/mtm/attendance-installation-store")
+  try {
+   const before=Date.now()-5_000,id=await employee(),device=`rf-${randomUUID()}`
+   await tenant(ORG,()=>installations.submitAttendanceInstallation(self(),device,{requestId:randomUUID()}))
+   const [request]=await tenant(ORG,()=>prisma.$queryRaw<{id:string;submittedAt:Date;caller:string}[]>`SELECT id,"submittedAt",current_setting('TimeZone') AS caller FROM mtm_attendance_installation_requests WHERE "agentId"=${id} AND "installationId"=${device}`)
+   expect(request.caller).toBe("Europe/Berlin")
+   const approved=await tenant(ORG,()=>installations.decideAttendanceInstallation(admin,request.id,{requestId:randomUUID(),action:"APPROVE",reason:"Fictional Berlin review"}))
+   await tenant(ORG,()=>installations.decideAttendanceInstallation(admin,request.id,{requestId:randomUUID(),action:"REVOKE",reason:"Fictional Berlin revocation"}))
+   const [decision]=await tenant(ORG,()=>prisma.$queryRaw<{createdAt:Date}[]>`SELECT "createdAt" FROM mtm_attendance_installation_decisions WHERE id=${approved.id}`)
+   const [revocation]=await tenant(ORG,()=>prisma.$queryRaw<{createdAt:Date;caller:string}[]>`SELECT "createdAt",current_setting('TimeZone') AS caller FROM mtm_attendance_installation_revocations WHERE "decisionId"=${approved.id}`)
+   expect(revocation.caller).toBe("Europe/Berlin")
+   const after=Date.now()+5_000
+   for(const clock of [request.submittedAt,decision.createdAt,revocation.createdAt]){
+    expect(clock.getTime()).toBeGreaterThanOrEqual(before)
+    expect(clock.getTime()).toBeLessThanOrEqual(after)
+   }
+  } finally {
+   sql(scratch!.adminDb,`ALTER ROLE "${scratch!.role}" RESET timezone`)
+   await prisma.$disconnect()
+  }
+ },60_000)
  it.each(["Asia/Baku","America/New_York"] as const)("non-UTC guards preserve UTC consent, branch, mark and QR clocks and restore caller in %s",async timezone=>{
   sql(scratch!.adminDb,`ALTER ROLE "${scratch!.role}" SET timezone='${timezone}'`)
   await prisma.$disconnect()
@@ -793,5 +855,298 @@ type Evidence={id:string;agentId:string;eventId:string;installationId:string;act
    await prisma.$disconnect()
   }
  },90_000)
+
+ it("only a screen paired to the branch gets its QR: one-time code, revocation, tenant isolation",async()=>{
+  const policy=await import("@/lib/mtm/attendance-qr-policy"),screens=await import("@/lib/mtm/attendance-branch-screen-store"),security=await import("@/lib/mtm/attendance-qr-security")
+  const created=await tenant(ORG,()=>branches.saveAttendanceBranch(admin,{requestId:randomUUID(),branchId:null,expectedRevisionId:null,name:"Fictional screen branch",address:"Demo Road 48",latitude:40.45,longitude:49.9,radiusMeters:150,active:true}))
+  await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
+  try {
+   await employee()
+   // Configuration is the administrator's alone.
+   await expect(tenant(ORG,()=>screens.startAttendanceBranchScreenPairing({...admin,userId:identity.agentId},{branchId:created.branch.id}))).rejects.toMatchObject({status:403})
+   const pairing=await tenant(ORG,()=>screens.startAttendanceBranchScreenPairing(admin,{branchId:created.branch.id}))
+   expect(pairing).toMatchObject({branch:{id:created.branch.id,name:"Fictional screen branch"},code:expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/)})
+   // Typed in lower case and without the dash, once; the second tablet gets nothing.
+   const typed=pairing.code.replace("-","").toLowerCase()
+   const [first,second]=await Promise.all([screens.pairAttendanceBranchScreen(typed),screens.pairAttendanceBranchScreen(pairing.code)])
+   expect([first,second].filter(Boolean)).toHaveLength(1)
+   const secret=(first??second)!.secret
+   expect(await screens.pairAttendanceBranchScreen(pairing.code)).toBeNull()
+   expect(await screens.pairAttendanceBranchScreen("ZZZZ-ZZZZ")).toBeNull()
+   // Neither the code nor the secret is stored; the other tenant sees no screen.
+   const rows=await tenant(ORG,()=>prisma.$queryRaw<Record<string,unknown>[]>`SELECT * FROM mtm_attendance_branch_screens WHERE "branchId"=${created.branch.id}`)
+   expect(rows).toHaveLength(1);expect(JSON.stringify(rows)).not.toContain(secret);expect(JSON.stringify(rows)).not.toContain(pairing.code.replace("-",""))
+   expect(await tenant(OTHER,()=>prisma.$queryRaw`SELECT id FROM mtm_attendance_branch_screens WHERE "branchId"=${created.branch.id}`)).toEqual([])
+   // The paired screen shows its own branch's live code, which a phone verifies for that branch.
+   const atScreenBranch={latitude:40.45,longitude:49.9,accuracy:20,ageMs:3_000}
+   const shown=await screens.issueAttendanceScreenQr(secret,atScreenBranch)
+   expect(shown).toMatchObject({state:"SHOWING",organizationName:"Fictional attendance tenant",branch:{id:created.branch.id,name:"Fictional screen branch"}})
+   if(shown.state!=="SHOWING")throw new Error("not showing")
+   const life=Date.parse(shown.expiresAt)-Date.parse(shown.serverNow);expect(life).toBeGreaterThan(59_000);expect(life).toBeLessThanOrEqual(60_000)
+   expect(await screens.issueAttendanceScreenQr("mtms1."+"A".repeat(43),atScreenBranch)).toEqual({state:"UNPAIRED"})
+   expect(await screens.issueAttendanceScreenQr(undefined,atScreenBranch)).toEqual({state:"UNPAIRED"})
+   const listed=await tenant(ORG,()=>screens.readAttendanceBranchScreens(admin))
+   expect(listed.branches.find(row=>row.id===created.branch.id)?.screens).toEqual([{id:rows[0].id,employee:null,pairedAt:expect.any(String),lastSeenAt:expect.any(String),
+    place:{state:"AT_BRANCH",distanceMeters:0,checkedAt:expect.any(String)}}])
+   // Owner, 2026-10-30: the same screen at home (~3.3 km away) gets no code, and
+   // the administrator sees where it went — its verdict, never its coordinates.
+   const home={latitude:40.48,longitude:49.9,accuracy:20,ageMs:3_000}
+   const away=await screens.issueAttendanceScreenQr(secret,home)
+   expect(away).toMatchObject({state:"NOT_AT_BRANCH",reason:"AWAY",branch:{id:created.branch.id}});expect(away).not.toHaveProperty("dataUrl")
+   expect((away as {distanceMeters:number}).distanceMeters).toBeGreaterThan(3000)
+   expect((await tenant(ORG,()=>screens.readAttendanceBranchScreens(admin))).branches.find(row=>row.id===created.branch.id)?.screens[0].place).toMatchObject({state:"AWAY",distanceMeters:(away as {distanceMeters:number}).distanceMeters})
+   const stored=await tenant(ORG,()=>prisma.$queryRaw<Record<string,unknown>[]>`SELECT * FROM mtm_attendance_branch_screens WHERE id=${rows[0].id}`)
+   // Read as values, not as text: «40.48» in the text also matches a timestamp «…:40.48…Z» (2026-12-02).
+   const storedValues=(value:unknown):unknown[]=>value instanceof Date?[]:Array.isArray(value)?value.flatMap(storedValues):value&&typeof value==="object"?Object.values(value).flatMap(storedValues):[value]
+   expect(storedValues(stored).filter(value=>value===40.48||(typeof value==="string"&&value.includes("40.48")))).toEqual([])
+   // No position, a stale one, or one too coarse to tell: no code either.
+   for(const fix of [null,{...atScreenBranch,ageMs:3*60_000},{...atScreenBranch,accuracy:900}])
+    expect(await screens.issueAttendanceScreenQr(secret,fix)).toMatchObject({state:"NOT_AT_BRANCH",reason:"NO_FIX",distanceMeters:null})
+   // Back at the branch, the code returns.
+   expect(await screens.issueAttendanceScreenQr(secret,atScreenBranch)).toMatchObject({state:"SHOWING"})
+   // Revoked: the next request is UNPAIRED, and the screen leaves the list.
+   expect(await tenant(ORG,()=>screens.revokeAttendanceBranchScreen(admin,String(rows[0].id)))).toEqual({revoked:true})
+   expect(await screens.issueAttendanceScreenQr(secret,atScreenBranch)).toEqual({state:"UNPAIRED"})
+   await expect(tenant(ORG,()=>screens.revokeAttendanceBranchScreen(admin,String(rows[0].id)))).rejects.toMatchObject({status:404})
+   expect((await tenant(ORG,()=>screens.readAttendanceBranchScreens(admin))).branches.find(row=>row.id===created.branch.id)?.screens).toEqual([])
+   // A code older than ten minutes pairs nothing.
+   const stale=await tenant(ORG,()=>screens.startAttendanceBranchScreenPairing(admin,{branchId:created.branch.id}))
+   vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date(Date.now()+10*60_000+1_000))
+   try {expect(await screens.pairAttendanceBranchScreen(stale.code)).toBeNull()} finally {vi.useRealTimers()}
+   // A switched-off branch: the screen says so and shows no code.
+   const again=await screens.pairAttendanceBranchScreen((await tenant(ORG,()=>screens.startAttendanceBranchScreenPairing(admin,{branchId:created.branch.id}))).code)
+   await tenant(ORG,()=>branches.saveAttendanceBranch(admin,{requestId:randomUUID(),branchId:created.branch.id,expectedRevisionId:created.branch.revisionId,name:"Fictional screen branch",address:"Demo Road 48",latitude:40.45,longitude:49.9,radiusMeters:150,active:false}))
+   expect(await screens.issueAttendanceScreenQr(again!.secret,atScreenBranch)).toEqual({state:"BRANCH_UNAVAILABLE",organizationName:"Fictional attendance tenant"})
+   expect(security.verifyAttendanceQrToken(ORG,"mtmq1.x.y",new Date(),new Date())).toEqual({state:"INVALID"})
+  } finally {await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
+ })
+ it("a good QR read where the phone's own fix is plainly outside that branch confirms nothing",async()=>{
+  const policy=await import("@/lib/mtm/attendance-qr-policy"),security=await import("@/lib/mtm/attendance-qr-security")
+  const {readOwnAttendanceMarks}=await import("@/lib/mtm/attendance-own-marks"),{readMtmAttendanceReport}=await import("@/lib/mtm/attendance-report-store")
+  const {attendanceMarkText}=await import("@/lib/mtm/attendance-location-report")
+  // The packet's fix is at 40.4,49.85 ± 5 m. «Far» is about 35 km from it, «near» is that very point.
+  const far=await tenant(ORG,()=>branches.saveAttendanceBranch(admin,{requestId:randomUUID(),branchId:null,expectedRevisionId:null,name:"Fictional far branch",address:"Demo Road 60",latitude:40.6,longitude:50.2,radiusMeters:150,active:true}))
+  const near=await tenant(ORG,()=>branches.saveAttendanceBranch(admin,{requestId:randomUUID(),branchId:null,expectedRevisionId:null,name:"Fictional near branch",address:"Demo Road 72",latitude:40.4,longitude:49.85,radiusMeters:150,active:true}))
+  await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
+  try {
+   const start=async(branch:typeof far,mark:(at:Date)=>AttendanceMark|undefined)=>{
+    await employee();if(mark(new Date()))await accept()
+    const at=new Date(Date.now()+1000),day=randomUUID(),token=security.issueAttendanceQrToken(ORG,branch.branch.id,branch.branch.revisionId,new Date()).token
+    const result=await send(operation("START",day,at,mark(at),{version:1,token}))
+    expect(result.body.results[0].status).toBe("ok")
+    const [row]=await tenant(ORG,()=>prisma.$queryRaw<{state:string;branchRevisionId:string|null;nonceFingerprint:string|null;awayDistanceMeters:number|null}[]>`SELECT state,"branchRevisionId","nonceFingerprint","awayDistanceMeters" FROM mtm_attendance_qr_evidence WHERE "agentId"=${identity.agentId}`)
+    return {day,row,receipt:result.body.results[0].serverData.attendanceQr}
+   }
+   const away=await start(far,at=>packet(at))
+   expect(away.row).toMatchObject({state:"AWAY_FROM_BRANCH",branchRevisionId:far.branch.revisionId,nonceFingerprint:expect.stringMatching(/^[a-f0-9]{64}$/)})
+   expect(away.row.awayDistanceMeters).toBeGreaterThan(30_000);expect(away.row.awayDistanceMeters).toBeLessThan(40_000)
+   // The released phone app knows six states: it is told the code does not fit.
+   expect(away.receipt).toMatchObject({state:"INVALID",branch:null})
+   expect((await tenant(ORG,()=>readOwnAttendanceMarks(self(),away.day))).items[0].qr).toEqual({state:"INVALID",branchName:null})
+   const workDate=(await tenant(ORG,()=>prisma.mtmAgentWorkday.findUniqueOrThrow({where:{id:away.day},select:{workDate:true}}))).workDate.toISOString().slice(0,10)
+   const report=await tenant(ORG,()=>readMtmAttendanceReport({organizationId:ORG,actor:{role:"ADMIN",agentId:null,scopedAgentIds:null},query:{from:workDate,to:workDate,form:"ALL",employeeId:identity.agentId},now:new Date()}))
+   const mark=report.rows[0].locationMarks![0]
+   expect(mark.qr).toEqual({state:"AWAY_FROM_BRANCH",branch:{id:far.branch.id,revisionId:far.branch.revisionId,name:"Fictional far branch"},awayDistanceMeters:away.row.awayDistanceMeters})
+   expect(attendanceMarkText(mark,(key,values)=>`${key}${values?JSON.stringify(values):""}`)).toContain(`Fictional far branch · qrStateAWAY_FROM_BRANCH{"meters":${away.row.awayDistanceMeters}}`)
+   const table=buildAttendanceTable(report,{version:1,mode:"BRANCH",columns:["branch","arrivals"],filters:report.snapshot.query,showTotals:true},"en",key=>key)
+   expect(table.rows.map(row=>row.cells[0])).not.toContain("Fictional far branch")
+   // The same code read at the branch confirms it.
+   expect((await start(near,at=>packet(at))).row).toMatchObject({state:"VERIFIED",awayDistanceMeters:null})
+   // Owner, 2026-10-30: a code shown over a video call reaches a phone anywhere.
+   // While the place of a mark is collected, a code without the phone's fresh,
+   // precise place at that branch confirms nothing — too coarse to say, a mock
+   // fix, or no fix at all. The time is kept, and the code cannot be reused.
+   const coarse=await start(far,at=>{const value=packet(at);return{...value,location:{...value.location!,accuracy:40_000}}})
+   expect(coarse.row).toMatchObject({state:"NO_PHONE_FIX",branchRevisionId:far.branch.revisionId,nonceFingerprint:expect.stringMatching(/^[a-f0-9]{64}$/),awayDistanceMeters:null})
+   expect(coarse.receipt).toMatchObject({state:"INVALID",branch:null})
+   expect((await start(near,at=>{const value=packet(at);return{...value,location:{...value.location!,isMock:true}}})).row).toMatchObject({state:"NO_PHONE_FIX"})
+   const blind=await start(near,()=>undefined)
+   expect(blind.row).toMatchObject({state:"NO_PHONE_FIX",branchRevisionId:near.branch.revisionId})
+   const blindDate=(await tenant(ORG,()=>prisma.mtmAgentWorkday.findUniqueOrThrow({where:{id:blind.day},select:{workDate:true}}))).workDate.toISOString().slice(0,10)
+   const blindMark=(await tenant(ORG,()=>readMtmAttendanceReport({organizationId:ORG,actor:{role:"ADMIN",agentId:null,scopedAgentIds:null},query:{from:blindDate,to:blindDate,form:"ALL",employeeId:identity.agentId},now:new Date()}))).rows[0].locationMarks![0]
+   expect(blindMark.qr).toEqual({state:"NO_PHONE_FIX",branch:{id:near.branch.id,revisionId:near.branch.revisionId,name:"Fictional near branch"}})
+   expect(attendanceMarkText(blindMark,key=>key)).toContain("Fictional near branch · qrStateNO_PHONE_FIX")
+   // With the place of a mark off, as in production today, the code alone still confirms it.
+   await withLocationOff(async()=>{expect((await start(far,()=>undefined)).row).toMatchObject({state:"VERIFIED",awayDistanceMeters:null})})
+   // The database refuses an away row without its distance, and a verified one with it.
+   expect(()=>sql(scratch!.adminDb,`ALTER TABLE mtm_attendance_qr_evidence DISABLE TRIGGER mtm_attendance_qr_guard; UPDATE mtm_attendance_qr_evidence SET "awayDistanceMeters"=NULL WHERE state='AWAY_FROM_BRANCH'`)).toThrow()
+   sql(scratch!.adminDb,"ALTER TABLE mtm_attendance_qr_evidence ENABLE TRIGGER mtm_attendance_qr_guard")
+  } finally {await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
+ })
+
+ // Owner, 2026-11-04: «не обязательно, чтобы было в ресепшене монитор»; break buttons only on the employee's own screen.
+ it("a desk is paired by the employee's phone, stands at its branch by the office network, and presses the employee's breaks",async()=>{
+  const policy=await import("@/lib/mtm/attendance-qr-policy"),desk=await import("@/lib/mtm/attendance-desk-screen"),screens=await import("@/lib/mtm/attendance-branch-screen-store")
+  const kinds=await import("@/lib/mtm/attendance-break-kinds")
+  const site=await tenant(ORG,()=>branches.saveAttendanceBranch(admin,{requestId:randomUUID(),branchId:null,expectedRevisionId:null,name:"Fictional desk office",address:"Demo Road 96",latitude:40.7,longitude:49.3,radiusMeters:150,active:true}))
+  await employee();const me=self(),token=`mtmd1.${Buffer.from(randomUUID()+randomUUID()).toString("base64url").slice(0,43)}`
+  await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
+  try {
+   // Off by default; only a current administrator turns it on, audited.
+   await expect(tenant(ORG,()=>desk.startAttendanceDeskPairing(me,{token}))).rejects.toMatchObject({status:409,code:"MTM_ATTENDANCE_DESK_OFF"})
+   await expect(tenant(ORG,()=>desk.saveAttendanceDeskRule({...admin,userId:identity.agentId},true))).rejects.toMatchObject({status:403})
+   expect(await tenant(ORG,()=>desk.saveAttendanceDeskRule(admin,true))).toMatchObject({changed:true})
+   // No branch of one's own: nothing to be a workplace of.
+   await expect(tenant(ORG,()=>desk.startAttendanceDeskPairing(me,{token}))).rejects.toMatchObject({code:"MTM_ATTENDANCE_DESK_NO_BRANCH"})
+   await tenant(ORG,()=>branches.saveAttendancePrimaryBranch(admin,{requestId:randomUUID(),expectedRevisionId:null,agentId:identity.agentId,branchId:site.branch.id}))
+   // The desk asks before the phone confirmed: nothing. A reception code cannot pair a desk, nor the other way round.
+   expect(await desk.pairAttendanceDeskScreen(token)).toBeNull()
+   await expect(tenant(ORG,()=>desk.startAttendanceDeskPairing(me,{token:"mtmd1.short"}))).rejects.toMatchObject({status:400})
+   expect(await tenant(ORG,()=>desk.startAttendanceDeskPairing(me,{token}))).toMatchObject({branch:{id:site.branch.id,name:"Fictional desk office"}})
+   await expect(tenant(ORG,()=>desk.startAttendanceDeskPairing(me,{token}))).rejects.toMatchObject({code:"MTM_ATTENDANCE_DESK_TOKEN_USED"})
+   expect(await screens.pairAttendanceBranchScreen(token)).toBeNull()
+   const paired=await desk.pairAttendanceDeskScreen(token);expect(paired?.secret).toMatch(/^mtms1\./)
+   expect(await desk.pairAttendanceDeskScreen(token)).toBeNull()
+   // The settings list names whose desk it is.
+   const listed=(await tenant(ORG,()=>screens.readAttendanceBranchScreens(admin))).branches.find(row=>row.id===site.branch.id)!
+   expect(listed.screens).toEqual([expect.objectContaining({employee:{id:identity.agentId,name:"Fictional employee"}})]);expect(listed.networks).toBe(0)
+   // Elsewhere and without a position: no code, but the desk still knows its employee.
+   const away=await screens.issueAttendanceScreenQr(paired!.secret,null,"203.0.113.7")
+   expect(away).toMatchObject({state:"NOT_AT_BRANCH",reason:"NO_FIX",desk:{employeeName:"Fictional employee",state:"NOT_STARTED"}})
+   // The administrator remembers the office network from a computer there; nobody types an address.
+   await expect(tenant(ORG,()=>desk.saveAttendanceBranchNetwork({...admin,userId:identity.agentId},{branchId:site.branch.id,action:"REMEMBER"},"203.0.113.7"))).rejects.toMatchObject({status:403})
+   expect(await tenant(ORG,()=>desk.saveAttendanceBranchNetwork(admin,{branchId:site.branch.id,action:"REMEMBER"},"203.0.113.7"))).toEqual({networks:1,changed:true})
+   expect(await tenant(ORG,()=>desk.saveAttendanceBranchNetwork(admin,{branchId:site.branch.id,action:"REMEMBER"},"203.0.113.7"))).toEqual({networks:1,changed:false})
+   const shown=await screens.issueAttendanceScreenQr(paired!.secret,null,"203.0.113.7")
+   expect(shown).toMatchObject({state:"SHOWING",place:"NETWORK",desk:{employeeName:"Fictional employee",state:"NOT_STARTED",breaks:null}})
+   expect(JSON.stringify(shown)).not.toMatch(/203\.0\.113\.7|latitude|longitude/)
+   expect(await screens.issueAttendanceScreenQr(paired!.secret,null,"198.51.100.9")).toMatchObject({state:"NOT_AT_BRANCH"})
+   // A reception screen of the same branch never carries an employee's day.
+   const reception=await screens.pairAttendanceBranchScreen((await tenant(ORG,()=>screens.startAttendanceBranchScreenPairing(admin,{branchId:site.branch.id}))).code)
+   const lobby=await screens.issueAttendanceScreenQr(reception!.secret,null,"203.0.113.7");expect(lobby).toMatchObject({state:"SHOWING",place:"NETWORK"});expect(lobby).not.toHaveProperty("desk")
+   expect(await desk.deskAttendanceBreak(reception!.secret,{action:"PAUSE",requestId:randomUUID()})).toEqual({state:"UNPAIRED"})
+   // Breaks from the desk: no day yet, then the employee's own PAUSE with its kind and a RESUME; a repeated press is the same event.
+   expect(await desk.deskAttendanceBreak(paired!.secret,{action:"PAUSE",requestId:randomUUID()})).toEqual({state:"NO_DAY"})
+   await tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,{enabled:true,kinds:[{id:"smoke",name:null,limitMinutes:30}]}))
+   const day=randomUUID();expect((await send(operation("START",day,new Date(Date.now()-60_000)))).body.results[0].status).toBe("ok")
+   expect((await screens.issueAttendanceScreenQr(paired!.secret,null,"203.0.113.7"))).toMatchObject({desk:{state:"RUNNING",breaks:{kinds:[{id:"smoke",usedSeconds:0}],currentKindId:null}}})
+   const press=randomUUID()
+   expect(await desk.deskAttendanceBreak(paired!.secret,{action:"PAUSE",kindId:"smoke",requestId:press})).toEqual({state:"DONE"})
+   expect(await desk.deskAttendanceBreak(paired!.secret,{action:"PAUSE",kindId:"smoke",requestId:press})).toEqual({state:"DONE"})
+   expect((await screens.issueAttendanceScreenQr(paired!.secret,null,"203.0.113.7"))).toMatchObject({desk:{state:"PAUSED",breaks:{currentKindId:"smoke"}}})
+   expect(await desk.deskAttendanceBreak(paired!.secret,{action:"RESUME",requestId:randomUUID()})).toEqual({state:"DONE"})
+   const events=await tenant(ORG,()=>prisma.mtmAgentWorkdayEvent.findMany({where:{workdayId:day},select:{type:true},orderBy:{occurredAt:"asc"}}))
+   expect(events.map(event=>event.type)).toEqual(["START","PAUSE","RESUME"])
+   expect(await tenant(ORG,()=>prisma.$queryRaw<{kindId:string}[]>`SELECT "kindId" FROM mtm_attendance_break_labels WHERE "agentId"=${identity.agentId}`)).toEqual([{kindId:"smoke"}])
+   await expect(desk.deskAttendanceBreak(paired!.secret,{action:"FINISH",requestId:randomUUID()})).rejects.toMatchObject({status:400})
+   // The employee takes the desk off: it is a pairing page again.
+   const mine=await tenant(ORG,()=>desk.listOwnAttendanceDesks(me));expect(mine.desks).toHaveLength(1)
+   expect(await tenant(ORG,()=>desk.revokeOwnAttendanceDesk(me,mine.desks[0].id))).toEqual({revoked:true})
+   expect(await screens.issueAttendanceScreenQr(paired!.secret,null,"203.0.113.7")).toEqual({state:"UNPAIRED"})
+   // Desks switched off: a desk shows nothing of its employee.
+   const again=`mtmd1.${Buffer.from(randomUUID()+randomUUID()).toString("base64url").slice(0,43)}`
+   await tenant(ORG,()=>desk.startAttendanceDeskPairing(me,{token:again}));const second=await desk.pairAttendanceDeskScreen(again)
+   await tenant(ORG,()=>desk.saveAttendanceDeskRule(admin,false))
+   const off=await screens.issueAttendanceScreenQr(second!.secret,null,"203.0.113.7");expect(off.state).toBe("QR_OFF");expect(off).not.toHaveProperty("desk")
+   expect(await desk.deskAttendanceBreak(second!.secret,{action:"PAUSE",requestId:randomUUID()})).toEqual({state:"UNPAIRED"})
+   expect(await tenant(ORG,()=>desk.saveAttendanceBranchNetwork(admin,{branchId:site.branch.id,action:"FORGET"},null))).toEqual({networks:0,changed:true})
+  } finally {
+   await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false));await tenant(ORG,()=>desk.saveAttendanceDeskRule(admin,false))
+   await tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,{enabled:false,kinds:[{id:"smoke",name:null,limitMinutes:30}]}))
+  }
+ })
+
+ // Owner, 2026-11-04: «отходит от компьютера, идёт покурить… чтобы это тоже фиксировалось».
+ it("labels a break with the chosen kind, keeps the kind's name and limit, and the report sums kinds without a place",async()=>{
+  const kinds=await import("@/lib/mtm/attendance-break-kinds"),{readMtmAttendanceReport}=await import("@/lib/mtm/attendance-report-store")
+  await employee();const day=randomUUID(),base=Date.now()-10*60_000,at=(seconds:number)=>new Date(base+seconds*1000)
+  const step=async(action:string,seconds:number,kindId?:string)=>{const op=operation(action,day,at(seconds));if(kindId)Object.assign(op.data,{attendanceBreak:{version:1,kindId}});return (await send(op)).body.results[0]}
+  const labels=()=>tenant(ORG,()=>prisma.$queryRaw<{kindId:string;kindName:string|null;limitMinutes:number|null}[]>`SELECT "kindId","kindName","limitMinutes" FROM mtm_attendance_break_labels WHERE "agentId"=${identity.agentId} ORDER BY "createdAt"`)
+  expect((await step("START",0)).status).toBe("ok")
+  // Off by default: the app's kind is accepted and ignored, the break is counted as before.
+  expect((await step("PAUSE",2,"smoke")).status).toBe("ok");expect((await step("RESUME",5)).status).toBe("ok")
+  expect(await labels()).toEqual([])
+  // Only a current administrator; a nameless kind of the company's own and an empty list that asks are refused.
+  const list={enabled:true,kinds:[{id:"smoke",name:null,limitMinutes:1},{id:"lunch",name:null,limitMinutes:60},{id:null,name:"Fictional call home",limitMinutes:null}]}
+  await expect(tenant(ORG,()=>kinds.saveAttendanceBreakKinds({...admin,userId:identity.agentId},list))).rejects.toMatchObject({status:403})
+  await expect(tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,{enabled:true,kinds:[{id:null,name:"",limitMinutes:null}]}))).rejects.toMatchObject({status:400})
+  await expect(tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,{enabled:true,kinds:[]}))).rejects.toMatchObject({status:400})
+  const audited=()=>tenant(ORG,()=>prisma.mtmAuditLog.count({where:{organizationId:ORG,action:"MTM_ATTENDANCE_BREAK_KINDS_CHANGED"}})),auditedBefore=await audited()
+  const saved=await tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,list));expect(saved.changed).toBe(true)
+  const own=saved.settings.kinds[2];expect(own).toMatchObject({id:expect.stringMatching(/^k-[a-f0-9]{8}$/),name:"Fictional call home",limitMinutes:null})
+  expect((await tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,{enabled:true,kinds:saved.settings.kinds}))).changed).toBe(false)
+  expect(await audited()).toBe(auditedBefore+1)
+  // A kind belongs to PAUSE only.
+  expect((await step("RESUME",8,"smoke")).status).not.toBe("ok")
+  // Two smoking breaks (50 s + 20 s over a 1-minute limit), the company's own kind, and an unknown kind.
+  expect((await step("PAUSE",10,"smoke")).status).toBe("ok");expect((await step("RESUME",60)).status).toBe("ok")
+  expect((await step("PAUSE",70,"smoke")).status).toBe("ok");expect((await step("RESUME",90)).status).toBe("ok")
+  expect((await step("PAUSE",100,own.id)).status).toBe("ok");expect((await step("RESUME",130)).status).toBe("ok")
+  expect((await step("PAUSE",140,"nonexistent")).status).toBe("ok");expect((await step("RESUME",150)).status).toBe("ok")
+  // Renaming afterwards does not rewrite the breaks already taken.
+  await tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,{enabled:true,kinds:[{id:"smoke",name:"Fictional smoke",limitMinutes:40},...saved.settings.kinds.slice(1)]}))
+  expect(await labels()).toEqual([{kindId:"smoke",kindName:null,limitMinutes:1},{kindId:"smoke",kindName:null,limitMinutes:1},{kindId:own.id,kindName:"Fictional call home",limitMinutes:null}])
+  // The employee's own day: minutes used of each kind, and the kind of the break going on now.
+  expect((await step("PAUSE",160,"lunch")).status).toBe("ok")
+  const mine=await tenant(ORG,()=>kinds.readOwnAttendanceBreakDay(prisma,{organizationId:ORG,agentId:identity.agentId},day,at(200)))
+  expect(mine).toMatchObject({currentKindId:"lunch",kinds:[{id:"smoke",name:"Fictional smoke",limitMinutes:40,usedSeconds:70},{id:"lunch",usedSeconds:40},{id:own.id,usedSeconds:30}]})
+  expect((await step("RESUME",220)).status).toBe("ok");expect((await step("FINISH",230)).status).toBe("ok")
+  // The report: per kind, unlabeled last; over the limit a remark. No place anywhere.
+  const workDate=(await tenant(ORG,()=>prisma.mtmAgentWorkday.findUniqueOrThrow({where:{id:day},select:{workDate:true}}))).workDate.toISOString().slice(0,10)
+  const report=await tenant(ORG,()=>readMtmAttendanceReport({organizationId:ORG,actor:{role:"ADMIN",agentId:null,scopedAgentIds:null},query:{from:workDate,to:workDate,form:"ALL",employeeId:identity.agentId},now:new Date()}))
+  expect(report.rows[0].breakKinds).toEqual([
+   {kindId:"smoke",kindName:null,count:2,seconds:70,limitMinutes:1},{kindId:own.id,kindName:"Fictional call home",count:1,seconds:30,limitMinutes:null},
+   {kindId:"lunch",kindName:null,count:1,seconds:60,limitMinutes:60},{kindId:"",kindName:null,count:2,seconds:13,limitMinutes:null}])
+  const text=(key:string,values?:Record<string,string|number>)=>`${key}${values?JSON.stringify(values):""}`
+  const table=buildAttendanceTable(report,{version:1,mode:"DAY",columns:["employee","paused","breaks","notes"],filters:report.snapshot.query,showTotals:false},"en",text)
+  expect(table.columns.map(column=>column.key)).toEqual(["employee","paused","breaks","notes"])
+  expect(table.rows[0].cells[2]).toContain('reportBreakKindValue{"name":"breakKind_smoke","count":2,"time":"0:01:10"}')
+  expect(table.rows[0].cells[2]).toContain('reportBreakKindValue{"name":"breakKindNone","count":2')
+  expect(table.rows[0].cells[3]).toContain('reportBreakOverLimit{"name":"breakKind_smoke","used":1,"limit":1}')
+  expect(JSON.stringify(report)).not.toMatch(/latitude|longitude/)
+  // The label is immutable, belongs to a PAUSE, and stays in its organization.
+  expect(()=>sql(scratch!.adminDb,`UPDATE mtm_attendance_break_labels SET "kindId"='lunch' WHERE "agentId"='${identity.agentId}'`)).toThrow()
+  const [start]=await tenant(ORG,()=>prisma.$queryRaw<{id:string}[]>`SELECT id FROM mtm_agent_workday_events WHERE "workdayId"=${day} AND type='START'`)
+  expect(()=>sql(scratch!.adminDb,`INSERT INTO mtm_attendance_break_labels(id,"organizationId","agentId","eventId","kindId") VALUES ('${randomUUID()}','${ORG}','${identity.agentId}','${start.id}','smoke')`)).toThrow()
+  expect(await tenant(OTHER,()=>prisma.$queryRaw`SELECT id FROM mtm_attendance_break_labels`)).toEqual([])
+  // Turned off again: the app's kind is ignored once more.
+  await tenant(ORG,()=>kinds.saveAttendanceBreakKinds(admin,{enabled:false,kinds:saved.settings.kinds}))
+ })
+
+ // Owner, 2026-11-04: an open site with no computer; the app's GPS is the whole check.
+ it("a GPS-only site confirms a mark by the phone's own place, and asks for no QR",async()=>{
+  const policy=await import("@/lib/mtm/attendance-qr-policy"),security=await import("@/lib/mtm/attendance-qr-security"),qr=await import("@/lib/mtm/attendance-qr-store")
+  const method=await import("@/lib/mtm/attendance-branch-mark-method"),{readMtmAttendanceReport}=await import("@/lib/mtm/attendance-report-store")
+  const site=await tenant(ORG,()=>branches.saveAttendanceBranch(admin,{requestId:randomUUID(),branchId:null,expectedRevisionId:null,name:"Fictional open site",address:"Demo Road 84",latitude:40.9,longitude:49.1,radiusMeters:150,active:true}))
+  const atSite=(at:Date):AttendanceMark=>{const value=packet(at);return{...value,location:{...value.location!,latitude:40.9,longitude:49.1}}}
+  await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,true))
+  try {
+   const start=async(mark:(at:Date)=>AttendanceMark|undefined,token:string|null=null)=>{
+    await employee();if(mark(new Date()))await accept()
+    const at=new Date(Date.now()+1000),day=randomUUID()
+    const result=await send(operation("START",day,at,mark(at),{version:1,token}))
+    expect(result.body.results[0].status).toBe("ok")
+    const rows=await tenant(ORG,()=>prisma.$queryRaw<{state:string}[]>`SELECT state FROM mtm_attendance_qr_evidence WHERE "agentId"=${identity.agentId}`)
+    return {day,rows,serverData:result.body.results[0].serverData}
+   }
+   // Not chosen yet: a mark at the site without a code is «QR not provided».
+   expect((await start(atSite)).rows).toEqual([{state:"NOT_PROVIDED"}])
+   // Only a current administrator chooses, and it is audited once.
+   await expect(tenant(ORG,()=>method.saveAttendanceBranchMarkMethod({...admin,userId:identity.agentId},{branchId:site.branch.id,method:"GPS_ONLY"}))).rejects.toMatchObject({status:403})
+   await expect(tenant(ORG,()=>method.saveAttendanceBranchMarkMethod(admin,{branchId:randomUUID(),method:"GPS_ONLY"}))).rejects.toMatchObject({status:404})
+   await expect(tenant(ORG,()=>method.saveAttendanceBranchMarkMethod(admin,{branchId:site.branch.id,method:"QR"}))).rejects.toMatchObject({status:400})
+   expect(await tenant(ORG,()=>method.saveAttendanceBranchMarkMethod(admin,{branchId:site.branch.id,method:"GPS_ONLY"}))).toMatchObject({changed:true})
+   expect(await tenant(ORG,()=>method.saveAttendanceBranchMarkMethod(admin,{branchId:site.branch.id,method:"GPS_ONLY"}))).toMatchObject({changed:false})
+   expect(await tenant(ORG,()=>prisma.mtmAuditLog.count({where:{organizationId:ORG,action:"MTM_ATTENDANCE_BRANCH_MARK_METHOD_CHANGED",entityId:site.branch.id}}))).toBe(1)
+   expect((await tenant(ORG,()=>qr.readAttendanceQrDirectory(admin))).branches.find(row=>row.id===site.branch.id)?.markMethod).toBe("GPS_ONLY")
+   // Inside the site with a real, fresh, fine fix: confirmed by the place, no QR row at all.
+   const inside=await start(atSite)
+   expect(inside.rows).toEqual([]);expect(inside.serverData).not.toHaveProperty("attendanceQr")
+   const workDate=(await tenant(ORG,()=>prisma.mtmAgentWorkday.findUniqueOrThrow({where:{id:inside.day},select:{workDate:true}}))).workDate.toISOString().slice(0,10)
+   const report=await tenant(ORG,()=>readMtmAttendanceReport({organizationId:ORG,actor:{role:"ADMIN",agentId:null,scopedAgentIds:null},query:{from:workDate,to:workDate,form:"ALL",employeeId:identity.agentId},now:new Date()}))
+   expect(report.rows[0].locationMarks?.[0]).toMatchObject({state:"INSIDE",branch:{id:site.branch.id,name:"Fictional open site"}})
+   expect(report.rows[0].locationMarks?.[0]).not.toHaveProperty("qr")
+   // Nothing proves the place: still «QR not provided» — a mock fix, a coarse one, no fix, or elsewhere.
+   expect((await start(at=>{const value=atSite(at);return{...value,location:{...value.location!,isMock:true}}})).rows).toEqual([{state:"NOT_PROVIDED"}])
+   expect((await start(at=>{const value=atSite(at);return{...value,location:{...value.location!,accuracy:400}}})).rows).toEqual([{state:"NOT_PROVIDED"}])
+   expect((await start(()=>undefined)).rows).toEqual([{state:"NOT_PROVIDED"}])
+   expect((await start(at=>packet(at))).rows).toEqual([{state:"NOT_PROVIDED"}])
+   // A code read at the site still counts as a code.
+   expect((await start(atSite,security.issueAttendanceQrToken(ORG,site.branch.id,site.branch.revisionId,new Date()).token)).rows).toEqual([{state:"VERIFIED"}])
+   // Back to QR + GPS: the site wants its code again.
+   expect(await tenant(ORG,()=>method.saveAttendanceBranchMarkMethod(admin,{branchId:site.branch.id,method:"QR_GPS"}))).toMatchObject({changed:true})
+   expect((await start(atSite)).rows).toEqual([{state:"NOT_PROVIDED"}])
+  } finally {await tenant(ORG,()=>policy.saveAttendanceQrRule(admin,false))}
+ })
 
 })

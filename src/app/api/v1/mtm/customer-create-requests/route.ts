@@ -11,7 +11,7 @@ import {
 } from "@/lib/mtm/customer-request"
 import { MTM_ROUTE_AUDIT_ACTION } from "@/lib/mtm/route-audit"
 import { writeMtmAudit } from "@/lib/mtm-audit"
-import { enqueueMtmRouteNotification } from "@/lib/mtm/route-notification-outbox"
+import { notifyClientRequestReviewers } from "@/lib/mtm/client-request-notify"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import { agentPermissionDeniedBody, agentPermissionEnabled } from "@/lib/mtm/agent-permissions"
 
@@ -164,18 +164,15 @@ export const POST = withRouteFieldRlsAuth("write", async (req, auth) => {
       },
       include: requestInclude,
     })
-    if (requester.managerId) {
-      await enqueueMtmRouteNotification(tx, {
-        organizationId: auth.orgId,
-        agentId: requester.managerId,
-        dedupeKey: `customer-create-request:${request.id}:manager-review:${requester.managerId}`,
-        title: "New customer request needs review",
-        body: `${requester.name} requested a new customer: ${body.name}`,
-        type: "task",
-        metadata: { requestId: request.id, routeId: body.routeId ?? null },
-      })
-    }
     return request
+  })
+
+  // The people who decide, as the company chose them (owner, 2026-12-20) — not
+  // only the direct manager, in English, in the app alone, as until that day.
+  await notifyClientRequestReviewers({
+    organizationId: auth.orgId,
+    requestedByAgentId: requester.id,
+    event: { kind: "customerCreate", requestId: created.id, placeName: body.name },
   })
 
   await writeMtmAudit({

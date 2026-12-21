@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newSmsNotice } from "@/lib/notifications/crm-notice-text"
 import { normalizePhone } from "@/lib/phone"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { readRequestSecret, readSettingsSecret, webhookSecretMatches } from "@/lib/webhook-secret"
@@ -122,7 +123,10 @@ export async function POST(req: NextRequest) {
 
   const first = body.toLowerCase().split(/\s+/)[0] || ""
   if (STOP_KEYWORDS.has(first)) {
-    // Suppress all future survey SMS to this number for this org
+    // Suppress all future survey AND campaign SMS to this number for this org:
+    // the SMS campaign send skips every phone with such a row
+    // (`smsStoppedPhones` in lib/campaigns/audience). Until 2026-12-04 only
+    // surveys read it, and a STOP did not stop the next campaign.
     try {
       const existing = await prisma.surveyUnsubscribe.findFirst({
         where: { organizationId: orgId, phone: from, surveyId: null },
@@ -189,8 +193,7 @@ export async function POST(req: NextRequest) {
 
       await notifyConversationRecipients(orgId, conv.id, conv.assignedTo, {
         type: "info",
-        title: "New SMS",
-        message: `Inbound SMS from ${from}`,
+        text: newSmsNotice({ from }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",

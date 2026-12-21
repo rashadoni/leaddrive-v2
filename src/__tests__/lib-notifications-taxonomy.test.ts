@@ -21,8 +21,9 @@ describe("ENTITY_TO_MODULE", () => {
     expect(ENTITY_TO_MODULE["invoice"]).toBeDefined()
   })
 
-  it("Phase 2a: quote maps to the quotes module (Sales group)", () => {
-    expect(ENTITY_TO_MODULE["quote"]).toBe("quotes")
+  it("a quote is told to whoever reads quotes: the `offers` right, not a legacy id no role holds", () => {
+    // "quotes" has no row in the role matrix: the bell showed quote notices to administrators only.
+    expect(ENTITY_TO_MODULE["quote"]).toBe("offers")
   })
 
   it("FIX B: covers all Phase 2+ emitted entityTypes (social_mention, briefing, budget_plan)", () => {
@@ -31,6 +32,12 @@ describe("ENTITY_TO_MODULE", () => {
     expect(ENTITY_TO_MODULE["social_mention"]).toBeDefined()
     expect(ENTITY_TO_MODULE["briefing"]).toBeDefined()
     expect(ENTITY_TO_MODULE["budget_plan"]).toBeDefined()
+  })
+
+  it("the treasury's notices follow the `finance` right — not `invoices`, which a sales rep holds", () => {
+    // Until 2026-12-13 none of the three was here: the rows were written and the bell showed them to nobody.
+    expect([ENTITY_TO_MODULE["bill"], ENTITY_TO_MODULE["payment_order"], ENTITY_TO_MODULE["finance"]]).toEqual(["finance", "finance", "finance"])
+    expect(deriveSection("payment_order")).toBe("Finance")
   })
 
   // MC-T4 nav re-tag: navItems now carry GROUP module ids while ENTITY_TO_MODULE
@@ -195,7 +202,8 @@ describe("NOTIFICATION_KINDS", () => {
 
   it("Phase 2a: quote kinds resolve to Sales section", () => {
     const quoteKinds = NOTIFICATION_KINDS.filter((k) => k.entityType === "quote")
-    expect(quoteKinds.length).toBe(3)
+    // sent, accepted, rejected — and what the customer page tells the sender: viewed, question, silent.
+    expect(quoteKinds.map((k) => k.kind).sort()).toEqual(["quote.accepted", "quote.question", "quote.rejected", "quote.sent", "quote.silent", "quote.viewed"])
     for (const k of quoteKinds) {
       expect(k.section, `"${k.kind}".section must be "Sales"`).toBe("Sales")
     }
@@ -334,6 +342,15 @@ describe("kindsForSection", () => {
     expect(contractKinds).toContain("contract.signed")
     expect(contractKinds).toContain("contract.declined")
     expect(contractKinds).toContain("contract.renewal_due")
+    // sent for a while with nothing to switch them off by
+    expect(contractKinds).toContain("contract.approval_overdue")
+    expect(contractKinds).toContain("contract.milestone_reminder")
+  })
+
+  it("CLM: the month's invoice drafted by the job is an invoice's notice — it sits where invoices do", () => {
+    const section = (kind: string) => NOTIFICATION_KINDS.find((k) => k.kind === kind)?.section
+    expect(section("contract.monthly_invoice")).toBeTruthy()
+    expect(section("contract.monthly_invoice")).toBe(section("invoice.paid"))
   })
 
   it("Phase 2a: Sales section includes quote kinds", () => {

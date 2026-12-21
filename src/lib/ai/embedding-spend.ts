@@ -5,8 +5,8 @@
  * Exact token count is unavailable client-side; we estimate: chars / 4.
  * Conservative per-1M-input-token rate: $0.02 (voyage-3-lite, as of 2026-Q2).
  *
- * Usage: call AFTER a successful generateEmbedding() so that the budget gate
- * (checkAiBudget, which sums AiInteractionLog.costUsd) meters embedding spend.
+ * The budget and the spend report read the gateway journal `ai_usage`, which
+ * `voyageEmbedding` (src/lib/ai/voyage-embedding.ts) writes itself.
  *
  * Fire-and-forget inside the route — a failed persist does NOT fail the request;
  * but the spend IS understated until the next call. Mirrors the existing CLM
@@ -52,7 +52,8 @@ export async function logEmbeddingSpend(
       },
     })
   } catch (err) {
-    // Non-fatal: budget gate sees understated spend for this call.
     console.error("[embedding-spend] Failed to log AiInteractionLog:", err)
   }
+  // The gateway journal (`ai_usage`) gets the call from voyageEmbedding,
+  // with the tokens Voyage counted; this row is the older interaction log.
 }

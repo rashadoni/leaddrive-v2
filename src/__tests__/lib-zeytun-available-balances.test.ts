@@ -21,6 +21,19 @@ describe("Zeytun AvailableBalances import", () => {
     expect(readOne(feed)).not.toHaveProperty("strength")
     expect(readOne(feed).promotionAsReported.validFromRaw).toBe("00010101")
   })
+  // Owner's client, 2026-11-30: «когда спрашивают срок годности, чтоб отвечал ИИ». 1C's export has no date yet
+  // (docs/zeytun-1c-expiry-request.md); when it gets one, it is read with no change here.
+  it("keeps the expiry date 1C reports beside the quantity, and reads a feed without one exactly as before", () => {
+    expect(readOne(new ZeytunAvailableBalances(payload(), context)).expiryAsReported).toBeNull()
+    const dated = { ...row(), СрокГодности: "20270331" }
+    expect(readOne(new ZeytunAvailableBalances(payload([dated]), context))).toMatchObject({ expiryAsReported: "20270331", quantityAsReported: "12.5" })
+    // A date written another way, or something that is no date at all, never costs the line its catalog.
+    for (const odd of ["2027-03-31T00:00:00", "31.03.2027", "", "скоро", 20270331, null, { year: 2027 }, "x".repeat(41)]) {
+      const feed = new ZeytunAvailableBalances(payload([{ ...row(), СрокГодности: odd }]), context)
+      expect(readOne(feed).priceAsReported, JSON.stringify(odd)).toBe("1.2345")
+      expect(readOne(feed).expiryAsReported, JSON.stringify(odd)).toBe(typeof odd === "string" && odd.length <= 40 ? odd : null)
+    }
+  })
   it("accepts a BOM and binary UTF-8 while preserving Azerbaijani letters and barcode leading zeroes", () => {
     const item = row()
     item.Номенклатура.НаименованиеАз = "Sınaq dərmanı"
@@ -53,10 +66,70 @@ describe("Zeytun AvailableBalances import", () => {
     expect(() => new PharmacyCatalog(feed.summary("tenant-test"))).toThrow("invalid_catalog")
     expect(feed.search("tenant-test", { itemCode: "missing" }).status).toBe("not_found_in_snapshot")
   })
-  it("rejects duplicate GUIDs, partial/malformed rows, error envelopes and empty replacements", () => {
+  // 2026-12-14: 1C began to write a row per batch — 11 024 rows for 8 917 products — and the first repeat refused the whole feed.
+  describe("a product written as several rows, one per batch", () => {
+    const batches = (...quantities: number[]) => quantities.map((Количество, i) => ({ Количество, СрокГодности: `20${28 + i}-02-01T00:00:00` }))
+    const part = (quantity: number, list?: unknown) => {
+      const item = row()
+      return { ...item, Количество: quantity, Номенклатура: { ...item.Номенклатура, ...(list === undefined ? {} : { МассивСроков: list }) } }
+    }
+    const stock = (...rows: unknown[]) => {
+      const feed = new ZeytunAvailableBalances(payload(rows), context)
+      expect(feed.summary("tenant-test")).toMatchObject({ itemCount: 1, leftOutRowCount: 0 })
+      return readOne(feed).quantityAsReported
+    }
+    it("is one product with the stock of all its batches, as much as 1C shows", () => {
+      expect(stock(part(1, batches(1, 40)), part(40, batches(1, 40)))).toBe("41")
+      // Batches of one size share a row: the rows add up to 48, the warehouse has 52.
+      const five = batches(2, 26, 2, 2, 20)
+      expect(stock(part(2, five), part(26, five), part(20, five))).toBe("52")
+      expect(stock(part(3, batches(3, 3)))).toBe("6")
+      expect(stock(part(100, batches(4386)))).toBe("100")
+      expect(stock(part(60, batches(60, 70)), part(70, batches(60, 70)))).toBe("100")
+    })
+    it("without a readable list of batches promises no more than one row says", () => {
+      expect(stock(part(7), part(30))).toBe("30")
+      for (const odd of [[], "x", [{ Количество: "5" }], [{ Количество: -1 }], [null]]) expect(stock(part(7, odd), part(30, odd)), JSON.stringify(odd)).toBe("30")
+    })
+    // Owner, 2026-12-14: «Да, начни» — the line answers the expiry question. The pharmacy is shipped the nearest batch first.
+    it("has the nearest expiry that is still ahead, the same from whichever row", () => {
+      const live = { ...context, observedAt: "2026-12-14T16:30:00Z", source: "live" as const }
+      const expiry = (...dates: unknown[]) => {
+        const list = dates.map((СрокГодности, i) => ({ Количество: i + 1, СрокГодности }))
+        return readOne(new ZeytunAvailableBalances(payload(list.map((batch) => part(batch.Количество, list))), live)).expiryAsReported
+      }
+      expect(expiry("2028-10-31T00:00:00", "2028-09-30T00:00:00")).toBe("2028-09-30")
+      // Past its date, or without one: never said, and never hides a good batch.
+      expect(expiry("2026-04-01T00:00:00", "2028-03-01T00:00:00")).toBe("2028-03-01")
+      expect(expiry("2026-12-14T00:00:00", "", null, 20280301, "2029-01-01")).toBe("2029-01-01")
+      expect(expiry("2026-04-01T00:00:00")).toBeNull()
+      expect(expiry("")).toBeNull()
+      // Half past midnight in Baku is the next day there.
+      const last = [{ Количество: 1, СрокГодности: "2026-12-15T00:00:00" }]
+      const at = (observedAt: string) => readOne(new ZeytunAvailableBalances(payload([part(1, last)]), { ...live, observedAt })).expiryAsReported
+      expect(at("2026-12-14T19:30:00Z")).toBe("2026-12-15")
+      expect(at("2026-12-14T20:30:00Z")).toBeNull()
+    })
+    it("finds it once, and gives the reader no batches", () => {
+      const feed = new ZeytunAvailableBalances(payload([part(1, batches(1, 40)), part(40, batches(1, 40))]), context)
+      expect(feed.search("tenant-test", { text: "Тестмедин" }).candidateCount).toBe(1)
+      expect(JSON.stringify(readOne(feed))).not.toMatch(/МассивСроков|2029-02-01/)
+    })
+  })
+  it("leaves out a product it cannot read or that has two prices, and refuses a feed with many of them", () => {
+    const goods = (count: number) => Array.from({ length: count }, (_, i) => {
+      const item = row(); item.Номенклатура.Guid = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`; item.Номенклатура.Номер = `SN-${i}`; return item
+    })
+    const twoPrices = { ...goods(1)[0], Цена: 9 }, broken = { ...row(), Цена: "soon" }
+    const feed = new ZeytunAvailableBalances(payload([...goods(300), twoPrices, broken]), context)
+    expect(feed.summary("tenant-test")).toMatchObject({ itemCount: 299, leftOutRowCount: 2 })
+    expect(feed.search("tenant-test", { externalId: "00000000-0000-4000-8000-000000000000" }).candidateCount).toBe(0)
+    expect(() => new ZeytunAvailableBalances(payload([...goods(300), broken, broken, broken, broken]), context)).toThrow("invalid_catalog")
+  })
+  it("rejects contradicting rows, partial/malformed rows, error envelopes and empty replacements", () => {
     const bad = row()
     bad.Номенклатура.Guid = "00000000-0000-0000-0000-000000000000"
-    for (const input of [payload([row(), row()]), payload([bad]), payload([{ Цена: 5 }]), payload([]), JSON.stringify({ code: 1, message: "private upstream error" }), "<html>not JSON</html>"]) {
+    for (const input of [payload([row(), { ...row(), Цена: 2 }]), payload([bad]), payload([{ Цена: 5 }]), payload([]), JSON.stringify({ code: 1, message: "private upstream error" }), "<html>not JSON</html>"]) {
       expect(() => new ZeytunAvailableBalances(input, context)).toThrow("invalid_catalog")
     }
   })
@@ -197,24 +270,70 @@ describe("bounded AvailableBalances reader", () => {
     expect(transport).toHaveBeenCalledTimes(1)
     expect(transport.mock.calls[0][1].method).toBe("POST")
   })
-  it("lists the catalog's makers for the recognizer, most frequent first, without placeholders", () => {
+  it("ranks the product's name above its maker's words", () => {
     const item = (n: number, ru: string, az: string | null) => {
       const r = row()
       return { ...r, Номенклатура: { ...r.Номенклатура, Guid: `11111111-2222-4333-8444-${String(n).padStart(12, "0")}`,
         Номер: `SN-${n}`, Наименование: ru, НаименованиеАз: az ?? "", МассивШтрихкодов: [] } }
     }
     const feed = new ZeytunAvailableBalances(payload([
-      item(1, "Парацетамол 0,5 гр № 20 (Таблетки) (Sopharma ) (Болгария)", "Parasetamol 500 mq № 20 /*qutu/* \\*Sopharma Asc , Bolqarıstan\\*"),
-      item(2, "Темпалгин № 10 (Таблетки) (Sopharma) (Болгария)", null),
-      item(3, "Мезим форте № 20 (Таблетки) (Berlin-Chemie) (Германия)", "Mezim forte 10 000 Vah № 20 (Həb) (Berlin-Chemie) (Almaniya)"),
-      item(4, "Нимесил № 30 (Саше) (Berlin-Chemie) (Германия)", null),
-      item(5, "Масло № 1 (Масло) (Прочее) (Азербайджан)", null),
-      item(6, "Масло № 2 (Масло) (Прочее) (Азербайджан)", null),
-      item(7, "Одиночка № 1 (Таблетки) (Rarefarm) (Индия)", null),
+      item(1, "Адефа № 30 (Таблетки) (Pharmex Rom Industry Srl) (Румыния)", null),
+      ...["Эпинекс 500 мг № 50", "Рисомакс 0.05% 18г", "Фито крем 40 гр", "Монтель 4 мг № 28", "Монтель 10 мг № 28", "Дексован 50 мг № 20"]
+        .map((name, n) => item(n + 2, `${name} (Таблетки) (Abdi Ibrahim İlaç) (Турция)`, null)),
+      item(8, "Парацетамол 0,5 гр № 20 (Таблетки) (Sopharma ) (Болгария)", "Parasetamol 500 mq № 20 /*qutu/* \\*Sopharma Asc , Bolqarıstan\\*"),
+      item(9, "Парацетамол 0,5 гр № 20 (Таблетки) (Борисовский ЗМП) (Беларусия)", null),
+      // As in Zeytun's 9 000 items, a maker's words are rare next to the whole feed.
+      ...Array.from({ length: 300 }, (_, n) => item(100 + n, `Препарат${n} № 10 (Таблетки) (Завод${n % 40}) (Индия)`, null)),
     ]), context)
-    // Sopharma three times (twice in Russian labels, once in the Azerbaijani
-    // marker), Berlin-Chemie twice; a maker seen once and "Прочее" are left out.
-    expect(feed.manufacturerWords()).toEqual(["Sopharma", "Berlin-Chemie"])
-    expect(feed.manufacturerWords(1)).toEqual(["Sopharma"])
+    const names = (text: string) => feed.search("tenant-test", { text }).candidates.map((c) => c.name.split(" ")[0])
+    // 2026-11-03 owner's call: the agent searched "Abdi İbrahim Adefa" and got
+    // five Abdi Ibrahim items without Adefa; two maker words outweighed the name.
+    expect(names("Abdi İbrahim Adefa")[0]).toBe("Адефа")
+    // The maker still decides between two equal names, and alone still finds its items.
+    expect(feed.search("tenant-test", { text: "Parasetamol Sopharma" }).candidates[0].externalId).toBe("11111111-2222-4333-8444-000000000008")
+    expect(names("Abdi Ibrahim")).toHaveLength(5)
+    expect(names("Abdi Ibrahim")).not.toContain("Адефа")
+  })
+})
+
+describe("Zeytun feed built a slice at a time", () => {
+  // 2026-10-28 on prod: building the 14 MB feed held the web process 3.2 s.
+  const many = Array.from({ length: 300 }, (_, n) => {
+    const r = row()
+    return { ...r, Номенклатура: { ...r.Номенклатура, Guid: `11111111-2222-4333-8444-${String(n).padStart(12, "0")}`, Номер: `SN-${n}`,
+      Наименование: `${["Адефа", "Кетонал", "Но-шпа", "Тестмедин"][n % 4]} ${n} мг № 20 (Таблетки) (${["Sopharma", "KRKA"][n % 2]} ) (Болгария)`,
+      НаименованиеАз: n % 3 ? "" : `Preparat ${n} \\*Sopharma Asc , Bolqarıstan\\*`,
+      МассивШтрихкодов: [{ ТипШтрихкода: "EAN13", Штрихкод: `48${String(n).padStart(11, "0")}` }] } }
+  })
+
+  it("answers exactly as the feed built at once", async () => {
+    const at = new ZeytunAvailableBalances(payload(many), context)
+    const sliced = await ZeytunAvailableBalances.build(payload(many), context, 0)
+    expect(sliced.summary("tenant-test")).toEqual(at.summary("tenant-test"))
+    for (const query of [{ text: "Adefa" }, { text: "Noşpa 20" }, { text: "ketanol" }, { text: "Preparat 30" },
+      { itemCode: "SN-7" }, { barcode: "4800000000042" }, { externalId: many[5].Номенклатура.Guid }]) {
+      expect(sliced.search("tenant-test", query)).toEqual(at.search("tenant-test", query))
+    }
+    // Cyrillic name, Latin words: the line's case from the 2026-10-28 call.
+    expect(sliced.search("tenant-test", { text: "Adefa" }).candidates[0].name).toMatch(/^Адефа/u)
+  })
+
+  it("lets the event loop run between rows", async () => {
+    let turns = 0, running = true
+    const spin = () => { if (running) { turns++; setImmediate(spin) } }
+    setImmediate(spin)
+    await ZeytunAvailableBalances.build(payload(many), context, 0)
+    running = false
+    // Decode, parse, and one turn per row at the least.
+    expect(turns).toBeGreaterThanOrEqual(many.length)
+  })
+
+  it("rejects what the feed built at once rejects", async () => {
+    const bad = row()
+    bad.Номенклатура.Guid = "00000000-0000-0000-0000-000000000000"
+    for (const input of [payload([row(), { ...row(), Цена: 2 }]), payload([bad]), payload([{ Цена: 5 }]), payload([]), "<html>not JSON</html>",
+      Uint8Array.from([0xff, 0xfe])]) {
+      await expect(ZeytunAvailableBalances.build(input, context)).rejects.toThrow("invalid_catalog")
+    }
   })
 })

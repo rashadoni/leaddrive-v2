@@ -22,6 +22,7 @@ const mockContractUpdateMany = vi.fn()
 const mockTransaction = vi.fn()
 const mockOrgHasModule = vi.fn()
 const mockEsignCount = vi.fn()
+const mockAuditCreate = vi.fn()
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -31,6 +32,9 @@ vi.mock("@/lib/prisma", () => ({
     },
     esignEnvelope: {
       count: (...a: unknown[]) => mockEsignCount(...a), // in-flight guard
+    },
+    auditLog: {
+      create: (...a: unknown[]) => mockAuditCreate(...a),
     },
     $transaction: (...a: unknown[]) => mockTransaction(...a),
   },
@@ -79,6 +83,7 @@ beforeEach(() => {
   mockOrgHasModule.mockResolvedValue(true)
   mockContractUpdateMany.mockResolvedValue({ count: 1 })
   mockEsignCount.mockResolvedValue(0) // no in-flight envelope by default
+  mockAuditCreate.mockResolvedValue({ id: "audit-1" })
 
   txVersionCreate = vi.fn((args: unknown) => ({
     id: "ver-new",
@@ -152,6 +157,53 @@ describe("PUT /contracts/:id/body — real content change", () => {
     txContractUpdateMany.mockResolvedValue({ count: 0 })
     const res = await PUT(makeReq({ bodyHtml: "<p>Another change.</p>" }), routeParams)
     expect(res.status).toBe(409)
+  })
+})
+
+describe("PUT /contracts/:id/body — the text of a signed contract (audit 2026-12-03)", () => {
+  // Signed terms change only by an administrator (SIGNED_EDIT_ADMIN_ONLY); the text was open to anyone with
+  // contracts:write, so a manager could rewrite a signed contract's clauses without a trace.
+  it("a manager is refused on a contract in force, and nothing is written", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(authOk("manager"))
+    mockContractFindFirst.mockResolvedValue({ id: CONTRACT_ID, status: "active", signedAt: new Date("2026-10-01"), renderedBody: "Old body text." })
+    const res = await PUT(makeReq({ bodyHtml: "<p>Brand new body content.</p>" }), routeParams)
+    expect(res.status).toBe(403)
+    expect((await res.json()).code).toBe("SIGNED_EDIT_ADMIN_ONLY")
+    expect(mockTransaction).not.toHaveBeenCalled()
+    expect(mockContractUpdateMany).not.toHaveBeenCalled()
+  })
+
+  it("a manager is refused on an approved contract signed on paper earlier (signedAt alone)", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(authOk("manager"))
+    mockContractFindFirst.mockResolvedValue({ id: CONTRACT_ID, status: "approved", signedAt: new Date("2026-10-01"), renderedBody: "Old body text." })
+    const res = await PUT(makeReq({ bodyHtml: "<p>Brand new body content.</p>" }), routeParams)
+    expect(res.status).toBe(403)
+  })
+
+  it("a manager still edits an unsigned draft", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(authOk("manager"))
+    mockContractFindFirst.mockResolvedValue({ id: CONTRACT_ID, status: "draft", signedAt: null, renderedBody: "Old body text." })
+    const res = await PUT(makeReq({ bodyHtml: "<p>Brand new body content.</p>" }), routeParams)
+    expect(res.status).toBe(200)
+    expect(mockAuditCreate).not.toHaveBeenCalled()
+  })
+
+  it("an administrator's change is journaled with the version it replaced", async () => {
+    mockContractFindFirst.mockResolvedValue({ id: CONTRACT_ID, status: "active", signedAt: new Date("2026-10-01"), renderedBody: "Old body text." })
+    const res = await PUT(makeReq({ bodyHtml: "<p>Brand new body content.</p>" }), routeParams)
+    expect(res.status).toBe(200)
+    const row = mockAuditCreate.mock.calls[0][0].data
+    expect(row).toMatchObject({ organizationId: ORG_ID, userId: USER_ID, entityType: "contract", entityId: CONTRACT_ID, action: "update" })
+    expect(row.oldValue).toEqual({ signedText: { versionNo: 2 } })
+    expect(row.newValue.signedText).toMatchObject({ versionNo: 3, source: "editor" })
+  })
+
+  it("a failed journal row does not turn a minted version into an error", async () => {
+    mockAuditCreate.mockRejectedValue(new Error("db down"))
+    mockContractFindFirst.mockResolvedValue({ id: CONTRACT_ID, status: "active", signedAt: null, renderedBody: "Old body text." })
+    const res = await PUT(makeReq({ bodyHtml: "<p>Brand new body content.</p>" }), routeParams)
+    expect(res.status).toBe(200)
+    expect((await res.json()).data.versionMinted).toBe(true)
   })
 })
 

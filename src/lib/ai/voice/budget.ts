@@ -16,6 +16,9 @@
  * zero rows and silently look like success.
  */
 import { prisma } from "@/lib/prisma"
+import { journalAiCallOnCurrentKey } from "@/lib/ai/gateway/access"
+import { LIVE_AUDIO_IN_MINUTE_USD, liveTokenTotals, liveUsageCostUsd, perMinuteCostUsd, UNIT_PRICING } from "@/lib/ai/gateway/pricing"
+import type { LiveUsageTotals } from "./live-usage"
 import { yearMonthKey } from "./config"
 import { monthlyBudgetSeconds } from "./monthly-budget"
 
@@ -80,6 +83,8 @@ export async function settleVoiceSeconds(
   reservedSeconds: number,
   billedSeconds: number,
   now: Date,
+  /** What Google counted for the conversation, as the console added it up; absent — priced by length. */
+  liveUsage?: LiveUsageTotals | null,
 ): Promise<void> {
   const refund = Math.max(0, reservedSeconds - Math.max(0, billedSeconds))
   const yearMonth = yearMonthKey(now)
@@ -92,17 +97,23 @@ export async function settleVoiceSeconds(
       settledSeconds: { increment: Math.max(0, billedSeconds) },
     },
   })
-}
-
-/** Remaining budget for display, without claiming anything. */
-export async function readRemainingSeconds(
-  organizationId: string,
-  userId: string,
-  now: Date,
-): Promise<number> {
-  const row = await prisma.voiceMonthlyUsage.findFirst({
-    where: { organizationId, userId, yearMonth: yearMonthKey(now) },
-    select: { reservedSeconds: true },
-  })
-  return Math.max(0, await monthlyBudgetSeconds(organizationId) - (row?.reservedSeconds ?? 0))
+  // The organization's AI journal (src/lib/ai/gateway): what the conversation
+  // cost. With the console's token totals — Google's own count, every turn
+  // billing the whole context again; the incoming audio of the billed seconds
+  // is the floor, so a console that reports less than that cannot make a
+  // conversation cheaper than its sound — and a conversation the model never
+  // took a turn in (no tokens at all) costs exactly that floor. Without a
+  // count (a tab that died before it could report, the reaper, a console
+  // loaded before 2026-11-22 that had no turn) — the per-minute estimate, and
+  // the row is marked as one.
+  if (billedSeconds > 0) {
+    const byTokens = liveUsage
+      ? Math.max(liveUsageCostUsd(liveUsage), perMinuteCostUsd(LIVE_AUDIO_IN_MINUTE_USD, billedSeconds))
+      : null
+    await journalAiCallOnCurrentKey(organizationId, "gemini", "voice-assistant", {
+      model: "gemini-live",
+      ...(liveUsage ? liveTokenTotals(liveUsage) : { estimated: true }),
+      costUsd: byTokens ?? perMinuteCostUsd(UNIT_PRICING.geminiLiveMinute, billedSeconds),
+    })
+  }
 }

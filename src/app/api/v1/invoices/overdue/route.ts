@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { invoiceOverdueNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { withRls } from "@/lib/with-rls"
 
 export const POST = withRls(async (_req, { orgId }) => {
@@ -29,12 +30,11 @@ export const POST = withRls(async (_req, { orgId }) => {
     // Finance-gated). Fires after persistence; never blocks the response.
     // Org-wide = in-app only (no per-recipient push target).
     for (const inv of overdueInvoices) {
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         userId: "",
         type: "warning",
-        title: "Invoice overdue",
-        message: `Invoice ${inv.invoiceNumber} is overdue`,
+        text: invoiceOverdueNotice({ number: inv.invoiceNumber }),
         entityType: "invoice",
         entityId: inv.id,
         kind: "invoice.overdue",

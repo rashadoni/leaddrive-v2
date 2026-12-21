@@ -12,6 +12,7 @@ export function identityCrmSeatUserWhere(organizationId: string): Prisma.UserWhe
   assertIdentityScope(organizationId, "crm-seat-count")
   return {
     organizationId,
+    platformSupport: false, // the platform's own visitor takes nobody's seat
     OR: [
       { identityAccount: { is: null } },
       { identityAccount: { is: { cutoverAt: null } } },

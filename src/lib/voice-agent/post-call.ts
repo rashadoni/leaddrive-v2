@@ -1,8 +1,10 @@
+import { aiKeyOrRefusal, isAiUnavailable } from "@/lib/ai/gateway/access"
 import { createHash } from "node:crypto"
 import { z } from "zod"
 
 import { CALL_DISPOSITIONS } from "@/lib/calls/disposition"
 import type { ConversationInsight, Sentiment } from "@/lib/conversation-intel/types"
+import { CALL_OUTCOMES, type RequestedEmployee } from "@/lib/voice-agent/call-outcome"
 
 export const voiceAgentTurnSchema = z.object({
   role: z.enum(["customer", "agent"]),
@@ -16,6 +18,63 @@ export const voiceAgentProviderOutcomeSchema = z.enum([
   "failed",
   "cancelled",
 ])
+
+const stationTokenCount = z.number().int().min(0).max(1_000_000_000)
+const stationModel = z.string().regex(/^[a-z0-9][a-z0-9.-]{0,63}$/)
+
+/**
+ * What the phone line's AI leg spent, as the station counted it (owner,
+ * 2026-11-11: «почему расходов 0?» — the line's Gemini Live and speech ran on
+ * the station's keys and never reached the spend report). Live: the sum of
+ * every `usageMetadata` of the call's sessions, split by modality. Speech: the
+ * synthesis requests the station made and the audio they returned.
+ *
+ * `otherIn` / `otherOut` (2026-11-22): the tokens Google reports with no
+ * modality, apart from the audio. A core that predates them keeps sending
+ * them inside `audioIn` / `audioOut` and is priced as before
+ * (`liveUsageCostUsd`). This schema is strict, so the fields are accepted
+ * here before any core sends them — the other order would answer 400 to every
+ * call result and lose its transcript.
+ *
+ * `auth: "token"` (2026-11-23): every Live session of the leg was opened with
+ * the token the CRM gave the station — the organization's own Gemini key
+ * (src/lib/voice-agent/station-live-token.ts). Absent: the station's key. A
+ * leg that began on the token and fell back to the station's key says nothing,
+ * and is journaled as the platform's. Sent for any call, also one with no
+ * counters of its own.
+ *
+ * `tts.own` (2026-11-30): the part of the leg's synthesis the station asked
+ * of the organization's own Google Cloud project, with the token the CRM gave
+ * it (src/lib/voice-agent/station-speech-token.ts). It is a part of the
+ * totals beside it, not an addition. Accepted here before any core sends it,
+ * for the same reason as the fields above.
+ */
+export const voiceAgentLineUsageSchema = z.object({
+  auth: z.literal("token").optional(),
+  live: z.object({
+    model: stationModel.optional(),
+    textIn: stationTokenCount,
+    audioIn: stationTokenCount,
+    textOut: stationTokenCount,
+    audioOut: stationTokenCount,
+    otherIn: stationTokenCount.optional(),
+    otherOut: stationTokenCount.optional(),
+    turns: z.number().int().min(0).max(100_000),
+  }).strict().optional(),
+  tts: z.object({
+    model: stationModel.optional(),
+    requests: z.number().int().min(0).max(100_000),
+    chars: z.number().int().min(0).max(10_000_000),
+    audioSeconds: z.number().min(0).max(14_400),
+    own: z.object({
+      requests: z.number().int().min(0).max(100_000),
+      chars: z.number().int().min(0).max(10_000_000),
+      audioSeconds: z.number().min(0).max(14_400),
+    }).strict().optional(),
+  }).strict().optional(),
+}).strict()
+
+export type VoiceAgentLineUsage = z.infer<typeof voiceAgentLineUsageSchema>
 
 const voiceAgentConversationCallResultSchema = z.object({
   callId: z.string().uuid(),
@@ -37,6 +96,9 @@ const voiceAgentConversationCallResultSchema = z.object({
   // PBX build sends them.
   dialStatus: z.string().regex(/^[A-Z][A-Z0-9_]{0,31}$/).optional(),
   hangupCause: z.string().regex(/^[0-9]{1,8}$/).optional(),
+  // The phone line's AI spend (sent by the pharmacy bridge's core). Same
+  // deploy-order rule: accepted here before any core sends it.
+  usage: voiceAgentLineUsageSchema.optional(),
   turns: z.array(voiceAgentTurnSchema).max(200).default([]),
 }).strict().superRefine((value, ctx) => {
   // A customer can hang up before either side produces a final transcript.
@@ -107,6 +169,12 @@ const postCallAnalysisSchema = z.object({
   // and throwing away an entire call analysis over a missing optional phrase
   // would cost more than the phrase is worth.
   nextStepDueHint: z.string().trim().max(120).nullish(),
+  // What the call came to and who the caller asked for (2026-11-21). Same rule
+  // as above: required when we ask, tolerated when absent, because losing a
+  // whole analysis over one of these would cost more than the field is worth.
+  callOutcome: z.enum(CALL_OUTCOMES).nullish(),
+  requestedEmployeeName: z.string().trim().max(120).nullish(),
+  callerName: z.string().trim().max(120).nullish(),
 })
 
 export type PostCallAnalysis = z.infer<typeof postCallAnalysisSchema>
@@ -115,6 +183,35 @@ export function formatVoiceTranscript(turns: VoiceAgentTurn[]): string {
   return turns
     .map((turn) => `${turn.role === "customer" ? "Müştəri" : "AI operator"}: ${turn.text}`)
     .join("\n")
+}
+
+/** A turn of a stored transcript: the AI's, the customer's, or the person's the AI handed the call to. */
+export type StoredTranscriptTurn = { role: VoiceAgentTurn["role"] | "person"; text: string }
+
+const TRANSCRIPT_LABELS: ReadonlyArray<readonly [string, StoredTranscriptTurn["role"]]> = [
+  ["Müştəri: ", "customer"],
+  ["AI operator: ", "agent"],
+  // The person's part of a call the AI handed over, written after the AI's (src/lib/calls/track-transcription.ts).
+  ["Operator: ", "person"],
+]
+
+/** Every turn of a stored transcript; a line with no label continues the turn before it. */
+export function storedTranscriptTurns(transcript: string): StoredTranscriptTurn[] {
+  const turns: StoredTranscriptTurn[] = []
+  for (const line of transcript.split("\n")) {
+    const label = TRANSCRIPT_LABELS.find(([prefix]) => line.startsWith(prefix))
+    if (label) turns.push({ role: label[1], text: line.slice(label[0].length) })
+    else if (line.trim() && turns.length > 0) turns[turns.length - 1].text += ` ${line.trim()}`
+  }
+  return turns
+}
+
+/**
+ * The customer's and the AI's turns back out of a stored transcript. A call handed to a person and returned
+ * has two AI legs, and only the stored text holds both. The person's turns are not the AI's and are left out.
+ */
+export function customerTurnsFromTranscript(transcript: string): VoiceAgentTurn[] {
+  return storedTranscriptTurns(transcript).flatMap((turn) => (turn.role === "person" ? [] : [{ role: turn.role, text: turn.text }]))
 }
 
 function outputText(body: unknown): string | null {
@@ -153,6 +250,10 @@ export function fallbackPostCallAnalysis(turns: VoiceAgentTurn[]): PostCallAnaly
     disposition: "other",
     nextStep: null,
     nextStepDueHint: null,
+    // Nobody read this conversation: no verdict is better than a made-up one.
+    callOutcome: null,
+    requestedEmployeeName: null,
+    callerName: null,
   }
 }
 
@@ -161,8 +262,12 @@ export async function analyzeVoiceCall(params: {
   callId: string
   turns: VoiceAgentTurn[]
 }): Promise<{ analysis: PostCallAnalysis; model: string }> {
-  const apiKey = process.env.OPENAI_API_KEY?.trim()
-  if (!apiKey) throw new Error("OpenAI post-call analysis is not configured")
+  // The organization's OpenAI key or the platform's, through the AI gateway;
+  // refused (no key it may use, or the platform's limit spent) — the caller
+  // falls back to the extractive summary.
+  const access = await aiKeyOrRefusal(params.organizationId, "openai", "call-analysis")
+  if (isAiUnavailable(access)) throw new Error(`OpenAI post-call analysis is not available (${access.reason})`)
+  const apiKey = access.apiKey
 
   const model = process.env.VOICE_POSTCALL_MODEL?.trim() || "gpt-5.6-luna"
   const transcript = formatVoiceTranscript(params.turns)
@@ -195,6 +300,11 @@ export async function analyzeVoiceCall(params: {
           "nextStep yalnız açıq razılaşma və ya məntiqli satış davamı varsa yazılsın; əks halda null olsun.",
           "nextStepDueHint müştərinin vaxt barədə öz sözləri olsun (məsələn «bu gün saat 18:00», «sabah»); vaxt deyilməyibsə null. Vaxt uydurma.",
           "disposition verilən siyahıdan ən uyğun nəticə olsun.",
+          "callOutcome: müştərinin xidmətimizə real marağı var və satış davam edə bilər — qualified;",
+          "səhv nömrə, spam, bizim işimizə aid olmayan sorğu və ya maraq yoxdur — not_qualified;",
+          "müştəri insanla danışmaq istəyir, şikayət edir və ya sualına cavab verilə bilmədi — needs_human. Əmin deyilsənsə needs_human seç.",
+          "requestedEmployeeName: müştəri konkret işçini adı ilə istəyibsə, onun adı adlıq halda (məsələn «Leyla», «Rəşad Əliyev»). Vəzifə və ümumi söz («menecer», «direktor») ad deyil — null.",
+          "callerName: müştəri özünü təqdim edibsə, onun adı; əks halda null. Ad uydurma.",
         ].join(" "),
         input: transcript,
         // Sized for the two-sentence summary it used to ask for.
@@ -208,7 +318,10 @@ export async function analyzeVoiceCall(params: {
             schema: {
               type: "object",
               additionalProperties: false,
-              required: ["summary", "sentiment", "sentimentScore", "topics", "disposition", "nextStep", "nextStepDueHint"],
+              required: [
+                "summary", "sentiment", "sentimentScore", "topics", "disposition", "nextStep", "nextStepDueHint",
+                "callOutcome", "requestedEmployeeName", "callerName",
+              ],
               properties: {
                 summary: { type: "string", minLength: 1, maxLength: 1500 },
                 sentiment: {
@@ -227,6 +340,9 @@ export async function analyzeVoiceCall(params: {
                 },
                 nextStep: { type: ["string", "null"], maxLength: 600 },
                 nextStepDueHint: { type: ["string", "null"], maxLength: 120 },
+                callOutcome: { type: "string", enum: [...CALL_OUTCOMES] },
+                requestedEmployeeName: { type: ["string", "null"], maxLength: 120 },
+                callerName: { type: ["string", "null"], maxLength: 120 },
               },
             },
           },
@@ -236,7 +352,12 @@ export async function analyzeVoiceCall(params: {
     if (!response.ok) {
       throw new Error(`OpenAI post-call analysis failed (HTTP ${response.status})`)
     }
-    const body = await response.json() as { model?: unknown }
+    const body = await response.json() as { model?: unknown; usage?: { input_tokens?: number; output_tokens?: number } }
+    access.journal({
+      model: typeof body.model === "string" ? body.model : model,
+      inputTokens: body.usage?.input_tokens ?? 0,
+      outputTokens: body.usage?.output_tokens ?? 0,
+    })
     const text = outputText(body)
     if (!text) throw new Error("OpenAI post-call response has no output text")
     const analysis = postCallAnalysisSchema.parse(JSON.parse(text))
@@ -249,8 +370,13 @@ export async function analyzeVoiceCall(params: {
 export function toConversationInsight(
   analysis: PostCallAnalysis,
   model: string,
+  /** Resolved against the organization's people by the caller; only inbound calls have it. */
+  requestedEmployee?: RequestedEmployee | null,
 ): ConversationInsight {
   return {
+    ...(analysis.callOutcome ? { outcome: analysis.callOutcome } : {}),
+    ...(requestedEmployee ? { requestedEmployee } : {}),
+    ...(analysis.callerName ? { callerName: analysis.callerName } : {}),
     version: 1,
     sentiment: analysis.sentiment as Sentiment,
     sentimentScore: analysis.sentimentScore,

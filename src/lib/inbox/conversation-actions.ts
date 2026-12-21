@@ -7,10 +7,12 @@
 //
 import { createHash, randomUUID } from "node:crypto"
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { automationNotice, botHandedOverNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage, notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { createTicketWithAssignment } from "@/lib/ticket-factory"
 import { sendConversationReply, type ConversationReplyChannel } from "@/lib/inbox/send-conversation-reply"
 import { claimConversationAiReply, generateChannelAiReply, releaseConversationAiReplyClaim } from "@/lib/social/ai-autoreply"
+import { AUTO_REPLY_ON, autoReplyOff } from "@/lib/inbox/conversation-auto-reply"
 import { checkConversationAiLimits } from "@/lib/ai/budget"
 import { readAiReplyPolicy, decideAiReplyAction } from "@/lib/inbox/ai-reply-gate"
 import { saveConversationAiDraft } from "@/lib/inbox/ai-draft"
@@ -227,21 +229,16 @@ async function notifyEscalationTeam(orgId: string, platform: string, conversatio
       where: { organizationId: orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
       select: { id: true },
     })
-    await Promise.all(
-      team.map((u: { id: string }) =>
-        createNotification({
-          organizationId: orgId,
-          userId: u.id,
-          type: "warning",
-          title: "Бот эскалировал диалог",
-          message: `AI-ассистент передал диалог (${platform}) оператору — нужен ответ человека`,
-          entityType: "inbox_message",
-          entityId: conversationId,
-          kind: "inbox.message",
-          push: true,
-        }).catch(() => {}),
-      ),
-    )
+    await notifyPeopleInLanguage({
+      organizationId: orgId,
+      userIds: team.map((u: { id: string }) => u.id),
+      type: "warning",
+      text: botHandedOverNotice({ platform }),
+      entityType: "inbox_message",
+      entityId: conversationId,
+      kind: "inbox.message",
+      push: true,
+    })
   } catch {
     /* notification failure must not affect the reply */
   }
@@ -271,6 +268,16 @@ export interface ConversationActionContext {
   /** Server-owned flow run/node identity. Absent for callers (such as bulk)
    *  that already own an outer durable operation ledger. */
   deliveryOperationId?: string
+}
+
+/**
+ * A reply a flow sends on its own is silenced by the conversation's «AI rejimi» switch
+ * (lib/inbox/conversation-auto-reply). A person's own action through the same code — the bulk
+ * close farewell carries the operator and no flow run — still goes out.
+ */
+async function silencedForAutomation(ctx: ConversationActionContext): Promise<boolean> {
+  const automated = Boolean(ctx.deliveryOperationId) || !ctx.actorUserId
+  return automated && await autoReplyOff(ctx.organizationId, ctx.conversationId)
 }
 
 function actionDeliveryIdempotency(
@@ -451,12 +458,11 @@ export async function executeConversationAction(
         // "" is not an orphan: notifications are read with OR[{userId}, {userId:""}]
         // (notifications/route.ts:53), so "" is visible to every user in the org — the
         // same broadcast convention workflow-engine uses (workflow-engine.ts:208).
-        await createNotification({
+        await notifyInLanguage({
           organizationId: orgId,
           userId: (config.userId as string | undefined) ?? ctx.conversation.assignedTo ?? "",
           type: (config.type as "info" | "warning" | "error" | "success" | undefined) ?? "info",
-          title: String(config.title ?? "Conversation automation"),
-          message: String(config.message ?? `Update on conversation with ${ctx.conversation.contactName || "customer"}`),
+          text: automationNotice({ title: config.title, message: config.message, about: ctx.conversation.contactName }),
           entityType: "conversation",
           entityId: cid,
         })
@@ -477,6 +483,7 @@ export async function executeConversationAction(
       case "send_reply": {
         const text = String(config.text ?? "").trim()
         if (!text) return { ok: false, action: action.type, error: "no_text" }
+        if (await silencedForAutomation(ctx)) return { ok: false, action: action.type, error: "auto_reply_off" }
         const channel = effectiveConversationChannel(ctx.conversation)
         if (!REPLY_CHANNELS.has(channel)) {
           return { ok: false, action: action.type, error: "unsupported_channel" }
@@ -518,6 +525,7 @@ export async function executeConversationAction(
           }
         }
 
+        if (await silencedForAutomation(ctx)) return { ok: false, action: action.type, error: "auto_reply_off" }
         const channel = effectiveConversationChannel(ctx.conversation)
         if (!REPLY_CHANNELS.has(channel)) {
           return { ok: false, action: action.type, error: "unsupported_channel" }
@@ -555,8 +563,11 @@ export async function executeConversationAction(
         }
         const owner = await prisma.socialConversation.findFirst({
           where: { id: cid, organizationId: orgId },
-          select: { assignedTo: true },
+          select: { assignedTo: true, autoReplyOffAt: true },
         })
+        if (owner?.autoReplyOffAt) {
+          return { ok: false, action: action.type, error: "auto_reply_off" }
+        }
         if (owner?.assignedTo) {
           return { ok: false, action: action.type, error: "assigned_to_human" }
         }
@@ -579,6 +590,7 @@ export async function executeConversationAction(
           senderName: ctx.conversation.contactName,
           contactId: ctx.conversation.contactId,
           conversationId: cid,
+          channelConfigId: ctx.conversation.channelConfigId,
           persistAssistant: false,
         })
         if (!generated.reply) {
@@ -628,7 +640,7 @@ export async function executeConversationAction(
         // A slow generation can outlive its lease. An old worker may send only
         // if it still owns the token and the conversation remains unassigned.
         const renewed = await prisma.socialConversation.updateMany({
-          where: { id: cid, organizationId: orgId, assignedTo: null, status: "open", aiReplyClaimToken: claim.token },
+          where: { id: cid, organizationId: orgId, assignedTo: null, status: "open", ...AUTO_REPLY_ON, aiReplyClaimToken: claim.token },
           data: { aiReplyClaimedUntil: new Date(Date.now() + AI_FLOW_CLAIM_MS) },
         })
         if (renewed.count !== 1) {
@@ -799,6 +811,7 @@ export async function executeConversationAction(
         const decision = await getBusinessHoursDecision({
           organizationId: orgId,
           channelType,
+          channelConfigId: ctx.conversation.channelConfigId,
         })
         const detail = {
           reason: decision.reason,

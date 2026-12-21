@@ -29,7 +29,7 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createRequire } from "node:module"
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
@@ -67,6 +67,20 @@ vi.mock("@/lib/api-auth", () => ({
     principalType: "session",
   })),
   isAuthError: (value: unknown) => value instanceof Response,
+  // The organization's modules as the database has them: whether a push may go
+  // to a person is read from there (lib/notifications.ts, resolvePushDecision).
+  // Read each time, as api-auth reads it but without its 30-second cache: a
+  // test that switches a module on is not answered from before.
+  getOrgModuleContext: async (orgId: string) => {
+    const { prisma } = await import("@/lib/prisma")
+    const { moduleRecordFromOrgFields } = await import("@/lib/modules")
+    const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { plan: true, addons: true, features: true, modules: true } })
+    return {
+      plan: org?.plan || "starter",
+      addons: (org?.addons as string[] | null) || [],
+      modules: moduleRecordFromOrgFields({ features: org?.features, modules: org?.modules }),
+    }
+  },
 }))
 vi.mock("@/lib/mobile-auth", async () => {
   const { makeMobileAuthMock } = await import("./mocks/mobile-auth")
@@ -76,6 +90,10 @@ vi.mock("@/lib/mobile-auth", async () => {
 vi.mock("@/lib/email", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/email")>(),
   sendEmail: vi.fn(async () => ({ success: true })),
+}))
+// Nor is a browser push sent: who it is addressed to, and with what, is read.
+vi.mock("@/lib/push-send", () => ({
+  sendPushToUser: vi.fn(async () => ({ sent: 1, removed: 0 })),
 }))
 // The tenant's plan is not what is under test.
 vi.mock("@/lib/tenant-capability-access", async (importOriginal) => ({
@@ -1322,6 +1340,8 @@ pgDescribe("client categories on a real Postgres", () => {
     beforeAll(async () => {
       run(`DROP TABLE "${TABLE}";`)
       run(readFileSync(path.join(ROOT, "prisma/migrations/20261010150000_mtm_location_share_links/migration.sql"), "utf8"))
+      // …and the columns «агент едет к вам» added to it (2026-11-02), as the deploy applies them after.
+      run(readFileSync(path.join(ROOT, "prisma/migrations/20261120090000_mtm_customer_eta_links/migration.sql"), "utf8"))
       run(settingsTableGuard())
       // Cluster-wide, unlike the scratch database: made once, removed below.
       run(`DO $$ BEGIN
@@ -2274,9 +2294,11 @@ pgDescribe("client categories on a real Postgres", () => {
       // policy)…
       run(`ALTER TABLE "mtm_visits" DROP COLUMN "locationRequestId";`)
       run(`DROP TABLE "${TABLE}";`)
+      run(`DROP TYPE "MtmLocationRequestOrigin";`)
       // …then the very files the deploy applies, in their order.
       run(readFileSync(path.join(ROOT, "prisma/migrations/20261012100000_mtm_customer_location_requests/migration.sql"), "utf8"))
       run(readFileSync(path.join(ROOT, "prisma/migrations/20261012160000_mtm_visit_location_request/migration.sql"), "utf8"))
+      run(readFileSync(path.join(ROOT, "prisma/migrations/20261124090000_mtm_location_request_in_advance/migration.sql"), "utf8"))
       asker = (await bypass(() => prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Nigar at the Door" }, select: { id: true } }))).id
       colleague = (await bypass(() => prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Second at the Door" }, select: { id: true } }))).id
       pharmacy = (await bypass(() => prisma.mtmCustomer.create({ data: { organizationId: ORG, name: "Aptek Nümunə", address: "Nümunə küç. 12", ...PIN }, select: { id: true } }))).id
@@ -2724,6 +2746,263 @@ pgDescribe("client categories on a real Postgres", () => {
         expect((await checkIn(asker, pinlessClinic, CLINIC_DOOR)).body).toMatchObject({ code: "MTM_VISIT_CUSTOMER_NO_COORDINATES" })
       })
     })
+
+    // Owner, 2026-11-04: «должно быть и до и на месте. Например, он заранее
+    // смотрит, видит, что уже не там, и предлагает сразу же. Или же пришёл уже
+    // на правильное место и подтверждает, что это был правильно предложенный
+    // адрес». «Адрес и точка» in «Предложить изменение»: the place and the
+    // street address, proposed from wherever the agent is, confirmed at the place.
+    describe("a place proposed in advance, and confirmed at it", () => {
+      const OLD_PIN = { latitude: 40.6, longitude: 49.6 }
+      // Where the pharmacy moved: two kilometres north, another street.
+      const NEW_DOOR = { latitude: north(40.6, 2_000), longitude: 49.6 }
+      let moved = ""
+      let renamed = ""
+      let advanceId = ""
+      let modulesBefore: unknown = null
+      afterAll(async () => {
+        await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: modulesBefore as never } }))
+      })
+      const checkIn = async (agentId: string, customerId: string, place: { latitude: number; longitude: number }) => {
+        const { POST } = await import("@/app/api/v1/mtm/visits/route")
+        const response = await POST(send("POST", "/api/v1/mtm/visits", { agentId, customerId, ...place }))
+        return { status: response.status, body: await response.json() }
+      }
+      const endVisits = (agentId: string) => bypass(() => prisma.mtmVisit.updateMany({
+        where: { organizationId: ORG, agentId, status: "CHECKED_IN" },
+        data: { status: "CHECKED_OUT", checkOutAt: new Date() },
+      }))
+      const confirmAt = async (agentId: string, customerId: string, agent: Record<string, unknown>) => {
+        await asAgent(agentId)
+        const { POST } = await import("@/app/api/v2/mtm/mobile/route-field/organizations/[id]/location-request/confirm/route")
+        const response = await POST(send("POST", `${phoneUrl(customerId)}/confirm`, { agent }), params(customerId))
+        return { status: response.status, body: await response.json() }
+      }
+      const placeOf = (customerId: string) => bypass(() => prisma.mtmCustomer.findUniqueOrThrow({ where: { id: customerId }, select: { latitude: true, longitude: true, address: true } }))
+      const fixAt = (place: { latitude: number; longitude: number }, over: Record<string, unknown> = {}) => ({ ...place, accuracyMeters: 9, fixAgeSeconds: 3, ...over })
+
+      beforeAll(async () => {
+        moved = (await bypass(() => prisma.mtmCustomer.create({ data: { organizationId: ORG, name: "Aptek Köçən", address: "Füzuli küç. 12", ...OLD_PIN }, select: { id: true } }))).id
+        renamed = (await bypass(() => prisma.mtmCustomer.create({ data: { organizationId: ORG, name: "Aptek Ünvan", address: "Səməd Vurğun küç. 3", latitude: 40.7, longitude: 49.5 }, select: { id: true } }))).id
+        const since = new Date("2026-01-01T00:00:00.000Z")
+        await bypass(() => prisma.mtmCustomerAgentAssignment.createMany({
+          data: [asker, colleague].flatMap((agentId) => [moved, renamed].map((customerId) => ({ organizationId: ORG, customerId, agentId, effectiveFrom: since }))),
+        }))
+        await endVisits(asker)
+        await endVisits(colleague)
+        // An organization with the field product, as the one whose managers are told.
+        modulesBefore = (await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { modules: true } }))).modules
+        await bypass(() => prisma.organization.update({ where: { id: ORG }, data: { modules: { mtm: true, "route-field": true } } }))
+        // The tests above already sent a score of requests in this hour.
+        const { resetRateLimit } = await import("@/lib/rate-limit")
+        resetRateLimit(`mtm-customer-location-request:${ORG}:${asker}`)
+        resetRateLimit(`mtm-customer-location-request:${ORG}:${colleague}`)
+      }, 60_000)
+
+      it("takes a proposal from anywhere, with the new address — and asks a phone from the spot where it is", async () => {
+        // From the spot without the phone's fix is no «Клиент здесь».
+        const blind = await ask(asker, moved, { idempotencyKey: "on-site-no-fix-01", proposed: NEW_DOOR, address: "Nizami küç. 41" })
+        expect(blind).toMatchObject({ status: 400, body: { code: "MTM_LOCATION_REQUEST_INVALID" } })
+
+        // From home, eight kilometres away: no fix at all.
+        const taken = await ask(asker, moved, { idempotencyKey: "advance-moved-01", origin: "REMOTE", proposed: NEW_DOOR, address: "  Nizami  küç. 41 ", comment: "Переехали" })
+        expect(taken.status, JSON.stringify(taken.body).slice(0, 300)).toBe(201)
+        advanceId = taken.body.data.request.id
+        expect(taken.body.data.request).toMatchObject({ origin: "REMOTE", confirmedAt: null, proposedAddress: "Nizami küç. 41", movedMeters: 2_000, mine: true })
+        const [row] = await rows({ id: advanceId })
+        expect(row).toMatchObject({
+          origin: "REMOTE", status: "SUBMITTED",
+          previousLatitude: 40.6, proposedLatitude: at(NEW_DOOR).latitude,
+          agentLatitude: null, agentLongitude: null, agentAccuracyMeters: null, agentFixAt: null, agentToProposedMeters: null,
+          previousAddress: "Füzuli küç. 12", proposedAddress: "Nizami küç. 41", comment: "Переехали",
+          confirmedAt: null,
+        })
+        // Nothing about the customer changed.
+        expect(await placeOf(moved)).toEqual({ ...OLD_PIN, address: "Füzuli küç. 12" })
+        // The manager is told it was proposed in advance, and what the address becomes.
+        const told = await bypass(() => prisma.notification.findFirstOrThrow({ where: { organizationId: ORG, entityType: "mtm_location_request", entityId: advanceId, userId: "loc-director-az" } }))
+        expect(told.message).toContain("əvvəlcədən, yerində olmadan")
+        expect(told.message).toContain("Yeni ünvan: «Nizami küç. 41».")
+        // …and it reaches his screen as a push, not only the bell (owner, 2026-11-04:
+        // «проверь, чтоб пуш-уведомление приходило менеджеру»).
+        const { sendPushToUser } = await import("@/lib/push-send")
+        await vi.waitFor(() => expect(vi.mocked(sendPushToUser)).toHaveBeenCalledWith(
+          ORG, "loc-director-az", expect.objectContaining({ title: "Müştəri ünvanı: agent qərar gözləyir", body: told.message }),
+        ))
+        expect(vi.mocked(sendPushToUser)).toHaveBeenCalledWith(ORG, "loc-director-ru", expect.objectContaining({ body: told.message }))
+        // The same sending again is the same request; the key with another address is not.
+        expect(await ask(asker, moved, { idempotencyKey: "advance-moved-01", origin: "REMOTE", proposed: NEW_DOOR, address: "Nizami küç. 41", comment: "Переехали" }))
+          .toMatchObject({ status: 200, body: { idempotent: true, data: { request: { id: advanceId } } } })
+        expect(await ask(asker, moved, { idempotencyKey: "advance-moved-01", origin: "REMOTE", proposed: NEW_DOOR, address: "Nizami küç. 43" }))
+          .toMatchObject({ status: 409, body: { code: "MTM_LOCATION_REQUEST_IDEMPOTENCY_MISMATCH" } })
+      })
+
+      // Production, 2026-11-04: one of the two who decide had no browser
+      // subscription, only the field app on three phones. The phone push goes
+      // to the same people, on their MTM manager cards.
+      it("rings on the phone of every manager with a card — never the agent's — and names no customer", async () => {
+        const { locationRequestReviewers } = await import("@/lib/mtm/customer-location-request-notify")
+        const { pushLocationRequestToReviewers } = await import("@/lib/mtm/customer-location-request-push")
+        const notify = vi.fn(async () => ({ sent: 1, failed: 0, retired: 0 }))
+        const reviewers = await bypass(() => locationRequestReviewers({ organizationId: ORG, requestedByAgentId: asker }))
+        const pushed = await bypass(() => pushLocationRequestToReviewers(
+          { organizationId: ORG, requestId: advanceId, requestedByAgentId: asker, agentName: "Nigar at the Door", reviewers, event: "submitted" },
+          { notify: notify as never, configured: true },
+        ))
+        const card = await bypass(() => prisma.mtmAgent.findFirstOrThrow({ where: { organizationId: ORG, userId: "loc-field-admin" }, select: { id: true } }))
+        // Of everyone told, only the field administrator holds a manager card.
+        expect(pushed).toEqual({ cards: 1 })
+        expect(notify).toHaveBeenCalledTimes(1)
+        expect(notify).toHaveBeenCalledWith(expect.objectContaining({
+          organizationId: ORG,
+          agentIds: [card.id],
+          title: "Customer address: an agent is waiting for a decision",
+          body: "Nigar at the Door proposes a customer's new place. Decide in the CRM, «Routes → Approvals».",
+          channelId: "team-messages",
+          data: { channel: "team-messages", kind: "customer_location_request", requestId: advanceId },
+        }))
+        const { title, body, data } = (notify.mock.calls as unknown as Array<[{ title: string; body: string; data: unknown }]>)[0][0]
+        expect(JSON.stringify({ title, body, data })).not.toContain("Aptek Köçən")
+        // Push switched off on the server: nothing is read, nobody rung.
+        expect(await pushLocationRequestToReviewers(
+          { organizationId: ORG, requestId: advanceId, requestedByAgentId: asker, agentName: "x", reviewers, event: "confirmed" },
+          { notify: notify as never, configured: false },
+        )).toEqual({ cards: 0 })
+        expect(notify).toHaveBeenCalledTimes(1)
+      })
+
+      it("is no place a visit counts from until the agent has stood at it", async () => {
+        const refused = await checkIn(asker, moved, NEW_DOOR)
+        expect(refused.status).toBeGreaterThanOrEqual(400)
+        expect(refused.body).toMatchObject({ code: "MTM_VISIT_OUT_OF_ZONE" })
+        expect(await bypass(() => prisma.mtmVisit.count({ where: { organizationId: ORG, customerId: moved } }))).toBe(0)
+      })
+
+      it("is held by the database too: «from the spot» never without a fix, a confirmation only of an advance request", async () => {
+        await expect(bypass(() => prisma.$executeRawUnsafe(
+          `INSERT INTO "${TABLE}" ("id", "organizationId", "customerId", "requestedByAgentId", "idempotencyKey", "proposedLatitude", "proposedLongitude", "updatedAt")
+           VALUES ('raw-on-site-blind', '${ORG}', '${renamed}', '${asker}', 'raw-on-site-blind', 40.71, 49.5, now())`,
+        ))).rejects.toThrow(/mtm_customer_location_requests_on_site_fix_check/)
+        await expect(bypass(() => prisma.$executeRawUnsafe(
+          `UPDATE "${TABLE}" SET "confirmedAt" = now(), "confirmLatitude" = 40.4, "confirmLongitude" = 49.85, "confirmAccuracyMeters" = 5, "confirmToProposedMeters" = 0
+           WHERE "organizationId" = '${ORG}' AND "origin" = 'ON_SITE'`,
+        ))).rejects.toThrow(/mtm_customer_location_requests_confirm_check/)
+      })
+
+      it("is confirmed only by the agent who proposed it, standing at it", async () => {
+        // At the old pharmacy, two kilometres off.
+        const notHere = await confirmAt(asker, moved, fixAt(OLD_PIN))
+        expect(notHere).toMatchObject({ status: 422, body: { code: "MTM_LOCATION_REQUEST_CONFIRM_TOO_FAR", details: { distanceMeters: 2_000, maxDistanceMeters: 150 } } })
+        expect(await confirmAt(asker, moved, fixAt(NEW_DOOR, { isMock: true }))).toMatchObject({ status: 422, body: { code: "MTM_LOCATION_REQUEST_MOCK_LOCATION" } })
+        expect(await confirmAt(colleague, moved, fixAt(NEW_DOOR))).toMatchObject({ status: 404, body: { code: "MTM_LOCATION_REQUEST_NOTHING_TO_CONFIRM" } })
+        expect((await rows({ id: advanceId }))[0].confirmedAt).toBeNull()
+
+        const door = { latitude: north(NEW_DOOR.latitude, 25), longitude: 49.6 }
+        const confirmed = await confirmAt(asker, moved, fixAt(door))
+        expect(confirmed.status, JSON.stringify(confirmed.body).slice(0, 300)).toBe(200)
+        expect(confirmed.body.data.request).toMatchObject({ id: advanceId, origin: "REMOTE", confirmedAt: expect.any(String) })
+        const [row] = await rows({ id: advanceId })
+        expect(row).toMatchObject({ status: "SUBMITTED", confirmLatitude: at(door).latitude, confirmAccuracyMeters: 9, confirmToProposedMeters: 25 })
+        // The manager is told at once — the bell and a push; no second letter.
+        const { sendPushToUser } = await import("@/lib/push-send")
+        const { sendEmail } = await import("@/lib/email")
+        const lettersBefore = vi.mocked(sendEmail).mock.calls.length
+        await vi.waitFor(() => expect(vi.mocked(sendPushToUser)).toHaveBeenCalledWith(
+          ORG, "loc-director-az", expect.objectContaining({ title: "Müştəri ünvanı: agent yerində təsdiqlədi" }),
+        ))
+        const confirmedNotice = await bypass(() => prisma.notification.findMany({
+          where: { organizationId: ORG, entityType: "mtm_location_request", entityId: advanceId, title: { in: ["Müştəri ünvanı: agent yerində təsdiqlədi", "Customer address: the agent confirmed it on the spot"] } },
+          orderBy: { userId: "asc" },
+        }))
+        // Each in his own language, as the request itself.
+        expect(confirmedNotice.map((row) => [row.userId, row.title])).toEqual([
+          ["loc-director-az", "Müştəri ünvanı: agent yerində təsdiqlədi"],
+          ["loc-director-ru", "Müştəri ünvanı: agent yerində təsdiqlədi"],
+          ["loc-field-admin", "Customer address: the agent confirmed it on the spot"],
+        ])
+        expect(confirmedNotice[0].message).toBe("Nigar at the Door «Aptek Köçən» müştərisinin əvvəlcədən təklif etdiyi yeni yerini yerində təsdiqlədi. Yeni ünvan: «Nizami küç. 41». Yeni yeri qəbul edin və ya olduğu kimi saxlayın.")
+        expect(await confirmAt(asker, moved, fixAt(door))).toMatchObject({ status: 200, body: { idempotent: true } })
+        // A second tap tells nobody again.
+        // Three about the request, three about its confirmation.
+        expect(await bypass(() => prisma.notification.count({ where: { organizationId: ORG, entityType: "mtm_location_request", entityId: advanceId } }))).toBe(6)
+        expect(vi.mocked(sendEmail).mock.calls.length).toBe(lettersBefore)
+        // The card the agent reads, and the manager's queue.
+        expect((await cardOf(asker, moved)).locationRequest).toMatchObject({ id: advanceId, origin: "REMOTE", confirmedAt: expect.any(String), proposedAddress: "Nizami küç. 41" })
+        const waiting = (await waitingList()).find((request) => request.id === advanceId)
+        expect(waiting).toMatchObject({
+          origin: "REMOTE", agentFix: null,
+          confirmation: { accuracyMeters: 9, distanceMeters: 25 },
+          previousAddress: "Füzuli küç. 12", proposedAddress: "Nizami küç. 41",
+          pinMovedSince: false,
+        })
+      })
+
+      it("once confirmed, lets the visit count from the proposed place", async () => {
+        const made = await checkIn(asker, moved, NEW_DOOR)
+        expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBe(201)
+        const visit = await bypass(() => prisma.mtmVisit.findFirstOrThrow({ where: { organizationId: ORG, customerId: moved }, select: { locationRequestId: true, checkInCustomerLat: true } }))
+        expect(visit).toEqual({ locationRequestId: advanceId, checkInCustomerLat: 40.6 })
+        await endVisits(asker)
+      })
+
+      it("on «принять» moves the pin and rewrites the address, with a receipt from the confirmation", async () => {
+        const accepted = await decide(advanceId, { decision: "APPROVED" })
+        expect(accepted.status, JSON.stringify(accepted.body).slice(0, 300)).toBe(200)
+        expect(await placeOf(moved)).toEqual({ ...at(NEW_DOOR), address: "Nizami küç. 41" })
+        const receipts = await bypass(() => prisma.mtmCustomerCoordinateVerification.findMany({ where: { organizationId: ORG, customerId: moved } }))
+        expect(receipts).toHaveLength(1)
+        expect(receipts[0]).toMatchObject({ status: "VERIFIED", accuracyMeters: 9, sourceReference: `customer-location-request:${advanceId}` })
+        const told = await bypass(() => prisma.mtmRouteNotificationOutbox.findFirstOrThrow({ where: { organizationId: ORG, dedupeKey: { startsWith: `customer-location-request:${advanceId}:` } } }))
+        expect(told.body).toBe("Aptek Köçən: the pin now stands where you reported. The address now reads «Nizami küç. 41».")
+        const journal = await bypass(() => prisma.mtmAuditLog.findFirstOrThrow({ where: { organizationId: ORG, action: "CUSTOMER_LOCATION_DECISION", entityId: advanceId } }))
+        expect(journal.oldData).toMatchObject({ address: "Füzuli küç. 12" })
+        expect(journal.newData).toMatchObject({ origin: "REMOTE", confirmedOnSite: true, address: "Nizami küç. 41" })
+        // The visit made from there is now one made at the customer.
+        expect(await bypass(() => prisma.mtmVisit.findFirstOrThrow({ where: { organizationId: ORG, customerId: moved }, select: { checkInCustomerLat: true } })))
+          .toEqual({ checkInCustomerLat: at(NEW_DOOR).latitude })
+      })
+
+      it("is replaced by the agent's own next one while unconfirmed — never a request made at the place", async () => {
+        const first = await ask(asker, renamed, { idempotencyKey: "advance-replace-1", origin: "REMOTE", proposed: { latitude: north(40.7, 500), longitude: 49.5 } })
+        expect(first.status, JSON.stringify(first.body).slice(0, 300)).toBe(201)
+        // A colleague is told one waits — his own does not push it out.
+        expect(await ask(colleague, renamed, { idempotencyKey: "advance-colleague", origin: "REMOTE", proposed: { latitude: north(40.7, 900), longitude: 49.5 } }))
+          .toMatchObject({ status: 409, body: { code: "MTM_LOCATION_REQUEST_PENDING" } })
+        // The agent corrects his proposal: the address only, the pin stays.
+        const second = await ask(asker, renamed, { idempotencyKey: "advance-replace-2", origin: "REMOTE", proposed: { latitude: north(40.7, 6), longitude: 49.5 }, address: "Səməd Vurğun küç. 5" })
+        expect(second.status, JSON.stringify(second.body).slice(0, 300)).toBe(201)
+        const [replaced, current] = await rows({ customerId: renamed })
+        expect(replaced).toMatchObject({ id: first.body.data.request.id, status: "CANCELLED" })
+        expect(current).toMatchObject({ id: second.body.data.request.id, status: "SUBMITTED", proposedLatitude: 40.7, movedMeters: 0, proposedAddress: "Səməd Vurğun küç. 5" })
+        const told = await bypass(() => prisma.notification.findFirstOrThrow({ where: { organizationId: ORG, entityId: current.id, userId: "loc-director-ru" } }))
+        // Organization language is Azerbaijani (see above): the address-only text.
+        expect(told.message).toContain("ünvanını düzəltməyi təklif edir: «Səməd Vurğun küç. 5»")
+
+        // Somebody rewrites the address meanwhile: accepting would be refused.
+        await bypass(() => prisma.mtmCustomer.update({ where: { id: renamed }, data: { address: "Səməd Vurğun küç. 3A" } }))
+        expect((await waitingList()).find((request) => request.id === current.id)).toMatchObject({ pinMovedSince: true })
+        expect(await decide(current.id, { decision: "APPROVED" })).toMatchObject({ status: 409, body: { code: "MTM_LOCATION_REQUEST_CUSTOMER_MOVED" } })
+        await bypass(() => prisma.mtmCustomer.update({ where: { id: renamed }, data: { address: "Səməd Vurğun küç. 3" } }))
+
+        // Accepted on the agent's word: the address changes, the pin stays, and nobody verified a place.
+        expect((await decide(current.id, { decision: "APPROVED" })).status).toBe(200)
+        expect(await placeOf(renamed)).toEqual({ latitude: 40.7, longitude: 49.5, address: "Səməd Vurğun küç. 5" })
+        expect(await bypass(() => prisma.mtmCustomerCoordinateVerification.count({ where: { organizationId: ORG, customerId: renamed } }))).toBe(0)
+        const answer = await bypass(() => prisma.mtmRouteNotificationOutbox.findFirstOrThrow({ where: { organizationId: ORG, dedupeKey: { startsWith: `customer-location-request:${current.id}:` } } }))
+        expect(answer.body).toBe("Aptek Ünvan: the address now reads «Səməd Vurğun küç. 5».")
+      })
+
+      it("is not a way to push out a request made at the place: the agent's own from the spot stays", async () => {
+        const onSite = await ask(asker, renamed, { idempotencyKey: "on-site-stays-01", proposed: { latitude: north(40.7, 400), longitude: 49.5 }, agent: fixAt({ latitude: north(40.7, 400), longitude: 49.5 }) })
+        expect(onSite.status, JSON.stringify(onSite.body).slice(0, 300)).toBe(201)
+        expect(await ask(asker, renamed, { idempotencyKey: "advance-over-site", origin: "REMOTE", proposed: { latitude: north(40.7, 900), longitude: 49.5 } }))
+          .toMatchObject({ status: 409, body: { code: "MTM_LOCATION_REQUEST_PENDING" } })
+        expect((await rows({ id: onSite.body.data.request.id }))[0].status).toBe("SUBMITTED")
+        // Nothing to confirm about a request from the spot.
+        expect(await confirmAt(asker, renamed, fixAt({ latitude: north(40.7, 400), longitude: 49.5 }))).toMatchObject({ status: 404 })
+        expect((await takeBack(asker, renamed)).status).toBe(200)
+      })
+    })
   })
 
   // Owner, 2026-10-16: on the agent's card, specialty → city → district, then the
@@ -2990,6 +3269,258 @@ pgDescribe("client categories on a real Postgres", () => {
       expect(cardIds).not.toContain(ids.otherLead)
       expect(cardIds).not.toContain(ids.agent)
       await bypass(() => prisma.mtmAgent.update({ where: { id: ids.lead }, data: { userId: "doctor-lead" } }))
+    })
+
+    // Owner 2026-12-09: the clinic list on the phone is every clinic of the
+    // company now; the new-doctor request must take what the list offers, not
+    // only the clinics assigned to the agent himself.
+    it("takes any clinic of the company the agent picked — not a doctor's card, not a closed one", async () => {
+      const { resolveMobileAuth } = await import("@/lib/mobile-auth")
+      vi.mocked(resolveMobileAuth).mockResolvedValue({ agentId: ids.agent, userId: `user-of-${ids.agent}`, orgId: ORG, email: "doctor-agent@example.com", name: "Agent", role: "AGENT" } as never)
+      const { POST } = await import("@/app/api/v2/mtm/mobile/route-field/contact-create-requests/route")
+      await bypass(() => prisma.mtmCustomer.createMany({
+        data: [
+          { id: "clinic-nobodys", organizationId: ORG, name: "1 saylı Poliklinika", objectType: "CLINIC", address: "Babək pr. 10" },
+          { id: "clinic-closed", organizationId: ORG, name: "Köhnə Poliklinika", objectType: "CLINIC", status: "INACTIVE" },
+          { id: "clinic-is-doctor", organizationId: ORG, name: "Həkim kartı", objectType: "DOCTOR" },
+        ],
+      }))
+      const send1 = (key: string, customerId: string) => POST(send("POST", "/api/v2/mtm/mobile/route-field/contact-create-requests", {
+        idempotencyKey: key,
+        displayName: "Fictional Movedoctor",
+        specialtyName: "Terapevt",
+        clinicName: "typed by the phone",
+        customerId,
+      }))
+      const taken = await send1("doctor-request-clinic-1", "clinic-nobodys")
+      const body = await taken.json()
+      expect(taken.status, JSON.stringify(body).slice(0, 300)).toBe(201)
+      const row = await bypass(() => prisma.mtmContactCreateRequest.findUniqueOrThrow({ where: { id: body.data.id as string } }))
+      expect(row).toMatchObject({ requestedCustomerId: "clinic-nobodys", clinicName: "1 saylı Poliklinika" })
+      for (const customerId of ["clinic-closed", "clinic-is-doctor"]) {
+        const refused = await send1(`doctor-request-clinic-${customerId}`, customerId)
+        expect(refused.status, customerId).toBe(400)
+        expect((await refused.json()).code, customerId).toBe("MTM_WORKPLACE_REFERENCE_INVALID")
+      }
+    })
+  })
+
+  // Prod, 2026-12-13, owner's screenshot of «Delete Permanently» on a tenant
+  // with four employees: «Workforce employee team membership history is
+  // immutable». The tenant's cascade reaches that history before the employees
+  // themselves, and past it the open task's tombstone was addressed to an
+  // organization already gone. Only triggers and cascades decide this.
+  //
+  // Last in the file: it installs the phone journal's triggers for good.
+  describe("deleting a whole tenant that has employees", () => {
+    const run = (sql: string) => prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, sql)
+    const migration = (name: string) => readFileSync(path.join(ROOT, "prisma/migrations", name, "migration.sql"), "utf8")
+
+    /** A tenant in mid-work: a team, an employee in it, and an open task, route and visit. */
+    async function tenant(id: string) {
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id, name: id, slug: id } })
+        await prisma.mtmTeam.create({ data: { id: `${id}-team`, organizationId: id, name: "Bakı" } })
+        await prisma.mtmAgent.create({ data: { id: `${id}-agent`, organizationId: id, name: "Aynur", teamId: `${id}-team` } })
+        await prisma.mtmCustomer.create({ data: { id: `${id}-client`, organizationId: id, name: "Mərkəzi Klinika" } })
+        await prisma.mtmTask.create({ data: { id: `${id}-task`, organizationId: id, agentId: `${id}-agent`, title: "Açıq tapşırıq" } })
+        await prisma.mtmRoute.create({ data: { id: `${id}-route`, organizationId: id, agentId: `${id}-agent`, date: new Date("2026-12-14T00:00:00.000Z") } })
+        await prisma.mtmVisit.create({ data: { id: `${id}-visit`, organizationId: id, agentId: `${id}-agent`, customerId: `${id}-client`, status: "CHECKED_IN" } })
+      })
+    }
+    const left = (id: string) => bypass(async () => {
+      const where = { organizationId: id }
+      return {
+        organizations: await prisma.organization.count({ where: { id } }),
+        agents: await prisma.mtmAgent.count({ where }),
+        teamHistory: await prisma.workforceEmployeeTeamMembership.count({ where }),
+        tasks: await prisma.mtmTask.count({ where }),
+        routes: await prisma.mtmRoute.count({ where }),
+        visits: await prisma.mtmVisit.count({ where }),
+        phoneJournal: await prisma.mtmMobileSyncChange.count({ where }),
+        phoneScopes: await prisma.mtmMobileSyncAgentScope.count({ where }),
+      }
+    })
+    const NOTHING = { organizations: 0, agents: 0, teamHistory: 0, tasks: 0, routes: 0, visits: 0, phoneJournal: 0, phoneScopes: 0 }
+    const erase = async (id: string) => {
+      const { hardDeleteTenant } = await import("@/lib/tenant-provisioning")
+      return bypass(() => hardDeleteTenant(id))
+    }
+
+    beforeAll(async () => {
+      // `db push` knows no triggers: the phone journal's, as production has them.
+      for (const name of [
+        "20260828120000_mtm_mobile_sync_v2_foundation",
+        "20260829100000_mtm_mobile_sync_v2_visits_tasks_readonly",
+      ]) {
+        const statements = migration(name).match(/CREATE OR REPLACE FUNCTION mtm_mobile_sync_[\s\S]*?\n\$\$;|CREATE TRIGGER mtm_mobile_sync_[\s\S]*?;/g)
+        if (!statements || statements.length < 10) throw new Error(`phone journal triggers not found in ${name}`)
+        run(statements.join("\n"))
+      }
+      // The cascade runs in the order the keys were created, so which of the
+      // two refusals comes first differs between databases. Either is the bug.
+      await tenant("tenant-stuck")
+      await expect(erase("tenant-stuck")).rejects.toThrow(/Workforce|mtm_mobile_sync_(?:streams|changes|agent_scopes)/)
+      run(migration("20270212090000_tenant_delete_reaches_field_records"))
+    }, 120_000)
+
+    it("is refused before the migration and leaves everything in place; after it nothing of the tenant stays", async () => {
+      expect(await left("tenant-stuck")).toMatchObject({ organizations: 1, agents: 1, teamHistory: 1, tasks: 1, routes: 1, visits: 1 })
+      await erase("tenant-stuck")
+      expect(await left("tenant-stuck")).toEqual(NOTHING)
+    })
+
+    it("takes nothing from the tenant next to it", async () => {
+      await tenant("tenant-goes")
+      await tenant("tenant-stays")
+      const before = await left("tenant-stays")
+      await erase("tenant-goes")
+      expect(await left("tenant-goes")).toEqual(NOTHING)
+      expect(await left("tenant-stays")).toEqual(before)
+    })
+
+    it("still tells the phones about a task deleted in a living organization, and still holds its team history", async () => {
+      await tenant("tenant-works")
+      await bypass(() => prisma.mtmTask.delete({ where: { id: "tenant-works-task" } }))
+      expect(await bypass(() => prisma.mtmMobileSyncChange.count({
+        where: { organizationId: "tenant-works", changeType: "TOMBSTONE", entityId: "tenant-works-task" },
+      }))).toBe(1)
+      await expect(bypass(() => prisma.$executeRaw`DELETE FROM "workforce_employee_team_memberships" WHERE "organizationId" = 'tenant-works'`))
+        .rejects.toThrow(/immutable/i)
+    })
+  })
+
+  // Prod, 2026-12-14, owner's screenshot: «Tenant has Workforce history or
+  // configuration that must be retained» on a fictional test client. Asked
+  // whether a client may go together with its worked time: «Да, разрешить».
+  // Thirty-three guards stood in the way, each a trigger — so the real ones are
+  // lifted from the migrations, and the real migration opens them.
+  describe("deleting a whole tenant together with its history of worked time", () => {
+    const run = (sql: string) => prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, sql)
+    const MIGRATION = "20270218090000_tenant_delete_with_work_history"
+    const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
+    const guards = [...text.matchAll(/^ {4}'(\w+)',?$/gm)].map((match) => match[1])
+
+    /** Every guard the migration names, and its triggers, in the last form earlier migrations gave them. */
+    function guardsBefore() {
+      const functions = new Map<string, string>()
+      const triggers = new Map<string, string>()
+      for (const name of readdirSync(path.join(ROOT, "prisma/migrations")).filter((entry) => /^\d/.test(entry) && entry < MIGRATION).sort()) {
+        const sql = readFileSync(path.join(ROOT, "prisma/migrations", name, "migration.sql"), "utf8")
+        for (const match of sql.matchAll(/CREATE (?:OR REPLACE )?FUNCTION\s+"?(?:public"?\."?)?(\w+)"?\s*\(\)[\s\S]*?AS\s+(\$\w*\$)[\s\S]*?\2[^;]*;/g)) {
+          if (guards.includes(match[1])) functions.set(match[1], match[0].replace(/^CREATE (?:OR REPLACE )?/, "CREATE OR REPLACE "))
+        }
+        for (const match of sql.matchAll(/CREATE TRIGGER\s+"?(\w+)"?\s[^;]*?\sON\s+"?(\w+)"?[^;]*?EXECUTE (?:FUNCTION|PROCEDURE)\s+"?(\w+)"?\s*\(\s*\)\s*;/g)) {
+          if (guards.includes(match[3])) triggers.set(`${match[2]}.${match[1]}`, `DROP TRIGGER IF EXISTS "${match[1]}" ON "${match[2]}";\n${match[0]}`)
+        }
+      }
+      expect([...functions.keys()].sort()).toEqual([...guards].sort())
+      return [...functions.values(), ...triggers.values()].join("\n")
+    }
+
+    /** A client whose employee worked a day, asked for a correction and got it, and whose day was reopened once. */
+    async function tenant(id: string) {
+      const organizationId = id
+      const at = (hour: number) => new Date(Date.UTC(2026, 9, 14, hour))
+      const day = new Date("2026-10-14T00:00:00.000Z")
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id, name: id, slug: id } })
+        await prisma.user.create({ data: { id: `${id}-user`, organizationId, email: `${id}@example.invalid`, name: "Aynur", passwordHash: "x", role: "admin" } })
+        await prisma.mtmAgent.create({ data: { id: `${id}-agent`, organizationId, name: "Aynur", userId: `${id}-user` } })
+        await prisma.mtmAgentWorkday.create({ data: {
+          id: `${id}-day`, organizationId, agentId: `${id}-agent`, workDate: day, status: "COMPLETED", startedAt: at(5), completedAt: at(14),
+        } })
+        for (const [type, hour] of [["START", 5], ["FINISH", 14]] as const) {
+          await prisma.mtmAgentWorkdayEvent.create({ data: {
+            id: `${id}-${type}`, organizationId, agentId: `${id}-agent`, workdayId: `${id}-day`, type, occurredAt: at(hour),
+          } })
+        }
+        await prisma.mtmHrmRequest.create({ data: {
+          id: `${id}-request`, organizationId, agentId: `${id}-agent`, clientRequestId: `${id}-r`, type: "TIME_CORRECTION", status: "APPROVED",
+          startDate: day, endDate: day, reason: "Gec qeyd etmişəm", submittedAt: at(15), correctionWorkdayId: `${id}-day`, attendanceDetails: { version: 1 },
+        } })
+        await prisma.workforceTimeCorrection.create({ data: {
+          id: `${id}-correction`, organizationId, agentId: `${id}-agent`, workdayId: `${id}-day`, requestId: `${id}-request`,
+          source: "REQUEST_APPROVAL",
+          operationId: `${id}-op`, actorUserId: `${id}-user`, reason: "Düzəliş", beforeFacts: {}, afterFacts: {}, occurredAt: at(16),
+        } })
+        await prisma.workforceWorkdayReopen.create({ data: {
+          id: `${id}-reopen`, organizationId, agentId: `${id}-agent`, workdayId: `${id}-day`, eventId: `${id}-FINISH`,
+          operationId: `${id}-reop`, requestHash: "0".repeat(64), actorUserId: `${id}-user`, reason: "Səhvən bitirib", beforeFacts: {}, afterFacts: {}, occurredAt: at(15),
+        } })
+        await prisma.$executeRaw`
+          INSERT INTO "workforce_employment_events" ("id", "organizationId", "agentId", "kind", "effectiveAt", "source", "recordedByUserId")
+          VALUES (${`${id}-hire`}, ${id}, ${`${id}-agent`}, 'HIRE', ${at(1)}, 'TEST', ${`${id}-user`})`
+      })
+    }
+    const left = (id: string) => bypass(async () => {
+      const where = { organizationId: id }
+      return {
+        organizations: await prisma.organization.count({ where: { id } }),
+        users: await prisma.user.count({ where }),
+        workdays: await prisma.mtmAgentWorkday.count({ where }),
+        marks: await prisma.mtmAgentWorkdayEvent.count({ where }),
+        requests: await prisma.mtmHrmRequest.count({ where }),
+        corrections: await prisma.workforceTimeCorrection.count({ where }),
+        reopens: await prisma.workforceWorkdayReopen.count({ where }),
+        hired: (await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "workforce_employment_events" WHERE "organizationId" = ${id}`)[0].n,
+      }
+    })
+    const ALL = { organizations: 1, users: 1, workdays: 1, marks: 2, requests: 1, corrections: 1, reopens: 1, hired: 1 }
+    const NOTHING = { organizations: 0, users: 0, workdays: 0, marks: 0, requests: 0, corrections: 0, reopens: 0, hired: 0 }
+    const erase = async (id: string, options?: { eraseWorkHistory: boolean }) => {
+      const { hardDeleteTenant } = await import("@/lib/tenant-provisioning")
+      return bypass(() => hardDeleteTenant(id, options))
+    }
+
+    beforeAll(async () => {
+      run(guardsBefore())
+      await tenant("history-goes")
+      await tenant("history-stays")
+      // The administrator's agreement alone is not enough: the database refused it too.
+      await expect(erase("history-goes", { eraseWorkHistory: true })).rejects.toThrow(/Workforce/)
+      run(text)
+      // A second run of the migration finds every guard already open and leaves it alone.
+      run(text)
+    }, 120_000)
+
+    it("names all of it before the button, and refuses without the administrator's tick", async () => {
+      const { readTenantWorkHistory } = await import("@/lib/tenant-provisioning")
+      expect(await bypass(() => readTenantWorkHistory("history-goes")))
+        .toEqual({ workdays: 1, marks: 2, requests: 1, corrections: 1, locations: 0, any: true })
+      await expect(erase("history-goes")).rejects.toMatchObject({ code: "WORKFORCE_RETENTION_BLOCKED" })
+      expect(await left("history-goes")).toEqual(ALL)
+    })
+
+    // «Скачать данные» asked for a column users never had and failed for every client;
+    // the window sends the administrator to that button before the deletion.
+    it("the copy to download can be made, and holds the worked time", async () => {
+      const { exportTenantData } = await import("@/lib/tenant-export")
+      const copy = JSON.parse(JSON.stringify((await bypass(() => exportTenantData("history-goes"))).data))
+      expect([copy.users, copy.workdays, copy.workdayMarks, copy.attendanceRequests, copy.timeCorrections].map((rows) => rows.length))
+        .toEqual([1, 1, 2, 1, 1])
+      expect(copy.users[0]).not.toHaveProperty("passwordHash")
+    })
+
+    it("erases the client with its worked time, and nothing of the client next to it", async () => {
+      await erase("history-goes", { eraseWorkHistory: true })
+      expect(await left("history-goes")).toEqual(NOTHING)
+      expect(await left("history-stays")).toEqual(ALL)
+    })
+
+    it("still keeps a living client's worked time, even in a transaction that declares the erasure", async () => {
+      for (const statement of [
+        `DELETE FROM "mtm_agent_workday_events" WHERE "organizationId" = 'history-stays'`,
+        `DELETE FROM "mtm_agent_workdays" WHERE "organizationId" = 'history-stays'`,
+        `DELETE FROM "workforce_time_corrections" WHERE "organizationId" = 'history-stays'`,
+        `DELETE FROM "mtm_agents" WHERE "organizationId" = 'history-stays'`,
+      ]) {
+        await expect(bypass(() => prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`SET LOCAL app.work_history_purge = 'on'`)
+          await tx.$executeRawUnsafe(statement)
+        }))).rejects.toThrow()
+      }
+      expect(await left("history-stays")).toEqual(ALL)
     })
   })
 })

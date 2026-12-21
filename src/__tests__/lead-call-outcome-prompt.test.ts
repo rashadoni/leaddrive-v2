@@ -46,8 +46,9 @@ describe("labelling a call the moment it ends", () => {
 
   it("drops the prompt when the card moves to another lead", () => {
     // The outcome belongs to a person the salesperson has now left. Carrying it
-    // across would attach it to whoever is on screen.
-    const cleanup = source.match(/useEffect\(\(\) => \(\) => \{([\s\S]*?)\}, \[leadId(?:, [^\]]+)?\]\)/)?.[1] || ""
+    // across would attach it to whoever is on screen. The card is a lead's, a
+    // contact's or a company's (2026-12-21): `targetKey` is whichever it is.
+    const cleanup = source.match(/useEffect\(\(\) => \(\) => \{([\s\S]*?)\}, \[targetKey(?:, [^\]]+)?\]\)/)?.[1] || ""
     expect(cleanup).toContain("setLabelling(null)")
   })
 

@@ -25,7 +25,8 @@ import { Readable } from "stream"
 import path from "path"
 import { prisma } from "@/lib/prisma"
 import { withRlsSessionAuth } from "@/lib/with-rls"
-import { orgHasModule } from "@/lib/api-auth"
+import { getOrgModuleContext, moduleAccessDenial, orgHasModule } from "@/lib/api-auth"
+import { discussionFileOf } from "@/lib/discussions/files"
 import {
   checkPermission,
   PERMISSION_MODULE_TO_MODULE_ID,
@@ -44,6 +45,8 @@ import {
   PATH_ENCODED_ORG_SUBDIRS,
   PROXIED_UPLOAD_SUBDIR_SET,
 } from "@/lib/upload-path-policy"
+import { announcedFileName, contentDisposition } from "@/lib/tasks/file-download-name"
+import { MAX_TASK_FILE_SIZE } from "@/lib/tasks/task-file-store"
 import { mtmMediaObjectReadFailureResponse } from "@/lib/mtm/media-object-http"
 import { readCommittedMtmMediaObject, toMtmReservedMediaObject } from "@/lib/mtm/media-object-lifecycle"
 import { mtmMediaObjectStorageSelect } from "@/lib/mtm/media-object-select"
@@ -61,6 +64,8 @@ import {
 
 const MAX_SERVED_FILE_SIZE = 50 * 1024 * 1024
 const MAX_PUBLIC_SERVED_FILE_SIZE = 6 * 1024 * 1024
+/** Room for the encryption envelope of the largest task file (a tag per 64 KiB record, and the header). */
+const TASK_FILE_ENVELOPE_ROOM = 2 * 1024 * 1024
 const DOWNLOAD_RATE_POLICY = { maxRequests: 120, windowSeconds: 60 }
 const DOWNLOAD_CONCURRENCY_POLICY = { maxConcurrent: 8, leaseSeconds: 300 }
 const PUBLIC_DOWNLOAD_RATE_POLICY = { maxRequests: 240, windowSeconds: 60 }
@@ -78,6 +83,7 @@ const SUBDIR_READ_MODULE = new Map<string, Module>([
   ["contracts", "contracts"],
   ["contract-images", "contracts"],
   ["tasks", "tasks"],
+  ["deal-files", "deals"],
   ["tickets", "tickets"],
   ["email-images", "campaigns"],
   ["web-chat", "inbox"],
@@ -110,6 +116,11 @@ const MIME: Record<string, string> = {
   txt:  "text/plain",
   zip:  "application/zip",
   rar:  "application/vnd.rar",
+  // Voice notes on tasks (Bordio, 2026-11-07) play in the browser; .msg stays a download.
+  ogg:  "audio/ogg",
+  // Task videos (owner, 2026-11-12) play in the browser; design sources stay downloads.
+  mp4:  "video/mp4",
+  mov:  "video/quicktime",
 }
 
 function mimeFor(filename: string): string {
@@ -142,7 +153,15 @@ function dispositionFor(filename: string): string {
 
 async function serveUploadFile(
   parts: readonly string[],
-  access: { public: boolean; principal: string; organizationId: string | null },
+  access: {
+    public: boolean; principal: string; organizationId: string | null
+    /** The name to save the file under, when its owner row knows a better one than the name on disk. */
+    saveAs?: string
+    /** The reader pressed «download»: save, do not open. */
+    download?: boolean
+    /** A larger ceiling for a kind of file that is allowed to be larger (task videos). */
+    sizeLimit?: number
+  },
 ): Promise<NextResponse> {
   // Recheck the lexical policy at the last boundary before path.resolve. Both
   // public and authenticated dispatchers call this helper, and neither is
@@ -166,7 +185,7 @@ async function serveUploadFile(
   if (!fileStat.isFile()) {
     return NextResponse.json({ error: "Not found" }, { status: 404 })
   }
-  const sizeLimit = access.public ? MAX_PUBLIC_SERVED_FILE_SIZE : MAX_SERVED_FILE_SIZE
+  const sizeLimit = access.public ? MAX_PUBLIC_SERVED_FILE_SIZE : (access.sizeLimit ?? MAX_SERVED_FILE_SIZE)
   if (fileStat.size < 0 || fileStat.size > sizeLimit) {
     return NextResponse.json({ error: "File is too large to serve" }, { status: 413 })
   }
@@ -203,7 +222,10 @@ async function serveUploadFile(
   const headers: Record<string, string> = {
     "Content-Type": mimeFor(filename),
     "Content-Length": String(opened.size),
-    "Content-Disposition": dispositionFor(filename),
+    "Content-Disposition": access.saveAs
+      // Whether it may open in the browser is still decided by the stored name's type.
+      ? contentDisposition(access.download || dispositionFor(filename).startsWith("attachment") ? "attachment" : "inline", access.saveAs)
+      : dispositionFor(filename),
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": access.public ? "cross-origin" : "same-origin",
     "Referrer-Policy": "no-referrer",
@@ -297,13 +319,16 @@ function thumbnailResponse(
  */
 async function serveMtmDiskPhotoThumbnail(input: {
   parts: readonly string[]
+  /** `mtm-photos`, or `tasks` for pictures in task messages. */
+  subdir?: "mtm-photos" | "tasks"
   width: MtmPhotoThumbnailWidth
   principal: string
   organizationId: string
   ifNoneMatch: string | null
 }): Promise<NextResponse> {
   const { parts } = input
-  if (!isSafeUploadPathParts(parts) || parts.length !== 2 || parts[0] !== "mtm-photos") {
+  const subdir = input.subdir ?? "mtm-photos"
+  if (!isSafeUploadPathParts(parts) || parts.length !== 2 || parts[0] !== subdir) {
     return NextResponse.json({ error: "Not found" }, { status: 404 })
   }
   const uploadsRoot = runtimePublicUploadsRoot()
@@ -331,6 +356,7 @@ async function serveMtmDiskPhotoThumbnail(input: {
       fileName: parts[1],
       width: input.width,
       ifNoneMatch: input.ifNoneMatch,
+      subdir,
     })
   } finally {
     await releasePublicConcurrencySlot(slot)
@@ -457,6 +483,8 @@ const authenticatedGET = withRlsSessionAuth(async (req, auth, { params }: RouteC
   }
 
   const [subdir] = parts
+  // Set by the tasks branch: the name the file is saved under, and whether «download» was pressed.
+  let taskFile: { saveAs: string; download: boolean } | null = null
   if (!PROXIED_UPLOAD_SUBDIR_SET.has(subdir)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 })
   }
@@ -589,13 +617,55 @@ const authenticatedGET = withRlsSessionAuth(async (req, auth, { params }: RouteC
     if (!fileName) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
+    // `?w=` — a picture in a task message asks for a thumbnail, like field photos (a card of
+    // Bordio messages shows dozens; originals average ~450 KB). Same allowlist, checked first.
+    const thumbnailWidth = parseMtmPhotoThumbnailWidth(new URL(req.url).searchParams)
+    if (thumbnailWidth === "invalid" || (thumbnailWidth && parts.length !== 2)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
     const ta = await prisma.taskAttachment.findFirst({
       where: { fileName, organizationId: auth.orgId },
-      select: { id: true },
+      select: { id: true, originalName: true },
     })
     if (!ta) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
+    // Saved under the name its author gave it, not the random one on disk (Güllü, 2026-11-13).
+    taskFile = { saveAs: announcedFileName(ta.originalName, fileName), download: new URL(req.url).searchParams.get("download") === "1" }
+    if (thumbnailWidth) {
+      return serveMtmDiskPhotoThumbnail({
+        parts,
+        subdir: "tasks",
+        width: thumbnailWidth,
+        principal: `${auth.orgId}:${auth.userId}`,
+        organizationId: auth.orgId,
+        ifNoneMatch: req.headers.get("if-none-match"),
+      })
+    }
+  } else if (subdir === "deal-files") {
+    // Bare-filename layout: /uploads/deal-files/<file>. DealFile owns the row
+    // (docs/sales-procurement/README.md, task 4.1); a cross-tenant miss is the same 404.
+    const fileName = parts[1] ?? ""
+    if (!fileName) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+    const df = await prisma.dealFile.findFirst({
+      where: { fileName, organizationId: auth.orgId },
+      select: { id: true, originalName: true },
+    })
+    if (!df) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+    taskFile = { saveAs: announcedFileName(df.originalName, fileName), download: new URL(req.url).searchParams.get("download") === "1" }
+  } else if (subdir === "discussion-files") {
+    // «Müzakirə» in a record's card (src/lib/discussions): whoever may open the record may open the file.
+    // A reviewer under an NDA reads the record and not what the staff say about it.
+    const fileName = parts[1] ?? ""
+    const df = fileName && (auth.role as string) !== "reviewer" ? await discussionFileOf(auth.orgId, auth.userId, fileName) : null
+    if (!df || (auth.role !== "superadmin" && moduleAccessDenial(auth, await getOrgModuleContext(auth.orgId), df.scope, "read"))) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 })
+    }
+    taskFile = { saveAs: announcedFileName(df.originalName, fileName), download: new URL(req.url).searchParams.get("download") === "1" }
   } else if (subdir === "tickets") {
     // TicketAttachment owns bare filenames and is always resolved inside the
     // authenticated tenant before any bytes are read from disk.
@@ -619,6 +689,9 @@ const authenticatedGET = withRlsSessionAuth(async (req, auth, { params }: RouteC
     principal: `${auth.orgId}:${auth.userId}`,
     // Every private branch above has tied the path to this tenant.
     organizationId: auth.orgId,
+    // A task takes files up to MAX_TASK_FILE_SIZE (videos from Bordio); the general 50 MB ceiling
+    // refused to hand 33 of Zeytun's own files back. The envelope on disk is a little larger.
+    ...(taskFile ? { ...taskFile, sizeLimit: MAX_TASK_FILE_SIZE + TASK_FILE_ENVELOPE_ROOM } : {}),
   })
 })
 

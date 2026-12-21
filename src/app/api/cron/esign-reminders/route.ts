@@ -5,10 +5,12 @@
  * Protected by x-cron-secret (same pattern as renewal-alerts, mtm-cleanup, etc.)
  *
  * Logic:
- *  1. Find pending signers: status in (sent, viewed), envelope not expired/completed/
+ *  1. Find pending signers: role signer — a copy recipient never signs, so nobody reminds them «to sign» —
+ *     status in (sent, viewed), envelope not expired/completed/
  *     voided/declined, remindersSent < MAX_REMINDERS, and due for a reminder
  *     (lastRemindedAt is null AND sentAt older than REMINDER_INTERVAL_DAYS,
- *      OR lastRemindedAt older than REMINDER_INTERVAL_DAYS).
+ *      OR lastRemindedAt older than REMINDER_INTERVAL_DAYS). «Due» is asked of the database, so the batch
+ *     is cut among those who are due and not before them.
  *  2. Respect sequential signing order: skip signers who are still waiting for
  *     an earlier signer (same logic as the sign POST route).
  *  3. Re-issue a fresh HMAC token (overwrite tokenHash → old link dies, new link works).
@@ -25,9 +27,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { issueToken } from "@/lib/esign/token-issuer"
-import { sendEmail } from "@/lib/email"
 import { runWithRlsBypass } from "@/lib/rls-context"
-import { signingEmail } from "@/lib/contract-lifecycle/notification-text"
+import { deliverSigningInvitations } from "@/lib/esign/invitation-delivery"
 import { organizationLocale } from "@/lib/ticketing/customer-locale"
 
 export const dynamic = "force-dynamic"
@@ -66,25 +67,36 @@ export async function POST(req: NextRequest) {
   const intervalCutoff = new Date(now.getTime() - intervalMs)
 
   const results = { remindersSent: 0, skipped: 0, errors: 0 }
-  // A signer is outside the CRM: the reminder speaks the organization's language.
-  const localeByOrg = new Map<string, ReturnType<typeof organizationLocale>>()
-  const localeOf = async (organizationId: string) => {
-    const known = localeByOrg.get(organizationId)
+  // A signer is outside the CRM: the reminder speaks the organization's
+  // language and names the organization, as the invitation did.
+  const organizations = new Map<string, { name: string; locale: ReturnType<typeof organizationLocale> }>()
+  const organizationOf = async (organizationId: string) => {
+    const known = organizations.get(organizationId)
     if (known) return known
-    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { settings: true } })
-    const locale = organizationLocale(organization?.settings)
-    localeByOrg.set(organizationId, locale)
-    return locale
+    const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, settings: true } })
+    const found = { name: organization?.name ?? "", locale: organizationLocale(organization?.settings) }
+    organizations.set(organizationId, found)
+    return found
   }
 
   try {
-    // Fetch candidates: pending signers with a non-terminal envelope.
-    // We filter remindersSent < MAX_REMINDERS and timing at the app layer
-    // (some DBs handle nullable comparisons awkwardly in Prisma).
+    // Fetch candidates: pending signers with a non-terminal envelope who are due. The timing is in the
+    // query — five hundred signers reminded yesterday must not fill the batch ahead of one due today —
+    // and checked again below, as before.
     const candidates = await prisma.esignSigner.findMany({
       where: {
         status: { in: SIGNER_REMINDABLE },
+        role: "signer",
         remindersSent: { lt: MAX_REMINDERS },
+        AND: [
+          {
+            OR: [
+              { lastRemindedAt: { lte: intervalCutoff } },
+              { lastRemindedAt: null, envelope: { sentAt: { lte: intervalCutoff } } },
+              { lastRemindedAt: null, envelope: { sentAt: null }, createdAt: { lte: intervalCutoff } },
+            ],
+          },
+        ],
         envelope: {
           status: { notIn: ENVELOPE_TERMINAL },
           // Only remind for envelopes that are not yet expired
@@ -113,6 +125,12 @@ export async function POST(req: NextRequest) {
     for (const signer of candidates) {
       const envelope = signer.envelope
 
+      // Only who has to sign is reminded: a copy recipient stays «sent» for ever and was reminded three times.
+      if (signer.role !== "signer") {
+        results.skipped++
+        continue
+      }
+
       // Timing check: must be due for a reminder
       const sentAt = envelope.sentAt ?? signer.createdAt
       const lastRemindedAt = signer.lastRemindedAt
@@ -125,26 +143,23 @@ export async function POST(req: NextRequest) {
       }
 
       // Order check: skip if this signer is still waiting for an earlier signer.
-      // Only role=signer can be blocked; cc/copy are always eligible.
-      if (signer.role === "signer") {
-        let earlierUnsigned = 0
-        try {
-          earlierUnsigned = await prisma.esignSigner.count({
-            where: {
-              envelopeId: signer.envelopeId,
-              role: "signer",
-              order: { lt: signer.order },
-              status: { not: "signed" },
-            },
-          })
-        } catch {
-          results.errors++
-          continue
-        }
-        if (earlierUnsigned > 0) {
-          results.skipped++
-          continue
-        }
+      let earlierUnsigned = 0
+      try {
+        earlierUnsigned = await prisma.esignSigner.count({
+          where: {
+            envelopeId: signer.envelopeId,
+            role: "signer",
+            order: { lt: signer.order },
+            status: { not: "signed" },
+          },
+        })
+      } catch {
+        results.errors++
+        continue
+      }
+      if (earlierUnsigned > 0) {
+        results.skipped++
+        continue
       }
 
       // Re-issue a fresh HMAC token. exp = envelope.expiresAt (if set) or
@@ -203,27 +218,25 @@ export async function POST(req: NextRequest) {
         continue
       }
 
-      // Best-effort email the new signing link
-      const signingUrl = `${baseUrl}/sign/${rawToken}`
+      // The new link goes the same road as the invitation: WhatsApp where a
+      // number is known, e-mail where an address is (owner 2026-12-01).
+      // Best effort — the token is already rotated, which is the critical
+      // part; a failed message does not count as an error of the batch.
       try {
-        const email = signingEmail(await localeOf(signer.organizationId), {
-          kind: "reminder",
-          fullName: signer.fullName,
-          subject: envelope.subject,
-          signingLink: signingUrl,
-        })
-        await sendEmail({
-          to: signer.email,
-          subject: email.subject,
-          html: email.html,
+        const organization = await organizationOf(signer.organizationId)
+        await deliverSigningInvitations({
           organizationId: signer.organizationId,
-          transactional: true,
+          organizationName: organization.name,
+          locale: organization.locale,
+          subject: envelope.subject,
+          message: null,
+          expiresAt: envelope.expiresAt,
+          baseUrl,
+          kind: "reminder",
+          signers: [{ id: signer.id, fullName: signer.fullName, email: signer.email, phone: signer.phone, token: rawToken }],
         })
       } catch (err) {
-        // Best-effort: token is already rotated; log but don't fail the batch entry
-        console.error(`[esign-reminders] email send failed for signer ${signer.id}:`, err)
-        // Do NOT increment errors here — the token was successfully rotated
-        // which is the critical part. The old link is dead; re-run will send again.
+        console.error(`[esign-reminders] delivery failed for signer ${signer.id}:`, err instanceof Error ? err.name : typeof err)
       }
 
       // Audit: only append if "token_issued" is a valid AUDIT_EVENT_TYPES member.

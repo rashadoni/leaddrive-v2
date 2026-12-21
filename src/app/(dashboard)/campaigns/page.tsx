@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
+import { campaignRefusalText } from "@/lib/campaigns/send-refusal-text"
 import { Button } from "@/components/ui/button"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { CampaignForm } from "@/components/campaign-form"
@@ -58,6 +59,8 @@ import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { PageHeader } from "@/components/page-header"
+import { CampaignSectionTabs } from "@/components/campaigns/campaign-section-tabs"
+import { CampaignFirstSteps, CampaignListExample } from "@/components/campaigns/campaign-first-steps"
 
 export default function CampaignsPage() {
   const router = useRouter()
@@ -74,7 +77,15 @@ export default function CampaignsPage() {
   const [deleteName, setDeleteName] = useState("")
   const [search, setSearch] = useState("")
   const [tab, setTab] = useState<"analytics" | "list">("list")
+  // While «Первые шаги» is open, its step is the one to press: «Новая рассылка» steps back to an outline.
+  const [firstStepsOpen, setFirstStepsOpen] = useState(false)
   const orgId = session?.user?.organizationId
+  // «New campaign» is the wizard (`/campaigns/new`). The full form stays for
+  // WhatsApp, SMS, Telegram and A/B tests; the wizard links here with `?form=1`.
+  const searchParams = useSearchParams()
+  useEffect(() => {
+    if (searchParams?.get("form") === "1") { setEditData(undefined); setShowForm(true) }
+  }, [searchParams])
 
   const statusLabels: Record<string, string> = {
     draft: t("statusDraft"),
@@ -105,7 +116,7 @@ export default function CampaignsPage() {
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchCampaigns() }, [session])
+  useEffect(() => { fetchCampaigns() }, [session?.user?.id, session?.user?.organizationId])
 
   const handleDelete = async () => {
     if (!deleteId) return
@@ -127,11 +138,7 @@ export default function CampaignsPage() {
       })
       const json = await res.json()
       if (!res.ok) {
-        if (json.smtpMissing) {
-          toast.error(t("smtpNotConfigured"))
-        } else {
-          toast.error(json.error || "Error")
-        }
+        toast.error(campaignRefusalText(json, t, tc("errorGeneric")))
         return
       }
       if (typeof json.data?.queued === "number") {
@@ -172,6 +179,7 @@ export default function CampaignsPage() {
   if (loading) {
     return (
       <div className="space-y-6">
+        <CampaignSectionTabs />
         <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <div className="animate-pulse space-y-4">
           <div className="grid gap-4 md:grid-cols-5">{[1, 2, 3, 4, 5].map(i => <div key={i} className="h-24 bg-muted rounded-lg" />)}</div>
@@ -183,6 +191,7 @@ export default function CampaignsPage() {
 
   return (
     <div className="space-y-6">
+      <CampaignSectionTabs />
       <PageHeader
         title={<>{t("title")} <TourReplayButton tourId="campaigns" /> <HelpButton slug="campaigns" variant="label" /></>}
         description={<p className="text-sm text-muted-foreground">{total} {t("title").toLowerCase()}</p>}
@@ -211,12 +220,20 @@ export default function CampaignsPage() {
                 {tc("list")}
               </button>
             </div>
-            <Button data-tour-id="campaigns-new" onClick={() => { setEditData(undefined); setShowForm(true) }}>
-              <Plus className="h-4 w-4 mr-1" /> {t("newCampaign")}
-            </Button>
+            {firstStepsOpen ? (
+              <Button data-tour-id="campaigns-new" variant="outline" onClick={() => router.push("/campaigns/new")}>
+                <Plus className="h-4 w-4 mr-1" /> {t("newCampaign")}
+              </Button>
+            ) : (
+              <Button data-tour-id="campaigns-new" onClick={() => router.push("/campaigns/new")}>
+                <Plus className="h-4 w-4 mr-1" /> {t("newCampaign")}
+              </Button>
+            )}
           </>
         }
       />
+
+      {orgId ? <CampaignFirstSteps identity={`${orgId}:${session?.user?.id ?? ""}`} onOpenChange={setFirstStepsOpen} /> : null}
 
       <DidYouKnow page="campaigns" className="mb-4" />
 
@@ -248,9 +265,11 @@ export default function CampaignsPage() {
 
           {/* Campaign cards */}
           <div data-tour-id="campaigns-list" className="space-y-3">
-            {filtered.length === 0 ? (
+            {campaigns.length === 0 ? (
+              <CampaignListExample />
+            ) : filtered.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
-                {campaigns.length === 0 ? t("noCampaigns") : t("noResults")}
+                {t("noResults")}
               </div>
             ) : (
               filtered.map(campaign => (

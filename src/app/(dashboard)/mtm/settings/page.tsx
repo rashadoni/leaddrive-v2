@@ -1,17 +1,16 @@
 "use client"
 
 import { Hint } from "@/components/hint"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useLocale, useTranslations } from "next-intl"
 import { useSession } from "next-auth/react"
 import { notifyMtmSettingsChanged, type MtmNavOrgSettings } from "@/hooks/use-mtm-org-settings"
 import { NAV_ORG_SETTING_KEYS } from "@/lib/nav-items"
 import { toast } from "sonner"
-import { PageDescription } from "@/components/page-description"
-import { HelpButton } from "@/components/help/help-button"
+import { MtmPageHeader } from "@/components/mtm/page-header"
 import {
-  Settings, Save, Satellite, Lock, Wrench, MapPin, Camera, BellRing, Route, Clock3, LifeBuoy, LayoutGrid, Radar, UserCog,
-  AlertTriangle, RotateCcw, ChevronDown,
+  Settings, Save, Satellite, Lock, MapPin, Camera, BellRing, Route, Clock3, LifeBuoy, LayoutGrid, Radar, UserCog,
+  AlertTriangle, RotateCcw, ChevronDown, Search, X, Minus, Plus, Lightbulb,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,11 +21,19 @@ import { ContactCardSettings } from "./contact-card-settings"
 import { ContactDictionarySettings } from "./contact-dictionary-settings"
 import { OrganizationAttributePackageSettings } from "./organization-attribute-package-settings"
 import { RouteTargetTypeSettings } from "./route-target-type-settings"
+import { VisitEvaluationQuestionSettings } from "./visit-evaluation-question-settings"
+import { CustomerEtaAgentChoice } from "./customer-eta-agent-choice"
+import { AgentRequestNotifyRoles } from "./agent-request-notify-roles"
+import { SettingsTileIcon } from "./settings-tile-icon"
+import {
+  WALL_CATEGORY_OF_OLD_TAB, WALL_ROWS, WALL_TILES, foldSettingsText, timezoneLabel, wallTileOfKey,
+  type WallCategory, type WallTile,
+} from "./settings-wall"
 import { COMMON_TIMEZONES } from "@/lib/timezone"
 import type { MtmRouteTargetType } from "@/lib/mtm/route-target-types"
+import type { MtmVisitEvaluationQuestion } from "@/lib/mtm/visit-evaluation-questions"
 import { CoveragePolicyAdmin } from "@/components/mtm/coverage-policy-admin"
 import { KpiPolicyAdmin } from "@/components/mtm/kpi-policy-admin"
-import { MTM_TAB_ROW, mtmTabClass } from "@/components/mtm/calm-classes"
 import {
   MTM_SETTING_ERROR_CODES,
   MTM_SETTING_NUMBER_RANGES,
@@ -36,9 +43,9 @@ import {
   type MtmSettingFieldError,
 } from "@/lib/mtm/settings-validation"
 
-type SettingValue = string | number | boolean | string[] | MtmRouteTargetType[] | null | undefined
+type SettingValue = string | number | boolean | string[] | MtmRouteTargetType[] | MtmVisitEvaluationQuestion[] | null | undefined
 type SettingsMap = Record<string, SettingValue>
-type UnitKey = "unitSeconds" | "unitMinutes" | "unitMeters" | "unitHour" | "unitPhotos"
+type UnitKey = "unitSeconds" | "unitMinutes" | "unitMeters" | "unitHour" | "unitEveningHour" | "unitPhotos"
 
 type Threshold = { key: string; labelKey: string; hintKey?: string; unitKey: UnitKey }
 type SettingItem = {
@@ -53,17 +60,18 @@ type SettingItem = {
   thresholds?: Threshold[]
   // Plain explanatory sub-blocks rendered in the switch's row.
   notes?: { titleKey: string; hintKey: string; thresholds?: Threshold[] }[]
+  // One of a few words that only means something while this switch is on,
+  // rendered in its row like the thresholds; each option has its own hint.
+  choice?: { key: string; labelKey: string; options: { value: string; labelKey: string; hintKey: string }[] }
 }
-/**
- * The page is six tabs, not one ten-screen scroll. What a manager changes in
- * daily work comes first; what only an implementer touches is last.
- */
-const SETTINGS_TABS = ["visit", "routes", "alerts", "clients", "company", "admin"] as const
-type SettingsTab = typeof SETTINGS_TABS[number]
-const SETTINGS_TAB_LABEL: Record<SettingsTab, string> = {
-  visit: "tabVisit", routes: "tabRoutes", alerts: "tabAlerts", clients: "tabClients", company: "tabCompany", admin: "tabAdmin",
+type SettingGroup = { titleKey: string; icon: typeof Settings; hintKey?: string; items: SettingItem[] }
+
+/** How far one press of «−» or «+» moves a number. */
+const NUMBER_STEP: Record<string, number> = {
+  geofenceRadius: 50, maxPhotosPerVisit: 1, autoCheckoutMinutes: 15, deviationThresholdMeters: 100, deviationAlertThrottleMinutes: 5,
+  lateAfterHour: 1, offlineThresholdSeconds: 30, workdayAutoCloseHour: 1, gpsInterval: 5, locationWindowMinutes: 1,
+  historyMaxAccuracyMeters: 10, historyStopRadiusMeters: 10, historyStopMinimumMinutes: 1,
 }
-type SettingGroup = { titleKey: string; icon: typeof Settings; hintKey?: string; items: SettingItem[]; tab?: SettingsTab }
 
 function stringSettingValue(value: SettingValue, fallback: string): string {
   return typeof value === "string" ? value : fallback
@@ -114,6 +122,7 @@ function highestRequiredPhotoMinimum(policies: PolicySummary[]): number {
 export default function MtmSettingsPage() {
   const t = useTranslations("nav")
   const ts = useTranslations("mtmSettingsPage")
+  const locale = useLocale()
   const { data: session } = useSession()
   // Mirrors the PUT guard: only an administrator changes admin-only switches.
   const viewerRole = (session?.user as { role?: string } | undefined)?.role ?? ""
@@ -129,16 +138,21 @@ export default function MtmSettingsPage() {
   // Bumped after a save that changes how visit rules apply, so the rule
   // editor below remounts and reloads (its internals stay untouched).
   const [visitPolicyEditorKey, setVisitPolicyEditorKey] = useState(0)
-  const [tab, setTab] = useState<SettingsTab>("visit")
-  // A link can name the tab to open: the live map sends «Настройки
-  // оповещений» to ?tab=alerts, and without this the dispatcher landed on the
-  // first tab and had to find the rules himself. Read once the page is on
-  // screen, from the address itself: while a page reached by a link inside
-  // the application is first drawn, the address is still the old page's.
+  // The tile whose settings are open under its pair of blocks; one at a time.
+  const [openTile, setOpenTile] = useState<string | null>(null)
+  const [query, setQuery] = useState("")
+  // A link can name what to show: «?open=<tile>» opens that tile, and the old
+  // «?tab=alerts» of the live map and the client list brings the block that
+  // now holds those settings into view. Read once the page is on screen, from
+  // the address itself: while a page reached by a link inside the application
+  // is first drawn, the address is still the old page's.
+  const [askedCategory, setAskedCategory] = useState<WallCategory | null>(null)
   useEffect(() => {
-    const asked = new URLSearchParams(window.location.search).get("tab")
-    const named = SETTINGS_TABS.find((name) => name === asked)
-    if (named) setTab(named)
+    const params = new URLSearchParams(window.location.search)
+    const tile = WALL_TILES.find((candidate) => candidate.id === params.get("open"))
+    if (tile) setOpenTile(tile.id)
+    const category = WALL_CATEGORY_OF_OLD_TAB[params.get("tab") ?? ""]
+    if (category) setAskedCategory(category)
   }, [])
   const [implementerToolsOpened, setImplementerToolsOpened] = useState(false)
   // Loading and the leave warning must not re-run when the translator's
@@ -317,7 +331,7 @@ export default function MtmSettingsPage() {
 
   const handleSave = async () => {
     if (hasFieldErrors) {
-      openTabWithMistake(Object.keys(fieldErrors))
+      openTileWithMistake(Object.keys(fieldErrors))
       toast.error(ts("saveInvalid"))
       return
     }
@@ -337,7 +351,7 @@ export default function MtmSettingsPage() {
         const errors = Array.isArray(body?.errors) ? body.errors as MtmSettingFieldError[] : []
         if (errors.length > 0) {
           setFieldErrors((prev) => ({ ...prev, ...Object.fromEntries(errors.map((error) => [error.key, error])) }))
-          openTabWithMistake(errors.map((error) => error.key))
+          openTileWithMistake(errors.map((error) => error.key))
           toast.error(ts("saveInvalid"))
         } else {
           toast.error(ts("saveFailed"))
@@ -373,15 +387,17 @@ export default function MtmSettingsPage() {
   const settingGroups: SettingGroup[] = [
     {
       titleKey: "groupScheduling",
-      tab: "company",
       icon: Clock3,
       items: [
         { key: "timezone", labelKey: "lblTimezone", hintKey: "hintTimezone", type: "timezone" },
+        {
+          key: "workdayAutoCloseEnabled", labelKey: "lblWorkdayAutoClose", hintKey: "hintWorkdayAutoClose", type: "boolean", adminOnly: true,
+          thresholds: [{ key: "workdayAutoCloseHour", labelKey: "lblWorkdayAutoCloseHour", hintKey: "hintWorkdayAutoCloseHour", unitKey: "unitEveningHour" }],
+        },
       ],
     },
     {
       titleKey: "groupSupport",
-      tab: "company",
       icon: LifeBuoy,
       items: [
         { key: "supportEmail", labelKey: "lblSupportEmail", hintKey: "hintSupportEmail", type: "text" },
@@ -392,16 +408,15 @@ export default function MtmSettingsPage() {
       // Whole-feature switches: hide a surface from menus and the agent app,
       // never delete data. Administrator-only, mirrored by the PUT guard.
       titleKey: "groupModules",
-      tab: "company",
       icon: LayoutGrid,
       items: [
         { key: "fieldContactsEnabled", labelKey: "lblFieldContacts", hintKey: "hintFieldContacts", type: "boolean", adminOnly: true },
         { key: "pharmacyPromotionsEnabled", labelKey: "lblPharmacyPromotions", hintKey: "hintPharmacyPromotions", type: "boolean", adminOnly: true },
+        { key: "planogramsEnabled", labelKey: "lblPlanograms", hintKey: "hintPlanograms", type: "boolean", adminOnly: true },
       ],
     },
     {
       titleKey: "groupVisits",
-      tab: "visit",
       icon: Camera,
       items: [
         { key: "maxPhotosPerVisit", labelKey: "lblMaxPhotosPerVisit", hintKey: "hintMaxPhotos", type: "number", unitKey: "unitPhotos" },
@@ -410,7 +425,6 @@ export default function MtmSettingsPage() {
     },
     {
       titleKey: "groupGeofence",
-      tab: "visit",
       icon: MapPin,
       items: [
         { key: "geofenceRadius", labelKey: "lblGeofenceRadius", hintKey: "hintGeofenceRadius", type: "number", unitKey: "unitMeters" },
@@ -423,7 +437,6 @@ export default function MtmSettingsPage() {
     {
       // One row per alert: the switch and the numbers it uses live together.
       titleKey: "groupAlerts",
-      tab: "alerts",
       icon: BellRing,
       items: [
         {
@@ -449,7 +462,6 @@ export default function MtmSettingsPage() {
     },
     {
       titleKey: "groupLiveMap",
-      tab: "alerts",
       icon: Radar,
       items: [
         { key: "lateAfterHour", labelKey: "lblLateAfterHour", hintKey: "hintLateAfterHour", type: "number", unitKey: "unitHour" },
@@ -459,11 +471,24 @@ export default function MtmSettingsPage() {
         // administrator alone: the account that runs the field module for a
         // client is a CRM manager (see agentCheckInOutsideZone above).
         { key: "locationShareLinksEnabled", labelKey: "lblLocationShareLinks", hintKey: "hintLocationShareLinks", type: "boolean" },
+        // «Агент едет к вам» (src/lib/mtm/customer-eta-link.ts): the bot sends
+        // the customer the agent has set off to. Off by default; the channel
+        // is the company's choice (owner, 2026-11-02).
+        {
+          key: "customerEtaLinksEnabled", labelKey: "lblCustomerEtaLinks", hintKey: "hintCustomerEtaLinks", type: "boolean",
+          choice: {
+            key: "customerEtaLinkChannel",
+            labelKey: "lblCustomerEtaLinkChannel",
+            options: [
+              { value: "sms", labelKey: "optChannelSms", hintKey: "hintCustomerEtaLinkChannelSms" },
+              { value: "whatsapp", labelKey: "optChannelWhatsapp", hintKey: "hintCustomerEtaLinkChannelWhatsapp" },
+            ],
+          },
+        },
       ],
     },
     {
       titleKey: "groupRoutePlanning",
-      tab: "routes",
       icon: Route,
       items: [
         { key: "routeAssignmentsEnabled", labelKey: "lblRouteAssignments", hintKey: "hintRouteAssignments", type: "boolean" },
@@ -474,7 +499,6 @@ export default function MtmSettingsPage() {
     },
     {
       titleKey: "groupAgentCapabilities",
-      tab: "company",
       icon: UserCog,
       items: [
         { key: "taskSelfCreate", labelKey: "lblTaskSelfCreate", hintKey: "hintTaskSelfCreate", type: "boolean" },
@@ -491,7 +515,6 @@ export default function MtmSettingsPage() {
       // switch of the visit rules and two switches about data, none of which
       // is something an agent does. They used to sit among the daily settings.
       titleKey: "groupRare",
-      tab: "admin",
       icon: Settings,
       items: [
         { key: "visitPoliciesEnabled", labelKey: "lblVisitPolicies", hintKey: "hintVisitPolicies", type: "boolean" },
@@ -516,23 +539,28 @@ export default function MtmSettingsPage() {
     ],
   }
 
-  // Which tab holds a setting. A change or a mistake in a tab that is not
-  // open must not be invisible: its tab carries a mark, and a refused save
-  // opens the tab with the first mistake instead of pointing at nothing.
-  const tabByKey = new Map<string, SettingsTab>([["routeTargetTypes", "routes"]])
-  for (const group of [...settingGroups, { ...advancedGroup, tab: "admin" as const }]) {
-    if (!group.tab) continue
-    for (const item of group.items) {
-      const thresholds = [...(item.thresholds ?? []), ...(item.notes ?? []).flatMap((note) => note.thresholds ?? [])]
-      for (const key of [item.key, ...thresholds.map((threshold) => threshold.key)]) tabByKey.set(key, group.tab)
-    }
+  // A refused save opens the tile with the first mistake instead of
+  // pointing at a field nobody can see.
+  const openTileWithMistake = (keys: string[]) => {
+    const tile = keys.map((key) => wallTileOfKey(key)).find((candidate): candidate is WallTile => Boolean(candidate))
+    if (tile) setOpenTile(tile.id)
   }
-  const tabsOf = (keys: string[]) => new Set(keys.map((key) => tabByKey.get(key)).filter((name): name is SettingsTab => Boolean(name)))
-  const tabsWithErrors = tabsOf(Object.keys(fieldErrors))
-  const tabsWithChanges = tabsOf(changedKeys)
-  const openTabWithMistake = (keys: string[]) => {
-    const withMistake = tabsOf(keys)
-    if (withMistake.size > 0 && !withMistake.has(tab)) setTab(SETTINGS_TABS.find((name) => withMistake.has(name)) ?? tab)
+
+  const stepNumber = (key: string, direction: 1 | -1) => {
+    const stored = settings[key]
+    if (typeof stored !== "number") return
+    const range = isMtmNumericSettingKey(key) ? MTM_SETTING_NUMBER_RANGES[key] : undefined
+    const step = NUMBER_STEP[key] ?? 1
+    let next = stored + direction * step
+    if (range) next = Math.min(range.max, Math.max(range.min, next))
+    setNumberDrafts((prev) => {
+      if (!(key in prev)) return prev
+      const rest = { ...prev }
+      delete rest[key]
+      return rest
+    })
+    clearFieldError(key)
+    updateSetting(key, next)
   }
 
   const renderNumber = (key: string, labelKey: string, unitKey: UnitKey, disabled = false) => {
@@ -543,6 +571,16 @@ export default function MtmSettingsPage() {
     return (
       <div className="flex shrink-0 flex-col items-end gap-1">
         <div className="flex items-center gap-1.5">
+        {/* «−» and «+» move the number by a step a person thinks in (50 m,
+            15 minutes), within the range the server accepts. */}
+        <button
+          type="button"
+          data-crm-color-role="toggle"
+          aria-label={`${ts(labelKey)}: ${ts("wall.stepDown")}`}
+          disabled={disabled || (range !== undefined && typeof stored === "number" && stored <= range.min)}
+          onClick={() => stepNumber(key, -1)}
+          className="grid h-8 w-8 place-items-center rounded-lg border border-input bg-background text-foreground transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+        ><Minus className="h-4 w-4" aria-hidden="true" /></button>
         <input
           type="number"
           inputMode="numeric"
@@ -555,8 +593,16 @@ export default function MtmSettingsPage() {
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `mtm-setting-error-${key}` : undefined}
           onChange={(e) => updateNumber(key, e.target.value)}
-          className={`w-24 rounded-md border bg-background px-2 py-1 text-right text-sm disabled:cursor-not-allowed disabled:opacity-50 ${error ? "border-destructive" : "border-input"}`}
+          className={`h-8 w-20 rounded-lg border bg-background px-2 text-center text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${error ? "border-destructive" : "border-input"}`}
         />
+        <button
+          type="button"
+          data-crm-color-role="toggle"
+          aria-label={`${ts(labelKey)}: ${ts("wall.stepUp")}`}
+          disabled={disabled || (range !== undefined && typeof stored === "number" && stored >= range.max)}
+          onClick={() => stepNumber(key, 1)}
+          className="grid h-8 w-8 place-items-center rounded-lg border border-input bg-background text-foreground transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-40"
+        ><Plus className="h-4 w-4" aria-hidden="true" /></button>
         {/* The unit used to live only in the screen-reader label and in a
             «(м)» glued to some titles; a number without it is a guess. */}
         <span aria-hidden="true" className="min-w-8 text-xs text-muted-foreground">{ts(`${unitKey}Short`)}</span>
@@ -583,7 +629,7 @@ export default function MtmSettingsPage() {
   const renderThresholds = (thresholds: Threshold[], disabled: boolean) => (
     <div className="space-y-2">
       {thresholds.map((threshold) => (
-        <div key={threshold.key} className="flex items-start justify-between gap-4">
+        <div key={threshold.key} className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:gap-4">
           <div className="min-w-0 pt-1 text-sm">
             {ts(threshold.labelKey)}
             {threshold.hintKey ? <div className="mt-0.5 text-xs text-muted-foreground">{ts(threshold.hintKey)}</div> : null}
@@ -606,10 +652,13 @@ export default function MtmSettingsPage() {
     const switchOn = settings[item.key] === true
     return (
       <div key={item.key} data-setting-row={item.key} className="space-y-3">
-        <div className={`flex items-start justify-between gap-4 ${item.type === "text" ? "flex-col sm:flex-row" : ""}`}>
+        <div className={`flex items-start justify-between gap-4 ${item.type === "text" || item.type === "number" ? "flex-col sm:flex-row" : ""}`}>
           <div className="min-w-0">
-            <div className="text-sm font-medium">{ts(item.labelKey)}</div>
-            <div className="text-xs text-muted-foreground mt-0.5">{ts(item.hintKey)}</div>
+            <div className="text-sm font-semibold">{ts(item.labelKey)}</div>
+            <details className="group/how mt-0.5">
+              <summary className="cursor-pointer list-none text-xs font-semibold text-primary">{ts("wall.how")}</summary>
+              <div className="mt-1 text-xs text-muted-foreground">{ts(item.hintKey)}</div>
+            </details>
             {disabled && lockNote ? (
               <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground" data-testid={`mtm-setting-locked-${item.key}`}>
                 <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />{ts("adminOnlyNote")}
@@ -625,7 +674,7 @@ export default function MtmSettingsPage() {
               aria-label={ts(item.labelKey)}
               className="w-52 shrink-0"
             >
-              {COMMON_TIMEZONES.map((timezone) => <option key={timezone} value={timezone}>{timezone}</option>)}
+              {COMMON_TIMEZONES.map((timezone) => <option key={timezone} value={timezone}>{timezoneLabel(timezone, locale)}</option>)}
             </Select>
           ) : item.type === "text" ? (
             <Input
@@ -650,6 +699,46 @@ export default function MtmSettingsPage() {
         {showThresholds(item.thresholds, switchOn) ? (
           <div className="border-l-2 border-muted pl-3">{renderThresholds(item.thresholds, disabled)}</div>
         ) : null}
+        {item.choice && switchOn ? (() => {
+          const choice = item.choice
+          const chosen = choice.options.find((option) => option.value === settings[choice.key]) ?? choice.options[0]
+          // A choice of two is two cards with what each one needs, not a
+          // dropdown (owner, 2026-12-20: «внутри всё так же запутанно»).
+          return (
+            <div className="space-y-2" data-setting-row={choice.key}>
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{ts(choice.labelKey)}</div>
+              <div role="radiogroup" aria-label={ts(choice.labelKey)} className="grid gap-2 sm:grid-cols-2">
+                {choice.options.map((option) => {
+                  const on = option.value === chosen.value
+                  return (
+                    <button data-crm-color-role="toggle"
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      data-value={option.value}
+                      disabled={disabled}
+                      onClick={() => updateSetting(choice.key, option.value)}
+                      className={`rounded-2xl border-2 bg-card p-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-primary ring-4 ring-primary/15" : "border-border hover:border-muted-foreground/40"}`}
+                    >
+                      <span className="block text-sm font-bold">{ts(option.labelKey)}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{ts(option.hintKey)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })() : null}
+        {item.key === "customerEtaLinksEnabled" && switchOn ? (
+          <CustomerEtaAgentChoice
+            scope={settings.customerEtaAgentScope}
+            agentIds={settings.customerEtaAgentIds}
+            disabled={disabled}
+            onScopeChange={(scope) => updateSetting("customerEtaAgentScope", scope)}
+            onAgentIdsChange={(ids) => updateSetting("customerEtaAgentIds", ids)}
+          />
+        ) : null}
         {item.notes ? (
           <div className="space-y-3 border-l-2 border-muted pl-3">
             {item.notes.map((note) => (
@@ -667,185 +756,362 @@ export default function MtmSettingsPage() {
     )
   }
 
-  const cardClass = "rounded-lg border border-border bg-card p-4"
 
-  // Every tab is one grid of two equal columns (owner, 2026-10-08, shown a
-  // half-width card with nothing beside it: «симметрично делай… половинчатые
-  // блоки»). A card is either half of a pair — the pair shares one height —
-  // or, when it would stand alone, the whole row with its settings laid out
-  // in columns of its own. There is no third kind.
-  const groupsOf = (name: SettingsTab) => settingGroups.filter((group) => group.tab === name)
-  const renderGroup = (group: SettingGroup, span: "half" | "full", extraClass = "") => {
-    const GroupIcon = group.icon
-    const columns = span === "half" ? "space-y-4" : `grid gap-x-8 gap-y-4 ${group.items.length % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`
+  // ── The wall ────────────────────────────────────────────────────────────
+  // Every setting row the page draws, by key, so a tile can draw its own.
+  const itemByKey = new Map<string, SettingItem>()
+  for (const group of [...settingGroups, advancedGroup]) for (const item of group.items) itemByKey.set(item.key, item)
+
+  const num = (key: string) => (typeof settings[key] === "number" ? settings[key] as number : 0)
+  const isOn = (key: string) => settings[key] === true
+  const roleWords = (roles: unknown) => {
+    const list = Array.isArray(roles) ? roles.filter((role): role is string => typeof role === "string") : []
+    return list.map((role) => ts(`agentRequestRole_${role}`))
+  }
+  const supportContact = () => [stringSettingValue(settings.supportPhone, "").trim(), stringSettingValue(settings.supportEmail, "").trim()].filter(Boolean).join(", ")
+  const zone = timezoneLabel(stringSettingValue(settings.timezone, "Asia/Baku"), locale)
+  const hour = (value: number) => `${String(value).padStart(2, "0")}:00`
+  const etaChannel = settings.customerEtaLinkChannel === "whatsapp" ? "WhatsApp" : "SMS"
+  const listLength = (value: unknown) => (Array.isArray(value) ? value.length : 0)
+
+  /** The switch a tile carries on its face, if it has one. */
+  const tileSwitchKey = (tile: WallTile): string | null => {
+    if (tile.custom) return null
+    const first = itemByKey.get(tile.keys[0])
+    return first?.type === "boolean" ? first.key : null
+  }
+
+  /** What a tile says under its name: how it is set now. */
+  const tileState = (tile: WallTile): { text: string; tone: "on" | "off" | "value" | "plain" } => {
+    const switchKey = tileSwitchKey(tile)
+    if (switchKey && !isOn(switchKey)) return { text: ts("wall.off"), tone: "off" }
+    switch (tile.id) {
+      case "geofence": return { text: ts("wall.s.geofence", { meters: num("geofenceRadius") }), tone: "value" }
+      case "photos": return { text: ts("wall.s.photos", { count: num("maxPhotosPerVisit") }), tone: "value" }
+      case "evaluation": return { text: ts("wall.s.evaluation", { count: listLength(settings.visitEvaluationQuestions) }), tone: "value" }
+      case "longVisit": return { text: ts("wall.s.longVisit", { minutes: num("autoCheckoutMinutes") }), tone: "on" }
+      case "wrongPlace": return { text: ts("wall.s.wrongPlace", { meters: num("deviationThresholdMeters") }), tone: "on" }
+      case "requestRoles": return { text: roleWords(settings.agentRequestNotifyRoles).join(", "), tone: "value" }
+      case "late": return { text: ts("wall.s.late", { time: hour(num("lateAfterHour")) }), tone: "value" }
+      case "offline": return { text: ts("wall.s.offline", { seconds: num("offlineThresholdSeconds") }), tone: "value" }
+      case "customerEta": return { text: etaChannel, tone: "on" }
+      case "routeButtons": return { text: ts("wall.s.routeButtons", { count: listLength(settings.routeTargetTypes) }), tone: "value" }
+      case "timezone": return { text: zone, tone: "value" }
+      case "dayClose": return { text: ts("wall.s.dayClose", { hour: num("workdayAutoCloseHour") }), tone: "on" }
+      case "support": return supportContact() ? { text: supportContact(), tone: "value" } : { text: ts("wall.s.supportEmpty"), tone: "off" }
+      case "visitSteps": case "clientCard": case "gpsHistory": case "implementer": return { text: ts(`wall.s.${tile.id}`), tone: "plain" }
+    }
+    return switchKey ? { text: ts("wall.on"), tone: "on" } : { text: "", tone: "plain" }
+  }
+
+  /** «İndi: …» — what the tile's settings make happen, in a sentence. */
+  const tileNow = (tile: WallTile) => {
+    const switchKey = tileSwitchKey(tile)
+    const bold = { b: (chunks: ReactNode) => <b className="font-semibold text-foreground">{chunks}</b> }
+    const withNumbers = ["longVisit", "wrongPlace", "customerEta", "dayClose"]
+    if (switchKey && withNumbers.includes(tile.id) && !isOn(switchKey)) return { off: true, text: ts("wall.nowOff") }
+    const on = { on: String(switchKey ? isOn(switchKey) : false) }
+    switch (tile.id) {
+      case "geofence": return { text: ts.rich("wall.n.geofence", { ...bold, meters: num("geofenceRadius") }) }
+      case "photos": return { text: ts.rich("wall.n.photos", { ...bold, count: num("maxPhotosPerVisit") }) }
+      case "evaluation": return { text: ts.rich("wall.n.evaluation", { ...bold, count: listLength(settings.visitEvaluationQuestions) }) }
+      case "longVisit": return { text: ts.rich("wall.n.longVisit", { ...bold, minutes: num("autoCheckoutMinutes") }) }
+      case "wrongPlace": return { text: ts.rich("wall.n.wrongPlace", { ...bold, radius: num("geofenceRadius"), meters: num("deviationThresholdMeters"), minutes: num("deviationAlertThrottleMinutes") }) }
+      case "requestRoles": return { text: ts.rich("wall.n.requestRoles", { ...bold, who: roleWords(settings.agentRequestNotifyRoles).join("; ") }) }
+      case "late": return { text: ts.rich("wall.n.late", { ...bold, time: hour(num("lateAfterHour")) }) }
+      case "offline": return { text: ts.rich("wall.n.offline", { ...bold, seconds: num("offlineThresholdSeconds") }) }
+      case "customerEta": return { text: ts.rich("wall.n.customerEta", { ...bold, channel: etaChannel }) }
+      case "routeButtons": return { text: ts.rich("wall.n.routeButtons", { ...bold, count: listLength(settings.routeTargetTypes) }) }
+      case "timezone": return { text: ts.rich("wall.n.timezone", { ...bold, zone }) }
+      case "dayClose": return { text: ts.rich("wall.n.dayClose", { ...bold, hour: num("workdayAutoCloseHour") }) }
+      case "support": return { text: ts.rich("wall.n.support", { ...bold, filled: String(Boolean(supportContact())), contact: supportContact() }) }
+      case "gpsHistory": return { text: ts.rich("wall.n.gpsHistory", { ...bold, minutes: num("historyStopMinimumMinutes") }) }
+      case "outsideZone": case "watermark": case "shareLink": case "routeAssignments": case "routeTravel": case "routeNavigation":
+      case "workCalendar": case "selfTasks": case "selfRecurring": case "teamSchedule": case "fieldContacts": case "promotions":
+      case "planograms": case "visitPolicies": case "brandPotential": case "excelImports":
+        return { text: ts.rich(`wall.n.${tile.id}`, { ...bold, ...on }) }
+    }
+    return null
+  }
+
+  const visibleTiles = WALL_TILES.filter((tile) => !tile.adminOnlyTile || canChangeAdminOnly)
+  const folded = foldSettingsText(query.trim())
+  const matches = (tile: WallTile) => !folded || foldSettingsText(`${ts(`wall.t.${tile.id}`)} ${ts(`wall.w.${tile.id}`)} ${ts(`wall.cats.${tile.category}`)}`).includes(folded)
+  const tileMark = (tile: WallTile): "mistake" | "unsaved" | null => {
+    if (tile.keys.some((key) => key in fieldErrors)) return "mistake"
+    if (tile.keys.some((key) => changedKeys.includes(key))) return "unsaved"
+    return null
+  }
+
+  // The panel's little arrow points at the tile it belongs to.
+  const panelRefs = useRef<Record<string, HTMLElement | null>>({})
+  const tileRefs = useRef<Record<string, HTMLElement | null>>({})
+  useLayoutEffect(() => {
+    if (!openTile) return
+    const panel = panelRefs.current[openTile]
+    const tile = tileRefs.current[openTile]
+    if (!panel || !tile) return
+    const left = tile.getBoundingClientRect().left + tile.getBoundingClientRect().width / 2 - panel.getBoundingClientRect().left
+    panel.style.setProperty("--caret", `${Math.max(24, left)}px`)
+    panel.scrollIntoView?.({ behavior: "smooth", block: "nearest" })
+    // A tile named by «?open=» is chosen while the page still loads and its
+    // panel is not drawn yet: measure again once it is.
+  }, [openTile, loading])
+  useEffect(() => {
+    if (openTile === "implementer") setImplementerToolsOpened(true)
+  }, [openTile])
+  const categoryRefs = useRef<Record<string, HTMLElement | null>>({})
+  useEffect(() => {
+    if (askedCategory && !loading) categoryRefs.current[askedCategory]?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  }, [askedCategory, loading])
+
+  const renderTile = (tile: WallTile) => {
+    const state = tileState(tile)
+    const switchKey = tileSwitchKey(tile)
+    const item = switchKey ? itemByKey.get(switchKey) : undefined
+    const locked = item?.adminOnly === true && !canChangeAdminOnly
+    const open = openTile === tile.id
+    const mark = tileMark(tile)
+    const dim = Boolean(folded) && !matches(tile)
     return (
-      <section
-        key={group.titleKey}
-        data-settings-group={group.titleKey}
-        data-span={span}
-        className={`${cardClass} ${span === "full" ? "lg:col-span-2" : ""} ${extraClass}`}
+      <div
+        key={tile.id}
+        ref={(node) => { tileRefs.current[tile.id] = node }}
+        data-wall-tile={tile.id}
+        data-open={open ? "true" : "false"}
+        className={`relative flex min-h-[78px] items-center gap-2 rounded-2xl border-2 pr-3 transition-all duration-200 ${open ? "border-primary bg-card ring-4 ring-primary/15" : "border-transparent bg-muted/60 hover:-translate-y-0.5 hover:border-border hover:bg-card hover:shadow-md"} ${dim ? "opacity-35" : ""}`}
       >
-        <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-          <GroupIcon className="h-4 w-4 text-muted-foreground" /> {ts(group.titleKey)}
-        </h3>
-        <div className={columns}>{group.items.map((item) => renderItem(item))}</div>
-      </section>
+        <button
+          type="button"
+          data-crm-color-role="toggle"
+          aria-expanded={open}
+          aria-controls={`mtm-settings-panel-${tile.id}`}
+          onClick={() => setOpenTile(open ? null : tile.id)}
+          className="group/tile flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl py-2.5 pl-2 text-left"
+        >
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-white shadow-[0_1px_2px_rgb(10_37_64/0.1),0_8px_16px_-8px_rgb(10_37_64/0.35)] transition-transform duration-300 group-hover/tile:-rotate-2 group-hover/tile:scale-105">
+            <SettingsTileIcon name={tile.icon} size={34} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold leading-snug text-foreground [overflow-wrap:anywhere]">{ts(`wall.t.${tile.id}`)}</span>
+            {state.text ? (
+              <span data-testid={`mtm-tile-state-${tile.id}`} className={`mt-1 flex max-w-full items-start gap-1.5 text-xs font-semibold leading-snug ${state.tone === "on" ? "text-emerald-700 dark:text-emerald-400" : state.tone === "value" ? "text-orange-700 dark:text-orange-400" : "text-muted-foreground"}`}>
+                <span aria-hidden="true" className={`mt-[5px] h-2 w-2 shrink-0 rounded-full ${state.tone === "on" ? "bg-emerald-500" : state.tone === "value" ? "bg-orange-500" : "bg-muted-foreground/40"}`} />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{state.text}</span>
+              </span>
+            ) : null}
+          </span>
+          {tile.adminOnlyTile ? <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={ts("wall.adminOnlyTile")} /> : null}
+          {switchKey ? null : <ChevronDown aria-hidden="true" className={`h-[18px] w-[18px] shrink-0 transition-transform duration-300 ${open ? "rotate-180 text-primary" : "text-muted-foreground"}`} />}
+        </button>
+        {switchKey ? (
+          <Hint wrap={locked} text={locked ? ts("adminOnlyNote") : ts(`wall.t.${tile.id}`)}>
+            <button data-crm-color-role="toggle"
+              type="button"
+              role="switch"
+              data-tile-switch={switchKey}
+              aria-checked={isOn(switchKey)}
+              aria-label={ts(`wall.t.${tile.id}`)}
+              disabled={locked}
+              onClick={() => updateSetting(switchKey, !isOn(switchKey))}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${isOn(switchKey) ? "bg-primary" : "bg-muted-foreground/30"}`}
+            >
+              <span className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform ${isOn(switchKey) ? "translate-x-[22px]" : "translate-x-[3px]"}`} />
+            </button>
+          </Hint>
+        ) : null}
+        {mark ? (
+          <Hint text={ts(mark === "mistake" ? "wall.markMistake" : "wall.markChanged")}><span
+            data-testid={`mtm-tile-mark-${tile.id}`}
+            data-mark={mark}
+            className={`absolute right-2 top-2 h-2.5 w-2.5 rounded-full ring-2 ring-card ${mark === "mistake" ? "bg-rose-500" : "bg-orange-500"}`}
+          ><span className="sr-only">{ts(mark === "mistake" ? "wall.markMistake" : "wall.markChanged")}</span></span></Hint>
+        ) : null}
+      </div>
     )
   }
 
+  const renderPanelBody = (tile: WallTile) => {
+    switch (tile.custom) {
+      case "visitSteps":
+        return <VisitPolicySettings key={visitPolicyEditorKey} legacyPhotoRequired={loaded.photoRequired === true} />
+      case "evaluation":
+        return (
+          <VisitEvaluationQuestionSettings
+            value={settings.visitEvaluationQuestions}
+            saved={loaded.visitEvaluationQuestions}
+            onChange={(value) => updateSetting("visitEvaluationQuestions", value)}
+          />
+        )
+      case "requestRoles":
+        return (
+          <AgentRequestNotifyRoles
+            value={settings.agentRequestNotifyRoles}
+            disabled={!canChangeAdminOnly}
+            onChange={(roles) => updateSetting("agentRequestNotifyRoles", roles)}
+          />
+        )
+      case "routeButtons":
+        return <RouteTargetTypeSettings value={settings.routeTargetTypes} onChange={(value) => updateSetting("routeTargetTypes", value)} />
+      case "clientCard":
+        // It describes field contacts and means nothing while those are off;
+        // the stored values stay and return when contacts are switched back on.
+        return settings.fieldContactsEnabled !== false ? (
+          <ContactCardSettings
+            requiredFields={loaded.contactRequiredFields}
+            hiddenFields={loaded.contactHiddenFields}
+            specialties={loaded.contactSpecialties}
+            classes={loaded.contactClasses}
+            onSaved={applySavedSettings}
+          />
+        ) : <p className="text-sm text-muted-foreground" data-testid="mtm-settings-clients-off">{ts("clientsOff")}</p>
+      case "advanced":
+        return (
+          <div data-settings-group="groupAdvanced" className="space-y-4">
+            <p className="text-xs text-muted-foreground">{ts("hintAdvanced")}</p>
+            <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">{advancedGroup.items.map((item) => renderItem(item, false))}</div>
+          </div>
+        )
+      case "implementer":
+        // Loaders of signed settings files — dictionaries, field sets,
+        // coverage rules, KPI and scoring formulas. A person rolling the
+        // system out uses them once; to anybody else they were five screens of
+        // «JSON», «hash» and «snapshot». Not even loaded until opened.
+        return (
+          <div data-settings-group="groupImplementerTools" data-testid="mtm-settings-implementer-tools" className="space-y-3">
+            <p className="max-w-3xl text-sm text-muted-foreground">{ts("hintImplementerTools")}</p>
+            {implementerToolsOpened ? (
+              <>
+                <ContactDictionarySettings />
+                <OrganizationAttributePackageSettings />
+                <CoveragePolicyAdmin />
+                <KpiPolicyAdmin />
+                <ScoringFormulaSettings />
+              </>
+            ) : null}
+          </div>
+        )
+    }
+    const now = tileNow(tile)
+    const items = tile.keys.map((key) => itemByKey.get(key)).filter((item): item is SettingItem => Boolean(item))
+    return (
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="space-y-4 rounded-2xl bg-muted/50 p-4">{items.map((item) => renderItem(item))}</div>
+        {now ? (
+          <div
+            data-testid={`mtm-tile-now-${tile.id}`}
+            role="status"
+            aria-live="polite"
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-sm leading-relaxed ${now.off ? "border-border bg-muted/50 text-muted-foreground" : "border-border border-l-4 border-l-orange-500 bg-card text-foreground"}`}
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted"><Lightbulb className={`h-5 w-5 ${now.off ? "text-muted-foreground" : "text-orange-500"}`} aria-hidden="true" /></span>
+            <span><b className="font-semibold">{ts("wall.now")}:</b> {now.text}</span>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  const renderPanel = (tile: WallTile) => (
+    <section
+      key={tile.id}
+      id={`mtm-settings-panel-${tile.id}`}
+      ref={(node) => { panelRefs.current[tile.id] = node }}
+      data-wall-panel={tile.id}
+      hidden={openTile !== tile.id}
+      aria-label={ts(`wall.t.${tile.id}`)}
+      className="relative rounded-[20px] border border-border bg-card p-4 shadow-sm sm:p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 lg:col-span-2 lg:px-7"
+    >
+      <span aria-hidden="true" className="absolute -top-2 h-4 w-4 -translate-x-1/2 rotate-45 rounded-tl border-l border-t border-border bg-card" style={{ left: "var(--caret, 12%)" }} />
+      <div className="mb-4 flex items-start gap-3 border-b border-border pb-4 sm:items-center sm:gap-4">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white shadow-[0_1px_2px_rgb(10_37_64/0.1),0_8px_16px_-8px_rgb(10_37_64/0.35)] sm:h-14 sm:w-14"><SettingsTileIcon name={tile.icon} size={34} /></span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-extrabold leading-tight text-foreground sm:text-xl">{ts(`wall.t.${tile.id}`)}</h3>
+          <p className="text-sm text-muted-foreground">{ts(`wall.w.${tile.id}`)}</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" className="shrink-0 px-2 sm:px-3" aria-label={ts("wall.close")} onClick={() => setOpenTile(null)} data-testid={`mtm-panel-close-${tile.id}`}>
+          <X className="h-4 w-4 sm:mr-1" aria-hidden="true" /><span className="hidden sm:inline">{ts("wall.close")}</span>
+        </Button>
+      </div>
+      {renderPanelBody(tile)}
+    </section>
+  )
+
   if (loading) return (
     <div className="space-y-6">
-      <PageDescription icon={Settings} title={t("mtmSettings")} description={ts("subtitle")} />
-      <div className="animate-pulse grid gap-3 md:grid-cols-2">{[1, 2, 3, 4].map(i => <div key={i} className="h-56 bg-muted rounded-lg" />)}</div>
+      <MtmPageHeader title={t("mtmSettings")} description={ts("subtitle")} help="mtm-settings" />
+      <div className="animate-pulse grid gap-5 md:grid-cols-2">{[1, 2, 3, 4].map(i => <div key={i} className="h-64 bg-muted rounded-[20px]" />)}</div>
     </div>
   )
 
+  const anyMatch = visibleTiles.some(matches)
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2 flex-wrap">
-        <PageDescription icon={Settings} title={t("mtmSettings")} description={ts("subtitle")} />
-        <HelpButton slug="mtm-settings" variant="label" />
+    <div className="space-y-5">
+      <MtmPageHeader title={t("mtmSettings")} description={ts("wall.hero")} help="mtm-settings" />
+
+      {/* Search, as on «Bütün modullar»: «foto» keeps the photo tiles bright. */}
+      <div className="relative max-w-2xl">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={ts("wall.search")}
+          aria-label={ts("wall.searchLabel")}
+          data-testid="mtm-settings-search"
+          className="h-12 w-full rounded-2xl border-2 border-border bg-card pl-12 pr-24 text-[15px] outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/15"
+        />
+        {query ? (
+          <Button type="button" variant="ghost" size="sm" className="absolute right-2 top-1/2 -translate-y-1/2" onClick={() => setQuery("")}>{ts("wall.clearSearch")}</Button>
+        ) : null}
       </div>
+      {folded && !anyMatch ? <p className="rounded-2xl bg-card p-6 text-center text-muted-foreground" data-testid="mtm-settings-search-none">{ts("wall.none")}</p> : null}
 
-      {/* Six tabs instead of one ten-screen page (owner, 2026-10-08: «сделай
-          компактнее… сама структура какая-то непонятная»). Every panel stays
-          mounted and is only hidden, so an unsaved change in one tab is still
-          there after a look at another. */}
-      <div data-crm-tabs="" role="tablist" aria-label={ts("tabsLabel")} className={MTM_TAB_ROW} data-testid="mtm-settings-tabs">
-        {SETTINGS_TABS.map((name) => (
-          <button data-crm-tab="" data-state={tab === name ? "active" : "inactive"}
-            key={name}
-            type="button"
-            role="tab"
-            id={`mtm-settings-tab-${name}`}
-            aria-selected={tab === name}
-            aria-controls={`mtm-settings-panel-${name}`}
-            onClick={() => setTab(name)}
-            className={`text-sm font-medium transition-colors ${mtmTabClass(tab === name)}`}
-          >
-            {ts(SETTINGS_TAB_LABEL[name])}
-            {tabsWithErrors.has(name) || tabsWithChanges.has(name) ? (
-              <Hint text={ts(tabsWithErrors.has(name) ? "tabMarkMistake" : "tabMarkUnsaved")}><span
-                data-testid={`mtm-settings-tab-mark-${name}`}
-                data-mark={tabsWithErrors.has(name) ? "mistake" : "unsaved"}
-                className={`ml-2 inline-block h-2 w-2 rounded-full ${tabsWithErrors.has(name) ? "bg-rose-500" : "bg-amber-400"}`}
-              >
-                <span className="sr-only">{ts(tabsWithErrors.has(name) ? "tabMarkMistake" : "tabMarkUnsaved")}</span>
-              </span></Hint>
-            ) : null}
-          </button>
-        ))}
-      </div>
-
-      {SETTINGS_TABS.map((name) => (
-        <div
-          key={name}
-          role="tabpanel"
-          id={`mtm-settings-panel-${name}`}
-          aria-labelledby={`mtm-settings-tab-${name}`}
-          hidden={tab !== name}
-          className="space-y-3"
-        >
-          {/* What an agent does in a visit comes first on the first tab; the
-              photo and zone cards are the second column of the same row. */}
-          {name === "visit" ? (
-            <VisitPolicySettings
-              key={visitPolicyEditorKey}
-              legacyPhotoRequired={loaded.photoRequired === true}
-              aside={groupsOf("visit").map((group) => renderGroup(group, "half", "flex-1"))}
-            />
-          ) : null}
-
-          {name === "routes" ? (
-            <RouteTargetTypeSettings
-              value={settings.routeTargetTypes}
-              onChange={(value) => updateSetting("routeTargetTypes", value)}
-            />
-          ) : null}
-
-          {name === "admin" ? <p className="max-w-2xl text-sm text-muted-foreground">{ts("adminIntro")}</p> : null}
-
-          {name !== "visit" && groupsOf(name).length > 0 ? (
-            <div className="grid gap-3 lg:grid-cols-2" data-settings-grid={name}>
-              {groupsOf(name).map((group, index, all) => renderGroup(group, all.length % 2 === 1 && index === all.length - 1 ? "full" : "half"))}
-            </div>
-          ) : null}
-
-          {/* Everything about the client card — categories, fields, specialties —
-              in one block with its own save buttons. It describes field contacts
-              and means nothing while those are turned off; the stored values stay
-              and return when contacts are switched back on. It works from what the
-              server holds (`loaded`), not from this page's unsaved draft. */}
-          {name === "clients" ? (
-            settings.fieldContactsEnabled !== false ? (
-              <ContactCardSettings
-                requiredFields={loaded.contactRequiredFields}
-                hiddenFields={loaded.contactHiddenFields}
-                specialties={loaded.contactSpecialties}
-                classes={loaded.contactClasses}
-                onSaved={applySavedSettings}
-              />
-            ) : <p className="text-sm text-muted-foreground" data-testid="mtm-settings-clients-off">{ts("clientsOff")}</p>
-          ) : null}
-
-          {name === "admin" ? (
-            <>
-              <details data-settings-group="groupAdvanced" className="group rounded-lg border border-border bg-card">
-                <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-semibold">
-                  <Satellite className="h-4 w-4 text-muted-foreground" /> {ts(advancedGroup.titleKey)}
-                  <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
-                </summary>
-                <div className="space-y-4 px-4 pb-4">
-                  <p className="text-xs text-muted-foreground">{ts("hintAdvanced")}</p>
-                  {advancedGroup.items.map((item) => renderItem(item, false))}
-                </div>
-              </details>
-              {/* Loaders of signed settings files — dictionaries, field sets,
-                  coverage rules, KPI and scoring formulas. A person rolling the
-                  system out uses them once; to anybody else they were five
-                  screens of «JSON», «hash» and «snapshot» (owner, 2026-10-08:
-                  «я сам не понимаю, как буду объяснять клиенту»). So they are
-                  one closed line, for an administrator only, and they are not
-                  even loaded until it is opened. */}
-              {canChangeAdminOnly ? (
-                <details
-                  data-settings-group="groupImplementerTools"
-                  data-testid="mtm-settings-implementer-tools"
-                  className="group rounded-lg border border-border bg-card"
-                  onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) setImplementerToolsOpened(true) }}
+      {/* Blocks by subject, two to a row (owner, 2026-12-20: «как когда
+          нажимаешь все модули»). Every panel stays mounted and is only hidden,
+          so an unsaved change in one is still there after a look at another;
+          the open one stands in a full row under its pair of blocks. */}
+      {WALL_ROWS.map((row) => {
+        const blocks = row.filter((category) => {
+          const tiles = visibleTiles.filter((tile) => tile.category === category)
+          return tiles.length > 0 && (!folded || tiles.some(matches))
+        })
+        const rowTiles = visibleTiles.filter((tile) => row.includes(tile.category))
+        return (
+          <div key={row.join("-")} className="grid gap-5 lg:grid-cols-2" data-wall-row={row.join(" ")}>
+            {blocks.map((category) => {
+              const tiles = visibleTiles.filter((tile) => tile.category === category)
+              return (
+                <section
+                  key={category}
+                  ref={(node) => { categoryRefs.current[category] = node }}
+                  data-wall-category={category}
+                  aria-label={ts(`wall.cats.${category}`)}
+                  className={`min-w-0 rounded-[20px] border border-border bg-card p-5 shadow-sm ${blocks.length === 1 ? "lg:col-span-2" : ""} ${askedCategory === category ? "ring-4 ring-primary/20" : ""}`}
                 >
-                  <summary className="flex cursor-pointer list-none items-center gap-2 p-4 text-sm font-semibold">
-                    <Wrench className="h-4 w-4 text-muted-foreground" /> {ts("groupImplementerTools")}
-                    <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
-                  </summary>
-                  <div className="space-y-3 px-4 pb-4">
-                    <p className="max-w-3xl text-sm text-muted-foreground">{ts("hintImplementerTools")}</p>
-                    {implementerToolsOpened ? (
-                      <>
-                        <ContactDictionarySettings />
-                        <OrganizationAttributePackageSettings />
-                        <CoveragePolicyAdmin />
-                        <KpiPolicyAdmin />
-                        <ScoringFormulaSettings />
-                      </>
-                    ) : null}
+                  <div className="mb-3.5 flex items-baseline justify-between gap-3">
+                    <h2 className="text-lg font-extrabold text-foreground">{ts(`wall.cats.${category}`)}</h2>
+                    <span className="whitespace-nowrap text-xs font-semibold text-muted-foreground">{ts("wall.count", { count: tiles.length })}</span>
                   </div>
-                </details>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-      ))}
+                  <div className={`grid gap-2.5 sm:grid-cols-2 ${blocks.length === 1 ? "xl:grid-cols-3" : ""} [&>*:last-child:nth-child(odd)]:sm:col-span-2 ${blocks.length === 1 ? "[&>*:last-child:nth-child(odd)]:xl:col-span-1" : ""}`}>
+                    {tiles.map(renderTile)}
+                  </div>
+                </section>
+              )
+            })}
+            {rowTiles.map(renderPanel)}
+          </div>
+        )
+      })}
 
       {/* Sticky save bar for the fields of the form. It is there only while
-          there is something to save: a strip saying «everything is saved»
-          under every tab covered the last card and answered a question nobody
-          asked, and appearing on the first change is what tells a person that
-          this change — unlike the visit switches above — waits for «Save». */}
+          there is something to save: appearing on the first change is what
+          tells a person that this change waits for «Save». */}
       <div
         data-testid="mtm-settings-save-bar"
         hidden={!dirty && !saving}
-        className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/95 px-4 py-2 shadow-sm backdrop-blur"
+        className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-4 py-2 shadow-lg backdrop-blur"
       >
         <span role="status" aria-live="polite" className={`text-sm ${dirty ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}>
           {dirty ? ts("dirtyIndicator") : ts("noChanges")}
@@ -859,7 +1125,6 @@ export default function MtmSettingsPage() {
           </Button>
         </div>
       </div>
-
     </div>
   )
 }

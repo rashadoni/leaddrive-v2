@@ -12,7 +12,7 @@
  * Slice-3 piece-2 (PDF), piece-3 (email tracking webhooks), piece-4
  * (Contract auto-spawn) are deferred — see commit body / memory.
  */
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState, useCallback, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { formatDate } from "@/lib/format-date"
 import { useRouter } from "next/navigation"
@@ -23,42 +23,42 @@ import { Badge } from "@/components/ui/badge"
 import { Plus, Loader2, Search, FileText } from "lucide-react"
 import { toast } from "sonner"
 import { QuoteCreateDialog } from "@/components/cpq/quote-create-dialog"
+import { SavedViewBar, type SavedView } from "@/components/saved-view-bar"
+import { ColumnChooserButton, ColumnChooserPanel } from "@/components/list-columns/column-chooser"
+import { useColumnChoice } from "@/components/list-columns/use-column-choice"
+import { QUOTE_COLUMN_CATALOG, quoteProducts, type QuoteColumn } from "@/lib/cpq/list-columns"
 import { HelpButton } from "@/components/help/help-button"
+import { quoteAddressee, quoteBuyerName } from "@/lib/cpq/quote-customer"
+import { QUOTE_STATUS_TINT, quoteMoney, type QuoteStatus } from "@/lib/cpq/quote-status-tint"
 
 interface QuoteRow {
   id: string
   quoteNumber: string
   version: number
-  status: "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired"
+  status: QuoteStatus
   currency: string
   subtotal: string
   totalAmount: string
+  termMonths?: number | null
   validUntil: string | null
   notes: string | null
   createdAt: string
-  deal: { id: string; name: string } | null
+  sentAt?: string | null
+  viewedAt?: string | null
+  lineItems?: { productName: string }[]
+  deal: { id: string; name: string; company?: { name: string } | null } | null
+  customerName?: string | null
+  company?: { id: string; name: string } | null
+  contact?: { id: string; fullName: string } | null
   creator: { id: string; name: string } | null
   _count: { lineItems: number }
 }
 
-/** Visual mapping for status badges. Tints match the lifecycle: draft is neutral,
- * sent/viewed are in-flight (blue/yellow), accepted is green, rejected/expired are red/gray. */
-const STATUS_TINT: Record<QuoteRow["status"], string> = {
-  draft: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  sent: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-  viewed: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300",
-  accepted: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
-  rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
-  expired: "bg-zinc-200 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-500",
-}
+const STATUS_TINT = QUOTE_STATUS_TINT
 
 const STATUS_VALUES = ["all", "draft", "sent", "viewed", "accepted", "rejected", "expired"] as const
 
-function fmtMoney(amount: string, currency: string): string {
-  const n = Number(amount)
-  if (!Number.isFinite(n)) return `${amount} ${currency}`
-  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-}
+const fmtMoney = quoteMoney
 
 function fmtDate(d: string | null, locale: string): string {
   if (!d) return "—"
@@ -74,6 +74,12 @@ export default function QuotesPage() {
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [createOpen, setCreateOpen] = useState(false)
+  const columns = useColumnChoice(QUOTE_COLUMN_CATALOG)
+  const applyView = (view: SavedView) => {
+    columns.readView(view.filters, true)
+    const status = view.filters.status
+    if (typeof status === "string" && (STATUS_VALUES as readonly string[]).includes(status)) setStatusFilter(status)
+  }
 
   const fetchQuotes = useCallback(async () => {
     setLoading(true)
@@ -105,10 +111,45 @@ export default function QuotesPage() {
         return (
           q.quoteNumber.toLowerCase().includes(s) ||
           q.deal?.name.toLowerCase().includes(s) ||
+          quoteBuyerName(q)?.toLowerCase().includes(s) ||
+          q.contact?.fullName.toLowerCase().includes(s) ||
+          q.lineItems?.some((line) => line.productName.toLowerCase().includes(s)) ||
           q.notes?.toLowerCase().includes(s)
         )
       })
     : quotes
+
+  const cell: Record<QuoteColumn, (q: QuoteRow) => ReactNode> = {
+    customer: (q) => quoteBuyerName(q) ? <span className="text-foreground">{quoteBuyerName(q)}</span> : !q.deal && <span className="text-muted-foreground/60">{t("standalone")}</span>,
+    deal: (q) => q.deal && (
+      <Link href={`/deals/${q.deal.id}`} onClick={(e) => e.stopPropagation()} className="hover:text-foreground hover:underline">{q.deal.name}</Link>
+    ),
+    products: (q) => {
+      const products = quoteProducts(q.lineItems)
+      return products.all.length > 0 && (
+        <span title={products.all.join("\n")}>
+          {products.shown.map((name) => <span key={name} className="block max-w-[260px] truncate text-foreground">{name}</span>)}
+          {products.more > 0 && <span className="block text-xs">{t("col.moreProducts", { count: products.more })}</span>}
+        </span>
+      )
+    },
+    status: (q) => <Badge className={STATUS_TINT[q.status]}>{t(`status.${q.status}` as never)}</Badge>,
+    total: (q) => (
+      <span className="whitespace-nowrap font-medium tabular-nums text-foreground">
+        {fmtMoney(q.totalAmount, q.currency, locale)}
+        {q.termMonths ? <span className="block text-xs font-normal text-muted-foreground">{t("col.forMonths", { months: q.termMonths })}</span> : null}
+      </span>
+    ),
+    validUntil: (q) => q.validUntil && <span className="whitespace-nowrap">{fmtDate(q.validUntil, locale)}</span>,
+    created: (q) => <span className="whitespace-nowrap">{fmtDate(q.createdAt, locale)}</span>,
+    lines: (q) => q._count.lineItems,
+    addressee: (q) => quoteAddressee(q) ?? q.contact?.fullName,
+    creator: (q) => q.creator?.name,
+    sentAt: (q) => q.sentAt && <span className="whitespace-nowrap">{fmtDate(q.sentAt, locale)}</span>,
+    viewedAt: (q) => q.viewedAt && <span className="whitespace-nowrap">{fmtDate(q.viewedAt, locale)}</span>,
+  }
+  const shown = columns.shown as QuoteColumn[]
+  const right = (id: QuoteColumn) => (id === "total" ? " text-right" : "")
 
   return (
     <div className="container mx-auto py-6 space-y-6">
@@ -154,8 +195,31 @@ export default function QuotesPage() {
         </div>
       </div>
 
+      <SavedViewBar
+        entityType="quotes"
+        currentFilters={{ status: statusFilter, ...(columns.columns ? { columns: columns.columns } : {}) }}
+        onApply={applyView}
+        onDefaultLoad={applyView}
+        pendingChange={columns.pending}
+        onRevert={columns.revert}
+        onViewSaved={(view) => columns.readView(view.filters, false)}
+        onCleared={() => columns.readView({}, false)}
+        trailing={<ColumnChooserButton count={shown.length + 1} open={columns.open} onToggle={() => columns.setOpen((open) => !open)} />}
+      />
+      {columns.open && (
+        <ColumnChooserPanel
+          columns={columns.shown}
+          onChange={columns.setColumns}
+          catalog={QUOTE_COLUMN_CATALOG}
+          standardLabel={(id) => t(`col.${id}` as never)}
+          ownFields={[]}
+          nameLabel={t("col.number")}
+          onClose={() => columns.setOpen(false)}
+        />
+      )}
+
       {/* Table */}
-      <div className="border rounded-lg overflow-hidden bg-card">
+      <div className="border rounded-lg overflow-x-auto bg-card">
         {loading ? (
           <div className="flex items-center justify-center py-12 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin mr-2" />
@@ -174,12 +238,7 @@ export default function QuotesPage() {
             <thead className="bg-muted/40 text-left">
               <tr className="border-b">
                 <th className="px-4 py-2 font-medium">{t("col.number")}</th>
-                <th className="px-4 py-2 font-medium">{t("col.deal")}</th>
-                <th className="px-4 py-2 font-medium">{t("col.status")}</th>
-                <th className="px-4 py-2 font-medium">{t("col.lines")}</th>
-                <th className="px-4 py-2 font-medium text-right">{t("col.total")}</th>
-                <th className="px-4 py-2 font-medium">{t("col.validUntil")}</th>
-                <th className="px-4 py-2 font-medium">{t("col.created")}</th>
+                {shown.map((id) => <th key={id} className={`px-4 py-2 font-medium${right(id)}`}>{t(`col.${id}` as never)}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -189,32 +248,11 @@ export default function QuotesPage() {
                   className="border-b last:border-0 hover:bg-muted/30 cursor-pointer"
                   onClick={() => router.push(`/quotes/${q.id}`)}
                 >
-                  <td className="px-4 py-2 font-medium">
+                  <td className="whitespace-nowrap px-4 py-2 font-medium">
                     {q.quoteNumber}
                     {q.version > 1 && <span className="ml-1 text-xs text-muted-foreground">v{q.version}</span>}
                   </td>
-                  <td className="px-4 py-2 text-muted-foreground">
-                    {q.deal ? (
-                      <Link
-                        href={`/deals/${q.deal.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="hover:text-foreground hover:underline"
-                      >
-                        {q.deal.name}
-                      </Link>
-                    ) : (
-                      <span className="text-muted-foreground/60">{t("standalone")}</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Badge className={STATUS_TINT[q.status]}>{t(`status.${q.status}` as never)}</Badge>
-                  </td>
-                  <td className="px-4 py-2 text-muted-foreground">{q._count.lineItems}</td>
-                  <td className="px-4 py-2 text-right font-medium tabular-nums">
-                    {fmtMoney(q.totalAmount, q.currency)}
-                  </td>
-                  <td className="px-4 py-2 text-muted-foreground">{fmtDate(q.validUntil, locale)}</td>
-                  <td className="px-4 py-2 text-muted-foreground">{fmtDate(q.createdAt, locale)}</td>
+                  {shown.map((id) => <td key={id} className={`px-4 py-2 text-muted-foreground${right(id)}`}>{cell[id](q) || "—"}</td>)}
                 </tr>
               ))}
             </tbody>

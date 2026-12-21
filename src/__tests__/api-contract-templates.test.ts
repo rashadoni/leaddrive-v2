@@ -21,6 +21,8 @@ import { NextRequest, NextResponse } from "next/server"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
     contractTemplate: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -133,6 +135,9 @@ beforeEach(() => {
   vi.mocked(getOrgId).mockResolvedValue("org-1")
   vi.mocked(getSession).mockResolvedValue({ userId: "user-1", role: "admin" } as any)
   vi.mocked(orgHasModule).mockResolvedValue(true)
+  // A template is saved under the organization's row lock, in one transaction with the reading of the names.
+  vi.mocked(prisma.$transaction as any).mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma))
+  vi.mocked(prisma.$queryRaw as any).mockResolvedValue([])
   // FIX 3: Default requireAuth to admin for clause CRUD tests.
   setupClauseAuth("admin")
 })
@@ -190,6 +195,69 @@ describe("GET /api/v1/contract-templates", () => {
 // ════════════════════════════════════════════════════════════════════════════
 
 describe("POST /api/v1/contract-templates", () => {
+  // The slug the page does not name is taken free: the route reads the slugs already taken.
+  beforeEach(() => {
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue([] as any)
+  })
+
+  const TEXT = { clauses: [{ id: "cl-1", title: "1", body: "Mətn" }], variables: [] }
+  const post = (body: Record<string, unknown>) =>
+    tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", { method: "POST", body: JSON.stringify({ ...TEXT, ...body }) }))
+  const row = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ id, name, slug: id, isActive: true, starterKey: null, ...extra })
+
+  it("the address of a template is taken free, under the organization's lock, before anything is read", async () => {
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValueOnce([row("t0", "Mebel (köhnə)", { slug: "mebel-haz-rlanmas" })] as any)
+    vi.mocked(prisma.contractTemplate.create).mockResolvedValueOnce(SAMPLE_TEMPLATE as any)
+    const res = await post({ name: "Mebel Hazırlanması" })
+    expect(res.status).toBe(201)
+    expect((vi.mocked(prisma.contractTemplate.create).mock.calls[0][0] as any).data.slug).toBe("mebel-haz-rlanmas-2")
+    // only the organization's own templates are read, and only once its row is locked
+    expect((vi.mocked(prisma.contractTemplate.findMany).mock.calls[0][0] as any).where).toEqual({ organizationId: "org-1" })
+    expect(String((vi.mocked(prisma.$queryRaw as any).mock.calls[0][0] as string[]).join("?"))).toMatch(/FROM "organizations" WHERE "id" = \? FOR UPDATE/)
+    expect(vi.mocked(prisma.$queryRaw as any).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(prisma.contractTemplate.findMany).mock.invocationCallOrder[0])
+  })
+
+  it("a slug the request names itself is not changed: taken, it is refused", async () => {
+    vi.mocked(prisma.contractTemplate.create).mockRejectedValueOnce(Object.assign(new Error("Unique constraint failed"), { code: "P2002", meta: { target: ["organizationId", "slug"] } }))
+    const res = await post({ name: "X", slug: "taken" })
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("SLUG_TAKEN")
+    expect(vi.mocked(prisma.contractTemplate.create)).toHaveBeenCalledTimes(1)
+    expect((vi.mocked(prisma.contractTemplate.create).mock.calls[0][0] as any).data.slug).toBe("taken")
+  })
+
+  // Owner 2026-12-08, on three «Xidmət müqaviləsi» in «Yeni müqavilə»: «завтра представь 50 дублей».
+  it("a second template under a name the organization already has is refused, and names the one that bears it", async () => {
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue([row("t-1", "Mebel hazırlanması müqaviləsi"), row("t-2", "Köhnə", { isActive: false })] as any)
+    for (const name of ["Mebel hazırlanması müqaviləsi", "MEBEL HAZIRLANMASI MÜQAVİLƏSİ", "«Mebel hazirlanmasi muqavilesi»", "Mebel hazırlanması müqaviləsi (2)"]) {
+      const res = await post({ name })
+      expect(res.status, name).toBe(409)
+      expect(await res.json()).toMatchObject({ code: "TEMPLATE_NAME_TAKEN", clash: { kind: "own", id: "t-1", name: "Mebel hazırlanması müqaviləsi", hidden: false } })
+    }
+    // a hidden template keeps its name too: showing it again would double it
+    expect(await (await post({ name: "Köhnə" })).json()).toMatchObject({ code: "TEMPLATE_NAME_TAKEN", clash: { kind: "own", id: "t-2", hidden: true } })
+    expect(vi.mocked(prisma.contractTemplate.create)).not.toHaveBeenCalled()
+    // another name is another template
+    vi.mocked(prisma.contractTemplate.create).mockResolvedValueOnce(SAMPLE_TEMPLATE as any)
+    expect((await post({ name: "Mebel hazırlanması müqaviləsi — Gəncə" })).status).toBe(201)
+  })
+
+  it("the name of a ready-made template is its own: a copy beside it is refused, the organization's wording takes its place", async () => {
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue([] as any)
+    for (const name of ["Xidmət müqaviləsi", "Договор оказания услуг", "Service agreement"]) {
+      const res = await post({ name })
+      expect(res.status, name).toBe(409)
+      expect(await res.json()).toMatchObject({ code: "TEMPLATE_NAME_TAKEN", clash: { kind: "ready", key: "service" } })
+    }
+    vi.mocked(prisma.contractTemplate.create).mockResolvedValueOnce(SAMPLE_TEMPLATE as any)
+    expect((await post({ name: "Xidmət müqaviləsi", starterKey: "service" })).status).toBe(201)
+    // once the organization has its wording, the name is the wording's
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue([row("w-1", "Xidmət müqaviləsi", { starterKey: "service" })] as any)
+    expect(await (await post({ name: "Xidmət müqaviləsi" })).json()).toMatchObject({ code: "TEMPLATE_NAME_TAKEN", clash: { kind: "own", id: "w-1", starterKey: "service" } })
+    // and a second wording of it is refused as before, whatever it is named
+    expect(await (await post({ name: "Başqa ad", starterKey: "service" })).json()).toMatchObject({ code: "STARTER_VARIANT_EXISTS", variantId: "w-1" })
+  })
+
   it("returns 401 when no orgId", async () => {
     vi.mocked(getOrgId).mockResolvedValue(null as any)
     const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
@@ -222,7 +290,7 @@ describe("POST /api/v1/contract-templates", () => {
     const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
       method: "POST",
       body: JSON.stringify({
-        name: "Service Agreement",
+        name: "Pilot Service Terms",
         clauses: [{ id: "cl-1", title: "Confidentiality", body: "Party agrees..." }],
         variables: [{ name: "startDate", type: "date", required: true }],
         defaultContractType: "service_agreement",
@@ -327,6 +395,47 @@ describe("GET /api/v1/contract-templates/:id", () => {
 // ════════════════════════════════════════════════════════════════════════════
 
 describe("PUT /api/v1/contract-templates/:id", () => {
+  beforeEach(() => {
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue([] as any)
+  })
+
+  const put = (body: Record<string, unknown>) =>
+    tmplPUT(makeReq("http://localhost:3000/api/v1/contract-templates/tmpl-1", { method: "PUT", body: JSON.stringify(body) }), makeParams("tmpl-1"))
+  const others = [
+    { id: "tmpl-1", name: "Mebel müqaviləsi", isActive: true, starterKey: null },
+    { id: "tmpl-2", name: "İcarə — anbar", isActive: true, starterKey: null },
+  ]
+
+  it("a template is not renamed to a name another template bears, nor to a ready-made one; nothing is written", async () => {
+    vi.mocked(prisma.contractTemplate.findFirst).mockResolvedValue({ id: "tmpl-1", version: 3, name: "Mebel müqaviləsi", isActive: true, starterKey: null } as any)
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue(others as any)
+    expect(await (await put({ name: "İCARƏ — ANBAR" })).json()).toMatchObject({ code: "TEMPLATE_NAME_TAKEN", clash: { kind: "own", id: "tmpl-2" } })
+    expect(await (await put({ name: "Alğı-satqı müqaviləsi" })).json()).toMatchObject({ code: "TEMPLATE_NAME_TAKEN", clash: { kind: "ready", key: "sale" } })
+    expect(vi.mocked(prisma.contractTemplate.updateMany)).not.toHaveBeenCalled()
+  })
+
+  it("a template keeps its own name — even one doubled before the rule — and a text saved under it reads no names", async () => {
+    vi.mocked(prisma.contractTemplate.findFirst)
+      .mockResolvedValueOnce({ id: "tmpl-1", version: 3, name: "Xidmət müqaviləsi", isActive: true, starterKey: null } as any)
+      .mockResolvedValueOnce({ ...SAMPLE_TEMPLATE, version: 4 } as any)
+    vi.mocked(prisma.contractTemplate.updateMany).mockResolvedValue({ count: 1 })
+    const res = await put({ name: "Xidmət müqaviləsi", clauses: [{ id: "cl-1", title: "1", body: "Yeni mətn" }], variables: [] })
+    expect(res.status).toBe(200)
+    expect(vi.mocked(prisma.contractTemplate.findMany)).not.toHaveBeenCalled()
+  })
+
+  it("a hidden template is not shown again while another bears its name", async () => {
+    vi.mocked(prisma.contractTemplate.findFirst).mockResolvedValue({ id: "tmpl-1", version: 3, name: "İcarə — anbar", isActive: false, starterKey: null } as any)
+    vi.mocked(prisma.contractTemplate.findMany).mockResolvedValue([{ ...others[1], id: "tmpl-9" }, { ...others[1], isActive: false }] as any)
+    expect(await (await put({ isActive: true })).json()).toMatchObject({ code: "TEMPLATE_NAME_TAKEN", clash: { kind: "own", id: "tmpl-9" } })
+    expect(vi.mocked(prisma.contractTemplate.updateMany)).not.toHaveBeenCalled()
+    // hiding it reads no names
+    vi.mocked(prisma.contractTemplate.findMany).mockClear()
+    vi.mocked(prisma.contractTemplate.updateMany).mockResolvedValue({ count: 1 })
+    await put({ isActive: false })
+    expect(vi.mocked(prisma.contractTemplate.findMany)).not.toHaveBeenCalled()
+  })
+
   it("returns 401 when no orgId", async () => {
     vi.mocked(getOrgId).mockResolvedValue(null as any)
     const res = await tmplPUT(makeReq("http://localhost:3000/api/v1/contract-templates/tmpl-1", {
@@ -339,7 +448,7 @@ describe("PUT /api/v1/contract-templates/:id", () => {
   it("bumps version on update (guarded updateMany)", async () => {
     // First findFirst returns the existing row with version=3
     vi.mocked(prisma.contractTemplate.findFirst)
-      .mockResolvedValueOnce({ id: "tmpl-1", version: 3 } as any)
+      .mockResolvedValueOnce({ id: "tmpl-1", version: 3, name: "Old name", isActive: true } as any)
       // Second findFirst (re-fetch after updateMany) returns the updated row
       .mockResolvedValueOnce({ ...SAMPLE_TEMPLATE, version: 4 } as any)
     vi.mocked(prisma.contractTemplate.updateMany).mockResolvedValue({ count: 1 })
@@ -358,7 +467,7 @@ describe("PUT /api/v1/contract-templates/:id", () => {
   })
 
   it("returns 409 when updateMany count is 0 (version conflict)", async () => {
-    vi.mocked(prisma.contractTemplate.findFirst).mockResolvedValue({ id: "tmpl-1", version: 3 } as any)
+    vi.mocked(prisma.contractTemplate.findFirst).mockResolvedValue({ id: "tmpl-1", version: 3, name: "Old name", isActive: true } as any)
     vi.mocked(prisma.contractTemplate.updateMany).mockResolvedValue({ count: 0 })
 
     const res = await tmplPUT(makeReq("http://localhost:3000/api/v1/contract-templates/tmpl-1", {
@@ -877,5 +986,56 @@ describe("DELETE /api/v1/contract-clauses/:id", () => {
     const res = await clauseDELETE(makeReq("http://localhost:3000/api/v1/contract-clauses/clause-1", { method: "DELETE" }), makeParams("clause-1"))
     expect(res.status).toBe(200)
     expect((await res.json()).success).toBe(true)
+  })
+})
+
+// ════════════════════════════════════════════════════════════════════════════
+//  TEMPLATES — a template no contract could be made from is refused
+// ════════════════════════════════════════════════════════════════════════════
+
+describe("saving a template that could not make a contract", () => {
+  it("POST refuses a variable in local letters and a field it does not declare, and creates nothing", async () => {
+    const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Alğı-satqı",
+        clauses: [{ id: "cl-1", title: "1. Predmet", body: "Mal: {{mal_adı}}, müddət {{term}}." }],
+        variables: [{ name: "mal_adı", type: "string", required: true }],
+      }),
+    }))
+    expect(res.status).toBe(400)
+    const json = await res.json()
+    expect(json.code).toBe("TEMPLATE_CHECK")
+    expect(json.problems.map((p: { code: string }) => p.code)).toEqual(["variable_name", "bad_reference", "undeclared"])
+    expect(prisma.contractTemplate.create).not.toHaveBeenCalled()
+  })
+
+  it("PUT checks the clauses against the variables already saved, and writes nothing", async () => {
+    vi.mocked(prisma.contractTemplate.findFirst).mockResolvedValueOnce({
+      id: "tmpl-1",
+      version: 2,
+      clauses: [],
+      variables: [{ name: "product_name", type: "string", required: true }],
+    } as any)
+    const res = await tmplPUT(makeReq("http://localhost:3000/api/v1/contract-templates/tmpl-1", {
+      method: "PUT",
+      body: JSON.stringify({
+        clauses: [{ id: "cl-1", title: "ƏDV", body: "{{product_name}}", conditional: { var: "vat", equals: "true" } }],
+      }),
+    }), makeParams("tmpl-1"))
+    expect(res.status).toBe(400)
+    expect((await res.json()).problems).toEqual([{ code: "condition_variable", clause: "ƏDV", name: "vat" }])
+    expect(prisma.contractTemplate.updateMany).not.toHaveBeenCalled()
+  })
+
+  it("a name with no Latin letters still gets a slug, so a second such template does not collide", async () => {
+    vi.mocked(prisma.contractTemplate.create).mockResolvedValue(SAMPLE_TEMPLATE as any)
+    const res = await tmplPOST(makeReq("http://localhost:3000/api/v1/contract-templates", {
+      method: "POST",
+      body: JSON.stringify({ name: "Договор хранения" }),
+    }))
+    expect(res.status).toBe(201)
+    const createCall = vi.mocked(prisma.contractTemplate.create).mock.calls[0][0] as any
+    expect(createCall.data.slug).toMatch(/^template-[a-z0-9]+$/)
   })
 })

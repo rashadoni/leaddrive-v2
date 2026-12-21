@@ -125,6 +125,21 @@ export default function notificationsettingsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Task emails">
+        <p>
+          Above the module cards is the <HelpKey>Emails</HelpKey> card with one switch,{" "}
+          <HelpKey>Task emails</HelpKey>. An email comes when you are given a new task, a task is handed
+          to you, or a promise to a customer is written down after a call.
+        </p>
+        <HelpStep n={1}>
+          <p>Switch <HelpKey>Task emails</HelpKey> off.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            The switch turns off at once and saves itself. No more task emails; task notifications stay
+            in the list under the bell and in popups. The same switch turns the emails back on.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <p>
           If popups are too noisy, instead of switching off a whole module, expand it first and mute

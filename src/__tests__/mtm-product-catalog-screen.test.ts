@@ -44,6 +44,8 @@ let calls: Array<{ method: string; url: string; body: unknown }>
 let putStatus = 200
 let deleteStatus = 200
 let groupPostStatus = 201
+let groupPatchStatus = 200
+let groupDelete: { status: number; body: unknown } = { status: 200, body: { success: true } }
 
 const deck = (id: string, name: string, viewerAgentIds: string[], showings = 0, groupId = "gastro"): ProductRow => ({
   id, groupId, name, description: null, presentationVersion: id === "forlaks" ? "3" : null, isActive: true,
@@ -91,6 +93,13 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     const id = url.split("/").at(-1)
     state.products = state.products.filter((product) => product.id !== id)
     return json({ success: true, data: { id } })
+  }
+  if (method === "PATCH" && url.startsWith("/api/v1/mtm/product-groups/")) {
+    return json(groupPatchStatus === 200 ? { success: true } : { code: "MTM_PRODUCT_GROUP_NAME_TAKEN" }, groupPatchStatus)
+  }
+  if (method === "DELETE" && url.startsWith("/api/v1/mtm/product-groups/")) {
+    if (groupDelete.status === 200) state.groups = state.groups.filter((group) => group.id !== url.split("/").at(-1))
+    return json(groupDelete.body, groupDelete.status)
   }
   if (method === "POST" && url === "/api/v1/mtm/product-groups") {
     if (groupPostStatus !== 201) return json({ error: "A group with this name already exists here", code: "MTM_PRODUCT_GROUP_NAME_TAKEN" }, groupPostStatus)
@@ -167,6 +176,8 @@ beforeEach(() => {
   putStatus = 200
   deleteStatus = 200
   groupPostStatus = 201
+  groupPatchStatus = 200
+  groupDelete = { status: 200, body: { success: true } }
   vi.stubGlobal("fetch", fetchMock)
   container = document.createElement("div")
   document.body.append(container)
@@ -185,9 +196,12 @@ describe("the product catalog screen", () => {
     await mount()
 
     expect(byTestId("mtm-product-group-gastro").textContent).toContain("1 презентацию никто не видит")
-    expect(byTestId("mtm-product-group-kardio").textContent).toContain(T.readiness.READY)
-    expect(byTestId("mtm-product-seen-forlaks").textContent).toBe("Видят: Agent One, Agent Two")
-    expect(byTestId("mtm-product-seen-mezim").textContent).toBe(T.seenByNobody)
+    // A ready group says nothing in the list: only a group that lacks something speaks.
+    expect(byTestId("mtm-product-group-kardio").textContent).not.toContain(T.readiness.READY)
+    // A row says how many see it; the names are said once, under «Who sees it» (and to a screen reader here).
+    expect(byTestId("mtm-product-seen-forlaks").textContent).toContain("Видят 2 агента")
+    expect(byTestId("mtm-product-seen-forlaks").textContent).toContain("Видят: Agent One, Agent Two")
+    expect(byTestId("mtm-product-seen-mezim").textContent).toBe(T.seenByNone)
     const presentations = byTestId("mtm-product-step-presentations").textContent ?? ""
     expect(presentations).toContain("v3")
     expect(presentations).toContain("Показана 2 раза")
@@ -196,6 +210,10 @@ describe("the product catalog screen", () => {
     // Nothing chosen: «Who sees it» tells what each agent sees, and has nothing to tick.
     expect(byTestId("mtm-product-step-agents").textContent).toContain(T.nothingChosen)
     expect(byTestId("mtm-product-agent-a1").textContent).toContain("Видит: Forlaks")
+    // An agent who sees nothing here waits behind one line.
+    expect(container.querySelector('[data-testid="mtm-product-agent-a3"]')).toBeNull()
+    expect(byTestId("mtm-product-idle-toggle").textContent).toContain("1 агент ничего не видит в этой группе")
+    await click(byTestId("mtm-product-idle-toggle"))
     expect(byTestId("mtm-product-agent-a3").textContent).toContain(T.agentGroupSeesNothing)
     expect(byTestId("mtm-product-agent-a1").querySelector("input")).toBeNull()
     expect(container.querySelector('[data-testid="mtm-product-save-bar"]')).toBeNull()
@@ -230,7 +248,7 @@ describe("the product catalog screen", () => {
       url: "/api/v1/mtm/products/viewers",
       body: { productIds: ["forlaks", "gastal"], add: ["a1"], remove: [] },
     }])
-    expect(byTestId("mtm-product-seen-gastal").textContent).toBe("Видят: Agent One, Agent Two")
+    expect(byTestId("mtm-product-seen-gastal").textContent).toContain("Видят: Agent One, Agent Two")
     expect(byTestId("mtm-product-save-bar").textContent).toContain(T.noChanges)
     expect(text()).toContain("Сохранено: кто видит «Forlaks», «Gastal».")
   })
@@ -246,7 +264,7 @@ describe("the product catalog screen", () => {
 
     // Agent One sees only Forlaks and was not touched: he is in neither list.
     expect(writes().map((call) => call.body)).toEqual([{ productIds: ["forlaks", "gastal"], add: ["a3"], remove: ["a2"] }])
-    expect(byTestId("mtm-product-seen-forlaks").textContent).toBe("Видят: Agent One, Agent Three")
+    expect(byTestId("mtm-product-seen-forlaks").textContent).toContain("Видят: Agent One, Agent Three")
   })
 
   it("puts the ticks back on «Cancel», and a tick back where it was is no change", async () => {
@@ -280,7 +298,7 @@ describe("the product catalog screen", () => {
       { productIds: ["mezim"], add: ["a3"], remove: [] },
       { productIds: ["mezim"], add: ["a3"], remove: [] },
     ])
-    expect(byTestId("mtm-product-seen-mezim").textContent).toBe("Видят: Agent Three")
+    expect(byTestId("mtm-product-seen-mezim").textContent).toContain("Видят: Agent Three")
   })
 
   it("asks before another group drops ticks not saved", async () => {
@@ -370,6 +388,62 @@ describe("the product catalog screen", () => {
     expect(byTestId("mtm-product-group-readiness").textContent).toContain(T.readiness.NO_PRESENTATIONS)
   })
 
+  it("renames the group in its own place, and says so when the name is taken", async () => {
+    await mount()
+    const submit = async () => {
+      await act(async () => { byTestId("mtm-product-group-rename-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) })
+      await flush()
+    }
+
+    await click(byTestId("mtm-product-group-rename"))
+    const field = byTestId("mtm-product-group-rename-name") as HTMLInputElement
+    expect(field.value).toBe("Gastro")
+    await type(field, " ")
+    await submit()
+    expect(text()).toContain(T.groupNameRequired)
+    expect(writes()).toEqual([])
+
+    groupPatchStatus = 409
+    await type(field, "Kardio")
+    await submit()
+    expect(text()).toContain(T.groupNameTaken)
+
+    groupPatchStatus = 200
+    await type(field, " Гастроэнтерология ")
+    await submit()
+    expect(writes().at(-1)).toEqual({ method: "PATCH", url: "/api/v1/mtm/product-groups/gastro", body: { name: "Гастроэнтерология" } })
+    expect(container.querySelector("h2")?.textContent).toBe("Гастроэнтерология")
+    expect(byTestId("mtm-product-group-gastro").textContent).toContain("Гастроэнтерология")
+    expect(container.querySelector('[data-testid="mtm-product-group-rename-form"]')).toBeNull()
+  })
+
+  it("deletes an empty group after a question, and tells at once why a full one stays", async () => {
+    state.groups.push({ id: "empty", parentId: null, name: "Гастро", description: null, sortOrder: 2, isActive: true, canManage: true, members: [], products: [] })
+    await mount()
+
+    await click(byTestId("mtm-product-group-delete"))
+    expect(byTestId("mtm-product-group-refusal").textContent).toBe("«Gastro» нельзя удалить: в ней 3 презентации. Сначала удалите их.")
+    expect(writes()).toEqual([])
+
+    await click(byTestId("mtm-product-group-empty"))
+    expect(container.querySelector('[data-testid="mtm-product-group-refusal"]')).toBeNull()
+    await click(byTestId("mtm-product-group-delete"))
+    expect(text()).toContain("Удалить группу «Гастро»?")
+    expect(writes()).toEqual([])
+
+    // A colleague added to it while the question was open.
+    groupDelete = { status: 409, body: { code: "MTM_PRODUCT_GROUP_NOT_EMPTY", products: 1, subgroups: 2 } }
+    await click(button(T.deleteConfirm))
+    expect(text()).toContain("в ней 1 презентация и 2 подгруппы")
+
+    groupDelete = { status: 200, body: { success: true } }
+    await click(button(T.deleteConfirm))
+    expect(writes().at(-1)).toMatchObject({ method: "DELETE", url: "/api/v1/mtm/product-groups/empty" })
+    expect(container.querySelector('[data-testid="mtm-product-group-empty"]')).toBeNull()
+    expect(container.querySelector("h2")?.textContent).toBe("Gastro")
+    expect(text()).toContain("Группа «Гастро» удалена.")
+  })
+
   it("lets a group the user does not manage be read, not changed", async () => {
     await mount()
 
@@ -377,9 +451,12 @@ describe("the product catalog screen", () => {
 
     expect(container.querySelector('[data-testid="mtm-product-dropzone"]')).toBeNull()
     expect(container.querySelector('[data-testid="mtm-product-subgroup-new"]')).toBeNull()
+    expect(container.querySelector('[data-testid="mtm-product-group-rename"]')).toBeNull()
+    expect(container.querySelector('[data-testid="mtm-product-group-delete"]')).toBeNull()
     expect(container.querySelector('[data-testid="mtm-product-choose-kardil"]')).toBeNull()
     expect(container.querySelector('[data-testid="mtm-product-delete-kardil"]')).toBeNull()
-    expect(byTestId("mtm-product-agent-a3").textContent).toContain("Видит: Kardil")
+    expect(byTestId("mtm-product-agent-a3").textContent).toContain(T.agentSeesAll.match(/one \{([^}]*)\}/)[1])
+    expect(byTestId("mtm-product-agent-a3").textContent).not.toContain(T.agentGroupSeesNothing)
     expect(byTestId("mtm-product-step-presentations").textContent).toContain(T.readOnlyHint)
   })
 })

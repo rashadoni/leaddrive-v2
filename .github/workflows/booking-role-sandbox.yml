@@ -10,24 +10,7 @@ on:
       - 'scripts/ci/pr-draft-state.sh'
       - 'scripts/ci/prepare-hosted-build-runner.sh'
       - 'scripts/ci/patch-next-build-worker-trace.mjs'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'next.config.ts'
-      - 'src/proxy.ts'
       - 'src/lib/booking/**'
-      - 'src/lib/crypto/**'
-      - 'src/lib/auth.ts'
-      - 'src/lib/api-auth.ts'
-      - 'src/lib/with-rls.ts'
-      - 'src/lib/rls-context.ts'
-      - 'src/lib/prisma.ts'
-      - 'src/lib/permissions.ts'
-      - 'src/lib/nav-items.ts'
-      - 'src/lib/timezone.ts'
-      - 'src/lib/format-date.ts'
-      - 'src/components/sidebar.tsx'
-      - 'src/components/task-form.tsx'
-      - 'src/components/tour/**'
       - 'src/components/booking/**'
       - 'src/components/tasks/task-meeting-notice.tsx'
       - 'src/components/tasks/task-detail-view.tsx'
@@ -36,11 +19,8 @@ on:
       - 'src/app/api/v1/tasks/**'
       - 'src/app/api/v1/users/me/preferences/**'
       - 'src/app/api/v1/public/csp-report/**'
-      - 'src/app/api/auth/**'
       - 'src/app/(dashboard)/meetings/**'
       - 'src/app/(dashboard)/tasks/**'
-      - 'messages/en.json'
-      - 'prisma/schema.prisma'
       - 'prisma/migrations/*booking*/migration.sql'
   workflow_dispatch:
 
@@ -145,6 +125,22 @@ jobs:
         env:
           LEADDRIVE_BUILD_MIN_BUDGET_KIB: '16777216'
       - run: npm ci
+        # Without this, @prisma/client's postinstall runs a complete `prisma
+        # generate` inside `npm ci`, and the client was generated again below
+        # from the same schema: 12–15 min each on GitHub's AWS-hosted runners
+        # (see identity-snapshot-contract.yml).
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
+      - name: Cache generated Prisma client
+        # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
       - name: Check role assertions and actual crypto fixture after dependencies
         run: node --test scripts/booking/role-browser-checks.test.mjs
       - name: Create disposable schema and actual Booking constraints
@@ -153,12 +149,11 @@ jobs:
           set -euo pipefail
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector'
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --skip-generate
-          psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'DROP TABLE IF EXISTS booking_change_notes, booking_integration_bindings, booking_secrets, booking_coordinator_grants, bookings, booking_pages CASCADE'
-          for migration in 20261101090000_online_booking 20261102090000_booking_workspace 20261102100000_booking_commands; do
+          psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'DROP TABLE IF EXISTS booking_resources, booking_reminders, booking_offers, booking_change_notes, booking_integration_bindings, booking_secrets, booking_coordinator_grants, bookings, booking_pages CASCADE'
+          for migration in 20261101090000_online_booking 20261102090000_booking_workspace 20261102100000_booking_commands 20261120090000_booking_page_price_category 20261121090000_booking_offers 20261122090000_booking_offer_review 20261123090000_booking_reminders 20261129090000_booking_page_host_variants 20261130090000_booking_page_add_ons 20261201090000_booking_page_photo 20261202090000_booking_page_capacity 20261203090000_booking_deposit 20261211090000_booking_contact_link 20261215090000_booking_resources 20261215090100_booking_resource_columns 20261215090200_booking_chair_uniqueness 20270207100000_booking_contact_projection; do
             psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "prisma/migrations/$migration/migration.sql"
           done
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=app_password="$BOOKING_DB_PASSWORD" -f scripts/ci/fixtures/booking-role-sandbox.sql
-          npx prisma generate
       - name: Keep Next build-worker trace events out of IPC
         run: node scripts/ci/patch-next-build-worker-trace.mjs
       - name: Compile complete isolated production bundle

@@ -1,5 +1,6 @@
 import { isAttendanceMonthClosedWrite } from "@/lib/mtm/attendance-month-guard"
 import { recordAttendanceQr, readAttendanceQrReceipt } from "@/lib/mtm/attendance-qr-store"
+import { recordAttendanceBreakKind } from "@/lib/mtm/attendance-break-kinds"
 import { enforceAttendanceInstallationApproval } from "@/lib/mtm/attendance-installation-policy"
 import { isAttendanceMarkExempt, requireAttendanceSelf, lockAttendanceRequests } from "@/lib/mtm/attendance-self-access"
 import { AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
@@ -27,7 +28,9 @@ import { MTM_CHECK_IN_ERROR, checkInConflict, type MtmCheckInErrorCode, type Mtm
 import { hasMtmCoordinates } from "@/lib/mtm/geo-coordinates"
 import { clampCheckInGeofenceRadius as geofenceRadius, createAlertOutOfZoneReader, createOutsideZoneCheckInReader, mtmVisitPlaceSnapshot, waitingLocationRequestCovers, type WaitingLocationPlace } from "@/lib/mtm/check-in-geofence"
 import { getMtmSettings } from "@/lib/mtm-settings"
+import { enqueueAgentVisitActivity } from "@/lib/mtm/agent-activity-notify"
 import { attachJointManagerToVisit } from "@/lib/mtm/joint-visit"
+import { attachPlannedJointManager } from "@/lib/mtm/joint-visit-plan"
 import { BrandPotentialCreateSchema, BrandPotentialEndSchema, VisitActionResultSchema } from "@/lib/mtm-validators"
 import { brandPotentialRequestHash, utcBrandPotentialDate } from "@/lib/mtm/brand-potential"
 import {
@@ -121,6 +124,7 @@ import {
 } from "@/lib/workforce/mobile-release-policy"
 import { mtmAlertMessage } from "@/lib/mtm/alert-messages"
 import { lockMtmVisitSnapshot, recordMtmVisitChange } from "@/lib/mtm/visit-events"
+import { doctorVisitPlace, routePointCheckInWhere } from "@/lib/mtm/doctor-visit-place"
 
 const mobileHrmRequestReplaySelect = {
   id: true,
@@ -1074,13 +1078,23 @@ export const POST = withMobileRls(async (req, auth) => {
           const forceRequested = data.force === true
           const forceAuthorized = forceRequested && FORCE_CHECK_IN_ROLES.has(auth.role)
           const requestedRouteTarget = Boolean(data.routeId || data.routePointId)
+          // Validated above: a visit create names its customer.
+          const requestedCustomerId = data.customerId as string
+          // Anything but a string or null is not a doctor; the stop check below refuses it.
+          const requestedContactId: string | null | undefined =
+            typeof data.contactId === "string" || data.contactId === null ? data.contactId : undefined
           const routePoint = requestedRouteTarget
             ? await tx.mtmRoutePoint.findFirst({
                 where: {
-                  ...(data.routePointId ? { id: data.routePointId } : {}),
-                  ...(data.routeId ? { routeId: data.routeId } : {}),
-                  customerId: data.customerId,
-                  ...(data.contactId !== undefined ? { contactId: data.contactId } : {}),
+                  // A doctor stop named by its id: the clinic is checked below
+                  // (doctor-visit-place.ts) — the doctor may be at his other one.
+                  ...routePointCheckInWhere({
+                    // A malformed id stays an id that matches nothing, never «any stop».
+                    routePointId: data.routePointId == null ? undefined : String(data.routePointId),
+                    routeId: data.routeId == null ? undefined : String(data.routeId),
+                    customerId: requestedCustomerId,
+                    contactId: requestedContactId,
+                  }),
                   deletedAt: null,
                   status: "PENDING",
                   route: {
@@ -1111,18 +1125,32 @@ export const POST = withMobileRls(async (req, auth) => {
               })
             : null
 
+          // Where the visit happens: the stop's clinic, or the doctor's other
+          // clinic the agent chose on the spot. The stop itself stays planned
+          // where it was (its fence below reads the stop's own clinic).
+          const visitPlace = routePoint
+            ? await doctorVisitPlace(tx, {
+                organizationId: orgId,
+                agentId,
+                point: { customerId: routePoint.customerId, contactId: routePoint.contactId },
+                requestedCustomerId,
+                requestedContactId,
+                at: checkInAt,
+              })
+            : null
           if (forceRequested && !forceAuthorized) {
             rejectCheckIn(MTM_CHECK_IN_ERROR.FORCE_FORBIDDEN, { actorRole: auth.role })
           } else if (requestedRouteTarget && !routePoint) {
             rejectCheckIn(MTM_CHECK_IN_ERROR.ROUTE_POINT_NOT_AVAILABLE)
           } else if (
             routePoint &&
-            (routePoint.customerId !== data.customerId ||
+            (!visitPlace?.ok ||
               (data.contactId !== undefined && routePoint.contactId !== data.contactId))
           ) {
             rejectCheckIn(MTM_CHECK_IN_ERROR.ROUTE_TARGET_MISMATCH)
           } else {
-            const customerId = routePoint?.customerId ?? data.customerId
+            const otherClinic = visitPlace?.ok === true && visitPlace.otherClinic
+            const customerId: string = visitPlace?.ok ? visitPlace.customerId : requestedCustomerId
             const contactId = routePoint?.contactId ?? data.contactId ?? null
             const visitActor = { agentId, role: "AGENT" as const, scopedAgentIds: [agentId] }
             await lockMtmActiveVisitSlot(tx, { organizationId: orgId, agentId })
@@ -1132,7 +1160,9 @@ export const POST = withMobileRls(async (req, auth) => {
                   id: customerId,
                   organizationId: orgId,
                   deletedAt: null,
-                  AND: [customerMutationScopeForActor(visitActor, checkInAt)],
+                  // The doctor's other clinic was admitted by the doctor rule
+                  // above; the agent's general place scope may not reach it.
+                  ...(otherClinic ? {} : { AND: [customerMutationScopeForActor(visitActor, checkInAt)] }),
                 },
                 select: { id: true, name: true, latitude: true, longitude: true, geofenceRadius: true },
               }),
@@ -1290,7 +1320,7 @@ export const POST = withMobileRls(async (req, auth) => {
                   where: {
                     id: routePoint.id,
                     routeId: routePoint.routeId,
-                    customerId,
+                    customerId: routePoint.customerId,
                     contactId,
                     status: "PENDING",
                     deletedAt: null,
@@ -1385,6 +1415,23 @@ export const POST = withMobileRls(async (req, auth) => {
                         }
                       : {}),
                 }])
+                // The agent went somewhere his route did not send him next:
+                // his manager reads who, where and when (owner, 2026-11-23).
+                if (auth.role === "AGENT") {
+                  const noticeSettings = await getMtmSettings(orgId)
+                  await enqueueAgentVisitActivity(tx, {
+                    organizationId: orgId,
+                    agentId,
+                    visitId: visit.id,
+                    customerId: visit.customerId,
+                    contactId: visit.contactId,
+                    routePointId: visit.routePointId,
+                    routeId: visit.routeId,
+                    checkInAt: visit.checkInAt,
+                    timezone: noticeSettings.timezone,
+                    distanceMeters: outsideZoneMeta?.distanceMeters ?? null,
+                  })
+                }
                 if (routePoint) {
                   const participants = routePoint.route.assignments.filter((assignment) => assignment.agentId !== agentId)
                   if (participants.length > 0) {
@@ -1402,20 +1449,31 @@ export const POST = withMobileRls(async (req, auth) => {
                 }
                 // «Этот визит — вместе с руководителем? Да» (joint visit,
                 // owner 2026-10-20). Only a session that manager opened with
-                // this agent makes it so; an unbacked «yes» leaves the visit
-                // as it is and never refuses the check-in.
+                // this agent, or his plan of the day at this stop, makes it
+                // so; an unbacked «yes» leaves the visit as it is and never
+                // refuses the check-in.
                 let joint: { managerId: string; accepted: boolean } | null = null
                 if (typeof data.jointManagerId === "string" && data.jointManagerId) {
                   const settings = await getMtmSettings(orgId)
+                  const jointInput = {
+                    organizationId: orgId,
+                    visitId: visit.id,
+                    agentId,
+                    managerAgentId: data.jointManagerId,
+                    checkInAt: visit.checkInAt,
+                    timezone: isValidTimezone(settings.timezone) ? settings.timezone : "UTC",
+                  }
+                  const sessionAccepted = await attachJointManagerToVisit(tx, jointInput)
+                  // A joint visit the manager planned at this stop backs the
+                  // «yes» too, and learns which visit it became (2026-10-30).
                   joint = {
                     managerId: data.jointManagerId,
-                    accepted: await attachJointManagerToVisit(tx, {
-                      organizationId: orgId,
-                      visitId: visit.id,
-                      agentId,
-                      managerAgentId: data.jointManagerId,
-                      checkInAt: visit.checkInAt,
-                      timezone: isValidTimezone(settings.timezone) ? settings.timezone : "UTC",
+                    accepted: await attachPlannedJointManager(tx, {
+                      ...jointInput,
+                      routePointId: visit.routePointId,
+                      customerId: visit.customerId,
+                      contactId: visit.contactId,
+                      sessionAccepted,
                     }),
                   }
                 }
@@ -3094,8 +3152,10 @@ export const POST = withMobileRls(async (req, auth) => {
               if (workdayInput.action === "START" || workdayInput.action === "FINISH") {
                 await enforceAttendanceInstallationApproval(tx, { organizationId: orgId, agentId }, req.headers.get("x-field-device-id"))
               }
-              await recordAttendanceQr(tx, { organizationId: orgId, agentId }, workdayInput, event.id, workdayInput.action === "FINISH" && beforeWorkday?.status === "PAUSED")
+              // The mark's own fix first: the QR is checked against it (AWAY_FROM_BRANCH).
               await recordAttendanceMarkEvidence(tx, { scope: { organizationId: orgId, agentId }, input: workdayInput, workday, event, beforeWorkday }, { organizationId: orgId, agentId, role: auth.role })
+              await recordAttendanceQr(tx, { organizationId: orgId, agentId }, workdayInput, event.id, workdayInput.action === "FINISH" && beforeWorkday?.status === "PAUSED")
+              await recordAttendanceBreakKind(tx, { organizationId: orgId, agentId }, workdayInput, event.id)
               if (!workforceWorkday) return
               const prepared = await prepareWorkforceAttendanceVerification(tx, {
                 organizationId: orgId,

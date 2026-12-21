@@ -23,6 +23,8 @@ const createSchema = z.object({
   exitOnDealClosed: z.boolean().optional().default(true),
   autoEnrollSources: z.array(z.string().min(1).max(60)).max(20).optional().default([]),
   workdaysOnly: z.boolean().optional().default(false),
+  autoStartStage: z.string().min(1).max(120).nullable().optional().default(null),
+  autoStartOnQuote: z.boolean().optional().default(false),
   steps: z.array(stepSchema).optional().default([]),
 })
 
@@ -58,7 +60,7 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth) => {
     )
   }
 
-  const { name, description, isActive, exitOnReply, replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources, workdaysOnly, steps } = parsed.data
+  const { name, description, isActive, exitOnReply, replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources, workdaysOnly, autoStartStage, autoStartOnQuote, steps } = parsed.data
   const activeStepCount = steps.filter((step) => step.isActive !== false).length
 
   if ((isActive ?? true) && activeStepCount === 0) {
@@ -80,6 +82,8 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth) => {
       exitOnDealClosed,
       autoEnrollSources,
       workdaysOnly,
+      autoStartStage,
+      autoStartOnQuote,
       createdBy: auth.userId,
       steps: steps.length > 0
         ? {

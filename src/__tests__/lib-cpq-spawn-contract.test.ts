@@ -6,7 +6,7 @@
  * future PR can't silently drift the spawn shape.
  */
 import { describe, it, expect } from "vitest"
-import { buildSpawnedContractData } from "@/lib/cpq/spawn-contract"
+import { buildSpawnedContractData, spawnedContractTitle } from "@/lib/cpq/spawn-contract"
 
 const FIXED_NOW = new Date("2026-05-29T16:00:00.000Z")
 
@@ -155,3 +155,23 @@ describe("buildSpawnedContractData — contractNumber collision suffix", () => {
     expect(data.contractNumber).toBe("Q-2026-001-CTR-abc")
   })
 })
+
+describe("buildSpawnedContractData — what was sold and the number the wizard would offer (owner 2026-12-05)", () => {
+  it("takes the number the route found and names the contract by its lines and its customer", () => {
+    const data = buildSpawnedContractData({
+      ...fixture(),
+      contractNumber: "2026-014",
+      productNames: ["Visitor Analytics", "Quraşdırma", "Visitor Analytics"],
+      customerName: "Nümunə MMC",
+      locale: "az",
+    })
+    expect(data.contractNumber).toBe("2026-014")
+    expect(data.title).toBe("Visitor Analytics, Quraşdırma — Nümunə MMC")
+  })
+
+  it("more than two lines: two by name and how many more; no customer — no dash", () => {
+    expect(spawnedContractTitle(["A", "B", "C", "D"])).toBe("A, B +2")
+    expect(spawnedContractTitle([], "X")).toBeNull()
+  })
+})
+

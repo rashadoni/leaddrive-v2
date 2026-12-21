@@ -58,6 +58,31 @@ export function tenantFileLocations(): TenantFileLocation[] {
       ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
         await prisma.taskAttachment.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),
       )),
+    // `tasks/.thumbs/<file>.w<width>.webp` — thumbnails of pictures in task messages.
+    ownedFileLocation(
+      "task-photo-thumbnails",
+      path.join(runtimePublicUploadDirectory("tasks"), MTM_PHOTO_THUMBNAIL_DIR),
+      async (names) =>
+        ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
+          await prisma.taskAttachment.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),
+        ),
+      (fileName) => /^(.+)\.w\d+\.webp$/.exec(fileName)?.[1] ?? null,
+    ),
+    ownedFileLocation("deal-files", runtimePublicUploadDirectory("deal-files"), async (names) =>
+      ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
+        await prisma.dealFile.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),
+      )),
+    // A drawing is named by its recipe and by every order made while it was there.
+    ownedFileLocation("production-drawings", runtimePublicUploadDirectory("production-drawings"), async (names) =>
+      ownersBy<{ drawingFile: string | null; organizationId: string }>((row) => row.drawingFile ?? "")([
+        ...(await prisma.productionSpec.findMany({ where: { drawingFile: { in: names } }, select: { drawingFile: true, organizationId: true } })),
+        ...(await prisma.productionOrder.findMany({ where: { drawingFile: { in: names } }, select: { drawingFile: true, organizationId: true } })),
+      ])),
+    // Files of «Müzakirə», the staff's conversation in a record's card (src/lib/discussions/files.ts).
+    ownedFileLocation("discussion-files", runtimePublicUploadDirectory("discussion-files"), async (names) =>
+      ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
+        await prisma.teamMessageFile.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),
+      )),
     ownedFileLocation("tickets", runtimePublicUploadDirectory("tickets"), async (names) =>
       ownersBy<{ fileName: string; organizationId: string }>((row) => row.fileName)(
         await prisma.ticketAttachment.findMany({ where: { fileName: { in: names } }, select: { fileName: true, organizationId: true } }),
@@ -66,6 +91,16 @@ export function tenantFileLocations(): TenantFileLocation[] {
       ownersBy<{ storageKey: string; organizationId: string }>((row) => row.storageKey)(
         await prisma.mtmDocument.findMany({ where: { storageKey: { in: names } }, select: { storageKey: true, organizationId: true } }),
       )),
+    // The company's stamp and signatures (src/lib/company-marks.ts): `<orgId>/<kind>-<hex>.png`.
+    pathEncodedLocation("company-marks", runtimePrivateUploadDirectory("company-marks")),
+    // PDFs sent for signature and their finished copies (src/lib/sign-docs/files.ts): `<orgId>/<hex>.pdf`.
+    pathEncodedLocation("sign-documents", runtimePrivateUploadDirectory("sign-documents")),
+    // Receipts and offers attached to a request (src/lib/requests/files.ts): `<orgId>/<hex>.<ext>`.
+    pathEncodedLocation("approval-files", runtimePrivateUploadDirectory("approval-files")),
+    // Supplier bills as they were sent (src/lib/finance/bill-files.ts): `<orgId>/<hex>.<ext>`.
+    pathEncodedLocation("bill-files", runtimePrivateUploadDirectory("bill-files")),
+    // Bank statements as the bank gave them (src/lib/finance/bank-statement/files.ts): `<orgId>/<hex>.<ext>`.
+    pathEncodedLocation("bank-statements", runtimePrivateUploadDirectory("bank-statements")),
     ownedFileLocation("mtm-attendance", runtimePrivateUploadDirectory("mtm-attendance"), async (names) =>
       ownersBy<{ storageKey: string; organizationId: string }>((row) => row.storageKey)(
         await prisma.mtmAttendanceAttachment.findMany({ where: { storageKey: { in: names } }, select: { storageKey: true, organizationId: true } }),

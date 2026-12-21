@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Макет склада</title>
+<meta name="claude:search" content="Кликабельный макет раздела «Склад» для CRM. Вход — стена плиток с рисунками, как «Все модули»: плитка — одно дело. Дальше остатки по складам, приход от поставщика из заказа, по фото накладной или по штрихкоду, инвентаризация с телефона, цены, бронь товара из сделки, отчёты и очерёдность работ. Интерфейс на азербайджанском, переключается на русский. Тёмное меню слева, белые карточки. Данные выдуманы.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Тот же вид, что у макета «Производство»: тёмное меню слева, белые карточки, одна тёмная главная кнопка.
+   Оранжевый — только «сейчас в работе», красный — «нужно внимание», зелёный — «в порядке». Одна светлая тема, как у CRM. */
+:root{color-scheme:light;--bg:#f3f4f7;--card:#fff;--ink:#1a2332;--mut:#566273;--line:#ced6e0;--soft:#eef0f4;--act:#171717;--org:#e8590c;--orgt:#a03c06;--orgs:#fff1e8;--ok:#047857;--oks:#e7f7f0;--wait:#92500a;--waits:#fff5dc;--bad:#b42318;--bads:#fdeeec;--nav:#001e3c;--blue:#1d4ed8;--blues:#e8efff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+::selection{background:#ffd9c2}
+h1,h2,h3,p{margin:0}h1{font-size:24px;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}h2{font-size:17px;letter-spacing:-.01em}h3{font-size:15px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.tip{background:#12325a;color:#fff;padding:12px 20px;display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap}
+.tip p{flex:1 1 420px;font-size:14px;max-width:100ch}.tip b{font-weight:700}
+.lang{margin-left:auto;display:flex;border:1px solid #6f8bac;border-radius:8px;overflow:hidden}
+.lang button{border:0;background:none;color:#dce7f4;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;min-height:40px}
+.lang button[aria-pressed=true]{background:#fff;color:#12325a}
+.lang :focus-visible{outline-color:#fff;outline-offset:-3px}
+
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 64px)}
+nav{background:var(--nav);color:#b6c5d6;padding:20px 12px}
+nav strong{display:block;color:#fff;font-size:18px;font-weight:800;padding:0 10px 16px}
+nav small{display:block;font-size:13px;padding:14px 10px 6px;color:#8fa5bc}
+nav button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:inherit;text-align:left;padding:10px;border-radius:8px;min-height:44px;cursor:pointer;font-weight:500;font-size:14px}
+nav button:hover{background:#123453}nav button[aria-current=page]{background:#1c4266;color:#fff;font-weight:600}
+nav em{margin-left:auto;font-style:normal;background:var(--org);color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:0 7px}
+nav :focus-visible{outline-color:#fff}
+main{padding:24px 28px 56px;max-width:1320px;width:100%;margin:0 auto}
+
+.top{display:flex;gap:12px 16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:18px}.top>div:first-child{flex:1 1 320px}
+.mut{color:var(--mut)}.sm{font-size:13px}.r{text-align:right}
+.btn{display:inline-flex;gap:7px;align-items:center;justify-content:center;border:1px solid #b4bfcc;background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px;cursor:pointer;transition:background .15s;white-space:nowrap}
+.btn:hover{background:var(--soft)}.btn.pri{background:var(--act);border-color:var(--act);color:#fff}.btn.pri:hover{background:#333}
+.btn.ghost{border-color:transparent;background:none;color:var(--mut)}.btn.ghost:hover{background:var(--soft)}
+.btn[disabled]{opacity:.5;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgb(0 0 0/.05)}
+.card>header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #e3e8ee}.card>header h2{flex:1 1 200px}
+.chip{flex:none;display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--soft);color:var(--mut);white-space:nowrap}
+.chip.ok{background:var(--oks);color:var(--ok)}.chip.wait{background:var(--waits);color:var(--wait)}.chip.bad{background:var(--bads);color:var(--bad)}.chip.run{background:var(--orgs);color:var(--orgt)}.chip.blue{background:var(--blues);color:var(--blue)}
+.chip svg{width:14px;height:14px}
+.back{border:0;background:none;padding:0;color:var(--mut);font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center;min-height:32px;margin-bottom:8px}
+.back:hover{color:var(--ink)}
+.stack{display:grid;gap:16px}
+
+/* «Что сделать сейчас» */
+.next{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:16px 18px}
+.next .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--orgs);color:var(--orgt);flex:none}
+.next.good .ic{background:var(--oks);color:var(--ok)}.next.alarm{border-color:#e6a29b;background:#fffafa}.next.alarm .ic{background:var(--bads);color:var(--bad)}
+.next .t{flex:1 1 260px;display:grid;gap:2px}.next .t b{font-size:16px;line-height:1.3;letter-spacing:-.01em}
+.todo{display:grid;gap:10px;margin-bottom:20px}
+
+/* вход в «Склад» — стеной, как «Все модули»: блок = дело, плитка = одно действие с рисунком и строкой «что это» */
+.wall{display:grid;gap:18px}
+.wb{background:#fff;border-radius:20px;box-shadow:0 1px 2px rgb(4 20 40/.06),0 10px 24px -14px rgb(4 20 40/.22);padding:20px 22px 22px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:center;padding:20px 26px}
+.hello{display:flex;gap:16px;align-items:center}
+.hello h1{font-size:25px;font-weight:800;color:#0a2540}
+.hint{margin-top:6px;max-width:46ch;font-size:14.5px;color:var(--mut)}
+.hs{position:relative}.hs>svg{position:absolute;left:16px;top:17px;color:#6b7689}
+.hs input{height:52px;padding:0 16px 0 46px;border:1.5px solid #dce1ea;border-radius:14px;background:#f8f9fb;font-size:15.5px;font-weight:500}
+.hs input:hover{border-color:#b8c1cf}
+.hs input:focus{border-color:var(--org);background:#fff;box-shadow:0 0 0 4px rgb(234 88 12/.14);outline:0}
+.rec{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;min-height:32px}
+.rec>span{font-size:12.5px;font-weight:700;color:var(--mut)}
+.wchip{border:1px solid #dce1ea;border-radius:99px;background:#fff;padding:5px 12px;font-size:13px;font-weight:600;color:#0a2540;cursor:pointer;transition:border-color .15s,transform .15s}
+.wchip:hover{border-color:#b8c1cf;transform:translateY(-1px)}
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.wh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.wh h2{font-size:18px;font-weight:800;color:#0a2540}.wh span{font-size:12.5px;font-weight:600;color:var(--mut);white-space:nowrap}
+.wts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.wts>:last-child:nth-child(odd){grid-column:1/-1}
+.wtx .chip{justify-self:start;margin-top:4px}
+.wt{display:flex;align-items:center;gap:13px;width:100%;min-height:78px;padding:11px 12px 11px 11px;border:1.5px solid transparent;border-radius:16px;background:#f3f5f9;text-align:left;cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s,transform .18s}
+.wt:hover{background:#fff;border-color:#dce1ea;box-shadow:0 10px 22px -14px rgb(10 37 64/.45);transform:translateY(-2px)}
+.wt:active{transform:none}
+.wt[aria-expanded=true]{background:#fff;border-color:var(--org);box-shadow:0 0 0 4px rgb(234 88 12/.14)}
+.wi{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:15px;background:#fff;box-shadow:0 1px 2px rgb(10 37 64/.1),0 8px 16px -8px rgb(10 37 64/.35);transition:transform .25s}
+.wi svg{width:36px;height:36px;display:block}
+.wi.lg{width:64px;height:64px;border-radius:18px}.wi.lg svg{width:44px;height:44px}
+.wt:hover .wi,.pick button:hover .wi{transform:scale(1.06) rotate(-2deg)}
+.wtx{flex:1;display:grid;gap:2px}.wtx b{font-size:15.5px;font-weight:700;color:#0a2540;overflow-wrap:anywhere}.wtx small{font-size:12.5px;font-weight:500;line-height:1.35;color:var(--mut)}
+.wm{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;color:#6b7689}
+.wt[aria-expanded=true] .wm svg{transform:rotate(180deg);color:var(--org)}
+.wlist{display:grid;gap:8px}
+.wa{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:11px 14px 11px 11px;border-radius:16px;background:#f3f5f9}
+.wa.alarm{background:#fdf0ee}.wa.good{background:var(--oks)}
+.wa .t{flex:1 1 180px;display:grid;gap:2px}.wa .t b{font-size:15.5px;line-height:1.3;color:#0a2540}
+.wpanel{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px dashed #b8c1cf}
+.wset{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap;padding:16px 22px}
+.wset h2{font-size:17px;font-weight:800;color:#0a2540;flex:1 1 160px}
+.wset div{display:flex;flex-wrap:wrap;gap:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+
+/* таблицы */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+td,th{padding:11px 14px;text-align:right;border-top:1px solid #e3e8ee;font-size:14px;vertical-align:middle}
+th{font-size:13px;font-weight:600;color:var(--mut);border-top:0;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;padding-left:18px}td:last-child,th:last-child{padding-right:18px}
+td.l,th.l{text-align:left}
+tr.go{cursor:pointer}tr.go:hover td{background:#f7f9fb}tr.go[aria-selected=true] td{background:var(--orgs)}
+tr.sum td{font-weight:700;font-size:15px}
+td b{display:block;line-height:1.3}td .sm{display:block}
+.num-bad{color:var(--bad);font-weight:700}.num-ok{color:var(--ok);font-weight:700}
+
+/* фильтры */
+.bar{display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.find{position:relative;flex:1 1 240px;max-width:380px}.find svg{position:absolute;left:11px;top:11px;color:var(--mut)}
+input,select{border:1px solid #a9b5c3;border-radius:8px;background:#fff;padding:7px 10px;min-height:40px;width:100%}
+.find input{padding-left:36px}
+.seg{display:flex;border:1px solid #b4bfcc;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:8px 12px;min-height:38px;font-weight:600;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid #dde3ea}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.fc{border:1px solid #b4bfcc;background:#fff;border-radius:99px;padding:6px 12px;min-height:36px;font-weight:600;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.fc[aria-pressed=true]{background:var(--orgs);border-color:var(--org);color:var(--orgt)}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}label input,label select{color:var(--ink);font-weight:500;font-size:15px}
+
+/* остатки + карточка товара */
+.split{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;align-items:start}
+.pan{position:sticky;top:12px}
+.pan .hd{padding:16px 18px 12px;display:grid;gap:4px}.pan .hd b{font-size:18px;line-height:1.25;letter-spacing:-.01em}
+.code{display:flex;gap:12px;align-items:center;padding:0 18px 12px}.code svg{height:40px;width:150px;flex:none}
+.k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #e3e8ee;border-bottom:1px solid #e3e8ee}
+.k3 div{padding:12px 8px;text-align:center}.k3 div+div{border-left:1px solid #e3e8ee}.k3 b{display:block;font-size:20px;letter-spacing:-.02em}.k3 span{font-size:13px;color:var(--mut)}
+.whs{padding:10px 18px;display:grid;gap:6px;font-size:14px}.whs div{display:flex;justify-content:space-between;gap:10px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px 18px 14px}
+.acts button{display:grid;gap:4px;justify-items:center;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 4px;font-size:13px;font-weight:600;cursor:pointer;min-height:64px}
+.acts button:hover{background:var(--soft)}
+.mv{display:flex;gap:8px;align-items:end;flex-wrap:wrap;padding:12px 18px;background:#fafbfc;border-top:1px solid #e3e8ee}.mv label{flex:1 1 110px}
+.tabs{display:flex;gap:4px;border-top:1px solid #e3e8ee;border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;border-bottom:3px solid transparent;padding:11px 9px 9px;min-height:44px;font-weight:600;font-size:14px;color:var(--mut);cursor:pointer}
+.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--org)}
+.list{padding:4px 18px 12px}.list>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #e3e8ee;font-size:14px}.list>div:first-child{border:0}
+.note{padding:12px 18px;font-size:13px;color:var(--mut);border-top:1px solid #e3e8ee}
+.empty{border:1px dashed #b4bfcc;border-radius:12px;padding:28px 20px;text-align:center;color:var(--mut);font-size:14px}
+
+/* выбор документа и источника */
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.pick button{display:grid;gap:6px;text-align:left;align-content:start;padding:16px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.pick button:hover{border-color:#8796a8;box-shadow:0 4px 14px rgb(20 35 60/.1)}
+.pick button[aria-pressed=true]{border-color:var(--org);background:var(--orgs)}
+.pick .wi{margin-bottom:4px}
+.pick b{font-size:15.5px;color:#0a2540}.pick span:not(.wi){font-size:13px;color:var(--mut)}
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 18px}
+.qty{width:96px;text-align:right}
+.foot{border-top:1px solid #e3e8ee;padding:14px 18px;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}.foot p{flex:1 1 240px}
+.read{padding:34px 18px;text-align:center;color:var(--mut)}
+.read i{display:inline-block;width:22px;height:22px;border:3px solid #dde3ea;border-top-color:var(--org);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-5px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* телефон */
+.pw{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;align-items:start}
+.ph{width:390px;max-width:100%;margin:0 auto;background:#fff;border:10px solid #1b2430;border-radius:42px;overflow:hidden;box-shadow:0 18px 50px rgb(20 35 60/.2)}
+.ph .in{padding:20px 16px 24px;background:var(--bg);min-height:620px;display:grid;gap:12px;align-content:start}
+.cam{background:#101820;border-radius:14px;height:150px;display:grid;place-items:center;position:relative;overflow:hidden;color:#9fb3c8;font-size:13px}
+.cam::before{content:"";position:absolute;left:14%;right:14%;top:50%;height:2px;background:#ff5a36;box-shadow:0 0 12px #ff5a36}
+.cam span{position:absolute;bottom:10px}
+.cnt{padding:16px;display:grid;gap:10px}.cnt h2{font-size:19px;line-height:1.25}
+.big{display:flex;align-items:center;justify-content:center;gap:14px}.big b{font-size:44px;line-height:1;letter-spacing:-.03em;min-width:110px;text-align:center}
+.big button{width:54px;height:54px;border-radius:50%;border:1px solid #b4bfcc;background:#fff;font-size:24px;font-weight:700;cursor:pointer}
+.ph .btn{width:100%;min-height:52px;font-size:16px}
+
+/* очерёдность */
+.plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.plan ul{list-style:none;margin:0;padding:6px 18px 14px}.plan li{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid #e3e8ee;font-size:14px}.plan li:first-child{border:0}
+.plan header p{flex:1 1 100%;font-size:13px;color:var(--mut)}
+.stepn{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--act);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:14px;max-width:calc(100vw - 32px);box-shadow:0 10px 30px rgb(0 0 0/.25);z-index:5}.toast:empty{display:none}
+
+@media(max-width:1180px){.split,.pw{grid-template-columns:minmax(0,1fr)}.pan{position:static;order:-1}.app{grid-template-columns:200px minmax(0,1fr)}main{padding:20px}.plan{grid-template-columns:1fr}.hero{grid-template-columns:1fr;gap:16px}.wts{grid-template-columns:1fr}}
+@media(max-width:900px){.app{display:block}nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;scrollbar-width:none}nav strong,nav small{display:none}nav button{width:auto;flex:none}.two{grid-template-columns:1fr}.fgrid{grid-template-columns:1fr}.wgrid{grid-template-columns:1fr;gap:14px}.wall{gap:14px}.wb{padding:16px 14px;border-radius:18px}.hero{padding:18px 16px}}
+@media(max-width:620px){main{padding:16px 12px 48px}h1,.hello h1{font-size:21px}.tip{padding:12px}.next .btn,.wa .btn{width:100%}td,th{padding:10px}td:first-child,th:first-child{padding-left:12px}.ph{border:0;border-radius:12px;box-shadow:none}.ph .in{padding:4px 0;min-height:0}.top .btn{width:100%}.wi.lg{width:54px;height:54px}.wi.lg svg{width:36px;height:36px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="tip"><p id="tip"></p><div class="lang" role="group" aria-label="Язык"><button data-a="lang:az">AZ</button><button data-a="lang:ru">RU</button></div></div>
+<div class="app"><nav id="nav" aria-label="CRM"></nav><main id="main"></main></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+/* ---------- что помнит страница ---------- */
+let st = { lang: 'az', view: 'home' }           // язык и экран переживают обновление макета
+let hq = '', wopen = false                       // поиск на входе и раскрытая плитка «Товар в пути»
+let sel = null, wh = 'all', quick = '', q = '', ptab = 'moves', moving = false
+let asked = false                                // заявка в закупки по «ниже минимума» отправлена
+let doc = null, dfilter = 'all'                  // новый документ: {step, src, lines, reading}
+let cnt = { led: 94, ger: 36 }, cur = 'avt', closed = null
+let price = { type: 'pw', pct: 5, show: false }
+let deal = { res: {}, asked: false, sold: false }
+let rep = 'order', sent = false
+
+const L = (a, r) => st.lang === 'az' ? a : r
+const T = x => x[st.lang === 'az' ? 0 : 1]
+const $ = s => document.querySelector(s)
+const nf = (x, d = 0) => x.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d })
+const mn = x => nf(x, 2) + ' ₼'
+const m0 = x => nf(Math.round(x)) + ' ₼'
+
+/* ---------- значки ---------- */
+const P = {
+  home: '<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+  doc: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
+  scan: '<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.500" cy="8.500" r="1.200"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  deal: '<path d="m11 17 2 2a1 1 0 0 0 3-3M14 14l2.500 2.500a1 1 0 0 0 3-3l-4-4a3 3 0 0 0-4.200 0l-.900.900a1 1 0 0 1-3-3l2.800-2.800A5.800 5.800 0 0 1 17 4l.500.300a2 2 0 0 0 1.400.200L21 4M21 3v11h-2M3 3v11h2M3 4h8M5 14l3.500 3.200a2 2 0 0 0 3 0"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  cart: '<circle cx="9" cy="20" r="1.500"/><circle cx="18" cy="20" r="1.500"/><path d="M2 3h3l2.500 12h11L21 7H6"/>',
+  truck: '<path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18.500" r="2"/><circle cx="17.500" cy="18.500" r="2"/>',
+  warn: '<path d="M12 3 2 20h20zM12 10v4M12 17v.010"/>',
+  check: '<path d="m4 12.500 5 5L20 6.500"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  undo: '<path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12"/>',
+  cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  left: '<path d="M19 12H5M11 18l-6-6 6-6"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  print: '<path d="M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z"/>',
+  moon: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>'
+}
+const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`
+/* рисунки плиток — в красках «Всех модулей»: тёмно-синий, оранжевый, голубой, янтарный */
+const ART = {
+  wh: '<path d="M4 20 24 6l20 14v22H4z" fill="#12355B"/><rect x="12" y="24" width="24" height="18" rx="2" fill="#56B4F5"/><rect x="15" y="30" width="8" height="8" rx="1.500" fill="#F26B1D"/><rect x="25" y="27" width="8" height="11" rx="1.500" fill="#FFB020"/>',
+  receive: '<rect x="6" y="22" width="36" height="21" rx="4" fill="#12355B"/><path d="M6 29h36" stroke="#56B4F5" stroke-width="3"/><path d="M24 4v13m-6-6 6 6 6-6" fill="none" stroke="#F26B1D" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>',
+  photo: '<path d="M16 15l3-6h10l3 6z" fill="#12355B"/><rect x="5" y="14" width="38" height="27" rx="6" fill="#12355B"/><circle cx="24" cy="27.500" r="8" fill="#56B4F5"/><circle cx="24" cy="27.500" r="3.800" fill="#fff"/><path d="m39 2 1.800 4.200L45 8l-4.200 1.800L39 14l-1.800-4.200L33 8l4.200-1.800z" fill="#FFB020"/>',
+  transit: '<rect x="3" y="12" width="26" height="21" rx="4" fill="#F26B1D"/><path d="M29 19h8.500L45 27.500V33H29z" fill="#12355B"/><path d="M32 22h4.200l3.600 4.300H32z" fill="#56B4F5"/><circle cx="13" cy="35" r="5.500" fill="#12355B"/><circle cx="13" cy="35" r="2.200" fill="#fff"/><circle cx="36" cy="35" r="5.500" fill="#12355B"/><circle cx="36" cy="35" r="2.200" fill="#fff"/>',
+  sale: '<path d="M9 16h30l-3 27H12z" fill="#F26B1D"/><path d="M17 19v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#12355B" stroke-width="3.500" stroke-linecap="round"/><path d="m18 30 4.500 4.500L31 26" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>',
+  lock: '<rect x="5" y="18" width="38" height="25" rx="5" fill="#FFB020"/><path d="M5 25h38" stroke="#fff" stroke-width="2.500" opacity=".7"/><rect x="17" y="23" width="14" height="13" rx="3.500" fill="#12355B"/><path d="M20 23v-4a4 4 0 0 1 8 0v4" fill="none" stroke="#12355B" stroke-width="3"/><circle cx="24" cy="29.500" r="2" fill="#fff"/>',
+  ret: '<rect x="18" y="20" width="26" height="23" rx="4" fill="#56B4F5"/><path d="M18 27h26" stroke="#fff" stroke-width="2.500" opacity=".8"/><path d="M25 11H13a7 7 0 0 0 0 14h1" fill="none" stroke="#12355B" stroke-width="4.200" stroke-linecap="round"/><path d="m19 5 6 6-6 6" fill="none" stroke="#12355B" stroke-width="4.200" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 22 11)"/>',
+  off: '<rect x="11" y="15" width="26" height="28" rx="4" fill="#E5484D"/><rect x="7" y="9" width="34" height="6" rx="3" fill="#12355B"/><rect x="19" y="4" width="10" height="6" rx="2" fill="#12355B"/><path d="M19 22v14M24 22v14M29 22v14" stroke="#fff" stroke-width="2.600" stroke-linecap="round" opacity=".9"/>',
+  stock: '<rect x="4" y="22" width="40" height="4" rx="2" fill="#12355B"/><rect x="4" y="40" width="40" height="4" rx="2" fill="#12355B"/><rect x="8" y="9" width="13" height="13" rx="2.500" fill="#F26B1D"/><rect x="24" y="12" width="10" height="10" rx="2" fill="#56B4F5"/><rect x="10" y="30" width="10" height="10" rx="2" fill="#FFB020"/><rect x="23" y="28" width="15" height="12" rx="2.500" fill="#2E9E5B"/>',
+  move: '<rect x="3" y="24" width="17" height="17" rx="4" fill="#12355B"/><rect x="28" y="24" width="17" height="17" rx="4" fill="#F26B1D"/><path d="M11 17c4-9 20-10 25-1" fill="none" stroke="#56B4F5" stroke-width="3.800" stroke-linecap="round"/><path d="m31 9 5.500 7.500-8.500 1" fill="none" stroke="#56B4F5" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/>',
+  count: '<rect x="13" y="3" width="22" height="42" rx="5" fill="#12355B"/><rect x="16.500" y="9" width="15" height="25" rx="2" fill="#fff"/><path d="M19.500 13v17M22.500 13v17M26 13v17M28.800 13v17" stroke="#12355B" stroke-width="1.800"/><path d="M14 21.500h20" stroke="#E5484D" stroke-width="2.600" stroke-linecap="round"/><circle cx="24" cy="39.500" r="1.900" fill="#56B4F5"/>',
+  label: '<path d="M5 6h17l21 21-16 16L6 22z" fill="#F26B1D"/><circle cx="14" cy="14" r="3.500" fill="#fff"/><path d="m24 22 8 8M20.500 26.500l6 6" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>',
+  price: '<circle cx="18" cy="19" r="14" fill="#FFB020"/><circle cx="18" cy="19" r="8" fill="none" stroke="#fff" stroke-width="2.600" opacity=".9"/><path d="M23 25h11l11 11-9 9-13-13z" fill="#2E9E5B"/><circle cx="29" cy="31" r="2.200" fill="#fff"/>',
+  order: '<path d="M4 8h6l5 22h22l4-15H13" fill="none" stroke="#12355B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="39" r="3.500" fill="#F26B1D"/><circle cx="34" cy="39" r="3.500" fill="#F26B1D"/><rect x="18" y="18" width="6" height="8" rx="1.500" fill="#FFB020"/><rect x="27" y="14" width="6" height="12" rx="1.500" fill="#56B4F5"/>',
+  dead: '<rect x="5" y="21" width="30" height="22" rx="4" fill="#B79CF0"/><path d="M5 28h30" stroke="#7D55C7" stroke-width="3"/><path d="M45 13a9 9 0 0 1-11-11 9.500 9.500 0 1 0 11 11z" fill="#FFB020"/>',
+  turn: '<circle cx="21" cy="27" r="17" fill="#B79CF0"/><path d="M21 27V10a17 17 0 0 0-14.700 8.500z" fill="#7D55C7"/><path d="M26 22V5a17 17 0 0 1 17 17z" fill="#F26B1D"/>',
+  docs: '<rect x="13" y="4" width="27" height="34" rx="4" fill="#56B4F5"/><rect x="7" y="10" width="27" height="34" rx="4" fill="#12355B"/><rect x="12" y="17" width="17" height="3" rx="1.500" fill="#fff"/><rect x="12" y="24" width="11" height="3" rx="1.500" fill="#fff" opacity=".7"/><rect x="12" y="31" width="14" height="3" rx="1.500" fill="#fff" opacity=".7"/>',
+  gear: '<g fill="#12355B"><rect x="21" y="3" width="6" height="42" rx="2.500"/><rect x="21" y="3" width="6" height="42" rx="2.500" transform="rotate(45 24 24)"/><rect x="21" y="3" width="6" height="42" rx="2.500" transform="rotate(90 24 24)"/><rect x="21" y="3" width="6" height="42" rx="2.500" transform="rotate(135 24 24)"/><circle cx="24" cy="24" r="15"/></g><circle cx="24" cy="24" r="6.500" fill="#56B4F5"/>',
+  day: '<rect x="6" y="9" width="36" height="33" rx="6" fill="#12355B"/><path d="M6 19v-4a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v4z" fill="#E5484D"/><rect x="13" y="4" width="4" height="10" rx="2" fill="#56B4F5"/><rect x="31" y="4" width="4" height="10" rx="2" fill="#56B4F5"/><rect x="13" y="25" width="6" height="5" rx="1.500" fill="#fff"/><rect x="21" y="25" width="6" height="5" rx="1.500" fill="#fff" opacity=".7"/><rect x="29" y="25" width="6" height="5" rx="1.500" fill="#FFB020"/><rect x="13" y="33" width="6" height="5" rx="1.500" fill="#fff" opacity=".7"/>',
+  alert: '<path d="M24 4 46 42H2z" fill="#FFB020"/><rect x="22" y="17" width="4" height="13" rx="2" fill="#12355B"/><circle cx="24" cy="35.500" r="2.500" fill="#12355B"/>',
+  done: '<circle cx="24" cy="24" r="20" fill="#2E9E5B"/><path d="m14.500 24.500 6.500 6.500L34 18" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>',
+  funnel: '<path d="M5 7h38l-7 11H12z" fill="#FFB020"/><path d="M13.500 20.500h21l-5.200 9H18.700z" fill="#F26B1D"/><path d="M19.800 32h8.400v6.500l-8.400 4z" fill="#E5484D"/>',
+  top: '<rect x="5" y="26" width="10" height="17" rx="2.500" fill="#56B4F5"/><rect x="19" y="14" width="10" height="29" rx="2.500" fill="#F26B1D"/><rect x="33" y="20" width="10" height="23" rx="2.500" fill="#12355B"/><path d="m24 2 1.900 3.900 4.300.600-3.100 3 .700 4.300L24 11.800l-3.800 2 .700-4.300-3.100-3 4.300-.600z" fill="#FFB020"/>'
+}
+const ar = (k, lg) => `<span class="wi${lg ? ' lg' : ''}"><svg viewBox="0 0 48 48" aria-hidden="true">${ART[k]}</svg></span>`
+function bars(code) {
+  let x = 0, o = ''
+  for (const c of code) { const w = (+c % 3) + 1; o += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w + (+c % 2) + 1 }
+  return `<svg viewBox="0 0 ${x} 40" preserveAspectRatio="none" role="img" aria-label="${code}" fill="#1a2332">${o}</svg>`
+}
+
+/* ---------- выдуманные данные: магазин электротоваров, два склада ---------- */
+const WH = { main: ['Əsas anbar', 'Основной склад'], shop: ['Mağaza', 'Магазин'] }
+const G = [
+  { id: 'cab', n: ['Mis kabel 3×2,5 mm²', 'Кабель медный 3×2,5 мм²'], code: 'KB-3025', bar: '4760012300015', u: ['m', 'м'], pack: ['1 buxta = 100 m', '1 бухта = 100 м'], ps: 100, q: { main: 1540, shop: 260 }, res: 0, min: 1000, cost: 1.42, pw: 1.75, pr: 2.10, s30: 2100, lead: 7 },
+  { id: 'led', n: ['LED lampa 12 W, E27', 'LED-лампа 12 Вт, E27'], code: 'LD-1227', bar: '4760012300022', u: ['ədəd', 'шт'], pack: ['1 qutu = 50 ədəd', '1 коробка = 50 шт'], ps: 50, q: { main: 420, shop: 96 }, res: 50, min: 600, cost: 2.05, pw: 2.60, pr: 3.20, s30: 900, lead: 10 },
+  { id: 'avt', n: ['Avtomat açar 16 A', 'Автомат 16 А'], code: 'AV-0016', bar: '4760012300039', u: ['ədəd', 'шт'], pack: ['1 qutu = 12 ədəd', '1 коробка = 12 шт'], ps: 12, q: { main: 60, shop: 22 }, res: 10, min: 120, cost: 4.30, pw: 5.40, pr: 6.50, s30: 150, lead: 10 },
+  { id: 'roz', n: ['Rozetka ikili, ağ', 'Розетка двойная, белая'], code: 'RZ-2001', bar: '4760012300046', u: ['ədəd', 'шт'], pack: ['1 qutu = 20 ədəd', '1 коробка = 20 шт'], ps: 20, q: { main: 340, shop: 48 }, res: 0, min: 150, cost: 3.10, pw: 3.90, pr: 4.80, s30: 210, lead: 10 },
+  { id: 'ger', n: ['Silikon germetik 280 ml', 'Герметик силиконовый 280 мл'], code: 'GR-0280', bar: '4760012300053', u: ['ədəd', 'шт'], pack: ['1 qutu = 24 ədəd', '1 коробка = 24 шт'], ps: 24, q: { main: 144, shop: 36 }, res: 0, min: 100, cost: 3.60, pw: 4.50, pr: 5.60, s30: 95, lead: 14, batches: [{ no: 'P-0611', exp: '14.01.2027', d: 25, q: 60 }, { no: 'P-0902', exp: '30.09.2027', d: 284, q: 120 }] },
+  { id: 'inv', n: ['İnverter 5 kVt', 'Инвертор 5 кВт'], code: 'IN-5000', bar: '4760012300060', u: ['ədəd', 'шт'], ps: 1, q: { main: 3, shop: 1 }, res: 1, min: 2, cost: 980, pw: 1180, pr: 1290, s30: 3, lead: 21, serials: ['SN5K-240118', 'SN5K-240131', 'SN5K-240207', 'SN5K-240219'] },
+  { id: 'pri', n: ['Paylayıcı qutu, 12 modul', 'Щиток на 12 модулей'], code: 'PQ-0012', bar: '4760012300077', u: ['ədəd', 'шт'], ps: 1, q: { main: 18, shop: 6 }, res: 0, min: 30, cost: 14.50, pw: 18, pr: 22, s30: 26, lead: 10 },
+  { id: 'gof', n: ['Qofra boru 20 mm', 'Гофротруба 20 мм'], code: 'QB-0020', bar: '4760012300084', u: ['m', 'м'], pack: ['1 buxta = 50 m', '1 бухта = 50 м'], ps: 50, q: { main: 900, shop: 0 }, res: 0, min: 0, cost: 0.38, pw: 0.50, pr: 0.65, s30: 0, lead: 7, dead: 140 }
+]
+const g1 = id => G.find(g => g.id === id)
+const tot = g => g.q.main + g.q.shop
+const free = g => tot(g) - g.res
+const low = g => g.min > 0 && tot(g) < g.min
+const qty = g => wh === 'all' ? tot(g) : g.q[wh]
+
+/* кто держит бронь */
+const R = {
+  led: [['SD-0158', ['«Bina Servis» MMC', 'ООО «Бина Сервис»'], 50, '22.12']],
+  avt: [['SD-0155', ['Elçin Məmmədov', 'Эльчин Мамедов'], 10, '21.12']],
+  inv: [['SD-0149', ['«Günəş Enerji» MMC', 'ООО «Гюнеш Энержи»'], 1, '23.12']]
+}
+/* заказы поставщикам из раздела «Закупки» */
+const PO = [
+  { no: 'TS-0031', sup: ['«Elektro Təchizat» MMC', 'ООО «Электро Тэчизат»'], st: 'arrived', eta: ['bu gün gəlib', 'пришёл сегодня'], lines: [['cab', 1000, 1.40], ['roz', 200, 3.05], ['ger', 96, 3.55]] },
+  { no: 'TS-0033', sup: ['«Günəş Texnika» MMC', 'ООО «Гюнеш Техника»'], st: 'way', eta: ['24.12.2026 gözlənilir', 'ждём 24.12.2026'], lines: [['inv', 2, 975]] }
+]
+const KIND = {
+  in: [['Mədaxil', 'Приход'], 'ok', 'truck', ['Təchizatçıdan mal qəbulu', 'Приёмка товара от поставщика']],
+  out: [['Satış', 'Продажа'], 'blue', 'cart', ['Müştəriyə mal buraxılışı', 'Отпуск товара покупателю']],
+  move: [['Yerdəyişmə', 'Перемещение'], '', 'swap', ['Anbardan anbara, mağazaya', 'Со склада на склад, в магазин']],
+  off: [['Silinmə', 'Списание'], 'bad', 'trash', ['Zədə, itki, müddəti bitib', 'Бой, потеря, вышел срок']],
+  ret: [['Qaytarma', 'Возврат'], 'wait', 'undo', ['Müştəridən geri və ya təchizatçıya', 'От покупателя или поставщику']],
+  count: [['Sayım', 'Инвентаризация'], 'run', 'scan', ['Faktiki say ilə tutuşdurma', 'Сверка с фактическим количеством']]
+}
+const D = [
+  { no: 'S-0211', dt: '20.12.2026', k: 'out', who: ['«Nümunə İnşaat» MMC', 'ООО «Пример Строй»'], wh: 'main', n: 3, sum: 1260.50 },
+  { no: 'Y-0040', dt: '19.12.2026', k: 'move', who: ['Əsas anbar → Mağaza', 'Основной склад → Магазин'], wh: 'main', n: 4, sum: null },
+  { no: 'M-0057', dt: '18.12.2026', k: 'in', who: ['«İşıq Dünyası» MMC', 'ООО «Мир света»'], wh: 'main', n: 2, sum: 2890 },
+  { no: 'Q-0009', dt: '17.12.2026', k: 'ret', who: ['Rəşad Əliyev', 'Рашад Алиев'], wh: 'shop', n: 1, sum: 32 },
+  { no: 'SL-0012', dt: '15.12.2026', k: 'off', who: ['Daşınmada zədələnib', 'Повреждено при перевозке'], wh: 'main', n: 1, sum: 21.30 },
+  { no: 'SY-0006', dt: '30.11.2026', k: 'count', who: ['Əsas anbar', 'Основной склад'], wh: 'main', n: 8, sum: -14.20 }
+]
+/* что «найдёт» телефон при следующем сканировании в магазине */
+const FOUND = { avt: 22, roz: 50, cab: 255, inv: 1, pri: 6 }
+const shopGoods = () => G.filter(g => g.q.shop > 0)
+
+/* ---------- меню и подсказка сверху ---------- */
+const NAV = [
+  ['Anbar', 'Склад', [['home', 'home', ['Panel', 'Панель']], ['stock', 'box', ['Qalıqlar', 'Остатки']], ['docs', 'doc', ['Sənədlər', 'Документы']], ['count', 'scan', ['Sayım', 'Инвентаризация']], ['prices', 'tag', ['Qiymətlər', 'Цены']], ['reports', 'chart', ['Hesabatlar', 'Отчёты']]]],
+  ['CRM ilə birgə', 'Вместе с CRM', [['deal', 'deal', ['Sövdələşmədə anbar', 'Склад в сделке']]]],
+  ['Plan', 'План', [['plan', 'flag', ['Nə vaxt nə olacaq', 'Что в какой очереди']]]]
+]
+function nav() {
+  const n = G.filter(low).length
+  $('#nav').innerHTML = '<strong>LeadDrive</strong>' + NAV.map(([a, r, items]) => `<small>${L(a, r)}</small>` + items.map(([v, i, t]) =>
+    `<button data-a="go:${v}" ${st.view === v ? 'aria-current="page"' : ''}>${ic(i)}${T(t)}${v === 'stock' && n ? `<em>${n}</em>` : ''}</button>`).join('')).join('')
+}
+const TIP = {
+  home: () => L('<b>Bu maketdir, rəqəmlər uydurmadır.</b> Giriş «Bütün modullar» kimidir: hər plitə bir işdir. «Malı qəbul et» və ya «Qaimənin şəklindən» basın, axtarışa «led» yazın, «Yolda olan mallar» plitəsini açın.', '<b>Это макет, цифры выдуманы.</b> Вход устроен как «Все модули»: каждая плитка — одно дело. Нажмите «Принять товар» или «По фото накладной», наберите в поиске «led», раскройте плитку «Товар в пути».'),
+  stock: () => L('Məhsulun sətrinə basın: sağda kartı açılır — anbarlar üzrə qalıq, partiya və ya seriya nömrələri, kim bronlayıb. «Minimumdan az» süzgəcini də yoxlayın.', 'Нажмите на строку товара: справа откроется карточка — остаток по складам, партии или серийные номера, кто забронировал. Попробуйте и фильтр «Ниже минимума».'),
+  docs: () => L('«Yeni sənəd» → «Mədaxil». Mallar üç yolla gəlir: təchizat sifarişindən, qaimənin şəklindən (Sİ oxuyur) və ya barkodla. Üçünü də sınayın.', '«Новый документ» → «Приход». Строки появляются тремя способами: из заказа поставщику, по фото накладной (читает ИИ) или по штрихкоду. Попробуйте все три.'),
+  count: () => L('Sağdakı telefon anbardarın əlindədir. «Növbəti məhsulu skan et» basın: cədvəldə fərq dərhal görünür. Sonda «Sayımı bağla».', 'Телефон справа — в руках кладовщика. Нажимайте «Сканировать следующий товар»: расхождение сразу видно в таблице. В конце — «Закрыть инвентаризацию».'),
+  prices: () => L('Faizi yazın və «Yeni qiymətləri göstər» basın: əvvəl nə olacağını görürsünüz, sonra «Tətbiq et».', 'Впишите процент и нажмите «Показать новые цены»: сначала видно, что получится, потом «Применить».'),
+  reports: () => L('Altı hesabatdan üçü maketdə açılır. «Nə qədər sifariş edək» satış sürətinə və təchizat müddətinə görə özü hesablayır.', 'Из шести отчётов в макете открываются три. «Сколько заказать» считает сам — по скорости продаж и сроку поставки.'),
+  deal: () => L('Satıcı anbara getmədən görür: mal var, yoxsa çatmır. «Hamısını bronla», sonra «Satışı keçir» basın.', 'Продавец видит, не заходя на склад: товар есть или его не хватает. Нажмите «Забронировать всё», потом «Провести продажу».'),
+  plan: () => L('Nə birinci hazır olacaq, nə sonra. «Planda var» — artıq kartlarda yazılıb, «Əlavə olunacaq» — bu maketlə gəlir.', 'Что будет готово первым и что потом. «Есть в плане» — уже записано в карточках, «Добавится» — приходит с этим макетом.')
+}
+const next = (k, i, t, s, b) => `<div class="card next ${k}"><span class="ic">${ic(i)}</span><div class="t"><b>${t}</b><span class="sm mut">${s}</span></div>${b || ''}</div>`
+const kchip = k => `<span class="chip ${KIND[k][1]}">${T(KIND[k][0])}</span>`
+
+/* ---------- экраны ---------- */
+const V = {
+  home() {
+    const lows = G.filter(low), resd = G.filter(g => g.res > 0), val = G.reduce((s, g) => s + tot(g) * g.cost, 0)
+    const arr = PO.find(p => p.st === 'arrived'), way = PO.filter(p => p.st !== 'done'), exp = g1('ger').batches[0]
+    const goods = shopGoods(), left = goods.filter(g => !(g.id in cnt)).length, dead = G.filter(g => g.dead).reduce((s, g) => s + tot(g) * g.cost, 0)
+    const att = (k, art, t, s, b) => `<div class="wa ${k}">${ar(art)}<div class="t"><b>${t}</b><span class="sm mut">${s}</span></div>${b || ''}</div>`
+    const wait = []
+    if (lows.length && !asked) wait.push(att('alarm', 'alert', L(`${lows.length} məhsul minimumdan azdır`, `Товаров ниже минимума: ${lows.length}`), lows.map(g => T(g.n)).join(' · '), `<button class="btn pri" data-a="ask">${ic('cart')}${L('Təchizata sorğu göndər', 'Отправить заявку в закупки')}</button>`))
+    if (asked) wait.push(att('good', 'done', L('Sorğu təchizata göndərildi: SR-0044', 'Заявка ушла в закупки: SR-0044'), L('Təchizatçı seçiləndə sifariş «Yolda olan mallar» plitəsində görünəcək', 'Когда выберут поставщика, заказ появится в плитке «Товар в пути»')))
+    if (arr) wait.push(att('', 'transit', L(`Mal gəlib: ${T(arr.sup)}`, `Товар пришёл: ${T(arr.sup)}`), L(`Sifariş ${arr.no} · ${arr.lines.length} məhsul. Sayıb yoxlayın və anbara götürün`, `Заказ ${arr.no} · товаров: ${arr.lines.length}. Пересчитайте и примите на склад`), `<button class="btn pri" data-a="receive">${L('Qəbul et', 'Принять')}</button>`))
+    if (exp.q > 0) wait.push(att('', 'day', L(`Germetikin bir partiyası ${exp.d} gündən sonra bitir`, `У одной партии герметика срок выходит через ${exp.d} дней`), L(`Partiya ${exp.no} · ${exp.q} ədəd · son tarix ${exp.exp}. Satışda birinci bu partiya gedir`, `Партия ${exp.no} · ${exp.q} шт · годен до ${exp.exp}. В продажу первой идёт она`), `<button class="btn" data-a="open:ger:lots">${L('Bax', 'Посмотреть')}</button>`))
+    if (!closed && left) wait.push(att('', 'count', L('Mağazada sayım yarımçıqdır', 'Инвентаризация в магазине не закончена'), L(`${goods.length} məhsuldan ${goods.length - left}-i sayılıb`, `Посчитано товаров: ${goods.length - left} из ${goods.length}`), `<button class="btn" data-a="go:count">${L('Davam et', 'Продолжить')}</button>`))
+    const tile = (a, art, t, s, badge, open) => `<button class="wt" data-a="${a}" ${open == null ? '' : `aria-expanded="${open}"`}>${ar(art)}<span class="wtx"><b>${L(...t)}</b><small>${L(...s)}</small>${badge || ''}</span><span class="wm">${ic(open == null ? 'right' : 'down')}</span></button>`
+    const block = (t, s, tiles, extra = '') => `<section class="wb"><div class="wh"><h2>${L(...t)}</h2><span>${L(...s)}</span></div><div class="wts">${tiles.join('')}</div>${extra}</section>`
+    const wayList = wopen ? `<div class="wpanel">${way.map(p => `<div class="wa"><div class="t"><b>${p.no} · ${T(p.sup)}</b><span class="sm mut">${p.lines.map(l => `${T(g1(l[0]).n)} — ${nf(l[1])} ${T(g1(l[0]).u)}`).join(' · ')}</span></div>${p.st === 'arrived' ? `<button class="btn pri" data-a="receive">${L('Qəbul et', 'Принять')}</button>` : `<span class="chip">${T(p.eta)}</span>`}</div>`).join('') || `<p class="sm mut">${L('Yolda mal yoxdur', 'В пути ничего нет')}</p>`}</div>` : ''
+    return `<div class="wall">
+    <section class="wb hero">
+      <div class="hello">${ar('wh', 1)}<div><h1>${L('Anbarda bu gün nə edək?', 'Что сегодня делаем на складе?')}</h1><p class="hint">${L('Plitə seçin: hər plitə bir işdir. Sənədlərin adını bilmək lazım deyil.', 'Выберите плитку: каждая плитка — одно дело. Названия документов знать не нужно.')}</p></div></div>
+      <div><div class="hs">${ic('search')}<input id="hq" type="search" value="${hq}" placeholder="${L('Məhsulun adı, kodu və ya barkodu', 'Название, код или штрихкод товара')}" aria-label="${L('Anbarda axtarış', 'Поиск по складу')}"></div><div class="rec" id="hres">${heroChips()}</div></div>
+    </section>
+    ${wait.length ? `<section class="wb"><div class="wh"><h2>${L('Bu gün sizi gözləyir', 'Сегодня вас ждёт')}</h2><span>${L(`${wait.length} iş`, `дел: ${wait.length}`)}</span></div><div class="wlist">${wait.join('')}</div></section>` : ''}
+    <div class="wgrid">
+      ${block(['Mal gəldi', 'Товар пришёл'], ['qəbul', 'приёмка'], [
+        tile('receive', 'receive', ['Malı qəbul et', 'Принять товар'], ['Təchizatçıdan gələni sayıb anbara götürün', 'Пересчитать и взять на склад то, что привёз поставщик'], arr ? `<span class="chip run">${L('1 gözləyir', 'ждёт: 1')}</span>` : ''),
+        tile('photo', 'photo', ['Qaimənin şəklindən', 'По фото накладной'], ['Şəkli çəkin — sətirləri Sİ özü yazır', 'Сфотографируйте — строки впишет ИИ']),
+        tile('way', 'transit', ['Yolda olan mallar', 'Товар в пути'], ['Təchizat sifarişləri: nə gəlir və nə vaxt', 'Заказы поставщикам: что едет и когда'], `<span class="chip">${way.length}</span>`, wopen)], wayList)}
+      ${block(['Mal gedir', 'Товар уходит'], ['satış və bron', 'продажа и бронь'], [
+        tile('go:deal', 'sale', ['Satış', 'Продажа'], ['Sövdələşmədən: bronlayın, sonra buraxın', 'Из сделки: забронировать, потом отпустить']),
+        tile('quick:res', 'lock', ['Bron', 'Бронь'], ['Kimin üçün nə saxlanır', 'Что и для кого держим'], `<span class="chip blue">${resd.length}</span>`),
+        tile('say:same', 'ret', ['Qaytarma', 'Возврат'], ['Müştəridən geri və ya təchizatçıya', 'От покупателя или поставщику']),
+        tile('say:same', 'off', ['Silinmə', 'Списание'], ['Zədə, itki, müddəti bitən mal', 'Бой, потеря, вышедший срок'])])}
+      ${block(['Anbarda nə var', 'Что на складе'], [`${G.length} məhsul · ${m0(val)}`, `${G.length} товаров · ${m0(val)}`], [
+        tile('go:stock', 'stock', ['Qalıqlar', 'Остатки'], ['Nə var, nə qədəri bronda, nə qədəri sərbəstdir', 'Что есть, сколько в брони и сколько свободно'], lows.length ? `<span class="chip bad">${L(`${lows.length} azdır`, `мало: ${lows.length}`)}</span>` : ''),
+        tile('mvopen', 'move', ['Yerdəyişmə', 'Перемещение'], ['Anbardan mağazaya, anbardan anbara', 'Со склада в магазин, со склада на склад']),
+        tile('go:count', 'count', ['Sayım', 'Инвентаризация'], ['Telefonla sayın — fərq dərhal görünür', 'Считайте телефоном — расхождение видно сразу'], !closed && left ? `<span class="chip wait">${L('yarımçıq', 'не закончена')}</span>` : ''),
+        tile('say:label', 'label', ['Etiket çapı', 'Печать этикеток'], ['Barkod, ad və qiymət', 'Штрихкод, название и цена'])])}
+      ${block(['Qiymət və hesabat', 'Цены и отчёты'], ['nəzarət', 'контроль'], [
+        tile('go:prices', 'price', ['Qiymətlər', 'Цены'], ['Topdan və pərakəndə, bir düymə ilə dəyişmə', 'Опт и розница, смена одной кнопкой']),
+        tile('r:order', 'order', ['Nə qədər sifariş edək', 'Сколько заказать'], ['Satış sürətinə görə özü hesablayır', 'Считает сам по скорости продаж']),
+        tile('r:dead', 'dead', ['Hərəkətsiz mallar', 'Товар без движения'], [`${m0(dead)} bağlanıb qalıb`, `заморожено ${m0(dead)}`]),
+        tile('go:docs', 'docs', ['Bütün sənədlər', 'Все документы'], ['Kim, nə vaxt, nə qədər', 'Кто, когда и сколько'])])}
+    </div>
+    <section class="wb wset">${ar('gear')}<h2>${L('Tənzimləmələr', 'Настройки')}</h2><div>${[['Anbarlar', 'Склады'], ['Ölçü vahidləri', 'Единицы измерения'], ['Qiymət növləri', 'Виды цен'], ['Minimum qalıqlar', 'Минимальные остатки'], ['Barkod', 'Штрихкоды'], ['Kim nə edə bilər', 'Кто что может']].map(t => `<button class="wchip" data-a="say:set">${T(t)}</button>`).join('')}</div></section>
+    </div>`
+  },
+
+  stock() {
+    const g = sel && g1(sel)
+    return `<div class="top"><div><h1>${L('Qalıqlar', 'Остатки')}</h1><p class="mut">${L('Hansı məhsuldan nə qədər var, nə qədəri bronda, nə qədərini satmaq olar', 'Сколько какого товара есть, сколько в брони и сколько можно продать')}</p></div><button class="btn" data-a="say:label">${ic('print')}${L('Etiket çap et', 'Печать этикеток')}</button><button class="btn pri" data-a="newdoc">${ic('plus')}${L('Yeni sənəd', 'Новый документ')}</button></div>
+    <div class="bar">
+      <div class="find">${ic('search')}<input id="q" type="search" value="${q}" placeholder="${L('Ad, kod və ya barkod', 'Название, код или штрихкод')}" aria-label="${L('Axtarış', 'Поиск')}"></div>
+      <div class="seg" role="group" aria-label="${L('Anbar', 'Склад')}">${[['all', ['Hamısı', 'Все склады']], ['main', WH.main], ['shop', WH.shop]].map(([k, t]) => `<button data-a="wh:${k}" aria-pressed="${wh === k}">${T(t)}</button>`).join('')}</div>
+      ${[['low', ['Minimumdan az', 'Ниже минимума']], ['res', ['Bronda', 'В брони']], ['dead', ['Hərəkətsiz', 'Без движения']], ['exp', ['Müddəti bitir', 'Срок выходит']]].map(([k, t]) => `<button class="fc" data-a="quick:${k}" aria-pressed="${quick === k}">${T(t)}</button>`).join('')}
+    </div>
+    <div class="split">
+      <section class="card"><div class="tw"><table>
+        <thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('Anbarda', 'На складе')}</th><th>${L('Bronda', 'В брони')}</th><th>${L('Sərbəst', 'Свободно')}</th><th>${L('Minimum', 'Минимум')}</th><th>${L('Topdan', 'Опт')}</th><th>${L('Pərakəndə', 'Розница')}</th></tr></thead>
+        <tbody id="rows">${stockRows()}</tbody></table></div>
+        <p class="note">${L('«Sərbəst» = anbarda olan − bronda olan. Satıcı sövdələşmədə məhz bu rəqəmi görür.', '«Свободно» = на складе − в брони. Именно эту цифру продавец видит в сделке.')}</p>
+      </section>
+      <aside class="pan">${g ? panel(g) : `<div class="empty">${ic('box')}<br>${L('Kartı açmaq üçün məhsulu seçin', 'Выберите товар, чтобы открыть его карточку')}</div>`}</aside>
+    </div>`
+  },
+
+  docs() {
+    if (doc) return docForm()
+    const list = D.filter(d => dfilter === 'all' || d.k === dfilter)
+    return `<div class="top"><div><h1>${L('Sənədlər', 'Документы')}</h1><p class="mut">${L('Qalığı yalnız sənəd dəyişir: kim, nə vaxt, nə qədər — hər şey burada qalır', 'Остаток меняет только документ: кто, когда и сколько — всё остаётся здесь')}</p></div><button class="btn pri" data-a="newdoc">${ic('plus')}${L('Yeni sənəd', 'Новый документ')}</button></div>
+    <div class="bar"><button class="fc" data-a="df:all" aria-pressed="${dfilter === 'all'}">${L('Hamısı', 'Все')}</button>${Object.keys(KIND).map(k => `<button class="fc" data-a="df:${k}" aria-pressed="${dfilter === k}">${T(KIND[k][0])}</button>`).join('')}</div>
+    <section class="card"><div class="tw"><table>
+      <thead><tr><th>№</th><th class="l">${L('Növ', 'Вид')}</th><th class="l">${L('Kimdən / kimə', 'От кого / кому')}</th><th class="l">${L('Anbar', 'Склад')}</th><th>${L('Sətir', 'Строк')}</th><th>${L('Məbləğ', 'Сумма')}</th></tr></thead>
+      <tbody>${list.map(d => `<tr><td><b>${d.no}</b><span class="sm mut">${d.dt}</span></td><td class="l">${kchip(d.k)}</td><td class="l">${T(d.who)}</td><td class="l">${T(WH[d.wh])}</td><td>${d.n}</td><td>${d.sum == null ? '—' : mn(d.sum)}</td></tr>`).join('') || `<tr><td colspan="6" class="l mut">${L('Belə sənəd yoxdur', 'Таких документов нет')}</td></tr>`}</tbody></table></div>
+      <p class="note">${L('Keçirilmiş sənəd silinmir: səhv olanda ləğv sənədi yazılır və tarixçədə qalır.', 'Проведённый документ не удаляется: ошибку исправляет отмена, и она остаётся в истории.')}</p>
+    </section>`
+  },
+
+  count() {
+    const goods = shopGoods(), done = goods.filter(g => g.id in cnt), g = g1(cur)
+    let plus = 0, minus = 0, pv = 0, mv = 0
+    done.forEach(x => { const d = cnt[x.id] - x.q.shop; if (d > 0) { plus += d; pv += d * x.cost } else { minus -= d; mv -= d * x.cost } })
+    const left = goods.length - done.length
+    if (closed) return `<div class="top"><div><h1>${L('Sayım', 'Инвентаризация')}</h1><p class="mut">${T(WH.shop)} · SY-0007</p></div></div>
+      ${next('good', 'check', L('Sayım bağlandı, qalıqlar düzəldildi', 'Инвентаризация закрыта, остатки исправлены'), L(`Artıq ${nf(closed.plus)} vahid mədaxil olundu (+${mn(closed.pv)}), əskik ${nf(closed.minus)} vahid silindi (−${mn(closed.mv)}). Sənəd SY-0007 tarixçədə qalır.`, `Излишек ${nf(closed.plus)} ед. оприходован (+${mn(closed.pv)}), недостача ${nf(closed.minus)} ед. списана (−${mn(closed.mv)}). Документ SY-0007 остался в истории.`), `<button class="btn" data-a="go:docs">${L('Sənədlərə bax', 'Открыть документы')}</button>`)}`
+    return `<div class="top"><div><h1>${L('Sayım', 'Инвентаризация')}</h1><p class="mut">${T(WH.shop)} · ${L('başlanıb 20.12.2026, 10:15 · sayır: Tural', 'начата 20.12.2026 в 10:15 · считает: Турал')}</p></div><button class="btn pri" data-a="close">${L('Sayımı bağla', 'Закрыть инвентаризацию')}</button></div>
+    <div class="pw">
+      <section class="card"><div class="tw"><table>
+        <thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('Sistemdə', 'В системе')}</th><th>${L('Sayılıb', 'Посчитано')}</th><th>${L('Fərq', 'Разница')}</th><th>${L('Məbləğ', 'Сумма')}</th></tr></thead>
+        <tbody>${goods.map(x => { const c = cnt[x.id], d = c == null ? null : c - x.q.shop
+          return `<tr class="go" data-a="cur:${x.id}" aria-selected="${cur === x.id}" tabindex="0"><td><b>${T(x.n)}</b><span class="sm mut">${x.code}</span></td><td>${nf(x.q.shop)} ${T(x.u)}</td><td>${c == null ? `<span class="mut">${L('sayılmayıb', 'не считали')}</span>` : nf(c)}</td><td class="${d > 0 ? 'num-ok' : d < 0 ? 'num-bad' : ''}">${d == null ? '' : d === 0 ? ic('check') : (d > 0 ? '+' : '−') + nf(Math.abs(d))}</td><td>${d ? (d > 0 ? '+' : '−') + mn(Math.abs(d) * x.cost) : ''}</td></tr>` }).join('')}
+        <tr class="sum"><td>${L('Cəmi', 'Итого')}</td><td></td><td></td><td>${L(`artıq ${nf(plus)} · əskik ${nf(minus)}`, `излишек ${nf(plus)} · недостача ${nf(minus)}`)}</td><td>${pv - mv >= 0 ? '+' : '−'}${mn(Math.abs(pv - mv))}</td></tr></tbody></table></div>
+        <div class="foot"><p class="sm mut">${left ? L(`${left} məhsul hələ sayılmayıb. Bağlayanda onlara toxunulmur.`, `Ещё не посчитано товаров: ${left}. При закрытии они не меняются.`) : L('Hamısı sayılıb. Bağlayanda artıq mədaxil olunur, əskik silinir.', 'Посчитано всё. При закрытии излишек приходуется, недостача списывается.')}</p></div>
+      </section>
+      <div class="ph"><div class="in">
+        <div><b>${L('Sayım', 'Инвентаризация')} · ${T(WH.shop)}</b><div class="sm mut">${L(`${done.length} / ${goods.length} məhsul`, `${done.length} из ${goods.length} товаров`)}</div></div>
+        <div class="cam"><span>${L('Barkodu kameraya tutun', 'Наведите камеру на штрихкод')}</span></div>
+        <div class="card cnt"><div><h2>${T(g.n)}</h2><div class="sm mut">${g.code} · ${L('sistemdə', 'в системе')} ${nf(g.q.shop)} ${T(g.u)}</div></div>
+          <div class="big"><button data-a="cq:-1" aria-label="−1">−</button><b>${nf(cnt[cur] ?? 0)}</b><button data-a="cq:1" aria-label="+1">+</button></div>
+          <button class="btn" data-a="cq:10">+10</button>
+        </div>
+        <button class="btn pri" data-a="scan" ${left ? '' : 'disabled'}>${ic('scan')}${left ? L('Növbəti məhsulu skan et', 'Сканировать следующий товар') : L('Hamısı sayılıb', 'Посчитано всё')}</button>
+        <p class="sm mut" style="text-align:center">${L('İnternet kəsilsə, saydıqlarınız telefonda qalır və sonra göndərilir', 'Пропадёт интернет — посчитанное останется в телефоне и уйдёт позже')}</p>
+      </div></div>
+    </div>`
+  },
+
+  prices() {
+    const k = price.type, up = x => Math.round(x * (1 + price.pct / 100) * 20) / 20
+    return `<div class="top"><div><h1>${L('Qiymətlər', 'Цены')}</h1><p class="mut">${L('Hər məhsulun iki qiyməti: topdan və pərakəndə. Müştəriyə hansı düşəcəyi onun kartında yazılır', 'У товара две цены: оптовая и розничная. Какая достанется покупателю, записано в его карточке')}</p></div></div>
+    <section class="card" style="margin-bottom:16px"><header><h2>${L('Qiymətləri dəyiş', 'Изменить цены')}</h2></header>
+      <div class="fgrid">
+        <label>${L('Hansı qiymət', 'Какая цена')}<select id="ptype" data-c="ptype"><option value="pw" ${k === 'pw' ? 'selected' : ''}>${L('Topdan', 'Оптовая')}</option><option value="pr" ${k === 'pr' ? 'selected' : ''}>${L('Pərakəndə', 'Розничная')}</option></select></label>
+        <label>${L('Neçə faiz', 'На сколько процентов')}<input id="pct" type="number" step="0.5" value="${price.pct}" data-i="pct"></label>
+        <label>${L('Nə vaxtdan', 'С какого дня')}<select id="pfrom"><option>${L('Sabahdan, 21.12.2026', 'С завтра, 21.12.2026')}</option><option>${L('1 yanvardan', 'С 1 января')}</option></select></label>
+      </div>
+      <div class="foot"><p class="sm mut">${L('Dəyişiklik sənəd kimi qalır: kim, nə vaxt, neçə faiz. Göndərilmiş təkliflərdəki qiymət dəyişmir.', 'Изменение остаётся документом: кто, когда и на сколько. Цены в уже отправленных КП не меняются.')}</p>
+        ${price.show ? `<button class="btn" data-a="pshow">${L('Ləğv et', 'Отменить')}</button><button class="btn pri" data-a="papply">${L('Tətbiq et', 'Применить')}</button>` : `<button class="btn pri" data-a="pshow">${L('Yeni qiymətləri göstər', 'Показать новые цены')}</button>`}</div>
+    </section>
+    <section class="card"><div class="tw"><table>
+      <thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('Maya dəyəri', 'Себестоимость')} ${ic('lock')}</th><th>${L('Topdan', 'Опт')}</th><th>${L('Pərakəndə', 'Розница')}</th>${price.show ? `<th>${L('Yeni qiymət', 'Новая цена')}</th>` : ''}<th>${L('Topdan əlavə', 'Наценка опта')}</th></tr></thead>
+      <tbody>${G.map(g => `<tr><td><b>${T(g.n)}</b><span class="sm mut">${g.code} · ${T(g.u)}</span></td><td>${mn(g.cost)}</td><td>${mn(g.pw)}</td><td>${mn(g.pr)}</td>${price.show ? `<td class="num-ok">${mn(up(g[k]))}</td>` : ''}<td>${Math.round((g.pw / g.cost - 1) * 100)} %</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">${ic('lock')} ${L('Maya dəyərini və əlavəni yalnız icazəsi olanlar görür: satıcıda bu sütunlar olmur.', 'Себестоимость и наценку видят только те, кому разрешено: у продавца этих столбцов нет.')}</p>
+    </section>`
+  },
+
+  reports() {
+    const REP = [['order', 'order', ['Nə qədər sifariş edək', 'Сколько заказать'], ['Satış sürətinə görə', 'По скорости продаж']], ['dead', 'dead', ['Hərəkətsiz mallar', 'Товар без движения'], ['Pul bağlanıb qalıb', 'Деньги лежат без дела']], ['turn', 'turn', ['Dövriyyə', 'Оборот'], ['Əvvəl, gəlib, gedib, qalıb', 'Было, пришло, ушло, осталось']], ['date', 'stock', ['Tarixə qalıq', 'Остаток на дату'], ['İstənilən günün sonuna', 'На конец любого дня']], ['top', 'top', ['Ən çox satılanlar', 'Лидеры продаж'], ['Gəlirin 80 %-ni verənlər', 'Кто даёт 80 % выручки']], ['exp', 'day', ['Müddəti bitənlər', 'Сроки годности'], ['Növbəti 90 gün', 'На ближайшие 90 дней']]]
+    let body = ''
+    if (rep === 'order') {
+      const rows = G.filter(g => g.s30 > 0).map(g => { const day = g.s30 / 30, days = tot(g) / day, need = Math.max(g.min - tot(g), (g.lead + 14) * day - tot(g)); return { g, days, order: need > 0 ? Math.ceil(need / g.ps) * g.ps : 0 } }).filter(x => x.order > 0)
+      body = `<header><h2>${L('Nə qədər sifariş edək', 'Сколько заказать')}</h2><span class="sm mut">${L('son 30 günün satışına görə, 2 həftə ehtiyatla', 'по продажам за 30 дней, с запасом на 2 недели')}</span></header>
+      <div class="tw"><table><thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('30 gündə satılıb', 'Продано за 30 дней')}</th><th>${L('Qalıq neçə günə çatır', 'Остатка хватит на')}</th><th>${L('Təchizat müddəti', 'Срок поставки')}</th><th>${L('Sifariş edək', 'Заказать')}</th></tr></thead>
+      <tbody>${rows.map(({ g, days, order }) => `<tr><td><b>${T(g.n)}</b><span class="sm mut">${g.pack ? T(g.pack) : g.code}</span></td><td>${nf(g.s30)} ${T(g.u)}</td><td class="${days < g.lead ? 'num-bad' : ''}">${Math.round(days)} ${L('gün', 'дн.')}</td><td>${g.lead} ${L('gün', 'дн.')}</td><td><b>${nf(order)} ${T(g.u)}</b></td></tr>`).join('')}</tbody></table></div>
+      <div class="foot"><p class="sm mut">${L('Qırmızı — mal gələnə qədər qalıq çatmayacaq. Yolda olan sifarişlər artıq nəzərə alınıb.', 'Красным — остатка не хватит до прихода товара. Заказы в пути уже учтены.')}</p>${sent ? `<span class="chip ok">${ic('check')}${L('Sorğu göndərilib', 'Заявка отправлена')}</span>` : `<button class="btn pri" data-a="rsend">${ic('cart')}${L('Təchizata sorğu göndər', 'Отправить заявку в закупки')}</button>`}</div>`
+    } else if (rep === 'dead') {
+      body = `<header><h2>${L('Hərəkətsiz mallar', 'Товар без движения')}</h2><span class="sm mut">${L('90 gündən çox satılmayıb', 'не продавался больше 90 дней')}</span></header>
+      <div class="tw"><table><thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('Qalıq', 'Остаток')}</th><th>${L('Neçə gündür satılmır', 'Сколько дней не продаётся')}</th><th>${L('Bağlanmış pul', 'Заморожено денег')}</th></tr></thead>
+      <tbody>${G.filter(g => g.dead).map(g => `<tr><td><b>${T(g.n)}</b><span class="sm mut">${g.code}</span></td><td>${nf(tot(g))} ${T(g.u)}</td><td>${g.dead}</td><td>${mn(tot(g) * g.cost)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">${L('Belə malı endirimlə satmaq və ya təchizatçıya qaytarmaq olar: hər ikisi buradan bir düymə ilə.', 'Такой товар можно продать со скидкой или вернуть поставщику: и то и другое отсюда одной кнопкой.')}</p>`
+    } else {
+      body = `<header><h2>${L('Dövriyyə', 'Оборот')}</h2><span class="sm mut">${L('1–20 dekabr 2026 · bütün anbarlar', '1–20 декабря 2026 · все склады')}</span></header>
+      <div class="tw"><table><thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('Əvvəl', 'Было')}</th><th>${L('Gəlib', 'Пришло')}</th><th>${L('Gedib', 'Ушло')}</th><th>${L('Qalıb', 'Осталось')}</th></tr></thead>
+      <tbody>${G.map(g => { const out = Math.round(g.s30 * 2 / 3), inn = Math.round(g.s30 / 2 / g.ps) * g.ps; return `<tr><td><b>${T(g.n)}</b><span class="sm mut">${T(g.u)}</span></td><td>${nf(tot(g) - inn + out)}</td><td class="num-ok">${inn ? '+' + nf(inn) : ''}</td><td class="num-bad">${out ? '−' + nf(out) : ''}</td><td><b>${nf(tot(g))}</b></td></tr>` }).join('')}</tbody></table></div>
+      <p class="note">${L('Rəqəmə basanda onu yaradan sənədlər açılır.', 'Нажатие на цифру открывает документы, из которых она сложилась.')}</p>`
+    }
+    return `<div class="top"><div><h1>${L('Hesabatlar', 'Отчёты')}</h1><p class="mut">${L('Hər hesabat Excel-ə çıxır', 'Каждый отчёт выгружается в Excel')}</p></div></div>
+    <div class="pick" style="margin-bottom:16px">${REP.map(([k, i, t, s]) => `<button class="card" data-a="rep:${k}" aria-pressed="${rep === k}">${ar(i)}<b>${T(t)}</b><span>${T(s)}</span></button>`).join('')}</div>
+    <section class="card">${body}</section>`
+  },
+
+  deal() {
+    const lines = [['cab', 400], ['led', 600], ['inv', 1]], sum = lines.reduce((s, [id, n]) => s + g1(id).pw * n, 0)
+    const all = lines.every(([id]) => deal.res[id] != null), short = lines.map(([id, n]) => [id, n - (deal.res[id] ?? Math.min(n, free(g1(id))))]).filter(x => x[1] > 0)
+    let step
+    if (deal.sold) step = next('good', 'check', L('Satış keçirilib: S-0212, hesab HS-0388', 'Продажа проведена: S-0212, счёт HS-0388'), short.length ? L('Çatmayan hissə mal gələndə ayrıca sənədlə gedəcək, satıcıya bildiriş gələcək', 'Недостающее уйдёт отдельным документом, когда придёт товар; продавец получит уведомление') : L('Mal anbardan çıxıb', 'Товар ушёл со склада'))
+    else if (all) step = next('', 'cart', L('Mal sizin üçün saxlanır. Müştəri razıdırsa, satışı keçirin', 'Товар держим для вас. Клиент согласен — проводите продажу'), L('Anbardan çıxacaq və müştəriyə hesab yazılacaq', 'Товар уйдёт со склада, клиенту выставится счёт'), `<button class="btn pri" data-a="dsell">${L('Satışı keçir', 'Провести продажу')}</button>`)
+    else step = next('', 'lock', L('Mal hələ bronlanmayıb', 'Товар ещё не забронирован'), L('Bron 3 gün saxlanır, sonra özü açılır. Müddəti şirkət özü seçir', 'Бронь держится 3 дня, потом снимается сама. Срок выбирает компания'), `<button class="btn pri" data-a="dres">${L('Hamısını bronla', 'Забронировать всё')}</button>`)
+    return `<div class="top"><div><p class="sm mut">${L('Sövdələşmə', 'Сделка')} SD-0162</p><h1>${L('«Nümunə İnşaat» MMC — elektrik malları', 'ООО «Пример Строй» — электротовары')}</h1><p class="mut">${L('Mərhələ: Təklif · Satıcı: Aynur · Qiymət: topdan', 'Этап: Предложение · Продавец: Айнур · Цена: оптовая')}</p></div></div>
+    <div class="todo">${step}</div>
+    <section class="card"><header><h2>${L('Məhsullar', 'Товары')}</h2><span class="sm mut">${L('qalıq anbardan canlı gəlir', 'остаток приходит со склада вживую')}</span></header>
+      <div class="tw"><table><thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('Say', 'Кол-во')}</th><th>${L('Qiymət', 'Цена')}</th><th>${L('Məbləğ', 'Сумма')}</th><th class="l">${L('Anbarda', 'На складе')}</th></tr></thead>
+      <tbody>${lines.map(([id, n]) => { const g = g1(id), r = deal.res[id], fr = r != null ? r : Math.min(n, free(g)), miss = n - fr
+        const state = deal.sold ? `<span class="chip ok">${ic('check')}${L(`Verilib: ${nf(fr)}`, `Отгружено: ${nf(fr)}`)}</span>` : r != null ? `<span class="chip blue">${ic('lock')}${L(`Bronda: ${nf(r)}, 23.12-dək`, `В брони: ${nf(r)}, до 23.12`)}</span>` : `<span class="chip ${miss ? 'wait' : 'ok'}">${L(`Sərbəst: ${nf(free(g))} ${T(g.u)}`, `Свободно: ${nf(free(g))} ${T(g.u)}`)}</span>`
+        const lack = miss > 0 ? ` <span class="chip bad">${L(`${nf(miss)} çatmır`, `не хватает ${nf(miss)}`)}</span>` : ''
+        return `<tr><td><b>${T(g.n)}</b><span class="sm mut">${g.code}${g.serials ? ' · ' + L('seriya nömrəsi buraxılışda seçilir', 'серийный номер выбирается при отгрузке') : ''}</span></td><td>${nf(n)} ${T(g.u)}</td><td>${mn(g.pw)}</td><td>${mn(g.pw * n)}</td><td class="l">${state}${lack}</td></tr>` }).join('')}
+      <tr class="sum"><td>${L('Cəmi', 'Итого')}</td><td></td><td></td><td>${mn(sum)}</td><td></td></tr></tbody></table></div>
+      ${short.length ? `<div class="foot"><p class="sm">${L(`${T(g1(short[0][0]).n)}: ${nf(short[0][1])} ədəd çatmır.`, `${T(g1(short[0][0]).n)}: не хватает ${nf(short[0][1])} шт.`)} <span class="mut">${L('Qalanını indi göndərmək, çatmayanı sifariş etmək olar.', 'Остальное можно отгрузить сейчас, недостающее — заказать.')}</span></p>${deal.asked ? `<span class="chip ok">${ic('check')}${L('Təchizata sorğu göndərilib', 'Заявка в закупки отправлена')}</span>` : `<button class="btn" data-a="dask">${ic('cart')}${L('Çatmayanı sifariş et', 'Заказать недостающее')}</button>`}</div>` : ''}
+    </section>
+    <p class="note" style="border:0;padding-left:0">${L('Müştəri təklifi (KP) linkdən qəbul edəndə bron özü qoyulur. WhatsApp və zəngdən gələn sifariş də eyni qayda ilə bronlanır.', 'Когда клиент принимает КП по ссылке, бронь ставится сама. Заказ из WhatsApp и со звонка бронируется так же.')}</p>`
+  },
+
+  plan() {
+    const has = `<span class="chip ok">${L('Planda var', 'Есть в плане')}</span>`, add = `<span class="chip run">${L('Əlavə olunacaq', 'Добавится')}</span>`
+    const col = (n, t, s, items) => `<section class="card"><header><span class="stepn">${n}</span><h2>${t}</h2><p>${s}</p></header><ul>${items.map(([a, r, c]) => `<li><span>${L(a, r)}</span>${c ? has : add}</li>`).join('')}</ul></section>`
+    return `<div class="top"><div><h1>${L('Nə vaxt nə olacaq', 'Что в какой очереди')}</h1><p class="mut">${L('Birinci — satıcı və anbardarın hər gün işlətdiyi. Mühasibat hissəsi öz planı ilə gedir və bu ekranları dəyişmir.', 'Первым — то, чем продавец и кладовщик пользуются каждый день. Бухгалтерская часть идёт своим планом и эти экраны не меняет.')}</p></div></div>
+    <div class="plan">
+      ${col(1, L('Ticarətçinin anbarı', 'Склад торговца'), L('Müştəriyə «anbar var» demək üçün', 'Чтобы сказать клиенту «склад есть»'), [
+        ['Məhsullar, ölçü vahidləri, Excel-dən yükləmə', 'Товары, единицы измерения, загрузка из Excel', 1],
+        ['Bir neçə anbar, qalıqlar', 'Несколько складов, остатки', 1],
+        ['Mədaxil, satış, yerdəyişmə, silinmə', 'Приход, продажа, перемещение, списание', 1],
+        ['Sayım və anbardarın hesabatları', 'Инвентаризация и отчёты кладовщика', 1],
+        ['Barkod və etiket çapı', 'Штрихкоды и печать этикеток', 0],
+        ['Telefonla sayım və qəbul', 'Инвентаризация и приёмка с телефона', 0],
+        ['Minimum qalıq → təchizata sorğu', 'Минимальный остаток → заявка в закупки', 0],
+        ['Bron: sövdələşmə və təklifdən', 'Бронь из сделки и КП', 0],
+        ['Topdan və pərakəndə qiymət', 'Оптовая и розничная цена', 0]])}
+      ${col(2, L('Malın pulu', 'Деньги товара'), L('Hansı mal qazandırır', 'Какой товар зарабатывает'), [
+        ['Maya dəyəri: orta və FIFO', 'Себестоимость: средняя и ФИФО', 1],
+        ['Qaytarmalar', 'Возвраты', 1],
+        ['Məhsul və sövdələşmə üzrə marja', 'Маржа по товару и по сделке', 0],
+        ['Partiya və son istifadə tarixi', 'Партии и сроки годности', 0],
+        ['Seriya nömrələri (IMEI)', 'Серийные номера (IMEI)', 0],
+        ['İdxal: yol və gömrük xərci maya dəyərinə', 'Импорт: доставка и таможня в себестоимость', 0],
+        ['Qaimənin şəklindən mədaxil (Sİ)', 'Приход по фото накладной (ИИ)', 0],
+        ['«Nə qədər sifariş edək» hesabatı', 'Отчёт «Сколько заказать»', 0]])}
+      ${col(3, L('Müştəriyə görə', 'По клиенту'), L('Yalnız lazım olana', 'Только тому, кому нужно'), [
+        ['Pərakəndə kassa və e-kassa', 'Розничная касса и e-kassa', 0],
+        ['Çatdırılma: ekspeditor, maşın, gecikmə', 'Доставка: экспедитор, машина, опоздания', 0],
+        ['Dəst: bir neçə maldan bir mal', 'Комплекты: один товар из нескольких', 0],
+        ['Konsiqnasiya', 'Консигнация', 0],
+        ['Filiallar: öz anbarı, kassası, qiyməti', 'Филиалы: свой склад, касса и цены', 0],
+        ['Müştərinin borc limiti', 'Лимит долга покупателя', 0]])}
+    </div>`
+  }
+}
+
+/* ---------- части экранов ---------- */
+function stockRows() {
+  const s = q.trim().toLowerCase()
+  const list = G.filter(g => (!s || (g.n[0] + g.n[1] + g.code + g.bar).toLowerCase().includes(s)) && (wh === 'all' || g.q[wh] > 0) &&
+    (!quick || (quick === 'low' && low(g)) || (quick === 'res' && g.res > 0) || (quick === 'dead' && g.dead) || (quick === 'exp' && g.batches?.some(b => b.d < 90 && b.q > 0))))
+  return list.map(g => `<tr class="go" data-a="open:${g.id}" aria-selected="${sel === g.id}" tabindex="0">
+    <td><b>${T(g.n)}</b><span class="sm mut">${g.code}${g.batches ? ' · ' + L('partiya ilə', 'по партиям') : ''}${g.serials ? ' · ' + L('seriya nömrəsi ilə', 'по серийным номерам') : ''}</span></td>
+    <td><b>${nf(qty(g))}</b><span class="sm mut">${T(g.u)}</span></td><td>${g.res ? nf(g.res) : '—'}</td>
+    <td class="${free(g) <= 0 ? 'num-bad' : ''}">${nf(free(g))}</td>
+    <td>${g.min ? (low(g) ? `<span class="chip bad">${nf(g.min)}</span>` : nf(g.min)) : '—'}</td><td>${mn(g.pw)}</td><td>${mn(g.pr)}</td></tr>`).join('') ||
+    `<tr><td colspan="7" class="l mut">${L('Heç nə tapılmadı', 'Ничего не найдено')}</td></tr>`
+}
+function heroChips() {
+  const s = hq.trim().toLowerCase()
+  const list = s ? G.filter(g => (g.n[0] + g.n[1] + g.code + g.bar).toLowerCase().includes(s)).slice(0, 4) : [g1('cab'), g1('led'), g1('inv')]
+  const label = s ? (list.length ? L('Tapıldı:', 'Найдено:') : L('Belə məhsul yoxdur', 'Такого товара нет')) : L('Tez-tez açılır:', 'Часто открывают:')
+  return `<span>${label}</span>` + list.map(g => `<button class="wchip" data-a="open:${g.id}">${T(g.n)} · ${L('sərbəst', 'свободно')} ${nf(free(g))} ${T(g.u)}</button>`).join('')
+}
+function panel(g) {
+  const tabs = [['moves', ['Hərəkət', 'Движение']], ['lots', g.serials ? ['Seriya', 'Серийные'] : ['Partiya', 'Партии']], ['res', ['Bron', 'Бронь']]]
+  let body
+  if (ptab === 'lots') body = g.batches ? `<div class="list">${g.batches.map(b => `<div><span><b>${b.no}</b> · ${L('son tarix', 'годен до')} ${b.exp}</span><span>${nf(b.q)} ${T(g.u)} ${b.d < 90 ? `<span class="chip wait">${b.d} ${L('gün', 'дн.')}</span>` : ''}</span></div>`).join('')}</div><p class="note">${L('Satışda birinci müddəti tez bitən partiya gedir.', 'В продажу первой идёт партия, у которой срок выходит раньше.')}</p>`
+    : g.serials ? `<div class="list">${g.serials.map((s, i) => `<div><span><b>${s}</b></span><span class="mut">${i < g.q.main ? T(WH.main) : T(WH.shop)}</span></div>`).join('')}</div><p class="note">${L('Hər cihazın kimdən gəlib kimə satıldığı nömrəsinə görə tapılır.', 'По номеру видно, от кого пришло каждое устройство и кому продано.')}</p>`
+    : `<p class="note" style="border:0">${L('Bu məhsul partiya və seriya nömrəsi ilə izlənmir. Lazımdırsa, məhsulun kartında bir işarə ilə açılır.', 'Этот товар не ведётся по партиям и серийным номерам. Если нужно, это включается одной галочкой в карточке товара.')}</p>`
+  else if (ptab === 'res') body = R[g.id]?.length ? `<div class="list">${R[g.id].map(r => `<div><span><b>${r[0]}</b> · ${T(r[1])}</span><span>${nf(r[2])} ${T(g.u)} · ${r[3]}${L('-dək', ' — до')}</span></div>`).join('')}</div>` : `<p class="note" style="border:0">${L('Bu məhsul heç kim üçün saxlanmır.', 'Этот товар ни для кого не держим.')}</p>`
+  else body = `<div class="list">${[['19.12.2026', 'S-0209', 'out', -Math.max(1, Math.round(g.s30 / 12))], ['18.12.2026', 'M-0057', 'in', Math.max(g.ps, Math.round(g.s30 / 2 / g.ps) * g.ps)], ['17.12.2026', 'Y-0039', 'move', -Math.max(1, Math.round(g.q.shop / 4))]].filter(() => !g.dead).map(m => `<div><span>${m[0]} · <b>${m[1]}</b> ${kchip(m[2])}</span><span class="${m[3] > 0 ? 'num-ok' : ''}">${m[3] > 0 ? '+' : '−'}${nf(Math.abs(m[3]))}</span></div>`).join('') || `<div><span class="mut">${L(`Son hərəkət ${g.dead} gün əvvəl olub`, `Последнее движение было ${g.dead} дней назад`)}</span></div>`}</div>`
+  return `<div class="card">
+    <div class="hd"><b>${T(g.n)}</b><span class="sm mut">${g.code} · ${T(g.u)}${g.pack ? ' · ' + T(g.pack) : ''}</span></div>
+    <div class="code">${bars(g.bar)}<span class="sm mut">${g.bar}</span></div>
+    <div class="k3"><div><b>${nf(tot(g))}</b><span>${L('Anbarda', 'На складе')}</span></div><div><b>${nf(g.res)}</b><span>${L('Bronda', 'В брони')}</span></div><div><b class="${free(g) <= 0 ? 'num-bad' : ''}">${nf(free(g))}</b><span>${L('Sərbəst', 'Свободно')}</span></div></div>
+    <div class="whs"><div><span>${T(WH.main)}</span><b>${nf(g.q.main)} ${T(g.u)}</b></div><div><span>${T(WH.shop)}</span><b>${nf(g.q.shop)} ${T(g.u)}</b></div>${low(g) ? `<div><span class="num-bad">${L('Minimumdan az', 'Ниже минимума')}: ${nf(g.min)}</span><span></span></div>` : ''}</div>
+    <div class="acts"><button data-a="receive">${ic('truck')}${L('Mədaxil', 'Приход')}</button><button data-a="moving">${ic('swap')}${L('Yerdəyişmə', 'Переместить')}</button><button data-a="say:label">${ic('print')}${L('Etiket', 'Этикетка')}</button></div>
+    ${moving ? `<div class="mv"><label>${T(WH.main)} → ${T(WH.shop)}<input id="mq" type="number" min="1" max="${g.q.main}" value="${Math.min(g.ps, g.q.main)}"></label><button class="btn pri" data-a="move:${g.id}">${L('Köçür', 'Переместить')}</button></div>` : ''}
+    <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" data-a="ptab:${k}" aria-selected="${ptab === k}">${T(t)}</button>`).join('')}</div>
+    ${body}</div>`
+}
+function docForm() {
+  const back = `<button class="back" data-a="docback">${ic('left')}${L('Sənədlər', 'Документы')}</button>`
+  if (doc.step === 'pick') return `${back}<div class="top"><div><h1>${L('Yeni sənəd', 'Новый документ')}</h1><p class="mut">${L('Mal ilə nə baş verib?', 'Что произошло с товаром?')}</p></div></div>
+    <div class="pick">${['in', 'out', 'move', 'off', 'ret'].map(k => `<button class="card" data-a="kind:${k}">${ar({ in: 'receive', out: 'sale', move: 'move', off: 'off', ret: 'ret' }[k])}<b>${T(KIND[k][0])}</b><span>${T(KIND[k][3])}</span></button>`).join('')}</div>`
+  const SRC = [['po', 'transit', ['Təchizat sifarişindən', 'Из заказа поставщику'], ['TS-0031 · sətirlər özü dolur', 'TS-0031 · строки заполнятся сами']], ['photo', 'photo', ['Qaimənin şəklindən və ya PDF-dən', 'По фото накладной или PDF'], ['Sİ oxuyur, siz yoxlayırsınız', 'ИИ читает, вы проверяете']], ['hand', 'count', ['Barkodla və ya əl ilə', 'По штрихкоду или руками'], ['Skaner, telefonun kamerası', 'Сканер или камера телефона']]]
+  const total = doc.lines.reduce((s, l) => s + (l.id ? l.q * l.p : 0), 0), unk = doc.lines.some(l => !l.id)
+  let lines = ''
+  if (doc.reading) lines = `<div class="read"><i></i>${L('Qaimə oxunur…', 'Читаю накладную…')}</div>`
+  else if (doc.src) lines = `<div class="tw"><table><thead><tr><th>${L('Məhsul', 'Товар')}</th><th>${L('Say', 'Кол-во')}</th><th>${L('Alış qiyməti', 'Цена закупки')}</th><th>${L('Məbləğ', 'Сумма')}</th></tr></thead><tbody>
+    ${doc.lines.map((l, i) => { const g = l.id && g1(l.id)
+      if (!g) return `<tr><td><span class="chip wait">${L('Tanınmadı', 'Не распознано')}</span> <span class="sm mut">«${l.raw}»</span><select data-c="map:${i}" aria-label="${L('Məhsulu seçin', 'Выберите товар')}" style="margin-top:6px"><option value="">${L('Hansı məhsuldur?', 'Какой это товар?')}</option>${G.map(x => `<option value="${x.id}">${T(x.n)}</option>`).join('')}</select></td><td>${nf(l.q)}</td><td>${mn(l.p)}</td><td>${mn(l.q * l.p)}</td></tr>`
+      const extra = g.batches ? `<span class="sm mut">${L('Partiya P-1220 · son tarix 20.12.2027', 'Партия P-1220 · годен до 20.12.2027')}</span>` : g.serials ? `<span class="sm mut">${L('Seriya: SN5K-240305', 'Серийный номер: SN5K-240305')}</span>` : ''
+      return `<tr><td><b>${T(g.n)}</b><span class="sm mut">${g.code}${l.ai ? ` · <span class="chip blue">${L('Sİ oxudu', 'прочёл ИИ')}</span>` : ''}</span>${extra}</td><td><input class="qty" type="number" min="0" value="${l.q}" data-l="${i}" aria-label="${L('Say', 'Количество')}"> <span class="sm mut" style="display:inline">${T(g.u)}</span></td><td>${mn(l.p)}</td><td>${mn(l.q * l.p)}</td></tr>` }).join('') || `<tr><td colspan="4" class="l mut">${L('Hələ sətir yoxdur. Barkodu oxudun.', 'Строк пока нет. Считайте штрихкод.')}</td></tr>`}
+    <tr class="sum"><td>${L('Cəmi', 'Итого')}</td><td></td><td></td><td>${mn(total)}</td></tr></tbody></table></div>
+    ${doc.src === 'hand' ? `<div class="foot"><p class="sm mut">${L('Hər oxunuş bir sətir əlavə edir, təkrar oxunuş sayı artırır.', 'Каждое считывание добавляет строку, повторное — увеличивает количество.')}</p><button class="btn" data-a="beep">${ic('scan')}${L('Barkod oxut', 'Считать штрихкод')}</button></div>` : ''}`
+  return `${back}<div class="top"><div><h1>${L('Mədaxil', 'Приход')} M-0058</h1><p class="mut">${L('Təchizatçıdan mal qəbulu', 'Приёмка товара от поставщика')}</p></div></div>
+    <div class="stack">
+      <section><h2 style="margin-bottom:10px">${L('Sətirlər haradan gəlsin?', 'Откуда взять строки?')}</h2>
+        <div class="pick">${SRC.map(([k, i, t, s]) => `<button class="card" data-a="src:${k}" aria-pressed="${doc.src === k}">${ar(i)}<b>${T(t)}</b><span>${T(s)}</span></button>`).join('')}</div></section>
+      ${doc.src ? `<section class="card">
+        <div class="fgrid"><label>${L('Təchizatçı', 'Поставщик')}<select id="sup"><option>${T(PO[0].sup)}</option><option>${L('«İşıq Dünyası» MMC', 'ООО «Мир света»')}</option></select></label><label>${L('Hansı anbara', 'На какой склад')}<select id="dwh"><option>${T(WH.main)}</option><option>${T(WH.shop)}</option></select></label><label>${L('E-qaimə nömrəsi', 'Номер e-qaimə')}<input id="eq" type="text" placeholder="${L('sonra da yazmaq olar', 'можно вписать позже')}"></label></div>
+        ${lines}
+        ${doc.reading ? '' : `<div class="foot"><p class="sm mut">${unk ? L('Bir sətir tanınmayıb: məhsulu seçin, sonra qəbul edin.', 'Одна строка не распознана: выберите товар, потом принимайте.') : doc.src === 'po' ? L('Qəbul edəndə qalıq artır, sifariş TS-0031 «alındı» olur.', 'При приёмке остаток вырастет, заказ TS-0031 станет «получен».') : L('Qəbul edəndə qalıq artır və sənəd tarixçədə qalır.', 'При приёмке остаток вырастет, документ останется в истории.')}</p><button class="btn pri" data-a="post" ${unk || !doc.lines.length ? 'disabled' : ''}>${L('Anbara qəbul et', 'Принять на склад')}</button></div>`}
+      </section>` : ''}
+    </div>`
+}
+
+/* ---------- что делают кнопки ---------- */
+function say(a, r) { $('#toast').textContent = L(a, r); clearTimeout(say.t); say.t = setTimeout(() => $('#toast').textContent = '', 3400) }
+function go(v) { st.view = v; if (location.hash !== '#' + v) location.hash = v }
+const SAY = { set: ['Maketdə tənzimləmələr açılmır', 'В макете настройки не открываются'], label: ['Etiket çapa göndərildi: barkod, ad və qiymət', 'Этикетка ушла на печать: штрихкод, название и цена'], same: ['Maketdə yalnız «Mədaxil» açılır: qalanları eyni qayda ilə işləyir', 'В макете открывается только «Приход»: остальные работают так же'] }
+const A = {
+  lang(x) { st.lang = x },
+  go(x) { go(x); doc = null; return 1 },
+  say(k) { say(...SAY[k]); return 'keep' },
+  ask() { asked = true; say('Sorğu SR-0044 təchizata göndərildi', 'Заявка SR-0044 ушла в закупки') },
+  quick(k) { quick = quick === k && st.view === 'stock' ? '' : k; go('stock'); return 1 },
+  wh(k) { wh = k },
+  open(id, tab) { sel = id; ptab = tab || 'moves'; moving = false; if (st.view !== 'stock') { quick = ''; q = ''; go('stock'); return 1 } },
+  ptab(k) { ptab = k },
+  moving() { moving = !moving },
+  move(id) {
+    const g = g1(id), n = Math.round(+$('#mq').value)
+    if (!(n > 0) || n > g.q.main) { say(`Əsas anbarda cəmi ${nf(g.q.main)} var`, `На основном складе всего ${nf(g.q.main)}`); return 'keep' }
+    g.q.main -= n; g.q.shop += n; moving = false
+    if (id in cnt && !closed) cnt[id] += n      // посчитанное в магазине растёт вместе с тем, что туда привезли
+    D.unshift({ no: 'Y-0041', dt: '20.12.2026', k: 'move', who: ['Əsas anbar → Mağaza', 'Основной склад → Магазин'], wh: 'main', n: 1, sum: null })
+    say(`Yerdəyişmə Y-0041: ${nf(n)} ${g.u[0]} mağazaya`, `Перемещение Y-0041: ${nf(n)} ${g.u[1]} в магазин`)
+  },
+  newdoc() { doc = { step: 'pick', src: null, lines: [] }; go('docs'); return 1 },
+  receive() { doc = { step: 'form', src: null, lines: [], direct: 1 }; go('docs'); A.src(PO[0].st === 'arrived' ? 'po' : 'hand'); return 1 },
+  photo() { doc = { step: 'form', src: null, lines: [], direct: 1 }; go('docs'); A.src('photo'); return 1 },
+  way() { wopen = !wopen },
+  mvopen() { sel = 'cab'; ptab = 'moves'; moving = true; quick = ''; q = ''; wh = 'all'; go('stock'); return 1 },
+  r(k) { rep = k; go('reports'); return 1 },
+  docback() { doc = doc.step === 'form' && !doc.direct ? { step: 'pick', src: null, lines: [] } : null; return 1 },
+  kind(k) { if (k !== 'in') { say(...SAY.same); return 'keep' } doc = { step: 'form', src: null, lines: [] } },
+  df(k) { dfilter = k },
+  src(k) {
+    doc.src = k; doc.n = 0
+    if (k === 'po') doc.lines = PO[0].lines.map(([id, n, p]) => ({ id, q: n, p }))
+    else if (k === 'hand') doc.lines = []
+    else {
+      doc.reading = true; doc.lines = []
+      setTimeout(() => { if (!doc || doc.src !== 'photo') return; doc.reading = false; doc.lines = [{ id: 'led', q: 300, p: 2.00, ai: 1 }, { id: 'avt', q: 60, p: 4.25, ai: 1 }, { id: null, raw: 'Rozetka 2-li ağ (20)', q: 40, p: 3.00, ai: 1 }]; draw() }, 1100)
+    }
+  },
+  beep() {
+    const seq = [['led', 50, 2.05], ['pri', 10, 14.50], ['inv', 1, 980]], [id, n, p] = seq[doc.n++ % seq.length], l = doc.lines.find(x => x.id === id)
+    if (l) l.q += n; else doc.lines.push({ id, q: n, p })
+    say(`Oxundu: ${g1(id).n[0]}`, `Считано: ${g1(id).n[1]}`)
+  },
+  post() {
+    let sum = 0
+    doc.lines.forEach(l => { const g = g1(l.id); g.q.main += l.q; sum += l.q * l.p; if (g.batches) g.batches.push({ no: 'P-1220', exp: '20.12.2027', d: 365, q: l.q }); if (g.serials) g.serials.unshift('SN5K-240305') })
+    D.unshift({ no: 'M-0058', dt: '20.12.2026', k: 'in', who: PO[0].sup, wh: 'main', n: doc.lines.length, sum })
+    if (doc.src === 'po') PO[0].st = 'done'
+    doc = null; dfilter = 'all'
+    say('Mədaxil M-0058 keçirildi, qalıqlar artdı', 'Приход M-0058 проведён, остатки выросли'); return 1
+  },
+  cur(id) { cur = id; if (!(id in cnt)) cnt[id] = FOUND[id] ?? g1(id).q.shop },
+  cq(d) { cnt[cur] = Math.max(0, (cnt[cur] ?? 0) + +d) },
+  scan() { const nx = shopGoods().find(g => !(g.id in cnt)); if (!nx) return 'keep'; cur = nx.id; cnt[nx.id] = FOUND[nx.id] ?? nx.q.shop; say(`Oxundu: ${nx.n[0]}`, `Считано: ${nx.n[1]}`) },
+  close() {
+    const r = { plus: 0, minus: 0, pv: 0, mv: 0 }
+    shopGoods().forEach(g => { if (!(g.id in cnt)) return; const d = cnt[g.id] - g.q.shop; if (d > 0) { r.plus += d; r.pv += d * g.cost } else { r.minus -= d; r.mv -= d * g.cost } g.q.shop = cnt[g.id] })
+    closed = r; D.unshift({ no: 'SY-0007', dt: '20.12.2026', k: 'count', who: WH.shop, wh: 'shop', n: Object.keys(cnt).length, sum: r.pv - r.mv })
+    say('Sayım bağlandı', 'Инвентаризация закрыта'); return 1
+  },
+  pshow() { price.pct = +$('#pct').value || 0; price.type = $('#ptype').value; price.show = !price.show },
+  papply() { const k = price.type; G.forEach(g => g[k] = Math.round(g[k] * (1 + price.pct / 100) * 20) / 20); price.show = false; say('Yeni qiymətlər sabahdan qüvvədədir', 'Новые цены действуют с завтра') },
+  rep(k) { if (!['order', 'dead', 'turn'].includes(k)) { say('Maketdə üç hesabat açılır', 'В макете открываются три отчёта'); return 'keep' } rep = k },
+  rsend() { sent = asked = true; say('Sorğu SR-0044 təchizata göndərildi', 'Заявка SR-0044 ушла в закупки') },
+  dres() {
+    [['cab', 400], ['led', 600], ['inv', 1]].forEach(([id, n]) => { const g = g1(id), r = Math.min(n, free(g)); deal.res[id] = r; g.res += r; (R[id] ||= []).push(['SD-0162', ['«Nümunə İnşaat» MMC', 'ООО «Пример Строй»'], r, '23.12']) })
+    say('Mal 23 dekabradək sizin üçün saxlanır', 'Товар держим для вас до 23 декабря')
+  },
+  dask() { deal.asked = true; say('Çatmayan mal üçün təchizata sorğu getdi', 'Заявка на недостающее ушла в закупки') },
+  dsell() {
+    let sum = 0
+    Object.entries(deal.res).forEach(([id, r]) => { const g = g1(id); g.res -= r; g.q.main -= r; sum += r * g.pw; R[id] = R[id].filter(x => x[0] !== 'SD-0162'); if (g.serials) g.serials.shift() })
+    deal.sold = true; D.unshift({ no: 'S-0212', dt: '20.12.2026', k: 'out', who: ['«Nümunə İnşaat» MMC', 'ООО «Пример Строй»'], wh: 'main', n: 3, sum })
+    say('Satış S-0212 keçirildi, hesab HS-0388 yazıldı', 'Продажа S-0212 проведена, счёт HS-0388 выставлен')
+  }
+}
+function draw(top) {
+  const f = document.activeElement?.dataset?.a
+  document.documentElement.lang = st.lang
+  nav(); $('#tip').innerHTML = TIP[st.view](); $('#main').innerHTML = V[st.view]()
+  document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'lang:' + st.lang))
+  if (f) document.querySelector(`[data-a="${f}"]`)?.focus({ preventScroll: true })
+  if (top) scrollTo(0, 0)
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return
+  if (e.target.closest('input,select') && b.tagName === 'TR') return
+  const [k, ...x] = b.dataset.a.split(':'), r = A[k](...x)
+  if (r !== 'keep') draw(r === 1)
+})
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return
+  if (e.target.matches('tr[data-a]')) e.target.click()
+  else if (e.target.id === 'hq' && hq.trim()) { q = hq; quick = ''; wh = 'all'; sel = null; go('stock'); draw(1) }
+})
+document.addEventListener('input', e => {
+  const t = e.target
+  if (t.id === 'q') { q = t.value; $('#rows').innerHTML = stockRows() }
+  else if (t.id === 'hq') { hq = t.value; $('#hres').innerHTML = heroChips() }
+  else if (t.dataset.i === 'pct') price.pct = +t.value || 0
+  else if (t.dataset.l) doc.lines[t.dataset.l].q = Math.max(0, +t.value || 0)
+})
+document.addEventListener('change', e => {
+  const c = e.target.dataset.c; if (!c) { if (e.target.dataset.l) draw(); return }
+  if (c === 'ptype') price.type = e.target.value
+  else if (c.startsWith('map:') && e.target.value) { doc.lines[c.split(':')[1]].id = e.target.value; say('Yadda qaldı: növbəti dəfə özü tanıyacaq', 'Запомнил: в следующий раз узнает сам') }
+  draw()
+})
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (V[h] && h !== st.view) { st.view = h; doc = null; draw(1) } })
+
+/* язык и экран возвращаются после обновления макета */
+const hot = window.claude?.hot
+hot?.snapshot?.(() => st)
+function boot(d) { if (d && V[d.view]) st = { lang: d.lang === 'ru' ? 'ru' : 'az', view: d.view }; const h = location.hash.slice(1); if (V[h]) st.view = h; draw() }
+hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {})
+}
+</script>
+</body>
+</html>

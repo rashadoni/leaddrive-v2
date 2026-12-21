@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "comment": "Every released shape of the booking storage contract, oldest first. The last entry must match bookingSchemaHash(prisma/schema.prisma); a release that changes a Booking* model adds an entry here or the build refuses it. bookingAdditive says the named migration leaves the previous entry's artifact able to keep serving — only added nullable booking columns, proven against the migration SQL by release-contract.test.mjs. It is a claim about the booking storage contract alone.",
+  "releases": [
+    {
+      "schemaHash": "3447924de9ae2e3a16f04a075489d211be911ba3c41bb0a7162235e9b38e880c",
+      "migration": null,
+      "bookingAdditive": false,
+      "note": "The canonical booking backend and the one-time workspace activation. Baseline: the first released shape, so it claims nothing about anything before it."
+    },
+    {
+      "schemaHash": "31c1ad427bf25c3bb18d4b53ba2ca8b821692754991b484e2eefa731a371d12e",
+      "migration": "20261120090000_booking_page_price_category",
+      "bookingAdditive": true,
+      "note": "A salon service carries a price, the currency it was stamped in, a group and a return cycle: four nullable columns on booking_pages."
+    },
+    {
+      "schemaHash": "18daf505e846d7bf35beda731cd98c8732a81408bccc1a4029f41eba8d92f350",
+      "migration": "20261129090000_booking_page_host_variants",
+      "bookingAdditive": true,
+      "note": "What a single master charges for a service and how long they take: one nullable JSON column on booking_pages. A release that does not know it reads every page exactly as before."
+    },
+    {
+      "schemaHash": "dec0bb6d19b4644c27857baaba6b49823571838134e482e6b8ff0ea9f4e59ff6",
+      "migration": "20261130090000_booking_page_add_ons",
+      "bookingAdditive": true,
+      "note": "Extras a customer may add to a service, each with its own price and minutes: one nullable JSON column on booking_pages. A release that does not know it serves every page as before."
+    },
+    {
+      "schemaHash": "68f85a20deab253724e91100433e1d4f5988727d85967a2fb9217b20afad4687",
+      "migration": "20261201090000_booking_page_photo",
+      "bookingAdditive": true,
+      "note": "A picture of the service on its public page: one nullable column on booking_pages holding a path under /uploads/booking-photos."
+    },
+    {
+      "schemaHash": "b868c47c6c781d59232bec749daf9d414666932a8a7afa04fea81403c8b804ac",
+      "migration": "20261202090000_booking_page_capacity",
+      "bookingAdditive": true,
+      "note": "How many customers take a service together: one NOT NULL column with a default of 1 on booking_pages, so an older writer's rows read as one at a time."
+    },
+    {
+      "schemaHash": "f4a2bd27808e0bc7fd06d56544ccb972a8529cb10cce996b6355791b65b9b473",
+      "migration": "20261203090000_booking_deposit",
+      "bookingAdditive": true,
+      "note": "A deposit that holds the time: what the service asks (sum or share, and the free-cancellation window) and what the visit was actually asked for, paid and owed. Nullable columns and one default."
+    },
+    {
+      "schemaHash": "774ce687a30af75a7e772c9220794642d3c87a10e37cd816cf868178952a43e8",
+      "migration": "20261211090000_booking_contact_link",
+      "bookingAdditive": true,
+      "note": "The customer a staff booking was made for, when they picked one already in the CRM: one nullable column on bookings. A release that does not know it keeps booking and reading meetings as before."
+    },
+    {
+      "schemaHash": "9203b5a42f0aa7329fa0fc832338375d3d168bc38bd672fec0929e2dbbeea5b7",
+      "migration": "20261215090100_booking_resource_columns",
+      "bookingAdditive": true,
+      "note": "A thing with a schedule that is not a person — a room, a chair, a machine. Its own table carries it (20261215090000_booking_resources, which this contract does not speak for); what the contract sees here are two added columns a previous release never fills: `booking_pages.resourceIds` defaults to empty, which is what every service meant before, and `bookings.resourceId` is null on every meeting ever made, which says the same — it belongs to its host alone. The release also splits the one-chair-one-start unique index in two (20261215090200_booking_chair_uniqueness), because a meeting on a room carries a master for the record and two rooms at ten o'clock are not a double booking: for every row a release without resources can write — `resourceId` null — the first half is the old index, unchanged."
+    }
+  ]
+}

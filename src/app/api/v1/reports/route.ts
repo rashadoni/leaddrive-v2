@@ -9,6 +9,7 @@ import {
   SUPPORT_LEVELS,
 } from "@/lib/entitlement-process/types"
 import { decimalToNumber } from "@/lib/prisma-decimal"
+import { overdueTaskWhere } from "@/lib/crm-metrics"
 import { withRls } from "@/lib/with-rls"
 import { canonicalDealStage } from "@/lib/deal-stage-normalization"
 import { lostStageNames, wonStageNames } from "@/lib/marketing-attribution/won-stages"
@@ -497,11 +498,7 @@ export const GET = withRls(async (req, { orgId }) => {
         where: { organizationId: orgId, status: { in: ACTIVE_TICKET_STATUSES } },
       }),
       prisma.task.count({
-        where: {
-          organizationId: orgId,
-          status: { not: "completed" },
-          dueDate: { lt: now },
-        },
+        where: { organizationId: orgId, ...overdueTaskWhere(now) },
       }),
     ])
 

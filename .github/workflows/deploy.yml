@@ -45,6 +45,10 @@ name: Deploy to Production
 # (cancel-in-progress: false) so a started deploy is never interrupted; the
 # post-deploy smoke runs INSIDE the job so the lock is held until prod is
 # verified. A newer push supersedes a still-pending (not yet started) deploy.
+# The lock orders runs by when they become ready, not by commit age, so an
+# older run with slow checks can still reach it after a newer one; the deploy
+# job's first server-facing step ("Skip a commit production has already moved
+# past") then skips it green instead of rolling production back (2026-11-02).
 #
 # WHY a newer push no longer cancels the checks or build in flight
 # (2026-09-22): the build takes ~18 minutes and parallel agent sessions merge
@@ -94,7 +98,9 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: "20"
+  # Production runs Node 24 since 2026-10-28 (scripts/ops/switch-prod-node.sh),
+  # so the artifact is built and tested on the runtime that will execute it.
+  NODE_VERSION: "24"
   EXPECTED_PRODUCTION_HOST: "13.140.132.245"
   DEPLOY_TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && inputs.bootstrap_resume_sha || github.sha }}
   # This is deliberately non-production material. Historical source is
@@ -166,16 +172,21 @@ jobs:
           esac
 
   # ── Stage 1: quality / security / tests ─────────────────────────────
-  checks:
-    name: Quality & security gates
+  # Two halves side by side and a summary, the shape of `static-checks` in
+  # pr-checks.yml: checks-db runs every database gate, checks-unit the suites
+  # that need none, and `checks` is green only when both are. `deploy` waits
+  # for `checks`; `build` still waits for nothing (see its header).
+  checks-db:
+    name: Quality & security gates — database
     # Recovery promotes an already verified, SHA-bound artifact. Running the
     # regular gates in that path only wastes runners and, more importantly,
     # must never create a concurrent build while production is being restored.
+    # The same guard stands on checks-unit and on the `checks` summary.
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
     needs: [dispatch_input_preflight, resume_build_admission]
     runs-on: ubuntu-24.04
-    # The same cap as `static-checks` in pr-checks.yml, which runs the same
-    # full unit suite as this job's last step. At 15 minutes the job had been
+    # The cap's history, from when one `checks` job ran every gate and the
+    # full unit suite. At 15 minutes the job had been
     # finishing in 12:43–13:18 all day and on 2026-10-09 (run 37937179476)
     # went over while the suite was still running: GitHub cancelled the job,
     # the deploy was skipped, and a merge that was green everywhere did not
@@ -183,7 +194,28 @@ jobs:
     # two minutes from its end. 2026-10-18/19: 25 runs, median 24.6 min,
     # slowest 28.6 against the former 30 — every new database gate ate the
     # rest, so the cap follows static-checks to 45.
-    timeout-minutes: 45
+    # 2026-12-01: static-checks was split in two on 2026-11-27 and each half
+    # got 60, while this job still does the work of both under 45 and takes
+    # 42 with a warm Prisma client cache. A push that changes schema.prisma
+    # misses that cache (9–13 min to generate here), and the cache is saved
+    # only by a job that succeeds — so runs 46688439472 and 46692350877 were
+    # cancelled at 45:13 and 45:17 with the unit suite still running, the
+    # next push missed the cache again, and no merge reached production
+    # until the cap moved. It follows static-checks again, to 60.
+    # 2026-12-07: the single job outgrew 60 as well. Successful runs took 34,
+    # 43, 51 and 57 min that day, and run 47773460022 (bc940fac9) was
+    # cancelled at 60:00 inside «Unit tests vs baseline»: Prisma generate
+    # 615 s, the 83 database gates 33 min, the unit suite 890 s and not done.
+    # Five deploys in a row were skipped on green code. Split the way
+    # static-checks was on 2026-11-27: the database gates here, the unit
+    # suite in checks-unit, side by side. On that run's own step times this
+    # half takes ~44 min (setup with a cold Prisma client 11, gates 33) and
+    # checks-unit ~28. The cap stays 60: raising it is the owner's call
+    # (CLAUDE.md «CI и деньги»). If this half nears it, split the gates
+    # further — every one of them shares event_platform_test, which the
+    # migration gate below prepares, so a second database half needs its own
+    # migration gate first.
+    timeout-minutes: 60
     services:
       event-platform-postgres:
         # The official `postgres:16`, from Google's mirror of Docker Hub — the
@@ -212,7 +244,7 @@ jobs:
       # build is only worth finishing if its own run's gates finish too (see
       # the header). Read-only CI work, no production side effects. A manual
       # re-deploy still shares one slot and supersedes, as before.
-      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-{0}', github.ref) }}
+      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-db-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-db-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-db-{0}', github.ref) }}
       cancel-in-progress: ${{ github.event_name != 'push' && !(github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume') }}
 
     steps:
@@ -338,6 +370,12 @@ jobs:
 
       - name: Install dependencies
         if: steps.cache-deps.outputs.cache-hit != 'true'
+        # A deps-cache miss means a new lockfile, so the Prisma client cache
+        # below misses too: @prisma/client's postinstall would generate the
+        # client here and «Generate Prisma client» again (12–15 min each on
+        # GitHub's AWS-hosted runners). Nothing before that step uses it.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci
 
       - name: Support UX read-only readiness diagnostic tests
@@ -347,7 +385,11 @@ jobs:
         # ~4 min saved per run with an unchanged schema. Saved here from main,
         # so pull requests (static-checks, same key) restore it too. Only these
         # gates use it: the `build` job below generates its own client, and
-        # nothing from this cache reaches the production artifact.
+        # nothing from this cache reaches the production artifact. Both halves
+        # use the key; whichever succeeds first saves it, so a push that changes
+        # the schema leaves the client for the next push even when the other
+        # half is red or still running (before 2026-12-07 only a fully green
+        # 57-minute job saved it — see the timeout note on checks-db).
         uses: actions/cache@v5
         id: cache-prisma-client
         with:
@@ -356,7 +398,14 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate
+        # The patch first: Prisma's generator took items off a queue with
+        # shift(), quadratic on this schema — 20–25 min here, 30 s patched, the
+        # client byte-identical (scripts/ci/patch-prisma-generator-queue.mjs).
+        # A checkout without the script (an older recovery target) generates
+        # as before.
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Resolve the per-job Postgres port
         env:
@@ -388,6 +437,7 @@ jobs:
           python3 .github/scripts/test_provision_postgres_restore_scratch.py
           node --test scripts/backup/object-lock-diagnostic.test.mjs
           node --test scripts/backup/owner-recovery.test.mjs
+          node --test scripts/backup/systemd-unit-install-contract.test.mjs
 
       - name: Event-platform migration and database invariant gate
         run: node scripts/ci/test-event-platform-migrations.mjs
@@ -395,7 +445,7 @@ jobs:
           EVENT_PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
 
       - name: Event-platform SDK PostgreSQL concurrency gate
-        run: npx vitest run src/__tests__/lib-event-platform-postgres.test.ts src/__tests__/mtm-visit-events-postgres.test.ts
+        run: npx vitest run src/__tests__/lib-event-platform-postgres.test.ts src/__tests__/mtm-visit-events-postgres.test.ts src/__tests__/deal-events-postgres.test.ts
         env:
           EVENT_PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
 
@@ -462,7 +512,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -474,6 +524,15 @@ jobs:
           MTM_DEMO_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_DEMO_DB_GATE: required
           VITEST_MAX_WORKERS: 1
+
+      - name: Social monitoring 30-day retention database gate
+        # Same gate as in pr-checks: the nightly pass that deletes Social
+        # Monitoring data older than 30 days, on a real Postgres with the
+        # ledger triggers (see the test's header).
+        run: npx vitest run src/__tests__/social-monitoring-age-retention-postgres.test.ts
+        env:
+          SOCIAL_RETENTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SOCIAL_RETENTION_DB_GATE: required
 
       - name: Finance bill payment database gate
         # Same gate as in pr-checks: paying a vendor bill and executing a
@@ -492,6 +551,64 @@ jobs:
           AD_CONVERSIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           AD_CONVERSIONS_DB_GATE: required
 
+      - name: Campaign send database gate
+        # Same gate as in pr-checks: who a campaign reaches, the way out of the
+        # list, and nothing sent twice (see the test's header).
+        run: npx vitest run src/__tests__/campaign-send-safety-postgres.test.ts
+        env:
+          CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CAMPAIGN_SEND_DB_GATE: required
+
+      - name: Campaign attribution database gate
+        # Same gate as in pr-checks: attribution counts itself — the default
+        # model, the drain, the nightly sweep (see the test's header).
+        run: npx vitest run src/__tests__/campaign-attribution-postgres.test.ts
+        env:
+          CAMPAIGN_ATTRIBUTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CAMPAIGN_ATTRIBUTION_DB_GATE: required
+
+      - name: Journeys database gate
+        # Same gate as in pr-checks: «Цепочки» run by themselves — events
+        # enroll once, the pause holds, honest step outcomes (see the test's header).
+        run: npx vitest run src/__tests__/journeys-run-themselves-postgres.test.ts
+        env:
+          JOURNEYS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          JOURNEYS_DB_GATE: required
+
+      - name: Loyalty WhatsApp database gate
+        # Same gate as in pr-checks: a member's points in WhatsApp, told once,
+        # STOP honoured, the card link (see the test's header).
+        run: npx vitest run src/__tests__/loyalty-whatsapp-postgres.test.ts
+        env:
+          LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          LOYALTY_WHATSAPP_DB_GATE: required
+
+      - name: Loyalty till database gate
+        # Same gate as in pr-checks: the till works the points out from the
+        # purchase, a reward is handed over with the customer's WhatsApp code,
+        # the card's daily limit, and a purchase at the till with its promo code,
+        # points and cancel (see the tests' headers).
+        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts src/__tests__/loyalty-till-purchase-postgres.test.ts
+        env:
+          LOYALTY_TILL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          LOYALTY_TILL_DB_GATE: required
+
+      - name: Loyalty join database gate
+        # Same gate as in pr-checks: the customer's own card at the join link —
+        # the number confirmed by a code, one number one card (see the test's header).
+        run: npx vitest run src/__tests__/loyalty-join-postgres.test.ts
+        env:
+          LOYALTY_JOIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          LOYALTY_JOIN_DB_GATE: required
+
+      - name: Loyalty wallet database gate
+        # Same gate as in pr-checks: the card in Apple Wallet and Google Wallet,
+        # the phone's registration and the balance that follows (see the test's header).
+        run: npx vitest run src/__tests__/loyalty-wallet-postgres.test.ts
+        env:
+          LOYALTY_WALLET_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          LOYALTY_WALLET_DB_GATE: required
+
       - name: Voice line numbers database gate
         # Same gate as in pr-checks: number -> organization (see the test's header).
         run: npx vitest run src/__tests__/voice-line-numbers-postgres.test.ts
@@ -499,10 +616,17 @@ jobs:
           VOICE_LINE_NUMBERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           VOICE_LINE_NUMBERS_DB_GATE: required
 
+      - name: Conversation analysis database gate
+        # Same gate as in pr-checks: the job that analyses calls, the page's routes and the quality checklist (see the tests' headers).
+        run: npx vitest run src/__tests__/call-quality-postgres.test.ts src/__tests__/call-track-recordings-postgres.test.ts src/__tests__/call-quality-checklist-postgres.test.ts
+        env:
+          CALL_QUALITY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CALL_QUALITY_DB_GATE: required
+
       - name: Pharmacy phone orders database gate
         # Same gate as in pr-checks: a call's order list, its numbering and the
         # manager's card under FORCE row-level security (see the test's header).
-        run: npx vitest run src/__tests__/pharmacy-phone-orders-postgres.test.ts
+        run: npx vitest run src/__tests__/pharmacy-phone-orders-postgres.test.ts src/__tests__/pharmacy-whatsapp-orders-postgres.test.ts
         env:
           PHARMACY_PHONE_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           PHARMACY_PHONE_ORDERS_DB_GATE: required
@@ -512,10 +636,33 @@ jobs:
         env:
           BOOKING_RELEASE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
+      - name: Identity release admission contract
+        # Reads deploy.yml itself; the same gate as on the pull request.
+        run: node --test scripts/identity/release-contract.test.mjs
+
+      - name: Booking client link database gate
+        # Same gate as in pr-checks: the staff form finds a customer by any
+        # number format and files the meeting on them instead of a new lead.
+        run: npx vitest run src/__tests__/booking-client-link-postgres.test.ts
+        env:
+          BOOKING_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          BOOKING_CLIENT_LINK_DB_GATE: required
+
+      - name: Booking change notice database gate
+        # Same gate as in pr-checks: a move restarts the reminders and the
+        # client hears about a move or a cancellation on WhatsApp.
+        run: npx vitest run src/__tests__/booking-change-notice-postgres.test.ts
+        env:
+          BOOKING_CHANGE_NOTICE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          BOOKING_CHANGE_NOTICE_DB_GATE: required
+
       - name: Finance open items database gate
         # Same gate as in pr-checks: the overview and the A/R and A/P tabs count
-        # the same debt (see the test's header).
-        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts
+        # the same debt, and a supplier's bill is corrected (see the tests' headers).
+        # The last file: a fund's rule takes its share of each customer payment once,
+        # under the fund ledger's own commit checks; a recurring invoice is made once
+        # a day, and only today's sends itself.
+        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts src/__tests__/fund-rules-recurring-postgres.test.ts src/__tests__/finance-panel-postgres.test.ts
         env:
           FINANCE_OPEN_ITEMS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           FINANCE_OPEN_ITEMS_DB_GATE: required
@@ -529,7 +676,7 @@ jobs:
 
       - name: Telegram staff bot database gate
         # Same gate as in pr-checks: the employee Telegram bot (see the test's header).
-        run: npx vitest run src/__tests__/telegram-staff-postgres.test.ts
+        run: npx vitest run src/__tests__/telegram-staff-postgres.test.ts src/__tests__/inbox-ai-draft-telegram-postgres.test.ts
         env:
           TELEGRAM_STAFF_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           TELEGRAM_STAFF_DB_GATE: required
@@ -542,10 +689,34 @@ jobs:
           COMPANY_VOEN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           COMPANY_VOEN_DB_GATE: required
 
+      - name: CRM list view database gate
+        # Same gate as in pr-checks: the contacts, companies and deals lists
+        # searched and paged on the server (see the test's header).
+        run: npx vitest run src/__tests__/crm-list-view-postgres.test.ts src/__tests__/lead-company-link-postgres.test.ts src/__tests__/crm-notices-language-postgres.test.ts
+        env:
+          CRM_LIST_VIEW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CRM_LIST_VIEW_DB_GATE: required
+
+      - name: Task import database gate
+        # Same gate as in pr-checks: another tool's tasks onto a board and the
+        # board's paging past 200 tasks (see the test's header).
+        run: npx vitest run src/__tests__/task-external-import-postgres.test.ts src/__tests__/board-notes-postgres.test.ts src/__tests__/task-card-postgres.test.ts src/__tests__/board-teams-postgres.test.ts src/__tests__/task-watcher-postgres.test.ts src/__tests__/task-duplicate-postgres.test.ts src/__tests__/board-copy-archive-postgres.test.ts src/__tests__/task-time-report-postgres.test.ts
+        env:
+          TASK_EXTERNAL_IMPORT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          TASK_EXTERNAL_IMPORT_DB_GATE: required
+
+      - name: Settings sections database gate
+        # Same gate as in pr-checks: sections of Settings ticked on a user card
+        # (see the test's header).
+        run: npx vitest run src/__tests__/settings-sections-postgres.test.ts
+        env:
+          SETTINGS_SECTIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SETTINGS_SECTIONS_DB_GATE: required
+
       - name: E-qaimə database gate
         # Same gate as in pr-checks: e-qaimə invoices under row-level security,
         # their totals, their sealed PDFs (see the test's header).
-        run: npx vitest run src/__tests__/e-qaime-postgres.test.ts
+        run: npx vitest run src/__tests__/e-qaime-postgres.test.ts src/__tests__/finance-vat-postgres.test.ts
         env:
           E_QAIME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           E_QAIME_DB_GATE: required
@@ -601,6 +772,15 @@ jobs:
         env:
           DEMO_SOCIAL_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           DEMO_SOCIAL_CONNECT_DB_GATE: required
+
+      - name: WhatsApp ad referral database gate
+        # First-touch ad attribution on a real Postgres: a redelivery, a
+        # second ad and another tenant's row must all leave it alone.
+        run: npx vitest run src/__tests__/whatsapp-ad-referral-postgres.test.ts
+        env:
+          WHATSAPP_AD_REFERRAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          WHATSAPP_AD_REFERRAL_DB_GATE: required
+
       - name: Demo assistant voice budget database gate
         # Same gate as in pr-checks: the guide's voice minutes are claimed
         # atomically before Google is asked, so requests arriving together
@@ -614,11 +794,246 @@ jobs:
       - name: Finance Telegram recipient database gate
         # Same gate as in pr-checks: each organization's finance notices go to
         # its own Telegram chat through its own bot, and never to a chat named
-        # in the environment (see the test's header).
-        run: npx vitest run src/__tests__/finance-telegram-recipient-postgres.test.ts
+        # in the environment (see the test's header). The second file: the
+        # bell of the administrator it was written for, and the language. The
+        # third: the finance job tells of a bill and an invoice once.
+        run: npx vitest run src/__tests__/finance-telegram-recipient-postgres.test.ts src/__tests__/finance-notices-postgres.test.ts src/__tests__/finance-due-notices-postgres.test.ts
         env:
           FINANCE_TELEGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           FINANCE_TELEGRAM_DB_GATE: required
+
+      - name: Contract expiry database gate
+        # Same gate as in pr-checks: a contract runs out the day after its
+        # last day, and the move is in the audit log (see the test's header).
+        run: npx vitest run src/__tests__/contract-expiry-postgres.test.ts
+        env:
+          CONTRACT_EXPIRY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_EXPIRY_DB_GATE: required
+
+      - name: Contract paper signature database gate
+        # Same gate as in pr-checks: a contract signed on paper becomes
+        # «Активный» only by its rules (see the test's header).
+        run: npx vitest run src/__tests__/contract-paper-signature-postgres.test.ts
+        env:
+          CONTRACT_PAPER_SIGNATURE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_PAPER_SIGNATURE_DB_GATE: required
+
+      - name: Contract signing code database gate
+        # Same gate as in pr-checks: a signature that needs a code is not
+        # taken without it (see the test's header).
+        run: npx vitest run src/__tests__/contract-signing-code-postgres.test.ts
+        env:
+          CONTRACT_SIGNING_CODE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_SIGNING_CODE_DB_GATE: required
+
+      - name: Signatures database gate
+        # «İmzalar»: any PDF sent for signature — who sees it, the turn that
+        # passes only with the signature before it, the places and text fields
+        # of each signer, the sealed file served whole, the signed PDF, the
+        # recalled link, and that a contract's envelope is untouched — the
+        # real routes on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/sign-documents-postgres.test.ts
+        env:
+          SIGN_DOCUMENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          SIGN_DOCUMENTS_DB_GATE: required
+
+      - name: Approval requests database gate
+        # «Sorğular»: who is asked and in what turn, two people deciding at
+        # once, a decision named by the step it was made for, nobody deciding
+        # their own, deputies, questions and answers, the Telegram card, the
+        # reminders, the files and who sees a request — the real routes on a
+        # real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/approval-requests-postgres.test.ts
+        env:
+          APPROVAL_REQUESTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          APPROVAL_REQUESTS_DB_GATE: required
+
+      - name: Contract closing database gate
+        # Same gate as in pr-checks: a contract ends only by its rules (see the
+        # test's header).
+        run: npx vitest run src/__tests__/contract-closing-postgres.test.ts
+        env:
+          CONTRACT_CLOSING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_CLOSING_DB_GATE: required
+
+      - name: Contract money database gate
+        # Same gate as in pr-checks: a contract's money adds up and an invoice
+        # is for what is left (see the test's header).
+        run: npx vitest run src/__tests__/contract-money-postgres.test.ts
+        env:
+          CONTRACT_MONEY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_MONEY_DB_GATE: required
+
+      - name: Counterparty tax check database gate
+        # Same gate as in pr-checks: the check is kept per organization, one row per VÖEN, and read back by the
+        # counterparty's card and list (see the test's header).
+        run: npx vitest run src/__tests__/counterparty-tax-check-postgres.test.ts
+        env:
+          COUNTERPARTY_TAX_CHECK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          COUNTERPARTY_TAX_CHECK_DB_GATE: required
+
+      - name: Contract document pack database gate
+        # Same gate as in pr-checks: the document pack is one set, and nothing
+        # reaches the client before the contract takes effect (see the test's header).
+        run: npx vitest run src/__tests__/contract-document-pack-postgres.test.ts
+        env:
+          CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_DOCUMENT_PACK_DB_GATE: required
+
+      - name: Contract parts database gate
+        # Same gate as in pr-checks: a contract in two parts is counted, made
+        # and invoiced as its Əlavə №1 says (see the test's header).
+        run: npx vitest run src/__tests__/contract-parts-postgres.test.ts
+        env:
+          CONTRACT_PARTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_PARTS_DB_GATE: required
+
+      - name: Product offer and quote blocks database gate
+        # Same gate as in pr-checks: a quote in blocks computes what the screen
+        # and the PDF show, and the catalog is read by whoever builds quotes
+        # (see the test's header).
+        run: npx vitest run src/__tests__/product-offer-quote-blocks-postgres.test.ts
+        env:
+          PRODUCT_OFFER_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PRODUCT_OFFER_DB_GATE: required
+
+      - name: Quote client link database gate
+        # Same gate as in pr-checks: the customer's link to a quote opens one
+        # sent quote, and one «I agree» makes one contract (see the test's
+        # header).
+        run: npx vitest run src/__tests__/quote-client-link-postgres.test.ts
+        env:
+          QUOTE_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          QUOTE_CLIENT_LINK_DB_GATE: required
+
+      - name: Record discussion database gate
+        # Same gate as in pr-checks: colleagues' talk in a deal's and a contract's
+        # card is read only by who opens the record (see the test's header).
+        # And a person's conversations with Da Vinci: kept sealed, read and deleted
+        # by that person alone. And the dashboard and Da Vinci giving one number for
+        # each figure (lib/crm-metrics).
+        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts
+        env:
+          RECORD_DISCUSSION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          RECORD_DISCUSSION_DB_GATE: required
+          DAVINCI_CONVERSATIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DAVINCI_CONVERSATIONS_DB_GATE: required
+          CRM_METRICS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CRM_METRICS_DB_GATE: required
+
+      - name: Contract safety database gate
+        # Same gate as in pr-checks: a signed contract is not deleted, approved
+        # terms change only back through approval (see the test's header).
+        run: npx vitest run src/__tests__/contract-safety-postgres.test.ts
+        env:
+          CONTRACT_SAFETY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_SAFETY_DB_GATE: required
+
+      - name: Contract renewal database gate
+        # Same gate as in pr-checks: a renewal is a linked draft, and the old
+        # contract follows it — «Продлевается», «Продлён», back (see the test's header).
+        run: npx vitest run src/__tests__/contract-renewal-postgres.test.ts
+        env:
+          CONTRACT_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_RENEWAL_DB_GATE: required
+
+      - name: Contract auto-renewal database gate
+        # Same gate as in pr-checks: a contract that renews by itself gets its
+        # next term the day after its last day, and nothing else does (see the
+        # test's header).
+        run: npx vitest run src/__tests__/contract-auto-renewal-postgres.test.ts
+        env:
+          CONTRACT_AUTO_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_AUTO_RENEWAL_DB_GATE: required
+
+      - name: Contract deadlines database gate
+        # Same gate as in pr-checks: the kinds of a contract deadline, «Готово»
+        # and «Наступило», and the reminder to the one who watches it (see the
+        # test's header).
+        run: npx vitest run src/__tests__/contract-deadlines-postgres.test.ts
+        env:
+          CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_DEADLINES_DB_GATE: required
+
+      - name: Deal own fields database gate
+        # Same gate as in pr-checks: a deal's own fields — types, the required
+        # star, the administrator's lock, concurrent saves (see the test's
+        # header).
+        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts src/__tests__/company-own-fields-postgres.test.ts src/__tests__/contact-own-fields-postgres.test.ts src/__tests__/lead-own-fields-postgres.test.ts
+        env:
+          DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DEAL_OWN_FIELDS_DB_GATE: required
+
+      - name: Deal code and name database gate
+        # Same gate as in pr-checks: the code from the organisation's counter,
+        # the name assembled by its rule, ten deals at once, a copy of a deal
+        # and an own field's «why» (see the tests' headers).
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts src/__tests__/stage-steps-postgres.test.ts src/__tests__/deal-list-groups-postgres.test.ts src/__tests__/sequence-from-deal-postgres.test.ts
+        env:
+          DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DEAL_CODE_NAME_DB_GATE: required
+
+      - name: Contract template library database gate
+        # Same gate as in pr-checks: a hidden template is not offered in
+        # «Новый договор», the organization's own wording replaces the
+        # ready-made template, and bringing the ready-made text back leaves
+        # contracts as they are (see the test's header).
+        run: npx vitest run src/__tests__/contract-template-library-postgres.test.ts
+        env:
+          CONTRACT_TEMPLATE_LIBRARY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_TEMPLATE_LIBRARY_DB_GATE: required
+
+      - name: Contract payment schedule database gate
+        # Same gate as in pr-checks: a protocol's shares are invoiced one at
+        # a time and once, the monthly invoice once a month (see the test's
+        # header).
+        run: npx vitest run src/__tests__/contract-payment-schedule-postgres.test.ts
+        env:
+          CONTRACT_SCHEDULE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_SCHEDULE_DB_GATE: required
+
+      - name: Contract amendment database gate
+        # Same gate as in pr-checks: a signed amendment makes the next
+        # protocol or moves the last day, and the monthly invoice reads the
+        # new prices from its day, once (see the test's header).
+        run: npx vitest run src/__tests__/contract-amendment-postgres.test.ts
+        env:
+          CONTRACT_AMENDMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_AMENDMENT_DB_GATE: required
+
+      - name: Contract letters database gate
+        # Same gate as in pr-checks: a letter is numbered under the
+        # contract's lock, filed sealed, and a refusal to renew stops the
+        # auto-renewal (see the test's header).
+        run: npx vitest run src/__tests__/contract-letters-postgres.test.ts
+        env:
+          CONTRACT_LETTERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_LETTERS_DB_GATE: required
+
+      - name: Contract with a person database gate
+        # Same gate as in pr-checks: the FİN is kept only sealed, another
+        # organization finds nobody by it (see the test's header).
+        run: npx vitest run src/__tests__/contract-person-postgres.test.ts
+        env:
+          CONTRACT_PERSON_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          CONTRACT_PERSON_DB_GATE: required
+
+      - name: Procurement database gate
+        # Same gate as in pr-checks: suppliers are read and added only with the
+        # module and the right role, and stay out of the customer list (see the
+        # test's header).
+        run: npx vitest run src/__tests__/procurement-suppliers-postgres.test.ts src/__tests__/procurement-orders-postgres.test.ts
+        env:
+          PROCUREMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PROCUREMENT_DB_GATE: required
+
+      - name: Manufacturing database gate
+        # Same gate as in pr-checks: the workshop's orders, stages, costs and
+        # what each person may do with them (see the test's header).
+        run: npx vitest run src/__tests__/manufacturing-postgres.test.ts
+        env:
+          MANUFACTURING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MANUFACTURING_DB_GATE: required
 
       - name: WhatsApp ticket path database gate
         # Same gate as in pr-checks: each WhatsApp message lands on exactly one
@@ -656,14 +1071,31 @@ jobs:
           SOCIAL_FENCE_OPENERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           SOCIAL_FENCE_OPENERS_DB_GATE: required
 
+      - name: Migration quiet window database gate
+        # Same gate as in pr-checks: a job lease counts as live only while it
+        # is being renewed, so an abandoned one cannot hold the window (see the
+        # test's header).
+        run: npx vitest run src/__tests__/deploy-migration-window-postgres.test.ts
+        env:
+          DEPLOY_MIGRATION_WINDOW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          DEPLOY_MIGRATION_WINDOW_DB_GATE: required
+
       - name: MTM break coordinates database gate
         # Same gate as in pr-checks: no GPS entry — the phone's two routes, the
         # web/API-key one — stores a point taken during the employee's break
         # (see the test's header).
-        run: npx vitest run src/__tests__/mtm-mobile-location-break-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-mobile-location-break-postgres.test.ts src/__tests__/mtm-workday-auto-close-postgres.test.ts
         env:
           MTM_LOCATION_BREAK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_LOCATION_BREAK_DB_GATE: required
+
+      - name: MTM customer ETA links database gate
+        # Same gate as in pr-checks: one «агент едет к вам» message per stop,
+        # only when switched on, no position once he arrived (see the test's header).
+        run: npx vitest run src/__tests__/mtm-customer-eta-links-postgres.test.ts
+        env:
+          MTM_CUSTOMER_ETA_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_CUSTOMER_ETA_DB_GATE: required
 
       - name: MTM Excel route conflicts database gate
         # Same gate as in pr-checks: an Excel route conflicts only with the
@@ -673,6 +1105,18 @@ jobs:
         env:
           MTM_EXCEL_ROUTES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_EXCEL_ROUTES_DB_GATE: required
+
+      - name: MTM Excel doctors database gate
+        # Doctors from Excel (Zeytun, 2026-11-13), asked of the real upload and
+        # apply handlers on a real Postgres: one name under one agent is one
+        # doctor with several clinics, namesakes of other agents stay apart, a
+        # clinic MTM knows is reused, a file with an unknown agent writes
+        # nothing, a repeated file adds nothing, and a second agent of a doctor
+        # who has a primary one is written as SECONDARY (one primary allowed).
+        run: npx vitest run src/__tests__/mtm-excel-doctors-postgres.test.ts
+        env:
+          MTM_EXCEL_DOCTORS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_EXCEL_DOCTORS_DB_GATE: required
 
       - name: MTM sign-in by WhatsApp code database gate
         # Same gate as in pr-checks: a code from LeadDrive's WhatsApp finds the
@@ -709,6 +1153,14 @@ jobs:
           MTM_TASK_NOTICE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_TASK_NOTICE_DB_GATE: required
 
+      - name: MTM agent activity database gate
+        # Same gate as in pr-checks: the manager reads what his agent planned or
+        # where he went off the route (see the test's header).
+        run: npx vitest run src/__tests__/mtm-agent-activity-notice-postgres.test.ts
+        env:
+          MTM_AGENT_ACTIVITY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_AGENT_ACTIVITY_DB_GATE: required
+
       - name: MTM presentation viewers database gate
         # Same gate as in pr-checks: a phone gets only the presentations its
         # agent is listed on, and a deleted one leaves every phone while its
@@ -718,6 +1170,18 @@ jobs:
           MTM_PRODUCT_VIEWERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MTM_PRODUCT_VIEWERS_DB_GATE: required
 
+      - name: MTM planogram database gate
+        # Same gate as in pr-checks: one version for two presses, the file on
+        # the phones of the stores' agents only, one check per photo, and the
+        # week's figures (see the test's header).
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts
+        env:
+          MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_PLANOGRAM_DB_GATE: required
+          # Orders an agent takes on his phone: one order for two sends, 1C's prices, the office and back.
+          MTM_AGENT_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          MTM_AGENT_ORDERS_DB_GATE: required
+
       - name: Tenant data keys database gate
         # Same gate as in pr-checks: one data key per organization, FORCE RLS
         # on the key table, and the v1 → v2 sweep (see the test's header).
@@ -726,12 +1190,319 @@ jobs:
           TENANT_DATA_KEYS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           TENANT_DATA_KEYS_DB_GATE: required
 
+      - name: AI gateway database gate
+        # One way to Claude for every feature (src/lib/ai/gateway): the
+        # organization's own key sealed and kept from every other tenant under
+        # FORCE RLS, the platform key only where the superadmin allows it, each
+        # paid call journaled in ai_usage, and the daily budget read from it.
+        run: npx vitest run src/__tests__/ai-gateway-postgres.test.ts
+        env:
+          AI_GATEWAY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          AI_GATEWAY_DB_GATE: required
+
+      - name: Inbox AI training database gate
+        # Omni-Channel «Обучение ИИ» (src/lib/inbox/learning): on a channel in training
+        # the AI drafts every second answer silently and nothing reaches the customer;
+        # a learned price stays out of the AI's facts until a person confirms it; both
+        # tables under FORCE RLS. A real Postgres, an app role without BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-learning-postgres.test.ts
+        env:
+          INBOX_LEARNING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_LEARNING_DB_GATE: required
+
+      - name: Inbox panel database gate
+        # The inbox panel's «AI rejimi» (src/lib/inbox/conversation-auto-reply): one
+        # conversation switched off silences every automatic writer there — the shared AI
+        # lease, the keyword bot, flow replies, the booking bot, the backlog sweep, the
+        # TikTok nudge, the website chat — while the conversation beside it is answered;
+        # and a task's «Напомнить» rings once (src/lib/tasks/task-reminders).
+        run: npx vitest run src/__tests__/inbox-conversation-auto-reply-postgres.test.ts
+        env:
+          INBOX_PANEL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_PANEL_DB_GATE: required
+
+      - name: WhatsApp history import database gate
+        # WhatsApp coexistence import (src/lib/whatsapp-history-import): the contacts and six months
+        # of chats of a number that stays in the WhatsApp Business app come in through the real
+        # webhook and set nothing in motion — the real deferred booking turn and autonomous inbox
+        # sweep answer only a live control, Meta's 24-hour window stays shut, no other table gains
+        # a row, a redelivery adds nothing. A real Postgres, an app role without BYPASSRLS.
+        run: npx vitest run src/__tests__/whatsapp-history-import-postgres.test.ts
+        env:
+          WHATSAPP_HISTORY_IMPORT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          WHATSAPP_HISTORY_IMPORT_DB_GATE: required
+
+      - name: Inbox customer feed database gate
+        # One customer, one feed (src/lib/inbox/contact-link, thread-history): an
+        # Instagram conversation joins a customer only when a manager links it, and
+        # «Ayır» puts back exactly what was there; a number from the chat suggests
+        # only its one owner; closing reaches all his channels and says goodbye once;
+        # hidden numbers and the trash hold. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-customer-feed-postgres.test.ts
+        env:
+          INBOX_CUSTOMER_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_CUSTOMER_FEED_DB_GATE: required
+
+      - name: Platform sign-in database gate
+        # The platform administration's own sign-in (src/lib/platform-admin): a finger and nothing that
+        # only looks like one, the letter and the paper codes used once however many come at once, a
+        # removed device cut off at once, the old password closed only when two devices are proven, a
+        # journal nobody can change, six tables no tenant can read. The migration itself, no BYPASSRLS.
+        run: npx vitest run src/__tests__/platform-admin-sign-in-postgres.test.ts
+        env:
+          PLATFORM_ADMIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PLATFORM_ADMIN_DB_GATE: required
+
+      - name: User handover inbox database gate
+        # Same gate as in pr-checks: a deleted user's open inbox conversations and
+        # website chats go to the administrator who deleted him, closed ones, the trash
+        # and another organization's stay; the «Ответственный» filter finds the
+        # conversations the list's window missed; «hand over all» moves exactly what the
+        # filter counted for a person. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/user-handover-inbox-postgres.test.ts
+        env:
+          USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          USER_HANDOVER_INBOX_DB_GATE: required
+
+      - name: Inbox unread badge database gate
+        # Same gate as in pr-checks: the menu's inbox number counts unread conversations
+        # that are this person's, they take part in, or nobody's — within the list's
+        # window and the person's visible pages. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-unread-badge-postgres.test.ts
+        env:
+          INBOX_UNREAD_BADGE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_UNREAD_BADGE_DB_GATE: required
+
+      - name: Inbox comments board database gate
+        # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
+        # src/lib/inbox/comment-keyword-rules): a comment one organization received is
+        # not in another's section and cannot be answered by it, a hidden page stays
+        # hidden, and the rule's word sends its message in Direct once per person —
+        # never where automatic replies are off. Real ingest, routes and send; FORCE
+        # RLS, no BYPASSRLS; only Meta's HTTP is stubbed.
+        run: npx vitest run src/__tests__/inbox-comments-board-postgres.test.ts
+        env:
+          INBOX_COMMENTS_BOARD_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_COMMENTS_BOARD_DB_GATE: required
+
+      - name: AI call follow-up database gate
+        # Same gate as in pr-checks: behind the VoIP switch a new caller becomes one lead,
+        # the pharmacy line and demo calls never do, a named employee gets a task only on an
+        # exact match, and the spoken summary counts inside the asker's rights.
+        run: npx vitest run src/__tests__/ai-call-follow-up-postgres.test.ts
+        env:
+          AI_CALL_FOLLOW_UP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          AI_CALL_FOLLOW_UP_DB_GATE: required
+
+      - name: Phone agent booking database gate
+        # Same gate as in pr-checks: the AI's phone booking is one meeting of the call's own
+        # organization however the request is repeated, another tenant's call books only in
+        # its own, the pharmacy line's channel is never taken, the call's spend is written once.
+        run: npx vitest run src/__tests__/phone-agent-booking-postgres.test.ts
+        env:
+          PHONE_AGENT_BOOKING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          PHONE_AGENT_BOOKING_DB_GATE: required
+
+      - name: Inbox analytics website chat database gate
+        # Same gate as in pr-checks: the website chat in analytics/temporal and
+        # analytics/frt, other channels' figures unchanged. A real Postgres.
+        run: npx vitest run src/__tests__/inbox-analytics-web-chat-postgres.test.ts
+        env:
+          INBOX_ANALYTICS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_ANALYTICS_DB_GATE: required
+
+      - name: AI voice assistant database gate
+        # Same gate as in pr-checks: the whole voice assistant replayed without
+        # a microphone over real routes, real CRM commands and a real Postgres
+        # (see the test's header — the 2026-11-05 failures were in the sequence
+        # of requests, which a mocked Prisma cannot show).
+        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts
+        env:
+          AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          AI_VOICE_ASSISTANT_DB_GATE: required
+
       - name: Previous Prisma client rollback-window gate
         run: node scripts/event-platform-legacy-client-probe.mjs
         env:
           LEGACY_PRISMA_CLIENT_MODULE: ${{ github.workspace }}/node_modules/.event-platform-legacy-client
           LEGACY_RUNTIME_DATABASE_URL: postgresql://event_app:event-app-password@127.0.0.1:5432/event_platform_test
           LEGACY_VERIFY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+
+  checks-unit:
+    name: Quality & security gates — unit
+    # The scoped security, MTM/auth/i18n and voice suites and the full unit
+    # suite against its baseline. No database: every test that wants one reads
+    # its own *_TEST_DATABASE_URL, and only checks-db's steps set those —
+    # exactly as static-checks-unit in pr-checks.yml runs the same suite
+    # against the same test-baseline.json without Postgres. Same admission
+    # and recovery guard as checks-db: it checks out and runs the target's code.
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    needs: [dispatch_input_preflight, resume_build_admission]
+    runs-on: ubuntu-24.04
+    # Measured 2026-12-07 inside the single job: the suite 625–944 s, Prisma
+    # generate up to 615 s on a schema change, the scoped suites ~1.5 min.
+    # 60, as checks-db and static-checks-unit: a budget for a hang, not a
+    # speed target.
+    timeout-minutes: 60
+    concurrency:
+      # Every push gets a checks slot of its own, and nothing cancels it: a
+      # build is only worth finishing if its own run's gates finish too (see
+      # the header). Read-only CI work, no production side effects. A manual
+      # re-deploy still shares one slot and supersedes, as before.
+      group: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && format('prod-bootstrap-resume-checks-unit-{0}', inputs.bootstrap_resume_sha) || github.event_name == 'push' && format('prod-checks-unit-{0}-run-{1}', github.ref, github.run_id) || format('prod-checks-unit-{0}', github.ref) }}
+      cancel-in-progress: ${{ github.event_name != 'push' && !(github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DEPLOY_TARGET_SHA }}
+          # Use strings: numeric 0 is falsy in Actions expressions and would
+          # silently fall through to shallow depth 1.
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'recovery-bootstrap-resume' && '0' || '1' }}
+
+      - name: Validate workflow-dispatch deployment mode
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+        run: |
+          set -euo pipefail
+          case "$DEPLOYMENT_MODE" in
+            normal|recovery-bootstrap|recovery-bootstrap-resume) ;;
+            *)
+              echo "::error::deployment_mode must be normal, recovery-bootstrap, or recovery-bootstrap-resume"
+              exit 1
+              ;;
+          esac
+
+      - name: Authorize manually dispatched normal target
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deployment_mode == 'normal' }}
+        env:
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ -z "$BOOTSTRAP_RESUME_SHA" ] || {
+            echo "::error::bootstrap_resume_sha is valid only for recovery-bootstrap-resume"
+            exit 1
+          }
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::manual normal deployment may only be dispatched from main"
+            exit 1
+          }
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] \
+            && [ "$DEPLOY_TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+            echo "::error::manual normal deployment must rebuild the exact current main artifact"
+            exit 1
+          }
+
+      - name: Authorize recovery-bootstrap target
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.deployment_mode == 'recovery-bootstrap' || inputs.deployment_mode == 'recovery-bootstrap-resume') }}
+        env:
+          DEPLOYMENT_MODE: ${{ inputs.deployment_mode }}
+          RECOVERY_SHA: ${{ inputs.recovery_sha }}
+          BOOTSTRAP_RESUME_SHA: ${{ inputs.bootstrap_resume_sha }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = "refs/heads/main" ] || {
+            echo "::error::recovery bootstrap may only be dispatched from main"
+            exit 1
+          }
+          # A resume target may be an older main ancestor. Do not re-shallow
+          # the full checkout here: that would make its true ancestry appear
+          # unreachable and reject a legitimate exact-SHA continuation.
+          if [ "$DEPLOYMENT_MODE" = recovery-bootstrap-resume ]; then
+            git fetch --no-tags origin refs/heads/main
+          else
+            git fetch --no-tags --depth=1 origin refs/heads/main
+          fi
+          CURRENT_MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          TARGET_SHA="$(git rev-parse HEAD)"
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] \
+            && [ "$TARGET_SHA" = "$DEPLOY_TARGET_SHA" ] || {
+            echo "::error::checked-out recovery target does not match its requested SHA"
+            exit 1
+          }
+          case "$DEPLOYMENT_MODE" in
+            recovery-bootstrap)
+              [ -z "$RECOVERY_SHA$BOOTSTRAP_RESUME_SHA" ] \
+                && [ "$GITHUB_SHA" = "$CURRENT_MAIN_SHA" ] \
+                && [ "$TARGET_SHA" = "$CURRENT_MAIN_SHA" ] || {
+                  echo "::error::initial recovery-bootstrap must build the exact current main artifact without a resume SHA"
+                  exit 1
+                }
+              ;;
+            recovery-bootstrap-resume)
+              [ -z "$RECOVERY_SHA" ] \
+                && [[ "$BOOTSTRAP_RESUME_SHA" =~ ^[0-9a-f]{40}$ ]] \
+                && [ "$TARGET_SHA" = "$BOOTSTRAP_RESUME_SHA" ] \
+                && git merge-base --is-ancestor "$TARGET_SHA" "$CURRENT_MAIN_SHA" || {
+                  echo "::error::bootstrap resume must rebuild an exact SHA reachable from current main and may not use recovery_sha"
+                  exit 1
+                }
+              ;;
+            *) echo "::error::unsupported recovery bootstrap mode"; exit 1 ;;
+          esac
+
+      - name: Remove checkout credential before repository code
+        # checkout temporarily needs the read-only token for the ancestry fetch
+        # above. No repository-controlled install, test, or build process may
+        # inherit that credential afterward.
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          git config --local --unset-all credential.helper || true
+          if git config --local --get-regexp '^(http\..*extraheader|credential\.helper)$' >/dev/null; then
+            echo "::error::checkout credential remained after authorization"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache node_modules
+        uses: actions/cache@v5
+        id: cache-deps
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        # A deps-cache miss means a new lockfile, so the Prisma client cache
+        # below misses too: @prisma/client's postinstall would generate the
+        # client here and «Generate Prisma client» again (12–15 min each on
+        # GitHub's AWS-hosted runners). Nothing before that step uses it.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
+        run: npm ci
+
+      - name: Cache generated Prisma client
+        # ~4 min saved per run with an unchanged schema. Saved here from main,
+        # so pull requests (static-checks, same key) restore it too. Only these
+        # gates use it: the `build` job below generates its own client, and
+        # nothing from this cache reaches the production artifact. Both halves
+        # use the key; whichever succeeds first saves it, so a push that changes
+        # the schema leaves the client for the next push even when the other
+        # half is red or still running (before 2026-12-07 only a fully green
+        # 57-minute job saved it — see the timeout note on checks-db).
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Run security gates
         run: |
@@ -789,6 +1560,34 @@ jobs:
         # because the deploy workflow ran only the scoped suites above.
         run: node scripts/check-test-baseline.mjs
 
+  checks:
+    name: Quality & security gates
+    # The job `deploy` waits for, under the name
+    # scripts/event-platform/inventory-admission.mjs requires of a release
+    # run. It runs nothing itself: it is green only when both halves above
+    # are `success`, as `static-checks` is in pr-checks.yml. `deploy` asks
+    # for `success`, so a skipped `checks` never deploys; `always()` is there
+    # so a red or cancelled half ends in a red job that names it rather than
+    # in a silent skip. Its condition is the halves' own, so a recovery run
+    # or a refused admission skips all three, as it skipped the single job
+    # before.
+    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
+    needs: [dispatch_input_preflight, resume_build_admission, checks-db, checks-unit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed
+        env:
+          DB_RESULT: ${{ needs.checks-db.result }}
+          UNIT_RESULT: ${{ needs.checks-unit.result }}
+        run: |
+          echo "checks-db: $DB_RESULT"
+          echo "checks-unit: $UNIT_RESULT"
+          if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then
+            echo "::error::Quality & security gates pass only when checks-db and checks-unit both succeed (got db=$DB_RESULT, unit=$UNIT_RESULT)"
+            exit 1
+          fi
+
   # ── Stage 2 + 3: external build + SHA-bound artifact publication ───
   # A main ancestor is operationally eligible for an exact resume but is not
   # automatically entitled to observe current CI secrets. The protected
@@ -840,8 +1639,9 @@ jobs:
   build:
     name: Production build & publish artifact
     # A recovery dispatch is intentionally build-free: it promotes the staged
-    # artifact below. Keep this guard in sync with `checks` so recovery cannot
-    # accidentally spawn a second build alongside the atomic restore.
+    # artifact below. Keep this guard in sync with `checks-db`, `checks-unit`
+    # and the `checks` summary so recovery cannot accidentally spawn a second
+    # build alongside the atomic restore.
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.recovery_sha != '') && (github.event_name != 'workflow_dispatch' || needs.dispatch_input_preflight.result == 'success') && (inputs.deployment_mode != 'recovery-bootstrap-resume' || needs.resume_build_admission.result == 'success') }}
     needs: [dispatch_input_preflight, resume_build_admission]
     # Deliberately NOT `needs: [checks]`. The compile itself depends on nothing
@@ -984,12 +1784,20 @@ jobs:
         # Intentionally do not restore node_modules or .next/cache here. A
         # previously interrupted webpack cache grew to 24 GiB on the server;
         # a clean external runner gives this build a deterministic footprint.
+        # The Prisma client is generated once, in the next step: without this
+        # variable @prisma/client's postinstall generated the same client here
+        # first — on every deploy, 12–15 min on GitHub's AWS-hosted runners.
+        # production-build in pr-checks.yml mirrors this job; change both.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: |
           npm ci
           npm cache clean --force
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Stamp the revision into the bundle
         # Compiled in, not written beside the build: a marker file only proves
@@ -1107,19 +1915,42 @@ jobs:
           fi
           echo "::notice::Service worker staged ($(wc -c < .next/standalone/public/sw.js) bytes)"
 
-          if [ -d video/player ]; then
-            mkdir -p .next/standalone/help-videos/player
-            cp -r video/player/. .next/standalone/help-videos/player/
-            HELP_VIDEO_ASSET_VERSION="$(
-              sed -nE 's/^const HELP_VIDEO_ASSET_VERSION = "([^"]+)"$/\1/p' \
-                src/content/help/video-assets.ts
-            )"
-            [ -n "$HELP_VIDEO_ASSET_VERSION" ] || {
-              echo "::error::Could not read HELP_VIDEO_ASSET_VERSION"
-              exit 1
-            }
-            printf '%s\n' "$HELP_VIDEO_ASSET_VERSION" > .next/standalone/help-videos/asset-version
+          # The help-video masters do NOT ride in the artifact (2026-11-02):
+          # 265 MB in every tarball, twice on the production disk, and copied
+          # once more on every deploy with PM2 already stopped. Production pulls
+          # them from object storage before the handoff instead. What ships is
+          # the version the code asks for, the manifest of the exact master set
+          # this release was built against — so the pull can refuse a different
+          # one — and the puller itself. Stage one shipped the puller nowhere
+          # and the host reported it in a WARNING at the very last step of the
+          # deploy, which is exactly why nobody saw it for a day. Hence the
+          # assertions: here, where they are free, and again on the host.
+          mkdir -p .next/standalone/help-videos .next/standalone/scripts/help-videos
+          HELP_VIDEO_ASSET_VERSION="$(
+            sed -nE 's/^const HELP_VIDEO_ASSET_VERSION = "([^"]+)"$/\1/p' \
+              src/content/help/video-assets.ts
+          )"
+          [ -n "$HELP_VIDEO_ASSET_VERSION" ] || {
+            echo "::error::Could not read HELP_VIDEO_ASSET_VERSION"
+            exit 1
+          }
+          printf '%s\n' "$HELP_VIDEO_ASSET_VERSION" > .next/standalone/help-videos/asset-version
+          cp video/player/masters.sha256 .next/standalone/help-videos/masters.sha256
+          cp scripts/help-videos/assets-sync.sh .next/standalone/scripts/help-videos/assets-sync.sh
+          chmod +x .next/standalone/scripts/help-videos/assets-sync.sh
+          if [ ! -x .next/standalone/scripts/help-videos/assets-sync.sh ]; then
+            echo "::error::the help-video puller is not executable in the artifact"
+            exit 1
           fi
+          if [ ! -s .next/standalone/help-videos/masters.sha256 ]; then
+            echo "::error::the help-video master manifest is missing from the artifact"
+            exit 1
+          fi
+          if [ -e .next/standalone/help-videos/player ]; then
+            echo "::error::the artifact must not carry help-video bytes any more"
+            exit 1
+          fi
+          echo "::notice::Help-video masters stay in object storage; the artifact carries the manifest ($(grep -c . < .next/standalone/help-videos/masters.sha256) files, version $HELP_VIDEO_ASSET_VERSION)"
 
           cp -r prisma .next/standalone/prisma
 
@@ -1258,10 +2089,14 @@ jobs:
           # reaches an answered customer and then finds nobody to join them to.
           mkdir -p .next/standalone/scripts/softphone-relay
           cp -r scripts/softphone-relay/. .next/standalone/scripts/softphone-relay/
-          if [ ! -f .next/standalone/scripts/softphone-relay/relay.mjs ]; then
-            echo "::error::softphone relay missing from the standalone artifact"
-            exit 1
-          fi
+          # recorder.mjs is imported by relay.mjs at its first line of code: a
+          # relay shipped without it does not start at all.
+          for relay_file in relay.mjs recorder.mjs; do
+            if [ ! -f ".next/standalone/scripts/softphone-relay/$relay_file" ]; then
+              echo "::error::softphone relay missing from the standalone artifact: $relay_file"
+              exit 1
+            fi
+          done
 
           # `ws` is the relay's only non-builtin import, and Next traces only
           # what the WEB app imports - which is not this. Copied beside the
@@ -1470,7 +2305,33 @@ jobs:
             *) echo "::error::unsupported recovery bootstrap mode"; exit 1 ;;
           esac
 
+      - name: Skip a commit production has already moved past
+        id: ancestry_guard
+        # The production-deploy lock orders runs by when their checks and
+        # build finish, not by commit age: on 2026-11-02 the older 20b932824
+        # (slow checks) got the slot after its descendant 6934a7a9b and rolled
+        # production back for 15 minutes. This job holds the lock now, so what
+        # production serves cannot change under it. A target that is a strict
+        # ancestor of the live revision skips every step that touches the
+        # server, and the job ends green. Same revision, forward, diverged, or
+        # no answer from production: deploy as before. Recovery bootstraps
+        # (this `if`) and recovery_sha promotions (the `recovery` job) deploy
+        # older artifacts on purpose and do not run it.
+        # src/__tests__/deploy-ancestry-guard.test.ts pins both the script and
+        # the steps it gates.
+        if: ${{ env.DEPLOYMENT_MODE == 'normal' }}
+        env:
+          BASE_URL: ${{ secrets.NEXTAUTH_URL }}
+        run: |
+          set -euo pipefail
+          BASE_URL="${BASE_URL%/}"
+          [ -n "$BASE_URL" ] || { echo "::error::NEXTAUTH_URL secret is empty"; exit 1; }
+          bash scripts/ci/deploy-ancestry-guard.sh "$DEPLOY_TARGET_SHA" \
+            "$BASE_URL/api/v1/public/build-info?guard=$DEPLOY_TARGET_SHA" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
       - name: Setup SSH
+        if: ${{ steps.ancestry_guard.outputs.skip != 'true' }}
         env:
           DEPLOY_SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
@@ -1511,6 +2372,18 @@ jobs:
             ServerAliveCountMax 4
           SSHCFG
           chmod 600 ~/.ssh/config
+          # That one connection is also one TCP flow, and it carries the whole
+          # artifact across an ocean. On 2026-11-30 the path started losing
+          # packets and the kernel's default sender (CUBIC) fell to 40-160 KB/s:
+          # staging took 61 and 39 minutes instead of 11-56 seconds, with the
+          # production lock held throughout. Ask for a sender that does not
+          # read loss as congestion — BEFORE the master is opened, because the
+          # choice binds to a socket when it is created. Best effort and never
+          # fatal; the file check covers a manually dispatched older target
+          # whose checkout predates the script.
+          if [ -f scripts/ci/prefer-loss-tolerant-tcp.sh ]; then
+            bash scripts/ci/prefer-loss-tolerant-tcp.sh || true
+          fi
           # Open the master with backoff. If every attempt fails we do NOT abort:
           # the later steps still dial on their own, which is exactly today's
           # behaviour, so this can only add resilience, never remove it.
@@ -1535,7 +2408,7 @@ jobs:
         # This must run BEFORE the new artifact, migration and cron are
         # installed. A post-deploy assertion is too late: an accidentally
         # enabled queue could otherwise dispatch during that window.
-        if: ${{ env.DEPLOYMENT_MODE == 'normal' }}
+        if: ${{ env.DEPLOYMENT_MODE == 'normal' && steps.ancestry_guard.outputs.skip != 'true' }}
         run: |
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} 'bash -s' <<'REMOTE'
@@ -1753,12 +2626,14 @@ jobs:
           REMOTE
 
       - name: Download SHA-bound deploy artifact
+        if: ${{ steps.ancestry_guard.outputs.skip != 'true' }}
         uses: actions/download-artifact@v4
         with:
           name: leaddrive-prod-${{ env.DEPLOY_TARGET_SHA }}
           path: /tmp/leaddrive-deploy-artifact
 
       - name: Verify downloaded SHA-bound artifact
+        if: ${{ steps.ancestry_guard.outputs.skip != 'true' }}
         run: |
           artifact="/tmp/leaddrive-deploy-artifact/leaddrive-prod-${DEPLOY_TARGET_SHA}.tar.gz"
           [ -s "$artifact" ] || {
@@ -1771,7 +2646,7 @@ jobs:
           }
 
       - name: Admit booking backend from current main before staging
-        if: ${{ env.DEPLOYMENT_MODE == 'normal' }}
+        if: ${{ env.DEPLOYMENT_MODE == 'normal' && steps.ancestry_guard.outputs.skip != 'true' }}
         env:
           BOOKING_ADMISSION_HOST: ${{ secrets.SERVER_HOST }}
           BOOKING_ADMISSION_USER: ${{ secrets.SERVER_USER }}
@@ -1792,6 +2667,7 @@ jobs:
 
 
       - name: Stage immutable artifact on production disk
+        if: ${{ steps.ancestry_guard.outputs.skip != 'true' }}
         # This copies bytes only; it does not stop PM2, run migrations, unpack
         # into the live tree, or consume production build memory. The SHA in
         # both the filename and tarball is revalidated by the remote ceremony.
@@ -1799,10 +2675,15 @@ jobs:
           artifact="/tmp/leaddrive-deploy-artifact/leaddrive-prod-${DEPLOY_TARGET_SHA}.tar.gz"
           staged=0
           for attempt in 1 2 3; do
+            started=$SECONDS
             if scp -o ConnectTimeout=30 -i ~/.ssh/deploy_key \
               "$artifact" \
               ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:"/tmp/leaddrive-deploy-${DEPLOY_TARGET_SHA}.tar.gz"; then
               staged=1
+              # A running job's log cannot be read, so a slow copy and a dead
+              # one look the same from outside (2026-11-30). The finished one
+              # at least states its own speed.
+              echo "artifact staged: $(stat -c %s "$artifact") bytes in $((SECONDS - started))s, tcp $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown), attempt $attempt"
               break
             fi
             echo "::warning::artifact staging attempt $attempt failed"
@@ -1814,6 +2695,7 @@ jobs:
           fi
 
       - name: Upload deploy script
+        if: ${{ steps.ancestry_guard.outputs.skip != 'true' }}
         run: |
           scp -o ConnectTimeout=30 -i ~/.ssh/deploy_key \
             scripts/server-deploy.sh \
@@ -1821,6 +2703,7 @@ jobs:
 
       - name: Deploy atomically on production
         id: deploy_atomic
+        if: ${{ steps.ancestry_guard.outputs.skip != 'true' }}
         # Promote only the artifact named for this workflow SHA. Validate its
         # embedded marker before moving it to the fixed path consumed by
         # server-deploy.sh, which validates the same marker again.
@@ -1863,7 +2746,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/commitment-escalation/ { count++ }
@@ -1890,7 +2773,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/mtm-route-day-close/ { count++ }
@@ -1917,7 +2800,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/mtm-attendance-reports/ { count++ }
@@ -1944,7 +2827,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/mtm-attendance-reminders/ { count++ }
@@ -1965,13 +2848,40 @@ jobs:
                exit 1
              fi'
 
+      - name: Verify the MTM customer ETA links scheduler
+        if: ${{ !cancelled() && steps.deploy_atomic.outcome == 'success' }}
+        run: |
+          ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+            'set -euo pipefail
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
+             ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
+               $0 !~ /^[[:space:]]*#/ &&
+               $0 ~ /cron-trigger\.sh \/api\/cron\/mtm-customer-eta/ { count++ }
+               END { print count + 0 }
+             '\'')"
+             if [ "$ACTIVE_COUNT" -ne 1 ]; then
+               echo "FATAL: expected exactly one active MTM customer ETA links cron; found $ACTIVE_COUNT"
+               exit 1
+             fi
+             if ! systemctl is-active --quiet cron.service; then
+               echo "FATAL: cron.service is not active"
+               exit 1
+             fi
+             SMOKE_OUTPUT="$(CRON_TRIGGER_LOCK_WAIT_SECONDS=120 /usr/local/lib/leaddrive-v2/ops/current/cron-scripts/cron-trigger.sh "/api/cron/mtm-customer-eta?smoke=1")"
+             printf "%s\n" "$SMOKE_OUTPUT"
+             if ! printf "%s\n" "$SMOKE_OUTPUT" | grep -Fq '\''"smoke":true'\''; then
+               echo "FATAL: MTM customer ETA links cron smoke was not side-effect-free and successful"
+               exit 1
+             fi'
+
       - name: Verify the campaign scheduled-send scheduler
         if: ${{ !cancelled() && steps.deploy_atomic.outcome == 'success' }}
         run: |
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/campaign-scheduled-send/ { count++ }
@@ -1998,7 +2908,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              for ENDPOINT in renewal-alerts contract-approval-escalations contract-milestone-reminders esign-reminders; do
                ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk -v target="cron-trigger.sh /api/cron/$ENDPOINT " '\''
                  $0 !~ /^[[:space:]]*#/ && index($0, target) { count++ }
@@ -2027,7 +2937,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/demo-social-release/ { count++ }
@@ -2058,7 +2968,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/missed-inbound-reconciliation/ { count++ }
@@ -2085,7 +2995,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/voice-call-queues/ { count++ }
@@ -2117,8 +3027,9 @@ jobs:
                fi
              fi'
 
-      # Zeytun's phone line answers from a catalog parsed into the web process.
-      # A fresh release has none: the first call parsed 14 MB inside the
+      # Zeytun's phone line answers from a catalog parsed into the process that
+      # answers the station (pm2 leaddrive-v2-line-a/-b; the web process when that
+      # one is down — cron-trigger.sh picks). A fresh release has none: the first call parsed 14 MB inside the
       # station's 5 s for the session request and the agent stayed silent
       # (2026-10-26). Parse it now; "not_configured" is a host without the line.
       - name: Warm Zeytun's phone line
@@ -2170,7 +3081,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/chatwoot-inbound-poll/ { count++ }
@@ -2185,6 +3096,45 @@ jobs:
                exit 1
              fi
              echo "Chatwoot inbound backstop scheduler proof passed"'
+
+      # cron itself starts one line a minute, scripts/cron-dispatch.sh, and it
+      # starts every LeadDrive job from the `#@<second>` lines of the crontab
+      # (why: its header). The scheduler proofs above call cron-trigger.sh
+      # directly, so a missing dispatcher line or one that cannot read the
+      # schedule would stop every job while all of them stay green.
+      - name: Verify the cron dispatcher starts the schedule
+        if: ${{ !cancelled() && steps.deploy_atomic.outcome == 'success' && env.DEPLOYMENT_MODE == 'normal' }}
+        run: |
+          ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
+            ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
+            'set -euo pipefail
+             DISPATCH=/usr/local/lib/leaddrive-v2/ops/current/cron-scripts/cron-dispatch.sh
+             [ -x "$DISPATCH" ] || { echo "FATAL: cron dispatcher is not executable: $DISPATCH"; exit 1; }
+             ACTIVE_COUNT="$(crontab -l 2>/dev/null | awk -v dispatch="$DISPATCH " '\''
+               $0 !~ /^[[:space:]]*#/ && $0 ~ /^\* \* \* \* \* / && index($0, dispatch) > 0 { count++ }
+               END { print count + 0 }
+             '\'')"
+             if [ "$ACTIVE_COUNT" -ne 1 ]; then
+               echo "FATAL: expected exactly one every-minute cron dispatcher line; found $ACTIVE_COUNT"
+               exit 1
+             fi
+             if ! systemctl is-active --quiet cron.service; then
+               echo "FATAL: cron.service is not active"
+               exit 1
+             fi
+             PROBLEMS="$(CRON_DISPATCH_DRY_RUN=1 "$DISPATCH" 2>&1 >/dev/null)"
+             if [ -n "$PROBLEMS" ]; then
+               printf "%s\n" "$PROBLEMS"
+               echo "FATAL: cron dispatcher could not read the schedule"
+               exit 1
+             fi
+             DUE="$(CRON_DISPATCH_DRY_RUN=1 "$DISPATCH")"
+             printf "%s\n" "$DUE"
+             if ! printf "%s\n" "$DUE" | grep -Fq "cron-trigger.sh /api/v1/journeys/process "; then
+               echo "FATAL: cron dispatcher does not see the every-minute journeys job"
+               exit 1
+             fi
+             echo "Cron dispatcher proof passed: $(printf "%s\n" "$DUE" | grep -c .) job(s) due this minute"'
 
       # F-25/F-38: `prisma migrate deploy` ran a few steps ago and can add a
       # tenant table. A table with an organizationId and no RLS does not fail —
@@ -2222,7 +3172,7 @@ jobs:
           ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -i ~/.ssh/deploy_key \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} \
             'set -euo pipefail
-             CRONTAB="$(crontab -l 2>/dev/null)"
+             CRONTAB="$(crontab -l 2>/dev/null | sed -E "s/^#@[0-9]+ //")"
              ACTIVE_COUNT="$(printf "%s\n" "$CRONTAB" | awk '\''
                $0 !~ /^[[:space:]]*#/ &&
                $0 ~ /cron-trigger\.sh \/api\/cron\/mtm-cleanup/ { count++ }
@@ -2296,16 +3246,31 @@ jobs:
           BASE_URL="${{ secrets.NEXTAUTH_URL }}"
           BASE_URL="${BASE_URL%/}"
           [ -n "$BASE_URL" ] || { echo "::error::NEXTAUTH_URL secret is empty"; exit 1; }
+          BODY="${RUNNER_TEMP:-/tmp}/ping-body"
+          # What the server answered (CODE) and whether curl finished the
+          # transfer (RC) are two facts. `-w '%{http_code}' … || echo "000"`
+          # glued them: curl prints the status it saw even when it then fails,
+          # so a 200 whose body stalled read "200000" and a refused connection
+          # "000000" (run 46508918891, 2026-11-30).
+          probe() {
+            RC=0
+            CODE=$(curl -sS -o "$1" -w '%{http_code}' --max-time 15 "$2") || RC=$?
+            CODE="${CODE:-000}"
+            if [ "$RC" -eq 0 ]; then GOT="HTTP $CODE"
+            elif [ "$CODE" = "000" ]; then GOT="no response (curl exit $RC)"
+            else GOT="HTTP $CODE, then curl exit $RC before the response finished"
+            fi
+          }
           for i in 1 2 3 4 5; do
-            CODE=$(curl -s -o /tmp/ping-body -w '%{http_code}' --max-time 15 "$BASE_URL/api/v1/ping" || echo "000")
-            echo "attempt $i/5: /api/v1/ping -> $CODE"
-            if [ "$CODE" = "200" ]; then
-              cat /tmp/ping-body; echo
+            probe "$BODY" "$BASE_URL/api/v1/ping"
+            echo "attempt $i/5: /api/v1/ping -> $GOT"
+            if [ "$RC" -eq 0 ] && [ "$CODE" = "200" ]; then
+              cat "$BODY"; echo
               exit 0
             fi
-            [ "$i" -lt 5 ] && sleep 10
+            if [ "$i" -lt 5 ]; then sleep 10; fi
           done
-          echo "::error::/api/v1/ping did not return 200 after 5 attempts"
+          echo "::error::/api/v1/ping did not answer 200 after 5 attempts — last: $GOT"
           exit 1
 
       - name: Post-deploy revision check (is the new bundle actually serving?)
@@ -2346,27 +3311,55 @@ jobs:
           BASE_URL="${BASE_URL%/}"
           # Cache-busting query so a CDN can't serve pre-deploy cached HTML.
           PAGE_URL="$BASE_URL/login?smoke=${GITHUB_SHA:0:12}"
-          CODE="000"
-          for i in 1 2 3; do
-            CODE=$(curl -s -o /tmp/login.html -w '%{http_code}' --max-time 15 "$PAGE_URL" || echo "000")
-            echo "attempt $i/3: /login -> $CODE"
-            [ "$CODE" = "200" ] && break
-            [ "$i" -lt 3 ] && sleep 10
-          done
-          [ "$CODE" = "200" ] || { echo "::error::/login returned $CODE"; exit 1; }
+          PAGE="${RUNNER_TEMP:-/tmp}/login.html"
+          # What the server answered (CODE) and whether curl finished the
+          # transfer (RC) are two facts — see the ping step above. On
+          # 2026-11-30 (run 46508918891) the stylesheet answered 200 and its
+          # body then stalled past --max-time; the glued "200000" was reported
+          # as an asset the origin does not serve, on a release that was live.
+          # --compressed and 30 s: measured that day, the stylesheet is 545 KB
+          # as plain text and 68 KB the way a browser asks for it. The check is
+          # that the asset is served, not that 545 KB cross a slow path in 15 s.
+          probe() {
+            RC=0
+            CODE=$(curl -sS --compressed -o "$1" -w '%{http_code}' --max-time 30 "$2") || RC=$?
+            CODE="${CODE:-000}"
+            if [ "$RC" -eq 0 ]; then GOT="HTTP $CODE"
+            elif [ "$CODE" = "000" ]; then GOT="no response (curl exit $RC)"
+            else GOT="HTTP $CODE, then curl exit $RC before the response finished"
+            fi
+          }
+          # Three attempts for the page and for each asset. An attempt passes
+          # only on a 200 that curl read to the end; whatever the last attempt
+          # got is what the step reports.
+          fetch() {
+            for i in 1 2 3; do
+              probe "$2" "$3"
+              echo "attempt $i/3: $1 -> $GOT"
+              if [ "$RC" -eq 0 ] && [ "$CODE" = "200" ]; then return 0; fi
+              if [ "$i" -lt 3 ]; then sleep 10; fi
+            done
+            return 1
+          }
 
-          CSS_PATH=$(grep -o '/_next/static/[^"]*\.css' /tmp/login.html | head -1)
-          JS_PATH=$(grep -o '/_next/static/[^"]*\.js' /tmp/login.html | head -1)
+          if ! fetch /login "$PAGE" "$PAGE_URL"; then
+            echo "::error::/login did not answer 200 after 3 attempts — last: $GOT"
+            exit 1
+          fi
+
+          CSS_PATH=$(grep -o '/_next/static/[^"]*\.css' "$PAGE" | head -1)
+          JS_PATH=$(grep -o '/_next/static/[^"]*\.js' "$PAGE" | head -1)
           [ -n "$CSS_PATH" ] || { echo "::error::no CSS asset URL found in login HTML"; exit 1; }
           [ -n "$JS_PATH" ] || { echo "::error::no JS asset URL found in login HTML"; exit 1; }
 
           for ASSET in "$CSS_PATH" "$JS_PATH"; do
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$BASE_URL$ASSET" || echo "000")
-            echo "asset $ASSET -> $CODE"
-            if [ "$CODE" != "200" ]; then
+            if fetch "asset $ASSET" /dev/null "$BASE_URL$ASSET"; then continue; fi
+            if [ "$RC" -eq 0 ]; then
               echo "::error::asset $ASSET returned $CODE — page HTML references assets the origin does not serve"
-              exit 1
+            else
+              echo "::error::asset $ASSET was not fetched in 3 attempts — last: $GOT. The transfer broke; that is not an answer about the asset"
             fi
+            exit 1
           done
           echo "Feature smoke passed: page 200, CSS + JS assets 200"
 
@@ -2441,7 +3434,8 @@ jobs:
           umask 077
           admission="$RUNNER_TEMP/booking-current-main-admission"
           mkdir -p "$admission/scripts/booking" "$admission/scripts/event-platform"
-          cp scripts/booking/release-contract.mjs scripts/booking/release-state.sql "$admission/scripts/booking/"
+          cp scripts/booking/release-contract.mjs scripts/booking/release-state.sql \
+            scripts/booking/schema-lineage.json "$admission/scripts/booking/"
           mkdir -p "$admission/scripts/identity"
           cp scripts/identity/release-contract.mjs scripts/identity/release-state.sql "$admission/scripts/identity/"
           cp scripts/event-platform/inspect-production.sh "$admission/scripts/event-platform/"
@@ -2576,6 +3570,11 @@ jobs:
       - name: Stage exact retained recovery artifact on production disk
         run: |
           artifact="/tmp/leaddrive-recovery-artifact/leaddrive-prod-${RECOVERY_SHA}.tar.gz"
+          # The same long-haul copy as the deploy job's, and a recovery is the
+          # worst time for it to crawl. Inline because this job's checkout is
+          # the recovered revision, which may predate
+          # scripts/ci/prefer-loss-tolerant-tcp.sh. Best effort, never fatal.
+          { sudo -n modprobe tcp_bbr && sudo -n sysctl -qw net.ipv4.tcp_congestion_control=bbr; } >/dev/null 2>&1 || true
           scp -o ConnectTimeout=30 -i ~/.ssh/deploy_key \
             "$artifact" \
             ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:"/tmp/leaddrive-deploy-${RECOVERY_SHA}.tar.gz"

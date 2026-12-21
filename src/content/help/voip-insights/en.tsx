@@ -1,11 +1,9 @@
 "use client"
 
 /**
- * Conversation Intelligence — help article (English).
- * Split out of the old shared "voip" article: covers ONLY the
- * voip/insights page (post-call AI analysis panel — sentiment
- * distribution, competitor mentions, coaching patterns, recent calls
- * list). The call log and provider setup are NOT part of this article.
+ * Conversation Intelligence — help article (English). Covers ONLY /voip/insights and the call's card
+ * /voip/insights/[id]: the queue of calls that need attention, the signals with their quotes, the course of the
+ * conversation and the three shelves. The call journal and the provider's setup are other articles.
  */
 import {
   HelpScenario,
@@ -20,155 +18,211 @@ export default function voipinsightsHelpEn() {
   return (
     <div className="space-y-6">
       <HelpScenario
-        persona="You're a sales manager or team lead"
-        goal="Read the sentiment, action-item, competitor and coaching signals the AI extracts from calls, to see what's actually happening on the phone across the team"
+        persona="You lead a team or look after the quality of service"
+        goal="See which calls are worth opening and why — with a quote for every signal — and decide yourself whether a signal is right"
       >
-        This page aggregates <strong>post-call AI analysis</strong> — you don't place calls or set up
-        a provider here. Everything is scoped to your organization only. Calls are analysed
-        automatically once their transcript is captured; this panel rolls those results up across the
-        time window you choose.
+        The page <strong>analyses calls by itself</strong> and shows the result as a <strong>queue</strong> rather than counters: which call needs your attention, what happened in it and which words were said. Nobody calls or sets up a provider here. Analysed: <strong>calls the AI operator took</strong>, and <strong>your staff&apos;s calls</strong> in the CRM browser — once an administrator has turned their recording on (see «Your staff&apos;s calls» below). The section is <strong>for any company</strong> — a shop, a clinic, a salon, a distributor, a bank: the signals are the same for everyone who talks to customers on the phone.
       </HelpScenario>
 
-      <HelpSection title="What's on the page">
+      <HelpSection title="What is on the page">
         <p>
-          The header shows a brain icon and the <HelpKey>Conversation Intelligence</HelpKey> title,
-          with the subtitle «Post-call AI analysis: sentiment, topics, action items, competitor
-          mentions, coaching hints». Top-right there are four time-window buttons:{" "}
-          <HelpKey>Today</HelpKey>, <HelpKey>Last 7 days</HelpKey>, <HelpKey>Last 30 days</HelpKey>{" "}
-          and <HelpKey>Last 90 days</HelpKey> (<strong>Last 7 days</strong> is selected by default).
-          Below come four KPI cards, then a sentiment-distribution bar, the competitor-mentions and
-          coaching-patterns panels, and at the bottom the recent-calls list.
+          At the top are the period buttons: <HelpKey>Today</HelpKey>, <HelpKey>Last 7 days</HelpKey>, <HelpKey>Last 30 days</HelpKey>, <HelpKey>Last 90 days</HelpKey>. Below are four tabs: <HelpKey>Needs attention</HelpKey> (the page opens on it), <HelpKey>Operators</HelpKey>, <HelpKey>All calls</HelpKey> and <HelpKey>Quality checklist</HelpKey>. The first holds a greeting — how many calls were analysed, which are worth a look and what went well — and six coloured figures. A click on a figure opens <strong>exactly the calls it counts</strong>: above the list it says what is shown and how many calls there are (for example, «Complaint intent · 1 call»), and on a phone the page moves down to the list by itself:
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Calls analysed">Number of calls the AI analysed in the selected window (calls without an insight aren't counted).</HelpDef>
-          <HelpDef term="Action items">Total to-dos extracted from those calls.</HelpDef>
-          <HelpDef term="Competitors named">Count of distinct competitors mentioned across the window.</HelpDef>
-          <HelpDef term="Coaching patterns">Number of repeating coaching signals (rules) across the team.</HelpDef>
-          <HelpDef term="Sentiment distribution">A coloured bar splitting analysed calls into five levels: very positive, positive, neutral, negative, very negative.</HelpDef>
-          <HelpDef term="Competitor mentions">A panel ranking which competitors were mentioned and how many times.</HelpDef>
-          <HelpDef term="Coaching patterns (panel)">Repeating hints across the team — coloured by severity critical → warning → info, each showing how often it occurred (×N).</HelpDef>
-          <HelpDef term="Recent calls">The list of calls in the window; each row expands to show topics, action items, competitor mentions and coaching hints.</HelpDef>
+          <HelpDef term="Analysed">The share of calls with a text that have been analysed. The analysis starts by itself a few minutes after a call ends.</HelpDef>
+          <HelpDef term="Needs attention">Calls with an «Urgent» or «Attention» signal nobody has decided on yet; below it, how many are urgent.</HelpDef>
+          <HelpDef term="Customer left dissatisfied">Calls the customer ended dissatisfied.</HelpDef>
+          <HelpDef term="Saved calls">The customer began dissatisfied and ended pleased — an example to learn from.</HelpDef>
+          <HelpDef term="Complaint intent">The customer said they would complain (to the regulator, to management, on social media).</HelpDef>
+          <HelpDef term="Operator's conduct">Calls marked <strong>by what the operator said</strong>: rude words, passing the problem on, a call with no solution.</HelpDef>
         </dl>
         <p>
-          Each call row has a direction arrow (blue up-right for outbound, green down-left for
-          inbound), the contact name (or the number if none), a one- or two-line summary, duration, a
-          relative time («just now», «3 h ago»…), the action-item count, and a sentiment icon on the
-          right (from a laughing face down to a trending-down arrow for negative).
+          Two cards stand on the right. <strong>How often the AI is right</strong> — the share of each kind of signal you confirmed (shown after 5 checks of one kind). <strong>How it works</strong> — the rules the analysis keeps.
         </p>
       </HelpSection>
 
-      <HelpSection title="Step by step: pick the time window and read the KPIs">
+      <HelpSection title="Step by step: work through the queue">
         <HelpStep n={1}>
           <p>
-            Pick a time window top-right — <HelpKey>Today</HelpKey>, <HelpKey>Last 7 days</HelpKey>,{" "}
-            <HelpKey>Last 30 days</HelpKey> or <HelpKey>Last 90 days</HelpKey>.
+            Choose a filter: <HelpKey>Needs a look</HelpKey>, <HelpKey>About the customer</HelpKey>, <HelpKey>About the operator</HelpKey>, <HelpKey>Good examples</HelpKey> or <HelpKey>All</HelpKey>.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The chosen button turns solid (primary colour) while the others stay outlined. The panel
-            briefly shows a spinning «Loading…» icon, then all cards, the bar and the list refresh
-            with that period's data.
+          <HelpCallout kind="see" label="On the screen you will see">
+            Each call is a card: on the left a face — how the customer left, a mark (Urgent, Attention, Note, Good example), the customer&apos;s mood «at the start → at the end», the signal, the customer, the duration, the time, the operator and the <strong>quote</strong> — as in a messenger, who said it and in which turn. Other signals of the same call stand below as small marks. Urgent calls come first.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Read the four KPIs across the top: <strong>Calls analysed</strong>,{" "}
-            <strong>Action items</strong>, <strong>Competitors named</strong> and{" "}
-            <strong>Coaching patterns</strong>.
+            Read the quote and answer «Is the AI right?»: <HelpKey>Right</HelpKey> or <HelpKey>A mistake</HelpKey>.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            Each card has a small icon next to the label with a large number underneath. These
-            numbers reflect only the selected window and change immediately when you switch windows.
+          <HelpCallout kind="see" label="On the screen you will see">
+            The buttons give way to «Confirmed» or «Marked as a mistake» and <HelpKey>Undo</HelpKey>. A signal marked «A mistake» leaves every count. Only a supervisor (a manager or an administrator) sees these buttons.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Look at the <strong>Sentiment distribution</strong> bar — it gives the team's overall
-            mood picture.
+            For the details press <HelpKey>Open the call</HelpKey> or the signal itself.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The coloured bar is split into segments (very positive — green, …, very negative — red);
-            a segment's width equals that sentiment's share, and hovering shows a
-            «&lt;sentiment&gt;: &lt;count&gt;» tooltip. Below it a coloured dot, label and count
-            appear for each present sentiment. If there are no calls in the window, the bar doesn't
-            render at all.
+          <HelpCallout kind="see" label="On the screen you will see">
+            The call&apos;s card opens — the next section describes it.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Go on without returning to the list: at the top of the card and below the conversation there is <HelpKey>Next call</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="On the screen you will see">
+            Next to it is your place in the list — «3 of 12 in the list»; <HelpKey>Previous</HelpKey> goes one call back. On the last call <HelpKey>Back to the list</HelpKey> appears. When you come back, the list opens with the period and the filter you had chosen, and the call you were looking at is framed for a moment.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: explore competitors and coaching patterns">
-        <HelpStep n={1}>
-          <p>
-            Look at the <HelpKey>Competitor mentions</HelpKey> list in the left panel.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            Each row shows the competitor's name with, on the right, a monospace count of how many
-            times it was mentioned. If nothing was mentioned in the window, you see «No competitors
-            mentioned in window.»
-          </HelpCallout>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            Read the wider <HelpKey>Coaching patterns</HelpKey> panel on the right.
-          </p>
-          <HelpCallout kind="see" label="What you'll see">
-            Each pattern box shows the message, an occurrence count in the corner
-            (<strong>×N</strong>), and the rule label underneath (e.g. «Value proposition missed»,
-            «Competitor mentioned», «Call too short»). The box border is coloured by severity:
-            critical — red, warning — amber, info — plain grey. If there are no repeating patterns,
-            you see «No repeating coaching patterns in window.»
-          </HelpCallout>
-        </HelpStep>
+      <HelpSection title="The call's card">
+        <p>
+          The top of the card names the customer, the direction, the time, the duration, the operator, how the call ended and a short summary; a recording, when there is one, can be played. The «Why it is here» strip says in one line what put the call in the queue. Then:
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="How the conversation went">The line is the customer&apos;s mood <strong>by their words</strong>; the width is how much was said. Numbered points are turning points: where the mood changed and <strong>what the operator had said just before</strong>. A click on a point takes you to that place in the conversation. It is what happened, not a proven cause.</HelpDef>
+          <HelpDef term="Measured">Counted, not an opinion: the share of words, the number of words and turns, the operator&apos;s longest turn. For a staff call recorded as two tracks, from the recording itself as well: how long each spoke, how many times one began speaking over the other, the longest silence and how soon the operator starts answering.</HelpDef>
+          <HelpDef term="Said">What was heard, each with its quote: complaint intent, asking for a manager, wanting to leave, a repeat contact, rude words and so on.</HelpDef>
+          <HelpDef term="AI&apos;s judgement">An opinion you may overrule: the customer&apos;s mood, how the call ended, what the operator did well (understanding, responsibility, a concrete next step) and how confident the analysis is.</HelpDef>
+          <HelpDef term="Quality checklist">Your company&apos;s questions and the answer to each — see «Quality checklist» below.</HelpDef>
+          <HelpDef term="The conversation">As in a messenger: the customer on the left, the operator on the right, every turn by number; the quote of a signal is marked in the text. For a call recorded as two tracks the time of a turn stands beside its number: press it and the recording plays from there.</HelpDef>
+        </dl>
       </HelpSection>
 
-      <HelpSection title="Step by step: open a call and see its detail">
+      <HelpSection title="Quality checklist">
+        <p>
+          Every analysed call is checked against your company&apos;s questions. The answers stand on the call&apos;s card, between «AI&apos;s judgement» and the conversation; the result is next to the heading — for example, «5 of 6».
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Yes">The operator did it. Below is <strong>the operator&apos;s own words</strong>: the quote, who said it and in which turn. A «yes» the AI could not show a quote for does not count.</HelpDef>
+          <HelpDef term="No">The call gave an occasion for it, and the operator did not do it.</HelpDef>
+          <HelpDef term="No occasion">The question does not apply to this call — for example, «Met dissatisfaction with understanding» when the customer was not dissatisfied. It counts neither for nor against.</HelpDef>
+          <HelpDef term="No answer">The AI found no words to answer by. A supervisor may answer; the mark is not touched. A very long call (more than 160 turns) is not read whole by the AI: its «no» does not count there and stays «no answer» — the operator may have done it in the part it did not see.</HelpDef>
+          <HelpDef term="measured">«Did not speak over the customer» is answered by the recording, not by the AI. Only for staff calls recorded as two tracks; for the rest — «Not measured for this call».</HelpDef>
+        </dl>
         <HelpStep n={1}>
           <p>
-            Under the <strong>Recent calls ({"{count}"})</strong> heading, click a call row in the
-            list.
+            If you are a supervisor, press <HelpKey>Change</HelpKey> next to a wrong answer and choose the right one.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            The row expands and the detail opens below a thin divider line. Clicking the same row
-            again collapses it (only one call stays open at a time).
+          <HelpCallout kind="see" label="On the screen you will see">
+            The answer shows «changed by a supervisor», and below it «The AI&apos;s answer was: …». The AI&apos;s first answer is never erased: how often the AI is right is counted from it.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Read the call's AI detail in the expanded section.
+            When you have looked through every answer, press <HelpKey>I have checked the list</HelpKey> below the list.
           </p>
-          <HelpCallout kind="see" label="What you'll see">
-            When present you'll see: <strong>Topics</strong> (as small chips),{" "}
-            <strong>Action items</strong> (with a checkbox icon, plus owner and due-date hint in
-            parentheses if any), <strong>Competitor mentions</strong> (name, ×count and context) and{" "}
-            <strong>Coaching hints</strong> (with a triangle/circle/info icon by severity). At the
-            very bottom the call may show its <strong>Model</strong> name, latency (ms) and cost ($).
+          <HelpCallout kind="see" label="On the screen you will see">
+            «Checked by» and your name appear. The answers you did not change count as confirmed.
           </HelpCallout>
         </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            If the call is worth showing to the team, press <HelpKey>Keep as an example</HelpKey> at the top of the card.
+          </p>
+          <HelpCallout kind="see" label="On the screen you will see">
+            The «Example call» mark appears. Everyone who can open this section may listen to such a call, and it joins «Worth hearing» on the «Operators» tab. <HelpKey>Remove from examples</HelpKey> puts it back.
+          </HelpCallout>
+        </HelpStep>
+        <p>
+          <strong>When the operator disagrees.</strong> An operator sees the answers on their own calls. Below an answer they think is wrong they press <HelpKey>I disagree</HelpKey> and write why — once per answer. Supervisors and administrators are told at once — in the bell and with a browser push; the notice opens the call&apos;s card. The disagreement is also in the strip at the top of the «Operators» tab and on the call&apos;s card. A supervisor presses <HelpKey>Decide</HelpKey> and either accepts (choosing the right answer) or declines, with a word or two for the operator if they wish. While a disagreement waits there is no <HelpKey>Change</HelpKey> next to that answer — it is changed only by the decision. The operator sees the outcome below the same answer: «accepted» or «declined».
+        </p>
       </HelpSection>
+
+      <HelpSection title="Write your own questions">
+        <p>
+          The <HelpKey>Quality checklist</HelpKey> tab holds your questions for every call. At first a <strong>ready list</strong> of seven questions is in force: greeting, clarifying the matter, not speaking over the customer, understanding for dissatisfaction, a warning before a wait, a concrete next step, a goodbye. Make it yours:
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Reword">Write the question in your own words — for example, «Named the delivery date». The measured question cannot be reworded.</HelpDef>
+          <HelpDef term="Move up / Move down">The order of the questions — the call&apos;s card shows them in the same order.</HelpDef>
+          <HelpDef term="Remove">Take out a question you do not need. A removed ready question can be added back with the button below.</HelpDef>
+          <HelpDef term="Add a question">A question of your own. The list holds 12 questions at most.</HelpDef>
+          <HelpDef term="Save">Changes take effect only after this button; <HelpKey>Undo the changes</HelpKey> drops what is not saved, <HelpKey>Return the ready list</HelpKey> brings back the seven ready questions.</HelpDef>
+        </dl>
+        <p>
+          On the right is the card <strong>How often the AI&apos;s answers stand</strong>: the share of the AI&apos;s answers that supervisors left as they were, last 180 days. It appears after 20 checked answers — which is why opening calls and pressing «I have checked the list» matters.
+        </p>
+        <HelpCallout kind="tip">
+          <p>
+            A new list applies only to calls analysed <strong>after</strong> it is saved. Calls already analysed keep the questions they were checked by: old answers are not rewritten for new questions. Only a manager and an administrator change the list; everyone else can read it.
+          </p>
+        </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Operators: everyone next to their own team">
+        <p>
+          The <HelpKey>Operators</HelpKey> tab holds a table for the chosen period: a line per operator and, last, the <strong>Team</strong>. The AI operator is a line of its own. The lines are ordered by the number of calls, not by the mark. Someone who is not a supervisor sees only their own line and the team&apos;s; the team&apos;s line is shown only when the team has at least two other operators — otherwise it would be one colleague&apos;s numbers.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Checklist">The share of «yes» answers (among «yes» and «no») and the difference from the team. Shown from 5 checked calls — before that, «few calls».</HelpDef>
+          <HelpDef term="Difficult calls">The share of calls the customer began already dissatisfied. It stands next to the mark so that a hard shift does not read as a low mark.</HelpDef>
+          <HelpDef term="Left dissatisfied">The share of calls the customer ended dissatisfied.</HelpDef>
+          <HelpDef term="Saved">How many calls began with dissatisfaction and ended well.</HelpDef>
+          <HelpDef term="Interruptions per call">The average number of interruptions in a call — only for calls recorded as two tracks.</HelpDef>
+        </dl>
+        <p>
+          Choose a line — the operator&apos;s card opens on the right: <strong>Goes well</strong> (questions where they are ahead of the team), <strong>To work on</strong> (the questions with the most «no» and in how many calls), signals (rude wording, passing the problem on, a call with no solution — in how many calls) and <strong>Worth hearing</strong>: their own call with the most questions not met and the calls a supervisor kept as examples.
+        </p>
+        <HelpCallout kind="warning">
+          <p>
+            A call in which the customer insulted the operator does not touch the mark. The operator is judged by what was said and measured, never by the sound of the voice. The table is not a «ranking of the worst», and no answer has an automatic consequence: the AI suggests, a person decides.
+          </p>
+        </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="What the signals mean">
+        <dl className="rounded-md border p-3">
+          <HelpDef term="The customer said they would complain">Urgent. The customer named a complaint to the regulator, a court, management or social media.</HelpDef>
+          <HelpDef term="The customer ended the call dissatisfied">By the end the customer&apos;s mood is negative; urgent when they are very dissatisfied.</HelpDef>
+          <HelpDef term="The customer asked for a manager or another person">The customer demanded someone else instead of the person they were talking to.</HelpDef>
+          <HelpDef term="The customer said they would leave">Cancel an order or the service, go to a competitor, close the account.</HelpDef>
+          <HelpDef term="Repeat contact">The customer said they had already contacted you about this.</HelpDef>
+          <HelpDef term="The customer insulted or threatened the operator">Not a mark against the operator — a reason to support them.</HelpDef>
+          <HelpDef term="The operator spoke rudely or harshly">Urgent. Only by the words said, never by the sound of the voice.</HelpDef>
+          <HelpDef term="The operator pushed the customer&apos;s problem away">Phrases like «that is not ours», «call somewhere else».</HelpDef>
+          <HelpDef term="The call ended with neither a solution nor a next step">The customer had a request, and neither a solution nor a next step was named.</HelpDef>
+          <HelpDef term="The operator often began speaking over the customer">Attention. Measured from the recording: four times or more, and more often than once in two minutes, the operator began speaking while the customer was still speaking. A short «yes», «uh-huh» is not counted. Instead of a quote it has a number and a place in the recording.</HelpDef>
+          <HelpDef term="A long silence in the conversation">For information. Nobody spoke for twenty seconds or more. A reason to look, not a mark: the operator may have been checking something.</HelpDef>
+          <HelpDef term="Began dissatisfied — ended pleased">A good example: worth showing to the team.</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpSection title="Your staff&apos;s calls">
+        <p>
+          Calls your staff take and make <strong>in the CRM browser</strong> are analysed like the AI operator&apos;s — once an administrator has turned on <HelpKey>Record and analyse operators&apos; calls</HelpKey> in <strong>Settings → VoIP</strong>. It is off by default, and no conversation is recorded.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="What is recorded">The conversation, as two tracks: the customer apart, the operator apart. That is why it shows who said what, who began speaking over the other and where nobody spoke. Up to an hour of a conversation is recorded.</HelpDef>
+          <HelpDef term="What happens after a call">In a few minutes the recording becomes text, turn by turn; a few minutes later the call is analysed. Meanwhile the card says «The recording is becoming text».</HelpDef>
+          <HelpDef term="What is kept">The recording you can play — for 90 days. The two separate tracks are deleted as soon as the text has been made from them.</HelpDef>
+          <HelpDef term="Who listens and reads">The recording and the text — the team&apos;s lead, an administrator and the employee who took the call. Colleagues see in the journal and on the customer&apos;s and the lead&apos;s card that the call took place, and the note about it, but not the recording, the text or the summary. A call kept as an example can be played by everyone who has this section.</HelpDef>
+          <HelpDef term="Which calls do not come here">Calls taken elsewhere than the CRM browser (a desk phone, another provider), and calls made before the switch was turned on.</HelpDef>
+        </dl>
+      </HelpSection>
+
+      <HelpCallout kind="warning">
+        <p>
+          The CRM does not announce on a call that it is being recorded. Telling customers and staff about the recording is your company&apos;s duty: do it before you turn the switch on.
+        </p>
+      </HelpCallout>
 
       <HelpCallout kind="tip">
         <p>
-          An empty state is normal. If there are no analysed calls in the selected window, the centre
-          shows a brain icon with «No analysed calls in the selected window.» and «Calls are analysed
-          automatically once the transcript is captured.» This doesn't mean the panel is broken —
-          there just aren't any analysed calls yet. Pick a wider window, or make sure call
-          transcripts are being captured.
+          When the customer said only a few words, the call is marked «Too little was said to judge». That is not a low mark: no verdict is given on so little. An empty queue is normal too: «All is well» — nothing needs a look in the chosen period. While the page is open it looks for newly analysed calls by itself: the numbers follow, and the list does not move under your hand — the button <HelpKey>1 new call — show</HelpKey> appears above it.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="warning">
         <p>
-          When the window holds a lot of calls, an amber banner appears at the top: «Showing the most
-          recent N calls. Refine via shorter window for full coverage.» That means the list was
-          capped to the latest calls — pick a shorter time window for a complete picture. If loading
-          fails, a red error card is shown at the top instead.
+          Silence and interruptions are measured only for staff calls recorded as two tracks; the AI operator&apos;s calls have no such numbers, and the screen shows none. The speed of speech is not measured yet. The text of a staff call is made by speech recognition, which can mishear — which is why the recording is always beside it. The analysis is a reading by artificial intelligence and it can be wrong — which is why every signal carries a quote and the last word is yours. A signal whose quote is not in the text of the call is not shown to you.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="security">
         <p>
-          This panel is read-only and scoped to your organization — you only see your own tenant's
-          calls and their analysis. No analysis is triggered here: it runs automatically after each
-          call's transcript is captured, and this page only displays the finished results.
+          A manager and an administrator see the calls of the whole team; everyone else sees only their own and those a supervisor kept as an <strong>example</strong>. In the «Operators» table a member of staff sees only their own line and (when the team has at least two other operators) the team&apos;s line. Only a supervisor decides «Right / A mistake», writes the checklist&apos;s questions and changes answers; who decided is kept. Everything concerns the calls of your organization only.
         </p>
       </HelpCallout>
     </div>

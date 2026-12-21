@@ -44,7 +44,8 @@ export default function BoardsHelpEn() {
           <HelpDef term="Members">Users who have access to this board. You and admins always have access; selected users see only this board.</HelpDef>
           <HelpDef term="Columns">The board's Kanban columns — they can be renamed, reordered and recolored. Each column has a "Counts as" stage (the status a task takes when moved into it).</HelpDef>
           <HelpDef term="Counts as">The standard stage assigned to a column: Backlog, To Do, In Progress, Testing, Review or Done.</HelpDef>
-          <HelpDef term="Archive">Removes a board from the list but keeps its tasks (it is not a delete).</HelpDef>
+          <HelpDef term="Archive">Moves a board off the main list and the menu into «Board archive»; it still opens and works, its tasks stay (it is not a delete).</HelpDef>
+          <HelpDef term="Board archive">A link above the list and at the bottom of the boards menu: folders and boards taken off the main list, with «Bring back from archive».</HelpDef>
         </dl>
         <p>
           Each board card shows the board's colored <strong>key</strong> badge at the top left, the
@@ -115,6 +116,14 @@ export default function BoardsHelpEn() {
             board (view, create tasks, edit, move across columns and comment).
           </p>
         </HelpCallout>
+        <HelpCallout kind="tip">
+          <p>
+            You can also open boards to a whole team: in <HelpKey>Teams and users</HelpKey> pick the team and
+            add its boards in the <strong>The team&apos;s boards</strong> line. Everyone in that team sees those boards
+            and their sections and works on them as a member; leaving the team takes the boards away. A
+            &quot;no&quot; set on the board itself still beats the team.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Step by step: edit a board (name, color, members, columns)">
@@ -182,22 +191,73 @@ export default function BoardsHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To remove a board from the list, click the red trash-icon <HelpKey>Archive</HelpKey> button at
-            the bottom left of the edit dialog.
+            To take a board off the main list, click the archive-icon <HelpKey>Archive</HelpKey> button at
+            the bottom left of the edit dialog (or <HelpKey>Move to archive</HelpKey> on the board itself).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            A browser confirmation appears: "Archive this board? It disappears from the list; its tasks
-            are kept." After you confirm, the dialog closes and the board disappears from the card grid.
+            A confirmation appears. After it the board leaves the card grid and the menu, and a{" "}
+            <HelpKey>Board archive</HelpKey> link with a count appears above the list.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
             <strong>Import</strong> only affects tasks that currently belong to NO board, and once moved
             they become visible only to this board's members — i.e. it narrows who can see them.{" "}
-            <strong>Archive</strong>, on the other hand, does not delete the board: tasks stay in place,
-            the board just disappears from the list.
+            <strong>Archive</strong>, on the other hand, does not delete the board: it opens from «Board
+            archive» and works as before, and its tasks stay in place.
           </p>
         </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Step by step: a board for the next period, and the archive of the last one">
+        <HelpStep n={1}>
+          <p>
+            Open the folder or board to repeat (for example «Department / 2026») and click{" "}
+            <HelpKey>Create a copy</HelpKey> at the top of the page.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            A window with «Replace in names and keys»: the year in the names is already moved on (2026 →
+            2027, 26 → 27), and next to it every board «was → copy» with its new key. Any name and key can
+            be edited by hand, or add your own replacement (Q1 → Q2). A taken key is marked.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Tick what the copy gets: the columns always, <HelpKey>Access</HelpKey> (who sees the boards
+            and what they may do, denials included) and <HelpKey>Settings</HelpKey> (colour, head, team,
+            SLA) on request. Tasks and notes are not copied. Click <HelpKey>Create</HelpKey> and the new
+            folder opens.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            When the last period is over, click <HelpKey>Move to archive</HelpKey> on its page (or tick
+            «Move to the archive» in the copy window). The folder leaves the main list with its boards but
+            opens from <HelpKey>Board archive</HelpKey> and works, and open tasks stay in «My work».{" "}
+            <HelpKey>Bring back from archive</HelpKey> returns the folder with all its boards.
+          </p>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Time spent on tasks">
+        <HelpStep n={1}>
+          <p>Open a task card. Press <HelpKey>Timer</HelpKey> when you start and <HelpKey>Stop</HelpKey> when you finish. To write it later, use <HelpKey>Log time</HelpKey>: how long, which day and, if you like, a note. Type the time as <code>1:30</code>, <code>1.5</code> or <code>90 min</code> — what was understood is shown below.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            The card lists its «Time entries»: who, which day, how long. You change your own with <b>Edit</b> and <b>Delete</b>; an administrator changes anyone&apos;s.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>To write a whole week at once, open <HelpKey>My work</HelpKey> → <HelpKey>My time</HelpKey> and click the cell of a day. Zero deletes the entry.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            A running timer shows in the strip at the top. Past 10 hours it asks how long it really was.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>For the team's time, press <HelpKey>Time report</HelpKey> on this page: choose the period and the grouping, open a row into its tasks, take the file with <HelpKey>Download Excel</HelpKey>.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            Only people whose board «Reports» are open see the button, and only time on their own boards.
+          </HelpCallout>
+        </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip">

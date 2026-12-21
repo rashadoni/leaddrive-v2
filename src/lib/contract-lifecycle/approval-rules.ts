@@ -221,6 +221,10 @@ function evaluateSingleCondition(
  *
  * After all rules, stages are renumbered 1..N contiguously.
  *
+ * The base stages come back as THE SAME OBJECTS, a stage a rule adds is a new one. The submit route
+ * tells the two apart by that, not by the label: a submitted stage labelled like a rule's mandatory
+ * stage must not stand in for it (audit 2026-12-05). Do not clone the base stages here.
+ *
  * @throws {ApprovalRulesCapError} when the result would exceed MAX_STAGES.
  */
 export function applyApprovalRules(

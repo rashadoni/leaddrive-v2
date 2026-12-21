@@ -23,7 +23,7 @@ export default function ContractEditorHelpEn() {
         persona="You're a lawyer, sales rep, or operations user working with contracts"
         goal="Write and format the contract body in the browser, fill in placeholder variables, and export it as a PDF"
       >
-        You reach this page from a contract via the <HelpKey>Edit</HelpKey> (body editor) button;
+        You reach this page from a contract via the <HelpKey>Open editor</HelpKey> (body editor) button;
         the URL looks like <HelpKey>/contracts/&lt;id&gt;/editor</HelpKey>. Everything you write
         belongs to your organization. <strong>There is no “Save” button</strong>: the body
         autosaves a moment after you stop typing. If the contract is already in a final status
@@ -215,7 +215,7 @@ export default function ContractEditorHelpEn() {
       <HelpCallout kind="security">
         <p>
           All contract body text, versions, and uploaded images are scoped to your organization — you
-          never see another tenant's content. Links allow only the <HelpKey>http</HelpKey>,{" "}
+          never see another organization's content. Links allow only the <HelpKey>http</HelpKey>,{" "}
           <HelpKey>https</HelpKey>, and <HelpKey>mailto</HelpKey> protocols; anything else is stripped
           on save. When the contract is in a final status or a signature is in progress the canvas is
           locked automatically — this prevents accidental edits to a signed body.

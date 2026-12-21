@@ -4,6 +4,7 @@ import { PAGE_SIZE } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { withRls } from "@/lib/with-rls"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { openTaskWhere, openTicketWhere, overdueTaskWhere } from "@/lib/crm-metrics"
 
 export const GET = withRls(async (_req, { orgId }) => {
   try {
@@ -12,7 +13,7 @@ export const GET = withRls(async (_req, { orgId }) => {
      * and they only do if both ask the same question. A literal "WON" here left
      * the org's largest deal out of revenue and inside the open pipeline.
      */
-    const { wonStages, lostStages, closedStages } = await orgStageVocabulary(orgId)
+    const { wonStages, closedStages } = await orgStageVocabulary(orgId)
 
     const [
       companiesCount,
@@ -27,11 +28,12 @@ export const GET = withRls(async (_req, { orgId }) => {
       prisma.company.count({ where: { organizationId: orgId, category: "client" } }),
       prisma.contact.count({ where: { organizationId: orgId } }),
       prisma.deal.count({ where: { organizationId: orgId, stage: { notIn: closedStages } } }),
-      prisma.deal.aggregate({ where: { organizationId: orgId, stage: { notIn: lostStages } }, _sum: { valueAmount: true } }),
-      prisma.ticket.count({ where: { organizationId: orgId, status: { in: ["new", "in_progress", "waiting"] } } }),
-      prisma.task.count({ where: { organizationId: orgId, status: { not: "completed" }, dueDate: { lt: new Date() } } }),
+      // Open = neither won nor lost, as the deals screen and Da Vinci count it (lib/crm-metrics).
+      prisma.deal.aggregate({ where: { organizationId: orgId, stage: { notIn: closedStages } }, _sum: { valueAmount: true } }),
+      prisma.ticket.count({ where: { organizationId: orgId, ...openTicketWhere() } }),
+      prisma.task.count({ where: { organizationId: orgId, ...overdueTaskWhere(new Date()) } }),
       prisma.activity.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: "desc" }, take: PAGE_SIZE.DASHBOARD_RECENT, include: { contact: { select: { fullName: true } }, company: { select: { name: true } } } }),
-      prisma.task.findMany({ where: { organizationId: orgId, status: { not: "completed" } }, orderBy: { dueDate: "asc" }, take: PAGE_SIZE.DASHBOARD_TASKS }),
+      prisma.task.findMany({ where: { organizationId: orgId, ...openTaskWhere() }, orderBy: { dueDate: "asc" }, take: PAGE_SIZE.DASHBOARD_TASKS }),
     ]) as any[]
 
     // Engagement stats

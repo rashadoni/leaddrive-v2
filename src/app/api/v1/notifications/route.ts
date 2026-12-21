@@ -1,7 +1,9 @@
+import { ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_URL } from "@/lib/mtm/attendance-explanation-notification"
 import { attendanceReminderWebFilter } from "@/lib/mtm/attendance-reminder-notification"
 import { ATTENDANCE_REMINDER_ENTITY, ATTENDANCE_REMINDER_URL } from "@/lib/mtm/attendance-reminder-contract"
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_URL } from "@/lib/mtm/attendance-risk-notification"
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/attendance-request-notification"
+import { FINANCE_NOTICE_PATHS } from "@/lib/finance/notice-paths"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -9,13 +11,26 @@ import { withRls } from "@/lib/with-rls"
 import { PAGE_SIZE } from "@/lib/constants"
 import type { Role } from "@/lib/permissions"
 import { ENTITY_TO_MODULE } from "@/lib/notifications/taxonomy"
-import { canNotifyEntityType } from "@/lib/notifications/access"
+import { canNotifyEntityType, entityTypeHiddenFromUser } from "@/lib/notifications/access"
+import { effectiveHiddenModules } from "@/lib/user-module-access"
 import {
   MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY,
   MTM_LOCATION_REQUEST_NOTIFICATION_URL,
 } from "@/lib/mtm/customer-location-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY, MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL } from "@/lib/mtm/contact-create-request-notification"
+import {
+  MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
+} from "@/lib/mtm/client-request-notification"
+import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
+import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
+import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
+import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
 import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
+import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
+import { discussionNoticeUrl } from "@/lib/discussions/model"
 
 /**
  * Entity-type allowlist filter, shared by GET (read-gate) and PATCH (mark-read
@@ -23,14 +38,16 @@ import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
  * entityType is null (system/global) OR maps to a module the user may access.
  * Fail-CLOSED: any ctx error → only null-entityType rows.
  */
-async function computeEntityTypeFilter(orgId: string, role: Role) {
+async function computeEntityTypeFilter(orgId: string, role: Role, hiddenModules: readonly string[] = []) {
   let allowed: string[] = []
   try {
     const orgCtx = await getOrgModuleContext(orgId)
     const ctx = { role, ...orgCtx }
-    allowed = Object.keys(ENTITY_TO_MODULE).filter((et) => canNotifyEntityType(ctx, et))
-    if ((allowed.includes(MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY) || allowed.includes(MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY))) {
-      if (!await readAttendanceFeature(prisma, orgId)) allowed = allowed.filter((entity) => entity !== MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY && entity !== MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY)
+    // A module an admin hid from this person brings them no notices either (2026-11-20).
+    allowed = Object.keys(ENTITY_TO_MODULE).filter((et) => canNotifyEntityType(ctx, et) && !entityTypeHiddenFromUser(et, hiddenModules))
+    const attendanceOnly = [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY, MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY, ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]
+    if (allowed.some((entity) => attendanceOnly.includes(entity))) {
+      if (!await readAttendanceFeature(prisma, orgId)) allowed = allowed.filter((entity) => !attendanceOnly.includes(entity))
     }
   } catch {
     // fail-closed: keep allowed=[] so only null-entityType rows pass
@@ -50,25 +67,47 @@ const notificationEntityUrls: Record<string, string> = {
   deal: "/deals",
   lead: "/leads",
   contact: "/contacts",
+  // A change to a doctor: the row names the doctor, whose card holds the request.
+  [MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_ENTITY]: "/mtm/contacts",
   company: "/companies",
   ticket: "/tickets",
   campaign: "/campaigns",
   contract: "/contracts",
   complaint: "/complaints",
   invoice: "/invoices",
+  quote: "/quotes",
+  sign_document: "/signatures",
+  approval_request: "/requests",
+  call_quality_dispute: "/voip/insights",
+  phone_order: "/orders",
+  purchase_order: "/procurement/orders",
+  purchase_request: "/procurement/requests",
+  production_order: "/manufacturing/orders",
 }
 
 /** Entities that open a list, not a card of their own: the id is not part of the address. */
 const notificationListUrls: Record<string, string> = {
   [ATTENDANCE_REMINDER_ENTITY]: ATTENDANCE_REMINDER_URL,
+  production_stage: "/manufacturing/my-work",
   [MTM_LOCATION_REQUEST_NOTIFICATION_ENTITY]: MTM_LOCATION_REQUEST_NOTIFICATION_URL,
   [MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_URL,
+  [MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_ENTITY]: MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
   [MTM_ATTENDANCE_RISK_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_RISK_NOTIFICATION_URL,
   [MTM_ATTENDANCE_REQUEST_NOTIFICATION_ENTITY]: MTM_ATTENDANCE_REQUEST_NOTIFICATION_URL,
+  [ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY]: ATTENDANCE_EXPLANATION_NOTIFICATION_URL,
+  [SEQUENCE_DIGEST_ENTITY]: SEQUENCE_DIGEST_URL,
+  ...FINANCE_NOTICE_PATHS,
 }
 
 function getNotificationUrl(notification: NotificationTarget) {
   if (!notification.entityType) return null
+  if (notification.entityType === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(notification.entityId)
+  if (notification.entityType === BOOKING_REQUEST_NOTIFICATION_ENTITY) return bookingRequestNotificationUrl()
+  if (notification.entityType === BOOKING_BIRTHDAY_NOTIFICATION_ENTITY) return bookingBirthdayNotificationUrl()
+  if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
+  if (notification.entityType === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
+  const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
+  if (discussion) return discussion
   const list = notificationListUrls[notification.entityType]
   if (list) return list
   const base = notificationEntityUrls[notification.entityType]
@@ -142,7 +181,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
     // unknown entityTypes fail closed; entityType IS NULL (system/global) always
     // visible. Same filter on the list + both counts so they stay consistent.
     const recipientFilter = { OR: [{ userId }, { userId: "" }] }
-    const entityTypeFilter = await computeEntityTypeFilter(orgId, role)
+    const entityTypeFilter = await computeEntityTypeFilter(orgId, role, effectiveHiddenModules(role, session?.hiddenModules))
     const reminderFilter = await attendanceReminderWebFilter(orgId, userId)
 
     // Optional entityType scope — lets a caller (e.g. the sidebar Inbox badge) narrow the unread count
@@ -204,7 +243,7 @@ export const PATCH = withRls(async (req, { orgId, session }) => {
   // user can't mark inaccessible-section notifications read (mark state must match
   // what the read-gate shows). + recipient scope (FIX C: IDOR).
   const recipientFilter = { OR: [{ userId }, { userId: "" }] }
-  const entityTypeFilter = await computeEntityTypeFilter(orgId, role)
+  const entityTypeFilter = await computeEntityTypeFilter(orgId, role, effectiveHiddenModules(role, session?.hiddenModules))
   const reminderFilter = await attendanceReminderWebFilter(orgId, userId)
 
   try {

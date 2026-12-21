@@ -18,7 +18,7 @@ import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { canReadCall } from "@/lib/calls/access"
+import { canReadCall, mayHearStaffCall, STAFF_CALL_MARK } from "@/lib/calls/access"
 import { analyzeTranscript } from "@/lib/conversation-intel/analyzer"
 import { recordCallCommitment } from "@/lib/commitments/record-call-commitment"
 import type { AnalyzerLLMClient } from "@/lib/conversation-intel/types"
@@ -72,10 +72,16 @@ export const POST = withRlsAuth("ai", "write", async (req: NextRequest, auth, { 
       contactId: true,
       callMode: true,
       userId: true,
+      ...STAFF_CALL_MARK,
     },
   })
   if (!call) return NextResponse.json({ error: "Not found" }, { status: 404 })
   if (!canReadCall(auth.role, call, auth.userId)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  // The analysis is written from the call's words: an employee's recorded call is read by the team's lead and
+  // by that employee, so a colleague gets no summary of it either (lib/calls/access).
+  if (!mayHearStaffCall({ role: auth.role, userId: auth.userId }, call)) {
+    return NextResponse.json({ error: "Forbidden", code: "STAFF_CALL_CLOSED" }, { status: 403 })
+  }
   if (call.callMode === "ai") {
     return NextResponse.json(
       { error: "AI-call analysis is written only by the correlated voice-agent callback" },

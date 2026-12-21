@@ -25,7 +25,8 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { recordFoiaAccessFromRequest } from "@/lib/audit/compliance-audit"
-import { createNotification } from "@/lib/notifications"
+import { recordFiledNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { CASE_TYPES, CASE_PRIORITIES } from "@/lib/public-sector/types"
 import { encryptForTenantBoundOrNull } from "@/lib/crypto/tenant-pii-encryption"
 
@@ -302,12 +303,11 @@ export const POST = withRlsAuth("public-sector", "write", async (req, auth) => {
     })
 
     // Phase 2d notification — org-wide in-app only, PII-safe (no citizen data in title/message).
-    createNotification({
+    notifyInLanguage({
       organizationId: orgId,
       userId: "",
       type: "info",
-      title: "New case opened",
-      message: "A new public sector case has been opened",
+      text: recordFiledNotice("publicCase"),
       entityType: "ps_case",
       entityId: caseRow.id,
       kind: "ps_case.created",

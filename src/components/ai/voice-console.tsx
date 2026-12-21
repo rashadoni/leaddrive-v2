@@ -1,8 +1,10 @@
 "use client"
 
+import { SpeechRelay } from "@/lib/ai/voice/speech-relay"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { FunctionCall, FunctionResponse, LiveServerMessage, Session as GeminiLiveSession } from "@google/genai"
+import { addLiveUsage, EMPTY_LIVE_USAGE, type LiveUsageTotals } from "@/lib/ai/voice/live-usage"
 import { usePathname, useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { Mic } from "lucide-react"
@@ -27,6 +29,9 @@ import {
   VOICE_RECEIPT_STATE_EVENT,
   VOICE_RECORD_CHANGED_EVENT,
   VOICE_DRAFT_SHOWN,
+  VOICE_DRAFT_SHOWN_BUTTON_ONLY,
+  voiceProposalNeedsButton,
+  voiceDraftUnchangedNote,
   voiceOutcomeMessage,
   type ConfirmationGate,
   type VoiceReceiptCommandDetail,
@@ -50,6 +55,16 @@ import {
   isVoiceAudioMode,
   type VoiceAudioMode,
 } from "@/lib/ai/voice/audio-policy"
+import {
+  audioCanStartWithoutGesture,
+  clearConsoleResume,
+  continuationInstruction,
+  rememberLine,
+  withPendingTurn,
+  saveConsoleResume,
+  takeConsoleResume,
+  type ConsoleResumeLine,
+} from "@/lib/ai/voice/console-resume"
 import {
   isVoiceSection,
   voiceSectionFromLocation,
@@ -85,6 +100,78 @@ import { navItemPathname } from "@/lib/nav-items"
  * this tab with the user's same-origin cookie, so RBAC/RLS remain authoritative.
  */
 
+const GREETED_ON_KEY = "ld.voice.greetedOn"
+
+/**
+ * Первый запуск помощника за день в этом браузере? Отмечает день сразу.
+ * Хранилище недоступно (приватное окно) — здороваться, как раньше.
+ */
+export function shouldGreetToday(now: Date = new Date(), storage: Pick<Storage, "getItem" | "setItem"> | null = safeLocalStorage()): boolean {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+  if (!storage) return true
+  try {
+    if (storage.getItem(GREETED_ON_KEY) === today) return false
+    storage.setItem(GREETED_ON_KEY, today)
+  } catch {
+    return true
+  }
+  return true
+}
+
+function safeLocalStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Открытый телефонный заказ: «поменяй количество во второй строке» — о нём.
+ * Карточка заказа не читается голосом (record-types.ts), поэтому не через
+ * recordFromPath; сервер всё равно перечитывает заказ под организацией.
+ */
+function phoneOrderOnScreen(pathname: string): string | null {
+  const match = /^\/orders\/([A-Za-z0-9_-]{6,64})$/.exec(pathname)
+  return match ? match[1] : null
+}
+
+/** IANA-пояс браузера; пусто, если браузер его не называет. */
+function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Что ассистент говорит пользователю, когда черновик подготовить не удалось.
+ *
+ * Голый код отказа модель пересказывает как придётся: владелец 2026-11-05
+ * услышал «какой-то процесс занят» и, по его словам, не понял ни сам, ни за
+ * клиента. Поэтому на каждый известный код — готовая инструкция человеческим
+ * языком, а не имя константы.
+ */
+function proposeRefusalMessage(code: unknown, status: number, reason?: unknown): string {
+  if (code === "ACTIVE_EXECUTION_IN_PROGRESS") {
+    return "BUSY: предыдущее действие сейчас сохраняется в CRM. Скажи пользователю коротко: «секунду, сохраняю предыдущее» — и повтори подготовку после того, как он снова заговорит. Не придумывай других причин."
+  }
+  if (code === "RATE_LIMITED") {
+    return "RATE_LIMITED: слишком много черновиков подряд. Скажи пользователю, что нужно немного подождать, и предложи продолжить через минуту."
+  }
+  if (code === "VOICE_WRITES_DISABLED") {
+    return "DISABLED: запись голосом сейчас выключена в настройках. Скажи это прямо и предложи сделать то же на экране."
+  }
+  if (code === "TARGET_NOT_FOUND") {
+    return "NOT_FOUND: записи, которую нужно изменить, не видно. Переспроси, какую именно запись менять, и не придумывай другую."
+  }
+  // Причину отказа пишет сервер своими словами (propose-resolve.ts), не
+  // текстом записи: без неё модель гадала, почему «не вышло».
+  const why = code === "INVALID_PROPOSAL" && typeof reason === "string" && reason ? ` Причина: ${reason.slice(0, 300)}.` : ""
+  return `REJECTED (${code ?? status}): подготовить не удалось, в CRM ничего не сохранено.${why} Скажи пользователю своими словами, ЧТО именно не получилось подготовить, и попроси повторить или уточнить. Не называй коды ошибок и не говори про «процессы».`
+}
+
 const UNAVAILABLE =
   "DATA_UNAVAILABLE: нет связи с CRM. Скажи, что данных сейчас нет, и не называй никаких цифр."
 const TOOL_TIMEOUT_MS = 15_000
@@ -113,6 +200,8 @@ const MIC_SILENCE_WARN_MS = 10_000
 const TRANSCRIPT_PREVIEW_LIMIT = 180
 const MAX_RECONNECT_ATTEMPTS = 2
 const PLAYBACK_BUFFER_SECONDS = 30
+/** Собственный звук модели, отложенный на случай сбоя озвучки, — не больше. */
+const NATIVE_TURN_AUDIO_MAX_PARTS = 4_000
 const GO_AWAY_SAFETY_MARGIN_MS = 500
 const LIVE_CONNECT_TIMEOUT_MS = 15_000
 
@@ -171,6 +260,8 @@ type SessionInfo = {
   remainingSeconds: number
   firstName?: string
   allowedSections: string[]
+  /** Ответы озвучивает сервер голосом линии (console-speech.ts). */
+  speechRelay?: boolean
 }
 
 type TokenInfo = {
@@ -194,6 +285,7 @@ async function settleVoiceSession(
   session: SessionInfo,
   startedAtMs: number,
   reason: string,
+  usage?: LiveUsageTotals,
 ): Promise<void> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), SETTLE_TIMEOUT_MS)
@@ -206,6 +298,10 @@ async function settleVoiceSession(
         voiceSessionId: session.voiceSessionId,
         elapsedSeconds: Math.max(0, Math.ceil((Date.now() - startedAtMs) / 1000)),
         reason,
+        // What Google counted, turn by turn: the server prices the conversation by it.
+        // Sent with no turns too: a conversation the model never answered in cost
+        // its listening alone, not the per-minute estimate of a lost count.
+        ...(usage ? { usage } : {}),
       }),
       keepalive: true,
       signal: controller.signal,
@@ -214,6 +310,19 @@ async function settleVoiceSession(
     clearTimeout(timeout)
   }
 }
+
+/** Хранилище вкладки, если браузер его даёт (приватное окно может не дать). */
+function tabStorage(): Storage | null {
+  if (typeof window === "undefined") return null
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+/** С чем продолжить разговор на новом соединении. */
+type Continuation = Readonly<{ why: "reload" | "mode_change"; lines: readonly ConsoleResumeLine[] }>
 
 function voiceLanguage(locale: string): "en" | "ru" | "az" {
   const base = locale.split("-")[0]?.toLowerCase()
@@ -260,6 +369,9 @@ function ConsoleInner({
   const [transcriptionWarning, setTranscriptionWarning] = useState(false)
   const [micSilent, setMicSilent] = useState(false)
   const [audioMode, setAudioMode] = useState<VoiceAudioMode>(DEFAULT_VOICE_AUDIO_MODE)
+  // Страница перезагрузилась посреди разговора, а звук без нажатия браузер не
+  // включает: кнопка в шапке ждёт «Продолжить».
+  const [awaitingTap, setAwaitingTap] = useState(false)
   // The token mint reads the ref, not the state: it runs inside the start
   // sequence, where a state value captured at render time would be stale.
   const modeRef = useRef<VoiceAudioMode>(DEFAULT_VOICE_AUDIO_MODE)
@@ -309,9 +421,27 @@ function ConsoleInner({
   const tryDeferredReconnectRef = useRef<() => void>(() => {})
   const streamRef = useRef<MediaStream | null>(null)
   const audioPipelineRef = useRef<AudioPipeline | null>(null)
+  // Голос линии: озвучка ответов сервером. Пока она говорит, собственный звук
+  // модели в этом ходе не играет, а копится — на случай сбоя озвучки.
+  const speechRelayRef = useRef<SpeechRelay | null>(null)
+  const nativeTurnAudioRef = useRef<Float32Array[]>([])
+  // Последние реплики разговора — для продолжения после перезагрузки и после
+  // смены режима. Живут только в памяти вкладки и в её sessionStorage.
+  const resumeLinesRef = useRef<ConsoleResumeLine[]>([])
+  const assistantTurnTextRef = useRef("")
+  /** Слова человека с прошлой закрытой реплики — для пересказа после разрыва. */
+  const userTurnTextRef = useRef("")
+  const pendingContinuationRef = useRef<Continuation | null>(null)
+  // «Хватит»: остаток этого ответа не звучит, до конца хода.
+  const silencedTurnRef = useRef(false)
+  // Когда человек договорил (по счёту Google) — от этого меряется первый звук.
+  const userEndedAtRef = useRef<number | null>(null)
+  const nativeVoiceThisTurnRef = useRef(false)
   const micMeterRef = useRef<{ context: AudioContext; timer: number; source: MediaStreamAudioSourceNode } | null>(null)
   const generationRef = useRef(0)
   const startedAtRef = useRef(0)
+  /** Gemini Live's usageMetadata of this conversation's turns, added up (live-usage.ts). */
+  const liveUsageRef = useRef<LiveUsageTotals>(EMPTY_LIVE_USAGE)
   const lastActivityRef = useRef(0)
   const failureStreakRef = useRef(0)
   // Ceilings on how much the model may do in one breath. Counted here because
@@ -356,6 +486,16 @@ function ConsoleInner({
     if (!active) return
     trace("voice_audio_event", { event: phase }, `phase_${phase}`)
   }, [active, phase, trace])
+
+  // Сколько человек ждал первого звука после своей фразы — главная цифра
+  // жалобы «отвечает поздно». В журнал идёт только число, до 100 мс.
+  const markFirstAudio = useCallback(() => {
+    const endedAt = userEndedAtRef.current
+    if (endedAt === null) return
+    userEndedAtRef.current = null
+    const waited = Math.max(0, Math.min(60_000, Math.round((Date.now() - endedAt) / 100) * 100))
+    trace("voice_audio_event", { event: "first_audio" }, `first_audio_ms_${waited}`)
+  }, [trace])
 
   const callTool = useCallback(async (tool: VoiceToolName, filter: unknown): Promise<string> => {
     const current = sessionRef.current
@@ -488,11 +628,25 @@ function ConsoleInner({
           tool,
           args: (args ?? {}) as Record<string, unknown>,
           ...(toolCallId ? { providerToolCallId: toolCallId } : {}),
-          ...(record ? { screen: { recordType: record.type, recordId: record.id } } : {}),
+          ...(record
+            ? { screen: { recordType: record.type, recordId: record.id } }
+            : phoneOrderOnScreen(pathname || "/")
+              ? { screen: { recordType: "phone_order", recordId: phoneOrderOnScreen(pathname || "/") } }
+              : {}),
+          // Часы человека: «встреча в 15:00» — по ним, если пояс не задан в CRM.
+          ...(browserTimeZone() ? { timeZone: browserTimeZone() } : {}),
         }),
       })
       const body = await response.json().catch(() => null) as
-        | { success?: boolean; needsClarification?: boolean; field?: string; candidates?: string[]; code?: string }
+        | {
+          success?: boolean
+          needsClarification?: boolean
+          field?: string
+          candidates?: string[]
+          code?: string
+          issues?: Array<{ message?: unknown }>
+          data?: { unchangedFields?: string[] }
+        }
         | null
 
       if (body?.needsClarification) {
@@ -502,14 +656,24 @@ function ConsoleInner({
       }
       if (!response.ok || body?.success !== true) {
         trace("propose", { tool, code: body?.code }, "rejected")
-        return `REJECTED (${body?.code ?? response.status}): подготовить не удалось, ничего не сохранено. Объясни пользователя и попроси уточнить.`
+        return proposeRefusalMessage(body?.code, response.status, body?.issues?.[0]?.message)
       }
 
       trace("propose", { tool }, "ok")
       // The receipt surface owns its own data; tell it to re-read rather than
       // handing it a payload from here.
       window.dispatchEvent(new CustomEvent(VOICE_RECEIPT_CHANGED_EVENT))
-      return VOICE_DRAFT_SHOWN
+      // Поправка, не изменившая ничего, — это единственное, чего модель о своём
+      // же вызове знать не может: она слышала два разных слова. Сервер знает.
+      // Уходит клиенту — только кнопкой (voice-confirmation.ts): модель
+      // просит нажать, а не ждёт «да».
+      const shown = voiceProposalNeedsButton(tool, args) ? VOICE_DRAFT_SHOWN_BUTTON_ONLY : VOICE_DRAFT_SHOWN
+      const unchanged = body?.data?.unchangedFields
+      if (unchanged && unchanged.length > 0) {
+        trace("propose", { tool, fields: unchanged.length }, "unchanged")
+        return `${shown}\n${voiceDraftUnchangedNote(unchanged)}`
+      }
+      return shown
     } catch {
       trace("propose", { tool }, "error")
       return "ERROR: не удалось подготовить черновик. Ничего не сохранено."
@@ -614,6 +778,10 @@ function ConsoleInner({
     if (pendingReconnectTimerRef.current !== null) window.clearTimeout(pendingReconnectTimerRef.current)
     pendingReconnectTimerRef.current = null
     lostSpeechDuringReconnectRef.current = false
+    speechRelayRef.current?.interrupt()
+    speechRelayRef.current = null
+    nativeTurnAudioRef.current = []
+    nativeVoiceThisTurnRef.current = false
     const pipeline = audioPipelineRef.current
     audioPipelineRef.current = null
     if (pipeline) {
@@ -645,6 +813,11 @@ function ConsoleInner({
   }, [clearAssistantSilenceTimer, clearResponseWatchdog, clearUtteranceWatchdog, stopMicMeter])
 
   const stop = useCallback(async (reason: string, stopNotice?: string) => {
+    if (reason === "user") {
+      clearConsoleResume(tabStorage())
+      pendingContinuationRef.current = null
+      setAwaitingTap(false)
+    }
     const current = sessionRef.current
     const expectedGeneration = generationRef.current
     generationRef.current += 1
@@ -653,7 +826,7 @@ function ConsoleInner({
     setStarting(false)
     closeMedia()
     if (stopNotice && generationRef.current === expectedGeneration + 1) setNotice(stopNotice)
-    if (current) await settleVoiceSession(current, startedAtRef.current, reason)
+    if (current) await settleVoiceSession(current, startedAtRef.current, reason, liveUsageRef.current)
   }, [closeMedia])
 
   const failConversation = useCallback(async (
@@ -795,6 +968,7 @@ function ConsoleInner({
   ) => {
     if (generationRef.current !== generation || liveSessionRef.current !== live) return
     lastActivityRef.current = Date.now()
+    if (message.usageMetadata) liveUsageRef.current = addLiveUsage(liveUsageRef.current, message.usageMetadata)
 
     // Any new model generation or function call invalidates an older
     // checkpoint locally, even if a resumable:false update is lost with an
@@ -824,6 +998,7 @@ function ConsoleInner({
       const wasConfirmedSpeech = confirmedSpeechActiveRef.current
       confirmationGateRef.current.userSpeech(transcript.text, Date.now())
       transcriptDraftRef.current = `${transcriptDraftRef.current}${transcript.text}`.slice(-TRANSCRIPT_PREVIEW_LIMIT)
+      userTurnTextRef.current = `${userTurnTextRef.current}${transcript.text}`.slice(-1_000)
       setTranscriptionWarning(false)
       if (transcript.finished) {
         if (wasConfirmedSpeech) {
@@ -833,6 +1008,8 @@ function ConsoleInner({
         clearUtteranceWatchdog()
         const text = transcriptDraftRef.current.trim()
         setLastTranscript(text ? text.slice(0, TRANSCRIPT_PREVIEW_LIMIT) : null)
+        resumeLinesRef.current = rememberLine(resumeLinesRef.current, "user", userTurnTextRef.current)
+        userTurnTextRef.current = ""
         transcriptDraftRef.current = ""
         if (lostSpeechDuringReconnectRef.current && !reconnectingRef.current && liveSessionRef.current) {
           lostSpeechDuringReconnectRef.current = false
@@ -870,6 +1047,7 @@ function ConsoleInner({
     if (voiceActivity === "start") {
       clearAssistantSilenceTimer()
     } else if (voiceActivity === "end") {
+      userEndedAtRef.current = Date.now()
       armAssistantSilenceTimer()
       // The user is done; what the orb shows until the assistant reacts is
       // "thinking", not "still hearing you".
@@ -878,7 +1056,14 @@ function ConsoleInner({
 
     if (message.serverContent?.interrupted) {
       trace("voice_audio_event", { event: "provider_interrupted" }, "provider_interrupted")
+      resumeLinesRef.current = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+      assistantTurnTextRef.current = ""
+      userTurnTextRef.current = ""
+      silencedTurnRef.current = false
       audioPipelineRef.current?.playbackNode.port.postMessage({ type: "interrupt", generation })
+      speechRelayRef.current?.interrupt()
+      nativeTurnAudioRef.current = []
+      nativeVoiceThisTurnRef.current = false
       playbackActiveRef.current = false
       confirmationGateRef.current.setAssistantSpeaking(false, Date.now())
       generationInProgressRef.current = false
@@ -909,7 +1094,35 @@ function ConsoleInner({
       )
       return
     }
-    if (decodedParts.length > 0) {
+    // Текст ответа — озвучке голосом линии, пока она этот ход ведёт.
+    const relay = speechRelayRef.current
+    const relayed = Boolean(relay?.speaking) && !nativeVoiceThisTurnRef.current
+    const spokenText = message.serverContent?.outputTranscription?.text
+    if (spokenText) {
+      // Помощник начал отвечать: сказанное человеком до этого — его реплика.
+      if (!assistantTurnTextRef.current && userTurnTextRef.current.trim()) {
+        resumeLinesRef.current = rememberLine(resumeLinesRef.current, "user", userTurnTextRef.current)
+        userTurnTextRef.current = ""
+      }
+      assistantTurnTextRef.current = `${assistantTurnTextRef.current}${spokenText}`.slice(-1_000)
+    }
+    // «Хватит»: остаток ответа не звучит — ни озвучкой, ни голосом модели.
+    if (silencedTurnRef.current) decodedParts = []
+    if (relayed && spokenText && !silencedTurnRef.current) relay!.addText(spokenText)
+    if (decodedParts.length > 0 && relayed) {
+      // Модель отвечает, но звучит озвучка: собственный звук копится на случай
+      // сбоя. Говорящим помощник станет с первым звуком озвучки (onAudio).
+      confirmedSpeechActiveRef.current = false
+      clearUtteranceWatchdog()
+      generationInProgressRef.current = true
+      nudgedRef.current = false
+      setPhase("responding")
+      armResponseWatchdog(RESPONSE_PROGRESS_TIMEOUT_MS)
+      if (nativeTurnAudioRef.current.length < NATIVE_TURN_AUDIO_MAX_PARTS) {
+        nativeTurnAudioRef.current.push(...decodedParts)
+      }
+    } else if (decodedParts.length > 0) {
+      if (!playbackActiveRef.current) markFirstAudio()
       confirmedSpeechActiveRef.current = false
       clearUtteranceWatchdog()
       playbackActiveRef.current = true
@@ -936,6 +1149,7 @@ function ConsoleInner({
     }
 
     if (message.serverContent?.generationComplete) {
+      speechRelayRef.current?.flush()
       generationInProgressRef.current = false
       tryDeferredReconnectRef.current()
     }
@@ -947,6 +1161,14 @@ function ConsoleInner({
       // The answer is finished, so the next one gets a fresh per-turn
       // allowance. The session and proposal counts deliberately carry over.
       toolBudgetRef.current.endTurn()
+      // Договорить остаток ответа; следующий ход озвучка снова ведёт сама.
+      speechRelayRef.current?.endTurn()
+      resumeLinesRef.current = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+      assistantTurnTextRef.current = ""
+      userTurnTextRef.current = ""
+      silencedTurnRef.current = false
+      nativeTurnAudioRef.current = []
+      nativeVoiceThisTurnRef.current = false
       // The model has answered whatever the user just said, so that utterance
       // is complete: the provider never marks it finished itself.
       const decision = confirmationGateRef.current.assistantFinishedTurn(Date.now())
@@ -1000,10 +1222,48 @@ function ConsoleInner({
     clearResponseWatchdog,
     clearUtteranceWatchdog,
     failConversation,
+    markFirstAudio,
     runToolCalls,
     t,
     trace,
   ])
+
+  /**
+   * Озвучка голосом линии для этого разговора. Звук идёт в тот же
+   * проигрыватель, что и голос модели, поэтому перебивание, «доиграло» и
+   * защита подтверждения голосом от эха работают как прежде.
+   */
+  const createSpeechRelay = useCallback((voiceSessionId: string) => {
+    const post = (samples: Float32Array) => {
+      audioPipelineRef.current?.playbackNode.port.postMessage(
+        { type: "audio", samples, generation: generationRef.current },
+        [samples.buffer],
+      )
+    }
+    const speaking = () => {
+      if (!playbackActiveRef.current) markFirstAudio()
+      playbackActiveRef.current = true
+      confirmationGateRef.current.setAssistantSpeaking(true, Date.now())
+      setIsSpeaking(true)
+    }
+    return new SpeechRelay({
+      voiceSessionId,
+      play: post,
+      onAudio: speaking,
+      onFallback: (heardAny) => {
+        // Озвучка не ответила: до конца хода — голос модели. Если голосом
+        // линии в этом ходе ещё ничего не прозвучало, ход играется с начала.
+        trace("voice_audio_event", { event: "speech_relay_fallback" }, heardAny ? "relay_fallback_mid" : "relay_fallback")
+        nativeVoiceThisTurnRef.current = true
+        const pending = nativeTurnAudioRef.current
+        nativeTurnAudioRef.current = []
+        if (!heardAny && pending.length > 0) {
+          speaking()
+          for (const samples of pending) post(samples)
+        }
+      },
+    })
+  }, [markFirstAudio, trace])
 
   const prepareAudio = useCallback(async (
     stream: MediaStream,
@@ -1227,7 +1487,7 @@ function ConsoleInner({
   }, [])
   tryDeferredReconnectRef.current = tryDeferredReconnect
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (continuation?: Continuation) => {
     const generation = generationRef.current + 1
     generationRef.current = generation
     setError(null)
@@ -1266,6 +1526,7 @@ function ConsoleInner({
       )
       setSession(started)
       startedAtRef.current = Date.now()
+      liveUsageRef.current = EMPTY_LIVE_USAGE
       lastActivityRef.current = Number.POSITIVE_INFINITY
       failureStreakRef.current = 0
 
@@ -1346,13 +1607,35 @@ function ConsoleInner({
         return
       }
       audioPipelineRef.current = pipeline
+      if (started.speechRelay) speechRelayRef.current = createSpeechRelay(started.voiceSessionId)
       lastActivityRef.current = Date.now()
       setActive(true)
       setPhase("processing")
-      connected.sendRealtimeInput({
-        text: `Greet the user briefly in ${voiceLanguage(locale)}${started.firstName ? ` and address them as ${started.firstName}` : ""}.`,
-      })
-      armResponseWatchdog()
+      resumeLinesRef.current = continuation ? [...continuation.lines] : []
+      assistantTurnTextRef.current = ""
+      userTurnTextRef.current = ""
+      silencedTurnRef.current = false
+      if (continuation) {
+        // Продолжение, а не новый разговор: модели — что говорили до разрыва,
+        // человеку — строка, почему помощник сам ожил.
+        connected.sendRealtimeInput({
+          text: continuationInstruction(continuation.why, continuation.lines, voiceLanguage(locale)),
+        })
+        armResponseWatchdog()
+        setNotice(continuation.why === "reload" ? t("resumedAfterReload") : t("modeChanged"))
+        return
+      }
+      // Здороваться — раз в день, а не на каждом нажатии (владелец 2026-11-09:
+      // «каждый раз после нажатия… начинает здороваться, это триггерит»).
+      // Повторный запуск в тот же день сразу слушает.
+      if (shouldGreetToday()) {
+        connected.sendRealtimeInput({
+          text: `Greet the user briefly in ${voiceLanguage(locale)}${started.firstName ? ` and address them as ${started.firstName}` : ""}.`,
+        })
+        armResponseWatchdog()
+      } else {
+        setPhase("listening")
+      }
     } catch (caught) {
       if (generationRef.current !== generation) return
       const providerBody = (caught as { body?: { error?: unknown } } | null)?.body
@@ -1370,7 +1653,7 @@ function ConsoleInner({
     } finally {
       if (generationRef.current === generation) setStarting(false)
     }
-  }, [armResponseWatchdog, connectGemini, locale, prepareAudio, startMicMeter, stop, t, trace])
+  }, [armResponseWatchdog, connectGemini, createSpeechRelay, locale, prepareAudio, startMicMeter, stop, t, trace])
 
   useEffect(() => {
     if (!session) return
@@ -1410,7 +1693,7 @@ function ConsoleInner({
     showResultRef.current = (detail) => {
       const { entityType, entityId } = detail
       if (detail.kind !== "succeeded" || !entityId) return
-      if (entityType !== "task" && entityType !== "lead" && entityType !== "deal") return
+      if (entityType !== "task" && entityType !== "lead" && entityType !== "deal" && entityType !== "phone_order") return
       const href = voiceResultHref(entityType, entityId)
       if (pathname === href) {
         window.dispatchEvent(new CustomEvent<VoiceRecordChangedDetail>(VOICE_RECORD_CHANGED_EVENT, {
@@ -1448,8 +1731,66 @@ function ConsoleInner({
   useEffect(() => {
     if (!autoStart || armedOnce.current) return
     armedOnce.current = true
+    // Разговор, оборванный перезагрузкой этой вкладки, продолжается сам. Читает
+    // запись только кнопка в шапке: консоль страницы /ai/voice не включается сама.
+    const pending = variant === "orb" ? takeConsoleResume(tabStorage(), Date.now()) : null
+    if (pending) {
+      setAudioMode(pending.audioMode)
+      modeRef.current = pending.audioMode
+      const continuation: Continuation = { why: "reload", lines: pending.lines }
+      if (audioCanStartWithoutGesture()) {
+        void start(continuation)
+      } else {
+        pendingContinuationRef.current = continuation
+        setAwaitingTap(true)
+      }
+      return
+    }
     void start()
-  }, [autoStart, start])
+  }, [autoStart, start, variant])
+
+  /** «Продолжить» после перезагрузки: нажатие и есть то, что разрешает звук. */
+  const continueAfterReload = useCallback(() => {
+    const continuation = pendingContinuationRef.current
+    pendingContinuationRef.current = null
+    setAwaitingTap(false)
+    void start(continuation ?? undefined)
+  }, [start])
+
+  /**
+   * Сменить, можно ли перебивать голосом, посреди разговора.
+   *
+   * Режим зашит в токен разговора (браузер не повышает себе права), поэтому
+   * смена — это новое соединение. Человек этого не замечает: разговор
+   * продолжается с последними репликами, как после перезагрузки.
+   */
+  const switchAudioMode = useCallback(async (next: VoiceAudioMode) => {
+    chooseAudioMode(next)
+    if (!sessionRef.current) return
+    const lines = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+    await stop("mode_change").catch(() => {})
+    void start({ why: "mode_change", lines })
+  }, [chooseAudioMode, start, stop])
+
+  /**
+   * «Хватит» — оборвать ответ, не заканчивая разговор.
+   *
+   * Нужно прежде всего в режиме «не перебивать голосом»: там голос человека
+   * ответ не останавливает. Остаток этого хода не звучит; модель договаривает
+   * его про себя, и следующий ответ уже слышен.
+   */
+  const silenceAssistant = useCallback(() => {
+    const generation = generationRef.current
+    silencedTurnRef.current = true
+    audioPipelineRef.current?.playbackNode.port.postMessage({ type: "interrupt", generation })
+    speechRelayRef.current?.interrupt()
+    nativeTurnAudioRef.current = []
+    playbackActiveRef.current = false
+    confirmationGateRef.current.setAssistantSpeaking(false, Date.now())
+    setIsSpeaking(false)
+    setPhase("listening")
+    trace("voice_audio_event", { event: "user_silenced" }, "user_silenced")
+  }, [trace])
 
   useEffect(() => {
     const tearDown = () => {
@@ -1461,19 +1802,44 @@ function ConsoleInner({
       const elapsedSeconds = Math.ceil((Date.now() - startedAtRef.current) / 1000)
       const accepted = navigator.sendBeacon?.(
         "/api/v1/ai/voice/session/end",
-        new Blob([JSON.stringify({ voiceSessionId: current.voiceSessionId, elapsedSeconds })], { type: "application/json" }),
+        new Blob([JSON.stringify({
+          voiceSessionId: current.voiceSessionId,
+          elapsedSeconds,
+          reason: "page_unload",
+          usage: liveUsageRef.current,
+        })], { type: "application/json" }),
       )
-      if (accepted !== true) void settleVoiceSession(current, startedAtRef.current, "page_unload")
+      if (accepted !== true) void settleVoiceSession(current, startedAtRef.current, "page_unload", liveUsageRef.current)
     }
-    window.addEventListener("pagehide", tearDown)
+    // Страница уходит посреди разговора (перезагрузка, деплой, ссылка мимо
+    // роутера) — запомнить, с чем продолжить. Только здесь, а не при снятии
+    // компонента: снимается он при выходе из аккаунта, и там продолжать нельзя.
+    const leavePage = () => {
+      if (sessionRef.current) {
+        const lines = withPendingTurn(resumeLinesRef.current, assistantTurnTextRef.current, userTurnTextRef.current)
+        saveConsoleResume(tabStorage(), { savedAt: Date.now(), lines, audioMode: modeRef.current })
+      }
+      tearDown()
+    }
+    window.addEventListener("pagehide", leavePage)
     return () => {
-      window.removeEventListener("pagehide", tearDown)
+      window.removeEventListener("pagehide", leavePage)
       tearDown()
     }
   }, [closeMedia])
 
+  // Строка «продолжаю разговор» посреди живого разговора: видна несколько
+  // секунд, потом под кнопкой снова только состояние.
+  useEffect(() => {
+    if (!active || !notice) return
+    const timer = window.setTimeout(() => setNotice(null), 6_000)
+    return () => window.clearTimeout(timer)
+  }, [active, notice])
+
   const hearingSignal = phase === "user_speaking" || (phase === "listening" && signalActive)
-  const label = error
+  const label = awaitingTap
+    ? t("resumeTap")
+    : error
     ? error
     : starting
       ? t("connecting")
@@ -1490,10 +1856,12 @@ function ConsoleInner({
   if (variant === "orb") {
     const tone = error
       ? "bg-destructive shadow-destructive/40"
-      : starting
+      : starting || awaitingTap
         ? "bg-amber-500 shadow-amber-500/40"
         : !active
-          ? "bg-muted-foreground/70 shadow-black/20"
+          // Готов к разговору — цветом CRM, а не серым: серый кружок в шапке
+          // владелец не замечал (2026-11-09: «сделай более заметной»).
+          ? "bg-primary shadow-primary/30"
           : isSpeaking
             ? "bg-primary shadow-primary/50"
             : hearingSignal
@@ -1502,7 +1870,11 @@ function ConsoleInner({
                 ? "bg-amber-500 shadow-amber-500/40"
                 : "bg-emerald-500 shadow-emerald-500/50"
     const inline = Boolean(orbPortalTarget)
-    const showInlineMessage = Boolean(error || notice || micSilent || transcriptionWarning || noiseSuppressionOff)
+    // Пока идёт разговор, под кнопкой всегда есть две кнопки со словами — режим
+    // перебивания и «Хватит», — поэтому строка под ней видна и без сообщения.
+    const showInlineMessage = Boolean(
+      error || notice || micSilent || transcriptionWarning || noiseSuppressionOff || active || awaitingTap,
+    )
     const orbControl = (
       <div
         ref={orbControlRef}
@@ -1512,33 +1884,64 @@ function ConsoleInner({
       >
         <button
           type="button"
-          onClick={() => void (starting || sessionRef.current ? stop("user") : start())}
+          onClick={() => void (awaitingTap
+            ? continueAfterReload()
+            : starting || sessionRef.current ? stop("user") : start())}
           data-testid="voice-assistant-launcher"
           data-placement={inline ? "inline" : "floating"}
           aria-label={label}
           title={label}
-          className={`relative flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${inline ? "h-9 w-9" : "h-14 w-14"}`}
+          className={`relative flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${inline ? "h-9" : "h-14 w-14"}`}
         >
           {active && isSpeaking && <span className={`absolute inset-0 animate-ping rounded-full ${tone} opacity-40`} />}
           <span className={[
             "relative flex items-center justify-center rounded-full text-white shadow-lg transition-colors duration-300",
-            inline ? "h-9 w-9 shadow-sm" : "h-14 w-14",
+            // В шапке — кнопка со словом: значок без подписи не читается.
+            inline ? "h-9 gap-1.5 px-3.5 text-sm font-semibold shadow-sm" : "h-14 w-14",
             tone,
-            !active && !starting ? "animate-[pulse_3s_ease-in-out_infinite]" : "",
-            starting ? "animate-pulse" : "",
+            starting || awaitingTap ? "animate-pulse" : "",
           ].join(" ")}>
             <Mic className={inline ? "h-4 w-4" : "h-5 w-5"} />
+            {inline && (
+              <span data-testid="voice-assistant-launcher-label">
+                {awaitingTap ? t("orbResume") : active || starting ? t("orbStop") : t("orbLabel")}
+              </span>
+            )}
           </span>
         </button>
-        {(error || notice || active || micSilent || transcriptionWarning || noiseSuppressionOff) && (() => {
+        {(error || notice || active || micSilent || transcriptionWarning || noiseSuppressionOff || awaitingTap) && (() => {
           const tone = error ? "bg-destructive text-destructive-foreground" : "bg-background text-muted-foreground"
           const statusText = (
             <>
               <span className="block">{label}</span>
+              {!error && active && notice && <span className="mt-0.5 block max-w-[15rem] text-foreground">{notice}</span>}
               {!error && lastTranscript && <span data-sentry-mask className="mt-0.5 block max-w-[15rem] truncate text-foreground">{t("heard", { text: lastTranscript })}</span>}
               {!error && micSilent && <span className="mt-0.5 block max-w-[15rem] text-amber-700 dark:text-amber-300">{t("micSilent")}</span>}
               {!error && noiseSuppressionOff && <span className="mt-0.5 block max-w-[15rem] text-amber-700 dark:text-amber-300">{t("noiseSuppressionOff")}</span>}
               {!error && transcriptionWarning && <span className="mt-0.5 block max-w-[15rem] text-amber-700 dark:text-amber-300">{t("transcriptionUnavailable")}</span>}
+              {active && !error && (
+                <span className="mt-1 flex flex-wrap items-center justify-center gap-1" data-testid="voice-orb-controls">
+                  {isSpeaking && (
+                    <button
+                      type="button"
+                      onClick={silenceAssistant}
+                      data-testid="voice-silence-assistant"
+                      className="rounded border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                    >
+                      {t("silenceAssistant")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void switchAudioMode(audioMode === "noisy" ? "auto" : "noisy")}
+                    data-testid="voice-orb-audio-mode"
+                    data-mode={audioMode}
+                    className="rounded border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                  >
+                    {audioMode === "noisy" ? t("allowVoiceInterrupt") : t("blockVoiceInterrupt")}
+                  </button>
+                </span>
+              )}
             </>
           )
           // In-flow placement: the visible line is portalled under the button

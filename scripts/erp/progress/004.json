@@ -1,0 +1,89 @@
+{
+ "key": "004",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/004-backup-and-restore-drill",
+  "taken_at": "2026-12-20",
+  "history": [
+   {
+    "date": "2026-12-20",
+    "what": "take",
+    "branch": "erp/004-backup-and-restore-drill"
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-20",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-20",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-20",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-20",
+    "what": "close",
+    "branch": "erp/004-backup-and-restore-drill"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "note": {
+   "date": "2026-12-20",
+   "branch": "erp/004-backup-and-restore-drill",
+   "steps_at_note": 6,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "next_step": null,
+   "rules_done": [],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-20",
+   "branch": "erp/004-backup-and-restore-drill"
+  }
+ }
+}

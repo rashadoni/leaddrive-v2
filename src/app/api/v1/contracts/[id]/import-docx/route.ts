@@ -28,6 +28,7 @@ import {
   BodyVersionConflict,
   EDITABLE_STATUSES,
 } from "@/lib/clm/mint-body-version"
+import { isSignedContract, needsReapproval, signedTextRefusal } from "@/lib/clm/contract-safety-rules"
 import { countInFlightEnvelopes } from "@/lib/clm/envelope-guards"
 
 // mammoth needs Node APIs (jszip, Buffer) — never run on the edge runtime.
@@ -94,11 +95,11 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
   }
 
   // ── Status guard (mirror PUT /body) ──────────────────────────────────────
-  let contract: { id: string; status: string } | null
+  let contract: { id: string; status: string; signedAt: Date | null } | null
   try {
     contract = await prisma.contract.findFirst({
       where: { id: contractId, organizationId: orgId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, signedAt: true },
     })
   } catch (e) {
     console.error("[contracts/:id/import-docx POST] load", e)
@@ -113,6 +114,16 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
         code: "NOT_EDITABLE",
       },
       { status: 409 },
+    )
+  }
+
+  // A signed contract's text changes by a supplementary agreement; only an administrator corrects it
+  // (contract-safety-rules.ts, signedTextRefusal).
+  const signedRefusal = signedTextRefusal(contract, auth.role)
+  if (signedRefusal) {
+    return NextResponse.json(
+      { error: "Only an administrator may change the text of a signed contract", code: signedRefusal },
+      { status: 403 },
     )
   }
 
@@ -187,17 +198,36 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
   }
 
   try {
-    const { versionNo, contentHash } = await mintBodyVersion({
+    const { versionNo, contentHash, returnedToDraft } = await mintBodyVersion({
       orgId,
       contractId,
       cleanHtml,
       source: "import",
       createdBy: userId ?? "unknown",
       editableStatuses: EDITABLE_STATUSES,
+      reapproveOnChange: needsReapproval(contract),
     })
+    if (isSignedContract(contract)) {
+      // The signed words changed: who and which version, as for signed terms.
+      try {
+        await prisma.auditLog.create({
+          data: {
+            organizationId: orgId,
+            ...(userId ? { userId } : {}),
+            action: "update",
+            entityType: "contract",
+            entityId: contractId,
+            oldValue: { signedText: { versionNo: versionNo - 1 } },
+            newValue: { signedText: { versionNo, contentHash, source: "import" } },
+          },
+        })
+      } catch {
+        // non-critical, like the terms' row: the version is minted either way
+      }
+    }
     return NextResponse.json({
       success: true,
-      data: { versionMinted: true, versionNo, contentHash, warnings },
+      data: { versionMinted: true, versionNo, contentHash, warnings, returnedToDraft },
     })
   } catch (e) {
     if (e instanceof BodyVersionConflict) {

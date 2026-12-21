@@ -21,11 +21,11 @@ import { VOICE_TOOL_SCHEMAS } from "@/lib/ai/voice/read-tools"
 
 const ROOT = join(process.cwd(), "src/app/(dashboard)")
 
-/** Every `[param]` folder under (dashboard), up to two levels deep. */
+/** Every `[param]` folder under (dashboard), up to three levels deep (the books keep theirs under «settings»). */
 function detailRoutes(): string[] {
   const found: string[] = []
   const walk = (dir: string, prefix: string, depth: number) => {
-    if (depth > 2 || !existsSync(dir)) return
+    if (depth > 3 || !existsSync(dir)) return
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue
       const rel = prefix ? `${prefix}/${entry.name}` : entry.name

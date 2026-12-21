@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * Approval Delegation — help article (English).
- * Covers only Settings → Approval Delegation: routing your contract
+ * Who approves for me — help article (English).
+ * Covers only the Who approves for me page of the Contracts menu: routing your contract
  * approvals to another user while you're out of office
  * (create a delegation, date range, reason, delete).
  */
@@ -22,16 +22,18 @@ export default function ApprovaldelegatesHelpEn() {
         persona="You're a manager or team lead who approves contracts"
         goal="Make sure contract approvals don't get stuck with you while you're on leave or traveling by routing them to a trusted colleague"
       >
-        Reach the page via <HelpKey>Settings</HelpKey> → <HelpKey>Approval Delegation</HelpKey>. These are{" "}
+        Reach the page from the menu of the Contracts section (in the full view of the section):{" "}
+        <HelpKey>Who approves for me</HelpKey>. In the simple view the entry is hidden from the menu; the page
+        still opens by its address. These are{" "}
         <strong>your own delegations</strong> — you appoint someone to act on your behalf. For the period you
         set, the contract approval stages that would land on you are automatically routed to the colleague
-        you choose. Everything here is scoped to your organization.
+        you choose. Everything here belongs to your organization only.
       </HelpScenario>
 
       <HelpSection title="What's on the page">
         <p>
-          Top-left has a back arrow to return to <HelpKey>Settings</HelpKey>, a person icon next to it, and the{" "}
-          <HelpKey>Approval Delegation</HelpKey> title. Under the title sits the line «Out-of-office contract
+          Top-left has an arrow back to <HelpKey>Contracts</HelpKey>, a person icon next to it, and the{" "}
+          <HelpKey>Who approves for me</HelpKey> title. Under the title sits the line «Out-of-office contract
           approval routing» plus a one-line page description. On the right is the <HelpKey>Add Delegation</HelpKey>{" "}
           button (with a plus icon). Below it comes the list of delegations — if there are none yet, an empty
           state shows instead.

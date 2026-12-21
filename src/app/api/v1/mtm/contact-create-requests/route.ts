@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { withRouteFieldRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { canManageFieldMasterData } from "@/lib/mtm/field-scope"
+import { haversineMeters } from "@/lib/mtm/photo-watermark/haversine"
 
 export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
   const actor = await resolveMtmRouteActor(prisma, {
@@ -22,5 +23,38 @@ export const GET = withRouteFieldRlsAuth("read", async (_req, auth) => {
     orderBy: { submittedAt: "asc" },
     take: 200,
   })
-  return NextResponse.json({ success: true, data: { requests } })
+  // Where the new doctor works, for the manager's card (owner 2026-12-02): the
+  // clinic picked from the base or the new place, and how far the agent's
+  // phone was from it when he sent the request.
+  const pickedIds = [...new Set(requests.map((row: { requestedCustomerId: string | null }) => row.requestedCustomerId).filter(Boolean))] as string[]
+  const picked: Array<{ id: string; name: string; address: string | null; latitude: number | null; longitude: number | null }> = pickedIds.length
+    ? await prisma.mtmCustomer.findMany({
+        where: { organizationId: auth.orgId, id: { in: pickedIds } },
+        select: { id: true, name: true, address: true, latitude: true, longitude: true },
+      })
+    : []
+  const pickedById = new Map(picked.map((row) => [row.id, row]))
+  const withPlace = requests.map((row: {
+    requestedCustomerId: string | null
+    clinicName: string
+    address: string | null
+    placeLatitude: number | null
+    placeLongitude: number | null
+    requesterLatitude: number | null
+    requesterLongitude: number | null
+  }) => {
+    const base = row.requestedCustomerId ? pickedById.get(row.requestedCustomerId) ?? null : null
+    const place = {
+      name: base?.name ?? row.clinicName,
+      address: base ? base.address : row.address,
+      latitude: base ? base.latitude : row.placeLatitude,
+      longitude: base ? base.longitude : row.placeLongitude,
+      isNew: !base,
+    }
+    const requesterToPlaceMeters = row.requesterLatitude != null && row.requesterLongitude != null && place.latitude != null && place.longitude != null
+      ? Math.round(haversineMeters({ latitude: row.requesterLatitude, longitude: row.requesterLongitude }, { latitude: place.latitude, longitude: place.longitude }))
+      : null
+    return { ...row, place, requesterToPlaceMeters }
+  })
+  return NextResponse.json({ success: true, data: { requests: withPlace } })
 })

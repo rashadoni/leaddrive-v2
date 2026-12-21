@@ -6,6 +6,8 @@ import { isAbsolute, join } from "node:path"
 import { z } from "zod"
 
 import { ZEYTUN_BALANCES_MAX_BYTES, type ZeytunBalancesContext } from "./zeytun-available-balances"
+import { arrivedListSchema, type ArrivedItem } from "./zeytun-arrived-items"
+import { departedListSchema, type DepartedItem } from "./zeytun-departed-items"
 
 const keySchema = z.string().regex(/^[a-f0-9]{64}$/)
 const metadataSchema = z.strictObject({
@@ -20,6 +22,7 @@ const attemptSchema = z.strictObject({
   failures: z.number().int().min(0).max(32),
   lastError: z.enum(["read_failed", "storage_failed", "interrupted"]).nullable(),
 }).refine((value) => value.nextAttemptAt >= value.attemptedAt)
+const changedSchema = z.strictObject({ version: keySchema, since: z.iso.datetime({ offset: true }) })
 export type ZeytunRefreshAttempt = z.infer<typeof attemptSchema>
 export type ZeytunStoredSnapshot = {
   payload: Uint8Array
@@ -112,6 +115,50 @@ export class ZeytunSnapshotStore {
       if (parsed.scopeKey !== this.scopeKey) throw new ZeytunSnapshotStoreError()
       await this.atomicWrite(`${this.scopeKey}.attempt`, [Buffer.from(JSON.stringify(parsed))])
     })
+  }
+
+  /** Products sold out of this scope lately (zeytun-departed-items.ts); none when the file is missing. */
+  async loadDeparted(): Promise<DepartedItem[]> {
+    return this.safe(async () => {
+      const bytes = await this.read(`${this.scopeKey}.departed`, 4 * 1024 * 1024)
+      return bytes ? departedListSchema.parse(JSON.parse(bytes.toString("utf8"))) : []
+    })
+  }
+
+  async saveDeparted(items: readonly DepartedItem[]): Promise<void> {
+    return this.safe(async () => {
+      const parsed = departedListSchema.parse(items)
+      await this.atomicWrite(`${this.scopeKey}.departed`, [Buffer.from(JSON.stringify(parsed))])
+    })
+  }
+
+  /** Products back in stock lately (zeytun-arrived-items.ts); none when the file is missing. */
+  async loadArrived(): Promise<ArrivedItem[]> {
+    return this.safe(async () => {
+      const bytes = await this.read(`${this.scopeKey}.arrived`, 2 * 1024 * 1024)
+      return bytes ? arrivedListSchema.parse(JSON.parse(bytes.toString("utf8"))) : []
+    })
+  }
+
+  async saveArrived(items: readonly ArrivedItem[]): Promise<void> {
+    return this.safe(async () => {
+      const parsed = arrivedListSchema.parse(items)
+      await this.atomicWrite(`${this.scopeKey}.arrived`, [Buffer.from(JSON.stringify(parsed))])
+    })
+  }
+
+  /** Since when 1C has been answering with this very version; null — unknown. */
+  async loadUnchangedSince(version: string): Promise<string | null> {
+    return this.safe(async () => {
+      const bytes = await this.read(`${this.scopeKey}.changed`, 2048)
+      if (!bytes) return null
+      const saved = changedSchema.parse(JSON.parse(bytes.toString("utf8")))
+      return saved.version === version ? saved.since : null
+    })
+  }
+
+  async saveUnchangedSince(version: string, since: string): Promise<void> {
+    return this.safe(() => this.atomicWrite(`${this.scopeKey}.changed`, [Buffer.from(JSON.stringify(changedSchema.parse({ version, since })))]))
   }
 
   /** Serializes all scopes sharing this root, including different pharmacies.

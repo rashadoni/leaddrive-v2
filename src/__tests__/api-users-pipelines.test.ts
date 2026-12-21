@@ -15,13 +15,23 @@ vi.mock("@/lib/prisma", () => {
     pipeline: model(),
     customField: model(),
     // Модели, которые трогает передача незакрытой работы при обезличивании.
-    deal: model(),
+    // Сделки выбираются по id перед передачей (события сделок,
+    // src/lib/deals/deal-events.ts); здесь их нет — передавать нечего.
+    deal: { ...model(), findMany: vi.fn().mockResolvedValue([]) },
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     lead: model(),
     ticket: model(),
     task: model(),
     projectTask: model(),
     project: model(),
     division: model(),
+    // Диалоги инбокса и чаты сайта уходят той же передачей (2026-11-16).
+    socialConversation: model(),
+    webChatSession: model(),
+    // Номер входа с карточки сотрудника снимается тем же удалением (2026-11-19).
+    mtmAgent: model(),
+    davinciConversation: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
   }
   // Колбэк получает тот же мок-клиент: тесты продолжают видеть вызовы
   // update/updateMany там же, где и раньше, без отдельного tx-двойника.
@@ -240,6 +250,11 @@ describe("DELETE /api/v1/users/[id]", () => {
     expect((await res.json()).success).toBe(true)
     expect(prisma.user.delete).not.toHaveBeenCalled()
     expect(prisma.user.update).toHaveBeenCalledOnce()
+    // The sign-in number leaves the employee card with the user (Zeytun, 2026-11-19).
+    expect((prisma as any).mtmAgent.updateMany).toHaveBeenCalledWith({
+      where: { organizationId: "org-1", userId: "u1", phone: { not: null } },
+      data: { phone: null },
+    })
   })
 
   it("reports an already anonymised user as not found", async () => {

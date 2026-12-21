@@ -65,11 +65,11 @@ export default function ProjectDetailPage() {
     } catch { setProject(null) } finally { setLoading(false) }
   }, [id, orgId])
 
-  useEffect(() => { if (session) fetchProject() }, [session, fetchProject])
+  useEffect(() => { if (session) fetchProject() }, [session?.user?.id, session?.user?.organizationId, fetchProject])
 
   useEffect(() => {
     if (!orgId) return
-    fetch("/api/v1/users", { headers: { "x-organization-id": String(orgId) } })
+    fetch("/api/v1/users?module=crm", { headers: { "x-organization-id": String(orgId) } })
       .then(r => r.json())
       .then(j => { if (j.success) setUsers((j.data?.users || j.data || []).map((u: any) => ({ id: u.id, name: u.name || u.email }))) })
       .catch(() => {})

@@ -4,7 +4,7 @@
  * Finance — Financial Overview (Overview tab) help article (English).
  * Split out of the old shared "budgeting" article: covers ONLY the
  * Finance → Overview tab (year/date-range picker, Excel export, alerts,
- * 6 KPI cards, trend/breakdown/aging charts, financial summary).
+ * 5 cards, money by month, what it went on, aging, financial summary).
  * The Receivables/Payables/Funds/Payments tabs are separate and NOT here.
  */
 import {
@@ -21,7 +21,7 @@ export default function FinanceoverviewHelpEn() {
     <div className="space-y-6">
       <HelpScenario
         persona="You are a finance person, business owner, or manager"
-        goal="See the whole company picture — revenue, expenses, profit, cash, receivables and payables — on one screen and spot trouble fast"
+        goal="See on one screen how much money came in and went out, who owes you and whom you owe, and spot what is late"
       >
         Reach the page from the left menu under <HelpKey>Finance</HelpKey>, staying on the{" "}
         <HelpKey>Overview</HelpKey> tab (the page always opens on it). Every number is calculated only
@@ -38,27 +38,24 @@ export default function FinanceoverviewHelpEn() {
           <HelpKey>Payments</HelpKey>. This article covers only the <strong>Overview</strong> tab. At
           the top of Overview is the <strong>Financial Overview</strong> heading and the selected period
           (e.g. "Key metrics and trends for 2026", or a date range); on the right are the period controls
-          and the <HelpKey>Export Excel</HelpKey> button. Below that — if any — an alerts strip, then six
-          KPI cards, then the charts and the financial summary.
+          and the <HelpKey>Export Excel</HelpKey> button. Below that — if any — an alerts strip, then five
+          cards, the charts and the financial summary.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Revenue">Income for the selected period; the card shows the actual figure with "Plan" and the percentage variance against plan below it.</HelpDef>
-          <HelpDef term="Expenses">Costs for the period; overspending is bad, so the variance is colored inversely (under plan = green).</HelpDef>
-          <HelpDef term="Net Profit">Revenue minus expenses; green when positive, red when negative.</HelpDef>
-          <HelpDef term="Cash Balance">Current cash on hand; shown in red if negative.</HelpDef>
+          <HelpDef term="Received">Customer payments in the selected period — by the day of the payment, not the date of the invoice. Below it stands the "Sales plan" when the sales forecast is filled in.</HelpDef>
+          <HelpDef term="Paid out">Payments of supplier bills and payment orders carried out — also by the day of the payment.</HelpDef>
+          <HelpDef term="Difference">Received minus paid out. It is the movement of money, not profit.</HelpDef>
           <HelpDef term="Receivables (A/R)">Money owed to you; if any invoices are overdue, the count is noted under the card.</HelpDef>
           <HelpDef term="Payables (A/P)">Money you owe; if any payments are overdue, the count is shown.</HelpDef>
-          <HelpDef term="Plan / actual">Plan is the budgeted target; actual is what really happened. The percentage on the card is the gap between the two.</HelpDef>
-          <HelpDef term="Receivables aging">A breakdown of how old the money owed to you is: Current, 1-30 days, 31-60 days, 61-90 days and 90+.</HelpDef>
+          <HelpDef term="Sales plan">The amount from the sales forecast. It is a plan beside the money: a month with no payments shows zero.</HelpDef>
+          <HelpDef term="Receivables aging">A breakdown of how old the money owed to you is: not yet due, 1-30 days, 31-60 days, 61-90 days and 90+.</HelpDef>
           <HelpDef term="Net Position">Receivables minus Payables — the overall balance of who owes whom.</HelpDef>
+          <HelpDef term="Currency">CRM keeps no exchange rates, so different currencies are never added up. When you have more than one, a switch appears at the top: every card and chart shows one currency.</HelpDef>
         </dl>
         <p>
-          Each KPI card has a colored bar across the top, a title, a large figure and a currency mark;
-          the Revenue and Expenses cards additionally show the plan and an up/down-arrow percentage
-          variance. Below sit two rows of charts: the first row has a wide{" "}
-          <strong>Revenue &amp; Expense Trend</strong> (bars + line) on the left and a donut{" "}
-          <strong>Expense Breakdown</strong> on the right; the second row has a horizontal{" "}
-          <strong>Receivables Aging</strong> bar chart on the left and a line-by-line{" "}
+          Below sit two rows of charts: the first has <strong>Money by month</strong> on the left and the
+          donut <strong>Where the money went</strong> on the right; the second has{" "}
+          <strong>Receivables Aging</strong> on the left and a line-by-line{" "}
           <strong>Financial Summary</strong> card on the right.
         </p>
       </HelpSection>
@@ -70,7 +67,7 @@ export default function FinanceoverviewHelpEn() {
             offered).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The subtitle changes to "Key metrics and trends for &lt;selected year&gt;", and every KPI
+            The subtitle changes to "Key metrics and trends for &lt;selected year&gt;", and every
             card, chart and the summary reload with that year's numbers.
           </HelpCallout>
         </HelpStep>
@@ -97,14 +94,20 @@ export default function FinanceoverviewHelpEn() {
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Read the six KPI cards: each shows a large actual figure, a currency mark and, where relevant,
-            a "Plan" line with a percentage variance.
+            Read the five cards: received, paid out, difference, receivables and payables.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The variance is marked with a green up-arrow (good), a red down-arrow (bad), or a gray dash
-            (no gap). The Expenses card is inverted — spending under plan is green, over plan is red. If
-            any documents are overdue, the Receivables and Payables cards show a "&lt;count&gt; overdue"
-            note under the figure.
+            Under "Received" stand the sales plan and the percentage against it, when there is a plan. If any
+            documents are overdue, the Receivables and Payables cards show "&lt;count&gt; overdue"; the due day
+            itself is not overdue yet.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>If there is a "no payment day" line under the cards, read it.</p>
+          <HelpCallout kind="see" label="What you'll see">
+            It appears when an invoice was marked paid but the payment itself was not recorded: CRM knows the
+            money came but not when, and shows it in the month of the invoice. To keep a month exact, record
+            the payment on the invoice.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -112,13 +115,13 @@ export default function FinanceoverviewHelpEn() {
       <HelpSection title="Step by step: check the alerts">
         <HelpStep n={1}>
           <p>
-            Look at the <HelpKey>Alerts</HelpKey> strip above the KPI cards (it doesn't appear at all when
+            Look at the <HelpKey>Alerts</HelpKey> strip above the cards (it doesn't appear at all when
             there's nothing wrong).
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Each alert appears as a colored row: red (critical), amber (warning) or blue (info) — with a
-            matching icon. The text typically covers overdue invoices, a negative cash balance, budget
-            overspend, overdue payments, or fund coverage.
+            matching icon. An alert is about customers' overdue
+            invoices or your own overdue payments — in every currency, whichever one is selected.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -135,29 +138,29 @@ export default function FinanceoverviewHelpEn() {
       <HelpSection title="Step by step: read the charts and the summary">
         <HelpStep n={1}>
           <p>
-            Look at the wide <HelpKey>Revenue &amp; Expense Trend</HelpKey> chart on the left — revenue
-            (green bars), expenses (red bars) and net (blue line) by month.
+            Look at the wide <HelpKey>Money by month</HelpKey> chart on the left: received (green bars), paid
+            out (red bars), the difference (blue line) and the sales plan (gray dashes, if there is one).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Hovering a bar or the line opens a small tooltip showing that month's revenue, expenses and
-            net amount with the currency. Month labels render in your selected language.
+            Hovering opens a small tooltip with that month's figures in the selected currency. Month labels
+            render in your selected language.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Look at the <HelpKey>Expense Breakdown</HelpKey> donut on the right — expenses split by
-            category.
+            Look at the <HelpKey>Where the money went</HelpKey> donut on the right — payments by the category
+            of the bill, and without a category by whom they went to.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Below the donut each category is listed with a colored dot, name and percentage; smaller
-            leftover categories are rolled up under "Other". If there's no expense data, "No expense data"
-            is shown instead.
+            leftover categories are rolled up under "Other". If nothing was paid, it says so: "Nothing was
+            paid out in this period".
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
             Look at the <HelpKey>Receivables Aging</HelpKey> horizontal bar chart — how old the money owed
-            to you is (Current, 1-30, 31-60, 61-90, 90+ days).
+            to you is (not yet due, 1-30, 31-60, 61-90, 90+ days).
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Each aging band gets its own color; hovering a bar shows the amount with the currency. If
@@ -170,9 +173,8 @@ export default function FinanceoverviewHelpEn() {
             key figure.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Revenue (plan/actual), Expenses (plan/actual), Net Profit, Cash Balance, Receivables, Payables
-            and <strong>Net Position (A/R – A/P)</strong> are laid out line by line with amounts; the key
-            lines are set in bold.
+            The sales plan, received, paid out, the difference, receivables, payables and{" "}
+            <strong>Net Position (A/R – A/P)</strong> — line by line, with amounts.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -185,7 +187,7 @@ export default function FinanceoverviewHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             The financial report for the current view — your selected year or date range — downloads as an
             Excel file. The export already honors whatever period is selected, so pick your year/range
-            first, then export.
+            first. The file holds every currency, each on its own row.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -200,10 +202,9 @@ export default function FinanceoverviewHelpEn() {
 
       <HelpCallout kind="warning">
         <p>
-          The Overview tab only reads existing data — it <strong>does not change</strong> any invoice,
-          payment or budget. "Plan" figures come from your budget and "actual" figures from real
-          invoices/payments, so if the cards look empty or zero, the problem isn't Overview — it's that
-          the source data (budget, invoices, payments) hasn't been filled in.
+          The Overview tab only reads existing data — it <strong>does not change</strong> any invoice or
+          payment. The money left on your accounts is not here: CRM doesn't know the opening balance and reads
+          no bank statement. If a card shows zero, no payments were recorded in the period.
         </p>
       </HelpCallout>
 

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { hiddenChannelIdsFor, visibleChannelWhere } from "@/lib/inbox/channel-access"
 
 import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
@@ -15,7 +16,7 @@ import {
   OutboundVoiceDispatchPausedError,
 } from "@/lib/voip/outbound-dispatch-lock"
 import { exposeVoipProvider, missingVoipFields, normalizeVoipSettings, voipFromNumber, type ExposedVoipProvider } from "@/lib/voip/configs"
-import { accessibleCallWhere, callAccessScope, exposeCallForClient } from "@/lib/calls/access"
+import { accessibleCallWhere, callAccessScope, exposeCallForClient, STAFF_CALL_MARK } from "@/lib/calls/access"
 import { normalizeManualLeadPhone } from "@/lib/voice-agent/manual-lead-call"
 import { browserSoftphoneAllowed, issueParkTicket } from "@/lib/voip/browser-softphone"
 import { BROWSER_LEAD_CALL_CLAIM_LEASE_MS } from "@/lib/voip/browser-lead-claim"
@@ -54,6 +55,7 @@ type CallLogWhereWithConversation = Prisma.CallLogWhereInput & {
 type CallLogWithContact = Prisma.CallLogGetPayload<{
   include: {
     contact: { select: { fullName: true; email: true } }
+    trackRecording: { select: { id: true } }
   }
 }>
 
@@ -734,9 +736,11 @@ export const GET = withRls(async (req, { orgId, session }) => {
     ? new Date(generatedAt.getTime() - 30 * 24 * 60 * 60 * 1000)
     : null
 
+  // Calls on a number or page hidden from this person do not reach them (lib/inbox/channel-access).
+  const visibleChannels = session ? visibleChannelWhere(await hiddenChannelIdsFor(session)) : undefined
   const where: CallLogWhereWithConversation = {
     organizationId: orgId,
-    AND: [accessibleCallWhere(session?.role || "viewer", session?.userId)],
+    AND: [accessibleCallWhere(session?.role || "viewer", session?.userId), ...(visibleChannels ? [visibleChannels] : [])],
   }
   if (contactId) where.contactId = contactId
   if (conversationId) where.conversationId = conversationId
@@ -764,6 +768,7 @@ export const GET = withRls(async (req, { orgId, session }) => {
         where,
         include: {
           contact: { select: { fullName: true, email: true } },
+          ...STAFF_CALL_MARK,
         },
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
@@ -808,8 +813,10 @@ export const GET = withRls(async (req, { orgId, session }) => {
           durationSample: summaryParts[3]._count.duration,
         }
       : null
+    // What an employee said on a recorded call is for the team's lead and for that employee (lib/calls/access).
+    const viewer = { role: session?.role || "viewer", userId: session?.userId }
     const safeCalls = calls.map((call: CallLogWithContact) => ({
-      ...exposeCallForClient(call),
+      ...exposeCallForClient(call, viewer),
       accessScope: callAccessScope(call),
     }))
 

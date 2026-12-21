@@ -52,9 +52,13 @@ export interface LiveMapAgent {
   longitude: number
   accuracy?: number | null
   speed?: number | null
+  /** The phone's course, degrees clockwise from north; 0 is north. */
+  heading?: number | null
   battery?: number | null
   recordedAt: string
   freshness: MtmCoordinateFreshness
+  /** Since when he has not moved, outside a visit. Only with STOPPED, and only where tracking was unbroken. */
+  stationarySince?: string | null
   workdayState: "ACTIVE" | "PAUSED" | "CLOSED" | "NOT_STARTED"
   teamId?: string | null
   teamName?: string | null
@@ -85,6 +89,12 @@ export interface MtmDashboardAgent extends Omit<LiveMapAgent, "latitude" | "long
   lastSeenAt?: string | null
   workdayDate?: string | null
   workdayStartedAt?: string | null
+  /**
+   * Where the day was started: the workday's first GPS fix, if it came within
+   * twenty minutes of «Начать день» (src/lib/mtm/workday-start-place.ts).
+   * Null when nothing says it.
+   */
+  workdayStartPlace?: { latitude: number; longitude: number; accuracy: number | null; recordedAt: string } | null
   workdayCarryover?: boolean
   /** When the break he is on began — only while the workday is paused. */
   workdayPausedAt?: string | null

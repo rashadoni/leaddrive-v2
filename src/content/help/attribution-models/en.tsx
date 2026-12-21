@@ -23,7 +23,7 @@ export default function AttributionmodelsHelpEn() {
         persona="You're a marketing admin or sales-operations lead"
         goal="Define how a won deal's revenue is split across the campaigns that contributed to it, and see each campaign's credit toward real revenue"
       >
-        You reach this page via <HelpKey>Attribution</HelpKey> → <HelpKey>Models</HelpKey>. Every model,
+        You reach this page from <HelpKey>Campaigns</HelpKey> → the <HelpKey>Results</HelpKey> tab → the link «How revenue is split between touches — attribution models». Every model,
         computation, and revenue figure here belongs to your organization only. The model list loads once
         when the page opens; after any change (create, edit, status) or when you press the refresh button in
         the top-right, the stat cards at the top update immediately.
@@ -44,7 +44,7 @@ export default function AttributionmodelsHelpEn() {
           <HelpDef term="Total models">The count of all models you've created (active, draft, and archived together).</HelpDef>
           <HelpDef term="Active">The count of models currently in the active state.</HelpDef>
           <HelpDef term="Captured touchpoints">The total number of marketing touchpoints the system has recorded — the raw material models distribute.</HelpDef>
-          <HelpDef term="Default model">The model that automatically recalculates campaign credit every time a deal advances. Only one model can be default at a time; its card carries a starred «Default» badge.</HelpDef>
+          <HelpDef term="Default model">The model the Results tab under Campaigns shows attributed revenue by. Only one model can be default at a time; its card carries a starred «Default» badge.</HelpDef>
           <HelpDef term="Influences">The count of «this campaign contributed this much to this deal» records the model wrote.</HelpDef>
           <HelpDef term="Attributed revenue">The total revenue from won deals distributed to campaigns under this model.</HelpDef>
         </dl>
@@ -148,6 +148,13 @@ export default function AttributionmodelsHelpEn() {
       </HelpSection>
 
       <HelpSection title="Step by step: compute influences and read the result">
+        <HelpCallout kind="tip" label="It counts itself">
+          As soon as your organization has its first campaign, it also has the model «All touches (default)»:
+          a won deal's revenue is split between every campaign that touched the customer. Every active model
+          is recalculated on its own — a won deal reaches Results within a quarter of an hour, the rest (a deal
+          created already won, new touches) overnight. <HelpKey>Recompute</HelpKey> is only for seeing the
+          result right away.
+        </HelpCallout>
         <HelpStep n={1}>
           <p>
             On a non-archived model card, press <HelpKey>Recompute</HelpKey> (calculator icon, blue). This
@@ -187,7 +194,7 @@ export default function AttributionmodelsHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To make a model the primary, auto-recalculating one, press <HelpKey>Set as default</HelpKey>
+            To have Results show revenue by this model, press <HelpKey>Set as default</HelpKey>
             (star icon). This button only appears on models that aren't already default and aren't archived.
           </p>
           <HelpCallout kind="see" label="What you'll see">

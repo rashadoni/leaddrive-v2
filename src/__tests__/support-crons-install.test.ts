@@ -16,6 +16,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { runnableCronLines } from "./helpers/installed-cron"
 
 const ESCALATION = "/api/cron/sla-escalation"
 const AUTO_CLOSE = "/api/cron/ticket-closure-requests"
@@ -38,6 +39,8 @@ function installCrontab(initialCrontab: string) {
     chmodSync(join(bin, "flock"), 0o755)
     writeFileSync(join(scripts, "cron-trigger.sh"), "#!/bin/sh\nexit 0\n")
     chmodSync(join(scripts, "cron-trigger.sh"), 0o755)
+    writeFileSync(join(scripts, "cron-dispatch.sh"), "#!/bin/sh\nexit 0\n")
+    chmodSync(join(scripts, "cron-dispatch.sh"), 0o755)
 
     execFileSync("bash", [join(process.cwd(), "scripts/install-resilience-crons.sh")], {
       env: {
@@ -56,9 +59,7 @@ function installCrontab(initialCrontab: string) {
 }
 
 function activeSchedules(crontab: string, endpoint: string) {
-  return crontab
-    .split("\n")
-    .filter((line) => !line.trimStart().startsWith("#") && line.includes(`cron-trigger.sh ${endpoint} `))
+  return runnableCronLines(crontab).filter((line) => line.includes(`cron-trigger.sh ${endpoint} `))
     .map((line) => line.trim().split(/\s+/).slice(0, 5).join(" "))
 }
 
@@ -66,14 +67,14 @@ describe("Support schedules on the production host", () => {
   it("runs escalation rules every five minutes and the auto-close sweep hourly", () => {
     const installed = installCrontab("")
 
-    expect(activeSchedules(installed, ESCALATION)).toEqual(["*/5 * * * *"])
+    expect(activeSchedules(installed, ESCALATION)).toEqual(["3-59/5 * * * *"])
     expect(activeSchedules(installed, AUTO_CLOSE)).toEqual(["37 * * * *"])
   })
 
   it("keeps exactly one of each after the installer runs again", () => {
     const reinstalled = installCrontab(installCrontab(""))
 
-    expect(activeSchedules(reinstalled, ESCALATION)).toEqual(["*/5 * * * *"])
+    expect(activeSchedules(reinstalled, ESCALATION)).toEqual(["3-59/5 * * * *"])
     expect(activeSchedules(reinstalled, AUTO_CLOSE)).toEqual(["37 * * * *"])
   })
 
@@ -85,7 +86,7 @@ describe("Support schedules on the production host", () => {
     ].join("\n"))
 
     expect(installed).not.toContain("/opt/old/cron-trigger.sh")
-    expect(activeSchedules(installed, ESCALATION)).toEqual(["*/5 * * * *"])
+    expect(activeSchedules(installed, ESCALATION)).toEqual(["3-59/5 * * * *"])
     expect(activeSchedules(installed, AUTO_CLOSE)).toEqual(["37 * * * *"])
   })
 

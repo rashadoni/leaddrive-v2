@@ -9,7 +9,8 @@ import {
   DEMO_REQUEST_PREFLIGHT_MAX_AGE_SECONDS,
   withDemoRequestCors,
 } from "@/lib/demo-request-cors"
-import { sendDemoRequestNotification } from "@/lib/demo-center/email"
+import { sendDemoRequestNotification, sendDemoRequestPartnerNotification } from "@/lib/demo-center/email"
+import { demoPartnerSiteForOrigin, getSitePartnerSetting } from "@/lib/demo-center/site-partner"
 import { verifyDemoFormSolution } from "@/lib/demo-center/form-challenge"
 import { emailDomain } from "@/lib/demo-center/security"
 import { demoRequestSchema } from "@/lib/demo-center/validation"
@@ -78,9 +79,15 @@ export async function POST(request: Request) {
   }
   const challengeSalt = (parsed.data.challenge as { salt: string }).salt
 
+  // The partner's own site the form sits on, from the browser's Origin. It is
+  // stored as the request's source, and from there names whose demo this is
+  // (src/lib/demo-center/brand.ts).
+  const partnerSite = demoPartnerSiteForOrigin(request.headers.get("Origin"))
+
   const created = await runWithRlsBypass(() =>
     prisma.demoRequest.create({
       data: {
+        ...(partnerSite ? { source: partnerSite } : {}),
         name: parsed.data.name,
         company: parsed.data.company,
         jobTitle: parsed.data.jobTitle || null,
@@ -102,6 +109,7 @@ export async function POST(request: Request) {
         email: true,
         emailNormalized: true,
         locale: true,
+        source: true,
         phone: true,
         message: true,
         requestedModules: true,
@@ -125,6 +133,34 @@ export async function POST(request: Request) {
       { success: false, error: "Sorğunu hazırda saxlaya bilmədik. Bir qədər sonra yenidən cəhd edin." },
       { status: 503 },
     )
+  }
+
+  // A request from a partner's own site (biznesdoktoru.az) reaches that
+  // partner now, unconfirmed (owner, 2026-11-25): site, company, time and how
+  // to reach the person — name, phone, email (owner, 2026-12-21). The address
+  // is set in Demo Center, not in code. A missing address or a mail outage
+  // never costs the prospect the request.
+  if (partnerSite) {
+    try {
+      const partner = await getSitePartnerSetting(partnerSite)
+      if (partner.available && partner.email) {
+        const sent = await sendDemoRequestPartnerNotification({
+          to: partner.email,
+          site: partnerSite,
+          company: created.company,
+          name: created.name,
+          email: created.email,
+          phone: created.phone,
+          at: new Date(),
+        })
+        const outcome = sent as { success?: boolean; error?: unknown } | null | undefined
+        if (outcome?.success === false) {
+          console.error("[demo-request] partner notification not sent", { requestId: created.id, site: partnerSite, error: outcome.error })
+        }
+      }
+    } catch (error) {
+      console.error("[demo-request] partner notification failed", { requestId: created.id, site: partnerSite }, error)
+    }
   }
 
   // The owner is not told yet: anyone can type any address into the form.

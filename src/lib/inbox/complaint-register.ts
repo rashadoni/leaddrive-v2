@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { newComplaintNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { resolveTicketCategoryForWrite } from "@/lib/ticketing/category-service"
 
 /**
  * Fire an in-app + push notification for a freshly-registered complaint, MIRRORING the new-ticket
- * notification (src/app/api/v1/tickets/route.ts): title "Новая жалоба <number>", message = subject,
+ * notification (src/app/api/v1/tickets/route.ts): title «Новая жалоба <number>» in the reader's language, message = subject,
  * pushed to the ticket's assignee (or org-wide in-app when unassigned). entityType "complaint" →
  * the bell click-through lands on /complaints. Best-effort; never throws.
  */
@@ -14,14 +15,13 @@ export async function notifyComplaintRegistered(orgId: string, ticketId: string)
       where: { id: ticketId, organizationId: orgId },
       select: { ticketNumber: true, subject: true, assignedTo: true, priority: true },
     })
-    await createNotification({
+    await notifyInLanguage({
       organizationId: orgId,
       userId: tk?.assignedTo || "",
       // Mirror the new-ticket severity mapping, but a complaint is never the lowest tier: a critical
       // complaint shows as an error (red), anything else as a warning (amber) — always noticeable.
       type: tk?.priority === "critical" ? "error" : "warning",
-      title: `Новая жалоба${tk?.ticketNumber ? " " + tk.ticketNumber : ""}`,
-      message: tk?.subject || "Жалоба от клиента",
+      text: newComplaintNotice({ number: tk?.ticketNumber, subject: tk?.subject }),
       entityType: "complaint",
       entityId: ticketId,
       push: true,

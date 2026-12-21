@@ -1,9 +1,8 @@
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import { anthropicFor } from "@/lib/ai/gateway"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { prisma } from "@/lib/prisma"
 import { calculateAiCost } from "@/lib/ai/budget"
-
-const SENTIMENT_MODEL = "claude-haiku-4-5-20251001"
 
 export type SentimentLevel = "positive" | "neutral" | "negative_low" | "negative_high"
 
@@ -67,7 +66,7 @@ export async function findTicketsForSentimentCheck(orgId: string, now: Date) {
 export async function classifyTicketSentiment(
   ticket: { id: string; organizationId: string; subject: string; description: string | null },
 ): Promise<SentimentResult | null> {
-  const anthropic = getAnthropicClient()
+  const anthropic = await anthropicFor(ticket.organizationId, "automation")
 
   const prompt = `You are a support-ticket sentiment classifier. Detect when customer is frustrated, angry, or threatening to churn.
 
@@ -94,8 +93,7 @@ Output STRICT JSON (no markdown, no code fences):
   let response: SentimentModelResponse
   try {
     response = await anthropic.messages.create({
-      model: SENTIMENT_MODEL,
-      max_tokens: 300,
+      ...smallTask(300),
       messages: [{ role: "user", content: maskedPrompt }],
     }) as SentimentModelResponse
   } catch (e) {
@@ -122,14 +120,14 @@ Output STRICT JSON (no markdown, no code fences):
 
   const inputTokens = response.usage?.input_tokens || 0
   const outputTokens = response.usage?.output_tokens || 0
-  const cost = calculateAiCost(SENTIMENT_MODEL, inputTokens, outputTokens)
+  const cost = calculateAiCost(SMALL_TASK_MODEL, inputTokens, outputTokens)
 
   await prisma.aiInteractionLog.create({
     data: {
       organizationId: ticket.organizationId,
       userMessage: `sentiment:${ticket.id}`,
       aiResponse: cleaned.slice(0, 1000),
-      model: SENTIMENT_MODEL,
+      model: SMALL_TASK_MODEL,
       promptTokens: inputTokens,
       completionTokens: outputTokens,
       costUsd: cost,

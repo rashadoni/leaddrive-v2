@@ -12,9 +12,11 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
-import { Columns3, Plus, ArrowRight, X, Loader2, Pencil, Search, Trash2, ChevronDown, ChevronRight, FolderTree } from "lucide-react"
+import { Columns3, Plus, ArrowRight, X, Loader2, Pencil, Archive, ChevronDown, ChevronRight, Clock, FolderTree } from "lucide-react"
+import { announceBoardsChanged } from "@/lib/tasks/boards-changed"
 import { BoardColumnsEditor, COLUMN_STAGES, type EditCol } from "@/components/boards/board-columns-editor"
 import { HelpButton } from "@/components/help/help-button"
+import { MEMBER_FLAGS, MemberPicker, type OrgUser, type PickerState } from "@/components/boards/member-picker"
 
 interface BoardColumnDTO { key: string; label: string; sortOrder: number; mapsToStatus: string; color: string | null }
 
@@ -33,69 +35,7 @@ interface Division {
 // EditCol + COLUMN_STAGES + DEFAULT_STAGE_ACCENT now live in BoardColumnsEditor
 // (imported above) — the single column editor shared with the Configuration page.
 
-interface OrgUser { id: string; name: string; email?: string; avatar?: string | null }
-
-// A board "member" gets full access on that board: view + create + edit + all
-// column moves + comment.
-const MEMBER_FLAGS = {
-  canView: true, canEdit: true, canCreateTask: true, canComment: true,
-  canMoveToTodo: true, canMoveToInProgress: true, canMoveToTesting: true,
-  canMoveToReview: true, canMoveBack: true,
-}
-
 const SWATCHES = ["#EA580C", "#00875A", "#6554C0", "#00B8D9", "#FF8B00", "#DE350B", "#172B4D"]
-
-// ── Reusable member picker: search box + scrollable checkbox list ────────────
-// `state` is the users-fetch lifecycle. Before it existed, a failed fetch
-// (403 module gate / 500 / network) left `users` empty forever and the picker
-// showed an endless "loading" row with no hint anything went wrong.
-type PickerState = "loading" | "error" | "ready"
-function MemberPicker({ users, state, selected, onToggle }: { users: OrgUser[]; state: PickerState; selected: Set<string>; onToggle: (id: string) => void }) {
-  const t = useTranslations("board")
-  const [q, setQ] = useState("")
-  const filtered = useMemo(() => {
-    // Tokenised match: every whitespace-separated word must appear somewhere in
-    // name+email. A whole-phrase includes() made "madina agh" miss
-    // "Mədinə Ağayeva <madina.aghayeva@…>" (dot between the email words, and the
-    // display name spells it with Azerbaijani letters).
-    const tokens = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
-    if (tokens.length === 0) return users
-    return users.filter((u) => {
-      const hay = `${u.name} ${u.email ?? ""}`.toLowerCase()
-      return tokens.every((tok) => hay.includes(tok))
-    })
-  }, [users, q])
-  return (
-    <div>
-      <div className="mb-1 flex items-center gap-2 rounded-md border bg-background px-2">
-        <Search className="h-3.5 w-3.5 text-muted-foreground" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("searchUsers")}
-          className="w-full bg-transparent py-1.5 text-sm outline-none"
-        />
-      </div>
-      <div className="max-h-44 overflow-y-auto rounded-md border">
-        {state === "loading" ? (
-          <p className="px-3 py-2 text-sm text-muted-foreground">{t("loading")}</p>
-        ) : state === "error" ? (
-          <p className="px-3 py-2 text-sm text-destructive">{t("loadUsersFailed")}</p>
-        ) : filtered.length === 0 ? (
-          <p className="px-3 py-2 text-sm text-muted-foreground">—</p>
-        ) : (
-          filtered.map((u) => (
-            <label key={u.id} className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-muted">
-              <input type="checkbox" checked={selected.has(u.id)} onChange={() => onToggle(u.id)} />
-              <span className="truncate">{u.name}</span>
-              {u.email && <span className="ml-auto truncate text-xs text-muted-foreground">{u.email}</span>}
-            </label>
-          ))
-        )}
-      </div>
-    </div>
-  )
-}
 
 // ── Inherited-access panel: shown when editing a SECTION under a department ───
 // Members granted on the parent department inherit access to every section
@@ -143,7 +83,7 @@ function InheritedAccessPanel({ division }: { division: Division }) {
             userId, divisionId: division.id,
             canView: false, canEdit: false, canCreateTask: false, canComment: false,
             canMoveToTodo: false, canMoveToInProgress: false, canMoveToTesting: false,
-            canMoveToReview: false, canMoveBack: false,
+            canMoveToReview: false, canMoveBack: false, canMoveToDone: false,
           }),
         })
       } else {
@@ -293,11 +233,17 @@ function DepartmentGroup({ dept, sections, canManage, onEdit }: { dept: Division
 
 export default function BoardsIndexPage() {
   const t = useTranslations("board")
+  const tArchive = useTranslations("boardArchive")
   const { data: session } = useSession()
   const role = (session?.user as { role?: string } | undefined)?.role ?? "viewer"
   const canManage = role === "admin" || role === "superadmin" || role === "manager"
 
   const [divisions, setDivisions] = useState<Division[]>([])
+  // Entries of «Архив досок» this person may open (folders count once).
+  const [archivedCount, setArchivedCount] = useState(0)
+  // «Vaxt hesabatı» names colleagues' hours: shown to whoever the boards' reports are open for.
+  const [reportsOpen, setReportsOpen] = useState(false)
+  const tTime = useTranslations("taskTime")
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [editTarget, setEditTarget] = useState<Division | null>(null)
@@ -309,6 +255,8 @@ export default function BoardsIndexPage() {
       if (res.ok) {
         const j = await res.json()
         setDivisions(j?.data?.divisions ?? [])
+        setReportsOpen(j?.data?.me?.boardReports === true)
+        setArchivedCount(typeof j?.data?.archivedCount === "number" ? j.data.archivedCount : 0)
       }
     } finally {
       setLoading(false)
@@ -346,6 +294,21 @@ export default function BoardsIndexPage() {
           <Columns3 className="h-6 w-6 text-primary" />
           <h1 className="text-2xl font-bold flex items-center gap-2">{t("boardsTitle")} <HelpButton slug="boards" variant="label" /></h1>
         </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+        {archivedCount > 0 && (
+          <Link
+            href="/boards/archive"
+            data-testid="boards-archive-link"
+            className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-muted"
+          >
+            <Archive className="h-4 w-4" /> {tArchive("pageTitle")} <span className="tabular-nums text-muted-foreground">{archivedCount}</span>
+          </Link>
+        )}
+        {reportsOpen && (
+          <Link href="/boards/time" data-testid="boards-time-link" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-muted">
+            <Clock className="h-4 w-4" /> {tTime("report")}
+          </Link>
+        )}
         {canManage && (
           <button
             onClick={() => setShowCreate(true)}
@@ -354,6 +317,7 @@ export default function BoardsIndexPage() {
             <Plus className="h-4 w-4" /> {t("createBoard")}
           </button>
         )}
+        </div>
       </div>
 
       {loading ? (
@@ -472,7 +436,7 @@ function CreateBoardDialog({ departments, onClose, onCreated }: { departments: D
 
   useEffect(() => {
     let alive = true
-    fetch("/api/v1/users/assignable", { credentials: "include" })
+    fetch("/api/v1/users/assignable?module=boards", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (!alive) return
@@ -627,7 +591,7 @@ function EditBoardDialog({ division, departments, onClose, onSaved }: { division
   useEffect(() => {
     let alive = true
     Promise.all([
-      fetch("/api/v1/users/assignable", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/v1/users/assignable?module=boards", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch(`/api/v1/board-permissions?divisionId=${encodeURIComponent(division.id)}`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([uj, pj]) => {
       if (!alive) return
@@ -751,6 +715,7 @@ function EditBoardDialog({ division, departments, onClose, onSaved }: { division
         setError(t("changeFailed"))
         return
       }
+      announceBoardsChanged()
       onSaved()
     } catch {
       setError(t("networkError"))
@@ -827,9 +792,9 @@ function EditBoardDialog({ division, departments, onClose, onSaved }: { division
           <button
             onClick={archive}
             disabled={archiving}
-            className="inline-flex items-center gap-1.5 rounded-md border border-red-300 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900/50 dark:hover:bg-red-950/30"
+            className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
           >
-            {archiving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} {t("archive")}
+            {archiving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />} {t("archive")}
           </button>
           <div className="flex gap-2">
             <button onClick={onClose} className="rounded-md border px-3 py-2 text-sm hover:bg-muted">{t("cancel")}</button>

@@ -80,16 +80,43 @@ describe("substitutes on the phone line: same substance, same strength, same for
   })
 })
 
-describe("the price unit of an item 1C counts in pieces but names as a box", () => {
-  it("prices per box when the Azerbaijani name marks the box over a generic «шт»", async () => {
+describe("the price unit of an item 1C counts in «шт»", () => {
+  it("prices «шт» per box, with or without the box mark in its name", async () => {
     const { listPrice } = await import("@/lib/voice-agent/pharmacy/zeytun-inbound-pilot")
     const asOf = "2026-10-26T12:00:00Z"
     // A.S.S. long 600 №10: «шт» in 1C, «/*qutu/*» in its name, 5.54 the box (2026-10-26 call).
     expect(listPrice({ priceAsReported: "5.54", baseUnitAsReported: "шт ", nameAz: "Asetilsistein 600 mq №10 (fışıldayan tablet) /*qutu/* \\*Salutas\\*" }, asOf))
       .toMatchObject({ amount: "5.54", per: "qutu" })
-    // No mark, or a unit that is not the generic piece: as before.
-    expect(listPrice({ priceAsReported: "5.67", baseUnitAsReported: "шт", nameAz: "Aspirator" }, asOf)).toMatchObject({ per: "ədəd" })
+    // TS-1010 (2026-11-02): Bisakodil 5 mq №30 is «шт» at 0.92 with no mark — the box of thirty.
+    expect(listPrice({ priceAsReported: "0.92", baseUnitAsReported: "шт ", nameAz: "Bisakodil 5 mq № 30 (Həb) (Hemopharma) (Yuqoslaviya)" }, asOf))
+      .toMatchObject({ amount: "0.92", per: "qutu" })
+    // The words 1C already gives keep their own unit.
+    expect(listPrice({ priceAsReported: "5.67", baseUnitAsReported: "ədəd", nameAz: "Aspirator" }, asOf)).toMatchObject({ per: "ədəd" })
     expect(listPrice({ priceAsReported: "2.78", baseUnitAsReported: "флак", nameAz: "Almagel /*qutu/*" }, asOf)).toMatchObject({ per: "flakon" })
     expect(listPrice({ priceAsReported: "1.33", baseUnitAsReported: "упак", nameAz: "Parasetamol /*qutu/*" }, asOf)).toMatchObject({ per: "qutu" })
+  })
+
+  // Owner, 2026-11-02: «тут продажа b2b, там не бывает по ампуле, там всё в коробках».
+  it("prices a line in 1C's units whatever word the pharmacy counted with", async () => {
+    const { resolvePhoneOrderLines } = await import("@/lib/voice-agent/pharmacy/phone-orders")
+    const bisakodil = { externalId: "362c5642-a1a4-11e2-b536-78acc0fe22c8", itemCode: "00000028688",
+      name: "Бисакодил  5 мг № 30 (Таблетки) (Hemopharma) (Югославия)", nameAz: "Bisakodil 5 mq № 30 (Həb)",
+      listPrice: { amount: "0.92", per: "qutu" } }
+    const catalog = { find: (id: string) => id === bisakodil.externalId ? bisakodil : null } as never
+    const line = (unit: string) => ({ spoken: "Bisakodil", externalId: bisakodil.externalId, quantity: 3, unit })
+    const lines = resolvePhoneOrderLines(catalog, ["qutu", "ədəd", "ampula", "flakon"].map(line))
+    // Three of 1C's units each time, and the pharmacy's own word stays on the line.
+    expect(lines.map(resolved => [resolved.unit, resolved.lineTotal?.toFixed(2)])).toEqual([
+      ["qutu", "2.76"], ["ədəd", "2.76"], ["ampula", "2.76"], ["flakon", "2.76"]])
+    // Without a price in 1C nothing is guessed.
+    const [unpriced] = resolvePhoneOrderLines({ find: () => ({ ...bisakodil, listPrice: null }) } as never, [line("qutu")])
+    expect(unpriced).toMatchObject({ status: "resolved", unitPrice: null, lineTotal: null })
+    // A unit with no spoken word (tube) still has its price for the order, as a box.
+    const { orderPrice } = await import("@/lib/voice-agent/pharmacy/zeytun-inbound-pilot")
+    const asOf = "2026-11-02T10:30:52Z"
+    expect(orderPrice({ priceAsReported: "0.92", baseUnitAsReported: "шт " }, asOf)).toEqual({ amount: "0.92", per: "qutu" })
+    expect(orderPrice({ priceAsReported: "3.20", baseUnitAsReported: "тюб" }, asOf)).toEqual({ amount: "3.20", per: "qutu" })
+    expect(orderPrice({ priceAsReported: "2.78", baseUnitAsReported: "флак" }, asOf)).toEqual({ amount: "2.78", per: "flakon" })
+    expect(orderPrice({ priceAsReported: "0", baseUnitAsReported: "упак" }, asOf)).toBeNull()
   })
 })

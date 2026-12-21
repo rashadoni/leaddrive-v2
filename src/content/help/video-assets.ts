@@ -1,5 +1,5 @@
 import type { HelpLocale, HelpSlug } from "@/content/help/registry"
-import { HELP_VIDEO_AVAILABILITY } from "@/content/help/video-availability.generated"
+import { HELP_VIDEO_AVAILABILITY, HELP_VIDEO_DURATIONS } from "@/content/help/video-availability.generated"
 
 export type HelpVideoLocale = Extract<HelpLocale, "az" | "en" | "ru">
 
@@ -7,19 +7,44 @@ export interface HelpVideoEntry {
   slug: string
   routes: readonly string[]
   helpSlugs?: readonly HelpSlug[]
+  /**
+   * More films of the same screen, played from its one card: the screen's own film first, then these, as a list
+   * under the player (owner 2026-12-07, «Да, снимай»: the contract card is five films, not one long one). Each is an
+   * entry of its own with no route, so it opens only from this list or by its slug.
+   */
+  more?: readonly string[]
+  /**
+   * The list is the module's whole path, not this screen's own films (owner 2026-12-08: walking the left menu, he
+   * never reached «Yeni müqavilə» or «İmza» — they play on screens the menu does not open). A film of such a list keeps
+   * its own screen's list: opened anywhere else, it shows that one.
+   */
+  tour?: true
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20260729-boards-guide"
+const HELP_VIDEO_ASSET_VERSION = "20261221-davinci"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
-  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"] },
+  // «Bütün modullar» opens from the header on every screen, so its film lives in the dashboard's list (2026-12-20).
+  { slug: "dashboard", routes: [], helpSlugs: ["crm-dashboard"], more: ["all-modules", "davinci"] },
+  { slug: "all-modules", routes: [] },
+  { slug: "davinci", routes: [], helpSlugs: ["ai-assistant"] },
   { slug: "deals", routes: ["/deals"] },
-  { slug: "deal-detail", routes: ["/deals/*"] },
+  // «Müzakirə» is a panel of the deal and contract cards, not a screen: its film plays from both lists (2026-12-20).
+  { slug: "deal-detail", routes: ["/deals/*"], more: ["record-discussion"] },
+  { slug: "record-discussion", routes: [] },
   { slug: "companies", routes: ["/companies"] },
   { slug: "contacts", routes: ["/contacts", "/contacts/segments"], helpSlugs: ["contacts-list", "contacts"] },
-  { slug: "boards", routes: ["/boards"] },
+  // Boards (re-filmed 2026-12-03 after the teams, task types and «Mənim işlərim» changes): the list and
+  // a board's configuration, one board, the teams page with a team's own page, and «Mənim işlərim».
+  { slug: "boards", routes: ["/boards"], helpSlugs: ["board-settings"] },
+  { slug: "board-view", routes: ["/boards/*"] },
+  { slug: "boards-mine", routes: ["/boards/mine"] },
+  // One's own hours and the report over everybody's (filmed 2026-12-14, owner: «полноценный с примерами»): a designer's
+  // week — timer, a cell, a forgotten timer — and what her director reads out of it. One film for both screens.
+  { slug: "boards-my-time", routes: ["/boards/my-time", "/boards/time"] },
+  { slug: "boards-teams", routes: ["/boards/teams", "/boards/team/*"] },
   { slug: "products", routes: ["/products"] },
   { slug: "notifications", routes: ["/notifications"] },
   { slug: "projects", routes: ["/projects"] },
@@ -27,32 +52,105 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "leads", routes: ["/leads"] },
   { slug: "web-to-lead", routes: ["/settings/web-to-lead"], helpSlugs: ["web-to-lead"] },
   { slug: "lead-rules", routes: ["/settings/lead-rules"], helpSlugs: ["lead-rules"] },
-  { slug: "quotes", routes: ["/quotes"] },
+  // Quotes (re-filmed 2026-12-06 after the quote in blocks, #1928/#1931/#1935): one film from the list through a quote's
+  // own page to the contract it makes, so the quote's page («quote-detail») plays it too.
+  { slug: "quotes", routes: ["/quotes", "/quotes/*"], helpSlugs: ["quote-detail"] },
   { slug: "sequences", routes: ["/sequences"] },
+  { slug: "meetings", routes: ["/meetings"] },
+  // One screen, one address, one short film: the section's own tabs became
+  // pages so a person gets the video of the screen they opened, not a
+  // four-minute tour of all four (owner, 2026-11-10).
+  { slug: "meetings-clients", routes: ["/meetings/clients"] },
+  { slug: "meetings-services", routes: ["/meetings/services"] },
+  { slug: "meetings-whatsapp", routes: ["/meetings/whatsapp"] },
+  { slug: "meetings-team", routes: ["/meetings/team"] },
   { slug: "forecast", routes: ["/forecast"] },
   { slug: "sales-forecast-settings", routes: ["/settings/sales-forecast"], helpSlugs: ["sales-forecast-settings"] },
   { slug: "forecast-snapshots", routes: ["/forecast/snapshots"] },
   { slug: "forecast-waterfall", routes: ["/forecast/waterfall"] },
   { slug: "forecast-velocity", routes: ["/forecast/velocity"] },
   { slug: "pipelines", routes: ["/settings/pipelines"] },
+  // Deals after the Dynamics 365 changes (filmed 2026-12-07 on the demo's furniture maker, in az, ru and en): the
+  // company's own fields and the deal's code and name rule got their first films.
+  { slug: "custom-fields", routes: ["/settings/sales-fields"], helpSlugs: ["custom-fields"] },
+  { slug: "deal-naming", routes: ["/settings/deal-naming"] },
   { slug: "quotas", routes: ["/settings/quotas"] },
   { slug: "territories", routes: ["/settings/territories"] },
-  { slug: "contracts", routes: ["/contracts"] },
+  // Contracts (re-filmed 2026-12-07, owner: «Сделай видеогайды по всем разделам модуля договоров… Да, снимай»): every
+  // screen of the module, on real examples made on the demo stand and kept there; the WhatsApp code and the tax check
+  // are imitated, nothing goes to a real person. A screen with more to show than one short film plays a list of them.
+  // Azerbaijani was voiced with the paid voice; Russian and English (2026-12-08, «Да, делай ru/en») with the free one,
+  // filmed with the screen in that language and each example as the Azerbaijani take left it.
+  // The contracts list — the module's first item in the left menu — plays the whole path, so the films of the wizard
+  // and of a contract's card are found from the menu too.
+  {
+    slug: "contracts",
+    routes: ["/contracts"],
+    tour: true,
+    more: [
+      "contract-new",
+      "contract-new-person",
+      "contract-from-word",
+      "contract-detail",
+      "contract-signing",
+      "contract-documents",
+      "contract-changes",
+      "contract-ending",
+    ],
+  },
+  { slug: "contract-new", routes: ["/contracts/new"], more: ["contract-new-person", "contract-from-word"] },
+  { slug: "contract-new-person", routes: [] },
+  // The owner's own Fanum service contract, uploaded from Word into a blank contract (2026-12-08: «бери мой фанум
+  // скрывая детали»): a demo copy, the client is the demo's Northline, every real number and name masked.
+  { slug: "contract-from-word", routes: [] },
+  {
+    slug: "contract-detail",
+    routes: ["/contracts/*"],
+    more: ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "record-discussion"],
+  },
+  { slug: "contract-signing", routes: [] },
+  { slug: "contract-documents", routes: [] },
+  { slug: "contract-changes", routes: [] },
+  { slug: "contract-ending", routes: [] },
+  { slug: "contract-milestones", routes: ["/contracts/milestones"], helpSlugs: ["contracts-milestones"] },
   { slug: "contract-lifecycle", routes: ["/contracts/lifecycle"], helpSlugs: ["contracts-lifecycle"] },
-  { slug: "contract-templates", routes: ["/contracts/templates"] },
+  { slug: "contract-templates", routes: ["/contracts/templates"], more: ["contract-template-word"] },
+  { slug: "contract-template-word", routes: [] },
+  { slug: "contract-counterparties", routes: ["/contracts/counterparties"] },
+  { slug: "contract-requisites", routes: ["/contracts/requisites"] },
   { slug: "intake-forms", routes: ["/settings/intake-forms"] },
   { slug: "contract-request", routes: ["/contracts/request"], helpSlugs: ["contracts-request"] },
   { slug: "contract-analytics", routes: ["/contracts/analytics"], helpSlugs: ["contracts-analytics"] },
+  {
+    slug: "contract-approval-rules",
+    routes: ["/settings/approval-rules", "/settings/approval-delegates"],
+    helpSlugs: ["approval-rules", "approval-delegates"],
+  },
+  // «İmza və sorğular» (filmed 2026-12-14 on a made-up company, owner: «не просто вписывай, а имитируй, создавай»): an act
+  // sent and signed by both sides, an instruction every employee signs, an expense asked for, decided in Telegram and
+  // turned into a payment draft. WhatsApp and Telegram are imitated with what the app really sent.
+  { slug: "signatures", routes: ["/signatures", "/signatures/*"], more: ["signatures-everyone"] },
+  { slug: "signatures-everyone", routes: ["/signatures/templates", "/signatures/batch/*"] },
+  { slug: "requests", routes: ["/requests", "/requests/*"] },
   { slug: "cdp-insights", routes: ["/cdp/insights"] },
   { slug: "cdp-merge-queue", routes: ["/cdp/merge-queue"] },
   { slug: "campaigns", routes: ["/campaigns"] },
   { slug: "segments", routes: ["/segments"] },
+  // Loyalty (filmed 2026-12-07 on the demo's furniture showroom, owner: «сделай подробные гайды по видео»): the builder
+  // sets up the programme (quick start, a reward, a promo code, card protection, the points rate), the till records two
+  // real purchases — a new customer and one paying with a promo code and points — and hands over a reward, the
+  // dashboard reads the day. Each example stays on the demo stand. Azerbaijani was voiced with the paid voice, Russian and English with the free one.
+  //
+  // How a customer gets the card (2026-12-13, owner: «Да, ставь»): the builder — the module's first menu item — opens on
+  // it, then plays its own film; the till has it second. The customer's phone and Google Wallet in it are drawn. There
+  // is no English take, so in English the builder keeps its own film alone.
+  { slug: "loyalty-card", routes: ["/loyalty/builder"], more: ["loyalty-builder"] },
   { slug: "loyalty-builder", routes: ["/loyalty/builder"] },
   { slug: "loyalty-dashboard", routes: ["/loyalty/dashboard"] },
   { slug: "loyalty-tiers", routes: ["/loyalty/tiers"] },
   { slug: "loyalty-earn-rules", routes: ["/loyalty/earn-rules"] },
   { slug: "loyalty-promo-codes", routes: ["/loyalty/promo-codes"] },
-  { slug: "loyalty-pos", routes: ["/loyalty/pos"] },
+  { slug: "loyalty-pos", routes: ["/loyalty/pos"], more: ["loyalty-card"] },
   { slug: "email-templates", routes: ["/email-templates"] },
   { slug: "email-log", routes: ["/email-log"] },
   { slug: "attribution-models", routes: ["/attribution/models"] },
@@ -92,11 +190,57 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "settings-voip", routes: ["/settings/voip"] },
   { slug: "invoices", routes: ["/invoices"] },
   { slug: "subscriptions", routes: ["/billing/subscriptions"] },
-  { slug: "finance", routes: ["/finance"], helpSlugs: ["finance-overview"] },
+  // Finance (filmed 2026-12-15 on an example company, owner: «подробные видео гайды… полные циклы»). The overview —
+  // the module's first item — plays the whole path: a client's cycle and a supplier's cycle first, then each tab. The
+  // tabs share one address (/finance?tab=…), so their films are found from this list; recurring invoices have their own.
+  {
+    slug: "finance",
+    routes: ["/finance"],
+    helpSlugs: ["finance-overview"],
+    tour: true,
+    more: [
+      "finance-cycle-client",
+      "finance-cycle-supplier",
+      "finance-receivables",
+      "finance-bills",
+      "finance-payment-orders",
+      "finance-bank",
+      "finance-funds",
+      "finance-recurring",
+    ],
+  },
+  { slug: "finance-cycle-client", routes: [] },
+  { slug: "finance-cycle-supplier", routes: [] },
+  { slug: "finance-receivables", routes: [] },
+  { slug: "finance-bills", routes: [] },
+  { slug: "finance-payment-orders", routes: [] },
+  { slug: "finance-bank", routes: [] },
+  { slug: "finance-funds", routes: [] },
+  { slug: "finance-recurring", routes: ["/invoices/recurring"] },
   { slug: "profitability", routes: ["/profitability"] },
   { slug: "pricing", routes: ["/pricing"] },
   { slug: "invoice-settings", routes: ["/settings/invoice-settings"] },
   { slug: "finance-notifications", routes: ["/settings/finance-notifications"] },
+  // Purchasing (docs/sales-procurement/README.md): the whole way of a
+  // customer order on the module's first screen, one short film per other
+  // screen (owner, 2026-11-19). A request's page shares the overview.
+  { slug: "procurement", routes: ["/procurement/requests"], helpSlugs: ["procurement-requests"] },
+  { slug: "procurement-orders", routes: ["/procurement/orders"] },
+  { slug: "procurement-suppliers", routes: ["/procurement/suppliers"] },
+  { slug: "procurement-reports", routes: ["/procurement/reports"] },
+  { slug: "procurement-settings", routes: ["/procurement/settings"] },
+  // Production (filmed 2026-12-14 on a local stand of the released build, owner: «видео гайды с реальными примерами и
+  // действиями»): one furniture workshop, one restaurant's chairs from the recipe to the hand-over. The menu's first
+  // screen plays the whole path.
+  {
+    slug: "manufacturing-orders",
+    routes: ["/manufacturing/orders", "/manufacturing/orders/*"],
+    tour: true,
+    more: ["manufacturing-specs", "manufacturing-my-work", "manufacturing-reports"],
+  },
+  { slug: "manufacturing-specs", routes: ["/manufacturing/specs"] },
+  { slug: "manufacturing-my-work", routes: ["/manufacturing/my-work"] },
+  { slug: "manufacturing-reports", routes: ["/manufacturing/reports"] },
   { slug: "reports", routes: ["/reports"] },
   { slug: "report-builder", routes: ["/reports/builder"] },
   { slug: "ai-command-center", routes: ["/ai-command-center"] },
@@ -105,6 +249,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "mtm-routes", routes: ["/mtm/routes"], helpSlugs: ["mtm-routes"] },
   { slug: "mtm-visits", routes: ["/mtm/visits"], helpSlugs: ["mtm-visits"] },
   { slug: "mtm-tasks", routes: ["/mtm/tasks"], helpSlugs: ["mtm-tasks"] },
+  // Filmed 2026-12-14 for real: the shelf is laid out in the office, checked on the phone (the published app on an
+  // emulator, scripts/e2e/planogram_visit.py in leaddrive-mtm) and the photo it sent is accepted in the office.
+  { slug: "mtm-planograms", routes: ["/mtm/planograms", "/mtm/planograms/*"], helpSlugs: ["mtm-planograms"] },
   { slug: "mtm-customers", routes: ["/mtm/customers"], helpSlugs: ["mtm-customers"] },
   { slug: "mtm-photos", routes: ["/mtm/photos"], helpSlugs: ["mtm-photos"] },
   { slug: "mtm-alerts", routes: ["/mtm/alerts"], helpSlugs: ["mtm-alerts"] },
@@ -112,6 +259,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "mtm-analytics", routes: ["/mtm/analytics"], helpSlugs: ["mtm-analytics"] },
   { slug: "mtm-leaderboard", routes: ["/mtm/leaderboard"], helpSlugs: ["mtm-leaderboard"] },
   { slug: "mtm-activity", routes: ["/mtm/activity"], helpSlugs: ["mtm-activity"] },
+  // Personnel → Leave (filmed 2026-12-20): a request from Time approved, the calendar, balances from the hire date, an order.
+  { slug: "personnel-leave", routes: ["/mtm/attendance/leave"] },
   { slug: "mtm-reports", routes: ["/mtm/reports"], helpSlugs: ["mtm-reports"] },
   { slug: "mtm-settings", routes: ["/mtm/settings"], helpSlugs: ["mtm-settings"] },
   // The guided demo's intro clips (src/lib/demo-center/journey). Filmed on the
@@ -150,13 +299,39 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "cdp-insights": "CDP Insights",
   "cdp-merge-queue": "CDP Merge Queue",
   "deal-detail": "Deal Page",
+  "deal-naming": "Deal Code and Name",
+  sequences: "Sales Sequences",
+  "board-view": "Board",
+  "boards-mine": "My Work",
+  "boards-my-time": "My Time",
+  "boards-teams": "Teams & Users",
   "contract-analytics": "Contract Analytics",
+  "contract-approval-rules": "Approval Rules & Delegates",
+  "contract-changes": "Changes After Signing",
+  "contract-detail": "Contract Card",
+  "contract-documents": "Documents & Money",
+  "contract-ending": "Renewal & Ending",
+  "contract-new-person": "Contract with a Person",
+  "contract-from-word": "Your Contract from Word",
+  "contract-signing": "Signing",
+  "contract-template-word": "Template from Word",
+  "contract-milestones": "Deadlines & Obligations",
+  "contract-new": "New Contract",
   "contract-lifecycle": "Contract Lifecycle",
   "contract-request": "Contract Request",
   "contract-templates": "Contract Templates",
   "email-log": "Email Log",
   "email-templates": "Email Templates",
   "finance-notifications": "Finance Notifications",
+  finance: "Finance Overview",
+  "finance-cycle-client": "A Client's Whole Cycle",
+  "finance-cycle-supplier": "A Supplier's Whole Cycle",
+  "finance-receivables": "Receivables",
+  "finance-bills": "Supplier Bills",
+  "finance-payment-orders": "Payment Orders",
+  "finance-bank": "Bank Statement",
+  "finance-funds": "Funds",
+  "finance-recurring": "Recurring Invoices",
   "forecast-snapshots": "Forecast Snapshots",
   "forecast-velocity": "Forecast Velocity",
   "forecast-waterfall": "Forecast Waterfall",
@@ -164,11 +339,16 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
   "loyalty-builder": "Loyalty Builder",
+  "loyalty-card": "How a Customer Gets the Card",
   "loyalty-dashboard": "Loyalty Dashboard",
   "loyalty-earn-rules": "Loyalty Earn Rules",
   "loyalty-pos": "Loyalty POS",
   "loyalty-promo-codes": "Loyalty Promo Codes",
   "loyalty-tiers": "Loyalty Tiers",
+  "meetings-clients": "Meetings · Clients",
+  "meetings-services": "Meetings · Services",
+  "meetings-team": "Meetings · Team",
+  "meetings-whatsapp": "Meetings · WhatsApp",
   "mtm-activity": "MTM Activity",
   "mtm-agents": "MTM Agents",
   "mtm-alerts": "MTM Alerts",
@@ -178,13 +358,23 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "mtm-map": "MTM Map",
   "mtm-overview": "MTM Overview",
   "mtm-photos": "MTM Photos",
+  "mtm-planograms": "MTM Planograms",
   "mtm-reports": "MTM Reports",
   "mtm-routes": "MTM Routes",
   "mtm-settings": "MTM Settings",
   "mtm-tasks": "MTM Tasks",
   "mtm-visits": "MTM Visits",
+  "procurement-orders": "Procurement · Orders",
+  "procurement-reports": "Procurement · Reports",
+  "procurement-settings": "Procurement · Approval Limits",
+  "procurement-suppliers": "Procurement · Suppliers",
   "sales-forecast-settings": "Sales Forecast Settings",
   "settings-voip": "Settings VoIP",
+  "signatures-everyone": "Templates & a Copy for Everyone",
+  "all-modules": "All Modules",
+  davinci: "Da Vinci",
+  "record-discussion": "Discussion on a Card",
+  "personnel-leave": "Personnel · Leave",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "VoIP Insights",
@@ -220,22 +410,55 @@ export function resolveHelpVideoRouteEntry(
   const cleanPath = pathname.split("?")[0]?.replace(/\/$/, "") || "/"
   if (isHelpVideoPathBlocked(cleanPath)) return null
 
-  return (
-    // Eligibility is filtered BEFORE the longest-route match so a section
-    // without its own recording does not silently fall back to the broader
-    // guide of a parent route (e.g. a deal page showing the deals-list video).
-    HELP_VIDEO_ENTRIES_BY_ROUTE.filter(isEligible).find((entry) =>
-      entry.routes.some((route) =>
-        // "/base/*" matches only SUB-paths of /base (e.g. a detail page
-        // /deals/<id>) but NOT /base itself — so a detail guide can differ from
-        // the list guide. Longest-route-first sort makes "/deals/*" win over
-        // "/deals" for /deals/<id>, while "/deals" still wins for /deals.
-        route.endsWith("/*")
-          ? cleanPath.startsWith(`${route.slice(0, -2)}/`)
-          : cleanPath === route || cleanPath.startsWith(`${route}/`)
-      )
-    ) ?? null
+  const matches = HELP_VIDEO_ENTRIES_BY_ROUTE.filter((entry) =>
+    entry.routes.some((route) =>
+      // "/base/*" matches only SUB-paths of /base (e.g. a detail page
+      // /deals/<id>) but NOT /base itself — so a detail guide can differ from
+      // the list guide. Longest-route-first sort makes "/deals/*" win over
+      // "/deals" for /deals/<id>, while "/deals" still wins for /deals.
+      route.endsWith("/*")
+        ? cleanPath.startsWith(`${route.slice(0, -2)}/`)
+        : cleanPath === route || cleanPath.startsWith(`${route}/`)
+    )
   )
+
+  // A screen that declares its own route owns it, recorded or not. Filtering by
+  // eligibility first left the parent's prefix match standing: /meetings/whatsapp
+  // is registered but unrecorded, so «Video dərslik» offered the four-minute
+  // tour of /meetings instead — the very thing splitting the section into four
+  // screens was meant to end (owner, 2026-11-10). Silence is the honest answer
+  // until that screen has its own film.
+  // Two films may own one screen: the first recorded in this language opens it.
+  const own = matches.filter((entry) => entry.routes.includes(cleanPath))
+  if (own.length > 0) return own.find(isEligible) ?? null
+
+  // The same holds for a screen's own sub-pages: /contracts/counterparties/company/<id> is the counterparties'
+  // screen, not a contract — before 2026-12-04 «/contracts/*» answered for it and for /contracts/requisites with the
+  // contract card's film. The most specific route that matches decides; a plain (not «/*») route owns its subtree.
+  const deepest = mostSpecificMatch(matches, cleanPath)
+  if (deepest && !deepest.route.endsWith("/*")) return isEligible(deepest.entry) ? deepest.entry : null
+
+  return (
+    matches.find(isEligible) ?? null
+  )
+}
+
+function routeMatches(route: string, path: string): boolean {
+  return route.endsWith("/*") ? path.startsWith(`${route.slice(0, -2)}/`) : path === route || path.startsWith(`${route}/`)
+}
+
+/** Of the matching entries, the one whose matching route is the longest — the screen the path is deepest inside. */
+function mostSpecificMatch(matches: readonly HelpVideoEntry[], path: string): { entry: HelpVideoEntry; route: string } | null {
+  let best: { entry: HelpVideoEntry; route: string; depth: number } | null = null
+  for (const entry of matches) {
+    for (const route of entry.routes) {
+      if (!routeMatches(route, path)) continue
+      const depth = route.endsWith("/*") ? route.length - 2 : route.length
+      // On a tie the «/*» route wins: it asks for a sub-page, so it is the narrower of the two.
+      if (!best || depth > best.depth || (depth === best.depth && route.endsWith("/*"))) best = { entry, route, depth }
+    }
+  }
+  return best
 }
 
 export function getHelpVideoForSlug(
@@ -248,6 +471,24 @@ export function getHelpVideoForSlug(
     ) ?? null
 
   return entry && isHelpVideoAvailable(entry, locale) ? entry : null
+}
+
+/**
+ * The films of the screen a film belongs to, in order — the screen's own film, then its `more` — of those recorded in
+ * this language. A film that is no screen's and has no list is a list of one.
+ */
+export function getHelpVideoPlaylist(
+  entry: HelpVideoEntry,
+  locale: HelpVideoLocale,
+  screen?: HelpVideoEntry | null,
+): HelpVideoEntry[] {
+  // The screen the person is on keeps its list when the film is in it; otherwise the film's own screen's list — never a
+  // module's whole path (`tour`), which a film is only a guest of.
+  const home = entry.more ? entry : HELP_VIDEO_ENTRIES.find((other) => !other.tour && other.more?.includes(entry.slug)) ?? entry
+  const head = screen?.more && (screen.slug === entry.slug || screen.more.includes(entry.slug)) ? screen : home
+  return [head.slug, ...(head.more ?? [])]
+    .map((slug) => HELP_VIDEO_ENTRIES.find((other) => other.slug === slug))
+    .filter((film): film is HelpVideoEntry => Boolean(film && isHelpVideoAvailable(film, locale)))
 }
 
 export function getHelpVideoAsset(entry: HelpVideoEntry, locale: HelpVideoLocale) {
@@ -274,6 +515,11 @@ export function isHelpVideoBlockedByVoiceover(slug: string) {
  * slug with no file just 404s the <video> and shows "not uploaded yet" — the
  * bug this gate exists to prevent.
  */
+/** Whole seconds of the film in this language, when the master was on disk at the last `help-video:sync`; else null. */
+export function getHelpVideoDurationSeconds(entry: HelpVideoEntry, locale: HelpVideoLocale): number | null {
+  return HELP_VIDEO_DURATIONS[`${entry.slug}.${locale}`] ?? null
+}
+
 export function isHelpVideoAvailable(entry: HelpVideoEntry, locale: HelpVideoLocale) {
   if (isHelpVideoBlockedByVoiceover(entry.slug)) return false
   return HELP_VIDEO_AVAILABILITY[entry.slug]?.includes(locale) ?? false
@@ -287,7 +533,67 @@ function isHelpVideoPathBlocked(pathname: string) {
   )
 }
 
-export function formatHelpVideoTitle(slug: string) {
+/**
+ * A film's title in the screen's language, where it has one. The titles above are English, and an Azerbaijani team saw
+ * «Contract Card» over its contract (prod walk 2026-12-04). The contracts films have their own words; the rest keep the
+ * English title until theirs are written.
+ */
+const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, string>>> = {
+  "boards-my-time": { az: "Vaxtım", ru: "Моё время" },
+  contracts: { az: "Müqavilələr", ru: "Договоры" },
+  "contract-new": { az: "Yeni müqavilə", ru: "Новый договор" },
+  "contract-detail": { az: "Müqavilə kartı", ru: "Карточка договора" },
+  "contract-milestones": { az: "Müddətlər və öhdəliklər", ru: "Сроки и обязательства" },
+  "contract-templates": { az: "Müqavilə şablonları", ru: "Шаблоны договоров" },
+  "contract-lifecycle": { az: "Müqavilənin həyat dövrü", ru: "Жизненный цикл договора" },
+  "contract-request": { az: "Müqavilə sorğusu", ru: "Заявка на договор" },
+  "contract-analytics": { az: "Müqavilə analitikası", ru: "Аналитика договоров" },
+  "contract-counterparties": { az: "Qarşı tərəflər", ru: "Контрагенты" },
+  "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
+  "contract-new-person": { az: "Fiziki şəxslə müqavilə", ru: "Договор с физлицом" },
+  "loyalty-card": { az: "Müştəri kartı necə alır", ru: "Как клиент получает карту" },
+  "contract-from-word": { az: "Hazır müqavilə Word faylından", ru: "Свой договор из Word" },
+  "contract-signing": { az: "İmza", ru: "Подпись" },
+  "contract-documents": { az: "Sənədlər və pul", ru: "Документы и деньги" },
+  "contract-changes": { az: "İmzadan sonra dəyişikliklər", ru: "Изменения после подписи" },
+  "contract-ending": { az: "Uzadılma və müqavilənin sonu", ru: "Продление и конец договора" },
+  "contract-template-word": { az: "Word faylından şablon", ru: "Шаблон из Word" },
+  "intake-forms": { az: "Qəbul formaları", ru: "Формы заявок" },
+  "contract-approval-rules": { az: "Razılaşdırma qaydaları", ru: "Правила согласования" },
+  quotes: { az: "Kommersiya təklifləri", ru: "Коммерческие предложения" },
+  deals: { az: "Sövdələşmələr", ru: "Сделки" },
+  "deal-detail": { az: "Sövdələşmənin səhifəsi", ru: "Страница сделки" },
+  pipelines: { az: "Satış mərhələləri", ru: "Воронки" },
+  "custom-fields": { az: "Xüsusi sahələr", ru: "Пользовательские поля" },
+  "deal-naming": { az: "Sövdələşmənin kodu və adı", ru: "Код и название сделки" },
+  sequences: { az: "Satış ssenariləri", ru: "Сценарии продаж" },
+  signatures: { az: "İmzalar", ru: "Подписи" },
+  "signatures-everyone": { az: "Şablon və hərəyə öz nüsxəsi", ru: "Шаблон и каждому свой экземпляр" },
+  requests: { az: "Sorğular", ru: "Заявки" },
+  "all-modules": { az: "Bütün modullar", ru: "Все модули" },
+  davinci: { az: "Da Vinci", ru: "Da Vinci" },
+  "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
+  "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },
+  "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
+  "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
+  "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },
+  "loyalty-earn-rules": { az: "Qazanma qaydaları", ru: "Правила начисления" },
+  "loyalty-promo-codes": { az: "Promo kodlar", ru: "Промокоды" },
+  "loyalty-pos": { az: "Loyallıq kassası", ru: "Касса лояльности" },
+  finance: { az: "Maliyyə icmalı", ru: "Обзор финансов" },
+  "finance-cycle-client": { az: "Müştəri ilə tam dövrə", ru: "Весь цикл с клиентом" },
+  "finance-cycle-supplier": { az: "Təchizatçı ilə tam dövrə", ru: "Весь цикл с поставщиком" },
+  "finance-receivables": { az: "Debitor borcları", ru: "Дебиторка" },
+  "finance-bills": { az: "Təchizatçı hesabları", ru: "Счета поставщиков" },
+  "finance-payment-orders": { az: "Ödəniş tapşırıqları", ru: "Платёжные поручения" },
+  "finance-bank": { az: "Bank çıxarışı", ru: "Выписка банка" },
+  "finance-funds": { az: "Fondlar", ru: "Фонды" },
+  "finance-recurring": { az: "Təkrarlanan hesab-fakturalar", ru: "Регулярные счета" },
+}
+
+export function formatHelpVideoTitle(slug: string, locale: HelpVideoLocale = "en") {
+  const local = locale === "en" ? undefined : HELP_VIDEO_TITLES_LOCAL[slug]?.[locale]
+  if (local) return local
   const override = HELP_VIDEO_TITLE_OVERRIDES[slug]
   if (override) return override
 

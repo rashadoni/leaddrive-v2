@@ -9,6 +9,7 @@ import { addDateKeyDays, currentDateKey, isDateKey } from "@/lib/mtm/mobile-week
 import { AttendanceRuleInputSchema, attendanceRuleForDate, minutesOfDay, type MtmAttendanceRule } from "@/lib/mtm/attendance-rules"
 import { resolveWorkCalendarDay, type WorkCalendarDayKind, type WorkCalendarOverride } from "@/lib/mtm/work-calendar"
 import { mtmWorkdayPauses } from "@/lib/mtm/workday-pauses"
+import type { AttendanceBreakKindTotal } from "@/lib/mtm/attendance-break-kinds-names"
 import { isValidTimezone, localDateTimeToUnambiguousUtc } from "@/lib/timezone"
 import { calculateWorkforceTimesheetDay, type WorkforceWorkdayFactsInput } from "@/lib/workforce/timesheet-calculation"
 import type { WorkforceWorkdayCorrectionFacts } from "@/lib/workforce/workday-correction-facts"
@@ -25,8 +26,13 @@ export interface MtmAttendanceEmployee {
   name: string
   /** Job title from the employee card; absent in older callers. */
   position?: string | null
+  /** Personnel number (tabel nömrəsi) from the employee card; absent in older callers. */
+  personnelNumber?: string | null
   teamId: string | null
   teamName: string | null
+  /** The card's department, above its team; absent in older callers. */
+  departmentId?: string | null
+  departmentName?: string | null
   employmentEvents?: readonly AttendanceEmploymentEvent[]
   attendanceIncludedFrom?: string | null
   participationEvents?: readonly AttendanceParticipationChange[]
@@ -104,6 +110,9 @@ export interface MtmAttendanceReportRow {
   employeeId: string
   employeeName: string
   employeePosition?: string | null
+  employeePersonnelNumber?: string | null
+  departmentId?: string | null
+  departmentName?: string | null
   teamId: string | null
   teamName: string | null
   date: string
@@ -137,6 +146,8 @@ export interface MtmAttendanceReportRow {
   approvedRequests?: AttendanceApprovedPeriod[]
   /** HR's request for an explanation of this day and the employee's answer (owner, 2026-10-16). */
   explanations?: { kind: "LATE" | "ABSENT"; status: "REQUESTED" | "ANSWERED" | "ACCEPTED" | "REJECTED"; answer: string | null }[]
+  /** Breaks by the kind the employee chose, when the company asks for kinds (`attendance-break-kinds.ts`). Never a place. */
+  breakKinds?: AttendanceBreakKindTotal[]
 }
 
 export interface MtmAttendanceReportInput {
@@ -245,7 +256,7 @@ function buildRow(employee: MtmAttendanceEmployee, date: string, days: readonly 
   const calendarKind = effective.overrideId !== null ? effective.kind : customWeekend ? "WEEKEND" : "WORKING_DAY"
   const expectedWorkSeconds = isWorkingDay ? plan.expectedSeconds : 0
   const row: MtmAttendanceReportRow = {
-    employeeId: employee.id, employeeName: employee.name, employeePosition: employee.position ?? null, teamId: employee.teamId, teamName: employee.teamName,
+    employeeId: employee.id, employeeName: employee.name, employeePosition: employee.position ?? null, employeePersonnelNumber: employee.personnelNumber ?? null, departmentId: employee.departmentId ?? null, departmentName: employee.departmentName ?? null, teamId: employee.teamId, teamName: employee.teamName,
     date, workdayId: null, kind: isWorkingDay ? date > today ? "UPCOMING" : "ABSENT"
       : ["PUBLIC_HOLIDAY", "COMPANY_HOLIDAY"].includes(calendarKind) ? "HOLIDAY" : "WEEKEND",
     factsState: "NONE", ruleId: rule.id, timezone: rule.timezone, calendarKind, calendarName: effective.name,
@@ -409,6 +420,7 @@ export function buildMtmAttendanceReport(input: MtmAttendanceReportInput) {
 export interface MtmAttendanceRowFilter {
   employeeId?: string
   teamId?: string
+  departmentId?: string
   from?: string
   to?: string
   form?: "ALL" | "LATE_EARLY" | "ABSENCES" | "JOURNAL"
@@ -417,7 +429,7 @@ export interface MtmAttendanceRowFilter {
 /** Every report form selects from these rows rather than re-reading/calculating attendance. */
 export function filterMtmAttendanceRows(rows: readonly MtmAttendanceReportRow[], filter: MtmAttendanceRowFilter = {}) {
   return rows.filter((row) => (!filter.employeeId || row.employeeId === filter.employeeId)
-    && (!filter.teamId || row.teamId === filter.teamId) && (!filter.from || row.date >= filter.from) && (!filter.to || row.date <= filter.to)
+    && (!filter.teamId || row.teamId === filter.teamId) && (!filter.departmentId || row.departmentId === filter.departmentId) && (!filter.from || row.date >= filter.from) && (!filter.to || row.date <= filter.to)
     && (filter.form !== "LATE_EARLY" || (row.lateSeconds ?? 0) > 0 || (row.earlyLeaveSeconds ?? 0) > 0)
     && (filter.form !== "ABSENCES" || row.kind === "ABSENT") && (filter.form !== "JOURNAL" || row.events.length > 0 || Boolean(row.corrections?.length)))
 }

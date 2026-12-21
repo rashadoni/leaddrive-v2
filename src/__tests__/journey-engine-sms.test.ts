@@ -50,7 +50,7 @@ vi.mock("@/lib/sms", () => ({
   }),
 }))
 
-vi.mock("@/lib/whatsapp", () => ({ sendWhatsAppTemplate: mockSendWhatsAppTemplate }))
+vi.mock("@/lib/whatsapp", () => ({ sendWhatsAppTemplate: mockSendWhatsAppTemplate, resolveWhatsAppConfig: vi.fn() }))
 
 vi.mock("@/lib/email", () => ({
   sendEmail: vi.fn(async () => ({ success: true })),
@@ -92,6 +92,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     contact: {
       findFirst: vi.fn(async () => state.contact),
+      findMany: vi.fn(async () => []),
       updateMany: vi.fn(async () => ({ count: state.contact ? 1 : 0 })),
     },
     lead: {
@@ -116,6 +117,10 @@ vi.mock("@/lib/prisma", () => ({
     channelMessage: {
       findMany: vi.fn(async () => state.whatsappInboundChannels.map((channelConfigId) => ({ channelConfigId }))),
     },
+    // Nobody has refused anything in these cases.
+    surveyUnsubscribe: { findMany: vi.fn(async () => []) },
+    channelPreference: { findFirst: vi.fn(async () => null) },
+    socialConversation: { findFirst: vi.fn(async () => null) },
   },
 }))
 
@@ -189,24 +194,28 @@ describe("journey-engine — SMS step", () => {
     expect(result.message).toContain("SMS sent to +994501234567")
   })
 
-  it("skips the send when contact has no phone — still marks step completed", async () => {
+  it("skips the send when contact has no phone — the step says it did not reach, the journey goes on", async () => {
     setupBase({ phone: null, message: "Hi" })
 
     const result = await processEnrollmentStep("enr_1", "org_1")
 
     expect(sendSms).not.toHaveBeenCalled()
-    expect(result.status).toBe("completed")
+    expect(result).toMatchObject({ status: "skipped", problem: "no_phone" })
     expect(result.message).toMatch(/SMS skipped/)
+    // Its only step done, the participant is done — not stuck on the step.
+    expect(state.enrollment).toMatchObject({ status: "completed", currentStepId: null, lastError: "no_phone" })
   })
 
-  it("reports provider failure in the step message (does not throw)", async () => {
+  it("reports provider failure as a failed step with the provider's words (does not throw)", async () => {
     setupBase({ phone: "+994501234567", message: "Hi" })
     state.sendSmsResult = { success: false, error: "ATL 118: not enough units" }
 
     const result = await processEnrollmentStep("enr_1", "org_1")
 
-    expect(result.status).toBe("completed")
+    expect(result).toMatchObject({ status: "failed", problem: "send_failed" })
     expect(result.message).toContain("SMS error: ATL 118")
+    expect(state.enrollment.lastError).toBe("send_failed: ATL 118: not enough units")
+    expect(prisma.journeyStep.update).toHaveBeenCalledWith({ where: { id: "step_1" }, data: { statsFailed: { increment: 1 } } })
   })
 
   it("allows only one concurrent claimant to send the same step", async () => {
@@ -348,8 +357,8 @@ describe("journey-engine — WhatsApp step sender and saved notification choices
     ]
   }
 
-  function expectCompletedWithoutSend(result: Awaited<ReturnType<typeof processEnrollmentStep>>) {
-    expect(result.status).toBe("completed")
+  function expectCompletedWithoutSend(result: Awaited<ReturnType<typeof processEnrollmentStep>>, status: "skipped" | "failed") {
+    expect(result.status).toBe(status)
     expect(mockSendWhatsAppTemplate).not.toHaveBeenCalled()
     expect(sendSms).not.toHaveBeenCalled()
     expect(state.enrollment).toMatchObject({ status: "completed", currentStepId: null, processingToken: null })
@@ -402,7 +411,7 @@ describe("journey-engine — WhatsApp step sender and saved notification choices
 
     const result = await processEnrollmentStep("enr_1", "org_1")
 
-    expectCompletedWithoutSend(result)
+    expectCompletedWithoutSend(result, "skipped")
     expect(result.message).toContain("no template configured")
   })
 
@@ -421,7 +430,7 @@ describe("journey-engine — WhatsApp step sender and saved notification choices
 
     const result = await processEnrollmentStep("enr_1", "org_1")
 
-    expectCompletedWithoutSend(result)
+    expectCompletedWithoutSend(result, "failed")
     expect(result.message).toContain("choose an active business number")
   })
 
@@ -432,7 +441,7 @@ describe("journey-engine — WhatsApp step sender and saved notification choices
 
     const result = await processEnrollmentStep("enr_1", "org_1")
 
-    expectCompletedWithoutSend(result)
+    expectCompletedWithoutSend(result, "failed")
     expect(result.message).toContain("choose an active business number")
   })
 })

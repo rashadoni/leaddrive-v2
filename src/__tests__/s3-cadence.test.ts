@@ -331,12 +331,17 @@ describe("autoExitSequenceEnrollments", () => {
     // notification targets: ownerId first, enrolledBy fallback
     const notified = vi.mocked(createNotification).mock.calls.map((c) => c[0].userId)
     expect(notified).toEqual(["owner-1", "user-3"])
+    // The bell row is about the PERSON (a module owns it) — «sequence» was owned by none, so nobody saw it.
+    for (const call of vi.mocked(createNotification).mock.calls) {
+      expect(call[0]).toMatchObject({ entityType: "contact", entityId: "ct-1" })
+      expect(call[0].title).toBe("Сценарий остановлен — клиент ответил")
+    }
 
     // E2: ONE deduped follow-up task per person (both enrollments share ct-1)
     const tasks = vi.mocked(prisma.task.create).mock.calls.map((c: any) => c[0].data)
     expect(tasks).toHaveLength(1)
     expect(tasks[0]).toMatchObject({ relatedType: "contact", relatedId: "ct-1", priority: "high", assignedTo: "owner-1" })
-    expect(tasks[0].title).toContain("Client replied")
+    expect(tasks[0].title).toContain("Клиент ответил") // the organization's language (ru by default), not English
   })
 
   // ── E2 reply reactions ──
@@ -352,7 +357,7 @@ describe("autoExitSequenceEnrollments", () => {
     expect(upd.data.nextStepAt).toBeUndefined() // survives for resume
     expect(upd.data.repliedAt).toBeInstanceOf(Date)
     const note = vi.mocked(createNotification).mock.calls[0][0]
-    expect(note.title).toContain("paused")
+    expect(note.title).toContain("на паузе")
   })
 
   it("replyReaction=continue overrides legacy exitOnReply=true (stamp only)", async () => {
@@ -382,7 +387,7 @@ describe("autoExitSequenceEnrollments", () => {
     expect(vi.mocked(prisma.task.create)).not.toHaveBeenCalled()
     const note = vi.mocked(createNotification).mock.calls[0][0]
     expect(note.type).toBe("warning")
-    expect(note.title).toContain("Third-party")
+    expect(note.title).toContain("ответил другой человек")
   })
 
   it("enrolled person WITHOUT an email on file → unverifiable sender treated as third party", async () => {
@@ -397,7 +402,7 @@ describe("autoExitSequenceEnrollments", () => {
     })
     expect(n).toBe(0)
     expect(vi.mocked(prisma.sequenceEnrollment.updateMany)).not.toHaveBeenCalled()
-    expect(vi.mocked(createNotification).mock.calls[0][0].title).toContain("Third-party")
+    expect(vi.mocked(createNotification).mock.calls[0][0].title).toContain("ответил другой человек")
   })
 
   it("fromEmail matching the enrolled person is NOT a third party (case-insensitive)", async () => {

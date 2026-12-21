@@ -64,6 +64,8 @@ export const MTM_CLIENT_VISIT_SELECT = {
   _count: { select: { photos: true } },
   actionResults: { where: { actionKey: "SIGNATURE", status: "COMPLETED" }, select: { id: true }, take: 1 },
   presentationSessions: {
+    // A planogram the agent opened for himself was not shown to the client.
+    where: { product: { planogram: { is: null } } },
     orderBy: { openedAt: "asc" },
     select: { pageCount: true, product: { select: { name: true } } },
   },

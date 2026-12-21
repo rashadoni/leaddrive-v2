@@ -11,6 +11,8 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
     },
+    customField: { findMany: vi.fn(async () => []) },
+    organization: { findUnique: vi.fn(async () => null) },
   },
   logAudit: vi.fn(),
 }))
@@ -75,6 +77,7 @@ import { prisma, logAudit } from "@/lib/prisma"
 import { getSession, getOrgId } from "@/lib/api-auth"
 import { checkContactLimit } from "@/lib/plan-limits"
 import { trackContactEvent } from "@/lib/contact-events"
+import { createNotification } from "@/lib/notifications"
 import { fireWebhooks } from "@/lib/webhooks"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { applyAutoEarn } from "@/lib/loyalty/auto-earn"
@@ -276,7 +279,8 @@ describe("POST /api/v1/contacts", () => {
       "create",
       "contact",
       "c1",
-      "Bob Smith"
+      "Bob Smith",
+      { userId: "user-1" },
     )
   })
 
@@ -405,6 +409,16 @@ describe("POST /api/v1/contacts", () => {
       fullName: "Webhook Test",
       email: "w@t.com",
     })
+  })
+
+  it("tells the team about a new contact in the organization's language, not in Russian for everybody", async () => {
+    for (const [language, title] of [["az", "Yeni kontakt"], ["ru", "Новый контакт"], ["en", "New contact"]]) {
+      vi.mocked(createNotification).mockClear()
+      vi.mocked(prisma.organization.findUnique).mockResolvedValueOnce({ settings: { language } } as any)
+      vi.mocked(prisma.contact.create).mockResolvedValue({ id: "c5", fullName: "Günay Səfərova", email: null, organizationId: "org-1", source: null } as any)
+      await POST(makeRequest("http://localhost:3000/api/v1/contacts", { method: "POST", body: JSON.stringify({ fullName: "Günay Səfərova" }) }))
+      await vi.waitFor(() => expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "org-1", title, message: expect.stringContaining("«Günay Səfərova»") })))
+    }
   })
 
   it("fires the loyalty signup auto-earn hook on create (trigger=signup, ref=contactId)", async () => {
@@ -563,7 +577,7 @@ describe("PUT /api/v1/contacts/:id", () => {
       "contact",
       "c1",
       "Updated Name",
-      { newValue: { fullName: "Updated Name" } }
+      { newValue: { fullName: "Updated Name" }, userId: "user-1" }
     )
     expect(executeWorkflows).toHaveBeenCalledWith(
       "org-1",

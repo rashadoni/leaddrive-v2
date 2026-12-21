@@ -124,7 +124,7 @@ export function OperationalReport({ lockedDivisionId }: { lockedDivisionId?: str
         .then((j) => { if (j) setDivisions(j.data?.divisions ?? []) })
         .catch(() => {})
     }
-    fetch("/api/v1/users/assignable", { credentials: "include" })
+    fetch("/api/v1/users/assignable?module=boards", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (j?.success) { const a = Array.isArray(j.data) ? j.data : (j.data?.users ?? []); setUsers(a.map((u: { id: string; name?: string; email?: string }) => ({ id: u.id, name: u.name || u.email || u.id }))) } })
       .catch(() => {})

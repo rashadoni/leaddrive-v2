@@ -11,6 +11,8 @@ vi.mock("@/lib/prisma", () => {
       update: vi.fn(),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
+      // The board's top card — a new task goes above it.
+      aggregate: vi.fn().mockResolvedValue({ _min: { boardPosition: 2048 } }),
     },
     booking: { findFirst: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
     socialMention: { updateMany: vi.fn() },
@@ -21,8 +23,9 @@ vi.mock("@/lib/prisma", () => {
     ticket:   { findFirst: vi.fn() },
     project:  { findFirst: vi.fn() },
     boardPermission: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(null) },
+    boardTeamMember: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
     division: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn() },
-    boardColumn: { findFirst: vi.fn() },
+    boardColumn: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     taskActivity: { create: vi.fn().mockResolvedValue({}), createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     customField: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn() },
     // Dynamic task-type validation (isValidTaskType): empty list → falls back to
@@ -34,9 +37,14 @@ vi.mock("@/lib/prisma", () => {
       findFirst: vi.fn().mockImplementation(async ({ where }: any) => ({ id: where.id })),
     },
     taskCollaborator: {
+      findFirst: vi.fn().mockResolvedValue(null),
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    // A new task's default reporter is the organization's setting (none here);
+    // the watcher of every task is proven in task-watcher-postgres.test.ts.
+    organization: { findUnique: vi.fn().mockResolvedValue({ settings: {} }) },
+    taskFollower: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
     $queryRaw: vi.fn().mockResolvedValue([{ max: 0 }]),
   }
@@ -161,6 +169,22 @@ describe("GET /api/v1/tasks", () => {
 
     const res = await GET(makeRequest("http://localhost/api/v1/tasks?limit=201"))
     expect(res.status).toBe(400)
+  })
+
+  it("takes a whole board in one answer — up to 1000 when the request names a board, never more", async () => {
+    // Admin: the board filter needs no board-permission lookup.
+    vi.mocked(getSession).mockResolvedValue(SESSION as any)
+    vi.mocked(prisma.task.findMany).mockResolvedValue([])
+    vi.mocked(prisma.task.count).mockResolvedValue(732)
+
+    const board = await GET(makeRequest("http://localhost/api/v1/tasks?divisionId=div-A&limit=1000&offset=0"))
+    expect(board.status).toBe(200)
+    expect(vi.mocked(prisma.task.findMany).mock.calls.at(-1)?.[0]).toMatchObject({ take: 1000, skip: 0 })
+
+    const past = await GET(makeRequest("http://localhost/api/v1/tasks?divisionId=div-A&limit=1001"))
+    expect(past.status).toBe(400)
+    const unscoped = await GET(makeRequest("http://localhost/api/v1/tasks?limit=1000"))
+    expect(unscoped.status).toBe(400)
   })
 
   it("returns tasks with filters (assignedTo, status)", async () => {
@@ -421,6 +445,8 @@ describe("POST /api/v1/tasks", () => {
     expect(createArg.data.taskKey).toBe("KHS-55")
     expect(createArg.data.createdBy).toBe("user-1") // reporter = session user
     expect(createArg.data.divisionId).toBe("div-1")
+    // Zeytun, 2026-11-12: «yeni tasklar ən üstdə olur?» — a new task goes to the top of the board.
+    expect(createArg.data.boardPosition).toBe(-1024)
     expect(prismaMock.taskActivity.create).toHaveBeenCalled()
   })
 
@@ -805,6 +831,8 @@ describe("PATCH /api/v1/tasks/:id", () => {
     await PATCH(
       makeRequest("http://localhost/api/v1/tasks/t1", {
         method: "PATCH",
+        // The screen it was done in (the proxy's x-locale) is the notice's language.
+        headers: { "x-locale": "az" },
         body: JSON.stringify({ status: "completed" }),
       }),
       makeParams("t1")
@@ -813,11 +841,12 @@ describe("PATCH /api/v1/tasks/:id", () => {
     const updateCall = vi.mocked(prisma.task.update).mock.calls[0][0] as any
     expect(updateCall.data.completedAt).toBeInstanceOf(Date)
 
-    // Also creates a completion notification
+    // Also creates a completion notification — in Azerbaijani, not «Task Completed»
     expect(createNotification).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "success",
-        title: "Task Completed",
+        title: "Tapşırıq tamamlandı",
+        message: "Tamamlandı: «Task»",
       })
     )
   })
@@ -826,7 +855,8 @@ describe("PATCH /api/v1/tasks/:id", () => {
   const boardSession = { ...SESSION, role: "sales", userId: "user-1" }
   const boardExisting = (o: any = {}) => ({
     id: "t1", title: "Task", status: "todo", organizationId: "org-1",
-    divisionId: "div-1", assignedTo: null, ...o,
+    // The member moves their own task: a board task is changed by its people only (task-ownership.ts).
+    divisionId: "div-1", assignedTo: "user-1", createdBy: "user-9", ...o,
   })
   const grant = (o: any = {}) => ({
     canView: true, canEdit: false, canMoveToTodo: false, canMoveToInProgress: false,
@@ -1024,11 +1054,124 @@ describe("PATCH /api/v1/tasks/:id", () => {
     expect(prisma.task.update).not.toHaveBeenCalled()
   })
 
+  // Ulviyya, 2026-11-12: «özümüzdən başqa bizim taskları heç kim idarə edə bilməsin»; the owner:
+  // delete — the author and the admin; «И закрыть тоже» — closing (and changing) too.
+  describe("a board task is its own people's (task-ownership.ts)", () => {
+    const fullGrant = () => grant({ canEdit: true, canMoveToTodo: true, canMoveToInProgress: true, canMoveToTesting: true, canMoveToReview: true, canMoveBack: true, canMoveToDone: true })
+    const asUser = (userId: string, role = "sales") => {
+      const session = { ...SESSION, role, userId }
+      vi.mocked(requireAuth).mockResolvedValue(session as any)
+      vi.mocked(getSession).mockResolvedValue(session as any)
+    }
+    const theirs = (o: any = {}) => boardExisting({ assignedTo: "ulviyya", createdBy: "ulviyya", ...o })
+    const patch = (body: unknown) => PATCH(makeRequest("http://localhost/api/v1/tasks/t1", { method: "PATCH", body: JSON.stringify(body) }), makeParams("t1"))
+
+    it("a colleague with every right on the board neither closes nor changes it", async () => {
+      asUser("madina")
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(theirs() as any)
+      vi.mocked(prismaMock.boardPermission.findUnique).mockResolvedValue(fullGrant() as any)
+      for (const body of [{ status: "done" }, { title: "Başqa ad" }, { collaboratorIds: ["madina"] }, { boardPosition: -5000 }]) {
+        const res = await patch(body)
+        expect(res.status, JSON.stringify(body)).toBe(403)
+      }
+      expect(prisma.task.update).not.toHaveBeenCalled()
+    })
+
+    it("its author, its assignee and a co-assignee close it", async () => {
+      vi.mocked(prismaMock.boardPermission.findUnique).mockResolvedValue(fullGrant() as any)
+      vi.mocked(prisma.task.update).mockResolvedValue(theirs({ status: "done" }) as any)
+      asUser("author")
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(theirs({ createdBy: "author" }) as any)
+      expect((await patch({ status: "done" })).status).toBe(200)
+      asUser("ulviyya")
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(theirs() as any)
+      expect((await patch({ status: "done" })).status).toBe(200)
+      asUser("co")
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(theirs() as any)
+      vi.mocked(prismaMock.taskCollaborator.findFirst).mockResolvedValueOnce({ id: "c1" } as any)
+      expect((await patch({ status: "done" })).status).toBe(200)
+      expect(prismaMock.taskCollaborator.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: "org-1", taskId: "t1", userId: "co" } }))
+    })
+
+    it("the admin manages any of them; a manager does not", async () => {
+      vi.mocked(prisma.task.update).mockResolvedValue(theirs({ status: "done" }) as any)
+      asUser("boss", "admin")
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(theirs() as any)
+      expect((await patch({ status: "done" })).status).toBe(200)
+      asUser("nazrin", "manager")
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(theirs() as any)
+      vi.mocked(prismaMock.boardPermission.findUnique).mockResolvedValue(fullGrant() as any)
+      expect((await patch({ status: "done" })).status).toBe(403)
+    })
+
+    it("only its author (or the admin) deletes it — not even its assignee", async () => {
+      vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 } as any)
+      const del = () => DELETE(makeRequest("http://localhost/api/v1/tasks/t1", { method: "DELETE" }), makeParams("t1"))
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(theirs({ createdBy: "ulviyya", assignedTo: "xayala" }) as any)
+      asUser("madina")
+      expect((await del()).status).toBe(403)
+      asUser("xayala")
+      expect((await del()).status).toBe(403)
+      expect(prisma.task.updateMany).not.toHaveBeenCalled()
+      asUser("ulviyya")
+      expect((await del()).status).toBe(200)
+      asUser("boss", "admin")
+      expect((await del()).status).toBe(200)
+    })
+
+    it("the card is told what its reader may do", async () => {
+      asUser("xayala")
+      vi.mocked(prismaMock.division.findMany).mockResolvedValue([{ id: "div-1" }] as any)
+      vi.mocked(prisma.task.findFirst).mockResolvedValue({ ...theirs({ assignedTo: "xayala" }), collaborators: [] } as any)
+      const res = await GET_BY_ID(makeRequest("http://localhost/api/v1/tasks/t1"), makeParams("t1"))
+      expect(res.status).toBe(200)
+      expect((await res.json()).data.you).toEqual({ mayManage: true, mayDelete: false })
+    })
+  })
+
+  // Xayala, 2026-11-12: «bu task dijitala aiddir ama traditional yazilib… dijitala deyişə bilmirəm».
+  describe("a task moves to another board", () => {
+    const BOARDS: Record<string, any> = {
+      "div-1": { id: "div-1", name: "Traditional · Pharmastore", isDepartment: false, headUserId: null, parentDivisionId: null, parent: null },
+      "div-2": { id: "div-2", name: "Pharmastore", isDepartment: false },
+      "folder": { id: "folder", name: "Digital Marketing", isDepartment: true },
+    }
+    const patchBoard = (divisionId: string) => PATCH(makeRequest("http://localhost/api/v1/tasks/t1", { method: "PATCH", body: JSON.stringify({ divisionId }) }), makeParams("t1"))
+    beforeEach(() => {
+      vi.mocked(prismaMock.division.findFirst).mockImplementation(async ({ where }: any) => BOARDS[where.id] ?? null)
+      vi.mocked((prismaMock as any).boardColumn.findMany).mockResolvedValue([
+        { key: "c2_todo", mapsToStatus: "todo" }, { key: "c2_ip", mapsToStatus: "in_progress" }, { key: "c2_done", mapsToStatus: "done" },
+      ])
+      vi.mocked(prisma.task.findFirst).mockResolvedValue(boardExisting({ status: "in_progress", assignedTo: "user-1" }) as any)
+      vi.mocked(prisma.task.update).mockResolvedValue(boardExisting({ divisionId: "div-2" }) as any)
+    })
+
+    it("lands in the column of the same stage, on top, and the time line says where it went", async () => {
+      const session = { ...SESSION, role: "admin", userId: "user-1" }
+      vi.mocked(requireAuth).mockResolvedValue(session as any)
+      const res = await patchBoard("div-2")
+      expect(res.status).toBe(200)
+      const update = vi.mocked(prisma.task.update).mock.calls[0][0] as any
+      expect(update.data).toMatchObject({ divisionId: "div-2", boardColumnKey: "c2_ip", boardPosition: -1024 })
+      const acts = vi.mocked((prisma as any).taskActivity.createMany).mock.calls.flatMap((c: any) => c[0].data)
+      expect(acts).toEqual(expect.arrayContaining([expect.objectContaining({ action: "board_changed", oldValue: "Traditional · Pharmastore", newValue: "Pharmastore" })]))
+    })
+
+    it("not to a folder, and not to a board the person does not see", async () => {
+      vi.mocked(requireAuth).mockResolvedValue({ ...SESSION, role: "admin", userId: "user-1" } as any)
+      expect((await patchBoard("folder")).status).toBe(400)
+      vi.mocked(requireAuth).mockResolvedValue({ ...SESSION, role: "sales", userId: "user-1" } as any)
+      vi.mocked(prismaMock.boardPermission.findUnique).mockResolvedValue(grant({ canEdit: true }) as any)
+      expect((await patchBoard("div-2")).status).toBe(403)
+      expect(prisma.task.update).not.toHaveBeenCalled()
+    })
+  })
+
   it("board move: done→other clears completedAt (head moving back)", async () => {
     const headSession = { ...SESSION, role: "sales", userId: "head-1" }
     vi.mocked(requireAuth).mockResolvedValue(headSession as any)
     vi.mocked(getSession).mockResolvedValue(headSession as any)
-    vi.mocked(prisma.task.findFirst).mockResolvedValue(boardExisting({ status: "done", completedAt: new Date() }) as any)
+    vi.mocked(prisma.task.findFirst).mockResolvedValue(boardExisting({ status: "done", completedAt: new Date(), assignedTo: "head-1" }) as any)
     vi.mocked(prismaMock.division.findFirst).mockResolvedValue({ headUserId: "head-1" } as any) // caller is the head
     vi.mocked(prismaMock.boardPermission.findUnique).mockResolvedValue(grant({ canMoveBack: true, canEdit: true }) as any)
     vi.mocked(prisma.task.update).mockResolvedValue(boardExisting({ status: "in_progress" }) as any)

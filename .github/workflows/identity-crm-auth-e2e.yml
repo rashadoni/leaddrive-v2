@@ -17,7 +17,6 @@ on:
       - 'src/lib/api-auth.ts'
       - 'src/lib/two-factor-*.ts'
       - 'src/types/next-auth.d.ts'
-      - 'prisma/schema.prisma'
       - 'prisma/migrations/20261103120000_identity_foundation/**'
       - 'prisma/migrations/20261103121000_identity_contact_revision/**'
       - 'prisma/migrations/20261103122000_identity_proof_authority/**'
@@ -27,7 +26,6 @@ on:
       - 'prisma/migrations/20261103126000_identity_common_password_recovery/**'
       - 'prisma/migrations/20261103127000_identity_onboarding_intent/**'
       - 'prisma/migrations/20261103128000_identity_onboarding_time/**'
-      - 'package-lock.json'
   workflow_dispatch:
 
 permissions:
@@ -109,6 +107,24 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci
+        # Without this, @prisma/client's postinstall runs a complete `prisma
+        # generate` inside `npm ci`, and the client was generated again below
+        # from the same schema: 12–15 min each on GitHub's AWS-hosted runners
+        # (see identity-snapshot-contract.yml).
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
+      - name: Cache generated Prisma client
+        # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
+        # The client is the PR's prisma/schema.prisma, as it always was; the
+        # base schema below only shapes the database.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
       - name: Base schema, real additive identity migration and restricted application login
         run: |
           set -euo pipefail
@@ -125,6 +141,9 @@ jobs:
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/migrations/20261103127000_identity_onboarding_intent/migration.sql
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/migrations/20261103128000_identity_onboarding_time/migration.sql
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/migrations/20261106110000_mtm_field_agent_removal/migration.sql
+          # Columns and tables of later, non-identity migrations: added from the
+          # current schema.prisma without dropping the identity SQL guards.
+          node scripts/identity/crm-browser-schema-catch-up.mjs
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v app_password="$IDENTITY_CRM_DB_PASSWORD" <<'SQL'
           CREATE ROLE identity_crm_browser LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD :'app_password';
           GRANT CONNECT ON DATABASE identity_crm_browser_test TO identity_crm_browser;
@@ -138,7 +157,8 @@ jobs:
           GRANT INSERT ON mtm_agents, identity_actor_bindings TO identity_crm_browser;
           -- Real Field removal retains cards; only the module marker and standalone credential are changed.
           -- Keep column-scoped writes and RLS; this role still cannot delete cards.
-          GRANT UPDATE (position, "teamId", "departmentId", "updatedAt", "passwordHash", "attendanceParticipant", phone, "fieldDeletedAt") ON mtm_agents TO identity_crm_browser;
+          -- Time registration issues the card its personnel number (owner, 2026-11-03).
+          GRANT UPDATE (position, "teamId", "departmentId", "updatedAt", "passwordHash", "attendanceParticipant", phone, "fieldDeletedAt", "personnelNumber") ON mtm_agents TO identity_crm_browser;
           GRANT INSERT ON mtm_departments, mtm_teams, workforce_employment_events TO identity_crm_browser;
           GRANT UPDATE ("departmentId", "updatedAt") ON mtm_teams TO identity_crm_browser;
           GRANT UPDATE (id) ON mtm_settings TO identity_crm_browser;
@@ -149,7 +169,6 @@ jobs:
           GRANT INSERT, UPDATE ON identity_onboarding_intents TO identity_crm_browser;
           SQL
           npx prisma validate
-          npx prisma generate
           node scripts/identity/crm-browser-contract.mjs prepare
       - name: Compile actual identity services for private synthetic recovery issuance
         run: node scripts/identity/compile-foundation.mjs

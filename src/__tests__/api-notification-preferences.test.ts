@@ -225,3 +225,43 @@ describe("attendance notification preference visibility", () => {
     expect(mockUpsert).not.toHaveBeenCalled()
   })
 })
+
+// Zeytun, 2026-12-07 (Nazrin: «у меня и так много мейлов… где отключить»; owner:
+// «Да, делай»): one switch of her own for mail about tasks (task-emails.ts).
+describe("the switch for mail about tasks", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(prisma.mtmSetting.findUnique).mockResolvedValue(null)
+    mockRequireSessionAuth.mockResolvedValue(SESSION)
+    mockIsAuthError.mockReturnValue(false)
+    mockGetOrgModuleContext.mockResolvedValue(fullAccessOrgCtx)
+    mockUpsert.mockResolvedValue({})
+  })
+
+  it("reads on for a person who never touched it, off once she switched it off", async () => {
+    mockFindUnique.mockResolvedValue(null)
+    expect((await (await GET(makeReq("GET"))).json()).data.taskEmails).toBe(true)
+    mockFindUnique.mockResolvedValue({ data: { taskEmails: false } })
+    expect((await (await GET(makeReq("GET"))).json()).data.taskEmails).toBe(false)
+  })
+
+  it("saves only this setting and keeps every other preference the person has", async () => {
+    const notificationPreferences = { CRM: { push: false, types: { "task.created": false } } }
+    mockFindUnique.mockResolvedValue({ data: { favorites: ["/boards"], notificationPreferences } })
+    const res = await PUT(makeReq("PUT", { taskEmails: false }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).data).toEqual({ taskEmails: false })
+    const data = { favorites: ["/boards"], notificationPreferences, taskEmails: false }
+    expect(mockUpsert).toHaveBeenCalledWith({
+      where: { userId: SESSION.userId },
+      create: { userId: SESSION.userId, organizationId: SESSION.orgId, data },
+      update: { data },
+    })
+  })
+
+  it("refuses a value that is not on or off, writing nothing", async () => {
+    mockFindUnique.mockResolvedValue(null)
+    expect((await PUT(makeReq("PUT", { taskEmails: "no" }))).status).toBe(400)
+    expect(mockUpsert).not.toHaveBeenCalled()
+  })
+})

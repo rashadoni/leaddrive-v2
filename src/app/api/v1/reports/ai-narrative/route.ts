@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { generateRevenueForecast } from "@/lib/ai/predictive"
 import { calculateChurnRisk } from "@/lib/ai/predictive"
 import { PiiMasker } from "@/lib/ai/pii-masker"
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import { anthropicFor } from "@/lib/ai/gateway"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 
@@ -16,7 +16,7 @@ import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 export const GET = withRls(async (_req, { orgId }) => {
   const budget = await checkAiBudget(orgId)
   if (!budget.allowed) {
-    return NextResponse.json({ error: "Daily AI budget exceeded" }, { status: 429 })
+    return NextResponse.json({ error: "Monthly AI budget exceeded" }, { status: 429 })
   }
 
   try {
@@ -68,7 +68,7 @@ export const GET = withRls(async (_req, { orgId }) => {
       topChurnRisks: churnRisks.slice(0, 3).map((c: any) => ({ company: c.companyName, score: c.riskScore })),
     }
 
-    const anthropic = getAnthropicClient()
+    const anthropic = await anthropicFor(orgId, "reports", { skipBudget: true })
     const piiMasker = new PiiMasker()
     const maskedContext = piiMasker.mask(JSON.stringify(context))
     const response = await anthropic.messages.create({

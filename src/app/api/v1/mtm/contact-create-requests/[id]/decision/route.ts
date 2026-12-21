@@ -6,6 +6,8 @@ import { withRouteFieldRlsAuth } from "@/lib/with-mtm-rls-auth"
 import { resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
 import { canManageFieldMasterData } from "@/lib/mtm/field-scope"
 import { rankContactDuplicates, splitContactName } from "@/lib/mtm/contact-create-request"
+import { normalizeMtmCoordinates } from "@/lib/mtm/geo-coordinates"
+import { composePersonName } from "@/lib/mtm/person-name"
 
 type RouteContext = { params: Promise<{ id: string }> }
 const decisionSchema = z.object({
@@ -68,7 +70,19 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
       const duplicates = rankContactDuplicates(requestRecord, contacts).filter((candidate) => candidate.exact)
       if (duplicates.length) throw new DecisionConflict("MTM_CONTACT_CREATE_DUPLICATE", "A matching contact already exists", duplicates)
 
-      let customer = await tx.mtmCustomer.findFirst({
+      // The clinic the agent picked from the base (2026-12-02); otherwise the
+      // one named so, and failing that a new clinic — at the agent's point
+      // when he stood there.
+      let customer = requestRecord.requestedCustomerId
+        ? await tx.mtmCustomer.findFirst({
+            where: { id: requestRecord.requestedCustomerId, organizationId: auth.orgId, deletedAt: null, objectType: { not: "DOCTOR" } },
+            select: { id: true },
+          })
+        : null
+      if (requestRecord.requestedCustomerId && !customer) {
+        throw new DecisionConflict("MTM_WORKPLACE_REFERENCE_INVALID", "The clinic picked by the agent no longer exists")
+      }
+      customer ??= await tx.mtmCustomer.findFirst({
         where: { organizationId: auth.orgId, deletedAt: null, name: { equals: requestRecord.clinicName, mode: "insensitive" } },
         select: { id: true },
       })
@@ -82,6 +96,7 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
             category: "B",
             status: "ACTIVE",
             address: requestRecord.address,
+            ...normalizeMtmCoordinates({ latitude: requestRecord.placeLatitude, longitude: requestRecord.placeLongitude }),
             notes: `Created from approved doctor request ${requestRecord.id}`,
           },
           select: { id: true },
@@ -122,7 +137,7 @@ export const POST = withRouteFieldRlsAuth<RouteContext>("write", async (req, aut
         data: {
           organizationId: auth.orgId,
           ...names,
-          displayName: requestRecord.displayName,
+          displayName: composePersonName(names),
           type: "DOCTOR",
           specialtyName: requestRecord.specialtyName,
           phone: requestRecord.phone,

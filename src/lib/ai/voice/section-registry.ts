@@ -59,6 +59,13 @@ export type SectionDescriptor = {
   currencyField?: string
   /** Immutable discriminator shared by every aggregate for this surface. */
   baseWhere?: Record<string, unknown>
+  /**
+   * For data that lives inside one menu page with several tabs (Finance shows
+   * funds, incoming bills and payment orders on /finance): the menu section
+   * whose visibility, module and role decide who may read this key. A key
+   * with `navSection` is not a menu entry of its own.
+   */
+  navSection?: string
 }
 
 /**
@@ -136,7 +143,8 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
     model: "invoice",
     permission: "invoices", module: "finance",
     statusField: "status",
-    closedStatuses: ["paid", "cancelled", "refunded"],
+    // Owed = the finance screens' open statuses: a draft was never sent, so nobody owes it (lib/crm-metrics).
+    closedStatuses: ["draft", "paid", "cancelled", "refunded"],
     dueField: "dueDate",
     createdField: "createdAt",
     amountField: "totalAmount",
@@ -169,6 +177,105 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
   segments: { model: "contactSegment", permission: "segments", module: "marketing", createdField: "createdAt" },
   journeys: { model: "journey", permission: "journeys", module: "marketing", statusField: "status", createdField: "createdAt" },
   events: { model: "event", permission: "events", module: "marketing", statusField: "status", createdField: "createdAt" },
+  // ── Added 2026-11-26 (owner: Da Vinci answers about every module) ──────
+  // Finance: /finance is one page with tabs; each tab's table is its own key.
+  "finance_bills": {
+    // Incoming bills from suppliers - what the company owes.
+    model: "bill",
+    permission: "finance", module: "finance",
+    navSection: "finance",
+    statusField: "status",
+    closedStatuses: ["paid", "cancelled"],
+    dueField: "dueDate",
+    createdField: "createdAt",
+    amountField: "totalAmount", currencyField: "currency",
+  },
+  "finance_payment-orders": {
+    model: "paymentOrder",
+    permission: "finance", module: "finance",
+    navSection: "finance",
+    statusField: "status",
+    closedStatuses: ["executed", "rejected", "cancelled"],
+    createdField: "createdAt",
+    amountField: "amount", currencyField: "currency",
+  },
+  "finance_funds": {
+    // Money: the sum of current balances in the dominant currency.
+    model: "fund",
+    permission: "finance", module: "finance",
+    navSection: "finance",
+    createdField: "createdAt",
+    amountField: "currentBalance", currencyField: "currency",
+    baseWhere: { isActive: true },
+  },
+  procurement_requests: {
+    model: "purchaseRequest",
+    permission: "purchase-requests", module: "procurement",
+    statusField: "status",
+    closedStatuses: ["ordered", "closed", "cancelled"],
+    assigneeField: "assignedToId",
+    dueField: "neededBy",
+    createdField: "createdAt",
+  },
+  procurement_orders: {
+    model: "purchaseOrder",
+    permission: "procurement", module: "procurement",
+    statusField: "status",
+    closedStatuses: ["received", "rejected", "cancelled"],
+    // Late = not delivered by the promised date.
+    dueField: "expectedDeliveryAt",
+    createdField: "createdAt",
+    amountField: "totalAmount", currencyField: "currency",
+  },
+  manufacturing_orders: {
+    model: "productionOrder",
+    permission: "manufacturing", module: "manufacturing",
+    statusField: "status",
+    closedStatuses: ["delivered", "cancelled"],
+    assigneeField: "masterId",
+    dueField: "dueDate",
+    createdField: "createdAt",
+  },
+  contracts_milestones: {
+    model: "contractMilestone",
+    permission: "contracts", module: "contracts",
+    statusField: "status",
+    closedStatuses: ["completed", "cancelled"],
+    assigneeField: "ownerUserId",
+    dueField: "dueAt",
+    createdField: "createdAt",
+  },
+  // Phone orders of the pharmacy line. Open = waiting for a manager's review.
+  orders: {
+    model: "pharmacyPhoneOrder",
+    permission: "deals", module: "sales",
+    statusField: "status",
+    closedStatuses: ["confirmed", "rejected"],
+    createdField: "createdAt",
+    amountField: "totalAmount", currencyField: "currency",
+  },
+  // Calls: who took them and how they ended. No "open" calls - status is
+  // the outcome (completed, no-answer, busy, failed...).
+  inbox_voip: {
+    model: "callLog",
+    permission: "voip", module: "voip",
+    statusField: "status",
+    assigneeField: "userId",
+    createdField: "createdAt",
+  },
+  // Social monitoring findings. Open = nobody has looked at it yet.
+  social_monitoring_mentions: {
+    model: "socialMention",
+    permission: "social", module: "social",
+    statusField: "status",
+    closedStatuses: [
+      "reviewed", "replied", "ignored",
+      "converted_to_ticket", "converted_to_lead", "converted_to_task",
+    ],
+    createdField: "createdAt",
+    // Purged by the 30-day retention: the row stays, the finding is gone.
+    baseWhere: { purgedAt: null },
+  },
   inbox: {
     model: "socialConversation",
     permission: "inbox", module: "omnichannel",
@@ -187,6 +294,8 @@ export const SECTION_DESCRIPTORS: Record<string, SectionDescriptor> = {
   mtm_routes: { model: "mtmRoute", permission: "tpm", module: "mtm", statusField: "status", createdField: "createdAt" },
   // The calendar section (owner 2026-09-23) reads the same published routes.
   mtm_calendar: { model: "mtmRoute", permission: "tpm", module: "mtm", statusField: "status", createdField: "createdAt" },
+  // A draft has no status of its own; what is live has not been archived.
+  mtm_planograms: { model: "mtmPlanogram", permission: "tpm", module: "mtm", createdField: "createdAt", baseWhere: { archivedAt: null } },
   mtm_tasks: {
     model: "mtmTask",
     permission: "tpm", module: "mtm",
@@ -229,7 +338,25 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   attribution_models: "surface",
   profitability: "surface",
   finance: "surface",
+  // A tab of «Finance» behind the tenant's own switch; its figures are worked out, not rows to list.
+  finance_vat: "surface",
   pricing: "surface",
+  procurement_suppliers: "surface",
+  procurement_settings: "config",
+  procurement_reports: "surface",
+  // What a worker does now: their own stages, read off the orders below.
+  "manufacturing_my-work": "surface",
+  manufacturing_specs: "surface",
+  manufacturing_reports: "surface",
+  // The ERP sections open empty: there is nothing to read until their cards bring the data.
+  warehouse: "surface",
+  accounting: "surface",
+  accounting_settings: "config",
+  accounting_settings_organizations: "config",
+  accounting_settings_functionality: "config",
+  accounting_settings_parameters: "config",
+  signatures: "surface",
+  requests: "surface",
   mtm: "surface",
   mtm_map: "surface",
   mtm_analytics: "surface",
@@ -237,15 +364,18 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   mtm_reports: "surface",
   mtm_attendance: "surface",
   mtm_attendance_timesheet: "surface",
+  mtm_attendance_leave: "surface",
   mtm_attendance_people: "surface",
+  mtm_attendance_documents: "surface",
+  mtm_attendance_announcements: "surface",
   mtm_attendance_settings: "config",
   mtm_attendance_reports: "surface",
+  mtm_attendance_explanations: "surface",
   mtm_activity: "surface",
   mtm_operations: "surface",
   mtm_settings: "config",
   social_monitoring_overview: "surface",
   social_monitoring_monitors: "surface",
-  social_monitoring_mentions: "surface",
   social_monitoring_replies: "surface",
   social_monitoring_sources: "surface",
   social_monitoring_scenarios: "config",
@@ -256,7 +386,6 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   social_monitoring_legal: "surface",
   voip_insights: "surface",
   support_voip: "surface",
-  inbox_voip: "surface",
   support_calendar: "surface",
   "knowledge-base": "config",
   "email-templates": "config",
@@ -269,13 +398,16 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   loyalty_tiers: "config",
   "loyalty_earn-rules": "config",
   "loyalty_promo-codes": "config",
-  inbox_automation: "config",
   "inbox_business-hours": "config",
   "inbox_ai-agent": "config",
+  "inbox_ai-training": "config",
+  inbox_comments: "surface",
   contracts_lifecycle: "surface",
+  // «Контрагенты» lists the companies and contacts the CRM already holds, through their contracts — other sections' rows.
+  contracts_counterparties: "surface",
   contracts_templates: "config",
+  contracts_requisites: "config",
   contracts_request: "config",
-  contracts_milestones: "pending",
   contracts_analytics: "surface",
   forecast: "bespoke",
   forecast_snapshots: "surface",
@@ -284,12 +416,13 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   campaigns: "bespoke",
   sequences: "pending",
   mtm_promotions: "pending",
-  "pharmacy-orders": "pending",
   mtm_photos: "pending",
   mtm_alerts: "pending",
   mtm_agents: "pending",
   mtm_contacts: "pending",
   settings_pipelines: "config",
+  "settings_deal-naming": "config",
+  "settings_sales-fields": "config",
   settings_quotas: "config",
   "settings_sales-forecast": "config",
   settings_territories: "config",
@@ -298,6 +431,11 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   // BookingAccess own/team grants must be applied before voice aggregates.
   // Navigation and the guide work; the generic tenant-wide reader is not enabled.
   [BOOKING_WORKSPACE_ENABLED ? "meetings" : "settings_booking"]: "pending",
+  // One screen per address since 2026-11-10; the same grant still has to be
+  // applied before any of them can be read aloud as numbers.
+  ...(BOOKING_WORKSPACE_ENABLED
+    ? { meetings_clients: "pending", meetings_services: "pending", meetings_whatsapp: "pending", meetings_team: "pending" } as const
+    : {}),
   "settings_ad-conversions": "config",
   "settings_intake-forms": "config",
   "settings_approval-rules": "config",
@@ -312,6 +450,8 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   settings_macros: "config",
   "settings_portal-users": "config",
   "support_ai-settings": "config",
+  // One's own hours by task and day: the voice has no reader of time entries yet.
+  "boards_my-time": "pending",
   "settings_task-templates": "config",
   "settings_invoice-settings": "config",
   "settings_finance-notifications": "config",

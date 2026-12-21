@@ -10,7 +10,6 @@ vi.mock("next/navigation", async (original) => ({ ...(await original<typeof impo
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }))
 
 import { MtmAttendanceSectionTabs } from "@/components/mtm/attendance-section-tabs"
-import { MtmModuleNavigation } from "@/components/mtm/mtm-module-navigation"
 import { accessibleNavItems, activeNavBase, navItems } from "@/lib/nav-items"
 import { readHint } from "./helpers/hint"
 
@@ -36,7 +35,7 @@ describe("Personnel's own menu at the top of its pages (owner, 2026-10-20: as in
     await render("/mtm/attendance")
     const nav = container.querySelector("nav")!
     expect(nav.getAttribute("aria-label")).toBe("Kadr uçotu")
-    expect(tabs().map((tab) => tab.textContent)).toEqual(["Bu gün", "Tabel", "Əməkdaşlar", "Hesabatlar", "Parametrlər"])
+    expect(tabs().map((tab) => tab.textContent)).toEqual(["Bu gün", "Tabel", "Məzuniyyətlər", "Əməkdaşlar", "Sənədlər", "Elanlar", "İzahatlar", "Hesabatlar", "Parametrlər"])
     expect(tabs().map((tab) => tab.getAttribute("href"))).toEqual(ALL)
     // Plain links: reachable with Tab and opened with Enter, nothing taken out of the order.
     for (const tab of tabs()) expect(tab.hasAttribute("tabindex")).toBe(false)
@@ -47,6 +46,7 @@ describe("Personnel's own menu at the top of its pages (owner, 2026-10-20: as in
     ["/mtm/attendance/review", "/mtm/attendance"],
     ["/mtm/attendance/requests", "/mtm/attendance"],
     ["/mtm/attendance/timesheet", "/mtm/attendance/timesheet"],
+    ["/mtm/attendance/leave", "/mtm/attendance/leave"],
     ["/mtm/attendance/people", "/mtm/attendance/people"],
     ["/mtm/attendance/people/agent-1", "/mtm/attendance/people"],
     ["/mtm/attendance/reports", "/mtm/attendance/reports"],
@@ -78,10 +78,5 @@ describe("Personnel's own menu at the top of its pages (owner, 2026-10-20: as in
     await render("/mtm/attendance/timesheet", ["/mtm/attendance", "/mtm/attendance/timesheet"])
     expect(tabs().map((tab) => tab.textContent)).toEqual(["Bu gün", "Tabel"])
     expect(current().map((tab) => tab.textContent)).toEqual(["Tabel"])
-  })
-
-  it("is the only menu there: the MTM module menu stays away from Personnel pages", async () => {
-    await render("/mtm/attendance/timesheet", ALL, createElement(MtmModuleNavigation))
-    expect(container.innerHTML).toBe("")
   })
 })

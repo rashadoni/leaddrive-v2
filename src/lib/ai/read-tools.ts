@@ -4,8 +4,9 @@
  * These tools let the Da Vinci chat loop RETRIEVE records (invoices, deals,
  * tasks, tickets, contacts) and render them as a structured table, as opposed
  * to the write tools in `tools.ts` which mutate CRM data behind an approval
- * gate. Read tools never write, never need approval, and are gated behind the
- * `ai_smart_search` org feature flag.
+ * gate. Read tools never write and never need approval. The chat route offers
+ * them to managers and above in every organization (until 2026-11-26 only
+ * behind the `ai_smart_search` org flag).
  *
  * Anti-hallucination contract: each tool's filter object is a CLOSED whitelist
  * enforced by a Zod `.strict()` schema (see READ_TOOL_SCHEMAS). The LLM cannot
@@ -21,7 +22,7 @@ import type { ToolMeta } from "./tools"
 import type { ModuleId } from "@/lib/modules"
 import type { Module as PermissionModule } from "@/lib/permissions"
 
-export type ReadEntityType = "invoice" | "deal" | "task" | "ticket" | "contact"
+export type ReadEntityType = "invoice" | "deal" | "task" | "ticket" | "contact" | "lead" | "quote" | "company"
 
 export type CellType = "text" | "number" | "currency" | "date" | "datetime" | "status" | "badge"
 
@@ -53,6 +54,8 @@ export interface ReadResultData {
   truncated?: boolean
   /** link to the real filtered module list page */
   listHref?: string
+  /** The sum of every matching record, not only the shown rows, per currency (no exchange rates). */
+  amounts?: Array<{ currency: string; amount: number }>
 }
 
 export const DEFAULT_LIMIT = 20
@@ -88,6 +91,8 @@ export const READ_TOOL_SCHEMAS = {
       maxAmount: z.number().optional(),
       companyId: id,
       contactId: id,
+      state: z.enum(["owed", "overdue"]).optional(),
+      sort: z.enum(["newest", "largest"]).optional(),
       limit: limitField,
     })
     .strict(),
@@ -101,6 +106,10 @@ export const READ_TOOL_SCHEMAS = {
       assignedTo: z.string().min(1).optional(), // "me" → caller, else userId
       dateFrom: isoDate,
       dateTo: isoDate,
+      closeFrom: isoDate,
+      closeTo: isoDate,
+      state: z.enum(["open", "won", "lost", "overdue"]).optional(),
+      sort: z.enum(["newest", "largest", "closing"]).optional(),
       limit: limitField,
     })
     .strict(),
@@ -116,6 +125,7 @@ export const READ_TOOL_SCHEMAS = {
       dueBefore: isoDate,
       dueAfter: isoDate,
       relatedType: z.enum(["deal", "contact", "company", "lead", "ticket"]).optional(),
+      state: z.enum(["open", "done", "overdue"]).optional(),
       limit: limitField,
     })
     .strict(),
@@ -129,6 +139,7 @@ export const READ_TOOL_SCHEMAS = {
       contactId: id,
       dateFrom: isoDate,
       dateTo: isoDate,
+      state: z.enum(["open", "closed", "overdue"]).optional(),
       limit: limitField,
     })
     .strict(),
@@ -139,6 +150,40 @@ export const READ_TOOL_SCHEMAS = {
       isActive: z.boolean().optional(),
       tag: z.string().min(1).optional(),
       search: z.string().min(1).optional(),
+      limit: limitField,
+    })
+    .strict(),
+  list_leads: z
+    .object({
+      status: z.enum(["new", "contacted", "qualified", "converted", "lost"]).optional(),
+      source: z.string().min(1).optional(),
+      assignedTo: z.string().min(1).optional(),
+      minScore: z.number().optional(),
+      dateFrom: isoDate,
+      dateTo: isoDate,
+      state: z.enum(["open", "closed"]).optional(),
+      limit: limitField,
+    })
+    .strict(),
+  list_quotes: z
+    .object({
+      status: z.enum(["draft", "sent", "viewed", "accepted", "rejected", "expired"]).optional(),
+      companyId: id,
+      minAmount: z.number().optional(),
+      maxAmount: z.number().optional(),
+      dateFrom: isoDate,
+      dateTo: isoDate,
+      state: z.enum(["waiting", "expired"]).optional(),
+      sort: z.enum(["newest", "largest"]).optional(),
+      limit: limitField,
+    })
+    .strict(),
+  list_companies: z
+    .object({
+      category: z.enum(["client", "partner", "prospect", "inactive", "supplier"]).optional(),
+      search: z.string().min(1).optional(),
+      dateFrom: isoDate,
+      dateTo: isoDate,
       limit: limitField,
     })
     .strict(),
@@ -161,6 +206,9 @@ export const READ_TOOL_MODULE: Record<string, ModuleId> = {
   list_tasks: "crm",
   list_tickets: "support",
   list_contacts: "crm",
+  list_leads: "sales",
+  list_quotes: "sales",
+  list_companies: "crm",
 }
 
 /** RBAC scope paired with each read tool; the executor enforces this again. */
@@ -170,6 +218,9 @@ export const READ_TOOL_PERMISSION: Record<string, PermissionModule> = {
   list_tasks: "tasks",
   list_tickets: "tickets",
   list_contacts: "contacts",
+  list_leads: "leads",
+  list_quotes: "offers",
+  list_companies: "companies",
 }
 
 /* ─── Column definitions (kept tight — the 380px panel shows ~4) ──────────── */
@@ -205,11 +256,33 @@ export const READ_COLUMNS: Record<ReadEntityType, ReadColumn[]> = {
     { key: "phone", labelKey: "phone", label: "Phone", type: "text" },
     { key: "category", labelKey: "category", label: "Category", type: "badge" },
   ],
+  lead: [
+    { key: "contactName", labelKey: "name", label: "Name", type: "text" },
+    { key: "companyName", labelKey: "company", label: "Company", type: "text" },
+    { key: "status", labelKey: "status", label: "Status", type: "badge" },
+    { key: "createdAt", labelKey: "date", label: "Created", type: "date" },
+  ],
+  quote: [
+    { key: "quoteNumber", labelKey: "number", label: "Quote #", type: "text" },
+    { key: "customer", labelKey: "company", label: "Customer", type: "text" },
+    { key: "status", labelKey: "status", label: "Status", type: "status" },
+    { key: "totalAmount", labelKey: "amount", label: "Amount", type: "currency" },
+  ],
+  company: [
+    { key: "name", labelKey: "name", label: "Name", type: "text" },
+    { key: "category", labelKey: "category", label: "Category", type: "badge" },
+    { key: "industry", labelKey: "industry", label: "Industry", type: "text" },
+    { key: "city", labelKey: "city", label: "City", type: "text" },
+  ],
 }
 
 /* ─── Anthropic tool schemas (what the LLM sees) ──────────────────────────── */
 
 const limitDesc = "Max rows to return (1-50, default 20)"
+// The list comes back newest first unless the question orders it otherwise: «the three biggest deals» read as the
+// three newest named the wrong deals (2026-12-21, on the demo organization).
+const SORT_AMOUNT_DESC = "Row order. newest (default): latest first. largest: biggest amount first — use it for biggest, largest, top N by amount, and give limit N"
+const SORT_DEALS_DESC = "Row order. newest (default): latest created first. largest: biggest value first — use it for biggest, largest, top N by value, and give limit N. closing: the soonest expected close first"
 
 export const READ_TOOLS: Tool[] = [
   {
@@ -229,6 +302,8 @@ export const READ_TOOLS: Tool[] = [
         maxAmount: { type: "number", description: "Maximum total amount" },
         companyId: { type: "string" },
         contactId: { type: "string" },
+        state: { type: "string", enum: ["owed", "overdue"], description: "owed = sent and not fully paid; overdue = owed and past its due day — as the finance screens count them" },
+        sort: { type: "string", enum: ["newest", "largest"], description: SORT_AMOUNT_DESC },
         limit: { type: "number", description: limitDesc },
       },
     },
@@ -248,6 +323,10 @@ export const READ_TOOLS: Tool[] = [
         assignedTo: { type: "string", description: "User ID, or 'me' for the current user" },
         dateFrom: { type: "string", description: "ISO date — deals created on/after this date" },
         dateTo: { type: "string", description: "ISO date — deals created on/before this date" },
+        closeFrom: { type: "string", description: "ISO date — expected close on/after this date" },
+        closeTo: { type: "string", description: "ISO date — expected close on/before this date" },
+        state: { type: "string", enum: ["open", "won", "lost", "overdue"], description: "open = neither won nor lost in any spelling of the organization's stages; overdue = open with the expected close date passed" },
+        sort: { type: "string", enum: ["newest", "largest", "closing"], description: SORT_DEALS_DESC },
         limit: { type: "number", description: limitDesc },
       },
     },
@@ -268,6 +347,7 @@ export const READ_TOOLS: Tool[] = [
         dueBefore: { type: "string", description: "ISO date — tasks due on/before this date" },
         dueAfter: { type: "string", description: "ISO date — tasks due on/after this date" },
         relatedType: { type: "string", enum: ["deal", "contact", "company", "lead", "ticket"] },
+        state: { type: "string", enum: ["open", "done", "overdue"], description: "done = done, completed or cancelled; overdue = not done and past its due date" },
         limit: { type: "number", description: limitDesc },
       },
     },
@@ -287,6 +367,7 @@ export const READ_TOOLS: Tool[] = [
         contactId: { type: "string" },
         dateFrom: { type: "string", description: "ISO date — tickets created on/after this date" },
         dateTo: { type: "string", description: "ISO date — tickets created on/before this date" },
+        state: { type: "string", enum: ["open", "closed", "overdue"], description: "closed = resolved or closed; overdue = open with its answer deadline passed" },
         limit: { type: "number", description: limitDesc },
       },
     },
@@ -303,6 +384,55 @@ export const READ_TOOLS: Tool[] = [
         isActive: { type: "boolean" },
         tag: { type: "string", description: "Match a single tag on the contact" },
         search: { type: "string", description: "Case-insensitive match on full name or email" },
+        limit: { type: "number", description: limitDesc },
+      },
+    },
+  },
+  {
+    name: "list_leads",
+    description: "Retrieve a read-only list of leads, optionally filtered by status, source, assignee, minimum score or created-date range. Use when the user asks which leads.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        status: { type: "string", enum: ["new", "contacted", "qualified", "converted", "lost"] },
+        source: { type: "string" },
+        assignedTo: { type: "string", description: "User ID, or 'me' for the current user" },
+        minScore: { type: "number" },
+        dateFrom: { type: "string", description: "ISO date — leads created on/after this date" },
+        dateTo: { type: "string", description: "ISO date — leads created on/before this date" },
+        state: { type: "string", enum: ["open", "closed"], description: "closed = converted or lost" },
+        limit: { type: "number", description: limitDesc },
+      },
+    },
+  },
+  {
+    name: "list_quotes",
+    description: "Retrieve a read-only list of commercial quotes, optionally filtered by status, company, amount or created-date range. Use when the user asks which quotes.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        status: { type: "string", enum: ["draft", "sent", "viewed", "accepted", "rejected", "expired"] },
+        companyId: { type: "string" },
+        minAmount: { type: "number" },
+        maxAmount: { type: "number" },
+        dateFrom: { type: "string", description: "ISO date — quotes created on/after this date" },
+        dateTo: { type: "string", description: "ISO date — quotes created on/before this date" },
+        state: { type: "string", enum: ["waiting", "expired"], description: "waiting = sent or viewed, not answered; expired = past its valid-until date and not answered" },
+        sort: { type: "string", enum: ["newest", "largest"], description: SORT_AMOUNT_DESC },
+        limit: { type: "number", description: limitDesc },
+      },
+    },
+  },
+  {
+    name: "list_companies",
+    description: "Retrieve a read-only list of companies, optionally filtered by category, a name search or created-date range. Use when the user asks which companies or customers.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        category: { type: "string", enum: ["client", "partner", "prospect", "inactive", "supplier"] },
+        search: { type: "string", description: "Case-insensitive match on the company name" },
+        dateFrom: { type: "string", description: "ISO date — companies created on/after this date" },
+        dateTo: { type: "string", description: "ISO date — companies created on/before this date" },
         limit: { type: "number", description: limitDesc },
       },
     },

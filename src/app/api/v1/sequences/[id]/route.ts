@@ -26,6 +26,9 @@ const patchSchema = z.object({
   exitOnDealClosed: z.boolean().optional(),
   autoEnrollSources: z.array(z.string().min(1).max(60)).max(20).optional(),
   workdaysOnly: z.boolean().optional(),
+  /** Starts by itself for a deal's contact on this stage (a PipelineStage name) / when a quote is sent. */
+  autoStartStage: z.string().min(1).max(120).nullable().optional(),
+  autoStartOnQuote: z.boolean().optional(),
   steps: z.array(stepSchema).optional(),
 })
 
@@ -63,7 +66,7 @@ export const PATCH = withRls(async (req, { orgId }, { params }: { params: Promis
     )
   }
 
-  const { name, description, isActive, exitOnReply, replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources, workdaysOnly, steps } = parsed.data
+  const { name, description, isActive, exitOnReply, replyReaction, exitOnMeeting, exitOnDealClosed, autoEnrollSources, workdaysOnly, autoStartStage, autoStartOnQuote, steps } = parsed.data
   const willBeActive = isActive ?? existing.isActive
   const parentPatch = {
     ...(name !== undefined ? { name } : {}),
@@ -75,6 +78,8 @@ export const PATCH = withRls(async (req, { orgId }, { params }: { params: Promis
     ...(exitOnDealClosed !== undefined ? { exitOnDealClosed } : {}),
     ...(autoEnrollSources !== undefined ? { autoEnrollSources } : {}),
     ...(workdaysOnly !== undefined ? { workdaysOnly } : {}),
+    ...(autoStartStage !== undefined ? { autoStartStage } : {}),
+    ...(autoStartOnQuote !== undefined ? { autoStartOnQuote } : {}),
   }
 
   if (willBeActive) {

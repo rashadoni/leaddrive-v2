@@ -147,6 +147,19 @@ export default function PipelinesHelpEn() {
         </HelpCallout>
       </HelpSection>
 
+      <HelpSection title="Stage steps — what the manager does">
+        <p>
+          Open a stage: above the rules is the <strong>Stage steps</strong> block. Write what a manager does on this
+          stage, up to 8 steps. The manager sees them on the deal page under the stage track: «On the stage
+          «Negotiation» · done 1 of 3».
+        </p>
+        <HelpDef term="Ticked by the manager">For example, «Call the decision maker and confirm the budget». The manager ticks it; the deal remembers.</HelpDef>
+        <HelpDef term="By itself, when a field is filled">For example, «Set the delivery date». It ticks itself when the deal's field is filled; beside it is a «Fill in» button.</HelpDef>
+        <HelpCallout kind="tip">
+          <p>Steps advise, they do not stop: a deal moves on with steps left unticked. To keep a deal off a stage, use the rules below.</p>
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="How it all fits together">
         <ol className="list-decimal pl-5 space-y-1">
           <li>You define a <strong>pipeline</strong> and its <strong>stages</strong> here.</li>

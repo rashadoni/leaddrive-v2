@@ -1,6 +1,7 @@
 import { LEGACY_MODULE_MAP, type ModuleId } from "./modules"
+import { currentRoleAccess, isEditableCell, levelAllows, type RoleAccessMap } from "./role-access"
 
-export type Role = "superadmin" | "admin" | "manager" | "sales" | "support" | "ticketing" | "viewer" | "reviewer"
+export type Role = "superadmin" | "admin" | "manager" | "sales" | "support" | "ticketing" | "procurement" | "finance" | "viewer" | "reviewer"
 export type Action = "read" | "write" | "delete" | "export" | "admin"
 export type Module =
   | "companies" | "contacts" | "deals" | "leads" | "tasks" | "bookings"
@@ -18,6 +19,29 @@ export type Module =
   // credential and always acts as admin, and nothing should approve a payment
   // order without a person behind it.
   | "finance"
+  // Procurement for a customer order (docs/sales-procurement/README.md).
+  // `procurement` — suppliers, supplier quotes, purchase orders and their
+  // approval; `purchase-requests` — what sales asks to buy for a deal;
+  // `procurement-costs` — purchase prices, costs and margins, which sales does
+  // not read. None of the three is a member of MODULES: a purchase order is
+  // approved by a person, never by the organization's API key.
+  | "procurement" | "purchase-requests" | "procurement-costs"
+  // Production to a customer's order (docs/module-plans/manufacturing.md).
+  | "manufacturing"
+  // ERP: stock and its documents; the books (scripts/erp/README.md). What a person
+  // may do inside comes from an access profile of their own, which a later card
+  // brings; until then the roles below only read and an administrator does the rest.
+  // Neither is a member of MODULES: an API key acts as an administrator with no
+  // person behind it, and a posted document must name the person who posted it.
+  | "warehouse" | "accounting"
+  // «İmzalar» (docs/module-plans/sign-approvals.md): documents sent for
+  // signature. Not a member of MODULES either: a document goes out in the name
+  // of a person, never of the organization's API key. Which documents a person
+  // sees is narrower than the scope — src/lib/sign-docs/access.ts.
+  | "signatures"
+  // «Sorğular»: requests somebody decides. A person asks and a person decides, so
+  // no API key either; who sees which request — src/lib/requests/view.ts.
+  | "requests"
   | "inbox" | "journeys" | "segments" | "voip"
   // Social Monitoring — its own scope since the 2026-08-01 module split. It
   // shares the `social` name with the group-module it bridges to (identity entry
@@ -57,11 +81,6 @@ export type Module =
   // payment-method operators (treasury / finance ops) have a tighter
   // permission boundary than billing operators.
   | "payments"
-  // Inventory Management (D7) — warehouses, per-(warehouse, product)
-  // stock, append-only movement audit, low-stock alerts. Distinct
-  // from `commerce` because warehouse operators (logistics / supply-
-  // chain) are not the same role as order/cart operators.
-  | "inventory"
   // Promo Codes / Loyalty Management (D8) — discount-code engine +
   // per-customer points wallet + tier rules. Distinct from
   // `commerce` because marketing operators (campaign managers,
@@ -164,6 +183,14 @@ export type Module =
  */
 export const PERMISSION_MODULE_TO_MODULE_ID: Record<string, ModuleId> = {
   ...LEGACY_MODULE_MAP,
+  // Tasks, boards and task templates answer to the boards module, which follows
+  // crm for the tenant but has its own tick on the user card (modules.ts,
+  // BOARDS_MODULE_ID). LEGACY_MODULE_MAP keeps `tasks: "crm"` for the
+  // legacy-record expansion in hasModule; this bridge is only the live gate.
+  tasks: "boards",
+  // Meetings and booking pages answer to their own module since 2026-11-10;
+  // the legacy map still says `sales` for old records, this bridge is the gate.
+  bookings: "booking",
 }
 
 /**
@@ -183,7 +210,6 @@ export const MODULES: readonly Module[] = [
   "commerce",
   "subscriptions",
   "payments",
-  "inventory",
   "loyalty",
   "data-cloud",
   "revenue-recognition",
@@ -256,6 +282,18 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     // every other /api/finance route checked no role whatsoever — so a manager
     // could approve a payment order but not rename a fund.
     finance: ["read", "write", "export"],
+    // Management runs purchasing too and approves purchase orders within the
+    // organization's limits (docs/sales-procurement/README.md).
+    procurement: ["read", "write", "delete", "export"],
+    "purchase-requests": ["read", "write", "delete"],
+    "procurement-costs": ["read", "export"],
+    // The manager is the workshop's foreman: recipes, orders, who does what.
+    manufacturing: ["read", "write", "delete", "export"],
+    warehouse: ["read"],
+    accounting: ["read"],
+    // Everybody who works in the CRM sends a document and signs their own.
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
     projects: ["read", "write", "delete"],
     events: ["read", "write"],
     pricing: ["read"],
@@ -268,7 +306,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     commerce: ["read", "write", "delete"],
     subscriptions: ["read", "write", "delete"],
     payments: ["read", "write", "delete"],
-    inventory: ["read", "write", "delete"],
     loyalty: ["read", "write", "delete"],
     "data-cloud": ["read", "write", "delete"],
     // Manager controls obligations + scheduling; revenue-accountant
@@ -334,6 +371,17 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     contracts: ["read"],
     offers: ["read", "write"],
     invoices: ["read"],
+    // Sales raises a purchase request from its deal and follows its status;
+    // it does not see purchase prices or margins (procurement-costs).
+    "purchase-requests": ["read", "write"],
+    procurement: ["read"],
+    // Sales hands a deal's line to the workshop and follows it; recipes, stages
+    // and costs are not its work (src/lib/manufacturing/access.ts).
+    manufacturing: ["read"],
+    warehouse: [],
+    accounting: [],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
     tickets: ["read"],
     kb: ["read"],
     campaigns: ["read"],
@@ -363,9 +411,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     // Sales sees payment status (own deals) but cannot write — payments
     // are a finance-only mutation surface (PCI-adjacent + audit-sensitive).
     payments: ["read"],
-    // Sales reads inventory (to know "is this in stock?" before quoting)
-    // but doesn't author warehouse / movement writes — that's logistics.
-    inventory: ["read"],
     // Sales reads loyalty data (see customer tier + balance during a
     // call to know what discounts/perks to offer) but doesn't author
     // promo codes / earn adjustments — that's marketing's RBAC.
@@ -457,7 +502,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     commerce: ["read"],
     subscriptions: ["read"],
     payments: ["read"],
-    inventory: ["read"],
     loyalty: ["read"],
     "data-cloud": ["read"],
     // Support doesn't typically need revenue-recognition visibility;
@@ -500,6 +544,14 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     // visit data, agent lists, and analytics to support field ops.
     // Cannot author visits/photos or manage team structure.
     mtm: ["read"],
+    procurement: [],
+    "purchase-requests": [],
+    "procurement-costs": [],
+    manufacturing: [],
+    warehouse: [],
+    accounting: [],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
     workforce: [],
     ai: ["read"],
     settings: [],
@@ -535,7 +587,6 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     commerce: [],
     subscriptions: [],
     payments: [],
-    inventory: [],
     loyalty: [],
     "data-cloud": [],
     "revenue-recognition": [],
@@ -548,11 +599,69 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     media: [],
     "account-engagement": [],
     mtm: [],
+    procurement: [],
+    "purchase-requests": [],
+    "procurement-costs": [],
+    manufacturing: [],
+    warehouse: [],
+    accounting: [],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
     workforce: [],
     ai: ["read"],
     settings: [],
     users: [],
     audit: [],
+  },
+  // Purchasing staff (docs/sales-procurement/README.md, owner 2026-11-17):
+  // suppliers are companies, so companies/contacts are writable; deals are read
+  // to see what the customer ordered; purchase prices are their work.
+  procurement: {
+    companies: ["read", "write"],
+    contacts: ["read", "write"],
+    deals: ["read"],
+    offers: ["read"],
+    contracts: ["read"],
+    tasks: ["read", "write"],
+    projects: ["read"],
+    procurement: ["read", "write", "delete", "export"],
+    "purchase-requests": ["read", "write"],
+    "procurement-costs": ["read", "export"],
+    // What the workshop is waiting for.
+    manufacturing: ["read"],
+    warehouse: ["read"],
+    accounting: [],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
+    reports: ["read", "export"],
+    ai: ["read"],
+  },
+  // Finance staff: treasury and receivables, budgets and profitability, and a
+  // read of purchasing with its costs and margins — no sales or purchasing
+  // decisions of their own.
+  finance: {
+    companies: ["read"],
+    contacts: ["read"],
+    deals: ["read"],
+    offers: ["read"],
+    contracts: ["read"],
+    tasks: ["read", "write"],
+    projects: ["read"],
+    invoices: ["read", "write", "export"],
+    finance: ["read", "write", "export"],
+    budgeting: ["read", "write"],
+    profitability: ["read"],
+    pricing: ["read"],
+    procurement: ["read", "export"],
+    "purchase-requests": ["read"],
+    "procurement-costs": ["read", "export"],
+    manufacturing: ["read", "export"],
+    warehouse: ["read"],
+    accounting: ["read"],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
+    reports: ["read", "export"],
+    ai: ["read"],
   },
   viewer: {
     "*": ["read"],
@@ -586,6 +695,12 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   // Phone orders sit with sales (owner, 2026-10-26), gated like deals.
   "/api/v1/pharmacy-orders": "deals",
   "/api/v1/leads": "leads",
+  "/api/v1/procurement": "procurement",
+  "/api/v1/manufacturing": "manufacturing",
+  "/api/v1/warehouse": "warehouse",
+  "/api/v1/accounting": "accounting",
+  "/api/v1/signatures": "signatures",
+  "/api/v1/requests": "requests",
   "/api/v1/tasks": "tasks",
   "/api/v1/bookings": "bookings",
   "/api/v1/booking-pages": "bookings",
@@ -765,10 +880,6 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   "/api/v1/payment-intents": "payments",
   "/api/v1/payment-refunds": "payments",
   "/api/v1/payment-webhooks": "payments",
-  "/api/v1/warehouses": "inventory",
-  "/api/v1/inventory-items": "inventory",
-  "/api/v1/stock-movements": "inventory",
-  "/api/v1/low-stock-alerts": "inventory",
   "/api/v1/promo-codes": "loyalty",
   "/api/v1/promo-code-redemptions": "loyalty",
   // Per-id sub-routes (/api/v1/loyalty-accounts/<id>, /<id>/earn, /<id>/redeem)
@@ -932,6 +1043,35 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
 }
 
 /**
+ * The product catalog is nobody's one module (2026-12-05, «Продукты и услуги» moved to Sales).
+ *
+ * `/api/v1/products` resolves to the `pricing` scope, and `pricing` belongs to the Finance module.
+ * So an organization without Finance was refused its own catalog by the proxy, and a salesperson
+ * (`pricing: []`) could not load it into a quote — while quotes, deal lines, contract protocols,
+ * invoices and purchase requests all pick their lines from it.
+ *
+ *  - The tenant gate lets the catalog through when ANY module that picks from it is on
+ *    (`catalogModuleOpen`), not only Finance.
+ *  - A person READS the catalog when their role reads any scope that picks from it
+ *    (`roleReadsCatalog`). WRITING it is still `pricing` write — by default the administrator,
+ *    as before; an organization widens that in «Роли».
+ *
+ * API keys are untouched: the path still resolves to `pricing`, and a key needs that scope.
+ */
+export const CATALOG_API_PREFIX = "/api/v1/products"
+export const CATALOG_HOME_MODULES: readonly ModuleId[] = ["sales", "crm", "finance", "contracts", "procurement"]
+export const CATALOG_READ_SCOPES: readonly Module[] = ["pricing", "offers", "deals", "invoices", "contracts", "purchase-requests"]
+
+export function isCatalogApiPath(pathname: string): boolean {
+  return pathname === CATALOG_API_PREFIX || pathname.startsWith(`${CATALOG_API_PREFIX}/`)
+}
+
+/** May this role read the product catalog: it reads at least one thing that picks its lines from it. */
+export function roleReadsCatalog(role: Role, overrides?: RoleAccessMap | null): boolean {
+  return CATALOG_READ_SCOPES.some((scope) => checkPermission(role, scope, "read", overrides))
+}
+
+/**
  * Resolve a module from an API route path.
  */
 export function resolveModuleFromPath(path: string): Module | null {
@@ -994,7 +1134,22 @@ export function methodToAction(method: string): Action {
   }
 }
 
-export function checkPermission(role: Role, module: Module | string, action: Action): boolean {
+/**
+ * May this role do this here? The built-in rights of the role, unless the
+ * organization set another level for it (role-access.ts) — `overrides` names
+ * the organization's map when the caller has it at hand; otherwise the map of
+ * the organization of the request is used. `{}` asks for the built-in rights.
+ */
+export function checkPermission(role: Role, module: Module | string, action: Action, overrides?: RoleAccessMap | null): boolean {
+  const map = overrides === undefined ? currentRoleAccess() : overrides
+  const level = map?.[role]?.[module]
+  if (level && isEditableCell(role, module) && action !== "admin") {
+    return levelAllows(level, action, (other) => builtInPermission(role, module, other))
+  }
+  return builtInPermission(role, module, action)
+}
+
+function builtInPermission(role: Role, module: Module | string, action: Action): boolean {
   const perms = ROLE_PERMISSIONS[role]
   if (!perms) return false
   // A reviewer only reads, and never a closed scope — checked before the
@@ -1074,6 +1229,14 @@ export const ALL_MODULES: { id: Module; group: string }[] = [
   // matches the sidebar IA — see src/components/sidebar.tsx Phase 2 note.
   { id: "projects", group: "CRM" },
   { id: "finance", group: "Finance" },
+  { id: "procurement", group: "Procurement" },
+  { id: "purchase-requests", group: "Procurement" },
+  { id: "procurement-costs", group: "Procurement" },
+  { id: "manufacturing", group: "Manufacturing" },
+  { id: "warehouse", group: "Warehouse" },
+  { id: "accounting", group: "Accounting" },
+  { id: "signatures", group: "Signatures & Requests" },
+  { id: "requests", group: "Signatures & Requests" },
   { id: "revenue-recognition", group: "Finance" },
   { id: "education", group: "Industry" },
   { id: "financial-services", group: "Industry" },
@@ -1090,4 +1253,4 @@ export const ALL_MODULES: { id: Module; group: string }[] = [
 ]
 
 export const ALL_ACTIONS: Action[] = ["read", "write", "delete", "export", "admin"]
-export const ALL_ROLES: Role[] = ["superadmin", "admin", "manager", "sales", "support", "ticketing", "viewer", "reviewer"]
+export const ALL_ROLES: Role[] = ["superadmin", "admin", "manager", "sales", "support", "ticketing", "procurement", "finance", "viewer", "reviewer"]

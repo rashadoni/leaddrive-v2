@@ -50,8 +50,9 @@ describe("GET /api/v1/conversation-insights access", () => {
     expect(prisma.callLog.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         organizationId: "org-1",
+        // Outside the OR: it holds for an analysed call and for a recorded one alike.
         userId: "sales-1",
-        insightsAt: expect.objectContaining({ not: null }),
+        OR: expect.arrayContaining([expect.objectContaining({ insightsAt: expect.objectContaining({ not: null }) })]),
       }),
     }))
   })

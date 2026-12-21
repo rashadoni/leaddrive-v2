@@ -15,6 +15,7 @@ import { canCreateMtmRouteFor, resolveMtmRouteActor } from "@/lib/mtm/route-perm
 import type { MtmRouteTargetType } from "@/lib/mtm/route-target-types"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import type { WorkCalendarOverride } from "@/lib/mtm/work-calendar"
+import { personNameContains } from "@/lib/mtm/person-name"
 import { withMobileRls } from "@/lib/with-mobile-rls"
 
 const DEFAULT_LIMIT = 20
@@ -315,7 +316,7 @@ export const GET = withMobileRls(async (req, auth) => {
   const contactSearch: Prisma.MtmContactWhereInput = search
     ? {
         OR: [
-          { displayName: { contains: search, mode: "insensitive" } },
+          personNameContains(search),
           { externalCode: { contains: search, mode: "insensitive" } },
           { specialtyName: { contains: search, mode: "insensitive" } },
           {

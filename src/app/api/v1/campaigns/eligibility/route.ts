@@ -4,14 +4,16 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { resolveWhatsAppCampaignConfig } from "@/lib/campaigns/whatsapp-config"
+import { segmentContactWhere } from "@/lib/campaigns/audience"
 import { getTruthyString, isObjectRecord, parseWhatsAppTemplateConfig } from "@/lib/campaigns/social-broadcast"
+import { previewEmailAudience } from "@/lib/campaigns/send-campaign"
 
 const WHATSAPP_SESSION_WINDOW_HOURS = 23
 const WHATSAPP_BATCH_CAP = 50_000
 const TELEGRAM_BATCH_CAP = 1000
 
 const eligibilitySchema = z.object({
-  type: z.enum(["whatsapp", "telegram"]),
+  type: z.enum(["email", "whatsapp", "telegram"]),
   recipientMode: z.enum(["all", "contacts", "leads", "segment", "source", "manual"]).optional().default("all"),
   recipientIds: z.array(z.string()).optional().default([]),
   recipientSource: z.string().optional(),
@@ -20,7 +22,6 @@ const eligibilitySchema = z.object({
 })
 
 type EligibilityInput = z.infer<typeof eligibilitySchema>
-type SocialChannel = EligibilityInput["type"]
 type ReasonCode =
   | "missing_phone"
   | "opted_out"
@@ -59,15 +60,6 @@ function addReason(reasons: PreviewReason[], code: ReasonCode, count: number) {
   if (count > 0) reasons.push({ code, count })
 }
 
-function getDateValue(value: unknown): Date | null {
-  if (!value) return null
-  if (value instanceof Date || typeof value === "string" || typeof value === "number") {
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? null : date
-  }
-  return null
-}
-
 function cleanPhone(value: string | null | undefined): string | null {
   const phone = (value || "").replace(/[\s()+.-]/g, "").replace(/^00/, "")
   return /^[1-9]\d{6,14}$/.test(phone) ? phone : null
@@ -79,27 +71,6 @@ function extractTelegramChatId(metadata: unknown): string | null {
   if (typeof chatId === "string" && chatId) return chatId
   if (typeof chatId === "number") return String(chatId)
   return null
-}
-
-function addCommonSegmentConditions(where: Prisma.ContactWhereInput, conditions: Record<string, unknown>, channel: SocialChannel) {
-  const andConditions: Prisma.ContactWhereInput[] = []
-  const source = getTruthyString(conditions.source)
-  const name = getTruthyString(conditions.name)
-
-  if (source) andConditions.push({ source })
-  if (name) andConditions.push({ fullName: { contains: name, mode: "insensitive" } })
-
-  const createdAfter = getDateValue(conditions.createdAfter)
-  if (createdAfter) andConditions.push({ createdAt: { gte: createdAfter } })
-
-  const createdBefore = getDateValue(conditions.createdBefore)
-  if (createdBefore) andConditions.push({ createdAt: { lte: createdBefore } })
-
-  if (channel === "whatsapp" && conditions.hasPhone) {
-    andConditions.push({ phone: { not: null }, AND: [{ phone: { not: "" } }] })
-  }
-
-  if (andConditions.length > 0) where.AND = andConditions
 }
 
 async function contactWhereForPreview(orgId: string, input: EligibilityInput): Promise<Prisma.ContactWhereInput | null> {
@@ -119,12 +90,12 @@ async function contactWhereForPreview(orgId: string, input: EligibilityInput): P
   }
 
   if (input.recipientMode === "segment" && input.segmentId) {
-    const segment = await prisma.contactSegment.findFirst({
-      where: { id: input.segmentId, organizationId: orgId },
-      select: { conditions: true },
-    })
-    if (!segment || !isObjectRecord(segment.conditions)) return null
-    addCommonSegmentConditions(where, segment.conditions, input.type)
+    // The same reader as the send (lib/campaigns/audience): the preview counts
+    // the people the campaign will reach, which are the people the segment
+    // page counts. A missing segment previews nobody — the send refuses it.
+    const segmentWhere = await segmentContactWhere(orgId, input.segmentId)
+    if (!segmentWhere) return null
+    return { AND: [segmentWhere, where] }
   }
 
   return where
@@ -176,6 +147,8 @@ async function resolveWhatsAppSessionPhones(orgId: string, channelConfigId: stri
     const batch = cleanPhones.slice(offset, offset + 250)
     const inbound = await prisma.channelMessage.findMany({
       where: { organizationId: orgId, channelConfigId, direction: "inbound", channelType: "whatsapp", createdAt: { gte: since },
+        // Imported history opens no Cloud API window (lib/whatsapp-history-import).
+        historyImportedAt: null,
         OR: batch.flatMap(phone => [{ from: phone }, { from: `+${phone}` }, { metadata: { path: ["waPhone"], equals: phone } as Prisma.JsonFilter }]),
       }, select: { from: true, metadata: true },
     })
@@ -358,9 +331,21 @@ export const POST = withRlsAuth("campaigns", "read", async (req, { orgId }) => {
   }
 
   try {
+    if (parsed.data.type === "email") {
+      // The send's own reading (lib/campaigns/send-campaign): the wizard shows
+      // the number of letters that will go out, and why the rest will not.
+      const result = await previewEmailAudience(orgId, {
+        recipientMode: parsed.data.recipientMode,
+        recipientIds: parsed.data.recipientIds,
+        recipientSource: parsed.data.recipientSource ?? null,
+        segmentId: parsed.data.segmentId ?? null,
+      })
+      if ("refusal" in result) return NextResponse.json({ ...result.refusal }, { status: 422 })
+      return NextResponse.json({ success: true, data: { channel: "email", ...result.preview } })
+    }
     const data = parsed.data.type === "whatsapp"
-      ? await previewWhatsApp(orgId, parsed.data)
-      : await previewTelegram(orgId, parsed.data)
+      ? await previewWhatsApp(orgId, { ...parsed.data, type: "whatsapp" })
+      : await previewTelegram(orgId, { ...parsed.data, type: "telegram" })
 
     return NextResponse.json({ success: true, data })
   } catch (e) {

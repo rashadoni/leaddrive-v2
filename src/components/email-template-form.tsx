@@ -52,14 +52,15 @@ interface EmailTemplateFormProps {
   onDelete?: () => void
 }
 
+// Only fields a campaign fills for every recipient (`CAMPAIGN_FIELDS` in
+// lib/campaigns/content). «Service», «New services», «Improvements» and
+// «Upcoming» were offered here until 2026-12-04 and filled by nobody: the
+// customer read the braces. A campaign whose text still names such a field is
+// refused before sending.
 const variableButtons = [
   { labelKey: "varClientName", variable: "client_name", icon: "👤" },
   { labelKey: "varClientEmail", variable: "client_email", icon: "📧" },
   { labelKey: "varCompany", variable: "company", icon: "🏢" },
-  { labelKey: "varService", variable: "service", icon: "🔧" },
-  { labelKey: "varNewServices", variable: "new_services", icon: "🆕" },
-  { labelKey: "varImprovements", variable: "improvements", icon: "📊" },
-  { labelKey: "varUpcoming", variable: "upcoming", icon: "📅" },
   { labelKey: "varDate", variable: "date", icon: "📆" },
   { labelKey: "varMonth", variable: "month", icon: "🗓" },
   { labelKey: "varYear", variable: "year", icon: "📅" },

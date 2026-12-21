@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { clientIp } from "@/lib/request-ip"
-import { createNotification } from "@/lib/notifications"
+import { surveyResponseNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { reflectSurveyRatingOnTicket } from "@/lib/surveys/reflect-rating"
 
 function cors(origin?: string | null) {
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       ;(async () => {
         try {
           const { classifySentiment } = await import("@/lib/sentiment")
-          const s = await classifySentiment(parsed.data.comment as string)
+          const s = await classifySentiment(survey.organizationId, parsed.data.comment as string)
           await prisma.surveyResponse.update({ where: { id: updated.id }, data: { commentSentiment: s } })
         } catch {}
       })()
@@ -235,7 +236,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     ;(async () => {
       try {
         const { classifySentiment } = await import("@/lib/sentiment")
-        const s = await classifySentiment(parsed.data.comment as string)
+        const s = await classifySentiment(survey.organizationId, parsed.data.comment as string)
         await prisma.surveyResponse.update({ where: { id: response.id }, data: { commentSentiment: s } })
       } catch (e) {
         console.error("[surveys] comment sentiment failed:", e)
@@ -250,7 +251,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     ;(async () => {
       try {
         const recipients = await prisma.user.findMany({
-          where: { organizationId: survey.organizationId, role: { in: ["admin", "manager", "support", "superadmin"] } },
+          where: { organizationId: survey.organizationId, role: { in: ["admin", "manager", "support", "superadmin"] }, platformSupport: false },
           select: { email: true },
         })
         if (recipients.length === 0) return
@@ -290,11 +291,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   // Public respondents have no internal userId; the survey has no single owner field
   // to target, so we emit org-wide (userId="") with no push.
   // Best-effort: .catch() so it never blocks the visitor's submit round-trip.
-  createNotification({
+  notifyInLanguage({
     organizationId: survey.organizationId,
     type: "info",
-    title: "New survey response",
-    message: `A new response was submitted to "${survey.name}"`,
+    text: surveyResponseNotice({ name: survey.name }),
     entityType: "survey",
     entityId: survey.id,
     kind: "survey.response",

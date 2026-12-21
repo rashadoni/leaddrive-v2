@@ -41,6 +41,12 @@ const SIGNER_EVENT_TYPES: ReadonlySet<AuditEventType> = new Set<AuditEventType>(
   "signer_signed",
   "signer_declined",
   "signer_expired",
+  "signer_code_sent",
+  "signer_code_verified",
+  "signer_code_failed",
+  "signer_reminded",
+  "signer_contact_changed",
+  "signer_copy_sent",
 ])
 
 const ENVELOPE_EVENT_TYPES: ReadonlySet<AuditEventType> = new Set<AuditEventType>([

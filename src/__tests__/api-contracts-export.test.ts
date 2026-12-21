@@ -3,7 +3,7 @@
  *
  * Coverage:
  *   - 401 when unauthenticated
- *   - 403 when user lacks contracts read permission
+ *   - 403 when user lacks the contracts export permission
  *   - org-scoped: prisma.contract.findMany called with organizationId from auth
  *   - All supported filters passed through to where clause
  *   - Row cap: take: 10000 applied
@@ -146,13 +146,13 @@ describe("GET /api/v1/contracts/export — auth", () => {
     expect(res.status).toBe(401)
   })
 
-  it("returns 403 when user lacks contracts read permission", async () => {
+  it("returns 403 when user lacks the contracts export permission", async () => {
     vi.mocked(requireAuth).mockResolvedValue(auth403 as any)
     const res = await GET(makeReq())
     expect(res.status).toBe(403)
   })
 
-  it("returns 200 for authenticated read user", async () => {
+  it("returns 200 for a user with the export permission", async () => {
     const res = await GET(makeReq())
     expect(res.status).toBe(200)
   })

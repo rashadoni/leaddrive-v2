@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { cancelUnfinishedSessionDrafts } from "@/lib/ai/voice/action-draft"
 import { settleVoiceSeconds } from "@/lib/ai/voice/budget"
 import { voiceScopedWhere } from "@/lib/ai/voice/scoped-where"
 import { MAX_SESSION_SECONDS } from "@/lib/ai/voice/config"
 import { voiceMarkerIsPreConnection } from "@/lib/ai/voice/session-marker"
+import { parseLiveUsage } from "@/lib/ai/voice/live-usage"
 
 /**
  * Confirmed end of a conversation: close the row and hand back the unused part
@@ -13,12 +15,22 @@ import { voiceMarkerIsPreConnection } from "@/lib/ai/voice/session-marker"
  * The close is a single guarded UPDATE off `status: "active"`, so a double
  * "end" (user clicks stop as the reaper fires) cannot refund twice.
  */
+/** Код причины из консоли — или «unknown», если пришло что-то кроме короткого кода. */
+function voiceEndReason(value: unknown): string {
+  return typeof value === "string" && /^[a-z0-9_]{1,40}$/.test(value) ? value : "unknown"
+}
+
 export const POST = withRlsAuth("ai", "read", async (req, auth) => {
   const body = await req.json().catch(() => null)
-  const { voiceSessionId, elapsedSeconds } = (body ?? {}) as {
+  const { voiceSessionId, elapsedSeconds, usage, reason } = (body ?? {}) as {
     voiceSessionId?: unknown
     elapsedSeconds?: unknown
+    /** Gemini Live's token counts, as the console added up its turns (live-usage.ts). */
+    usage?: unknown
+    /** Why the console ended it: «user», «idle», «page_unload», «response_timeout»… */
+    reason?: unknown
   }
+  const liveUsage = parseLiveUsage(usage)
   if (typeof voiceSessionId !== "string" || !voiceSessionId) {
     return NextResponse.json({ error: "voiceSessionId required" }, { status: 400 })
   }
@@ -71,15 +83,41 @@ export const POST = withRlsAuth("ai", "read", async (req, auth) => {
     })
     if (closed.count !== 1) continue
 
+    // Разговор кончился — кончился и его незавершённый черновик. Иначе он
+    // остаётся висеть невидимым состоянием сессии, которое пользователь не
+    // может ни увидеть, ни убрать (см. cancelUnfinishedSessionDrafts).
+    const cancelledDrafts = await cancelUnfinishedSessionDrafts(auth.orgId, session.id, "session_ended", now)
+
     // Settle the same month in which the reservation was made. This matters
     // for a session that crosses a month boundary by a few minutes.
-    await settleVoiceSeconds(auth.orgId, auth.userId, session.reservedSeconds, billed, session.startedAt)
+    if (liveUsage) await settleVoiceSeconds(auth.orgId, auth.userId, session.reservedSeconds, billed, session.startedAt, liveUsage)
+    else await settleVoiceSeconds(auth.orgId, auth.userId, session.reservedSeconds, billed, session.startedAt)
+
+    // Почему кончился разговор — рядом с остальными его следами. Консоль слала
+    // причину всегда, а маршрут её выбрасывал: разбор показа 2026-12-07 пришлось
+    // собирать по журналу nginx. Только короткий код, никакого текста.
+    const endReason = voiceEndReason(reason)
+    try {
+      await prisma.voiceSessionTurn.create({
+        data: {
+          organizationId: auth.orgId,
+          voiceSessionId: session.id,
+          role: "tool",
+          toolName: "voice_session_end",
+          text: `${endReason} ${JSON.stringify({ seconds: billed })}`,
+        },
+      })
+    } catch {
+      // Пропавшая строка журнала не должна стоить человеку закрытия разговора.
+    }
 
     await logAudit(auth.orgId, "voice_session_ended", "voice_session", session.id, undefined, {
       userId: auth.userId,
-      newValue: { billedSeconds: billed, status: terminalStatus },
+      newValue: { billedSeconds: billed, status: terminalStatus, cancelledDrafts, reason: endReason },
     })
 
+    // Ответ не меняется: число отменённых черновиков нужно журналу, а не
+    // клиенту, и контракт этого роута ломать незачем.
     return NextResponse.json({ data: { billedSeconds: billed } })
   }
 

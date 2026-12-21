@@ -3,14 +3,13 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { requireSuperAdmin } from "@/lib/superadmin-guard"
 import {
-  assertTenantWorkforceRetentionClear,
   deactivateTenant,
   activateTenant,
   scheduleTenantDeletion,
   hardDeleteTenant,
+  readTenantWorkHistory,
   WorkforceRetentionBlockedError,
 } from "@/lib/tenant-provisioning"
-import { exportTenantData } from "@/lib/tenant-export"
 import { sendEmail } from "@/lib/email"
 import { getDeletionScheduledEmail, getDeletionCompletedEmail } from "@/lib/emails/tenant-deletion"
 import { logAudit } from "@/lib/prisma"
@@ -18,6 +17,8 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 import { reconcileModulesWithFeatures, withRequiredModules } from "@/lib/modules"
 import { featuresToStringArray } from "@/lib/tenant-capabilities"
 import { isTenantEditorCapabilityChanges, reconcileTenantEditorEntitlements } from "@/lib/tenant-editor-entitlements"
+import { changeTenantAi, readTenantAi, TENANT_AI_ASSISTANT } from "@/lib/tenant-ai-access"
+import { applyTenantFlagChanges, changeTenantModules, isTenantFlagChanges } from "@/lib/tenant-module-access"
 
 // GET /api/v1/admin/tenants/[id] — Tenant details
 export async function GET(
@@ -64,6 +65,7 @@ export async function GET(
         serverIp: tenant.serverIp,
         maxUsers: tenant.maxUsers,
         maxContacts: tenant.maxContacts,
+        aiPlatformKey: tenant.aiPlatformKey,
         features: tenant.features,
         modules: tenant.modules,
         branding: tenant.branding,
@@ -94,6 +96,10 @@ export async function PUT(
     !Array.isArray(body.features) || !isTenantEditorCapabilityChanges(body.capabilityChanges)
   )) {
     return NextResponse.json({ error: "Invalid tenant capability changes" }, { status: 400 })
+  }
+  // The editor names the flags it changed; modules have their own route (./modules).
+  if (body.flagChanges !== undefined && (body.features !== undefined || !isTenantFlagChanges(body.flagChanges))) {
+    return NextResponse.json({ error: "Invalid tenant flag changes" }, { status: 400 })
   }
 
   return runWithRlsBypass(async () => {
@@ -127,7 +133,8 @@ export async function PUT(
       const workforceKey = "workforce-hrm"
       const features = withRequiredModules(body.features).filter((feature) => feature !== workforceKey)
       if (featuresToStringArray(existing.features).includes(workforceKey)) features.push(workforceKey)
-      updateData.features = JSON.stringify(features)
+      // An array, never JSON text: a jsonb string here breaks every later `features || [flag]` (org-features.ts).
+      updateData.features = features
       // `features` is authoritative for module visibility, but `hasModule` also
       // merges the `modules` JSON column (written by Advisor Suite / capability
       // grants). Keep that column in sync so a superadmin toggling a group-module
@@ -136,19 +143,42 @@ export async function PUT(
       updateData.modules = reconcileModulesWithFeatures(features, existing.modules)
       if (body.capabilityChanges !== undefined) {
         const patch = reconcileTenantEditorEntitlements(features, existing, body.capabilityChanges)
-        updateData.features = JSON.stringify(patch.features)
+        updateData.features = patch.features
         updateData.modules = patch.modules
       }
+    }
+    if (body.flagChanges !== undefined && Object.keys(body.flagChanges).length > 0) {
+      Object.assign(updateData, applyTenantFlagChanges(existing, body.flagChanges))
     }
     if (body.branding !== undefined) {
       updateData.branding = typeof body.branding === "string" ? body.branding : JSON.stringify(body.branding)
       const brandingObj = typeof body.branding === "string" ? JSON.parse(body.branding) : body.branding
       updateData.logo = brandingObj?.logo || null
     }
-    if (body.addons !== undefined) updateData.addons = body.addons
+    if (body.addons !== undefined) {
+      // A package is a billing mark, the module switches decide the menu. A tenant never saved by them has no
+      // decision for `hasModule` to find and would gain or lose a module with the mark, so the present
+      // state is written down first.
+      const listed = (value: unknown) => [...featuresToStringArray(value)].sort().join()
+      if (listed(body.addons) !== listed(existing.addons)) {
+        const before = { ...existing, ...updateData }
+        const pinned = changeTenantModules(before, [], true)
+        if (pinned.ok) {
+          Object.assign(updateData, changeTenantAi(
+            { ...before, features: pinned.features, modules: pinned.modules },
+            TENANT_AI_ASSISTANT,
+            readTenantAi(before).assistant ? "auto" : "off",
+          ))
+        }
+      }
+      updateData.addons = body.addons
+    }
     if (body.isActive !== undefined) updateData.isActive = body.isActive
     if (body.serverType !== undefined) updateData.serverType = body.serverType
     if (body.serverIp !== undefined) updateData.serverIp = body.serverIp
+    // AI on the platform's own keys when the client has not entered its own
+    // (src/lib/ai/gateway). Only here: the superadmin decides it per client.
+    if (typeof body.aiPlatformKey === "boolean") updateData.aiPlatformKey = body.aiPlatformKey
 
     // Settings are merged (not overwritten) to preserve unrelated keys
     if (body.settings !== undefined && typeof body.settings === "object") {
@@ -180,7 +210,7 @@ export async function PUT(
     }
 
     logAudit(auth.orgId, "update", "tenant", id, existing.name, {
-      oldValue: { plan: existing.plan, isActive: existing.isActive },
+      oldValue: { plan: existing.plan, isActive: existing.isActive, aiPlatformKey: existing.aiPlatformKey },
       newValue: updateData,
     })
 
@@ -193,6 +223,7 @@ export async function PUT(
         isActive: updated.isActive,
         maxUsers: updated.maxUsers,
         maxContacts: updated.maxContacts,
+        aiPlatformKey: updated.aiPlatformKey,
         features: updated.features,
         modules: updated.modules,
         addons: updated.addons,
@@ -203,7 +234,8 @@ export async function PUT(
 
 // DELETE /api/v1/admin/tenants/[id] — Schedule deletion or force delete
 // Without ?force → schedule deletion (30 day grace period)
-// With ?force=true&confirm=<slug> → immediate hard delete with export
+// With ?force=true&confirm=<slug> → immediate hard delete. A tenant with a history
+// of worked time also needs &eraseWorkHistory=true, the administrator's own tick.
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -227,31 +259,16 @@ export async function DELETE(
       // Force delete — requires slug confirmation
       if (confirmSlug !== existing.slug) {
         return NextResponse.json(
-          { error: "Slug confirmation does not match. Pass ?confirm=<slug> to confirm deletion." },
+          { error: "Slug confirmation does not match. Pass ?confirm=<slug> to confirm deletion.", code: "SLUG_MISMATCH" },
           { status: 400 }
         )
       }
 
-      try {
-        await assertTenantWorkforceRetentionClear(id)
-      } catch (error) {
-        if (error instanceof WorkforceRetentionBlockedError) {
-          return NextResponse.json({
-            error: error.message,
-            code: error.code,
-          }, { status: 409 })
-        }
-        throw error
-      }
-
-      // Export data before deletion (best-effort)
-      let exportFilename: string | null = null
-      try {
-        const exportResult = await exportTenantData(id)
-        exportFilename = exportResult.filename
-        console.log(`[TENANT] Exported data for "${existing.name}" before deletion: ${exportFilename}`)
-      } catch (exportErr) {
-        console.error(`[TENANT] Export failed before deletion of "${existing.name}":`, exportErr)
+      const eraseWorkHistory = url.searchParams.get("eraseWorkHistory") === "true"
+      const workHistory = await readTenantWorkHistory(id)
+      if (workHistory.any && !eraseWorkHistory) {
+        const blocked = new WorkforceRetentionBlockedError()
+        return NextResponse.json({ error: blocked.message, code: blocked.code, workHistory }, { status: 409 })
       }
 
       // Capture recipients before cascade deletion, but do not tell anyone the
@@ -259,7 +276,7 @@ export async function DELETE(
       let completedDeletionRecipients: string[] = []
       try {
         const adminUsers = await prisma.user.findMany({
-          where: { organizationId: id, role: "admin" },
+          where: { organizationId: id, role: "admin", platformSupport: false },
           select: { email: true },
         })
         completedDeletionRecipients = adminUsers.map((user) => user.email)
@@ -267,17 +284,18 @@ export async function DELETE(
 
       // Hard delete (cascade)
       try {
-        await hardDeleteTenant(id)
+        await hardDeleteTenant(id, { eraseWorkHistory })
       } catch (deleteErr: any) {
         console.error(`[TENANT] Hard delete failed for "${existing.name}":`, deleteErr)
         if (deleteErr instanceof WorkforceRetentionBlockedError) {
+          // With the tick given, only an active legal hold still refuses.
           return NextResponse.json(
-            { error: deleteErr.message, code: deleteErr.code },
+            { error: deleteErr.message, code: eraseWorkHistory ? "WORK_HISTORY_HELD" : deleteErr.code },
             { status: 409 },
           )
         }
         return NextResponse.json(
-          { error: `Deletion failed: ${deleteErr.message || "Unknown error"}` },
+          { error: `Deletion failed: ${deleteErr.message || "Unknown error"}`, code: "DELETE_FAILED" },
           { status: 500 }
         )
       }
@@ -286,7 +304,7 @@ export async function DELETE(
       // concurrent Workforce write can still trip the database retention
       // guard after preflight; that must not generate a false completion.
       logAudit(auth.orgId, "force_delete", "tenant", id, existing.name, {
-        oldValue: { slug: existing.slug, plan: existing.plan },
+        oldValue: { slug: existing.slug, plan: existing.plan, ...(workHistory.any ? { workHistory } : {}) },
       })
       try {
         const emailData = getDeletionCompletedEmail({ companyName: existing.name })
@@ -298,7 +316,6 @@ export async function DELETE(
       return NextResponse.json({
         success: true,
         message: `Tenant "${existing.name}" permanently deleted`,
-        exportFilename,
       })
     } else {
       // Schedule deletion (30 day grace period)
@@ -307,7 +324,7 @@ export async function DELETE(
       // Notify admin users (best-effort)
       try {
         const adminUsers = await prisma.user.findMany({
-          where: { organizationId: id, role: "admin" },
+          where: { organizationId: id, role: "admin", platformSupport: false },
           select: { email: true },
         })
         const emailData = getDeletionScheduledEmail({

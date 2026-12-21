@@ -17,6 +17,7 @@ import {
 } from "@/lib/mtm/live-location"
 import { isLiveMapAgentPositionVisible, isLiveMapPositionVisible, isMtmPositionHeldByBreak, mtmFreshnessAcrossBreak } from "@/lib/mtm-types"
 import { readMtmLastBreakEnds } from "@/lib/mtm/live-break-ends"
+import { readWorkdayStartPlaces } from "@/lib/mtm/workday-start-place"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { isValidTimezone } from "@/lib/timezone"
 import { advanceMtmAgentLatestLocation } from "@/lib/mtm/mobile-location-latest"
@@ -109,7 +110,7 @@ type AgentWithLocations = Prisma.MtmAgentGetPayload<{
     tags: true
     mapColor: true
     locations: true
-    workdays: { select: { id: true; status: true; workDate: true; startedAt: true; pausedAt: true; completedAt: true; totalPausedSeconds: true } }
+    workdays: { select: { id: true; status: true; workDate: true; startedAt: true; pausedAt: true; completedAt: true; totalPausedSeconds: true; startLatitude: true; startLongitude: true } }
   }
 }>
 
@@ -330,7 +331,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
           // Keep an unfinished prior-day shift visible. Calling it "not
           // started" would hide the exact anomaly the operator must resolve.
           ...liveMapWorkdayRead(routeToday),
-          select: { id: true, status: true, workDate: true, startedAt: true, pausedAt: true, completedAt: true, totalPausedSeconds: true },
+          select: { id: true, status: true, workDate: true, startedAt: true, pausedAt: true, completedAt: true, totalPausedSeconds: true, startLatitude: true, startLongitude: true },
         } } : {}),
       },
     })
@@ -433,6 +434,15 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
       organizationId: orgId,
       workdays: [...shiftByAgent.values()].map((shift) => shift.effective),
     })
+    // Where each of them pressed «Начать день»: the manager sees whether the
+    // day began at home or at the first client (src/lib/mtm/workday-start-place.ts).
+    const startPlaceByWorkday = fieldSessionEnabled
+      ? await readWorkdayStartPlaces(prisma, {
+        organizationId: orgId,
+        workdays: [...shiftByAgent.values()].map((shift) => shift.effective),
+        maxAccuracyMeters,
+      })
+      : new Map()
 
     // Determine field status per agent
     const agentLocations = (agents as AgentWithLocations[]).map((a) => {
@@ -498,6 +508,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
         workdayState,
         workdayDate: fieldSessionEnabled ? effectiveWorkday?.workDate ?? null : null,
         workdayStartedAt: fieldSessionEnabled ? effectiveWorkday?.startedAt ?? null : null,
+        workdayStartPlace: fieldSessionEnabled && effectiveWorkday ? startPlaceByWorkday.get(effectiveWorkday.id) ?? null : null,
         // When the break began and when the shift was closed: the card says
         // «перерыв с 13:05», not only that the map went quiet (src/lib/mtm/live-map-state-since.ts).
         // Workforce facts: a Routes-only tenant's field session discloses its

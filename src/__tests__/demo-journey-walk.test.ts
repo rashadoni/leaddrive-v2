@@ -10,7 +10,7 @@
  * davam edin» had no button anywhere, and «Sizin tapşırığınız» had no card.
  * A test of the shape of the story cannot see that; this one can.
  */
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { act, createElement, type ComponentProps } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -40,6 +40,8 @@ import { findDemoTarget } from "@/components/demo-center/journey/demo-target"
 import { stepVoiceUrl } from "@/lib/demo-center/guide-voice"
 import { DEMO_JOURNEY_STRINGS as S } from "@/components/demo-center/journey/strings"
 import { DEMO_LIVE_CALL_STEP_ID, PROSPECT_TO_CLOSED_WON, withLiveCall, type DemoJourneyStep } from "@/lib/demo-center/journey"
+import { DemoBrandProvider } from "@/components/demo-center/demo-brand"
+import { demoBrandOf, demoBrandStory, type DemoBrand } from "@/lib/demo-center/brand"
 import { DEMO_JOURNEY_MODULES, DEMO_NEXT_MODULE_STEP_ID, getDemoJourneyModule } from "@/lib/demo-center/journey"
 import { LEADDRIVE_AGENT_PROFILE, LEADDRIVE_AGENT_PROMPT_WITH_STYLE } from "@/lib/demo-center/journey/leaddrive-agent-profile"
 
@@ -111,17 +113,18 @@ function control(step: DemoJourneyStep): HTMLElement | null {
   return named ? buttonWithText(named, target) : null
 }
 
-async function renderPlayer() {
+async function renderPlayer(brand: DemoBrand | null = null) {
   await act(async () => {
     root.render(
       createElement(
         NextIntlClientProvider,
         // Children go as the third argument; the props type insists on them too.
         { locale: "az", messages, timeZone: "Asia/Baku" } as ComponentProps<typeof NextIntlClientProvider>,
-        createElement(DemoJourneyPlayer, {
-          variant: "open",
+        // As the access page mounts it (demo-access-shell.tsx): a partner's demo is a granted one.
+        createElement(DemoBrandProvider, { brand } as ComponentProps<typeof DemoBrandProvider>, createElement(DemoJourneyPlayer, {
+          variant: brand ? undefined : "open",
           token: TOKEN,
-          manifest: PROSPECT_TO_CLOSED_WON,
+          manifest: demoBrandStory(PROSPECT_TO_CLOSED_WON, brand),
           identity: {
             name: "Nigar Əliyeva",
             company: "Xəzər Logistika MMC",
@@ -134,7 +137,7 @@ async function renderPlayer() {
           },
           company: "Xəzər Logistika MMC",
           watermark: "Xəzər Logistika MMC · Açıq demo",
-        }),
+        })),
       ),
     )
   })
@@ -208,6 +211,15 @@ const WALK_BY_MODULES = [
 ]
 
 describe("the guided story, walked through the real screens", () => {
+  it("draws the story in the CRM's own colours: its main action is the CRM's button", async () => {
+    await renderPlayer()
+    const scene = document.getElementById("demo-scene")
+    expect(scene?.closest("[data-crm-workspace]"), "the scenes are outside the CRM's styles").not.toBeNull()
+    const next = buttonWithText(S.next, document.querySelector('[data-testid="demo-coach-card"]') ?? document)
+    expect(next?.getAttribute("data-crm-button")).toBe("default")
+    expect(next?.closest("[data-crm-workspace]")).not.toBeNull()
+  })
+
   it("reaches the end pressing only what the arrow points at", async () => {
     await renderPlayer()
     const walked = await walkToEnd()
@@ -371,6 +383,65 @@ describe("the guided story, walked through the real screens", () => {
  * Instagram open rate; the customer card must carry the phone from the
  * request; and the composer must work — with a limit that says why it stops.
  */
+/**
+ * The demo of a request from the partner's site (src/lib/demo-center/brand.ts).
+ * Owner, 2026-12-21, on biznesdoktoru.az: «убери везде, они хотят от своего
+ * имени продвигать мой бренд».
+ */
+describe("a partner's demo", () => {
+  const brand = demoBrandOf("biznesdoktoru.az")!
+  const NAMED = /lead\s?drive|«?fanum/iu
+
+  /** Everything on the page a person can read or be read: words, spoken names, what stands in fields. */
+  function named(): string[] {
+    const found: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (NAMED.test(node.nodeValue ?? "")) found.push(node.nodeValue!)
+    for (const element of document.body.querySelectorAll("*")) {
+      for (const name of ["alt", "aria-label", "title", "placeholder", "src", "href"]) {
+        const value = element.getAttribute(name)
+        if (value && (NAMED.test(value) || value === "/logo.svg")) found.push(`${name}=${value}`)
+      }
+      if ((element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) && NAMED.test(element.value)) found.push(`value=${element.value.slice(0, 200)}`)
+    }
+    return found
+  }
+
+  it("walks to its end and never names LeadDrive, on any screen", async () => {
+    await renderPlayer(brand)
+    expect(document.body.textContent).toContain("Biznes Doktoru")
+    expect(document.querySelector(`img[src="${brand.logo}"]`)).not.toBeNull()
+    expect(document.querySelector("video"), "the chapters' clips are filmed on LeadDrive's screens").toBeNull()
+    const seen: Record<string, string[]> = {}
+    const walked = await walkToEnd(async (stepId) => {
+      const found = named()
+      if (found.length) seen[stepId] = found
+    })
+    expect(walked).toEqual(WALK_BY_MODULES)
+    expect(named()).toEqual([])
+    expect(seen).toEqual({})
+  }, 120_000)
+
+  it("says its product's name with the ending the name takes", async () => {
+    await renderPlayer(brand)
+    expect(document.body.textContent).toContain("AI CRM")
+    expect(document.body.textContent).not.toMatch(/AI CRM-(?:ın|da|dan|a|ı|dır)(?!\p{L})/u)
+  })
+
+  it("has a recording for every step it reads aloud", () => {
+    const steps = demoBrandStory(PROSPECT_TO_CLOSED_WON, brand).sections.flatMap((section) => section.steps)
+    const missing = steps.filter((step) => !existsSync(path.join(process.cwd(), "public", stepVoiceUrl(step))))
+    expect(missing.map((step) => step.title)).toEqual([])
+  })
+
+  it("leaves LeadDrive's own demo as it was", async () => {
+    await renderPlayer()
+    expect(document.querySelector('img[src="/logo.svg"]')).not.toBeNull()
+    expect(document.body.textContent).toContain("LeadDrive")
+    expect(document.body.textContent).not.toContain("Biznes Doktoru")
+  })
+})
+
 describe("what each chapter actually shows", () => {
   it("opens on a working team's campaigns, not a row of zeros", async () => {
     await renderPlayer()
@@ -1129,7 +1200,7 @@ describe("the Call Center module", () => {
   }, 60_000)
 
   it("tells the seller when the promise falls due and the managers 45 minutes later, and judges the week by calls made", async () => {
-    const { COMMITMENT_ALERT_TITLES, MANAGER_GRACE_MINUTES } = await import("@/lib/commitments/escalation")
+    const { MANAGER_GRACE_MINUTES } = await import("@/lib/commitments/escalation")
     const { callsDemoAlerts, callsDemoCallbackAt, callsDemoLateCallbacks } = await import("@/components/demo-center/journey/scenes/calls-demo-data")
     await openCalls()
     await walkTo("cc-promise-alerts")
@@ -1138,8 +1209,8 @@ describe("the Call Center module", () => {
     expect(alerts.map((alert) => alert.step)).toEqual(["notify-assignee", "escalate-manager"])
     expect(Date.parse(alerts[1].createdAt) - Date.parse(alerts[0].createdAt)).toBe(MANAGER_GRACE_MINUTES * 60_000)
     const shown = textOf('[data-tour-id="cc-promise-alerts"]')
-    expect(shown).toContain(COMMITMENT_ALERT_TITLES.assignee)
-    expect(shown).toContain(COMMITMENT_ALERT_TITLES.manager)
+    expect(shown).toContain("Müştəriyə verilən söz gecikir")
+    expect(shown).toContain("Öhdəlik icra olunmayıb")
     const report = callsDemoLateCallbacks(today)
     expect(report.totals).toEqual({ promises: 6, onTime: 3, late: 2, missed: 1 })
     const table = textOf('[data-tour-id="cc-promise-report"]')

@@ -33,14 +33,16 @@ export default function CompanydetailHelpEn() {
         <p>
           At the top there's a back arrow (←), a colored badge with the company's initial, the
           company <strong>name</strong>, its industry and a <strong>status</strong> badge next to it
-          (e.g. a green <em>active</em>), and an <HelpKey>Edit</HelpKey> button in the right corner.
+          (e.g. a green <em>active</em>). Under it is the actions bar — tiles <HelpKey>New deal</HelpKey> and{" "}
+          <HelpKey>New contract</HelpKey>, editing under <HelpKey>More</HelpKey> — and below it «The company's documents and
+          people»: contacts, deals, contracts and leads as tiles with their number; a tile opens its tab.
           Below that come four colored KPI cards, then the contact-info row (website, phone, email,
           city/country), and at the bottom a tabbed section.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Contacts (KPI)">Total number of contact persons linked to this company.</HelpDef>
           <HelpDef term="Active deals (KPI)">Deals currently in progress — excluding Won (WON) and Lost (LOST).</HelpDef>
-          <HelpDef term="Pipeline (KPI)">Total value of the active deals, in manat (₼).</HelpDef>
+          <HelpDef term="Pipeline (KPI)">Total value of the active deals, one figure per currency.</HelpDef>
           <HelpDef term="Days as client (KPI)">Number of days since the company was added to the CRM.</HelpDef>
           <HelpDef term="Contact-info row">Website, phone, email and location (city, country) cards; shows «—» when empty.</HelpDef>
           <HelpDef term="Tabs">Overview, Contacts, Deals, Timeline, Calls and Pricing.</HelpDef>
@@ -62,7 +64,7 @@ export default function CompanydetailHelpEn() {
           </p>
           <HelpCallout kind="see" label="What you'll see">
             Four colored cards sit side by side, each with an icon, a number and a label. The Pipeline
-            card shows its value in manat (₼). Hovering each card pops up a hint explaining what it counts.
+            card shows the sum per deal currency. Hovering each card pops up a hint explaining what it counts.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -95,9 +97,11 @@ export default function CompanydetailHelpEn() {
             Open the <HelpKey>Contacts</HelpKey> tab — the people linked to this company.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Each contact appears as a row with an initials avatar, name, position (or «—»), and email
-            and phone on the right. Clicking a row takes you to that contact's page. If there are none
-            it reads «No contacts».
+            Each contact appears as a row with an initials avatar, name, position, phone and email.
+            Clicking the name takes you to that contact's page. Two buttons sit above the list:{" "}
+            <HelpKey>Add contact</HelpKey> creates a new person in this company,{" "}
+            <HelpKey>Link an existing contact</HelpKey> finds someone already in the CRM. Each row has{" "}
+            <HelpKey>Remove from company</HelpKey>: the contact is unlinked but stays in the CRM.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -108,6 +112,11 @@ export default function CompanydetailHelpEn() {
             Each deal is listed with its name, a stage badge (LEAD, QUALIFIED, PROPOSAL, NEGOTIATION,
             WON, LOST — color-coded), its value (amount + currency) on the right, and the created date.
             Clicking a row opens that deal's page. If empty it shows «No deals».
+          </HelpCallout>
+          <HelpCallout kind="tip">
+            Next to «Deals» is the <HelpKey>Leads</HelpKey> tab: the leads linked to this company, and a{" "}
+            <HelpKey>New lead</HelpKey> button that puts the company into the form. People who can see leads
+            see this tab.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
@@ -156,9 +165,12 @@ export default function CompanydetailHelpEn() {
       </HelpSection>
 
       <HelpSection title="Step by step: edit the company details">
+        <p>
+          The fields your company made come first on the Overview tab — the <HelpKey>Custom fields</HelpKey> card. Press <HelpKey>Edit fields</HelpKey> to change them in place; the company form has them too.
+        </p>
         <HelpStep n={1}>
           <p>
-            Click the <HelpKey>Edit</HelpKey> button (pencil icon) in the top-right corner.
+            Click <HelpKey>More</HelpKey> under the name and choose <HelpKey>Edit</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             An «Edit company» dialog opens pre-filled with the current values: <strong>Name *</strong>,

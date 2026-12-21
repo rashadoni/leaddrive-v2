@@ -13,6 +13,7 @@ import {
 import type { WorkCalendarOverride } from "@/lib/mtm/work-calendar"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import { currentDateKey, isDateKey } from "@/lib/mtm/mobile-week"
+import { personNameContains } from "@/lib/mtm/person-name"
 import { isValidTimezone } from "@/lib/timezone"
 import {
   issueRouteFieldPlanningTargetPage,
@@ -38,15 +39,35 @@ type PlanningWorkplace = {
 type PlanningContact = {
   id: string
   displayName: string
+  specialtyName: string | null
   workplaces: PlanningWorkplace[]
 }
 
-const routeFieldPlanningOrganizationSelect = {
-  id: true,
-  name: true,
-  address: true,
-  city: true,
-} satisfies Prisma.MtmCustomerSelect
+/**
+ * An organization row says how many doctors work there on the route date, so
+ * the app opens a clinic's doctors from any tab it is listed on — «Bütün
+ * müştərilər» too, not only «Klinikalar» (Zeytun, 2026-11-13: «klinikanı
+ * müştəri kimi açır, həkimləri yox»). A pharmacy keeps being a stop.
+ */
+function routeFieldPlanningOrganizationSelect(date: Date) {
+  return {
+    id: true,
+    name: true,
+    address: true,
+    city: true,
+    objectType: true,
+    _count: {
+      select: {
+        contactWorkplaces: {
+          where: {
+            ...activeWorkplaceWindow(date),
+            contact: { deletedAt: null, status: "ACTIVE", type: "DOCTOR" },
+          },
+        },
+      },
+    },
+  } satisfies Prisma.MtmCustomerSelect
+}
 
 function noStoreJson(body: unknown, init?: ResponseInit) {
   const headers = new Headers(init?.headers)
@@ -83,11 +104,34 @@ function activeWorkplaceWindow(date: Date) {
   }
 }
 
+/**
+ * A clinic where a doctor assigned to the agent works on the date. Offered
+ * to open its doctors; a pharmacy is a stop of its own and is never reached
+ * this way.
+ */
+function workplaceOfAgentDoctorWhere(input: { orgId: string; agentId: string; date: Date }): Prisma.MtmCustomerWhereInput {
+  return {
+    objectType: { not: "PHARMACY" },
+    contactWorkplaces: {
+      some: {
+        ...activeWorkplaceWindow(input.date),
+        contact: {
+          organizationId: input.orgId,
+          deletedAt: null,
+          status: "ACTIVE",
+          type: "DOCTOR",
+          agentAssignments: { some: { agentId: input.agentId, ...activeFieldAssignmentWindow(input.date) } },
+        },
+      },
+    },
+  }
+}
+
 function planningContactSearchWhere(search: string): Prisma.MtmContactWhereInput | null {
   if (!search) return null
   return {
     OR: [
-      { displayName: { contains: search, mode: "insensitive" } },
+      personNameContains(search),
       { specialtyName: { contains: search, mode: "insensitive" } },
     ],
   }
@@ -113,25 +157,47 @@ function contactKeysetFilter(page: { lastName: string | null; lastId: string | n
   }
 }
 
-function selectPlanningWorkplace(workplaces: PlanningWorkplace[]): PlanningWorkplace | null {
-  if (workplaces.length === 1) return workplaces[0]
-  // Relation rows are ordered primary-first and capped at two. Therefore a
-  // first primary plus a non-primary proves uniqueness; two primaries or no
-  // primary are ambiguous and must never be guessed by the mobile planner.
-  const primary = workplaces.filter((workplace) => workplace.isPrimary)
-  return primary.length === 1 ? primary[0] : null
+/** How many of a doctor's clinics the planner lists; real doctors have one to three. */
+const PLANNING_WORKPLACE_LIMIT = 6
+
+/**
+ * A doctor who works in two clinics (Zeytun, 2026-11-13: «некоторые врачи
+ * бывают в разных клиниках… чтоб агент сам принимал решение»). He used to
+ * vanish from the planner when no single clinic was marked primary. Now he is
+ * always listed: the clinic of his last visit first, then the primary one,
+ * then the rest — and `workplaces` lets the agent pick another. `customerId`
+ * stays the default, so an app that does not know `workplaces` still saves.
+ */
+function orderPlanningWorkplaces(workplaces: PlanningWorkplace[], lastVisitedCustomerId: string | undefined): PlanningWorkplace[] {
+  const lastVisited = workplaces.filter((workplace) => workplace.customerId === lastVisitedCustomerId)
+  return [...lastVisited, ...workplaces.filter((workplace) => workplace.customerId !== lastVisitedCustomerId)]
 }
 
-function projectPlanningContact(source: PlanningContact) {
-  const workplace = selectPlanningWorkplace(source.workplaces)
+function projectPlanningContact(source: PlanningContact, lastVisitedCustomerId: string | undefined) {
+  const ordered = orderPlanningWorkplaces(source.workplaces, lastVisitedCustomerId)
+  const workplace = ordered[0]
   if (!workplace) return null
   return {
     kind: "contact" as const,
     contactId: source.id,
     name: source.displayName,
+    // Zeytun, 2026-12-08: «Marşrut qurarkən həkim ixtisasları görünmür» — the
+    // agent picks a doctor by what he treats, as in the program before. Only
+    // when the card has one; an app that does not know the field ignores it.
+    ...(source.specialtyName?.trim() ? { specialty: source.specialtyName.trim() } : {}),
     customerId: workplace.customerId,
     organizationName: workplace.customer.name,
     address: workplace.customer.address ?? workplace.customer.city,
+    ...(ordered.length > 1
+      ? {
+          workplaces: ordered.map((place) => ({
+            customerId: place.customerId,
+            name: place.customer.name,
+            address: place.customer.address ?? place.customer.city,
+            lastVisited: place.customerId === lastVisitedCustomerId,
+          })),
+        }
+      : {}),
   }
 }
 
@@ -140,14 +206,18 @@ function planningContactSelect(
   organizationId: string,
   routeDate: Date,
   customerAssignmentRequired: boolean,
+  clinicId: string | null = null,
 ) {
   const assignmentWindow = activeFieldAssignmentWindow(routeDate)
   return {
     id: true,
     displayName: true,
+    specialtyName: true,
     workplaces: {
       where: {
         ...activeWorkplaceWindow(routeDate),
+        // Opened from a clinic: that clinic is the place, whichever is primary.
+        ...(clinicId ? { customerId: clinicId } : {}),
         customer: {
           organizationId,
           deletedAt: null,
@@ -158,7 +228,7 @@ function planningContactSelect(
         },
       },
       orderBy: [{ isPrimary: "desc" }, { startedOn: "desc" }, { id: "asc" }],
-      take: 2,
+      take: PLANNING_WORKPLACE_LIMIT,
       select: {
         customerId: true,
         isPrimary: true,
@@ -176,8 +246,9 @@ function planningContactSelect(
  * tenant, authenticated AGENT, route date and normalized filters. Contact
  * candidates are intentionally scanned in two disjoint phases: direct contact
  * assignments first, then customer assignments only where no direct contact
- * assignment exists. That preserves the write validator's eligibility rules
- * without ever choosing a workplace for an ambiguous direct assignment.
+ * assignment exists. That preserves the write validator's eligibility rules:
+ * each phase lists only the clinics the save would accept for that doctor
+ * (all his clinics when he is the agent's, else only the agent's clinics).
  */
 export const GET = withMobileRls(async (req, auth) => {
   const permission = requireMobilePermission(auth, "ROUTE_EXECUTE")
@@ -231,6 +302,14 @@ export const GET = withMobileRls(async (req, auth) => {
     return noStoreJson({ error: "Planning target filter is invalid", code: "MTM_ROUTE_FIELD_PLANNING_TARGET_FILTER_INVALID" }, { status: 400 })
   }
 
+  // «Врачи клиники» (Zeytun 2026-11-13: «выбор клиники будет для того, чтоб
+  // выбрать там врачей»): with doctors, only those working at this clinic on
+  // the route's day, each placed at this clinic.
+  const clinicId = params.get("customerId")?.trim() || null
+  if (clinicId && (kind !== "contact" || clinicId.length > ROUTE_FIELD_PLANNING_TARGET_ID_MAX_LENGTH)) {
+    return noStoreJson({ error: "Planning target filter is invalid", code: "MTM_ROUTE_FIELD_PLANNING_TARGET_FILTER_INVALID" }, { status: 400 })
+  }
+
   const context = {
     organizationId: auth.orgId,
     agentId: actor.agentId,
@@ -240,6 +319,7 @@ export const GET = withMobileRls(async (req, auth) => {
     search,
     objectType,
     organizationKind,
+    clinicId,
   }
   const rawPage = params.get("page")
   let page: ReturnType<typeof readRouteFieldPlanningTargetPage> | null = null
@@ -265,8 +345,20 @@ export const GET = withMobileRls(async (req, auth) => {
     // through an actionable route saves fine but never appeared in the list.
     // Doctors stay assignment-only on purpose — see the note in
     // validateMtmMobileRouteTargetEligibility — and that branch is untouched.
+    //
+    // Plus every clinic where a doctor assigned to this agent works on the
+    // date (Zeytun, 2026-11-13: «burdakı 3 klinikanın heç biri klinikalar
+    // bölməsində çıxmır» — the doctors were his, their clinics were not). Such
+    // a clinic is offered to open its doctors, not as a stop of its own, so
+    // the write validator is not widened; a pharmacy is always a stop and is
+    // left out of this arm.
     const filters: Prisma.MtmCustomerWhereInput[] = [
-      eligibleFieldCustomerWhere({ agentId: actor.agentId, date: routeDate }),
+      {
+        OR: [
+          eligibleFieldCustomerWhere({ agentId: actor.agentId, date: routeDate }),
+          workplaceOfAgentDoctorWhere({ orgId: auth.orgId, agentId: actor.agentId, date: routeDate }),
+        ],
+      },
     ]
     if (targetId) filters.push({ id: targetId })
     const afterPage = customerKeysetFilter(page)
@@ -293,7 +385,7 @@ export const GET = withMobileRls(async (req, auth) => {
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: limit + 1,
-      select: routeFieldPlanningOrganizationSelect,
+      select: routeFieldPlanningOrganizationSelect(routeDate),
     })
     const pageRows = rows.slice(0, limit)
     const last = pageRows.at(-1)
@@ -367,6 +459,8 @@ export const GET = withMobileRls(async (req, auth) => {
           customerId: row.id,
           name: row.name,
           address: row.address ?? row.city,
+          objectType: row.objectType,
+          doctorCount: row._count.contactWorkplaces,
         })),
         nextPage,
         limit,
@@ -387,6 +481,7 @@ export const GET = withMobileRls(async (req, auth) => {
   if (searchWhere) contactFilters.push(searchWhere)
   const afterPage = contactKeysetFilter(page)
   if (afterPage) contactFilters.push(afterPage)
+  if (clinicId) contactFilters.push({ workplaces: { some: { ...activeWorkplaceWindow(routeDate), customerId: clinicId } } })
   const commonWhere: Prisma.MtmContactWhereInput = {
     organizationId: auth.orgId,
     deletedAt: null,
@@ -429,11 +524,27 @@ export const GET = withMobileRls(async (req, auth) => {
     where: phase === "direct" ? directWhere : customerAssignedWhere,
     orderBy: [{ displayName: "asc" }, { id: "asc" }],
     take: limit + 1,
-    select: planningContactSelect(actor.agentId, auth.orgId, routeDate, phase === "customer"),
+    select: planningContactSelect(actor.agentId, auth.orgId, routeDate, phase === "customer", clinicId),
   }) as unknown as PlanningContact[]
   const pageRows = rows.slice(0, limit)
+  // Where each doctor with several clinics was seen last — the clinic the
+  // picker offers first. Asked only for those doctors.
+  const severalClinics = pageRows.filter((row) => row.workplaces.length > 1)
+  const lastVisits: Array<{ contactId: string | null; customerId: string }> = severalClinics.length > 0
+    ? await prisma.mtmVisit.findMany({
+        where: {
+          organizationId: auth.orgId,
+          deletedAt: null,
+          contactId: { in: severalClinics.map((row) => row.id) },
+        },
+        orderBy: [{ checkInAt: "desc" }, { id: "desc" }],
+        distinct: ["contactId"],
+        select: { contactId: true, customerId: true },
+      })
+    : []
+  const lastVisitedClinic = new Map(lastVisits.map((visit) => [visit.contactId, visit.customerId]))
   const targets = pageRows
-    .map(projectPlanningContact)
+    .map((row) => projectPlanningContact(row, lastVisitedClinic.get(row.id)))
     .filter((target): target is NonNullable<ReturnType<typeof projectPlanningContact>> => target !== null)
   const last = pageRows.at(-1)
   const nextPage = rows.length > limit && last

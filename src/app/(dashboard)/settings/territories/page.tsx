@@ -277,7 +277,7 @@ export default function TerritoriesPage() {
     try {
       const [tRes, uRes] = await Promise.all([
         fetch("/api/v1/territories").then((r) => r.json()),
-        fetch("/api/v1/users?limit=200").then((r) => r.json()),
+        fetch("/api/v1/users?limit=200&module=sales").then((r) => r.json()),
       ])
       if (tRes.success) setTerritories(tRes.data)
       if (uRes.success) {

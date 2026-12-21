@@ -168,6 +168,8 @@ beforeEach(async () => {
   root = createRoot(container)
   await act(async () => { root.render(createElement(MtmOrganizationExplorer, { orgId: ORG })) })
   await settle()
+  // On a busy runner the real route answers later than eight turns: the first case read a page still loading.
+  for (let turn = 0; turn < 200 && !field("mtm-organization-grid-scroll"); turn += 1) await settle()
 })
 
 afterEach(async () => {

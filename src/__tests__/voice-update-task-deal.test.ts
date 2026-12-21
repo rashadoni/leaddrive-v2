@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+// «Код и название сделки» is off for the deals here (src/lib/deals/deal-naming.ts): these mocked
+// clients have no organisation row to read it from. The rule itself is proven on Postgres —
+// deal-code-name-postgres.test.ts.
+vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/deals/deal-naming-store")>()),
+  loadDealNaming: async () => (await import("@/lib/deals/deal-naming")).DEAL_NAMING_DEFAULT,
+  namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
+}))
+
 /**
  * Editing tasks and deals by voice (owner request, 2026-09-21).
  *
@@ -35,6 +44,9 @@ const db = vi.hoisted(() => ({
 }))
 
 const client = vi.hoisted(() => ({
+  // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
+  $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+  $executeRawUnsafe: vi.fn().mockResolvedValue(0),
   task: { findFirst: db.taskFindFirst, updateMany: db.taskUpdateMany, update: db.taskUpdate },
   taskActivity: { createMany: db.taskActivityCreateMany },
   taskCollaborator: { deleteMany: vi.fn(), createMany: vi.fn() },
@@ -43,6 +55,7 @@ const client = vi.hoisted(() => ({
   user: { findFirst: db.userFindFirst, count: vi.fn(async () => 0) },
   division: { findFirst: db.divisionFindFirst },
   boardPermission: { findUnique: db.boardPermissionFindUnique },
+  boardTeamMember: { findFirst: vi.fn(async () => null) },
   boardColumn: { findFirst: vi.fn() },
   project: { findFirst: vi.fn() },
   contact: { findFirst: vi.fn(async () => ({ id: "contact-1" })) },
@@ -233,7 +246,8 @@ describe("a voice task update", () => {
       "org-1", "update", "task", "task-1", "Call Ali",
       expect.objectContaining({ userId: "user-1" }),
     )
-    expect(effects.createNotification).toHaveBeenCalledWith(expect.objectContaining({ title: "Task Completed" }))
+    // A voice update carries no screen language: the app default (task-notification-text.ts).
+    expect(effects.createNotification).toHaveBeenCalledWith(expect.objectContaining({ title: "Задача выполнена" }))
     expect(effects.recalcProjectCompletion).toHaveBeenCalledWith("project-1", "org-1")
   })
 })

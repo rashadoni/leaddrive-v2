@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server"
+import { fetchAndStoreMetaMedia } from "@/lib/inbox/meta-media"
+import { keepMetaDmAdReferral, rememberConversationAd } from "@/lib/inbox/meta-dm-ad-referral"
 import { prisma } from "@/lib/prisma"
 import { upsertSocialConversation } from "@/lib/facebook"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { resolveMetaSenderName } from "@/lib/social/meta-sender-profile"
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { isDuplicateInsert } from "@/lib/social/meta-inbound-idempotency"
 import { sanitizeLog } from "@/lib/sanitize"
+import { describeMetaMessageShape } from "@/lib/social/meta-message-shape"
+import { isMetaUnsend, markMetaDmUnsent, metaInboundText } from "@/lib/social/meta-dm-inbound-content"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import { createHmac, timingSafeEqual } from "crypto"
 import type { ChannelConfig } from "@prisma/client"
@@ -14,6 +19,9 @@ import {
   handleInstagramInboundAudio,
   parseInstagramAttachment,
 } from "@/lib/social/instagram-inbound-audio"
+import { transcribeAndStoreInboundVoice } from "@/lib/inbox/inbound-voice-transcript"
+import { instagramCommentEvents } from "@/lib/social/instagram-comments"
+import { ingestInstagramComment } from "@/lib/inbox/instagram-comment-ingest"
 
 /**
  * Instagram-Login webhook ("Path B" — "Instagram API with Instagram Login").
@@ -27,7 +35,8 @@ import {
  * Required env: INSTAGRAM_WEBHOOK_VERIFY_TOKEN, INSTAGRAM_APP_SECRET.
  * Dashboard: Use Cases > "Manage messages and content in Instagram" > Webhooks — set the callback URL
  * to /api/v1/webhooks/instagram and the verify token to INSTAGRAM_WEBHOOK_VERIFY_TOKEN, subscribe the
- * `messages` field. (Meta requires the app to be PUBLISHED for IG webhook delivery.)
+ * `messages` field. (Meta requires the app to be PUBLISHED for IG webhook delivery.) The `comments`
+ * field, once subscribed in the dashboard and granted by the account, lands here too.
  */
 const VERIFY_TOKEN = process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN
 
@@ -161,14 +170,50 @@ export async function POST(req: NextRequest) {
       // RLS: org resolved — ALL remaining per-entry work runs tenant-scoped.
       await runWithTenant(channel.organizationId, async () => {
       for (const event of entry.messaging || []) {
-        if (event.message?.is_echo) continue // skip our own echoes
+        if (event.message?.is_echo) {
+          // A reply somebody typed in the Instagram app itself — or the echo of one we sent. Stored as
+          // an outbound row so the thread shows it is answered (lib/inbox/meta-dm-app-echo). A failure
+          // here must not cost the customer messages that share this delivery.
+          try {
+            const { ingestMetaDmEcho } = await import("@/lib/inbox/meta-dm-app-echo")
+            await ingestMetaDmEcho({ channel, platform: "instagram", accountId: String(igAccountId), event })
+          } catch (e) {
+            console.error("[IG Webhook] echo ingest failed:", e)
+          }
+          continue
+        }
         // Seen receipts, reactions, edits and postbacks arrive in the same `messaging` array but carry
         // no `message`. Recording them wrote a phantom "[media]" inbound (no mid, no attachment) a few
         // seconds after the customer's real text, and counted it as unread.
         if (!event.message) continue
+        // The customer deleted a message: not a new one — the one it names is marked
+        // (lib/social/meta-dm-inbound-content). Stored as «[media]» before 2026-11-16.
+        if (isMetaUnsend(event.message)) {
+          const unsentMid = typeof event.message.mid === "string" ? event.message.mid.trim() : ""
+          if (unsentMid) {
+            try {
+              const found = await markMetaDmUnsent({ organizationId: channel.organizationId, channelType: "instagram", mid: unsentMid })
+              console.log(`[IG Webhook] customer deleted a message (org=${sanitizeLog(channel.organizationId)}, found=${found})`)
+            } catch (e) {
+              console.error("[IG Webhook] unsend failed:", e)
+            }
+          }
+          continue
+        }
         const senderId = event.sender?.id
-        const text = event.message?.text || "[media]"
-        const { mediaUrl, messageType } = parseInstagramAttachment(event.message?.attachments)
+        // Words, or the words of a card with buttons (another business's auto-reply, the card
+        // Instagram adds to a phone number) — lib/social/meta-dm-inbound-content.
+        const cardText = event.message?.text ? null : metaInboundText(event.message)
+        const text = event.message?.text || cardText || "[media]"
+        // Both are replaced below when the file is kept.
+        let { mediaUrl, messageType } = parseInstagramAttachment(event.message?.attachments) as { mediaUrl: string | null; messageType: string | null }
+        // Neither words nor a file Meta hands over: the row is stored as "[media]" and the inbox says
+        // the content is only in the app. Its shape (no content) is logged so the form can be learned.
+        if (!event.message?.text && !cardText && !mediaUrl) {
+          console.log(`[IG Webhook] message without text or file (org=${sanitizeLog(channel.organizationId)}, ${describeMetaMessageShape(event.message)})`)
+        } else if (cardText) {
+          console.log(`[IG Webhook] card message (org=${sanitizeLog(channel.organizationId)}, lines=${cardText.split("\n").length})`)
+        }
         const externalMessageId =
           typeof event.message?.mid === "string" && event.message.mid.trim()
             ? event.message.mid.trim()
@@ -187,6 +232,21 @@ export async function POST(req: NextRequest) {
           if (duplicate) continue
         }
 
+        // Keep the customer's file itself, typed by what it is — not Meta's link and its label
+        // (lib/inbox/meta-media). Not kept: the message holds Meta's link, as before.
+        const storedMedia = mediaUrl ? await fetchAndStoreMetaMedia(mediaUrl, channel.organizationId) : null
+        if (storedMedia) {
+          mediaUrl = storedMedia.url
+          messageType = storedMedia.kind
+        }
+        // The ad the customer tapped (Click-to-Messenger / Direct ads): its title and picture go on
+        // the message, so the team sees which product «qiyməti neçəyədir?» asks about
+        // (lib/inbox/meta-dm-ad-referral).
+        const adReferral = await keepMetaDmAdReferral(event, channel.organizationId)
+        const storedAudio = storedMedia
+          ? { bytes: storedMedia.bytes, contentType: storedMedia.mime, filename: storedMedia.fileName ?? undefined }
+          : undefined
+
         const senderName = await resolveMetaSenderName({
           organizationId: channel.organizationId, platform: "instagram", senderId,
           token: channel.apiKey, igLogin: isIgLogin(channel.settings), accountId: channel.pageId,
@@ -195,7 +255,12 @@ export async function POST(req: NextRequest) {
           channel.organizationId, "instagram", senderId, senderName, text, channel.id,
         )
 
-        const messageMetadata = { senderId, igAccountId, platform: "instagram", igLogin: true }
+        // The customer answered one message of the thread: Meta names it in `reply_to.mid`, and
+        // the inbox draws that message over their words (lib/inbox/message-quote).
+        const quotedMid = typeof (event.message as { reply_to?: { mid?: unknown } } | undefined)?.reply_to?.mid === "string"
+          ? ((event.message as { reply_to: { mid: string } }).reply_to.mid.trim() || null)
+          : null
+        const messageMetadata = { senderId, igAccountId, platform: "instagram", igLogin: true, ...(adReferral ? { adReferral: adReferral.message } : {}), ...(quotedMid ? { replyToExternalId: quotedMid } : {}) }
         // The duplicate check above is a read-then-skip, so two CONCURRENT redeliveries of the same
         // `mid` can both pass it and both insert. Since migration 20260920160000 the partial unique
         // index also covers `instagram`, so the loser now fails here with P2002 — and this catch is
@@ -229,11 +294,12 @@ export async function POST(req: NextRequest) {
           throw e
         }
 
+        await rememberConversationAd({ organizationId: channel.organizationId, conversationId: conv.id, kept: adReferral, log: "[IG Webhook]" })
+
         // Collaborators — notify the assignee AND every internal participant (deduped). Fail-soft.
         notifyConversationRecipients(channel.organizationId, conv.id, conv.assignedTo, {
           type: "info",
-          title: "New message",
-          message: "New message in instagram",
+          text: newMessageNotice({ channel: "instagram" }),
           entityType: "inbox_message",
           entityId: conv.id,
           kind: "inbox.message",
@@ -276,8 +342,10 @@ export async function POST(req: NextRequest) {
           const send = (reply: string) => sendInstagramLoginMessage(senderId, reply, channel.apiKey || "")
           await handleInstagramInboundAudio({
             organizationId: channel.organizationId,
+            conversationId: conv.id,
             messageId: inboundMessage.id,
             audioUrl: mediaUrl,
+            audio: storedAudio,
             metadata: messageMetadata,
             sendFallback: send,
             onTranscript: async (transcript) => {
@@ -305,6 +373,26 @@ export async function POST(req: NextRequest) {
               }
             },
           })
+        } else if (messageType === "audio" && mediaUrl) {
+          // A person answers here: the words still go under the voice note, for them to read.
+          await transcribeAndStoreInboundVoice({
+            organizationId: channel.organizationId,
+            messageId: inboundMessage.id,
+            audioUrl: mediaUrl,
+            audio: storedAudio,
+            metadata: messageMetadata,
+            source: "Instagram",
+          })
+        }
+      }
+      // Comments under the account's posts (field `comments`, Business Login): into the author's
+      // conversation, never answered automatically (lib/inbox/instagram-comment-ingest). One that
+      // fails must not cost the others in this delivery.
+      for (const comment of instagramCommentEvents(entry)) {
+        try {
+          await ingestInstagramComment({ channel, accountId: String(igAccountId), comment })
+        } catch (e) {
+          console.error("[IG Webhook] comment ingest failed:", e)
         }
       }
       }) // end runWithTenant (per-entry tenant scope)

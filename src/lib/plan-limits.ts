@@ -86,8 +86,16 @@ export async function checkUserLimit(orgId: string): Promise<{ allowed: boolean;
 /**
  * Check if organization can add more contacts (DB-backed check using org.maxContacts).
  */
-export async function checkContactLimit(orgId: string): Promise<{ allowed: boolean; message?: string }> {
-  const org = await prisma.organization.findUnique({
+/**
+ * `db` — the caller's transaction, when it has one. Inside an interactive transaction the global
+ * client reads on another connection without the tenant context, and under FORCE RLS the count of
+ * contacts comes back 0: the limit would never be reached there.
+ */
+export async function checkContactLimit(
+  orgId: string,
+  db: Pick<typeof prisma, "organization"> = prisma,
+): Promise<{ allowed: boolean; message?: string }> {
+  const org = await db.organization.findUnique({
     where: { id: orgId },
     select: { maxContacts: true, _count: { select: { contacts: true } } },
   })

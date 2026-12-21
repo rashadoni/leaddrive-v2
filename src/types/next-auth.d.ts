@@ -11,6 +11,8 @@ declare module "next-auth" {
     sessionFingerprint?: string
     /** Private canonical authority; never exposed by the session callback. */
     identityCrm?: import("../lib/identity/crm-session").IdentityCrmClaims
+    /** The visit a platform administrator's ticket opened (lib/platform-admin/visits). */
+    platformVisitId?: string
   }
 
   interface Session {
@@ -28,8 +30,18 @@ declare module "next-auth" {
       plan: string
       /** Group-modules an admin hid from this user; empty for admins. */
       hiddenModules?: string[]
+      /** Inbox numbers and pages an admin hid from this user; empty for admins. */
+      hiddenChannelConfigIds?: string[]
+      /** Sections of Settings an admin ticked for this user (lib/settings-sections); empty for admins. */
+      settingsSections?: string[]
+      /** The organization's own rights for its roles (lib/role-access.ts). */
+      roleAccess?: Record<string, Record<string, "full" | "edit" | "view" | "none">>
+      /** The organization's unmasked modules, only for a person with ticked sections and hidden modules (lib/auth.ts). */
+      sectionTenantModules?: Record<string, boolean>
       /** End of an outside reviewer's grant (ISO); absent for everyone else. */
       reviewerAccessUntil?: string
+      /** The platform's administrator in a client's CRM: which visit and until when; absent for everyone else. */
+      platformVisit?: { id: string; until: string }
     }
   }
 }
@@ -47,5 +59,11 @@ declare module "next-auth/jwt" {
     identityCrm?: import("../lib/identity/crm-session").IdentityCrmClaims
     /** End of an outside reviewer's grant (ISO); absent for everyone else. */
     reviewerAccessUntil?: string
+    platformVisitId?: string
+    platformVisitUntil?: string
+    /** "Remember me" was ticked at sign-in: 30 days instead of 8 idle hours. */
+    rememberMe?: boolean
+    /** Unix seconds of the last session read (auth-session-lifetime.ts). */
+    lastActiveAt?: number
   }
 }

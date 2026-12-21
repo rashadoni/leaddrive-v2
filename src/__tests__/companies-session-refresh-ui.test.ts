@@ -14,13 +14,11 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: state.session, status: "authenticated" }) }))
-vi.mock("next-intl", () => ({ useTranslations: () => state.t }))
+vi.mock("next-intl", () => ({ useTranslations: () => state.t, useLocale: () => "en" }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock("lucide-react", () => ({
-  Building2: () => null, Plus: () => null, Search: () => null, Users: () => null,
-  FileText: () => null, TrendingUp: () => null, ArrowUpDown: () => null,
-  Pencil: () => null, Trash2: () => null, CheckSquare: () => null, Square: () => null,
-}))
+// The Excel import dialog has its own tests; here only its button is on the page.
+vi.mock("@/components/excel-import-dialog", () => ({ ExcelImportDialog: () => null }))
 
 // Keep the actual page's hooks, requests and card text. Children with their own
 // data loading or browser integrations are outside this request-lifecycle test.
@@ -30,7 +28,6 @@ vi.mock("@/components/company-form", () => ({
     return null
   },
 }))
-vi.mock("@/components/lead-detail-modal", () => ({ LeadDetailModal: () => null }))
 vi.mock("@/components/delete-confirm-dialog", () => ({ DeleteConfirmDialog: () => null }))
 vi.mock("@/components/saved-view-bar", () => ({ SavedViewBar: () => null }))
 vi.mock("@/components/tasks/inline-tasks-table", () => ({ InlineSelectCell: () => null }))
@@ -69,7 +66,7 @@ import CompaniesPage from "@/app/(dashboard)/companies/page"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const LIST_URL = "/api/v1/companies?category=client&limit=500"
+const LIST_URL = "/api/v1/companies?category=client&view=list&sort=name_asc&offset=0&limit=48"
 const fetchMock = vi.fn<typeof fetch>()
 let container: HTMLDivElement
 let root: Root
@@ -116,7 +113,10 @@ beforeEach(() => {
   }
   state.onSaved = undefined
   fetchMock.mockReset().mockResolvedValue(response("Synthetic initial company"))
-  vi.stubGlobal("fetch", fetchMock)
+  // The organisation's own fields are read once beside the list; what is counted here is the list's requests.
+  vi.stubGlobal("fetch", (url: RequestInfo | URL, init?: RequestInit) => (String(url).endsWith("/own-fields")
+    ? Promise.resolve({ ok: true, json: async () => ({ success: true, data: { fields: [] } }) } as Response)
+    : fetchMock(url, init)))
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)

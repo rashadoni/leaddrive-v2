@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { auth } from "@/lib/auth"
+import { proxyDefersSessionRefresh, withSessionRefreshDeferred } from "@/lib/auth-refresh-scope"
 // Plan gating disabled — import kept for reference
 // import { canAccessModule } from "@/lib/plan-config"
 import { checkRateLimit, RATE_LIMIT_CONFIG, hashForRateLimit } from "@/lib/rate-limit"
-import { resolveModuleFromPath, PERMISSION_MODULE_TO_MODULE_ID } from "@/lib/permissions"
+import { resolveModuleFromPath, PERMISSION_MODULE_TO_MODULE_ID, CATALOG_HOME_MODULES, isCatalogApiPath } from "@/lib/permissions"
 import { hasModule, MODULE_REGISTRY, type ModuleId } from "@/lib/modules"
 import { isMtmApiPath } from "@/lib/mtm/mobile-api-path"
 import { FIELD_TENANT_CAPABILITY_IDS, isTenantCapabilityEnabled } from "@/lib/tenant-capabilities"
@@ -13,10 +14,13 @@ import { effectiveHiddenModules, hideableIdForUngatedApiPath } from "@/lib/user-
 import { clientIp } from "@/lib/request-ip"
 import { isDemoRequestApiPath, withDemoRequestCors } from "@/lib/demo-request-cors"
 import { SESSION_EXPIRED_CODE } from "@/lib/session-expired"
+import { CROSS_TENANT_CODE } from "@/lib/cross-tenant-signal"
 import { isWithdrawnCrmPath } from "@/lib/crm-product-availability"
 import { redactOpaquePathSegments } from "@/lib/opaque-path-redaction"
 import { demoAssistantVoiceEnabled } from "@/lib/demo-center/assistant-voice-switch"
 import { REVIEWER_ROLE, reviewerRequestDenial, reviewerUploadScope } from "@/lib/reviewer-access"
+import { heldSectionsForPath } from "@/lib/settings-sections"
+import { decidePlatformHostRequest, isPlatformAdminHost, PLATFORM_ADMIN_HEADER, PLATFORM_ADMIN_ORIGIN, PLATFORM_SESSION_COOKIE, platformCookieHeader } from "@/lib/platform-admin/host"
 
 type SessionModuleGateUser = {
   role?: string
@@ -87,7 +91,7 @@ function isPersonnelApiPath(pathname: string): boolean {
 // click redirects are loaded by unauthenticated recipients (email clients, SMS).
 // Without this, the auth middleware 307→/login and open/click/attribution silently
 // under-count. The routes themselves are RLS-context-wrapped (runWithRlsBypass).
-const publicPaths = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/field", "/time", "/book/", "/connect/whatsapp"]
+const publicPaths = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp", "/kabinet"]
 const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe"])
 
 /**
@@ -148,6 +152,9 @@ const VOICE_AGENT_CALL_RESULT_PATH = "/api/internal/voice-agent/call-result"
 const VOICE_AGENT_CALL_SOURCE_PATH = "/api/internal/voice-agent/call-source"
 const ASTERISK_HUMAN_CALL_LIFECYCLE_PATH = "/api/internal/asterisk/call-lifecycle"
 const ASTERISK_INBOUND_BROWSER_READY_PATH = "/api/internal/asterisk/inbound-browser-ready"
+// After the AI leg of an inbound call ends, the station asks here whether the
+// agent handed the call to a person (owner, 2026-10-27). Same bearer token.
+const ASTERISK_INBOUND_HANDOFF_PATH = "/api/internal/asterisk/inbound-handoff"
 // The relay asks this one whether a browser's parking ticket is genuine; it
 // authenticates with a shared secret header and never sees a session cookie.
 // Omitted when the softphone shipped, and the omission is invisible from the
@@ -156,6 +163,10 @@ const ASTERISK_INBOUND_BROWSER_READY_PATH = "/api/internal/asterisk/inbound-brow
 // parked, so a real call connected and then sat in silence in BOTH directions
 // until it timed out. Measured on production 2026-08-25.
 const SOFTPHONE_VERIFY_TICKET_PATH = "/api/internal/softphone/verify-ticket"
+// The relay posts a recorded call's two tracks here, a minute at a time
+// (src/lib/calls/track-recordings.ts). Its own secret and a per-call grant
+// authorize it; without this line every part would get the sign-in page.
+const SOFTPHONE_CALL_AUDIO_PATH = "/api/internal/softphone/call-audio"
 // Same omission, different feature: the PBX posts here to ask whether a call
 // should be continued, and has been getting the sign-in page instead.
 const VOICE_AGENT_CALL_CONTINUATION_PATH = "/api/internal/voice-agent/call-continuation"
@@ -163,12 +174,20 @@ const VOICE_AGENT_INTERNAL_PATHS = new Set([
   "/api/internal/voice-agent/control-plane-test",
   "/api/internal/voice-agent/maintenance-attestation",
   "/api/internal/voice-agent/pharmacy-inbound",
+  // The line watch: no token, only yes/no answers (route comment).
+  "/api/internal/voice-agent/line-health",
+  // The station's once-a-minute report; same bearer token as its other routes.
+  "/api/internal/asterisk/station-heartbeat",
+  // A finished line call's recording (owner, 2026-10-31); same bearer token.
+  "/api/internal/asterisk/call-recording",
   VOICE_AGENT_RUNTIME_CONFIG_PATH,
   VOICE_AGENT_CALL_RESULT_PATH,
   VOICE_AGENT_CALL_SOURCE_PATH,
   ASTERISK_HUMAN_CALL_LIFECYCLE_PATH,
   ASTERISK_INBOUND_BROWSER_READY_PATH,
+  ASTERISK_INBOUND_HANDOFF_PATH,
   SOFTPHONE_VERIFY_TICKET_PATH,
+  SOFTPHONE_CALL_AUDIO_PATH,
   VOICE_AGENT_CALL_CONTINUATION_PATH,
 ])
 
@@ -226,10 +245,12 @@ function isAppHostedMarketingPath(pathname: string): boolean {
 import { getOrgSubdomain } from "@/lib/tenant-domain"
 
 // Paths that should be rate-limited more aggressively
-const RATE_LIMITED_PATHS = ["/api/auth", "/login", "/forgot-password", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/2fa", "/api/v1/auth/totp", "/api/v1/auth/verify-2fa", "/api/v1/auth/verify-sms-2fa", "/api/v1/auth/resend-sms-2fa", "/api/v1/auth/sms-otp", "/api/v1/auth/sms-2fa", "/api/v1/mtm/mobile/auth"]
+const RATE_LIMITED_PATHS = ["/api/auth", "/login", "/forgot-password", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/2fa", "/api/v1/auth/totp", "/api/v1/auth/verify-2fa", "/api/v1/auth/verify-sms-2fa", "/api/v1/auth/resend-sms-2fa", "/api/v1/auth/sms-otp", "/api/v1/auth/sms-2fa"]
 
 // CSP policy lives in src/lib/csp.ts (unit-testable, see tests)
 import { buildCsp, CSP_REPORT_URI, type FrameAncestorsMode } from "@/lib/csp"
+import { WEB_VITALS_URI } from "@/lib/telemetry/web-vitals"
+import { CLIENT_ERROR_URI } from "@/lib/telemetry/client-error"
 
 // Paths that are allowed to be embedded in same-origin iframes (e.g. invoice preview)
 const IFRAME_ALLOWED_PATHS = ["/api/v1/invoices/"]
@@ -307,6 +328,32 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
     response.headers.set("Pragma", "no-cache")
   }
+  // A loyalty member's card (/k/<token>, src/lib/loyalty/card-link.ts): the
+  // token in the address is the card, so no other site is told the address,
+  // nothing keeps a copy and no search engine lists it. The page loads nothing
+  // from another host, so nothing needs the referrer.
+  if (!!pathname && matchesPublicPath(pathname, "/k/")) {
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
+    response.headers.set("Pragma", "no-cache")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  }
+  // «Kabinetim» (/kabinet): one employee's own leave, requests and documents — nothing keeps a copy, no search
+  // engine lists it, and no other site is told it was opened.
+  if (!!pathname && matchesPublicPath(pathname, "/kabinet")) {
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
+    response.headers.set("Pragma", "no-cache")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  }
+  // A quote's own page for its customer (/q/<token>, src/lib/cpq/client-link.ts): the token in the
+  // address is the right to read and answer the quote — the same treatment as the member's card.
+  if (!!pathname && matchesPublicPath(pathname, "/q/")) {
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
+    response.headers.set("Pragma", "no-cache")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  }
   // «Ссылка на местоположение» (/share/location/<token>): the page shows
   // where a named person is right now, so nothing may keep a copy of it and
   // no search engine may list it. Unlike the demo link above it keeps the
@@ -320,7 +367,6 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
     response.headers.set("X-Robots-Tag", "noindex, nofollow")
   }
   response.headers.set("X-XSS-Protection", "1; mode=block")
-  const cameraPolicy = pathname === "/loyalty/pos" ? "camera=(self)" : "camera=()"
   // `pathname` is optional here — 29 of the 31 call sites omit it (marketing-host
   // redirects among them), so the guard is what keeps this from throwing on
   // `undefined`, exactly like crossOriginEmbeddable above.
@@ -343,7 +389,13 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
   // address or pressed reload there. It is a widening, stated plainly: any
   // signed-in page may now ASK; the browser still shows its own prompt, and
   // marketing, public, login, /embed, /portal and API responses stay denied.
-  const geoPolicy = signedInApp ? "geolocation=(self)" : "geolocation=()"
+  // The branch screen (/screen, no account) must say where it stands before it
+  // is given a code (owner, 2026-10-30): it may ask too, and only it.
+  const branchScreen = !!pathname && matchesPublicPath(pathname, "/screen")
+  const geoPolicy = signedInApp || branchScreen ? "geolocation=(self)" : "geolocation=()"
+  // The camera (the loyalty till's QR) follows them too. Until 2026-12-13 only `/loyalty/pos` carried the grant, so the
+  // till opened from the menu — the way everyone opens it — had no camera: «Kameraya giriş alınmadı», with no prompt.
+  const cameraPolicy = signedInApp ? "camera=(self)" : "camera=()"
   response.headers.set("Permissions-Policy", `${cameraPolicy}, ${micPolicy}, ${geoPolicy}`)
   response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
   return response
@@ -382,6 +434,7 @@ function trustedRequestHeaders(req: NextRequest, tenantSlug: string | null): Hea
     "x-user-role",
     "x-organization-id",
     "x-nonce",
+    PLATFORM_ADMIN_HEADER,
   ]) headers.delete(name)
   headers.set("x-request-pathname", req.nextUrl.pathname)
   if (tenantSlug) headers.set("x-tenant-slug", tenantSlug)
@@ -506,7 +559,13 @@ const authMiddleware = auth(async (req) => {
       // the cookie anyway.
       let response: NextResponse
       if (pathname.startsWith("/api/")) {
-        response = NextResponse.json({ error: "Unauthorized", code: SESSION_EXPIRED_CODE }, { status: 401 })
+        // Its own code, not SESSION_EXPIRED_CODE: the session is alive, it just belongs to another
+        // organisation, and the browser needs to say which (lib/cross-tenant-signal). Without it the
+        // tab went quiet — a refusal nobody could see is how this looked like a broken workspace.
+        response = NextResponse.json(
+          { error: "Unauthorized", code: CROSS_TENANT_CODE, sessionSlug: xtSessionSlug ?? null, hostSlug: tenantSlug },
+          { status: 401 },
+        )
       } else {
         const proto = req.headers.get("x-forwarded-proto") || "https"
         const loginUrl = new URL("/login", `${proto}://${host}`)
@@ -519,6 +578,23 @@ const authMiddleware = auth(async (req) => {
         `[cross-tenant-block] session-slug=${xtSessionSlug || "(none)"} host-slug=${tenantSlug} path=${redactOpaquePathSegments(pathname)} user=${xtSession?.user?.id || "?"}`,
       )
       return withCspHeaders(response, nonce)
+    }
+  }
+
+  // Sign-in to the phone apps (Time, MTM). An office signs its people in from one
+  // Wi-Fi address — 50 at a meeting when Time is rolled out — and each first
+  // sign-in is three requests (code, code check, password). In the shared
+  // 10/min `auth:` bucket the fourth person in a minute was refused. Each route
+  // keeps its own per-address and per-number limits; this is the flood ceiling.
+  if (pathname.startsWith("/api/v1/mtm/mobile/auth") && req.method === "POST") {
+    const ip = clientIp(req)
+    const key = `mobile-auth:${ip}`
+    if (!checkRateLimit(key, RATE_LIMIT_CONFIG.mobileAuth)) {
+      log429("mobile-auth", key, pathname)
+      return withCspHeaders(
+        NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 }),
+        nonce,
+      )
     }
   }
 
@@ -553,6 +629,30 @@ const authMiddleware = auth(async (req) => {
   // (which returns early for all of /api/v1/public/*). With enforce on, every
   // full page load POSTs ~1 report (webpack's benign globalThis-shim eval), so
   // the browser-driven volume needs its own generous bucket as a flood cap.
+  // Page-speed beacons (src/lib/telemetry/web-vitals.ts): one per page view
+  // from every open CRM tab — an office behind one address would exhaust the
+  // 10/min public lead-form bucket, so they get their own, like CSP reports.
+  if (pathname === WEB_VITALS_URI && req.method === "POST") {
+    const ip = clientIp(req)
+    const webVitalsKey = `web-vitals:${ip}`
+    if (!checkRateLimit(webVitalsKey, RATE_LIMIT_CONFIG.api)) {
+      log429("web-vitals", webVitalsKey, pathname)
+      return withCspHeaders(new NextResponse(null, { status: 429 }), nonce)
+    }
+  }
+
+  // A page that broke in the browser reports itself (src/lib/telemetry/client-error.ts). A broken
+  // release breaks it for a whole office behind one address at once — its own bucket, so those
+  // reports neither drown nor use up the 10/min public lead-form one.
+  if (pathname === CLIENT_ERROR_URI && req.method === "POST") {
+    const ip = clientIp(req)
+    const clientErrorKey = `client-error:${ip}`
+    if (!checkRateLimit(clientErrorKey, RATE_LIMIT_CONFIG.api)) {
+      log429("client-error", clientErrorKey, pathname)
+      return withCspHeaders(new NextResponse(null, { status: 429 }), nonce)
+    }
+  }
+
   if (pathname === CSP_REPORT_URI && req.method === "POST") {
     const ip = clientIp(req)
     const cspReportKey = `csp-report:${ip}`
@@ -562,10 +662,24 @@ const authMiddleware = auth(async (req) => {
     }
   }
 
+  // «Kabinetim», the employee's page (src/lib/mtm/kabinet): every request of it, whatever the method, in a bucket of
+  // its own — an office opens it from one address, and the 10/min lead-form bucket would refuse the fourth person.
+  const kabinetApi = pathname.startsWith("/api/v1/public/kabinet/")
+  if (kabinetApi) {
+    const key = `kabinet:${clientIp(req)}`
+    if (!checkRateLimit(key, RATE_LIMIT_CONFIG.kabinet)) {
+      log429("kabinet", key, pathname)
+      return withCspHeaders(
+        NextResponse.json({ error: "Too many requests. Please try again later.", code: "KABINET_TOO_MANY" }, { status: 429 }),
+        nonce,
+      )
+    }
+  }
+
   // Rate limit public API POST endpoints (these bypass auth but must not bypass
   // rate limits). This must run BEFORE the public-path early return below.
   if (
-    ((pathname.startsWith("/api/v1/public/") && pathname !== CSP_REPORT_URI)
+    ((pathname.startsWith("/api/v1/public/") && !kabinetApi && pathname !== CSP_REPORT_URI && pathname !== WEB_VITALS_URI && pathname !== CLIENT_ERROR_URI)
       || pathname === "/api/v1/demo-request")
     && req.method === "POST"
   ) {
@@ -583,6 +697,17 @@ const authMiddleware = auth(async (req) => {
         log429("demo", key, pathname.replace(capability, "[redacted]"))
         return withCspHeaders(
           NextResponse.json({ error: "Too many demo requests. Please slow down." }, { status: 429 }),
+          nonce,
+        )
+      }
+    // Branch and desk screens poll by design; each route limits itself per
+    // address, so they get their own ceiling instead of the lead-form bucket.
+    } else if (pathname.startsWith("/api/v1/public/attendance-screen/")) {
+      const key = `attendance-screen:${ip}`
+      if (!checkRateLimit(key, RATE_LIMIT_CONFIG.attendanceScreen)) {
+        log429("attendance-screen", key, pathname)
+        return withCspHeaders(
+          NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 }),
           nonce,
         )
       }
@@ -618,7 +743,7 @@ const authMiddleware = auth(async (req) => {
 
   // Rate limit public API GET endpoints before the public-path bypass below;
   // otherwise enumeration requests return early without consuming a bucket.
-  if (pathname.startsWith("/api/v1/public/") && req.method === "GET") {
+  if (pathname.startsWith("/api/v1/public/") && !kabinetApi && req.method === "GET") {
     const ip = clientIp(req)
     const isDemoAccess = pathname.startsWith("/api/v1/public/demo-access/")
     // The answer behind a «ссылка на местоположение». Its token is the whole
@@ -669,6 +794,11 @@ const authMiddleware = auth(async (req) => {
     // the invoice's document language.
     // The app download pages are public links with an AZ · RU · EN switch.
     const appDownloadPage = matchesPublicPath(pathname, "/field") || matchesPublicPath(pathname, "/time")
+    // The branch screen (a tablet at the entrance, no account) has the same switch.
+    const branchScreenPage = matchesPublicPath(pathname, "/screen")
+    // «Kabinetim» is opened by people with no language cookie on a new computer; it speaks Azerbaijani until they
+    // choose, and its AZ · RU · EN switch is a `?lang=` link like the app pages'.
+    const kabinetPage = matchesPublicPath(pathname, "/kabinet")
     const linkLocaleQuery = pathname.startsWith("/legal/")
       || pathname.startsWith("/share/location/")
       || pathname.startsWith("/ticket-closure/")
@@ -677,6 +807,8 @@ const authMiddleware = auth(async (req) => {
       // The WhatsApp signup window on the app host speaks the language of the tenant tab that opened it.
       || matchesPublicPath(pathname, "/connect/whatsapp")
       || appDownloadPage
+      || branchScreenPage
+      || kabinetPage
       ? req.nextUrl.searchParams.get("lang")
       : null
     // The guided demo exists in exactly one language — the scenario's — so it
@@ -696,7 +828,7 @@ const authMiddleware = auth(async (req) => {
         ? linkLocaleQuery
         // An agent opening the link for the first time has no language cookie;
         // these apps are used in Azerbaijan, so their pages start in Azerbaijani.
-        : localeCookie ?? (appDownloadPage ? "az" : undefined))
+        : localeCookie ?? (appDownloadPage || branchScreenPage || kabinetPage ? "az" : undefined))
     if (publicLocale) {
       requestHeaders.set("x-locale", publicLocale)
     }
@@ -957,7 +1089,8 @@ const authMiddleware = auth(async (req) => {
       return withCspHeaders(NextResponse.redirect(new URL("/login", baseUrl)), nonce)
     }
     const loginUrl = new URL("/login", baseUrl)
-    loginUrl.searchParams.set("callbackUrl", pathname)
+    // A page keeps its query: `?task=<id>` is which card a colleague's link opens.
+    loginUrl.searchParams.set("callbackUrl", pathname.startsWith("/api/") ? pathname : `${pathname}${req.nextUrl.search}`)
     return withCspHeaders(NextResponse.redirect(loginUrl), nonce)
   }
 
@@ -1065,11 +1198,25 @@ const authMiddleware = auth(async (req) => {
   // handles them); public/webhook/auth paths already returned earlier; paths
   // whose module can't be resolved or isn't a real ModuleId (the bridge handles
   // renamed ones).
+  //
+  // A route of a section of Settings ticked for this person answers as it does
+  // for an admin, whom no mask narrows: the gate reads the organization's own
+  // modules, and the per-user check below is skipped (lib/settings-sections.ts;
+  // Channels' WhatsApp part answers to the inbox, which may be hidden from them).
+  const tickedSectionPath = pathname.startsWith("/api/") && heldSectionsForPath(session?.user ?? {}, pathname).length > 0
+  const moduleGateUser = tickedSectionPath && session?.user?.sectionTenantModules
+    ? { ...session.user, modules: session.user.sectionTenantModules }
+    : session?.user
   if (MODULE_GATED_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
     const resolved = resolveModuleFromPath(pathname)
     if (resolved) {
       const moduleId = (PERMISSION_MODULE_TO_MODULE_ID[resolved] ?? resolved) as ModuleId
-      if (moduleId in MODULE_REGISTRY && sessionModuleBlocked(session?.user, moduleId)) {
+      // The product catalog answers to every module that picks lines from it, not to Finance alone
+      // (permissions.ts, CATALOG_HOME_MODULES): it is closed only when all of them are.
+      const blocked = isCatalogApiPath(pathname)
+        ? CATALOG_HOME_MODULES.every((id) => sessionModuleBlocked(moduleGateUser, id))
+        : sessionModuleBlocked(moduleGateUser, moduleId)
+      if (moduleId in MODULE_REGISTRY && blocked) {
         return withCspHeaders(
           NextResponse.json(
             { error: "Forbidden", message: `Module "${moduleId}" is not enabled for your organization.` },
@@ -1088,6 +1235,7 @@ const authMiddleware = auth(async (req) => {
   const userHiddenId = hideableIdForUngatedApiPath(pathname)
   if (
     userHiddenId
+    && !tickedSectionPath
     && effectiveHiddenModules(session?.user?.role, session?.user?.hiddenModules).includes(userHiddenId)
   ) {
     return withCspHeaders(
@@ -1107,9 +1255,50 @@ const authMiddleware = auth(async (req) => {
     false,
     !pathname.startsWith("/api/"),
   )
-}) as unknown as (req: NextRequest) => NextResponse
+}) as unknown as (req: NextRequest, ...rest: unknown[]) => NextResponse
 
-export default authMiddleware
+/**
+ * The administration's own address (lib/platform-admin/host.ts). It is answered before the CRM's
+ * sign-in is looked at: no CRM session is read here, and none of its cookies go further.
+ */
+function platformAdminProxy(req: NextRequest): NextResponse {
+  const { pathname } = req.nextUrl
+  const nonce = crypto.randomUUID()
+  const finish = (response: NextResponse) => {
+    withCspHeaders(response, nonce, false, pathname)
+    if (!pathname.startsWith("/_next/")) response.headers.set("Cache-Control", "no-store")
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+    response.headers.set("Cross-Origin-Opener-Policy", "same-origin")
+    return response
+  }
+  // The browser's own reports, which a page sends wherever it is open.
+  if (req.method === "POST" && (pathname === CSP_REPORT_URI || pathname === WEB_VITALS_URI || pathname === CLIENT_ERROR_URI)) {
+    return finish(new NextResponse(null, { status: 204 }))
+  }
+  const decision = decidePlatformHostRequest(pathname, req.cookies.has(PLATFORM_SESSION_COOKIE))
+  if (decision.kind === "no_crm_session") return finish(NextResponse.json(null))
+  if (decision.kind === "not_found") return finish(new NextResponse(null, { status: 404 }))
+  if (decision.kind === "redirect") return finish(NextResponse.redirect(new URL(decision.to, PLATFORM_ADMIN_ORIGIN)))
+  const headers = trustedRequestHeaders(req, null)
+  headers.set(PLATFORM_ADMIN_HEADER, "1")
+  headers.set("x-nonce", nonce)
+  headers.set("cookie", platformCookieHeader(req.headers.get("cookie")))
+  const locale = pathname.startsWith("/demo-open") ? "az" : req.cookies.get("NEXT_LOCALE")?.value
+  if (locale) headers.set("x-locale", locale)
+  return finish(NextResponse.next({ request: { headers } }))
+}
+
+/**
+ * API calls resolve the session from the cookie here and leave the database refresh to the route,
+ * which runs it anyway (lib/auth-refresh-scope). Pages and auth endpoints keep the full refresh.
+ */
+export default function proxy(req: NextRequest, ...rest: unknown[]) {
+  if (isPlatformAdminHost(req.headers.get("host"))) return platformAdminProxy(req)
+  return proxyDefersSessionRefresh(req.nextUrl.pathname)
+    ? withSessionRefreshDeferred(() => authMiddleware(req, ...rest))
+    : authMiddleware(req, ...rest)
+}
 
 export const config = {
   // Only concrete public asset namespaces and exact root assets bypass the

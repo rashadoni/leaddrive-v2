@@ -55,6 +55,7 @@ import type { MtmRoutePlannerContext, MtmRoutePlannerFilters } from "@/lib/mtm/r
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { latestRouteDraft, routeDraftStorageKey, routeDraftStorageKeys } from "@/lib/mtm/route-draft-storage"
 import { mtmChipClass } from "@/components/mtm/calm-classes"
+import { MtmWord } from "@/components/mtm/button-word"
 
 type Agent = { id: string; name: string; role?: string }
 type Customer = MtmRouteCustomer
@@ -513,6 +514,10 @@ export function MtmRouteBuilder({
   const [direction, setDirection] = useState<CandidateDirection>("ORGANIZATION")
   const [routeTargetTypes, setRouteTargetTypes] = useState<MtmRouteTargetType[]>(() => coerceMtmRouteTargetTypes(null))
   const [routeTargetTypeId, setRouteTargetTypeId] = useState("")
+  // A clinic opened for its doctors (Zeytun 2026-11-13: «выбор клиники будет
+  // для того, чтоб выбрать там врачей… визит только к субъектам»): the doctor
+  // list filtered to that clinic, and the target type to return to.
+  const [clinicFocus, setClinicFocus] = useState<{ id: string; name: string; customer: Candidate["customer"]; returnTo: MtmRouteTargetType | null } | null>(null)
   const [candidateSort, setCandidateSort] = useState<CandidateSort>("NAME")
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
@@ -1036,6 +1041,7 @@ export function MtmRouteBuilder({
   const coverageLocale = locale === "az" ? "az" : locale === "en" ? "en" : "ru"
   const selectedAgentName = agents.find((agent) => agent.id === primaryAgentId)?.name
   const enabledRouteTargetTypes = useMemo(() => routeTargetTypes.filter((target) => target.enabled), [routeTargetTypes])
+  const hasDoctorTarget = enabledRouteTargetTypes.some((target) => target.direction === "DOCTOR")
   const selectedRouteTargetType = enabledRouteTargetTypes.find((target) => target.id === routeTargetTypeId)
     ?? enabledRouteTargetTypes.find((target) => target.direction === direction)
     ?? enabledRouteTargetTypes[0]
@@ -1130,6 +1136,7 @@ export function MtmRouteBuilder({
   }, [candidateFilters, customerSearch, direction, selectedOrganizationName, t])
 
   function changeRouteTargetType(target: MtmRouteTargetType) {
+    setClinicFocus(null)
     setRouteTargetTypeId(target.id)
     setDirection(target.direction)
     setInlineAssignmentOpen(false)
@@ -1142,6 +1149,24 @@ export function MtmRouteBuilder({
     }
   }
 
+  /** A clinic is chosen to pick its doctors; the clinic itself is not a stop. */
+  function openClinicDoctors(candidate: Candidate) {
+    const doctors = enabledRouteTargetTypes.find((target) => target.direction === "DOCTOR")
+    if (!doctors) return false
+    const returnTo = enabledRouteTargetTypes.find((target) => target.id === routeTargetTypeId) ?? null
+    changeRouteTargetType(doctors)
+    setCandidateFilters({ ...emptyCandidateFilters, customerId: candidate.customerId })
+    setCandidateOrganizationOptions([{ id: candidate.customerId, name: candidate.name }])
+    setClinicFocus({ id: candidate.customerId, name: candidate.name, customer: candidate.customer, returnTo })
+    return true
+  }
+
+  function closeClinicDoctors() {
+    const returnTo = clinicFocus?.returnTo
+    if (returnTo) changeRouteTargetType(returnTo)
+    else setClinicFocus(null)
+  }
+
   function directionLabelKey(value: CandidateDirection) {
     if (value === "DOCTOR") return "directionDoctors"
     if (value === "PHARMACY") return "directionPharmacies"
@@ -1149,6 +1174,7 @@ export function MtmRouteBuilder({
   }
 
   function clearAllCandidateFilters() {
+    setClinicFocus(null)
     setCustomerSearch("")
     setCandidateFilters(emptyCandidateFilters)
     setCandidateDistrictOptions([])
@@ -1579,8 +1605,8 @@ export function MtmRouteBuilder({
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{t("builderSubtitle")}</p>
         </div>
         <Hint text={t("hint.builderClose")} align="end">
-          <Button type="button" variant="ghost" size="icon" data-testid="mtm-route-builder-close" onClick={requestClose} aria-label={t("closeBuilder")}>
-            <X className="h-4 w-4" />
+          <Button type="button" variant="ghost" size="sm" className="gap-1.5" data-testid="mtm-route-builder-close" onClick={requestClose} aria-label={t("closeBuilder")}>
+            <X className="h-4 w-4" /><MtmWord word="close" />
           </Button>
         </Hint>
       </div>
@@ -1937,13 +1963,13 @@ export function MtmRouteBuilder({
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon"
-                                className="min-h-11 min-w-11 shrink-0 text-destructive"
+                                size="sm"
+                                className="min-h-11 shrink-0 text-destructive gap-1.5"
                                 disabled={locked}
                                 onClick={() => removeStop(index)}
                                 aria-label={locked ? t("stopLocked") : t("removeStopNamed", { name: stopName })}
                               >
-                                <X className="h-4 w-4" />
+                                <X className="h-4 w-4" /><MtmWord word="delete" />
                               </Button>
                             </Hint>
                           </li>
@@ -2092,7 +2118,7 @@ export function MtmRouteBuilder({
                   <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <span className="truncate">{t("planningTools")}</span>
                   {activeCandidateFilters.length > 0 ? (
-                    <HintValue className="rounded-full border border-zinc-300 px-1.5 py-0.5 text-[11px] font-semibold text-foreground dark:border-zinc-600" text={t("hint.builderActiveFilterCount")}>
+                    <HintValue className="rounded-full border border-zinc-300 px-1.5 py-0.5 text-xs font-semibold text-foreground dark:border-zinc-600" text={t("hint.builderActiveFilterCount")}>
                       {activeCandidateFilters.length}
                     </HintValue>
                   ) : null}
@@ -2196,7 +2222,10 @@ export function MtmRouteBuilder({
                   value={candidateFilters.customerId}
                   values={candidateOrganizationOptions}
                   allLabel={t("all")}
-                  onChange={(value) => setCandidateFilters((current) => ({ ...current, customerId: value }))}
+                  onChange={(value) => {
+                    if (clinicFocus && value !== clinicFocus.id) setClinicFocus(null)
+                    setCandidateFilters((current) => ({ ...current, customerId: value }))
+                  }}
                 />
                 {direction === "DOCTOR" ? (
                   <>
@@ -2235,6 +2264,21 @@ export function MtmRouteBuilder({
             <p className="mt-2 text-xs text-muted-foreground">{t("capacityPolicyPending")}</p>
               </div>
             </details>
+            {clinicFocus ? (
+              <div data-testid="mtm-route-clinic-doctors" role="status" className="mt-2 flex flex-wrap items-center gap-2 border border-l-4 border-border border-l-primary bg-card px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1">{t("clinicDoctorsBanner", { name: clinicFocus.name })}</span>
+                {!customerSearchLoading && visibleCandidates.length === 0 && !stops.some((stop) => stop.customerId === clinicFocus.id && !stop.contactId) ? (
+                  <Button type="button" size="sm" variant="outline" className="min-h-10" data-testid="mtm-route-clinic-add-itself" onClick={() => {
+                    setStops((current) => [...current, { customerId: clinicFocus.id, contactId: null, customer: clinicFocus.customer, contact: null }])
+                  }}>
+                    {t("clinicAddWithoutDoctor")}
+                  </Button>
+                ) : null}
+                <Button type="button" size="sm" variant="ghost" className="min-h-10" data-testid="mtm-route-clinic-back" onClick={closeClinicDoctors}>
+                  {t("clinicDoctorsBack")}
+                </Button>
+              </div>
+            ) : null}
             {inlineAssignmentOpen && canManageAssignments ? (
               <RouteBuilderInlineAssignmentPanel
                 open={inlineAssignmentOpen}
@@ -2288,15 +2332,23 @@ export function MtmRouteBuilder({
                     data-testid="mtm-route-candidate"
                     type="button"
                     disabled={Boolean(selectedPosition)}
-                    aria-label={selectedPosition ? t("customerAlreadySelected", { position: selectedPosition }) : t("addCandidateAction", { name: candidate.name })}
-                    onClick={() => setStops((current) => [...current, {
+                    data-clinic-doctors={!candidate.contactId && candidate.customer.objectType === "CLINIC" && hasDoctorTarget ? "true" : undefined}
+                    aria-label={selectedPosition
+                      ? t("customerAlreadySelected", { position: selectedPosition })
+                      : !candidate.contactId && candidate.customer.objectType === "CLINIC" && hasDoctorTarget
+                        ? t("clinicDoctorsOpen", { name: candidate.name })
+                        : t("addCandidateAction", { name: candidate.name })}
+                    onClick={() => {
+                      if (!candidate.contactId && candidate.customer.objectType === "CLINIC" && openClinicDoctors(candidate)) return
+                      setStops((current) => [...current, {
                       customerId: candidate.customerId,
                       contactId: candidate.contactId,
                       customer: candidate.customer,
                       contact: candidate.contactId
                         ? { id: candidate.contactId, displayName: candidate.name, specialtyName: candidate.specialtyName }
                         : null,
-                    }])}
+                    }])
+                    }}
                     className={`group flex min-h-16 items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:border-emerald-200 disabled:opacity-100 dark:disabled:border-emerald-900 ${
                       candidateIndex === visibleCandidates.length - 1 && visibleCandidates.length % 2 === 1
                         ? "sm:col-span-2"
@@ -2339,7 +2391,7 @@ export function MtmRouteBuilder({
                     </span>
                     {!selectedPosition ? (
                       <span className="hidden shrink-0 rounded-full border border-primary/40 px-2.5 py-1 text-xs font-semibold text-primary sm:inline-flex">
-                        {t("addCandidateShort")}
+                        {!candidate.contactId && candidate.customer.objectType === "CLINIC" && hasDoctorTarget ? t("clinicDoctorsShort") : t("addCandidateShort")}
                       </span>
                     ) : null}
                   </button>
@@ -2635,18 +2687,18 @@ export function MtmRouteBuilder({
                       </div>
                       </Hint>
                       <Hint wrap text={locked ? t("hint.builderStopLocked") : t("hint.builderMoveUp")}>
-                      <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={() => moveStop(index, -1)} disabled={locked || index === 0} aria-label={t("moveStopUp", { name: stop.contact?.displayName ?? stop.customer.name })}>
-                        <ArrowUp className="h-4 w-4" />
+                      <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" onClick={() => moveStop(index, -1)} disabled={locked || index === 0} aria-label={t("moveStopUp", { name: stop.contact?.displayName ?? stop.customer.name })}>
+                        <ArrowUp className="h-4 w-4" /><MtmWord word="up" />
                       </Button>
                       </Hint>
                       <Hint wrap text={locked ? t("hint.builderStopLocked") : t("hint.builderMoveDown")}>
-                      <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={() => moveStop(index, 1)} disabled={locked || index === stops.length - 1} aria-label={t("moveStopDown", { name: stop.contact?.displayName ?? stop.customer.name })}>
-                        <ArrowDown className="h-4 w-4" />
+                      <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" onClick={() => moveStop(index, 1)} disabled={locked || index === stops.length - 1} aria-label={t("moveStopDown", { name: stop.contact?.displayName ?? stop.customer.name })}>
+                        <ArrowDown className="h-4 w-4" /><MtmWord word="down" />
                       </Button>
                       </Hint>
                       <Hint wrap text={locked ? t("hint.builderStopLocked") : t("hint.builderRemoveStop")} align="end">
-                      <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11 text-destructive" disabled={locked} onClick={() => removeStop(index)} aria-label={locked ? t("stopLocked") : t("removeStopNamed", { name: stop.contact?.displayName ?? stop.customer.name })}>
-                        <X className="h-4 w-4" />
+                      <Button type="button" variant="ghost" size="sm" className="min-h-11 text-destructive gap-1.5" disabled={locked} onClick={() => removeStop(index)} aria-label={locked ? t("stopLocked") : t("removeStopNamed", { name: stop.contact?.displayName ?? stop.customer.name })}>
+                        <X className="h-4 w-4" /><MtmWord word="delete" />
                       </Button>
                       </Hint>
                     </div>
@@ -2695,7 +2747,7 @@ export function MtmRouteBuilder({
       <div data-testid="mtm-route-builder-actions" className="sticky bottom-0 z-20 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_18px_rgba(15,23,42,0.06)] sm:px-4">
         <div id="route-builder-next-action" className="hidden min-w-0 items-start gap-2 text-sm sm:flex sm:flex-1" role="status" aria-live="polite">
           <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center text-muted-foreground">
-            <span className="text-[10px] font-bold">{activeStep}</span>
+            <span className="text-xs font-bold">{activeStep}</span>
           </span>
           <span className="min-w-0">
             <span className="block font-medium">{t(primaryAction === "save" ? "readyToSaveTitle" : "nextActionTitle")}</span>

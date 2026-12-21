@@ -29,10 +29,21 @@ describe("reading the model's product card", () => {
       description: "İbuprofen əsaslı ağrıkəsici.",
       category: "product",
       productType: null,
+      billingPeriod: null,
+      unit: null,
       features: ["200 mq", "10 tablet qutu"],
       tags: ["ağrıkəsici", "ibuprofen", "otc", "a", "b"],
       unclear: null,
     })
+  })
+
+  // Owner 2026-12-05: the card asks how the customer pays and what one price is for.
+  it("takes how it is paid and a one-word unit, and nothing that is not one of them", () => {
+    const card = (extra: Record<string, unknown>) => readProductCard({ description: "", category: "", productType: "", features: [], tags: [], unclear: "", ...extra })
+    expect(card({ billingPeriod: "month", unit: " kamera " })).toMatchObject({ billingPeriod: "month", unit: "kamera" })
+    expect(card({ billingPeriod: "weekly", unit: "kamera başına" })).toMatchObject({ billingPeriod: null, unit: null })
+    expect(card({ billingPeriod: "year", unit: "m²" })).toMatchObject({ billingPeriod: "year", unit: "m²" })
+    expect(card({ unit: 5 })).toMatchObject({ billingPeriod: null, unit: null })
   })
 
   it("says what is missing instead of guessing", () => {

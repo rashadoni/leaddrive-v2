@@ -11,20 +11,22 @@
 // so a tenant created before the new feature was added won't see it until
 // backfilled. The script is idempotent; re-running on already-up-to-date
 // orgs is a no-op.
+// `warehouse` and `accounting` (the ERP modules, scripts/erp/README.md) are in no
+// plan on purpose: a tenant gets one only by the switch on its card.
 export const TENANT_PLANS = {
   starter: {
     maxUsers: 3,
     maxContacts: 500,
     // `sales` is a BASE group-module (deals/leads/quotes live there now) — every
     // plan, even starter, MUST include it or the tenant loses the pipeline.
-    features: ["crm", "sales", "settings"] as string[],
+    features: ["crm", "boards", "sales", "settings"] as string[],
     addons: [] as string[],
   },
   professional: {
     maxUsers: 25,
     maxContacts: 10000,
     features: [
-      "crm", "sales", "contracts", "marketing", "loyalty", "omnichannel", "support", "finance",
+      "crm", "boards", "sales", "contracts", "marketing", "loyalty", "omnichannel", "support", "finance",
       "analytics", "settings", "whatsapp", "complaints_register",
     ] as string[],
     addons: ["ai", "channels"] as string[],
@@ -33,7 +35,7 @@ export const TENANT_PLANS = {
     maxUsers: -1, // unlimited
     maxContacts: -1,
     features: [
-      "crm", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
+      "crm", "boards", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
       "voip", "support", "finance",
       "analytics", "mtm", "health", "insurance", "public-sector", "media",
       "energy", "settings", "whatsapp", "complaints_register",

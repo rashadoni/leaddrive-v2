@@ -9,6 +9,7 @@ import { IdentityRegistryError } from "@/lib/identity/contract"
 import { attendanceIdentityConflictResponse } from "@/lib/mtm/attendance-identity-error"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import { getAssignableRoleIds } from "@/lib/org-roles"
+import { NAME_IS_EMAIL, nameLooksLikeEmail } from "@/lib/user-name"
 import { checkPermission, isAdmin } from "@/lib/permissions"
 import { USER_ADMIN_SELECT, USER_ROSTER_SELECT } from "@/lib/user-directory-projection"
 import { buildUserAnonymizationData } from "@/lib/user-anonymization"
@@ -16,6 +17,25 @@ import { handOverOpenWork } from "@/lib/user-work-handover"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
 import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
 import { normalizeHiddenModules, parseHiddenModulesInput, roleIgnoresModuleMask } from "@/lib/user-module-access"
+import { effectiveSettingsSections, normalizeSettingsSections } from "@/lib/settings-sections"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
+import { mayManageAccount, PLATFORM_ADMIN_PROTECTED } from "@/lib/platform-admin-protection"
+
+/**
+ * The organization's other working administrators. A change that leaves none —
+ * the last admin demoted, switched off or deleted — leaves nobody who can open
+ * Settings, give access back or create a user, and nothing inside the tenant
+ * can undo it (owner, 2026-11-07, audit of «Пользователи»).
+ */
+async function otherActiveAdmins(orgId: string, userId: string): Promise<number> {
+  return prisma.user.count({
+    where: { organizationId: orgId, role: "admin", isActive: true, anonymizedAt: null, id: { not: userId } },
+  })
+}
+const LAST_ADMIN_ERROR = {
+  error: "This is the organization's last active administrator. Make someone else an administrator first.",
+  code: "LAST_ADMIN",
+} as const
 
 const updateUserSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
@@ -30,18 +50,22 @@ const updateUserSchema = z.object({
   // owner, so a self-service flag would let any member switch on a surface that
   // reads the whole organisation aloud. Granting it stays an admin action.
   voiceEnabled: z.boolean().optional(),
+  // The boards' «Hesabatlar» tab closed for this person (board-reports-access.ts).
+  boardReportsHidden: z.boolean().optional(),
   // E.164-ish: '+' followed by 7-15 digits. Allow null (clearing the field)
   // and empty string (coerced to null below).
   phone: z
     .string()
     .max(50)
-    .refine((v) => v === "" || /^\+[1-9]\d{6,14}$/.test(v), {
+    .refine((v) => v === "" || isWholePhoneNumber(v), {
       message: "Phone must be in international format (+ and 7-15 digits, e.g. +994501234567)",
     })
     .transform((value) => value === "" ? null : value)
     .nullable()
     .optional(),
   department: z.string().max(100).nullable().optional(),
+  /** «Rəhbəri»: the first to decide this person's requests (lib/requests). */
+  managerId: z.string().min(1).max(64).nullable().optional(),
   isActive: z.boolean().optional(),
   resetTotp: z.boolean().optional(),
   resetSms: z.boolean().optional(),
@@ -54,6 +78,10 @@ const updateUserSchema = z.object({
   // voiceEnabled: a self-service list would let anyone un-hide what an admin
   // hid. The ids are validated against the hideable catalog below.
   hiddenModules: z.array(z.string().max(50)).max(50).optional(),
+  /** Omni-channel numbers and pages hidden from this person (lib/inbox/channel-access). */
+  hiddenChannelConfigIds: z.array(z.string().min(1).max(64)).max(200).optional(),
+  /** Sections of Settings handed to this person without the admin role (lib/settings-sections). */
+  settingsSections: z.array(z.string().max(50)).max(20).optional(),
 })
 
 export const GET = withRlsSessionAuth(async (_req: NextRequest, session, { params }: { params: Promise<{ id: string }> }) => {
@@ -104,6 +132,14 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       where: { id, organizationId: orgId },
     })
     if (!existing) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (!mayManageAccount(authResult.role, existing.role, existing)) {
+      return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
+    }
+    // A name is not an e-mail address (src/lib/user-name.ts). Only a CHANGED name is refused: a card whose
+    // name already is one can still be saved for its other fields — and given its real name back.
+    if (parsed.data.name !== undefined && parsed.data.name !== existing.name && nameLooksLikeEmail(parsed.data.name)) {
+      return NextResponse.json({ error: "A name cannot be an e-mail address", code: NAME_IS_EMAIL }, { status: 400 })
+    }
 
     // An outside reviewer's login is governed by its grant (end date, sections,
     // journal) in /api/v1/reviewer-access. Editing it here could turn a 30-day
@@ -113,6 +149,22 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
         { error: "Reviewer access is managed in the reviewer panel", code: "REVIEWER_MANAGED_ELSEWHERE" },
         { status: 409 },
       )
+    }
+
+    // An administrator switching their own account off is locked out at once,
+    // with nobody necessarily left to switch it back on.
+    if (parsed.data.isActive === false && existing.isActive && id === authResult.userId) {
+      return NextResponse.json(
+        { error: "You cannot deactivate your own account", code: "SELF_DEACTIVATE" },
+        { status: 409 },
+      )
+    }
+    const losesAdmin = existing.role === "admin" && existing.isActive && !existing.anonymizedAt && (
+      (parsed.data.role !== undefined && parsed.data.role !== "admin")
+      || parsed.data.isActive === false
+    )
+    if (losesAdmin && await otherActiveAdmins(orgId, id) === 0) {
+      return NextResponse.json(LAST_ADMIN_ERROR, { status: 409 })
     }
 
     // Validate role — but only when it actually CHANGES, so editing other
@@ -134,7 +186,15 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       const dup = await prisma.user.findFirst({
         where: { organizationId: orgId, email: parsed.data.email, id: { not: id } },
       })
-      if (dup) return NextResponse.json({ error: "Email already in use" }, { status: 409 })
+      if (dup) return NextResponse.json({ error: "Email already in use", code: "EMAIL_TAKEN" }, { status: 409 })
+    }
+
+    if (parsed.data.managerId && parsed.data.managerId !== existing.managerId) {
+      const manager = parsed.data.managerId === id ? null : await prisma.user.findFirst({
+        where: { id: parsed.data.managerId, organizationId: orgId, isActive: true, anonymizedAt: null, role: { not: "reviewer" } },
+        select: { id: true },
+      })
+      if (!manager) return NextResponse.json({ error: "Choose a working colleague as the manager", code: "MANAGER_INVALID" }, { status: 400 })
     }
 
     const updateData: Prisma.UserUpdateInput = {}
@@ -143,6 +203,7 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
     if (parsed.data.role !== undefined) updateData.role = parsed.data.role
     if (parsed.data.phone !== undefined) updateData.phone = parsed.data.phone
     if (parsed.data.department !== undefined) updateData.department = parsed.data.department
+    if (parsed.data.managerId !== undefined) updateData.manager = parsed.data.managerId ? { connect: { id: parsed.data.managerId } } : { disconnect: true }
     if (parsed.data.isActive !== undefined) updateData.isActive = parsed.data.isActive
     // Admin can reset user's 2FA
     if (parsed.data.resetTotp === true) {
@@ -202,17 +263,51 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       updateData.hiddenModules = []
     }
 
+    // Numbers and pages of the inbox hidden from this person. Only this organization's own channels
+    // are accepted; an admin is never narrowed, so a promotion clears the list like the module mask.
+    if (parsed.data.hiddenChannelConfigIds !== undefined && !roleIgnoresModuleMask(nextRole)) {
+      const requested = Array.from(new Set(parsed.data.hiddenChannelConfigIds)).sort()
+      const known = requested.length
+        ? await prisma.channelConfig.count({ where: { organizationId: orgId, id: { in: requested } } })
+        : 0
+      if (known !== requested.length) {
+        return NextResponse.json({ error: "Unknown channel in hiddenChannelConfigIds" }, { status: 400 })
+      }
+      if (requested.join() !== [...(existing.hiddenChannelConfigIds ?? [])].sort().join()) {
+        updateData.hiddenChannelConfigIds = requested
+      }
+    } else if (roleIgnoresModuleMask(nextRole) && (existing.hiddenChannelConfigIds ?? []).length > 0) {
+      updateData.hiddenChannelConfigIds = []
+    }
+
+    // Sections of Settings ticked for this person. Only catalog ids are accepted;
+    // a role a tick means nothing to (admin, reviewer) keeps none, so a later
+    // demotion does not bring an old list back to life.
+    const currentSettingsSections = normalizeSettingsSections(existing.settingsSections)
+    if (parsed.data.settingsSections !== undefined) {
+      const requested = normalizeSettingsSections(parsed.data.settingsSections)
+      if (new Set(parsed.data.settingsSections).size !== requested.length) {
+        return NextResponse.json({ error: "Unknown section in settingsSections" }, { status: 400 })
+      }
+      const next = effectiveSettingsSections(nextRole, requested)
+      if (next.join() !== currentSettingsSections.join()) updateData.settingsSections = next
+    } else if (currentSettingsSections.length > 0 && effectiveSettingsSections(nextRole, currentSettingsSections).length === 0) {
+      updateData.settingsSections = []
+    }
+
     // Voice control. Only ever set here, by a caller holding settings/write —
     // the gate re-checks the org entitlement and the role on every session, so
     // this flag says "switched on", not "allowed".
     if (parsed.data.voiceEnabled !== undefined) updateData.voiceEnabled = parsed.data.voiceEnabled
+    if (parsed.data.boardReportsHidden !== undefined) updateData.boardReportsHidden = parsed.data.boardReportsHidden
 
     const save = async (client: Pick<Prisma.TransactionClient, "user">, before: typeof existing, tx?: Prisma.TransactionClient) => {
       const user = await client.user.update({
         where: { id },
         data: updateData,
         select: {
-          id: true, name: true, email: true, role: true, voiceEnabled: true, hiddenModules: true,
+          id: true, name: true, email: true, role: true, voiceEnabled: true, hiddenModules: true, hiddenChannelConfigIds: true, settingsSections: true,
+          boardReportsHidden: true,
           phone: true, department: true, isActive: true, totpEnabled: true, require2fa: true,
           smsAuthEnabled: true, verifiedPhone: true,
           skills: true, maxTickets: true, isAvailable: true, preferredLanguage: true, createdAt: true,
@@ -242,6 +337,18 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       if (updateData.hiddenModules !== undefined) {
         oldValue.hiddenModules = before.hiddenModules
         newValue.hiddenModules = user.hiddenModules
+      }
+      if (updateData.hiddenChannelConfigIds !== undefined) {
+        oldValue.hiddenChannelConfigIds = before.hiddenChannelConfigIds
+        newValue.hiddenChannelConfigIds = user.hiddenChannelConfigIds
+      }
+      if (updateData.settingsSections !== undefined) {
+        oldValue.settingsSections = before.settingsSections
+        newValue.settingsSections = user.settingsSections
+      }
+      if (updateData.boardReportsHidden !== undefined && before.boardReportsHidden !== user.boardReportsHidden) {
+        oldValue.boardReportsHidden = before.boardReportsHidden
+        newValue.boardReportsHidden = user.boardReportsHidden
       }
       if (securityStateChanged) newValue.sessionsInvalidated = true
 
@@ -307,6 +414,18 @@ export const DELETE = withRlsSessionAuth(async (_req: NextRequest, authResult, {
     })
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
     if (user.anonymizedAt) return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (!mayManageAccount(authResult.role, user.role, user)) {
+      return NextResponse.json(PLATFORM_ADMIN_PROTECTED, { status: 403 })
+    }
+    // Deleting is anonymizing, and it cannot be undone: an administrator who
+    // clicks their own row would erase their own login and hand their work to
+    // themselves.
+    if (id === authResult.userId) {
+      return NextResponse.json({ error: "You cannot delete your own account", code: "SELF_DELETE" }, { status: 409 })
+    }
+    if (user.role === "admin" && user.isActive && await otherActiveAdmins(orgId, id) === 0) {
+      return NextResponse.json(LAST_ADMIN_ERROR, { status: 409 })
+    }
 
     // Не `delete`. Пользователя нельзя удалить физически: на него ссылаются
     // четыре таблицы под триггером «только добавление»
@@ -329,6 +448,15 @@ export const DELETE = withRlsSessionAuth(async (_req: NextRequest, authResult, {
         where: { id },
         data: buildUserAnonymizationData(id),
       })
+      // The sign-in number on this person's employee card goes with the user: it is how the
+      // mobile app finds a person, and left there it signed the number's next holder into a
+      // dead card (Zeytun, 2026-11-19). The card itself — personnel number, history — stays.
+      await tx.mtmAgent.updateMany({
+        where: { organizationId: orgId, userId: id, phone: { not: null } },
+        data: { phone: null },
+      })
+      // Their conversations with Da Vinci were theirs alone (src/lib/ai/conversations.ts): nobody inherits them.
+      await tx.davinciConversation.deleteMany({ where: { organizationId: orgId, userId: id } })
       // Получатель — администратор, выполняющий удаление. Линии подчинения в
       // модели нет (у User нет ни managerId, ни divisionId), вычислить
       // «руководителя» не из чего, а придумывать его — гадание.

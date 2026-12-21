@@ -1,10 +1,11 @@
-import type { Lead } from "@prisma/client"
+import type { Lead, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { fireWebhooks } from "@/lib/webhooks"
-import { createNotification } from "@/lib/notifications"
+import { leadAssignedNotice, leadStatusNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import {
   normalizeLeadReportedCustomerStages,
   setLeadReportedCustomerStages,
@@ -17,6 +18,8 @@ import {
 } from "../execution-context"
 import { CrmCommandError, notFoundError, staleWriteError, validationError } from "../errors"
 import { requireWritableFields } from "../field-permissions"
+import { checkOwnFieldsPatch, mergeOwnFields } from "@/lib/custom-fields/own-fields-store"
+import { readLinkableCompany, requireCompanyLinkWritable } from "@/lib/leads/lead-company"
 import { updateLeadCommandSchema, type UpdateLeadCommandInput } from "../schemas/lead"
 
 const VOICE_UPDATE_FIELDS = new Set([
@@ -177,20 +180,49 @@ export async function updateLeadCommand(
     )
   }
 
+  // The link and the text move together: a linked card writes its name (src/lib/leads/lead-company.ts).
+  if (input.companyId !== undefined) requireCompanyLinkWritable(fieldPermissions, role)
+  if (input.companyId) {
+    const company = await readLinkableCompany(db, actor, input.companyId)
+    input.companyName = company.name
+  }
+
   const regularWritableData = { ...input }
   delete regularWritableData.customerStage
   delete regularWritableData.salesCallOutcomes
   delete regularWritableData.customerStageReason
+  const sentOwnFields = regularWritableData.customFields
+  delete regularWritableData.customFields
+  // Read only for an edit that names own fields: what is checked is the value before it.
+  const before = sentOwnFields
+    ? await db.lead.findFirst({ where: visibleWhere, select: { customFields: true } })
+    : null
+  if (sentOwnFields && !before) throw notFoundError("Not found")
+  const ownFields = sentOwnFields && before
+    ? await checkOwnFieldsPatch(db, orgId, "lead", { existing: before.customFields, patch: sentOwnFields, role })
+    : null
 
   let updatedCount = 0
-  if (Object.keys(regularWritableData).length > 0) {
+  if (ownFields || Object.keys(regularWritableData).length > 0) {
     const mutationWhere = expectedDate
       ? { AND: [visibleWhere, { updatedAt: expectedDate }] }
       : visibleWhere
-    const result = await db.lead.updateMany({
-      where: mutationWhere,
-      data: regularWritableData,
-    })
+    const write = async (tx: Pick<Prisma.TransactionClient, "lead" | "$executeRaw">) => {
+      const written = await tx.lead.updateMany({
+        where: mutationWhere,
+        // Own fields are written by the statement after this one; the row's version moves with them.
+        data: {
+          ...(regularWritableData as Prisma.LeadUncheckedUpdateManyInput),
+          ...(ownFields && ownFields.changes.length > 0 ? { updatedAt: new Date() } : {}),
+        },
+      })
+      if (written.count > 0 && ownFields) await mergeOwnFields(tx, "lead", orgId, leadId, ownFields)
+      return written
+    }
+    // Two statements only when own fields change, and then together or not at all.
+    const result = ownFields && !execution?.transaction
+      ? await prisma.$transaction((tx: Prisma.TransactionClient) => write(tx))
+      : await write(db)
     updatedCount = result.count
     if (result.count === 0) {
       if (expectedDate) throw staleWriteError()
@@ -224,9 +256,15 @@ export async function updateLeadCommand(
   if (!updated) throw notFoundError("Not found")
 
   const dispatchEffects = () => {
+    const { customFields: _sent, ...sentColumns } = input
+    const changed = ownFields?.changes ?? []
     logAudit(orgId, "update", "lead", leadId, updated.contactName, {
-      newValue: input,
       userId: userId ?? undefined,
+      ...(changed.length > 0 ? { oldValue: { customFields: Object.fromEntries(changed.map((change) => [change.field, change.from])) } } : {}),
+      newValue: {
+        ...sentColumns,
+        ...(changed.length > 0 ? { customFields: Object.fromEntries(changed.map((change) => [change.field, change.to])) } : {}),
+      },
     })
     const triggerEvent = input.status ? "status_changed" : "updated"
     executeWorkflows(orgId, "lead", triggerEvent, updated).catch(() => {})
@@ -236,12 +274,11 @@ export async function updateLeadCommand(
       && updated.assignedTo
       && updated.assignedTo !== userId
     ) {
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         userId: updated.assignedTo,
         type: "info",
-        title: "Вам назначен лид",
-        message: `«${updated.contactName}»${updated.companyName ? ` (${updated.companyName})` : ""}`,
+        text: leadAssignedNotice({ name: updated.contactName, company: updated.companyName }),
         entityType: "lead",
         entityId: leadId,
         push: true,
@@ -250,11 +287,10 @@ export async function updateLeadCommand(
     }
 
     if (input.status) {
-      createNotification({
+      notifyInLanguage({
         organizationId: orgId,
         type: input.status === "converted" ? "success" : input.status === "lost" ? "warning" : "info",
-        title: input.status === "converted" ? "Лид конвертирован!" : "Смена статуса лида",
-        message: `Лид «${updated.contactName}»: статус → ${input.status}`,
+        text: leadStatusNotice({ name: updated.contactName, status: input.status }),
         entityType: "lead",
         entityId: leadId,
       }).catch(() => {})
@@ -265,10 +301,14 @@ export async function updateLeadCommand(
     }).catch(() => {})
   }
   if (execution?.transaction) {
+    // The score is a write to this same lead and moves its `updatedAt`. The
+    // adapter's answer waits for it, as the REST arm below always has:
+    // otherwise the next change is prepared against a version the late score
+    // is about to replace, and is refused as stale.
     dispatchOrDeferCommandEffects(execution, async () => {
       await scoreLeadNow(orgId, leadId)
       dispatchEffects()
-    })
+    }, { answerWaits: true })
   } else {
     await scoreLeadNow(orgId, leadId)
     dispatchEffects()

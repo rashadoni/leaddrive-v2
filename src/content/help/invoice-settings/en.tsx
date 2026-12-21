@@ -42,7 +42,7 @@ export default function invoicesettingsHelpEn() {
           <HelpDef term="Company Information">Company details shown on invoices: name, address, VÖEN (tax ID), email, phone and logo URL. May differ from your organization name.</HelpDef>
           <HelpDef term="Default Settings">Defaults applied to new invoices: number prefix, payment terms, tax rate and currency. Can be overridden per invoice.</HelpDef>
           <HelpDef term="Bank Details">Bank information shown on the invoice: bank name, code (MFO), SWIFT, account number, VÖEN and correspondent account.</HelpDef>
-          <HelpDef term="Signer & Stamp">The name/title of the person who signs the invoice, a scan of the company stamp, plus a separate act (Handover Act) signer with name, title and signature scan.</HelpDef>
+          <HelpDef term="Signature and stamp">Who signs and their title, the pictures of the signature and the stamp, and where they go: letters to clients, the invoice with stamp, contract documents. Separately, if needed, the person who signs invoice acts.</HelpDef>
           <HelpDef term="Default Text">Standard terms &amp; conditions and footer note text included on every invoice.</HelpDef>
           <HelpDef term="Email Templates">The email text used when an invoice is sent — a separate template per language (AZ / Russian / English): Greeting, Body, Closing and Footer note.</HelpDef>
         </dl>
@@ -127,47 +127,53 @@ export default function invoicesettingsHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Step by step: set the signer, stamp and act signer">
+      <HelpSection title="Step by step: signature and stamp">
         <HelpStep n={1}>
           <p>
-            In the <HelpKey>Signer &amp; Stamp</HelpKey> card fill in the{" "}
-            <strong>Ad Soyad (Full name)</strong> and <strong>Vəzifə (Title)</strong> of the person
-            who signs the invoice.
+            In the <HelpKey>Signature and stamp</HelpKey> card fill in <strong>Who signs</strong> and{" "}
+            <strong>Title</strong>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            Two-column fields; examples «Yusif Rzayev» and «Director of LeadDrive Inc.» are shown.
+            This name and title go on every document of a contract — protocol, act, amendment and letters
+            to the client — instead of an empty «Director ____» line.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            In <strong>Şirkət Möhürü / Company Stamp (scan)</strong> click the dashed upload strip and
-            choose the stamp image (PNG, JPG — max 2MB).
+            Press <HelpKey>Upload the signature</HelpKey> and <HelpKey>Upload the stamp</HelpKey> and pick a
+            photo or scan on white paper (PNG or JPG).
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            If no stamp exists yet, an upload strip with an up-arrow icon reading «Möhür şəklini
-            yükləyin» appears. After selecting an image its white background is removed automatically,
-            a small preview shows on the left, and on the right a green «✓ Möhür yüklənib» (stamp
-            uploaded) message with a <HelpKey>Dəyişdir / Replace</HelpKey> button appears; the × in the
-            preview corner removes the image.
+            The white background is removed by itself and the picture is shown on a checkerboard, so you
+            see what is left of it. Under it are <HelpKey>Replace</HelpKey> and <HelpKey>Remove</HelpKey>.
+            The picture is kept only after <HelpKey>Save</HelpKey>.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            In the <strong>Act signer (Handover Act)</strong> section lower in the same card, fill in
-            the <strong>Full name</strong> and <strong>Title</strong> of whoever signs the act and
-            upload the <strong>İmza / Signature (scan)</strong>.
+            Look at the <strong>Where it goes</strong> list under the pictures.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            This section sits after a divider line. When the signature is uploaded you get a preview, a
-            green «✓ İmza yüklənib» (signature uploaded) message and a <HelpKey>Replace</HelpKey>{" "}
-            button; this signature is separate from the stamp and is added only to the act document.
+            A letter to a client sent by e-mail — name, signature and stamp. A letter on paper — name and
+            the place for the stamp (L.S.): it is signed and stamped by hand. An invoice «Download PDF with
+            stamp» — the stamp. A protocol, act and amendment of a contract — name and title only: they are
+            signed by link or on paper.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            If an invoice act is signed by someone else, open{" "}
+            <HelpKey>An invoice act is signed by another person</HelpKey> and give their name, title and
+            signature.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The section is optional. Their signature goes on an invoice act when that person signs it.
           </HelpCallout>
         </HelpStep>
         <HelpCallout kind="tip">
           <p>
-            When stamp and signature images are uploaded the white/light background is cut out and made
-            transparent automatically, so even a scan on plain white paper works well. For the cleanest
-            result use a transparent-background PNG.
+            Only an administrator changes the signature and the stamp. Others see that a picture is
+            uploaded, and the picture itself only on a PDF that goes to a client.
           </p>
         </HelpCallout>
       </HelpSection>
@@ -246,7 +252,8 @@ export default function invoicesettingsHelpEn() {
         <p>
           All invoice settings are scoped to your organization — the values you set here apply only to
           your tenant's invoices and are not visible to other organizations. On save, the settings are
-          updated only under your organization identity.
+          updated only under your organization identity. The signature and the stamp are kept as separate files
+          encrypted with the key of your company, and open only to an administrator and on a PDF that goes to a client.
         </p>
       </HelpCallout>
     </div>

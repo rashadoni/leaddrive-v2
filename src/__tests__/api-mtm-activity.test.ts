@@ -316,8 +316,10 @@ describe("GET /api/v1/mtm/activity — manager feed (2026-09-14)", () => {
     ]
     for (const where of wheres) {
       expect(where.AND).toEqual(expect.arrayContaining([
-        { NOT: { action: { endsWith: "_READ" } } },
-        { NOT: { action: { endsWith: "_VIEW" } } },
+        // The underscore is escaped: bare, LIKE takes it for any character and PHOTO_REVIEW goes too — which only a
+        // database shows (mtm-joint-visit-postgres.test.ts).
+        { NOT: { action: { endsWith: "\\_READ" } } },
+        { NOT: { action: { endsWith: "\\_VIEW" } } },
         { action: { notIn: ["ROUTE_TRAVEL_PREVIEW"] } },
       ]))
     }

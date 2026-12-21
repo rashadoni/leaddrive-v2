@@ -211,6 +211,19 @@
   }
 }
 
+/* What `--font-dashboard` shows until Plus Jakarta Sans arrives: Arial sized to
+   the same letter widths and line box. These are next/font/google's own
+   precalculated numbers for the family (capsize metrics of its Regular), kept
+   when the font moved into the repository — see src/lib/fonts/dashboard-font.ts. */
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial");
+  ascent-override: 98.88%;
+  descent-override: 21.15%;
+  line-gap-override: 0.00%;
+  size-adjust: 104.98%;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -785,7 +798,18 @@ html[data-wallpaper][data-wallpaper-scope="dashboard"] .ai-search-btn {
   width: 18px;
   height: 18px;
   flex: none;
+}
+
+/* The accent belongs to the sparkle in the field. The send arrow sits on the
+   action button and takes its foreground: painted with the field's colour it
+   vanished on the wallpaper, white on the near-white button (owner,
+   2026-11-10: «что с кнопкой поиска случилось»). */
+.dashboard-welcome-command > div > svg {
   color: oklch(0.76 0.17 46);
+}
+
+.dashboard-welcome-command button svg {
+  color: inherit;
 }
 
 .dashboard-welcome-command input {
@@ -1222,7 +1246,7 @@ html[data-wallpaper][data-wallpaper-scope="dashboard"] .dashboard-welcome-comman
   background: var(--welcome-glass-strong);
 }
 
-html[data-wallpaper][data-wallpaper-scope="dashboard"] .dashboard-welcome-command svg {
+html[data-wallpaper][data-wallpaper-scope="dashboard"] .dashboard-welcome-command > div > svg {
   color: hsl(0 0% 100% / 0.8);
 }
 
@@ -1618,4 +1642,10 @@ main .lucide-search + input:not(.ai-search-input):focus-visible {
 }
 main .lucide-search:has(+ input:not(.ai-search-input)) {
   color: hsl(var(--primary));
+}
+
+/* The sidebar lists the board folders (src/components/sidebar-board-tree.tsx):
+   while it does, the same switch above a board would only take room. */
+html[data-board-tree="on"] [data-board-tabs] {
+  display: none !important;
 }

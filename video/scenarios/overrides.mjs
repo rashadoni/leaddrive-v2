@@ -2009,6 +2009,9 @@ export default {
     ],
   },
 
+  // The help film «quotes» was re-filmed on 2026-12-06 from frames of the new quote screen (lines in blocks, price by
+  // quantity, «Müştəri razılaşdı» → contract with annex No. 1), not by this scenario: the scenes below describe the
+  // screen before #1928/#1931/#1935 («Mark as sent», one line table) and are kept only as the old film's record.
   quotes: {
     route: "/quotes",
     title: { az: "Kommersiya təklifləri", en: "Quotes", ru: "Коммерческие предложения" },

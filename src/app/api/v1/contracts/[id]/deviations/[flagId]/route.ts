@@ -23,7 +23,8 @@ export const PATCH = withRlsAuth("contracts", "write", async (req, auth, { param
   const { orgId, userId } = auth
   const { id: contractId, flagId } = await params
 
-  const body = await req.json()
+  // A body that is not JSON is the caller's mistake: 400 from the schema, not a 500 from the parser.
+  const body = await req.json().catch(() => null)
   const parsed = patchSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })

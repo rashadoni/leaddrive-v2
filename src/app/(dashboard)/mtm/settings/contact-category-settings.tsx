@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowDown, ArrowUp, CircleAlert, Loader2, Plus, RotateCcw, Save, Tags, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, CircleAlert, Loader2, Plus, RotateCcw, Save, Tags, Trash2, Users } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Hint, HintValue } from "@/components/hint"
@@ -24,6 +24,8 @@ import {
   type ContactCategoryOption,
 } from "@/lib/mtm/contact-category-editor"
 import { cn } from "@/lib/utils"
+import { MtmWord } from "@/components/mtm/button-word"
+import { MoreMenu } from "./more-menu"
 
 /**
  * Editor rows carry a `uid` so React keeps an input mounted while its row is
@@ -87,6 +89,8 @@ export function ContactCategorySettings({
   const [loadError, setLoadError] = useState("")
   const [saving, setSaving] = useState(false)
   const [showIssues, setShowIssues] = useState(false)
+  // The type whose name and fields are open; at first the first one.
+  const [openUid, setOpenUid] = useState<string | null | undefined>(undefined)
   const newRowRef = useRef<string | null>(null)
 
   const load = useCallback(async () => {
@@ -166,6 +170,7 @@ export function ContactCategorySettings({
     const uid = nextUid()
     newRowRef.current = `contact-category-name-${uid}`
     setCategories((current) => [...current, { uid, code: "", order: current.length + 1, labels: { ...EMPTY_LABELS }, fields: [] }])
+    setOpenUid(uid)
   }
   const addField = (categoryUid: string) => {
     const uid = nextUid()
@@ -304,12 +309,40 @@ export function ContactCategorySettings({
       <div className="mt-5 grid gap-4">
         {categories.map((category, categoryIndex) => {
           const contacts = category.code ? loaded?.usage[category.code] ?? 0 : 0
+          const categoryHasIssue = showIssues && issues.some((issue) => "categoryIndex" in issue && issue.categoryIndex === categoryIndex)
+          const open = categoryHasIssue || (openUid === undefined ? categoryIndex === 0 : openUid === category.uid)
           const nameInvalid = hasIssue((issue) => (
             (issue.kind === "CATEGORY_NAME_REQUIRED" || issue.kind === "CATEGORY_NAME_DUPLICATE")
             && issue.categoryIndex === categoryIndex
           ))
           return (
-            <article key={category.uid} data-testid="mtm-contact-category" className="rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
+            <article key={category.uid} data-testid="mtm-contact-category" data-open={open ? "true" : "false"} className="rounded-2xl bg-muted/50">
+              {/* One line per type; it opens to its name and fields (owner,
+                  2026-12-20: «внутри всё так же запутанно»). */}
+              <div className="flex flex-wrap items-center gap-3 p-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card shadow-sm"><Users className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-foreground" data-testid="mtm-contact-category-title">{category.labels[locale] || t("unnamedCategory", { number: categoryIndex + 1 })}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {category.code
+                      ? <HintValue text={t("hint.categoryUsage")}>{contacts > 0 ? t("usage", { count: contacts }) : t("usageNone")}</HintValue>
+                      : t("usageNew")}
+                    {" · "}{t("fieldsCount", { count: category.fields.length })}
+                  </span>
+                </span>
+                <Button type="button" variant="outline" size="sm" className="min-h-9" aria-expanded={open} onClick={() => setOpenUid(open ? null : category.uid)}>
+                  {open ? t("closeType") : t("openType")}
+                </Button>
+                <MoreMenu
+                  items={[
+                    { key: "up", label: <MtmWord word="up" />, icon: <ArrowUp className="h-4 w-4" aria-hidden="true" />, disabled: categoryIndex === 0, hint: categoryIndex === 0 ? null : t("hint.categoryMoveUp"), onSelect: () => setCategories((current) => move(current, categoryIndex, -1)) },
+                    { key: "down", label: <MtmWord word="down" />, icon: <ArrowDown className="h-4 w-4" aria-hidden="true" />, disabled: categoryIndex === categories.length - 1, hint: categoryIndex === categories.length - 1 ? null : t("hint.categoryMoveDown"), onSelect: () => setCategories((current) => move(current, categoryIndex, 1)) },
+                    { key: "remove", label: t("removeCategory"), icon: <Trash2 className="h-4 w-4" aria-hidden="true" />, danger: true, hint: t("hint.categoryRemove"), onSelect: () => removeCategory(category) },
+                  ]}
+                />
+              </div>
+
+              <div hidden={!open} className="border-t border-border px-3 pb-4 pt-3">
               <div className="flex flex-wrap items-end gap-2">
                 <label className="grid min-w-0 flex-1 basis-56 gap-1 text-xs">
                   <span className="text-muted-foreground">{t("categoryName")}</span>
@@ -326,30 +359,7 @@ export function ContactCategorySettings({
                     }))}
                   />
                 </label>
-                <span className="min-h-11 content-center rounded-full px-1 text-xs text-muted-foreground">
-                  {category.code
-                    ? <HintValue text={t("hint.categoryUsage")}>{contacts > 0 ? t("usage", { count: contacts }) : t("usageNone")}</HintValue>
-                    : t("usageNew")}
-                </span>
-                <div className="flex items-center gap-1">
-                  <Hint text={categoryIndex === 0 ? null : t("hint.categoryMoveUp")}>
-                    <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("moveUp")} disabled={categoryIndex === 0} onClick={() => setCategories((current) => move(current, categoryIndex, -1))}>
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                  </Hint>
-                  <Hint text={categoryIndex === categories.length - 1 ? null : t("hint.categoryMoveDown")}>
-                    <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("moveDown")} disabled={categoryIndex === categories.length - 1} onClick={() => setCategories((current) => move(current, categoryIndex, 1))}>
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                  </Hint>
-                  <Hint text={t("hint.categoryRemove")}>
-                    <Button type="button" variant="ghost" className="min-h-11 text-destructive" onClick={() => removeCategory(category)}>
-                      <Trash2 className="h-4 w-4" />{t("removeCategory")}
-                    </Button>
-                  </Hint>
-                </div>
               </div>
-
               {category.code && standardNote?.(category)}
 
               <div className="mt-4 grid gap-3 border-t border-border pt-4">
@@ -426,18 +436,18 @@ export function ContactCategorySettings({
                         </Hint>
                         <div className="flex items-center gap-1">
                           <Hint text={fieldIndex === 0 ? null : t("hint.categoryFieldMoveUp")}>
-                            <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("moveUp")} disabled={fieldIndex === 0} onClick={() => updateCategory(category.uid, (current) => ({ ...current, fields: move(current.fields, fieldIndex, -1) }))}>
-                              <ArrowUp className="h-4 w-4" />
+                            <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" aria-label={t("moveUp")} disabled={fieldIndex === 0} onClick={() => updateCategory(category.uid, (current) => ({ ...current, fields: move(current.fields, fieldIndex, -1) }))}>
+                              <ArrowUp className="h-4 w-4" /><MtmWord word="up" />
                             </Button>
                           </Hint>
                           <Hint text={fieldIndex === category.fields.length - 1 ? null : t("hint.categoryFieldMoveDown")}>
-                            <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("moveDown")} disabled={fieldIndex === category.fields.length - 1} onClick={() => updateCategory(category.uid, (current) => ({ ...current, fields: move(current.fields, fieldIndex, 1) }))}>
-                              <ArrowDown className="h-4 w-4" />
+                            <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5" aria-label={t("moveDown")} disabled={fieldIndex === category.fields.length - 1} onClick={() => updateCategory(category.uid, (current) => ({ ...current, fields: move(current.fields, fieldIndex, 1) }))}>
+                              <ArrowDown className="h-4 w-4" /><MtmWord word="down" />
                             </Button>
                           </Hint>
                           <Hint text={t("hint.categoryFieldRemove")}>
-                            <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11 text-destructive" aria-label={t("removeField")} onClick={() => updateCategory(category.uid, (current) => ({ ...current, fields: current.fields.filter((candidate) => candidate.uid !== field.uid) }))}>
-                              <Trash2 className="h-4 w-4" />
+                            <Button type="button" variant="ghost" size="sm" className="min-h-11 text-destructive gap-1.5" aria-label={t("removeField")} onClick={() => updateCategory(category.uid, (current) => ({ ...current, fields: current.fields.filter((candidate) => candidate.uid !== field.uid) }))}>
+                              <Trash2 className="h-4 w-4" /><MtmWord word="delete" />
                             </Button>
                           </Hint>
                         </div>
@@ -464,8 +474,8 @@ export function ContactCategorySettings({
                                   }))}
                                 />
                                 <Hint text={t("hint.categoryOptionRemove")}>
-                                  <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11 text-destructive" aria-label={t("removeOption")} onClick={() => updateField(category.uid, field.uid, (current) => ({ ...current, options: (current.options ?? []).filter((candidate) => candidate.uid !== option.uid) }))}>
-                                    <Trash2 className="h-4 w-4" />
+                                  <Button type="button" variant="ghost" size="sm" className="min-h-11 text-destructive gap-1.5" aria-label={t("removeOption")} onClick={() => updateField(category.uid, field.uid, (current) => ({ ...current, options: (current.options ?? []).filter((candidate) => candidate.uid !== option.uid) }))}>
+                                    <Trash2 className="h-4 w-4" /><MtmWord word="delete" />
                                   </Button>
                                 </Hint>
                               </span>
@@ -498,6 +508,7 @@ export function ContactCategorySettings({
                     </Button>
                   </Hint>
                 </div>
+              </div>
               </div>
             </article>
           )

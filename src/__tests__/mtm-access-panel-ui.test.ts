@@ -48,11 +48,15 @@ const users = [
   user("u-rep", "Seymur", "sales"),
   user("u-lead", "Leyla", "manager"),
   user("u-office", "Aynur", "support", { hiddenModules: USER_HIDEABLE_MODULE_IDS.filter((id) => id === "mtm") }),
+  // The boards' marketing people: the section hidden, a timesheet card only (Zeytun, 2026-12-02).
+  user("u-boards", "Nazrin", "sales", { hiddenModules: ["mtm", "crm"] }),
+  // Hidden in the user card, yet an agent in the field on the phone: still this section's.
+  user("u-field", "Rauf", "sales", { hiddenModules: ["mtm"] }),
   user("u-gone", "Former", "sales", { isActive: false }),
 ]
 type Card = {
   id: string; name: string; email: string | null; role: string; status: string; userId: string | null
-  createdAt: string; canPlanOwnRoutes?: boolean; canSelfPublishRoutes?: boolean
+  createdAt: string; canPlanOwnRoutes?: boolean; canSelfPublishRoutes?: boolean; managerId?: string | null
 }
 let cards: Card[] = []
 let writes: { url: string; method: string; body: unknown }[] = []
@@ -122,19 +126,50 @@ describe("Access & permissions — who works in the field and as what", () => {
   it("lists every active login with the scope it has today", async () => {
     await open([
       card({ id: "card-lead", name: "Leyla", role: "MANAGER", userId: "u-lead" }),
-      card({ id: "card-mobile", name: "Rep without a login", email: "other@example.az" }),
-      card({ id: "card-mobile-2", name: "Another rep" }),
+      card({ id: "card-mobile", name: "Rep without a login", email: "other@example.az", managerId: "card-lead" }),
+      card({ id: "card-mobile-2", name: "Another rep", managerId: "card-lead", canPlanOwnRoutes: false }),
+      card({ id: "card-boards", name: "Nazrin", role: "EMPLOYEE", userId: "u-boards" }),
+      card({ id: "card-field", name: "Rauf", userId: "u-field" }),
     ])
 
-    expect(row("u-admin").textContent).toContain("Вся организация — администратор CRM")
+    // Owner, 2026-11-01: «не понятно что, для чего и как работает» — the three
+    // levels are said in words above the list that uses them.
+    expect(document.querySelector('[data-testid="mtm-access-levels"]')?.textContent)
+      .toBe("ВсехАдминистратор: все агенты, клиенты и маршрутыСвою командуРуководитель: агенты его команды и их клиентыТолько своёАгент: свои клиенты, маршруты и визиты")
+    expect(row("u-admin").textContent).toContain("Всех — администратор CRM")
+    expect(row("u-admin").textContent).toContain("CRM: ")
     expect(row("u-admin").querySelector("select")).toBeNull()
     expect(select("u-saida")?.value).toBe("none")
     expect(row("u-saida").textContent).toContain("Без доступа раздел у сотрудника не откроется.")
     expect(select("u-lead")?.value).toBe("MANAGER")
-    expect(row("u-lead").textContent).toContain("Карточка: Leyla")
-    expect(row("u-office").textContent).toContain("Модуль скрыт от этого сотрудника")
+    expect([...select("u-lead")!.options].map((option) => option.textContent))
+      .toEqual(["Нет доступа", "Всех — вся организация", "Свою территорию и подчинённых", "Свою команду", "Только своё"])
+    // A manager's row says who is in the team.
+    expect(row("u-lead").querySelector('[data-testid="mtm-access-team"]')?.textContent).toBe("Команда: Another rep, Rep without a login")
+    // Owner, 2026-12-02: people the section is closed to are not rows here — counted, with where access is given.
+    expect(row("u-office")).toBeNull()
+    expect(row("u-boards")).toBeNull()
+    const without = document.querySelector('[data-testid="mtm-access-without"]') as HTMLElement
+    expect(without.textContent).toContain("2 сотрудника без доступа к «Маршрутам и полю» здесь не показаны.")
+    expect(without.querySelector("a")?.textContent).toBe("Дать доступ в «Настройки → Пользователи»")
+    expect(without.querySelector("a")?.getAttribute("href")).toBe("/settings/users")
+    expect(row("u-field").textContent).toContain("Нет доступа")
+    expect(document.querySelector('[data-testid="mtm-access-give-u-field"]')?.textContent).toBe("Дать доступ")
+    expect(document.querySelector('[data-testid="mtm-access-give-u-field"]')?.getAttribute("href")).toBe("/settings/users")
     expect(row("u-gone")).toBeNull()
-    expect(document.body.textContent).toContain("Ещё 2 сотрудника работают только в мобильном приложении")
+    // The agents who work only in the phone are in the same list, not one line under it.
+    const mobile = document.querySelector('[data-testid="mtm-access-card-card-mobile-2"]') as HTMLElement
+    expect(mobile.textContent).toContain("Телефон")
+    expect(mobile.textContent).toContain("Только своё")
+    expect(mobile.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false)
+  })
+
+  it("lets an agent who has no CRM login be allowed to plan routes, from the same list", async () => {
+    await open([card({ id: "card-mobile", name: "Rep without a login", canPlanOwnRoutes: false })])
+    const box = document.querySelector('[data-testid="mtm-access-card-card-mobile"] input[type="checkbox"]') as HTMLInputElement
+    await act(async () => { box.click() })
+    await settle()
+    expect(writes).toEqual([{ url: "/api/v1/mtm/agents/card-mobile", method: "PUT", body: { canPlanOwnRoutes: true } }])
   })
 
   it("giving a manager the whole organization creates a card linked to the login", async () => {
@@ -180,6 +215,57 @@ describe("Access & permissions — who works in the field and as what", () => {
       { url: "/api/v1/mtm/agents/card-rep", method: "PUT", body: { canPlanOwnRoutes: true } },
     ])
     expect(row("u-rep").querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0].checked).toBe(true)
+  })
+
+  it("a phone-only employee's role and manager are chosen in the row, not only in «Агенты» (owner 2026-12-03)", async () => {
+    await open([
+      card({ id: "card-lead", name: "Leyla", role: "MANAGER", userId: "u-lead" }),
+      card({ id: "card-tn", name: "Elina", role: "SUPERVISOR", managerId: "card-lead" }),
+      card({ id: "card-mobile", name: "Afat", managerId: "card-lead" }),
+    ])
+    const role = document.querySelector('[data-testid="mtm-access-card-role-card-mobile"]') as HTMLSelectElement
+    const manager = document.querySelector('[data-testid="mtm-access-manager-card-mobile"]') as HTMLSelectElement
+    expect(role.value).toBe("AGENT")
+    expect(manager.value).toBe("card-lead")
+    expect([...manager.options].map((option) => option.textContent)).toEqual(["Без руководителя", "Elina", "Leyla"])
+    // Elina's own select does not offer the people under her.
+    const elina = document.querySelector('[data-testid="mtm-access-manager-card-tn"]') as HTMLSelectElement
+    expect([...elina.options].map((option) => option.value)).toEqual(["", "card-lead"])
+
+    const pick = async (element: HTMLSelectElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(element, value)
+        element.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+      await settle()
+    }
+    await pick(manager, "card-tn")
+    await pick(document.querySelector('[data-testid="mtm-access-card-role-card-tn"]') as HTMLSelectElement, "MANAGER")
+
+    expect(writes).toEqual([
+      { url: "/api/v1/mtm/agents/card-mobile", method: "PUT", body: { managerId: "card-tn" } },
+      { url: "/api/v1/mtm/agents/card-tn", method: "PUT", body: { role: "MANAGER" } },
+    ])
+    // The re-read shows the new team at once.
+    const tn = document.querySelector('[data-testid="mtm-access-card-card-tn"]') as HTMLElement
+    expect(tn.querySelector('[data-testid="mtm-access-team"]')?.textContent).toBe("Команда: Afat")
+    expect((document.querySelector('[data-testid="mtm-access-manager-card-mobile"]') as HTMLSelectElement).value).toBe("card-tn")
+  })
+
+  it("a login's card also gets its manager chosen in the row; «no one» clears it", async () => {
+    await open([
+      card({ id: "card-boss", name: "Bayram", role: "MANAGER" }),
+      card({ id: "card-lead", name: "Leyla", role: "MANAGER", userId: "u-lead", managerId: "card-boss" }),
+    ])
+    const manager = row("u-lead").querySelector('[data-testid="mtm-access-manager-card-lead"]') as HTMLSelectElement
+    expect(manager.value).toBe("card-boss")
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(manager, "")
+      manager.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    await settle()
+    expect(writes).toEqual([{ url: "/api/v1/mtm/agents/card-lead", method: "PUT", body: { managerId: null } }])
+    expect(select("u-lead")?.value).toBe("MANAGER")
   })
 
   it("shows a refusal and puts the select back to what the server holds", async () => {

@@ -29,7 +29,7 @@ export default function forecastsnapshotsHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Yuxarıda <strong>Proqnoz anlıq görüntüləri</strong> başlığı (qrafik
+          Yuxarıda <strong>Proqnozun tarixçəsi</strong> başlığı (qrafik
           ikonu ilə) və qısa izah var. Sağ küncdə <HelpKey>Anlıq görüntü çək</HelpKey>{" "}
           düyməsi dayanır. Aşağıda bir cədvəl bütün çəkilmiş anlıq görüntüləri
           sadalayır, ən yenisi yuxarıda. Cədvəlin altında üç sətirlik izahat hər

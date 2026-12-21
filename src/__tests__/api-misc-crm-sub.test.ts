@@ -1,5 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from "vitest"
+
+// «Код и название сделки» is off for the deals here (src/lib/deals/deal-naming.ts): these mocked
+// clients have no organisation row to read it from. The rule itself is proven on Postgres —
+// deal-code-name-postgres.test.ts.
+vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/deals/deal-naming-store")>()),
+  loadDealNaming: async () => (await import("@/lib/deals/deal-naming")).DEAL_NAMING_DEFAULT,
+  namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
+}))
+// The organisation's currency is read on Postgres too — lead-company-link-postgres.test.ts.
+vi.mock("@/lib/org-default-currency", () => ({ readOrgChosenCurrency: async () => null }))
 import { NextRequest } from "next/server"
 
 /* ── mocks ──────────────────────────────────────────────── */
@@ -7,6 +18,9 @@ import { NextRequest } from "next/server"
 vi.mock("@/lib/prisma", () => ({
   logAudit: vi.fn(),
   prisma: {
+    // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     activity: { findMany: vi.fn() },
     deal: { findMany: vi.fn(), create: vi.fn() },
     ticket: { findMany: vi.fn() },
@@ -490,6 +504,8 @@ describe("Lead Convert", () => {
       lead: {
         findFirst: leadFindFirst,
         updateMany: vi.fn().mockResolvedValue({ count: options.claimCount ?? 1 }),
+        // The lead keeps the company card it was converted with (src/lib/leads/lead-company.ts).
+        update: vi.fn().mockResolvedValue({}),
       },
       user: {
         findFirst: vi.fn().mockResolvedValue(options.assigneeValid === false ? null : { id: sourceLead?.assignedTo }),
@@ -502,7 +518,7 @@ describe("Lead Convert", () => {
       },
       company: {
         findFirst: vi.fn().mockResolvedValue(null),
-        create: vi.fn().mockResolvedValue({ id: "co1" }),
+        create: vi.fn().mockResolvedValue({ id: "co1", name: "Acme" }),
       },
       contact: {
         findFirst: vi.fn().mockResolvedValue(options.existingContact ?? null),
@@ -514,13 +530,17 @@ describe("Lead Convert", () => {
         update: vi.fn(),
       },
       deal: { create: dealCreate },
+      customField: { findMany: vi.fn().mockResolvedValue([]) },
+      // The deal's event reads rows by raw SQL (src/lib/deals/deal-events.ts); none here.
+      $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+      $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     }
     vi.mocked(prisma.$transaction).mockImplementationOnce(async (fn: any) => fn(tx))
     return { tx, dealCreate }
   }
 
   it("POST converts lead to deal+contact", async () => {
-    setupConvertTransaction({
+    const { tx } = setupConvertTransaction({
       lead: lead({ companyName: "Acme", email: "j@a.com" }),
     })
 
@@ -534,6 +554,8 @@ describe("Lead Convert", () => {
     expect(res.status).toBe(201)
     const json = await res.json()
     expect(json.success).toBe(true)
+    // The company made from the lead's name is the lead's card from now on.
+    expect(tx.lead.update).toHaveBeenCalledWith({ where: { id: "l1" }, data: { companyId: "co1", companyName: "Acme" } })
   })
 
   it("dispatches canonical lead and deal effects after a successful conversion", async () => {

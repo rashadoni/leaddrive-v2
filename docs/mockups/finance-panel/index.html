@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maliyyə paneli — maket</title>
+<style>
+/* Тёплый чёрный и белые карточки, как в макете «ƏDV». Оранжевый — «ждёт вас», зелёный — «в порядке», красный — «просрочено». */
+:root{color-scheme:light;--bg:#f5f3f0;--card:#fff;--ink:#1d1a18;--mut:#655c55;--line:#ddd6ce;--hair:#ece7e1;--soft:#f3efea;--org:#e8590c;--orgt:#9c3a05;--orgs:#fff2e8;--ok:#04704f;--oks:#e8f6ef;--bad:#b42318;--bads:#fdeeec;--sand:#f1e7d6;--sandt:#6f5320}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.2;letter-spacing:-.02em}h2{font-size:18px;line-height:1.3;letter-spacing:-.01em}h3{font-size:15px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mut{color:var(--mut)}.sm{font-size:13px}.nw{white-space:nowrap}
+.tip{background:var(--orgs);border-bottom:1px solid #f3cdb2;padding:10px 24px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;font-size:14px}
+.tip p{flex:1 1 380px}
+.seg{display:inline-flex;border:1px solid #cbbfb3;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:7px 12px;min-height:38px;font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+main{padding:24px 28px 72px;max-width:1180px;margin:0 auto;display:grid;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgb(60 35 15/.05)}
+.btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;border:1px solid #c3b8ac;background:var(--card);border-radius:10px;padding:8px 15px;min-height:42px;font-weight:600;font-size:14px;text-align:center}
+.btn:hover{background:var(--soft)}.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}.btn.pri:hover{background:#3b3531}
+.btn.big{min-height:52px;padding:10px 20px;font-size:15px;border-radius:12px}
+.lnk{border:0;background:none;padding:4px 0;font-weight:600;font-size:14px;color:var(--mut);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#c3b8ac}.lnk:hover{color:var(--ink)}
+.ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;flex:none;background:var(--soft);color:var(--mut)}
+.ico.o{background:var(--orgs);color:var(--orgt)}.ico.g{background:var(--oks);color:var(--ok)}.ico.r{background:var(--bads);color:var(--bad)}.ico.s{background:var(--sand);color:var(--sandt)}
+.ico.sm{width:34px;height:34px;border-radius:10px}.ico.sm svg{width:17px;height:17px}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap;background:var(--soft);color:var(--mut)}
+.pill.o{background:var(--orgs);color:var(--orgt)}.pill.g{background:var(--oks);color:var(--ok)}.pill.r{background:var(--bads);color:var(--bad)}
+
+/* приветствие и три цифры */
+.hello{display:flex;gap:10px 24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.three div{padding:16px 18px}.three em{font-style:normal;font-size:13px;color:var(--mut);display:block}.three b{font-size:24px;letter-spacing:-.02em;white-space:nowrap}.three small{display:block;font-size:13px;color:var(--mut)}
+
+/* требует внимания */
+.att{padding:20px 22px;display:grid;gap:14px}
+.atth{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.kinds{display:flex;gap:8px;flex-wrap:wrap}
+.kinds button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 13px;min-height:38px;font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
+.kinds button b{color:var(--ink)}.kinds button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.kinds button[aria-pressed=true] b{color:#fff}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:11px 0;border-top:1px solid var(--hair)}
+.row p{font-size:13px;color:var(--mut)}.row b{display:block}
+.grp{border:1px solid var(--hair);border-radius:12px;padding:4px 14px 10px}
+.grph{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:10px 0 8px}.grph h3{flex:1 1 200px}
+.grp .row:first-of-type{border-top:0}
+.calm{display:flex;gap:14px;align-items:center;padding:18px 22px}
+
+/* блоки и плитки */
+.wall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.blk{padding:16px 16px 12px}.blk>h2{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);padding:0 6px 8px}
+.tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:100%;text-align:left;border:0;background:none;border-radius:12px;padding:10px 6px}
+.tile:hover{background:var(--soft)}.tile b{display:block}.tile p{font-size:13px;color:var(--mut)}
+.tile .fig{text-align:right}.tile .fig b{white-space:nowrap}.tile .fig span{font-size:13px}
+.tile+.tile{border-top:1px solid var(--hair);border-radius:0 0 12px 12px}
+.new{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--org);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+
+/* ƏDV: шаги и один вопрос за раз */
+.back{justify-self:start}
+.hero{padding:24px 26px;display:grid;gap:16px}
+.sum{font-size:46px;font-weight:800;line-height:1.1;letter-spacing:-.035em;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:s}
+.steps div{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:600;font-size:14px;color:var(--mut)}
+.steps i{display:grid;place-items:center;width:26px;height:26px;border-radius:99px;background:var(--soft);font-style:normal;font-size:13px;flex:none}
+.steps .now{border-color:var(--org);background:var(--orgs);color:var(--orgt)}.steps .now i{background:var(--org);color:#fff}
+.steps .ok{color:var(--ok)}.steps .ok i{background:var(--oks);color:var(--ok)}
+.one{padding:22px 26px;display:grid;gap:16px}
+.prog{display:flex;gap:12px;align-items:center;font-size:13px;font-weight:600;color:var(--mut)}
+.prog span{flex:1;height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.prog span i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .25s}
+.one h2{font-size:22px;line-height:1.25;text-wrap:balance;max-width:34ch}
+.one .why{max-width:68ch;color:var(--mut)}
+.ansb{display:flex;gap:10px;flex-wrap:wrap}
+.bulk{display:flex;gap:12px 16px;align-items:center;flex-wrap:wrap;padding:16px 20px;background:var(--oks);border-color:#bfe3d2}
+.bulk div{flex:1 1 320px}
+.said{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ok);font-weight:600}
+.lst{padding:6px 22px 14px}
+.toast{position:fixed;left:50%;bottom:22px;translate:-50% 0;background:var(--ink);color:#fff;border-radius:12px;padding:11px 18px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+@media (max-width:820px){main{padding:18px 14px 64px}.wall,.three,.steps{grid-template-columns:1fr}.row{grid-template-columns:auto minmax(0,1fr)}.row>.pill,.row>.btn{grid-column:2;justify-self:start}.tile{grid-template-columns:auto minmax(0,1fr)}.tile .fig{grid-column:2;text-align:left}.sum{font-size:38px}.one h2{font-size:19px}.hero,.one{padding:18px 16px}.att{padding:16px 14px}.btn.big{flex:1 1 100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tip"><p id="tipt"></p><div class="seg" id="load"></div><div class="seg" id="lang"></div></div>
+<main id="main"></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const st = { lang: 'az', many: true, view: 'panel', kind: 'all', more: false, ans: {}, skip: {}, bulkOpen: false, list: false, okBank: false }
+const L = (a, r) => st.lang === 'az' ? a : r
+const $ = s => document.querySelector(s)
+const nf = c => (c / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const mn = c => `<span class="nw">${nf(c)} ₼</span>`
+const P = { bank: '<path d="M3 10 12 4l9 6M5 10v8M9.500 10v8M14.500 10v8M19 10v8M3 20h18"/>', inb: '<path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/>', out: '<path d="M12 20V8m0 0-4 4m4-4 4 4M4 4h16"/>', tax: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', doc: '<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>', pig: '<circle cx="12" cy="13" r="7"/><path d="M12 10v6M9.500 13h5M9 4h6"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.010M4 12h.010M4 18h.010"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>', ord: '<path d="M4 6h16v12H4zM4 10h16M8 15h3"/>', rep: '<path d="M4 12a8 8 0 0 1 13.700-5.700L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.700 5.700L4 16M4 20v-4h4"/>', ask: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.400-1 .900-1 1.700M12 16.500v.010"/>', check: '<path d="m4 12.500 5 5L20 6.500"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>' }
+const ic = (k, c = '', sm = '') => `<span class="ico ${c} ${sm}"><svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg></span>`
+const sv = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`
+
+/* ---------- пример: мало дел или много ---------- */
+const CO = ['Memar Dizayn', 'Təmiz Ofis', 'Şəfəq Market', 'Texno Servis', 'Reklam Evi', 'Kabel Şəbəkə', 'Yol Logistika', 'Data Server', 'Sahil İcarə', 'Ofis Ləvazimat', 'Abşeron Təchizat', 'İşıq Enerji', 'Su Kanal', 'Araz Klinika'].map(n => `«${n}» MMC`)
+function questions() {
+  const n = st.many ? { sure: 6, pay: 1, appr: 2, bank: 2 } : { sure: 0, pay: 1, appr: 1, bank: 1 }
+  const q = []
+  for (let i = 0; i < n.sure; i++) q.push({ id: 's' + i, kind: 'pay', sure: 1, who: CO[3 + i], sum: 9000 + i * 2340, no: 'MT2610100003' + (10 + i) })
+  for (let i = 0; i < n.pay; i++) q.push({ id: 'p' + i, kind: 'pay', who: CO[0], sum: 54000, no: 'MT261010000260',
+    t: L('Bu 540,00 ₼ ƏDV hansı qaiməyə aiddir?', 'К какой накладной относится этот ƏDV, 540,00 ₼?'), w: L(`22 oktyabrda ${CO[0]} şirkətinə ödəmisiniz, ödənişdə qaimə nömrəsi yoxdur. Onlardan eyni məbləğdə bir qaimə var: MT261010000260.`, `22 октября вы заплатили ${CO[0]}, номера накладной в платеже нет. От них есть одна накладная на такую же сумму: MT261010000260.`),
+    a: [[L('Bəli, bu qaiməyə bağla', 'Да, привязать к этой накладной'), L('540,00 ₼ qaiməyə bağlandı', '540,00 ₼ привязаны к накладной')], [L('Başqa qaimədir', 'Это другая накладная')], [L('Bu ay hesablama', 'В этом месяце не считать')]] })
+  for (let i = 0; i < n.appr; i++) q.push({ id: 'a' + i, kind: 'appr', who: CO[1 + i * 9], sum: 18000 + i * 7200,
+    t: L(`${CO[1 + i * 9]} qaiməsini e-Taxes-də təsdiqləmisiniz?`, `Вы подтвердили на e-Taxes накладную ${CO[1 + i * 9]}?`), w: L('ƏDV-ni ödəmisiniz, amma qaimə sonuncu oxunuşda sizin təsdiqinizi gözləyirdi. Təsdiqlənməyən qaimə vergini azaltmır.', 'ƏDV вы заплатили, но при последнем чтении накладная ждала вашего подтверждения. Без него налог не уменьшается.'),
+    a: [[L('Bəli, təsdiqləmişəm', 'Да, подтвердил'), L('Qaimə hesaba alındı', 'Накладная учтена')], [L('Hələ yox, gələn aya saxla', 'Ещё нет, оставить на следующий месяц')]] })
+  for (let i = 0; i < n.bank; i++) q.push({ id: 'b' + i, kind: 'bank', who: CO[2 + i * 11], sum: 236000 + i * 59000,
+    t: L(`${CO[2 + i * 11]} — gələn ${nf(236000 + i * 59000)} ₼ nədir?`, `${CO[2 + i * 11]}: что это за ${nf(236000 + i * 59000)} ₼?`), w: L('Pul bank çıxarışınızda var, sənədi isə yoxdur. Satış və ya avansdırsa, vergisi bu aya düşür.', 'Деньги есть в выписке банка, а документа нет. Если это продажа или аванс, налог относится к этому месяцу.'),
+    a: [[L('Satışdır, ƏDV daxildir', 'Продажа, ƏDV внутри суммы'), L('Satış kimi əlavə olundu', 'Добавлено как продажа')], [L('Satışdır, ƏDV ayrıca ödənilib', 'Продажа, ƏDV заплачен отдельно'), L('Satış kimi əlavə olundu', 'Добавлено как продажа')], [L('Satış deyil', 'Это не продажа')]] })
+  q.push({ id: 'x', kind: 'spec', t: L('Oktyabrda bunlardan biri olub?', 'В октябре было что-нибудь из этого?'), w: L('Xaricdən mal gətirmək, ƏDV-siz satış, xarici şirkətdən xidmət almaq. Bunlar e-qaimələrdə görünməyə bilər.', 'Ввоз товара из-за рубежа, продажи без ƏDV, услуги зарубежной компании. В e-qaimə их может быть не видно.'),
+    a: [[L('Xeyr, heç biri olmayıb', 'Нет, ничего не было'), L('Xüsusi hal yoxdur', 'Особых случаев нет')], [L('Bəli, olub', 'Да, было')]] })
+  return q
+}
+const openQ = () => questions().filter(q => !st.ans[q.id])
+const sureQ = () => openQ().filter(q => q.sure)
+const KN = () => ({ vat: [L('ƏDV sualları', 'Вопросы по ƏDV'), 'tax', 'o'], bank: [L('Bank sətirləri', 'Строки банка'), 'bank', 's'], late: [L('Gecikmiş hesablar', 'Просроченные счета'), 'inb', 'r'], pay: [L('Ödəniləcək hesablar', 'Счета к оплате'), 'out', 'o'] })
+function jobs() {
+  const n = st.many ? { bank: 14, late: 6, pay: 5 } : { bank: 2, late: 1, pay: 1 }
+  const j = []
+  for (let i = 0; i < n.late; i++) j.push({ kind: 'late', rank: i, t: `${CO[i + 4]} · INV-2026-00${118 + i}`, p: L(`${nf(184000 + i * 61000)} ₼ · ${21 - i * 3} gün gecikib`, `${nf(184000 + i * 61000)} ₼ · просрочен на ${21 - i * 3} дн.`), due: [L('Gecikib', 'Просрочен'), 'r'], go: L('Xatırlat', 'Напомнить') })
+  for (let i = 0; i < n.pay; i++) j.push({ kind: 'pay', rank: 10 + i, t: `${CO[i + 8]} · ${L('hesab', 'счёт')} ${420 + i}`, p: L(`${nf(96000 + i * 38500)} ₼ ödəməlisiniz`, `вам нужно заплатить ${nf(96000 + i * 38500)} ₼`), due: [L(`${2 + i} gün qalıb`, `осталось ${2 + i} дн.`), 'o'], go: L('Ödənişə göndər', 'Передать в оплату') })
+  openQ().forEach((q, i) => j.push({ kind: 'vat', rank: 20 + i, t: q.sure ? L(`${q.who}: ${nf(q.sum)} ₼ ƏDV hansı qaimənindir?`, `${q.who}: к какой накладной ƏDV ${nf(q.sum)} ₼?`) : q.t, p: L('Oktyabr bəyannaməsi üçün', 'Для декларации за октябрь'), due: [L('10 gün qalıb', 'осталось 10 дн.'), 'o'], go: L('Cavab ver', 'Ответить'), vat: 1 }))
+  if (!st.okBank || st.many) for (let i = 0; i < (st.okBank ? n.bank - 9 : n.bank); i++) j.push({ kind: 'bank', rank: 40 + i, t: `${CO[(i + 5) % CO.length]} · ${nf(73000 + i * 21700)} ₼`, p: i < 9 && !st.okBank ? L('CRM tapıb: hesab nömrəsi və məbləğ üst-üstə düşür', 'CRM нашла: номер счёта и сумма совпали') : L('Nə olduğunu siz deyin', 'Скажите, что это'), due: [L('Vaxtı yoxdur', 'Без срока'), ''], go: L('Bax', 'Открыть') })
+  return j.sort((a, b) => a.rank - b.rank)
+}
+
+/* ---------- панель ---------- */
+function row(j) { const [, i, c] = KN()[j.kind]
+  return `<div class="row">${ic(i, c, 'sm')}<div><b>${j.t}</b><p>${j.p}</p></div><span class="pill ${j.due[1]}">${j.due[0]}</span><button class="btn" data-a="${j.vat ? 'vat' : 'demo'}">${j.go}</button></div>` }
+function attention() {
+  const all = jobs(), K = KN(), by = k => all.filter(j => j.kind === k)
+  if (!all.length) return `<section class="card calm">${ic('check', 'g')}<div><h2>${L('Bu gün sizdən heç nə gözlənilmir', 'Сегодня от вас ничего не требуется')}</h2><p class="mut">${L('Yeni iş yarananda burada görünəcək.', 'Когда появится дело, оно будет здесь.')}</p></div></section>`
+  const kinds = `<div class="kinds" role="group">${[['all', L('Hamısı', 'Все'), all.length], ...Object.keys(K).map(k => [k, K[k][0], by(k).length])].filter(k => k[2]).map(([k, t, n]) => `<button data-a="kind:${k}" aria-pressed="${st.kind === k}">${t} <b>${n}</b></button>`).join('')}</div>`
+  const group = (k, max) => { const rows = by(k); if (!rows.length) return ''
+    const bulk = k === 'bank' && !st.okBank && st.many ? `<button class="btn pri" data-a="okbank">${L('CRM əmin olduğu 9-nu təsdiqlə', 'Подтвердить 9, в которых CRM уверена')}</button>` : k === 'vat' && sureQ().length ? `<button class="btn pri" data-a="vat">${L(`${sureQ().length}-nı birdən həll et`, `Решить ${sureQ().length} сразу`)}</button>` : ''
+    return `<div class="grp"><div class="grph">${ic(K[k][1], K[k][2], 'sm')}<h3>${K[k][0]} · ${rows.length}</h3>${bulk}</div>${rows.slice(0, max).map(row).join('')}${rows.length > max ? `<button class="lnk" data-a="${k === 'vat' ? 'vat' : 'demo'}">${L(`Qalan ${rows.length - max}-ni bölmədə aç`, `Остальные ${rows.length - max} — в разделе`)} →</button>` : ''}</div>` }
+  let body
+  if (st.kind !== 'all') body = group(st.kind, 6)
+  else if (st.more) body = Object.keys(K).sort((a, b) => by(a)[0]?.rank - by(b)[0]?.rank).map(k => group(k, 3)).join('')
+  else { const top = Object.keys(K).map(k => by(k)[0]).filter(Boolean).sort((a, b) => a.rank - b.rank).slice(0, 3)
+    body = `<div>${top.map(row).join('')}</div>` }
+  const rest = all.length - 3
+  return `<section class="card att" id="att"><div class="atth"><div><h2>${L(`Diqqət tələb edir: ${all.length}`, `Требуют внимания: ${all.length}`)}</h2><p class="mut sm">${st.kind === 'all' && !st.more ? L('Ən təcili üçü. Qalanı növlər üzrə yığılıb.', 'Три самых срочных. Остальное собрано по видам.') : L('Hər növdən ən təcililəri. Tam siyahı öz bölməsindədir.', 'Самое срочное каждого вида. Полный список — в своём разделе.')}</p></div>${kinds}</div>
+    ${body}${st.kind === 'all' && rest > 0 ? `<button class="lnk" data-a="more" aria-expanded="${st.more}">${st.more ? L('Yığ', 'Свернуть') : L(`Daha ${rest} iş — növlər üzrə göstər`, `Ещё ${rest} — показать по видам`)}</button>` : ''}</section>`
+}
+function wall() {
+  const q = openQ().length, m = st.many
+  const B = [
+    [L('Pul haradadır', 'Где деньги'), [['bank', 's', 'Bank', L('Çıxarışı yükləyin, CRM ödənişləri özü tapır', 'Загрузите выписку, CRM сама найдёт оплаты'), mn(4821050), st.okBank || !m ? L('2 sətir gözləyir', 'ждут 2 строки') : L('14 sətir gözləyir', 'ждут 14 строк')], ['list', '', L('Ödənişlər', 'Платежи'), L('Bütün gələn və gedən pulun reyestri', 'Реестр всех поступлений и расходов'), '', L('Bu ay 46 ödəniş', '46 платежей за месяц')], ['pig', 'g', L('Fondlar', 'Фонды'), L('Vergi, maaş, ehtiyat üçün ayrılan pul', 'Деньги, отложенные на налоги, зарплату, резерв'), mn(1240000), L('3 fond', '3 фонда')]]],
+    [L('Vergi', 'Налоги'), [['doc', '', 'E-qaimə', L('e-Taxes-dən oxunan elektron qaimələr', 'Электронные накладные, прочитанные с e-Taxes'), L('23 qaimə', '23 накладные'), L('10 noyabr oxunub', 'прочитано 10 ноября')], ['tax', 'o', `ƏDV<span class="new">${L('Yeni', 'Новое')}</span>`, L('Bu ay büdcəyə nə qədər ƏDV ödəyəcəksiniz', 'Сколько ƏDV заплатить в бюджет за месяц'), mn(269397), q ? `<span style="color:var(--orgt)">${L(`${q} sual · 10 gün qalıb`, `вопросов: ${q} · 10 дн.`)}</span>` : `<span style="color:var(--ok)">${L('Göndərməyə hazırdır', 'Готова к отправке')}</span>`, 'vat']]],
+    [L('Bizə borcludurlar', 'Нам должны'), [['inb', 'r', L('Debitor borcu', 'Дебиторка'), L('Müştərilərin ödəmədiyi hesablar və gecikmələr', 'Неоплаченные счета клиентов и просрочки'), mn(8630000), `<span style="color:var(--bad)">${m ? L('6 hesab gecikib', '6 счетов просрочено') : L('1 hesab gecikib', '1 счёт просрочен')}</span>`], ['rep', '', L('Təkrarlanan hesablar', 'Регулярные счета'), L('Hər ay özü yaranan hesablar', 'Счета, которые создаются сами каждый месяц'), '', L('4 cədvəl', '4 расписания')]]],
+    [L('Biz borcluyuq', 'Мы должны'), [['out', 'o', L('Kreditor borcu', 'Кредиторка'), L('Təchizatçıların hesabları və ödəmə vaxtı', 'Счета поставщиков и сроки оплаты'), mn(2395000), m ? L('5 hesab bu həftə', '5 счетов на этой неделе') : L('1 hesab bu həftə', '1 счёт на этой неделе')], ['ord', '', L('Ödəniş tapşırıqları', 'Платёжные поручения'), L('Kim nəyi ödəməyə icazə verib', 'Кто и что разрешил оплатить'), '', L('2 təsdiq gözləyir', '2 ждут одобрения')]]],
+  ]
+  return `<div class="wall">${B.map(([h, tiles]) => `<section class="card blk"><h2>${h}</h2>${tiles.map(([i, c, t, p, fig, sub, to]) => `<button class="tile" data-a="${to || 'demo'}">${ic(i, c)}<div><b>${t}</b><p>${p}</p></div><div class="fig">${fig ? `<b>${fig}</b>` : ''}<span class="mut">${sub}</span></div></button>`).join('')}</section>`).join('')}
+    <section class="card blk" style="grid-column:1/-1"><h2>${L('Ümumi mənzərə', 'Общая картина')}</h2><button class="tile" data-a="demo">${ic('chart', 'g')}<div><b>${L('İcmal və qrafiklər', 'Обзор и графики')}</b><p>${L('Aylar üzrə gələn və gedən pul, xərclərin bölgüsü, Excel', 'Деньги по месяцам, на что ушли, выгрузка в Excel')}</p></div><div class="fig"><span class="mut">${L('Əvvəlki «İcmal» burada', 'Прежний «Обзор» живёт здесь')}</span></div></button></section></div>`
+}
+const panel = () => `<div class="hello"><div><h1>${L('Maliyyə', 'Финансы')}</h1><p class="mut">${L('Bazar ertəsi, 10 noyabr', 'Понедельник, 10 ноября')}</p></div></div>
+  <div class="three"><div class="card"><em>${L('Hesablarda', 'На счетах')}</em><b>${mn(4821050)}</b><small>${L('6 noyabr çıxarışına görə', 'по выписке от 6 ноября')}</small></div><div class="card"><em>${L('Bizə borcludurlar', 'Нам должны')}</em><b>${mn(8630000)}</b><small>${L('ondan 12 480,00 ₼ gecikib', 'из них 12 480,00 ₼ просрочено')}</small></div><div class="card"><em>${L('Biz borcluyuq', 'Мы должны')}</em><b>${mn(2395000)}</b><small>${L('üstəgəl ƏDV 2 693,97 ₼', 'плюс ƏDV 2 693,97 ₼')}</small></div></div>
+  ${attention()}${wall()}`
+
+/* ---------- ƏDV: один вопрос за раз ---------- */
+function vat() {
+  const all = questions(), open = openQ(), done = all.length - open.length, sure = sureQ()
+  const cur = open.find(q => !q.sure && !st.skip[q.id]) || open.find(q => !q.sure)
+  const step = (n, t, s) => `<div class="${s}"><i>${s === 'ok' ? '✓' : n}</i>${t}</div>`
+  const hero = `<section class="card hero"><div><p class="mut">${L('Oktyabr üçün büdcəyə ödəyəcəksiniz', 'За октябрь заплатите в бюджет')}</p><p class="sum">${mn(269397)}</p><p class="mut sm">${open.length ? L('Suallara cavab verəndən sonra məbləğ dəqiqləşəcək. Son gün 20 noyabr.', 'Сумма уточнится, когда вы ответите на вопросы. Срок 20 ноября.') : L('Məbləğ dəqiqdir. Son gün 20 noyabr, 10 gün qalıb.', 'Сумма точная. Срок 20 ноября, осталось 10 дней.')}</p></div>
+    <div class="steps">${step(1, open.length ? L(`Suallara cavab verin: ${open.length}`, `Ответьте на вопросы: ${open.length}`) : L('Suallar bitdi', 'Вопросы закрыты'), open.length ? 'now' : 'ok')}${step(2, L('Rəqəmləri yoxlayın', 'Проверьте цифры'), open.length ? '' : 'now')}${step(3, L('e-Taxes-də göndərin', 'Отправьте на e-Taxes'), '')}</div></section>`
+  const bulk = sure.length ? `<section class="card bulk">${ic('check', 'g')}<div><h3>${L(`CRM ${sure.length} ödənişin qaiməsini özü tapıb`, `CRM сама нашла накладные для ${sure.length} платежей`)}</h3><p class="sm mut">${L('Satıcı, məbləğ və qaimə nömrəsi üst-üstə düşür. Baxın və hamısını bir dəfəyə təsdiqləyin.', 'Продавец, сумма и номер накладной совпали. Посмотрите и подтвердите все разом.')}</p>
+      ${st.bulkOpen ? sure.map(q => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${q.who}</b><p>${q.no}</p></div><b>${mn(q.sum)}</b></div>`).join('') : ''}</div>
+      <button class="lnk" data-a="bulkopen" aria-expanded="${st.bulkOpen}">${st.bulkOpen ? L('Yığ', 'Свернуть') : L('Siyahıya bax', 'Посмотреть список')}</button><button class="btn pri" data-a="bulk">${L(`${sure.length}-nı təsdiqlə`, `Подтвердить все ${sure.length}`)}</button></section>` : ''
+  const one = cur ? `<section class="card one"><div class="prog"><b>${L(`Sual ${done + 1} / ${all.length}`, `Вопрос ${done + 1} из ${all.length}`)}</b><span><i style="width:${done / all.length * 100}%"></i></span></div>
+      <h2>${cur.t}</h2><p class="why">${cur.w}</p>
+      <div class="ansb">${cur.a.map(([t], i) => `<button class="btn big ${i ? '' : 'pri'}" data-a="ans:${cur.id}:${i}">${t}</button>`).join('')}</div>
+      <button class="lnk" data-a="skip:${cur.id}" style="justify-self:start">${L('Bilmirəm, sonra cavab verəcəm', 'Не знаю, отвечу позже')}</button></section>`
+    : !open.length ? `<section class="card calm">${ic('check', 'g')}<div><h2>${L('Bütün suallara cavab verdiniz', 'Вы ответили на все вопросы')}</h2><p class="mut">${L('İndi rəqəmlərə baxın və bəyannaməni e-Taxes-də göndərin. LeadDrive portala heç nə göndərmir.', 'Теперь посмотрите цифры и отправьте декларацию на e-Taxes. LeadDrive на портал ничего не отправляет.')}</p></div><button class="btn pri" data-a="demo" style="margin-left:auto">${L('Rəqəmlərə bax', 'Посмотреть цифры')}</button></section>` : ''
+  const G = { pay: L('Qaiməsi bilinməyən ödənişlər', 'Платежи без накладной'), appr: L('Təsdiq gözləyən qaimələr', 'Накладные без подтверждения'), bank: L('İzahsız gələn pul', 'Деньги без объяснения'), spec: L('Xüsusi hallar', 'Особые случаи') }
+  const list = `<section class="card lst"><div class="grph"><h3>${L(`Bütün suallar: ${done} cavablanıb, ${open.length} qalıb`, `Все вопросы: отвечено ${done}, осталось ${open.length}`)}</h3><button class="lnk" data-a="list" aria-expanded="${st.list}">${st.list ? L('Yığ', 'Свернуть') : L('Siyahı ilə göstər', 'Показать списком')}</button></div>
+    ${st.list ? Object.keys(G).map(k => { const rows = all.filter(q => q.kind === k); return rows.length ? `<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${G[k]}</b><p>${rows.map(q => q.who || L('Oktyabr', 'Октябрь')).slice(0, 4).join(', ')}${rows.length > 4 ? L(` və daha ${rows.length - 4}`, ` и ещё ${rows.length - 4}`) : ''}</p></div><span class="pill ${rows.every(q => st.ans[q.id]) ? 'g' : 'o'}">${rows.filter(q => st.ans[q.id]).length} / ${rows.length}</span></div>` : '' }).join('') : ''}</section>`
+  return `<button class="lnk back" data-a="panel">← ${L('Maliyyə', 'Финансы')}</button><h1>ƏDV</h1>${hero}${bulk}${one}${st.last ? `<p class="said">${sv('check')}${st.last} <button class="lnk" data-a="undo">${L('Geri qaytar', 'Вернуть')}</button></p>` : ''}${list}
+    <p class="mut sm">${L('Aşağıda, əvvəlki maketdəki kimi: qaimələr, müştərilərdən gələn pul, bəyannamə sətirləri və yoxlamalar.', 'Ниже, как в прошлом макете: накладные, поступления, строки декларации и проверки.')}</p>`
+}
+
+/* ---------- отрисовка и нажатия ---------- */
+function draw(focus) {
+  document.documentElement.lang = st.lang
+  $('#tipt').innerHTML = L('<b>Maket.</b> Maliyyənin yeni paneli və ƏDV-də «bir sual bir dəfə». Sağdakı düymə ilə iş az və çox olanda necə göründüyünə baxın.', '<b>Макет.</b> Новая панель «Финансов» и «один вопрос за раз» в ƏDV. Кнопкой справа посмотрите, как это выглядит, когда дел мало и когда много.')
+  $('#load').innerHTML = [[false, L('İş az: ', 'Дел мало: ')], [true, L('İş çox: ', 'Дел много: ')]].map(([m, t]) => `<button data-a="many:${m}" aria-pressed="${st.many === m}">${t}${m ? 37 : 8}</button>`).join('')
+  $('#lang').innerHTML = ['az', 'ru'].map(l => `<button data-a="lang:${l}" aria-pressed="${st.lang === l}">${l.toUpperCase()}</button>`).join('')
+  $('#main').innerHTML = st.view === 'panel' ? panel() : vat()
+  if (focus) $(focus)?.focus?.()
+}
+let timer
+const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => el.classList.remove('on'), 2600) }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return
+  const [a, v, w] = b.dataset.a.split(':')
+  if (a === 'lang') st.lang = v
+  else if (a === 'many') Object.assign(st, { many: v === 'true', ans: {}, skip: {}, kind: 'all', more: false, okBank: false, last: null, prev: null })
+  else if (a === 'kind') st.kind = v
+  else if (a === 'more') st.more = !st.more
+  else if (a === 'okbank') { st.okBank = true; toast(L('9 sətir təsdiqləndi, ödənişlər yazıldı', '9 строк подтверждены, оплаты записаны')) }
+  else if (a === 'vat') { st.view = 'vat'; scrollTo(0, 0) }
+  else if (a === 'panel') { st.view = 'panel'; scrollTo(0, 0) }
+  else if (a === 'bulkopen') st.bulkOpen = !st.bulkOpen
+  else if (a === 'list') st.list = !st.list
+  else if (a === 'bulk') { const ids = sureQ().map(q => q.id); ids.forEach(id => st.ans[id] = 1); st.prev = ids; st.last = L(`${ids.length} ödəniş öz qaiməsinə bağlandı.`, `${ids.length} платежей привязаны к своим накладным.`) }
+  else if (a === 'ans') { const q = questions().find(x => x.id === v); st.ans[v] = 1; st.prev = [v]; st.last = (q.a[w][1] || L('Cavabınız yadda qaldı', 'Ответ сохранён')) + '.' }
+  else if (a === 'skip') { st.skip[v] = 1; if (!openQ().some(q => !q.sure && !st.skip[q.id])) st.skip = {}; toast(L('Yaxşı, bu suala sonra qayıdarıq', 'Хорошо, вернёмся к нему позже')) }
+  else if (a === 'undo') { (st.prev || []).forEach(id => delete st.ans[id]); st.last = st.prev = null }
+  else if (a === 'demo') return toast(L('Maketdə yalnız panel və ƏDV açılır', 'В макете открываются только панель и ƏDV'))
+  draw()
+})
+draw()
+}
+</script>
+</body>
+</html>

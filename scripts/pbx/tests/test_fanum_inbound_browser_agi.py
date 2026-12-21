@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
@@ -9,6 +10,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 import uuid
@@ -16,6 +18,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 AGI_PATH = ROOT / "scripts" / "pbx" / "fanum-inbound-browser-agi.py"
+os.environ["FANUM_AGI_TRACE_PATH"] = ""  # the station trace file is not written by tests
 SPEC = importlib.util.spec_from_file_location("fanum_inbound_browser_agi", AGI_PATH)
 assert SPEC and SPEC.loader
 agi = importlib.util.module_from_spec(SPEC)
@@ -28,11 +31,17 @@ DID = "994125550100"
 
 
 class FakeClient:
-    def __init__(self, *, lifecycle_results=None, ready_results=None):
+    def __init__(self, *, lifecycle_results=None, ready_results=None, handoff_results=None):
         self.lifecycle_results = list(lifecycle_results or [agi.SendResult.SENT])
         self.ready_results = list(ready_results or [False])
+        self.handoff_results = dict(handoff_results or {})
         self.lifecycle_payloads = []
         self.ready_call_ids = []
+        self.handoffs = []
+
+    def handoff(self, call_id, action):
+        self.handoffs.append((call_id, action))
+        return self.handoff_results.get(action, False)
 
     def send_lifecycle(self, payload):
         self.lifecycle_payloads.append(payload)
@@ -51,10 +60,31 @@ class FakeClient:
 class FakeHttpHandler(BaseHTTPRequestHandler):
     response_mode = "html"
     login_hits = 0
+    handoff_hits = 0
 
     def do_POST(self):
+        try:
+            self._answer()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the station gave up waiting (the bounded handoff question)
+
+    def _answer(self):
         length = int(self.headers.get("content-length", "0"))
         self.rfile.read(length)
+        if self.path == agi.HANDOFF_PATH:
+            type(self).handoff_hits += 1
+        if type(self).response_mode == "slow":
+            time.sleep(3.0)
+        if type(self).response_mode == "http-500":
+            self.send_response(500)
+            self.end_headers()
+            return
+        if type(self).response_mode == "handoff-false" and self.path == agi.HANDOFF_PATH:
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"handoff":false}')
+            return
         if self.path == "/login":
             type(self).login_hits += 1
             self.send_response(200)
@@ -86,6 +116,14 @@ class FakeHttpHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if type(self).response_mode in {"handoff-true", "returned-true", "slow"} and self.path == agi.HANDOFF_PATH:
+            body = {"handoff-true": b'{"handoff":true}', "returned-true": b'{"returned":true}',
+                    "slow": b'{"handoff":true}'}[type(self).response_mode]
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if type(self).response_mode == "redirect":
             self.send_response(307)
             self.send_header("location", "/login")
@@ -104,6 +142,7 @@ class InboundBrowserAgiTest(unittest.TestCase):
     def _http_client(self, mode):
         FakeHttpHandler.response_mode = mode
         FakeHttpHandler.login_hits = 0
+        FakeHttpHandler.handoff_hits = 0
         server = ThreadingHTTPServer(("127.0.0.1", 0), FakeHttpHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -112,6 +151,7 @@ class InboundBrowserAgiTest(unittest.TestCase):
             lifecycle_url=f"http://127.0.0.1:{port}{agi.LIFECYCLE_PATH}",
             readiness_url=f"http://127.0.0.1:{port}{agi.READINESS_PATH}",
             runtime_token="t" * 48,
+            handoff_url=f"http://127.0.0.1:{port}{agi.HANDOFF_PATH}",
         )
         return server, agi.HttpLifecycleClient(config)
 
@@ -283,6 +323,147 @@ class InboundBrowserAgiTest(unittest.TestCase):
         self.assertEqual(client.ready_call_ids, [CALL_ID, CALL_ID, CALL_ID])
         self.assertEqual(sleeps, [agi.READY_POLL_SECONDS, agi.READY_POLL_SECONDS])
 
+    def run_agi(self, mode, client, ticks=(0.0, 0.1, 0.2, 0.3)):
+        output = io.StringIO()
+        clock = iter(ticks)
+        result = agi.run_mode(mode=mode, arguments=[CALL_ID], agi_variables={}, client=client,
+                              spool_dir=Path("/unused"), output=output, monotonic=lambda: next(clock),
+                              sleep=lambda seconds: None)
+        return result, output.getvalue()
+
+    def test_after_the_ai_leg_the_station_asks_whether_the_ai_handed_the_call_over(self):
+        handed = FakeClient(handoff_results={"start": True})
+        self.assertEqual(self.run_agi("handoff", handed), (0, 'SET VARIABLE FANUM_HANDOFF "1"\n'))
+        self.assertEqual(handed.handoffs, [(CALL_ID, "start")])
+        # No transfer, or the CRM cannot be reached: the call ends as before.
+        self.assertEqual(self.run_agi("handoff", FakeClient()), (0, 'SET VARIABLE FANUM_HANDOFF "0"\n'))
+
+    def test_a_manager_browser_takes_the_handed_off_call(self):
+        client = FakeClient(ready_results=[False, True], handoff_results={"return": True})
+        self.assertEqual(self.run_agi("manager", client), (0, 'SET VARIABLE FANUM_BROWSER_READY "1"\n'))
+        self.assertEqual(client.handoffs, [])
+
+    def test_nobody_answers_in_time_and_the_call_goes_back_to_the_ai(self):
+        client = FakeClient(ready_results=[False] * 5, handoff_results={"return": True})
+        result, output = self.run_agi("manager", client, ticks=(0.0, 10.0, 20.0, agi.MANAGER_WAIT_SECONDS + 1))
+        self.assertEqual(result, 0)
+        self.assertEqual(output, 'SET VARIABLE FANUM_BROWSER_READY "0"\nSET VARIABLE FANUM_INBOUND_ROUTE "ai"\n')
+        self.assertEqual(client.handoffs, [(CALL_ID, "return")])
+        # The CRM refused the return (the call ended, a browser was reserved): no AI route.
+        refused = FakeClient(ready_results=[False] * 5)
+        _, output = self.run_agi("manager", refused, ticks=(0.0, agi.MANAGER_WAIT_SECONDS + 1))
+        self.assertEqual(output, 'SET VARIABLE FANUM_BROWSER_READY "0"\n')
+
+    def test_http_handoff_reads_only_its_own_true_answer(self):
+        for kind, action, expected in [("handoff-true", "start", True), ("handoff-true", "return", False),
+                                       ("returned-true", "return", True), ("html", "start", False)]:
+            server, client = self._http_client(kind)
+            try:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(client.handoff(CALL_ID, action), expected, (kind, action))
+                    self.assertFalse(client.handoff(CALL_ID, "other"))
+            finally:
+                server.shutdown()
+                server.server_close()
+
+    def ask_start(self, client):
+        """client.handoff(start) -> (answer, seconds, stderr)."""
+        errors = io.StringIO()
+        started = time.monotonic()
+        with contextlib.redirect_stderr(errors):
+            answer = client.handoff(CALL_ID, "start")
+        return answer, time.monotonic() - started, errors.getvalue()
+
+    def http_start(self, mode):
+        server, client = self._http_client(mode)
+        try:
+            return self.ask_start(client)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_the_trace_keeps_the_same_words_with_a_time_and_nothing_else(self):
+        # Task 9 (2026-11-06): why the handoff question failed, readable without sudo.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(agi, "TRACE_PATH", str(Path(tmp) / "agi.log")):
+            with contextlib.redirect_stderr(io.StringIO()):
+                agi._safe_log("handoff_timeout")
+            agi._trace("handoff_asked")
+            lines = (Path(tmp) / "agi.log").read_text().splitlines()
+            self.assertEqual([line.split(" ", 1)[1] for line in lines], ["handoff_timeout", "handoff_asked"])
+            self.assertRegex(lines[0], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z ")
+            self.assertEqual(oct((Path(tmp) / "agi.log").stat().st_mode & 0o777), "0o644")
+        with mock.patch.object(agi, "TRACE_PATH", ""):
+            agi._trace("handoff_asked")  # off: nothing, no error
+
+    def test_the_handoff_question_names_its_answer(self):
+        self.assertEqual(self.http_start("handoff-true")[::2], (True, "fanum-inbound-browser: handoff_yes\n"))
+        self.assertEqual(self.http_start("handoff-false")[::2], (False, "fanum-inbound-browser: handoff_no\n"))
+        self.assertEqual(self.http_start("html")[::2], (False, "fanum-inbound-browser: handoff_bad_answer\n"))
+
+    def test_a_slow_crm_costs_the_caller_one_bounded_attempt_after_the_goodbye(self):
+        # Call 0127e38f, 2026-11-04: the line stayed open 12 s after the AI's goodbye.
+        answer, seconds, errors = self.http_start("slow")
+        self.assertFalse(answer)
+        self.assertLess(seconds, agi.HANDOFF_START_SECONDS + 0.4)
+        self.assertEqual(errors, "fanum-inbound-browser: handoff_timeout\n")
+        self.assertEqual(FakeHttpHandler.handoff_hits, 1)
+        answer, _, errors = self.http_start("http-500")
+        self.assertFalse(answer)
+        self.assertEqual(errors, "fanum-inbound-browser: handoff_http_500\n")
+        self.assertEqual(FakeHttpHandler.handoff_hits, 1)  # no second attempt
+
+    def test_the_name_lookup_is_inside_the_budget_and_each_failure_says_why(self):
+        server, client = self._http_client("handoff-true")
+        server.shutdown()
+        server.server_close()  # nothing listens on that port any more
+        self.assertEqual(self.ask_start(client)[::2], (False, "fanum-inbound-browser: handoff_connect\n"))
+
+        def stalled(*_args, **_kwargs):
+            time.sleep(3.0)
+            raise OSError("late")
+
+        with mock.patch.object(agi.socket, "getaddrinfo", stalled):
+            answer, seconds, errors = self.ask_start(client)
+        self.assertEqual((answer, errors), (False, "fanum-inbound-browser: handoff_dns\n"))
+        self.assertLess(seconds, agi.HANDOFF_START_SECONDS + 0.4)
+        with mock.patch.object(agi.socket, "getaddrinfo", side_effect=agi.socket.gaierror(-2, "unknown")):
+            self.assertEqual(self.ask_start(client)[::2], (False, "fanum-inbound-browser: handoff_dns\n"))
+        # A plain HTTP answer to an https question: the TLS handshake fails.
+        tls_server, tls_client = self._http_client("handoff-true")
+        try:
+            port = tls_server.server_address[1]
+            tls_client._config = agi.RuntimeConfig(
+                lifecycle_url=tls_client._config.lifecycle_url, readiness_url=tls_client._config.readiness_url,
+                runtime_token="t" * 48, handoff_url=f"https://127.0.0.1:{port}{agi.HANDOFF_PATH}")
+            self.assertEqual(self.ask_start(tls_client)[::2], (False, "fanum-inbound-browser: handoff_tls\n"))
+        finally:
+            tls_server.shutdown()
+            tls_server.server_close()
+
+    def test_a_caller_who_hung_up_is_not_kept_waiting_for_the_answer(self):
+        server, client = self._http_client("slow")
+        timer = threading.Timer(0.2, lambda: setattr(agi, "_hangup_requested", True))
+        try:
+            timer.start()
+            answer, seconds, errors = self.ask_start(client)
+        finally:
+            timer.cancel()
+            agi._hangup_requested = False
+            server.shutdown()
+            server.server_close()
+        self.assertFalse(answer)
+        self.assertLess(seconds, 0.6)
+        self.assertEqual(errors, "fanum-inbound-browser: handoff_skipped_hangup\n")
+        # Hung up before the question: it is not asked at all.
+        asked = FakeClient(handoff_results={"start": True})
+        agi._hangup_requested = True
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(self.run_agi("handoff", asked), (0, 'SET VARIABLE FANUM_HANDOFF "0"\n'))
+        finally:
+            agi._hangup_requested = False
+        self.assertEqual(asked.handoffs, [])
+
     def test_lifecycle_rejects_a_200_html_login_page(self):
         server, client = self._http_client("html")
         try:
@@ -314,8 +495,52 @@ class InboundBrowserAgiTest(unittest.TestCase):
 
         self.assertTrue(result)
 
+    def test_a_slow_crm_gets_ringing_again_within_the_budget_instead_of_a_hang_up(self):
+        # 2026-10-28: one 2 s timeout at the top of the minute hung up a call.
+        client = FakeClient(lifecycle_results=[agi.SendResult.RETRY, agi.SendResult.RETRY, agi.SendResult.SENT])
+        output = io.StringIO()
+        now = [0.0]
+        with tempfile.TemporaryDirectory() as temporary, \
+                mock.patch.object(agi, "_clock", lambda: now[0]), \
+                mock.patch.object(agi, "_sleep", lambda seconds: now.__setitem__(0, now[0] + seconds + agi.HTTP_TIMEOUT_SECONDS)):
+            result = agi.run_mode(
+                mode="ringing",
+                arguments=[CALL_ID, DID],
+                agi_variables={"agi_callerid": CALLER},
+                client=client,
+                spool_dir=Path(temporary),
+                output=output,
+            )
+            self.assertEqual(list(Path(temporary).glob("*.json")), [])
+        self.assertEqual(result, 0)
+        self.assertEqual(output.getvalue(), 'SET VARIABLE FANUM_INBOUND_EVENT_OK "1"\n')
+        # The same event each time: the CRM takes a repeat as the same call.
+        self.assertEqual(len(client.lifecycle_payloads), 3)
+        self.assertEqual({payload["eventId"] for payload in client.lifecycle_payloads},
+                         {client.lifecycle_payloads[0]["eventId"]})
+
+    def test_ringing_stops_retrying_at_its_budget(self):
+        client = FakeClient(lifecycle_results=[agi.SendResult.RETRY] * 50)
+        now = [0.0]
+        with tempfile.TemporaryDirectory() as temporary, \
+                mock.patch.object(agi, "_clock", lambda: now[0]), \
+                mock.patch.object(agi, "_sleep", lambda seconds: now.__setitem__(0, now[0] + seconds + agi.HTTP_TIMEOUT_SECONDS)):
+            result = agi.run_mode(
+                mode="ringing",
+                arguments=[CALL_ID, DID],
+                agi_variables={"agi_callerid": CALLER},
+                client=client,
+                spool_dir=Path(temporary),
+                output=io.StringIO(),
+            )
+        self.assertEqual(result, 1)
+        # The fake counts each try's 2 s inside the pause before it: tries at
+        # 0, 2.25, 4.5 and 6.75 s; a fifth could not finish inside 8 s.
+        self.assertEqual(len(client.lifecycle_payloads), 4)
+
     def test_retryable_ringing_is_spooled_locally_before_the_call_is_rejected(self):
-        client = FakeClient(lifecycle_results=[agi.SendResult.RETRY])
+        client = FakeClient(lifecycle_results=[agi.SendResult.RETRY] * 50)
+        self.enterContext(mock.patch.object(agi, "RINGING_DELIVERY_SECONDS", 0.0))
         output = io.StringIO()
         with tempfile.TemporaryDirectory() as temporary:
             spool = Path(temporary)
@@ -340,7 +565,8 @@ class InboundBrowserAgiTest(unittest.TestCase):
             self.assertNotIn("runtime-token", queued[0].read_text(encoding="utf-8"))
 
     def test_spool_delivers_ringing_before_its_terminal_missed_call(self):
-        failing = FakeClient(lifecycle_results=[agi.SendResult.RETRY])
+        failing = FakeClient(lifecycle_results=[agi.SendResult.RETRY] * 50)
+        self.enterContext(mock.patch.object(agi, "RINGING_DELIVERY_SECONDS", 0.0))
         succeeding = FakeClient(
             lifecycle_results=[agi.SendResult.SENT, agi.SendResult.SENT],
         )
@@ -370,7 +596,8 @@ class InboundBrowserAgiTest(unittest.TestCase):
             )
 
     def test_spool_order_does_not_depend_on_wall_clock(self):
-        failing = FakeClient(lifecycle_results=[agi.SendResult.RETRY])
+        failing = FakeClient(lifecycle_results=[agi.SendResult.RETRY] * 50)
+        self.enterContext(mock.patch.object(agi, "RINGING_DELIVERY_SECONDS", 0.0))
         succeeding = FakeClient(
             lifecycle_results=[agi.SendResult.SENT, agi.SendResult.SENT],
         )

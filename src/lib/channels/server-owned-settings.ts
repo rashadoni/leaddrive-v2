@@ -31,16 +31,22 @@ import { CHANNEL_FORM_TYPES } from "@/lib/channels/channel-config-payload"
  * lists and writes every row of a workspace except those with a screen of their own (Social Monitoring, Slack, Teams,
  * VoIP — lib/channels/dedicated-channel-types), and the webhooks of WhatsApp, Telegram, VK, TikTok/Chatwoot, Facebook
  * and Instagram read it. One list for all types, so a key the endpoint gains is protected everywhere at once. (The
- * Facebook/Instagram list in meta-server-settings carries the same seven; a test holds the two together.)
+ * Facebook/Instagram list in meta-server-settings carries the same keys; a test holds the two together.)
  */
 export const REPLY_POLICY_SETTING_KEYS = [
   "replyMode",
   "afterHoursAi",
+  "aiSchedule",
   "outOfOffice",
   "draftMode",
+  // «Черновики в Telegram» (lib/inbox/ai-draft-telegram-settings).
+  "telegramDrafts",
   "escalateKeywords",
   "aiThreshold",
   "aiRolloutPercent",
+  // When «Обучение» started on the channel (lib/inbox/learning/settings).
+  "learningStartedAt",
+  "learningRun",
 ] as const
 
 /**
@@ -73,6 +79,35 @@ const SERVER_OWNED_SETTING_KEYS_BY_TYPE: Readonly<Record<string, readonly string
     "onboardedAt",
     "registration",
     "registrationPin",
+    // What kind of number this is, and the evidence it was decided on (lib/whatsapp-number-onboarding).
+    // `coexistence` is load-bearing beyond bookkeeping: it is what holds our automatic replies on a
+    // number somebody answers from their phone, so a Save that erased it would quietly start
+    // answering customers a second time.
+    "coexistence",
+    "onboardingMode",
+    "onboardingReason",
+    "isOnBizApp",
+    "platformType",
+    // The owner's per-channel override of that hold (lib/inbox/whatsapp-reply-hold). Set outside this
+    // form, and dropping it would turn the hold back on or off behind his back.
+    "replyHold",
+    // Meta's answer to the one-shot contacts and history request (lib/whatsapp-history-import/request):
+    // the `request_id` Meta asks to keep for support, or its refusal. A Save that erased it would
+    // offer to ask again a request Meta takes only once.
+    "historyImport",
+    // Meta said this number's Cloud API side is temporarily down (lib/whatsapp-account-update); the
+    // pause is lifted by a webhook, not by a Save.
+    "cloudApiPaused",
+    "cloudApiPausedAt",
+    "cloudApiPausedEvent",
+    "disconnected",
+    // What the number is for — the inbox only, or Service Desk tickets (lib/channels/whatsapp-inbound-purpose,
+    // written by api/v1/channels/[id]/whatsapp-purpose). A number with nothing stored files a ticket for every
+    // message, so a Save that erased it would quietly start opening tickets from a number set to «Переписка».
+    "inboundPurpose",
+    // The number takes pharmacy orders (lib/pharmacy-orders/whatsapp-orders/setting, written by
+    // api/v1/pharmacy-orders/whatsapp). A Save that erased it would stop the order agent unasked.
+    "pharmacyOrders",
   ],
 }
 

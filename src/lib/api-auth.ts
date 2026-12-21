@@ -9,10 +9,12 @@ import { isMtmWebOnlyPath } from "./mtm-web-only"
 import { checkPermission, resolveModuleFromPath, methodToAction, PERMISSION_MODULE_TO_MODULE_ID, type Role, type Module, type Action } from "./permissions"
 import { hasModule, moduleRecordFromOrgFields, type ModuleId, MODULE_REGISTRY } from "./modules"
 import { customerPhonePrivacyEnabled } from "./customer-phone-privacy"
-import { effectiveHiddenModules, hideableIdForGateModule } from "./user-module-access"
+import { effectiveHiddenChannels, effectiveHiddenModules, hideableIdForGateModule } from "./user-module-access"
+import { effectiveSettingsSections, settingsGrantAllows } from "./settings-sections"
 import { getMobileAuth, resolveMobileAuth } from "./mobile-auth"
 import crypto from "crypto"
 import { recordReviewerRead } from "./audit/reviewer-read-log"
+import { orgRoleAccess, rememberRoleAccess } from "./role-access-server"
 
 /**
  * Enter the tenant context for the rest of this request and load the
@@ -202,6 +204,17 @@ export interface AuthResult {
    * is exactly what it was before this field existed.
    */
   hiddenModules?: string[]
+  /**
+   * Inbox numbers and pages an admin hid from this person (lib/inbox/channel-access). Same
+   * provenance as `hiddenModules`: the user row re-read by auth() on every request; absent for an
+   * admin, an API key or anyone nobody has restricted.
+   */
+  hiddenChannelConfigIds?: string[]
+  /**
+   * Sections of Settings an admin ticked for this person (lib/settings-sections). Same provenance
+   * as `hiddenModules`; absent for an admin, a reviewer, an API key or anyone with no tick.
+   */
+  settingsSections?: string[]
   /** Fresh server-side organization policy. Never copied from JWT/client claims.
    * Absent means the default, unrestricted policy for legacy internal fixtures. */
   hideCustomerPhoneForOperators?: boolean
@@ -210,6 +223,16 @@ export interface AuthResult {
 function sessionHiddenModules(role: Role, stored: unknown): { hiddenModules?: string[] } {
   const hiddenModules = effectiveHiddenModules(role, stored)
   return hiddenModules.length > 0 ? { hiddenModules } : {}
+}
+
+function sessionSettingsSections(role: Role, stored: unknown): { settingsSections?: string[] } {
+  const settingsSections = effectiveSettingsSections(role, stored)
+  return settingsSections.length > 0 ? { settingsSections } : {}
+}
+
+function sessionHiddenChannels(role: Role, stored: unknown): { hiddenChannelConfigIds?: string[] } {
+  const hiddenChannelConfigIds = effectiveHiddenChannels(role, stored)
+  return hiddenChannelConfigIds.length > 0 ? { hiddenChannelConfigIds } : {}
 }
 
 /**
@@ -260,6 +283,8 @@ async function resolveCookieSession(): Promise<CookieSessionResolution> {
       name: rawSession.user.name || "",
       principalType: "session",
       ...sessionHiddenModules(sessionRole, rawSession.user.hiddenModules),
+      ...sessionHiddenChannels(sessionRole, rawSession.user.hiddenChannelConfigIds),
+    ...sessionSettingsSections(sessionRole, rawSession.user.settingsSections),
     }
     if (!session.orgId || !session.userId) {
       return { denial: "unauthenticated" }
@@ -450,6 +475,73 @@ export async function getOrgId(req: NextRequest): Promise<string | null> {
 }
 
 /**
+ * The module half of requireAuth, for a person already authenticated: may this
+ * role do `action` on `module`, has the tenant got the module, and has an admin
+ * hidden it from this person. Returns the 403 requireAuth would answer, or null.
+ * `orgContext` null skips the tenant-module gate, as requireAuth does for a
+ * superadmin. One request that serves several modules (the shell's event
+ * stream) asks this once per module instead of re-running requireAuth.
+ */
+export function moduleAccessDenial(
+  session: Pick<AuthResult, "role" | "hiddenModules" | "settingsSections"> & { orgId?: string },
+  orgContext: { plan: string; addons: string[]; modules: Record<string, boolean> } | null,
+  module: Module | string,
+  action: Action,
+  options?: RequireAuthOptions,
+  pathname?: string,
+): NextResponse | null {
+  // A section of Settings an admin ticked for this person opens that section's
+  // own routes, and nothing else (lib/settings-sections.ts).
+  const bySection = pathname !== undefined && settingsGrantAllows(session, pathname, module, action)
+  // The organization's own level for this role, if it set one (role-access.ts).
+  const allowed = checkPermission(session.role, module, action, orgRoleAccess(session.orgId)) || bySection
+  if (!allowed) {
+    return NextResponse.json(
+      {
+        error: "Forbidden",
+        message: `Role "${session.role}" cannot "${action}" on "${module}"`,
+      },
+      { status: 403 }
+    )
+  }
+
+  // Check if the module is enabled for this organization. Bridge the
+  // permissions name → ModuleId first so renamed modules (kb→knowledge-base,
+  // inbox→omnichannel, energy-utilities→energy) are gated, not skipped.
+  const gateModule = PERMISSION_MODULE_TO_MODULE_ID[module] ?? module
+  const deferLegacyMtmGate =
+    options?.deferLegacyModuleGate === "mtm" &&
+    module === "mtm" &&
+    gateModule === "mtm"
+  if (orgContext && gateModule in MODULE_REGISTRY && !deferLegacyMtmGate) {
+    if (!hasModule(orgContext, gateModule as ModuleId)) {
+      return NextResponse.json(
+        { error: "Forbidden", message: `Module "${gateModule}" is not enabled for your organization.` },
+        { status: 403 }
+      )
+    }
+  }
+
+  // The tenant has the module; has an admin hidden it from this person? The
+  // proxy already refuses these by URL from the masked JWT record, but a route
+  // can name a module its path does not resolve to, and `orgContext` above is
+  // read fresh from the organization row — it knows nothing about the user.
+  //
+  // The MTM deferral applies here too, for the same reason it exists: the
+  // `mtm` scope is a container for two capabilities, and only the wrapper
+  // that asked for the deferral knows which one this route belongs to. It
+  // makes the per-user check itself, off `session.hiddenModules`.
+  //
+  // Not for a route of a section of Settings ticked for this person: an admin
+  // there is never narrowed, and a tick gives the section as an admin has it
+  // (e.g. the WhatsApp part of Channels answers to the inbox's scope).
+  if (!deferLegacyMtmGate && !bySection && session.hiddenModules?.includes(hideableIdForGateModule(gateModule))) {
+    return userModuleHiddenResponse(gateModule)
+  }
+  return null
+}
+
+/**
  * Require authentication + permission check.
  *
  * Usage in API routes:
@@ -533,6 +625,8 @@ export async function requireAuth(
     name: rawSession.user.name || "",
     principalType: "session",
     ...sessionHiddenModules(sessionRole, rawSession.user.hiddenModules),
+    ...sessionHiddenChannels(sessionRole, rawSession.user.hiddenChannelConfigIds),
+    ...sessionSettingsSections(sessionRole, rawSession.user.settingsSections),
   }
 
   // SECURITY: Cross-tenant binding check (defense-in-depth; middleware enforces
@@ -572,6 +666,8 @@ export async function requireAuth(
         return NextResponse.json({ error: "Organization is deactivated. Contact your administrator." }, { status: 403 })
       }
       if (customerPhonePrivacyEnabled(org?.settings)) session.hideCustomerPhoneForOperators = true
+      // The gate below and the route itself read the organization's role rights as this row has them.
+      rememberRoleAccess(session.orgId, org?.settings)
       orgContext = { plan, addons, modules }
     } catch {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -579,51 +675,14 @@ export async function requireAuth(
   }
 
   // Resolve module and action from request if not explicitly provided
-  const resolvedModule = module || resolveModuleFromPath(new URL(req.url).pathname)
+  const requestPath = new URL(req.url).pathname
+  const resolvedModule = module || resolveModuleFromPath(requestPath)
   const resolvedAction = action || methodToAction(req.method)
 
   // Check permission if we could resolve a module
   if (resolvedModule) {
-    const allowed = checkPermission(session.role, resolvedModule, resolvedAction)
-    if (!allowed) {
-      return NextResponse.json(
-        {
-          error: "Forbidden",
-          message: `Role "${session.role}" cannot "${resolvedAction}" on "${resolvedModule}"`,
-        },
-        { status: 403 }
-      )
-    }
-
-    // Check if the module is enabled for this organization. Bridge the
-    // permissions name → ModuleId first so renamed modules (kb→knowledge-base,
-    // inbox→omnichannel, energy-utilities→energy) are gated, not skipped.
-    const gateModule = PERMISSION_MODULE_TO_MODULE_ID[resolvedModule] ?? resolvedModule
-    const deferLegacyMtmGate =
-      options?.deferLegacyModuleGate === "mtm" &&
-      resolvedModule === "mtm" &&
-      gateModule === "mtm"
-    if (orgContext && gateModule in MODULE_REGISTRY && !deferLegacyMtmGate) {
-      if (!hasModule(orgContext, gateModule as ModuleId)) {
-        return NextResponse.json(
-          { error: "Forbidden", message: `Module "${gateModule}" is not enabled for your organization.` },
-          { status: 403 }
-        )
-      }
-    }
-
-    // The tenant has the module; has an admin hidden it from this person? The
-    // proxy already refuses these by URL from the masked JWT record, but a route
-    // can name a module its path does not resolve to, and `orgContext` above is
-    // read fresh from the organization row — it knows nothing about the user.
-    //
-    // The MTM deferral applies here too, for the same reason it exists: the
-    // `mtm` scope is a container for two capabilities, and only the wrapper
-    // that asked for the deferral knows which one this route belongs to. It
-    // makes the per-user check itself, off `session.hiddenModules`.
-    if (!deferLegacyMtmGate && session.hiddenModules?.includes(hideableIdForGateModule(gateModule))) {
-      return userModuleHiddenResponse(gateModule)
-    }
+    const denied = moduleAccessDenial(session, orgContext, resolvedModule, resolvedAction, options, requestPath)
+    if (denied) return denied
   }
 
   // RLS: bind tenant context to the remainder of this request. MUST stay the

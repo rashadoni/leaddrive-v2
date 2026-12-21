@@ -30,7 +30,8 @@ import { randomBytes } from "crypto"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
+import { aiRefusalText } from "@/lib/ai/gateway/refusal-text"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { checkAiBudget, isAiFeatureEnabled, calculateAiCost } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
@@ -113,7 +114,7 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
   const featureEnabled = await isAiFeatureEnabled(orgId, "ai_redline")
   if (!featureEnabled) {
     return NextResponse.json(
-      { error: "AI redline is not enabled for your organization." },
+      { error: "AI redline is not enabled for your organization.", errorKey: "aiRedlineFeatureDisabled" },
       { status: 403 },
     )
   }
@@ -123,18 +124,17 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
   if (!budget.allowed) {
     return NextResponse.json(
       {
-        error: `Daily AI budget exceeded ($${budget.spent}/$${budget.limit}). Try again tomorrow.`,
+        error: `Monthly AI budget exceeded ($${budget.spent}/$${budget.limit}). An administrator can raise it in Settings → AI & spend.`,
       },
       { status: 429 },
     )
   }
 
   // ── Guard 4: API key check ─────────────────────────────────────────────────
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json(
-      { error: "ANTHROPIC_API_KEY is not configured." },
-      { status: 503 },
-    )
+  // No Claude for this organization: no key of its own, and the platform's
+  // not allowed or absent (src/lib/ai/gateway). The budget is checked below.
+  if (!(await anthropicAvailable(orgId))) {
+    return NextResponse.json({ error: aiRefusalText("not_connected") }, { status: 503 })
   }
 
   // ── Parse + validate request body ─────────────────────────────────────────
@@ -243,7 +243,8 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
   // ── Guard 7: Preflight cost estimate vs budget.remaining (429) ─────────────
   const estInputTokens = Math.ceil((maskedFrom.length + maskedTo.length) / 4) + SYSTEM_PROMPT_TOKEN_OVERHEAD
   const estCost = calculateAiCost(MODEL, estInputTokens, MAX_OUTPUT_TOKENS)
-  if (estCost > budget.remaining) {
+  // No limit set (owner, 2026-11-11): nothing to run out of.
+  if (budget.remaining !== null && estCost > budget.remaining) {
     return NextResponse.json(
       {
         error: `This redline would exceed the remaining AI budget ($${budget.remaining.toFixed(3)} remaining, estimated $${estCost.toFixed(3)}).`,
@@ -283,7 +284,8 @@ Focus on semantic / meaning-level changes (material clause additions, deletions,
   let aiError: string | null = null
 
   try {
-    const client = getAnthropicClient()
+    // The cost preflight above already checked the budget.
+    const client = await anthropicFor(orgId, "contracts", { skipBudget: true, agentId: contractAgent?.id })
     const response = await client.messages.create({
       model: MODEL,
       max_tokens: MAX_OUTPUT_TOKENS,

@@ -1,6 +1,7 @@
 /**
  * Shared invoice HTML generator — used by both PDF route and Send route
  */
+import { companySigner } from "@/lib/company-signer"
 
 type InvoiceData = Record<string, unknown> & {
   items: Array<Record<string, unknown>>
@@ -74,9 +75,12 @@ export function generateInvoiceHtml(
   const bankAccount = (settings.bankAccount as string) || ""
   const bankVoen = (settings.bankVoen as string) || ""
   const bankCorrAccount = (settings.bankCorrAccount as string) || ""
-  const signerName = (settings.signerName as string) || ""
-  const signerTitle = (settings.signerTitle as string) || ""
-  const companyStampUrl = (settings.companyStampUrl as string) || ""
+  // who signs — the page's signer, else the director an older save named (src/lib/company-signer.ts)
+  const signer = companySigner(settings)
+  const signerName = signer.name ?? ""
+  const signerTitle = signer.title ?? ""
+  // the stamp comes in as the picture itself (`invoiceSettingsWithStamp`), never as an address to fetch
+  const companyStampUrl = typeof settings.companyStampUrl === "string" && settings.companyStampUrl.startsWith("data:image/") ? settings.companyStampUrl : ""
   const footerNote = (invoice.footerNote as string) || (settings.footerNote as string) || ""
   const terms = (invoice.termsAndConditions as string) || (settings.termsAndConditions as string) || ""
 

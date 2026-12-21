@@ -4,6 +4,7 @@ import { sanitizeLog } from "@/lib/sanitize"
 import { readSettingsSecret, webhookSecretMatches } from "@/lib/webhook-secret"
 import { upsertSocialConversation } from "@/lib/facebook"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 
 export async function POST(req: NextRequest) {
@@ -87,8 +88,7 @@ export async function POST(req: NextRequest) {
       // Phase 2b + collaborators — notify the assignee AND every internal participant (deduped).
       notifyConversationRecipients(channel.organizationId, conv.id, conv.assignedTo, {
         type: "info",
-        title: "New message",
-        message: `New message in VKontakte`,
+        text: newMessageNotice({ channel: "vkontakte" }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",

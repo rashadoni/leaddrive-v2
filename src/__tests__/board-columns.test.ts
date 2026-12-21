@@ -5,7 +5,9 @@ import {
   buildCanonicalColumns,
   canonicalRank,
   resolveBoardDrop,
+  boardStageLabels,
   CANONICAL_STAGES,
+  STAGE_LABELS,
 } from "@/lib/tasks/board-columns"
 
 // A board that shows 4 of the 6 stages (testing + review hidden) — exactly the
@@ -101,5 +103,43 @@ describe("resolveBoardDrop (Kanban drag-drop target resolution)", () => {
   })
   it("moves a column-less task (unknown current) into the target column", () => {
     expect(resolveBoardDrop({ overId: "done", validColumnKeys: keys, currentColumnKey: undefined })).toBe("done")
+  })
+})
+
+describe("boardStageLabels — the list names a stage as the board names its column", () => {
+  // The CRM's words the board page passes in (ru).
+  const CRM = {
+    backlog: "Бэклог", pending: "К выполнению", todo: "К выполнению", in_progress: "В работе",
+    completed: "Выполнено", cancelled: "Отменено", done: "Выполнено", testing: "Тестирование", review: "Проверка",
+  }
+
+  it("Zeytun's board: «New task / In progress / Completed» — no «Backlog» for a stage it has no column for", () => {
+    // As on prod (2026-12-03): random keys, the board's own names.
+    const zeytun = [
+      { key: "col_5f0a", label: "New task", mapsToStatus: "todo" },
+      { key: "col_9c1e", label: "In progress", mapsToStatus: "in_progress" },
+      { key: "col_c417", label: "Completed", mapsToStatus: "done" },
+    ]
+    const labels = boardStageLabels(zeytun, CRM)
+    expect(labels.backlog).toBe("New task")
+    expect(labels.pending).toBe("New task")
+    expect(labels.todo).toBe("New task")
+    expect(labels.in_progress).toBe("In progress")
+    expect(labels.testing).toBe("In progress")
+    expect(labels.review).toBe("In progress")
+    expect(labels.done).toBe("Completed")
+    expect(labels.completed).toBe("Completed")
+    // Cancelled has no lane: the CRM's word.
+    expect(labels.cancelled).toBe("Отменено")
+  })
+
+  it("a board that kept the seeded names reads in the person's language, as before", () => {
+    const seeded = HHH.map((c) => ({ ...c, label: STAGE_LABELS[c.key] }))
+    const labels = boardStageLabels(seeded, CRM)
+    expect(labels).toEqual({ ...CRM, testing: "В работе", review: "В работе" })
+  })
+
+  it("no columns — the CRM's words untouched", () => {
+    expect(boardStageLabels([], CRM)).toEqual(CRM)
   })
 })

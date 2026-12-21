@@ -1313,19 +1313,6 @@ CREATE POLICY tenant_isolation ON "stage_validation_rules"
     OR current_setting('app.rls_bypass', true) = 'on'
   );
 
-ALTER TABLE "stock_movements" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "stock_movements" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "stock_movements";
-CREATE POLICY tenant_isolation ON "stock_movements"
-  USING (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  )
-  WITH CHECK (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  );
-
 ALTER TABLE "storefronts" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "storefronts" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "storefronts";
@@ -1785,19 +1772,6 @@ ALTER TABLE "volunteer_activities" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "volunteer_activities" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "volunteer_activities";
 CREATE POLICY tenant_isolation ON "volunteer_activities"
-  USING (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  )
-  WITH CHECK (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  );
-
-ALTER TABLE "warehouses" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "warehouses" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "warehouses";
-CREATE POLICY tenant_isolation ON "warehouses"
   USING (
     "organizationId" = current_setting('app.org_id', true)
     OR current_setting('app.rls_bypass', true) = 'on'

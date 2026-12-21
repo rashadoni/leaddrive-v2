@@ -24,6 +24,9 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { HelpButton } from "@/components/help/help-button"
+import { MemberWhatsAppCard } from "@/components/loyalty/member-whatsapp-card"
+import { reasonText, timeAgo } from "@/lib/loyalty/display-text"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface Account {
   id: string
@@ -51,6 +54,8 @@ interface Txn {
 interface DetailResponse {
   account: Account
   transactions: Txn[]
+  /** Points moved by hand are an administrator's; absent on a tab opened before the release. */
+  mayAdjust?: boolean
   hasMoreTransactions: boolean
   transactionsTruncated: boolean
   txLimit: number
@@ -72,18 +77,6 @@ const TXN_TYPE_COLORS: Record<string, string> = {
   adjustment_debit: "text-red-600",
 }
 
-function formatRelative(iso: string | null, locale: string): string {
-  if (!iso) return "—"
-  const ms = Date.now() - new Date(iso).getTime()
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
-  const mins = Math.round(ms / 60_000)
-  if (Math.abs(mins) < 60) return rtf.format(-mins, "minute")
-  const hours = Math.round(ms / 3_600_000)
-  if (Math.abs(hours) < 24) return rtf.format(-hours, "hour")
-  const days = Math.round(ms / 86_400_000)
-  if (Math.abs(days) < 30) return rtf.format(-days, "day")
-  return rtf.format(-Math.round(days / 30), "month")
-}
 
 // Threshold above which an earn/redeem op requires explicit
 // confirmation. Stops accidental fat-finger "redeem 10000" from
@@ -123,12 +116,13 @@ function ActionForm({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ points: n, reason: reasonStr || undefined }),
+          body: JSON.stringify({ points: n, reason: reasonStr.trim() || undefined }),
         },
       )
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || `HTTP ${res.status}`)
+        const known: Record<string, string> = { ADMIN_ONLY: t("adminOnly"), REASON_REQUIRED: t("reasonRequired") }
+        throw new Error(known[body.code] ?? body.error ?? `HTTP ${res.status}`)
       }
       setPoints("")
       setReason("")
@@ -151,6 +145,11 @@ function ActionForm({
     }
     if (mode === "redeem" && n > available) {
       setErr(t("cannotRedeem", { n, available }))
+      return
+    }
+    // Points moved by hand are tied to nothing the customer did: the reason stays on the operation.
+    if (!reason.trim()) {
+      setErr(t("reasonRequired"))
       return
     }
     // Large operation → show confirmation card, await explicit confirm.
@@ -245,6 +244,7 @@ function ActionForm({
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         placeholder={t("reasonPlaceholder")}
+        required
         maxLength={500}
         className="w-full px-3 py-1.5 rounded border border-input bg-background text-sm"
       />
@@ -368,7 +368,7 @@ export default function LoyaltyAccountDetailPage({
             <MotionCard className="p-5 border border-border rounded-lg mb-4">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
-                  <h1 className="text-2xl font-bold flex items-center gap-2">
+                  <h1 className="text-2xl font-bold flex flex-wrap items-center gap-2">
                     <Award className="w-6 h-6 text-primary" />
                     {data.account.contactName ?? t("unknownMember")}
                     <HelpButton slug="loyalty-account-detail" variant="label" />
@@ -406,7 +406,7 @@ export default function LoyaltyAccountDetailPage({
                     {t("available")}
                   </p>
                   <p className="text-3xl font-bold font-mono mt-0.5">
-                    {data.account.points.toLocaleString()}
+                    {loyaltyNumber(data.account.points, locale)}
                   </p>
                 </div>
                 <div>
@@ -415,18 +415,23 @@ export default function LoyaltyAccountDetailPage({
                     {t("lifetime")}
                   </p>
                   <p className="text-3xl font-bold font-mono mt-0.5">
-                    {data.account.lifetimePoints.toLocaleString()}
+                    {loyaltyNumber(data.account.lifetimePoints, locale)}
                   </p>
                   {data.account.tierUpgradedAt && (
                     <p className="text-xs text-muted-foreground">
-                      {t("tierUpgraded", { when: formatRelative(data.account.tierUpgradedAt, locale) })}
+                      {t("tierUpgraded", { when: timeAgo(data.account.tierUpgradedAt, locale) })}
                     </p>
                   )}
                 </div>
               </div>
             </MotionCard>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            {!data.mayAdjust && (
+              <p className="mb-4 rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground" data-testid="loyalty-adjust-admin-only">
+                {t("adjustAdminOnly")}
+              </p>
+            )}
+            {data.mayAdjust && <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <MotionCard className="p-4 border border-border rounded-lg">
                 <ActionForm
                   mode="earn"
@@ -445,7 +450,10 @@ export default function LoyaltyAccountDetailPage({
                   t={t}
                 />
               </MotionCard>
-            </div>
+            </div>}
+
+            {/* the member's card link and WhatsApp messages (2026-12-04) */}
+            <MemberWhatsAppCard accountId={data.account.id} locale={locale} />
 
             <MotionCard className="p-4 border border-border rounded-lg">
               <h2 className="text-lg font-semibold mb-3">
@@ -469,7 +477,7 @@ export default function LoyaltyAccountDetailPage({
                           {t.has(`txnTypeLabels.${tx.type}`) ? t(`txnTypeLabels.${tx.type}`) : tx.type.replace("_", " ")}
                         </span>
                         <span className="text-muted-foreground text-xs truncate">
-                          {tx.reason || "—"}
+                          {reasonText(tx.reason, locale) || "—"}
                         </span>
                         <span
                           className={`font-mono font-semibold ${
@@ -481,7 +489,7 @@ export default function LoyaltyAccountDetailPage({
                           }`}
                         >
                           {tx.delta > 0 ? "+" : ""}
-                          {tx.delta.toLocaleString()}
+                          {loyaltyNumber(tx.delta, locale)}
                           {tx.lifetimeDelta > 0 && (
                             <span className="text-xs text-muted-foreground ml-1">
                               {t("lifetimeDelta", { n: tx.lifetimeDelta })}
@@ -489,7 +497,7 @@ export default function LoyaltyAccountDetailPage({
                           )}
                         </span>
                         <span className="text-xs text-muted-foreground shrink-0">
-                          {formatRelative(tx.createdAt, locale)}
+                          {timeAgo(tx.createdAt, locale)}
                         </span>
                       </div>
                     ))}

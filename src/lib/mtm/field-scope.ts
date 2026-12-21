@@ -1,5 +1,6 @@
 import type { MtmRouteStatus, Prisma } from "@prisma/client"
 import type { MtmRouteActor } from "@/lib/mtm/route-permissions"
+import { composePersonName } from "@/lib/mtm/person-name"
 
 export function activeFieldAssignmentWindow(date: Date) {
   return {
@@ -46,6 +47,14 @@ function recentRouteWindow(
     status: { in: [...statuses] },
     date: { gte: new Date(date.getTime() - MTM_FIELD_ROUTE_SCOPE_DAYS * 86_400_000) },
   }
+}
+
+/**
+ * The same tie read from the other end: the routes that make a customer visible
+ * to the agents on them (`customerScopeForActor` asks it per agent).
+ */
+export function customerVisibleRouteWhere(date: Date): Pick<Prisma.MtmRouteWhereInput, "status" | "date" | "deletedAt"> {
+  return { deletedAt: null, ...recentRouteWindow(date, VISIBLE_ROUTE_STATUSES) }
 }
 
 function agentIds(actor: MtmRouteActor): string[] {
@@ -237,6 +246,5 @@ export function contactDisplayName(input: {
   middleName?: string | null
   displayName?: string | null
 }): string {
-  return input.displayName?.trim()
-    || [input.lastName, input.firstName, input.middleName].filter(Boolean).join(" ")
+  return input.displayName?.trim() || composePersonName(input)
 }

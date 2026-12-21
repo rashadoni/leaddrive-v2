@@ -27,9 +27,11 @@ import { NextRequest, NextResponse } from "next/server"
 
 const mockContractFindFirst = vi.fn()
 const mockInvoiceCount = vi.fn()
+const mockInvoiceFindMany = vi.fn()
 const mockInvoiceCreate = vi.fn()
 const mockInvoiceFindFirst = vi.fn()
 const mockAccountingFindFirst = vi.fn()
+const mockProtocolFindMany = vi.fn()
 const mockInvoiceNumber = vi.fn()
 const mockPushInvoiceToErp = vi.fn()
 const mockRequireAuth = vi.fn()
@@ -45,8 +47,19 @@ vi.mock("@/lib/prisma", () => ({
       create: (...args: unknown[]) => mockInvoiceCreate(...args),
       findFirst: (...args: unknown[]) => mockInvoiceFindFirst(...args),
     },
+    // The left-over is read and the invoice written under the contract's row lock.
+    $transaction: async (fn: (tx: unknown) => unknown) => fn({
+      $queryRaw: async () => [],
+      invoice: {
+        findMany: (...args: unknown[]) => mockInvoiceFindMany(...args),
+        create: (...args: unknown[]) => mockInvoiceCreate(...args),
+      },
+    }),
     accountingIntegration: {
       findFirst: (...args: unknown[]) => mockAccountingFindFirst(...args),
+    },
+    contractDocument: {
+      findMany: (...args: unknown[]) => mockProtocolFindMany(...args),
     },
   },
   // Prisma.Decimal used in the route for zero values
@@ -101,7 +114,9 @@ vi.mock("@/lib/prisma-decimal", () => ({
   })),
 }))
 
-vi.mock("@/lib/invoice-calculations", () => ({
+vi.mock("@/lib/invoice-calculations", async (importOriginal) => ({
+  // The real arithmetic for protocol lines; only the due date is pinned.
+  ...(await importOriginal<typeof import("@/lib/invoice-calculations")>()),
   calculateDueDate: vi.fn(() => new Date("2026-07-08T00:00:00.000Z")),
 }))
 
@@ -207,9 +222,93 @@ describe("POST /api/v1/contracts/:id/create-invoice", () => {
     mockGetMobileAuth.mockReturnValue(null) // default: not a mobile caller
     mockContractFindFirst.mockResolvedValue(baseContract)
     mockInvoiceCount.mockResolvedValue(0)
+    mockInvoiceFindMany.mockResolvedValue([])
     mockInvoiceNumber.mockResolvedValue("INV-2026-00001")
     mockInvoiceCreate.mockResolvedValue(createdInvoice)
     mockPushInvoiceToErp.mockResolvedValue({ skipped: true })
+    mockProtocolFindMany.mockResolvedValue([]) // default: no price protocol — one line for the value
+  })
+
+  // ── Price protocol (owner 2026-11-25, mock «Протокол цены и акт») ─────────
+
+  it("takes the lines and prices of the protocol in force, with its VAT on top", async () => {
+    mockProtocolFindMany.mockResolvedValue([
+      {
+        id: "pp-1", number: 1, status: "signed", validFrom: new Date("2026-01-01"), validTo: null, documentDate: new Date("2026-01-01"), vatRate: "0.18",
+        lines: [
+          { productId: "prod-palet", name: "Taxta palet", unit: "ədəd", quantity: "400", unitPrice: "96" },
+          { productId: null, name: "Çatdırılma", unit: "reys", quantity: null, unitPrice: "60" },
+        ],
+        _count: { paymentStages: 0 },
+      },
+    ])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(201)
+    // only protocols of this contract and organisation, never a cancelled one
+    expect(mockProtocolFindMany.mock.calls[0][0].where).toEqual({ organizationId: ORG_ID, contractId: CONTRACT_ID, kind: "price_protocol", status: { not: "cancelled" } })
+    const data = mockInvoiceCreate.mock.calls[0][0].data
+    expect(data.items.create.map((i: { name: string; quantity: number; unitPrice: { toString(): string }; productId?: string }) => [i.name, i.quantity, i.unitPrice.toString(), i.productId])).toEqual([
+      ["Taxta palet", 400, "96", "prod-palet"],
+      ["Çatdırılma", 1, "60", undefined], // the protocol fixed no quantity: 1 to start with
+    ])
+    expect(data.taxRate).toBe(0.18)
+    expect(data.includeVat).toBe(true)
+    expect(data.subtotal.toString()).toBe("38460")
+    expect(data.taxAmount.toString()).toBe("6922.8")
+    expect(data.totalAmount.toString()).toBe("45382.8")
+    expect(data.balanceDue.toString()).toBe("45382.8")
+    expect((await res.json()).protocol).toEqual({ number: 1, signed: true })
+  })
+
+  // Owner 2026-12-07: after «Создать документы» the card's main button made a second invoice for the same lines.
+  it("a protocol of one-time lines is invoiced once: an invoice already holding it is not made twice", async () => {
+    mockProtocolFindMany.mockResolvedValue([
+      {
+        id: "pp-1", number: 1, status: "draft", validFrom: null, validTo: null, documentDate: new Date("2026-12-01"), vatRate: "0.18",
+        lines: [{ productId: null, name: "Çarpayı", unit: "ədəd", quantity: "12", unitPrice: "1000", section: null }],
+        _count: { paymentStages: 0 },
+      },
+    ])
+    mockInvoiceFindMany.mockResolvedValue([{ status: "draft", totalAmount: "14160", currency: "AZN" }])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("FULLY_INVOICED")
+    expect(mockInvoiceCreate).not.toHaveBeenCalled()
+
+    // the same invoice cancelled: the lines are free again
+    mockInvoiceFindMany.mockResolvedValue([{ status: "cancelled", totalAmount: "14160", currency: "AZN" }])
+    expect((await POST(makePOSTReq(), makeParams())).status).toBe(201)
+  })
+
+  // ── A protocol with a payment schedule (owner 2026-12-02, «Протокол и оплаты») ──
+  const scheduledProtocol = (lines: Array<{ name: string; section: string | null }>) => ({
+    id: "pp-2", number: 2, status: "signed", validFrom: new Date("2026-01-01"), validTo: null, documentDate: new Date("2026-01-01"), vatRate: "0.18",
+    lines: lines.map((l) => ({ productId: null, unit: "xidmət", quantity: "1", unitPrice: l.section === "monthly" ? "970" : "4800", ...l })),
+    _count: { paymentStages: 3 },
+  })
+
+  it("a scheduled protocol's one-time part is invoiced share by share: the general invoice takes only the monthly lines", async () => {
+    mockProtocolFindMany.mockResolvedValue([scheduledProtocol([{ name: "Quraşdırma", section: "one_time" }, { name: "Texniki dəstək", section: "monthly" }])])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(201)
+    const data = mockInvoiceCreate.mock.calls[0][0].data
+    expect(data.items.create.map((i: { name: string }) => i.name)).toEqual(["Texniki dəstək"])
+    expect(data.subtotal.toString()).toBe("970")
+  })
+
+  it("a scheduled protocol without monthly lines: nothing for the general invoice, it says where to go", async () => {
+    mockProtocolFindMany.mockResolvedValue([scheduledProtocol([{ name: "Quraşdırma", section: "one_time" }, { name: "İnteqrasiya", section: null }])])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("USE_PAYMENT_SCHEDULE")
+    expect(mockInvoiceCreate).not.toHaveBeenCalled()
+  })
+
+  it("keeps one line for the contract's value when the contract has no protocol", async () => {
+    await POST(makePOSTReq(), makeParams())
+    const data = mockInvoiceCreate.mock.calls[0][0].data
+    expect(data.items.create).toHaveLength(1)
+    expect(data.taxRate).toBe(0)
   })
 
   // ── Auth ──────────────────────────────────────────────────────────────────
@@ -329,7 +428,11 @@ describe("POST /api/v1/contracts/:id/create-invoice", () => {
   })
 
   it("includes warning in response when existing invoices already exist", async () => {
-    mockInvoiceCount.mockResolvedValue(2)
+    // Two cancelled invoices: they count for nothing, so the whole value is still left.
+    mockInvoiceFindMany.mockResolvedValue([
+      { status: "cancelled", totalAmount: "5000", currency: "AZN" },
+      { status: "refunded", totalAmount: "5000", currency: "AZN" },
+    ])
     const req = makePOSTReq()
     const res = await POST(req, makeParams())
     expect(res.status).toBe(201)
@@ -339,11 +442,45 @@ describe("POST /api/v1/contracts/:id/create-invoice", () => {
   })
 
   it("does NOT include warning when no existing invoices", async () => {
-    mockInvoiceCount.mockResolvedValue(0)
+    mockInvoiceFindMany.mockResolvedValue([])
     const req = makePOSTReq()
     const res = await POST(req, makeParams())
     const json = await res.json()
     expect(json.warning).toBeUndefined()
+  })
+
+  // ── «Деньги по договору» (owner 2026-11-26): the left-over, not the whole value ──
+
+  it("without a protocol, invoices what is left after the invoices and drafts that count", async () => {
+    mockInvoiceFindMany.mockResolvedValue([
+      { status: "paid", totalAmount: "2000", currency: "AZN" },
+      { status: "draft", totalAmount: "1000", currency: "AZN" },
+      { status: "cancelled", totalAmount: "4000", currency: "AZN" },
+      { status: "sent", totalAmount: "900", currency: "USD" },
+    ])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(201)
+    const data = mockInvoiceCreate.mock.calls[0][0].data
+    expect([data.totalAmount.toString(), data.balanceDue.toString(), data.items.create[0].unitPrice.toString()]).toEqual(["2000", "2000", "2000"])
+    // read under the contract's lock, every invoice of the contract in this organisation
+    expect(mockInvoiceFindMany.mock.calls[0][0].where).toEqual({ contractId: CONTRACT_ID, organizationId: ORG_ID })
+  })
+
+  it("a contract already fully invoiced gets no new invoice", async () => {
+    mockInvoiceFindMany.mockResolvedValue([{ status: "sent", totalAmount: "5000", currency: "AZN" }])
+    const res = await POST(makePOSTReq(), makeParams())
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe("FULLY_INVOICED")
+    expect(mockInvoiceCreate).not.toHaveBeenCalled()
+  })
+
+  it("a contract that never took effect is not invoiced", async () => {
+    for (const status of ["draft", "pending_approval", "rejected", "cancelled"]) {
+      mockContractFindFirst.mockResolvedValueOnce({ ...baseContract, status })
+      const res = await POST(makePOSTReq(), makeParams())
+      expect([status, res.status, (await res.json()).code]).toEqual([status, 409, "CONTRACT_NOT_IN_FORCE"])
+    }
+    expect(mockInvoiceCreate).not.toHaveBeenCalled()
   })
 
   // ── ERP push is best-effort ───────────────────────────────────────────────

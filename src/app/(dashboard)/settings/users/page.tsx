@@ -1,80 +1,37 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import Link from "next/link"
-import { signOut, useSession } from "next-auth/react"
+import { useSession } from "next-auth/react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select } from "@/components/ui/select"
 import { DataTable } from "@/components/data-table"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
-import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { StatCard } from "@/components/stat-card"
 import {
   Users, Plus, Pencil, Trash2, Shield, ShieldCheck, Eye,
-  EyeOff, Headphones, KeyRound, Loader2, UserCheck, UserX, AlertTriangle,
+  Headphones, KeyRound, Loader2, Lock, UserCheck, UserX,
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { formatDate } from "@/lib/format-date"
 import { toast } from "sonner"
-import { isSessionExpiredResponse } from "@/lib/session-expired"
-import { signOutCallbackUrl } from "@/lib/tenant-domain"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
 import { PageHeader } from "@/components/page-header"
 import { ReviewerAccessPanel } from "@/components/settings/reviewer-access-panel"
+import {
+  ResetPasswordDialog,
+  UserFormDialog,
+  apiErrorText,
+  errorMessage,
+  type RoleConfig,
+  type User,
+} from "@/components/settings/user-card-dialogs"
 import { orgFromSession } from "@/lib/nav-items"
-import {
-  roleIgnoresModuleMask,
-  tenantHideableModules,
-  USER_HIDEABLE_MODULE_IDS,
-} from "@/lib/user-module-access"
-import { userModuleOptions } from "@/lib/user-module-options"
-import {
-  ASSIGNABLE_FIELD_CARD_ROLES,
-  defaultFieldCardRole,
-  fieldAccessOutcome,
-  moduleAccessOutcome,
-  settingsAccessOutcome,
-  type AccessLevel,
-} from "@/lib/user-access-summary"
-
-interface User extends Record<string, unknown> {
-  id: string
-  name: string
-  email: string
-  role: string
-  phone: string | null
-  department: string | null
-  isActive: boolean
-  lastLogin: string | null
-  passwordChangedAt: string | null
-  loginCount: number
-  totpEnabled: boolean
-  require2fa: boolean
-  voiceEnabled?: boolean
-  hiddenModules?: string[]
-  smsAuthEnabled: boolean
-  verifiedPhone: string | null
-  skills: string[]
-  maxTickets: number
-  isAvailable: boolean
-  preferredLanguage: string | null
-  createdAt: string
-}
-
-interface RoleConfig {
-  id: string
-  name: string
-  color: string
-  isSystem: boolean
-  // Set by GET /settings/roles: false for roles the permission engine does not
-  // enforce (deny-all). Such roles are hidden from the assignment dropdown.
-  assignable?: boolean
-}
+import { mayManageAccount } from "@/lib/platform-admin-protection"
+import { tenantHideableModules } from "@/lib/user-module-access"
 
 const COLOR_MAP: Record<string, string> = {
   red: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300",
@@ -99,793 +56,13 @@ const ROLE_ICONS: Record<string, React.ReactNode> = {
   viewer: <Eye className="h-3 w-3" />,
 }
 
-interface UserFormData {
-  name: string
-  email: string
-  password: string
-  role: string
-  phone: string
-  department: string
-  isActive: boolean
-  maxTickets: number
-  preferredLanguage: string
-  hiddenModules: string[]
-}
-
-type UserPayload = {
-  name: string
-  email: string
-  role: string
-  phone: string | null
-  department: string | null
-  isActive: boolean
-  maxTickets: number
-  preferredLanguage: string | null
-  hiddenModules: string[]
-  password?: string
-}
-
-const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
-
-/** An employee card as GET /api/v1/mtm/agents lists it — the fields the user card reads. */
-interface FieldCard {
-  id: string
-  name: string
-  role: string
-  status: string
-  userId: string | null
-  createdAt: string
-}
-const FIELD_CARD_NONE = "none"
-const FIELD_CARD_NEW = "new"
-type AssignableFieldRole = typeof ASSIGNABLE_FIELD_CARD_ROLES[number]
-
-// Colour only backs the words up: every outcome is spelled out in the badge.
-const ACCESS_OUTCOME_STYLE: Record<AccessLevel | "hidden" | "mixed", string> = {
-  full: "text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20",
-  edit: "text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20",
-  view: "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20",
-  mixed: "text-foreground bg-muted",
-  none: "text-muted-foreground bg-muted",
-  hidden: "text-muted-foreground bg-muted",
-}
-
-type Loc = "en" | "ru" | "az"
-const USER_FORM_COPY: Record<Loc, Record<string, string>> = {
-  en: {
-    emailHint: "Used for login and notifications. Changing it changes where this user signs in.",
-    passwordCreateHint: "Set a temporary password. The user can change it after logging in.",
-    passwordEditHint: "Leave blank to keep the current password. Fill only when resetting access.",
-    passwordEditPlaceholder: "Leave blank to keep current password",
-    roleHint: "Role controls permissions across the tenant. Use Viewer for read-only access.",
-    departmentHint: "Optional. Helps filter users and understand team ownership.",
-    activeHint: "Inactive users cannot log in, but their historical records remain assigned.",
-    maxTicketsHint: "Maximum open support tickets assigned to this agent at once.",
-  },
-  ru: {
-    emailHint: "Используется для входа и уведомлений. Изменение email меняет адрес входа пользователя.",
-    passwordCreateHint: "Задайте временный пароль. Пользователь сможет изменить его после входа.",
-    passwordEditHint: "Оставьте пустым, чтобы сохранить текущий пароль. Заполняйте только для сброса доступа.",
-    passwordEditPlaceholder: "Оставьте пустым, чтобы не менять пароль",
-    roleHint: "Роль управляет правами в tenant. Viewer подходит для read-only доступа.",
-    departmentHint: "Необязательно. Помогает фильтровать пользователей и понимать принадлежность к команде.",
-    activeHint: "Неактивные пользователи не могут войти, но исторические записи остаются за ними.",
-    maxTicketsHint: "Максимум открытых support tickets, назначенных агенту одновременно.",
-  },
-  az: {
-    emailHint: "Giriş və bildirişlər üçün istifadə olunur. Email dəyişəndə istifadəçinin giriş ünvanı da dəyişir.",
-    passwordCreateHint: "Müvəqqəti şifrə təyin edin. İstifadəçi daxil olduqdan sonra dəyişə bilər.",
-    passwordEditHint: "Cari şifrə qalsınsa boş saxlayın. Yalnız girişi sıfırlamaq üçün doldurun.",
-    passwordEditPlaceholder: "Şifrəni dəyişməmək üçün boş saxlayın",
-    roleHint: "Rol tenant üzrə icazələri idarə edir. Yalnız oxumaq üçün Viewer istifadə edin.",
-    departmentHint: "İstəyə bağlıdır. İstifadəçiləri filterləməyə və komanda sahibliklərini anlamağa kömək edir.",
-    activeHint: "Deaktiv istifadəçilər daxil ola bilməz, amma tarixi qeydlər onlara bağlı qalır.",
-    maxTicketsHint: "Agentə eyni anda təyin edilə biləcək maksimum açıq support ticket sayı.",
-  },
-}
-
-function UserFormDialog({
-  open, onOpenChange, onSaved, editUser, orgId, availableRoles,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onSaved: () => void
-  editUser?: User
-  orgId?: string
-  availableRoles: RoleConfig[]
-}) {
-  const isEdit = !!editUser
-  const tc = useTranslations("common")
-  const ts = useTranslations("settings")
-  const tu = useTranslations("settingsUsers")
-  const locale = (useLocale() as Loc) || "en"
-  const c = USER_FORM_COPY[locale] ?? USER_FORM_COPY.en
-  const [form, setForm] = useState<UserFormData>({
-    name: "", email: "", password: "", role: "viewer",
-    phone: "", department: "", isActive: true,
-    maxTickets: 20, preferredLanguage: "", hiddenModules: [],
-  })
-  // Modules the tenant has, as the sidebar names them. Read off the admin's own
-  // session: admins are never restricted, so theirs is the tenant's full set.
-  const { data: session } = useSession()
-  const tn = useTranslations("nav")
-  // Not memoized: the session object changes identity on every refetch, so a
-  // memo keyed on it would recompute anyway, and the list is a dozen entries.
-  const sessionUser = session?.user
-  const moduleOptions = userModuleOptions(
-    sessionUser?.role === "superadmin"
-      ? USER_HIDEABLE_MODULE_IDS
-      : tenantHideableModules(orgFromSession(sessionUser)),
-    (key) => tn(key as never),
-  )
-  const moduleMaskIgnored = roleIgnoresModuleMask(form.role)
-  // Route & Field has a third setting besides the role and the tick: the
-  // employee card linked to this login. Without one, a non-admin is refused by
-  // every list that shows a team's work — and until this control existed there
-  // was no screen where an admin could link the two.
-  const tenantHasField = moduleOptions.some((option) => option.id === "mtm")
-  const [fieldCards, setFieldCards] = useState<FieldCard[] | null>(null)
-  const [fieldCardsFailed, setFieldCardsFailed] = useState(false)
-  // null = the admin has not chosen yet, so the form shows the default: the
-  // card this login already has, or — for a manager without one — a new card
-  // over the whole organization (see defaultFieldCardRole).
-  const [fieldCardPick, setFieldCardPick] = useState<string | null>(null)
-  const [fieldRolePick, setFieldRolePick] = useState<AssignableFieldRole | null>(null)
-  const editUserId = editUser?.id
-  // The card this login acts as today: its oldest ACTIVE one, as resolveMtmRouteActor picks.
-  const linkedFieldCard = (fieldCards ?? [])
-    .filter((card) => editUserId && card.userId === editUserId && card.status === "ACTIVE")
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0] ?? null
-  const fieldCardOptions = (fieldCards ?? []).filter((card) =>
-    card.status === "ACTIVE" && (card.userId === null || card.id === linkedFieldCard?.id))
-  const fieldCardChoice = fieldCardPick
-    ?? linkedFieldCard?.id
-    ?? (form.role === "manager" ? FIELD_CARD_NEW : FIELD_CARD_NONE)
-  const newFieldRole: AssignableFieldRole = fieldRolePick ?? defaultFieldCardRole(form.role)
-  const chosenFieldCard = fieldCardChoice === FIELD_CARD_NEW
-    ? { role: newFieldRole }
-    : fieldCardOptions.find((card) => card.id === fieldCardChoice) ?? null
-  const fieldAccess = fieldAccessOutcome(form.role, chosenFieldCard)
-  const fieldCardEditable = tenantHasField && fieldCards !== null && !fieldCardsFailed
-    && !form.hiddenModules.includes("mtm") && fieldAccess.kind !== "organization"
-  // What the person ends up with — recomputed from the form, so the admin sees
-  // the outcome of a role or a tick before saving it.
-  const settingsAccess = settingsAccessOutcome(form.role, form.hiddenModules)
-  const levelLabel = (level: AccessLevel | "hidden" | "mixed") => tu(`accessLevel_${level}` as never)
-  const settingsAccessLabel = settingsAccess.outcome !== "personal"
-    ? tu(`accessSettings_${settingsAccess.outcome}` as never)
-    : settingsAccess.pages.length === 0
-      ? tu("accessSettings_personal")
-      : tu("accessSettings_personalPlus", { pages: settingsAccess.pages.map((key) => tn(key as never)).join(", ") })
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState("")
-
-  useEffect(() => {
-    if (open) {
-      setForm({
-        name: editUser?.name || "",
-        email: editUser?.email || "",
-        password: "",
-        role: editUser?.role || "viewer",
-        phone: editUser?.phone || "",
-        department: editUser?.department || "",
-        isActive: editUser?.isActive ?? true,
-        maxTickets: editUser?.maxTickets || 20,
-        preferredLanguage: editUser?.preferredLanguage || "",
-        hiddenModules: editUser?.hiddenModules || [],
-      })
-      setError("")
-    }
-  }, [open, editUser])
-
-  useEffect(() => {
-    if (!open || !tenantHasField) return
-    let cancelled = false
-    setFieldCards(null)
-    setFieldCardsFailed(false)
-    setFieldCardPick(null)
-    setFieldRolePick(null)
-    fetch("/api/v1/mtm/agents?limit=200&includeEmployees=1", {
-      headers: orgId ? { "x-organization-id": orgId } : undefined,
-    })
-      .then(async (res) => {
-        const json = await res.json().catch(() => null)
-        if (!res.ok || !Array.isArray(json?.data?.agents)) throw new Error("field cards")
-        return json.data.agents as FieldCard[]
-      })
-      .then((cards) => {
-        if (cancelled) return
-        setFieldCards(cards)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setFieldCards([])
-        setFieldCardsFailed(true)
-      })
-    return () => { cancelled = true }
-  }, [open, editUserId, tenantHasField, orgId])
-
-  // Links, unlinks or creates the employee card after the user row is saved.
-  // The MTM API owns these writes (admin-only, audited); this only calls it.
-  const applyFieldCard = async (userId: string) => {
-    if (!fieldCardEditable) return
-    const initial = linkedFieldCard?.id ?? FIELD_CARD_NONE
-    if (fieldCardChoice === initial) return
-    const send = async (url: string, method: "POST" | "PUT", body: Record<string, unknown>) => {
-      const res = await fetch(url, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>),
-        },
-        body: JSON.stringify(body),
-      })
-      if (!res.ok) {
-        const json = await res.json().catch(() => null)
-        throw new Error(json?.error || tc("errorUpdateFailed"))
-      }
-    }
-    if (initial !== FIELD_CARD_NONE) await send(`/api/v1/mtm/agents/${initial}`, "PUT", { userId: null })
-    if (fieldCardChoice === FIELD_CARD_NEW) {
-      await send("/api/v1/mtm/agents", "POST", { name: form.name, role: newFieldRole, userId })
-    } else if (fieldCardChoice !== FIELD_CARD_NONE) {
-      await send(`/api/v1/mtm/agents/${fieldCardChoice}`, "PUT", { userId })
-    }
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    setError("")
-
-    // Phone is optional, but if present it must be valid E.164 (+ and 7-15 digits).
-    // Catching this client-side prevents a round-trip to the backend and gives
-    // a focused error message right next to the field.
-    if (form.phone !== "" && !/^\+[1-9]\d{6,14}$/.test(form.phone)) {
-      setError(tu("phoneInvalidError"))
-      setSaving(false)
-      return
-    }
-
-    try {
-      const payload: UserPayload = {
-        name: form.name,
-        email: form.email,
-        role: form.role,
-        phone: form.phone || null,
-        department: form.department || null,
-        isActive: form.isActive,
-        maxTickets: form.maxTickets,
-        preferredLanguage: form.preferredLanguage || null,
-        hiddenModules: moduleMaskIgnored ? [] : form.hiddenModules,
-      }
-      if (!isEdit) {
-        payload.password = form.password
-      }
-
-      const url = isEdit ? `/api/v1/users/${editUser!.id}` : "/api/v1/users"
-      const res = await fetch(url, {
-        method: isEdit ? "PUT" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>),
-        },
-        body: JSON.stringify(payload),
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
-      const savedUserId: string | undefined = isEdit ? editUser!.id : json.data?.id
-      try {
-        if (savedUserId) await applyFieldCard(savedUserId)
-      } catch (cardError) {
-        // The user row is saved; say so, and keep the card open on the part that failed.
-        onSaved()
-        setError(tu("fieldCardSaveFailed", { reason: errorMessage(cardError) }))
-        return
-      }
-      onSaved()
-      onOpenChange(false)
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <form onSubmit={handleSubmit} autoComplete="off" className="flex flex-col max-h-[85vh]">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? tu("editUser") : tu("addUser")}</DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
-          <div className="grid gap-4">
-            <div>
-              <Label htmlFor="name">{tu("fieldName")}</Label>
-              <Input id="name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required />
-            </div>
-            <div>
-              <Label htmlFor="email">Email *</Label>
-              <Input id="email" type="email" autoComplete="off" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required />
-              <p className="text-xs text-muted-foreground mt-1">{c.emailHint}</p>
-            </div>
-            {!isEdit && (
-              <div>
-                <Label htmlFor="password">{tu("fieldPassword")}</Label>
-                <Input
-                  id="password"
-                  name="new-user-password"
-                  type="password"
-                  value={form.password}
-                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                  required
-                  minLength={12}
-                  maxLength={72}
-                  autoComplete="new-password"
-                />
-                <p className="text-xs text-muted-foreground mt-1">{c.passwordCreateHint}</p>
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="role">{tu("fieldRole")}</Label>
-                <Select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
-                  {(() => {
-                    // Only enforce-able roles can be assigned; deny-all roles are
-                    // hidden. But keep the user's CURRENT role visible (even if a
-                    // legacy/extended one) so the row renders and an admin can
-                    // migrate it to a real role.
-                    const assignable = availableRoles.filter(r => r.assignable !== false)
-                    const opts = (form.role && !assignable.some(r => r.id === form.role))
-                      ? [...assignable, { id: form.role, name: form.role, color: "slate", isSystem: false } as RoleConfig]
-                      : assignable
-                    return opts.map(r => (
-                      <option key={r.id} value={r.id}>{ts.has(`role_${r.id}`) ? ts(`role_${r.id}` as never) : r.name}</option>
-                    ))
-                  })()}
-                </Select>
-                <p className="text-xs text-muted-foreground mt-1">{c.roleHint}</p>
-              </div>
-              <div>
-                <Label htmlFor="department">{tu("fieldDepartment")}</Label>
-                <Input id="department" value={form.department} onChange={e => setForm(f => ({ ...f, department: e.target.value }))} />
-                <p className="text-xs text-muted-foreground mt-1">{c.departmentHint}</p>
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="phone">{tu("fieldPhone")}</Label>
-              <Input
-                id="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                maxLength={16}
-                placeholder="+994501234567"
-                value={form.phone}
-                onChange={(e) => {
-                  // Accept only leading + and digits, strip everything else
-                  // as the user types so copy-pasted spaces/dashes/parens
-                  // don't get saved verbatim into the DB.
-                  let v = e.target.value.replace(/[^\d+]/g, "")
-                  if (v.indexOf("+") > 0) v = v.replace(/\+/g, "")
-                  setForm((f) => ({ ...f, phone: v.slice(0, 16) }))
-                }}
-                aria-invalid={form.phone !== "" && !/^\+\d{7,15}$/.test(form.phone)}
-                className={
-                  form.phone !== "" && !/^\+\d{7,15}$/.test(form.phone)
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : undefined
-                }
-              />
-              <p className="text-xs text-muted-foreground mt-1">{tu("hintPhone")}</p>
-              {form.phone !== "" && !/^\+\d{7,15}$/.test(form.phone) && (
-                <p className="text-xs text-destructive mt-1">{tu("phoneFormatError")}</p>
-              )}
-            </div>
-            {/* Module access — which sidebar sections this person gets, and
-                what the role lets them do in each: one row per module, the
-                tick on the left, the outcome on the right. */}
-            <div className="border-t pt-3 mt-1">
-              <p className="text-sm font-medium">{tu("moduleAccessTitle")}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {moduleMaskIgnored ? tu("moduleAccessAdminNote") : tu("moduleAccessHint")}
-              </p>
-              <div className="mt-3 rounded-lg border border-border" data-testid="user-access-outcome">
-                <div className="border-b border-border px-3 py-2">
-                  <p className="text-sm font-medium">{tu("accessResultTitle")}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{tu("accessResultHint")}</p>
-                </div>
-                <ul className="divide-y divide-border">
-                  {moduleOptions.map((option) => {
-                    const access = moduleAccessOutcome(form.role, form.hiddenModules, option.id)
-                    return (
-                      <li key={option.id} title={option.pagesText} className="px-3 py-2">
-                        <div className="flex items-center justify-between gap-3">
-                          {moduleMaskIgnored ? (
-                            <span className="text-sm">{option.label}</span>
-                          ) : (
-                            <label className="flex items-center gap-2 text-sm cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={!form.hiddenModules.includes(option.id)}
-                                onChange={(e) => setForm((f) => ({
-                                  ...f,
-                                  hiddenModules: e.target.checked
-                                    ? f.hiddenModules.filter((id) => id !== option.id)
-                                    : [...f.hiddenModules, option.id],
-                                }))}
-                                className="h-4 w-4 rounded border-input"
-                              />
-                              {option.label}
-                            </label>
-                          )}
-                          {option.id === "mtm" && fieldCardEditable && fieldAccess.kind === "missing" ? (
-                            <span className="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20">
-                              {tu("fieldAccessMissingBadge")}
-                            </span>
-                          ) : (
-                            <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${ACCESS_OUTCOME_STYLE[access.outcome]}`}>
-                              {levelLabel(access.outcome)}
-                            </span>
-                          )}
-                        </div>
-                        {access.outcome === "mixed" && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {access.parts.map((part) => tu("accessPart", {
-                              scopes: part.scopes.map((scope) => ts(`module_${scope}` as never)).join(", "),
-                              level: levelLabel(part.level).toLocaleLowerCase(locale),
-                            })).join(" · ")}
-                          </p>
-                        )}
-                        {access.outcome === "none" && (
-                          <p className="mt-1 text-xs text-muted-foreground">{tu("accessNoneNote")}</p>
-                        )}
-                        {option.id === "mtm" && access.outcome !== "hidden" && tenantHasField && (
-                          fieldAccess.kind === "organization" ? (
-                            <p className="mt-1 text-xs text-muted-foreground">{tu("fieldAccessAdminNote")}</p>
-                          ) : fieldCardsFailed ? (
-                            <p className="mt-1 text-xs text-red-500">{tu("fieldCardsLoadFailed")}</p>
-                          ) : fieldCards !== null && (
-                            <div className="mt-2 grid gap-2" data-testid="user-field-card">
-                              <div className="grid gap-2 sm:grid-cols-2">
-                                <div>
-                                  <Label htmlFor="fieldCard" className="text-xs">{tu("fieldCardLabel")}</Label>
-                                  <Select
-                                    id="fieldCard"
-                                    value={fieldCardChoice}
-                                    onChange={(e) => setFieldCardPick(e.target.value)}
-                                  >
-                                    <option value={FIELD_CARD_NONE}>{tu("fieldCardNone")}</option>
-                                    {fieldCardOptions.map((card) => (
-                                      <option key={card.id} value={card.id}>
-                                        {tu("fieldCardOption", {
-                                          name: card.name,
-                                          role: tu.has(`fieldRoleShort_${card.role}`) ? tu(`fieldRoleShort_${card.role}` as never) : card.role,
-                                        })}
-                                      </option>
-                                    ))}
-                                    <option value={FIELD_CARD_NEW}>{tu("fieldCardNew")}</option>
-                                  </Select>
-                                </div>
-                                {fieldCardChoice === FIELD_CARD_NEW && (
-                                  <div>
-                                    <Label htmlFor="fieldRole" className="text-xs">{tu("fieldCardRoleLabel")}</Label>
-                                    <Select
-                                      id="fieldRole"
-                                      value={newFieldRole}
-                                      onChange={(e) => setFieldRolePick(e.target.value as AssignableFieldRole)}
-                                    >
-                                      {ASSIGNABLE_FIELD_CARD_ROLES.map((fieldRole) => (
-                                        <option key={fieldRole} value={fieldRole}>{tu(`fieldRoleShort_${fieldRole}` as never)}</option>
-                                      ))}
-                                    </Select>
-                                  </div>
-                                )}
-                              </div>
-                              <p className="text-xs text-muted-foreground">
-                                {fieldAccess.kind === "missing"
-                                  ? tu("fieldAccessMissingNote")
-                                  : <>
-                                      {tu("fieldAccessCardNote", { role: tu(`fieldRole_${fieldAccess.role}` as never) })}
-                                      {fieldAccess.role !== "AGENT" && fieldAccess.role !== "ADMIN" && (
-                                        <> {tu("fieldAccessTeamNote")} <Link href="/mtm/agents" className="underline">{tu("fieldCardOpenAgents")}</Link></>
-                                      )}
-                                    </>}
-                              </p>
-                            </div>
-                          )
-                        )}
-                      </li>
-                    )
-                  })}
-                  <li className="px-3 py-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm">{tn("groups.Settings" as never)}</span>
-                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-right text-xs font-medium ${ACCESS_OUTCOME_STYLE[settingsAccess.outcome === "personal" ? "none" : settingsAccess.outcome]}`}>
-                        {settingsAccessLabel}
-                      </span>
-                    </div>
-                    {!moduleMaskIgnored && (
-                      <p className="mt-1 text-xs text-muted-foreground">{tu("accessSettingsNote")}</p>
-                    )}
-                  </li>
-                </ul>
-              </div>
-            </div>
-            {/* Briefing language preference */}
-            {isEdit && (
-              <div>
-                <Label htmlFor="preferredLanguage">{ts("briefingLanguage")}</Label>
-                <Select value={form.preferredLanguage} onChange={e => setForm(f => ({ ...f, preferredLanguage: e.target.value }))}>
-                  <option value="">{ts("useOrgDefault")}</option>
-                  <option value="ru">Русский</option>
-                  <option value="en">English</option>
-                  <option value="az">Azərbaycan</option>
-                </Select>
-                <p className="text-xs text-muted-foreground mt-1">{ts("briefingLanguageDesc")}</p>
-              </div>
-            )}
-            {/* Support agent settings — only shown when editing */}
-            {isEdit && (
-              <>
-                <div className="border-t pt-3 mt-1">
-                  <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">{tu("supportSettings")}</p>
-                </div>
-                <div>
-                  <Label htmlFor="maxTickets">{tu("fieldMaxTickets")}</Label>
-                  <Input
-                    id="maxTickets"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={form.maxTickets}
-                    onChange={e => setForm(f => ({ ...f, maxTickets: parseInt(e.target.value) || 20 }))}
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">{c.maxTicketsHint}</p>
-                </div>
-              </>
-            )}
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox" id="isActive" checked={form.isActive}
-                  onChange={e => setForm(f => ({ ...f, isActive: e.target.checked }))}
-                  className="h-4 w-4 rounded border-input"
-                />
-                <Label htmlFor="isActive" className="mb-0 cursor-pointer">{tu("fieldIsActive")}</Label>
-              </div>
-              <p className="text-xs text-muted-foreground">{c.activeHint}</p>
-            </div>
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tu("cancel")}</Button>
-          <Button type="submit" disabled={saving}>
-            {saving
-              ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />{tu("saving")}</>
-              : isEdit ? tu("update") : tu("create")}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
-  )
-}
-
-function ResetPasswordDialog({
-  open,
-  onOpenChange,
-  onSaved,
-  user,
-  orgId,
-  currentUserId,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onSaved: () => void
-  user?: User
-  orgId?: string
-  currentUserId?: string
-}) {
-  const tu = useTranslations("settingsUsers")
-  const [password, setPassword] = useState("")
-  const [confirmPassword, setConfirmPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
-  const [capsLock, setCapsLock] = useState(false)
-  const [confirmed, setConfirmed] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState("")
-
-  useEffect(() => {
-    if (!open) return
-    setPassword("")
-    setConfirmPassword("")
-    setShowPassword(false)
-    setCapsLock(false)
-    setConfirmed(false)
-    setSaving(false)
-    setError("")
-  }, [open, user?.id])
-
-  if (!user) return null
-
-  // A reset closes every session of the account it targets. When that account
-  // is the administrator's own, the session being closed is the one this page
-  // runs on — say so before the click, and leave for the login page after it.
-  const isSelf = !!currentUserId && user.id === currentUserId
-  const leaveForLogin = () => {
-    setTimeout(() => signOut({ callbackUrl: signOutCallbackUrl() }), 1500)
-  }
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    setError("")
-    if (password !== confirmPassword) {
-      setError(tu("passwordMismatch"))
-      return
-    }
-    if (!confirmed) {
-      setError(tu("passwordResetConfirmationRequired"))
-      return
-    }
-
-    setSaving(true)
-    try {
-      const response = await fetch(`/api/v1/users/${user.id}/reset-password`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(orgId ? { "x-organization-id": orgId } : {}),
-        },
-        body: JSON.stringify({ password, confirmPassword }),
-      })
-      if (isSessionExpiredResponse(response)) {
-        // Nothing was changed, and nothing else on this page will answer
-        // either. `saving` stays set so the form cannot be resubmitted.
-        setError(tu("sessionExpired"))
-        leaveForLogin()
-        return
-      }
-      const result = await response.json().catch(() => null)
-      if (!response.ok || !result) {
-        throw new Error(result?.error || tu("passwordResetFailed"))
-      }
-      if (isSelf) {
-        toast.success(tu("passwordResetSelfSuccess"))
-        leaveForLogin()
-        return
-      }
-      toast.success(tu("passwordResetSuccess", { name: user.name }))
-      onSaved()
-      onOpenChange(false)
-      setSaving(false)
-    } catch (resetError) {
-      setError(errorMessage(resetError))
-      setSaving(false)
-    }
-  }
-
-  const updateCapsLock = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    setCapsLock(event.getModifierState("CapsLock"))
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <form onSubmit={handleSubmit} autoComplete="off" className="flex flex-col max-h-[85vh]">
-        <DialogHeader>
-          <DialogTitle>{tu("passwordResetTitle", { name: user.name })}</DialogTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {tu("passwordResetDescription")}
-          </p>
-        </DialogHeader>
-        <DialogContent>
-          {error && (
-            <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-              {error}
-            </div>
-          )}
-
-          {isSelf && (
-            <div className="mb-4 flex gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <p className="font-medium">{tu("passwordResetSelfWarningTitle")}</p>
-                <p className="mt-1">{tu("passwordResetSelfWarningDescription")}</p>
-              </div>
-            </div>
-          )}
-
-          {!user.isActive && (
-            <div className="mb-4 flex gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <p className="font-medium">{tu("inactivePasswordWarningTitle")}</p>
-                <p className="mt-1">{tu("inactivePasswordWarningDescription")}</p>
-              </div>
-            </div>
-          )}
-
-          <div className="grid gap-4">
-            <div>
-              <Label htmlFor={`reset-password-${user.id}`}>{tu("passwordNew")}</Label>
-              <div className="relative">
-                <Input
-                  id={`reset-password-${user.id}`}
-                  name={`reset-password-${user.id}`}
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  onKeyDown={updateCapsLock}
-                  onKeyUp={updateCapsLock}
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={72}
-                  required
-                  className="pr-11"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((current) => !current)}
-                  aria-label={showPassword ? tu("hidePassword") : tu("showPassword")}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <Label htmlFor={`confirm-password-${user.id}`}>{tu("passwordConfirm")}</Label>
-              <Input
-                id={`confirm-password-${user.id}`}
-                name={`confirm-password-${user.id}`}
-                type={showPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                onKeyDown={updateCapsLock}
-                onKeyUp={updateCapsLock}
-                autoComplete="new-password"
-                minLength={12}
-                maxLength={72}
-                required
-              />
-            </div>
-
-            {capsLock && (
-              <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300">
-                <AlertTriangle className="h-4 w-4" />
-                {tu("capsLockOn")}
-              </p>
-            )}
-
-            <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 text-sm">
-              <input
-                type="checkbox"
-                checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded"
-              />
-              <span>{tu(isSelf ? "passwordResetSelfConfirmation" : "passwordResetConfirmation")}</span>
-            </label>
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {tu("cancel")}
-          </Button>
-          <Button type="submit" disabled={saving || !confirmed}>
-            {saving
-              ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{tu("saving")}</>
-              : <><KeyRound className="mr-2 h-4 w-4" />{tu("passwordResetAction")}</>}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
-  )
-}
+/** The cells that change the account on a press. */
+const SWITCH_COLUMNS = new Set(["isAvailable", "isActive", "totpEnabled", "voiceEnabled", "boardReports"])
 
 export default function UsersSettingsPage() {
   const { data: session } = useSession()
+  const orgHasBoards = session?.user?.role === "superadmin"
+    || tenantHideableModules(orgFromSession(session?.user)).includes("boards")
   const ts = useTranslations("settings")
   const tc = useTranslations("common")
   const tu = useTranslations("settingsUsers")
@@ -980,23 +157,51 @@ export default function UsersSettingsPage() {
       method: "DELETE",
       headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
     })
-    if (!res.ok) {
-      const json = await res.json()
-      throw new Error(json.error || tc("errorDeleteFailed"))
+    const json = await res.json().catch(() => null)
+    if (!res.ok) throw new Error(apiErrorText(tu, json, tc("errorDeleteFailed")))
+    // The route hands the person's open work to whoever deleted them. Say how
+    // much, so dozens of deals turning up in one's own list is not a surprise.
+    const counts = (json?.handover && typeof json.handover === "object" ? json.handover : {}) as Record<string, unknown>
+    const handover = Object.values(counts).reduce<number>((sum, n) => sum + (typeof n === "number" ? n : 0), 0)
+    // Inbox conversations are named apart: they turn up in another place than the
+    // deals and tasks — in the inbox, under «mine».
+    const conversations = typeof counts.conversations === "number" ? counts.conversations : 0
+    toast.success(handover === 0
+      ? tu("deletedDone", { name: deleteName })
+      : conversations > 0
+        ? tu("deletedWithHandoverChats", { name: deleteName, count: handover, conversations })
+        : tu("deletedWithHandover", { name: deleteName, count: handover }))
+    fetchUsers()
+  }
+
+  // Every switch in the table goes through here, so a refusal (the last
+  // administrator, one's own account) is read out instead of the switch just
+  // springing back without a word.
+  const updateUser = async (user: User, body: Record<string, unknown>) => {
+    try {
+      const res = await fetch(`/api/v1/users/${user.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>),
+        },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) {
+        const json = await res.json().catch(() => null)
+        toast.error(apiErrorText(tu, json, tc("errorUpdateFailed")))
+      }
+    } catch (err) {
+      toast.error(errorMessage(err))
     }
     fetchUsers()
   }
 
   const handleToggleActive = async (user: User) => {
-    await fetch(`/api/v1/users/${user.id}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>),
-      },
-      body: JSON.stringify({ isActive: !user.isActive }),
-    })
-    fetchUsers()
+    // Switching someone off signs them out at once; one stray click on a status
+    // badge should not do that.
+    if (user.isActive && !confirm(tu("deactivateConfirm", { name: user.name }))) return
+    await updateUser(user, { isActive: !user.isActive })
   }
 
   const activeCount = users.filter(u => u.isActive).length
@@ -1007,11 +212,19 @@ export default function UsersSettingsPage() {
   const roleLabel = (id: string, fallbackName?: string) =>
     ts.has(`role_${id}`) ? ts(`role_${id}` as never) : (fallbackName || id)
 
+  // The platform administrator's account: its row is read here, never changed — the API refuses too.
+  const locked = (user: User) => !mayManageAccount(session?.user?.role ?? "", user.role)
+
   const actionsColumn = {
     key: "actions",
     label: tu("colActions"),
     className: "w-[15rem] whitespace-nowrap",
-    render: (item: User) => (
+    render: (item: User) => locked(item) ? (
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title={tu("error_PLATFORM_ADMIN_PROTECTED")}>
+        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {tu("platformAdminLocked")}
+      </span>
+    ) : (
       <div className="flex items-center gap-1">
         <Button
           variant="outline"
@@ -1047,7 +260,10 @@ export default function UsersSettingsPage() {
           variant="ghost"
           size="icon"
           className="h-8 w-8"
-          title={tu("deleteAction")}
+          // Deleting is irreversible anonymization; one's own row would erase
+          // one's own login. The API refuses it too.
+          disabled={item.id === session?.user?.id}
+          title={item.id === session?.user?.id ? tu("error_SELF_DELETE") : tu("deleteAction")}
           aria-label={tu("deleteUserNamed", { name: item.name })}
           onClick={(e) => {
             e.stopPropagation()
@@ -1129,14 +345,12 @@ export default function UsersSettingsPage() {
           className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
             item.isAvailable ? "bg-green-500" : "bg-muted-foreground/40"
           }`}
+          title={tu("availableTooltip")}
+          aria-label={tu("availableTooltip")}
+          aria-pressed={item.isAvailable}
           onClick={async (e) => {
             e.stopPropagation()
-            await fetch(`/api/v1/users/${item.id}`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>) },
-              body: JSON.stringify({ isAvailable: !item.isAvailable }),
-            })
-            fetchUsers()
+            await updateUser(item, { isAvailable: !item.isAvailable })
           }}
         >
           <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform ${
@@ -1154,6 +368,7 @@ export default function UsersSettingsPage() {
             ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
             : "bg-muted text-muted-foreground"
           }`}
+          title={item.isActive ? tu("statusDeactivateHint") : tu("statusActivateHint")}
           onClick={() => handleToggleActive(item)}
         >
           {item.isActive ? tu("statusActive") : tu("statusInactive")}
@@ -1212,12 +427,7 @@ export default function UsersSettingsPage() {
                 e.stopPropagation()
                 if (!item.totpEnabled) return
                 if (!confirm(tu("totpResetConfirm"))) return
-                await fetch(`/api/v1/users/${item.id}`, {
-                  method: "PUT",
-                  headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>) },
-                  body: JSON.stringify({ resetTotp: true }),
-                })
-                fetchUsers()
+                await updateUser(item, { resetTotp: true })
               }}
             >
               TOTP {item.totpEnabled ? "✓" : "—"}
@@ -1239,12 +449,7 @@ export default function UsersSettingsPage() {
                 e.stopPropagation()
                 if (!item.smsAuthEnabled) return
                 if (!confirm(tu("smsResetConfirm"))) return
-                await fetch(`/api/v1/users/${item.id}`, {
-                  method: "PUT",
-                  headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>) },
-                  body: JSON.stringify({ resetSms: true }),
-                })
-                fetchUsers()
+                await updateUser(item, { resetSms: true })
               }}
             >
               SMS {item.smsAuthEnabled ? "✓" : "—"}
@@ -1253,17 +458,14 @@ export default function UsersSettingsPage() {
             <button data-crm-color-role="toggle"
               type="button"
               title={tu("require2faTooltip")}
+              aria-label={tu("require2faTooltip")}
+              aria-pressed={item.require2fa || anyMethodActive}
               className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors ${
                 item.require2fa || anyMethodActive ? "bg-green-500" : "bg-muted-foreground/40"
               }`}
               onClick={async (e) => {
                 e.stopPropagation()
-                await fetch(`/api/v1/users/${item.id}`, {
-                  method: "PUT",
-                  headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>) },
-                  body: JSON.stringify({ require2fa: !(item.require2fa || anyMethodActive) }),
-                })
-                fetchUsers()
+                await updateUser(item, { require2fa: !(item.require2fa || anyMethodActive) })
               }}
             >
               <span className={`pointer-events-none inline-block h-3 w-3 rounded-full bg-white shadow transform transition-transform ${
@@ -1293,17 +495,14 @@ export default function UsersSettingsPage() {
           <button data-crm-color-role="toggle"
             type="button"
             title={tu("voiceEnabledTooltip")}
+            aria-label={tu("voiceEnabledTooltip")}
+            aria-pressed={!!item.voiceEnabled}
             className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors ${
               item.voiceEnabled ? "bg-primary" : "bg-muted-foreground/40"
             }`}
             onClick={async (e) => {
               e.stopPropagation()
-              await fetch(`/api/v1/users/${item.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>) },
-                body: JSON.stringify({ voiceEnabled: !item.voiceEnabled }),
-              })
-              fetchUsers()
+              await updateUser(item, { voiceEnabled: !item.voiceEnabled })
             }}
           >
             <span className={`pointer-events-none inline-block h-3 w-3 rounded-full bg-white shadow transform transition-transform ${
@@ -1313,7 +512,40 @@ export default function UsersSettingsPage() {
         )
       },
     },
-  ]
+    // The boards' «Hesabatlar» tab, per person (owner, 2026-11-13: «только кому
+    // доступен он мог видеть»). Shown where the organization has the boards.
+    ...(orgHasBoards ? [{
+      key: "boardReports", label: tu("boardReportsColumn"),
+      render: (item: User) => {
+        // The admin always sees them — the switch would promise a restriction that never applies.
+        if (item.role === "admin" || item.role === "superadmin") return <span className="text-muted-foreground" title={tu("boardReportsAlways")}>✓</span>
+        const open = !item.boardReportsHidden
+        return (
+          <button data-crm-color-role="toggle"
+            type="button"
+            data-testid="user-board-reports"
+            title={tu("boardReportsTooltip")}
+            aria-label={`${tu("boardReportsTooltip")}: ${item.name}`}
+            aria-pressed={open}
+            className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors ${
+              open ? "bg-primary" : "bg-muted-foreground/40"
+            }`}
+            onClick={async (e) => {
+              e.stopPropagation()
+              await updateUser(item, { boardReportsHidden: open })
+            }}
+          >
+            <span className={`pointer-events-none inline-block h-3 w-3 rounded-full bg-white shadow transform transition-transform ${
+              open ? "translate-x-3" : "translate-x-0"
+            }`} />
+          </button>
+        )
+      },
+    }] : []),
+  ].map((column) => SWITCH_COLUMNS.has(column.key) ? {
+    ...column,
+    render: (item: User) => locked(item) ? <div inert className="opacity-50">{column.render(item)}</div> : column.render(item),
+  } : column)
 
   if (loading) {
     return (
@@ -1430,6 +662,7 @@ export default function UsersSettingsPage() {
         onOpenChange={(open) => { if (!open) setDeleteId(null) }}
         onConfirm={handleDelete}
         title={tu("deleteTitle")}
+        description={tu("deleteDescription", { name: deleteName })}
         itemName={deleteName}
       />
     </div>

@@ -2,8 +2,10 @@ import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { PiiMasker } from "@/lib/ai/pii-masker"
-import Anthropic from "@anthropic-ai/sdk"
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import type Anthropic from "@anthropic-ai/sdk"
+import { anthropicFor, isAiUnavailable } from "@/lib/ai/gateway"
+import { calculateAiCost } from "@/lib/ai/budget"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -15,9 +17,12 @@ import { applyRecordFilter } from "@/lib/sharing-rules"
 // Unified Da Vinci endpoint for lead-related Da Vinci features
 // POST /api/v1/ai?action=sentiment|tasks|text
 
-function getClient(): Anthropic | null {
-  if (!process.env.ANTHROPIC_API_KEY) return null
-  return getAnthropicClient()
+/** Claude for this organization, or null — no key, or its AI budget used up: the fallbacks answer. */
+async function getClient(orgId: string): Promise<Anthropic | null> {
+  return anthropicFor(orgId, "ai-actions").catch((error: unknown) => {
+    if (isAiUnavailable(error)) return null
+    throw error
+  })
 }
 
 async function logAiCall(
@@ -31,7 +36,7 @@ async function logAiCall(
   try {
     const promptTokens = usage?.input_tokens || 0
     const completionTokens = usage?.output_tokens || 0
-    const costUsd = (promptTokens * 0.00025 + completionTokens * 0.00125) / 1000
+    const costUsd = calculateAiCost(model, promptTokens, completionTokens)
     await prisma.aiInteractionLog.create({
       data: {
         organizationId: orgId,
@@ -206,7 +211,7 @@ export const POST = withRlsAuth("ai", "read", async (req, auth) => {
 // ── SENTIMENT ──────────────────────────────────────────────
 
 async function handleSentiment(orgId: string, contextBlock: string, contextName: string, contactNames: string, activities: any[], langName: string) {
-  const client = getClient()
+  const client = await getClient(orgId)
   if (!client) return sentimentFallback(contextName, contactNames, activities)
 
   try {
@@ -214,9 +219,7 @@ async function handleSentiment(orgId: string, contextBlock: string, contextName:
     const maskedContextBlock = piiMasker.mask(contextBlock)
     const t0 = Date.now()
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1024,
-      temperature: 0.3,
+      ...smallTask(1024),
       system: `You are an AI analyst. Analyze client data and provide a sentiment assessment — focus on the client-vendor relationship, never reference the CRM software or any platform. Respond ONLY with valid JSON, no markdown. All text content MUST be in ${langName}.`,
       messages: [{
         role: "user",
@@ -224,11 +227,11 @@ async function handleSentiment(orgId: string, contextBlock: string, contextName:
       }],
     })
 
-    let text = response.content.filter(b => b.type === "text").map(b => b.text).join("")
+    let text = answerText(response.content)
     text = piiMasker.unmask(text)
     text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim()
     const data = JSON.parse(text)
-    await logAiCall(orgId, `[sentiment] ${contextName}`, text.slice(0, 500), Date.now() - t0, "claude-haiku-4-5-20251001", response.usage)
+    await logAiCall(orgId, `[sentiment] ${contextName}`, text.slice(0, 500), Date.now() - t0, SMALL_TASK_MODEL, response.usage)
     return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error("Claude sentiment error:", error)
@@ -252,7 +255,7 @@ function sentimentFallback(contextName: string, contactNames: string, activities
 // ── TASKS ──────────────────────────────────────────────────
 
 async function handleTasks(orgId: string, contextBlock: string, contextName: string, contactName: string, contactPhone: string, contactEmail: string, industry: string, website: string, langName: string, senderOrgName: string = "the team") {
-  const client = getClient()
+  const client = await getClient(orgId)
   if (!client) return tasksFallback(contextName, contactName, contactPhone, industry, website, langName, senderOrgName)
 
   try {
@@ -361,7 +364,7 @@ async function handleText(orgId: string, contextBlock: string, contextName: stri
   const tone = options?.tone || "professional"
   const instructions = options?.instructions || ""
 
-  const client = getClient()
+  const client = await getClient(orgId)
   if (!client) return textFallback(textType, topic, tone, instructions, contextName, contactName, industry, langName, senderOrgName)
 
   // Topic gives the AI a purpose beyond the generic "write a business email".
@@ -452,7 +455,7 @@ async function handleWhatsAppFillTemplate(
     return NextResponse.json({ success: true, data: { variables: {} } })
   }
 
-  const client = getClient()
+  const client = await getClient(orgId)
   if (!client) {
     // No AI — return best-effort heuristic fills from context.
     const fallback: Record<string, string> = {}

@@ -69,7 +69,8 @@ export async function enqueueWhatsAppCampaign(
 }
 
 /** Read-only preflight also used immediately before each send, so a later opt-out wins. */
-async function recipientIsSuppressed(orgId: string, phone: string, contactId?: string | null) {
+/** The customer said STOP in WhatsApp or refused the channel on the card. Campaigns and journeys ask the same. */
+export async function recipientIsSuppressed(orgId: string, phone: string, contactId?: string | null) {
   const conversationOptOut = await prisma.socialConversation.findFirst({
     where: { organizationId: orgId, platform: "whatsapp", metadata: { path: ["whatsappOptedOut"], equals: true },
       OR: [{ externalId: phone }, { externalId: `+${phone}` }] },
@@ -110,6 +111,8 @@ export async function deliverWhatsAppCampaignRecipient(row: {
       where: {
         organizationId: row.organizationId, channelConfigId: row.channelConfigId,
         channelType: "whatsapp", direction: "inbound",
+        // Imported history opens no Cloud API window (lib/whatsapp-history-import).
+        historyImportedAt: null,
         createdAt: { gte: new Date(Date.now() - 23 * 60 * 60 * 1000) },
         OR: [{ from: row.recipientPhone }, { from: `+${row.recipientPhone}` },
           { metadata: { path: ["waPhone"], equals: row.recipientPhone } }],

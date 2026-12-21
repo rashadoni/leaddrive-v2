@@ -17,6 +17,7 @@ import {
 import { CANONICAL_STAGES, STAGE_LABELS } from "./board-columns"
 import { computeFlowMetrics, computeCfd, computeReopened, computeSla, DEFAULT_SLA_TARGET_DAYS } from "./board-flow"
 import type { Role } from "@/lib/permissions"
+import { boardReportsOpenFor } from "./board-reports-access"
 
 export interface BoardReportBundleOpts {
   range?: string | null
@@ -36,7 +37,7 @@ export interface BoardReportBundleMeta {
 }
 
 export type LoadBoardReportBundleResult =
-  | { ok: false; status: 404 }
+  | { ok: false; status: 404 | 403 }
   | { ok: true; meta: BoardReportBundleMeta; data: Record<string, unknown> }
 
 export async function loadBoardReportBundle(
@@ -48,9 +49,11 @@ export async function loadBoardReportBundle(
 ): Promise<LoadBoardReportBundleResult> {
   const division = await prisma.division.findFirst({
     where: { id, organizationId: orgId },
-    select: { id: true, name: true, key: true, slaTargetDays: true, isDepartment: true },
+    select: { id: true, name: true, key: true, slaTargetDays: true, isDepartment: true, isActive: true },
   })
   if (!division) return { ok: false, status: 404 }
+  // Closed for this person by an admin (board-reports-access.ts) — the screen and the export alike.
+  if (!(await boardReportsOpenFor(prisma, orgId, userId, role))) return { ok: false, status: 403 }
 
   const accessible = await getAccessibleDivisionIds(prisma, orgId, userId, role)
 
@@ -58,7 +61,7 @@ export async function loadBoardReportBundle(
   // department → active child sections ∩ accessible, optionally narrowed by ?sections.
   let targetDivisionIds: string[]
   if (division.isDepartment) {
-    const childIds = await getDepartmentSectionIds(prisma, orgId, id)
+    const childIds = await getDepartmentSectionIds(prisma, orgId, id, { archived: division.isActive === false })
     const visible = accessible === "all" ? childIds : childIds.filter((c) => accessible.includes(c))
     const canOpen = accessible === "all" || accessible.includes(id) || visible.length > 0
     if (!canOpen) return { ok: false, status: 404 }
@@ -92,6 +95,7 @@ export async function loadBoardReportBundle(
           type: true, dueDate: true, completedAt: true, createdAt: true, assignedTo: true,
           estimatedHours: true, estimatedPrice: true,
           assignee: { select: { id: true, name: true } },
+          checklist: { select: { completedAt: true, assignedTo: true, assignee: { select: { name: true } } } },
         },
       })
     : []
@@ -110,6 +114,9 @@ export async function loadBoardReportBundle(
     assigneeName: t.assignee?.name ?? null,
     estimatedHours: t.estimatedHours != null ? Number(t.estimatedHours) : null,
     estimatedPrice: t.estimatedPrice != null ? Number(t.estimatedPrice) : null,
+    subtasks: (t.checklist ?? []).map((c: { completedAt: Date | null; assignedTo: string | null; assignee: { name: string } | null }) => ({
+      completedAt: c.completedAt, assignedTo: c.assignedTo, assigneeName: c.assignee?.name ?? null,
+    })),
   }))
 
   const now = new Date()

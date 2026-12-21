@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   salesQuotaFindMany: vi.fn(),
   transitionFindMany: vi.fn(),
   dealCount: vi.fn(),
-  dealGroupBy: vi.fn(),
+  dealFindMany: vi.fn(),
 }))
 
 vi.mock("@/lib/prisma", () => ({
@@ -13,23 +13,19 @@ vi.mock("@/lib/prisma", () => ({
     pipelineStage: { findMany: mocks.pipelineStageFindMany },
     salesQuota: { findMany: mocks.salesQuotaFindMany },
     pipelineStageTransition: { findMany: mocks.transitionFindMany },
-    deal: { count: mocks.dealCount, groupBy: mocks.dealGroupBy },
+    deal: { count: mocks.dealCount, findMany: mocks.dealFindMany },
   },
+}))
+// Which stages are won is lib/crm-metrics' rule, read from the deals themselves: its own test is on Postgres.
+vi.mock("@/lib/crm-metrics", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  dealStageRule: async () => ({ won: ["won"], lost: [], closed: ["won"], isWon: (stage: string) => stage === "won", isLost: () => false }),
 }))
 
 import { buildForecastSummary } from "@/lib/ai/voice/summaries"
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.pipelineStageFindMany
-    .mockResolvedValueOnce([
-      { name: "won", displayName: "Won", isWon: true, isLost: false, sortOrder: 1 },
-      { name: "open", displayName: "Open", isWon: false, isLost: false, sortOrder: 0 },
-    ])
-    .mockResolvedValueOnce([
-      { name: "won", probability: 100 },
-      { name: "open", probability: 50 },
-    ])
   mocks.salesQuotaFindMany.mockResolvedValue([{ amount: 5_000, currency: "AZN" }])
   mocks.transitionFindMany.mockResolvedValue([
     {
@@ -55,8 +51,10 @@ beforeEach(() => {
     },
   ])
   mocks.dealCount.mockResolvedValue(3)
-  mocks.dealGroupBy.mockResolvedValue([
-    { stage: "open", currency: "AZN", _count: { _all: 2 }, _sum: { valueAmount: 4_000 } },
+  // Weighted by each deal's own probability, as the deals screen weighs it.
+  mocks.dealFindMany.mockResolvedValue([
+    { currency: "AZN", valueAmount: 3_000, probability: 50 },
+    { currency: "AZN", valueAmount: 1_000, probability: 50 },
   ])
 })
 
@@ -95,9 +93,9 @@ describe("voice forecast uses immutable win events", () => {
         stageTransitions: { none: { transitionType: "won" } },
       },
     })
-    expect(mocks.dealGroupBy).toHaveBeenCalledTimes(1)
-    expect(mocks.dealGroupBy.mock.calls[0]?.[0]?.where).not.toHaveProperty("updatedAt")
-    expect(mocks.dealGroupBy).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.dealFindMany).toHaveBeenCalledTimes(1)
+    expect(mocks.dealFindMany.mock.calls[0]?.[0]?.where).not.toHaveProperty("updatedAt")
+    expect(mocks.dealFindMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         expectedClose: { gte: from, lt: pipelineToExclusive },
       }),

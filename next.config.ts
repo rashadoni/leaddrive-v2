@@ -2,6 +2,7 @@ import createNextIntlPlugin from "next-intl/plugin"
 import withSerwistInit from "@serwist/next"
 import { withSentryConfig } from "@sentry/nextjs"
 import type { NextConfig } from "next"
+import { precacheOfflineOnly } from "./src/lib/sw-precache-policy"
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
 const nextBuildCpus = process.env.NEXT_BUILD_CPUS
@@ -20,6 +21,9 @@ const withSerwist = withSerwistInit({
   // on every new SW install (i.e. on every deploy). That is correct behaviour:
   // the page is static, and the next deploy naturally refreshes it.
   additionalPrecacheEntries: [{ url: "/offline", revision: null }],
+  // Nothing of the build is fetched ahead of time: 2 437 files were re-downloaded by every open
+  // browser after every deploy (src/lib/sw-precache-policy.ts). Files are cached as pages open.
+  manifestTransforms: [precacheOfflineOnly],
 })
 
 const nextConfig: NextConfig = {
@@ -39,6 +43,15 @@ const nextConfig: NextConfig = {
   // with this flag therefore runs scripts/ci/patch-next-build-worker-trace.mjs
   // first, which stops the worker from sending those trace events back.
   experimental: {
+    // Next.js 16 by default loads every route's module in the background the
+    // moment the server starts (`unstable_preloadEntries`): here 1 765 of them,
+    // 175 MB of code, on the one thread that also answers requests. After the
+    // deploy of 2026-10-28 10:30 UTC the process printed "Ready in 0ms" and
+    // then answered the phone station's 401 in 7–11 s for about a minute,
+    // with almost no other traffic. Off, a route loads on its first request;
+    // the deploy warms the ones a live call depends on (scripts/server-deploy.sh,
+    // Step 6), and every other route costs its own first visitor that much.
+    preloadEntriesOnStart: false,
     cpus: nextBuildCpus,
     webpackBuildWorker: process.env.LEADDRIVE_COLD_PRODUCTION_BUILD === "1" ? true : undefined,
     webpackMemoryOptimizations: process.env.PROD_BUILD_FAST !== "1",
@@ -50,6 +63,12 @@ const nextConfig: NextConfig = {
   // successfully and crash the inbox in the browser. Nothing here guards that;
   // the guard is the blocking TS2304/TS2307/TS1xxx grep in pr-checks.yml.
   typescript: { ignoreBuildErrors: true },
+  // next/image answers with AVIF where the browser takes it (~20-30% smaller
+  // than WebP at the same look) and WebP otherwise; the original format only
+  // for a browser that accepts neither. sharp is already a dependency.
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   serverExternalPackages: ["@prisma/client", ".prisma/client"],
   // d3-force is ESM-only; transpile it through the app pipeline so the KPI-Arena
   // bubble component's client bundle/manifest is generated cleanly under
@@ -95,6 +114,9 @@ const nextConfig: NextConfig = {
     if (process.env.LEADDRIVE_COLD_PRODUCTION_BUILD === "1") {
       config.cache = false
     }
+    // pdf-lib as its own one-file build instead of its 139 modules: the server graph is already
+    // near the build heap (2026-12-13: «JavaScript heap out of memory» on the PR that added it).
+    config.resolve.alias = { ...config.resolve.alias, "pdf-lib$": "pdf-lib/dist/pdf-lib.esm.min.js" }
     config.ignoreWarnings = [
       ...(config.ignoreWarnings ?? []),
       {
@@ -142,6 +164,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/inbox/v2", destination: "/inbox", permanent: false },
+      // Phone orders are a SaaS module for any tenant, not a pharmacy page (owner, 2026-11-27):
+      // the screen lives at /orders; links and bookmarks to the old address still land there.
+      { source: "/pharmacy-orders", destination: "/orders", permanent: true },
+      { source: "/pharmacy-orders/:path*", destination: "/orders/:path*", permanent: true },
     ]
   },
 }

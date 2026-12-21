@@ -43,7 +43,6 @@ import { getMtmAttendanceAccess } from "@/lib/mtm/attendance-access"
 import { getRlsContext } from "@/lib/rls-context"
 import type { Role } from "@/lib/permissions"
 import { accessibleNavItems, isNavOrgSettingOn } from "@/lib/nav-items"
-import { visibleMtmToolGroups } from "@/lib/mtm/navigation"
 import { GET as readAttendance } from "@/app/api/v1/mtm/attendance/route"
 import { PUT as updateSettings } from "@/app/api/v1/mtm/settings/route"
 import AttendanceLayout from "@/app/(dashboard)/mtm/attendance/layout"
@@ -95,17 +94,13 @@ describe("attendance is an explicit organization opt-in", () => {
     }
   })
 
-  it.each([undefined, false, true])("shows the destination in both menus only after an explicit true (%s)", (value) => {
+  it.each([undefined, false, true])("shows the destination in the menu only after an explicit true (%s)", (value) => {
     const orgSettings = value === undefined ? {} : { attendanceEnabled: value }
     const org = { plan: "enterprise", role: "admin", modules: { mtm: true, "route-field": true }, orgSettings }
     const shell = accessibleNavItems(org).map((item) => item.href)
-    const tools = visibleMtmToolGroups(orgSettings, "admin").flatMap((group) => group.items.map((item) => item.href))
     expect(shell.includes("/mtm/attendance")).toBe(value === true)
-    expect(tools.includes("/mtm/attendance")).toBe(value === true)
-    for (const hrefs of [shell, tools]) {
-      expect(hrefs).toContain("/mtm/contacts")
-      expect(hrefs).toContain("/mtm/promotions")
-    }
+    expect(shell).toContain("/mtm/contacts")
+    expect(shell).toContain("/mtm/promotions")
   })
 
   it.each([undefined, false])("does not resolve an employee scope while the feature is off (%s)", async (value) => {
@@ -172,7 +167,7 @@ describe("attendance API and server page guards", () => {
   it("keeps a hidden module closed in the page before loading private attendance", async () => {
     storedSwitch(true)
     caller("manager", MANAGER)
-    vi.mocked(auth).mockResolvedValue({ user: { id: USER, organizationId: ORG, role: "manager", hiddenModules: ["mtm"] } } as never)
+    vi.mocked(auth).mockResolvedValue({ user: { id: USER, organizationId: ORG, role: "manager", hiddenModules: ["personnel"] } } as never)
     await expect(AttendanceLayout({ children: "private attendance" })).rejects.toThrow("NEXT_NOT_FOUND")
     expect(prisma.mtmSetting.findMany).not.toHaveBeenCalled()
   })
@@ -196,6 +191,17 @@ describe("attendance API and server page guards", () => {
     storedSwitch(true)
     caller("sales", AGENT)
     await expect(AttendanceLayout({ children: "private attendance content" })).rejects.toThrow("NEXT_NOT_FOUND")
+  })
+
+  // Zeytun, 2026-11-20: a manager with only the automatic employee card met a bare 404 and was made admin.
+  it("tells someone without the HR grant or a manager's card what is missing, without the page", async () => {
+    storedSwitch(true)
+    caller("manager", null)
+    const content = await AttendanceLayout({ children: "private attendance content" })
+    const az = JSON.parse(readFileSync("messages/az.json", "utf8"))
+    const html = renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: "az", timeZone: "Asia/Baku", messages: az, children: content }))
+    expect(html).toContain('data-testid="attendance-no-grant"')
+    expect(html).not.toContain("private attendance content")
   })
 
   it("renders the nested page for a manager and reads settings under the tenant context", async () => {

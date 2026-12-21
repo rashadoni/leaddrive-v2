@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { MessageSquareWarning } from "lucide-react"
 import { useOrganizationFeature } from "@/hooks/use-organization-feature"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 import { SUPPORT_AI_DISABLED_FEATURE } from "@/lib/ai/feature-keys"
 
 interface TicketFormProps {
@@ -29,8 +30,22 @@ interface TicketFormInitialData {
   status?: string
   contactId?: string
   companyId?: string
+  /**
+   * The ticket's company as the caller has it: its card, or only its name (the tickets list carries the
+   * name as a string). Without either the field names the company by its id.
+   */
+  company?: { id: string; name: string } | string | null
+  companyName?: string | null
   assignedTo?: string
   complaintMeta?: unknown
+}
+
+/** The company the ticket opens with: its card, or its id with the name read by the field. */
+function initialCompanyOf(initialData?: TicketFormInitialData): PickedCompany | null {
+  const card = typeof initialData?.company === "object" ? initialData.company : null
+  const id = card?.id ?? initialData?.companyId
+  const name = card?.name ?? (typeof initialData?.company === "string" ? initialData.company : null) ?? initialData?.companyName ?? ""
+  return id ? { id, name } : null
 }
 
 interface OptionItem {
@@ -85,7 +100,9 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
-  const [companies, setCompanies] = useState<OptionItem[]>([])
+  // The company is searched for, not picked from the first 200 (src/components/companies/company-picker.tsx).
+  const [company, setCompany] = useState<PickedCompany | null>(initialCompanyOf(initialData))
+  const [companyText, setCompanyText] = useState("")
   const [contacts, setContacts] = useState<OptionItem[]>([])
   const [users, setUsers] = useState<OptionItem[]>([])
   const [aiCategorizing, setAiCategorizing] = useState(false)
@@ -137,6 +154,8 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
         companyId: initialData?.companyId || "",
         assignedTo: initialData?.assignedTo || "",
       })
+      setCompany(initialCompanyOf(initialData))
+      setCompanyText("")
       setError("")
       aiCategorizedRef.current = false
       setAsComplaint(initialData?.category === "complaint")
@@ -160,13 +179,11 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
     if (orgId) headers["x-organization-id"] = orgId
 
     try {
-      const [companiesRes, contactsRes, usersRes] = await Promise.all([
-        fetch("/api/v1/companies?limit=200", { headers }).then(async r => await r.json() as unknown).catch(() => null),
+      const [contactsRes, usersRes] = await Promise.all([
         fetch("/api/v1/contacts?limit=200", { headers }).then(async r => await r.json() as unknown).catch(() => null),
         fetch("/api/v1/skill-routing/agents", { headers }).then(async r => await r.json() as unknown).catch(() => null),
       ])
 
-      setCompanies(optionItems(companiesRes, "companies", ["name"]))
       setContacts(optionItems(contactsRes, "contacts", ["fullName", "email"]))
       setUsers(optionItems(usersRes, null, ["name", "fullName", "email"]))
     } catch {
@@ -189,6 +206,8 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
       if (isEdit) payload.status = form.status
       if (form.contactId) payload.contactId = form.contactId
       if (form.companyId) payload.companyId = form.companyId
+      // A company taken off an existing ticket: the server reads "" as none.
+      else if (isEdit && initialData?.companyId) payload.companyId = ""
       if (form.assignedTo) payload.assignedTo = form.assignedTo
 
       if (!isEdit && asComplaint) payload.category = "complaint"
@@ -326,10 +345,15 @@ export function TicketForm({ open, onOpenChange, onSaved, initialData, orgId }: 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor={`${fieldPrefix}-company`}>{tc("company")}</Label>
-                <Select id={`${fieldPrefix}-company`} className="h-11 sm:h-9" value={form.companyId} onChange={e => u("companyId", e.target.value)}>
-                  <option value="">— {tc("none")} —</option>
-                  {companies.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-                </Select>
+                <CompanyPicker
+                  id={`${fieldPrefix}-company`}
+                  orgId={orgId}
+                  selected={company}
+                  onSelect={(picked) => { setCompany(picked); u("companyId", picked?.id ?? "") }}
+                  text={companyText}
+                  onTextChange={setCompanyText}
+                  allowCreate
+                />
               </div>
               <div>
                 <Label htmlFor={`${fieldPrefix}-contact`}>{tc("contact")}</Label>

@@ -31,6 +31,10 @@
 import { useEffect, useState, useCallback, useRef } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
+import { useSession } from "next-auth/react"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { loadProblemOf, type ContractLoadProblemKind } from "@/lib/clm/screen-refusals"
+import { ContractLoadProblem } from "@/components/contracts/contract-load-problem"
 import { useEditor, EditorContent, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import Placeholder from "@tiptap/extension-placeholder"
@@ -58,6 +62,28 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { toast } from "sonner"
 import { findResidualVars } from "@/lib/clm/residual-vars"
 import { HelpButton } from "@/components/help/help-button"
+
+/** Why a Word file was not imported, as a key of `contracts.editor` — the server's own sentence stays off the screen. */
+function importRefusalKey(code: unknown): "importErrUnreadable" | "importErrTooLarge" | "importErrRate" | "readOnlyEnvelope" | "signedLocked" | "importFailed" {
+  switch (code) {
+    case "UNSUPPORTED_FILE":
+    case "PARSE_FAILED":
+    case "EMPTY_DOCUMENT":
+      return "importErrUnreadable"
+    case "FILE_TOO_LARGE":
+    case "BODY_TOO_LARGE":
+    case "DOCX_BOMB_SUSPECTED":
+      return "importErrTooLarge"
+    case "RATE_LIMITED":
+      return "importErrRate"
+    case "ENVELOPE_IN_FLIGHT":
+      return "readOnlyEnvelope"
+    case "SIGNED_EDIT_ADMIN_ONLY":
+      return "signedLocked"
+    default:
+      return "importFailed"
+  }
+}
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -110,7 +136,17 @@ export default function ContractEditorPage() {
   const t = useTranslations("contracts.editor")
   const tc = useTranslations("contracts") // statusXxx keys (mirror of the contract page's map)
 
+  // Who may change the text: the right to write contracts, the same reading as the card and the server
+  // (audit 2026-12-05). Someone who only reads gets the text to read — one line says so, nothing is saved.
+  const { data: session, status: sessionStatus } = useSession()
+  const role = session?.user?.role as string | undefined
+  const mayWrite = Boolean(role && checkPermission(role as Role, "contracts", "write"))
+
   const [loading, setLoading] = useState(true)
+  // The text could not be read: an error with «Повторить» and the way back — never an empty canvas to type
+  // into (what was typed there was not saved, and looked like the contract had no text; audit 2026-12-05).
+  const [loadProblem, setLoadProblem] = useState<ContractLoadProblemKind | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [meta, setMeta] = useState<EditorMeta | null>(null)
   const [saveState, setSaveState] = useState<SaveState>("idle")
   const [outline, setOutline] = useState<OutlineItem[]>([])
@@ -120,7 +156,14 @@ export default function ContractEditorPage() {
   const [pendingImport, setPendingImport] = useState<File | null>(null) // confirm dialog
   const [leaveTo, setLeaveTo] = useState<string | null>(null) // exit-despite-failed-save dialog
   // null = editable; otherwise why the canvas is locked
-  const [readOnly, setReadOnly] = useState<null | "terminal" | "envelope">(null)
+  // "reapproval": the text of a contract in approval or approved — editing it sends the contract
+  // back to draft and approval (src/lib/clm/contract-safety.ts), so it opens only on «Изменить текст».
+  // "signed": the text of a signed contract — changed by a supplementary agreement on the card; only an
+  // administrator may unlock it to correct the words (contract-safety-rules.ts, signedTextRefusal).
+  const [readOnly, setReadOnly] = useState<null | "terminal" | "envelope" | "reapproval" | "signed">(null)
+  /** Why the canvas is locked for THIS person now: a reader first, then the contract's own reason. */
+  const lock: null | "reader" | "terminal" | "envelope" | "reapproval" | "signed" = mayWrite ? readOnly : "reader"
+  const [maySignedEdit, setMaySignedEdit] = useState(false)
   // Phase 2 link dialog (toolbar Popover): URL input state
   const [linkOpen, setLinkOpen] = useState(false)
   const [imgUploading, setImgUploading] = useState(false) // Phase 3 image upload in flight
@@ -163,6 +206,11 @@ export default function ContractEditorPage() {
         if (res.ok) {
           dirtyRef.current = false
           setSaveState("saved")
+          const saved = await res.json().catch(() => ({}))
+          if (saved?.data?.returnedToDraft) {
+            setMeta((m) => (m ? { ...m, status: "draft" } : m))
+            toast.info(t("returnedToDraft"), { id: "contract-returned-to-draft" })
+          }
           return true
         }
         const j = await res.json().catch(() => ({}))
@@ -171,9 +219,15 @@ export default function ContractEditorPage() {
           // Lock the canvas — every further keystroke would 409 the same way.
           setReadOnly("envelope")
           // Stable id: the autosave loop would otherwise stack identical toasts.
-          toast.error(j.error ?? t("saveFailed"), { id: "envelope-in-flight" })
+          toast.error(t("readOnlyEnvelope"), { id: "envelope-in-flight" })
+        } else if (j.code === "SIGNED_EDIT_ADMIN_ONLY") {
+          // Signed while the page was open, or the role changed: lock it the way a fresh load would.
+          setMaySignedEdit(false)
+          setReadOnly("signed")
+          toast.error(t("signedLocked"), { id: "signed-text-locked" })
         } else {
-          toast.error(j.error ?? t("saveFailed"))
+          // in our words — the server's English sentence is not for the screen
+          toast.error(t("saveFailed"), { id: "contract-save-failed" })
         }
         return false
       } catch {
@@ -247,7 +301,8 @@ export default function ContractEditorPage() {
     onUpdate: ({ editor: ed }) => {
       refreshOutline(ed)
       refreshVars(ed)
-      if (readyRef.current) scheduleSave(ed.getHTML())
+      // nothing is saved from a locked canvas — a reader's, or a contract's that is read-only
+      if (readyRef.current && ed.isEditable) scheduleSave(ed.getHTML())
     },
   })
 
@@ -256,11 +311,12 @@ export default function ContractEditorPage() {
     let ignore = false
     if (!editor) return
     setLoading(true)
+    setLoadProblem(null)
     fetch(`/api/v1/contracts/${id}/editor`)
-      .then((r) => r.json())
-      .then((j) => {
+      .then(async (r) => ({ status: r.status, j: await r.json().catch(() => null) }))
+      .then(({ status, j }) => {
         if (ignore) return
-        if (j.success) {
+        if (j?.success && j.data) {
           setMeta({ title: j.data.title, contractNumber: j.data.contractNumber, status: j.data.status })
           editor.commands.setContent(j.data.bodyHtml || "", { emitUpdate: false })
           refreshOutline(editor)
@@ -268,15 +324,18 @@ export default function ContractEditorPage() {
           readyRef.current = true
           // Truthful idle state: the canvas now equals the server's body.
           setSaveState("saved")
+          setMaySignedEdit(j.data.maySignedEdit === true)
           if (!EDITABLE_STATUSES.includes(j.data.status)) setReadOnly("terminal")
+          else if (j.data.signed) setReadOnly("signed")
+          else if (j.data.status === "pending_approval" || j.data.status === "approved") setReadOnly("reapproval")
         } else {
-          toast.error(j.error ?? t("loadFailed"))
+          setLoadProblem(loadProblemOf(status))
         }
         setLoading(false)
       })
       .catch(() => {
         if (!ignore) {
-          toast.error(t("loadFailed"))
+          setLoadProblem("error")
           setLoading(false)
         }
       })
@@ -284,14 +343,14 @@ export default function ContractEditorPage() {
       ignore = true
       if (saveTimer.current) clearTimeout(saveTimer.current)
     }
-  }, [id, editor, refreshOutline, refreshVars, t])
+  }, [id, editor, refreshOutline, refreshVars, t, loadAttempt])
 
   // Keep the canvas locked while read-only or mid-import (an autosave PUT
   // racing the import POST + reload would interleave two bodies).
   useEffect(() => {
     if (!editor) return
-    editor.setEditable(readOnly === null && !importing)
-  }, [editor, readOnly, importing])
+    editor.setEditable(lock === null && !importing && !loading)
+  }, [editor, lock, importing, loading])
 
   // Browser-tab title — lawyers live in multi-tab; "LeadDrive" × 6 is useless.
   useEffect(() => {
@@ -319,7 +378,7 @@ export default function ContractEditorPage() {
   const exitTo = useCallback(
     async (path: string) => {
       if (saveTimer.current) clearTimeout(saveTimer.current)
-      if (dirtyRef.current && editor && readOnly === null) {
+      if (dirtyRef.current && editor && lock === null) {
         const ok = await doSave(editor.getHTML())
         if (!ok) {
           setLeaveTo(path)
@@ -328,7 +387,7 @@ export default function ContractEditorPage() {
       }
       router.push(path)
     },
-    [editor, doSave, router, readOnly],
+    [editor, doSave, router, lock],
   )
 
   // Fill: replace each {{var}} that has a value with the (HTML-escaped) value.
@@ -385,9 +444,9 @@ export default function ContractEditorPage() {
         const form = new FormData()
         form.append("file", file)
         const res = await fetch(`/api/v1/contracts/${id}/import-docx`, { method: "POST", body: form })
-        const j = await res.json()
-        if (!res.ok || !j.success) {
-          toast.error(j.error ?? t("importFailed"))
+        const j = await res.json().catch(() => null)
+        if (!res.ok || !j?.success) {
+          toast.error(t(importRefusalKey(j?.code)))
           return
         }
         // Reload the minted body so the canvas reflects the import.
@@ -461,7 +520,7 @@ export default function ContractEditorPage() {
       const res = await fetch("/api/v1/contracts/upload-image", { method: "POST", body: fd })
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success || !json?.url) {
-        toast.error(json?.error || t("imgUploadError"))
+        toast.error(t("imgUploadError"))
         return
       }
       // alt = original name sans extension — it becomes "[alt]" in the
@@ -484,7 +543,15 @@ export default function ContractEditorPage() {
   }
   const statusLabel = (s: string) => (STATUS_KEY[s] ? tc(STATUS_KEY[s]) : s)
 
-  const canEdit = readOnly === null && !importing
+  const canEdit = lock === null && !importing && !loading
+
+  if (loadProblem) {
+    return (
+      <div className="p-6" data-testid="editor-load-problem">
+        <ContractLoadProblem kind={loadProblem} onRetry={() => setLoadAttempt((n) => n + 1)} />
+      </div>
+    )
+  }
   const tb = (active: boolean) =>
     `h-8 w-8 inline-flex items-center justify-center rounded-md transition-colors ` +
     `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ` +
@@ -492,8 +559,9 @@ export default function ContractEditorPage() {
       active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
     }`
 
+  // Full-bleed: the negative margin undoes the workspace padding, which is narrower on a phone (layout.tsx: p-3 sm:p-4 lg:p-8).
   return (
-    <div className="-m-8 flex h-[calc(100vh-3.5rem)] flex-col">
+    <div className="-m-3 flex h-[calc(100vh-3.5rem)] flex-col sm:-m-4 lg:-m-8">
       {/* ── Top bar ── */}
       <div className="flex items-center gap-3 border-b bg-card px-4 py-2.5 shrink-0">
         <Button variant="ghost" size="icon" onClick={() => void exitTo(`/contracts/${id}`)} aria-label={t("backToContract")}>
@@ -520,8 +588,8 @@ export default function ContractEditorPage() {
             <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("importing")}</>
           ) : (
             <>
-              {saveState === "saving" && (<><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("saving")}</>)}
-              {saveState === "saved" && (<><Check className="h-3.5 w-3.5 text-emerald-600" /> {t("saved")}</>)}
+              {saveState === "saving" && (<><Loader2 className="h-3.5 w-3.5 animate-spin" /> <span className="max-sm:sr-only">{t("saving")}</span></>)}
+              {saveState === "saved" && (<><Check className="h-3.5 w-3.5 text-emerald-600" /> <span className="max-sm:sr-only">{t("saved")}</span></>)}
               {saveState === "error" && (<span className="flex items-center gap-1 text-destructive"><AlertCircle className="h-3.5 w-3.5" /> {t("saveFailed")}</span>)}
             </>
           )}
@@ -532,7 +600,7 @@ export default function ContractEditorPage() {
         </Button>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal className="h-4 w-4" /></Button>
+            <Button variant="outline" size="icon" aria-label={t("moreActions")}><MoreHorizontal className="h-4 w-4" /></Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-52 p-1.5">
             <PopoverClose asChild>
@@ -548,7 +616,7 @@ export default function ContractEditorPage() {
             <PopoverClose asChild>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                disabled={importing || readOnly !== null}
+                disabled={importing || lock !== null}
                 className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent transition-colors disabled:opacity-50"
               >
                 {importing ? (
@@ -588,10 +656,32 @@ export default function ContractEditorPage() {
       </div>
 
       {/* ── Read-only banner ── */}
-      {readOnly && meta && (
-        <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 shrink-0">
+      {/* a reader's line waits for the session: nobody is told «только чтение» before we know who they are */}
+      {lock && meta && !(lock === "reader" && sessionStatus === "loading") && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 shrink-0" data-testid="editor-readonly-banner" data-lock={lock}>
           <Lock className="h-3.5 w-3.5 shrink-0" />
-          {readOnly === "terminal" ? t("readOnlyTerminal", { status: statusLabel(meta.status) }) : t("readOnlyEnvelope")}
+          {/* on a phone the sentence takes the row and the button goes under it */}
+          <span className="min-w-0 flex-1 max-sm:basis-full">
+            {lock === "reader"
+              ? t("readOnlyReader")
+              : lock === "terminal"
+              ? t("readOnlyTerminal", { status: statusLabel(meta.status) })
+              : lock === "reapproval"
+                ? t("reapprovalLocked", { status: statusLabel(meta.status) })
+                : lock === "signed"
+                  ? t(maySignedEdit ? "signedLockedAdmin" : "signedLocked")
+                  : t("readOnlyEnvelope")}
+          </span>
+          {lock === "signed" && maySignedEdit && (
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setReadOnly(null)} data-testid="editor-signed-unlock">
+              {t("signedUnlock")}
+            </Button>
+          )}
+          {lock === "reapproval" && (
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setReadOnly(null)} data-testid="editor-reapproval-unlock">
+              {t("reapprovalUnlock")}
+            </Button>
+          )}
         </div>
       )}
 
@@ -754,51 +844,51 @@ export default function ContractEditorPage() {
 
       {/* ── Import confirm dialog (replaces window.confirm) ── */}
       <Dialog open={pendingImport !== null} onOpenChange={(o: boolean) => { if (!o) setPendingImport(null) }} widthClassName="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("importConfirmTitle")}</DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("importConfirmTitle")}</DialogTitle>
-            <DialogDescription>
-              {pendingImport && t("importConfirmDesc", { file: pendingImport.name })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setPendingImport(null)}>{t("cancel")}</Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                const f = pendingImport
-                setPendingImport(null)
-                if (f) void handleImportDocx(f)
-              }}
-            >
-              {t("importConfirmGo")}
-            </Button>
-          </DialogFooter>
+          <DialogDescription>
+            {pendingImport && t("importConfirmDesc", { file: pendingImport.name })}
+          </DialogDescription>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => setPendingImport(null)}>{t("cancel")}</Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              const f = pendingImport
+              setPendingImport(null)
+              if (f) void handleImportDocx(f)
+            }}
+          >
+            {t("importConfirmGo")}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       {/* ── Leave-despite-failed-save dialog ── */}
       <Dialog open={leaveTo !== null} onOpenChange={(o: boolean) => { if (!o) setLeaveTo(null) }} widthClassName="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("leaveFailedTitle")}</DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("leaveFailedTitle")}</DialogTitle>
-            <DialogDescription>{t("leaveFailedDesc")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setLeaveTo(null)}>{t("stay")}</Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                const path = leaveTo
-                setLeaveTo(null)
-                if (path) router.push(path)
-              }}
-            >
-              {t("leaveAnyway")}
-            </Button>
-          </DialogFooter>
+          <DialogDescription>{t("leaveFailedDesc")}</DialogDescription>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => setLeaveTo(null)}>{t("stay")}</Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              const path = leaveTo
+              setLeaveTo(null)
+              if (path) router.push(path)
+            }}
+          >
+            {t("leaveAnyway")}
+          </Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

@@ -8,6 +8,7 @@ import type { Role } from "@/lib/permissions"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { createTaskCommand } from "@/lib/crm-commands/task/create-task"
+import { BOARD_TASKS_PAGE } from "@/lib/tasks/fetch-board-tasks"
 
 export const GET = withRls(async (req, { orgId, session }) => {
   const role = session?.role || "admin"
@@ -18,7 +19,11 @@ export const GET = withRls(async (req, { orgId, session }) => {
   // `offset` (spec) wins over page-based paging when present.
   const offsetParam = sp.get("offset")
   const offset = offsetParam !== null ? parseInt(offsetParam) : (page - 1) * limit
-  if (isNaN(page) || isNaN(limit) || page < 1 || limit < 1 || limit > 200 || isNaN(offset) || offset < 0) {
+  // One board's tasks come in one answer (the board page reads all of them —
+  // fetch-board-tasks.ts); any other list stays at 200 a page.
+  // «Mənim işlərim» (mine=1) and a folder's boards (divisionIds) are one answer too.
+  const maxLimit = sp.get("divisionId") || sp.get("divisionIds") || sp.get("mine") === "1" || sp.get("teamId") ? BOARD_TASKS_PAGE : 200
+  if (isNaN(page) || isNaN(limit) || page < 1 || limit < 1 || limit > maxLimit || isNaN(offset) || offset < 0) {
     return NextResponse.json({ error: "Invalid page or limit" }, { status: 400 })
   }
 
@@ -35,7 +40,14 @@ export const GET = withRls(async (req, { orgId, session }) => {
         where,
         skip: offset,
         take: limit,
-        orderBy: [{ boardPosition: "asc" }, { dueDate: "asc" }, { createdAt: "asc" }],
+        // id last: equal positions/dates must not reorder between pages (the board reads them all).
+        // `sort=completed`: the newest finished first — «Mənim işlərim» reads every finished task a page at a time.
+        orderBy: sp.get("sort") === "completed"
+          ? [{ completedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }]
+          // `sort=due`: the nearest due first — the inbox panel's reminder card reads one task.
+          : sp.get("sort") === "due"
+            ? [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }]
+            : [{ boardPosition: "asc" }, { dueDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
         include: {
           assignee: { select: { id: true, name: true, avatar: true } },
           creator: { select: { id: true, name: true } },
@@ -43,7 +55,9 @@ export const GET = withRls(async (req, { orgId, session }) => {
           division: { select: { id: true, name: true, key: true, color: true } },
           checklist: { select: { completed: true } }, // for the board card progress bar (Q-tasks)
           collaborators: { select: { user: { select: { id: true, name: true, avatar: true } } } },
-          _count: { select: { checklist: true, comments: true } },
+          _count: { select: { checklist: true, comments: true, attachments: true } }, // attachments: the «Təqvim» card's paperclip
+          // «Mənim işlərim»: the caller's own planned day (each person plans their own, as in Bordio).
+          ...(sp.get("mine") === "1" ? { plans: { where: { userId: session?.userId || "" }, select: { day: true, rank: true } } } : {}),
         },
       }),
       prisma.task.count({ where }),
@@ -82,6 +96,7 @@ export const POST = withRls(async (req, { orgId, session }) => {
       userId: session?.userId,
       role: session?.role as Role | undefined,
       requestId: req.headers.get("x-request-id"),
+      locale: req.headers.get("x-locale"),
     })
     const result = await createTaskCommand(actor, body)
     return NextResponse.json({ success: true, data: result.entity }, { status: 201 })

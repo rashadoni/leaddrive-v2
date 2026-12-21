@@ -14,7 +14,7 @@
  * / promos as props (the builder page owns the fetch).
  */
 import { useMemo, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Calculator, Layers, TicketPercent } from "lucide-react"
 import { MotionCard } from "@/components/ui/motion"
 import {
@@ -26,6 +26,7 @@ import {
 } from "@/lib/loyalty/preview"
 import { EARN_RULE_TRIGGERS, type EarnRuleTrigger } from "@/lib/loyalty/limits"
 import { tierColor } from "@/lib/loyalty/tier-colors"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 const AMOUNT_PRESETS = [10, 50, 250]
 
@@ -39,6 +40,7 @@ interface Props {
 
 export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: Props) {
   const t = useTranslations("slice2.loyaltyBuilder")
+  const locale = useLocale()
   const tt = useTranslations("slice2.loyaltyEarnRules.triggers")
 
   const [amount, setAmount] = useState(50)
@@ -153,7 +155,7 @@ export function LoyaltyPreviewPanel({ rules, tiers, promos, currency = "AZN" }: 
                   {tier.name || tier.code}
                 </span>
                 <span className="text-[11px] text-muted-foreground">
-                  {tier.minLifetimePoints.toLocaleString()}+ {t("ptsShort")}
+                  {loyaltyNumber(tier.minLifetimePoints, locale)}+ {t("ptsShort")}
                 </span>
                 <span className="text-xs font-semibold tabular-nums">×{tier.multiplier}</span>
               </div>

@@ -14,15 +14,15 @@ import { useMtmApiError } from "@/components/mtm/use-mtm-api-error"
 import { useMtmFeature } from "@/hooks/use-mtm-org-settings"
 import { MTM_AGENT_APP_ACTIVE_WINDOW_MS } from "@/lib/mtm/agent-card-activity"
 import { buildMtmAgentHierarchy, flattenMtmAgentTeam, isMtmLeaderRole, mtmAgentMatchesSearch, type MtmAgentTeam } from "@/lib/mtm/agent-hierarchy"
-import { PageDescription } from "@/components/page-description"
+import { MtmPageHeader } from "@/components/mtm/page-header"
 import { MtmFilterBar, MtmFilterSearch, MtmFilterSelect } from "@/components/mtm/filter-bar"
-import { HelpButton } from "@/components/help/help-button"
 import { MtmAgentForm } from "@/components/mtm/agent-form"
 import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { UserCog, Plus, Pencil, Trash2, MoreHorizontal, Users, Download, Phone, MessageCircle, Smartphone, BellOff, History, MapPinned, X, Filter, AlertCircle, LayoutGrid, List, UsersRound, ChevronRight } from "lucide-react"
+import { Plus, Pencil, Trash2, MoreHorizontal, Users, Download, Phone, MessageCircle, Smartphone, BellOff, History, MapPinned, X, Filter, AlertCircle, LayoutGrid, List, UsersRound, ChevronRight } from "lucide-react"
 import { mtmChipClass, mtmTabClass } from "@/components/mtm/calm-classes"
+import { MtmWord } from "@/components/mtm/button-word"
 
 const roleColors: Record<string, string> = {
   ADMIN: "text-foreground",
@@ -140,6 +140,7 @@ export default function MtmAgentsPage() {
       return { text: presence.since ? t("presencePausedSince", { time: at(presence.since) }) : t("presencePaused"), tone: "paused" }
     }
     if (presence?.kind === "finished") {
+      if (presence.autoClosed) return { text: presence.at ? t("presenceFinishedAutoAt", { time: at(presence.at) }) : t("presenceFinishedAuto"), tone: "quiet" }
       return { text: presence.at ? t("presenceFinishedAt", { time: at(presence.at) }) : t("presenceFinished"), tone: "quiet" }
     }
     // A field manager sees when the agent started; whether the phone is still
@@ -251,7 +252,7 @@ export default function MtmAgentsPage() {
 
   if (loading) return (
     <div className="space-y-6">
-      <PageDescription icon={UserCog} title={t("title")} description={t("subtitle")} />
+      <MtmPageHeader title={t("title")} description={t("subtitle")} help="mtm-agents" />
       <div className="animate-pulse space-y-4">
         <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">{[1, 2, 3, 4].map(i => <div key={i} className="h-24 bg-muted rounded-lg" />)}</div>
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{[1, 2, 3, 4, 5, 6].map(i => <div key={i} className="h-32 bg-muted rounded-lg" />)}</div>
@@ -268,13 +269,13 @@ export default function MtmAgentsPage() {
   // Edit + "⋯" — the same controls on a card and on a list row.
   const renderActions = (agent: any) => (
     <div className="flex gap-1 shrink-0">
-      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("edit")} onClick={() => { setEditData(agent); setFormOpen(true) }}><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="sm" className="h-7 gap-1.5" aria-label={t("edit")} onClick={() => { setEditData(agent); setFormOpen(true) }}><Pencil className="h-3.5 w-3.5" /><MtmWord word="edit" /></Button>
       {/* C14: удаление уезжает в «⋯». Рядом с «изменить» оно стояло на
           расстоянии промаха от ежедневного действия, а отменить его
           нельзя. Тот же приём уже применён на «Визитах». */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("moreActions")}><MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+          <Button variant="ghost" size="sm" className="h-7 gap-1.5" aria-label={t("moreActions")}><MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" /><MtmWord word="more" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => setFocusAgent(agent.id)}>
@@ -309,12 +310,12 @@ export default function MtmAgentsPage() {
   const avatar = (agent: any, size: "sm" | "md") => {
     const box = size === "md" ? "h-10 w-10" : "h-8 w-8"
     return agent.avatar
-      ? <img src={agent.avatar} alt="" className={`${box} rounded-full object-cover`} />
+      ? <img loading="lazy" decoding="async" src={agent.avatar} alt="" className={`${box} rounded-full object-cover`} />
       : <div className={`${box} rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold`}>{agent.name?.charAt(0)?.toUpperCase()}</div>
   }
   const appBadge = (app: { state: "active" | "quiet" | "never"; lastSignalAt: string | null } | undefined) => app ? (
     <Hint text={app.lastSignalAt ? `${t("appLastSignal", { time: formatDateTime(app.lastSignalAt, locale) })}. ${t("hint.appState")}` : t("hint.appState")}><span
-      className={`text-[10px] px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap ${app.state === "active" ? "text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}
+      className={`text-xs px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap ${app.state === "active" ? "text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`}
       tabIndex={0}
       data-testid="mtm-agent-app-state"
     >
@@ -349,11 +350,11 @@ export default function MtmAgentsPage() {
               // The segments, not just the state: two twenty-minute breaks and
               // one two-hour break read the same as "on a break" and are very
               // different days (A7 tail).
-              <div className="text-[10px] text-muted-foreground" data-testid="mtm-agent-breaks">
+              <div className="text-xs text-muted-foreground" data-testid="mtm-agent-breaks">
                 <HintValue text={t("hint.breaks")}>{t("breaksSummary", { count: breaks.count, minutes: breaks.minutes })}</HintValue>
               </div>
             ) : null}
-            <div className={`text-[11px] truncate ${presence.tone === "working" ? "text-green-600 dark:text-green-400" : presence.tone === "paused" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{presence.text}</div>
+            <div className={`text-xs truncate ${presence.tone === "working" ? "text-green-600 dark:text-green-400" : presence.tone === "paused" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{presence.text}</div>
           </div>
           {renderActions(agent)}
         </div>
@@ -373,12 +374,12 @@ export default function MtmAgentsPage() {
 
         {/* Badges: role · status · app — one wrapping row with a reserved height */}
         <div className="flex flex-1 flex-wrap content-start items-start gap-1.5 min-h-[2.75rem]">
-          <span className={`text-[10px] px-2 py-0.5 rounded-full whitespace-nowrap ${leads ? "font-semibold " : ""}${roleColors[agent.role] || ""}`}>{roleLabel(agent.role)}</span>
-          {leads && team ? <span className="text-[10px] px-2 py-0.5 rounded-full whitespace-nowrap text-muted-foreground" data-testid="mtm-agent-team-size">{t("teamSize", { count: team.size - 1 })}</span> : null}
-          <span className={`text-[10px] px-2 py-0.5 rounded-full whitespace-nowrap ${statusColors[agent.status] || ""}`}>{statusLabel(agent.status)}</span>
+          <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${leads ? "font-semibold " : ""}${roleColors[agent.role] || ""}`}>{roleLabel(agent.role)}</span>
+          {leads && team ? <span className="text-xs px-2 py-0.5 rounded-full whitespace-nowrap text-muted-foreground" data-testid="mtm-agent-team-size">{t("teamSize", { count: team.size - 1 })}</span> : null}
+          <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${statusColors[agent.status] || ""}`}>{statusLabel(agent.status)}</span>
           {appBadge(app)}
           {app && !app.notificationsConnected ? (
-            <Hint text={t("hint.notificationsOff")}><span tabIndex={0} className="text-[10px] px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap bg-muted text-muted-foreground">
+            <Hint text={t("hint.notificationsOff")}><span tabIndex={0} className="text-xs px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap bg-muted text-muted-foreground">
               <BellOff className="h-2.5 w-2.5" />{t("notificationsOff")}
             </span></Hint>
           ) : null}
@@ -396,7 +397,7 @@ export default function MtmAgentsPage() {
 
         {/* Contact + quick actions — a fixed-height footer at the bottom */}
         <div className="mt-auto flex h-8 items-center justify-between gap-2 border-t border-border pt-2">
-          <span className="text-[11px] text-muted-foreground truncate">{agent.phone || agent.email || agent.userEmail || "—"}</span>
+          <span className="text-xs text-muted-foreground truncate">{agent.phone || agent.email || agent.userEmail || "—"}</span>
           {renderContactLinks(agent)}
         </div>
       </div>
@@ -409,8 +410,8 @@ export default function MtmAgentsPage() {
     <div className="flex items-center gap-2 mb-2 min-w-0">
       <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       <h3 className={`truncate text-xs font-semibold uppercase tracking-wide ${nested ? "text-muted-foreground" : "text-foreground/80"}`}>{label}</h3>
-      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">{count}</span>
-      {hint ? <span className="truncate text-[10px] text-muted-foreground">{hint}</span> : null}
+      <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">{count}</span>
+      {hint ? <span className="truncate text-xs text-muted-foreground">{hint}</span> : null}
     </div>
   )
 
@@ -457,8 +458,8 @@ export default function MtmAgentsPage() {
             <div className="min-w-0">
               <Hint text={agentHrefTitle}><Link href={agentHref(agent)} className={`block truncate hover:underline ${leads ? "font-semibold" : "font-medium"}`}>{agent.name}</Link></Hint>
               <div className="flex flex-wrap items-center gap-1">
-                <span className={`text-[10px] px-1.5 rounded-full ${roleColors[agent.role] || ""}`}>{roleLabel(agent.role)}</span>
-                {leads && team ? <span className="text-[10px] text-muted-foreground">{t("teamSize", { count: team.size - 1 })}</span> : null}
+                <span className={`text-xs px-1.5 rounded-full ${roleColors[agent.role] || ""}`}>{roleLabel(agent.role)}</span>
+                {leads && team ? <span className="text-xs text-muted-foreground">{t("teamSize", { count: team.size - 1 })}</span> : null}
               </div>
             </div>
           </div>
@@ -475,7 +476,7 @@ export default function MtmAgentsPage() {
         <td className="hidden xl:table-cell py-2 pr-2">{appBadge(app)}</td>
         <td className="hidden sm:table-cell py-2 pr-2">
           <div className="flex items-center gap-1 min-w-0">
-            <span className="hidden xl:inline truncate text-[11px] text-muted-foreground max-w-[12rem]">{agent.phone || agent.email || agent.userEmail || "—"}</span>
+            <span className="hidden xl:inline truncate text-xs text-muted-foreground max-w-[12rem]">{agent.phone || agent.email || agent.userEmail || "—"}</span>
             {renderContactLinks(agent)}
           </div>
         </td>
@@ -486,8 +487,8 @@ export default function MtmAgentsPage() {
   const groupRow = (key: string, label: string, count: number, hint?: string) => (
     <tr key={`group-${key}`} className="border-t border-border bg-muted/40">
       <td colSpan={clientSections ? 9 : 8} className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {label} <span className="ml-1 rounded-full bg-muted px-1.5 text-[10px] font-normal">{count}</span>
-        {hint ? <span className="ml-2 text-[10px] font-normal normal-case">{hint}</span> : null}
+        {label} <span className="ml-1 rounded-full bg-muted px-1.5 text-xs font-normal">{count}</span>
+        {hint ? <span className="ml-2 text-xs font-normal normal-case">{hint}</span> : null}
       </td>
     </tr>
   )
@@ -498,7 +499,7 @@ export default function MtmAgentsPage() {
       <div className="overflow-x-auto">
       <table className="w-full table-fixed text-sm">
         <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
             <th className="px-3 py-2 font-medium w-[45%] md:w-[28%]">{t("colName")}</th>
             <th className="hidden lg:table-cell py-2 pr-2 font-medium">{t("colManager")}</th>
             <th className="py-2 pr-2 font-medium">{t("colToday")}</th>
@@ -529,20 +530,19 @@ export default function MtmAgentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <PageDescription icon={UserCog} title={`${t("title")} (${filtered.length})`} description={t("subtitle")} />
-          <HelpButton slug="mtm-agents" variant="label" />
-        </div>
-        <div className="flex gap-2">
+      <MtmPageHeader
+        title={`${t("title")} (${filtered.length})`}
+        description={t("subtitle")}
+        help="mtm-agents"
+        actions={<>
           <Hint text={t("hint.export")}><Button variant="outline" size="sm" onClick={() => {
             const csv = ["Name,Email,Phone,Role,Status,LastSeen", ...filtered.map(a => `${a.name || ""},${a.email || ""},${a.phone || ""},${a.role || ""},${a.status || ""},${a.lastSeenAt || ""}`)].join("\n")
             const blob = new Blob([csv], { type: "text/csv" })
             const el = document.createElement("a"); el.href = URL.createObjectURL(blob); el.download = "field-agents.csv"; el.click()
           }}><Download className="h-4 w-4 mr-1" /> {t("export")}</Button></Hint>
           <Hint text={t("hint.add")}><Button onClick={() => { setEditData(undefined); setFormOpen(true) }}><Plus className="h-4 w-4 mr-1" /> {t("add")}</Button></Hint>
-        </div>
-      </div>
+        </>}
+      />
 
       {loadError ? (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-l-4 border-border border-l-amber-500 bg-card text-foreground dark:border-l-amber-500 px-4 py-3 text-sm">

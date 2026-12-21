@@ -31,8 +31,12 @@ import { CANONICAL_STAGES, STAGE_LABELS } from "@/lib/tasks/board-columns"
 import { InfoHint } from "@/components/info-hint"
 import { InlineCustomFieldCell, type CustomFieldDef } from "@/components/tasks/inline-tasks-table"
 import { useTaskTypes, useEventTypes } from "@/components/tasks/use-task-types"
+import { offeredTaskTypes } from "@/lib/tasks/team-task-types"
 import { toast } from "sonner"
 import { TaskMeetingNotice } from "./task-meeting-notice"
+import { filesFromPicker, sendTaskFiles, type TaskFileToSend } from "@/lib/tasks/task-file-upload"
+import { TASK_FILE_EXTENSIONS } from "@/lib/tasks/task-file-rules"
+import { LinkedText } from "@/components/ui/linked-text"
 
 interface ChecklistItem {
   id: string
@@ -142,6 +146,9 @@ const RELATED_TYPE_ROUTES: Record<string, string> = {
   company: "/companies",
   lead: "/leads",
   ticket: "/tickets",
+  // Tasks an automation makes for a purchase (src/lib/procurement/events.ts).
+  purchase_order: "/procurement/orders",
+  purchase_request: "/procurement/requests",
 }
 
 const RELATED_ENTITY_ICONS: Record<string, typeof User> = {
@@ -511,20 +518,16 @@ function TaskAttachmentsSection({ taskId, orgId, attachments, canEdit, onRefresh
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [uploading, setUploading] = useState(false)
 
-  async function upload(file: File) {
-    if (file.size > 10 * 1024 * 1024) { toast.error(t("attachTooLarge")); return }
+  // Several at once and up to 100 MB each, in parts — the same way as the board's card (task-file-upload.ts).
+  async function upload(items: TaskFileToSend[]) {
+    if (items.length === 0) return
     setUploading(true)
     try {
-      const fd = new FormData()
-      fd.append("file", file)
-      const res = await fetch(`/api/v1/tasks/${taskId}/files`, {
-        method: "POST",
-        headers: { ...(orgId ? { "x-organization-id": String(orgId) } : {}) },
-        body: fd,
-      })
-      const json = await res.json().catch(() => null)
-      if (!res.ok || !json?.success) { toast.error(json?.error || t("attachError")); return }
-      onRefresh()
+      const { added, failed } = await sendTaskFiles(taskId, items, { onFileDone: () => onRefresh() })
+      for (const failure of failed) {
+        toast.error(`${failure.name}: ${failure.refusal === "too_big" ? t("attachTooLarge") : failure.message || t("attachError")}`)
+      }
+      if (added.length > 0) onRefresh()
     } catch { toast.error(t("attachError")) }
     finally { setUploading(false) }
   }
@@ -557,9 +560,10 @@ function TaskAttachmentsSection({ taskId, orgId, attachments, canEdit, onRefresh
             <input
               ref={fileRef}
               type="file"
-              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.zip,.rar"
+              multiple
+              accept={[...TASK_FILE_EXTENSIONS].join(",")}
               className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f) }}
+              onChange={(e) => { const chosen = filesFromPicker(e.target.files); e.target.value = ""; void upload(chosen) }}
             />
             <Button size="sm" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()}>
               {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
@@ -675,7 +679,7 @@ function TaskCommentsSection({ taskId, orgId, comments, onRefresh }: {
                     <span className="text-sm font-medium">{comment.user?.name || "System"}</span>
                     <span className="text-[10px] text-muted-foreground">{formatTimeAgo(comment.createdAt, locale)}</span>
                   </div>
-                  <p className="text-sm text-foreground/80 whitespace-pre-wrap mt-0.5">{comment.content}</p>
+                  <p className="text-sm text-foreground/80 whitespace-pre-wrap mt-0.5"><LinkedText text={comment.content} /></p>
                 </div>
               </div>
             ))}
@@ -818,7 +822,8 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
     document.addEventListener("keydown", onKey)
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey) }
   }, [assigneeOpen, collabOpen, priorityOpen, typeOpen, eventOpen])
-  const { types: taskTypes, typeMap: taskTypeMap } = useTaskTypes(true)
+  // The board's team offers its own types (lib/tasks/team-task-types.ts); the map still names every type.
+  const { types: taskTypes, typeMap: taskTypeMap, team: typeTeam } = useTaskTypes(true, task?.divisionId ?? null)
   const { types: eventTypes, typeMap: eventTypeMap } = useEventTypes(true)
   const [customFieldDefs, setCustomFieldDefs] = useState<CustomFieldDef[]>([])
   // Board columns resolved from the task's own division — used by the status
@@ -830,7 +835,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
 
   // Load users for inline assignee edit (uses /assignable variant so non-admin roles work)
   useEffect(() => {
-    fetch("/api/v1/users/assignable", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
+    fetch("/api/v1/users/assignable?module=boards", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
       .then(async r => {
         if (r.status === 429) {
           console.warn("[users/assignable] 429 — user-list throttled (Roadmap #16 rate-limit)")
@@ -865,7 +870,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
     if (boardColumns && boardColumns.length) return // parent (board modal) already supplied them
     if (!divisionId) { setResolvedBoardColumns(null); return }
     let ignore = false // drop a stale /divisions response if divisionId changes mid-flight
-    fetch("/api/v1/divisions", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
+    fetch("/api/v1/divisions?archived=include", { headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string> })
       .then(r => r.json())
       .then(j => {
         if (ignore) return
@@ -1241,7 +1246,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4 pb-4 pt-0">
-                <p className="text-sm whitespace-pre-wrap">{task.description}</p>
+                <p className="text-sm whitespace-pre-wrap"><LinkedText text={task.description} /></p>
               </CardContent>
             </Card>
           )}
@@ -1421,7 +1426,7 @@ export function TaskDetailView({ taskIdProp, modal = false, onClose, onMutated, 
                 </button>
                 {typeOpen && (
                   <div className="absolute z-50 mt-1 w-full max-h-48 overflow-auto rounded-md border border-border bg-popover shadow-lg">
-                    {taskTypes.map(tt => (
+                    {offeredTaskTypes(taskTypes, typeTeam?.taskTypes, task.type).map(tt => (
                       <button
                         key={tt.id}
                         onClick={() => { handleInlineUpdate("type", tt.name); setTypeOpen(false) }}

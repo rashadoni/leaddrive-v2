@@ -77,9 +77,11 @@ function constraintsSql(): string {
   if (checks.length < 6) throw new Error("ad conversion CHECKs not found in the migration")
   // GA4 widened the platform CHECK in a later migration; its ALTERs run as written.
   const ga4 = readFileSync(path.join(ROOT, "prisma/migrations/20261106100000_ad_conversions_ga4/migration.sql"), "utf8")
+  // A booking became an event of its own when its client became a contact instead of a lead.
+  const booking = readFileSync(path.join(ROOT, "prisma/migrations/20270207090000_ad_conversion_booking_events/migration.sql"), "utf8")
   return checks
     .map(([, name, table, body]) => `ALTER TABLE "ad_conversion_${table}" ADD CONSTRAINT "${name}" CHECK ${body.replace(/,$/, "")};`)
-    .join("\n") + "\n" + ga4
+    .join("\n") + "\n" + ga4 + "\n" + booking
 }
 
 /* ─── Meta, stood in ─────────────────────────────────────────────────── */
@@ -266,6 +268,28 @@ pgDescribe("ad conversions to Meta on a real Postgres", () => {
     expect((await eventsFor(lead.id))[0]).toMatchObject({ status: "sent", eventName: "lead" })
   })
 
+  it("sends a booking the client made themselves once as a Lead with its ad click, though it files no lead", async () => {
+    const at = new Date(Date.now() + 86_400_000)
+    const bookings = await bypass(async () => {
+      await prisma.bookingPage.create({ data: { id: "page-ads", organizationId: ORG, slug: "shop-ads-visit", title: "Vizit", durationMinutes: 30, minNoticeMinutes: 0, maxDaysAhead: 14, hostIds: ["user-admin"], weekly: {} } })
+      const make = (id: string, source: string, extra: Record<string, unknown> = {}) => prisma.booking.create({ data: {
+        id, organizationId: ORG, bookingPageId: "page-ads", hostUserId: "user-admin", startsAt: at, endsAt: at, name: `Booked ${source}`, phone: "050 765 43 21", email: "booked@mail.az",
+        source, cancelTokenHash: id, adAttribution: { fbclid: "IwAR0book", fbc: "fb.1.1792749000000.IwAR0book" }, ...extra,
+      } })
+      // A booking from before contacts: the lead it filed is the event, and it must not be sent twice.
+      const { bookingRecordId } = await import("@/lib/booking/client-match")
+      return { link: await make("bk-ads-link", "public_link"), staff: await make("bk-ads-staff", "staff"), old: await make("bk-ads-old", "public_link", { leadId: bookingRecordId("booking_lead", ORG, "bk-ads-old") }) }
+    })
+    await run()
+    await run()
+    expect(await eventsFor(bookings.link.id)).toEqual([expect.objectContaining({ eventName: "lead", entityType: "booking", status: "sent", recordLabel: "Booked public_link" })])
+    expect(await eventsFor(bookings.staff.id)).toEqual([])
+    expect(await eventsFor(bookings.old.id)).toEqual([])
+    const sent = sentEvents().filter((event) => JSON.stringify(event).includes("IwAR0book"))
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ event_name: "Lead", user_data: { em: [sha("booked@mail.az")], ph: [sha("994507654321")] } })
+  })
+
   it("does not send a cold-call lead", async () => {
     const cold = await bypass(() => prisma.lead.create({ data: { organizationId: ORG, contactName: "Soyuq", phone: "0501112233", source: "cold_call", status: "new" } }))
     await run()
@@ -374,7 +398,12 @@ pgDescribe("ad conversions to Meta on a real Postgres", () => {
 
     const leadPost = collected().find((body) => (body.events as { name: string }[])[0].name === "generate_lead")
     expect(leadPost).toMatchObject({ client_id: "111.222", events: [{ name: "generate_lead", params: { source: "google" } }] })
-    expect(JSON.stringify(leadPost)).not.toMatch(/leyla|994/i)
+    // The clock is not data about the person, and its digits are arbitrary:
+    // this assertion read `994` out of timestamp_micros=1793637994063000 and
+    // failed a healthy run on 2026-11-02. Every other value is still checked.
+    const { timestamp_micros: clock, ...withoutClock } = leadPost as Record<string, unknown>
+    expect(typeof clock).toBe("number")
+    expect(JSON.stringify(withoutClock)).not.toMatch(/leyla|994/i)
     expect((await ga4Events(lead.id))[0]).toMatchObject({ status: "sent" })
 
     const converted = await convert(json("POST", `/api/v1/leads/${lead.id}/convert`, { dealTitle: "Leyla — illik", dealValue: 1200 }), { params: Promise.resolve({ id: lead.id }) })

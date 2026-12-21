@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { computeNextStepAt } from "@/lib/sequences"
+import { loadOrganizationZone } from "@/lib/ticketing/customer-locale"
 import { Prisma } from "@prisma/client"
 
 export type EnrollOutcome =
@@ -40,6 +41,9 @@ export async function enrollOne(opts: {
   workdaysOnly?: boolean
   /** E6 — when true, refuse if the entity is already active/paused in another sequence. */
   singleActiveEnrollment?: boolean
+  /** Started from a deal: whose queue the touches land in (the deal's owner) and which deal. */
+  ownerId?: string | null
+  dealId?: string | null
 }): Promise<EnrollResult> {
   const { orgId, userId, sequenceId, entityType, entityId } = opts
 
@@ -59,6 +63,8 @@ export async function enrollOne(opts: {
     })
     if (!contact) return { outcome: "not_found" }
   }
+  if (opts.ownerId) ownerId = opts.ownerId
+  const dealId = opts.dealId ?? null
 
   const existing = await prisma.sequenceEnrollment.findUnique({
     where: { sequenceId_entityType_entityId: { sequenceId, entityType, entityId } },
@@ -86,7 +92,7 @@ export async function enrollOne(opts: {
     }
   }
 
-  const nextStepAt = computeNextStepAt(new Date(), opts.firstStepDelayDays, { workdaysOnly: opts.workdaysOnly })
+  const nextStepAt = computeNextStepAt(new Date(), opts.firstStepDelayDays, { workdaysOnly: opts.workdaysOnly, timeZone: await loadOrganizationZone(orgId) })
 
   try {
     const enrollment = existing
@@ -94,15 +100,15 @@ export async function enrollOne(opts: {
           where: { id: existing.id },
           data: {
             status: "active", currentStep: 0, nextStepAt,
-            enrolledBy: userId, ownerId,
+            enrolledBy: userId, ownerId, dealId,
             completedAt: null, stoppedAt: null, repliedAt: null,
-            meetingBookedAt: null, lastOutcome: null, exitReason: null,
+            meetingBookedAt: null, lastOutcome: null, exitReason: null, stepLog: [],
           },
         })
       : await prisma.sequenceEnrollment.create({
           data: {
             sequenceId, organizationId: orgId, entityType, entityId,
-            enrolledBy: userId, ownerId, status: "active", currentStep: 0, nextStepAt,
+            enrolledBy: userId, ownerId, dealId, status: "active", currentStep: 0, nextStepAt,
           },
         })
     return { outcome: existing ? "reenrolled" : "created", enrollment }

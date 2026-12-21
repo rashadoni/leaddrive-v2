@@ -19,24 +19,28 @@
  * be revised too. (Slice-4 could fetch allowed transitions from
  * the server to remove duplication.)
  */
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { QuoteVersions } from "@/components/cpq/quote-versions"
+import { QuoteSendPanel } from "@/components/cpq/quote-send-panel"
+import { QuoteDeliveryStrip, QuoteHistory, lastOf, type QuoteHistoryRow } from "@/components/cpq/quote-delivery"
+import { checkPermission, type Role } from "@/lib/permissions"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
-import { ArrowLeft, Plus, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Download, Copy } from "lucide-react"
+import { ConfirmDialog, DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
+import { ArrowLeft, Trash2, Loader2, Save, Send, Eye, CheckCircle2, XCircle, Download, Clock, FileText } from "lucide-react"
 import { toast } from "sonner"
 import { QUOTE_TRANSITIONS, type QuoteStatus } from "@/lib/cpq/types"
 import { HelpButton } from "@/components/help/help-button"
-import { ProductCombobox, type CatalogProduct } from "@/components/cpq/product-combobox"
-import { DealCombobox, type DealOption } from "@/components/cpq/deal-combobox"
-import { QuantityInput } from "@/components/cpq/quantity-input"
-import { LINE_TYPES } from "@/lib/cpq/line-types"
+import { QuoteCustomerPicker } from "@/components/cpq/quote-customer-picker"
+import { quoteAddressee, quoteBuyerName, quoteCustomerChoiceOf, quoteCustomerLinksOf, type QuoteCustomerChoice } from "@/lib/cpq/quote-customer"
+import { QuoteBlocksEditor } from "@/components/cpq/quote-blocks-editor"
+import { editorLineOf, editorLinesBody, editorTermsBody, editorTermsOf, vatForCustomer, type EditorLine, type EditorTerms } from "@/lib/cpq/editor"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 
 // Re-export under local alias to keep the rest of the file unchanged.
@@ -55,6 +59,11 @@ interface LineItem {
   sortOrder?: number
   productType?: string
   sku?: string | null
+  billingPeriod?: string | null
+  unit?: string | null
+  optional?: boolean | null
+  priceOnRequest?: boolean | null
+  priceTiers?: unknown
 }
 
 interface Quote {
@@ -68,6 +77,13 @@ interface Quote {
   discountAmount: string
   discountPct: string | null
   totalAmount: string
+  monthlyDiscountPct?: string | null
+  yearlyDiscountPct?: string | null
+  optionalDiscountPct?: string | null
+  vatPct?: string | null
+  termMonths?: number | null
+  trialDays?: number | null
+  showTermTotal?: boolean | null
   notes: string | null
   customerName: string | null
   rejectedReason: string | null
@@ -77,10 +93,20 @@ interface Quote {
   rejectedAt: string | null
   createdAt: string
   deal: { id: string; name: string; company: { name: string } | null } | null
+  /** Who the quote is for when no deal stands behind it (src/lib/cpq/quote-customer.ts). */
+  company?: { id: string; name: string } | null
+  contact?: { id: string; fullName: string } | null
   lineItems: LineItem[]
-  // Slice-3 piece-3: opaque tracking token for the customer email pixel.
-  // Null on quotes created before piece-3 landed.
+  // The token of the customer's own page, `/q/<token>` (src/lib/cpq/client-link.ts).
+  // Null on quotes created before the token existed, until the send panel is opened.
   trackingToken: string | null
+  viewCount?: number | null
+  lastViewedAt?: string | null
+  silenceRemindedAt?: string | null
+  /** Sent how and to whom, opened, asked, answered — oldest first. */
+  history?: QuoteHistoryRow[]
+  /** The contract accepting this quote made (only on an accepted quote; null — deleted since). */
+  spawnedContract?: { id: string; contractNumber: string; title: string } | null
 }
 
 const STATUS_TINT: Record<Status, string> = {
@@ -109,29 +135,44 @@ const TRANSITION_ICON: Record<Status, React.ElementType> = {
   viewed: Eye,
   accepted: CheckCircle2,
   rejected: XCircle,
-  expired: ArrowLeft,
+  expired: Clock,
 }
 
-function fmtMoney(amount: string, currency: string): string {
-  const n = Number(amount)
-  if (!Number.isFinite(n)) return `${amount} ${currency}`
-  return `${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-}
+/**
+ * The order the next steps stand in, the customer's «yes» first (owner 2026-12-05: accepting took three
+ * clicks and the red «Reject» was the loudest button in the row). «Rejected» and «expired» are quiet.
+ * «Sent» and «viewed» are not steps a person marks: the quote is sent from «Отправить клиенту», and the
+ * customer's own page says when it was opened (owner 2026-12-06).
+ */
+const TRANSITION_ORDER: Status[] = ["accepted", "rejected", "expired"]
+const TRANSITION_VARIANT: Partial<Record<Status, "default" | "outline" | "ghost">> = { accepted: "default", rejected: "ghost", expired: "ghost" }
 
-function fmtDateTime(d: string | null): string {
+/** «05.12.2026, 20:17» in the CRM's own language — not the browser's English «Dec 05, 2026, 08:17 PM». */
+function fmtDateTime(d: string | null, locale: string): string {
   if (!d) return "—"
-  return new Date(d).toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+  return new Date(d).toLocaleString(locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
 }
 
-function emptyLine(): LineItem {
-  return { productName: "", description: "", quantity: "1", unitPrice: "", lineDiscountAmount: "", productType: "other", sku: "" }
+/** The save body of what the page holds — what «Save» sends, and what tells the page it has unsaved changes. */
+function editBodyOf(input: { notes: string; validUntil: string; lines: EditorLine[]; customer: QuoteCustomerChoice | null; customerName: string; terms: EditorTerms }): Record<string, unknown> {
+  return {
+    notes: input.notes.trim() || null,
+    validUntil: input.validUntil ? new Date(input.validUntil).toISOString() : null,
+    lineItems: editorLinesBody(input.lines),
+    // A deal, or a company or a person — all three are said, so «nobody» is said too.
+    ...quoteCustomerLinksOf(input.customer),
+    customerName: input.customerName.trim() || null,
+    ...editorTermsBody(input.terms),
+  }
 }
 
 export default function QuoteDetailPage() {
   const t = useTranslations("quotesDetail")
+  const locale = useLocale()
   const params = useParams()
   const router = useRouter()
   const { data: session } = useSession()
+  const canWriteOffers = checkPermission((((session?.user as { role?: string } | undefined)?.role) || "viewer") as Role, "offers", "write")
   const quoteId = params.id as string
   const orgId = session?.user?.organizationId
   const [quote, setQuote] = useState<Quote | null>(null)
@@ -142,15 +183,17 @@ export default function QuoteDetailPage() {
   const [transitioning, setTransitioning] = useState<Status | null>(null)
   const [pendingRejection, setPendingRejection] = useState(false)
   const [rejectionReason, setRejectionReason] = useState("")
+  const [acceptOpen, setAcceptOpen] = useState(false)
+  const [sendOpen, setSendOpen] = useState(false)
+  /** What was last loaded or saved, as the save body — the page knows whether anything is unsaved. */
+  const [savedBody, setSavedBody] = useState("")
 
   // Editable copies — initialized from quote, persisted on Save.
-  const [lines, setLines] = useState<LineItem[]>([])
-  const [discountMode, setDiscountMode] = useState<"none" | "amount" | "pct">("none")
-  const [discountValue, setDiscountValue] = useState("")
+  const [lines, setLines] = useState<EditorLine[]>([])
+  const [terms, setTerms] = useState<EditorTerms>(() => editorTermsOf({}))
   const [notes, setNotes] = useState("")
   const [validUntil, setValidUntil] = useState("")
-  const [dealId, setDealId] = useState<string | null>(null)
-  const [dealLabel, setDealLabel] = useState("")
+  const [customer, setCustomer] = useState<QuoteCustomerChoice | null>(null)
   const [customerName, setCustomerName] = useState("")
 
   const fetchQuote = useCallback(async () => {
@@ -161,22 +204,20 @@ export default function QuoteDetailPage() {
       const data = await res.json()
       const q: Quote = data.quote
       setQuote(q)
-      setLines(q.lineItems.length > 0 ? q.lineItems : [emptyLine()])
-      if (Number(q.discountAmount) > 0) {
-        setDiscountMode("amount")
-        setDiscountValue(q.discountAmount)
-      } else if (q.discountPct && Number(q.discountPct) > 0) {
-        setDiscountMode("pct")
-        setDiscountValue(q.discountPct)
-      } else {
-        setDiscountMode("none")
-        setDiscountValue("")
-      }
+      setLines(q.lineItems.map(editorLineOf))
+      setTerms(editorTermsOf(q))
       setNotes(q.notes || "")
       setValidUntil(q.validUntil ? q.validUntil.slice(0, 10) : "")
-      setDealId(q.deal?.id ?? null)
-      setDealLabel(q.deal?.company?.name ?? q.deal?.name ?? "")
+      setCustomer(quoteCustomerChoiceOf(q))
       setCustomerName(q.customerName ?? "")
+      setSavedBody(JSON.stringify(editBodyOf({
+        notes: q.notes || "",
+        validUntil: q.validUntil ? q.validUntil.slice(0, 10) : "",
+        lines: q.lineItems.map(editorLineOf),
+        customer: quoteCustomerChoiceOf(q),
+        customerName: q.customerName ?? "",
+        terms: editorTermsOf(q),
+      })))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("toast.loadFailed"))
     } finally {
@@ -188,51 +229,26 @@ export default function QuoteDetailPage() {
     fetchQuote()
   }, [fetchQuote])
 
-  function updateLine(i: number, key: keyof LineItem, value: string) {
-    setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, [key]: value } : l)))
-  }
+  // `?send=1` — «Növbəti addım» on the deal led here to send this quote: the send panel opens by itself, once.
+  const askedToSend = useRef(false)
+  useEffect(() => {
+    if (askedToSend.current || !quote || typeof window === "undefined") return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get("send") !== "1") return
+    askedToSend.current = true
+    url.searchParams.delete("send")
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`)
+    if (canWriteOffers && (quote.status === "draft" || quote.status === "sent" || quote.status === "viewed")) setSendOpen(true)
+  }, [quote, canWriteOffers])
 
-  function applyProduct(i: number, p: CatalogProduct) {
-    setLines((prev) => prev.map((l, idx) => idx === i ? { ...l, productId: p.id, productName: p.name, sku: p.sku ?? "", productType: p.productType, unitPrice: String(p.price) } : l))
-  }
+  const editBody = editBodyOf({ notes, validUntil, lines, customer, customerName, terms })
+  const dirty = quote !== null && TRANSITIONS[quote.status].length > 0 && savedBody !== "" && JSON.stringify(editBody) !== savedBody
 
   async function handleSave() {
     if (!quote) return
     setSaving(true)
     try {
-      const validLines = lines.filter((l) => l.productName.trim() && String(l.unitPrice).trim())
-      const body: Record<string, unknown> = {
-        notes: notes.trim() || null,
-        validUntil: validUntil ? new Date(validUntil).toISOString() : null,
-        lineItems: validLines.map((l, i) => {
-          const item: Record<string, unknown> = {
-            productName: l.productName.trim(),
-            quantity: String(l.quantity || "1"),
-            unitPrice: String(l.unitPrice),
-            sortOrder: i,
-            productType: l.productType ?? "other",
-            ...(l.productId ? { productId: l.productId } : {}),
-          }
-          if (l.sku && String(l.sku).trim()) item.sku = String(l.sku).trim()
-          if (l.description && String(l.description).trim()) item.description = String(l.description).trim()
-          if (l.lineDiscountAmount && String(l.lineDiscountAmount).trim()) {
-            item.lineDiscountAmount = String(l.lineDiscountAmount)
-          }
-          return item
-        }),
-      }
-      body.dealId = dealId
-      body.customerName = customerName.trim() || null
-      if (discountMode === "amount") {
-        body.discountAmount = discountValue || "0"
-        body.discountPct = null
-      } else if (discountMode === "pct") {
-        body.discountPct = discountValue || "0"
-        body.discountAmount = "0"
-      } else {
-        body.discountAmount = "0"
-        body.discountPct = null
-      }
+      const body: Record<string, unknown> = editBody
       const res = await fetch(`/api/v1/quotes/${quoteId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -265,7 +281,8 @@ export default function QuoteDetailPage() {
     }
     setTransitioning(to)
     try {
-      const body: Record<string, unknown> = { status: to }
+      // What is typed and not yet saved goes with the step: the customer agreed to what is on the screen.
+      const body: Record<string, unknown> = { ...(dirty ? editBody : {}), status: to }
       if (to === "rejected") {
         body.rejectedReason = rejectionReason.trim()
       }
@@ -320,30 +337,6 @@ export default function QuoteDetailPage() {
     }
   }
 
-  /**
-   * Slice-3 piece-3 — Copy the email tracking pixel HTML to clipboard.
-   * Sales rep pastes the snippet into their outgoing email; when the
-   * customer opens the email, the pixel loads our `/tracking/open`
-   * endpoint with the per-quote token and the server auto-transitions
-   * the quote `sent → viewed`.
-   *
-   * Until piece-3.5 auto-embeds this in a templated send-email flow,
-   * this manual copy is how a rep wires up the integration.
-   */
-  function copyTrackingPixel() {
-    if (!quote?.trackingToken) {
-      toast.error(t("toast.noTrackingToken"))
-      return
-    }
-    const origin = window.location.origin
-    const url = `${origin}/api/v1/tracking/open?quoteToken=${quote.trackingToken}`
-    const html = `<img src="${url}" width="1" height="1" alt="" style="display:block" />`
-    navigator.clipboard.writeText(html).then(
-      () => toast.success(t("toast.pixelCopied")),
-      () => toast.error(t("toast.pixelCopyFailed")),
-    )
-  }
-
   if (loading) {
     return (
       <div className="container mx-auto py-12 flex items-center justify-center text-muted-foreground">
@@ -365,14 +358,22 @@ export default function QuoteDetailPage() {
     )
   }
 
-  const allowed = TRANSITIONS[quote.status]
+  const allowed = TRANSITION_ORDER.filter((to) => TRANSITIONS[quote.status].includes(to))
   const isTerminal = allowed.length === 0
+  const buyer = quoteBuyerName(quote)
+  const addressee = quoteAddressee(quote)
+  const history = quote.history ?? []
+  const onItsWay = quote.status === "sent" || quote.status === "viewed"
+  const canSend = canWriteOffers && (quote.status === "draft" || onItsWay)
+  // Who said «yes» on the quote's own page — the banner names them.
+  const acceptedBy = quote.status === "accepted" ? lastOf(history, "accepted") : null
+  const acceptedByClient = acceptedBy && !acceptedBy.userName ? [acceptedBy.personName, acceptedBy.personTitle].filter(Boolean).join(", ") : ""
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Header */}
+    <div className="container mx-auto space-y-6 py-6">
+      {/* Header: what the quote is, who it is for, and the next step */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <Button variant="ghost" size="sm" onClick={() => router.push("/quotes")} className="mb-2 -ml-2">
             <ArrowLeft className="h-4 w-4 mr-1" />
             {t("allQuotes")}
@@ -382,27 +383,42 @@ export default function QuoteDetailPage() {
             {quote.version > 1 && <span className="text-muted-foreground">v{quote.version}</span>}
             <Badge className={STATUS_TINT[quote.status]}>{t(`status.${quote.status}` as never)}</Badge>
           </div>
-          {quote.deal && (
+          {(buyer || quote.deal) && (
             <p className="text-sm text-muted-foreground mt-1">
-              {t("linkedToDeal")}{" "}
-              <Link href={`/deals/${quote.deal.id}`} className="hover:text-foreground hover:underline">
-                {quote.deal.name}
-              </Link>
+              {buyer && <span className="font-medium text-foreground">{buyer}</span>}
+              {buyer && addressee && addressee !== buyer && <span data-testid="quote-addressee"> · {addressee}</span>}
+              {buyer && quote.deal && " · "}
+              {quote.deal && (
+                <>
+                  {t("linkedToDeal")}{" "}
+                  <Link href={`/deals/${quote.deal.id}`} className="hover:text-foreground hover:underline">
+                    {quote.deal.name}
+                  </Link>
+                </>
+              )}
             </p>
           )}
         </div>
 
-        {/* Transition + Save + Delete buttons */}
         <div className="flex items-center gap-2 flex-wrap">
+          {/* A draft's next step is to send it; once it is on its way the strip below offers «send again». */}
+          {canSend && quote.status === "draft" && (
+            <Button size="sm" onClick={() => setSendOpen(true)} disabled={sendOpen} data-testid="quote-send-open">
+              <Send className="h-4 w-4 mr-1" />
+              {t("send.open")}
+            </Button>
+          )}
           {allowed.map((to) => {
             const Icon = TRANSITION_ICON[to]
             return (
               <Button
                 key={to}
-                variant={to === "accepted" ? "default" : to === "rejected" ? "destructive" : "outline"}
+                variant={to === "accepted" && quote.status === "draft" && canSend ? "outline" : TRANSITION_VARIANT[to] ?? "outline"}
                 size="sm"
-                onClick={() => handleTransition(to)}
+                className={to === "rejected" ? "text-destructive hover:text-destructive" : undefined}
+                onClick={() => (to === "accepted" ? setAcceptOpen(true) : handleTransition(to))}
                 disabled={transitioning !== null}
+                data-testid={`quote-step-${to}`}
               >
                 {transitioning === to ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-1" />
@@ -413,10 +429,6 @@ export default function QuoteDetailPage() {
               </Button>
             )
           })}
-          <Button variant="default" size="sm" onClick={handleSave} disabled={saving || isTerminal}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
-            {t("actions.save")}
-          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -426,24 +438,46 @@ export default function QuoteDetailPage() {
             <Download className="h-4 w-4 mr-1" />
             {t("actions.pdf")}
           </Button>
-          {quote.status === "sent" && quote.trackingToken && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={copyTrackingPixel}
-              title={t("actions.copyPixelTitle")}
-            >
-              <Copy className="h-4 w-4 mr-1" />
-              {t("actions.copyPixel")}
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => setDeleteOpen(true)} className="text-destructive">
-            <Trash2 className="h-4 w-4 mr-1" />
-            {t("actions.delete")}
+          <Button variant="ghost" size="sm" onClick={() => setDeleteOpen(true)} className="text-destructive hover:text-destructive" aria-label={t("actions.delete")} title={t("actions.delete")}>
+            <Trash2 className="h-4 w-4" />
           </Button>
           <HelpButton slug="quote-detail" variant="label" />
         </div>
       </div>
+
+      {/* The quote on its way: sent how, opened or not, and the way to send it again */}
+      {onItsWay && (
+        <QuoteDeliveryStrip quote={quote} history={history} canSend={canSend && !sendOpen} onSendAgain={() => setSendOpen(true)} onAnswered={fetchQuote} />
+      )}
+
+      {sendOpen && canSend && (
+        <QuoteSendPanel
+          quoteId={quoteId}
+          unsaved={dirty}
+          onClose={() => setSendOpen(false)}
+          onSent={async () => { setSendOpen(false); await fetchQuote() }}
+        />
+      )}
+
+      {/* Accepted: the contract it made, for good — not only in a toast that is gone in eight seconds */}
+      {quote.status === "accepted" && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-green-300 bg-green-50 px-4 py-3 dark:border-green-900 dark:bg-green-950/20" data-testid="quote-accepted-banner">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm">
+            {acceptedByClient
+              ? t("acceptedBannerBy", { date: fmtDateTime(quote.acceptedAt, locale), who: acceptedByClient })
+              : t("acceptedBanner", { date: fmtDateTime(quote.acceptedAt, locale) })}{" "}
+            {quote.spawnedContract ? t("acceptedBannerContract", { number: quote.spawnedContract.contractNumber }) : t("acceptedBannerNoContract")}
+          </p>
+          {quote.spawnedContract && (
+            <Button asChild size="sm">
+              <Link href={`/contracts/${quote.spawnedContract.id}`}>
+                <FileText className="h-4 w-4 mr-1" /> {t("toast.viewContract")}
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Pending rejection input — shown only when rejecting */}
       {pendingRejection && (
@@ -476,30 +510,6 @@ export default function QuoteDetailPage() {
         </div>
       )}
 
-      {/* Deal picker + free-text customerName — both set the PDF "FOR" line */}
-      <div className="border rounded-lg p-4 space-y-3">
-        <div className="max-w-md">
-          <Label>{t("customer")}</Label>
-          <DealCombobox
-            value={dealLabel}
-            placeholder={t("customerPlaceholder")}
-            onSelect={(d: DealOption) => { setDealId(d.id); setDealLabel(d.company?.name ?? d.name) }}
-            onClear={() => { setDealId(null); setDealLabel("") }}
-            disabled={isTerminal}
-          />
-        </div>
-        <div className="max-w-md">
-          <Label>{t("customerName")}</Label>
-          <Input
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder={t("customerNamePlaceholder")}
-            maxLength={200}
-            disabled={isTerminal}
-          />
-        </div>
-      </div>
-
       {/* Existing rejection reason display (decrypted by route) */}
       {quote.status === "rejected" && quote.rejectedReason && !pendingRejection && (
         <div className="border rounded-lg p-4 bg-red-50/40 dark:bg-red-950/10">
@@ -508,161 +518,103 @@ export default function QuoteDetailPage() {
         </div>
       )}
 
+      {/* Who it is for and until when — one row, so the offer itself starts on the first screen */}
+      <div className="grid gap-4 rounded-xl border border-border bg-card p-4 md:grid-cols-3">
+        <div className="min-w-0">
+          <Label htmlFor="quote-customer">{t("customer")}</Label>
+          <QuoteCustomerPicker
+            id="quote-customer"
+            value={customer}
+            onChange={(next) => {
+              setCustomer(next)
+              // A company pays VAT on top, a private person none (owner 2026-12-13); a deal with no company leaves it as it is.
+              const vat = vatForCustomer(next)
+              if (vat !== null) setTerms((current) => ({ ...current, vatPct: vat }))
+            }}
+            disabled={isTerminal}
+          />
+        </div>
+        <div className="min-w-0">
+          <Label htmlFor="quote-customer-name">{t("customerName")}</Label>
+          <Input
+            id="quote-customer-name"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            placeholder={t("customerNamePlaceholder")}
+            maxLength={200}
+            disabled={isTerminal}
+          />
+        </div>
+        <div className="min-w-0">
+          <Label htmlFor="vu">{t("field.validUntil")}</Label>
+          <Input id="vu" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} disabled={isTerminal} />
+        </div>
+      </div>
+
+      {/* The offer itself: lines in blocks, the totals and the terms beside them */}
+      <QuoteBlocksEditor
+        lines={lines}
+        onLinesChange={setLines}
+        terms={terms}
+        onTermsChange={setTerms}
+        currency={quote.currency}
+        disabled={isTerminal}
+        accepted={quote.status === "accepted" ? { contract: quote.spawnedContract ?? null } : null}
+      >
+        {/* Lifecycle timestamps */}
+        <div className="border-t pt-3 mt-3 space-y-1 text-xs text-muted-foreground">
+          <div>{t("timeline.created")}: {fmtDateTime(quote.createdAt, locale)}</div>
+          {quote.sentAt && <div>{t("timeline.sent")}: {fmtDateTime(quote.sentAt, locale)}</div>}
+          {quote.viewedAt && <div>{t("timeline.viewed")}: {fmtDateTime(quote.viewedAt, locale)}</div>}
+          {quote.acceptedAt && <div>{t("timeline.accepted")}: {fmtDateTime(quote.acceptedAt, locale)}</div>}
+          {quote.rejectedAt && <div>{t("timeline.rejected")}: {fmtDateTime(quote.rejectedAt, locale)}</div>}
+          {quote.validUntil && <div>{t("timeline.validUntil")}: {fmtDateTime(quote.validUntil, locale)}</div>}
+        </div>
+      </QuoteBlocksEditor>
+
+      <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+        <Label htmlFor="notes">{t("field.notes")}</Label>
+        <textarea
+          id="notes"
+          className="w-full border rounded p-2 text-sm bg-background"
+          rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder={t("field.notesPlaceholder")}
+          disabled={isTerminal}
+        />
+      </div>
+
+      <QuoteHistory history={history} />
+
+      {/* Versions of this offer (docs/sales-procurement/README.md, task 5.1) */}
+      <QuoteVersions quoteId={quoteId} canWrite={canWriteOffers} />
+
       <AdvisorRecordWidget entityType="quote" entityId={quote.id} orgId={orgId ? String(orgId) : undefined} title="Advisor risk" />
 
-      {/* Line items table */}
-      <div className="border rounded-lg overflow-hidden bg-card">
-        <div className="p-4 border-b bg-muted/30">
-          <h2 className="font-semibold">{t("lineItems.title")}</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {t("lineItems.hint")}
-          </p>
-        </div>
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/20 text-left">
-            <tr className="border-b">
-              <th className="px-4 py-2 font-medium w-[22%]">{t("col.product")}</th>
-              <th className="px-4 py-2 font-medium w-[120px]">{t("lineType.label")}</th>
-              <th className="px-4 py-2 font-medium w-[110px]">{t("lineType.sku")}</th>
-              <th className="px-4 py-2 font-medium">{t("col.description")}</th>
-              <th className="px-4 py-2 font-medium w-[80px]">{t("col.qty")}</th>
-              <th className="px-4 py-2 font-medium w-[110px] text-right">{t("col.unitPrice")}</th>
-              <th className="px-4 py-2 font-medium w-[110px] text-right">{t("col.discount")}</th>
-              <th className="px-4 py-2 font-medium w-[110px] text-right">{t("col.lineTotal")}</th>
-              <th className="px-2 py-2 w-[40px]"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l, i) => (
-              <tr key={i} className="border-b last:border-0">
-                <td className="px-2 py-1">
-                  <ProductCombobox value={l.productName} disabled={isTerminal}
-                    onNameChange={(name) => updateLine(i, "productName", name)}
-                    onSelect={(p: CatalogProduct) => applyProduct(i, p)} />
-                </td>
-                <td className="px-2 py-1">
-                  <select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={String(l.productType ?? "other")}
-                    disabled={isTerminal} onChange={(e) => updateLine(i, "productType", e.target.value)}>
-                    {LINE_TYPES.map((lt) => <option key={lt} value={lt}>{t(`lineType.${lt}` as never)}</option>)}
-                  </select>
-                </td>
-                <td className="px-2 py-1">
-                  <Input value={String(l.sku ?? "")} disabled={isTerminal} onChange={(e) => updateLine(i, "sku", e.target.value)} />
-                </td>
-                <td className="px-2 py-1">
-                  <Input value={l.description || ""} onChange={(e) => updateLine(i, "description", e.target.value)} disabled={isTerminal} />
-                </td>
-                <td className="px-2 py-1">
-                  <QuantityInput productType={String(l.productType ?? "other")} value={String(l.quantity)}
-                    disabled={isTerminal} onChange={(v) => updateLine(i, "quantity", v)} />
-                </td>
-                <td className="px-2 py-1">
-                  <Input type="number" step="0.01" value={String(l.unitPrice)} onChange={(e) => updateLine(i, "unitPrice", e.target.value)} className="text-right" disabled={isTerminal} />
-                </td>
-                <td className="px-2 py-1">
-                  <Input type="number" step="0.01" value={String(l.lineDiscountAmount || "")} onChange={(e) => updateLine(i, "lineDiscountAmount", e.target.value)} className="text-right" disabled={isTerminal} />
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">
-                  {l.lineTotal ? fmtMoney(l.lineTotal, quote.currency) : "—"}
-                </td>
-                <td className="px-2 py-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setLines((prev) => (prev.length === 1 ? prev : prev.filter((_, idx) => idx !== i)))}
-                    disabled={isTerminal || lines.length === 1}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-        <div className="p-3 border-t bg-muted/10">
-          <Button variant="outline" size="sm" onClick={() => setLines((prev) => [...prev, emptyLine()])} disabled={isTerminal}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t("lineItems.addLine")}
+      {/* Unsaved changes: «Save» stands where the hand is, at the bottom of the screen, while there is anything to save */}
+      {dirty && (
+        <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur" data-testid="quote-unsaved-bar">
+          <p className="mr-auto text-sm text-muted-foreground">{t("unsaved")}</p>
+          <Button variant="outline" size="sm" onClick={() => void fetchQuote()} disabled={saving}>
+            {t("discard")}
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+            {t("actions.save")}
           </Button>
         </div>
-      </div>
+      )}
 
-      {/* Summary + Discount + Notes */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 space-y-4">
-          <div className="border rounded-lg p-4 space-y-3">
-            <Label>{t("discount.label")}</Label>
-            <div className="flex items-center gap-2">
-              <Button variant={discountMode === "none" ? "selected" : "outline"} size="sm" onClick={() => { setDiscountMode("none"); setDiscountValue("") }} disabled={isTerminal}>{t("discount.none")}</Button>
-              <Button variant={discountMode === "amount" ? "selected" : "outline"} size="sm" onClick={() => setDiscountMode("amount")} disabled={isTerminal}>{t("discount.amount")}</Button>
-              <Button variant={discountMode === "pct" ? "selected" : "outline"} size="sm" onClick={() => setDiscountMode("pct")} disabled={isTerminal}>%</Button>
-              {discountMode !== "none" && (
-                <Input
-                  type="number"
-                  step="0.01"
-                  className="max-w-[160px]"
-                  value={discountValue}
-                  onChange={(e) => setDiscountValue(e.target.value)}
-                  placeholder={discountMode === "pct" ? "5" : "100.00"}
-                  disabled={isTerminal}
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="border rounded-lg p-4 space-y-3">
-            <Label htmlFor="vu">{t("field.validUntil")}</Label>
-            <Input id="vu" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} disabled={isTerminal} className="max-w-[200px]" />
-          </div>
-
-          <div className="border rounded-lg p-4 space-y-3">
-            <Label htmlFor="notes">{t("field.notes")}</Label>
-            <textarea
-              id="notes"
-              className="w-full border rounded p-2 text-sm bg-background"
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t("field.notesPlaceholder")}
-              disabled={isTerminal}
-            />
-          </div>
-        </div>
-
-        <div className="border rounded-lg p-4 space-y-2 bg-muted/20 h-fit">
-          <h3 className="font-semibold mb-2">{t("summary.title")}</h3>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{t("summary.subtotal")}</span>
-            <span className="tabular-nums">{fmtMoney(quote.subtotal, quote.currency)}</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{t("summary.discount")}</span>
-            <span className="tabular-nums">
-              {Number(quote.discountAmount) > 0
-                ? `−${fmtMoney(quote.discountAmount, quote.currency)}`
-                : quote.discountPct
-                ? `−${quote.discountPct}%`
-                : "—"}
-            </span>
-          </div>
-          <div className="flex justify-between text-base font-semibold border-t pt-2 mt-2">
-            <span>{t("summary.total")}</span>
-            <span className="tabular-nums">{fmtMoney(quote.totalAmount, quote.currency)}</span>
-          </div>
-
-          {/* Lifecycle timestamps */}
-          <div className="border-t pt-3 mt-3 space-y-1 text-xs text-muted-foreground">
-            <div>{t("timeline.created")}: {fmtDateTime(quote.createdAt)}</div>
-            {quote.sentAt && <div>{t("timeline.sent")}: {fmtDateTime(quote.sentAt)}</div>}
-            {quote.viewedAt && <div>{t("timeline.viewed")}: {fmtDateTime(quote.viewedAt)}</div>}
-            {quote.acceptedAt && <div>{t("timeline.accepted")}: {fmtDateTime(quote.acceptedAt)}</div>}
-            {quote.rejectedAt && <div>{t("timeline.rejected")}: {fmtDateTime(quote.rejectedAt)}</div>}
-            {quote.validUntil && <div>{t("timeline.validUntil")}: {fmtDateTime(quote.validUntil)}</div>}
-          </div>
-        </div>
-      </div>
+      <ConfirmDialog
+        open={acceptOpen}
+        onOpenChange={setAcceptOpen}
+        onConfirm={async () => { await handleTransition("accepted"); setAcceptOpen(false) }}
+        title={t("acceptDialog.title")}
+        description={t("acceptDialog.description")}
+        confirmLabel={t("acceptDialog.confirm")}
+        confirmVariant="default"
+      />
 
       <DeleteConfirmDialog
         open={deleteOpen}

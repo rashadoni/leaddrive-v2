@@ -126,6 +126,22 @@ export default function notificationsettingsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Tapşırıqlar barədə məktublar">
+        <p>
+          Modul kartlarının üstündə bir düyməli <HelpKey>E-poçt məktubları</HelpKey> kartı var:{" "}
+          <HelpKey>Tapşırıqlar barədə məktublar</HelpKey>. Sizə yeni tapşırıq veriləndə, tapşırıq sizə
+          ötürüləndə və ya zəngdən sonra müştəriyə verilən söz yazılanda e-poçtunuza məktub gəlir.
+        </p>
+        <HelpStep n={1}>
+          <p><HelpKey>Tapşırıqlar barədə məktublar</HelpKey> düyməsini söndürün.</p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Düymə dərhal sönür və özü yadda saxlanılır. Tapşırıqlar barədə məktub daha gəlməyəcək,
+            bildirişlər isə zəng işarəsinin altındakı siyahıda və açılan pəncərələrdə qalacaq. Məktubları
+            eyni düymə ilə yenidən yandırmaq olar.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpCallout kind="tip">
         <p>
           Açılır bildirişlər çox olub diqqətinizi yayındırırsa, bütöv modulu söndürmək əvəzinə əvvəlcə

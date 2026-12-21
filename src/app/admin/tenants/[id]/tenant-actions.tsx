@@ -2,11 +2,16 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
+import { formatDate } from "@/lib/format-date"
+import type { TenantWorkHistory } from "@/lib/tenant-provisioning"
 import { Loader2, Power, PowerOff, Trash2, Download, CalendarX, Undo2, Eraser } from "lucide-react"
+
+const HISTORY_LINES = ["workdays", "marks", "requests", "corrections", "locations"] as const
 
 export function TenantActions({
   tenantId,
@@ -22,6 +27,8 @@ export function TenantActions({
   deletionScheduledAt: string | null
 }) {
   const router = useRouter()
+  const t = useTranslations("admin.tenantActions")
+  const locale = useLocale()
   const [showDeactivate, setShowDeactivate] = useState(false)
   const [showScheduleDelete, setShowScheduleDelete] = useState(false)
   const [showForceDelete, setShowForceDelete] = useState(false)
@@ -31,6 +38,38 @@ export function TenantActions({
   const [clearResult, setClearResult] = useState("")
   const [loading, setLoading] = useState("")
   const [error, setError] = useState("")
+  // null — not counted yet; "failed" — could not be counted, and then nothing is deleted blindly.
+  const [workHistory, setWorkHistory] = useState<TenantWorkHistory | "failed" | null>(null)
+  const [eraseHistory, setEraseHistory] = useState(false)
+  const [downloadFailed, setDownloadFailed] = useState(false)
+
+  /** The server's refusal in the reader's words; its own text is English and for the log. */
+  function refusalText(code: unknown) {
+    const known = ["SLUG_MISMATCH", "WORKFORCE_RETENTION_BLOCKED", "WORK_HISTORY_HELD"] as const
+    return t(`errors.${known.find((item) => item === code) ?? "failed"}`)
+  }
+
+  async function countWorkHistory() {
+    setWorkHistory(null)
+    try {
+      const res = await fetch(`/api/v1/admin/tenants/${tenantId}/deletion`)
+      const body = await res.json()
+      setWorkHistory(res.ok && body?.data?.workHistory ? body.data.workHistory : "failed")
+    } catch {
+      setWorkHistory("failed")
+    }
+  }
+
+  function openForceDelete() {
+    setShowForceDelete(true)
+    setSlugConfirm("")
+    setEraseHistory(false)
+    setError("")
+    void countWorkHistory()
+  }
+
+  const hasHistory = workHistory !== null && workHistory !== "failed" && workHistory.any
+  const mayDelete = slugConfirm === tenantSlug && workHistory !== null && workHistory !== "failed" && (!hasHistory || eraseHistory)
 
   const isPendingDeletion = !!deletionScheduledAt
 
@@ -61,19 +100,19 @@ export function TenantActions({
 
   async function handleScheduleDelete() {
     setLoading("schedule")
+    setError("")
     try {
       const res = await fetch(`/api/v1/admin/tenants/${tenantId}`, { method: "DELETE" })
-      const data = await res.json()
       if (!res.ok) {
-        setError(data.error)
+        setError(t("errors.schedule"))
         return
       }
+      setShowScheduleDelete(false)
       router.refresh()
-    } catch (err: any) {
-      setError(err.message)
+    } catch {
+      setError(t("errors.schedule"))
     } finally {
       setLoading("")
-      setShowScheduleDelete(false)
     }
   }
 
@@ -90,35 +129,30 @@ export function TenantActions({
   }
 
   async function handleForceDelete() {
-    if (slugConfirm !== tenantSlug) {
-      setError("Slug does not match")
-      return
-    }
+    if (!mayDelete) return
     setLoading("force")
     setError("")
     try {
-      const res = await fetch(
-        `/api/v1/admin/tenants/${tenantId}?force=true&confirm=${encodeURIComponent(slugConfirm)}`,
-        { method: "DELETE" }
-      )
-      const data = await res.json()
+      const query = new URLSearchParams({ force: "true", confirm: slugConfirm })
+      if (hasHistory) query.set("eraseWorkHistory", "true")
+      const res = await fetch(`/api/v1/admin/tenants/${tenantId}?${query}`, { method: "DELETE" })
+      const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setError(data.error)
+        // Worked time appeared after the window counted it: show it, and ask for the tick.
+        if (data?.code === "WORKFORCE_RETENTION_BLOCKED") void countWorkHistory()
+        setError(refusalText(data?.code))
         return
       }
       router.push("/admin/tenants")
-    } catch (err: any) {
-      setError(err.message)
+    } catch {
+      setError(t("errors.failed"))
     } finally {
       setLoading("")
     }
   }
 
   async function handleClearDemo() {
-    if (clearConfirm !== tenantSlug) {
-      setError("Slug does not match")
-      return
-    }
+    if (clearConfirm !== tenantSlug) return
     setLoading("clear")
     setError("")
     setClearResult("")
@@ -128,15 +162,14 @@ export function TenantActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirm: clearConfirm }),
       })
-      const data = await res.json()
       if (!res.ok) {
-        setError(data.error)
+        setError(t("errors.clear"))
         return
       }
-      setClearResult(data.message || "Demo data cleared")
+      setClearResult(t("clear.done"))
       router.refresh()
-    } catch (err: any) {
-      setError(err.message)
+    } catch {
+      setError(t("errors.clear"))
     } finally {
       setLoading("")
     }
@@ -144,6 +177,7 @@ export function TenantActions({
 
   async function handleExport() {
     setLoading("export")
+    setDownloadFailed(false)
     try {
       const res = await fetch(`/api/v1/admin/tenants/${tenantId}/export`)
       if (!res.ok) throw new Error("Export failed")
@@ -154,8 +188,8 @@ export function TenantActions({
       a.download = `leaddrive-export-${tenantSlug}.json`
       a.click()
       URL.revokeObjectURL(url)
-    } catch (err: any) {
-      console.error("Export failed:", err)
+    } catch {
+      setDownloadFailed(true)
     } finally {
       setLoading("")
     }
@@ -165,10 +199,10 @@ export function TenantActions({
     <>
       {/* Deletion scheduled banner */}
       {isPendingDeletion && (
-        <div className="flex items-center gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3 py-2">
           <CalendarX className="w-4 h-4 text-amber-600" />
           <span className="text-sm text-amber-800 dark:text-amber-200">
-            Deletion scheduled for {new Date(deletionScheduledAt!).toLocaleDateString()}
+            {t("marked", { date: formatDate(deletionScheduledAt, locale, { day: "numeric", month: "long", year: "numeric" }) })}
           </span>
           <Button
             variant="outline"
@@ -178,13 +212,13 @@ export function TenantActions({
             disabled={loading === "cancel"}
           >
             {loading === "cancel" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Undo2 className="w-3 h-3 mr-1" />}
-            Cancel Deletion
+            {t("keep")}
           </Button>
         </div>
       )}
 
       {/* Action buttons */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -192,7 +226,7 @@ export function TenantActions({
           disabled={!!loading}
         >
           {loading === "export" ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Download className="w-4 h-4 mr-1" />}
-          Export
+          {t("download")}
         </Button>
 
         <Button
@@ -203,7 +237,7 @@ export function TenantActions({
           disabled={!!loading}
         >
           <Eraser className="w-4 h-4 mr-1" />
-          Clear Demo Data
+          {t("clear.button")}
         </Button>
 
         {!isPendingDeletion && (
@@ -214,7 +248,7 @@ export function TenantActions({
             disabled={!!loading}
           >
             {isActive ? <PowerOff className="w-4 h-4 mr-1" /> : <Power className="w-4 h-4 mr-1" />}
-            {isActive ? "Deactivate" : "Activate"}
+            {isActive ? t("off.button") : t("on.button")}
           </Button>
         )}
 
@@ -223,80 +257,106 @@ export function TenantActions({
             variant="outline"
             size="sm"
             className="text-amber-600 border-amber-300 hover:bg-amber-50"
-            onClick={() => setShowScheduleDelete(true)}
+            onClick={() => { setShowScheduleDelete(true); setError("") }}
             disabled={!!loading}
           >
             <CalendarX className="w-4 h-4 mr-1" />
-            Schedule Delete
+            {t("mark.button")}
           </Button>
         )}
 
         <Button
           variant="destructive"
           size="sm"
-          onClick={() => { setShowForceDelete(true); setSlugConfirm(""); setError("") }}
+          onClick={openForceDelete}
           disabled={!!loading}
         >
           <Trash2 className="w-4 h-4 mr-1" />
-          Force Delete
+          {t("erase.button")}
         </Button>
       </div>
 
+      {downloadFailed && <p role="alert" className="text-sm text-destructive">{t("errors.download")}</p>}
+
       {/* Deactivate dialog */}
       <Dialog open={showDeactivate} onOpenChange={setShowDeactivate}>
+        <DialogHeader>
+          <DialogTitle>{isActive ? t("off.title", { name: tenantName }) : t("on.title", { name: tenantName })}</DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{isActive ? "Deactivate" : "Activate"} {tenantName}?</DialogTitle>
-          </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            {isActive
-              ? "Users will not be able to log in. Data is preserved."
-              : "This will re-enable login for all users."}
+            {isActive ? t("off.text") : t("on.text")}
           </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeactivate(false)}>Cancel</Button>
-            <Button variant={isActive ? "destructive" : "default"} onClick={handleDeactivateToggle} disabled={!!loading}>
-              {loading === "deactivate" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-              {isActive ? "Deactivate" : "Activate"}
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowDeactivate(false)}>{t("cancel")}</Button>
+          <Button variant={isActive ? "destructive" : "default"} onClick={handleDeactivateToggle} disabled={!!loading}>
+            {loading === "deactivate" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+            {isActive ? t("off.button") : t("on.button")}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       {/* Schedule delete dialog */}
       <Dialog open={showScheduleDelete} onOpenChange={setShowScheduleDelete}>
+        <DialogHeader>
+          <DialogTitle>{t("mark.title", { name: tenantName })}</DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Schedule deletion of {tenantName}?</DialogTitle>
-          </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            The tenant will be deactivated immediately and permanently deleted after <strong>30 days</strong>.
-            You can cancel the deletion at any time during the grace period. A JSON export will be created automatically before deletion.
+            {t("mark.text")}
           </p>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowScheduleDelete(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleScheduleDelete} disabled={!!loading}>
-              {loading === "schedule" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-              Schedule Deletion
-            </Button>
-          </DialogFooter>
+          {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowScheduleDelete(false)}>{t("cancel")}</Button>
+          <Button variant="destructive" onClick={handleScheduleDelete} disabled={!!loading}>
+            {loading === "schedule" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+            {t("mark.confirm")}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       {/* Force delete dialog */}
       <Dialog open={showForceDelete} onOpenChange={setShowForceDelete}>
+        <DialogHeader>
+          <DialogTitle className="text-destructive">{t("erase.title", { name: tenantName })}</DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="text-destructive">Permanently delete {tenantName}?</DialogTitle>
-          </DialogHeader>
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              This will <strong>immediately and permanently</strong> delete all data for this tenant.
-              This action cannot be undone. A JSON export will be attempted before deletion.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("erase.text")}</p>
+            <p className="text-sm text-muted-foreground">{t("erase.copy")}</p>
+            {workHistory === null && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> {t("erase.counting")}
+              </p>
+            )}
+            {workHistory === "failed" && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+                {t("erase.countFailed")}
+                <Button variant="outline" size="sm" onClick={() => void countWorkHistory()}>{t("erase.countAgain")}</Button>
+              </div>
+            )}
+            {workHistory !== null && workHistory !== "failed" && workHistory.any && (
+              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-100">
+                <p className="font-semibold">{t("erase.historyTitle")}</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {HISTORY_LINES.filter((line) => workHistory[line] > 0).map((line) => (
+                    <li key={line}>{t(`erase.history.${line}`, { count: workHistory[line] })}</li>
+                  ))}
+                </ul>
+                <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+                  <Checkbox checked={eraseHistory} onCheckedChange={(checked) => { setEraseHistory(checked); setError("") }} />
+                  {t("erase.historyTick")}
+                </label>
+              </div>
+            )}
             <div className="space-y-1.5">
               <p className="text-sm font-medium">
-                Type <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{tenantSlug}</code> to confirm:
+                {t.rich("typeToConfirm", {
+                  slug: tenantSlug,
+                  code: (chunks) => <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{chunks}</code>,
+                })}
               </p>
               <Input
                 value={slugConfirm}
@@ -306,44 +366,39 @@ export function TenantActions({
               />
             </div>
             {error && (
-              <p className="text-sm text-destructive">{error}</p>
+              <p role="alert" className="text-sm text-destructive">{error}</p>
             )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowForceDelete(false)}>Cancel</Button>
-            <Button
-              variant="destructive"
-              onClick={handleForceDelete}
-              disabled={slugConfirm !== tenantSlug || !!loading}
-            >
-              {loading === "force" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-              Delete Permanently
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowForceDelete(false)}>{t("cancel")}</Button>
+          <Button
+            variant="destructive"
+            onClick={handleForceDelete}
+            disabled={!mayDelete || !!loading}
+          >
+            {loading === "force" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+            {t("erase.confirm")}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       {/* Clear demo data dialog */}
       <Dialog open={showClearDemo} onOpenChange={setShowClearDemo}>
+        <DialogHeader>
+          <DialogTitle className="text-amber-600">{t("clear.title", { name: tenantName })}</DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="text-amber-600">Clear demo data for {tenantName}?</DialogTitle>
-          </DialogHeader>
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Wipes <strong>all business data</strong> (companies, contacts, deals, invoices,
-              tickets, every section) <strong>and resets tenant configuration</strong> (pipelines,
-              custom fields, templates, workflows). Demo and real records are indistinguishable once
-              mixed, so this clears both. Re-run Quick Start to restore demo config.
-            </p>
-            <p className="text-sm text-muted-foreground">
-              <strong>Preserved:</strong> login/users, branding, enabled modules, billing &amp;
-              subscriptions, integrations (API keys, webhooks, messaging channels) and the audit
-              trail. A JSON export is taken first as a safety net. Cannot be undone from the UI.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("clear.text")}</p>
+            <p className="text-sm text-muted-foreground">{t("clear.kept")}</p>
+            <p className="text-sm text-muted-foreground">{t("erase.copy")}</p>
             <div className="space-y-1.5">
               <p className="text-sm font-medium">
-                Type <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{tenantSlug}</code> to confirm:
+                {t.rich("typeToConfirm", {
+                  slug: tenantSlug,
+                  code: (chunks) => <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono">{chunks}</code>,
+                })}
               </p>
               <Input
                 value={clearConfirm}
@@ -355,20 +410,20 @@ export function TenantActions({
             {error && <p className="text-sm text-destructive">{error}</p>}
             {clearResult && <p className="text-sm text-emerald-600">{clearResult}</p>}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowClearDemo(false)}>
-              {clearResult ? "Close" : "Cancel"}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleClearDemo}
-              disabled={clearConfirm !== tenantSlug || !!loading}
-            >
-              {loading === "clear" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-              Clear Demo Data
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowClearDemo(false)}>
+            {clearResult ? t("close") : t("cancel")}
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={handleClearDemo}
+            disabled={clearConfirm !== tenantSlug || !!loading}
+          >
+            {loading === "clear" && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+            {t("clear.confirm")}
+          </Button>
+        </DialogFooter>
       </Dialog>
     </>
   )

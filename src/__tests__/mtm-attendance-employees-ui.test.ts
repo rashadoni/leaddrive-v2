@@ -89,6 +89,35 @@ describe("Personnel → Employees list", () => {
     expect(rows()[0].querySelector("a")!.getAttribute("href")).toContain(`back=${encodeURIComponent("/mtm/attendance/people?tab=employees&show=EXCLUDED")}`)
   })
 
+  // #1396 put the address behind a 300 ms pause in typing. A click on «Card»
+  // inside that pause started the navigation, and the late router.replace then
+  // won and dropped the person back on the list (E2E browser-employment-record,
+  // 2026-11-07). The click must stop the list writing the address, and «back»
+  // must carry what was typed, not what the address had caught up to.
+  it("opening an employee right after typing is not undone by the address catching up", async () => {
+    await render()
+    vi.useFakeTimers()
+    try {
+      await edit("employee-search", "Aylin"); expect(names()).toEqual(["Aylin Demo"])
+      const link = rows()[0].querySelector<HTMLAnchorElement>(`a[aria-label="${pt("employeeEditNamed", { name: "Aylin Demo" })}"]`)!
+      expect(link.getAttribute("href")).toBe(`/mtm/attendance/people/employee-aylin?back=${encodeURIComponent("/mtm/attendance/people?tab=employees&q=Aylin")}`)
+      replace.mockClear()
+      await act(async () => { link.addEventListener("click", event => event.preventDefault(), { once: true }); link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })) })
+      await act(async () => { vi.advanceTimersByTime(1000) })
+      expect(replace).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
+  })
+
+  it("still writes the search into the address after the pause when nobody leaves", async () => {
+    await render()
+    vi.useFakeTimers()
+    try {
+      await edit("employee-search", "Aylin")
+      await act(async () => { vi.advanceTimersByTime(1000) })
+      expect(replace.mock.calls.at(-1)![0]).toBe("/mtm/attendance/people?tab=employees&q=Aylin")
+    } finally { vi.useRealTimers() }
+  })
+
   it("opens with the search and filters the address carries", async () => {
     navigation.params = new URLSearchParams("tab=employees&q=Aylin&team=team-centre")
     await render()
@@ -132,11 +161,13 @@ describe("Add employee", () => {
     await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="attendance-add-employee"]')!.click())
     expect(form().querySelector('input[type="password"]')).toBeNull()
     expect(form().querySelector('[data-testid="attendance-add-employee-code-note"]')!.textContent).toBe(p("addEmployeeCodeNote"))
+    // The personnel number is issued on saving, not typed (owner, 2026-11-03).
+    expect(form().querySelector('[data-testid="attendance-add-employee-number-note"]')!.textContent).toBe(p("addEmployeeNumberNote"))
     await type("addEmployeeName", "Nigar Demo"); await type("addEmployeePhone", "+994 50 111 22 33")
     await send()
     expect(creates()).toHaveLength(1)
-    expect(JSON.parse(String(creates()[0][1]!.body))).toEqual({ name: "Nigar Demo", phone: "+994 50 111 22 33", email: null, position: null, departmentId: null, teamId: null, hireDate: null })
-    expect(container.querySelector('[data-testid="attendance-employee-added"]')!.textContent).toBe(p("addEmployeeDone", { name: "Nigar Demo", phone: "+994 50 111 22 33" }))
+    expect(JSON.parse(String(creates()[0][1]!.body))).toEqual({ name: "Nigar Demo", phone: "+994501112233", email: null, position: null, departmentId: null, teamId: null, hireDate: null })
+    expect(container.querySelector('[data-testid="attendance-employee-added"]')!.textContent).toBe(p("addEmployeeDone", { name: "Nigar Demo", phone: "+994501112233" }))
     expect(container.querySelector('[data-testid="attendance-add-employee-form"]')).toBeNull()
   })
 
@@ -197,10 +228,11 @@ describe("Add employee", () => {
     expect(form().querySelector('[role="alert"]')!.textContent).toBe(p("employeeSectionElsewhere"))
   })
 
-  it("refuses a number without the country code on the spot", async () => {
+  // Since 2026-12-08 the field has Azerbaijan chosen and reads 050… as +994 50…; a number one digit short is refused.
+  it("refuses a number one digit short on the spot", async () => {
     await render()
     await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="attendance-add-employee"]')!.click())
-    await type("addEmployeeName", "Nigar Demo"); await type("addEmployeePhone", "0501112233")
+    await type("addEmployeeName", "Nigar Demo"); await type("addEmployeePhone", "050111223")
     await send()
     expect(creates()).toHaveLength(0)
     expect(form().querySelector('[role="alert"]')!.textContent).toBe(p("addEmployeePhoneInvalid"))
@@ -218,7 +250,7 @@ describe("Add employee", () => {
     await send()
     expect(form().querySelector('[role="alert"]')!.textContent).toBe(p(text))
     expect(input("addEmployeeEmail").value).toBe("taken@example.test")
-    expect(input("addEmployeePhone").value).toBe("+994501112233")
+    expect(input("addEmployeePhone").value).toBe("501112233")
   })
   it.each(["ru", "az", "en"] as const)("explicitly connects the reviewed person to Time with the entered job details in %s", async language => {
     const candidate = { kind: "canonical", userId: "existing-person", name: "Existing Person", claimId: "current-phone-claim", accountVersion: 7, timeActorId: null }
@@ -313,7 +345,7 @@ describe("Add employee", () => {
     expect(form().querySelector('[data-testid="attendance-pending-review"]')).toBeNull()
     expect(form().querySelector('[data-testid="attendance-legacy-person"]')).not.toBeNull()
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/identity/time/onboarding"))).toBe(false)
-    expect(input("addEmployeePhone").value).toBe("+994501112233")
+    expect(input("addEmployeePhone").value).toBe("501112233")
   })
 
   it("clears legacy review when the number changes and never enrolls its stale candidate", async () => {

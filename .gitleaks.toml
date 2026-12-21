@@ -31,7 +31,7 @@ paths = [
 regexTarget = "secret"
 regexes = [
   '''^16d4bf083ad2549cd34e1bd89a53ee958f1625605235fe5370c8acecc401de99$''',
-  '''^c43f3d14fcd68c95b56585ae3844fb8db21db4aefac06b5f210861fd3e2b3907$''',
+  '''^2efda4aa77c291fe014a6e9795a709ed776f1d217c954ba617abf017743f77e5$''',
 ]
 
 [[allowlists]]
@@ -114,3 +114,31 @@ condition = "AND"
 paths = ['''^scripts/identity/README\.md$''']
 regexTarget = "secret"
 regexes = ['''^failed/mutating$''']
+
+[[rules.allowlists]]
+description = "Idempotency key fixture of the «Часы не те?» route test (a request's dedup id the app makes up); not an authentication credential"
+condition = "AND"
+paths = ['''^src/__tests__/api-mtm-customer-hours-request\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^key-12345678$''']
+
+[[allowlists]]
+description = "Synthetic quote link token (a made-up UUID, no quote has it) used only by the customer-link tests"
+condition = "AND"
+paths = [
+  '''^src/__tests__/lib-client-quote\.test\.ts$''',
+  '''^src/__tests__/quote-client-page-ui\.test\.ts$''',
+  '''^src/__tests__/quote-send-panel-ui\.test\.ts$''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^0b7f6c1e-2a34-4d56-8e9f-0123456789ab$''',
+  '''^0b7f6c1e2a344d568e9f0123456789ab$''',
+]
+
+[[allowlists]]
+description = "Synthetic repeat key of one fund withdrawal in the fund rules test (an Idempotency-Key header, not a secret)"
+condition = "AND"
+paths = ['''^src/__tests__/fund-rules-recurring-postgres\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^spend-150-xyz$''']

@@ -5,6 +5,7 @@ import { checkPermission, type Role } from "@/lib/permissions"
 import { effectiveHiddenModules } from "@/lib/user-module-access"
 import { capabilitySettingsFromTenantSettings, getTenantCapabilityDefinition, resolveTenantCapability, tenantModulesFromFields } from "@/lib/tenant-capabilities"
 import { canReviewMtmRouteRequest, resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
+import { isPersonnelGrantHolder, personnelManagerActor } from "@/lib/mtm/attendance-manager"
 import { lockMtmWorkdayTransitions } from "@/lib/mtm/workday"
 import { AttendanceRequestDetailsSchema, AttendanceRequestError } from "@/lib/mtm/attendance-request-contract"
 import { attendanceRequestDto, attendanceRequestSelect, lockAttendanceRequests } from "@/lib/mtm/attendance-request-store"
@@ -15,6 +16,8 @@ import en from "../../../messages/en.json"
 import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
 import { readAttendanceTwoStepApproval } from "@/lib/mtm/attendance-approval-chain"
 import { notifyAttendanceRequestHr } from "@/lib/mtm/attendance-request-notify"
+import { AGENT_LANGUAGE_SELECT, agentLanguage } from "@/lib/mtm/agent-language"
+import { MTM_TEAM_MESSAGES_PUSH_CHANNEL, notifyAgents } from "@/lib/mtm/push-notify"
 
 export const AttendanceDecisionInputSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]), version: z.string().datetime(),
@@ -24,15 +27,16 @@ export const AttendanceDecisionInputSchema = z.object({
 })
 export type AttendanceReviewer = { organizationId: string; userId: string; principalType: "session" | "api_key" }
 
-/** The report-wide HR grant is read-only. Review uses the current web write
- * permission AND current Route & Field scope, never the cached report actor. */
+/** Review uses the current web write permission AND either the HR grant, which
+ * reaches every employee with no card (owner, 2026-11-21), or the current Route &
+ * Field scope. Never the cached report actor. One's own request is refused below. */
 export async function resolveAttendanceReviewerScope(tx: Prisma.TransactionClient, reviewer: AttendanceReviewer) {
   if (reviewer.principalType !== "session") throw new AttendanceRequestError("MTM_ATTENDANCE_DECISION_FORBIDDEN", 403)
   const { organizationId, userId } = reviewer
-  const [user] = await tx.$queryRaw<{ role: string; hiddenModules: string[] }[]>`
-    SELECT "role", "hiddenModules" FROM "users" WHERE "organizationId" = ${organizationId} AND "id" = ${userId}
+  const [user] = await tx.$queryRaw<{ role: string; hiddenModules: string[]; mtmAttendanceAll: boolean }[]>`
+    SELECT "role", "hiddenModules", "mtmAttendanceAll" FROM "users" WHERE "organizationId" = ${organizationId} AND "id" = ${userId}
     AND "isActive" AND "anonymizedAt" IS NULL FOR SHARE`
-  if (!user || !checkPermission(user.role as Role, "mtm", "write") || effectiveHiddenModules(user.role, user.hiddenModules).includes("mtm")) {
+  if (!user || !checkPermission(user.role as Role, "mtm", "write") || effectiveHiddenModules(user.role, user.hiddenModules).includes("personnel")) {
     throw new AttendanceRequestError("MTM_ATTENDANCE_DECISION_FORBIDDEN", 403)
   }
   await tx.$queryRaw`SELECT "id" FROM "organizations" WHERE "id" = ${organizationId} FOR SHARE`
@@ -44,6 +48,7 @@ export async function resolveAttendanceReviewerScope(tx: Prisma.TransactionClien
     modules: tenantModulesFromFields(org), hidden: settings.hidden, requested: settings.requested })
   if (!capability.enabled || capability.status === "disabled") throw new AttendanceRequestError("MTM_ATTENDANCE_DECISION_FORBIDDEN", 403)
   if (!await readAttendanceFeature(tx, organizationId)) throw new AttendanceRequestError("MTM_ATTENDANCE_DISABLED", 404)
+  if (isPersonnelGrantHolder(user)) return personnelManagerActor()
   const actor = await resolveMtmRouteActor(tx, { organizationId, userId, webRole: user.role })
   if (!actor || !["ADMIN", "MANAGER", "SUPERVISOR"].includes(actor.role) || (actor.role !== "ADMIN" && actor.scopedAgentIds === null)) {
     throw new AttendanceRequestError("MTM_ATTENDANCE_DECISION_FORBIDDEN", 403)
@@ -53,10 +58,10 @@ export async function resolveAttendanceReviewerScope(tx: Prisma.TransactionClien
 export async function requireAttendanceReviewer(tx: Prisma.TransactionClient, reviewer: AttendanceReviewer, agentId: string, options: { allowInactive?: boolean } = {}) {
   const { organizationId, userId } = reviewer
   const actor = await resolveAttendanceReviewerScope(tx, reviewer)
-  const target = await tx.mtmAgent.findFirst({ where: { id: agentId, organizationId, ...(options.allowInactive ? {} : { status: "ACTIVE" }) }, select: { userId: true, user: { select: { preferredLanguage: true } } } })
+  const target = await tx.mtmAgent.findFirst({ where: { id: agentId, organizationId, ...(options.allowInactive ? {} : { status: "ACTIVE" }) }, select: { userId: true, ...AGENT_LANGUAGE_SELECT } })
   if (!target || !actor || !canReviewMtmRouteRequest(actor, agentId)) throw new AttendanceRequestError("MTM_ATTENDANCE_DECISION_FORBIDDEN", 403)
   if (target.userId === userId) throw new AttendanceRequestError("MTM_ATTENDANCE_REQUEST_SELF_APPROVAL", 403)
-  return { actor, locale: target.user?.preferredLanguage }
+  return { actor, locale: agentLanguage(target) }
 }
 const notificationMessages = { az: az.mtmAttendance, ru: ru.mtmAttendance, en: en.mtmAttendance }
 export async function decideAttendanceRequestInTransaction(tx: Prisma.TransactionClient, reviewer: AttendanceReviewer, requestId: string, raw: unknown) {
@@ -83,7 +88,7 @@ export async function decideAttendanceRequestInTransaction(tx: Prisma.Transactio
   // the first half and changes nothing but the request; HR decides the rest.
   if (row.status === "PENDING" && access.actor.role !== "ADMIN" && await readAttendanceTwoStepApproval(tx, organizationId)) {
     if (row.managerApprovedAt) {
-      if (decision === "APPROVED" && row.managerApprovedByUserId === userId && row.managerApprovalNote === note) return { request: attendanceRequestDto(row), idempotent: true, passedToHr: true }
+      if (decision === "APPROVED" && row.managerApprovedByUserId === userId && row.managerApprovalNote === note) return { request: attendanceRequestDto(row), idempotent: true, passedToHr: true, notice: null }
       throw new AttendanceRequestError("MTM_ATTENDANCE_REQUEST_AWAITING_HR")
     }
     if (decision === "APPROVED") {
@@ -97,7 +102,7 @@ export async function decideAttendanceRequestInTransaction(tx: Prisma.Transactio
       await notifyAttendanceRequestHr(tx, { organizationId, agentId: candidate.agentId, requestId })
       const passedOn = await tx.mtmHrmRequest.findFirst({ where: { id: requestId, organizationId }, select: attendanceRequestSelect })
       if (!passedOn) throw new AttendanceRequestError("MTM_ATTENDANCE_REQUEST_CHANGED")
-      return { request: attendanceRequestDto(passedOn), idempotent: false, passedToHr: true }
+      return { request: attendanceRequestDto(passedOn), idempotent: false, passedToHr: true, notice: null }
     }
   }
   let idempotent = false
@@ -113,20 +118,37 @@ export async function decideAttendanceRequestInTransaction(tx: Prisma.Transactio
       data: { status: decision, decisionNote: note, decidedAt: now, decidedByUserId: userId } })
     if (changed.count !== 1) throw new AttendanceRequestError("MTM_ATTENDANCE_REQUEST_CHANGED")
   }
+  let notice: { agentId: string; title: string; body: string } | null = null
   if (!idempotent) {
     await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: userId, agentId: candidate.agentId,
       action: "MTM_ATTENDANCE_REQUEST_DECIDED", entity: "hrm_request", entityId: requestId, metadataKind: "mtm_attendance_request",
       oldData: { status: "PENDING" }, newData: { status: decision, actorUserId: userId } } })
     const locale = access.locale === "ru" || access.locale === "en" ? access.locale : "az"
+    const title = notificationMessages[locale][decision === "APPROVED" ? "decisionApproved" : "decisionRejected"]
     await tx.mtmNotification.create({ data: { organizationId, agentId: candidate.agentId,
-      title: notificationMessages[locale][decision === "APPROVED" ? "decisionApproved" : "decisionRejected"], type: decision === "APPROVED" ? "info" : "warning",
+      title, type: decision === "APPROVED" ? "info" : "warning",
       // No reason, medical subtype, attachment or coordinates in an inbox preview.
       metadata: { domain: "route", attendanceRequestId: requestId, status: decision } } })
+    notice = { agentId: candidate.agentId, title, body: notificationMessages[locale].decisionPushBody }
   }
   const updated = await tx.mtmHrmRequest.findFirst({ where: { id: requestId, organizationId }, select: attendanceRequestSelect })
   if (!updated) throw new AttendanceRequestError("MTM_ATTENDANCE_REQUEST_CHANGED")
-  return { request: attendanceRequestDto(updated), idempotent, passedToHr: false }
+  return { request: attendanceRequestDto(updated), idempotent, passedToHr: false, notice }
 }
+/**
+ * A decision reaches the employee's phone (owner, 2026-11-03: «Делай» — the
+ * employee learnt of an approved or refused request only by opening the app).
+ * Sent after the commit, as every push: one that did not go out never undoes
+ * the decision. The push says only approved or refused; the request itself is
+ * read in the app («Sorğular»), where the tap leads.
+ */
 export async function decideAttendanceRequest(reviewer: AttendanceReviewer, requestId: string, raw: unknown) {
-  return prisma.$transaction((tx: Prisma.TransactionClient) => decideAttendanceRequestInTransaction(tx, reviewer, requestId, raw), { timeout: 15_000 })
+  const { notice, ...result } = await prisma.$transaction((tx: Prisma.TransactionClient) => decideAttendanceRequestInTransaction(tx, reviewer, requestId, raw), { timeout: 15_000 })
+  if (notice) {
+    void notifyAgents({ client: prisma, organizationId: reviewer.organizationId, agentIds: [notice.agentId], title: notice.title, body: notice.body,
+      // The high-importance channel pops up over the screen; the default one only
+      // sat in the status bar, and the owner took it for a push that never came.
+      data: { target: "AttendanceRequests", requestId }, channelId: MTM_TEAM_MESSAGES_PUSH_CHANNEL }).catch(error => console.warn("[MTM/attendance/requests] decision push failed", error))
+  }
+  return result
 }

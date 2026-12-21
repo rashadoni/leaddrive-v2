@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
+import { OWN_FIELD_DESCRIPTION_MAX, OWN_MULTI_ENTITIES, requirementFlags, requirementOf, type OwnFieldRequirement } from "@/lib/custom-fields/own-fields"
+import { fieldNameFromLabel } from "@/lib/list-columns"
 
 interface CustomFieldFormData {
   fieldName: string
@@ -15,33 +17,64 @@ interface CustomFieldFormData {
   entityType: string
   fieldType: string
   options: string
-  isRequired: boolean
+  /** How the field is filled: not asked for, worth filling (blue star), or required (red star). */
+  requirement: OwnFieldRequirement
+  /** Only an administrator changes the value; everyone else sees it locked. */
+  adminOnly: boolean
   defaultValue: string
+  /** «Зачем это поле»: shown under ⓘ beside the field and in the warning about an empty recommended one. */
+  description: string
 }
 
 interface CustomFieldFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: () => void
-  initialData?: Partial<CustomFieldFormData> & { id?: string; options?: unknown }
+  initialData?: Partial<Omit<CustomFieldFormData, "requirement" | "description">> & {
+    id?: string; options?: unknown; isRequired?: boolean; isRecommended?: boolean; description?: string | null
+  }
   orgId?: string
+  /** Fields already defined, so the name shown for integrations is the one the server will give. */
+  existingFields?: readonly { entityType: string; fieldName: string }[]
+  /** The entities this screen sets up (Sales: deal and lead; Settings: contact, company, task). The first is the default. */
+  entities?: readonly string[]
 }
 
-export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgId }: CustomFieldFormProps) {
+const DEFAULT_ENTITIES = ["contact", "deal", "lead", "company"] as const
+
+const ENTITY_LABEL_KEYS: Record<string, string> = {
+  contact: "entityContact", deal: "entityDeal", lead: "entityLead", company: "entityCompany", task: "entityTask",
+}
+
+export function CustomFieldForm({
+  open, onOpenChange, onSaved, initialData, orgId, existingFields = [], entities = DEFAULT_ENTITIES,
+}: CustomFieldFormProps) {
   const tf = useTranslations("forms")
   const tc = useTranslations("common")
   const isEdit = !!initialData?.id
   const [form, setForm] = useState<CustomFieldFormData>({
     fieldName: "",
     fieldLabel: "",
-    entityType: "contact",
+    entityType: entities[0] ?? "contact",
     fieldType: "text",
     options: "",
-    isRequired: false,
+    requirement: "optional",
+    adminOnly: false,
     defaultValue: "",
+    description: "",
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  // The type the field has today: «several values» is reached from a one-choice list and left only back to it.
+  const savedType = isEdit ? initialData?.fieldType || "text" : null
+  const multiAllowed = (OWN_MULTI_ENTITIES as readonly string[]).includes(form.entityType)
+  const typeOffered = (type: string): boolean => {
+    if (type === "multiselect" && !multiAllowed) return false
+    if (!savedType || savedType === type) return true
+    if (savedType === "multiselect") return type === "select"
+    if (type === "multiselect") return savedType === "select"
+    return true
+  }
 
   useEffect(() => {
     if (open) {
@@ -50,15 +83,17 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
       setForm({
         fieldName: initialData?.fieldName || "",
         fieldLabel: initialData?.fieldLabel || "",
-        entityType: initialData?.entityType || "contact",
+        entityType: initialData?.entityType || entities[0] || "contact",
         fieldType: initialData?.fieldType || "text",
         options: optionsStr,
-        isRequired: initialData?.isRequired ?? false,
+        requirement: requirementOf({ isRequired: initialData?.isRequired ?? false, isRecommended: initialData?.isRecommended ?? false }),
+        adminOnly: initialData?.adminOnly ?? false,
         defaultValue: initialData?.defaultValue || "",
+        description: initialData?.description || "",
       })
       setError("")
     }
-  }, [open, initialData])
+  }, [open, initialData, entities])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -78,17 +113,26 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
           ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>),
         },
         body: JSON.stringify({
-          fieldName: form.fieldName,
+          // A new field's name for integrations is spelled by the server from the label; an existing one keeps its own.
+          ...(isEdit ? { fieldName: form.fieldName } : {}),
           fieldLabel: form.fieldLabel,
           entityType: form.entityType,
           fieldType: form.fieldType,
           options: optionsArray,
-          isRequired: form.isRequired,
+          ...requirementFlags(form.requirement),
+          adminOnly: form.adminOnly,
           defaultValue: form.defaultValue || undefined,
+          description: form.description.trim(),
         }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "Failed to save")
+      if (!res.ok) {
+        // A change of type that would lose values is said in words, with how many records stand in the way.
+        if (json.code === "SEVERAL_VALUES_HELD") throw new Error(tf("multiBackRefused", { count: json.count ?? 0 }))
+        if (json.code === "TYPE_CHANGE_NOT_ALLOWED") throw new Error(tf("typeChangeRefused"))
+        if (json.code === "MULTI_NOT_FOR_ENTITY") throw new Error(tf("multiNotForEntity"))
+        throw new Error(json.error || "Failed to save")
+      }
       onSaved()
       onOpenChange(false)
     } catch (err) {
@@ -111,43 +155,57 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
         <DialogContent>
           {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
           <div className="grid gap-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="fieldName">{tf("fieldName")} *</Label>
-                <Input id="fieldName" value={form.fieldName} onChange={(e) => update("fieldName", e.target.value)} placeholder="custom_source" required />
-                <p className="mt-1 text-xs text-muted-foreground">{tf("fieldNameHint")}</p>
-              </div>
-              <div>
-                <Label htmlFor="fieldLabel">{tf("displayLabel")} *</Label>
-                <Input id="fieldLabel" value={form.fieldLabel} onChange={(e) => update("fieldLabel", e.target.value)} placeholder="Lead Source" required />
-                <p className="mt-1 text-xs text-muted-foreground">{tf("displayLabelHint")}</p>
-              </div>
+            <div>
+              <Label htmlFor="fieldLabel">{tf("displayLabel")} *</Label>
+              <Input id="fieldLabel" value={form.fieldLabel} onChange={(e) => update("fieldLabel", e.target.value)} required />
+              <p className="mt-1 text-xs text-muted-foreground">{tf("displayLabelHint")}</p>
+              {(isEdit ? form.fieldName : form.fieldLabel.trim()) && (
+                <p className="mt-1 text-xs text-muted-foreground" data-field-api-name>
+                  {tf("fieldApiName")}{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+                    {isEdit ? form.fieldName : fieldNameFromLabel(form.fieldLabel, existingFields.filter((f) => f.entityType === form.entityType).map((f) => f.fieldName))}
+                  </code>
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="entityType">{tf("entityType")}</Label>
-                <Select value={form.entityType} onChange={(e) => update("entityType", e.target.value)}>
-                  <option value="contact">{tf("entityContact")}</option>
-                  <option value="deal">{tf("entityDeal")}</option>
-                  <option value="lead">{tf("entityLead")}</option>
-                  <option value="company">{tf("entityCompany")}</option>
+                <Select value={form.entityType} onChange={(e) => {
+                  const entityType = e.target.value
+                  // Tasks have no «several values» field: a list stays a one-choice list there.
+                  setForm((f) => ({
+                    ...f,
+                    entityType,
+                    fieldType: f.fieldType === "multiselect" && !(OWN_MULTI_ENTITIES as readonly string[]).includes(entityType) ? "select" : f.fieldType,
+                  }))
+                }}>
+                  {entities.map((entity) => (
+                    <option key={entity} value={entity}>{ENTITY_LABEL_KEYS[entity] ? tf(ENTITY_LABEL_KEYS[entity]) : entity}</option>
+                  ))}
                 </Select>
                 <p className="mt-1 text-xs text-muted-foreground">{tf("entityTypeHint")}</p>
               </div>
               <div>
                 <Label htmlFor="fieldType">{tf("fieldType")}</Label>
-                <Select value={form.fieldType} onChange={(e) => update("fieldType", e.target.value)}>
-                  <option value="text">{tf("fieldTypeText")}</option>
-                  <option value="number">{tf("fieldTypeNumber")}</option>
-                  <option value="date">{tf("fieldTypeDate")}</option>
-                  <option value="select">{tf("fieldTypeSelect")}</option>
-                  <option value="boolean">{tf("fieldTypeBoolean")}</option>
-                  <option value="textarea">{tf("fieldTypeTextarea")}</option>
+                <Select id="fieldType" value={form.fieldType} onChange={(e) => update("fieldType", e.target.value)}>
+                  {([
+                    ["text", "fieldTypeText"], ["number", "fieldTypeNumber"], ["date", "fieldTypeDate"],
+                    ["select", "fieldTypeSelect"], ["multiselect", "fieldTypeMultiselect"],
+                    ["boolean", "fieldTypeBoolean"], ["textarea", "fieldTypeTextarea"],
+                  ] as const).filter(([type]) => typeOffered(type)).map(([type, key]) => (
+                    <option key={type} value={type}>{tf(key)}</option>
+                  ))}
                 </Select>
-                <p className="mt-1 text-xs text-muted-foreground">{tf("fieldTypeHint")}</p>
+                <p className="mt-1 text-xs text-muted-foreground" data-field-type-hint>
+                  {savedType === "select" && form.fieldType === "multiselect" ? tf("toMultiHint")
+                    : savedType === "multiselect" && form.fieldType === "select" ? tf("toSelectHint")
+                      : form.fieldType === "multiselect" ? tf("fieldTypeMultiselectHint")
+                        : tf("fieldTypeHint")}
+                </p>
               </div>
             </div>
-            {form.fieldType === "select" && (
+            {(form.fieldType === "select" || form.fieldType === "multiselect") && (
               <div>
                 <Label htmlFor="options">{tf("optionsCommaSeparated")}</Label>
                 <Textarea
@@ -165,11 +223,37 @@ export function CustomFieldForm({ open, onOpenChange, onSaved, initialData, orgI
               <Input id="defaultValue" value={form.defaultValue} onChange={(e) => update("defaultValue", e.target.value)} />
               <p className="mt-1 text-xs text-muted-foreground">{tf("defaultValueHint")}</p>
             </div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={form.isRequired} onChange={(e) => update("isRequired", e.target.checked)} className="rounded" />
-              <span className="text-sm">{tc("required")}</span>
-            </label>
-            <p className="-mt-2 text-xs text-muted-foreground">{tf("requiredFieldHint")}</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="requirement">{tf("fillLevel")}</Label>
+                <Select id="requirement" value={form.requirement} onChange={(e) => update("requirement", e.target.value as OwnFieldRequirement)}>
+                  <option value="optional">{tf("fillOptional")}</option>
+                  <option value="recommended">{tf("fillRecommended")}</option>
+                  <option value="required">{tf("fillRequired")}</option>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">{tf("fillLevelHint")}</p>
+              </div>
+              <div>
+                <Label htmlFor="adminOnly">{tf("whoChanges")}</Label>
+                <Select id="adminOnly" value={form.adminOnly ? "admin" : "everyone"} onChange={(e) => update("adminOnly", e.target.value === "admin")}>
+                  <option value="everyone">{tf("whoChangesEveryone")}</option>
+                  <option value="admin">{tf("whoChangesAdmin")}</option>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">{tf("whoChangesHint")}</p>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="fieldDescription">{tf("fieldWhy")}</Label>
+              <Textarea
+                id="fieldDescription"
+                value={form.description}
+                maxLength={OWN_FIELD_DESCRIPTION_MAX}
+                rows={2}
+                onChange={(e) => update("description", e.target.value)}
+                placeholder={tf("fieldWhyPlaceholder")}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">{tf("fieldWhyHint")}</p>
+            </div>
           </div>
         </DialogContent>
         <DialogFooter>

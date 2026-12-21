@@ -176,6 +176,14 @@ export interface MtmPrismaMock {
   mtmProductGroupMember: ModelMock
   mtmProduct: ModelMock
   mtmProductViewer: ModelMock
+  mtmShelfImage: ModelMock
+  mtmShelfProduct: ModelMock
+  mtmPlanogram: ModelMock
+  mtmPlanogramVersion: ModelMock
+  mtmPlanogramTarget: ModelMock
+  mtmPlanogramCheck: ModelMock
+  mtmPlanogramPhoto: ModelMock
+  mtmPlanogramReport: ModelMock
   mtmPresentationSession: ModelMock
   mtmHrmRequest: ModelMock
   mtmRoute: ModelMock
@@ -199,6 +207,7 @@ export interface MtmPrismaMock {
   mtmAttendanceRule: ModelMock
   mtmAttendanceExplanation: ModelMock
   mtmAttendanceBranch: ModelMock
+  mtmAttendanceBranchScreen: ModelMock
   mtmAttendanceBranchRevision: ModelMock
   mtmAttendancePrimaryBranchRevision: ModelMock
   mtmAttendanceLocationPolicy: ModelMock
@@ -210,10 +219,18 @@ export interface MtmPrismaMock {
   mtmAttendanceRiskCase: ModelMock
   mtmAttendanceRiskDecision: ModelMock
   mtmAttendanceQrEvidence: ModelMock
+  mtmAttendanceBreakLabel: ModelMock
   mtmAttendanceMarkEvidence: ModelMock
   mtmAttendanceAttachment: ModelMock
   mtmAttendanceLeavePolicy: ModelMock
   mtmAttendanceLeaveProfile: ModelMock
+  mtmLeaveEntitlement: ModelMock
+  mtmLeaveOrder: ModelMock
+  mtmEmployeeDocTemplate: ModelMock
+  mtmAnnouncement: ModelMock
+  mtmEmployeeDossier: ModelMock
+  mtmEmployeeFile: ModelMock
+  mtmEmployeeSignDocument: ModelMock
   mtmAttendanceMonthClose: ModelMock
   mtmAttendanceMonthMember: ModelMock
   mtmAttendanceMonthDay: ModelMock
@@ -280,7 +297,9 @@ export interface MtmPrismaMock {
   mtmOnboarding: ModelMock
   mtmCustomerCreateRequest: ModelMock
   mtmCustomerLocationRequest: ModelMock
+  mtmCustomerHoursRequest: ModelMock
   mtmJointFieldSession: ModelMock
+  mtmJointVisitPlan: ModelMock
   mtmVisitEvaluation: ModelMock
   mtmContactCreateRequest: ModelMock
   mtmDeviceToken: ModelMock
@@ -393,6 +412,14 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmProductGroupMember: makeModel(),
     mtmProduct: makeModel(),
     mtmProductViewer: makeModel(),
+    mtmShelfImage: makeModel(),
+    mtmShelfProduct: makeModel(),
+    mtmPlanogram: makeModel(),
+    mtmPlanogramVersion: makeModel(),
+    mtmPlanogramTarget: makeModel(),
+    mtmPlanogramCheck: makeModel(),
+    mtmPlanogramPhoto: makeModel(),
+    mtmPlanogramReport: makeModel(),
     mtmPresentationSession: makeModel(),
     mtmHrmRequest: makeModel(),
     mtmRoute: makeModel(),
@@ -416,6 +443,7 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmAttendanceRule: makeModel(),
     mtmAttendanceExplanation: makeModel(),
     mtmAttendanceBranch: makeModel(),
+    mtmAttendanceBranchScreen: makeModel(),
     mtmAttendanceBranchRevision: makeModel(),
     mtmAttendancePrimaryBranchRevision: makeModel(),
     mtmAttendanceLocationPolicy: makeModel(),
@@ -427,10 +455,18 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmAttendanceRiskCase: makeModel(),
     mtmAttendanceRiskDecision: makeModel(),
     mtmAttendanceQrEvidence: makeModel(),
+    mtmAttendanceBreakLabel: makeModel(),
     mtmAttendanceMarkEvidence: makeModel(),
     mtmAttendanceAttachment: makeModel(),
     mtmAttendanceLeavePolicy: makeModel(),
     mtmAttendanceLeaveProfile: makeModel(),
+    mtmLeaveEntitlement: makeModel(),
+    mtmLeaveOrder: makeModel(),
+    mtmEmployeeDocTemplate: makeModel(),
+    mtmAnnouncement: makeModel(),
+    mtmEmployeeDossier: makeModel(),
+    mtmEmployeeFile: makeModel(),
+    mtmEmployeeSignDocument: makeModel(),
     mtmAttendanceMonthClose: makeModel(),
     mtmAttendanceMonthMember: makeModel(),
     mtmAttendanceMonthDay: makeModel(),
@@ -495,7 +531,9 @@ export function makeMtmPrismaMock(): MtmPrismaMock {
     mtmOnboarding: makeModel(),
     mtmCustomerCreateRequest: makeModel(),
     mtmCustomerLocationRequest: makeModel(),
+    mtmCustomerHoursRequest: makeModel(),
     mtmJointFieldSession: makeModel(),
+    mtmJointVisitPlan: makeModel(),
     mtmVisitEvaluation: makeModel(),
     mtmContactCreateRequest: makeModel(),
     mtmDeviceToken: makeModel(),

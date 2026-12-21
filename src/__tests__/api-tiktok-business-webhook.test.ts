@@ -45,6 +45,7 @@ const runWithTenantSpy = vi.fn((_organizationId: string, fn: () => unknown) => f
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    organization: { findUnique: vi.fn(async () => ({ settings: { language: "az" } })) },
     $transaction: vi.fn(async (
       callback: (tx: { $executeRaw: typeof advisoryLockSpy }) => Promise<unknown>,
     ) => callback({ $executeRaw: advisoryLockSpy })),
@@ -82,7 +83,8 @@ vi.mock("@/lib/social/monitoring-import-fence", () => ({
 }))
 
 vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: executeWorkflowsSpy }))
-vi.mock("@/lib/notifications", () => ({ createNotification: vi.fn(async () => ({})) }))
+const createNotificationSpy = vi.fn(async () => ({}))
+vi.mock("@/lib/notifications", () => ({ createNotification: createNotificationSpy }))
 vi.mock("@/lib/webhooks", () => ({ fireWebhooks: fireWebhooksSpy }))
 vi.mock("@/lib/unified-profile/profile-builder", () => ({ refreshProfileForSource: vi.fn(async () => ({})) }))
 
@@ -187,6 +189,10 @@ describe("POST /api/v1/webhooks/tiktok-business", () => {
       expect.objectContaining({ id: "lead_1" }),
       { awaitDelivery: true },
     )
+    // The bell speaks the organization's language: it was Russian for everybody until 2026-12-13.
+    expect(createNotificationSpy).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId: "org_1", title: "Yeni lid", message: "Lid yaradıldı: «Aysel Aliyeva», mənbə: TikTok Lead Ads",
+    }))
     // The lead's lock is taken on the fence's own transaction, not on one of its own.
     expect(withTenantFence).toHaveBeenCalledWith(
       "org_1",

@@ -150,6 +150,7 @@ export const GET = withMtmRlsAuth("mtm", "read", async (_req, auth) => {
         where: {
           organizationId: auth.orgId,
           deletedAt: null,
+          planogramVersions: { none: {} },
           ...(agentScope
             ? {
                 OR: [

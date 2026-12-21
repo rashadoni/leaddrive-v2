@@ -55,7 +55,7 @@ describe("POST /api/cron/tenant-file-encryption-backfill", () => {
     const labels = locations.map((location) => location.label)
     expect(labels).toEqual(expect.arrayContaining([
       "inbox", "web-chat", "whatsapp", "telegram", "contract-images", "avatars",
-      "mtm-photos", "mtm-photo-thumbnails", "contracts", "tasks", "tickets", "mtm-documents", "mtm-attendance",
+      "mtm-photos", "mtm-photo-thumbnails", "contracts", "tasks", "tickets", "mtm-documents", "mtm-attendance", "company-marks",
     ]))
     expect(labels).not.toEqual(expect.arrayContaining(["logos"]))
     expect(labels.indexOf("mtm-photo-thumbnails")).toBeGreaterThan(labels.indexOf("mtm-photos"))

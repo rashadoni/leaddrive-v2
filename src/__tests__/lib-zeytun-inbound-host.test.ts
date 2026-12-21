@@ -2,11 +2,12 @@ import { createHash } from "node:crypto"
 import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { createInboundPilotHost } from "@/lib/voice-agent/pharmacy/zeytun-inbound-host"
 import { type InboundPilotCall, type InboundPilotConfig } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
 import { type ZeytunCallDatabase } from "@/lib/voice-agent/pharmacy/zeytun-call-loader"
 import { ZeytunSnapshotStore } from "@/lib/voice-agent/pharmacy/zeytun-snapshot-store"
+import { SalesHistoryStore } from "@/lib/voice-agent/pharmacy/zeytun-sales-history"
 import { getRlsContext, runWithRlsBypass } from "@/lib/rls-context"
 import { payload } from "./fixtures/zeytun-balances"
 import { clientRow, clientsXml } from "./fixtures/zeytun-clients"
@@ -88,6 +89,54 @@ describe("private inbound pilot host", () => {
     const catalog = await f.host.loadCatalog(line)
     expect(catalog.version).toMatch(/^[a-f0-9]{64}$/)
   })
+  // Owner 2026-11-28: «Smekta» heard as «Demək olar» — the line's own orders gave the recognizer a handful of hints.
+  it("hints the recognizer with what 1C sold most, also before the line has any order of its own", async () => {
+    const f = await fixture()
+    const orders = { pharmacyPhoneOrderLine: { findMany: async () => [] } }
+    const host = createInboundPilotHost({ ...f.options, orders: orders as never })
+    const line: InboundPilotConfig = { version: 1, enabled: true, purpose: "zeytun_line", id: "eeeeeeee-1111-4111-8111-111111111111",
+      organizationId: f.config.organizationId, channelConfigId: f.config.channelConfigId, issuedAt: f.config.issuedAt,
+      expiresAt: "2026-10-29T12:00:00Z", approvalReference: "owner", orderOrganizationId: "org-zeytun",
+      approvedSource: { organizationId: f.config.approvedSource.organizationId, scopeKey: f.config.approvedSource.scopeKey } }
+    const pharmacy = "3ed36d74-0000-11e9-80cb-0894ef5e9ba2", sold = "05bf4b43-5c22-11e9-80c5-0894ef5e9ba2"
+    // The nightly job writes under the 1C source's organization, not the order organization (prod, 2026-11-28).
+    const store = new SalesHistoryStore(f.options.snapshotDirectory, line.approvedSource.organizationId)
+    await new SalesHistoryStore(f.options.snapshotDirectory, "org-zeytun").saveIndex({})
+    await store.save(pharmacy, new Map([["ZN1", { date: new Date().toISOString().slice(0, 10), products: [sold] }]]))
+    await store.saveIndex({ [pharmacy]: { at: Date.now(), complete: true } })
+    // The first call starts both readings in the background and waits for neither.
+    expect(host.learnedNames!(line)).toBeNull()
+    await vi.waitFor(() => expect(host.learnedNames!(line)?.ordered(5)).toEqual([sold]))
+  })
+
+  it("runs the line in the organization that holds its number, and the rehearsal only in the default one", async () => {
+    const f = await fixture()
+    // Owner, 2026-10-26: «переноси линию Зейтуна в его организацию».
+    const line: InboundPilotConfig = { version: 1, enabled: true, purpose: "zeytun_line", id: "dddddddd-1111-4111-8111-111111111111",
+      organizationId: "org-zeytun", channelConfigId: "channel-zeytun", issuedAt: f.config.issuedAt,
+      expiresAt: "2026-10-29T12:00:00Z", approvalReference: "owner", orderOrganizationId: "org-zeytun",
+      approvedSource: { organizationId: f.config.approvedSource.organizationId, scopeKey: f.config.approvedSource.scopeKey } }
+    const call = { ...f.call, organizationId: "org-zeytun", channelConfigId: "channel-zeytun" }
+    // Without a number of its own the other organization's grant reads and claims nothing.
+    expect(await f.host.loadCall(line, call.providerCallId)).toBeNull()
+    expect(await f.host.claim(line, call)).toBe(false)
+    const asked: string[] = []
+    const holdsLine = async (organizationId: string, channelConfigId: string) => {
+      asked.push(`${organizationId}/${channelConfigId}`)
+      return organizationId === "org-zeytun" && channelConfigId === "channel-zeytun"
+    }
+    const host = createInboundPilotHost({ ...f.options, holdsLine })
+    f.state.rows = [{ ...call, startedAt: new Date(call.startedAt) }]
+    expect(await host.loadCall(line, call.providerCallId)).toMatchObject({ organizationId: "org-zeytun", channelConfigId: "channel-zeytun" })
+    // The call is read under its own organization's context, not the default one.
+    expect(f.state.queries.at(-1)?.rls).toEqual({ orgId: "org-zeytun" })
+    expect(await host.claim(line, call)).toBe(true)
+    expect(asked).toContain("org-zeytun/channel-zeytun")
+    // A number routed to another channel does not open this one.
+    expect(await host.loadCall({ ...line, channelConfigId: "channel-other" }, call.providerCallId)).toBeNull()
+    // The rehearsal never moves: another organization's rehearsal grant is refused even with a number.
+    expect(await host.loadCall({ ...f.config, organizationId: "org-zeytun", channelConfigId: "channel-zeytun" }, call.providerCallId)).toBeNull()
+  })
   it("finds the pharmacies 1C lists for the caller's number, and none from a stale or absent list", async () => {
     const f = await fixture()
     const pharmacySource = { organizationId: "clients-test", scopeKey: "c".repeat(64) }
@@ -111,6 +160,35 @@ describe("private inbound pilot host", () => {
     expect(await host.findPharmacies!(line, "+994500000009")).toEqual([])
     // The rehearsal grant has no pharmacy list.
     expect(await host.findPharmacies!(f.config, "+994500000001")).toEqual([])
+
+    // Owner 2026-11-28: an operator's own number orders for the pilot pharmacies it is bound to,
+    // in the file's order; a GUID the 1C list no longer has is left out.
+    await writeFile(join(f.root, "zeytun-operator-phones.json"), JSON.stringify({ phones: {
+      "+994500000007": ["66666666-6666-4777-8888-999999999999", "33333333-4444-4555-8666-777777777777", "77777777-6666-4777-8888-999999999999"],
+    } }), { mode: 0o600 })
+    const withOperator = createInboundPilotHost(f.options)
+    expect((await withOperator.findPharmacies!(line, "+994500000007")).map((p) => p.name)).toEqual(["Səfa", "Sınaq aptek"])
+    // Every other number is read from 1C as before.
+    expect((await withOperator.findPharmacies!(line, "+994500000002")).map((p) => p.name).sort()).toEqual(["Nur Aptek", "Səfa"])
+    // A file that is not the expected shape binds nothing.
+    await writeFile(join(f.root, "zeytun-operator-phones.json"), JSON.stringify({ phones: { "+994500000007": ["not-a-guid"] } }), { mode: 0o600 })
+    expect(await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000007")).toEqual([])
+
+    // Zeytun's «Aptek Metro» shops are not in 1C's list (2026-12-02): the private list beside the grant
+    // adds them, so an operator's number bound to one names it.
+    await writeFile(join(f.root, "zeytun-operator-phones.json"), JSON.stringify({ phones: {
+      "+994500000008": ["aaaaaaaa-2222-4333-8444-555555555555"] } }), { mode: 0o600 })
+    expect(await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000008")).toEqual([])
+    await writeFile(join(f.root, "zeytun-metro-shops.json"), JSON.stringify({ shops: [
+      { guid: "AAAAAAAA-2222-4333-8444-555555555555", name: "Aptek Metro 28 May" }] }), { mode: 0o600 })
+    const withMetro = createInboundPilotHost(f.options)
+    expect(await withMetro.findPharmacies!(line, "+994500000008")).toEqual([
+      { guid: "aaaaaaaa-2222-4333-8444-555555555555", name: "Aptek Metro 28 May", address: null }])
+    expect((await withMetro.findPharmacies!(line, "+994500000002")).map((p) => p.name).sort()).toEqual(["Nur Aptek", "Səfa"])
+    // An unreadable list leaves the line on 1C's own list.
+    await writeFile(join(f.root, "zeytun-metro-shops.json"), "{not json", { mode: 0o600 })
+    expect(await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000008")).toEqual([])
+    expect((await createInboundPilotHost(f.options).findPharmacies!(line, "+994500000001")).map((p) => p.name)).toEqual(["Sınaq aptek"])
   })
   it("reads only the snapshot header to learn whether it changed", async () => {
     const f = await fixture()

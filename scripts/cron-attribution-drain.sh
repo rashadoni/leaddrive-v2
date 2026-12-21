@@ -2,11 +2,13 @@
 # C9 #17 — Marketing Attribution incremental recompute DRAINER.
 # Recomputes ONLY the active models flagged dirty (a deal entered/left a won
 # stage) and compare-and-clears the flag — so a won deal updates attribution
-# within ~1 minute without a Redis/BullMQ queue (Postgres-cron drainer pattern).
-# The nightly cron-attribution-recompute.sh full sweep stays as the backstop.
+# without a Redis/BullMQ queue (Postgres-cron drainer pattern), and gives an
+# organization with campaigns its default model first.
 #
-# Add to crontab (every minute):
-#   * * * * * /usr/local/lib/leaddrive-v2/ops/current/cron-scripts/cron-attribution-drain.sh >> /var/log/leaddrive-attribution-drain.log 2>&1
+# Do NOT add this script to crontab: scripts/install-resilience-crons.sh
+# schedules /api/cron/attribution-drain through cron-trigger.sh (the jobs
+# process, quarter-hour), and removes a crontab line naming this script.
+# It stays for a run by hand.
 
 # Read only the cron credential from the canonical app environment. Do not
 # source it: app.env contains values that are not safe shell input.

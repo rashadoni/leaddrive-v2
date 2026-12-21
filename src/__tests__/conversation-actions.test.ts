@@ -8,6 +8,7 @@ const checkAiCaps = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/ai/budget", () => ({ checkConversationAiLimits: checkAiCaps }))
 
 const updateMany = vi.hoisted(() => vi.fn())
+const organizationFindUnique = vi.hoisted(() => vi.fn(async () => ({ settings: { language: "az" } })))
 const socialConversationFindFirst = vi.hoisted(() => vi.fn())
 // A2 — the ai_reply gate loads the channel's reply policy; null = gating off (send).
 const channelConfigFindFirst = vi.hoisted(() => vi.fn(async () => null))
@@ -33,6 +34,7 @@ const maybeCreateQualifiedLeadTask = vi.hoisted(() => vi.fn(async () => ({ creat
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    organization: { findUnique: organizationFindUnique },
     socialConversation: { updateMany, findFirst: socialConversationFindFirst },
     channelMessage: { findFirst: channelMessageFindFirst },
     conversationParticipant: { upsert },
@@ -355,9 +357,9 @@ describe("ai_reply", () => {
   })
 
   it("enforces conversation and contact reply caps before generation and releases the claim", async () => {
-    checkAiCaps.mockResolvedValue({ allowed: false, reason: "conversation_cap" })
+    checkAiCaps.mockResolvedValue({ allowed: false, reason: "contact_monthly_cap" })
     const r = await executeConversationAction({ type: "ai_reply" }, baseCtx())
-    expect(r).toEqual({ ok: false, action: "ai_reply", error: "conversation_cap" })
+    expect(r).toEqual({ ok: false, action: "ai_reply", error: "contact_monthly_cap" })
     expect(checkAiCaps).toHaveBeenCalledWith({ orgId: "org_1", conversationId: "c_1", contactId: "ct_1" })
     expect(generateAiReply).not.toHaveBeenCalled()
     expect(sendReply).not.toHaveBeenCalled()
@@ -487,7 +489,10 @@ describe("ai_reply", () => {
     const r = await executeConversationAction({ type: "ai_reply" }, ctx)
     expect(r).toEqual({ ok: true, action: "ai_reply", detail: { messageId: "m_1", status: "delivered", escalated: true } })
     expect(userFindMany).toHaveBeenCalled()
-    expect(createNotification).toHaveBeenCalled()
+    // In the organization's language: it was Russian for everybody until 2026-12-13.
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "u_admin", title: "Bot dialoqu operatora ötürdü", message: expect.stringContaining("(telegram)"),
+    }))
     expect(emitConversationEvent).toHaveBeenCalledWith({
       organizationId: "org_1",
       conversationId: "c_1",
@@ -769,9 +774,11 @@ describe("business_hours_gate", () => {
         replyMessage: "Welcome",
       },
     })
+    // The page the conversation came in on goes along: its own hours win over the platform's.
     expect(getBusinessHoursDecision).toHaveBeenCalledWith({
       organizationId: "org_1",
       channelType: "whatsapp",
+      channelConfigId: "ch_1",
     })
     expect(sendReply).not.toHaveBeenCalled()
     expect(updateMany).not.toHaveBeenCalled()

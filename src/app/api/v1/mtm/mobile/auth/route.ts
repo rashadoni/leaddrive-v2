@@ -33,7 +33,9 @@ type ResolvedAuthAgent = MobileLoginAgent
 // AUTH_RATE_LIMIT remains the audit-window metadata; enforcement uses the two
 // Redis-backed policies below.
 const AUTH_RATE_LIMIT = { maxRequests: 5, windowMs: 60_000 }
-const AUTH_IP_RATE_LIMIT = { maxRequests: 20, windowSeconds: 60 }
+// Per address: one office Wi-Fi signs everybody in (2026-11-05; was 20).
+// Guessing a password is bounded per account below, not per address.
+const AUTH_IP_RATE_LIMIT = { maxRequests: 100, windowSeconds: 60 }
 const AUTH_PRINCIPAL_RATE_LIMIT = { maxRequests: 5, windowSeconds: 60 }
 const MAX_MOBILE_LOGIN_BODY_SIZE = 8 * 1024
 
@@ -217,7 +219,8 @@ export async function POST(req: NextRequest) {
     let agent: ResolvedAuthAgent | null = null
     if (resolvedOrg && enteredPhone !== null) {
       const org = resolvedOrg
-      const owner = await findPhoneOwner(prisma, org.id, enteredPhone)
+      // Each app opens its own card of this number (owner, 2026-12-08).
+      const owner = await findPhoneOwner(prisma, org.id, enteredPhone, parsed.data.application)
       const found = owner.kind === "found" ? await prisma.mtmAgent.findFirst({ where: { id: owner.agentId, organizationId: org.id } }) : null
       if (found && found.status === "ACTIVE") {
         agent = { ...found, organization: org }

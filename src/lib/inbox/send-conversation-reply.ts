@@ -1,14 +1,19 @@
 import { createHash } from "node:crypto"
+import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { sendEmail } from "@/lib/email"
 import { sendSms } from "@/lib/sms"
-import { sendWhatsAppMessage, sendWhatsAppMedia } from "@/lib/whatsapp"
+import { sendWhatsAppMessage, sendWhatsAppMedia, sendWhatsAppTemplate } from "@/lib/whatsapp"
 import { resolveTelegramSendTarget, sendTelegramText } from "@/lib/telegram"
 import { sendTelegramMedia } from "@/lib/telegram-media"
 import { sendChatwootMessage } from "@/lib/chatwoot"
-import { sendFacebookMessage, sendInstagramMessage } from "@/lib/facebook"
 import { sendVkMessage } from "@/lib/vkontakte"
-import { sendInstagramLoginMessage } from "@/lib/social/instagram-login"
+import { metaDmAttachmentType, sendMetaCommentPrivateReply, sendMetaDmAsPerson, sendMetaDmAttachment, sendMetaDmText } from "@/lib/social/meta-dm-attachment"
+import { INSTAGRAM_COMMENT_TEXT_ONLY, replyToInstagramComment } from "@/lib/social/instagram-comments"
+import { createOutboundMediaLink } from "@/lib/inbox/outbound-media-link"
+import { META_OUTSIDE_WINDOW } from "@/lib/inbox/meta-reply-window"
+import { providerMessageId, quotePreview } from "@/lib/inbox/message-quote"
+import { missingTemplateValues, renderTemplateMessage } from "@/lib/whatsapp-template-text"
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { isImageMime } from "@/lib/inbox-attachment"
@@ -65,11 +70,45 @@ export interface SendConversationReplyOptions {
     cooldownMs: number
     nowMs?: number
   }
+  /**
+   * An answer to an Instagram comment (lib/social/instagram-comments). `public` goes under the post.
+   * `direct` goes as the comment's one private reply while Meta still allows it
+   * (`privateReplyAllowed`), otherwise as an ordinary Direct message — which Meta takes only inside
+   * the person's own 24-hour window. The caller resolves the comment row; nothing here trusts a client id.
+   */
+  instagramComment?: {
+    commentId: string
+    inboundMessageId: string
+    mode: "direct" | "public"
+    privateReplyAllowed: boolean
+  } | null
+  /**
+   * The message in this conversation that the reply answers — a CRM row id, never a provider id.
+   * The row is re-read here and its own `wamid`/`mid` is what reaches Meta (lib/inbox/message-quote).
+   */
+  replyToMessageId?: string | null
+  /**
+   * A «düzəliş» of our own message: no Meta API edits a message already sent, so this sends the new
+   * words quoting the wrong ones and strikes the old message through in the thread.
+   */
+  correction?: boolean
+  /**
+   * An approved WhatsApp template, the only thing Meta accepts once the 24-hour window has closed.
+   * Values go in the order the template declares its placeholders; the thread stores the sentence
+   * they make (lib/whatsapp-template-text), not the template's name.
+   */
+  template?: { name: string; language?: string | null; values?: string[] } | null
 }
+
 
 export type SendConversationReplyResult =
   | { success: true; statusCode: 201; data: { id: string; status: string } & Record<string, unknown> }
   | { success: false; statusCode: 400 | 409 | 500; error: string; internal?: boolean; deliveryUnknown?: boolean; attemptId?: string; autoReplyCooldown?: boolean }
+
+/** Typed by a person in the inbox — the only send Meta's HUMAN_AGENT tag may carry. */
+function sentByPerson(extra: Record<string, unknown> | undefined): boolean {
+  return extra?.authorType === "operator" && extra.aiAutoReply !== true && extra.aiGenerated !== true
+}
 
 function escHtml(value: unknown): string {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -306,11 +345,36 @@ async function finalizeChatwootDelivery(
 }
 
 /** Shared outbound pipeline for the inbox composer and conversation automation actions. */
+/**
+ * Meta takes one private reply per comment. The comment row remembers it went, so the composer stops
+ * offering it and the next Direct answer goes as an ordinary message.
+ */
+async function markPrivateReplySent(organizationId: string, inboundMessageId: string): Promise<void> {
+  try {
+    const row = await prisma.channelMessage.findFirst({
+      where: { id: inboundMessageId, organizationId },
+      select: { metadata: true },
+    })
+    const metadata = objectMetadata(row?.metadata)
+    const igComment = objectMetadata(metadata.igComment)
+    if (!row || !igComment.commentId) return
+    await prisma.channelMessage.update({
+      where: { id: inboundMessageId },
+      data: { metadata: { ...metadata, igComment: { ...igComment, privateReplyAt: new Date().toISOString() } } },
+    })
+  } catch (error) {
+    // The reply is with the customer; a lost mark only means Meta refuses a second private reply.
+    console.error("[sendConversationReply] private reply mark failed:", error)
+  }
+}
+
 export async function sendConversationReply(opts: SendConversationReplyOptions): Promise<SendConversationReplyResult> {
   const { organizationId: orgId, channel, to, body, subject, contactId, leadId, conversationId, attachment } = opts
   let { channelConfigId } = opts
   let status = "delivered"
   let whatsAppMessageId: string | undefined
+  let metaMessageId: string | undefined
+  let metaMessageIds: string[] | undefined
   let errorMsg = ""
   let resolvedChatId: string | undefined
   let deliveryUnknown = false
@@ -322,9 +386,47 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
   // Chatwoot took the text; the provider behind the inbox still gets to refuse
   // it, and this id is how the poller later says which row that was.
   let chatwootMessageId: string | null = null
+  let metaOutsideWindow = false
+  let commentReply: { commentId: string; mode: "public" | "private" | "direct"; replyId?: string } | null = null
   let recordedMessage: ({ id: string; status: string } & Record<string, unknown>) | null = null
+  /** The words of a template send: what the thread shows instead of the template's name. */
+  let templateText: string | null = null
+
+  /** The quoted message, resolved from this conversation — see SendConversationReplyOptions.replyToMessageId. */
+  let quoted: {
+    id: string
+    preview: string
+    direction: "inbound" | "outbound"
+    providerId: string | null
+    metadata: Record<string, unknown>
+  } | null = null
 
   try {
+    if (opts.replyToMessageId) {
+      if (!conversationId) {
+        return { success: false, statusCode: 400, error: "A conversation is required to answer one of its messages" }
+      }
+      const row = await prisma.channelMessage.findFirst({
+        where: { id: opts.replyToMessageId, organizationId: orgId, conversationId, channelType: channel },
+        select: { id: true, body: true, direction: true, externalId: true, metadata: true },
+      })
+      // A forged or stale id answers nothing: refused rather than sent as an ordinary message, so
+      // the operator sees that the quote was lost instead of the customer getting a bare line.
+      if (!row) return { success: false, statusCode: 400, error: "The message being answered is not in this conversation" }
+      if (opts.correction && row.direction !== "outbound") {
+        return { success: false, statusCode: 400, error: "Only a message sent by the company can be corrected" }
+      }
+      quoted = {
+        id: row.id,
+        preview: quotePreview(row.body),
+        direction: row.direction === "outbound" ? "outbound" : "inbound",
+        // Missing on a row that never reached a provider (a failed send, an imported one): the CRM
+        // still shows what is answered, the customer's app simply has nothing to quote.
+        providerId: providerMessageId(row),
+        metadata: objectMetadata(row.metadata),
+      }
+    }
+
     switch (channel) {
       case "email": {
         if (!to.includes("@")) return { success: false, statusCode: 400, error: "Для email нужен корректный адрес" }
@@ -374,6 +476,50 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         const binding = await checkWhatsAppReplyChannel({ organizationId: orgId, to, channelConfigId })
         if (!binding.allowed) return { success: false, statusCode: 409, error: WHATSAPP_REPLY_CHANNEL_MISMATCH }
         channelConfigId = binding.channelConfigId
+        // An approved template — the only thing Meta takes once the 24-hour window has closed. The
+        // template belongs to THIS number: it is read under the number the reply goes out on, and
+        // the row keeps the sentence, so the operator reads what the customer got.
+        if (opts.template) {
+          const stored = await prisma.whatsAppTemplate.findFirst({
+            where: {
+              organizationId: orgId,
+              channelConfigId: channelConfigId ?? undefined,
+              name: opts.template.name,
+              status: "APPROVED",
+              ...(opts.template.language ? { language: opts.template.language } : {}),
+            },
+            select: { name: true, language: true, category: true, bodyText: true, headerType: true, headerText: true, footerText: true, variables: true },
+          })
+          if (!stored) {
+            return { success: false, statusCode: 400, error: "This number has no such approved template" }
+          }
+          const values = (opts.template.values ?? []).map((value) => String(value ?? ""))
+          const missing = missingTemplateValues(stored, values)
+          // Meta fills a missing value with nothing and sends the sentence with a hole in it.
+          if (missing.length) {
+            return { success: false, statusCode: 400, error: `Template values ${missing.join(", ")} are empty` }
+          }
+          const result = await sendWhatsAppTemplate({
+            to,
+            templateName: stored.name,
+            languageCode: stored.language,
+            variables: values,
+            organizationId: orgId,
+            contactId: contactId || undefined,
+            leadId: leadId || undefined,
+            channelConfigId,
+            // The row below is the canonical one; the transport's own «[template:name]» is not.
+            ...(conversationId ? { skipLog: true } : {}),
+          })
+          if (!result.success) return { success: false, statusCode: 500, error: result.error || "WhatsApp template send failed" }
+          status = "sent"
+          whatsAppMessageId = result.messageId
+          templateText = renderTemplateMessage(stored, values)
+          if (!conversationId) {
+            return { success: true, statusCode: 201, data: { id: "wa-sent", status: "sent" } }
+          }
+          break
+        }
         if (attachment) {
           const result = await sendWhatsAppMedia({
             to,
@@ -383,6 +529,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
             caption: body.trim() || undefined,
             organizationId: orgId,
             channelConfigId,
+            replyToMessageId: quoted?.providerId ?? null,
           })
           status = result.success ? "sent" : "failed"
           whatsAppMessageId = result.messageId
@@ -401,6 +548,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
           // The live composer keeps the historical self-logging behavior. Flow actions need
           // one conversation-linked canonical row, so they suppress the transport log below.
           ...(conversationId ? { skipLog: true } : {}),
+          replyToMessageId: quoted?.providerId ?? null,
         })
         if (!result.success) return { success: false, statusCode: 500, error: result.error || "WhatsApp send failed" }
         status = "sent"
@@ -528,13 +676,88 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         if (!config?.apiKey) return { success: false, statusCode: 400, error: `${channel} не настроен` }
         // An Instagram-Login token only works against graph.instagram.com; a Facebook-Login page
         // token only against graph.facebook.com. The webhook's AI auto-reply already splits this way.
-        const ok = channel === "facebook"
-          ? await sendFacebookMessage(to, body, config.apiKey, orgId)
-          : isIgLogin(config.settings)
-            ? await sendInstagramLoginMessage(to, body, config.apiKey)
-            : await sendInstagramMessage(to, body, config.apiKey, orgId)
-        status = ok ? "delivered" : "failed"
-        if (!ok) errorMsg = `${channel} send failed`
+        const token = config.apiKey
+        const igLogin = channel === "instagram" && isIgLogin(config.settings)
+        // Past 24 hours after the customer's last message Meta refuses; a person's reply then goes
+        // once more with the HUMAN_AGENT tag (7 days, once Meta has approved the feature).
+        const byPerson = sentByPerson(opts.extraMetadata)
+        // Meta's own words for the refusal are in the token owner's language; the row keeps a fixed
+        // line and the caller gets a code.
+        const failure = (what: string, r: { error: string | null; outsideWindow?: true }) => {
+          if (r.outsideWindow) metaOutsideWindow = true
+          return `${what}${r.outsideWindow ? ": outside the customer's messaging window (Meta code 10)" : r.error ? `: ${r.error}` : ""}`
+        }
+        // Meta echoes every send back to the webhook; the ids kept here are how the echo is known
+        // to be ours and not a reply typed in the app (lib/inbox/meta-dm-app-echo).
+        const sentIds: string[] = []
+        const igComment = channel === "instagram" ? opts.instagramComment ?? null : null
+        if (igComment && !igLogin) return { success: false, statusCode: 400, error: "Instagram comments need an Instagram-Login connection" }
+        if (igComment && attachment && (igComment.mode === "public" || igComment.privateReplyAllowed)) {
+          return { success: false, statusCode: 400, error: INSTAGRAM_COMMENT_TEXT_ONLY }
+        }
+        if (igComment?.mode === "public") {
+          const reply = await replyToInstagramComment({ commentId: igComment.commentId, text: body, token })
+          status = reply.ok ? "delivered" : "failed"
+          if (!reply.ok) errorMsg = `instagram comment reply failed${reply.error ? `: ${reply.error}` : ""}`
+          // Meta reports the reply back to the webhook as the account's own comment; this id is how
+          // that echo is known to be ours (lib/inbox/instagram-comment-ingest).
+          if (reply.replyId) metaMessageId = reply.replyId
+          commentReply = { commentId: igComment.commentId, mode: "public", ...(reply.replyId ? { replyId: reply.replyId } : {}) }
+          break
+        }
+        if (igComment?.mode === "direct" && igComment.privateReplyAllowed) {
+          const sent = await sendMetaCommentPrivateReply({ igLogin, commentId: igComment.commentId, token, text: body })
+          if (sent.messageId) {
+            metaMessageId = sent.messageId
+            metaMessageIds = [sent.messageId]
+          }
+          status = sent.ok ? "delivered" : "failed"
+          if (!sent.ok) errorMsg = `instagram private reply failed${sent.error ? `: ${sent.error}` : ""}`
+          commentReply = { commentId: igComment.commentId, mode: "private" }
+          if (sent.ok) await markPrivateReplySent(orgId, igComment.inboundMessageId)
+          break
+        }
+        if (igComment) commentReply = { commentId: igComment.commentId, mode: "direct" }
+        if (attachment) {
+          const type = metaDmAttachmentType(channel, attachment.mime)
+          if (!type) {
+            return { success: false, statusCode: 400, error: "Instagram принимает фото, видео, аудио и PDF" }
+          }
+          const link = createOutboundMediaLink(attachment.url, orgId)
+          if (!link) return { success: false, statusCode: 400, error: "Invalid or missing attachment" }
+          const file = await sendMetaDmAsPerson(
+            (humanAgent) => sendMetaDmAttachment({ igLogin, recipientId: to, token, type, url: link, humanAgent, replyToMid: quoted?.providerId ?? null }),
+            byPerson,
+          )
+          if (file.messageId) sentIds.push(file.messageId)
+          status = file.ok ? "delivered" : "failed"
+          if (!file.ok) {
+            errorMsg = failure(`${channel} send failed`, file)
+            break
+          }
+          // Text cannot ride with an attachment in one call, so the caption follows it.
+          if (body.trim()) {
+            const caption = await sendMetaDmAsPerson(
+              (humanAgent) => sendMetaDmText({ igLogin, recipientId: to, token, text: body, humanAgent }),
+              byPerson,
+            )
+            if (caption.messageId) sentIds.push(caption.messageId)
+            // The file is with the customer; a lost caption is reported, not hidden.
+            if (!caption.ok) errorMsg = failure(`${channel}: file sent, text failed`, caption)
+          }
+        } else {
+          const sent = await sendMetaDmAsPerson(
+            (humanAgent) => sendMetaDmText({ igLogin, recipientId: to, token, text: body, humanAgent, replyToMid: quoted?.providerId ?? null }),
+            byPerson,
+          )
+          if (sent.messageId) sentIds.push(sent.messageId)
+          status = sent.ok ? "delivered" : "failed"
+          if (!sent.ok) errorMsg = failure(`${channel} send failed`, sent)
+        }
+        if (sentIds.length) {
+          metaMessageId = sentIds[0]
+          metaMessageIds = sentIds
+        }
         break
       }
 
@@ -564,6 +787,19 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
     if (errorMsg) metadata.error = errorMsg
     if (deliveryUnknown) metadata.deliveryUnknown = true
     if (resolvedChatId) metadata.chatId = resolvedChatId
+    if (metaMessageIds) metadata.metaMessageIds = metaMessageIds
+    if (commentReply) metadata.igCommentReply = commentReply
+    if (opts.template && templateText) {
+      metadata.template = { name: opts.template.name, language: opts.template.language ?? null, values: opts.template.values ?? [] }
+    }
+    if (quoted) {
+      metadata.replyTo = {
+        id: quoted.id,
+        preview: quoted.preview,
+        direction: quoted.direction,
+        ...(opts.correction ? { correction: true } : {}),
+      }
+    }
     if (channel === "tiktok") {
       metadata.chatwootConversationId = to
       metadata.deliveryAttempted = true
@@ -588,17 +824,37 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         from: "system",
         to,
         subject: subject || undefined,
-        body,
+        body: templateText ?? body,
         mediaUrl: attachment?.url,
-        messageType: attachment ? (isImageMime(attachment.mime) ? "image" : "document") : undefined,
+        messageType: attachment
+          ? isImageMime(attachment.mime) ? "image"
+            : attachment.mime.startsWith("video/") ? "video"
+              : attachment.mime.startsWith("audio/") ? "audio" : "document"
+          : undefined,
         status,
-        externalId: whatsAppMessageId,
+        externalId: whatsAppMessageId ?? metaMessageId,
         contactId: contactId || undefined,
         leadId: leadId || undefined,
         conversationId: conversationId || undefined,
         metadata: Object.keys(metadata).length ? metadata : undefined,
           },
         })
+
+    // The corrected message stays in the thread, struck through, pointing at the one that replaced
+    // it (lib/inbox/message-quote). Only once the new words are with the customer: a failed send
+    // corrects nothing. Delivery already happened, so a bookkeeping failure is logged, not thrown.
+    if (quoted && opts.correction && status !== "failed") {
+      await prisma.channelMessage.update({
+        where: { id: quoted.id },
+        data: {
+          metadata: {
+            ...quoted.metadata,
+            correctedAt: new Date().toISOString(),
+            correctedById: message.id,
+          } as Prisma.InputJsonValue,
+        },
+      }).catch((error: unknown) => console.error("[sendConversationReply] marking the corrected message failed:", error))
+    }
 
     if ((channel === "email" || channel === "sms") && (contactId || to)) {
       ensureConversation(orgId, {
@@ -616,8 +872,18 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
     if (conversationId && (status === "delivered" || status === "sent")) {
       await prisma.socialConversation.updateMany({
         where: { id: conversationId, organizationId: orgId },
-        data: { lastMessage: body, lastMessageAt: new Date() },
+        // A template send carries no body of its own: the list would show an empty line where the
+        // customer got a whole sentence (lib/whatsapp-template-text).
+        data: { lastMessage: templateText ?? body, lastMessageAt: new Date() },
       })
+    }
+    // The customer has an answer: the cards in the employees' Telegram that still offer an AI draft
+    // for this conversation say so instead (lib/inbox/ai-draft-telegram). Not awaited — Telegram's
+    // latency is no part of a reply.
+    if (conversationId && status !== "failed") {
+      void import("@/lib/inbox/ai-draft-telegram")
+        .then((m) => m.settleAiDraftCards({ organizationId: orgId, conversationId, state: "answered" }))
+        .catch(() => undefined)
     }
 
     if (status === "failed") {
@@ -630,7 +896,9 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
           ...(recordedMessage?.id ? { attemptId: recordedMessage.id } : {}),
         }
       }
-      return { success: false, statusCode: 500, error: errorMsg || "Ошибка отправки" }
+      // A code, not Meta's words: the screen says it in its own language, with how long ago the
+      // customer wrote (lib/inbox/meta-reply-window).
+      return { success: false, statusCode: 500, error: metaOutsideWindow ? META_OUTSIDE_WINDOW : errorMsg || "Ошибка отправки" }
     }
     return { success: true, statusCode: 201, data: message as unknown as { id: string; status: string } & Record<string, unknown> }
   } catch (error) {

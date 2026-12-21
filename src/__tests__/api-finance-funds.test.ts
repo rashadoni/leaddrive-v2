@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 /*  Mocks                                                              */
 /* ------------------------------------------------------------------ */
 vi.mock("@/lib/prisma", () => ({
+  logAudit: vi.fn(),
   prisma: {
     fund: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
     fundRule: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
@@ -12,11 +13,14 @@ vi.mock("@/lib/prisma", () => ({
     eventCommandReceipt: { findUnique: vi.fn(), create: vi.fn() },
     domainEvent: { create: vi.fn() },
     eventOutbox: { create: vi.fn() },
-    cashFlowEntry: { findMany: vi.fn() },
     bill: { findFirst: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     billPayment: { findMany: vi.fn(), create: vi.fn() },
-    paymentRegistryEntry: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(), aggregate: vi.fn(), deleteMany: vi.fn() },
+    paymentRegistryEntry: { findMany: vi.fn(), create: vi.fn(), count: vi.fn(), groupBy: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+    organization: { findUnique: vi.fn(async () => ({ settings: {} })) },
     paymentOrder: { count: vi.fn() },
+    billFile: { findMany: vi.fn(async () => []) },
+    $executeRaw: vi.fn(async () => 1),
+    $queryRaw: vi.fn(async () => []),
     $executeRawUnsafe: vi.fn(),
     $queryRawUnsafe: vi.fn(),
     $transaction: vi.fn(),
@@ -313,12 +317,23 @@ describe("GET /api/finance/funds/[id]/rules", () => {
   it("returns rules for the fund", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.fund.findFirst).mockResolvedValue({ id: "fund-1" } as any)
-    const rules = [{ id: "r1", name: "Auto-allocate" }]
+    const rules = [
+      { id: "r1", name: "Tax", triggerType: "revenue_percentage", percentage: 0.1, fixedAmount: null, activeSince: new Date("2026-12-15T09:00:00Z") },
+      { id: "r2", name: "Old", triggerType: "invoice_paid", percentage: null, fixedAmount: null, activeSince: new Date("2026-01-01T09:00:00Z") },
+    ]
     vi.mocked(prisma.fundRule.findMany).mockResolvedValue(rules as any)
+    vi.mocked(prisma.fundTransaction.findMany).mockResolvedValue([
+      { relatedId: "r1:pay-2", amount: 30, createdAt: new Date("2026-12-15T11:00:00Z") },
+      { relatedId: "r1:pay-1", amount: 12.5, createdAt: new Date("2026-12-15T10:00:00Z") },
+    ] as any)
     const res = await rulesGet(makeReq(), { params: params() })
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.data).toHaveLength(1)
+    // A rule says what it has put in; the old «when paid» says it never ran.
+    expect(json.data.map((rule: any) => [rule.id, rule.runs, rule.legacy, rule.deposits?.count ?? 0, rule.deposits?.total ?? 0, rule.deposits?.lastAmount ?? null])).toEqual([
+      ["r1", true, false, 2, 42.5, 30],
+      ["r2", false, true, 0, 0, null],
+    ])
   })
 })
 
@@ -333,15 +348,27 @@ describe("POST /api/finance/funds/[id]/rules", () => {
   it("creates a new fund rule", async () => {
     vi.mocked(getOrgId).mockResolvedValue("org-1")
     vi.mocked(prisma.fund.findFirst).mockResolvedValue({ id: "fund-1" } as any)
-    const rule = { id: "r2", name: "Tax reserve", triggerType: "invoice_paid", percentage: 10 }
+    const rule = { id: "r2", name: "Tax reserve", triggerType: "revenue_percentage", percentage: 0.1 }
     vi.mocked(prisma.fundRule.create).mockResolvedValue(rule as any)
     const res = await rulesPost(
-      makeReq("http://localhost/x", "POST", { name: "Tax reserve", triggerType: "invoice_paid", percentage: 10 }),
+      makeReq("http://localhost/x", "POST", { name: "Tax reserve", triggerType: "revenue_percentage", percentage: 0.1 }),
       { params: params() },
     )
     expect(res.status).toBe(201)
     const json = await res.json()
     expect(json.data.name).toBe("Tax reserve")
+  })
+
+  it("refuses a rule that could never run, by name", async () => {
+    vi.mocked(getOrgId).mockResolvedValue("org-1")
+    vi.mocked(prisma.fund.findFirst).mockResolvedValue({ id: "fund-1" } as any)
+    const post = (body: object) => rulesPost(makeReq("http://localhost/x", "POST", body), { params: params() })
+    // The old «when an invoice is paid» never ran in any version: it is not written again.
+    expect(await (await post({ name: "Old", triggerType: "invoice_paid" })).json()).toEqual({ error: "KIND_UNKNOWN", code: "KIND_UNKNOWN" })
+    // 10 means 1000%: the share is a fraction, 0.1 is 10%.
+    expect((await (await post({ name: "Tax", triggerType: "revenue_percentage", percentage: 10 })).json()).code).toBe("PERCENT_INVALID")
+    expect((await (await post({ name: "Rent", triggerType: "fixed_monthly", fixedAmount: 0 })).json()).code).toBe("AMOUNT_INVALID")
+    expect(prisma.fundRule.create).not.toHaveBeenCalled()
   })
 
   it("rejects a fund from another organization", async () => {
@@ -493,7 +520,6 @@ describe("POST /api/finance/funds/[id]/transactions", () => {
     vi.mocked(prisma.fund.findFirst).mockResolvedValue({
       id: "fund-1", currentBalance: 200, currency: "AZN", isActive: true,
     } as any)
-    vi.mocked(prisma.cashFlowEntry.findMany).mockResolvedValue([])
     vi.mocked(prisma.fundTransaction.create).mockResolvedValue({
       id: "tx-2",
       fundId: "fund-1",
@@ -554,8 +580,12 @@ describe("PUT /api/finance/payables/[id]", () => {
     expect(res.status).toBe(404)
   })
 
+  // What a correction does to the money is proved on a real Postgres: finance-supplier-bills-postgres.test.ts.
   it("updates bill fields", async () => {
-    vi.mocked(prisma.bill.findFirst).mockResolvedValue({ id: "bill-1" } as any)
+    vi.mocked(prisma.bill.findFirst).mockResolvedValue({
+      id: "bill-1", billNumber: "B-1", vendorName: "AWS", vendorId: null, title: "Cloud", status: "pending", currency: "AZN",
+      totalAmount: 10, paidAmount: 0, balanceDue: 10, issueDate: new Date("2026-03-01"), dueDate: null, paidAt: null, category: null, notes: null,
+    } as any)
     vi.mocked(prisma.bill.update).mockResolvedValue({ id: "bill-1", vendorName: "GCP" } as any)
     const res = await billPut(makeReq("http://localhost/x", "PUT", { vendorName: "GCP" }), { params: params("bill-1") })
     expect(res.status).toBe(200)
@@ -635,7 +665,8 @@ describe("GET /api/finance/payables/stats", () => {
     expect(json.data).toHaveProperty("total")
     expect(json.data).toHaveProperty("aging")
     expect(json.data).toHaveProperty("topVendors")
-    expect(json.data.aging).toHaveLength(4)
+    // «not yet due» has a bucket of its own, as in receivables
+    expect(json.data.aging.map((b: any) => b.amount)).toEqual([0, 500, 0, 0, 0])
   })
 })
 
@@ -656,18 +687,22 @@ describe("GET /api/finance/registry", () => {
     const entries = [{ id: "re-1", direction: "outgoing", amount: 100 }]
     vi.mocked(prisma.paymentRegistryEntry.findMany).mockResolvedValue(entries as any)
     vi.mocked(prisma.paymentRegistryEntry.count).mockResolvedValue(1 as any)
-    vi.mocked(prisma.paymentRegistryEntry.aggregate)
-      .mockResolvedValueOnce({ _sum: { amount: 5000 } } as any)   // incoming
-      .mockResolvedValueOnce({ _sum: { amount: 3000 } } as any)   // outgoing
+    vi.mocked(prisma.paymentRegistryEntry.groupBy as any).mockResolvedValue([
+      { direction: "incoming", currency: "USD", _sum: { amount: 700 } },
+      { direction: "incoming", currency: "AZN", _sum: { amount: 5000 } },
+      { direction: "outgoing", currency: "AZN", _sum: { amount: 3000 } },
+    ])
     vi.mocked(prisma.paymentOrder.count).mockResolvedValue(2 as any)
 
     const res = await registryGet(makeReq("http://localhost/api/finance/registry?direction=outgoing"))
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.data).toHaveLength(1)
-    expect(json.stats.totalIncoming).toBe(5000)
-    expect(json.stats.totalOutgoing).toBe(3000)
-    expect(json.stats.netFlow).toBe(2000)
+    // the organization's own currency first, and never one total of two
+    expect(json.stats.byCurrency).toEqual([
+      { currency: "AZN", incoming: 5000, outgoing: 3000, net: 2000 },
+      { currency: "USD", incoming: 700, outgoing: 0, net: 700 },
+    ])
     expect(json.stats.pendingOrdersCount).toBe(2)
     expect(json.total).toBe(1)
     expect(json.page).toBe(1)

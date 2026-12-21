@@ -25,8 +25,8 @@ const source = readFileSync(
 
 describe("browser call state is scoped to its lead", () => {
   it("tears the call down when the card moves to another lead", () => {
-    // The cleanup must be keyed on leadId, not on mount.
-    const leadScopedEffect = source.match(/useEffect\(\(\) => \(\) => \{([\s\S]*?)\}, \[leadId(?:, [^\]]+)?\]\)/)
+    // The cleanup must be keyed on the card's record — a lead, a contact or a company (targetKey) — not on mount.
+    const leadScopedEffect = source.match(/useEffect\(\(\) => \(\) => \{([\s\S]*?)\}, \[targetKey(?:, [^\]]+)?\]\)/)
     expect(leadScopedEffect).toBeTruthy()
 
     // …and that cleanup must actually end the call and clear the flags, not
@@ -42,7 +42,7 @@ describe("browser call state is scoped to its lead", () => {
     // Cleanups run in declaration order. The unmount effect sets
     // mountedRef.current = false; if it ran first, the lead-scoped cleanup
     // would be updating state the component no longer considers itself to own.
-    const leadScoped = source.indexOf("}, [leadId")
+    const leadScoped = source.indexOf("}, [targetKey")
     const unmount = source.indexOf("mountedRef.current = false")
     expect(leadScoped).toBeGreaterThan(-1)
     expect(unmount).toBeGreaterThan(-1)

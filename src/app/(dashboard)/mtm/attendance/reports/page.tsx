@@ -2,7 +2,6 @@ import Link from "next/link"
 import { ArrowRight, ChevronLeft } from "lucide-react"
 import { getTranslations } from "next-intl/server"
 import { MtmAttendanceReportViewer } from "@/components/mtm/attendance-report-viewer"
-import { MtmAttendanceLeaveBalances } from "@/components/mtm/attendance-leave-balances"
 import { MtmAttendanceDecisionJournal } from "@/components/mtm/attendance-decision-journal"
 import { ATTENDANCE_REPORTS, ATTENDANCE_REPORT_GROUPS, NEW_ATTENDANCE_REPORTS, isAttendanceReportKey } from "@/lib/mtm/attendance-reports-catalog"
 import type { AttendanceSearchParams } from "@/lib/mtm/attendance-legacy-redirect"
@@ -22,7 +21,7 @@ export default async function PersonnelReportsPage({ searchParams }: { searchPar
       <div><h1 className="text-2xl font-bold tracking-tight">{t(`reports.${report}.title`)}</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t(`reports.${report}.hint`)}</p>
         <ReportExample label={t("reportExample")} text={t(`reports.${report}.example`)} className="mt-2 max-w-3xl" /></div>
       <MtmAttendanceReportViewer report={report} initialDate={date} />
-    </> : report === "leaveBalances" ? <MtmAttendanceLeaveBalances /> : <MtmAttendanceDecisionJournal />}
+    </> : <MtmAttendanceDecisionJournal />}
   </div>
   return <div className="space-y-6" data-testid="attendance-reports-hub">
     <div><h1 className="text-2xl font-bold tracking-tight">{t("reportsTitle")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("reportsIntro")}</p></div>

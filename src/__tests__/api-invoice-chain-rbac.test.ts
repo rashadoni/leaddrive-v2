@@ -126,7 +126,8 @@ describe("invoice-chain tenant boundaries", () => {
     expect(res.status).toBe(404)
     expect(mocks.invoiceFindFirst).toHaveBeenCalledWith({
       where: { id: "foreign-invoice", organizationId: "org-1" },
-      select: { chainJourneyId: true, contactId: true },
+      // the contract link too: a chain does not start for an invoice of a contract not signed yet (src/lib/clm/invoice-hold.ts)
+      select: { chainJourneyId: true, contactId: true, contractId: true },
     })
     expect(mocks.getOrCreateJourney).not.toHaveBeenCalled()
     expect(mocks.journeyFindFirst).not.toHaveBeenCalled()

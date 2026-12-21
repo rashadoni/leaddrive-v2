@@ -11,10 +11,12 @@
  */
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { fundRulesSoon } from "@/lib/finance/fund-rules"
 import { calculateBalance } from "@/lib/invoice-calculations"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
-import { createNotification } from "@/lib/notifications"
+import { invoicePaidNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { applyAutoEarn } from "@/lib/loyalty"
 
 export interface RecordInvoicePaymentInput {
@@ -99,7 +101,10 @@ export async function recordInvoicePaymentInTx(
       direction: "incoming",
       amount: input.amount,
       currency: paymentCurrency,
-      counterpartyName: invoice.recipientName || "Unknown",
+      // The company paid for, when the invoice names no recipient: «Unknown» stood in the registry until 2026-12-15.
+      counterpartyName: invoice.recipientName
+        || (invoice.companyId ? (await tx.company.findFirst({ where: { id: invoice.companyId, organizationId: orgId }, select: { name: true } }))?.name : null)
+        || "—",
       counterpartyId: invoice.companyId,
       sourceType: "invoice_payment",
       sourceId: payment.id,
@@ -137,20 +142,56 @@ export async function recordInvoicePaymentInTx(
 }
 
 /**
+ * Taking a payment off an invoice: the payment, its registry row and the invoice's totals, inside the caller's
+ * transaction under the same invoice lock as recording one. Null — no such payment on this invoice. After commit the
+ * caller reverses loyalty points when `newBalanceDue > 0` (`reverseAutoEarn`).
+ */
+export async function removeInvoicePaymentInTx(tx: Prisma.TransactionClient, orgId: string, invoiceId: string, paymentId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${invoiceId} AND "organizationId" = ${orgId} FOR UPDATE`
+  const invoice = await tx.invoice.findFirst({ where: { id: invoiceId, organizationId: orgId } })
+  if (!invoice) return null
+  const payment = await tx.invoicePayment.findFirst({ where: { id: paymentId, invoiceId, organizationId: orgId } })
+  if (!payment) return null
+
+  await tx.invoicePayment.delete({ where: { id: paymentId } })
+  // The registry row written with the payment has no foreign key to it, so
+  // nothing takes it out but this. Left behind, it kept the payment listed
+  // as received and counted in the registry's totals.
+  await tx.paymentRegistryEntry.deleteMany({ where: { organizationId: orgId, sourceType: "invoice_payment", sourceId: paymentId } })
+  const newPaidAmount = decimalToNumber(invoice.paidAmount) - decimalToNumber(payment.amount)
+  const newBalanceDue = calculateBalance(decimalToNumber(invoice.totalAmount), newPaidAmount)
+  const remainsFullyPaid = newBalanceDue <= 0
+  const newStatus = remainsFullyPaid ? "paid" : newPaidAmount <= 0 ? "sent" : "partially_paid"
+
+  const updated = await tx.invoice.updateMany({
+    where: { id: invoiceId, organizationId: orgId },
+    data: {
+      paidAmount: Math.max(0, newPaidAmount),
+      balanceDue: Math.max(0, newBalanceDue),
+      status: newStatus,
+      paidAt: remainsFullyPaid ? (invoice.paidAt ?? new Date()) : null,
+    },
+  })
+  if (updated.count !== 1) throw new Error("Invoice changed during payment deletion")
+  return { invoice, newBalanceDue }
+}
+
+/**
  * Best-effort follow-ups once the payment has committed. Runs under the same
  * tenant scope as the transaction.
  */
 export function afterInvoicePaymentRecorded(orgId: string, invoice: InvoiceRow, newBalanceDue: number): void {
+  // A fund's share of every customer payment, part or whole (src/lib/finance/fund-rules.ts).
+  fundRulesSoon(orgId)
   if (newBalanceDue > 0) return
 
   // Org-wide (userId: "") so Finance-team members with access see it.
   // Org-wide = in-app only (no per-recipient push target).
-  createNotification({
+  notifyInLanguage({
     organizationId: orgId,
     userId: "",
     type: "success",
-    title: "Invoice paid",
-    message: `Invoice ${invoice.invoiceNumber} paid`,
+    text: invoicePaidNotice({ number: invoice.invoiceNumber }),
     entityType: "invoice",
     entityId: invoice.id,
     kind: "invoice.paid",

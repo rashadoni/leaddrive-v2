@@ -1,11 +1,18 @@
+import { facebookCommentEvents } from "@/lib/social/facebook-comments"
+import { ingestFacebookComment } from "@/lib/inbox/facebook-comment-ingest"
 import { getSharedMessengerApp } from "@/lib/social/shared-messenger-app"
+import { fetchAndStoreMetaMedia } from "@/lib/inbox/meta-media"
+import { keepMetaDmAdReferral, rememberConversationAd } from "@/lib/inbox/meta-dm-ad-referral"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { upsertSocialConversation } from "@/lib/facebook"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { isDuplicateInsert } from "@/lib/social/meta-inbound-idempotency"
 import { sanitizeLog } from "@/lib/sanitize"
+import { describeMetaMessageShape } from "@/lib/social/meta-message-shape"
+import { isMetaUnsend, markMetaDmUnsent, metaInboundText } from "@/lib/social/meta-dm-inbound-content"
 import { resolveMetaSenderName } from "@/lib/social/meta-sender-profile"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import type { ChannelConfig } from "@prisma/client"
@@ -16,9 +23,11 @@ import {
   type MetaSurface,
 } from "@/lib/social/inbound-channel-ranking"
 import {
+  handleFacebookInboundAudio,
   handleInstagramInboundAudio,
   parseInstagramAttachment,
 } from "@/lib/social/instagram-inbound-audio"
+import { transcribeAndStoreInboundVoice } from "@/lib/inbox/inbound-voice-transcript"
 import { handleDemoSocialEntry } from "@/lib/demo-center/demo-social-inbound"
 
 const VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN
@@ -228,14 +237,49 @@ export async function POST(req: NextRequest) {
       await runWithTenant(channel.organizationId, async () => {
 
       for (const event of entry.messaging || []) {
-        if (event.message?.is_echo) continue // skip echoes
+        if (event.message?.is_echo) {
+          // A reply typed in Messenger / the Instagram app itself, or the echo of one we sent — kept
+          // as an outbound row so the thread shows it is answered (lib/inbox/meta-dm-app-echo).
+          try {
+            const { ingestMetaDmEcho } = await import("@/lib/inbox/meta-dm-app-echo")
+            await ingestMetaDmEcho({ channel, platform, accountId: String(event.sender?.id || pageId), event })
+          } catch (e) {
+            console.error("[FB Webhook] echo ingest failed:", e)
+          }
+          continue
+        }
         // Seen receipts, reactions, edits and postbacks arrive in the same `messaging` array but carry
         // no `message`. Recording them wrote a phantom "[media]" inbound (no mid, no attachment) a few
         // seconds after the customer's real text, and counted it as unread.
         if (!event.message) continue
+        // The customer deleted a message: not a new one — the one it names is marked
+        // (lib/social/meta-dm-inbound-content). Stored as «[media]» before 2026-11-16.
+        if (isMetaUnsend(event.message)) {
+          const unsentMid = typeof event.message.mid === "string" ? event.message.mid.trim() : ""
+          if (unsentMid) {
+            try {
+              const found = await markMetaDmUnsent({ organizationId: channel.organizationId, channelType: platform, mid: unsentMid })
+              console.log(`[FB Webhook] customer deleted a message (org=${sanitizeLog(channel.organizationId)}, found=${found})`)
+            } catch (e) {
+              console.error("[FB Webhook] unsend failed:", e)
+            }
+          }
+          continue
+        }
         const senderId = event.sender?.id
-        const text = event.message?.text || "[media]"
-        const { mediaUrl, messageType } = parseInstagramAttachment(event.message?.attachments)
+        // Words, or the words of a card with buttons (another business's auto-reply, the card
+        // Instagram adds to a phone number) — lib/social/meta-dm-inbound-content.
+        const cardText = event.message?.text ? null : metaInboundText(event.message)
+        const text = event.message?.text || cardText || "[media]"
+        // Both are replaced below when the file is kept.
+        let { mediaUrl, messageType } = parseInstagramAttachment(event.message?.attachments) as { mediaUrl: string | null; messageType: string | null }
+        // Neither words nor a file Meta hands over: the row is stored as "[media]" and the inbox says
+        // the content is only in the app. Its shape (no content) is logged so the form can be learned.
+        if (!event.message?.text && !cardText && !mediaUrl) {
+          console.log(`[FB Webhook] message without text or file (org=${sanitizeLog(channel.organizationId)}, ${describeMetaMessageShape(event.message)})`)
+        } else if (cardText) {
+          console.log(`[FB Webhook] card message (org=${sanitizeLog(channel.organizationId)}, lines=${cardText.split("\n").length})`)
+        }
         const externalMessageId =
           typeof event.message?.mid === "string" && event.message.mid.trim()
             ? event.message.mid.trim()
@@ -255,6 +299,21 @@ export async function POST(req: NextRequest) {
           if (duplicate) continue
         }
 
+        // Keep the customer's file itself, typed by what it is — not Meta's link and its label
+        // (lib/inbox/meta-media). Not kept: the message holds Meta's link, as before.
+        const storedMedia = mediaUrl ? await fetchAndStoreMetaMedia(mediaUrl, channel.organizationId) : null
+        if (storedMedia) {
+          mediaUrl = storedMedia.url
+          messageType = storedMedia.kind
+        }
+        // The ad the customer tapped (Click-to-Messenger / Direct ads): its title and picture go on
+        // the message, so the team sees which product «qiyməti neçəyədir?» asks about
+        // (lib/inbox/meta-dm-ad-referral).
+        const adReferral = await keepMetaDmAdReferral(event, channel.organizationId)
+        const storedAudio = storedMedia
+          ? { bytes: storedMedia.bytes, contentType: storedMedia.mime, filename: storedMedia.fileName ?? undefined }
+          : undefined
+
         const senderName = await resolveMetaSenderName({
           organizationId: channel.organizationId, platform, senderId,
           token: channel.apiKey, igLogin: isIgLogin(channel.settings), accountId: channel.pageId,
@@ -264,7 +323,12 @@ export async function POST(req: NextRequest) {
           senderName, text, channel.id
         )
 
-        const messageMetadata = { senderId, pageId, platform }
+        // The customer answered one message of the thread: Meta names it in `reply_to.mid`, and
+        // the inbox draws that message over their words (lib/inbox/message-quote).
+        const quotedMid = typeof (event.message as { reply_to?: { mid?: unknown } } | undefined)?.reply_to?.mid === "string"
+          ? ((event.message as { reply_to: { mid: string } }).reply_to.mid.trim() || null)
+          : null
+        const messageMetadata = { senderId, pageId, platform, ...(adReferral ? { adReferral: adReferral.message } : {}), ...(quotedMid ? { replyToExternalId: quotedMid } : {}) }
         // The duplicate check above is a read-then-skip, so two CONCURRENT redeliveries of the same
         // `mid` can both pass it. The partial unique index (migration 20260920160000) makes the
         // loser fail here with P2002 instead of inserting a second copy.
@@ -295,12 +359,13 @@ export async function POST(req: NextRequest) {
           throw e
         }
 
+        await rememberConversationAd({ organizationId: channel.organizationId, conversationId: conv.id, kept: adReferral, log: "[FB Webhook]" })
+
         // Phase 2b + collaborators — notify the assignee AND every internal participant (deduped).
         // Fail-soft, never blocks the 200 owed to Meta.
         notifyConversationRecipients(channel.organizationId, conv.id, conv.assignedTo, {
           type: "info",
-          title: "New message",
-          message: `New message in ${platform}`,
+          text: newMessageNotice({ channel: platform }),
           entityType: "inbox_message",
           entityId: conv.id,
           kind: "inbox.message",
@@ -346,21 +411,28 @@ export async function POST(req: NextRequest) {
           } catch (e) {
             console.error("[FB Webhook] auto-reply failed:", e)
           }
-        } else if (platform === "instagram" && messageType === "audio" && mediaUrl && replyMode === "ai" && outboundToken) {
-          const { sendInstagramMessage } = await import("@/lib/facebook")
+        } else if (messageType === "audio" && mediaUrl && replyMode === "ai" && outboundToken) {
+          // A voice note on an AI-answered page: understood, then answered like typed text — on
+          // Messenger too, not only Instagram (owner, 2026-11-10).
+          const { sendFacebookMessage, sendInstagramMessage } = await import("@/lib/facebook")
           const send = (reply: string) =>
-            sendInstagramMessage(senderId, reply, outboundToken, channel.organizationId)
-          await handleInstagramInboundAudio({
+            platform === "instagram"
+              ? sendInstagramMessage(senderId, reply, outboundToken, channel.organizationId)
+              : sendFacebookMessage(senderId, reply, outboundToken, channel.organizationId)
+          const handleAudio = platform === "instagram" ? handleInstagramInboundAudio : handleFacebookInboundAudio
+          await handleAudio({
             organizationId: channel.organizationId,
+            conversationId: conv.id,
             messageId: inboundMessage.id,
             audioUrl: mediaUrl,
+            audio: storedAudio,
             metadata: messageMetadata,
             sendFallback: send,
             onTranscript: async (transcript) => {
               const { maybeAutoReply, chatbotTookOwnership } = await import("@/lib/chatbot-autoreply")
               const ruleResult = await maybeAutoReply({
                 orgId: channel.organizationId,
-                channelType: "instagram",
+                channelType: platform,
                 conversationId: conv.id,
                 inboundText: transcript,
                 to: senderId,
@@ -370,7 +442,7 @@ export async function POST(req: NextRequest) {
                 await maybeAiAutoReply({
                   orgId: channel.organizationId,
                   channelConfigId: channel.id,
-                  platform: "instagram",
+                  platform,
                   conversationId: conv.id,
                   pageId,
                   externalId: senderId,
@@ -381,6 +453,28 @@ export async function POST(req: NextRequest) {
               }
             },
           })
+        } else if (messageType === "audio" && mediaUrl) {
+          // A person answers here: the words still go under the voice note, for them to read.
+          await transcribeAndStoreInboundVoice({
+            organizationId: channel.organizationId,
+            messageId: inboundMessage.id,
+            audioUrl: mediaUrl,
+            audio: storedAudio,
+            metadata: messageMetadata,
+            source: platform === "instagram" ? "Instagram" : "Facebook",
+          })
+        }
+      }
+      // Comments under the Page's posts (field `feed`): a table of their own, answered by a person or
+      // a keyword rule, never by the AI (lib/inbox/facebook-comment-ingest). One that fails must not
+      // cost the others in this delivery.
+      if (body.object === "page" && channel.channelType === "facebook") {
+        for (const event of facebookCommentEvents(entry)) {
+          try {
+            await ingestFacebookComment({ channel, pageId: String(pageId), event })
+          } catch (e) {
+            console.error("[FB Webhook] comment ingest failed:", e)
+          }
         }
       }
       }) // end runWithTenant (per-entry tenant scope)

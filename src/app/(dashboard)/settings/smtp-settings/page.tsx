@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
+import { CompanyMailPanel } from "@/components/settings/company-mail"
 
 const presets: Record<string, { host: string; port: number; tls: boolean }> = {
   gmail: { host: "smtp.gmail.com", port: 587, tls: true },
@@ -116,6 +117,7 @@ const COPY: Record<Loc, Record<string, string>> = {
 export default function SmtpSettingsPage() {
   const { data: session } = useSession()
   const t = useTranslations("settings")
+  const tm = useTranslations("companyMail")
   const tc = useTranslations("common")
   useAutoTour("smtpSettings")
   const locale = (useLocale() as Loc) || "en"
@@ -223,57 +225,41 @@ export default function SmtpSettingsPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-bold tracking-tight">{t("smtp")}</h1>
-        <div className="animate-pulse"><div className="h-96 bg-muted rounded-lg" /></div>
-      </div>
-    )
-  }
-
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-5xl">
       {/* Header */}
       <div data-tour-id="smtp-header" className="flex items-center gap-3">
-        <div className="p-2.5 bg-primary/10 rounded-lg">
-          <Server className="h-6 w-6 text-primary" />
+        <div className="hidden p-2.5 bg-primary/10 rounded-lg sm:block">
+          <Mail className="h-6 w-6 text-primary" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{t("smtp")}<TourReplayButton tourId="smtpSettings" /><HelpButton slug="smtp" variant="label" /></h1>
-          <p className="text-sm text-muted-foreground">{t("smtpDesc")}</p>
-          <p className="text-sm text-muted-foreground mt-1">{t("hintSmtp")}</p>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">{tm("title")}<TourReplayButton tourId="smtpSettings" /><HelpButton slug="smtp" variant="label" /></h1>
+          <p className="text-sm text-muted-foreground">{tm("lead")}</p>
         </div>
-        {isConfigured && (
-          <div className="ml-auto flex items-center gap-1.5 text-sm text-green-600 bg-green-50 dark:bg-green-900/20 px-3 py-1.5 rounded-full">
-            <CheckCircle className="h-4 w-4" /> {c.configured}
-          </div>
-        )}
       </div>
 
-      {/* Centralized email banner — LeadDrive ships with a managed outbound
-          service (Resend + leaddrivecrm.org). Per-tenant SMTP below is only
-          needed if the tenant wants their own domain on From. */}
-      <div data-tour-id="smtp-managed-email" className="rounded-lg border border-sky-200 dark:border-sky-900/50 bg-sky-50/50 dark:bg-sky-950/20 p-4">
-        <div className="flex gap-3">
-          <Mail className="h-5 w-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
-          <div className="text-sm space-y-1">
-            <p className="font-medium text-sky-900 dark:text-sky-200">
-              LeadDrive Managed Email
-            </p>
-            <p className="text-sky-800/80 dark:text-sky-300/80">
-              {t("smtpBannerDesc1a")}{" "}
-              <code className="px-1 py-0.5 rounded bg-sky-100 dark:bg-sky-900/40 text-xs">
-                no-reply@mail.leaddrivecrm.org
-              </code>{" "}
-              {t("smtpBannerDesc1b")}
-            </p>
-            <p className="text-sky-800/80 dark:text-sky-300/80">
-              {t("smtpBannerDesc2a")} <strong>{t("smtpBannerDesc2b")}</strong>{t("smtpBannerDesc2c")}
-            </p>
-          </div>
-        </div>
+      {/* The company's own domain (owner 2026-12-05: «Только своя почта» → «Да, через домен»). */}
+      <div data-tour-id="company-mail-card">
+        <CompanyMailPanel organizationName={session?.user?.organizationName ?? ""} />
       </div>
+
+      {/* The SMTP form of before: letters from the CRM on a host without the platform's sender. Campaigns
+          never leave through it — only from the connected domain. Folded away, for whoever needs it. */}
+      <details className="group rounded-xl border bg-card" data-testid="smtp-advanced" data-tour-id="smtp-advanced">
+        <summary className="flex cursor-pointer list-none items-center gap-3 p-5">
+          <Server className="h-5 w-5 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{tm("smtpTitle")}</span>
+            <span className="block text-sm text-muted-foreground">{tm("smtpHint")}</span>
+          </span>
+          {isConfigured && (
+            <span className="flex items-center gap-1.5 text-sm text-green-700 bg-green-50 dark:bg-green-900/20 px-3 py-1 rounded-full">
+              <CheckCircle className="h-4 w-4" /> {c.configured}
+            </span>
+          )}
+        </summary>
+        <div className="space-y-6 border-t p-5">
+        {loading ? <div className="h-64 animate-pulse rounded-lg bg-muted" /> : <>
 
       {/* Quick presets */}
       <div data-tour-id="smtp-presets" className="border border-border rounded-lg p-4 bg-card">
@@ -419,6 +405,9 @@ export default function SmtpSettingsPage() {
           <p className="text-xs text-muted-foreground">{c.saveFirst}</p>
         )}
       </div>
+        </>}
+        </div>
+      </details>
     </div>
   )
 }

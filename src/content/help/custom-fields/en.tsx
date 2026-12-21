@@ -23,7 +23,9 @@ export default function CustomFieldsHelpEn() {
         persona="You're an admin or superadmin"
         goal="Add your own custom fields to the CRM's standard objects (Contact, Deal, Lead, Company) so the data your team captures fits your business"
       >
-        Reach this page via <HelpKey>Settings</HelpKey> → <HelpKey>Custom Fields</HelpKey>. All fields
+        Deal and lead fields are set up in <HelpKey>Sales</HelpKey> → <HelpKey>Custom fields</HelpKey>; contact,
+        company and task fields in <HelpKey>Settings</HelpKey> → <HelpKey>Custom Fields</HelpKey>. The pages are the
+        same, and each field has one place. All fields
         belong to your organization only. <strong>Creating, editing and deleting</strong> fields is
         restricted to the admin and superadmin roles — other roles can open the page but only view the
         existing fields without changing them. Everything you see is read from the same live list, so
@@ -68,8 +70,8 @@ export default function CustomFieldsHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             A «New custom field» dialog opens. It has <strong>Field name *</strong> and{" "}
             <strong>Display label *</strong> in two columns, then <strong>Entity type</strong> and{" "}
-            <strong>Field type</strong> dropdowns, then a <strong>Default value</strong> field and a{" "}
-            <strong>Required field</strong> checkbox.
+            <strong>Field type</strong> dropdowns, then a <strong>Default value</strong> field and two dropdowns:{" "}
+            <strong>Filling in</strong> and <strong>Who changes the value</strong>.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -98,12 +100,14 @@ export default function CustomFieldsHelpEn() {
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            Optionally type a <strong>Default value</strong>, and tick the{" "}
-            <HelpKey>Required field</HelpKey> checkbox if the field must always be filled in.
+            Optionally type a <strong>Default value</strong>. In <HelpKey>Filling in</HelpKey> choose
+            how the field is filled: «Optional», «Worth filling in» or «Required». In{" "}
+            <HelpKey>Who changes the value</HelpKey> choose «Everyone who edits the record» or «Only an
+            administrator».
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            The checkbox switches to its ticked state. (This will show up on the field's row in the
-            list as a red «Required» badge.)
+            In the list a required field gets a red «Required» badge, a recommended one a blue «Worth
+            filling in» badge, and a field only an administrator changes a badge with a lock.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
@@ -162,6 +166,30 @@ export default function CustomFieldsHelpEn() {
             everything, pick <HelpKey>All entities</HelpKey> from the dropdown.
           </HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Where the fields of a deal, a lead, a company and a contact are filled in">
+        <p>
+          Fields of the «Deal» entity appear in two places: in the deal form (a new deal and «Edit
+          Deal») under <strong>Custom fields of your company</strong>, and on the deal card — the
+          «Sale» section, the <HelpKey>Custom fields</HelpKey> tab, where they are edited in place
+          with <HelpKey>Edit fields</HelpKey>.
+        </p>
+        <p>
+          Fields of the «Company» entity are in the company form, on the «Custom fields» card of the Overview tab of its page, and as columns of the table in the companies list. A contact has them in its form, on a card above the tabs of its page and as columns of the list. A lead is the same; on conversion a value moves to the deal field of the same name and type.
+        </p>
+        <p>
+          A customer list can be loaded with the «Import from Excel» button: a column named like your own field goes to it by itself. Dates are written as 05.03.2027, a checkbox as «yes» or «no», a choice as one of the field’s options; a row whose value does not fit is not loaded, and the window names its number.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Red star">A required field: a save that touches it is refused while it is empty. On the card an empty required field reads «needs a value».</HelpDef>
+          <HelpDef term="Blue star">Worth filling in: the system only reminds; saving without it works.</HelpDef>
+          <HelpDef term="Lock">Only an administrator changes the value. Everyone else sees the field shut, with the reason, and cannot change it.</HelpDef>
+        </dl>
+        <p>
+          A deal made without the form — from a lead, an import or an integration — is not stopped by
+          required fields: they are asked for the first time its fields are edited.
+        </p>
       </HelpSection>
 
       <HelpCallout kind="tip">

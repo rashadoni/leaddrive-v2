@@ -5,16 +5,23 @@
  *
  * SECURITY: Public route — token IS the only auth. Re-verifies HMAC +
  * constant-time tokenHash compare + expiry on every call.
+ *
+ * Refusals carry the same machine `code` as the signing route (2026-12-05): LINK_EXPIRED,
+ * LINK_INVALID, NOT_A_SIGNER, ALREADY_SIGNED, ALREADY_DECLINED, ENVELOPE_COMPLETED / _VOIDED /
+ * _DECLINED / _EXPIRED.
  */
-import { timingSafeEqual } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { verifyToken } from "@/lib/esign/token-issuer"
+import { endedEnvelopeCode, signerStateCode, spentTokenHash, verifySigningLink } from "@/lib/esign/signing-session"
+import { signingNoticeRecipients } from "@/lib/esign/notice-recipients"
 import { canSignerTransition, canEnvelopeTransition, deriveEnvelopeStatus } from "@/lib/esign/state-machine"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
 import { createNotification } from "@/lib/notifications"
 import { runWithRlsBypass } from "@/lib/rls-context"
+import { contractEventNotice } from "@/lib/contract-lifecycle/notification-text"
+import { recipientLocales } from "@/lib/contract-lifecycle/recipient-locales"
+import { notifySignSender } from "@/lib/sign-docs/notify"
 import type { EnvelopeStatus, SignerStatus } from "@/lib/esign/types"
 
 // ─── POST — decline ───────────────────────────────────────────────────────────
@@ -26,50 +33,17 @@ export async function POST(
   const { token: rawToken } = await params
 
   return runWithRlsBypass(async () => {
-  const esignSecret = process.env.ESIGN_SECRET
-  if (!esignSecret) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Step 1: HMAC verify + expiry
-  const verification = verifyToken({ token: rawToken, secret: esignSecret })
-  if (!verification.ok) {
-    if (verification.reason === "expired") {
-      return NextResponse.json({ error: "This signing link has expired" }, { status: 410 })
-    }
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const { claims, tokenHash: sigPortion } = verification
-
-  // Step 2: Load signer
-  let signer: Awaited<ReturnType<typeof prisma.esignSigner.findFirst>>
-  try {
-    signer = await prisma.esignSigner.findFirst({
-      where: { id: claims.sid, envelopeId: claims.eid },
-    })
-  } catch {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
-  }
-
-  if (!signer) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Step 3: Constant-time tokenHash compare
-  if (!signer.tokenHash) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-  const storedBuf = Buffer.from(signer.tokenHash, "utf8")
-  const claimedBuf = Buffer.from(sigPortion, "utf8")
-  if (storedBuf.length !== claimedBuf.length || !timingSafeEqual(storedBuf, claimedBuf)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  // Steps 1–3: the token, the signer and the stored hash — the check the signing route makes
+  // (src/lib/esign/signing-session.ts), so both refuse a link with the same codes.
+  const verified = await verifySigningLink(rawToken)
+  if (verified instanceof NextResponse) return verified
+  const { signer } = verified
+  const claims = { eid: verified.envelopeId }
 
   // FIX 3 (MED): Only signers can decline. CC/copy observers have nothing to decline.
   if (signer.role !== "signer") {
     return NextResponse.json(
-      { error: "Only signers may decline" },
+      { error: "Only signers may decline", code: "NOT_A_SIGNER" },
       { status: 403 }
     )
   }
@@ -77,10 +51,10 @@ export async function POST(
   // Step 4: State guards
   const signerDeclinable: SignerStatus[] = ["sent", "viewed"]
   if (!signerDeclinable.includes(signer.status as SignerStatus)) {
-    const isTerminal = ["signed", "declined", "expired"].includes(signer.status)
+    const code = signerStateCode(signer.status)
     return NextResponse.json(
-      { error: `Cannot decline from status "${signer.status}"` },
-      { status: isTerminal ? 409 : 409 }
+      { error: `Cannot decline from status "${signer.status}"`, ...(code ? { code } : {}) },
+      { status: 409 }
     )
   }
 
@@ -102,15 +76,15 @@ export async function POST(
   }
 
   if (!envelope) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    return NextResponse.json({ error: "Unauthorized", code: "LINK_INVALID" }, { status: 401 })
   }
 
   const envelopeDeclinable: EnvelopeStatus[] = ["sent", "in_progress"]
   if (!envelopeDeclinable.includes(envelope.status as EnvelopeStatus)) {
-    const isTerminal = ["completed", "declined", "voided", "expired"].includes(envelope.status)
+    const ended = endedEnvelopeCode(envelope.status)
     return NextResponse.json(
-      { error: `Envelope is not in a declinable state (${envelope.status})` },
-      { status: isTerminal ? 410 : 409 }
+      { error: `Envelope is not in a declinable state (${envelope.status})`, ...(ended ? { code: ended } : {}) },
+      { status: ended ? 410 : 409 }
     )
   }
 
@@ -178,8 +152,9 @@ export async function POST(
           status: "declined",
           declinedAt: now,
           declineReason: reason,
-          // FIX 2: Clear tokenHash on terminal transition → link is single-use
-          tokenHash: null,
+          // FIX 2: the link is single-use — its hash is replaced on the terminal transition. The
+          // mark left in its place lets this very link read that it declined (signing-session.ts).
+          tokenHash: signer.tokenHash ? spentTokenHash("declined", signer.tokenHash) : null,
         },
       })
 
@@ -218,6 +193,17 @@ export async function POST(
             data: { status: suggestedEnvelopeStatus },
           })
 
+          // A declined price protocol / acceptance act goes back to a draft:
+          // it is corrected and sent again (contract-documents.ts). Its frozen
+          // text is dropped — the next send freezes the corrected one.
+          const documentId = (envelope as { documentId?: string | null }).documentId
+          if (suggestedEnvelopeStatus === "declined" && documentId) {
+            await tx.contractDocument.updateMany({
+              where: { id: documentId, status: "in_signing" },
+              data: { status: "draft", signedBody: null, contentHash: null },
+            })
+          }
+
           if (envAuditBuild.ok) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             await tx.esignAuditEvent.create({ data: envAuditBuild.record as any })
@@ -231,31 +217,52 @@ export async function POST(
   }
 
   if (conflict) {
-    return NextResponse.json({ error: "Already processed" }, { status: 409 })
+    // This signer in another tab, or the sender who withdrew the envelope, got there first.
+    const signerNow = await prisma.esignSigner.findFirst({ where: { id: signer.id }, select: { status: true } }).catch(() => null)
+    const code = signerNow && signerNow.status !== signer.status ? signerStateCode(signerNow.status) : null
+    return NextResponse.json({ error: "Already processed", ...(code ? { code } : {}) }, { status: 409 })
   }
 
   const envelopeDeclined = suggestedEnvelopeStatus === "declined"
 
   // Best-effort: notify the contract owner when the envelope is declined.
   // NEVER block the public decline response on a notification error.
-  if (envelopeDeclined) {
+  // A PDF from «İmzalar»: its sender hears it, with the person who refused.
+  const declinedFileId = (envelope as { signDocumentId?: string | null }).signDocumentId
+  if (envelopeDeclined && declinedFileId) {
+    const who = signer.fullName
+    void prisma.signDocument
+      .findFirst({ where: { id: declinedFileId, organizationId: signer.organizationId }, select: { id: true, title: true, createdBy: true } })
+      .then((row: { id: string; title: string; createdBy: string | null } | null) => (row ? notifySignSender(signer.organizationId, "declined", row, who) : undefined))
+      .catch(() => {})
+  }
+  if (envelopeDeclined && envelope.contractId) {
     ;(async () => {
       try {
         const contractRow = await prisma.contract.findFirst({
           where: { id: envelope!.contractId },
           select: { id: true, organizationId: true, title: true, createdBy: true },
         })
-        if (contractRow?.createdBy) {
-          await createNotification({
-            organizationId: contractRow.organizationId,
-            userId: contractRow.createdBy,
-            type: "error",
-            title: `Contract declined: ${contractRow.title}`,
-            message: `A signer (${signer!.fullName}) has declined the e-signature request for "${contractRow.title}".`,
-            entityType: "contract",
-            entityId: contractRow.id,
-            kind: "contract.declined",
-          })
+        if (contractRow) {
+          // The author while that person works here, otherwise the administrators and managers:
+          // a refusal nobody hears of is a contract nobody corrects (signingNoticeRecipients).
+          const recipients = await signingNoticeRecipients(contractRow.organizationId, contractRow.createdBy)
+          const localeOf = await recipientLocales(contractRow.organizationId, recipients)
+          await Promise.allSettled(
+            recipients.map((recipient) => {
+              const notice = contractEventNotice(localeOf(recipient), "declined", { contract: contractRow.title, signer: signer!.fullName })
+              return createNotification({
+                organizationId: contractRow.organizationId,
+                userId: recipient,
+                type: "error",
+                title: notice.title,
+                message: notice.message,
+                entityType: "contract",
+                entityId: contractRow.id,
+                kind: "contract.declined",
+              })
+            }),
+          )
         }
       } catch {
         // Best-effort: suppress all errors

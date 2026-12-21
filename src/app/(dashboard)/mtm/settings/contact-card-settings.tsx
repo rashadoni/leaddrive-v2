@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { useTranslations } from "next-intl"
-import { IdCard, Loader2, RotateCcw, Save } from "lucide-react"
+import { IdCard, Loader2, RotateCcw, Save, Star, Stethoscope, Users } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { legacyContactTypeForCategory } from "@/lib/mtm/contact-category-editor"
@@ -21,7 +21,6 @@ import { cn } from "@/lib/utils"
 import { ContactCategorySettings } from "./contact-category-settings"
 import { ContactFieldSettings } from "./contact-required-field-settings"
 import { ContactSpecialtySettings } from "./contact-specialty-settings"
-import { MTM_TAB_ROW, mtmTabClass } from "@/components/mtm/calm-classes"
 
 type Tab = "categories" | "classes" | "fields" | "specialties"
 
@@ -107,49 +106,51 @@ export function ContactCardSettings({
   }
 
   const showsSpecialty = !fieldsDraft.hidden.includes("specialtyName")
-  const tabs: Array<{ id: Tab; label: string; dirty: boolean }> = [
-    { id: "categories", label: t("tabs.categories"), dirty: false },
-    // The letters themselves in the tab name: a person looking for "A, B, C,
-    // VIP" finds it without opening anything.
-    { id: "classes", label: t("tabs.classes", { list: classesDraft.join(", ") }), dirty: classesDirty },
+  // Four cards in place of four tabs (owner, 2026-12-20: «внутри всё так же
+  // запутанно»): each says what it holds and how it is set now.
+  const tabs: Array<{ id: Tab; icon: typeof IdCard; title: string; summary: string; dirty: boolean }> = [
+    { id: "categories", icon: Users, title: t("cards.categories"), summary: t("cards.categoriesWhat"), dirty: false },
+    { id: "classes", icon: Star, title: t("cards.classes"), summary: classesDraft.join(", "), dirty: classesDirty },
     {
       id: "fields",
-      label: fieldsDraft.hidden.length > 0 ? t("tabs.fieldsHidden", { count: fieldsDraft.hidden.length }) : t("tabs.fields"),
+      icon: IdCard,
+      title: t("cards.fields"),
+      summary: t("cards.fieldsWhat", { required: fieldsDraft.required.length, hidden: fieldsDraft.hidden.length }),
       dirty: fieldsDirty,
     },
-    { id: "specialties", label: t("tabs.specialties", { count: specialtiesDraft.length }), dirty: specialtiesDirty },
+    { id: "specialties", icon: Stethoscope, title: t("cards.specialties"), summary: t("cards.specialtiesWhat", { count: specialtiesDraft.length }), dirty: specialtiesDirty },
   ]
 
   return (
-    <section data-testid="mtm-contact-card-settings" className="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="mtm-contact-card-title">
-      <div className="grid max-w-3xl gap-1">
-        <h2 id="mtm-contact-card-title" className="flex items-center gap-2 text-base font-semibold">
-          <IdCard className="h-4 w-4 text-primary" aria-hidden="true" />
-          {t("title")}
-        </h2>
-        <p className="text-sm text-muted-foreground">{t("description")}</p>
-      </div>
-
-      <div data-crm-tabs="" role="tablist" aria-labelledby="mtm-contact-card-title" className={`mt-4 ${MTM_TAB_ROW}`}>
-        {tabs.map((item) => (
-          <button data-crm-tab="" data-state={tab === item.id ? "active" : "inactive"}
-            key={item.id}
-            type="button"
-            role="tab"
-            id={`mtm-contact-card-tab-${item.id}`}
-            aria-selected={tab === item.id}
-            aria-controls={`mtm-contact-card-panel-${item.id}`}
-            data-testid={`mtm-contact-card-tab-${item.id}`}
-            onClick={() => setTab(item.id)}
-            className={cn(
-              "inline-flex items-center gap-2 text-sm font-medium transition-colors",
-              mtmTabClass(tab === item.id),
-            )}
-          >
-            {item.label}
-            {item.dirty ? <span className={cn("h-2 w-2 rounded-full", tab === item.id ? "bg-primary-foreground" : "bg-amber-500")} title={t("dirty")} aria-label={t("dirty")} /> : null}
-          </button>
-        ))}
+    <section data-testid="mtm-contact-card-settings" aria-label={t("title")}>
+      <div data-crm-tabs="" role="tablist" aria-label={t("title")} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        {tabs.map((item) => {
+          const chosen = tab === item.id
+          const Icon = item.icon
+          return (
+            <button data-crm-color-role="toggle"
+              key={item.id}
+              type="button"
+              role="tab"
+              id={`mtm-contact-card-tab-${item.id}`}
+              aria-selected={chosen}
+              aria-controls={`mtm-contact-card-panel-${item.id}`}
+              data-testid={`mtm-contact-card-tab-${item.id}`}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "relative flex min-h-[72px] items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left transition-all",
+                chosen ? "border-primary bg-card ring-4 ring-primary/15" : "border-transparent bg-muted/60 hover:bg-card hover:shadow-sm",
+              )}
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-card shadow-sm"><Icon className="h-5 w-5 text-foreground" aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-foreground">{item.title}</span>
+                <span className="block text-xs text-muted-foreground">{item.summary}</span>
+              </span>
+              {item.dirty ? <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-orange-500" title={t("dirty")} aria-label={t("dirty")} /> : null}
+            </button>
+          )
+        })}
       </div>
 
       {/* All three stay mounted: switching tabs must not drop what was typed. */}

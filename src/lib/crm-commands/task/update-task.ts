@@ -1,17 +1,25 @@
+import { cleanDescription } from "@/lib/tasks/rich-description-server"
+import { MAX_DESCRIPTION_TEXT } from "@/lib/tasks/rich-description"
 import type { Prisma, Task } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { createNotification } from "@/lib/notifications"
+import { recurringTaskFailedNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
+import { taskNotificationLocale, taskNotificationText } from "@/lib/tasks/task-notification-text"
+import { resolveTaskWatcher } from "@/lib/tasks/task-watcher"
 import { resolveRelated } from "@/lib/resolve-related"
 import { validateRequiredCustomFields } from "@/lib/custom-fields-validation"
 import { recalcProjectCompletion } from "@/lib/project-rollup"
 import { spawnNextRecurringTask } from "@/lib/recurrence/spawn"
 import { parseRecurrenceRule } from "@/lib/recurrence/parse"
-import { canEditTasks, canMoveToStatus, type KanbanStatus, type BoardPermissionFlags } from "@/lib/tasks/board-permission"
-import { resolveEffectiveBoardPermission } from "@/lib/tasks/board-hierarchy"
+import { canEditTasks, canMoveToStatus, type KanbanStatus } from "@/lib/tasks/board-permission"
+import { effectiveBoardRow } from "@/lib/tasks/team-boards"
 import { isValidTaskType, isValidEventType } from "@/lib/tasks/task-types"
+import { getAccessibleDivisionIds } from "@/lib/tasks/board-access"
+import { mayManageRow, NOT_YOUR_TASK } from "@/lib/tasks/task-ownership"
 import type { Role } from "@/lib/permissions"
 import type { CrmCommandActorContext } from "../actor-context"
 import {
@@ -102,6 +110,8 @@ export async function updateTaskCommand(
     : { id: taskId, organizationId: orgId }
   const existing = await db.task.findFirst({ where })
   if (!existing) throw notFoundError("Not found")
+  // A board task is changed and closed by its own people only (task-ownership.ts).
+  if (!(await mayManageRow(db, orgId, role, userId, existing))) throw forbiddenError(NOT_YOUR_TASK)
 
   const expectedDate = expectedUpdatedAt ? new Date(expectedUpdatedAt) : null
   if (expectedDate && existing.updatedAt.getTime() !== expectedDate.getTime()) {
@@ -196,18 +206,12 @@ export async function updateTaskCommand(
     // powers — incl. the role-gated move-to-`done` — inherit from a department head.
     // Multi-tenant: divisionId + parentDivisionId come from the org-scoped division
     // findFirst above (+ RLS wrapper), so these lookups can't read a cross-tenant row.
-    const [sectionRow, deptRow] = userId
-      ? await Promise.all([
-          db.boardPermission.findUnique({ where: { userId_divisionId: { userId, divisionId: existing.divisionId } } }),
-          division?.parentDivisionId
-            ? db.boardPermission.findUnique({ where: { userId_divisionId: { userId, divisionId: division.parentDivisionId } } })
-            : Promise.resolve(null),
-        ])
-      : [null, null]
-    const perm = resolveEffectiveBoardPermission(
-      sectionRow as BoardPermissionFlags | null,
-      deptRow as BoardPermissionFlags | null,
-    )
+    const perm = await effectiveBoardRow(db, {
+      organizationId: orgId,
+      userId,
+      divisionId: existing.divisionId,
+      parentDivisionId: division?.parentDivisionId,
+    })
     const isDivisionHead =
       !!userId && (division?.headUserId === userId || division?.parent?.headUserId === userId)
     const access = { role: role as Role, perm, isOwnDivision: isDivisionHead, isDivisionHead }
@@ -245,6 +249,46 @@ export async function updateTaskCommand(
     }
   }
 
+  // To another board: a board (not a folder) of this organization the caller
+  // sees; the task stands in the column of the same stage there, on top, and
+  // keeps its key. Its people, files and history go with it.
+  let boardMove: { from: string; to: string } | null = null
+  if (parsed.data.divisionId !== undefined && parsed.data.divisionId !== existing.divisionId) {
+    const target = await db.division.findFirst({
+      where: { id: parsed.data.divisionId, organizationId: orgId },
+      select: { id: true, name: true, isDepartment: true },
+    })
+    if (!target || target.isDepartment) throw validationError("Unknown board")
+    const accessible = await getAccessibleDivisionIds(db as never, orgId, userId, role as Role)
+    if (accessible !== "all" && !accessible.includes(target.id)) throw forbiddenError("No access to that board")
+    const stage = (parsed.data.status ?? existing.status) as string
+    const columns: { key: string; mapsToStatus: string }[] = await db.boardColumn.findMany({
+      where: { organizationId: orgId, divisionId: target.id },
+      orderBy: { sortOrder: "asc" },
+      select: { key: true, mapsToStatus: true },
+    })
+    parsed.data.boardColumnKey = columns.find((column) => column.mapsToStatus === stage)?.key ?? null
+    const top = await db.task.aggregate({ where: { organizationId: orgId, divisionId: target.id }, _min: { boardPosition: true } })
+    parsed.data.boardPosition = Math.min(0, top._min.boardPosition ?? 0) - 1024
+    const from = existing.divisionId
+      ? (await db.division.findFirst({ where: { id: existing.divisionId, organizationId: orgId }, select: { name: true } }))?.name ?? ""
+      : ""
+    boardMove = { from, to: target.name }
+  }
+
+  // The description's formatting (rich-description.ts). The HTML is cleaned here and the plain text
+  // is derived from it — whatever `description` came beside it is not believed. A plain edit from
+  // anywhere else (the full form, voice, an AI tool) drops formatting it knows nothing about, so the
+  // two columns never say different things.
+  if (parsed.data.descriptionHtml !== undefined) {
+    const rich = cleanDescription(parsed.data.descriptionHtml)
+    if (rich.text.length > MAX_DESCRIPTION_TEXT) throw validationError("Description is too long")
+    parsed.data.description = rich.text
+    parsed.data.descriptionHtml = rich.html
+  } else if (parsed.data.description !== undefined && existing.descriptionHtml != null) {
+    parsed.data.descriptionHtml = null
+  }
+
   const data: Record<string, unknown> = { ...parsed.data }
   // Co-assignees are a relation, not a column — strip from the update data;
   // replace-set happens inside the transaction below. The FINAL primary
@@ -272,6 +316,16 @@ export async function updateTaskCommand(
   }
   if (data.dueDate !== undefined) {
     data.dueDate = data.dueDate ? new Date(data.dueDate as string) : null
+  }
+  if (data.startDate !== undefined) {
+    data.startDate = data.startDate ? new Date(data.startDate as string) : null
+  }
+  if (parsed.data.reporterId) {
+    const reporter = await db.user.findFirst({ where: { id: parsed.data.reporterId, organizationId: orgId }, select: { id: true } })
+    if (!reporter) throw validationError("reporterId must be a member of this organization")
+  }
+  if (parsed.data.tags !== undefined) {
+    data.tags = [...new Set(parsed.data.tags.map((tag) => tag.trim()).filter(Boolean))]
   }
   if (data.recurrenceEndAt !== undefined) {
     data.recurrenceEndAt = data.recurrenceEndAt ? new Date(data.recurrenceEndAt as string) : null
@@ -312,6 +366,17 @@ export async function updateTaskCommand(
     acts.push({ action: "assignee_changed", oldValue: existing.assignedTo, newValue: parsed.data.assignedTo ?? null })
   if (parsed.data.title !== undefined && parsed.data.title !== existing.title)
     acts.push({ action: "title_changed", oldValue: existing.title, newValue: parsed.data.title ?? null })
+  // The card's time line (Bordio-style feed) also tells about dates, priority and the reporter.
+  const iso = (value: unknown) => (value instanceof Date ? value.toISOString() : null)
+  if (data.dueDate !== undefined && iso(data.dueDate) !== iso(existing.dueDate))
+    acts.push({ action: "due_date_changed", oldValue: iso(existing.dueDate), newValue: iso(data.dueDate) })
+  if (data.startDate !== undefined && iso(data.startDate) !== iso(existing.startDate))
+    acts.push({ action: "start_date_changed", oldValue: iso(existing.startDate), newValue: iso(data.startDate) })
+  if (parsed.data.priority !== undefined && parsed.data.priority !== existing.priority)
+    acts.push({ action: "priority_changed", oldValue: existing.priority, newValue: parsed.data.priority })
+  if (parsed.data.reporterId !== undefined && parsed.data.reporterId !== existing.reporterId)
+    acts.push({ action: "reporter_changed", oldValue: existing.reporterId, newValue: parsed.data.reporterId ?? null })
+  if (boardMove) acts.push({ action: "board_changed", oldValue: boardMove.from, newValue: boardMove.to })
 
   const write = async (tx: Prisma.TransactionClient): Promise<Task> => {
     if (expectedDate) {
@@ -342,6 +407,17 @@ export async function updateTaskCommand(
         data: acts.map((a) => ({ organizationId: orgId, taskId, userId: userId || null, ...a })),
       })
     }
+    // A new assignee or reporter follows the task from now on (Bordio does the same).
+    const newFollowers = [
+      parsed.data.assignedTo && parsed.data.assignedTo !== existing.assignedTo ? parsed.data.assignedTo : null,
+      parsed.data.reporterId && parsed.data.reporterId !== existing.reporterId ? parsed.data.reporterId : null,
+    ].filter((id): id is string => Boolean(id))
+    if (newFollowers.length > 0) {
+      await tx.taskFollower.createMany({
+        data: newFollowers.map((followerId) => ({ organizationId: orgId, taskId, userId: followerId })),
+        skipDuplicates: true,
+      })
+    }
     return updated
   }
   const task = execution?.transaction
@@ -363,28 +439,55 @@ export async function updateTaskCommand(
       && parsed.data.assignedTo !== existing.assignedTo
       && parsed.data.assignedTo !== actor.userId
     ) {
-      createNotification({
-        organizationId: orgId,
-        userId: parsed.data.assignedTo,
-        type: "info",
-        title: "Вам назначена задача",
-        message: task.title,
-        entityType: "task",
-        entityId: taskId,
-        push: true,
-        kind: "task.assigned",
-        email: true,
-      }).catch(() => {})
+      const assignee = parsed.data.assignedTo
+      void (async () => {
+        // In the assignee's language (task-notification-text.ts).
+        const recipient = await prisma.user.findFirst({ where: { id: assignee, organizationId: orgId }, select: { preferredLanguage: true } }).catch(() => null)
+        const text = taskNotificationText("assigned", taskNotificationLocale(recipient?.preferredLanguage, actor.locale), task)
+        await createNotification({
+          organizationId: orgId,
+          userId: assignee,
+          type: "info",
+          title: text.title,
+          message: text.message,
+          entityType: "task",
+          entityId: taskId,
+          push: true,
+          kind: "task.assigned",
+          email: true,
+        })
+      })().catch(() => {})
     }
     if (statusChanging && (newStatus === "done" || newStatus === "completed")) {
+      // No single recipient: in the language of the screen it was done in.
+      const text = taskNotificationText("completed", taskNotificationLocale(null, actor.locale), task)
       createNotification({
         organizationId: orgId,
         type: "success",
-        title: "Task Completed",
-        message: `Task completed: "${task.title}"`,
+        title: text.title,
+        message: text.message,
         entityType: "task",
         entityId: taskId,
       }).catch(() => {})
+      // The person who follows every board task hears it is finished (task-watcher.ts) — unless she finished it.
+      if (task.divisionId) {
+        void (async () => {
+          const watcher = await resolveTaskWatcher(prisma, orgId)
+          if (!watcher || watcher.id === userId) return
+          const own = taskNotificationText("completed", taskNotificationLocale(watcher.preferredLanguage, actor.locale), task)
+          await createNotification({
+            organizationId: orgId,
+            userId: watcher.id,
+            type: "success",
+            title: own.title,
+            message: own.message,
+            entityType: "task",
+            entityId: taskId,
+            push: true,
+            kind: "task.completed",
+          })
+        })().catch(() => {})
+      }
     }
     // Project rollup. Triggered when:
     //   • status changed (done/undone shifts the percentage), OR
@@ -433,11 +536,10 @@ export async function updateTaskCommand(
         // Architect P1 — surface failure to admins so the chain doesn't
         // silently break. Without this, an ops issue could go undetected
         // until someone notices the recurring task stopped reappearing.
-        createNotification({
+        notifyInLanguage({
           organizationId: orgId,
           type: "error",
-          title: "Recurring task spawn failed",
-          message: `Could not spawn next instance of "${task.title}". Series may have broken.`,
+          text: recurringTaskFailedNotice({ title: task.title }),
           entityType: "task",
           entityId: taskId,
         }).catch(() => {})

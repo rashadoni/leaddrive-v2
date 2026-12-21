@@ -178,10 +178,6 @@ vi.mock("@/lib/finance/telegram-notify", () => ({
   notifyPaymentOrderPending: vi.fn(),
   notifyPaymentOrderExecuted: vi.fn(),
   notifyBillPaymentRecorded: vi.fn(),
-  notifyOverdueBills: vi.fn(),
-  notifyOverdueInvoices: vi.fn(),
-  notifyUpcomingDeadlines: vi.fn(),
-  getAdvanceDays: vi.fn(async () => 7),
 }))
 vi.mock("@/lib/cost-model/db", () => ({
   loadAndCompute: vi.fn(async () => ({ summary: {}, clients: [] })),
@@ -652,6 +648,8 @@ function seedBill(overrides: Record<string, unknown> = {}) {
     balanceDue: new Prisma.Decimal("100"),
     currency: "AZN",
     paidAt: null,
+    issueDate: new Date("2026-03-01"),
+    dueDate: null,
     ...overrides,
   }
   ;(fake.state.tables.bill ??= []).push(bill)

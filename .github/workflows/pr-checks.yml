@@ -31,7 +31,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: "20"
+  # Node 24, the same as production and deploy.yml (since 2026-10-28). 24 runs
+  # AsyncLocalStorage on AsyncContextFrame instead of a hook on every promise —
+  # the reason for the move; lib-rls-context.test.ts pins both behaviours.
+  NODE_VERSION: "24"
 
 jobs:
   pr-scope:
@@ -125,15 +128,23 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/erp/check_progress.py --branch "$GITHUB_HEAD_REF" --base-ref "$BASE_SHA" --repo "$GITHUB_WORKSPACE"
 
-  static-checks:
+  static-checks-db:
     needs: pr-scope
+    # Every database gate and the rest of the static checks; the unit suite is
+    # static-checks-unit below, and the required context `static-checks` is
+    # green only when both succeed. Split on 2026-11-27: one job had grown to
+    # 24–40 min on a cache hit and was cancelled at its 45-min cap twice in a
+    # week. A new gate goes here (or into static-checks-unit if it needs no
+    # database) — never into the `static-checks` summary job.
+    #
     # Pull requests only. On a push to main this job proves nothing that
     # deploy.yml is not already proving on the identical commit: its
-    # "Quality & security gates" job runs every gate below — the four
-    # event-platform gates, lint:pii-columns inside "Run security gates", and
-    # check-test-baseline — and then several more. Running both meant one of
-    # the three shared leaddrive-ci runners sat busy for ~14 minutes per merge
-    # while other sessions' pull requests queued behind it.
+    # "Quality & security gates" jobs (`checks-db`, `checks-unit`) run every
+    # gate below — the four event-platform gates, lint:pii-columns inside
+    # "Run security gates", and check-test-baseline — and then several more.
+    # Running both meant one of the three shared leaddrive-ci runners sat busy
+    # for ~14 minutes per merge while other sessions' pull requests queued
+    # behind it.
     #
     # `typecheck` deliberately keeps running on push: it is the one gate
     # deploy.yml does not perform, so dropping it would let a type regression
@@ -175,7 +186,12 @@ jobs:
     # Measured 2026-10-18/19 on the slower hosted runners (most runs): 28.5–
     # 29.4 min, of which `npm ci` 4.7 and `prisma generate` 4.0 — both now
     # restored from cache below when the lockfile and schema are unchanged.
-    timeout-minutes: 45
+    # Measured 2026-11-21…26 (48 runs, still with the unit suite inside):
+    # 24–40 min on a cache hit, 33–45 when the pull request changes the schema
+    # (Prisma generate 7–13 min; 12–15 on GitHub's AWS-hosted runners); two such
+    # runs were cancelled at 45. The 63 database gates alone take 15–24 min.
+    # 60 by the owner's decision of 2026-11-27, the same budget as typecheck.
+    timeout-minutes: 60
     env:
       # Hosted runners had 4 vCPU; the shared box has 8 and up to three general
       # jobs at once. Left to its default (one worker per core) each vitest
@@ -192,10 +208,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        # The same key as deploy.yml's `checks`, so a pull request restores the
-        # node_modules that main's deploy already saved for this lockfile (a
-        # pull request can read main's caches; main never reads a pull
-        # request's). Restore took 9 s there against 4.7 min of `npm ci`.
+        # The same key as deploy.yml's `checks-db` and `checks-unit`, so a pull
+        # request restores the node_modules that main's deploy already saved for
+        # this lockfile (a pull request can read main's caches; main never reads
+        # a pull request's). Restore took 9 s there against 4.7 min of `npm ci`.
         # A package.json edited without its lockfile is still caught: the
         # `typecheck` job and the production build always run a fresh `npm ci`.
         uses: actions/cache@v5
@@ -208,6 +224,11 @@ jobs:
 
       - name: Install dependencies
         if: steps.cache-deps.outputs.cache-hit != 'true'
+        # Without it @prisma/client's postinstall generates the whole client
+        # inside `npm ci`, and «Generate Prisma client» below would generate it
+        # again (see the typecheck job).
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci --include=dev
 
       - name: Support UX read-only readiness diagnostic tests
@@ -217,7 +238,7 @@ jobs:
         # Generating the client for this schema takes ~4 min. The output is
         # fully determined by the schema and the Prisma version pinned in the
         # lockfile, so both are the key; any change to either regenerates.
-        # deploy.yml's `checks` saves the same key from main.
+        # deploy.yml's `checks-db` and `checks-unit` save the same key from main.
         uses: actions/cache@v5
         id: cache-prisma-client
         with:
@@ -226,7 +247,14 @@ jobs:
 
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
-        run: npx prisma generate --schema prisma/schema.prisma
+        # The patch first: Prisma's generator took items off a queue with
+        # shift(), quadratic on this schema — 20–25 min here, 30 s patched, the
+        # client byte-identical (scripts/ci/patch-prisma-generator-queue.mjs).
+        # A checkout without the script (an older recovery target) generates
+        # as before.
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Resolve the per-job Postgres port
         # `job.services` is not available to job-level `env`, so the port is
@@ -271,6 +299,12 @@ jobs:
           node --test scripts/backup/owner-template.test.mjs
           node --test scripts/backup/migration-ledger-exceptions.test.mjs
           node --test scripts/backup/evidence-main-window.test.mjs
+          node --test scripts/backup/wal-archive-contract.test.mjs
+          node --test scripts/backup/host-health-contract.test.mjs
+          node --test scripts/backup/uploads-offsite-contract.test.mjs
+          node --test scripts/backup/release-artifact-contract.test.mjs
+          node --test scripts/backup/systemd-unit-install-contract.test.mjs
+          node --test scripts/help-videos/assets-sync.test.mjs
           node --test scripts/event-platform/topology.test.mjs scripts/event-platform/cluster/render.test.mjs scripts/event-platform/cluster/network.test.mjs scripts/event-platform/cluster/provision.test.mjs scripts/event-platform/cluster/services.test.mjs scripts/event-platform/cluster/health.test.mjs scripts/event-platform/cluster/health-probe.test.mjs
           node --test scripts/event-platform/retire-cdc-source.test.mjs
           node --test .github/scripts/test-inspect-backup-compatibility.mjs
@@ -281,7 +315,7 @@ jobs:
           EVENT_PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
       - name: Event-platform SDK PostgreSQL concurrency gate
-        run: npx vitest run src/__tests__/lib-event-platform-postgres.test.ts src/__tests__/mtm-visit-events-postgres.test.ts
+        run: npx vitest run src/__tests__/lib-event-platform-postgres.test.ts src/__tests__/mtm-visit-events-postgres.test.ts src/__tests__/deal-events-postgres.test.ts
         env:
           EVENT_PLATFORM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
@@ -351,7 +385,7 @@ jobs:
           MTM_WORKDAY_RETURN_DB_GATE: required
 
       - name: MTM attendance database gate
-        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-attendance-postgres.test.ts src/__tests__/mtm-attendance-report-postgres.test.ts src/__tests__/mtm-attendance-requests-postgres.test.ts src/__tests__/mtm-attendance-corrections-postgres.test.ts src/__tests__/mtm-attendance-branches-postgres.test.ts src/__tests__/mtm-attendance-employees-postgres.test.ts src/__tests__/mtm-attendance-location-postgres.test.ts src/__tests__/mtm-attendance-month-postgres.test.ts src/__tests__/mtm-attendance-reminders-postgres.test.ts src/__tests__/mtm-attendance-explanations-postgres.test.ts src/__tests__/mtm-leave-postgres.test.ts src/__tests__/mtm-employee-dossier-postgres.test.ts src/__tests__/mtm-employee-documents-postgres.test.ts src/__tests__/mtm-kabinet-postgres.test.ts
         env:
           MTM_ATTENDANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_ATTENDANCE_DB_GATE: required
@@ -376,6 +410,16 @@ jobs:
           FINANCE_BILL_PAYMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           FINANCE_BILL_PAYMENT_DB_GATE: required
 
+      - name: Social monitoring 30-day retention database gate
+        # Social Monitoring keeps nothing older than 30 days (owner,
+        # 2026-11-08). The nightly pass on a real Postgres with the ledger
+        # triggers: old rows and cached previews go, fresh ones, configuration
+        # and the omnichannel inbox stay, a direct ledger DELETE still fails.
+        run: npx vitest run src/__tests__/social-monitoring-age-retention-postgres.test.ts
+        env:
+          SOCIAL_RETENTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          SOCIAL_RETENTION_DB_GATE: required
+
       - name: Ad conversions database gate
         # Ad conversions to Meta on a real Postgres: nothing is sent without
         # the consent statement (the database refuses it too), a lead and a won
@@ -386,6 +430,93 @@ jobs:
           AD_CONVERSIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           AD_CONVERSIONS_DB_GATE: required
 
+      - name: Campaign send database gate
+        # Campaign sends on a real Postgres: a segment reaches exactly the
+        # people its page counts, a missing segment sends nothing, one letter
+        # per address, every letter can be left (link and one-click header),
+        # SMS honours STOP, a field nobody fills stops the send, the A/B winner
+        # reaches the rest once, and a sent campaign is never sent again.
+        run: npx vitest run src/__tests__/campaign-send-safety-postgres.test.ts
+        env:
+          CAMPAIGN_SEND_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CAMPAIGN_SEND_DB_GATE: required
+
+      - name: Campaign attribution database gate
+        # Attribution counts itself on a real Postgres under the tenant policy:
+        # a letter opened and a deal won, and the scheduled drain — nothing
+        # pressed — gives the organization its default model and puts the
+        # revenue in «Результаты»; the next won deal is split between the
+        # campaigns that touched the customer; the nightly sweep counts a deal
+        # created won; no campaign or an archived model gets no model.
+        run: npx vitest run src/__tests__/campaign-attribution-postgres.test.ts
+        env:
+          CAMPAIGN_ATTRIBUTION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CAMPAIGN_ATTRIBUTION_DB_GATE: required
+
+      - name: Journeys database gate
+        # «Цепочки» run by themselves on a real Postgres under the tenant
+        # policy: a new lead, contact or deal stage enrolls itself once, only
+        # after the journey was switched on; «Пауза» holds everybody; a step
+        # that reached nobody says why and is counted apart; WhatsApp sends the
+        # step's text inside 24 hours, Telegram writes the customer's own chat;
+        # a task goes to the person responsible; saving the steps keeps them.
+        run: npx vitest run src/__tests__/journeys-run-themselves-postgres.test.ts
+        env:
+          JOURNEYS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          JOURNEYS_DB_GATE: required
+
+      - name: Loyalty WhatsApp database gate
+        # A loyalty member hears about their points on a real Postgres under the
+        # tenant policy: turning it on sends nothing, a movement is told once
+        # (a minute of quiet, ten minutes apart, each direction with its own
+        # balance, two overlapping runs send once), STOP holds until START, the
+        # card link dies with «Новая ссылка», and another organization sees none.
+        run: npx vitest run src/__tests__/loyalty-whatsapp-postgres.test.ts
+        env:
+          LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_WHATSAPP_DB_GATE: required
+
+      - name: Loyalty till database gate
+        # The till and the card's protection on a real Postgres: the server
+        # works the points out from what the customer paid and keeps the
+        # amount, points by hand are an administrator's, a card is credited
+        # five times in 24 hours (also with two tills at once), a reward is
+        # handed over only with the code sent to the customer's WhatsApp (a
+        # hash is stored, five wrong tries spend it, two taps hand over one),
+        # a portal claim waits for the till, and another organization does none.
+        # A purchase at the till (2026-12-07, «Касса делает всё»): the promo code
+        # and points at the company's rate off the bill, points earned on what was
+        # paid, points paid only with the customer's code, one purchase per tap,
+        # a cancel within 30 minutes that gives everything back.
+        run: npx vitest run src/__tests__/loyalty-till-postgres.test.ts src/__tests__/loyalty-till-purchase-postgres.test.ts
+        env:
+          LOYALTY_TILL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_TILL_DB_GATE: required
+
+      - name: Loyalty join database gate
+        # The customer makes their own card at the company's join link, on a
+        # real Postgres: the link opens only while the company's switch is on,
+        # the number is confirmed by the WhatsApp code sent to it (only HMACs
+        # are stored), one number — one card and one gift (also with two
+        # confirmations at once), the link's hourly cap and the plan's contact
+        # limit hold, and another organization's customer is never touched.
+        run: npx vitest run src/__tests__/loyalty-join-postgres.test.ts
+        env:
+          LOYALTY_JOIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_JOIN_DB_GATE: required
+
+      - name: Loyalty wallet database gate
+        # The member's card in Apple Wallet and Google Wallet, on a real
+        # Postgres: a forged card token gets nothing, Google's class and card
+        # are written before the link, only the card's own token registers an
+        # iPhone, the pass is signed for real (openssl), a moved balance is
+        # sent once to Google and pushed to Apple's phones, a gone phone is
+        # forgotten, and another organization's card is never touched.
+        run: npx vitest run src/__tests__/loyalty-wallet-postgres.test.ts
+        env:
+          LOYALTY_WALLET_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_WALLET_DB_GATE: required
+
       - name: Voice line numbers database gate
         # Number -> organization on a real Postgres: a call finds its client by
         # the number dialled and then by the call, a number nobody holds stays
@@ -395,12 +526,35 @@ jobs:
           VOICE_LINE_NUMBERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           VOICE_LINE_NUMBERS_DB_GATE: required
 
+      - name: Conversation analysis database gate
+        # «Söhbət analitikası» on a real Postgres under the application's role:
+        # which calls the job analyses (a call with no audit is not a demo
+        # call), three bounded attempts on a call the model could not read, one
+        # analysis when two runs start together, the two tables under the
+        # tenant policy and the migration's CHECKs, and the page's routes —
+        # a non-manager sees their own calls, another organization nothing,
+        # only a manager decides a signal. And a person's call recorded as two
+        # tracks: the relay's leave for one call, the parts through the real
+        # routes, sealed on disk, the transcript by track with its times, three
+        # bounded attempts, and the analysis taking the call. And the quality
+        # checklist: the company's questions answered by the same reading, a
+        # «yes» only with the operator's own words, a supervisor's change, an
+        # operator's disagreement and its decision, example calls open to the
+        # section, the operators' table next to the team, and the migration's
+        # CHECKs (call-quality-checklist-postgres.test.ts).
+        run: npx vitest run src/__tests__/call-quality-postgres.test.ts src/__tests__/call-track-recordings-postgres.test.ts src/__tests__/call-quality-checklist-postgres.test.ts
+        env:
+          CALL_QUALITY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CALL_QUALITY_DB_GATE: required
+
       - name: Pharmacy phone orders database gate
         # Phone orders on a real Postgres under the application's role: the
         # list a call saves, a second save from the same call, eight calls
         # numbered at once, the manager's card, and one organization never
-        # seeing another's orders.
-        run: npx vitest run src/__tests__/pharmacy-phone-orders-postgres.test.ts
+        # seeing another's orders; and orders written in WhatsApp — the
+        # webhook's hand-over, the order agent's turn, confirmation, a person
+        # in the chat (pharmacy-whatsapp-orders-postgres.test.ts).
+        run: npx vitest run src/__tests__/pharmacy-phone-orders-postgres.test.ts src/__tests__/pharmacy-whatsapp-orders-postgres.test.ts
         env:
           PHARMACY_PHONE_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           PHARMACY_PHONE_ORDERS_DB_GATE: required
@@ -410,11 +564,40 @@ jobs:
         env:
           BOOKING_RELEASE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
+      - name: Identity release admission contract
+        # Reads deploy.yml itself. Until 2026-12-13 a change of deploy.yml started
+        # the whole identity workflow for this one file.
+        run: node --test scripts/identity/release-contract.test.mjs
+
+      - name: Booking client link database gate
+        # Staff booking a customer the CRM already has, on a real Postgres: a
+        # number typed in another format than the stored one finds them, the
+        # meeting is filed on that record, and no second lead appears for the
+        # same person (see the test's header).
+        run: npx vitest run src/__tests__/booking-client-link-postgres.test.ts
+        env:
+          BOOKING_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          BOOKING_CLIENT_LINK_DB_GATE: required
+
+      - name: Booking change notice database gate
+        # A meeting moved or cancelled on a real Postgres: the reminders start
+        # over for the new hour, and the client is told on WhatsApp — once,
+        # in their language, and never for a plain confirmation (test header).
+        run: npx vitest run src/__tests__/booking-change-notice-postgres.test.ts
+        env:
+          BOOKING_CHANGE_NOTICE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          BOOKING_CHANGE_NOTICE_DB_GATE: required
+
       - name: Finance open items database gate
         # «İcmal» and «Debitor»/«Kreditor» on a real Postgres name the same debt:
         # open statuses only (an invoice marked «paid» is not owed, whatever its
         # balance), any issue year, and a «paid» one counts as collected revenue.
-        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts
+        # The second file is a supplier's bill being corrected: what was paid on
+        # it stays, one number is one bill of a supplier, its file is sealed.
+        # The last file: a fund's rule takes its share of each customer payment once,
+        # under the fund ledger's own commit checks; a recurring invoice is made once
+        # a day, and only today's sends itself.
+        run: npx vitest run src/__tests__/finance-open-items-postgres.test.ts src/__tests__/finance-supplier-bills-postgres.test.ts src/__tests__/bank-statements-postgres.test.ts src/__tests__/fund-rules-recurring-postgres.test.ts src/__tests__/finance-panel-postgres.test.ts
         env:
           FINANCE_OPEN_ITEMS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           FINANCE_OPEN_ITEMS_DB_GATE: required
@@ -433,7 +616,7 @@ jobs:
         # secret or a replayed update does nothing, a stranger sees no data, a
         # linked employee reads only their organization, and a lead is written
         # only on the confirm button — once, by the employee who was asked.
-        run: npx vitest run src/__tests__/telegram-staff-postgres.test.ts
+        run: npx vitest run src/__tests__/telegram-staff-postgres.test.ts src/__tests__/inbox-ai-draft-telegram-postgres.test.ts
         env:
           TELEGRAM_STAFF_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           TELEGRAM_STAFF_DB_GATE: required
@@ -447,13 +630,48 @@ jobs:
           COMPANY_VOEN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           COMPANY_VOEN_DB_GATE: required
 
+      - name: CRM list view database gate
+        # The contacts, companies and deals screens search, filter, sort and
+        # page on the server (view=list): a record past the first 500 is
+        # found, pages do not overlap, counters cover the whole book, another
+        # organization never leaks in, and a column the role may not see is
+        # not searchable either. Real Postgres, because `%`/`_` in a search
+        # term were wildcards under Prisma and only a database shows it.
+        run: npx vitest run src/__tests__/crm-list-view-postgres.test.ts src/__tests__/lead-company-link-postgres.test.ts src/__tests__/crm-notices-language-postgres.test.ts
+        env:
+          CRM_LIST_VIEW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CRM_LIST_VIEW_DB_GATE: required
+
+      - name: Task import database gate
+        # Another tool's tasks onto a board (Bordio → Zeytun, 2026-11-06) on a
+        # real Postgres: deadlines, people, comments land where the CRM keeps
+        # them, nobody is notified, a re-run updates instead of copying, and the
+        # task list pages through a board past 200 without losing a card.
+        # Board notes («Qeydlər»): read by the board's people, written by those
+        # who may edit it, invisible to anyone else; table under FORCE RLS.
+        # «Создать копию» and «Архив»: a folder copied empty with its columns and
+        # access, archived and brought back with its sections (board-archive.ts).
+        run: npx vitest run src/__tests__/task-external-import-postgres.test.ts src/__tests__/board-notes-postgres.test.ts src/__tests__/task-card-postgres.test.ts src/__tests__/board-teams-postgres.test.ts src/__tests__/task-watcher-postgres.test.ts src/__tests__/task-duplicate-postgres.test.ts src/__tests__/board-copy-archive-postgres.test.ts src/__tests__/task-time-report-postgres.test.ts
+        env:
+          TASK_EXTERNAL_IMPORT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          TASK_EXTERNAL_IMPORT_DB_GATE: required
+
+      - name: Settings sections database gate
+        # Sections of Settings ticked on a user card (owner, 2026-11-11): the
+        # ticked person works that section through the real routes and is
+        # refused (403) every other section, the users roster and their own card.
+        run: npx vitest run src/__tests__/settings-sections-postgres.test.ts
+        env:
+          SETTINGS_SECTIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          SETTINGS_SECTIONS_DB_GATE: required
+
       - name: E-qaimə database gate
         # Finance → «E-qaimə» on a real Postgres under row-level security, the
         # app connected as a role that cannot bypass it: an invoice is filed
         # under the signed-in company only, totals are summed from the lines
         # (VAT = 18 % of the 18 % base), a second reading keeps the sealed PDF,
         # another organization sees nothing, the Excel file has a row a product.
-        run: npx vitest run src/__tests__/e-qaime-postgres.test.ts
+        run: npx vitest run src/__tests__/e-qaime-postgres.test.ts src/__tests__/finance-vat-postgres.test.ts
         env:
           E_QAIME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           E_QAIME_DB_GATE: required
@@ -514,6 +732,16 @@ jobs:
         env:
           DEMO_SOCIAL_CONNECT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           DEMO_SOCIAL_CONNECT_DB_GATE: required
+      - name: WhatsApp ad referral database gate
+        # Which advertisement brought a chat: Meta puts `referral` on the first
+        # Click-to-WhatsApp message and we record it first-touch. The rule is
+        # one conditional UPDATE, and a mocked Prisma cannot show what happens
+        # when Meta redelivers that message, when the customer taps a second ad
+        # a week later, or when the statement names another tenant's row.
+        run: npx vitest run src/__tests__/whatsapp-ad-referral-postgres.test.ts
+        env:
+          WHATSAPP_AD_REFERRAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          WHATSAPP_AD_REFERRAL_DB_GATE: required
       - name: Demo assistant voice budget database gate
         # The guide's voice minutes (twenty per person who requested a demo,
         # across all their grants; 300 a day) are claimed in
@@ -533,10 +761,346 @@ jobs:
         # environment; the settings each organization saves are read back from
         # a real Postgres here, with that environment pair set, to show it is
         # never used.
-        run: npx vitest run src/__tests__/finance-telegram-recipient-postgres.test.ts
+        # The second file reads what people get: the bell of the administrator the
+        # notice was written for (until 2026-12-13 it showed them nothing), and the
+        # language of the chat and the letter in three organizations.
+        # The third runs the finance job twice: one notice a bill and an invoice,
+        # nobody else's, and sums in two currencies never added up.
+        run: npx vitest run src/__tests__/finance-telegram-recipient-postgres.test.ts src/__tests__/finance-notices-postgres.test.ts src/__tests__/finance-due-notices-postgres.test.ts
         env:
           FINANCE_TELEGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           FINANCE_TELEGRAM_DB_GATE: required
+
+      - name: Contract search database gate
+        # «Ağıllı axtarış» on a real Postgres with pgvector: which contracts get
+        # a vector, that phones and e-mails never reach Voyage, the order by
+        # meaning, another organization's contract never comes back, and the
+        # search by words without Voyage. Not in the deploy: its database has
+        # no pgvector (the deploy gate of #518 stopped deploys for that).
+        run: npx vitest run src/__tests__/contract-search-postgres.test.ts
+        env:
+          CONTRACT_SEARCH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_SEARCH_DB_GATE: required
+
+      - name: Contract expiry database gate
+        # A contract becomes «Истёк» once its last day is over, not when that
+        # day begins (until 2026-11-26 it ran out on its own last day at 04:05
+        # in Baku), only contracts in force move, and each move is in the
+        # audit log — read back from a real Postgres after the real job.
+        run: npx vitest run src/__tests__/contract-expiry-postgres.test.ts
+        env:
+          CONTRACT_EXPIRY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_EXPIRY_DB_GATE: required
+
+      - name: Contract paper signature database gate
+        # «Подписан на бумаге»: an approved contract becomes «Активный» with the
+        # day on paper and the sealed scan, an e-sign invitation still out dies,
+        # a draft skips approval for an administrator only, and nothing in
+        # approval, in force or in another organization moves — the real route
+        # on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-paper-signature-postgres.test.ts
+        env:
+          CONTRACT_PAPER_SIGNATURE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_PAPER_SIGNATURE_DB_GATE: required
+
+      - name: Contract signing code database gate
+        # «Подпись с кодом в WhatsApp»: a signer given a mobile number signs
+        # only with the code sent to it — refused by the route and by the
+        # database's own CHECK without one; a wrong code costs a try, five
+        # spend it; whoever signed reads their copy with a token that cannot
+        # sign; reminders and a corrected number stay inside the signer's
+        # organization — the real routes on a real Postgres under the tenant
+        # policy and the migration's constraints, Meta read back from `fetch`.
+        run: npx vitest run src/__tests__/contract-signing-code-postgres.test.ts
+        env:
+          CONTRACT_SIGNING_CODE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_SIGNING_CODE_DB_GATE: required
+
+      - name: Signatures database gate
+        # «İmzalar»: any PDF sent for signature — who sees it, the turn that
+        # passes only with the signature before it, the places and text fields
+        # of each signer, the sealed file served whole, the signed PDF, the
+        # recalled link, and that a contract's envelope is untouched — the
+        # real routes on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/sign-documents-postgres.test.ts
+        env:
+          SIGN_DOCUMENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          SIGN_DOCUMENTS_DB_GATE: required
+
+      - name: Approval requests database gate
+        # «Sorğular»: who is asked and in what turn, two people deciding at
+        # once, a decision named by the step it was made for, nobody deciding
+        # their own, deputies, questions and answers, the Telegram card, the
+        # reminders, the files and who sees a request — the real routes on a
+        # real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/approval-requests-postgres.test.ts
+        env:
+          APPROVAL_REQUESTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          APPROVAL_REQUESTS_DB_GATE: required
+
+      - name: Contract closing database gate
+        # Termination (at once or from a later day, withdrawable until then,
+        # moved by the scheduled pass on that day), cancellation of a contract
+        # that never took effect, and «Вернуть в черновик» for a rejected one
+        # that then starts a clean approval chain — the real routes on a real
+        # Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-closing-postgres.test.ts
+        env:
+          CONTRACT_CLOSING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_CLOSING_DB_GATE: required
+
+      - name: Contract money database gate
+        # «Деньги по договору»: invoiced, paid, debt and left to invoice off
+        # real invoice rows; an invoice without a protocol is for what is left,
+        # none once nothing is, two presses at once make one; a contract that
+        # never took effect is not invoiced — real routes, tenant policy.
+        run: npx vitest run src/__tests__/contract-money-postgres.test.ts
+        env:
+          CONTRACT_MONEY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_MONEY_DB_GATE: required
+
+      - name: Counterparty tax check database gate
+        # «Заполнить и проверить»: the tax registry's card and the check, kept
+        # for the organization — one row per VÖEN, replaced by a new check,
+        # read back by the counterparty's card and list; another organization
+        # never sees it; nothing kept when the registry has no such VÖEN or
+        # does not answer — real routes on a real Postgres under the tenant
+        # policy and the migration's CHECKs.
+        run: npx vitest run src/__tests__/counterparty-tax-check-postgres.test.ts
+        env:
+          COUNTERPARTY_TAX_CHECK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          COUNTERPARTY_TAX_CHECK_DB_GATE: required
+
+      - name: Contract document pack database gate
+        # «Создать документы»: the price protocol, a draft invoice on the same
+        # lines and the act from it in one press, a second press and two at
+        # once make one set; without Finance only the protocol; nothing reaches
+        # the client before the contract takes effect — the invoice is not
+        # sent, gets no payment link, starts no chain, the act is not signed —
+        # real routes on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-document-pack-postgres.test.ts
+        env:
+          CONTRACT_DOCUMENT_PACK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_DOCUMENT_PACK_DB_GATE: required
+
+      - name: Contract parts database gate
+        # A contract in two parts — once and every month: the wizard counts the
+        # amount from them and makes Əlavə №1 in sections with each part's
+        # discount; «Создать документы» makes only the advance, two presses one;
+        # the monthly invoice and an act from it carry the discount to the cent —
+        # real routes on a real Postgres under the tenant policy and the
+        # migration's CHECK.
+        run: npx vitest run src/__tests__/contract-parts-postgres.test.ts
+        env:
+          CONTRACT_PARTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_PARTS_DB_GATE: required
+
+      - name: Product offer and quote blocks database gate
+        # «Продукты и услуги» and a quote in blocks: a stepped price is the
+        # step the quantity reached whatever the request said, «by agreement»
+        # is counted nowhere, the total is the one-time part plus the
+        # subscription over its term; whoever builds quotes reads the catalog,
+        # changing it stays the administrator's — real routes on a real
+        # Postgres under the tenant policy and the migration's CHECKs.
+        run: npx vitest run src/__tests__/product-offer-quote-blocks-postgres.test.ts
+        env:
+          PRODUCT_OFFER_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          PRODUCT_OFFER_DB_GATE: required
+
+      - name: Quote client link database gate
+        # A quote sent to the customer by a link: a draft or a forged link is
+        # nobody's page, the first opening that is not staff marks it viewed,
+        # two simultaneous «I agree» make one contract, a refusal's reason is
+        # stored sealed, another organization sees nothing, and a letter the
+        # mailer refused leaves the quote unsent — real routes on a real
+        # Postgres under the tenant policy and the migration's CHECKs.
+        run: npx vitest run src/__tests__/quote-client-link-postgres.test.ts
+        env:
+          QUOTE_CLIENT_LINK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          QUOTE_CLIENT_LINK_DB_GATE: required
+
+      - name: Record discussion database gate
+        # «Müzakirə» in a deal's and a contract's card: only who opens the record
+        # reads and writes it, words and files lie sealed, a message sent twice is
+        # one, a call by name reaches that person's bell and phone without the
+        # words, and another organization sees nothing — real routes on a real
+        # Postgres under the tenant policy and the migration's CHECKs.
+        # And a person's conversations with Da Vinci: kept sealed, read and deleted
+        # by that person alone. And the dashboard and Da Vinci giving one number for
+        # each figure (lib/crm-metrics).
+        run: npx vitest run src/__tests__/record-discussion-postgres.test.ts src/__tests__/davinci-conversations-postgres.test.ts src/__tests__/crm-metrics-parity-postgres.test.ts
+        env:
+          RECORD_DISCUSSION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          RECORD_DISCUSSION_DB_GATE: required
+          DAVINCI_CONVERSATIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DAVINCI_CONVERSATIONS_DB_GATE: required
+          CRM_METRICS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CRM_METRICS_DB_GATE: required
+
+      - name: Contract safety database gate
+        # «Опасные места»: a signed contract is not deleted; approved terms or
+        # text change only back through approval; a signed contract's terms
+        # only by an administrator; one number, one contract — real routes on
+        # a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-safety-postgres.test.ts
+        env:
+          CONTRACT_SAFETY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_SAFETY_DB_GATE: required
+
+      - name: Contract renewal database gate
+        # «Продление»: «Продлить» makes a linked draft and the old contract is
+        # «Продлевается»; the renewal in force makes it «Продлён» and stops its
+        # reminders; a renewal cancelled or deleted gives it back; the reminder
+        # goes to the contract's author — real routes and the real reminder job
+        # on a real Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-renewal-postgres.test.ts
+        env:
+          CONTRACT_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_RENEWAL_DB_GATE: required
+
+      - name: Contract auto-renewal database gate
+        # «Автопродление»: the day after its last day a contract that renews
+        # by itself gets its next term — the end moved, one term's amount
+        # added, written as the system's — while a plain one, one told «не
+        # продлевать» and one terminated end as before; the reminders count
+        # from the last day to object; the card's buttons and the migration's
+        # CHECKs — the real job, routes and reminder cron on a real Postgres
+        # under the tenant policy.
+        run: npx vitest run src/__tests__/contract-auto-renewal-postgres.test.ts
+        env:
+          CONTRACT_AUTO_RENEWAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_AUTO_RENEWAL_DB_GATE: required
+
+      - name: Contract deadlines database gate
+        # «Сроки и обязательства»: a deadline is a day, every month or after
+        # an event; «Готово» moves a monthly one and closes the rest,
+        # «Наступило» gives a waiting one its day in working days, a second
+        # click moves nothing; the reminder goes to the one who watches it,
+        # and the admins hear only of a deadline nobody watches; the
+        # migration's CHECKs — the real routes and reminder cron on a real
+        # Postgres under the tenant policy.
+        run: npx vitest run src/__tests__/contract-deadlines-postgres.test.ts
+        env:
+          CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_DEADLINES_DB_GATE: required
+
+      - name: Deal own fields database gate
+        # The organisation's own fields of a deal: an administrator defines
+        # them, everyone who reads deals reads them; a value is stored as the
+        # field's type, a required one cannot be left empty by the save that
+        # names it, a locked one is refused to everyone but an administrator
+        # by name, two saves of different fields at once keep both, a role the
+        # block is hidden from learns nothing, another organisation has none
+        # of it — the real routes on a real Postgres under the tenant policy
+        # and the migration's CHECK.
+        run: npx vitest run src/__tests__/deal-own-fields-postgres.test.ts src/__tests__/company-own-fields-postgres.test.ts src/__tests__/contact-own-fields-postgres.test.ts src/__tests__/lead-own-fields-postgres.test.ts
+        env:
+          DEAL_OWN_FIELDS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DEAL_OWN_FIELDS_DB_GATE: required
+
+      - name: Deal code and name database gate
+        # «Код и название сделки»: only an administrator changes the rule;
+        # turning codes on gives the deals without one a code, oldest first; a
+        # new deal gets the next number and the name of its parts with the
+        # note last; ten deals made at once get ten numbers, none twice; an
+        # edit of a part assembles the name again, a typed other name is
+        # refused; another organisation is untouched — the real routes on a
+        # real Postgres under the tenant policy. «Сделать копию»: a new deal at
+        # the first open stage with the source's money, lines and own fields,
+        # only the fields the person may write; «Зачем это поле» is stored.
+        # «Сценарии продаж» from a deal: started by hand for its contact in the
+        # owner's queue, by itself on a stage or a sent quote, stopped by a
+        # closed deal; the card, the menu's number and the 9 o'clock line.
+        run: npx vitest run src/__tests__/deal-code-name-postgres.test.ts src/__tests__/deal-copy-postgres.test.ts src/__tests__/stage-steps-postgres.test.ts src/__tests__/deal-list-groups-postgres.test.ts src/__tests__/sequence-from-deal-postgres.test.ts
+        env:
+          DEAL_CODE_NAME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DEAL_CODE_NAME_DB_GATE: required
+
+      - name: Contract template library database gate
+        # «Шаблоны договоров» as one list: a ready-made template hidden by
+        # the organization is not offered in «Новый договор»; «Изменить» on
+        # one saves the organization's own wording, one per template, which
+        # is offered instead; another organization sees none of it; «Вернуть
+        # готовый текст» leaves contracts made earlier as they are — the real
+        # routes of the library and of the wizard on a real Postgres under
+        # the tenant policy.
+        run: npx vitest run src/__tests__/contract-template-library-postgres.test.ts
+        env:
+          CONTRACT_TEMPLATE_LIBRARY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_TEMPLATE_LIBRARY_DB_GATE: required
+
+      - name: Contract payment schedule database gate
+        # «Протокол и оплаты»: a protocol in one-time and monthly sections
+        # with a 50/30/20 schedule; nothing invoiced before signing, then a
+        # draft invoice per share, two presses at once make one; the event
+        # share records the event, the act share waits for a signed act; the
+        # general invoice takes only the monthly lines; the finance job makes
+        # the monthly invoice once a month and tells the author; the
+        # migration's CHECKs — real routes and job on a real Postgres under
+        # the tenant policy.
+        run: npx vitest run src/__tests__/contract-payment-schedule-postgres.test.ts
+        env:
+          CONTRACT_SCHEDULE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_SCHEDULE_DB_GATE: required
+
+      - name: Contract amendment database gate
+        # «Дополнительное соглашение»: made only for a contract in force;
+        # signed through the links or on paper, it makes the next protocol
+        # from its day with the new prices, or moves the last day and the
+        # renewal reminders; the month the old protocol invoiced is not
+        # invoiced again, the next one at the new price once; the scan is
+        # kept; the migration's CHECKs — real routes, the public signing
+        # route and the monthly invoicing on a real Postgres under the
+        # tenant policy.
+        run: npx vitest run src/__tests__/contract-amendment-postgres.test.ts
+        env:
+          CONTRACT_AMENDMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_AMENDMENT_DB_GATE: required
+
+      - name: Contract letters database gate
+        # «Письмо клиенту»: a letter only about a contract in force; numbered
+        # under the contract's lock; its PDF filed with the contract, sealed;
+        # a refusal to renew stops the auto-renewal and moves the reminders;
+        # an e-mail that did not go is on record as not delivered; the
+        # migration's CHECKs — the real routes on a real Postgres under the
+        # tenant policy.
+        run: npx vitest run src/__tests__/contract-letters-postgres.test.ts
+        env:
+          CONTRACT_LETTERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_LETTERS_DB_GATE: required
+
+      - name: Contract with a person database gate
+        # «Договор с физлицом по FİN»: the contract lands on the person's
+        # contact card and makes no company; the FİN and the document are in
+        # the database only sealed, with a per-organization blind index;
+        # another organization finds nobody by the same FİN; part of a FİN
+        # finds nobody — the real routes on a real Postgres under the tenant
+        # policy.
+        run: npx vitest run src/__tests__/contract-person-postgres.test.ts
+        env:
+          CONTRACT_PERSON_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          CONTRACT_PERSON_DB_GATE: required
+
+      - name: Procurement database gate
+        # Purchasing for a customer order (docs/sales-procurement/README.md):
+        # the module and the role decide who reads and adds suppliers, nothing
+        # is written on a refusal, and a supplier never shows up in the
+        # customer list of companies — read back from a real Postgres.
+        run: npx vitest run src/__tests__/procurement-suppliers-postgres.test.ts src/__tests__/procurement-orders-postgres.test.ts
+        env:
+          PROCUREMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          PROCUREMENT_DB_GATE: required
+
+      - name: Manufacturing database gate
+        # The workshop (docs/module-plans/manufacturing.md): an order keeps the
+        # recipe it was made with, stages go one after another and two presses
+        # make one, costs reach only those who may see them, what is missing
+        # goes to purchasing once, a late order is told once, and a tenant
+        # without the module gets nothing — read back from a real Postgres.
+        run: npx vitest run src/__tests__/manufacturing-postgres.test.ts
+        env:
+          MANUFACTURING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MANUFACTURING_DB_GATE: required
 
       - name: WhatsApp ticket path database gate
         # Which ticket a customer's WhatsApp message lands on, read off the
@@ -587,6 +1151,19 @@ jobs:
           SOCIAL_FENCE_OPENERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           SOCIAL_FENCE_OPENERS_DB_GATE: required
 
+      - name: Migration quiet window database gate
+        # The deploy refuses to migrate while anything is live, and until
+        # 2026-11-02 it read a lease left by a killed scheduler as live work:
+        # one deploy could block the next deploy's migration for the whole TTL
+        # of an abandoned job, ten or fifteen minutes (run 41480027867). The
+        # deploy's own SQL is lifted out of the script and run here against
+        # rows shaped like the ones production leaves behind, because "renewed
+        # recently" cannot be asserted against a mock.
+        run: npx vitest run src/__tests__/deploy-migration-window-postgres.test.ts
+        env:
+          DEPLOY_MIGRATION_WINDOW_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DEPLOY_MIGRATION_WINDOW_DB_GATE: required
+
       - name: MTM break coordinates database gate
         # Where an employee spent a break is not stored, read off the table
         # after the real GPS ingestion handlers ran on a real Postgres. Until
@@ -595,10 +1172,22 @@ jobs:
         # looked at no workday at all; the single-point route had refused them
         # all along. A mocked Prisma answers the journal read this depends on
         # with whatever the test hands it.
-        run: npx vitest run src/__tests__/mtm-mobile-location-break-postgres.test.ts
+        run: npx vitest run src/__tests__/mtm-mobile-location-break-postgres.test.ts src/__tests__/mtm-workday-auto-close-postgres.test.ts
         env:
           MTM_LOCATION_BREAK_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_LOCATION_BREAK_DB_GATE: required
+
+      - name: MTM customer ETA links database gate
+        # «Агент едет к вам»: the minute job sends the customer an agent has
+        # set off to one link, never two, only when the company switched it
+        # on, and the public answer stops showing the agent once he checked in
+        # there — read off the table and the public route on a real Postgres.
+        # The one-row-per-stop rule the «never twice» promise rests on is a
+        # unique index a mocked Prisma does not have.
+        run: npx vitest run src/__tests__/mtm-customer-eta-links-postgres.test.ts
+        env:
+          MTM_CUSTOMER_ETA_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MTM_CUSTOMER_ETA_DB_GATE: required
 
       - name: MTM Excel route conflicts database gate
         # Which existing routes an Excel route import calls a schedule
@@ -610,6 +1199,18 @@ jobs:
         env:
           MTM_EXCEL_ROUTES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_EXCEL_ROUTES_DB_GATE: required
+
+      - name: MTM Excel doctors database gate
+        # Doctors from Excel (Zeytun, 2026-11-13), asked of the real upload and
+        # apply handlers on a real Postgres: one name under one agent is one
+        # doctor with several clinics, namesakes of other agents stay apart, a
+        # clinic MTM knows is reused, a file with an unknown agent writes
+        # nothing, a repeated file adds nothing, and a second agent of a doctor
+        # who has a primary one is written as SECONDARY (one primary allowed).
+        run: npx vitest run src/__tests__/mtm-excel-doctors-postgres.test.ts
+        env:
+          MTM_EXCEL_DOCTORS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MTM_EXCEL_DOCTORS_DB_GATE: required
 
       - name: MTM sign-in by WhatsApp code database gate
         # Personnel adds an employee with a WhatsApp number and no password; the
@@ -653,6 +1254,15 @@ jobs:
           MTM_TASK_NOTICE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_TASK_NOTICE_DB_GATE: required
 
+      - name: MTM agent activity database gate
+        # An agent plans and goes on his own (2026-11-23): his manager reads which
+        # clients and where; a resend, a refused publish, the next stop and an old
+        # offline visit tell nobody — read off the tables after the real handlers.
+        run: npx vitest run src/__tests__/mtm-agent-activity-notice-postgres.test.ts
+        env:
+          MTM_AGENT_ACTIVITY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MTM_AGENT_ACTIVITY_DB_GATE: required
+
       - name: MTM presentation viewers database gate
         # «Products and presentations» (2026-10-21): who sees each presentation
         # and deleting one. The real handlers and the migration's own backfill
@@ -665,6 +1275,19 @@ jobs:
           MTM_PRODUCT_VIEWERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MTM_PRODUCT_VIEWERS_DB_GATE: required
 
+      - name: MTM planogram database gate
+        # Planograms on a real Postgres, under the tenant policy and with the
+        # migration itself applied: two presses publish one version, the agents
+        # of the chosen stores get the file and lose it with the store or the
+        # switch, a photo is checked once, and the week's figures add up.
+        run: npx vitest run src/__tests__/mtm-planogram-postgres.test.ts src/__tests__/mtm-agent-orders-postgres.test.ts
+        env:
+          MTM_PLANOGRAM_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MTM_PLANOGRAM_DB_GATE: required
+          # Orders an agent takes on his phone: one order for two sends, 1C's prices, the office and back.
+          MTM_AGENT_ORDERS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          MTM_AGENT_ORDERS_DB_GATE: required
+
       - name: Tenant data keys database gate
         # PII encryption stage 2b (2026-10-22): each organization's own random
         # data key, wrapped by the master key, as an application role without
@@ -675,6 +1298,150 @@ jobs:
         env:
           TENANT_DATA_KEYS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           TENANT_DATA_KEYS_DB_GATE: required
+
+      - name: AI gateway database gate
+        # One way to Claude for every feature (src/lib/ai/gateway): the
+        # organization's own key sealed and kept from every other tenant under
+        # FORCE RLS, the platform key only where the superadmin allows it, each
+        # paid call journaled in ai_usage, and the daily budget read from it.
+        run: npx vitest run src/__tests__/ai-gateway-postgres.test.ts
+        env:
+          AI_GATEWAY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          AI_GATEWAY_DB_GATE: required
+
+      - name: Inbox AI training database gate
+        # Omni-Channel «Обучение ИИ» (src/lib/inbox/learning): on a channel in training
+        # the AI drafts every second answer silently and nothing reaches the customer;
+        # a learned price stays out of the AI's facts until a person confirms it; both
+        # tables under FORCE RLS. A real Postgres, an app role without BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-learning-postgres.test.ts
+        env:
+          INBOX_LEARNING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_LEARNING_DB_GATE: required
+
+      - name: Inbox panel database gate
+        # The inbox panel's «AI rejimi» (src/lib/inbox/conversation-auto-reply): one
+        # conversation switched off silences every automatic writer there — the shared AI
+        # lease, the keyword bot, flow replies, the booking bot, the backlog sweep, the
+        # TikTok nudge, the website chat — while the conversation beside it is answered;
+        # and a task's «Напомнить» rings once (src/lib/tasks/task-reminders).
+        run: npx vitest run src/__tests__/inbox-conversation-auto-reply-postgres.test.ts
+        env:
+          INBOX_PANEL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_PANEL_DB_GATE: required
+
+      - name: WhatsApp history import database gate
+        # WhatsApp coexistence import (src/lib/whatsapp-history-import): the contacts and six months
+        # of chats of a number that stays in the WhatsApp Business app come in through the real
+        # webhook and set nothing in motion — the real deferred booking turn and autonomous inbox
+        # sweep answer only a live control, Meta's 24-hour window stays shut, no other table gains
+        # a row, a redelivery adds nothing. A real Postgres, an app role without BYPASSRLS.
+        run: npx vitest run src/__tests__/whatsapp-history-import-postgres.test.ts
+        env:
+          WHATSAPP_HISTORY_IMPORT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          WHATSAPP_HISTORY_IMPORT_DB_GATE: required
+
+      - name: Inbox customer feed database gate
+        # One customer, one feed (src/lib/inbox/contact-link, thread-history): an
+        # Instagram conversation joins a customer only when a manager links it, and
+        # «Ayır» puts back exactly what was there; a number from the chat suggests
+        # only its one owner; closing reaches all his channels and says goodbye once;
+        # hidden numbers and the trash hold. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-customer-feed-postgres.test.ts
+        env:
+          INBOX_CUSTOMER_FEED_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_CUSTOMER_FEED_DB_GATE: required
+
+      - name: Platform sign-in database gate
+        # The platform administration's own sign-in (src/lib/platform-admin): a finger and nothing that
+        # only looks like one, the letter and the paper codes used once however many come at once, a
+        # removed device cut off at once, the old password closed only when two devices are proven, a
+        # journal nobody can change, six tables no tenant can read. The migration itself, no BYPASSRLS.
+        run: npx vitest run src/__tests__/platform-admin-sign-in-postgres.test.ts
+        env:
+          PLATFORM_ADMIN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          PLATFORM_ADMIN_DB_GATE: required
+
+      - name: User handover inbox database gate
+        # «The manager leaves — the conversations stay» (src/lib/user-work-handover,
+        # src/lib/inbox/assignee-conversations): deleting a user hands his open inbox
+        # conversations and website chats to the administrator who deleted him — closed
+        # ones, the trash and another organization's untouched, none left to nobody;
+        # the inbox's «Ответственный» filter also finds the conversations the list's
+        # window missed; «hand over all» moves exactly what the filter counted for a
+        # person, in one press. Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/user-handover-inbox-postgres.test.ts
+        env:
+          USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          USER_HANDOVER_INBOX_DB_GATE: required
+
+      - name: Inbox unread badge database gate
+        # The number on «Gələn qutusu» in the menu (src/lib/inbox/unread-conversations):
+        # conversations with an unread customer message that are this person's, they take
+        # part in, or nobody's — not a colleague's, not a hidden page's, not another
+        # organization's, not older than the list's window; opening one takes it off.
+        # Real routes, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-unread-badge-postgres.test.ts
+        env:
+          INBOX_UNREAD_BADGE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_UNREAD_BADGE_DB_GATE: required
+
+      - name: Inbox comments board database gate
+        # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
+        # src/lib/inbox/comment-keyword-rules): a comment one organization received is
+        # not in another's section and cannot be answered by it, a hidden page stays
+        # hidden, and the rule's word sends its message in Direct once per person —
+        # never where automatic replies are off. Real ingest, routes and send; FORCE
+        # RLS, no BYPASSRLS; only Meta's HTTP is stubbed.
+        run: npx vitest run src/__tests__/inbox-comments-board-postgres.test.ts
+        env:
+          INBOX_COMMENTS_BOARD_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_COMMENTS_BOARD_DB_GATE: required
+
+      - name: AI call follow-up database gate
+        # «Ночью ИИ принял обращения, утром рассказал» (src/lib/voice-agent/inbound-call-follow-up,
+        # src/lib/ai/voice/missed-summary): behind the VoIP switch a new caller becomes one lead,
+        # however the result is replayed; the pharmacy line and demo calls never do; a named
+        # employee gets a task only on an exact match; the spoken summary counts inside the
+        # asker's rights. Real station route, FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/ai-call-follow-up-postgres.test.ts
+        env:
+          AI_CALL_FOLLOW_UP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          AI_CALL_FOLLOW_UP_DB_GATE: required
+
+      - name: Phone agent booking database gate
+        # «ИИ записывает на приём по телефону» (src/lib/voice-agent/phone-agent): the station's
+        # session and tool requests through the real route. A booking is one confirmed meeting
+        # of the call's own organization on the caller's number; the same request again, or two
+        # at once, is the same meeting; another tenant's call books only in its own and RLS
+        # itself refuses a tool pointed elsewhere; a cancel reaches only the caller's own
+        # meeting; the pharmacy line's channel is never taken; the call's Live and speech spend
+        # is written once. FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/phone-agent-booking-postgres.test.ts
+        env:
+          PHONE_AGENT_BOOKING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          PHONE_AGENT_BOOKING_DB_GATE: required
+
+      - name: Inbox analytics website chat database gate
+        # The website chat in the inbox reports (the «Bu gün» card, /inbox/analytics):
+        # analytics/temporal and analytics/frt read web_chat_messages next to
+        # channel_messages; other channels' figures do not move. A real Postgres.
+        run: npx vitest run src/__tests__/inbox-analytics-web-chat-postgres.test.ts
+        env:
+          INBOX_ANALYTICS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_ANALYTICS_DB_GATE: required
+
+      - name: AI voice assistant database gate
+        # Весь голосовой помощник, проигранный без микрофона: настоящие роуты
+        # предложения/черновика/подтверждения/записи, настоящие CRM-команды и
+        # настоящий Postgres. Моки Prisma не видят главного — что состояние
+        # разговора тянется МЕЖДУ запросами; именно там 2026-11-05 владелец не
+        # смог добавить цену к сделке, а следом создать лида («какой-то процесс
+        # занят»), при полностью зелёных юнит-тестах.
+        run: npx vitest run src/__tests__/ai-voice-assistant-postgres.test.ts
+        env:
+          AI_VOICE_ASSISTANT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          AI_VOICE_ASSISTANT_DB_GATE: required
 
       - name: Previous Prisma client rollback-window gate
         run: node scripts/event-platform-legacy-client-probe.mjs
@@ -710,7 +1477,14 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        #
+        # Очередь карточек check_progress.py читает по веткам erp/* на origin и
+        # по тому, влиты ли они в origin/main. Checkout этой джобы мелкий и
+        # других веток не знает: без fetch открытая ветка 002 не видна, и
+        # карточка 004, взятая по очереди рядом с ней, краснела «не по порядку»
+        # (#2206, 2026-12-20), хотя pr-scope, где история полная, её пропускал.
         run: |
+          git fetch --no-tags --quiet --unshallow origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/erp/*:refs/remotes/origin/erp/*'
           python3 scripts/erp/ci_report.py erp-tests.json
           python3 scripts/erp/check_progress.py --tests-report erp-tests.json --branch "$GITHUB_HEAD_REF" --repo "$GITHUB_WORKSPACE"
 
@@ -721,6 +1495,64 @@ jobs:
         with:
           name: erp-tests
           path: erp-tests.json
+
+
+  static-checks-unit:
+    # The unit suite, split out of static-checks-db on 2026-11-27 so the two
+    # run side by side (owner: «оба» — raise the limit and split the steps).
+    # It needs no database: every test that wants one reads its own
+    # *_TEST_DATABASE_URL, and the steps that set those live in
+    # static-checks-db. Pull requests only, on pr-scope's reading, exactly as
+    # static-checks-db — see the comment there.
+    needs: pr-scope
+    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    # Measured 2026-11-21…26: the suite 8–14 min, plus 7–13 min of Prisma
+    # generate on a pull request that changes the schema. 60, as for its other
+    # half and typecheck: a budget for a hang, not a speed target.
+    timeout-minutes: 60
+    env:
+      VITEST_MAX_WORKERS: "4"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache node_modules
+        # The key static-checks-db and deploy.yml's checks halves use.
+        uses: actions/cache@v5
+        id: cache-deps
+        with:
+          path: node_modules
+          key: deps-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            deps-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        # Without it @prisma/client's postinstall generates the whole client
+        # inside `npm ci`, and the step below would generate it again.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
+        run: npm ci --include=dev
+
+      - name: Cache generated Prisma client
+        # The key static-checks-db and deploy.yml use: schema + pinned Prisma.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Unit tests vs baseline (BLOCKING)
         # Was `npm test` with continue-on-error, carrying a TODO to make it
@@ -737,6 +1569,30 @@ jobs:
         # Triaging the 34 is still worth doing. The difference is that the
         # suite now defends itself while that happens.
         run: node scripts/check-test-baseline.mjs
+
+  static-checks:
+    # The required context (scripts/ci/configure-main-protection.sh). It runs
+    # nothing itself: it is green only when both halves are `success`.
+    # `always()` is the whole point. Without it a red half would skip this job,
+    # and GitHub counts a skipped required check as passed — a failed test
+    # would merge. The pr-scope condition is the halves' own, so draft and
+    # documentation-only pull requests still skip all three, as before.
+    needs: [pr-scope, static-checks-db, static-checks-unit]
+    if: ${{ always() && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed
+        env:
+          DB_RESULT: ${{ needs.static-checks-db.result }}
+          UNIT_RESULT: ${{ needs.static-checks-unit.result }}
+        run: |
+          echo "static-checks-db: $DB_RESULT"
+          echo "static-checks-unit: $UNIT_RESULT"
+          if [ "$DB_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then
+            echo "::error::static-checks passes only when static-checks-db and static-checks-unit both succeed (got db=$DB_RESULT, unit=$UNIT_RESULT)"
+            exit 1
+          fi
 
   typecheck:
     # The project type graph needs ~7 GiB («Memory used» at the end of the
@@ -777,10 +1633,31 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Install dependencies
+        # A fresh `npm ci` on purpose (it catches a package.json edited
+        # without its lockfile), but without @prisma/client's postinstall:
+        # that is a complete `prisma generate`, and the step below generated
+        # the same client again. Measured 2026-11-25/26: «Install dependencies»
+        # 10–15 min, of which the postinstall generate is 2–13 (13 on GitHub's
+        # AWS-hosted runners), while the compiler itself takes 3–5.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci --include=dev
 
+      - name: Restore generated Prisma client
+        # Restore only, never save: the next step but one rewrites
+        # index.d.ts in place, and this key is shared with static-checks and
+        # deploy.yml, which need the client exactly as generated.
+        uses: actions/cache/restore@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
       - name: Generate Prisma client
-        run: npx prisma generate --schema prisma/schema.prisma
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
 
       - name: Rewrite the repeated Prisma input types as Omit<…> (exact)
         # Two thirds of the generated declaration file is full copies of the
@@ -846,12 +1723,18 @@ jobs:
           LEADDRIVE_BUILD_MIN_BUDGET_KIB: "16777216"
 
       - name: Install dependencies from lockfile
+        # Mirrors deploy.yml's `build`: the client is generated once, in the
+        # next step, not first by @prisma/client's postinstall as well.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: |
           npm ci
           npm cache clean --force
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: |
+          test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate
 
       - name: Stamp the candidate revision
         run: |

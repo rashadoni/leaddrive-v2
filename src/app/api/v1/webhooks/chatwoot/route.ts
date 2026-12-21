@@ -1,7 +1,9 @@
+import { autoReplyOff } from "@/lib/inbox/conversation-auto-reply"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { sanitizeLog } from "@/lib/sanitize"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import { matchEscalationKeyword, notifyEscalationTeam } from "@/lib/inbox/escalation"
 import { stopAutoReplyForBrokenDelivery } from "@/lib/inbox/chatwoot-delivery-health"
@@ -291,8 +293,7 @@ export async function POST(req: NextRequest) {
       })
       notifyConversationRecipients(orgId, conv.id, conv.assignedTo, {
         type: "info",
-        title: "New message",
-        message: `New message in TikTok`,
+        text: newMessageNotice({ channel: "tiktok" }),
         entityType: "inbox_message",
         entityId: conv.id,
         kind: "inbox.message",
@@ -419,6 +420,7 @@ export async function POST(req: NextRequest) {
       const { sendChatwootMessage } = await import("@/lib/chatwoot")
       await handleTikTokInboundAudio({
         organizationId: orgId,
+        conversationId: convId,
         messageId: savedMsg.id,
         audioUrl: mediaUrl,
         metadata: messageMetadata,
@@ -431,7 +433,7 @@ export async function POST(req: NextRequest) {
             channelConfigId: channelConfig.id,
           }),
       })
-    } else if (replyMode === "ai" && unsupportedMedia && convId) {
+    } else if (replyMode === "ai" && unsupportedMedia && convId && !await autoReplyOff(orgId, convId)) {
       const { sendChatwootMessage } = await import("@/lib/chatwoot")
       await sendChatwootMessage({
         conversationId: convExternalId,

@@ -1,3 +1,4 @@
+import { adoptOrphanConversations } from "@/lib/inbox/adopt-orphan-conversations"
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { prisma } from "@/lib/prisma"
@@ -5,7 +6,7 @@ import { getOrgId } from "@/lib/api-auth"
 import { runWithTenant } from "@/lib/rls-context"
 import { getTenantInstagramLoginApp, getPinnedMetaApp, isAppReviewOnly } from "@/lib/social/tenant-meta-app"
 import { redactOAuthProviderText } from "@/lib/oauth-redaction"
-import { subscribeInstagramLoginAccount } from "@/lib/social/instagram-login"
+import { grantedInstagramScopes, subscribeInstagramLoginAccount } from "@/lib/social/instagram-login"
 import {
   normalizeOAuthReturnKey,
   oauthReturnChannelType,
@@ -22,8 +23,8 @@ const IG_GRAPH = "https://graph.instagram.com"
 interface ShortTokenJson {
   access_token?: string
   user_id?: string | number
-  permissions?: string[]
-  data?: Array<{ access_token: string; user_id: string | number; permissions?: string[] }>
+  permissions?: string[] | string
+  data?: Array<{ access_token: string; user_id: string | number; permissions?: string[] | string }>
   error_type?: string
   error_message?: string
 }
@@ -136,7 +137,7 @@ export async function GET(req: NextRequest) {
   form.set("grant_type", "authorization_code")
   form.set("redirect_uri", redirectUri)
   form.set("code", code)
-  const shortRes = await fetch(IG_TOKEN_URL, { method: "POST", body: form })
+  const shortRes = await fetch(IG_TOKEN_URL, { signal: AbortSignal.timeout(15_000), method: "POST", body: form })
   if (!shortRes.ok) {
     console.error("[instagram-oauth] short token failed:", await redactedProviderText(shortRes))
     return redirectError(req, "token_exchange_failed", ret, originChannelId)
@@ -144,6 +145,8 @@ export async function GET(req: NextRequest) {
   const shortJson = await shortRes.json() as ShortTokenJson
   const short = shortJson.access_token || shortJson.data?.[0]?.access_token
   const shortUserId = String(shortJson.user_id ?? shortJson.data?.[0]?.user_id ?? "")
+  // What the account actually granted — comments ride on it (lib/social/instagram-comments).
+  const grantedScopes = grantedInstagramScopes(shortJson.permissions ?? shortJson.data?.[0]?.permissions)
   if (!short) {
     console.error("[instagram-oauth] no short token in response:", JSON.stringify(shortJson))
     return redirectError(req, "token_exchange_failed", ret, originChannelId)
@@ -152,6 +155,7 @@ export async function GET(req: NextRequest) {
   // 2) long-lived token (~60 days)
   const longRes = await fetch(
     `${IG_GRAPH}/access_token?grant_type=ig_exchange_token&client_secret=${encodeURIComponent(appSecret)}&access_token=${encodeURIComponent(short)}`,
+    { signal: AbortSignal.timeout(15_000) },
   )
   if (!longRes.ok) {
     console.error("[instagram-oauth] long token failed:", await redactedProviderText(longRes))
@@ -169,7 +173,7 @@ export async function GET(req: NextRequest) {
   // an id, and the revocation (lib/social/instagram-revoke) matches either this one or `user_id`.
   let scopedId = ""
   try {
-    const meRes = await fetch(`${IG_GRAPH}/me?fields=user_id,username`, graphBearerInit(longToken))
+    const meRes = await fetch(`${IG_GRAPH}/me?fields=user_id,username`, { ...graphBearerInit(longToken), signal: AbortSignal.timeout(15_000) })
     if (meRes.ok) {
       const me = await meRes.json() as { user_id?: string | number; username?: string; id?: string }
       userId = String(me.user_id ?? me.id ?? shortUserId)
@@ -211,7 +215,14 @@ export async function GET(req: NextRequest) {
       : {}
   const settings: Record<string, unknown> = { ...prevSettings, igLogin: true, tokenExpiresAt: expiresAt, username }
   if (scopedId && scopedId !== userId) settings.igScopedId = scopedId
+  if (grantedScopes) settings.grantedScopes = grantedScopes
   // A reconnect is a fresh grant: a revocation recorded for an earlier one no longer describes the row.
+  // A data deletion request also renamed the row and dropped its handle (lib/social/instagram-revoke);
+  // the account is back, so is its name — otherwise the inbox keeps calling it «Instagram account (data
+  // deletion requested)» (2026-11-16, @rentacarazerbaijan reconnected for the App Review video).
+  const revokedByMeta = prevSettings.revokedByMeta
+  const renamedByDeletion = !!revokedByMeta && typeof revokedByMeta === "object"
+    && (revokedByMeta as { reason?: unknown }).reason === "data_deletion"
   delete settings.revokedByMeta
   if (staged) {
     settings.appReviewOnly = true
@@ -223,7 +234,7 @@ export async function GET(req: NextRequest) {
     // inbox. A STAGED connect asks for nothing, for the same reason the Facebook one does not
     // (lib/social/inbox-channel): the account may be a live one claimed by another workspace, and
     // switching its delivery on is not something a staging run gets to do as a side effect.
-    const sub = await subscribeInstagramLoginAccount(longToken)
+    const sub = await subscribeInstagramLoginAccount(longToken, grantedScopes)
     if (!sub.success) console.warn(`[instagram-oauth] webhook subscribe failed for IG ${userId}: ${sub.error}`)
     settings.inboxSubscribed = sub.success
     delete settings.subscriptionPending
@@ -233,7 +244,7 @@ export async function GET(req: NextRequest) {
   if (existing) {
     await prisma.channelConfig.update({
       where: { id: existing.id },
-      data: { apiKey: longToken, isActive: true, settings },
+      data: { apiKey: longToken, isActive: true, settings, ...(renamedByDeletion && !staged ? { configName: displayName } : {}) },
     })
     wiredChannelId = existing.id
   } else {
@@ -253,6 +264,9 @@ export async function GET(req: NextRequest) {
     })
     wiredChannelId = row.id
   }
+
+  // The account connected again after its row was deleted: its conversations come back with it.
+  if (!staged) await adoptOrphanConversations({ id: wiredChannelId, organizationId: payload.orgId, channelType: "instagram", pageId: userId })
 
   // 5) Intentionally NO SocialAccount(instagram) row. Social Monitoring's poll-all cron iterates
   //    SocialAccount(instagram) and polls graph.facebook.com/{handle}/media with a Facebook-page-token

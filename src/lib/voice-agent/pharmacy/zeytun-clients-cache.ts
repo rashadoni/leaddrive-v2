@@ -1,5 +1,6 @@
 import { fetchZeytunClientsSoap, parseZeytunClientsConfig, zeytunClientsScopeKey } from "./zeytun-clients-client"
 import { ZeytunClientsDirectory, ZeytunClientsDirectoryError } from "./zeytun-clients-directory"
+import { shrunkAnswer } from "./zeytun-shrunk-answer"
 import { ZeytunSnapshotStore, ZeytunSnapshotStoreError, type ZeytunRefreshAttempt } from "./zeytun-snapshot-store"
 
 const INTERVAL = 3_600_000
@@ -16,7 +17,9 @@ export class ZeytunClientsCache {
   private inFlight: Promise<ReturnType<ZeytunClientsCache["result"]>> | null = null
 
   constructor(input: unknown, private readonly store: ZeytunSnapshotStore,
-    private readonly fetchDirectory = fetchZeytunClientsSoap, private readonly clock: () => number = Date.now) {
+    private readonly fetchDirectory = fetchZeytunClientsSoap, private readonly clock: () => number = Date.now,
+    /** When the next download is due after a good one (zeytun-1c-schedule.ts); hourly without it. */
+    private readonly nextRefreshAt?: (now: number) => number) {
     this.config = parseZeytunClientsConfig(input)
     this.scopeKey = zeytunClientsScopeKey(this.config)
     if (store.organizationId !== this.config.organizationId || store.scopeKey !== this.scopeKey) throw new ZeytunClientsDirectoryError("tenant_mismatch")
@@ -74,8 +77,13 @@ export class ZeytunClientsCache {
               read.context.source !== "live" || Date.parse(read.context.observedAt) > this.clock()) throw new Error()
           const next = new ZeytunClientsDirectory(read.payload, read.context)
           const summary = next.summary(this.config.organizationId)
+          const had = this.directory?.summary(this.config.organizationId).clientCount ?? 0
+          if (shrunkAnswer(had, summary.clientCount)) {
+            console.error("[zeytun-pharmacies] cut-off answer refused", JSON.stringify({ had, got: summary.clientCount }))
+            throw new Error()
+          }
           await this.store.save({ payload: read.payload, version: summary.version, context: read.context })
-          const attempt = { scopeKey: this.scopeKey, attemptedAt: now, nextAttemptAt: this.clock() + INTERVAL, failures: 0, lastError: null }
+          const attempt = { scopeKey: this.scopeKey, attemptedAt: now, nextAttemptAt: this.nextRefreshAt?.(this.clock()) ?? this.clock() + INTERVAL, failures: 0, lastError: null }
           await this.store.saveAttempt(attempt)
           this.directory = next; this.attempt = attempt; this.storageError = false
           return this.result("updated")

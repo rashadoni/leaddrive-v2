@@ -19,12 +19,16 @@ const password = `Sandbox!9-${randomUUID()}`;
 const suffix = randomUUID().slice(0, 8);
 const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 const nextDay = new Date(new Date(`${day}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
-const copy = JSON.parse(await readFile('messages/en.json', 'utf8')).booking;
+const messages = JSON.parse(await readFile('messages/en.json', 'utf8'));
+const copy = messages.booking;
+// The menu entry is the section's first screen, named in `nav` — the section
+// became four addresses in its own menu group on 2026-11-10.
+const nav = messages.nav;
 const receipt = { version: 1, status: 'RUNNING', startedAt: new Date().toISOString(),
   headSha: process.env.BOOKING_ROLE_HEAD_SHA, checkedSha: process.env.GITHUB_SHA,
   environment: 'ephemeral hosted PostgreSQL16 / production Next bundle / real credentials and native Chromium',
   syntheticDataOnly: true, productionMutation: false, authenticationMocked: false,
-  cases: [], blockedNetwork: [], blockedPublicFontAssets: 0, uiPreferenceRequests: 0, cspDiagnosticRequests: 0, toursDismissed: 0, limitations: [
+  cases: [], blockedNetwork: [], blockedPublicFontAssets: 0, uiPreferenceRequests: 0, cspDiagnosticRequests: 0, webVitalsRequests: 0, toursDismissed: 0, limitations: [
     'Disposable stand proof, not live production employee/coordinator acceptance',
     'Login uses real CSRF/credentials callback, not visual login-form testing',
     'Synthetic pre-cutover Booking rows; read-only UI, not public create/provider delivery acceptance',
@@ -33,6 +37,7 @@ const receipt = { version: 1, status: 'RUNNING', startedAt: new Date().toISOStri
     'No full accessibility, load or disaster-recovery certification; service worker disabled in stand',
     'External public font assets are blocked; screenshots may use fallback fonts',
     'Normal synthetic-user navigation preferences/login metadata may update; Booking/Task business facts must remain unchanged',
+    'Browser diagnostics that write no row (CSP reports, page-speed beacons) are allowed through and counted, not treated as mutations',
   ] };
 const bindings = ['scripts/booking/role-browser-evidence.mjs', 'scripts/booking/role-browser-contract.mjs',
   'scripts/booking/role-browser-checks.mjs', 'scripts/booking/role-browser-crypto.mjs',
@@ -41,7 +46,8 @@ const bindings = ['scripts/booking/role-browser-evidence.mjs', 'scripts/booking/
   'src/app/api/v1/booking-pages/route.ts', 'src/app/api/v1/bookings/coordinators/route.ts',
   'scripts/ci/fixtures/booking-role-sandbox.sql', '.github/workflows/booking-role-sandbox.yml',
   'src/lib/booking/access.ts', 'src/lib/booking/queries.ts', 'src/lib/booking/task-reference.ts',
-  'src/components/booking/booking-workspace.tsx', 'src/components/tasks/task-meeting-notice.tsx',
+  'src/components/booking/booking-workspace.tsx', 'src/components/booking/booking-day-timeline.tsx',
+  'src/components/booking/booking-detail.tsx', 'src/components/tasks/task-meeting-notice.tsx',
   'src/components/tasks/task-detail-view.tsx', 'src/components/tour/tour-step.tsx',
   'src/app/api/v1/users/me/preferences/route.ts', 'src/app/api/v1/public/csp-report/route.ts',
   'src/lib/auth.ts', 'src/lib/with-rls.ts', 'prisma/schema.prisma'];
@@ -52,6 +58,11 @@ let stage = 'seed';
 const contexts = [];
 const pass = (name, evidence = {}) => receipt.cases.push({ name, status: 'PASS', ...evidence });
 const rows = page => page.getByRole('region', { name: copy.workspaceMeetings, exact: true }).locator(':scope > button');
+/** The section opens on the day view; every check below reads the list. */
+async function openListView(page) {
+  await page.getByRole('button', { name: copy.viewList, exact: true }).click();
+  await page.locator('#meeting-period').selectOption('all');
+}
 async function waitRows(page, count) {
   await page.waitForFunction(({ label, count }) => {
     const region = [...document.querySelectorAll('section[aria-label]')].find(el => el.getAttribute('aria-label') === label);
@@ -185,6 +196,14 @@ async function view(user) {
       receipt.cspDiagnosticRequests++;
       return route.continue();
     }
+    // The page-speed beacon, like the CSP report: a diagnostic sink that
+    // writes one log line and no row (src/app/api/v1/public/web-vitals).
+    // sendBeacon fires on its own while a tab is closing, so this POST is the
+    // browser measuring itself, not the run changing anything.
+    if (url.origin === base.origin && url.pathname === '/api/v1/public/web-vitals' && request.method() === 'POST') {
+      receipt.webVitalsRequests++;
+      return route.continue();
+    }
     if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname) && request.method() === 'GET'
       && ['stylesheet', 'font'].includes(request.resourceType())) {
       receipt.blockedPublicFontAssets++;
@@ -205,7 +224,8 @@ async function view(user) {
   });
   await page.goto('/meetings', { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: copy.workspaceTitle, exact: true }).waitFor();
-  await page.locator('#meeting-period').selectOption('all');
+  await page.getByRole('region', { name: copy.viewDay, exact: true }).waitFor();
+  await openListView(page);
   return { context, page };
 }
 async function scopeCase(fixture, key, expectedKeys) {
@@ -223,9 +243,14 @@ async function scopeCase(fixture, key, expectedKeys) {
   for (const [other, meeting] of Object.entries(fixture.meetings)) {
     assert.equal(await rows(v.page).filter({ hasText: meeting.name }).count(), expectedKeys.includes(other) ? 1 : 0);
   }
-  for (const tab of [copy.workspacePages, copy.workspaceTeam]) assert.equal(await v.page.getByRole('button', { name: tab, exact: true }).count(), 0);
-  for (const tab of ['pages', 'team']) {
-    await v.page.goto(`/meetings?tab=${tab}`);
+  // The other screens are links now, and an employee is offered none of them.
+  for (const tab of [copy.workspacePages, copy.waBookingTitle, copy.workspaceTeam]) {
+    assert.equal(await v.page.getByRole('link', { name: tab, exact: true }).count(), 0);
+  }
+  // Each screen refuses on its own address, and the addresses the tabs used to
+  // have still lead to it.
+  for (const path of ['/meetings/services', '/meetings/whatsapp', '/meetings/team', '/meetings?tab=pages', '/meetings?tab=team']) {
+    await v.page.goto(path);
     await v.page.getByText(copy.workspaceForbidden, { exact: true }).waitFor();
   }
   for (const path of ['/api/v1/booking-pages', '/api/v1/bookings/coordinators']) {
@@ -234,7 +259,7 @@ async function scopeCase(fixture, key, expectedKeys) {
   }
   pass(`${key}-actual-administrative-HTTP-GET-denial-without-protected-data`);
   await v.page.goto('/meetings');
-  await v.page.locator('#meeting-period').selectOption('all');
+  await openListView(v.page);
   await rows(v.page).first().waitFor();
   pass(`${key}-actual-role-populated-scope-and-configuration-denial`, { role: user.role, visibleCount: expected.length });
   return v;
@@ -254,15 +279,15 @@ try {
   pass('manager-role-alone-does-not-grant-team-scope');
   stage = 'positive-menu';
   await employee.page.goto('/dashboard');
-  const menu = employee.page.getByRole('link', { name: copy.workspaceTitle, exact: true });
-  const sales = employee.page.locator('button[data-group="Sales"]');
-  await sales.waitFor();
-  if (await sales.getAttribute('aria-expanded') !== 'true') await sales.click();
+  const menu = employee.page.getByRole('link', { name: nav.bookingWorkspace, exact: true });
+  const group = employee.page.locator('button[data-group="Booking"]');
+  await group.waitFor();
+  if (await group.getAttribute('aria-expanded') !== 'true') await group.click();
   await menu.click();
   await employee.page.waitForURL(url => url.pathname === '/meetings');
-  await employee.page.locator('#meeting-period').selectOption('all');
+  await openListView(employee.page);
   await waitRows(employee.page, 1);
-  pass('sales-menu-opens-meetings');
+  pass('booking-menu-opens-meetings');
   stage = 'populated-parity';
   const params = new URLSearchParams({ from: `${day}T00:00:00Z`, to: `${nextDay}T00:00:00Z`, status: 'all' });
   for (const v of [employee, coordinator]) {
@@ -288,7 +313,10 @@ try {
   await api(employee.context, `/api/v1/bookings/${fixture.meetings.employee.id}`);
   await rows(employee.page).filter({ hasText: fixture.meetings.employee.name }).click();
   const dialog = employee.page.getByRole('dialog');
-  await dialog.getByText(fixture.meetings.employee.name, { exact: true }).waitFor();
+  // The sheet's own header also carries the client's name; the card inside it
+  // is where the meeting itself is read, so assert there.
+  await dialog.getByRole('region', { name: copy.workspaceDetails, exact: true })
+    .getByText(fixture.meetings.employee.name, { exact: true }).waitFor();
   await dialog.getByRole('button', { name: copy.close, exact: true }).click();
   assert.equal(await employee.page.locator('#meeting-period').inputValue(), 'all');
   pass('meeting-detail-close-preserves-context');
@@ -302,8 +330,19 @@ try {
   await employee.page.screenshot({ path: `${output}/employee-task-link.png` });
   stage = 'task-return-link';
   await open.click();
-  await employee.page.getByRole('dialog').getByText(fixture.meetings.employee.name, { exact: true }).waitFor();
-  pass('task-link-returns-exact-meeting');
+  // Followed cold, the link lands on the day view: the card is the right
+  // column, and the rail stands on the meeting's own day, not on today.
+  const card = employee.page.getByRole('region', { name: copy.workspaceDetails, exact: true });
+  // The name is in the card twice on purpose: once as the client, once as the
+  // row for this meeting in the host's day beside it.
+  await card.getByText(fixture.meetings.employee.name, { exact: true }).first().waitFor();
+  assert.ok(await card.getByText(fixture.meetings.employee.name, { exact: true }).count() >= 1);
+  // Scoped to the week strip itself: the host chips are also pressed filters,
+  // and a meeting block is aria-pressed too, with digits in its times.
+  const chosenDay = employee.page.getByRole('group', { name: copy.chooseDay, exact: true }).locator('button[aria-pressed="true"]');
+  await chosenDay.waitFor();
+  assert.match(await chosenDay.innerText(), new RegExp(`\\b${new Date(`${day}T12:00:00Z`).getUTCDate()}\\b`));
+  pass('task-link-returns-exact-meeting-on-its-own-day');
   stage = 'negative-controls';
   for (const key of ['assigned', 'excluded', 'foreign']) {
     await api(employee.context, `/api/v1/bookings/${fixture.meetings[key].id}`, 404);
@@ -340,6 +379,7 @@ try {
   assert.equal(receipt.blockedNetwork.length, 0, 'Unexpected external or mutation request attempted');
   pass('business-facts-unchanged-and-no-browser-provider-or-business-mutation-requests', {
     uiPreferenceRequests: receipt.uiPreferenceRequests, cspDiagnosticRequests: receipt.cspDiagnosticRequests,
+    webVitalsRequests: receipt.webVitalsRequests,
   });
   stage = 'runtime-key-loading';
   const runtimeLog = await readFile(`${process.env.RUNNER_TEMP}/booking-sandbox-app.log`, 'utf8');

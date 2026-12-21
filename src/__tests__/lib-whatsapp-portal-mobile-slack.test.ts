@@ -14,7 +14,7 @@ vi.mock("@/lib/prisma", () => ({
     channelConfig: { findFirst: vi.fn(), update: vi.fn() },
     channelMessage: { create: vi.fn(), findFirst: vi.fn() },
     whatsAppTemplate: { findFirst: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
-    invoice: { findFirst: vi.fn() },
+    invoice: { findFirst: vi.fn(), findMany: vi.fn() },
     contact: { findFirst: vi.fn() },
     // Required by resolveMobileAuth (mobile-auth.ts revocation check).
     mtmAgent: { findFirst: vi.fn().mockResolvedValue({
@@ -516,30 +516,37 @@ import { generateInvoiceNumber } from "@/lib/invoice-number"
 describe("invoice-number: generateInvoiceNumber", () => {
   const year = new Date().getFullYear()
   const prefix = `INV-${year}-`
+  const taken = (...numbers: string[]) => db.invoice.findMany.mockResolvedValue(numbers.map((invoiceNumber) => ({ invoiceNumber })))
 
   beforeEach(() => vi.clearAllMocks())
 
   it("generates first invoice number INV-YYYY-00001", async () => {
-    db.invoice.findFirst.mockResolvedValue(null)
+    taken()
     const num = await generateInvoiceNumber("org-1")
     expect(num).toBe(`${prefix}00001`)
   })
 
   it("increments from last invoice number", async () => {
-    db.invoice.findFirst.mockResolvedValue({ invoiceNumber: `${prefix}00042` })
+    taken(`${prefix}00041`, `${prefix}00042`)
     const num = await generateInvoiceNumber("org-1")
     expect(num).toBe(`${prefix}00043`)
+    expect(db.invoice.findMany).toHaveBeenCalledWith({ where: { organizationId: "org-1", invoiceNumber: { startsWith: prefix } }, select: { invoiceNumber: true } })
   })
 
   it("pads number to 5 digits", async () => {
-    db.invoice.findFirst.mockResolvedValue({ invoiceNumber: `${prefix}00009` })
+    taken(`${prefix}00009`)
     const num = await generateInvoiceNumber("org-1")
     expect(num).toBe(`${prefix}00010`)
   })
 
-  it("handles non-numeric suffix gracefully (defaults to 1)", async () => {
-    db.invoice.findFirst.mockResolvedValue({ invoiceNumber: `${prefix}abc` })
-    const num = await generateInvoiceNumber("org-1")
-    expect(num).toBe(`${prefix}00001`)
+  // Prod, 2026-12-15: the first number by text order was not the highest, and all 59 recurring invoices of one
+  // organization were given a number already taken.
+  it("counts by number: a number with fewer digits or with letters does not start the count again", async () => {
+    taken(`${prefix}00059`, `${prefix}0042`, `${prefix}abc`, `${prefix}9`, `${prefix}00012-copy`)
+    expect(await generateInvoiceNumber("org-1")).toBe(`${prefix}00060`)
+    taken(`${prefix}abc`)
+    expect(await generateInvoiceNumber("org-1")).toBe(`${prefix}00001`)
+    taken(`${prefix}99999`)
+    expect(await generateInvoiceNumber("org-1")).toBe(`${prefix}100000`)
   })
 })

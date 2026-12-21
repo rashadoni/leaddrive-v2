@@ -1,4 +1,4 @@
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import { platformAnthropic } from "@/lib/ai/gateway"
 import { calculateAiCost } from "@/lib/ai/budget"
 import { detectOmnichannelReplyLocale, guardOmnichannelCommitments, OMNICHANNEL_COMMITMENT_RULES } from "@/lib/inbox/omnichannel-commitment-rules"
 import { prisma } from "@/lib/prisma"
@@ -397,9 +397,10 @@ async function deliverAnswer(params: {
 
   const started = Date.now()
   let generated: Awaited<ReturnType<Generate>>
+  const system = demoWhatsAppAgentSystemPrompt(ticket?.ticketNumber ? { ticketNumber: ticket.ticketNumber } : undefined)
   try {
     generated = await params.generate({
-      system: demoWhatsAppAgentSystemPrompt(ticket?.ticketNumber ? { ticketNumber: ticket.ticketNumber } : undefined),
+      system,
       history,
     })
   } catch (error) {
@@ -412,7 +413,7 @@ async function deliverAnswer(params: {
   // (a code, a number, unmarked Latin) — the language the agent answered in.
   const fromProspect = detectOmnichannelReplyLocale(inbound.text)
   const locale = fromProspect === "en" ? detectOmnichannelReplyLocale(generated.text) : fromProspect
-  const guarded = guardOmnichannelCommitments(generated.text.trim(), { locale, customerText: inbound.text }).text.trim()
+  const guarded = guardOmnichannelCommitments(generated.text.trim(), { locale, customerText: inbound.text, facts: system }).text.trim()
   if (!guarded) {
     await release()
     return false
@@ -600,7 +601,7 @@ function demoServiceDeskFrame(ticketNumber: string): string {
  */
 export function demoAgentGenerator(bounds?: { timeout: number; maxRetries: number }): DemoAgentGenerate {
   return async ({ system, history }) => {
-    const response = await getAnthropicClient(bounds).messages.create({
+    const response = await platformAnthropic("demo", bounds).messages.create({
       model: DEMO_WHATSAPP_AGENT_MODEL,
       max_tokens: MAX_TOKENS,
       temperature: LEADDRIVE_AGENT_PROFILE.temperature,

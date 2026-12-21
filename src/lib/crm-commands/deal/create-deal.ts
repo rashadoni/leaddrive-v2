@@ -12,6 +12,10 @@ import { validationError } from "../errors"
 import { requireWritableFields } from "../field-permissions"
 import { createDealCommandSchema, type CreateDealCommandInput } from "../schemas/deal"
 import { dispatchDealCreatedEffects } from "./effects"
+import { withDealEvents } from "@/lib/deals/deal-events"
+import { applyOwnFieldPatch, changesLockedOwnFields, ownFieldDefaults } from "@/lib/custom-fields/own-fields"
+import { loadOwnFields, ownFieldError } from "@/lib/custom-fields/own-fields-store"
+import { namedDealData } from "@/lib/deals/deal-naming-store"
 
 export type CreatedDealEntity = Omit<Deal, "valueAmount"> & {
   valueAmount: number
@@ -150,9 +154,30 @@ export async function createDealCommand(
     throw validationError("A pipeline is required when stage is provided")
   }
 
+  // The organisation's own fields. A new deal starts with each field's default;
+  // when the caller sent own fields (the form does), every required one has to
+  // be filled. A deal made without them — a converted lead, an import — is not
+  // refused for fields nobody was asked about.
+  const ownFieldDefs = await loadOwnFields(db, orgId, "deal")
+  let customFields = ownFieldDefaults(ownFieldDefs)
+  if (input.customFields !== undefined) {
+    const result = applyOwnFieldPatch({
+      defs: ownFieldDefs,
+      existing: customFields,
+      patch: input.customFields,
+      mayChangeLocked: changesLockedOwnFields(role),
+      requireAll: true,
+    })
+    if (!result.ok) throw ownFieldError(result.problem)
+    customFields = Object.fromEntries(
+      Object.entries({ ...customFields, ...result.set }).filter(([field]) => !result.remove.includes(field)),
+    )
+  }
+
   const duplicateCandidates = await findDuplicateCandidates(db, orgId, input)
-  const deal = await db.deal.create({
-    data: {
+  const deal = await withDealEvents(db, orgId, [], async (tx) => {
+    // The code and, when the organisation's rule is on, the name (src/lib/deals/deal-naming.ts).
+    const data = await namedDealData(tx, orgId, {
       organizationId: orgId,
       name: input.name,
       companyId: input.companyId ?? null,
@@ -167,11 +192,16 @@ export async function createDealCommand(
       assignedTo: input.assignedTo || userId,
       notes: input.notes,
       tags: input.tags ?? [],
-    },
-    include: {
-      company: { select: { id: true, name: true } },
-      campaign: { select: { id: true, name: true } },
-    },
+      customFields,
+    }, { nameNote: input.nameNote, ownDefs: ownFieldDefs })
+    const created = await tx.deal.create({
+      data,
+      include: {
+        company: { select: { id: true, name: true } },
+        campaign: { select: { id: true, name: true } },
+      },
+    })
+    return { value: created, createdIds: [created.id] }
   })
 
   const dealValue = decimalToNumber(deal.valueAmount)

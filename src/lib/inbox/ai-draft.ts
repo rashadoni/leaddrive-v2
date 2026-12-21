@@ -11,7 +11,8 @@
  * discards via /api/v1/inbox/conversations/[id]/ai-draft → metadata.aiDraft cleared.
  */
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { aiDraftReadyNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import type { AiQualityMetadata } from "@/lib/ai/response-scorer"
 import type { AiDraftReason } from "@/lib/inbox/ai-reply-gate"
 
@@ -30,6 +31,8 @@ export type ConversationAiDraft = {
   createdAt: string
   /** The customer message the draft answers (preview for the review UI). */
   inboundPreview?: string
+  /** What the employee must check: the AI named a price or benefit the facts do not back. */
+  reviewNote?: "unverified_offer"
 }
 
 /** Read the pending draft off a conversation metadata blob (null when none). */
@@ -74,23 +77,27 @@ export async function saveConversationAiDraft(opts: {
               select: { id: true },
             })
           ).map((u: { id: string }) => u.id)
-      await Promise.all(
-        recipients.map((userId) =>
-          createNotification({
-            organizationId,
-            userId,
-            type: "info",
-            title: "AI подготовил черновик ответа",
-            message: `Черновик AI-ответа (${draft.channel}) ждёт проверки — откройте диалог, чтобы отправить или изменить`,
-            entityType: "inbox_message",
-            entityId: conversationId,
-            kind: "inbox.message",
-            push: true,
-          }).catch(() => {}),
-        ),
-      )
+      await notifyPeopleInLanguage({
+        organizationId,
+        userIds: recipients,
+        type: "info",
+        text: aiDraftReadyNotice({ channel: draft.channel }),
+        entityType: "inbox_message",
+        entityId: conversationId,
+        kind: "inbox.message",
+        push: true,
+      })
     } catch {
       /* notification failure must not undo the saved draft */
+    }
+    // «Черновики в Telegram»: the employee gets the draft with buttons at once (owner 2026-11-24).
+    // Loaded on demand — the bot pulls in the tenant crypto chain the many importers of this file
+    // do not need. Best-effort: Telegram down leaves the draft in the CRM, as before.
+    try {
+      const { announceAiDraftToTelegram } = await import("@/lib/inbox/ai-draft-telegram")
+      await announceAiDraftToTelegram({ organizationId, conversationId, draft })
+    } catch (e) {
+      console.error("[ai-draft] telegram announce failed:", e instanceof Error ? e.message : e)
     }
     return true
   } catch (e) {

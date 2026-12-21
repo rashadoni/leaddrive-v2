@@ -1,8 +1,9 @@
 /**
  * Free time on a booking page — the slots a customer may pick.
  *
- * A slot is a start time on the organization's clock, every `durationMinutes`
- * from the start of a working-hours interval, that
+ * A slot is a start time on the organization's clock — every `durationMinutes`
+ * from the start of a working-hours interval, and one right after each busy
+ * block inside it — that
  *   - ends inside that interval,
  *   - is at least `minNoticeMinutes` away,
  *   - lies within `maxDaysAhead` days (today counts as day 0),
@@ -14,7 +15,7 @@
  * page shows and whether a submitted slot is still free, so the two cannot
  * disagree.
  */
-import { dateInputValueInTimezone, localDateTimeToUnambiguousUtc } from "@/lib/timezone"
+import { dateInputValueInTimezone, getOffsetMinutes, localDateTimeToUnambiguousUtc, localDateTimeToUtc } from "@/lib/timezone"
 
 export const WEEKDAYS = ["0", "1", "2", "3", "4", "5", "6"] as const // 0 = Sunday
 export type Weekday = (typeof WEEKDAYS)[number]
@@ -34,6 +35,11 @@ export interface BookingRules {
   minNoticeMinutes: number
   maxDaysAhead: number
   weekly: WeeklyHours
+  /**
+   * Days the organization does not work at all («YYYY-MM-DD»), whatever the
+   * weekly hours say. A holiday beats the timetable.
+   */
+  closedDates?: readonly string[]
 }
 
 export interface BusyInterval {
@@ -41,6 +47,14 @@ export interface BusyInterval {
   bufferAfterMinutes?: number
   start: Date
   end: Date
+  /**
+   * "off" is not a meeting or a calendar event — it is the time this host
+   * simply does not work. The slot maths treats it like any other busy
+   * interval, but a screen must not draw it: an evening shown as a grey
+   * «busy» block is noise, while an evening with no slots says the same
+   * thing by itself.
+   */
+  kind?: "off"
 }
 
 export interface Slot {
@@ -49,6 +63,11 @@ export interface Slot {
   endsAt: string
   /** Hosts free for this slot, in the order given. */
   hostIds: string[]
+  /**
+   * Seats still free, for a class. `computeSlots` never sets it — free time
+   * does not know about seats; the public view counts them and fills it in.
+   */
+  seatsLeft?: number
 }
 
 export interface DaySlots {
@@ -90,6 +109,96 @@ function overlaps(a: BusyInterval, start: number, end: number): boolean {
   return a.start.getTime() < end && a.end.getTime() > start
 }
 
+/** The minute of the day an instant falls on, on the organization's clock. */
+function minuteOfDayIn(at: Date, timezone: string): number {
+  const local = new Date(at.getTime() + getOffsetMinutes(timezone, at) * 60_000)
+  return local.getUTCHours() * 60 + local.getUTCMinutes()
+}
+
+/**
+ * Where a slot may start inside one working interval: the regular ladder from
+ * the interval's start, plus one start right after each busy block that ends
+ * inside it.
+ *
+ * Why the second kind. The ladder is anchored to the interval's start, so a
+ * service whose length does not divide the day leaves gaps the ladder cannot
+ * reach. A 90-minute service booked at 09:00 on a 09:00–18:00 day loses the
+ * 10:30 rung to its own buffer, and the next rung is 12:00 — ninety free
+ * minutes nobody can book. For a salon that gap is an empty chair, which is the
+ * one loss this screen exists to prevent. Adding a candidate takes nothing
+ * away: each one still has to pass the same freeness check below, so a start
+ * that would overlap anything never becomes a slot.
+ *
+ * The hours a host does not work are busy blocks too, so the end of a lunch
+ * break is a candidate on the same footing — and carries the same buffer the
+ * freeness check applies to it.
+ */
+function candidateStarts(input: {
+  from: number
+  to: number
+  date: string
+  rules: BookingRules
+  hostIds: string[]
+  busyByHost: Map<string, BusyInterval[]>
+}): number[] {
+  const { from, to, date, rules, hostIds, busyByHost } = input
+  const starts = new Set<number>()
+  for (let minute = from; minute + rules.durationMinutes <= to; minute += rules.durationMinutes) starts.add(minute)
+  for (const hostId of hostIds) {
+    for (const busy of busyByHost.get(hostId) ?? []) {
+      const after = new Date(busy.end.getTime() + Math.max(rules.bufferMinutes, busy.bufferAfterMinutes ?? 0) * 60_000)
+      // An instant on another day is another day's candidate, whatever minute
+      // of the clock it lands on.
+      if (dateInputValueInTimezone(after, rules.timezone) !== date) continue
+      const minute = minuteOfDayIn(after, rules.timezone)
+      if (minute > from && minute + rules.durationMinutes <= to) starts.add(minute)
+    }
+  }
+  return [...starts].sort((left, right) => left - right)
+}
+
+/**
+ * The hours a host does NOT work, as busy intervals — the complement of their
+ * own weekly hours over the window asked for.
+ *
+ * Why a busy interval and not a second set of rules: the booking page says
+ * when a service is offered, the host says when they are there, and the
+ * answer is the intersection. Expressing the host's side as "busy" keeps one
+ * slot loop instead of two sets of hours to keep in step, and a host with no
+ * schedule simply contributes nothing — exactly the behaviour of a system
+ * that never heard of host schedules.
+ *
+ * The window is extended by a day on each side because the caller asks in
+ * UTC: an interval that ends after midnight on the organization's clock still
+ * belongs to the day the caller means.
+ */
+export function offHoursIntervals(weekly: WeeklyHours, timezone: string, from: Date, to: Date): BusyInterval[] {
+  const intervals: BusyInterval[] = []
+  const first = addDays(dateInputValueInTimezone(from, timezone), -1)
+  const last = addDays(dateInputValueInTimezone(to, timezone), 1)
+  for (let date = first; date <= last; date = addDays(date, 1)) {
+    const dayStart = localDateTimeToUtc(`${date}T00:00`, timezone)
+    const dayEnd = localDateTimeToUtc(`${addDays(date, 1)}T00:00`, timezone)
+    const working = (weekly[weekdayOf(date)] ?? [])
+      .map((interval) => ({ from: minutesOfDay(interval.start), to: minutesOfDay(interval.end) }))
+      .filter((interval): interval is { from: number; to: number } => interval.from !== null && interval.to !== null && interval.to > interval.from)
+      .sort((left, right) => left.from - right.from)
+    if (!working.length) {
+      intervals.push({ start: dayStart, end: dayEnd, kind: "off" })
+      continue
+    }
+    let cursor = dayStart
+    for (const interval of working) {
+      const start = localDateTimeToUtc(`${date}T${clock(interval.from)}`, timezone)
+      const end = localDateTimeToUtc(`${date}T${clock(interval.to)}`, timezone)
+      if (start.getTime() > cursor.getTime()) intervals.push({ start: cursor, end: start, kind: "off" })
+      if (end.getTime() > cursor.getTime()) cursor = end
+    }
+    if (cursor.getTime() < dayEnd.getTime()) intervals.push({ start: cursor, end: dayEnd, kind: "off" })
+  }
+  return intervals
+}
+
 export function computeSlots(input: {
   rules: BookingRules
   hostIds: string[]
@@ -103,14 +212,17 @@ export function computeSlots(input: {
   const today = dateInputValueInTimezone(now, rules.timezone)
   const days: DaySlots[] = []
 
+  const closed = new Set(rules.closedDates ?? [])
   for (let offset = 0; offset <= rules.maxDaysAhead; offset += 1) {
     const date = addDays(today, offset)
+    // A day the salon is closed offers nothing, however open the week looks.
+    if (closed.has(date)) continue
     const slots: Slot[] = []
     for (const interval of rules.weekly[weekdayOf(date)] ?? []) {
       const from = minutesOfDay(interval.start)
       const to = minutesOfDay(interval.end)
       if (from === null || to === null) continue
-      for (let minute = from; minute + rules.durationMinutes <= to; minute += rules.durationMinutes) {
+      for (const minute of candidateStarts({ from, to, date, rules, hostIds, busyByHost })) {
         let start: Date
         try {
           // A clock time that does not exist that day (a DST gap) or exists
@@ -171,4 +283,39 @@ export function parseWeeklyHours(value: unknown): WeeklyHours | null {
     result[day] = intervals.map(({ start, end }) => ({ start, end }))
   }
   return result
+}
+
+/**
+ * Editing weekly hours, not reading them.
+ *
+ * A salon keeps one working day for the whole week — «09:00–18:00, closed on
+ * Sunday» — and the form used to ask for it as seven checkboxes and fourteen
+ * time fields. These three let a screen offer the common answer in one move
+ * and fall back to per-day editing only when the days really differ.
+ */
+
+/** The days the organization is open, Monday first. */
+export function openWeekdays(weekly: WeeklyHours): Weekday[] {
+  return WEEKDAYS.filter((day) => (weekly[day]?.length ?? 0) > 0).sort((left, right) => (Number(left) || 7) - (Number(right) || 7))
+}
+
+/**
+ * The one interval every open day shares, or null when they differ — which is
+ * the signal to show the per-day rows instead of a single pair of fields.
+ * No open day at all is «no shared interval» as well: there is nothing to edit.
+ */
+export function uniformInterval(weekly: WeeklyHours): HoursInterval | null {
+  const open = openWeekdays(weekly)
+  if (open.length === 0) return null
+  const first = weekly[open[0]][0]
+  if (!first) return null
+  const same = open.every((day) => weekly[day].length === 1 && weekly[day][0].start === first.start && weekly[day][0].end === first.end)
+  return same ? { ...first } : null
+}
+
+/** Open exactly `days` with `interval`, close the rest. */
+export function applyWeekly(days: Weekday[], interval: HoursInterval): WeeklyHours {
+  const next = {} as WeeklyHours
+  for (const day of WEEKDAYS) next[day] = days.includes(day) ? [{ ...interval }] : []
+  return next
 }

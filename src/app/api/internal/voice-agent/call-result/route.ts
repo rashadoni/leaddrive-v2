@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client"
 import { NextRequest, NextResponse } from "next/server"
 
 import { prisma } from "@/lib/prisma"
+import type { PrismaClient } from "@prisma/client"
 import { runWithTenant } from "@/lib/rls-context"
 import { voiceOrganizationFor } from "@/lib/voip/line-numbers"
 import { AI_CONNECTED_PENDING_RESULT } from "@/lib/voice-agent/call-history"
@@ -13,15 +14,24 @@ import {
   toConversationInsight,
   voiceAgentCallResultSchema,
   type VoiceAgentProviderOutcome,
+  type VoiceAgentLineUsage,
   type VoiceAgentTurn,
 } from "@/lib/voice-agent/post-call"
 import { recordCallCommitment } from "@/lib/commitments/record-call-commitment"
 import { maybePlaceCallback } from "@/lib/voice-agent/callback-trigger"
+import {
+  recordInboundCallFollowUp,
+  resolveRequestedEmployee,
+} from "@/lib/voice-agent/inbound-call-follow-up"
 import { isDemoPlacedCall } from "@/lib/demo-center/call-prompt"
 import { recordDemoPromptApplied } from "@/lib/demo-center/call-prompt-match"
 import { recordUnansweredCallback } from "@/lib/voice-agent/callback-fallback-task"
 import type { ConversationInsight } from "@/lib/conversation-intel/types"
 import { isPharmacyInboundPreview } from "@/lib/voice-agent/pharmacy/zeytun-inbound-audit"
+import { journalAiCallSpend, journalLineCallSpend, journalPhoneAgentCallSpend } from "@/lib/voice-agent/call-spend"
+import { phoneAgentMarker } from "@/lib/voice-agent/phone-agent/marker"
+import { callbackMarker } from "@/lib/voice-agent/pharmacy/zeytun-waitlist-callback"
+import { withStationTiming } from "@/lib/station-timing"
 
 export const dynamic = "force-dynamic"
 
@@ -302,6 +312,13 @@ function conflictingTerminalResult(): NextResponse {
   return NextResponse.json(
     { success: false, analysisStatus: "conflict" },
     { status: 409 },
+  )
+}
+
+function followUpRetryResponse(): NextResponse {
+  return NextResponse.json(
+    { success: false, analysisStatus: "processing" },
+    { status: 503, headers: { "Retry-After": "5" } },
   )
 }
 
@@ -629,6 +646,8 @@ async function analyzeAndRecord(params: {
   turns: VoiceAgentTurn[]
   insightsWhere: Prisma.CallLogWhereInput
   placeCallback: boolean
+  /** A call that came to us: its caller may become a lead (behind the VoIP page's switch). */
+  inboundFollowUp?: boolean
 }): Promise<NextResponse> {
   const { organizationId, call } = params
   const analysisClaim = await runWithTenant(organizationId, () => acquireAnalysisClaim({
@@ -638,6 +657,16 @@ async function analyzeAndRecord(params: {
     now: new Date(),
   }))
   if (analysisClaim.state === "complete") {
+    // Nothing to pay for again, but the lead or task may be what the last
+    // attempt failed on, and a returned handoff is decided only now.
+    if (params.inboundFollowUp) {
+      const retried = await runWithTenant(organizationId, () => recordInboundCallFollowUp({
+        organizationId,
+        callLogId: call.id,
+        turns: params.turns,
+      }))
+      if (retried.status === "failed") return followUpRetryResponse()
+    }
     return NextResponse.json({ success: true, analysisStatus: "existing" })
   }
   if (analysisClaim.state === "processing") {
@@ -667,21 +696,36 @@ async function analyzeAndRecord(params: {
     }
   }
 
+  // Who the caller asked for, against this organization's people. Only a call
+  // that came to us: on an outbound call the name would be the AI's own script.
+  const requestedEmployee = params.inboundFollowUp
+    ? await runWithTenant(organizationId, () => resolveRequestedEmployee(organizationId, analysis.analysis.requestedEmployeeName))
+    : null
   const insightsStored = await runWithTenant(organizationId, () => prisma.callLog.updateMany({
     where: { ...params.insightsWhere, id: call.id, organizationId, insightsAt: null },
     data: {
-      insights: toConversationInsight(analysis.analysis, analysis.model) as unknown as Prisma.InputJsonValue,
+      insights: toConversationInsight(analysis.analysis, analysis.model, requestedEmployee) as unknown as Prisma.InputJsonValue,
       insightsAt: new Date(),
       disposition: analysis.analysis.disposition,
     },
   }))
   if (insightsStored.count === 0) {
+    // A retry of a worker that died after storing the analysis: the lead and
+    // task it may not have reached are safe to ask for again.
+    const retried = params.inboundFollowUp
+      ? await runWithTenant(organizationId, () => recordInboundCallFollowUp({
+          organizationId,
+          callLogId: call.id,
+          turns: params.turns,
+        }))
+      : null
     await runWithTenant(organizationId, () => completeAnalysisClaim({
       organizationId,
       eventId: analysisClaim.eventId,
       payload: analysisClaim.payload,
       completedAt: new Date(),
     }))
+    if (retried?.status === "failed") return followUpRetryResponse()
     return NextResponse.json({ success: true, analysisStatus: "existing" })
   }
 
@@ -691,7 +735,13 @@ async function analyzeAndRecord(params: {
   // /api/v1/calls/[id]/analyze, runs a placeholder analyser. Wiring the
   // commitment only there would have shipped a feature that never fired on the
   // calls that actually produce commitments.
+  let followUpFailed = false
   await runWithTenant(organizationId, async () => {
+    // First: a promise made to a new caller then lands on the lead just created.
+    if (params.inboundFollowUp) {
+      const followUp = await recordInboundCallFollowUp({ organizationId, callLogId: call.id, turns: params.turns })
+      followUpFailed = followUp.status === "failed"
+    }
     const analysed = await prisma.callLog.findFirst({
       where: { id: call.id, organizationId },
       select: { leadId: true, userId: true, insights: true, createdAt: true },
@@ -719,6 +769,9 @@ async function analyzeAndRecord(params: {
     payload: analysisClaim.payload,
     completedAt: new Date(),
   }))
+
+  // The analysis is stored and paid for; the station's retry only redoes the lead.
+  if (followUpFailed) return followUpRetryResponse()
 
   // The system's only self-initiated outgoing call. Placed last, after the
   // result is fully stored, so a callback can never be the reason a transcript
@@ -750,6 +803,8 @@ async function recordInboundAiResult(params: {
   organizationId: string
   callId: string
   turns: VoiceAgentTurn[]
+  durationSeconds: number
+  usage?: VoiceAgentLineUsage
   agentMidUtterance?: boolean
   recoveryAttempts?: number
 }): Promise<NextResponse | null> {
@@ -757,10 +812,12 @@ async function recordInboundAiResult(params: {
   const scope: Prisma.CallLogWhereInput = {
     organizationId,
     provider: "asterisk",
-    callMode: "ai",
     direction: "inbound",
     providerCallId: params.callId,
     callSid: params.callId,
+    // The AI's part of a call it handed to a salesperson (owner, 2026-10-27):
+    // the row may already ring the browsers as a human call when this arrives.
+    OR: [{ callMode: "ai" }, { handoffState: { not: null } }],
   }
   const call = await runWithTenant(organizationId, () => prisma.callLog.findFirst({
     where: scope,
@@ -780,22 +837,47 @@ async function recordInboundAiResult(params: {
     where: { ...scope, id: call.id, conversationOutcome: null },
     data,
   }))
+  // Whether this request is the one that stored this AI leg's result: a replay
+  // of a result already stored (the station retries) must not spend twice.
+  let firstDelivery = written.count === 1
   if (written.count === 0) {
     const stored = await runWithTenant(organizationId, () => prisma.callLog.findFirst({
       where: { ...scope, id: call.id },
-      select: { transcription: true, conversationOutcome: true },
+      select: { transcription: true, conversationOutcome: true, handoffState: true },
     }))
-    if (
-      !stored
-      || stored.conversationOutcome !== conversationOutcome
-      || (stored.transcription ?? null) !== transcription
-    ) {
+    const repeated = Boolean(stored
+      && stored.conversationOutcome === conversationOutcome
+      && (stored.transcription ?? null) === transcription)
+    const returnedLeg = !repeated && stored?.handoffState === "returned"
+    const alreadyAppended = transcription === null || (stored?.transcription ?? "").endsWith(transcription)
+    if (!repeated && !(returnedLeg && stored
+      && await appendReturnedTurns(organizationId, { ...scope, id: call.id }, stored, transcription, customerSpoke))) {
       return conflictingTerminalResult()
     }
+    firstDelivery = returnedLeg && !alreadyAppended
   }
 
   if (isPharmacyInboundPreview(call.consentAudit, params.callId)) {
+    // Owner, 2026-11-11: the line's own AI spend, once per AI leg.
+    if (firstDelivery) {
+      journalLineCallSpend(organizationId, { durationSeconds: params.durationSeconds, usage: params.usage })
+    }
+    // Owner's queue 2026-11-06, task 1b: an unfinished order of the line gets what its
+    // transcript has and it lacks, for a manager. In the background: the station waits for this answer.
+    if (transcription !== null && customerSpoke) recoverLineOrder(params.callId, transcription)
     return NextResponse.json({ success: true, analysisStatus: "test_preview" })
+  }
+  // Owner, 2026-11-22: the conversation of every other AI call is paid for as
+  // well, whatever was said in it — a caller who stays silent still costs the
+  // greeting. Once per AI leg, like the line's. A call the phone agent served
+  // (its own session, voice and tools) goes to the agent's own row, counted by
+  // the station; any other call is priced by its length. Either stays an
+  // ordinary customer call otherwise: analysed below, and a lead or a task
+  // when the organization asked for them.
+  if (firstDelivery) {
+    const spend = { durationSeconds: params.durationSeconds, usage: params.usage }
+    if (phoneAgentMarker(call.consentAudit, params.callId)) journalPhoneAgentCallSpend(organizationId, spend)
+    else journalAiCallSpend(organizationId, spend)
   }
   if (!customerSpoke) {
     return NextResponse.json({ success: true, analysisStatus: "not_applicable" })
@@ -807,11 +889,72 @@ async function recordInboundAiResult(params: {
     turns: params.turns,
     insightsWhere: scope,
     placeCallback: false,
+    inboundFollowUp: true,
   })
 }
 
+/** The order a line call left, to its managers, after the agent's last save had time to arrive. */
+function announceLineOrderLater(organizationId: string, callId: string) {
+  setTimeout(() => {
+    void import("@/lib/pharmacy-orders/manager-notice")
+      .then(({ announceCallOrder }) => announceCallOrder(prisma as unknown as PrismaClient, organizationId, callId))
+      .catch((error: unknown) => console.warn("[zeytun-line] callback order notice failed", error instanceof Error ? error.name : typeof error))
+  }, 5_000).unref?.()
+}
+
+function recoverLineOrder(callId: string, transcription: string) {
+  // Loaded here, not at the top: the line's host belongs to the line process, not to every result.
+  void (async () => {
+    const [{ lineRegistry }, { geminiJsonText, readAfterCallAgainWhenSilent }, gateway] = await Promise.all([
+      import("@/lib/voice-agent/pharmacy/zeytun-line-host"), import("@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"),
+      import("@/lib/ai/gateway")])
+    // The line of the call's organization; with one line installed, that line.
+    const host = await lineRegistry().forCall(callId)
+    if (!host.recoverOrderFromTranscript) return
+    // The order's organization's Gemini key — its own or the platform's — and its journal.
+    const keyFor = async (orgId: string) => {
+      const access = await gateway.aiKeyOrRefusal(orgId, "gemini", "phone-line")
+      return gateway.isAiUnavailable(access) ? null : access
+    }
+    const generate = geminiJsonText(keyFor)
+    // A model that gave no answer is asked again minutes later (2026-12-19: it hung for the whole call).
+    await readAfterCallAgainWhenSilent(() => host.recoverOrderFromTranscript!(callId, transcription, generate), {
+      // Every outcome but "nothing to do": a reading that gave no answer was silent until 2026-12-07.
+      onOutcome: (result, attempt) => {
+        if (!["skipped", "not_needed", "nothing_new"].includes(result.status)) {
+          console.log("[zeytun-line] transcript order", JSON.stringify(attempt > 1 ? { ...result, attempt } : result))
+        }
+      },
+    })
+  })().catch((error: unknown) => console.warn("[zeytun-line] transcript order failed", error instanceof Error ? error.name : typeof error))
+}
+
+/**
+ * The AI's second part of a call it handed off and got back because nobody
+ * answered: its turns follow the first part's. A compare-and-set on the stored
+ * text, so a replay of the same result changes nothing.
+ */
+async function appendReturnedTurns(
+  organizationId: string,
+  where: Prisma.CallLogWhereInput,
+  stored: { transcription: string | null; conversationOutcome: string | null },
+  transcription: string | null,
+  customerSpoke: boolean,
+): Promise<boolean> {
+  const before = stored.transcription ?? ""
+  if (transcription === null || before.endsWith(transcription)) return true
+  const written = await runWithTenant(organizationId, () => prisma.callLog.updateMany({
+    where: { ...where, transcription: stored.transcription, conversationOutcome: stored.conversationOutcome },
+    data: {
+      transcription: before ? `${before}\n\n${transcription}` : transcription,
+      conversationOutcome: customerSpoke || stored.conversationOutcome === "customer_spoke" ? "customer_spoke" : "no_customer_speech",
+    },
+  }))
+  return written.count === 1
+}
+
 /** PBX-only terminal call-result endpoint. Tenant and call ownership are server-derived. */
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const bodyText = await request.text()
   if (Buffer.byteLength(bodyText, "utf8") > 250_000) {
@@ -876,6 +1019,8 @@ export async function POST(request: NextRequest) {
         organizationId,
         callId: parsed.data.callId,
         turns: parsed.data.turns,
+        durationSeconds: parsed.data.durationSeconds,
+        usage: parsed.data.usage,
         agentMidUtterance: parsed.data.agentMidUtterance,
         recoveryAttempts: parsed.data.recoveryAttempts,
       })
@@ -966,6 +1111,9 @@ export async function POST(request: NextRequest) {
 
   let insightsAt = call.insightsAt
   let correctedInsideTerminalClaim = false
+  // Whether this request is the one that closed the call: its AI spend is
+  // journaled by that request alone, so a retried result cannot spend twice.
+  let closedByThisResult = false
   const enrichesRegistryTerminal = providerOutcome !== "connected"
     && call.providerOutcome === providerOutcome
     && call.conversationOutcome === providerOutcome
@@ -1080,6 +1228,7 @@ export async function POST(request: NextRequest) {
       throw error
     }
     correctedInsideTerminalClaim = recorded
+    closedByThisResult = recorded
 
     if (!recorded) {
       const refreshed = await runWithTenant(organizationId, () => prisma.callLog.findFirst({
@@ -1147,6 +1296,25 @@ export async function POST(request: NextRequest) {
   // Provider/session terminal state is durable before any optional model call.
   // An unanswered call or an agent-only transcript is not a customer
   // conversation and must not be sent for sales analysis.
+  // Owner's queue task 10: the line's call back to a pharmacy about products it waited for.
+  // Its order goes to the managers as after an incoming call; no sales analysis, no callback of its own.
+  const lineCallback = callbackMarker(call.consentAudit, parsed.data.callId)
+  // Owner, 2026-11-22: what the answered call's conversation cost, once. Until
+  // then no outbound AI call reached the spend report at all — not the line's
+  // call back to a pharmacy either. A call nobody answered opened no session.
+  if (closedByThisResult && wasAnswered) {
+    const spend = { durationSeconds: parsed.data.durationSeconds, usage: parsed.data.usage }
+    if (lineCallback || isPharmacyInboundPreview(call.consentAudit, parsed.data.callId)) {
+      journalLineCallSpend(organizationId, spend)
+    } else {
+      journalAiCallSpend(organizationId, spend)
+    }
+  }
+  if (lineCallback) {
+    if (canonicalTranscript !== null && customerSpoke) recoverLineOrder(parsed.data.callId, canonicalTranscript)
+    announceLineOrderLater(lineCallback.orderOrganizationId, parsed.data.callId)
+    return NextResponse.json({ success: true, analysisStatus: "test_preview" })
+  }
   if (isPharmacyInboundPreview(call.consentAudit, parsed.data.callId)) {
     return NextResponse.json({ success: true, analysisStatus: "test_preview" })
   }
@@ -1175,3 +1343,5 @@ export async function POST(request: NextRequest) {
     placeCallback: true,
   })
 }
+
+export const POST = withStationTiming("call-result", handlePost)

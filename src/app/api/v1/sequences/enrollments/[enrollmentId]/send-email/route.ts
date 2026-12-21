@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 import { sendEmail } from "@/lib/email"
 import { computeNextStepAt } from "@/lib/sequences"
+import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import {
   parseThreading,
   planThreadedSend,
@@ -12,7 +13,11 @@ import {
 } from "@/lib/sequence-threading"
 import { isSequenceEmailSuppressed, applyUnsubscribeToEmail } from "@/lib/sequence-unsubscribe"
 import { getDailyLimitStatus } from "@/lib/sequence-send-limit"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
+import { outcomeWord, sequenceWords } from "@/lib/sequence-text"
 import { withRlsAuth } from "@/lib/with-rls"
+import { withEntry } from "@/lib/sequence-step-log"
+import type { Prisma } from "@prisma/client"
 
 const bodySchema = z.object({
   subject: z.string().min(1).max(500),
@@ -129,13 +134,14 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   })
 
   // E3 — every sequence email carries the unsubscribe footer + RFC 8058
-  // one-click headers. Bilingual label: the recipient's locale is unknown.
+  // one-click headers, in the organization's language (as a campaign's letter).
+  const locale = await loadOrganizationLocale(auth.orgId)
   const unsub = applyUnsubscribeToEmail({
     organizationId: auth.orgId,
     email: toEmail,
     html: body,
     headers: plan.headers,
-    label: "Отписаться / Unsubscribe",
+    label: sequenceWords(locale).unsubscribe,
   })
 
   // Send first — transactional so it isn't suppressed by marketing opt-out
@@ -161,11 +167,14 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   // Sent — now advance (race-safe). Log what was sent.
   const now = new Date()
   const nextStep = steps[enrollment.currentStep + 1]
+  const stepLog = withEntry(enrollment.stepLog, {
+    step: enrollment.currentStep, what: "sent", at: now.toISOString(), by: auth.userId ?? null, dueAt: enrollment.nextStepAt?.toISOString() ?? null,
+  }) as unknown as Prisma.InputJsonValue
   await prisma.activity.create({
     data: {
       organizationId: auth.orgId,
       type: "email",
-      subject: `${enrollment.sequence.name} — step ${enrollment.currentStep + 1}/${steps.length}: sent — ${subject}`,
+      subject: sequenceWords(locale).stepDone(enrollment.sequence.name, enrollment.currentStep + 1, steps.length, outcomeWord(locale, "sent"), subject),
       description: note ?? undefined,
       relatedType: enrollment.entityType,
       relatedId: enrollment.entityId,
@@ -177,8 +186,8 @@ export const POST = withRlsAuth(undefined, undefined, async (req, auth, { params
   await prisma.sequenceEnrollment.updateMany({
     where: { id: enrollment.id, organizationId: auth.orgId, status: "active", currentStep: enrollment.currentStep },
     data: nextStep
-      ? { currentStep: enrollment.currentStep + 1, nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly }), lastOutcome: "done", threading: plan.nextThreading }
-      : { currentStep: enrollment.currentStep + 1, status: "completed", completedAt: now, nextStepAt: null, lastOutcome: "done", threading: plan.nextThreading },
+      ? { currentStep: enrollment.currentStep + 1, nextStepAt: computeNextStepAt(now, nextStep.delayDays, { workdaysOnly: enrollment.sequence.workdaysOnly, timeZone: organizationTimezone(org?.settings) ?? "Asia/Baku" }), lastOutcome: "done", threading: plan.nextThreading, stepLog }
+      : { currentStep: enrollment.currentStep + 1, status: "completed", completedAt: now, nextStepAt: null, lastOutcome: "done", threading: plan.nextThreading, stepLog },
   })
 
   return NextResponse.json({ success: true, messageId: result.messageId, subject: plan.subject, threaded: !!plan.headers["In-Reply-To"] })

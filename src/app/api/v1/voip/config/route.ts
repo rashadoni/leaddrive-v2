@@ -12,10 +12,13 @@ import {
   INBOUND_ANSWER_MODES,
   MAX_INBOUND_GREETING_LENGTH,
   MAX_INBOUND_RULES_LENGTH,
+  MAX_OUTBOUND_GREETING_LENGTH,
   MAX_RINGS_BEFORE_AI,
   MIN_RINGS_BEFORE_AI,
   inboundRulesFitTransport,
 } from "@/lib/voip/inbound-answer";
+import { orderLineOfChannel } from "@/lib/voice-agent/pharmacy/order-line-of-channel";
+import { phoneAgentTextFits } from "@/lib/voice-agent/phone-agent/prompt";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +38,15 @@ const commonSettings = z.object({
   voiceAgentInboundRules: z.string().trim().max(MAX_INBOUND_RULES_LENGTH)
     .refine(inboundRulesFitTransport, "Incoming call rules exceed the voice connection text limit")
     .optional(),
+  voiceAgentOutboundGreeting: z.string().trim().max(MAX_OUTBOUND_GREETING_LENGTH).optional(),
+  // Same rule: a tab that does not know this switch must not turn it off.
+  aiCallLeadsEnabled: z.boolean().optional(),
+  // «ИИ записывает на приём по телефону» (src/lib/voice-agent/phone-agent). Optional for the same reason.
+  phoneBookingEnabled: z.boolean().optional(),
+  // «Записывать и разбирать разговоры операторов» (src/lib/calls/track-recordings.ts): the calls people take
+  // in the browser softphone, recorded as two tracks. Optional for the same reason — and so that nothing is
+  // recorded until an administrator has turned this very switch on.
+  operatorCallAnalysis: z.boolean().optional(),
 });
 
 const settingsSchema = z.discriminatedUnion("provider", [
@@ -99,6 +111,27 @@ const configSchema = z
         path: ["settings", "inboundAnswerMode"],
         message: "The AI can answer inbound calls only on Asterisk with the voice agent enabled",
       });
+    }
+    if (value.settings.phoneBookingEnabled) {
+      // The AI books on a call it answers itself, on the station line.
+      if (
+        value.settings.provider !== "asterisk" || !value.settings.voiceAgentEnabled
+        || !value.settings.inboundAnswerMode || value.settings.inboundAnswerMode === "human"
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["settings", "phoneBookingEnabled"],
+          message: "The AI can book appointments only on calls it answers on Asterisk",
+        });
+      } else if (!phoneAgentTextFits(value.settings)) {
+        // Such a call gets its rules whole, in one bounded text; a longer one
+        // would reach the caller with its knowledge cut off unseen.
+        ctx.addIssue({
+          code: "custom",
+          path: ["settings", "voiceAgentKnowledge"],
+          message: "AI rules and knowledge are too long for booking by phone",
+        });
+      }
     }
     const outboundAsteriskReady = (
       value.settings.provider !== "asterisk"
@@ -183,7 +216,12 @@ export const GET = withRlsAuth("voip", "admin", async (req, auth) => {
     });
     return privateJson({
       success: true,
-      data: config ? publicChannelConfig(config, { revealVoipSettings: true }) : null,
+      data: config ? {
+        ...publicChannelConfig(config, { revealVoipSettings: true }),
+        // The order line speaks its own texts (Phone orders → Assistant's speech):
+        // the page must not offer fields this channel's calls never read.
+        orderLine: await orderLineOfChannel(auth.orgId, config.id),
+      } : null,
     });
   } catch (error) {
     return routeError(error);

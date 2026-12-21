@@ -9,7 +9,7 @@
  * sections; takes the `embedded` prop so the Builder renders it tab-style.
  */
 import { useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { MotionCard } from "@/components/ui/motion"
 import { HelpButton } from "@/components/help/help-button"
 import { InfoHint } from "@/components/info-hint"
@@ -24,6 +24,7 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface LoyaltyRewardRow {
   id: string
@@ -59,6 +60,7 @@ const REWARD_EXAMPLES = [
 
 export function RewardsSection({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("slice2.loyaltyRewards")
+  const locale = useLocale()
   const tc = useTranslations("slice2.common")
 
   const [rewards, setRewards] = useState<LoyaltyRewardRow[]>([])
@@ -264,7 +266,7 @@ export function RewardsSection({ embedded = false }: { embedded?: boolean } = {}
             <p className="mt-1 text-muted-foreground">
               {t("portalPreviewBody", {
                 name: form.name || t("fieldName"),
-                points: Number(form.pointsCost || 0).toLocaleString(),
+                points: loyaltyNumber(Number(form.pointsCost || 0), locale),
               })}
             </p>
           </div>
@@ -359,7 +361,7 @@ export function RewardsSection({ embedded = false }: { embedded?: boolean } = {}
               <div className="flex items-center gap-4 shrink-0">
                 <div className="text-right">
                   <p className="font-mono text-sm font-semibold">
-                    {r.pointsCost.toLocaleString()} <span className="text-xs font-normal text-muted-foreground">{t("pts")}</span>
+                    {loyaltyNumber(r.pointsCost, locale)} <span className="text-xs font-normal text-muted-foreground">{t("pts")}</span>
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {r.stockLimit === null ? t("unlimited") : t("inStock", { n: r.stockLimit })}

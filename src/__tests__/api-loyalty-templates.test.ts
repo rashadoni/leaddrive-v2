@@ -10,6 +10,7 @@ import { NextResponse } from "next/server"
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     loyaltyEarnRule: { findMany: vi.fn(), create: vi.fn() },
+    organization: { findFirst: vi.fn() },
   },
 }))
 
@@ -29,6 +30,7 @@ const req = (body?: object) =>
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(requireAuth).mockResolvedValue(AUTH as any)
+  vi.mocked(prisma.organization.findFirst).mockResolvedValue({ settings: { language: "en" } } as any)
 })
 
 describe("GET /api/v1/loyalty-templates", () => {
@@ -67,6 +69,16 @@ describe("POST /api/v1/loyalty-templates", () => {
     const res = await POST(req({ templateId: "welcome-bonus" }), undefined as any)
     expect(res.status).toBe(409)
     expect((await res.json()).code).toBe("already_applied")
+  })
+
+  it("names the rule in the company's language, not in English with a dollar", async () => {
+    vi.mocked(prisma.organization.findFirst).mockResolvedValue({ settings: { language: "az" } } as any)
+    vi.mocked(prisma.loyaltyEarnRule.findMany).mockResolvedValue([] as any)
+    vi.mocked(prisma.loyaltyEarnRule.create).mockResolvedValue({ id: "rule-new", name: "x", trigger: "purchase" } as any)
+    await POST(req({ templateId: "points-per-dollar" }), undefined as any)
+    const stored = vi.mocked(prisma.loyaltyEarnRule.create).mock.calls[0][0].data.name as string
+    expect(stored).toBe("Hər alışa görə xal")
+    expect(stored).not.toMatch(/\$|point|spent/i)
   })
 
   it("creates the rule(s) with metadata.templateId and returns 201 + seedTiers hint", async () => {

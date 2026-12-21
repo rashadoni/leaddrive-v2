@@ -13,6 +13,13 @@ const createVariantSchema = z.object({
   percentage: z.number().int().min(1).max(100).optional(),
 })
 
+function startedRefusal() {
+  return NextResponse.json({
+    error: "A started campaign keeps its variants. To send again, make a copy of the campaign.",
+    code: "CAMPAIGN_STARTED",
+  }, { status: 409 })
+}
+
 export const GET = withRlsAuth("campaigns", "read", async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
 
@@ -33,6 +40,9 @@ export const POST = withRlsAuth("campaigns", "write", async (req, { orgId }, { p
 
   const campaign = await prisma.campaign.findFirst({ where: { id, organizationId: orgId } })
   if (!campaign) return NextResponse.json({ error: "Campaign not found" }, { status: 404 })
+  // A started campaign's variants are what went out and what the rest will
+  // get when the A/B test ends — they do not change (see the campaign PUT).
+  if (!["draft", "scheduled"].includes(campaign.status)) return startedRefusal()
 
   const body = await req.json()
   const parsed = createVariantSchema.safeParse(body)

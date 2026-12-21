@@ -91,6 +91,30 @@ export function resolveLaneKey(
 }
 
 /**
+ * What each stage is called on this board — for the list's status cell and its picker. A stage
+ * reads as the column its tasks stand in (the same fold as the lanes): the column's own name
+ * when the board named it («New task», «In progress», «Completed» on Zeytun's boards), the
+ * CRM's word for the column's stage when the column kept its seeded name. So a task can no
+ * longer read «Backlog» on a board without such a column while it stands in «New task»
+ * (owner, 2026-12-03). Cancelled has no lane and keeps the CRM's word.
+ */
+export function boardStageLabels(
+  columns: readonly { key: string; label: string; mapsToStatus: string }[],
+  base: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const labels: Record<string, string> = { ...base }
+  const lanes = columns.map((c) => ({ key: c.key, mapsToStatus: c.mapsToStatus }))
+  for (const status of new Set([...Object.keys(STATUS_TO_STAGE), ...Object.keys(base)])) {
+    if (status === "cancelled") continue
+    const column = columns.find((c) => c.key === resolveLaneKey({ status }, lanes))
+    if (!column) continue
+    const named = column.label.trim() !== "" && column.label !== STAGE_LABELS[column.mapsToStatus]
+    labels[status] = named ? column.label : base[column.mapsToStatus] ?? labels[status] ?? column.label
+  }
+  return labels
+}
+
+/**
  * Canonical board_column create-rows for the given visible stage keys, in
  * canonical order (empty `keys` ⇒ all six). Non-canonical keys are dropped.
  * Used by the divisions create-seed and the Division.columns → board_columns sync.

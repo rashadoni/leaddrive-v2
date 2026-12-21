@@ -4,7 +4,7 @@
  * Recurring Invoices — help article (Azerbaijani).
  * Yalnız Hesab-fakturalar → Təkrarlanan hesab-fakturalar səhifəsini əhatə edir
  * (təkrarlanan qayda yaratma, başlıq şablonu, tezlik/interval, mövqelər,
- * aktiv/dayandır vəziyyəti, toplu əməliyyatlar, "Hazırla və göndər" axını).
+ * aktiv/dayandır vəziyyəti, toplu əməliyyatlar, hesab öz günündə özü, «Müştəriyə dərhal göndər»).
  * Adi (birdəfəlik) hesab-faktura bura DAXİL DEYİL.
  */
 import {
@@ -27,16 +27,18 @@ export default function InvoicesRecurringHelpAz() {
         <HelpKey>Təkrarlanan hesab-fakturalar</HelpKey> ekranı ilə çatırsınız; yuxarı solda{" "}
         <HelpKey>Siyahıya qayıt</HelpKey> düyməsi sizi adi hesab-faktura siyahısına qaytarır. Burada
         gördüyünüz hər şey — saylar, qaydalar siyahısı və nəticələr — yalnız sizin təşkilatınız üçündür.
-        Qayda təkrarlanan hesab-fakturanı özü yaratmır: o, vaxtı çatanda və ya siz əl ilə işə salanda
-        əsl hesab-fakturanı hazırlayan «resept»dir.
+        Qaydanın hesab-fakturası öz günündə özü hazırlanır: qaralama kimi, qaydada{" "}
+        <HelpKey>Müştəriyə dərhal göndər</HelpKey> qeyd olunubsa — dərhal müştərinin poçtuna. Hər iki halda
+        sizə bildiriş gəlir. <HelpKey>Hesabları indi hazırla</HelpKey> düyməsi yalnız növbəti keçidi
+        (altı saatdan bir) gözləməmək üçündür.
       </HelpScenario>
 
       <HelpSection title="Səhifədə nə var">
         <p>
           Yuxarıda firuzəyi başlıq zolağı var: solda <HelpKey>Siyahıya qayıt</HelpKey>, ortada{" "}
           <strong>Təkrarlanan hesab-fakturalar</strong> adı və altında neçə qaydanın olduğunu göstərən
-          say, sağda isə iki düymə — <HelpKey>Hazırla və göndər</HelpKey> (fırlanma ikonalı) və{" "}
-          <HelpKey>Yeni</HelpKey> (üstəgəl ikonalı). Onun altında üç statistika kartı durur:{" "}
+          say, sağda isə iki düymə — <HelpKey>Hesabları indi hazırla</HelpKey> (fırlanma ikonalı) və{" "}
+          <HelpKey>Yeni təkrarlanan</HelpKey> (üstəgəl ikonalı). Onun altında üç statistika kartı durur:{" "}
           <strong>Ümumi qaydalar</strong>, <strong>Aktiv</strong> və <strong>Dayandırılıb</strong>.
           Daha aşağıda axtarış sahəsi, «Hamısı» seçim qutusu və qaydaların cədvəli gəlir.
         </p>
@@ -89,12 +91,12 @@ export default function InvoicesRecurringHelpAz() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            İstəyə bağlı <strong>Şirkət</strong> açılan siyahısından alıcı şirkəti seçin (standart:
-            «Şirkət seçin»). Sonra <strong>Tezlik</strong> və <strong>İnterval sayı</strong> ilə
+            İstəyə bağlı alıcı <strong>Şirkət</strong>i göstərin: adını yazmağa başlayın və sahənin altındakı
+            siyahıdan seçin; belə şirkət yoxdursa — <HelpKey>«…» şirkətini yarat</HelpKey>. Sonra <strong>Tezlik</strong> və <strong>İnterval sayı</strong> ilə
             ritmi qurun.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Şirkət siyahısı təşkilatınızın şirkətləri ilə dolur. Tezlik açılanında beş seçim var:{" "}
+            Sahə təşkilatınızın şirkətləri arasında axtarır. Tezlik açılanında beş seçim var:{" "}
             <strong>Gündəlik</strong>, <strong>Həftəlik</strong>, <strong>Aylıq</strong>,{" "}
             <strong>Rüblük</strong>, <strong>İllik</strong>. İnterval sayı yalnız rəqəm qəbul edir
             (minimum 1).
@@ -128,8 +130,10 @@ export default function InvoicesRecurringHelpAz() {
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Ödəniş şərtləri açılanında standart «Ödəniş şərtlərini seçin» durur. Alıcının emaili sahəsi
-            email formatı gözləyir (yer tutucu «email@example.com»). Bu email hazırlanan hesab-fakturanın
-            avtomatik göndəriləcəyi ünvandır.
+            email formatı gözləyir (yer tutucu «email@example.com»). Altında{" "}
+            <strong>Müştəriyə dərhal göndər</strong> qutusu var: qeyd olunsa, hesab öz günündə bu ünvana
+            hesabdakı «Göndər» düyməsi ilə eyni yolla gedəcək; qeyd olunmasa, qaralama kimi qalacaq və
+            sizə bildiriş gələcək. Poçt yazılmadan qutunu qeyd etmək olmur — sahə bunu deyəcək.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={7}>
@@ -157,11 +161,12 @@ export default function InvoicesRecurringHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: dərhal hazırla və göndər">
+      <HelpSection title="Addım-addım: gözləmədən — hesabları indi hazırla">
         <HelpStep n={1}>
           <p>
-            Vaxtı çatmış qaydalar üzrə hesab-fakturaları dərhal yaratmaq və göndərmək üçün sağ
-            yuxarıdakı <HelpKey>Hazırla və göndər</HelpKey> düyməsini basın.
+            Hesab-fakturalar onsuz da özü hazırlanır. Növbəti keçidi gözləməmək üçün sağ yuxarıdakı{" "}
+            <HelpKey>Hesabları indi hazırla</HelpKey> düyməsini basın: günü çatmış bütün qaydalar üzrə
+            hesablar yaranacaq. Yalnız «Müştəriyə dərhal göndər» qeyd olunanlar göndəriləcək.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Düymədəki ikon fırlanmağa başlayır (proses gedir). Bitdikdə yaşıl çərçivəli nəticə paneli
@@ -192,7 +197,8 @@ export default function InvoicesRecurringHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             <strong>Status</strong> sütunundakı nişan yaşıl <strong>Aktiv</strong> ilə narıncı{" "}
             <strong>Dayandırılıb</strong> arasında keçir, yuxarıdakı <strong>Aktiv</strong> və{" "}
-            <strong>Dayandırılıb</strong> statistika kartlarındakı saylar uyğun dəyişir.
+            <strong>Dayandırılıb</strong> statistika kartlarındakı saylar uyğun dəyişir. Yenidən
+            yandırılan qayda bu gündən davam edir: pauza müddəti üçün hesab olmayacaq.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -251,9 +257,9 @@ export default function InvoicesRecurringHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          <HelpKey>Hazırla və göndər</HelpKey> əsl hesab-fakturalar yaradıb <strong>Alıcının emaili</strong>nə
-          dərhal göndərir — sınaq deyil. İşə salmazdan əvvəl tezliyin, alıcı emailinin və mövqelərin
-          düzgünlüyünə əmin olun. Silmə isə geri qaytarılmır; qaydanı müvəqqəti dayandırmaq istəyirsinizsə
+          <strong>Müştəriyə dərhal göndər</strong> qeyd olunan qayda öz günündə əsl hesab-fakturanı{" "}
+          <strong>Alıcının emaili</strong>nə özü göndərir — sınaq deyil. Qeyd etməzdən əvvəl tezliyin, alıcı
+          emailinin və mövqelərin düzgünlüyünə əmin olun. Silmə isə geri qaytarılmır; qaydanı müvəqqəti dayandırmaq istəyirsinizsə
           silmək yerinə pauza düyməsini işlədin — qayda qalır, sadəcə hesab-faktura hazırlamır.
         </p>
       </HelpCallout>
@@ -262,7 +268,7 @@ export default function InvoicesRecurringHelpAz() {
         <p>
           Bütün təkrarlanan qaydalar və onların hazırladığı hesab-fakturalar təşkilatınızla
           məhdudlaşır — yalnız öz tenant-ınızın şirkətlərini alıcı kimi seçə bilərsiniz və başqa
-          təşkilatın qaydalarını görmürsünüz. Şirkət açılan siyahısı təşkilatınızın şirkətlərindən gəlir.
+          təşkilatın qaydalarını görmürsünüz. Şirkət sahəsi təşkilatınızın şirkətləri arasında axtarır.
         </p>
       </HelpCallout>
     </div>

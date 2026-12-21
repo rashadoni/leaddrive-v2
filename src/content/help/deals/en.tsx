@@ -62,7 +62,9 @@ export default function DealsHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Fill in the fields and confirm with <HelpKey>Save</HelpKey>.
+            Fill in the fields and confirm with <HelpKey>Save</HelpKey>. The company is found by name:
+            start typing and pick it in the list under the field; if there is none, use{" "}
+            <HelpKey>Create company «…»</HelpKey> at the bottom of the list.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The form closes, the new deal appears immediately in the table /
@@ -189,6 +191,100 @@ export default function DealsHelpEn() {
             The current search, stage filter, sort and pipeline are bundled into
             one view; one click re-applies it.
           </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Step by step: your own columns in the List">
+        <HelpStep n={1}>
+          <p>
+            On the <HelpKey>List</HelpKey> tab press <HelpKey>Columns</HelpKey> on the right above the table. A panel opens: on the left, what the table shows now; on the right, what can be added — standard columns and your company’s custom fields.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Press <HelpKey>Add</HelpKey> next to a column, put it in place with the arrows, and take an unneeded one away with <HelpKey>Remove</HelpKey>. The deal name is always first. The table changes at once.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            A row “Columns changed” appears above the table. Press <HelpKey>Save to this view</HelpKey> or <HelpKey>Save as a new view</HelpKey> — otherwise the columns go back when the page reloads. A view marked as default opens by itself.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Custom fields are edited right in the table cell. A field with a lock is changed only by an administrator.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Step by step: the deal's code and name">
+        <HelpStep n={1}>
+          <p>
+            An administrator opens <HelpKey>Deal code &amp; name</HelpKey> in the Sales menu. On the left is the code: <HelpKey>Assign</HelpKey>, a prefix (for example AZE) and how many digits the number has. On the right is the name: <HelpKey>Assemble it</HelpKey>, its parts in order — company, contact, owner, pipeline or any own field — and a separator.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Press <HelpKey>Save</HelpKey>. Deals that have no code yet get one in the order they were created, the oldest first. Their names do not change.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            In the new deal form the name is not typed: it is assembled from the chosen fields and shown at once. The <HelpKey>Note</HelpKey> field adds what goes at the end of the name.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            The code is in the deal's header with a <HelpKey>Copy</HelpKey> button. In the list it can be added as the «Code» column, and search finds a deal by part of its code — «2291», for example. The name is assembled again when the company, the contact, the owner, the pipeline, an own field of the rule or the note changes; the amount and the stage leave it as it is.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Step by step: a copy of a deal, days on a stage and field hints">
+        <HelpStep n={1}>
+          <p>
+            On the stage track the current stage shows a number of days: “9 d” is how long the deal has been on it. Hover over it to see since when and how long it has been in work overall. A closed deal shows “in 77 d”: the time from creation to the win or loss.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <HelpKey>Make a copy</HelpKey> in the deal's header is for a repeat sale to the same customer or a similar deal. The panel shows what goes over: company and contact, amount, currency, pipeline, products, own fields and tags. Press <HelpKey>Make the copy</HelpKey> and the new deal opens at once.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            The copy starts at the pipeline's first stage, its owner is the person who pressed, and it gets its own code. Invoices, quotes, contracts, the feed, tasks and files stay with the old deal. A field your role may not change is not copied.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            An administrator can write <HelpKey>Why this field</HelpKey> for an own field (Settings → Custom fields). It shows beside the field under ⓘ. If the field is “Worth filling in” and left empty, the form names it in the same words before saving: <HelpKey>Fill in</HelpKey> or <HelpKey>Save anyway</HelpKey>.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            If you changed something in the deal window and close it with the cross, Esc or “Cancel”, it asks <HelpKey>Close without saving?</HelpKey> and lists what changed. Nothing changed — it closes at once.
+          </p>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Step by step: stage steps, grouping and a filter by column">
+        <HelpStep n={1}>
+          <p>
+            Under the stage track is the <HelpKey>On the stage «…»</HelpKey> block: what to do on this stage, so many done of so many. An administrator writes the steps in Settings → Pipelines. Tick an ordinary step yourself — for example «Call the decision maker». A step with a field ticks itself when the field is filled; beside it is a <HelpKey>Fill in</HelpKey> button. The deal can move on with steps left unticked.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            On the «List» tab choose <HelpKey>Group by</HelpKey>: stage, owner, company, close month, or an own field of the «list» or «yes/no» kind. A group shows how many deals and the sum in each currency apart; a click folds it.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            Groups count every deal, not the page that is loaded: the group «Leyla» holds all her deals, even 300 of them.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Click a column's name to open its filter. A list offers its values with how many deals each; an amount and a date — «from / to»; text — «contains». For example: «Region: Baku, Ganja» or «Deal value: from 5,000». The filters in force stand in a row above the table; each comes off with its cross.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            The grouping and the filters are kept in a view, like the columns: <HelpKey>Save to this view</HelpKey>.
+          </p>
         </HelpStep>
       </HelpSection>
 

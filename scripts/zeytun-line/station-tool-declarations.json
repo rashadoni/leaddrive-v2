@@ -1,0 +1,131 @@
+[
+  {
+    "functionDeclarations": [
+      {
+        "name": "search_pharmacy_catalog",
+        "description": "Search Zeytun's catalog by exactly one key. Candidates are unverified; listPrice is for one unit (per). pharmacy_first: the words you looked up were the caller's answer to which pharmacy, with no quantity: a pharmacy's name, not a product. Write nothing from them and never call them not found or unavailable; take the pharmacy as said (ask again only if unclear) and ask what to order.",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "text": {
+              "type": "STRING",
+              "description": "Name and details as spoken, at most 240 characters."
+            },
+            "itemCode": {
+              "type": "STRING",
+              "description": "Code the caller said."
+            },
+            "barcode": {
+              "type": "STRING",
+              "description": "Barcode the caller said."
+            },
+            "externalId": {
+              "type": "STRING",
+              "description": "From an earlier lookup."
+            }
+          }
+        }
+      },
+      {
+        "name": "calculate_order_total",
+        "description": "Exact total of lines looked up in this call with listPrice. Read back only what it returns.",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "lines": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "properties": {
+                  "externalId": {
+                    "type": "STRING"
+                  },
+                  "quantity": {
+                    "type": "INTEGER",
+                    "description": "Whole units, in listPrice.per."
+                  },
+                  "unit": {
+                    "type": "STRING"
+                  }
+                },
+                "required": [
+                  "externalId",
+                  "quantity",
+                  "unit"
+                ]
+              }
+            }
+          },
+          "required": [
+            "lines"
+          ]
+        }
+      },
+      {
+        "name": "save_order_list",
+        "description": "Save the whole list so far, resolved or not: after every line that is settled, and once more with final true when the caller has nothing to add. An ordinary save returns recorded: say nothing. Only the final save returns saved with orderNumber, or queued. not_finished: the caller has not said the order is complete (a dropped product is not written): ask what else to add.",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "lines": {
+              "type": "ARRAY",
+              "items": {
+                "type": "OBJECT",
+                "properties": {
+                  "externalId": {
+                    "type": "STRING",
+                    "description": "Omit if unresolved."
+                  },
+                  "quantity": {
+                    "type": "INTEGER",
+                    "description": "In the caller's unit."
+                  },
+                  "unit": {
+                    "type": "STRING",
+                    "description": "The caller's unit: qutu, ədəd, flakon, ..."
+                  },
+                  "spoken": {
+                    "type": "STRING",
+                    "description": "The caller's words, at most 160 characters."
+                  }
+                },
+                "required": [
+                  "quantity",
+                  "unit",
+                  "spoken"
+                ]
+              }
+            },
+            "pharmacy": {
+              "type": "STRING",
+              "description": "As named, at most 120 characters."
+            },
+            "final": {
+              "type": "BOOLEAN",
+              "description": "true only after the caller confirmed the whole order (təsdiq edin, bu qədər); never per line. Only a final order goes to the pharmacy on WhatsApp."
+            }
+          },
+          "required": [
+            "lines"
+          ]
+        }
+      },
+      {
+        "name": "transfer_to_manager",
+        "description": "Only when the caller asks for a person. transferring: say exactly its say text, then nothing. unavailable: no manager now; keep taking the order.",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {}
+        }
+      },
+      {
+        "name": "cancel_order",
+        "description": "Cancel the whole order, only after the caller asked to cancel (ləğv, отмена) and said yes to \"Sifarişi ləğv edək?\". təsdiq or подтверждаю confirms the order: finish it, never ask about cancelling. cancelled: say its say text, then the closing. not_confirmed: the order stays; say so. not_cancelled: it is with the manager already.",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {}
+        }
+      }
+    ]
+  }
+]

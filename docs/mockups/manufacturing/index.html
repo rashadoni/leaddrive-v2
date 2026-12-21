@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Производство под заказ — макет</title>
+<meta name="claude:search" content="Кликабельный макет раздела «Производство» для CRM: из строки сделки создаётся заказ в работу, у заказа есть этапы с людьми, материалы с заявкой в закупки и себестоимость. Отдельный экран для рабочего на телефоне. Интерфейс на азербайджанском, переключается на русский. Данные выдуманы.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f4f7;--card:#fff;--ink:#1a2332;--mut:#566273;--line:#ced6e0;--soft:#eef0f4;--act:#171717;--org:#e8590c;--orgt:#a03c06;--orgs:#fff1e8;--ok:#047857;--oks:#e7f7f0;--wait:#92500a;--waits:#fff5dc;--bad:#b42318;--bads:#fdeeec;--nav:#001e3c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+::selection{background:#ffd9c2}
+h1,h2,h3,p{margin:0}h1{font-size:24px;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}h2{font-size:17px;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tip{background:#12325a;color:#fff;padding:12px 20px;display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap}
+.tip p{flex:1 1 420px;font-size:14px;max-width:100ch}.tip b{font-weight:700}
+.lang{margin-left:auto;display:flex;border:1px solid #6f8bac;border-radius:8px;overflow:hidden}
+.lang button{border:0;background:none;color:#dce7f4;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;min-height:40px}
+.lang button[aria-pressed=true]{background:#fff;color:#12325a}
+.lang :focus-visible{outline-color:#fff;outline-offset:-3px}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 64px)}
+nav{background:var(--nav);color:#b6c5d6;padding:20px 12px}
+nav strong{display:block;color:#fff;font-size:18px;font-weight:800;padding:0 10px 16px}
+nav small{display:block;font-size:13px;padding:14px 10px 6px;color:#8fa5bc}
+nav button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:inherit;text-align:left;padding:10px;border-radius:8px;min-height:44px;cursor:pointer;font-weight:500;font-size:14px}
+nav button:hover{background:#123453}nav button[aria-current=page]{background:#1c4266;color:#fff;font-weight:600}
+nav em{margin-left:auto;font-style:normal;background:var(--org);color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:0 7px}
+nav :focus-visible{outline-color:#fff}
+main{padding:24px 28px 56px;max-width:1280px;width:100%;margin:0 auto}
+.top{display:flex;gap:12px 16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:18px}.top>div:first-child{flex:1 1 320px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.btn{display:inline-flex;gap:7px;align-items:center;justify-content:center;border:1px solid #b4bfcc;background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px;font-weight:600;font-size:14px;cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--soft)}.btn.pri{background:var(--act);border-color:var(--act);color:#fff}.btn.pri:hover{background:#333}
+.btn.ghost{border-color:transparent;background:none;color:var(--mut)}.btn.ghost:hover{background:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgb(0 0 0/.05)}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--soft);color:var(--mut);white-space:nowrap}
+.chip.ok{background:var(--oks);color:var(--ok)}.chip.wait{background:var(--waits);color:var(--wait)}.chip.bad{background:var(--bads);color:var(--bad)}.chip.run{background:var(--orgs);color:var(--orgt)}
+.chip svg{width:14px;height:14px}
+.back{border:0;background:none;padding:0;color:var(--mut);font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center;min-height:32px}
+.back:hover{color:var(--ink)}
+/* board */
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.col>header{display:flex;align-items:center;gap:8px;padding:0 4px 10px;font-weight:700}
+.col>header span{color:var(--mut);font-weight:600}
+.oc{display:block;width:100%;text-align:left;cursor:pointer;padding:0;margin-bottom:12px;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.oc:hover{border-color:#8796a8;box-shadow:0 4px 14px rgb(20 35 60/.1)}
+.oc .pic{display:block;background:#f7f5f1;border-bottom:1px solid var(--line);height:112px;padding:10px}
+.oc .pic svg{width:100%;height:100%}
+.oc .b{display:block;padding:12px 14px 14px}.oc b{display:block;font-size:15px;line-height:1.3}
+.oc .r{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.segs{display:flex;gap:4px;margin-top:12px}.segs i{flex:1;height:6px;border-radius:9px;background:#dde3ea}.segs i.d{background:#0a9467}.segs i.n{background:var(--org)}
+.none{border:1px dashed #b4bfcc;border-radius:12px;padding:22px;text-align:center;color:var(--mut);font-size:14px}
+/* order */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:16px;align-items:start}
+.next{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:16px 18px;margin-bottom:16px}
+.next .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--orgs);color:var(--orgt)}
+.next.good .ic{background:var(--oks);color:var(--ok)}.next.alarm{border-color:#e6a29b;background:#fffafa}.next.alarm .ic{background:var(--bads);color:var(--bad)}
+.next .t{flex:1 1 260px}.next .t b{display:block;font-size:17px;line-height:1.3;letter-spacing:-.01em}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 10px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;border-bottom:3px solid transparent;padding:12px 10px 10px;min-height:48px;font-weight:600;font-size:14px;color:var(--mut);cursor:pointer;display:flex;gap:7px;align-items:center}
+.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--org)}
+.tabs :focus-visible{outline-offset:-3px}
+.row{display:grid;gap:6px 14px;align-items:center;padding:13px 18px;border-top:1px solid #e3e8ee}.row:first-child{border-top:0}
+.op{grid-template-columns:34px minmax(0,1fr) 132px 104px 124px}
+.num{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;border:2px solid var(--line);color:var(--mut);background:#fff}
+.num.d{background:#0a9467;border-color:#0a9467;color:#fff}.num.n{border-color:var(--org);color:var(--orgt)}.num svg{width:16px;height:16px}
+.mt{grid-template-columns:minmax(0,1fr) 110px 150px 170px}
+.row .a{justify-self:end}
+.foot{border-top:1px solid #e3e8ee;padding:14px 18px;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}.foot p{flex:1 1 240px}
+select,input{border:1px solid #a9b5c3;border-radius:8px;background:#fff;padding:7px 10px;min-height:40px;width:100%}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}label input,label select{color:var(--ink);font-weight:500;font-size:15px}
+.side .sk{background:#f7f5f1;border-radius:11px 11px 0 0;border-bottom:1px solid var(--line);padding:16px}.sk svg{display:block;width:100%;height:auto}
+dl{margin:0;padding:6px 18px 12px}dl div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #e3e8ee;font-size:14px}dl div:first-child{border:0}dt{color:var(--mut)}dd{margin:0;font-weight:600;text-align:right}
+table{width:100%;border-collapse:collapse}td,th{padding:11px 18px;text-align:right;border-top:1px solid #e3e8ee;font-size:14px}th{font-size:13px;font-weight:600;color:var(--mut);border-top:0}td:first-child,th:first-child{text-align:left}tr.sum td{font-weight:700;font-size:15px}
+.money{padding:18px;display:flex;gap:6px 28px;align-items:end;flex-wrap:wrap}.money b{font-size:30px;line-height:1;letter-spacing:-.02em}.money p{font-size:14px}
+.bar{display:flex;height:14px;border-radius:5px;overflow:hidden;margin:0 18px 8px;background:#e7f1ec}.bar i{display:block}
+.leg{display:flex;gap:6px 18px;flex-wrap:wrap;padding:0 18px 16px;font-size:13px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+ol.h{list-style:none;margin:0;padding:8px 18px}ol.h li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:8px 0;font-size:14px}
+.form{display:grid;grid-template-columns:110px 170px minmax(0,1fr) auto;gap:12px;align-items:end;padding:16px 18px;background:#fafbfc;border-top:1px solid #e3e8ee}
+.ln{grid-template-columns:56px minmax(0,1fr) 110px 120px 180px}
+.th{width:56px;height:44px;background:#f7f5f1;border-radius:6px;padding:4px}.th svg{width:100%;height:100%}
+.spec{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+.pick button{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;width:100%;border:0;border-top:1px solid #e3e8ee;background:none;text-align:left;padding:11px 12px;cursor:pointer}.pick button:first-child{border:0;border-radius:11px 11px 0 0}.pick button:hover{background:var(--soft)}.pick button[aria-pressed=true]{background:var(--orgs)}.pick b{font-size:14px;line-height:1.3;display:block}
+.sl{grid-template-columns:minmax(0,1fr) 130px 90px 110px}.sl input{width:90px}
+/* phone */
+.see{max-width:330px}
+.ph{width:390px;max-width:100%;margin:0 auto;background:#fff;border:10px solid #1b2430;border-radius:42px;overflow:hidden;box-shadow:0 18px 50px rgb(20 35 60/.2)}
+.ph .in{padding:20px 16px 26px;background:var(--bg);min-height:690px}
+.job{padding:0;margin-top:14px;overflow:hidden}.job .sk{background:#f7f5f1;padding:14px;border-bottom:1px solid var(--line)}.job .sk svg{height:130px}
+.job .c{padding:16px}.job h2{font-size:21px;line-height:1.2}.job .btn{width:100%;min-height:54px;font-size:17px;margin-top:12px}.job .btn.sub{min-height:46px;font-size:15px;margin-top:8px}
+.job.w{padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.why{display:grid;gap:8px;margin-top:12px}
+.pw{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:32px;align-items:start}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--act);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:14px;max-width:calc(100vw - 32px);box-shadow:0 10px 30px rgb(0 0 0/.25)}.toast:empty{display:none}
+@media(max-width:1120px){.cols{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;align-items:center}.side .sk{border:0;border-radius:11px 0 0 11px}.pw{grid-template-columns:minmax(0,1fr)}.see{display:none}.app{grid-template-columns:200px minmax(0,1fr)}main{padding:20px}}
+@media(max-width:900px){.app{display:block}nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;scrollbar-width:none}nav strong,nav small{display:none}nav button{width:auto;flex:none}.spec{grid-template-columns:1fr}.op{grid-template-columns:34px minmax(0,1fr) 150px}.op .tm{grid-column:2}.op .a{grid-column:3}.board{grid-template-columns:1fr}.col+.col{margin-top:8px}}
+@media(max-width:620px){main{padding:16px 12px 48px}h1{font-size:21px}.tip{padding:12px}.side{display:block}.side .sk{border-radius:11px 11px 0 0}.op{grid-template-columns:34px minmax(0,1fr)}.op .who,.op .tm,.op .a{grid-column:2;justify-self:stretch}.op .a .btn{width:100%}.mt{grid-template-columns:minmax(0,1fr) auto}.mt>:nth-child(2){text-align:right}.mt .st{grid-column:1}.mt .a{grid-column:2}.form{grid-template-columns:1fr 1fr}.form .btn,.form .wide{grid-column:1/-1}.ln{grid-template-columns:56px minmax(0,1fr)}.ln .q,.ln .p{grid-column:2}.ln .a{grid-column:1/-1;justify-self:stretch}.ln .a .btn{width:100%}.sl{grid-template-columns:minmax(0,1fr) auto}.sl .pr,.sl .tt{font-size:13px;color:var(--mut)}.sl .tt{text-align:right}td,th{padding:10px 12px}.next .btn{width:100%}.ph{border:0;border-radius:12px;box-shadow:none}.ph .in{padding:4px 0}.oc .pic{height:96px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tip"><p id="tip"></p><div class="lang" role="group" aria-label="Язык"><button data-a="lang:az">AZ</button><button data-a="lang:ru">RU</button></div></div>
+<div class="app"><nav id="nav" aria-label="CRM"></nav><main id="main"></main></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+let lang='az',view='deal',cur=null,tab='ops',form=false,worker='Elvin',ask=null,specId='desk',edit=null,late=false
+const L=(a,r)=>lang==='az'?a:r
+const $=s=>document.querySelector(s)
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';')
+const P={deal:'<path d="m11 17 2 2a1 1 0 0 0 3-3M14 14l2.500 2.500a1 1 0 0 0 3-3l-4-4a3 3 0 0 0-4.200 0l-.900.900a1 1 0 0 1-3-3l2.800-2.800A5.800 5.800 0 0 1 17 4l.500.300a2 2 0 0 0 1.400.200L21 4M21 3v11h-2M3 3v11h2M3 4h8M5 14l3.500 3.200a2 2 0 0 0 3 0"/>',
+board:'<rect x="3" y="3" width="7" height="18" rx="1.500"/><rect x="14" y="3" width="7" height="11" rx="1.500"/>',spec:'<path d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="2.500"/><path d="M11 18h2"/>',
+check:'<path d="m4 12.500 5 5L20 6.500"/>',left:'<path d="M19 12H5M11 18l-6-6 6-6"/>',cart:'<circle cx="9" cy="20" r="1.500"/><circle cx="18" cy="20" r="1.500"/><path d="M2 3h3l2.500 12h11L21 7H6"/>',play:'<path d="M7 4v16l13-8z"/>',warn:'<path d="M12 3 2 20h20zM12 10v4M12 17v.010"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',plus:'<path d="M12 5v14M5 12h14"/>',truck:'<path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18.500" r="2"/><circle cx="17.500" cy="18.500" r="2"/>'}
+const ic=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`
+const dim=(w,h,body,a,b)=>`<svg viewBox="0 0 300 170" role="img" aria-label="${a} × ${b} mm">${body}<g stroke="#8a7a68" stroke-width="1" fill="none"><path d="M${150-w/2} 150v10M${150+w/2} 150v10M${150-w/2} 156h${w}M${150+w/2+8} ${142-h}h10M${150+w/2+8} 142h10M${150+w/2+14} ${142-h}v${h}"/></g><g font-size="11" font-weight="600" fill="#5d4f40" font-family="Plus Jakarta Sans,sans-serif"><rect x="130" y="149" width="40" height="13" fill="#f7f5f1"/><text x="150" y="160" text-anchor="middle">${a}</text><text transform="translate(${150+w/2+27} ${142-h/2}) rotate(90)" text-anchor="middle">${b}</text></g></svg>`
+const SK={desk:dim(220,92,'<rect x="40" y="50" width="220" height="10" fill="#8d5a31"/><rect x="46" y="60" width="208" height="76" fill="#c48a55"/><path d="M72 60v76M98 60v76M124 60v76M150 60v76M176 60v76M202 60v76M228 60v76" stroke="#a66f3e" stroke-width="2"/><rect x="46" y="60" width="208" height="5" fill="#ffd98a"/><rect x="52" y="136" width="196" height="6" fill="#4a3a2c"/>','2400','1100'),
+wall:dim(190,120,'<rect x="55" y="22" width="190" height="120" fill="#e9e2d6"/><path d="M55 22h64v120H55z" fill="#c48a55"/><path d="M71 22v120M87 22v120M103 22v120" stroke="#a66f3e" stroke-width="2"/><rect x="134" y="50" width="96" height="36" rx="3" fill="#2c4a63"/><rect x="134" y="98" width="96" height="5" fill="#b9ad9b"/><rect x="134" y="109" width="64" height="5" fill="#b9ad9b"/>','3000','2500'),
+table:dim(150,86,'<rect x="75" y="56" width="150" height="9" rx="2" fill="#c48a55"/><path d="M92 65l-9 77M208 65l9 77" stroke="#33302c" stroke-width="6"/><path d="M87 112h126" stroke="#33302c" stroke-width="3"/>','1200','750')}
+const W=['Elvin','Nigar','Tural','Sevda'],RATE=9
+const S={
+desk:{n:['Resepşn masası, palıd','Стойка ресепшн, дуб'],v:2,price:890,m:[[['MDF lövhə 18 mm','Плита МДФ 18 мм'],3,['vərəq','лист'],62,5],[['Palıd şpon','Шпон дуба'],8,['m²','м²'],14.5,5],[['LED lent','LED-лента'],6,['m','м'],4.2,0],[['Furnitur dəsti','Набор фурнитуры'],1,['dəst','набор'],38,0],[['Lak','Лак'],1.2,['kq','кг'],11,0]],o:[[['Kəsim','Раскрой'],90,'Elvin'],[['Şpon çəkmə','Шпонирование'],120,'Nigar'],[['Yığma','Сборка'],180,'Elvin'],[['Laklama','Лакировка'],60,'Tural'],[['Qablaşdırma','Упаковка'],30,'Sevda']],
+ log:[['2','12.11.2026',['MDF 2 vərəqdən 3 vərəqə qaldırıldı: arxa divar əlavə olundu','МДФ: 2 → 3 листа, добавлена задняя стенка']],['1','03.09.2026',['İlk versiya','Первая версия']]]},
+wall:{n:['Sərgi stendi','Выставочный стенд'],v:1,price:640,m:[[['Fanera 12 mm','Фанера 12 мм'],4,['vərəq','лист'],44,5],[['Çap, banner','Печать, баннер'],7.5,['m²','м²'],12,0],[['Profil','Профиль'],14,['m','м'],3.6,0]],o:[[['Kəsim','Раскрой'],80,'Elvin'],[['Çap','Печать'],60,'Sevda'],[['Yığma','Сборка'],150,'Tural']],log:[['1','21.10.2026',['İlk versiya','Первая версия']]]},
+table:{n:['Kafe masası','Стол для кафе'],v:3,price:165,m:[[['Masa üzü, palıd','Столешница, дуб'],1,['ədəd','шт'],58,0],[['Metal ayaq','Металлическая опора'],2,['ədəd','шт'],17,0],[['Lak','Лак'],.3,['kq','кг'],11,0]],o:[[['Qaynaq','Сварка'],25,'Tural'],[['Yığma','Сборка'],20,'Elvin'],[['Laklama','Лакировка'],15,'Tural']],log:[['3','02.12.2026',['Ayaq qalınlaşdırıldı','Опора стала толще']],['2','11.10.2026',['Lak norması azaldıldı','Меньше лака']],['1','15.08.2026',['İlk versiya','Первая версия']]]}}
+const mk=(id,s,c,q,due,st,done,run,resp='Rauf')=>({id,s,v:S[s].v,c,q,due,resp,price:S[s].price,mats:S[s].m.map((m,i)=>({n:m[0],q:m[1]*q,u:m[2],p:m[3],w:m[4],st:st[i]})),ops:S[s].o.map((o,i)=>({n:o[0],plan:o[1]*q,who:o[2],st:i<done?'d':i===done&&run?'n':'w',fact:i<done?Math.round(o[1]*q*[1.06,.94,1.12][i%3]/5)*5:0})),prob:null,out:false,h:[[L2('Sifariş yaradıldı','Заказ создан'),'08.12 10:20']]})
+function L2(a,r){return[a,r]}
+const T=x=>L(x[0],x[1])
+let O=[mk('İS-0011','table','Kafe Nümunə',12,'2026-12-22',['have','asked','have'],0,0),mk('İS-0010','wall','Expo Nümunə',1,'2026-12-16',['have','have','have'],1,1),mk('İS-0009','table','Restoran Nümunə',6,'2026-12-11',['have','have','have'],1,1),mk('İS-0008','desk','Klinika Nümunə',1,'2026-12-15',['have','have','have','have','have'],5,0)]
+O[2].ops[1].who='Nigar'
+const D={id:null}
+const TODAY='2026-12-14',dt=d=>d.split('-').reverse().join('.')
+const n1=x=>(Math.round(x*100)/100).toLocaleString('ru-RU',{maximumFractionDigits:2})
+const azn=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' AZN'
+const mins=m=>{const h=Math.floor(m/60),r=m%60;return[h?h+L(' saat',' ч'):'',r?r+L(' dəq',' мин'):''].filter(Boolean).join(' ')||'0'}
+const O1=id=>O.find(o=>o.id===id)
+const stat=o=>o.ops.every(p=>p.st==='d')?'ready':o.ops.some(p=>p.st!=='w')?'work':'plan'
+const isLate=o=>o.due<TODAY&&stat(o)!=='ready'
+const lateD=o=>Math.round((Date.parse(TODAY)-Date.parse(o.due))/864e5)
+const nextOp=o=>o.ops.find(p=>p.st!=='d')
+const SN={plan:['Planlaşdırılıb','Запланирован'],work:['İşdə','В работе'],ready:['Hazırdır','Готов']}
+const chip=o=>`<span class="chip ${{plan:'',work:'run',ready:'ok'}[stat(o)]}">${T(SN[stat(o)])}</span>`
+const cost=o=>{const mat=o.mats.reduce((s,m)=>s+m.q*m.p*(1+m.w/100),0),plan=o.ops.reduce((s,p)=>s+p.plan,0),fact=o.ops.reduce((s,p)=>s+p.fact,0);return{mat,plan,fact,wp:plan/60*RATE,wf:fact/60*RATE,sum:o.price*o.q}}
+const log=(o,a,r)=>o.h.unshift([[a,r],L('indi','сейчас')])
+const TIP={
+deal:()=>O1(D.id)?'Заказ создан прямо из сделки. Продавец видит здесь этап и срок, но не себестоимость. Откройте заказ.':'<b>Начните здесь.</b> Клиент согласился, продавец нажимает «İstehsala ver» («Передать в производство») у строки сделки.',
+board:()=>'<b>Доска цеха.</b> Карточка сама переходит между колонками: статус берётся из этапов, руками его не ставят. Нажмите на карточку.',
+order:()=>'<b>Карточка заказа.</b> Сверху всегда одно действие, которое нужно сейчас. Попробуйте вкладки: этапы, материалы, себестоимость.',
+spec:()=>'<b>Состав изделия:</b> из чего и какими этапами его делают. Новая версия не меняет заказы, которые уже в работе.',
+phone:()=>'<b>Телефон рабочего.</b> Две большие кнопки: «Начал» и «Готово». Нажмите их, и карточка заказа изменится. «Problem var» сразу видно мастеру.'}
+function nav(){
+ const open=O.filter(o=>!o.out&&stat(o)!=='ready').length,b=(k,i,t,n)=>`<button data-a="go:${k}" ${view===k||(k==='board'&&view==='order')?'aria-current="page"':''}>${ic(i)}${t}${n?`<em>${n}</em>`:''}</button>`
+ $('#nav').innerHTML=`<strong>LeadDrive</strong><small>${L('Satış','Продажи')}</small>${b('deal','deal',L('Sövdələşmə','Сделка'))}<small>${L('İstehsal','Производство')}</small>${b('board','board',L('İstehsal sifarişləri','Заказы в работе'),open)}${b('spec','spec',L('Məhsulun tərkibi','Состав изделий'))}${b('phone','phone',L('Mənim işlərim','Моя работа'))}`}
+const V={
+deal(){const o=O1(D.id),s=S.desk
+ return`<div class="top"><div><h1>${L('Nümunə Otel — lobbi mebeli','Отель «Пример» — мебель лобби')}</h1><p class="mut">SD-0147 · ${L('Müştəri razılaşıb, müqavilə imzalanıb','Клиент согласился, договор подписан')}</p></div><span class="chip ok">${L('Qazanıldı','Выиграна')}</span></div>
+ <section class="card"><div class="foot" style="border:0"><h2 style="flex:1">${L('Məhsullar','Товары сделки')}</h2><span class="sm mut">${L('Cəmi','Всего')} <b style="color:var(--ink)">${azn(s.price*2+420)}</b></span></div>
+ <div class="row ln" style="border-top:1px solid #e3e8ee"><span class="th">${SK.desk}</span><div><b>${T(s.n)}</b><div class="sm mut">${o?`${o.id} · ${L('təhvil','срок')} ${dt(o.due)}`:L('Tərkibi var: 5 material, 5 mərhələ','Состав есть: 5 материалов, 5 этапов')}</div></div><span class="q">${o?o.q:2} ${L('ədəd','шт')}</span><span class="p">${azn(s.price)}</span><span class="a">${o?`<button class="btn" data-a="open:${o.id}">${L('Sifarişi aç','Открыть заказ')}</button>`:form?'':`<button class="btn pri" data-a="form">${L('İstehsala ver','В производство')}</button>`}</span></div>
+ ${form&&!o?`<form class="form" id="f"><label>${L('Miqdar','Количество')}<input id="q" type="number" min="1" max="99" value="2" required></label><label>${L('Nə vaxta hazır olsun','Готово к')}<input id="d" type="date" min="${TODAY}" value="2026-12-21" required></label><label class="wide">${L('Məsul usta','Ответственный мастер')}<select id="r"><option>Rauf</option><option>Aytən</option></select></label><button class="btn pri">${L('Sifariş yarat','Создать заказ')}</button></form>`:''}
+ <div class="row ln"><span class="th" style="display:grid;place-items:center;color:var(--mut)">${ic('truck')}</span><div><b>${L('Çatdırılma və quraşdırma','Доставка и монтаж')}</b><div class="sm mut">${L('Xidmət, istehsal olunmur','Услуга, не производится')}</div></div><span class="q">1</span><span class="p">${azn(420)}</span><span></span></div>
+ ${o?`<div class="foot"><p>${chip(o)} <span class="sm mut" style="margin-left:8px">${stat(o)==='ready'?L('Bütün mərhələlər bitib','Все этапы закончены'):`${L('İndi','Сейчас')}: ${T(nextOp(o).n)} · ${o.ops.filter(p=>p.st==='d').length} / ${o.ops.length}`}</span></p></div>`:''}</section>`},
+board(){const list=O.filter(o=>!o.out&&(!late||isLate(o))),nl=O.filter(o=>!o.out&&isLate(o)).length
+ return`<div class="top"><div><h1>${L('İstehsal sifarişləri','Заказы в работе')}</h1><p class="mut">${L('Sexdə nə hazırlanır və hansı mərhələdədir','Что делает цех и на каком этапе')}</p></div><button class="btn" aria-pressed="${late}" data-a="late" ${late?'style="background:var(--bads);border-color:#e6a29b;color:var(--bad)"':''}>${late?L('Hamısını göstər','Показать все'):`${L('Yalnız gecikənlər','Только опоздания')} · ${nl}`}</button></div>
+ <div class="board">${['plan','work','ready'].map(k=>{const a=list.filter(o=>stat(o)===k);return`<section class="col"><header>${T(SN[k])}<span>${a.length}</span></header>${a.map(card).join('')||`<div class="none">${L('Burada sifariş yoxdur','Здесь заказов нет')}</div>`}</section>`}).join('')}</div>`},
+order(){const o=O1(cur);if(!o)return V.board();const n=step(o),c=cost(o),buy=o.mats.filter(m=>m.st!=='have').length
+ const tb=(k,t,b)=>`<button role="tab" aria-selected="${tab===k}" data-a="tab:${k}">${t}${b||''}</button>`
+ return`<button class="back" data-a="go:board">${ic('left')}${L('İstehsal sifarişləri','Заказы в работе')}</button>
+ <div class="top" style="margin-top:4px"><div><h1>${T(S[o.s].n)}, ${o.q} ${L('ədəd','шт')}</h1><p class="mut">${o.id} · ${esc(o.c)}</p></div>${chip(o)}<span class="chip ${isLate(o)?'bad':''}">${ic('clock')}${dt(o.due)}${isLate(o)?L(` · ${lateD(o)} gün gecikir`,` · опоздание ${lateD(o)} дн.`):''}</span></div>
+ <div class="cols"><div>
+ <section class="card next ${n.k||''}"><span class="ic">${ic(n.i)}</span><div class="t"><b>${n.t}</b><span class="mut sm">${n.s}</span></div>${n.b||''}</section>
+ <section class="card"><div class="tabs" role="tablist">${tb('ops',L('Mərhələlər','Этапы'),`<span class="chip">${o.ops.filter(p=>p.st==='d').length}/${o.ops.length}</span>`)}${tb('mats',L('Materiallar','Материалы'),buy?`<span class="chip wait">${buy}</span>`:`<span class="chip ok">${ic('check')}</span>`)}${tb('cost',L('Maya dəyəri','Себестоимость'))}${tb('hist',L('Tarixçə','История'))}</div><div role="tabpanel">${TB[tab](o,c)}</div></section></div>
+ <aside class="card side"><div class="sk">${SK[o.s]}</div><dl><div><dt>${L('Müştəri','Клиент')}</dt><dd>${esc(o.c)}</dd></div>${o.id===D.id?`<div><dt>${L('Sövdələşmə','Сделка')}</dt><dd><button class="back" style="color:var(--orgt);min-height:0" data-a="go:deal">SD-0147</button></dd></div>`:''}<div><dt>${L('Məsul usta','Мастер')}</dt><dd>${o.resp}</dd></div><div><dt>${L('Tərkib','Состав')}</dt><dd>${L('versiya','версия')} ${o.v}</dd></div></dl></aside></div>`},
+spec(){const s=S[specId],e=edit,mt=s.m.reduce((a,m,i)=>a+(e?e[i]:m[1])*m[3]*(1+m[4]/100),0),wk=s.o.reduce((a,o)=>a+o[1],0)
+ return`<div class="top"><div><h1>${L('Məhsulun tərkibi','Состав изделий')}</h1><p class="mut">${L('Bir ədəd nədən və hansı mərhələlərlə hazırlanır','Из чего и какими этапами делается одна штука')}</p></div></div>
+ <div class="spec"><div class="card pick">${Object.keys(S).map(k=>`<button aria-pressed="${k===specId}" data-a="spec:${k}"><span class="th">${SK[k]}</span><span><b>${T(S[k].n)}</b><span class="sm mut">${L('versiya','версия')} ${S[k].v}</span></span></button>`).join('')}</div>
+ <div><section class="card"><div class="foot" style="border:0"><h2 style="flex:1 1 200px">${T(s.n)} <span class="chip ${e?'wait':'ok'}" style="margin-left:6px">${e?`${L('versiya','версия')} ${s.v+1} · ${L('qaralama','черновик')}`:`${L('versiya','версия')} ${s.v}`}</span></h2>${e?`<button class="btn ghost" data-a="cancel">${L('Ləğv et','Отмена')}</button>`:`<button class="btn" data-a="newv">${L('Yeni versiya','Новая версия')}</button>`}</div>
+ ${s.m.map((m,i)=>`<div class="row sl" style="border-top:1px solid #e3e8ee"><div><b>${T(m[0])}</b>${m[4]?`<div class="sm mut">${L('itki','отходы')} ${m[4]} %</div>`:''}</div><span>${e?`<span style="display:flex;gap:8px;align-items:center"><input type="number" step="0.1" min="0.1" value="${e[i]}" data-e="${i}" aria-label="${T(m[0])}">${T(m[2])}</span>`:`${n1(m[1])} ${T(m[2])}`}</span><span class="pr">${azn(m[3]).replace(' AZN','')}</span><b class="tt" style="text-align:right">${azn((e?e[i]:m[1])*m[3]*(1+m[4]/100))}</b></div>`).join('')}
+ ${e?`<div class="foot" style="background:#fafbfc"><label style="flex:1 1 260px">${L('Nə üçün dəyişir','Почему меняем')}<input id="why" placeholder="${L('məsələn: müştəri qalın üz istədi','например: клиент попросил толще')}"></label><button class="btn pri" data-a="savev" style="align-self:end">${L('Qüvvəyə mindir','Ввести в действие')}</button><p id="err" class="sm" style="color:var(--bad);flex-basis:100%" role="alert"></p></div>`:`<div class="foot"><p>${L('Materiallar','Материалы')} <b>${azn(mt)}</b> · ${L('iş','работа')} <b>${mins(wk)}</b></p></div>`}</section>
+ <section class="card" style="margin-top:16px"><div class="foot" style="border:0"><h2>${L('Mərhələlər','Этапы')}</h2></div>${s.o.map((o,i)=>`<div class="row" style="border-top:1px solid #e3e8ee;grid-template-columns:34px minmax(0,1fr) auto 62px"><span class="num">${i+1}</span><b>${T(o[0])}</b><span>${mins(o[1])}</span><span class="mut" style="text-align:right">${o[2]}</span></div>`).join('')}</section>
+ <section class="card" style="margin-top:16px"><div class="foot" style="border:0"><h2>${L('Versiyalar','Версии')}</h2></div><ol class="h" style="padding-top:0">${s.log.map(x=>`<li><span class="mut">${x[1]}</span><span><b>${L('Versiya','Версия')} ${x[0]}.</b> ${esc(T(x[2]))}</span></li>`).join('')}</ol></section></div></div>`},
+phone(){const jobs=[];O.forEach(o=>!o.out&&o.ops.forEach((p,i)=>{if(p.who===worker&&p.st!=='d')jobs.push({o,p,i,ready:i===0||o.ops[i-1].st==='d'})}))
+ jobs.sort((a,b)=>(b.p.st==='n')-(a.p.st==='n')||b.ready-a.ready||a.o.due.localeCompare(b.o.due))
+ const run=jobs.filter(j=>j.p.st==='n'),f=run.length?run:jobs.filter(j=>j.ready).slice(0,1),rest=jobs.filter(j=>!f.includes(j))
+ return`<div class="pw"><div><h1>${L('Mənim işlərim','Моя работа')}</h1><p class="mut" style="margin:6px 0 18px;max-width:56ch">${L('İşçi telefonda yalnız öz işini görür: nə etmək, hansı ölçüdə, nə vaxta. Qiymətlər burada yoxdur.','Рабочий видит в телефоне только своё: что делать, какие размеры, к какому дню. Цен здесь нет.')}</p><label style="max-width:240px">${L('Kimin telefonu','Чей телефон')}<select data-c="worker">${W.map(w=>`<option ${w===worker?'selected':''}>${w}</option>`).join('')}</select></label>${f[0]?`<div class="see"><p style="font-weight:700;margin:28px 0 10px">${L('Usta həmin anda lövhədə bunu görür','Мастер в этот момент видит на доске')}</p>${card(f[0].o)}</div>`:''}</div>
+ <div class="ph"><div class="in"><h2>${L('Salam','Здравствуйте')}, ${worker}</h2><p class="mut sm">${jobs.length?L(`Sizdə ${jobs.length} iş var`,`Работ: ${jobs.length}`):L('Bu gün işiniz yoxdur','На сегодня работы нет')}</p>
+ ${f.length?f.map(big).join(''):jobs.length?`<div class="card job w"><b>${L('Başlamaq olmaz: əvvəlki mərhələ bitməyib','Начать нельзя: предыдущий этап не закончен')}</b></div>`:`<div class="none" style="margin-top:16px">${L('Yeni iş veriləndə burada görünəcək','Новая работа появится здесь')}</div>`}
+ ${rest.length?`<p style="margin:20px 2px 0;font-weight:700">${L('Sonra','Дальше')}</p>`:''}${rest.map(j=>`<div class="card job w"><div><b>${T(j.p.n)}</b><div class="sm mut">${T(S[j.o.s].n)}, ${j.o.q} ${L('ədəd','шт')}</div><div class="sm mut">${j.ready?'':`${L('Gözləyir','Ждёт')}: ${T(j.o.ops[j.i-1].n)}`}</div></div><span class="chip ${isLate(j.o)?'bad':''}">${dt(j.o.due).slice(0,5)}</span></div>`).join('')}</div></div></div>`}}
+const big=({o,p,i})=>{const k=o.id+':'+i
+ return`<div class="card job"><div class="sk">${SK[o.s]}</div><div class="c"><h2>${T(p.n)}</h2><p>${T(S[o.s].n)}, <b>${o.q} ${L('ədəd','шт')}</b></p><p class="mut sm" style="margin-top:6px">${L('Vaxt','Время')}: ${mins(p.plan)} · <span ${isLate(o)?'style="color:var(--bad);font-weight:700"':''}>${isLate(o)?L('gecikir: ','опаздывает: '):L('təhvil ','к ')}${dt(o.due)}</span></p>
+ ${o.prob?`<p class="chip bad" style="margin-top:12px">${ic('warn')}${T(o.prob)}</p><p class="sm mut" style="margin-top:6px">${L('Usta xəbərdardır','Мастер предупреждён')}</p>`:''}
+ ${ask===k?`<div class="why"><b>${L('Nə mane olur?','Что мешает?')}</b>${[['Material çatmır','Не хватает материала'],['Dəzgah xarabdır','Станок сломан'],['Ölçü aydın deyil','Размер непонятен']].map((x,j)=>`<button class="btn" style="margin:0;min-height:48px;font-size:15px" data-a="prob:${k}:${j}">${T(x)}</button>`).join('')}<button class="btn ghost sub" style="margin:0" data-a="ask:">${L('Geri','Назад')}</button></div>`
+ :`${p.st==='n'?`<button class="btn pri" data-a="done:${k}">${ic('check')}${L('Hazırdır','Готово')}</button>`:`<button class="btn pri" data-a="start:${k}">${ic('play')}${L('Başladım','Начал')}</button>`}${o.prob?'':`<button class="btn sub" data-a="ask:${k}">${ic('warn')}${L('Problem var','Есть проблема')}</button>`}`}</div></div>`}
+const card=o=>{const p=nextOp(o),miss=o.mats.filter(m=>m.st==='buy').length,wt=o.mats.filter(m=>m.st==='asked').length
+ return`<button class="card oc" data-a="open:${o.id}"><span class="pic">${SK[o.s]}</span><span class="b"><b>${T(S[o.s].n)}, ${o.q} ${L('ədəd','шт')}</b><span class="sm mut">${esc(o.c)} · ${o.id}</span><span class="segs">${o.ops.map(x=>`<i class="${x.st}"></i>`).join('')}</span><span class="r"><span class="sm">${p?`${T(p.n)} · ${p.who}`:L('Təhvil verilməyi gözləyir','Ждёт выдачи')}</span><span class="chip ${isLate(o)?'bad':''}">${isLate(o)?L('gecikir ','опоздание '):''}${dt(o.due).slice(0,5)}</span></span>${o.prob?`<span class="r"><span class="chip bad">${ic('warn')}${T(o.prob)}</span></span>`:miss?`<span class="r"><span class="chip wait">${ic('cart')}${miss} ${L('material almaq lazımdır','мат. надо купить')}</span></span>`:wt?`<span class="r"><span class="chip wait">${ic('truck')}${wt} ${L('material yoldadır','мат. в пути')}</span></span>`:''}</span></button>`}
+function step(o){const miss=o.mats.filter(m=>m.st==='buy'),wt=o.mats.filter(m=>m.st==='asked'),p=nextOp(o),i=o.ops.indexOf(p)
+ if(o.prob)return{k:'alarm',i:'warn',t:T(o.prob),s:L(`${p.who} «${T(p.n)}» mərhələsində dayanıb`,`${p.who} остановился на этапе «${T(p.n)}»`),b:`<button class="btn pri" data-a="fix">${L('Həll olundu','Решено')}</button>`}
+ if(o.out)return{k:'good',i:'check',t:L('Müştəriyə təhvil verilib','Выдан клиенту'),s:L('Sövdələşmədə də görünür','Видно и в сделке')}
+ if(!p)return{k:'good',i:'check',t:L('Sifariş hazırdır, müştəriyə təhvil verin','Заказ готов, выдайте клиенту'),s:L('Bütün mərhələlər bitib','Все этапы закончены'),b:`<button class="btn pri" data-a="out">${L('Təhvil verildi','Выдан клиенту')}</button>`}
+ if(miss.length)return{i:'cart',t:L(`${miss.length} material çatmır`,`Не хватает материалов: ${miss.length}`),s:miss.map(m=>T(m.n)).join(', '),b:`<button class="btn pri" data-a="buy">${L('Təchizata sorğu göndər','Отправить заявку в закупки')}</button>`}
+ if(p.st==='n')return{i:'clock',t:`${T(p.n)} ${L('gedir','идёт')}, ${p.who}`,s:L(`Plan: ${mins(p.plan)}. İşçi telefonda «Hazırdır» basanda növbəti mərhələ açılacaq`,`План: ${mins(p.plan)}. Рабочий нажмёт в телефоне «Готово», и откроется следующий этап`),b:`<button class="btn" data-a="peek:${p.who}">${L('Telefonuna bax','Показать его телефон')}</button>`}
+ return{i:'play',t:L(`Növbəti: ${T(p.n)}, ${p.who}`,`Следующий этап: ${T(p.n)}, ${p.who}`),s:wt.length?L(`${wt.length} material hələ yoldadır, amma başlamaq olar`,`Материалов в пути: ${wt.length}, но начать можно`):L('Bütün materiallar var','Все материалы есть'),b:`<button class="btn pri" data-a="start:${o.id}:${i}">${L('İşə başla','Начать работу')}</button>`}}
+const TB={
+ops:o=>o.ops.map((p,i)=>{const can=i===0||o.ops[i-1].st==='d',k=o.id+':'+i
+ return`<div class="row op"><span class="num ${p.st}">${p.st==='d'?ic('check'):i+1}</span><b>${T(p.n)}</b><span class="who">${p.st==='d'?p.who:`<select data-c="who:${i}" aria-label="${T(p.n)}">${W.map(w=>`<option ${w===p.who?'selected':''}>${w}</option>`).join('')}</select>`}</span><span class="tm sm mut">${p.st==='d'?`<b style="color:${p.fact>p.plan?'var(--wait)':'var(--ok)'}">${mins(p.fact)}</b><br>${L('plan','план')} ${mins(p.plan)}`:`${L('plan','план')} ${mins(p.plan)}`}</span><span class="a">${p.st==='d'?`<span class="chip ok">${L('Bitib','Закончен')}</span>`:p.st==='n'?`<button class="btn" data-a="done:${k}">${L('Hazırdır','Готово')}</button>`:can?`<button class="btn" data-a="start:${k}">${L('Başla','Начать')}</button>`:`<span class="sm mut">${L('növbəsini gözləyir','ждёт очереди')}</span>`}</span></div>`}).join(''),
+mats:o=>{const miss=o.mats.filter(m=>m.st==='buy').length
+ return o.mats.map((m,i)=>`<div class="row mt"><div><b>${T(m.n)}</b>${m.w?`<div class="sm mut">${L('itki ilə','с отходами')} ${n1(m.q*(1+m.w/100))} ${T(m.u)}</div>`:''}</div><span>${n1(m.q)} ${T(m.u)}</span><span class="st">${{have:`<span class="chip ok">${L('Var','Есть')}</span>`,buy:`<span class="chip wait">${L('Almaq lazımdır','Надо купить')}</span>`,asked:`<span class="chip run">${L('Təchizatda','В закупках')}</span>`}[m.st]}</span><span class="a">${m.st==='have'?`<button class="btn ghost" data-a="mat:${i}:buy">${L('Çatmır','Не хватает')}</button>`:m.st==='buy'?`<button class="btn" data-a="mat:${i}:have">${L('Tapıldı','Нашлось')}</button>`:`<button class="btn" data-a="mat:${i}:have">${L('Gəldi','Пришёл')}</button>`}</span></div>`).join('')+`<div class="foot"><p class="sm mut">${miss?L('Çatmayanlar bir sorğu ilə «Təchizat» bölməsinə gedir','Недостающее уходит одной заявкой в раздел «Закупки»'):L('Anbar qalıqlarını CRM hələ saymır: «Var» qeydini usta qoyur','Остатки склада CRM пока не считает: «Есть» отмечает мастер')}</p></div>`},
+cost:(o,c)=>{const t=c.mat+c.wp,m=c.sum-t,pc=x=>(x/c.sum*100).toFixed(1)+'%'
+ return`<div class="money"><div><p class="mut">${L('Plan üzrə mənfəət','Прибыль по плану')}</p><b>${azn(m)}</b></div><p class="mut">${L('Satış qiymətinin','Это')} <b style="font-size:inherit;letter-spacing:0">${Math.round(m/c.sum*100)} %</b>${L('-i',' от цены продажи')}</p></div>
+ <div class="bar" role="img" aria-label="${pc(c.mat)}, ${pc(c.wp)}, ${pc(m)}"><i style="width:${pc(c.mat)};background:#c48a55"></i><i style="width:${pc(c.wp)};background:#2c4a63"></i><i style="flex:1;background:#0a9467"></i></div><div class="leg"><span><i style="background:#c48a55"></i>${L('Materiallar','Материалы')}</span><span><i style="background:#2c4a63"></i>${L('İş','Работа')}</span><span><i style="background:#0a9467"></i>${L('Mənfəət','Прибыль')}</span></div>
+ <table><tr><th></th><th>${L('Plan','План')}</th><th>${L('Fakt','Факт')}</th></tr><tr><td>${L('Materiallar','Материалы')}</td><td>${azn(c.mat)}</td><td class="mut">${L('anbardan sonra','после «Склада»')}</td></tr><tr><td>${L('İş','Работа')}<br><span class="sm mut">${mins(c.plan)} × ${RATE} AZN</span></td><td>${azn(c.wp)}</td><td>${c.fact?azn(c.wf):'—'}</td></tr><tr class="sum"><td>${L('Maya dəyəri','Себестоимость')}</td><td>${azn(t)}</td><td></td></tr><tr><td>${L('Satış qiyməti','Цена продажи')}</td><td>${azn(c.sum)}</td><td></td></tr></table><div class="foot"><p class="sm mut">${L('Bu vərəqi yalnız rəhbərlik, maliyyə və təchizat görür','Эту вкладку видят только руководство, финансы и закупки')}</p></div>`},
+hist:o=>`<ol class="h">${o.h.map(x=>`<li><span class="mut">${x[1]}</span><span>${T(x[0])}</span></li>`).join('')}</ol>`}
+function say(a,r){$('#toast').textContent=L(a,r);clearTimeout(say.t);say.t=setTimeout(()=>$('#toast').textContent='',3200)}
+function draw(top){const f=document.activeElement?.dataset?.a;document.documentElement.lang=lang;nav();$('#tip').innerHTML=TIP[view]();$('#main').innerHTML=V[view]();document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==='lang:'+lang));if(f)document.querySelector(`[data-a="${f}"]`)?.focus({preventScroll:true});if(top)scrollTo(0,0)}
+const A={
+lang(x){lang=x},go(x){view=x;form=false;edit=null;ask=null;return 1},open(x){cur=x;view='order';tab='ops';return 1},tab(x){tab=x},form(){form=true},late(){late=!late},
+spec(x){specId=x;edit=null},newv(){edit=S[specId].m.map(m=>m[1])},cancel(){edit=null},
+savev(){const w=$('#why').value.trim();if(!w){$('#err').textContent=L('Nə üçün dəyişdiyini yazın: sonra hamı anlasın','Напишите, почему меняете: потом это поймут все');$('#why').focus();return'keep'}if(edit.some(x=>!(x>0))){$('#err').textContent=L('Miqdar sıfırdan böyük olmalıdır','Количество должно быть больше нуля');return'keep'}const s=S[specId];s.m.forEach((m,i)=>m[1]=edit[i]);s.v++;s.log.unshift([String(s.v),dt(TODAY),[w,w]]);edit=null;say('Yeni versiya qüvvədədir. İşdəki sifarişlər dəyişmədi','Новая версия действует. Заказы в работе не изменились')},
+mat(i,s){const o=O1(cur),m=o.mats[i],was=m.st;m.st=s;if(was==='asked')log(o,`${m.n[0]} gəldi`,`${m.n[1]}: пришёл`)},
+buy(){const o=O1(cur),a=o.mats.filter(m=>m.st==='buy');a.forEach(m=>m.st='asked');log(o,`Təchizata sorğu göndərildi: ${a.map(m=>m.n[0]).join(', ')}`,`Отправлена заявка в закупки: ${a.map(m=>m.n[1]).join(', ')}`);tab='mats';say('Sorğu təchizata göndərildi','Заявка ушла в закупки')},
+start(id,i){const o=O1(id),p=o.ops[i];p.st='n';log(o,`${p.who} başladı: ${p.n[0]}`,`${p.who} начал: ${p.n[1]}`);say(`${p.n[0]} başladı`,`Этап начат: ${p.n[1]}`)},
+done(id,i){const o=O1(id),p=o.ops[i];p.st='d';p.fact=Math.round(p.plan*[1.06,.94,1.12][i%3]/5)*5;o.prob=null;log(o,`${p.who} bitirdi: ${p.n[0]}`,`${p.who} закончил: ${p.n[1]}`);say(`${p.n[0]} bitdi`,`Этап закончен: ${p.n[1]}`)},
+ask(...x){ask=x.join(':')||null},
+prob(id,i,j){const o=O1(id);o.prob=[['Material çatmır','Не хватает материала'],['Dəzgah xarabdır','Станок сломан'],['Ölçü aydın deyil','Размер непонятен']][j];ask=null;log(o,`Problem: ${o.prob[0]}`,`Проблема: ${o.prob[1]}`);say('Ustaya xəbər getdi','Мастер получил уведомление')},
+fix(){const o=O1(cur);log(o,`Həll olundu: ${o.prob[0]}`,`Решено: ${o.prob[1]}`);o.prob=null},out(){const o=O1(cur);o.out=true;log(o,'Müştəriyə təhvil verildi','Выдан клиенту');say('Sifariş təhvil verildi','Заказ выдан клиенту')},
+peek(w){worker=w;view='phone';return 1}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const[k,...x]=b.dataset.a.split(':'),r=A[k](...x);if(r!=='keep')draw(r===1)})
+document.addEventListener('input',e=>{if(e.target.dataset.e)edit[e.target.dataset.e]=+e.target.value})
+document.addEventListener('change',e=>{const c=e.target.dataset.c;if(!c)return;if(c==='worker')worker=e.target.value;else O1(cur).ops[c.split(':')[1]].who=e.target.value;draw()})
+document.addEventListener('submit',e=>{e.preventDefault();const o=mk('İS-0012','desk',L('Nümunə Otel','Отель «Пример»'),+$('#q').value,$('#d').value,['have','buy','buy','have','have'],0,0,$('#r').value);o.h=[[['Sövdələşmədən yaradıldı: SD-0147','Создан из сделки SD-0147'],L('indi','сейчас')]];O.unshift(o);D.id=o.id;cur=o.id;view='order';tab='mats';form=false;draw(1);say('Sifariş yaradıldı','Заказ создан')})
+draw()
+}
+</script>
+</body>
+</html>

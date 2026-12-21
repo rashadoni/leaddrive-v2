@@ -1,6 +1,6 @@
 "use client"
 
-import { useRouter, useParams } from "next/navigation"
+import { useRouter, useParams, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
 import { useTranslations, useLocale } from "next-intl"
@@ -14,13 +14,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
 import { ArrowLeft, Mail, Phone, Building2, Pencil, Calendar, MessageSquare, Plus, X, Loader2, Sparkles, Star, DollarSign, Activity, Tag, CheckCircle2, Clock, Zap } from "lucide-react"
+import { ActionTile, MoreActions, RecordActionBar } from "@/components/record-actions/record-actions"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
+import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { InteractionTimeline } from "@/components/interaction-timeline"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
 import { ClickToCallButton } from "@/components/call-widget"
+import { BrowserCallAction } from "@/components/leads/lead-browser-call-action"
 import { ContactWebActivity } from "@/components/contacts/contact-web-activity"
+import { CardSignatures } from "@/components/signatures/card-signatures"
+import { PartyContracts, usePartyContracts } from "@/components/contracts/company-contracts"
+import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { PersonDocumentPanel } from "@/components/contacts/person-document-panel"
 import { Textarea } from "@/components/ui/textarea"
 import { useCategoryLabel, useDavinciReason } from "@/lib/status-labels"
 import { toast } from "sonner"
@@ -51,6 +59,8 @@ interface Contact {
   companyId?: string
   company?: { id: string; name: string }
   activities?: Activity[]
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
 }
 
 const activityIcons: Record<string, string> = {
@@ -135,10 +145,15 @@ import { HelpButton } from "@/components/help/help-button"
 import { HealthScoreBadge, type HealthScoreFactors } from "@/components/proactive/health-score-badge"
 import { ActiveAlertsPanel } from "@/components/proactive/active-alerts-panel"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { BirthdayInput, EMPTY_BIRTHDAY, birthdayDraft, birthdayOf, type BirthdayDraft } from "@/components/contacts/birthday-input"
+import { birthdayText, birthdayToIso, readBirthday } from "@/lib/contacts/birthday"
 
 export default function ContactDetailPage() {
   const t = useTranslations("contacts")
+  const locale = useLocale()
   const tc = useTranslations("common")
+  const tcp = useTranslations("companyPicker")
   const recReason = useDavinciReason()
   const productCategoryLabel = useCategoryLabel("products", ["service", "product", "addon", "consulting"])
   const contactCategoryLabel = useCategoryLabel("common", ["vip", "regular", "partner", "prospect", "inactive"])
@@ -150,7 +165,15 @@ export default function ContactDetailPage() {
   const [loading, setLoading] = useState(true)
   const id = params.id as string
   const orgId = session?.user?.organizationId
+  // «Договоры» — the contracts made with this person (owner 2026-12-02, «Договор с физлицом по FİN»);
+  // the tab shows only for someone who reads contracts. `?tab=contracts` opens it.
+  const openTab = useSearchParams()?.get("tab") ?? null
+  const tcc = useTranslations("companyContracts")
+  const { rows: contractRows, available: contractsAvailable } = usePartyContracts({ kind: "contact", id })
   const { isVisible, isEditable } = useFieldPermissions("contact")
+  const role = session?.user?.role
+  const mayWrite = !role || checkPermission(role as Role, "contacts", "write")
+  const ownFields = useOwnFieldsAccess("/api/v1/contacts", orgId ? String(orgId) : undefined)
 
   // T9 slice-3: Health score lookup. Null when no score has been
   // computed yet (cron hasn't run for this contact).
@@ -183,6 +206,7 @@ export default function ContactDetailPage() {
   // Add Activity dialog
   const [showAddActivity, setShowAddActivity] = useState(false)
   const [showEnroll, setShowEnroll] = useState(false)
+  const [sequenceReload, setSequenceReload] = useState(0)
   const [savingActivity, setSavingActivity] = useState(false)
   const [activityForm, setActivityForm] = useState<{ type: string; subject: string; description: string }>({
     type: "note", subject: "", description: "",
@@ -236,12 +260,17 @@ export default function ContactDetailPage() {
   // Edit dialog
   const [showEdit, setShowEdit] = useState(false)
   const [editData, setEditData] = useState({
-    fullName: "", email: "", phone: "", position: "", department: "", dateOfBirth: "", source: "",
+    fullName: "", email: "", phone: "", position: "", department: "", source: "",
     brand: "", category: "",
     companyId: "", isActive: true, phones: [] as string[],
   })
+  // Day and month; the year only when the person gave it (src/lib/contacts/birthday.ts).
+  const [editBirthday, setEditBirthday] = useState<BirthdayDraft>(EMPTY_BIRTHDAY)
+  const [birthdayWrong, setBirthdayWrong] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([])
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  const [editCompany, setEditCompany] = useState<PickedCompany | null>(null)
+  const [editCompanyText, setEditCompanyText] = useState("")
 
   const fetchContact = async () => {
     try {
@@ -259,7 +288,7 @@ export default function ContactDetailPage() {
 
   useEffect(() => {
     if (id && session) fetchContact()
-  }, [id, session])
+  }, [id, session?.user?.id, session?.user?.organizationId])
 
   const openEdit = () => {
     if (!contact) return
@@ -269,7 +298,6 @@ export default function ContactDetailPage() {
       phone: contact.phone || "",
       position: contact.position || "",
       department: contact.department || "",
-      dateOfBirth: contact.dateOfBirth ? contact.dateOfBirth.slice(0, 10) : "",
       source: contact.source || "",
       brand: contact.brand || "",
       category: contact.category || "",
@@ -277,20 +305,17 @@ export default function ContactDetailPage() {
       isActive: contact.isActive,
       phones: contact.phones || [],
     })
+    setEditBirthday(birthdayDraft(readBirthday(contact.dateOfBirth)))
+    setBirthdayWrong(false)
+    setEditCompany(contact.company ? { id: contact.company.id, name: contact.company.name } : null)
+    setEditCompanyText("")
     setShowEdit(true)
-    // Fetch companies for dropdown
-    fetch("/api/v1/companies?limit=500", {
-      headers: orgId ? { "x-organization-id": String(orgId) } : {} as Record<string, string>,
-    })
-      .then(r => r.json())
-      .then(json => {
-        const list = json.data?.companies || json.data || []
-        setCompanies(Array.isArray(list) ? list.map((c: any) => ({ id: c.id, name: c.name })) : [])
-      })
-      .catch(() => {})
   }
 
   const handleSave = async () => {
+    const birthday = birthdayOf(editBirthday)
+    setBirthdayWrong(!birthday.ok)
+    if (!birthday.ok) return
     setSaving(true)
     try {
       const res = await fetch(`/api/v1/contacts/${id}`, {
@@ -305,12 +330,13 @@ export default function ContactDetailPage() {
           phone: editData.phone || undefined,
           position: editData.position || undefined,
           department: editData.department || undefined,
-          // send "" → null so the date can be CLEARED (|| undefined would skip it)
-          dateOfBirth: editData.dateOfBirth || null,
+          // null clears the date (a key left out would keep it)
+          dateOfBirth: birthday.birthday ? birthdayToIso(birthday.birthday) : null,
           source: editData.source || undefined,
           brand: editData.brand || undefined,
           category: editData.category || undefined,
-          companyId: editData.companyId || undefined,
+          // «No company» takes the contact out of its company (the key left out kept the old one).
+          companyId: editData.companyId || null,
           isActive: editData.isActive,
           phones: editData.phones.filter(p => p.trim()),
         }),
@@ -352,6 +378,16 @@ export default function ContactDetailPage() {
       </div>
     )
   }
+
+  const birthday = readBirthday(contact.dateOfBirth)
+  const birthdayLine = birthday ? birthdayText(birthday, locale) : "—"
+
+  const ownFieldsCard = isVisible("customFields") && (
+    <OwnFieldsCard
+      access={ownFields} record="contact" api="/api/v1/contacts" recordId={id} values={contact.customFields}
+      canWrite={mayWrite} orgId={orgId ? String(orgId) : undefined} onSaved={() => void fetchContact()}
+    />
+  )
 
   const initials = contact.fullName.split(" ").map((n: string) => n[0]).join("").slice(0, 2)
 
@@ -400,6 +436,11 @@ export default function ContactDetailPage() {
                 {isVisible("phone") && contact.phone && (
                   <ClickToCallButton phone={contact.phone!} contactId={contact.id} contactName={contact.fullName} />
                 )}
+                {/* A call in the browser is the one «Söhbət analitikası» records; it renders nothing where browser
+                    calls are not on. viewer and ticketing have no voip:write — no button that is sure to 403. */}
+                {isVisible("phone") && contact.phone && !["viewer", "ticketing"].includes(String(role)) && (
+                  <BrowserCallAction contactId={contact.id} phone={contact.phone} />
+                )}
                 {isVisible("email") && contact.email && (
                   <a href={`mailto:${contact.email}`} title={tc("email")} className="h-8 w-8 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 flex items-center justify-center transition-colors shadow-sm" data-crm-button="default">
                     <Mail className="h-3.5 w-3.5" />
@@ -421,24 +462,24 @@ export default function ContactDetailPage() {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" className="gap-1.5" onClick={() => setShowEnroll(true)}>
-            <Zap className="h-4 w-4" />
-            {t("addToSequence")}
-          </Button>
-          <Button variant="outline" onClick={openEdit}>
-            <Pencil className="h-4 w-4" />
-            {tc("edit")}
-          </Button>
-        </div>
       </div>
+      {/* ── Under the title: the frequent actions as tiles, the rare one under «Daha çox» (owner 2026-12-15,
+          src/components/record-actions). ── */}
+      <RecordActionBar tourId="contact-actions">
+        <ActionTile testId="contact-action-activity" icon={<MessageSquare />} tint="green" title={t("addActivity")} sub={t("actions.activitySub")} onClick={() => setShowAddActivity(true)} />
+        <ActionTile testId="contact-action-sequence" icon={<Zap />} tint="orange" title={t("addToSequence")} sub={t("actions.sequenceSub")} onClick={() => setShowEnroll(true)} />
+        <MoreActions testId="contact-more" items={[{ id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: openEdit, testId: "contact-edit-open" }]} />
+      </RecordActionBar>
       <EnrollInSequenceDialog
         open={showEnroll}
         onClose={() => setShowEnroll(false)}
         entityType="contact"
         entityIds={[id]}
         entityName={contact.fullName}
+        onDone={() => setSequenceReload((n) => n + 1)}
       />
+      {/* The sequence this contact is in, and the touch to do now — renders nothing when there is none. */}
+      <PersonSequenceCard mode="entity" entityType="contact" entityId={id} reloadToken={sequenceReload} />
 
       {/* KPI Cards */}
       {/* T9 slice-3: active alerts panel — renders nothing when no
@@ -476,9 +517,20 @@ export default function ContactDetailPage() {
         )
       })()}
 
-      <Tabs defaultValue="activities">
-        <TabsList>
+      {/* The organisation's own fields stand over the tabs: they are what it keeps this card for. */}
+      {ownFields.fields.length > 0 && ownFieldsCard}
+
+      <Tabs
+        defaultValue={openTab === "contracts" && contractsAvailable ? "contracts" : "activities"}
+        key={openTab === "contracts" && contractsAvailable ? "contracts" : "default"}
+      >
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="activities">{t("tabActivities")} ({contact.activities?.length || 0})</TabsTrigger>
+          {contractsAvailable && (
+            <TabsTrigger value="contracts" data-testid="contact-tab-contracts">
+              {tcc("tab")} ({contractRows?.length ?? 0})
+            </TabsTrigger>
+          )}
           <TabsTrigger value="timeline">{tc("timelineTab")}</TabsTrigger>
           <TabsTrigger value="info">{t("tabOverview")}</TabsTrigger>
           <TabsTrigger value="engagement">{t("tabEngagement")}</TabsTrigger>
@@ -546,7 +598,20 @@ export default function ContactDetailPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="info">
+        {contractsAvailable && (
+          <TabsContent value="contracts">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+              <PartyContracts party={{ kind: "contact", id }} rows={contractRows} />
+              <PersonDocumentPanel contactId={id} contactName={contact.fullName} />
+            </div>
+          </TabsContent>
+        )}
+
+        <TabsContent value="info" className="space-y-4">
+          <CardSignatures contactId={id} />
+          {/* Without the contracts tab the person's document still has a place — only when there is one. */}
+          {ownFields.fields.length === 0 && ownFieldsCard}
+          {!contractsAvailable && <PersonDocumentPanel contactId={id} contactName={contact.fullName} hideWhenEmpty />}
           <Card>
             <CardContent className="space-y-3 pt-6 text-sm">
               <div className="grid grid-cols-2 gap-4">
@@ -560,7 +625,7 @@ export default function ContactDetailPage() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">{tc("dateOfBirth")}:</span>
-                  <span className="ml-2 font-medium">{contact.dateOfBirth ? contact.dateOfBirth.slice(0, 10) : "—"}</span>
+                  <span className="ml-2 font-medium">{birthdayLine}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">{tc("brand")}:</span>
@@ -754,14 +819,23 @@ export default function ContactDetailPage() {
             </div>
             <div>
               <Label className="text-sm font-medium">{tc("dateOfBirth")}</Label>
-              <Input type="date" value={editData.dateOfBirth} onChange={e => setEditData(d => ({ ...d, dateOfBirth: e.target.value }))} disabled={!isEditable("dateOfBirth")} className="mt-1" />
+              <div className="mt-1">
+                <BirthdayInput idPrefix="contact-birthday" value={editBirthday} problem={birthdayWrong} disabled={!isEditable("dateOfBirth")} onChange={(next) => { setEditBirthday(next); setBirthdayWrong(false) }} />
+              </div>
             </div>
             <div>
               <Label className="text-sm font-medium">{tc("company")}</Label>
-              <Select value={editData.companyId} onChange={e => setEditData(d => ({ ...d, companyId: e.target.value }))} className="mt-1">
-                <option value="">{tc("noCompany")}</option>
-                {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </Select>
+              <div className="mt-1" data-testid="contact-edit-company">
+                <CompanyPicker
+                  orgId={orgId ? String(orgId) : undefined}
+                  selected={editCompany}
+                  onSelect={(picked) => { setEditCompany(picked); setEditData(d => ({ ...d, companyId: picked?.id ?? "" })) }}
+                  text={editCompanyText}
+                  onTextChange={setEditCompanyText}
+                  unlinkedHint={tcp("notChosen")}
+                  allowCreate
+                />
+              </div>
             </div>
             <div>
               <Label className="text-sm font-medium">{tc("source")}</Label>

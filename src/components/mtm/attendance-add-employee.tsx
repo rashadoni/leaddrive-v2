@@ -5,13 +5,15 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { MessageCircle, UserPlus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { IdentitySelfBootstrap } from "./identity-self-bootstrap"
 import { Input } from "@/components/ui/input"
+import { PhoneInput } from "@/components/ui/phone-input"
 import { MtmAttendanceDepartmentField, departmentPayload, emptyDepartmentValue, type DepartmentValue } from "@/components/mtm/attendance-department-field"
 import { ATTENDANCE_EMPLOYEE_POSITION_MAX, type AttendanceDepartment, type AttendanceSection } from "@/lib/mtm/attendance-employee-contract"
 import { AttendancePhoneMatchResult, type AttendancePhoneMatch } from "@/lib/mtm/attendance-phone-match-contract"
 
 import { IdentityTimePersonResult, type IdentityTimePerson } from "@/lib/identity/time-enrollment-contract"
+import { MtmWord } from "@/components/mtm/button-word"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 const ENDPOINT = "/api/v1/mtm/attendance/employees/new"
 const ERRORS: Record<string, string> = {
@@ -26,7 +28,7 @@ const ERRORS: Record<string, string> = {
 type Form = { name: string; phone: string; email: string; position: string; department: DepartmentValue; hireDate: string }
 const empty: Form = { name: "", phone: "+994", email: "", position: "", department: emptyDepartmentValue(), hireDate: "" }
 /** What the server accepts: «+», a country code, at most 15 digits; spaces and dashes are fine. */
-const internationalPhone = (value: string) => /^\+[1-9]\d{6,14}$/.test(value.replace(/[\s\-()]/g, ""))
+const internationalPhone = (value: string) => isWholePhoneNumber(value.replace(/[\s\-()]/g, ""))
 
 /**
  * Personnel → Employees → "Add employee" (owner, 2026-10-15): office staff are
@@ -35,7 +37,7 @@ const internationalPhone = (value: string) => /^\+[1-9]\d{6,14}$/.test(value.rep
  * WhatsApp and sets their own (owner: «чтоб сами назначали, а кадровик не
  * занимался этой рутиной»). In the CRM they see nothing (every module hidden).
  */
-export function MtmAttendanceAddEmployee({ disabled, teams, departments, onAdded }: { disabled: boolean; teams: ReadonlyArray<AttendanceSection>; departments: ReadonlyArray<AttendanceDepartment>; onAdded: (name: string, phone: string) => void }) {
+export function MtmAttendanceAddEmployee({ disabled, teams, departments, onAdded, onUnitRenamed }: { disabled: boolean; teams: ReadonlyArray<AttendanceSection>; departments: ReadonlyArray<AttendanceDepartment>; onAdded: (name: string, phone: string) => void; onUnitRenamed?: () => void }) {
   const p = useTranslations("personnel")
   const [open, setOpen] = useState(false), [form, setForm] = useState<Form>(empty)
   const [saving, setSaving] = useState(false), [error, setError] = useState<string | null>(null)
@@ -46,16 +48,15 @@ export function MtmAttendanceAddEmployee({ disabled, teams, departments, onAdded
   const [invited, setInvited] = useState(false)
   const [pendingReview, setPendingReview] = useState<Extract<IdentityTimePerson, { kind: "pending" }> | null>(null)
   const cancelRequest = useRef<string | null>(null)
-  const [administratorSetup, setAdministratorSetup] = useState(false)
   const enrollmentRequest = useRef<string | null>(null)
   const revision = useRef(0)
   const clearResult = () => { revision.current++; setError(null); setMatch(null); setCanonicalPerson(null); setLegacyPerson(null); setInvited(false); setPendingReview(null); cancelRequest.current = null; enrollmentRequest.current = null }
   const set = <K extends keyof Form>(key: K) => (value: Form[K]) => { setForm(current => ({ ...current, [key]: value })); clearResult() }
-  const close = () => { clearResult(); setAdministratorSetup(false); setOpen(false) }
+  const close = () => { clearResult(); setOpen(false) }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || canonicalPerson || legacyPerson || invited || pendingReview || administratorSetup) return
+    if (saving || canonicalPerson || legacyPerson || invited || pendingReview) return
     if (!internationalPhone(form.phone)) { setError("addEmployeePhoneInvalid"); return }
     const submittedRevision = revision.current
     setSaving(true); setError(null); setMatch(null)
@@ -65,8 +66,9 @@ export function MtmAttendanceAddEmployee({ disabled, teams, departments, onAdded
           position: form.position.trim() || null, ...departmentPayload(form.department), hireDate: form.hireDate || null }) })
       const body = await response.json().catch(() => null)
       if (response.status === 201 && body?.success === true) {
-        const { name, phone } = form
-        setForm(empty); setOpen(false); onAdded(name.trim(), phone.trim())
+        // A number of an existing CRM user adds that person under their own name.
+        const { name, phone } = form, added = typeof body.data?.name === "string" ? body.data.name : name.trim()
+        setForm(empty); setOpen(false); onAdded(added, phone.trim())
         return
       }
       if (submittedRevision !== revision.current) return
@@ -88,10 +90,6 @@ export function MtmAttendanceAddEmployee({ disabled, teams, departments, onAdded
           }
           if (canonicalLookup.ok && canonicalBody?.success && candidate.success && candidate.data.kind === "legacy") {
             setLegacyPerson(candidate.data); setPreserveCrm(false); enrollmentRequest.current = null
-            return
-          }
-          if (canonicalLookup.ok && canonicalBody?.success && candidate.success && candidate.data.kind === "administrator_setup") {
-            setAdministratorSetup(true)
             return
           }
           if (canonicalLookup.ok && canonicalBody?.success && candidate.success && candidate.data.kind === "pending") {
@@ -195,20 +193,20 @@ export function MtmAttendanceAddEmployee({ disabled, teams, departments, onAdded
   return <form onSubmit={submit} className="w-full space-y-4 rounded-2xl border bg-card p-5" aria-label={p("addEmployee")} data-testid="attendance-add-employee-form">
     <div className="flex items-start justify-between gap-3"><div><h2 className="text-base font-semibold">{p("addEmployee")}</h2>
       <p className="mt-1 max-w-prose text-sm text-muted-foreground">{p("addEmployeeHint")}</p></div>
-      <Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label={p("close")} onClick={close}><X className="h-4 w-4" aria-hidden="true" /></Button></div>
+      <Button type="button" variant="ghost" size="sm" className="h-9 gap-1.5" aria-label={p("close")} onClick={close}><X className="h-4 w-4" aria-hidden="true" /><MtmWord word="close" /></Button></div>
     <div className="grid gap-4 md:grid-cols-2">
       <label className="space-y-2 text-sm font-medium"><span>{p("addEmployeeName")}</span><Input required maxLength={200} className="min-h-11" autoComplete="off" value={form.name} onChange={event => set("name")(event.target.value)} /></label>
-      <label className="space-y-2 text-sm font-medium"><span>{p("addEmployeePhone")}</span><Input required type="tel" inputMode="tel" placeholder="+994501234567" maxLength={24} className="min-h-11" autoComplete="off" value={form.phone} onChange={event => set("phone")(event.target.value)} data-testid="attendance-add-employee-phone" /></label>
-      <MtmAttendanceDepartmentField id="add-employee-department" teams={teams} departments={departments} value={form.department} onChange={set("department")} />
+      <label className="space-y-2 text-sm font-medium"><span>{p("addEmployeePhone")}</span><PhoneInput required placeholder="+994501234567" className="min-h-11" autoComplete="off" value={form.phone} onValueChange={set("phone")} data-testid="attendance-add-employee-phone" /></label>
+      <MtmAttendanceDepartmentField id="add-employee-department" teams={teams} departments={departments} value={form.department} onChange={set("department")} onRenamed={onUnitRenamed ? () => onUnitRenamed() : undefined} />
       <label className="space-y-2 text-sm font-medium"><span>{p("employeeCardPosition")}</span><Input maxLength={ATTENDANCE_EMPLOYEE_POSITION_MAX} className="min-h-11" autoComplete="off" placeholder={p("employeeCardPositionPlaceholder")} value={form.position} onChange={event => set("position")(event.target.value)} /></label>
       <label className="space-y-2 text-sm font-medium"><span>{p("employeeCardHired")}</span><Input type="date" className="min-h-11" value={form.hireDate} onChange={event => set("hireDate")(event.target.value)} />
         <span className="block text-xs font-normal text-muted-foreground">{p("addEmployeeHireHint")}</span></label>
       <label className="space-y-2 text-sm font-medium"><span>{p("addEmployeeEmail")}</span><Input type="email" maxLength={320} className="min-h-11" autoComplete="off" value={form.email} onChange={event => set("email")(event.target.value)} /></label>
     </div>
+    <p className="text-xs text-muted-foreground" data-testid="attendance-add-employee-number-note">{p("addEmployeeNumberNote")}</p>
     <p className="flex max-w-prose items-start gap-3 rounded-xl border border-l-4 border-border border-l-emerald-500 bg-card text-foreground dark:border-l-emerald-500 p-3 text-sm" data-testid="attendance-add-employee-code-note">
       <MessageCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{p("addEmployeeCodeNote")}</span></p>
     {error ? <p role="alert" className="text-sm text-destructive">{p(error)}</p> : null}
-    {administratorSetup ? <IdentitySelfBootstrap onClose={() => setAdministratorSetup(false)} /> : null}
     {pendingReview ? <div role="status" className="max-w-prose space-y-3 rounded-xl border p-4 text-sm" data-testid="attendance-pending-review">
       <p>{p("addEmployeePhoneProfile", { name: pendingReview.name })}</p>
       <p>{p(invited ? "addEmployeeIdentityInviteReady" : "addEmployeeIdentityPending")}</p>
@@ -246,7 +244,7 @@ export function MtmAttendanceAddEmployee({ disabled, teams, departments, onAdded
         </Button>
       </> : match.kind === "other" ? <p className="text-muted-foreground">{p("addEmployeePhoneOtherProfile")}</p> : null}
     </div> : null}
-    <div className="flex flex-wrap gap-2"><Button type="submit" className="min-h-11 rounded-full" disabled={saving || !!canonicalPerson || !!legacyPerson || !!pendingReview || invited || administratorSetup}>{p(saving ? "addEmployeeSaving" : "addEmployeeSubmit")}</Button>
+    <div className="flex flex-wrap gap-2"><Button type="submit" className="min-h-11 rounded-full" disabled={saving || !!canonicalPerson || !!legacyPerson || !!pendingReview || invited}>{p(saving ? "addEmployeeSaving" : "addEmployeeSubmit")}</Button>
       <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={saving} onClick={close}>{p("cancel")}</Button></div>
   </form>
 }

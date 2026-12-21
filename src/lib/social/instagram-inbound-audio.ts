@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma"
-import { resolveTranscriptionClient } from "@/lib/transcription/transcribe"
+import { autoReplyOff } from "@/lib/inbox/conversation-auto-reply"
 import type { Prisma } from "@prisma/client"
+import { storeVoiceTranscript, transcribeInboundVoice } from "@/lib/inbox/inbound-voice-transcript"
 
 type MetaAttachment = {
   type?: unknown
@@ -48,8 +48,12 @@ export const INSTAGRAM_AUDIO_TEXT_FALLBACK =
 
 type InboundAudioInput = {
   organizationId: string
+  /** The inbox conversation: its «AI rejimi» switch silences the fallback (conversation-auto-reply). */
+  conversationId: string
   messageId: string
   audioUrl: string
+  /** The file itself when we already keep it (lib/inbox/meta-media); then the URL is not fetched. */
+  audio?: { bytes: Uint8Array; contentType?: string; filename?: string }
   metadata: Prisma.InputJsonObject
   onTranscript: (transcript: string) => Promise<void>
   sendFallback: (text: string) => Promise<unknown>
@@ -57,47 +61,37 @@ type InboundAudioInput = {
 
 async function handleInboundAudio(
   input: InboundAudioInput,
-  source: "Instagram" | "TikTok",
+  source: "Instagram" | "TikTok" | "Facebook",
 ): Promise<"transcribed" | "fallback"> {
-  const client = resolveTranscriptionClient()
-  if (!client) {
+  // One transcription for every messenger (lib/inbox/inbound-voice-transcript); this path adds
+  // only what an AI-answered channel needs on top — the reply, or a request to type it instead.
+  const transcription = await transcribeInboundVoice(input.audio
+    ? { organizationId: input.organizationId, source, audio: input.audio }
+    : { organizationId: input.organizationId, source, audioUrl: input.audioUrl })
+  const sendFallback = async () => {
+    if (await autoReplyOff(input.organizationId, input.conversationId)) return
     await input.sendFallback(INSTAGRAM_AUDIO_TEXT_FALLBACK)
+  }
+  if (!transcription) {
+    await sendFallback()
     return "fallback"
   }
-
-  let transcript: string
   try {
-    const result = await client.transcribe({
-      audioUrl: input.audioUrl,
-      prompt: `Müştəri ${source} vasitəsilə şirkətə Azərbaycan, rus və ya türk dilində müraciət edir.`,
-    })
-    transcript = result.transcript.trim()
-    if (!transcript) throw new Error("empty transcript")
-
-    await prisma.channelMessage.updateMany({
-      where: { id: input.messageId, organizationId: input.organizationId },
-      data: {
-        body: `[Səsli mesaj]\n${transcript}`,
-        metadata: {
-          ...input.metadata,
-          transcription: {
-            text: transcript,
-            provider: result.provider,
-            language: result.language || null,
-            durationSeconds: result.durationSeconds ?? null,
-          },
-        },
-      },
+    await storeVoiceTranscript({
+      organizationId: input.organizationId,
+      messageId: input.messageId,
+      metadata: input.metadata,
+      transcription,
     })
   } catch (error) {
-    console.error(`[${source} audio] transcription failed:`, error instanceof Error ? error.message : "unknown error")
-    await input.sendFallback(INSTAGRAM_AUDIO_TEXT_FALLBACK)
+    console.error(`[${source} audio] saving the transcript failed:`, error instanceof Error ? error.message : "unknown error")
+    await sendFallback()
     return "fallback"
   }
 
   // A downstream AI/rules failure is not a transcription failure. Do not tell
   // the customer to resend text after their audio was already understood.
-  await input.onTranscript(transcript)
+  await input.onTranscript(transcription.text)
   return "transcribed"
 }
 
@@ -107,4 +101,8 @@ export function handleInstagramInboundAudio(input: InboundAudioInput) {
 
 export function handleTikTokInboundAudio(input: InboundAudioInput) {
   return handleInboundAudio(input, "TikTok")
+}
+
+export function handleFacebookInboundAudio(input: InboundAudioInput) {
+  return handleInboundAudio(input, "Facebook")
 }

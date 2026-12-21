@@ -15,6 +15,7 @@ import { ArrowLeft, Plus, Trash2, Save, Package, ChevronDown, ChevronUp } from "
 import { toast } from "sonner"
 import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
 import { HelpButton } from "@/components/help/help-button"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface InvoiceItem {
   id: string
@@ -26,7 +27,6 @@ interface InvoiceItem {
   discount: number
 }
 
-interface Company { id: string; name: string }
 interface Contact { id: string; fullName: string; email: string }
 interface Deal { id: string; name: string }
 interface Product { id: string; name: string; price: number; description?: string }
@@ -45,7 +45,9 @@ export default function EditInvoicePage() {
   const [invoiceNumber, setInvoiceNumber] = useState("")
 
   // Client section
-  const [companies, setCompanies] = useState<Company[]>([])
+  // The company is searched for, not picked from the first 500 (src/components/companies/company-picker.tsx).
+  const [picked, setPicked] = useState<PickedCompany | null>(null)
+  const [companyText, setCompanyText] = useState("")
   const [contacts, setContacts] = useState<Contact[]>([])
   const [deals, setDeals] = useState<Deal[]>([])
   const [products, setProducts] = useState<Product[]>([])
@@ -98,6 +100,8 @@ export default function EditInvoicePage() {
         setInvoiceNumber(inv.invoiceNumber || "")
         setTitle(inv.title || "")
         setCompany(inv.companyId || inv.company?.id || "")
+        const companyId = inv.companyId || inv.company?.id
+        setPicked(companyId ? { id: companyId, name: inv.company?.name || "" } : null)
         setContact(inv.contactId || inv.contact?.id || "")
         setDeal(inv.dealId || inv.deal?.id || "")
         setSelectedContract(inv.contractId || inv.contract?.id || "")
@@ -136,7 +140,6 @@ export default function EditInvoicePage() {
   // Fetch reference data
   useEffect(() => {
     if (!orgId) return
-    fetch("/api/v1/companies?limit=500", { headers }).then(r => r.json()).then(j => setCompanies(j.data?.companies || j.companies || [])).catch(console.error)
     fetch("/api/v1/deals?limit=500", { headers }).then(r => r.json()).then(j => setDeals(j.data?.deals || j.deals || [])).catch(console.error)
     fetch("/api/v1/products?limit=500", { headers }).then(r => r.json()).then(j => setProducts(j.data?.products || j.products || j.data || [])).catch(console.error)
   }, [orgId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -300,11 +303,16 @@ export default function EditInvoicePage() {
             <CardContent className="px-4 pb-4">
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">{t("company")} *</Label>
-                  <Select value={company} onChange={e => setCompany(e.target.value)} className="h-8 text-sm">
-                    <option value="">{t("selectCompany")}</option>
-                    {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </Select>
+                  <Label htmlFor="invoice-company" className="text-xs">{t("company")} *</Label>
+                  <CompanyPicker
+                    id="invoice-company"
+                    orgId={orgId ? String(orgId) : undefined}
+                    selected={picked}
+                    onSelect={(next) => { setPicked(next); setCompany(next?.id ?? "") }}
+                    text={companyText}
+                    onTextChange={setCompanyText}
+                    allowCreate
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">{t("recipientContact")}</Label>

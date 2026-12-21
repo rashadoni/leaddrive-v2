@@ -1,7 +1,9 @@
+import { autoReplyOff } from "@/lib/inbox/conversation-auto-reply"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
+import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { matchEscalationKeyword, notifyEscalationTeam } from "@/lib/inbox/escalation"
 import { stopAutoReplyForBrokenDelivery } from "@/lib/inbox/chatwoot-delivery-health"
 import { tiktokDmMetadata } from "@/lib/channels/platform-connections"
@@ -9,6 +11,7 @@ import {
   handleTikTokInboundAudio,
   INSTAGRAM_AUDIO_TEXT_FALLBACK,
 } from "@/lib/social/instagram-inbound-audio"
+import { transcribeAndStoreInboundVoice } from "@/lib/inbox/inbound-voice-transcript"
 import { chatwootSourceStillUnanswered } from "@/lib/inbox/chatwoot-source-guard"
 
 export type ChatwootInboundPayload = Record<string, unknown>
@@ -287,6 +290,7 @@ export async function runChatwootInboundAutomation(
       if (context.messageType === "audio" && context.mediaUrl) {
         await handleTikTokInboundAudio({
           organizationId: context.organizationId,
+          conversationId: context.conversationId,
           messageId: context.messageId,
           audioUrl: context.mediaUrl,
           metadata: context.metadata,
@@ -301,12 +305,25 @@ export async function runChatwootInboundAutomation(
             channelConfigId: context.channelConfig.id,
           }),
         })
-      } else if (context.unsupportedMedia) {
+      } else if (context.unsupportedMedia && !await autoReplyOff(context.organizationId, context.conversationId)) {
         await sendChatwootMessage({
           conversationId: context.chatwootConversationId,
           content: INSTAGRAM_AUDIO_TEXT_FALLBACK,
           organizationId: context.organizationId,
           channelConfigId: context.channelConfig.id,
+        })
+      }
+    }
+  } else {
+    // A person answers here: the words still go under the voice note, for them to read.
+    for (const context of contexts.filter((item) => !item.hasRealText)) {
+      if (context.messageType === "audio" && context.mediaUrl) {
+        await transcribeAndStoreInboundVoice({
+          organizationId: context.organizationId,
+          messageId: context.messageId,
+          audioUrl: context.mediaUrl,
+          metadata: context.metadata,
+          source: "TikTok",
         })
       }
     }
@@ -563,8 +580,7 @@ export async function ingestChatwootInbound(input: {
       })
       notifyConversationRecipients(orgId, linked.id, linked.assignedTo, {
         type: "info",
-        title: "New message",
-        message: "New message in TikTok",
+        text: newMessageNotice({ channel: "tiktok" }),
         entityType: "inbox_message",
         entityId: linked.id,
         kind: "inbox.message",

@@ -33,9 +33,9 @@ export default function LeadDetailHelpEn() {
         <p>
           At the top there's a back (<HelpKey>←</HelpKey>) button, a round avatar with the lead's
           initials, then the lead's name with status and priority badges. If present, the company name
-          and email show underneath. In the top-right corner are three buttons:{" "}
-          <HelpKey>Convert to deal</HelpKey> (green — only shown while the lead hasn't been converted),{" "}
-          <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey>.
+          and email show underneath. Under the header is the actions bar:{" "}
+          the filled <HelpKey>Convert to deal</HelpKey> (while the lead is not converted; then it opens the deal),{" "}
+          a sales-sequence tile, and <HelpKey>Edit</HelpKey> and <HelpKey>Delete</HelpKey> under <HelpKey>More</HelpKey>.
         </p>
         <p>
           Below sits the <strong>status pipeline bar</strong> with five stages:{" "}
@@ -237,11 +237,42 @@ export default function LeadDetailHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: link the lead to a company">
+        <HelpStep n={1}>
+          <p>
+            In the «Lead information» card, a company written only as a name has a <HelpKey>Link</HelpKey>
+            button next to it. Press it and start typing the name — the CRM shows the matching companies.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Pick the company and press <HelpKey>Link</HelpKey>. If it does not exist yet, press{" "}
+            <HelpKey>Create company “…”</HelpKey> — it appears under «Companies». The company's name becomes a
+            link to its page, and the lead shows on the company's «Leads» tab.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            You can pick the company in the lead form too: the «Company» field searches by name. Use{" "}
+            <HelpKey>Change</HelpKey> and <HelpKey>Unlink</HelpKey> to switch or remove it; after unlinking
+            the name stays as text.
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            The convert window has a «Deal's company» item. The lead's company is already there; replace it
+            with another from the list, type a new name, or tick <HelpKey>No company</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            The deal and the contact get exactly the company chosen. A new name is first looked up among the
+            companies; a new company is made only if there is none.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: convert, edit or delete the lead">
         <HelpStep n={1}>
           <p>
-            If the lead is ready to sell, click the green <HelpKey>Convert to deal</HelpKey> button
-            in the top-right.
+            If the lead is ready to sell, click <HelpKey>Convert to deal</HelpKey> under the
+            header.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A conversion dialog opens. After confirming, the lead continues as a deal; the card now
@@ -250,7 +281,7 @@ export default function LeadDetailHelpEn() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            To change any fields, click <HelpKey>Edit</HelpKey> (pencil icon).
+            To change any fields, click <HelpKey>More</HelpKey> → <HelpKey>Edit</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The lead form opens pre-filled with the current values. After saving, the dialog closes and
@@ -259,7 +290,7 @@ export default function LeadDetailHelpEn() {
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            To delete the lead, click the red <HelpKey>Delete</HelpKey> button.
+            To delete the lead, click <HelpKey>More</HelpKey> → <HelpKey>Delete</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             A confirmation dialog showing the lead's name opens. After confirming, the lead is deleted

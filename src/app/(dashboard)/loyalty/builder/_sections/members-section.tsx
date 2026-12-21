@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { MotionCard } from "@/components/ui/motion"
 import { tierColor } from "@/lib/loyalty/tier-colors"
 import {
@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Users,
 } from "lucide-react"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
 
 interface Member {
   id: string
@@ -37,6 +38,9 @@ const PAGE_SIZE = 25
 
 export function MembersSection() {
   const t = useTranslations("slice2.loyaltyMembers")
+  const locale = useLocale()
+  const to = useTranslations("slice2.loyaltyOverview")
+  const tierLabel = (code: string) => (to.has(`tierLabels.${code}`) ? to(`tierLabels.${code}`) : code)
   const tc = useTranslations("slice2.common")
 
   const [members, setMembers] = useState<Member[]>([])
@@ -139,7 +143,7 @@ export function MembersSection() {
             onClick={() => setTierFilter(tier)}
             className={`rounded-full border px-2.5 py-1 text-xs capitalize ${tierFilter === tier ? "crm-choice-selected " : "hover:bg-muted"}`}
           >
-            {tier}
+            {tierLabel(tier)}
           </button>
         ))}
         <select
@@ -229,17 +233,17 @@ export function MembersSection() {
                             m.tier,
                           )}`}
                         >
-                          {m.tier}
+                          {tierLabel(m.tier)}
                         </span>
                       ) : (
                         <span className="text-muted-foreground">{t("noTier")}</span>
                       )}
                     </td>
                     <td className="px-3 py-2 text-right font-mono">
-                      {m.points.toLocaleString()}
+                      {loyaltyNumber(m.points, locale)}
                     </td>
                     <td className="py-2 pl-3 text-right font-mono text-muted-foreground">
-                      {m.lifetimePoints.toLocaleString()}
+                      {loyaltyNumber(m.lifetimePoints, locale)}
                     </td>
                     <td className="py-2 pl-3 text-right">
                       <div className="inline-flex items-center gap-1">

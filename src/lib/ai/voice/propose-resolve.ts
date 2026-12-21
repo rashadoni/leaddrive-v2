@@ -1,4 +1,13 @@
+import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { findVoiceBookings, voiceBookingAccess } from "./booking-read"
+import { loadVoiceReportingTimezone } from "./reporting-timezone"
+import { getMtmSettings } from "@/lib/mtm-settings"
+import { dateInputValueInTimezone, isValidTimezone, localDateTimeToUtc } from "@/lib/timezone"
+import { loadVoiceWallClockTimezone } from "./reporting-timezone"
+import { quickTaskDueDate } from "@/lib/mtm/task-quick-due"
+import { resolveMtmRouteActor, type MtmRouteActor } from "@/lib/mtm/route-permissions"
+import { buildContactAssignmentPreview } from "@/lib/mtm/contact-bulk-assignment"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import type { AuthResult } from "@/lib/api-auth"
 import {
@@ -8,6 +17,12 @@ import {
 } from "./propose-tools"
 import type { AiVoiceActionType } from "./action-registry"
 import { matchDealStage, type PipelineStageOption } from "./deal-stage-match"
+import {
+  PHONE_ORDER_TOOLS,
+  resolvePhoneOrderProposal,
+  type PhoneOrderClarifyCode,
+  type PhoneOrderProposeTool,
+} from "./propose-phone-order"
 
 /**
  * Turn what the model said into what the CRM can be asked to do
@@ -61,7 +76,31 @@ export type VoiceProposeResolution =
       | "DEAL_TARGET_REQUIRED"
       | "DEAL_STAGE_NOT_FOUND"
       | "DEAL_STAGE_AMBIGUOUS"
-    field: "assigneeName" | "leadName" | "companyName" | "contactName" | "taskTitle" | "dealName" | "status" | "stage"
+      | "CHECKLIST_ITEM_NOT_FOUND"
+      | "CHECKLIST_ITEM_AMBIGUOUS"
+      | "FIELD_AGENT_NOT_FOUND"
+      | "FIELD_AGENT_AMBIGUOUS"
+      | "ATTENDANCE_REQUEST_NOT_FOUND"
+      | "ATTENDANCE_REQUEST_AMBIGUOUS"
+      | "FIELD_ROUTE_NOT_FOUND"
+      | "FIELD_ROUTE_AMBIGUOUS"
+      | "FIELD_CONTACT_NOT_FOUND"
+      | "FIELD_CONTACT_AMBIGUOUS"
+      | "CONTACT_TARGET_REQUIRED"
+      | "RECORD_NOT_FOUND"
+      | "RECORD_AMBIGUOUS"
+      | "RECORD_TARGET_REQUIRED"
+      | "TICKET_NOT_FOUND"
+      | "TICKET_AMBIGUOUS"
+      | "TICKET_TARGET_REQUIRED"
+      | "BOOKING_NOT_FOUND"
+      | "BOOKING_AMBIGUOUS"
+      | PhoneOrderClarifyCode
+    field:
+      | "assigneeName" | "leadName" | "companyName" | "contactName" | "taskTitle" | "dealName" | "status" | "stage"
+      | "itemTitle" | "agentName" | "kind" | "day" | "clientName" | "recordName" | "ticket"
+      | "order" | "line" | "product"
+      | "clientName"
     candidates: readonly Readonly<{ id: string; label: string }>[]
   }>
   | Readonly<{ kind: "invalid"; issues: readonly Readonly<{ path: string; message: string }>[] }>
@@ -70,6 +109,8 @@ export type VoiceProposeResolution =
 export type VoiceScreenContext = Readonly<{
   recordType?: string
   recordId?: string
+  /** IANA-пояс браузера: только если у пользователя и организации пояса нет. */
+  timeZone?: string
 }>
 
 const MAX_CANDIDATES = 5
@@ -89,9 +130,27 @@ function personLabel(user: Readonly<{ name: string; email: string }>): string {
  * "Aysel Məmmədova". That deliberately produces several matches often, which
  * is why the ambiguous branch exists rather than an ordering heuristic.
  */
+/**
+ * Кому НОВЫЙ лид вообще может принадлежать.
+ *
+ * `createLeadCommand` принимает в владельцы лида только роль `sales` — это
+ * единственная команда с таким правилом, остальные берут любого активного
+ * сотрудника. Если не сузить поиск здесь, разговор идёт так: «назначь Лейлу»
+ * (она менеджер) — квитанция послушно показывает Лейлу, человек нажимает
+ * «Создать», и команда отказывает чужой английской фразой. Тот же класс, на
+ * который жаловался владелец 2026-11-05: «клиент не поймёт и я сам не понял».
+ *
+ * Поэтому в поиск попадают только те, кто может быть владельцем лида, и
+ * ненайденное имя превращается в вопрос СО СПИСКОМ продавцов — до черновика,
+ * а не после кнопки.
+ */
+const LEAD_OWNER_ROLE = "sales"
+
 async function resolveAssignee(
   auth: AuthResult,
   spokenName: string,
+  /** Роль, без которой запись не примет владельца. */
+  requiredRole?: string,
 ): Promise<
   | Readonly<{ ok: true; userId: string }>
   | Readonly<{ ok: false; code: "ASSIGNEE_NOT_FOUND" | "ASSIGNEE_AMBIGUOUS"; candidates: Readonly<{ id: string; label: string }>[] }>
@@ -100,6 +159,7 @@ async function resolveAssignee(
     where: {
       organizationId: auth.orgId,
       isActive: true,
+      ...(requiredRole ? { role: requiredRole } : {}),
       OR: [
         { name: { contains: spokenName, mode: "insensitive" } },
         { email: { contains: spokenName, mode: "insensitive" } },
@@ -242,15 +302,34 @@ async function resolveContact(auth: AuthResult, spokenName: string) {
   })
   const rows = await prisma.contact.findMany({
     where,
-    select: { id: true, fullName: true },
+    select: { id: true, fullName: true, email: true, company: { select: { name: true } } },
     orderBy: { fullName: "asc" },
     take: MAX_CANDIDATES + 1,
-  })
-  return matchNamedRecord(
-    (rows as ContactRow[]).map((row: ContactRow) => ({ id: row.id, label: row.fullName })),
+  }) as ContactCandidateRow[]
+  const match = matchNamedRecord(
+    rows.map((row) => ({ id: row.id, label: row.fullName })),
     spokenName,
   )
+  if (match.ok) return match
+  // Вопрос «какой?» со словами, по которым людей различают: у двух
+  // «Rashad Rahimov» (так на проде 2026-11-09) одинаковое имя — нужна
+  // компания или почта, иначе выбрать не из чего.
+  const detail = new Map(rows.map((row) => [
+    row.id,
+    [row.fullName, row.company?.name?.trim() || row.email?.trim() || null].filter(Boolean).join(" · "),
+  ]))
+  return {
+    ...match,
+    candidates: match.candidates.map((candidate) => ({ ...candidate, label: detail.get(candidate.id) ?? candidate.label })),
+  }
 }
+
+type ContactCandidateRow = Readonly<{
+  id: string
+  fullName: string
+  email: string | null
+  company: Readonly<{ name: string }> | null
+}>
 
 /**
  * The first stage of the organization's default pipeline.
@@ -280,6 +359,15 @@ async function resolveEntryStage(auth: AuthResult): Promise<string | null> {
 }
 
 type TaskRow = Readonly<{ id: string; title: string }>
+
+/** Инструменты, у которых цель — одна задача: словами или открытая на экране. */
+const TASK_TARGET_TOOLS: ReadonlySet<string> = new Set([
+  "propose_update_task",
+  "propose_add_task_comment",
+  "propose_add_task_checklist_item",
+  "propose_set_task_checklist_item_done",
+  "propose_log_task_time",
+])
 type DealRow = Readonly<{ id: string; name: string }>
 
 /** One task by the title the user spoke, among the tasks this user may see. */
@@ -298,6 +386,129 @@ async function resolveTaskByTitle(auth: AuthResult, spokenTitle: string) {
     (rows as TaskRow[]).map((row: TaskRow) => ({ id: row.id, label: row.title })),
     spokenTitle,
   )
+}
+
+/**
+ * Одна подзадача ЭТОЙ задачи по названию, которое сказал человек.
+ *
+ * Ищется только среди подзадач уже найденной задачи — та же задача, что
+ * покажет квитанция. Не нашлось по вхождению («отметь, что ga4 настроен», а
+ * подзадача «ga4 quraşdırılması») — вопрос со списком подзадач задачи, а не
+ * отказ: человек выберет из того, что есть, а не будет угадывать формулировку.
+ */
+async function resolveChecklistItem(auth: AuthResult, taskId: string, spokenTitle: string) {
+  const byTitle = await prisma.taskChecklist.findMany({
+    where: { organizationId: auth.orgId, taskId, title: { contains: spokenTitle, mode: "insensitive" } },
+    select: { id: true, title: true },
+    orderBy: { sortOrder: "asc" },
+    take: MAX_CANDIDATES + 1,
+  }) as TaskRow[]
+  if (byTitle.length > 0) {
+    return matchNamedRecord(byTitle.map((row) => ({ id: row.id, label: row.title })), spokenTitle)
+  }
+  const all = await prisma.taskChecklist.findMany({
+    where: { organizationId: auth.orgId, taskId },
+    select: { id: true, title: true },
+    orderBy: { sortOrder: "asc" },
+    take: MAX_CANDIDATES,
+  }) as TaskRow[]
+  return { ok: false as const, ambiguous: false, candidates: all.map((row) => ({ id: row.id, label: row.title })) }
+}
+
+/** Инструменты начальника в «Маршрутах и поле» (этап 2). */
+const FIELD_MANAGER_TOOLS: ReadonlySet<string> = new Set([
+  "propose_give_field_task",
+  "propose_send_field_message",
+  "propose_decide_attendance_request",
+  "propose_publish_field_route",
+  "propose_assign_field_contact",
+])
+
+/**
+ * Один клиент поля по словам человека: каждое сказанное слово должно найтись
+ * в его имени, фамилии, отчестве или отображаемом имени. «Доктор Алиев
+ * Рашад» — три слова, и «доктор» не мешает: слово, которого нет ни у кого,
+ * отбрасывается, если без него остаётся хоть одно.
+ */
+async function resolveFieldContact(auth: AuthResult, spokenName: string) {
+  const words = spokenName.split(/\s+/).map((word) => word.trim()).filter((word) => word.length >= 2)
+  const wordWhere = (word: string) => ({
+    OR: [
+      { firstName: { contains: word, mode: "insensitive" as const } },
+      { lastName: { contains: word, mode: "insensitive" as const } },
+      { middleName: { contains: word, mode: "insensitive" as const } },
+      { displayName: { contains: word, mode: "insensitive" as const } },
+    ],
+  })
+  const find = (used: string[]) => prisma.mtmContact.findMany({
+    where: { organizationId: auth.orgId, deletedAt: null, AND: used.map(wordWhere) },
+    select: { id: true, displayName: true, firstName: true, lastName: true, middleName: true },
+    orderBy: { displayName: "asc" },
+    take: MAX_CANDIDATES + 1,
+  }) as Promise<Array<{ id: string; displayName: string; firstName: string; lastName: string; middleName: string | null }>>
+  let rows = words.length > 0 ? await find(words) : []
+  if (rows.length === 0 && words.length > 1) {
+    // Титул или ослышанное слово: ищем без каждого слова по очереди.
+    for (const skipped of words) {
+      rows = await find(words.filter((word) => word !== skipped))
+      if (rows.length > 0) break
+    }
+  }
+  const label = (row: (typeof rows)[number]) => row.displayName?.trim()
+    || [row.lastName, row.firstName, row.middleName].filter(Boolean).join(" ")
+  return matchNamedRecord(rows.map((row) => ({ id: row.id, label: label(row) })), spokenName)
+}
+
+/**
+ * Один полевой сотрудник по имени — только из КОМАНДЫ этого начальника
+ * (`scopedAgentIds`; у администратора — вся организация), только активный и
+ * не он сам. «Айтан» среди двух Айтан — вопрос, а не первая попавшаяся: иначе
+ * задача или отказ в отпуске уйдут не тому человеку.
+ */
+async function resolveFieldAgent(
+  auth: AuthResult,
+  mtmActor: MtmRouteActor,
+  spokenName: string,
+  /** Только эта роль: клиентов привязывают к полевым агентам, не к начальникам. */
+  role?: "AGENT",
+) {
+  const rows = await prisma.mtmAgent.findMany({
+    where: {
+      organizationId: auth.orgId,
+      status: "ACTIVE",
+      fieldDeletedAt: null,
+      ...(role ? { role } : {}),
+      name: { contains: spokenName, mode: "insensitive" },
+      ...(mtmActor.scopedAgentIds !== null ? { id: { in: [...mtmActor.scopedAgentIds] } } : {}),
+      ...(mtmActor.agentId ? { NOT: { id: mtmActor.agentId } } : {}),
+    },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+    take: MAX_CANDIDATES + 1,
+  }) as Array<{ id: string; name: string }>
+  return matchNamedRecord(rows.map((row) => ({ id: row.id, label: row.name })), spokenName)
+}
+
+type PendingAttendanceRow = Readonly<{
+  id: string
+  startDate: Date
+  endDate: Date
+  updatedAt: Date
+  attendanceDetails: unknown
+}>
+
+function attendanceKind(row: PendingAttendanceRow): string | null {
+  const details = row.attendanceDetails
+  return details && typeof details === "object" && typeof (details as { kind?: unknown }).kind === "string"
+    ? (details as { kind: string }).kind
+    : null
+}
+
+/** «ANNUAL_LEAVE 2026-11-10 – 2026-11-12»: вид и дни — то, по чему человек выбирает. */
+function attendanceLabel(row: PendingAttendanceRow): string {
+  const start = row.startDate.toISOString().slice(0, 10)
+  const end = row.endDate.toISOString().slice(0, 10)
+  return `${attendanceKind(row) ?? "REQUEST"} ${start === end ? start : `${start} – ${end}`}`
 }
 
 /** One deal by the name the user spoke, among the deals this user may see. */
@@ -388,6 +599,62 @@ async function pipelineStagesForDeal(
 /** Record types a voice task may be attached to from the current screen. */
 const RELATABLE_SCREEN_TYPES = new Set(["lead", "deal", "contact", "company", "ticket"])
 
+const BOOKING_TOOLS = new Set([
+  "propose_cancel_booking",
+  "propose_set_booking_outcome",
+  "propose_set_booking_deposit",
+])
+
+function asDay(value: unknown): string | undefined {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined
+}
+
+/**
+ * Какую встречу назвал человек.
+ *
+ * Пределы доступа те же, что у чтения: чужую запись голос не найдёт и,
+ * значит, не предложит отменить. Один клиент приходит много раз, поэтому при
+ * нескольких совпадениях это ВОПРОС со днями и часами, а не выбор первой:
+ * отменённая наугад встреча — это чужой потерянный час.
+ */
+async function resolveBooking(
+  auth: AuthResult,
+  clientName: string,
+  day: string | undefined,
+): Promise<
+  | { ok: true; id: string }
+  | { ok: false; ambiguous: boolean; candidates: Readonly<{ id: string; label: string }>[] }
+> {
+  const spoken = clientName.trim()
+  if (spoken.length < 2) return { ok: false, ambiguous: false, candidates: [] }
+  const access = await voiceBookingAccess({
+    orgId: auth.orgId,
+    userId: auth.userId,
+    role: auth.role,
+    principalType: auth.principalType,
+    hideCustomerPhoneForOperators: auth.hideCustomerPhoneForOperators,
+  })
+  if (!access) return { ok: false, ambiguous: false, candidates: [] }
+  const timezone = await loadVoiceReportingTimezone(auth.orgId, auth.userId)
+  const found = await findVoiceBookings(access, spoken, timezone, MAX_CANDIDATES + 1, true)
+  // День назван — он и отсеивает лишние: подсказка начинается с даты.
+  const matches = day ? found.filter((row) => row.hint.startsWith(day)) : found
+  if (matches.length === 0) {
+    return { ok: false, ambiguous: false, candidates: [] }
+  }
+  if (matches.length > 1) {
+    return {
+      ok: false,
+      ambiguous: true,
+      candidates: matches.slice(0, MAX_CANDIDATES).map((row) => ({
+        id: row.id,
+        label: `${row.name} · ${row.hint}`,
+      })),
+    }
+  }
+  return { ok: true, id: matches[0].id }
+}
+
 export async function resolveVoiceProposal(
   auth: AuthResult,
   tool: VoiceProposeToolName,
@@ -406,6 +673,10 @@ export async function resolveVoiceProposal(
   }
 
   const args = parsed.data as Record<string, unknown>
+  // Телефонный заказ: своя развязка слов — заказ, строка, товар каталога.
+  if (PHONE_ORDER_TOOLS.has(tool)) {
+    return resolvePhoneOrderProposal(auth, tool as PhoneOrderProposeTool, args, screen)
+  }
   const actionType = VOICE_PROPOSE_ACTION_TYPES[tool]
   const payload: Record<string, unknown> = {}
   let targetEntityId: string | undefined
@@ -419,12 +690,18 @@ export async function resolveVoiceProposal(
       || key === "relateToCurrentRecord"
       || key === "taskTitle"
       || key === "dealName"
+      || key === "itemTitle"
+      || (key === "ticket" && TICKET_TOOLS.has(tool))
     ) continue
     payload[key] = value
   }
 
   if (typeof args.assigneeName === "string") {
-    const assignee = await resolveAssignee(auth, args.assigneeName)
+    const assignee = await resolveAssignee(
+      auth,
+      args.assigneeName,
+      tool === "propose_create_lead" ? LEAD_OWNER_ROLE : undefined,
+    )
     if (!assignee.ok) {
       return { kind: "clarify", code: assignee.code, field: "assigneeName", candidates: assignee.candidates }
     }
@@ -482,7 +759,7 @@ export async function resolveVoiceProposal(
     payload.dealTitle = label
   }
 
-  if (tool === "propose_update_task") {
+  if (TASK_TARGET_TOOLS.has(tool)) {
     if (typeof args.taskTitle === "string") {
       const task = await resolveTaskByTitle(auth, args.taskTitle)
       if (!task.ok) {
@@ -499,7 +776,7 @@ export async function resolveVoiceProposal(
     } else {
       return { kind: "clarify", code: "TASK_TARGET_REQUIRED", field: "taskTitle", candidates: [] }
     }
-    if (typeof args.status === "string") {
+    if (tool === "propose_update_task" && typeof args.status === "string") {
       const status = await taskStatusFor(auth, targetEntityId, args.status)
       if (!status) {
         return {
@@ -509,6 +786,22 @@ export async function resolveVoiceProposal(
       }
       payload.status = status
     }
+  }
+
+  if (tool === "propose_set_task_checklist_item_done" && targetEntityId) {
+    const item = await resolveChecklistItem(auth, targetEntityId, String(args.itemTitle ?? ""))
+    if (!item.ok) {
+      return {
+        kind: "clarify",
+        code: item.ambiguous ? "CHECKLIST_ITEM_AMBIGUOUS" : "CHECKLIST_ITEM_NOT_FOUND",
+        field: "itemTitle",
+        // Названия, как везде: модель идентификатора не получает.
+        candidates: item.candidates.map((candidate) => ({ id: candidate.label, label: candidate.label })),
+      }
+    }
+    payload.checklistItemId = item.id
+    // «Отметь подзадачу» — это «сделано»; снова открыть — только сказанным false.
+    payload.completed = args.completed === false ? false : true
   }
 
   if (tool === "propose_update_deal" || tool === "propose_move_deal_stage") {
@@ -590,10 +883,446 @@ export async function resolveVoiceProposal(
     }
   }
 
+  if (FIELD_MANAGER_TOOLS.has(tool)) {
+    // Полезная нагрузка собирается заново: слова модели (имя, «завтра»,
+    // «одобрить») — не поля команды.
+    for (const key of Object.keys(payload)) delete payload[key]
+    const mtmActor = auth.userId
+      ? await resolveMtmRouteActor(prisma, { organizationId: auth.orgId, userId: auth.userId, webRole: auth.role })
+      : null
+    if (!mtmActor || mtmActor.role === "AGENT") {
+      return {
+        kind: "invalid",
+        issues: [{ path: "(root)", message: "Only a field manager of the team can do this; say so to the user" }],
+      }
+    }
+    // Клиентов поля привязывают только к агентам (contact-bulk-assignment.ts:
+    // TARGET_AGENT_UNAVAILABLE для любой другой роли). Искать среди начальников
+    // значит найти человека, к которому привязать нельзя: так 2026-11-08 в
+    // LeadDrive Inc. «Farid Aliyev» (MANAGER) получил отказ уже после выбора.
+    const agent = await resolveFieldAgent(
+      auth,
+      mtmActor,
+      String(args.agentName ?? ""),
+      tool === "propose_assign_field_contact" ? "AGENT" : undefined,
+    )
+    if (!agent.ok) {
+      return {
+        kind: "clarify",
+        code: agent.ambiguous ? "FIELD_AGENT_AMBIGUOUS" : "FIELD_AGENT_NOT_FOUND",
+        field: "agentName",
+        candidates: agent.candidates,
+      }
+    }
+
+    if (tool === "propose_give_field_task") {
+      const settings = await getMtmSettings(auth.orgId)
+      const timezone = isValidTimezone(settings.timezone) ? settings.timezone : "UTC"
+      let dueDate: Date | null
+      try {
+        dueDate = quickTaskDueDate(String(args.due ?? "none"), new Date(), timezone)
+      } catch {
+        return { kind: "invalid", issues: [{ path: "due", message: "That day has already passed" }] }
+      }
+      payload.agentId = agent.id
+      payload.title = args.title
+      payload.dueDate = dueDate ? dueDate.toISOString() : null
+    } else if (tool === "propose_send_field_message") {
+      payload.agentId = agent.id
+      payload.body = args.message
+    } else if (tool === "propose_publish_field_route") {
+      const settings = await getMtmSettings(auth.orgId)
+      const timezone = isValidTimezone(settings.timezone) ? settings.timezone : "UTC"
+      const today = dateInputValueInTimezone(new Date(), timezone)
+      const spokenDay = String(args.day)
+      const dayKey = spokenDay === "today"
+        ? today
+        : spokenDay === "tomorrow"
+          ? new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+          : spokenDay
+      const routes = await prisma.mtmRoute.findMany({
+        where: {
+          organizationId: auth.orgId,
+          date: new Date(`${dayKey}T00:00:00.000Z`),
+          deletedAt: null,
+          OR: [{ agentId: agent.id }, { assignments: { some: { agentId: agent.id, removedAt: null } } }],
+        },
+        select: { id: true, name: true, status: true, version: true, date: true },
+        orderBy: { createdAt: "asc" },
+        take: MAX_CANDIDATES + 1,
+      }) as Array<{ id: string; name: string | null; status: string; version: number; date: Date }>
+      const drafts = routes.filter((route) => route.status === "DRAFT")
+      if (drafts.length !== 1) {
+        return {
+          kind: "clarify",
+          code: drafts.length === 0 ? "FIELD_ROUTE_NOT_FOUND" : "FIELD_ROUTE_AMBIGUOUS",
+          field: "day",
+          // Что у сотрудника в этот день есть — с состоянием: «уже
+          // опубликован» тоже ответ.
+          candidates: (drafts.length === 0 ? routes : drafts).map((route) => ({
+            id: route.id,
+            label: `${route.name?.trim() || dayKey} (${route.status})`,
+          })),
+        }
+      }
+      payload.routeId = drafts[0].id
+      payload.expectedVersion = drafts[0].version
+      if (typeof args.overrideReason === "string") payload.overrideReason = args.overrideReason
+    } else if (tool === "propose_assign_field_contact") {
+      const contact = await resolveFieldContact(auth, String(args.clientName ?? ""))
+      if (!contact.ok) {
+        return {
+          kind: "clarify",
+          code: contact.ambiguous ? "FIELD_CONTACT_AMBIGUOUS" : "FIELD_CONTACT_NOT_FOUND",
+          field: "clientName",
+          candidates: contact.candidates,
+        }
+      }
+      // Тот же предпросмотр, что у окна «Привязать» на экране: если клиента
+      // привязать нельзя, человек слышит почему — до квитанции, а не после
+      // кнопки. Его отпечаток уходит в квитанцию: изменилось что-то у клиента
+      // до подтверждения — запись не пройдёт вслепую.
+      const settings = await getMtmSettings(auth.orgId)
+      const timezone = isValidTimezone(settings.timezone) ? settings.timezone : "UTC"
+      const effectiveFrom = dateInputValueInTimezone(new Date(), timezone)
+      const preview = await buildContactAssignmentPreview(prisma, {
+        organizationId: auth.orgId,
+        contactIds: [contact.id],
+        mode: "ASSIGN",
+        targetAgentId: agent.id,
+        sourceAgentId: null,
+        effectiveFrom: new Date(`${effectiveFrom}T00:00:00.000Z`),
+        actor: mtmActor,
+      })
+      const row = preview.rows[0]
+      if (!row?.assignable) {
+        return {
+          kind: "invalid",
+          issues: [{
+            path: "clientName",
+            message: `This client cannot be attached: ${(row?.issues ?? ["CONTACT_NOT_AVAILABLE"]).join(", ")}. Say why in plain words`,
+          }],
+        }
+      }
+      payload.fieldContactId = contact.id
+      payload.agentId = agent.id
+      if (typeof args.reason === "string") payload.reason = args.reason
+      payload.previewToken = preview.previewToken
+    } else {
+      const reject = args.decision === "reject"
+      if (reject && typeof args.reason !== "string") {
+        return {
+          kind: "invalid",
+          issues: [{ path: "reason", message: "A refusal needs a reason the employee will read: ask the user why, then call again" }],
+        }
+      }
+      const pending = await prisma.mtmHrmRequest.findMany({
+        where: {
+          organizationId: auth.orgId,
+          agentId: agent.id,
+          status: "PENDING",
+          attendanceDetails: { not: Prisma.DbNull },
+        },
+        select: { id: true, startDate: true, endDate: true, updatedAt: true, attendanceDetails: true },
+        orderBy: { startDate: "asc" },
+        take: 20,
+      }) as PendingAttendanceRow[]
+      const matching = pending.filter((row) => (
+        (typeof args.kind !== "string" || attendanceKind(row) === args.kind)
+        && (typeof args.startDate !== "string" || row.startDate.toISOString().slice(0, 10) === args.startDate)
+      ))
+      if (matching.length !== 1) {
+        return {
+          kind: "clarify",
+          code: matching.length === 0 ? "ATTENDANCE_REQUEST_NOT_FOUND" : "ATTENDANCE_REQUEST_AMBIGUOUS",
+          field: "kind",
+          // Что открыто у этого сотрудника — чтобы спросить, а не гадать.
+          candidates: (matching.length === 0 ? pending : matching)
+            .slice(0, MAX_CANDIDATES)
+            .map((row) => ({ id: row.id, label: attendanceLabel(row) })),
+        }
+      }
+      const request = matching[0]
+      payload.attendanceRequestId = request.id
+      payload.decision = reject ? "REJECTED" : "APPROVED"
+      if (typeof args.reason === "string") payload.note = args.reason
+      // Версия, которую человек утверждает: изменилась заявка — квитанция
+      // устарела, и решение не уходит вслепую.
+      payload.expectedUpdatedAt = request.updatedAt.toISOString()
+    }
+  }
+
+  if (tool === "propose_create_contact" || tool === "propose_update_contact") {
+    if (tool === "propose_update_contact") {
+      // Имя контакта здесь — «какой», а не новое значение (новое — fullName).
+      delete payload.contactName
+      if (typeof args.contactName === "string") {
+        const contact = await resolveContact(auth, args.contactName)
+        if (!contact.ok) {
+          return {
+            kind: "clarify",
+            code: contact.ambiguous ? "CONTACT_AMBIGUOUS" : "CONTACT_NOT_FOUND",
+            field: "contactName",
+            candidates: contact.candidates,
+          }
+        }
+        targetEntityId = contact.id
+      } else if (screen.recordType === "contact" && screen.recordId) {
+        targetEntityId = screen.recordId
+      } else {
+        return { kind: "clarify", code: "CONTACT_TARGET_REQUIRED", field: "contactName", candidates: [] }
+      }
+    }
+    if (typeof args.companyName === "string") {
+      const company = await resolveCompany(auth, args.companyName)
+      if (!company.ok) {
+        return {
+          kind: "clarify",
+          code: company.ambiguous ? "COMPANY_AMBIGUOUS" : "COMPANY_NOT_FOUND",
+          field: "companyName",
+          candidates: company.candidates,
+        }
+      }
+      payload.companyId = company.id
+      delete payload.companyName
+    }
+    if (tool === "propose_update_contact" && Object.keys(payload).length === 0) {
+      return { kind: "invalid", issues: [{ path: "(root)", message: "Name at least one field to change" }] }
+    }
+  }
+
+  if (tool === "propose_create_ticket") {
+    // Клиент тикета — карточкой CRM, по имени; сказанное слово в тикет не идёт.
+    delete payload.contactName
+    delete payload.companyName
+    if (typeof args.contactName === "string") {
+      const contact = await resolveContact(auth, args.contactName)
+      if (!contact.ok) {
+        return { kind: "clarify", code: contact.ambiguous ? "CONTACT_AMBIGUOUS" : "CONTACT_NOT_FOUND", field: "contactName", candidates: contact.candidates }
+      }
+      payload.contactId = contact.id
+    }
+    if (typeof args.companyName === "string") {
+      const company = await resolveCompany(auth, args.companyName)
+      if (!company.ok) {
+        return { kind: "clarify", code: company.ambiguous ? "COMPANY_AMBIGUOUS" : "COMPANY_NOT_FOUND", field: "companyName", candidates: company.candidates }
+      }
+      payload.companyId = company.id
+    }
+  }
+
+  if (BOOKING_TOOLS.has(tool)) {
+    const booking = await resolveBooking(auth, String(args.clientName ?? ""), asDay(args.day))
+    if (!booking.ok) {
+      return {
+        kind: "clarify",
+        code: booking.ambiguous ? "BOOKING_AMBIGUOUS" : "BOOKING_NOT_FOUND",
+        field: "clientName",
+        candidates: booking.candidates,
+      }
+    }
+    targetEntityId = booking.id
+    // Имя клиента и день — это «какую именно», а не поля команды.
+    delete payload.clientName
+    delete payload.day
+  }
+
+  if (TICKET_TOOLS.has(tool) && tool !== "propose_create_ticket") {
+    if (typeof args.ticket === "string") {
+      const ticket = await resolveTicket(auth, args.ticket)
+      if (!ticket.ok) {
+        return {
+          kind: "clarify",
+          code: ticket.ambiguous ? "TICKET_AMBIGUOUS" : "TICKET_NOT_FOUND",
+          field: "ticket",
+          candidates: ticket.candidates,
+        }
+      }
+      targetEntityId = ticket.id
+    } else if (screen.recordType === "ticket" && screen.recordId) {
+      targetEntityId = screen.recordId
+    } else {
+      return { kind: "clarify", code: "TICKET_TARGET_REQUIRED", field: "ticket", candidates: [] }
+    }
+    // Слова модели — в поля команды.
+    if (tool === "propose_add_ticket_note") {
+      delete payload.note
+      payload.comment = args.note
+    }
+    if (tool === "propose_reply_to_ticket") {
+      delete payload.message
+      payload.comment = args.message
+    }
+    if (tool === "propose_update_ticket" && Object.keys(payload).length === 0) {
+      return { kind: "invalid", issues: [{ path: "(root)", message: "Name at least one field to change" }] }
+    }
+  }
+
+  if (tool === "propose_log_activity") {
+    // Полезная нагрузка — заново: вид и имя карточки — не поля записи.
+    for (const key of Object.keys(payload)) delete payload[key]
+    const record = await resolveActivityRecord(
+      auth,
+      args.recordType as ActivityRecordType | undefined,
+      typeof args.recordName === "string" ? args.recordName : undefined,
+      screen,
+    )
+    if (!record.ok) return record.clarify
+    targetEntityId = record.id
+    payload.type = args.kind
+    payload.subject = args.subject
+    if (typeof args.details === "string" && args.details) payload.description = args.details
+    if (typeof args.when === "string") {
+      let timezone = "UTC"
+      try {
+        timezone = await loadVoiceWallClockTimezone(auth.orgId, auth.userId, screen.timeZone)
+      } catch {
+        return { kind: "invalid", issues: [{ path: "when", message: "The organization's time zone could not be read; try again" }] }
+      }
+      try {
+        payload.scheduledAt = localDateTimeToUtc(args.when, timezone).toISOString()
+      } catch {
+        return { kind: "invalid", issues: [{ path: "when", message: "Use a real local date and time" }] }
+      }
+    }
+    return {
+      kind: "resolved",
+      actionType: ACTIVITY_ACTION_TYPES[record.type],
+      payload,
+      targetEntityId,
+    }
+  }
+
   return {
     kind: "resolved",
     actionType,
     payload,
     ...(targetEntityId ? { targetEntityId } : {}),
+  }
+}
+
+const TICKET_TOOLS: ReadonlySet<string> = new Set([
+  "propose_create_ticket",
+  "propose_add_ticket_note",
+  "propose_reply_to_ticket",
+  "propose_update_ticket",
+])
+
+/**
+ * Тикет по словам человека: номер («TK-0012», «тикет 12») или слова темы,
+ * имени клиента. Видимость — та же, что у очереди (правила записей).
+ */
+async function resolveTicket(auth: AuthResult, spoken: string) {
+  const digits = spoken.replace(/\D/g, "")
+  const numberOnly = /^[\p{L}\s#№-]*\d+$/u.test(spoken.trim()) && digits.length > 0 && digits.length <= 8
+  const contains = { contains: spoken, mode: "insensitive" as const }
+  const where = await applyRecordFilter(auth.orgId, auth.userId, auth.role, "ticket", {
+    organizationId: auth.orgId,
+    ...(numberOnly
+      ? {
+          OR: [
+            { ticketNumber: { equals: spoken.trim(), mode: "insensitive" as const } },
+            { ticketNumber: { endsWith: `-${digits.padStart(4, "0")}` } },
+            { ticketNumber: { endsWith: `-${digits}` } },
+          ],
+        }
+      : {
+          OR: [
+            { subject: contains },
+            { requesterName: contains },
+            { contact: { is: { fullName: contains } } },
+          ],
+        }),
+  })
+  const rows = await prisma.ticket.findMany({
+    where,
+    select: { id: true, ticketNumber: true, subject: true },
+    orderBy: { updatedAt: "desc" },
+    take: MAX_CANDIDATES + 1,
+  }) as Array<{ id: string; ticketNumber: string; subject: string }>
+  if (rows.length === 1) return { ok: true as const, id: rows[0].id }
+  return {
+    ok: false as const,
+    ambiguous: rows.length > 0,
+    candidates: rows.slice(0, MAX_CANDIDATES).map((row) => ({ id: row.id, label: `${row.ticketNumber} · ${row.subject}` })),
+  }
+}
+
+type ActivityRecordType = "contact" | "company" | "deal" | "lead"
+
+const ACTIVITY_ACTION_TYPES: Readonly<Record<ActivityRecordType, AiVoiceActionType>> = {
+  contact: "log_contact_activity",
+  company: "log_company_activity",
+  deal: "log_deal_activity",
+  lead: "log_lead_activity",
+}
+
+type ClarifyResolution = Extract<VoiceProposeResolution, { kind: "clarify" }>
+
+/**
+ * Карточка, в ленту которой пишется заметка, звонок или встреча (этап 3).
+ *
+ * Без имени — открытая на экране. С именем и видом — поиск в этом виде.
+ * С именем без вида — поиск во всех четырёх: одно совпадение берётся, иначе
+ * вопрос со списком «вид · имя», чтобы человек сказал, какую карточку он имел
+ * в виду, — «Азмарт» бывает и компанией, и сделкой.
+ */
+async function resolveActivityRecord(
+  auth: AuthResult,
+  recordType: ActivityRecordType | undefined,
+  recordName: string | undefined,
+  screen: VoiceScreenContext,
+): Promise<
+  | Readonly<{ ok: true; type: ActivityRecordType; id: string }>
+  | Readonly<{ ok: false; clarify: ClarifyResolution }>
+> {
+  if (!recordName) {
+    const onScreen = screen.recordType as ActivityRecordType | undefined
+    if (
+      onScreen && screen.recordId && onScreen in ACTIVITY_ACTION_TYPES
+      && (!recordType || recordType === onScreen)
+    ) {
+      return { ok: true, type: onScreen, id: screen.recordId }
+    }
+    return {
+      ok: false,
+      clarify: { kind: "clarify", code: "RECORD_TARGET_REQUIRED", field: "recordName", candidates: [] },
+    }
+  }
+
+  const types: ActivityRecordType[] = recordType ? [recordType] : ["contact", "company", "deal", "lead"]
+  const found: Array<{ type: ActivityRecordType; id: string; label: string; exact: boolean }> = []
+  for (const type of types) {
+    const match = type === "contact"
+      ? await resolveContact(auth, recordName)
+      : type === "company"
+        ? await resolveCompany(auth, recordName)
+        : type === "deal"
+          ? await resolveDealByName(auth, recordName)
+          : await resolveLeadByName(auth, recordName).then((lead) => lead.ok
+            ? { ok: true as const, id: lead.leadId }
+            : { ok: false as const, ambiguous: lead.code === "LEAD_AMBIGUOUS", candidates: lead.candidates })
+    if (match.ok) {
+      found.push({ type, id: match.id, label: "", exact: true })
+    } else {
+      for (const candidate of match.candidates) {
+        found.push({ type, id: candidate.id, label: candidate.label, exact: false })
+      }
+    }
+  }
+  const settled = found.filter((row) => row.exact)
+  if (settled.length === 1) return { ok: true, type: settled[0].type, id: settled[0].id }
+  const options = found.filter((row) => row.exact ? true : settled.length === 0)
+  return {
+    ok: false,
+    clarify: {
+      kind: "clarify",
+      code: options.length === 0 ? "RECORD_NOT_FOUND" : "RECORD_AMBIGUOUS",
+      field: "recordName",
+      candidates: options.slice(0, MAX_CANDIDATES).map((row) => ({
+        id: row.id,
+        label: `${row.type} · ${row.label || recordName}`,
+      })),
+    },
   }
 }

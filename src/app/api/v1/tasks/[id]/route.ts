@@ -11,6 +11,8 @@ import { clearDeletedMentionRefs } from "@/lib/social/mention-refs"
 import { resolveRelated } from "@/lib/resolve-related"
 import { recalcProjectCompletion } from "@/lib/project-rollup"
 import { bookingTaskConflict } from "@/lib/booking/task-reference"
+import { mayDeleteTask, mayManageTask, NOT_YOUR_TASK_TO_DELETE } from "@/lib/tasks/task-ownership"
+import { messageFileIds } from "@/lib/tasks/message-files"
 
 export const GET = withRls(async (_req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   const role = session?.role || "admin"
@@ -21,9 +23,10 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
     include: {
       assignee: { select: { id: true, name: true, avatar: true } },
       creator: { select: { id: true, name: true } },
+      reporter: { select: { id: true, name: true, avatar: true } },
       project: { select: { id: true, name: true, color: true } },
       collaborators: { select: { user: { select: { id: true, name: true, avatar: true } } } },
-      checklist: { orderBy: { sortOrder: "asc" } },
+      checklist: { orderBy: { sortOrder: "asc" }, include: { assignee: { select: { id: true, name: true, avatar: true } } } },
       attachments: { orderBy: { createdAt: "desc" } },
       comments: {
         orderBy: { createdAt: "desc" },
@@ -55,7 +58,7 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
   if (task.divisionId) {
     const accessible = await getAccessibleDivisionIds(prisma, orgId, session?.userId || "", role as Role)
     const onBoard = accessible === "all" || accessible.includes(task.divisionId)
-    const isMine = task.assignedTo === session?.userId || task.createdBy === session?.userId
+    const isMine = task.assignedTo === session?.userId || task.createdBy === session?.userId || task.reporterId === session?.userId
     if (!onBoard && !isMine) return NextResponse.json({ error: "Not found" }, { status: 404 })
   }
 
@@ -72,7 +75,18 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
 
   const fieldPerms = await getFieldPermissions(orgId, role, "task")
   const filteredTask = filterEntityFields({ ...task, relatedName }, fieldPerms, role)
-  return NextResponse.json({ success: true, data: filteredTask })
+  // What this person may do with it (task-ownership.ts): the card hides what the server would refuse.
+  const people = {
+    divisionId: task.divisionId, createdBy: task.createdBy, assignedTo: task.assignedTo,
+    collaboratorIds: (task.collaborators ?? []).map((c) => c.user.id),
+  }
+  const you = { mayManage: mayManageTask(role, session?.userId, people), mayDelete: mayDeleteTask(role, session?.userId, people) }
+  // A file a message shows is that message's; the card's «Fayllar» lists the others (as Bordio kept them apart).
+  type AttachmentRow = { id: string; fileName: string; originalName: string; mimeType: string | null }
+  const files: AttachmentRow[] = task.attachments ?? []
+  const inMessages = messageFileIds([...(task.comments ?? [])].reverse().map((c: { id: string; content: string }) => ({ id: c.id, text: c.content })), files)
+  const attachments = files.map((file: AttachmentRow) => ({ ...file, inMessage: inMessages.has(file.id) }))
+  return NextResponse.json({ success: true, data: { ...filteredTask, ...(task.attachments ? { attachments } : {}), you } })
 })
 
 export const PATCH = withRlsAuth("tasks", "write", async (req: NextRequest, authResult, { params }: { params: Promise<{ id: string }> }) => {
@@ -89,6 +103,10 @@ export const PATCH = withRlsAuth("tasks", "write", async (req: NextRequest, auth
   // shared with voice receipts (roadmap C1.13).
   const fieldPerms = await getFieldPermissions(orgId, role, "task")
   const filteredBody = filterWritableFields(body, fieldPerms, role)
+  // The formatted description is the description: a role that may not write the one may not write the other.
+  if (filteredBody.descriptionHtml !== undefined && !("description" in filterWritableFields({ description: "" }, fieldPerms, role))) {
+    delete filteredBody.descriptionHtml
+  }
 
   try {
     const result = await updateTaskCommand(createRestActorContext({
@@ -96,6 +114,7 @@ export const PATCH = withRlsAuth("tasks", "write", async (req: NextRequest, auth
       userId: authResult.userId,
       role: authResult.role,
       requestId: req.headers.get("x-request-id"),
+      locale: req.headers.get("x-locale"),
     }), id, filteredBody)
     return NextResponse.json({ success: true, data: result.entity })
   } catch (error) {
@@ -119,9 +138,13 @@ export const DELETE = withRlsAuth("tasks", "delete", async (_req, authResult, { 
   try {
     const existing = await prisma.task.findFirst({
       where: { id, organizationId: orgId },
-      select: { title: true, projectId: true },
+      select: { title: true, projectId: true, divisionId: true, createdBy: true, assignedTo: true },
     })
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    // A board task is deleted by who made it, or the admin (task-ownership.ts).
+    if (!mayDeleteTask(authResult.role, authResult.userId, { divisionId: existing.divisionId ?? null, createdBy: existing.createdBy ?? null, assignedTo: existing.assignedTo ?? null, collaboratorIds: [] })) {
+      return NextResponse.json({ error: "Forbidden", message: NOT_YOUR_TASK_TO_DELETE }, { status: 403 })
+    }
     const conflict = await bookingTaskConflict(orgId, id)
     if (conflict) return conflict
     // Soft delete (spec): set deletedAt — the prisma client extension then hides

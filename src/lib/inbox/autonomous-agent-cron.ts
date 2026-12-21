@@ -3,8 +3,9 @@ import { getBusinessHoursDecision } from "@/lib/inbox/business-hours"
 import { sendChannelReply } from "@/lib/chatbot-autoreply"
 import { chatwootSourceStillUnanswered } from "@/lib/inbox/chatwoot-source-guard"
 import { maybeAiAutoReply, selectUncoveredAiInboundBatch } from "@/lib/social/ai-autoreply"
+import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
+import { chatOrdersSetting } from "@/lib/pharmacy-orders/whatsapp-orders/setting"
 
-const AI_FEATURE = "aiAutoReply"
 const PROVIDER_WINDOW_MS = 23 * 60 * 60 * 1000
 const PROVIDER_WINDOW_CHANNELS = new Set(["facebook", "instagram", "whatsapp"])
 const SUPPORTED_CHANNELS = new Set([
@@ -97,6 +98,7 @@ export async function runAutonomousInboxAgent(
     businessOpen?: (input: {
       organizationId: string
       channelType: string
+      channelConfigId?: string | null
       now: Date
     }) => Promise<boolean>
   },
@@ -135,14 +137,10 @@ export async function runAutonomousInboxAgent(
 
   const organizations = await db.organization.findMany({
     where: { id: { in: [...agents.keys()] }, isActive: true },
-    select: { id: true, features: true },
+    select: { id: true },
   })
 
   for (const organization of organizations) {
-    if (!Array.isArray(organization.features) || !organization.features.includes(AI_FEATURE)) {
-      increment(result.skipped, "feature-off")
-      continue
-    }
     const agent = agents.get(organization.id)
     if (!agent) continue
 
@@ -155,10 +153,27 @@ export async function runAutonomousInboxAgent(
         settings: true,
       },
     })
-    const aiChannels = channelConfigs.filter((config) => {
+    const aiChannels: typeof channelConfigs = []
+    for (const config of channelConfigs) {
       const platform = effectivePlatform("", config.channelType)
-      return SUPPORTED_CHANNELS.has(platform) && replyMode(config.settings, platform) === "ai"
-    })
+      if (!SUPPORTED_CHANNELS.has(platform) || replyMode(config.settings, platform) !== "ai") continue
+      // A number the team answers from their own phone is not this sweep's to answer. Dropping the
+      // channel here, before any conversation is scanned, is the cheap half of the rule; the half
+      // that cannot be bypassed lives in maybeAiAutoReply (lib/inbox/whatsapp-reply-hold). The
+      // booking agent answers such a number a minute later instead
+      // (lib/booking/whatsapp-deferred-turn).
+      if (holdsAutomaticReply(config.settings)) {
+        increment(result.skipped, "reply-held-channel")
+        continue
+      }
+      // A number that takes pharmacy orders is answered by the order agent (lib/pharmacy-orders/whatsapp-orders);
+      // what it leaves to a person ([[manager]]) waits for a person, not for this sweep.
+      if (chatOrdersSetting(config.settings).enabled) {
+        increment(result.skipped, "pharmacy-orders-channel")
+        continue
+      }
+      aiChannels.push(config)
+    }
     if (aiChannels.length === 0) {
       increment(result.skipped, "no-ai-channels")
       continue
@@ -184,6 +199,8 @@ export async function runAutonomousInboxAgent(
         channelConfigId: { in: aiChannels.map((config) => config.id) },
         status: "open",
         assignedTo: null,
+        // «AI rejimi» switched off for this one conversation (lib/inbox/conversation-auto-reply).
+        autoReplyOffAt: null,
         AND: [
           { OR: recoveryScopes },
           { OR: [{ snoozedUntil: null }, { snoozedUntil: { lt: options.now } }] },
@@ -293,6 +310,7 @@ export async function runAutonomousInboxAgent(
       if (!pending && !await businessOpen({
         organizationId: organization.id,
         channelType: platform,
+        channelConfigId: conversation.channelConfigId,
         now: options.now,
       })) {
         increment(result.skipped, "outside-business-hours")

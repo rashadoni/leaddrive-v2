@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
+import { CONTRACT_TYPES, contractTypeLabel } from "@/lib/clm/contract-type-label"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -50,14 +51,15 @@ type IntakeForm = {
 
 const BLANK_STAGE: StageSpec = { label: "", assigneeRole: "manager", slaHours: "" }
 
-const CONTRACT_TYPES = [
-  "service_agreement",
-  "nda",
-  "maintenance",
-  "license",
-  "sla",
-  "other",
-]
+// Who approves a stage: the CRM's own roles. «member» was offered here but is no role of the CRM —
+// a stage given to it only an administrator could approve. A form that still has it shows it as is.
+const STAGE_ROLES = ["admin", "manager", "sales", "support"]
+const STAGE_ROLE_KEYS: Record<string, string> = {
+  admin: "approvalRoleAdmin",
+  manager: "approvalRoleManager",
+  sales: "approvalRoleSales",
+  support: "approvalRoleSupport",
+}
 
 const MAPPABLE_FIELDS = ["title", "valueAmount", "currency", "notes", "type"]
 const QUESTION_TYPES: QuestionType[] = ["text", "textarea", "number", "date", "select"]
@@ -67,6 +69,7 @@ const QUESTION_TYPES: QuestionType[] = ["text", "textarea", "number", "date", "s
 export default function IntakeFormsPage() {
   const { data: session } = useSession()
   const t = useTranslations("intakeForms")
+  const tc = useTranslations("contracts")
   useAutoTour("intakeForms")
   const isAdmin = session?.user?.role === "admin" || session?.user?.role === "superadmin"
 
@@ -211,7 +214,7 @@ export default function IntakeFormsPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-3" data-tour-id="intake-forms-header">
         <Button variant="ghost" size="icon" asChild>
-          <Link href="/settings"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link href="/contracts"><ArrowLeft className="h-4 w-4" /></Link>
         </Button>
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
@@ -257,7 +260,7 @@ export default function IntakeFormsPage() {
                       <span className="font-semibold truncate">{form.name}</span>
                       {!form.isActive && <Badge variant="secondary">{t("inactive")}</Badge>}
                       {form.contractType && (
-                        <Badge variant="outline" className="text-xs">{form.contractType}</Badge>
+                        <Badge variant="outline" className="text-xs">{contractTypeLabel(tc, form.contractType)}</Badge>
                       )}
                     </div>
                     {form.description && (
@@ -288,12 +291,11 @@ export default function IntakeFormsPage() {
 
       {/* ─── Editor Dialog ─────────────────────────────────────────────────── */}
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingForm ? t("editForm") : t("newForm")}</DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-5 py-2">
+        <DialogHeader>
+          <DialogTitle>{editingForm ? t("editForm") : t("newForm")}</DialogTitle>
+        </DialogHeader>
+        <DialogContent>
+          <div className="space-y-5">
             {/* Basic info */}
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2 space-y-1.5">
@@ -315,7 +317,7 @@ export default function IntakeFormsPage() {
                 >
                   <option value="">{t("anyType")}</option>
                   {CONTRACT_TYPES.map((ct) => (
-                    <option key={ct} value={ct}>{ct}</option>
+                    <option key={ct} value={ct}>{contractTypeLabel(tc, ct)}</option>
                   ))}
                 </select>
                 <p className="text-xs text-muted-foreground">{t("defaultContractTypeHint")}</p>
@@ -332,7 +334,7 @@ export default function IntakeFormsPage() {
             {/* Questions */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-base font-semibold">{t("questions")}</Label>
+                <Label className="text-base font-semibold">{t("questionsTitle")}</Label>
                 <Button variant="outline" size="sm" onClick={addQuestion}>
                   <Plus className="h-3.5 w-3.5 mr-1" /> {t("addQuestion")}
                 </Button>
@@ -369,7 +371,7 @@ export default function IntakeFormsPage() {
                             className="flex h-8 w-full rounded-lg border border-input bg-card px-2 text-sm"
                           >
                             {QUESTION_TYPES.map((qt) => (
-                              <option key={qt} value={qt}>{qt}</option>
+                              <option key={qt} value={qt}>{t(`qtype_${qt}`)}</option>
                             ))}
                           </select>
                         </div>
@@ -389,7 +391,7 @@ export default function IntakeFormsPage() {
                           >
                             <option value="">{t("noMapping")}</option>
                             {MAPPABLE_FIELDS.map((f) => (
-                              <option key={f} value={f}>{f}</option>
+                              <option key={f} value={f}>{t(`field_${f}`)}</option>
                             ))}
                           </select>
                           <p className="text-xs text-muted-foreground">{t("mapToFieldHint")}</p>
@@ -458,8 +460,8 @@ export default function IntakeFormsPage() {
                     }
                     className="h-8 rounded-lg border border-input bg-card px-2 text-sm"
                   >
-                    {["admin", "manager", "member"].map((r) => (
-                      <option key={r} value={r}>{r}</option>
+                    {(STAGE_ROLES.includes(stage.assigneeRole) ? STAGE_ROLES : [...STAGE_ROLES, stage.assigneeRole]).map((r) => (
+                      <option key={r} value={r}>{STAGE_ROLE_KEYS[r] ? tc(STAGE_ROLE_KEYS[r]) : r}</option>
                     ))}
                   </select>
                   <Input
@@ -483,15 +485,14 @@ export default function IntakeFormsPage() {
               ))}
             </div>
           </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditorOpen(false)}>{t("cancel")}</Button>
-            <Button onClick={handleSave} disabled={saving || !formName.trim()}>
-              {saving && <Loader2 className="animate-spin h-4 w-4 mr-1" />}
-              {t("save")}
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setEditorOpen(false)}>{t("cancel")}</Button>
+          <Button onClick={handleSave} disabled={saving || !formName.trim()}>
+            {saving && <Loader2 className="animate-spin h-4 w-4 mr-1" />}
+            {t("save")}
+          </Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

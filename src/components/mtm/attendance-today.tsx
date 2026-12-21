@@ -4,70 +4,28 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { formatDate, formatTime } from "@/lib/format-date"
-import { CheckCircle2, ChevronDown, ClipboardCheck, MessageCircleQuestionMark, Users, Clock3, FileSpreadsheet, LogIn, LogOut, Paperclip, Plus, ShieldAlert, ShieldCheck, UserRoundX } from "lucide-react"
+import { CheckCircle2, ClipboardCheck, MessageCircleQuestionMark, Clock3, FileSpreadsheet, LogIn, LogOut, Paperclip, Plus, ShieldAlert, UserRoundX } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Hint } from "@/components/hint"
 import { HomeCard, HomeKpi, HomePill } from "@/components/mtm/home-parts"
 import { attendanceDayKindLabel } from "@/lib/mtm/attendance-day-kinds"
 import { formatAttendanceDuration } from "@/lib/mtm/attendance-presentation"
-import { attendanceAskableExplanations, attendanceExplanationKey, attendanceNewlyAskable, attendanceNow, attendanceRowExplanation, attendanceTodayRange, summarizeAttendanceToday, type AttendanceNow, type AttendanceNowPerson, type AttendanceTodayAttention, type AttendanceTodaySummary } from "@/lib/mtm/attendance-today"
+import { attendanceAskableExplanations, attendanceExplanationKey, attendanceNewlyAskable, attendanceRowExplanation, attendanceTodayRange, summarizeAttendanceToday, type AttendanceTodayAttention, type AttendanceTodaySummary } from "@/lib/mtm/attendance-today"
 import { ATTENDANCE_RISK_MESSAGES, type AttendanceRiskItem } from "@/lib/mtm/attendance-risk-contract"
 import type { AttendanceReviewItem } from "@/lib/mtm/attendance-request-review"
-import type { AttendanceExplanationDto } from "@/lib/mtm/attendance-explanation-contract"
+import { ATTENDANCE_EXPLANATION_LOOKBACK_DAYS, type AttendanceExplanationDto } from "@/lib/mtm/attendance-explanation-contract"
 import type { MtmAttendanceReportRow } from "@/lib/mtm/attendance-report"
 import { addDateKeyDays, isDateKey } from "@/lib/mtm/mobile-week"
 import { MtmAttendanceSetupChecklist } from "@/components/mtm/attendance-setup-checklist"
+import { MtmAttendanceBoard } from "@/components/mtm/attendance-today-board"
 
 const ATTENTION_LIMIT = 6
 const REQUESTS_LIMIT = 5
 type Loaded = { today: string; summary: AttendanceTodaySummary; requests: AttendanceReviewItem[] | null; risks: AttendanceRiskItem[] | null
-  now: AttendanceNow; timezone: string; loadedAt: string; canManage: boolean
+  rows: MtmAttendanceReportRow[]; timezone: string; loadedAt: string; canManage: boolean
   /** Null when this user may not ask for explanations: the controls are not drawn. */
   explanations: AttendanceExplanationDto[] | null }
-const NOW_LIMIT = 3
-const NOW_COLUMNS = [
-  { key: "working", label: "nowWorking", time: "nowSince", tone: "text-emerald-700 dark:text-emerald-400" },
-  { key: "paused", label: "nowPaused", time: "nowSince", tone: "text-amber-700 dark:text-amber-400" },
-  { key: "left", label: "nowLeft", time: "nowAt", tone: "text-sky-700 dark:text-sky-400" },
-  { key: "notYet", label: "nowNotYet", time: null, tone: "text-muted-foreground" },
-] as const
-
-/**
- * Personnel → Today → «Now» (owner, 2026-10-16, approved mockup): who is at
- * work, on a break, gone and not yet in. A name opens the employee's page for
- * an administrator, their day in the timesheet for anyone else.
- */
-function MtmAttendanceNow({ data }: { data: Loaded }) {
-  const t = useTranslations("personnel"), locale = useLocale()
-  const [open, setOpen] = useState<string | null>(null)
-  const time = (value: string | null) => value ? formatTime(value, locale, { hour: "2-digit", minute: "2-digit", timeZone: data.timezone }) : ""
-  const href = (person: AttendanceNowPerson) => data.canManage ? `/mtm/attendance/people/${encodeURIComponent(person.employeeId)}`
-    : `/mtm/attendance/timesheet?${new URLSearchParams({ date: data.today, employeeId: person.employeeId })}`
-  return <section className="rounded-2xl border bg-card p-4" aria-labelledby="attendance-today-now-title" data-testid="attendance-today-now">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 id="attendance-today-now-title" className="flex items-center gap-2 text-[15px] font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 dark:text-emerald-300" aria-hidden="true"><Users className="h-4 w-4" /></span>{t("nowTitle", { time: time(data.loadedAt) })}</h2>
-      <Link href="/mtm/attendance/reports?report=day" prefetch={false} className="text-sm font-semibold text-primary hover:underline">{t("nowOpenDay")} →</Link>
-    </div>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{NOW_COLUMNS.map(column => {
-      const people = data.now[column.key], expanded = open === column.key, shown = expanded ? people : people.slice(0, NOW_LIMIT)
-      return <div key={column.key} className="rounded-xl border p-3" data-testid={`attendance-now-${column.key}`}>
-        <p className={`mb-2 text-sm font-semibold ${column.tone}`}>{t(column.label)} · {people.length}</p>
-        {people.length ? <ul className="space-y-1.5 text-sm">{shown.map(person => <li key={person.employeeId} className="flex min-w-0 items-baseline justify-between gap-2">
-          <Link href={href(person)} prefetch={false} className="truncate font-medium hover:underline">{person.name}</Link>
-          <span className="shrink-0 text-xs text-muted-foreground">{column.time ? t(column.time, { time: time(person.at) }) : person.dayKind ? attendanceDayKindLabel(person.dayKind, locale) : ""}</span></li>)}</ul>
-          : <p className="text-sm text-muted-foreground">{t("nowNobody")}</p>}
-        {people.length > NOW_LIMIT ? <button type="button" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : column.key)}>
-          {expanded ? t("nowLess") : t("nowMore", { count: people.length - NOW_LIMIT })}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button> : null}
-      </div>
-    })}</div>
-    <p className="mt-3 text-xs text-muted-foreground">{t("nowAutoHint")}</p>
-    {/* What the «Kadr uçotu» clip says under «Now» (owner, 2026-10-20), each claim true of the product:
-      no biometric step anywhere in a mark; a break shows its start time only and no input writes a
-      place inside it (workday-pauses.ts); no cron and no manager finishes anyone's day. */}
-    <p className="mt-1.5 flex items-start gap-1.5 text-xs text-muted-foreground" data-testid="attendance-now-privacy"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("nowPrivacy")}</p>
-  </section>
-}
 
 async function readJson(response: Response) { return response.json().catch(() => null) }
 
@@ -75,6 +33,9 @@ async function readJson(response: Response) { return response.json().catch(() =>
 export function MtmAttendanceToday() {
   const t = useTranslations("personnel")
   const a = useTranslations("mtmAttendance")
+  // A day nobody was due (weekend, holiday): «0 nəfərdən» under someone who
+  // came anyway read as "1 of 0" (owner's Sunday check, 2026-11-01).
+  const ofExpected = (total: number) => total === 0 ? t("kpiDayOff") : t("kpiOf", { total })
   const format = useFormatter()
   const locale = useLocale()
   const [data, setData] = useState<Loaded | null>(null)
@@ -108,7 +69,7 @@ export function MtmAttendanceToday() {
         fetch(`/api/v1/mtm/attendance/report?${new URLSearchParams({ from: range.from, to: range.to, form: "ALL" })}`, { cache: "no-store", signal: controller.signal }),
         fetch("/api/v1/mtm/attendance/requests?status=PENDING", { cache: "no-store", signal: controller.signal }),
         fetch(`/api/v1/mtm/attendance/review?${new URLSearchParams({ from: addDateKeyDays(today, -6), to: today, status: "OPEN" })}`, { cache: "no-store", signal: controller.signal }),
-        fetch(`/api/v1/mtm/attendance/explanations?${new URLSearchParams({ from: today, to: today })}`, { cache: "no-store", signal: controller.signal }),
+        fetch(`/api/v1/mtm/attendance/explanations?${new URLSearchParams({ from: addDateKeyDays(today, -ATTENDANCE_EXPLANATION_LOOKBACK_DAYS), to: today })}`, { cache: "no-store", signal: controller.signal }),
       ])
       const [reportBody, requestsBody, risksBody, explanationsBody] = await Promise.all([readJson(report), readJson(requests), readJson(risks), readJson(explanations)])
       if (controller.signal.aborted) return
@@ -126,7 +87,7 @@ export function MtmAttendanceToday() {
       setData({
         today,
         summary,
-        now: attendanceNow(rows, today), timezone: rows.find(row => row.date === today)?.timezone ?? "Asia/Baku",
+        rows, timezone: rows.find(row => row.date === today)?.timezone ?? "Asia/Baku",
         loadedAt: new Date().toISOString(), canManage: rulesBody.data?.canManageRules === true,
         // Viewing attendance and deciding requests are separate rights: a
         // refused queue hides the card instead of failing the screen.
@@ -240,7 +201,7 @@ export function MtmAttendanceToday() {
 
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {([
-        { id: "arrived", label: t("kpiArrived"), icon: <LogIn className="h-4 w-4" />, tone: "green", value: summary?.arrived, unit: summary ? t("kpiOf", { total: summary.expected }) : null,
+        { id: "arrived", label: t("kpiArrived"), icon: <LogIn className="h-4 w-4" />, tone: "green", value: summary?.arrived, unit: summary ? ofExpected(summary.expected) : null,
           progress: summary?.expected ? summary.arrived / summary.expected * 100 : 0, href: "/mtm/attendance/reports?report=day", link: t("kpiArrivedLink") },
         { id: "late", label: t("kpiLate"), icon: <Clock3 className="h-4 w-4" />, tone: "amber", value: summary?.late, unit: null,
           progress: summary?.expected ? summary.late / summary.expected * 100 : 0, href: `/mtm/attendance/reports?report=late${data ? `&date=${data.today}` : ""}`, link: t("kpiLateLink") },
@@ -249,12 +210,13 @@ export function MtmAttendanceToday() {
         { id: "missing-finish", label: t("kpiMissing"), icon: <LogOut className="h-4 w-4" />, tone: "blue", value: summary?.missingFinish, unit: null,
           progress: summary?.people ? summary.missingFinish / summary.people * 100 : 0, href: "/mtm/attendance/timesheet?filter=missing-finish", link: t("kpiMissingLink") },
       ] as const).map(card => <div key={card.id} className="relative">
-        <HomeKpi testId={`attendance-today-${card.id}`} label={card.label} icon={card.icon} tone={card.tone} value={card.value === undefined ? null : format.number(card.value)} unit={card.unit} progress={card.progress} sub={null} />
+        <HomeKpi testId={`attendance-today-${card.id}`} label={card.label} icon={card.icon} tone={card.tone} value={card.value === undefined ? null : format.number(card.value)} unit={card.unit} progress={card.progress} sub={null} loading={!data} />
         <Link href={card.href} prefetch={false} className="absolute bottom-3 left-4 text-xs font-semibold text-primary hover:underline">{card.link} →</Link>
       </div>)}
     </div>
 
-    {data ? <MtmAttendanceNow data={data} /> : null}
+    {data ? <MtmAttendanceBoard rows={data.rows} today={data.today} timezone={data.timezone} loadedAt={data.loadedAt} canManage={data.canManage}
+      explanations={data.explanations} requests={data.requests} busy={busyId !== null} onAsk={key => void askExplanations([key])} /> : null}
 
     {message ? <p role="status" className="rounded-xl bg-muted/60 px-4 py-2 text-sm">{message}</p> : null}
 
@@ -290,7 +252,7 @@ export function MtmAttendanceToday() {
 
       <HomeCard testId="attendance-today-attention" titleId="attendance-today-attention-title" icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />} tone="amber"
         title={t("attentionTitle")} badge={attentionCount ? String(attentionCount) : null} action={risks.length ? { href: "/mtm/attendance/review", label: t("allRisks", { count: risks.length }) } : undefined}>
-        {!data ? <p role="status" className="py-6 text-sm text-muted-foreground">{a("reportLoading")}</p>
+        {!data ? <div role="status" aria-label={a("reportLoading")} className="space-y-3 py-4">{[0, 1].map((key) => <div key={key} className="h-10 animate-pulse rounded-xl bg-muted/60 motion-reduce:animate-none" aria-hidden="true" />)}</div>
           : attentionCount === 0 ? <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />{t("attentionEmpty")}</p>
           : <>{askable.length ? <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" data-testid="attendance-explain-bar">
               <label className="inline-flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={picked.length === askable.length}
@@ -304,10 +266,11 @@ export function MtmAttendanceToday() {
               const explainId = explainKey(item), explanation = explanationOf(item)
               // What the explanation is about, said when the row does not say it: its own row, or a row of the other kind.
               const about = explanation && (item.type === "explanation" || explanation.kind !== (item.type === "late" ? "LATE" : "ABSENT"))
-                ? t(explanation.kind === "LATE" ? "explainForLate" : "explainForAbsent") : null
+                ? `${t(explanation.kind === "LATE" ? "explainForLate" : "explainForAbsent")}${data && item.date !== data.today ? ` · ${dateLabel(item.date)}` : ""}` : null
               return <li key={key} className="py-2.5" data-testid="attendance-today-attention-item" data-type={item.type}><div className="flex flex-wrap items-center gap-3">
-              {explainId && data?.explanations ? <input type="checkbox" className="h-4 w-4 shrink-0" aria-label={t("explainSelect", { name: item.employeeName })} disabled={!!explanation}
-                checked={!explanation && selected.has(explainId)} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(explainId); else next.delete(explainId); return next })} /> : null}
+              {/* Only someone who can still be asked gets a box: an already asked one showed a box that would not tick (owner, 2026-11-20). */}
+              {explainId && data?.explanations && !explanation ? <input type="checkbox" className="h-4 w-4 shrink-0" aria-label={t("explainSelect", { name: item.employeeName })}
+                checked={selected.has(explainId)} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(explainId); else next.delete(explainId); return next })} /> : null}
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.employeeName}</p>
                 {item.type === "explanation" ? null : <p className="text-sm text-muted-foreground">{item.type === "absent" ? t("absentNoReason")
                   : item.type === "late" ? t("lateBy", { duration: item.lateSeconds < 3600 ? t("minutes", { count: Math.round(item.lateSeconds / 60) }) : formatAttendanceDuration(item.lateSeconds), time: formatTime(item.startedAt, locale, { hour: "2-digit", minute: "2-digit", timeZone: item.timezone }) })
@@ -317,6 +280,9 @@ export function MtmAttendanceToday() {
                 : explanation.status === "REQUESTED" ? <span className="text-amber-700 dark:text-amber-400">{t("explainWaiting", { time: explanation.requestedAt ? clock(explanation.requestedAt) : "" })}</span>
                 : explanation.status === "ANSWERED" ? <button type="button" className="font-semibold text-primary hover:underline" aria-expanded={reading === explanation.id} onClick={() => setReading(reading === explanation.id ? null : explanation.id)}>{t("explainAnswered")}</button>
                 : <span className={explanation.status === "ACCEPTED" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-300"}>{t(explanation.status === "ACCEPTED" ? "explainAccepted" : "explainRejected")}</span>}</span> : null}
+              {/* One person, one press — next to the name, no ticking (owner, 2026-11-20). */}
+              {explainId && data?.explanations && !explanation ? <Button size="sm" variant="outline" className="min-h-9 shrink-0" disabled={busyId !== null} data-testid="attendance-explain-ask-one"
+                onClick={() => void askExplanations([explainId])}><MessageCircleQuestionMark className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("drawerAsk")}</Button> : null}
               <Button asChild size="sm" variant="outline" className="min-h-9 shrink-0"><Link prefetch={false} href={item.type === "absent" ? recordHref(item.employeeId, item.date) : dayHref(item.employeeId, item.date)}>{item.type === "absent" ? t("addReason") : t("openDay")}</Link></Button>
               </div>
               {explanation && reading === explanation.id ? <div className="mt-2 rounded-lg bg-muted/60 px-3 py-2 text-sm" data-testid="attendance-explain-answer">
@@ -345,7 +311,7 @@ export function MtmAttendanceToday() {
           return <Link key={day.date} prefetch={false} href={`/mtm/attendance/timesheet?date=${day.date}`} data-testid="attendance-today-day"
             className={`rounded-xl p-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${isToday ? "border border-primary" : day.future ? "border border-dashed" : "border hover:bg-muted/50"}`}>
             <p className={`text-xs font-semibold first-letter:uppercase ${isToday ? "text-primary" : "text-muted-foreground"}`}>{dateLabel(day.date, { weekday: "short", day: "numeric" })}{isToday ? ` · ${t("weekToday")}` : ""}</p>
-            <p className="mt-1 text-sm"><span className="text-base font-bold tabular-nums">{day.future ? "—" : day.present}</span> <span className="text-xs text-muted-foreground">{day.future ? t("weekPlan", { total: day.expected }) : t("kpiOf", { total: day.expected })}</span></p>
+            <p className="mt-1 text-sm"><span className="text-base font-bold tabular-nums">{day.future ? "—" : day.present}</span> <span className="text-xs text-muted-foreground">{day.future ? t("weekPlan", { total: day.expected }) : ofExpected(day.expected)}</span></p>
             <div className="mt-1.5 flex flex-wrap gap-1">
               {day.late ? <HomePill tone="amber">{t("chipLate", { count: day.late })}</HomePill> : null}
               {day.away ? <HomePill tone="blue">{t("chipAway", { count: day.away })}</HomePill> : null}

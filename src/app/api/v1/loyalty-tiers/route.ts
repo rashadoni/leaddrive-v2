@@ -19,6 +19,8 @@ import {
   TIER_CODE_RE as CODE_RE,
 } from "@/lib/loyalty/limits"
 import { normalizeTierRow } from "@/lib/prisma-decimal"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
+import { seedLanguage, seedTierTexts } from "@/lib/loyalty/seed-texts"
 
 // Default tier ladder seeded for new tenants on demand. Thresholds
 // are an opinionated starting point (broadly mirrors Sephora Beauty
@@ -83,14 +85,16 @@ export const POST = withRlsAuth("loyalty", "write", async (req: NextRequest, aut
           { status: 409 },
         )
       }
+      // Named in the company's language: customers read the tier's name on their card.
+      const organization = await prisma.organization.findFirst({ where: { id: orgId }, select: { settings: true } })
+      const language = seedLanguage(organizationLocale(organization?.settings))
       const created = await prisma.$transaction(
         DEFAULT_TIERS.map((t) =>
           prisma.loyaltyTier.create({
             data: {
               organizationId: orgId,
               code: t.code,
-              name: t.name,
-              description: t.description,
+              ...seedTierTexts(t, language),
               minLifetimePoints: t.minLifetimePoints,
               multiplier: t.multiplier,
               isActive: true,

@@ -8,6 +8,7 @@
  * copy is deleted with the legacy page.
  */
 import type { ElementType } from "react"
+import { isAwaitingReply } from "@/lib/inbox/dense-inbox"
 import {
   Mail, MessageCircle, MessageSquare, Phone, Globe,
 } from "lucide-react"
@@ -98,6 +99,33 @@ export interface InboxMessage {
   mediaUrl?: string | null
   messageType?: string
   metadata?: { [k: string]: unknown }
+  /** The provider's own id (`wamid`, `mid`) — what a quoted reply names (lib/inbox/message-quote). */
+  externalId?: string | null
+  /** The stored conversation and the account the message travelled on — a customer thread mixes them. */
+  conversationId?: string | null
+  channelConfigId?: string | null
+}
+
+/**
+ * One stored conversation of a customer's thread on one channel (lib/inbox/thread-conversations) —
+ * what a reply goes through and what assign/close act on. State fields come from the conversation row.
+ */
+export interface InboxThreadConversation {
+  key: string
+  id: string
+  platform: string
+  channelConfigId: string | null
+  lastMessageAt: string
+  lastInboundAt: string | null
+  messageCount: number
+  unreadCount: number
+  status?: string
+  assignedTo?: string | null
+  snoozedUntil?: string | null
+  /** The @username / page name of an Instagram or Messenger sender. */
+  customerHandle?: string | null
+  /** Tied to a CRM customer by a manager («Bu eyni müştəridir»). */
+  contactLinked?: boolean
 }
 
 export interface InboxCallLog {
@@ -164,6 +192,10 @@ export interface InboxConversation {
   lastMessage: string
   lastMessageAt: string
   lastDirection?: string | null
+  /** The newest message is an Instagram comment (lib/inbox/instagram-comment-ingest). */
+  lastIsComment?: boolean
+  /** The thread holds at least one Instagram comment — the «Şərhlər» view. */
+  hasComment?: boolean
   lastChannel: string
   unreadCount: number
   messageCount: number
@@ -173,12 +205,18 @@ export interface InboxConversation {
   // Option-D — present only when the thread is backed by a persisted
   // SocialConversation row (channels that populate ChannelMessage.conversationId).
   socialConversationId?: string | null
+  /** The server's grouping key — stable while new messages arrive on another of the customer's channels. */
+  threadKey?: string
+  /** Every stored conversation of the thread, one per channel (a customer writes on several). */
+  threadConversations?: InboxThreadConversation[]
   whatsappReplyBlocked?: boolean
   status?: string
   assignedTo?: string | null
   snoozedUntil?: string | null
   folderId?: string | null
   conversationTags?: string[]
+  /** Came over with a WhatsApp Business app's history (lib/whatsapp-history-import). */
+  historyImport?: boolean
   // Close disposition ("won" | "lost" | null) — surfaced in the context panel Details.
   closeOutcome?: string | null
   customerStage?: string | null
@@ -189,12 +227,33 @@ export interface InboxConversation {
   aiSuggestedCustomerStage?: string | null
   aiCustomerStageConfidence?: number | null
   aiCustomerStageReason?: string | null
+  /** Which advertisement brought this chat — null for one that arrived on its own. */
+  adSourceType?: string | null
+  adSourceId?: string | null
+  adHeadline?: string | null
+  adReferralAt?: string | Date | null
+  /** The ad's picture, kept by the CRM (lib/inbox/meta-dm-ad-referral). */
+  adImageUrl?: string | null
   linkedLead?: {
     id: string
     assignedTo: string | null
     assignedToName: string | null
     createdAt: string
   } | null
+  /**
+   * Which of our accounts this thread reached — the channel's name and its number, resolved by the
+   * server from the messages' own `channelConfigId` (lib/inbox/conversation-channel). Null when
+   * nothing says which: a thread older than the channel row, or a platform that records no address.
+   */
+  channelAccount?: {
+    id: string | null
+    channelType: string | null
+    name: string | null
+    number: string | null
+    numberIsMetaId: boolean
+  } | null
+  /** The address the customer writes from on this channel, when the channel records one. */
+  channelAddress?: string | null
   // Present only for web-chat threads (read from WebChatSession, not ChannelMessage).
   // The send path routes replies for these to WebChatMessage(agent).
   webChatSessionId?: string | null
@@ -216,6 +275,45 @@ function safeInboxText(value: unknown, fallback = ""): string {
   if (typeof value === "string") return value
   if (typeof value === "number" || typeof value === "boolean") return String(value)
   return fallback
+}
+
+function normalizeChannelAccount(value: unknown): InboxConversation["channelAccount"] {
+  if (!value || typeof value !== "object") return null
+  const raw = value as Record<string, unknown>
+  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : null
+  const number = typeof raw.number === "string" && raw.number.trim() ? raw.number.trim() : null
+  if (!name && !number) return null
+  return {
+    id: typeof raw.id === "string" && raw.id ? raw.id : null,
+    channelType: typeof raw.channelType === "string" ? raw.channelType : null,
+    name,
+    number,
+    numberIsMetaId: raw.numberIsMetaId === true,
+  }
+}
+
+/** One of the workspace's live numbers or pages, as the inbox rail lists it. */
+export type InboxChannelAccountEntry = NonNullable<InboxConversation["channelAccount"]> & { id: string }
+
+/**
+ * The accounts the rail lists under each platform: only where there are two or more of one platform,
+ * on any platform. One number has nothing to tell apart, and its platform line stays alone.
+ */
+export function inboxAccountsByChannel(accounts: InboxChannelAccountEntry[]): Record<string, InboxChannelAccountEntry[]> {
+  const grouped: Record<string, InboxChannelAccountEntry[]> = {}
+  for (const account of accounts) {
+    const key = account.channelType as string
+    ;(grouped[key] ||= []).push(account)
+  }
+  for (const key of Object.keys(grouped)) if (grouped[key].length < 2) delete grouped[key]
+  return grouped
+}
+
+export function normalizeInboxChannelAccounts(value: unknown): InboxChannelAccountEntry[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .map(normalizeChannelAccount)
+    .filter((account): account is InboxChannelAccountEntry => !!account?.id && !!account.channelType)
 }
 
 /**
@@ -257,6 +355,7 @@ export function normalizeInboxConversations(value: unknown): InboxConversation[]
         metadata: message.metadata && typeof message.metadata === "object"
           ? message.metadata as Record<string, unknown>
           : undefined,
+        externalId: typeof message.externalId === "string" ? message.externalId : null,
       } satisfies InboxMessage]
     })
     const channels = Array.isArray(raw.channels)
@@ -277,6 +376,8 @@ export function normalizeInboxConversations(value: unknown): InboxConversation[]
       messageCount: typeof raw.messageCount === "number" ? raw.messageCount : messages.length,
       channels,
       messages,
+      channelAccount: normalizeChannelAccount(raw.channelAccount),
+      channelAddress: typeof raw.channelAddress === "string" ? raw.channelAddress : null,
     } as InboxConversation]
   })
 }
@@ -372,7 +473,7 @@ export function convStatusTab(
 
 /* ── Phase 2c — folder views by assignment ── */
 
-export type InboxView = "all" | "me" | "unassigned" | "others" | "chatbot" | "participating" | "spam" | "trash"
+export type InboxView = "all" | "me" | "unassigned" | "others" | "chatbot" | "awaiting" | "comments" | "participating" | "spam" | "trash"
 
 /**
  * Whether a conversation matches the selected folder view, by its surfaced
@@ -381,7 +482,7 @@ export type InboxView = "all" | "me" | "unassigned" | "others" | "chatbot" | "pa
  * match nothing here (callers keep those views disabled).
  */
 export function convMatchesView(
-  c: { assignedTo?: string | null; botHandled?: boolean; participants?: string[] },
+  c: { assignedTo?: string | null; botHandled?: boolean; participants?: string[]; lastDirection?: string | null; lastFromHistory?: boolean; hasComment?: boolean },
   view: InboxView,
   myUserId: string | null,
 ): boolean {
@@ -391,6 +492,10 @@ export function convMatchesView(
     case "unassigned": return c.assignedTo == null
     case "others": return c.assignedTo != null && c.assignedTo !== myUserId
     case "chatbot": return c.botHandled === true // threads the auto-reply bot answered
+    // «Cavab gözləyir» (dense inbox, 2026-11-15): the customer wrote last — the rule of lib/inbox/dense-inbox.
+    case "awaiting": return isAwaitingReply(c)
+    // «Şərhlər» (2026-11-16): threads with an Instagram comment under one of the workspace's posts.
+    case "comments": return c.hasComment === true
     case "participating": return !!myUserId && (c.participants?.includes(myUserId) ?? false) // I'm a collaborator
     // The server already returned exactly the deleted threads for this view, so
     // filtering again here would be filtering twice. It did worse than that:

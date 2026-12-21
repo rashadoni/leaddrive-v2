@@ -23,8 +23,9 @@ export default function CustomFieldsHelpAz() {
         persona="Administrator və ya superadmin-siniz"
         goal="CRM-in standart obyektlərinə (Kontakt, Sövdələşmə, Lid, Şirkət) öz xüsusi sahələrinizi əlavə etmək — beləliklə komandanın yığdığı məlumat sizin biznesinizə uyğunlaşır"
       >
-        Səhifəyə <HelpKey>Tənzimləmələr</HelpKey> → <HelpKey>Xüsusi sahələr</HelpKey> yolu ilə
-        çatırsınız. Bütün sahələr yalnız sizin təşkilatınız üçündür. Sahələri{" "}
+        Sövdələşmə və lid sahələri <HelpKey>Satış</HelpKey> → <HelpKey>Xüsusi sahələr</HelpKey>
+        bölməsində, kontakt, şirkət və tapşırıq sahələri isə <HelpKey>Parametrlər</HelpKey> →{" "}
+        <HelpKey>Xüsusi sahələr</HelpKey> bölməsində qurulur. Səhifələr eynidir, hər sahənin bir yeri var. Bütün sahələr yalnız sizin təşkilatınız üçündür. Sahələri{" "}
         <strong>yaratmaq, redaktə etmək və silmək</strong> yalnız administrator və superadmin
         rolundadır — başqa rollar səhifəni aça bilir, amma yalnız mövcud sahələrə baxır, dəyişiklik
         edə bilmir. Səhifədə nə görürsünüzsə dərhal eyni siyahıdan oxunur, ona görə sahə əlavə
@@ -70,7 +71,7 @@ export default function CustomFieldsHelpAz() {
             «Yeni xüsusi sahə» başlıqlı pəncərə açılır. İçində iki sütunda <strong>Sahə adı *</strong>{" "}
             və <strong>Görünən ad *</strong>, altında <strong>Obyekt növü</strong> və{" "}
             <strong>Sahə növü</strong> açılan siyahıları, daha sonra <strong>Standart dəyər</strong>{" "}
-            sahəsi və <strong>Mütləq sahə</strong> qeyd qutusu var.
+            sahəsi və iki siyahı var: <strong>Doldurulma</strong> və <strong>Dəyəri kim dəyişir</strong>.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -99,12 +100,14 @@ export default function CustomFieldsHelpAz() {
         </HelpStep>
         <HelpStep n={4}>
           <p>
-            İstəyə bağlı olaraq <strong>Standart dəyər</strong> yazın və sahəni hər zaman doldurulması
-            tələb olunan etmək istəyirsinizsə <HelpKey>Mütləq sahə</HelpKey> qeyd qutusunu işarələyin.
+            İstəyə bağlı olaraq <strong>Standart dəyər</strong> yazın. <HelpKey>Doldurulma</HelpKey>{" "}
+            siyahısında sahənin necə doldurulduğunu seçin: «Məcburi deyil», «Doldurmaq məsləhətdir» və
+            ya «Məcburi». <HelpKey>Dəyəri kim dəyişir</HelpKey> siyahısında — «Qeydi redaktə edən hər
+            kəs» və ya «Yalnız administrator».
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Qeyd qutusu işarələnmiş vəziyyətə keçir. (Bu, siyahıda sahə kartında qırmızı «Məcburi»
-            nişanı kimi əks olunacaq.)
+            Siyahıda məcburi sahə qırmızı «Məcburi» nişanı, məsləhət görülən sahə göy «Doldurmaq
+            məsləhətdir» nişanı, yalnız administratorun dəyişdiyi sahə isə kilidli nişan alır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
@@ -163,6 +166,30 @@ export default function CustomFieldsHelpAz() {
             qayıtmaq üçün açılan siyahıdan <HelpKey>Bütün obyektlər</HelpKey> seçin.
           </HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Sövdələşmənin, lidin, şirkətin və kontaktın sahələri harada doldurulur">
+        <p>
+          «Sövdələşmə» obyektinin sahələri iki yerdə görünür: sövdələşmə formasında (yeni sövdələşmə və
+          «Sövdələşməni redaktə et») — <strong>Şirkətin xüsusi sahələri</strong> bloku, və sövdələşmə
+          kartında — «Satış» bölməsi, <HelpKey>Xüsusi sahələr</HelpKey> tabı; orada onlar{" "}
+          <HelpKey>Sahələri dəyiş</HelpKey> düyməsi ilə yerində dəyişdirilir.
+        </p>
+        <p>
+          «Şirkət» obyektinin sahələri — şirkət formasında, səhifəsinin «İcmal» tabındakı «Xüsusi sahələr» kartında və şirkətlər siyahısının cədvəlində sütun kimi. Kontaktda — formada, səhifəsində tabların üstündəki kartda və siyahıda sütun kimi. Liddə də belədir; lid çevriləndə dəyər sövdələşmənin eyni adlı və eyni növlü sahəsinə keçir.
+        </p>
+        <p>
+          Müştəri siyahısını «Excel-dən idxal» düyməsi ilə yükləmək olar: adı sizin sahənin adı ilə eyni olan sütun həmin sahəyə özü düşür. Tarix 05.03.2027 kimi, işarə «bəli» və ya «xeyr» kimi, seçim isə sahənin variantlarından biri kimi yazılır; dəyəri uyğun olmayan sətir yüklənmir və pəncərə onun nömrəsini göstərir.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Qırmızı ulduz">Məcburi sahə: ona toxunan yadda saxlama sahə boş olduqca keçmir. Kartda boş məcburi sahə «doldurulmalıdır» yazılır.</HelpDef>
+          <HelpDef term="Göy ulduz">Doldurmaq məsləhətdir: sistem yalnız xatırladır, onsuz da yadda saxlamaq olur.</HelpDef>
+          <HelpDef term="Kilid">Dəyəri yalnız administrator dəyişir. Qalanları sahəni izahla birlikdə bağlı görür və dəyişə bilmir.</HelpDef>
+        </dl>
+        <p>
+          Formasız yaradılan sövdələşmə — liddən, idxalla və ya inteqrasiya ilə — məcburi sahələrə görə
+          dayanmır: onlar sahələr ilk dəfə dəyişdiriləndə soruşulur.
+        </p>
       </HelpSection>
 
       <HelpCallout kind="tip">

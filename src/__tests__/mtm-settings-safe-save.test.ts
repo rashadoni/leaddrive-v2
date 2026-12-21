@@ -62,6 +62,8 @@ interface ShareLinkRow {
   expiresAt: Date
   revokedAt: Date | null
   revokedBy: string | null
+  /** MANAGER — a manager's link; CUSTOMER_ETA — the bot's «агент едет к вам». */
+  purpose: "MANAGER" | "CUSTOMER_ETA"
 }
 let shareLinks: ShareLinkRow[]
 
@@ -75,14 +77,15 @@ beforeEach(() => {
   // The statement's own filters are applied to the rows: one that forgot the
   // organization, «not revoked» or «not out of time» changes rows it must not.
   vi.mocked(prisma.mtmLocationShareLink.updateMany).mockImplementation((async (args: {
-    where: { organizationId?: string; revokedAt?: null; expiresAt?: { gt: Date } }
+    where: { organizationId?: string; purpose?: string; revokedAt?: null; expiresAt?: { gt: Date } }
     data: Partial<ShareLinkRow>
   }) => {
     for (const key of Object.keys(args.where)) {
-      if (!["organizationId", "revokedAt", "expiresAt"].includes(key)) throw new Error(`the links were asked by an unknown filter: ${key}`)
+      if (!["organizationId", "purpose", "revokedAt", "expiresAt"].includes(key)) throw new Error(`the links were asked by an unknown filter: ${key}`)
     }
     const rows = shareLinks.filter((row) =>
       (args.where.organizationId === undefined || row.organizationId === args.where.organizationId)
+      && (args.where.purpose === undefined || row.purpose === args.where.purpose)
       && (args.where.revokedAt !== null || row.revokedAt === null)
       && (args.where.expiresAt === undefined || row.expiresAt.getTime() > args.where.expiresAt.gt.getTime()))
     for (const row of rows) Object.assign(row, args.data)
@@ -335,7 +338,7 @@ describe("PUT /api/v1/mtm/settings — safe save", () => {
     const LATER = new Date("2026-10-10T20:00:00.000Z")
     const switchedOn = () => vi.mocked(prisma.mtmSetting.findMany).mockResolvedValue([{ key: "locationShareLinksEnabled", value: true }] as never)
     const row = (id: string, over: Partial<ShareLinkRow> = {}): ShareLinkRow => {
-      const made = { id, organizationId: ORG, expiresAt: LATER, revokedAt: null, revokedBy: null, ...over }
+      const made: ShareLinkRow = { id, organizationId: ORG, expiresAt: LATER, revokedAt: null, revokedBy: null, purpose: "MANAGER", ...over }
       shareLinks.push(made)
       return made
     }
@@ -401,6 +404,56 @@ describe("PUT /api/v1/mtm/settings — safe save", () => {
       // Pressed again, with the switch still read as on (the database undid the first attempt): done.
       expect((await UpdateSettings(put({ locationShareLinksEnabled: false, geofenceRadius: 150 }))).status).toBe(200)
       expect(shareLinks.filter((link) => link.revokedAt?.getTime() === NOW.getTime()).map((link) => link.id)).toEqual(["working-1", "working-2"])
+    })
+
+    // «Агент едет к вам» (2026-11-02) has its own switch: each one ends its own links only.
+    it("ends the managers' links with the managers' switch and the bot's links with the bot's, never the other's", async () => {
+      row("manager-link")
+      row("bot-link", { purpose: "CUSTOMER_ETA" })
+      vi.mocked(prisma.mtmSetting.findMany).mockResolvedValue([
+        { key: "locationShareLinksEnabled", value: true },
+        { key: "customerEtaLinksEnabled", value: true },
+      ] as never)
+      expect((await UpdateSettings(put({ locationShareLinksEnabled: false }))).status).toBe(200)
+      const ended = () => shareLinks.filter((link) => link.id.endsWith("-link")).map((link) => [link.id, link.revokedAt !== null])
+      expect(ended()).toEqual([["manager-link", true], ["bot-link", false]])
+      expect((await UpdateSettings(put({ customerEtaLinksEnabled: false }))).status).toBe(200)
+      expect(ended()).toEqual([["manager-link", true], ["bot-link", true]])
+      expect(upsertedKeys()).toEqual(["locationShareLinksEnabled", "customerEtaLinksEnabled"])
+    })
+
+    it("takes the bot's channel only as SMS or WhatsApp", async () => {
+      expect((await UpdateSettings(put({ customerEtaLinkChannel: "whatsapp" }))).status).toBe(200)
+      const refused = await UpdateSettings(put({ customerEtaLinkChannel: "telegram" }))
+      expect(refused.status).toBe(400)
+      expect((await refused.json()).key).toBe("customerEtaLinkChannel")
+    })
+
+    it("takes whose customers as «all» or «selected», and the chosen agents only as this company's", async () => {
+      expect((await UpdateSettings(put({ customerEtaAgentScope: "selected" }))).status).toBe(200)
+      const scope = await UpdateSettings(put({ customerEtaAgentScope: "some" }))
+      expect(scope.status).toBe(400)
+      expect((await scope.json()).key).toBe("customerEtaAgentScope")
+
+      // Two agents asked (one twice), both found in this company: stored once each.
+      vi.mocked(prisma.mtmAgent.count).mockResolvedValueOnce(2 as never)
+      expect((await UpdateSettings(put({ customerEtaAgentIds: ["agent-1", "agent-2", "agent-1"] }))).status).toBe(200)
+      expect(vi.mocked(prisma.mtmAgent.count)).toHaveBeenLastCalledWith({ where: { organizationId: ORG, id: { in: ["agent-1", "agent-2"] } } })
+      const stored = vi.mocked(prisma.mtmSetting.upsert).mock.calls
+        .map((call) => (call[0] as { create: { key: string; value: unknown } }).create)
+        .filter((row) => row.key === "customerEtaAgentIds")
+      expect(stored.at(-1)?.value).toEqual(["agent-1", "agent-2"])
+
+      // One of them is not this company's: refused, nothing written.
+      vi.mocked(prisma.mtmSetting.upsert).mockClear()
+      vi.mocked(prisma.mtmAgent.count).mockResolvedValueOnce(1 as never)
+      const foreign = await UpdateSettings(put({ customerEtaAgentIds: ["agent-1", "agent-of-another-company"] }))
+      expect(foreign.status).toBe(400)
+      expect(await foreign.json()).toMatchObject({ code: "MTM_CUSTOMER_ETA_AGENTS_INVALID", key: "customerEtaAgentIds" })
+      expect(upsertedKeys()).toEqual([])
+      expect((await UpdateSettings(put({ customerEtaAgentIds: "agent-1" }))).status).toBe(400)
+      // Nobody chosen is a choice too.
+      expect((await UpdateSettings(put({ customerEtaAgentIds: [] }))).status).toBe(200)
     })
 
     it("says on the journal's one row how many links the save ended — and writes no row per link", async () => {
@@ -588,7 +641,9 @@ describe("settings page contract", () => {
     for (const key of ["gpsInterval", "locationWindowMinutes", "historyMaxAccuracyMeters", "historyStopRadiusMeters", "historyStopMinimumMinutes"]) {
       expect(advanced).toMatch(new RegExp(`key: "${key}".*adminOnly: true`))
     }
-    expect(page).toMatch(/<details data-settings-group="groupAdvanced"/)
+    // On the settings wall they are the «GPS tarixçəsi» tile in the last block, not on a daily tile.
+    expect(page).toContain('data-settings-group="groupAdvanced"')
+    expect(source("src/app/(dashboard)/mtm/settings/settings-wall.ts")).toMatch(/id: "gpsHistory", category: "extra",[^}]*custom: "advanced"/)
     expect(page).not.toMatch(/<details[^>]*\sopen/)
     const route = source("src/app/api/v1/mtm/settings/route.ts")
     expect(route).toMatch(/const ADVANCED_KEYS = \[[\s\S]*"gpsInterval"[\s\S]*"historyStopMinimumMinutes"[\s\S]*\] as const/)
@@ -607,9 +662,12 @@ describe("settings page contract", () => {
   // «Agent capabilities» held two switches no agent ever uses, and the daily
   // visit card held the kill switch of the visit rules. They are set once at
   // rollout: they live in the last tab, away from what a manager changes.
-  it("keeps what is set once at rollout in the administrator tab", () => {
+  it("keeps what is set once at rollout in the last block of the wall", () => {
     const rare = group("groupRare")
-    expect(rare).toContain('tab: "admin"')
+    const wall = source("src/app/(dashboard)/mtm/settings/settings-wall.ts")
+    for (const key of ["visitPoliciesEnabled", "brandPotentialPerAgentEnabled", "excelImportsEnabled"]) {
+      expect(wall).toMatch(new RegExp(`category: "extra",[^}]*keys: \\["${key}"\\]`))
+    }
     for (const key of ["visitPoliciesEnabled", "brandPotentialPerAgentEnabled", "excelImportsEnabled"]) {
       expect(rare).toContain(`key: "${key}"`)
       for (const daily of ["groupVisits", "groupGeofence", "groupAgentCapabilities", "groupRoutePlanning"]) {
@@ -621,7 +679,7 @@ describe("settings page contract", () => {
     for (const locale of ["en", "ru", "az"]) {
       const messages = JSON.parse(source(`messages/${locale}.json`))
       expect(messages.mtmVisitPolicies.featureDisabledAdminHint, locale).toContain(messages.mtmSettingsPage.lblVisitPolicies)
-      expect(messages.mtmVisitPolicies.featureDisabledAdminHint, locale).toContain(messages.mtmSettingsPage.tabAdmin)
+      expect(messages.mtmVisitPolicies.featureDisabledAdminHint, locale).toContain(messages.mtmSettingsPage.wall.cats.extra)
     }
   })
 
@@ -701,11 +759,12 @@ describe("settings page contract", () => {
     expect(az.mtmSettingsPage.lblGpsInterval).toBe("GPS tarixçəsində gözlənilən interval (san)")
     // Neither text may send the reader to a switch that is no longer on the
     // page («Hər vizit üçün foto tələb olunur» left it on 2026-10-08): with no
-    // special rule, the switches of «Agent ziyarətdə nə edir» are what applies.
+    // special rule, the company rule of «Agent ziyarətdə nə edir» is what
+    // applies (a choice of three per action since 2026-12-20, not switches).
     for (const key of ["empty", "previewDefault"]) {
       expect(az.mtmVisitPolicies[key]).not.toContain("məcburi deyil")
       expect(az.mtmVisitPolicies[key]).not.toContain("Hər vizit üçün foto")
-      expect(az.mtmVisitPolicies[key]).toMatch(/açar/)
+      expect(az.mtmVisitPolicies[key]).toMatch(/qayda/)
     }
     expect(az.mtmSettingsPage.photoPoliciesWarning).toBeUndefined()
   })

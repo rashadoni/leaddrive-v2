@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/format-date"
+import { MtmWord } from "@/components/mtm/button-word"
 
 type RequestStatus = "SUBMITTED" | "IN_REVIEW" | "NEEDS_INFO" | "APPROVED" | "REJECTED" | "CANCELLED"
 type RequestRecord = {
@@ -243,7 +244,7 @@ export function MtmCustomerCreateRequestPanel({ open, routeId, orgId, onClose, o
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{routeId ? t("customerRequestRouteLinked") : t("customerRequestFromMobile")}</p>
         </div>
-        <Button type="button" variant="ghost" size="icon" onClick={onClose} title={t("closeCustomerRequest")} aria-label={t("closeCustomerRequest")}><X className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={onClose} title={t("closeCustomerRequest")} aria-label={t("closeCustomerRequest")}><X className="h-4 w-4" /><MtmWord word="close" /></Button>
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
@@ -251,7 +252,7 @@ export function MtmCustomerCreateRequestPanel({ open, routeId, orgId, onClose, o
           <div className="flex overflow-x-auto border-b border-border bg-muted/25 px-4 py-3 sm:px-5" aria-label={t("customerRequestFlowLabel")}>
             {["customerRequestFlowCustomer", "customerRequestFlowLocation", "customerRequestFlowReason"].map((key, index) => (
               <div key={key} className="flex min-w-max items-center text-xs font-medium text-muted-foreground">
-                <span className="mr-2 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-[10px] text-background">{index + 1}</span>
+                <span className="mr-2 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-xs text-background">{index + 1}</span>
                 {t(key)}
                 {index < 2 ? <span className="mx-3 h-px w-6 bg-zinc-300 dark:bg-zinc-600" /> : null}
               </div>

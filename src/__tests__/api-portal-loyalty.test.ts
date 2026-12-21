@@ -18,7 +18,7 @@ vi.mock("@/lib/prisma", () => ({
     loyaltyTier: { findMany: vi.fn() },
     loyaltyTransaction: { findMany: vi.fn() },
     loyaltyReward: { findMany: vi.fn() },
-    loyaltyRedemption: { count: vi.fn() },
+    loyaltyRedemption: { count: vi.fn(), findMany: vi.fn() },
     promoCode: { findMany: vi.fn() },
     promoCodeRedemption: { count: vi.fn() },
   },
@@ -42,6 +42,7 @@ beforeEach(() => {
   vi.mocked(prisma.loyaltyTransaction.findMany).mockResolvedValue([] as never)
   vi.mocked(prisma.loyaltyReward.findMany).mockResolvedValue([] as never)
   vi.mocked(prisma.promoCode.findMany).mockResolvedValue([] as never)
+  vi.mocked(prisma.loyaltyRedemption.findMany).mockResolvedValue([] as never) // nothing waiting at the till
 })
 
 describe("GET /api/v1/public/portal-loyalty", () => {

@@ -5,7 +5,7 @@ import { writeMtmAudit } from "@/lib/mtm-audit"
 import { consumePublicRateLimit } from "@/lib/public-abuse-guard"
 import { clientIp } from "@/lib/request-ip"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
-import { findPhoneOwner, maskedPhone, phoneDigits, MOBILE_LOGIN_ORGANIZATION_SELECT } from "@/lib/mtm/mobile-login-phone"
+import { findPhoneOwner, maskedPhone, phoneDigits, MOBILE_LOGIN_ORGANIZATION_SELECT, type PhoneApplication } from "@/lib/mtm/mobile-login-phone"
 import { mobileAppRefusal, legacyMobileMaySignIn, type MobileLoginAgent } from "@/lib/mtm/mobile-login-session"
 
 /**
@@ -67,11 +67,12 @@ export type CodeHolder =
 
 /**
  * The card a code for this number is for: the only active card with the
- * number, which could sign in with a password right now, and a number
- * WhatsApp can deliver to.
+ * number in the app asking (findPhoneOwner — each app opens its own card),
+ * which could sign in with a password right now, and a number WhatsApp can
+ * deliver to.
  */
-export async function codeHolder(organization: MobileLoginAgent["organization"], phone: string): Promise<CodeHolder> {
-  const owner = await findPhoneOwner(prisma, organization.id, phone)
+export async function codeHolder(organization: MobileLoginAgent["organization"], phone: string, application?: PhoneApplication): Promise<CodeHolder> {
+  const owner = await findPhoneOwner(prisma, organization.id, phone, application)
   if (owner.kind === "none") return { kind: "nobody", reason: "no_card" }
   if (owner.kind === "ambiguous") return { kind: "nobody", reason: "ambiguous" }
   const row = await prisma.mtmAgent.findFirst({ where: { id: owner.agentId, organizationId: organization.id } })

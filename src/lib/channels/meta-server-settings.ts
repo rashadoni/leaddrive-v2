@@ -37,11 +37,15 @@ export const META_SERVER_OWNED_SETTING_KEYS = [
   "revokedByMeta",
   "replyMode",
   "afterHoursAi",
+  "aiSchedule",
   "outOfOffice",
   "draftMode",
+  "telegramDrafts",
   "escalateKeywords",
   "aiThreshold",
   "aiRolloutPercent",
+  "learningStartedAt",
+  "learningRun",
 ] as const
 
 const META_TYPES: ReadonlySet<string> = new Set<string>(META_INBOX_CHANNEL_TYPES)

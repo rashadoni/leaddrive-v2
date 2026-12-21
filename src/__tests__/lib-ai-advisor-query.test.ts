@@ -290,7 +290,7 @@ describe("advisor payload filtering", () => {
 describe("advisor query governance", () => {
   it("allows advisor questions when tenant is below budget and daily request cap", async () => {
     vi.mocked(prisma.aiInteractionLog.aggregate).mockResolvedValue({ _sum: { costUsd: 0 } } as never)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { aiDailyBudgetUsd: 5, aiAdvisorDailyRequestLimit: 2 } } as never)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { aiMonthlyBudgetUsd: 5, aiAdvisorDailyRequestLimit: 2 } } as never)
     vi.mocked(prisma.aiInteractionLog.count).mockResolvedValue(1 as never)
 
     await expect(checkAdvisorQueryGovernance("org-1")).resolves.toMatchObject({
@@ -300,20 +300,20 @@ describe("advisor query governance", () => {
     })
   })
 
-  it("blocks advisor questions when daily AI budget is exhausted", async () => {
+  it("blocks advisor questions when the monthly AI budget is exhausted", async () => {
     vi.mocked(prisma.aiInteractionLog.aggregate).mockResolvedValue({ _sum: { costUsd: 6 } } as never)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { aiDailyBudgetUsd: 5, aiAdvisorDailyRequestLimit: 10 } } as never)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { aiMonthlyBudgetUsd: 5, aiAdvisorDailyRequestLimit: 10 } } as never)
     vi.mocked(prisma.aiInteractionLog.count).mockResolvedValue(0 as never)
 
     await expect(checkAdvisorQueryGovernance("org-1")).resolves.toMatchObject({
       allowed: false,
-      reason: "Daily AI budget exceeded: $6/$5",
+      reason: "Monthly AI budget exceeded: $6/$5",
     })
   })
 
   it("blocks advisor questions when tenant daily advisor request cap is reached", async () => {
     vi.mocked(prisma.aiInteractionLog.aggregate).mockResolvedValue({ _sum: { costUsd: 0 } } as never)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { aiDailyBudgetUsd: 5, aiAdvisorDailyRequestLimit: 2 } } as never)
+    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: { aiMonthlyBudgetUsd: 5, aiAdvisorDailyRequestLimit: 2 } } as never)
     vi.mocked(prisma.aiInteractionLog.count).mockResolvedValue(2 as never)
 
     await expect(checkAdvisorQueryGovernance("org-1")).resolves.toMatchObject({

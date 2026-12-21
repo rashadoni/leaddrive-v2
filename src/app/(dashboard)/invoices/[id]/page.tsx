@@ -1,5 +1,6 @@
 "use client"
 
+import { invoicePaymentBody } from "@/lib/invoices/payment-request"
 import { useEffect, useState, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -20,6 +21,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select } from "@/components/ui/select"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
+import { toast } from "sonner"
+import { Hint } from "@/components/hint"
+import { InvoiceProtocolCheck } from "@/components/contracts/invoice-protocol-check"
 import {
   ArrowLeft,
   FileSpreadsheet,
@@ -50,7 +54,8 @@ import {
   Loader2,
   X,
 } from "lucide-react"
-import { DEFAULT_CURRENCY, CURRENCY_SYMBOLS } from "@/lib/constants"
+import { CURRENCY_SYMBOLS } from "@/lib/constants"
+import { defaultCurrencyCode } from "@/lib/currency"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
@@ -59,6 +64,7 @@ import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-but
 
 interface InvoiceItem {
   id: string
+  productId?: string | null
   name: string
   description: string | null
   quantity: number
@@ -70,7 +76,8 @@ interface InvoiceItem {
 interface Payment {
   id: string
   amount: number
-  method: string
+  /** As the server stores it. */
+  paymentMethod: string
   reference: string | null
   notes: string | null
   paymentDate: string
@@ -83,6 +90,28 @@ interface AuditEntry {
   details: string | null
   createdAt: string
   user: { name: string | null; email: string } | null
+}
+
+/**
+ * /api/v1/audit-log answers `{ data: { logs } }` with the actor as
+ * actorName/actorEmail; this page was written for `{ entries }` with `user`,
+ * so its history never showed an audit row. Read both shapes.
+ */
+function auditEntries(body: unknown): AuditEntry[] {
+  const b = body as { entries?: AuditEntry[]; data?: { logs?: Array<Record<string, unknown>> } } | AuditEntry[]
+  if (Array.isArray(b)) return b
+  if (b?.entries) return b.entries
+  return (b?.data?.logs ?? []).map((log) => {
+    const newValue = (log.newValue ?? null) as Record<string, unknown> | null
+    return {
+      id: String(log.id),
+      action: String(log.action),
+      // A price that differs from the contract's protocol carries the reason written for it.
+      details: log.action === "price_deviation" && typeof newValue?.reason === "string" ? newValue.reason : null,
+      createdAt: String(log.createdAt),
+      user: log.actorName || log.actorEmail ? { name: (log.actorName as string | null) ?? null, email: String(log.actorEmail ?? "") } : null,
+    }
+  })
 }
 
 interface Invoice {
@@ -118,6 +147,8 @@ interface Invoice {
     phone: string | null
   } | null
   deal: { id: string; name: string } | null
+  /** The contract this invoice bills — its price protocol and acts (contract-documents.ts). */
+  contract?: { id: string; title: string; contractNumber: string } | null
   items: InvoiceItem[]
   payments: Payment[]
 }
@@ -308,11 +339,15 @@ function KpiCards({
 
 // ---------- Main page ----------
 
+/** The placeholders a reminder text may use — code, not words, so not in the translations (ICU reads «{{…}}» as a broken argument). */
+const CHAIN_TEMPLATE_VARS = "{{recipient_name}}, {{invoice_number}}, {{amount}}, {{balance_due}}, {{due_date}}"
+
 export default function InvoiceDetailPage() {
   const params = useParams()
   const router = useRouter()
   const { data: session } = useSession()
   const t = useTranslations("invoices")
+  const tdoc = useTranslations("contractDocuments")
   const tc = useTranslations("common")
 
   const orgId = (session?.user as { organizationId?: string })?.organizationId
@@ -424,7 +459,7 @@ export default function InvoiceDetailPage() {
       )
       if (res.ok) {
         const data = await res.json()
-        setAuditLog(Array.isArray(data) ? data : data.entries || [])
+        setAuditLog(auditEntries(data))
       }
     } catch {
       // ignore
@@ -584,7 +619,7 @@ export default function InvoiceDetailPage() {
         throw new Error("Sessiya bitib. Səhifəni yeniləyin.")
       }
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || tc("errorUpdateFailed"))
+      if (!res.ok) throw new Error(json.code === "CONTRACT_NOT_SIGNED" ? t("contractNotSigned", { number: json.contractNumber ?? "" }) : json.error || tc("errorUpdateFailed"))
       await fetchChain()
     } catch (err: any) {
       setChainError(err.message)
@@ -709,7 +744,7 @@ export default function InvoiceDetailPage() {
       issueDate: invoice.issueDate ? invoice.issueDate.split("T")[0] : "",
       dueDate: invoice.dueDate ? invoice.dueDate.split("T")[0] : "",
       paymentTerms: invoice.paymentTerms || "",
-      currency: invoice.currency || DEFAULT_CURRENCY,
+      currency: invoice.currency || defaultCurrencyCode(),
       voen: invoice.recipientVoen || "",
       recipientEmail: invoice.recipientEmail || "",
       notes: invoice.notes || "",
@@ -752,8 +787,24 @@ export default function InvoiceDetailPage() {
     window.open(url, "_blank")
   }
 
-  function handleDownloadAct() {
-    window.open(`/api/v1/invoices/${invoiceId}/act?format=html`, "_blank")
+  async function handleDownloadAct() {
+    // An invoice of a contract gets a real acceptance act — a document of the
+    // contract with its own lines, status and PDF (contract-documents.ts); the
+    // invoice's open act is returned instead of a second one. Without a
+    // contract, the printable page as before.
+    const contractId = invoice?.contract?.id
+    if (!contractId) {
+      window.open(`/api/v1/invoices/${invoiceId}/act?format=html`, "_blank")
+      return
+    }
+    const res = await fetch(`/api/v1/contracts/${encodeURIComponent(contractId)}/documents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "acceptance_act", invoiceId }),
+    }).catch(() => null)
+    const json = res ? await res.json().catch(() => null) : null
+    if (json?.success && json.data?.id) router.push(`/contracts/${contractId}/documents/${json.data.id}`)
+    else toast.error(tdoc("errCreate"))
   }
 
   async function handleRecordPayment() {
@@ -763,13 +814,7 @@ export default function InvoiceDetailPage() {
       const res = await fetch(`/api/v1/invoices/${invoiceId}/payments`, {
         method: "POST",
         headers,
-        body: JSON.stringify({
-          amount: Number(paymentForm.amount),
-          method: paymentForm.method,
-          paymentDate: paymentForm.paymentDate,
-          reference: paymentForm.reference || null,
-          notes: paymentForm.notes || null,
-        }),
+        body: JSON.stringify(invoicePaymentBody(paymentForm)),
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -806,7 +851,8 @@ export default function InvoiceDetailPage() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error || tc("errorUpdateFailed"))
+        // an invoice of a contract not signed yet stays with us (src/lib/clm/invoice-hold.ts)
+        throw new Error(body.code === "CONTRACT_NOT_SIGNED" ? t("contractNotSigned", { number: body.contractNumber ?? "" }) : body.error || tc("errorUpdateFailed"))
       }
       setShowSendDialog(false)
       fetchInvoice()
@@ -897,10 +943,12 @@ export default function InvoiceDetailPage() {
             <Download className="h-4 w-4 mr-1" />
             {t("downloadPdfNoStamp")}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleDownloadAct}>
-            <FileText className="h-4 w-4 mr-1" />
-            Akt
-          </Button>
+          <Hint text={invoice.contract ? tdoc("invoiceActHint") : null}>
+            <Button variant="outline" size="sm" onClick={handleDownloadAct} data-testid="invoice-act">
+              <FileText className="h-4 w-4 mr-1" />
+              {invoice.contract ? tdoc("invoiceAct") : "Akt"}
+            </Button>
+          </Hint>
           <Button variant="outline" size="sm" onClick={handleDuplicate}>
             <Copy className="h-4 w-4 mr-1" />
             {t("duplicate")}
@@ -924,6 +972,15 @@ export default function InvoiceDetailPage() {
       <KpiCards invoice={invoice} t={t} />
 
       <AdvisorRecordWidget entityType="invoice" entityId={invoice.id} orgId={orgId} title="Advisor risk" />
+
+      {invoice.contract && (
+        <InvoiceProtocolCheck
+          invoiceId={invoice.id}
+          contractId={invoice.contract.id}
+          items={invoice.items.map((i) => ({ productId: i.productId ?? null, name: i.name, unitPrice: Number(i.unitPrice) }))}
+          onRecorded={fetchAuditLog}
+        />
+      )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -1251,7 +1308,8 @@ export default function InvoiceDetailPage() {
                       <th className="pb-2 font-medium text-muted-foreground text-right">
                         {t("amount")}
                       </th>
-                      <th className="pb-2 font-medium text-muted-foreground">
+                      {/* the amount stands right, the method left: without the gap they read «MəbləğMetod» */}
+                      <th className="pb-2 pl-6 font-medium text-muted-foreground">
                         {t("method")}
                       </th>
                       <th className="pb-2 font-medium text-muted-foreground">
@@ -1287,9 +1345,9 @@ export default function InvoiceDetailPage() {
                             {payment.amount.toLocaleString()}{" "}
                             {invoice.currency}
                           </td>
-                          <td className="py-2.5">
+                          <td className="py-2.5 pl-6">
                             <Badge variant="outline">
-                              {t(`paymentMethod_${payment.method}`)}
+                              {t(`paymentMethod_${payment.paymentMethod}`)}
                             </Badge>
                           </td>
                           <td className="py-2.5 text-muted-foreground">
@@ -1361,7 +1419,7 @@ export default function InvoiceDetailPage() {
                     id: `payment-${p.id}`,
                     icon: <CreditCard className="h-3.5 w-3.5 text-green-500" />,
                     label: t("activityPaymentRecorded"),
-                    detail: `${p.amount.toLocaleString()} ${invoice.currency} — ${t(`paymentMethod_${p.method}`)}${p.reference ? ` (${p.reference})` : ""}`,
+                    detail: `${p.amount.toLocaleString()} ${invoice.currency} — ${t(`paymentMethod_${p.paymentMethod}`)}${p.reference ? ` (${p.reference})` : ""}`,
                     date: p.createdAt,
                   })
                 })
@@ -1379,7 +1437,7 @@ export default function InvoiceDetailPage() {
                   items.push({
                     id: entry.id,
                     icon: <Clock className="h-3.5 w-3.5 text-muted-foreground" />,
-                    label: `${entry.user?.name || entry.user?.email || t("system")}: ${entry.action}`,
+                    label: `${entry.user?.name || entry.user?.email || t("system")}: ${entry.action === "price_deviation" ? tdoc("activityPriceDeviation") : entry.action}`,
                     detail: entry.details || undefined,
                     date: entry.createdAt,
                   })
@@ -1620,7 +1678,7 @@ export default function InvoiceDetailPage() {
         {/* ===== Add Chain Step Dialog ===== */}
         <Dialog open={addStepOpen} onOpenChange={setAddStepOpen}>
           <DialogHeader>
-            <DialogTitle>{t("chainAddStepTitle").replace("{num}", String(chainSteps.length + 1))}</DialogTitle>
+            <DialogTitle>{t("chainAddStepTitle", { num: chainSteps.length + 1 })}</DialogTitle>
           </DialogHeader>
           <DialogContent>
             {/* Step type grid */}
@@ -1659,7 +1717,7 @@ export default function InvoiceDetailPage() {
                   </div>
                   <div>
                     <Label className="text-xs text-muted-foreground">
-                      {t("chainBodyLabel")} · {t("chainVarsHint")}
+                      {t("chainBodyLabel")} · {t("chainVarsHint", { vars: CHAIN_TEMPLATE_VARS })}
                     </Label>
                     <Textarea
                       value={newStepConfig.body || ""}
@@ -1673,7 +1731,7 @@ export default function InvoiceDetailPage() {
               {(newStepType === "sms" || newStepType === "send_whatsapp" || newStepType === "send_telegram") && (
                 <div>
                   <Label className="text-xs text-muted-foreground">
-                    {t("chainMessageLabel")} · {t("chainVarsHint")}
+                    {t("chainMessageLabel")} · {t("chainVarsHint", { vars: CHAIN_TEMPLATE_VARS })}
                   </Label>
                   <Textarea
                     value={newStepConfig.message || ""}
@@ -1772,13 +1830,13 @@ export default function InvoiceDetailPage() {
 
       {/* ===== Record Payment Dialog ===== */}
       <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <CreditCard className="h-5 w-5" />
+            {t("recordPayment")}
+          </DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <CreditCard className="h-5 w-5" />
-              {t("recordPayment")}
-            </DialogTitle>
-          </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>{t("amount")}</Label>
@@ -1864,37 +1922,37 @@ export default function InvoiceDetailPage() {
               </p>
             )}
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowPaymentDialog(false)}
-              disabled={paymentLoading}
-            >
-              {tc("cancel")}
-            </Button>
-            <Button onClick={handleRecordPayment} disabled={paymentLoading}>
-              {paymentLoading ? (
-                <span className="flex items-center gap-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                  {tc("saving")}
-                </span>
-              ) : (
-                t("recordPayment")
-              )}
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setShowPaymentDialog(false)}
+            disabled={paymentLoading}
+          >
+            {tc("cancel")}
+          </Button>
+          <Button onClick={handleRecordPayment} disabled={paymentLoading}>
+            {paymentLoading ? (
+              <span className="flex items-center gap-2">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                {tc("saving")}
+              </span>
+            ) : (
+              t("recordPayment")
+            )}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       {/* ===== Edit Invoice Dialog ===== */}
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Pencil className="h-5 w-5" />
-              {tc("edit")}
-            </DialogTitle>
-          </DialogHeader>
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog} widthClassName="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-5 w-5" />
+            {tc("edit")}
+          </DialogTitle>
+        </DialogHeader>
+        <DialogContent>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>{t("title")}</Label>
@@ -1977,31 +2035,31 @@ export default function InvoiceDetailPage() {
               </p>
             )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={editLoading}>
-              {tc("cancel")}
-            </Button>
-            <Button onClick={handleSaveEdit} disabled={editLoading}>
-              {editLoading ? (
-                <span className="flex items-center gap-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                  {tc("saving")}
-                </span>
-              ) : tc("save")}
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowEditDialog(false)} disabled={editLoading}>
+            {tc("cancel")}
+          </Button>
+          <Button onClick={handleSaveEdit} disabled={editLoading}>
+            {editLoading ? (
+              <span className="flex items-center gap-2">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                {tc("saving")}
+              </span>
+            ) : tc("save")}
+          </Button>
+        </DialogFooter>
       </Dialog>
 
       {/* ===== Send Invoice Dialog ===== */}
       <Dialog open={showSendDialog} onOpenChange={setShowSendDialog}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Send className="h-5 w-5" />
+            {t("sendInvoice")}
+          </DialogTitle>
+        </DialogHeader>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Send className="h-5 w-5" />
-              {t("sendInvoice")}
-            </DialogTitle>
-          </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>{t("recipientEmail")}</Label>
@@ -2048,29 +2106,29 @@ export default function InvoiceDetailPage() {
               </p>
             )}
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowSendDialog(false)}
-              disabled={sendLoading}
-            >
-              {tc("cancel")}
-            </Button>
-            <Button onClick={handleSendInvoice} disabled={sendLoading}>
-              {sendLoading ? (
-                <span className="flex items-center gap-2">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                  {t("sending")}
-                </span>
-              ) : (
-                <>
-                  <Send className="h-4 w-4 mr-1" />
-                  {t("send")}
-                </>
-              )}
-            </Button>
-          </DialogFooter>
         </DialogContent>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setShowSendDialog(false)}
+            disabled={sendLoading}
+          >
+            {tc("cancel")}
+          </Button>
+          <Button onClick={handleSendInvoice} disabled={sendLoading}>
+            {sendLoading ? (
+              <span className="flex items-center gap-2">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                {t("sending")}
+              </span>
+            ) : (
+              <>
+                <Send className="h-4 w-4 mr-1" />
+                {t("send")}
+              </>
+            )}
+          </Button>
+        </DialogFooter>
       </Dialog>
     </div>
   )

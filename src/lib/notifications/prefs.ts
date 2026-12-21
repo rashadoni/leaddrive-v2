@@ -1,3 +1,4 @@
+import { ATTENDANCE_EXPLANATION_NOTIFICATION_KIND } from "@/lib/mtm/attendance-explanation-notification"
 import { MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_KIND } from "@/lib/mtm/attendance-installation-notification"
 import { MTM_ATTENDANCE_RISK_NOTIFICATION_KIND } from "@/lib/mtm/attendance-risk-notification"
 import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/attendance-request-notification"
@@ -10,7 +11,9 @@ import { MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/attendance-r
  * backend push block and the toast gate in the bell component.
  */
 import { MTM_LOCATION_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/customer-location-request-notification"
+import { MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_KIND, MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/client-request-notification"
 import { MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_KIND } from "@/lib/mtm/contact-create-request-notification"
+import { PUBLIC_CALENDAR_NOTIFICATION_KIND } from "@/lib/mtm/az-calendar-notification"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -47,6 +50,14 @@ export const DEFAULT_SECTION_PUSH: Record<string, boolean> = {
   Support: true,
   Marketing: false,
   Finance: false,
+  // Every procurement notice asks someone to act — approve an order, call a late
+  // supplier, check a purchase the deal changed under — and the module was built to
+  // tell its people with a push (docs/sales-procurement/README.md, 6.3). Few a day.
+  Procurement: true,
+  // The same for the workshop: your stage can start, work has stopped, the order is ready or late.
+  Manufacturing: true,
+  // A document waits for this very person, or one they sent was answered.
+  "Signatures & Requests": true,
   Analytics: false,
   Communication: false,
   VoIP: false,
@@ -63,6 +74,8 @@ export const DEFAULT_SECTION_PUSH: Record<string, boolean> = {
 // KINDS_ON_UNLESS_SWITCHED_OFF
 // ---------------------------------------------------------------------------
 
+export const TASK_REMINDER_NOTIFICATION_KIND = "task.reminder"
+
 /**
  * Kinds that do not follow their section's switch: each is on until the person
  * switches off that very kind.
@@ -78,9 +91,26 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   MTM_LOCATION_REQUEST_NOTIFICATION_KIND,
   // A new-doctor request waited twelve days unseen (owner, 2026-10-20).
   MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_KIND,
+  // A change to a doctor and a new client place wait for the same people (2026-12-20).
+  MTM_CONTACT_CHANGE_REQUEST_NOTIFICATION_KIND,
+  MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_KIND,
   MTM_ATTENDANCE_REQUEST_NOTIFICATION_KIND,
   MTM_ATTENDANCE_RISK_NOTIFICATION_KIND,
   MTM_ATTENDANCE_INSTALLATION_NOTIFICATION_KIND,
+  // An employee's explanation for being late or absent waits for a decision (2026-11-20).
+  ATTENDANCE_EXPLANATION_NOTIFICATION_KIND,
+  // Once a year: next year's official holidays are waiting for an admin to add them.
+  PUBLIC_CALENDAR_NOTIFICATION_KIND,
+  // A reminder the person set for himself (inbox panel «Напомнить», 2026-11-15): a section
+  // switched off by default must not swallow the one notice he asked for.
+  TASK_REMINDER_NOTIFICATION_KIND,
+  // A colleague called this very person with @ in a record's «Müzakirə» and waits for an answer; the Sales
+  // section is off by default and would have swallowed it (src/lib/discussions/notify.ts).
+  "deal.discussion_mention",
+  "contract.discussion_mention",
+  // An employee disagreed with an answer about their call and waits for a supervisor (owner 2026-12-21:
+  // «Колокольчик и пуш»); the VoIP section is off by default (src/lib/call-quality/dispute-notice.ts).
+  "call_quality.dispute",
 ])
 
 // ---------------------------------------------------------------------------

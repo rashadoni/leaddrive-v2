@@ -51,7 +51,9 @@ export async function POST(req: NextRequest) {
       if (!body.ok) return body.response
       const { organizationSlug, phone, code, application, challengeId } = body.value
       const limited = await codeFlowRateLimit(req, "mtm-mobile-login-code-verify", `${organizationSlug}:${phoneDigits(phone)}`, {
-        ip: [20, 600],
+        // One office Wi-Fi is one address (2026-11-05; was 20). Guessing a
+        // code is bounded by the number and by the code's own lock.
+        ip: [200, 600],
         principal: [10, 600],
       })
       if (limited) return limited
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
           setupToken: recovery.setupToken, agent: { name: recovery.name }, organizationName: organization.name,
         } }, { headers: NO_STORE })
       } else if (challengeId) return refused("invalid")
-      const holder = await codeHolder(organization, phone)
+      const holder = await codeHolder(organization, phone, application)
       // Nobody to sign in: answered as a wrong code — no code was ever sent.
       if (holder.kind === "nobody") return refused("invalid")
 

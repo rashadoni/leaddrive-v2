@@ -39,6 +39,31 @@ describe("canNotifyEntityType", () => {
     expect(canNotifyEntityType(adminOrg, "campaign")).toBe(true)
   })
 
+  // Meetings are their own module since 2026-11-10. Until 2026-12-01 this gate still asked for
+  // Sales, so a salon that bought Meetings alone never saw a meeting in its bell.
+  it("meetings follow the Meetings module, not Sales", () => {
+    const of = (role: "admin" | "manager" | "support", modules: Record<string, boolean>) => ({ role, plan: "", modules })
+    for (const entity of ["booking", "booking_reply_limit"]) {
+      // A salon: Meetings without Sales.
+      expect(canNotifyEntityType(of("admin", { booking: true }), entity), entity).toBe(true)
+      expect(canNotifyEntityType(of("manager", { booking: true, crm: true }), entity), entity).toBe(true)
+      // Meetings switched off, Sales on: no meetings in the bell.
+      expect(canNotifyEntityType(of("admin", { booking: false, sales: true }), entity), entity).toBe(false)
+      // A record written before the split has no tick of its own and follows Sales, as the section did.
+      expect(canNotifyEntityType(of("manager", { crm: true, sales: true }), entity), entity).toBe(true)
+      expect(canNotifyEntityType(of("manager", { crm: true }), entity), entity).toBe(false)
+    }
+  })
+
+  // The contract wizard makes a company card. An organization that bought «Договоры» alone has no CRM, so a
+  // notice about a company is shown to nobody there — the wizard files it under the contract instead.
+  it("an organization with Contracts alone sees a contract's notice, not a company's", () => {
+    const contractsOnly = { role: "admin" as const, plan: "", modules: { contracts: true } as Record<string, boolean> }
+    expect(canNotifyEntityType(contractsOnly, "contract")).toBe(true)
+    expect(canNotifyEntityType(contractsOnly, "company")).toBe(false)
+    expect(canNotifyEntityType({ ...contractsOnly, modules: { contracts: true, crm: true } }, "company")).toBe(true)
+  })
+
   it("returns false for unknown entityType (fail-closed)", () => {
     const adminOrg = { ...supportOrgAllModules, role: "admin" as const }
     expect(canNotifyEntityType(adminOrg, "unknown_entity_type")).toBe(false)
@@ -518,7 +543,7 @@ describe("accessibleSections", () => {
     expect(sections).toContain("Analytics")
   })
 
-  it("viewer: empty modules → NO sections; legacy core → CRM only (group expansion)", () => {
+  it("viewer: empty modules → only always-on Settings; legacy core → CRM (group expansion)", () => {
     // MC-T4 re-tag: nav items carry group ids and none is alwaysOn — a
     // saved-empty record ({} = Clear All) grants nothing, even for viewer
     // (viewer's *:read wildcard passes the ROLE gate but not the ORG gate).
@@ -527,7 +552,8 @@ describe("accessibleSections", () => {
       plan: "enterprise",
       modules: {} as Record<string, boolean>,
     }
-    expect(accessibleSections(cleared)).toEqual([])
+    // …except Settings, which is always on (2026-11-06).
+    expect(accessibleSections(cleared)).toEqual(["Settings"])
     // Legacy-shaped record: core → crm via 3b expansion → CRM section only.
     const ctx = {
       role: "viewer" as const,

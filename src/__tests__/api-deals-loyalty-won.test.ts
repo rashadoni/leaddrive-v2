@@ -8,10 +8,22 @@
  * loyalty failure never fails the deal update.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest"
+
+// «Код и название сделки» is off for the deals here (src/lib/deals/deal-naming.ts): these mocked
+// clients have no organisation row to read it from. The rule itself is proven on Postgres —
+// deal-code-name-postgres.test.ts.
+vi.mock("@/lib/deals/deal-naming-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/deals/deal-naming-store")>()),
+  loadDealNaming: async () => (await import("@/lib/deals/deal-naming")).DEAL_NAMING_DEFAULT,
+  namedDealData: async (_tx: unknown, _organizationId: string, data: unknown) => data,
+}))
 import { NextRequest } from "next/server"
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
+    $queryRawUnsafe: vi.fn().mockResolvedValue([]),
+    $executeRawUnsafe: vi.fn().mockResolvedValue(0),
     deal: { groupBy: vi.fn().mockResolvedValue([]), findFirst: vi.fn(), updateMany: vi.fn() },
     pipelineStage: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn() },
     attributionModel: { updateMany: vi.fn() },

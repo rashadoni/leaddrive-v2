@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { createNotification } from "@/lib/notifications"
+import { botHandedOverNotice, escalationKeywordNotice, titlesInEveryLanguage } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 
 /**
  * Keyword auto-escalation for the omnichannel inbox. When a customer's inbound message
@@ -43,22 +44,71 @@ export async function notifyEscalationTeam(opts: {
       where: { organizationId: opts.orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
       select: { id: true },
     })
-    await Promise.all(
-      team.map((u: { id: string }) =>
-        createNotification({
-          organizationId: opts.orgId,
-          userId: u.id,
-          type: "warning",
-          title: "Диалог требует оператора",
-          message: `Клиент ${opts.contactName} написал ключевое слово «${opts.keyword}» (${opts.platform}) — нужен ответ человека`,
-          entityType: "inbox_message",
-          entityId: opts.conversationId,
-          kind: "inbox.message",
-          push: true,
-        }).catch(() => {}),
-      ),
-    )
+    await notifyPeopleInLanguage({
+      organizationId: opts.orgId,
+      userIds: team.map((u: { id: string }) => u.id),
+      type: "warning",
+      text: escalationKeywordNotice({ contact: opts.contactName, keyword: opts.keyword, platform: opts.platform }),
+      entityType: "inbox_message",
+      entityId: opts.conversationId,
+      kind: "inbox.message",
+      push: true,
+    })
   } catch {
     /* notification failure must never block the webhook 200 */
+  }
+}
+
+/** How long one «the bot handed this conversation over» notice covers the conversation. */
+const NEEDS_PERSON_NOTICE_WINDOW_MS = 60 * 60 * 1000
+
+/**
+ * The AI could not finish a conversation and a person has to take it — on a channel whose messages
+ * do not become Service Desk tickets (a WhatsApp number set to «Переписка»,
+ * lib/channels/whatsapp-inbound-purpose). On a «Поддержка» number the same moment opens a ticket,
+ * and the ticket is what brings a person; here the inbox team gets the bell and the push instead —
+ * the notice the social channels' AI already sends when it hands a conversation over
+ * (lib/social/ai-autoreply).
+ *
+ * At most one notice per conversation an hour: a customer who keeps writing while nobody has
+ * answered yet would otherwise ring the whole team on every message. Returns whether the team was
+ * notified. Best-effort — a failure never blocks the webhook's 200 or the reply.
+ */
+export async function notifyConversationNeedsPerson(opts: {
+  orgId: string
+  conversationId: string
+  platform: string
+}): Promise<boolean> {
+  try {
+    const text = botHandedOverNotice({ platform: opts.platform })
+    const recent = await prisma.notification.findFirst({
+      where: {
+        organizationId: opts.orgId,
+        entityType: "inbox_message",
+        entityId: opts.conversationId,
+        // Colleagues are told in their own languages, so the notice may already be there in any of them.
+        title: { in: titlesInEveryLanguage(text) },
+        createdAt: { gt: new Date(Date.now() - NEEDS_PERSON_NOTICE_WINDOW_MS) },
+      },
+      select: { id: true },
+    })
+    if (recent) return false
+    const team = await prisma.user.findMany({
+      where: { organizationId: opts.orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
+      select: { id: true },
+    })
+    await notifyPeopleInLanguage({
+      organizationId: opts.orgId,
+      userIds: team.map((u: { id: string }) => u.id),
+      type: "warning",
+      text,
+      entityType: "inbox_message",
+      entityId: opts.conversationId,
+      kind: "inbox.message",
+      push: true,
+    })
+    return team.length > 0
+  } catch {
+    return false
   }
 }

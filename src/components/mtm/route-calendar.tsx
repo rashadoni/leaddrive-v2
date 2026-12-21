@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/format-date"
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
 import { isPastMtmCalendarDay } from "@/lib/mtm/calendar-day-tone"
 import { isMtmRouteShortOfPlan, summarizeMtmCalendarDay } from "@/lib/mtm/calendar-day-summary"
+import { MtmWord } from "@/components/mtm/button-word"
 
 interface RouteCalendarProps {
   routes: MtmRouteRecord[]
@@ -172,16 +173,16 @@ export function MtmRouteCalendar({
         </div>
         <div className="flex items-center justify-between gap-1 sm:justify-end">
           <Hint text={t("hint.previousMonth")}>
-            <Button data-testid="mtm-route-calendar-previous-month" variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("previousMonth")} onClick={() => moveMonth(-1)}>
-              <ChevronLeft className="h-4 w-4" />
+            <Button data-testid="mtm-route-calendar-previous-month" variant="ghost" size="sm" className="min-h-11 gap-1.5" aria-label={t("previousMonth")} onClick={() => moveMonth(-1)}>
+              <ChevronLeft className="h-4 w-4" /><MtmWord word="previous" />
             </Button>
           </Hint>
           <div className="min-w-32 px-2 text-center text-sm font-semibold capitalize sm:min-w-40">
             {formatDate(month, locale, { month: "long", year: "numeric" })}
           </div>
           <Hint text={t("hint.nextMonth")}>
-            <Button data-testid="mtm-route-calendar-next-month" variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("nextMonth")} onClick={() => moveMonth(1)}>
-              <ChevronRight className="h-4 w-4" />
+            <Button data-testid="mtm-route-calendar-next-month" variant="ghost" size="sm" className="min-h-11 gap-1.5" aria-label={t("nextMonth")} onClick={() => moveMonth(1)}>
+              <MtmWord word="next" /><ChevronRight className="h-4 w-4" />
             </Button>
           </Hint>
           <Hint text={t("hint.today")}><Button variant="outline" className="min-h-11 px-3" onClick={returnToCurrentMonth}>{t("todayAction")}</Button></Hint>
@@ -205,7 +206,7 @@ export function MtmRouteCalendar({
       <div data-testid="mtm-mobile-calendar-agenda" className="p-3 xl:hidden">
         <div className="grid grid-cols-7" aria-label={t("calendarTitle")}>
           {weekdayKeys.map((weekday) => (
-            <div key={weekday} className="py-2 text-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div key={weekday} className="py-2 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t(`weekday.${weekday}`)}
             </div>
           ))}
@@ -293,8 +294,8 @@ export function MtmRouteCalendar({
                     quiet «+» in the day header serves full and empty days alike:
                     it appears on hover or focus and stays visible on touch. */}
                 {isCurrentMonth ? (
-                  <Button data-testid="mtm-route-calendar-plan" variant="ghost" size="icon" className="min-h-11 min-w-11 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" aria-label={t("planRouteOnDate", { date: formatDate(day.date, locale) })} onClick={() => onCreateRoute(key)} disabled={!canCreateRoutes} title={canCreateRoutes ? t("planRouteOnDate", { date: formatDate(day.date, locale) }) : t("selfPlanningDisabled")}>
-                    <Plus className="h-4 w-4" />
+                  <Button data-testid="mtm-route-calendar-plan" variant="ghost" size="sm" className="min-h-11 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 gap-1.5" aria-label={t("planRouteOnDate", { date: formatDate(day.date, locale) })} onClick={() => onCreateRoute(key)} disabled={!canCreateRoutes} title={canCreateRoutes ? t("planRouteOnDate", { date: formatDate(day.date, locale) }) : t("selfPlanningDisabled")}>
+                    <Plus className="h-4 w-4" /><MtmWord word="plan" />
                   </Button>
                 ) : null}
               </div>
@@ -302,7 +303,7 @@ export function MtmRouteCalendar({
                 // The reason is visible, not only in `title`: a tooltip does
                 // not exist on a tablet, and this task is about the manager
                 // knowing WHY a day is grey.
-                <div className="mb-1 truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground" data-testid="mtm-calendar-closed-reason">
+                <div className="mb-1 truncate text-xs font-medium uppercase tracking-wide text-muted-foreground" data-testid="mtm-calendar-closed-reason">
                   {closedReason}
                 </div>
               ) : null}

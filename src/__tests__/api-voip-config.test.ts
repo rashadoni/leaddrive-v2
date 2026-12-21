@@ -44,6 +44,9 @@ vi.mock("@/lib/voip/endpoint-guard", async (importOriginal) => ({
   validateVoipSettingsEndpoint: mocks.validateEndpoint,
 }));
 
+// Whose channel the order line stands on is its own suite (lib-order-line-of-channel).
+vi.mock("@/lib/voice-agent/pharmacy/order-line-of-channel", () => ({ orderLineOfChannel: vi.fn(async () => null) }));
+
 import { GET, PUT } from "@/app/api/v1/voip/config/route";
 
 const row = {
@@ -352,6 +355,100 @@ describe("VoIP-only provider configuration", () => {
         settings: expect.objectContaining({ inboundAnswerMode: "ai", inboundAiAfterRings: 2, voiceAgentInboundRules: "Stored inbound rules" }),
       }),
     }));
+  });
+
+  it("saves the switch that lets the AI book appointments on the calls it answers", async () => {
+    mocks.findFirst.mockResolvedValue(row);
+    mocks.update.mockResolvedValue(row);
+    const payload = asteriskPayload({ id: "voip_1" });
+    Object.assign(payload.settings, { voiceAgentMode: "inbound", inboundAnswerMode: "ai", phoneBookingEnabled: true });
+
+    const res = await PUT(request("PUT", payload));
+
+    expect(res.status).toBe(200);
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ phoneBookingEnabled: true, inboundAnswerMode: "ai" }) }),
+    }));
+  });
+
+  it("keeps the stored booking switch when a tab from before it saves, and lets a newer tab turn it off", async () => {
+    mocks.findFirst.mockResolvedValue({ ...row, settings: { ...row.settings, inboundAnswerMode: "ai", phoneBookingEnabled: true } });
+    mocks.update.mockResolvedValue(row);
+
+    expect((await PUT(request("PUT", asteriskPayload({ id: "voip_1" })))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ phoneBookingEnabled: true }) }),
+    }));
+
+    const off = asteriskPayload({ id: "voip_1" });
+    Object.assign(off.settings, { inboundAnswerMode: "ai", phoneBookingEnabled: false });
+    expect((await PUT(request("PUT", off))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ phoneBookingEnabled: false }) }),
+    }));
+  });
+
+  it("saves the switch that records operators' calls, keeps it for a tab from before it, and lets an administrator turn it off", async () => {
+    mocks.findFirst.mockResolvedValue(row);
+    mocks.update.mockResolvedValue(row);
+    const on = asteriskPayload({ id: "voip_1" });
+    Object.assign(on.settings, { operatorCallAnalysis: true });
+    expect((await PUT(request("PUT", on))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ operatorCallAnalysis: true }) }),
+    }));
+
+    // A tab opened before the switch existed sends nothing about it.
+    mocks.findFirst.mockResolvedValue({ ...row, settings: { ...row.settings, operatorCallAnalysis: true } });
+    expect((await PUT(request("PUT", asteriskPayload({ id: "voip_1" })))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ operatorCallAnalysis: true }) }),
+    }));
+
+    const off = asteriskPayload({ id: "voip_1" });
+    Object.assign(off.settings, { operatorCallAnalysis: false });
+    expect((await PUT(request("PUT", off))).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ settings: expect.objectContaining({ operatorCallAnalysis: false }) }),
+    }));
+
+    // Anything but yes or no is refused before a write.
+    mocks.update.mockClear();
+    const wrong = asteriskPayload({ id: "voip_1" });
+    Object.assign(wrong.settings, { operatorCallAnalysis: "yes" });
+    expect((await PUT(request("PUT", wrong))).status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses the booking switch where the AI does not answer the call itself, before writing", async () => {
+    for (const overrides of [
+      { phoneBookingEnabled: true }, // no inbound answer chosen: people answer
+      { phoneBookingEnabled: true, inboundAnswerMode: "human" },
+      { phoneBookingEnabled: true, inboundAnswerMode: "ai", voiceAgentEnabled: false, voiceAgentPrompt: "" },
+    ]) {
+      const payload = asteriskPayload({ id: "voip_1" });
+      Object.assign(payload.settings, overrides);
+      const res = await PUT(request("PUT", payload));
+      expect(res.status, JSON.stringify(overrides)).toBe(400);
+    }
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses rules and knowledge too long for a booking call, and takes the same text with the switch off", async () => {
+    mocks.findFirst.mockResolvedValue(row);
+    mocks.update.mockResolvedValue(row);
+    const long = asteriskPayload({ id: "voip_1" });
+    Object.assign(long.settings, { inboundAnswerMode: "ai", phoneBookingEnabled: true, voiceAgentKnowledge: "Fakt. ".repeat(2_500) });
+
+    expect((await PUT(request("PUT", long))).status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+
+    // Without the switch the call takes the station's general path, which has no such bound.
+    Object.assign(long.settings, { phoneBookingEnabled: false });
+    expect((await PUT(request("PUT", long))).status).toBe(200);
+    // And a text that fits is saved with the switch on.
+    Object.assign(long.settings, { phoneBookingEnabled: true, voiceAgentKnowledge: "Fakt. ".repeat(1_000) });
+    expect((await PUT(request("PUT", long))).status).toBe(200);
   });
 
   it("lets an administrator clear inbound rules without touching general rules", async () => {

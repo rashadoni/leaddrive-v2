@@ -20,7 +20,7 @@ import {
   ArrowLeft, Pencil, Trash2, FileCheck, DollarSign, Calendar, Clock, CheckCircle2,
   Send, FileOutput, Building2, User, Hash, FileText, Package, Percent, Download,
 } from "lucide-react"
-import { DEFAULT_CURRENCY } from "@/lib/constants"
+import { defaultCurrencyCode } from "@/lib/currency"
 import { HelpButton } from "@/components/help/help-button"
 
 interface OfferItem {
@@ -92,7 +92,7 @@ export default function OfferDetailPage() {
 
   useEffect(() => {
     if (params.id) fetchOffer()
-  }, [params.id, session])
+  }, [params.id, session?.user?.id, session?.user?.organizationId])
 
   const handleDelete = async () => {
     const res = await fetch(`/api/v1/offers/${params.id}`, {
@@ -161,7 +161,7 @@ export default function OfferDetailPage() {
   const openSendDialog = () => {
     setSendEmail(offer?.recipientEmail || "")
     setSendSubject(`${t("emailSubjectPrefix")} ${offer?.offerNumber || ""}`)
-    setSendMessage(`${t("emailGreeting")}\n\n${t("emailBody")} ${offer?.offerNumber || ""}.\n${t("emailAmount")}: ${formatCurrency(calculations.total)} ${offer?.currency || DEFAULT_CURRENCY}\n\n${t("emailRegards")}`)
+    setSendMessage(`${t("emailGreeting")}\n\n${t("emailBody")} ${offer?.offerNumber || ""}.\n${t("emailAmount")}: ${formatCurrency(calculations.total)} ${offer?.currency || defaultCurrencyCode()}\n\n${t("emailRegards")}`)
     setSendError("")
     setSendSuccess(false)
     setSendOpen(true)
@@ -291,7 +291,7 @@ export default function OfferDetailPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <ColorStatCard
           label={t("grandTotal")}
-          value={`${formatCurrency(calculations.total)} ${offer.currency || DEFAULT_CURRENCY}`}
+          value={`${formatCurrency(calculations.total)} ${offer.currency || defaultCurrencyCode()}`}
           icon={<DollarSign className="h-4 w-4" />}
          
         />
@@ -407,7 +407,7 @@ export default function OfferDetailPage() {
               </div>
               <div>
                 <span className="text-muted-foreground">{t("currency")}:</span>
-                <span className="ml-2 font-medium">{offer.currency || DEFAULT_CURRENCY}</span>
+                <span className="ml-2 font-medium">{offer.currency || defaultCurrencyCode()}</span>
               </div>
               <div>
                 <span className="text-muted-foreground">{t("colValidUntil")}:</span>

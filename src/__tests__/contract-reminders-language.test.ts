@@ -90,8 +90,12 @@ describe("who reads which language", () => {
 
   it("says overdue or coming due, for the managers and for the one it is assigned to", () => {
     const due = new Date("2026-10-20T00:00:00.000Z")
-    expect(milestoneReminderText("az", { label: "Avans ödənişi", contractTitle: "Təchizat", dueAt: due, overdue: true }).managers.title).toBe("Mərhələ gecikir: Avans ödənişi")
-    expect(milestoneReminderText("ru", { label: "Аванс", contractTitle: "Поставка", dueAt: due, overdue: false }).owner.message).toContain("скоро наступает")
+    expect(milestoneReminderText("az", { label: "Avans ödənişi", contractTitle: "Təchizat", dueAt: due, overdue: true }).managers.title).toBe("Müddət keçib: Avans ödənişi")
+    expect(milestoneReminderText("ru", { label: "Аванс", contractTitle: "Поставка", dueAt: due, overdue: false }).owner.message).toContain("вам нужно сделать «Аванс»")
+    // the other side's obligation, watched by our person
+    const theirs = milestoneReminderText("ru", { label: "Подписать акт", contractTitle: "Поставка", dueAt: due, overdue: true, party: "counterparty" })
+    expect(theirs.owner.title).toBe("Проверьте: Подписать акт")
+    expect(theirs.owner.message).toContain("другая сторона должна сделать «Подписать акт»")
     expect(approvalOverdueText("az", { contractRef: "CTR-7", contractTitle: "Təchizat", stage: "Hüquq", level: 2 }).assignee.title).toBe("Qərarınız gözlənilir: «Hüquq»")
   })
 

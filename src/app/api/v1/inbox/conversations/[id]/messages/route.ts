@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
+import { withConversationChannelAccess } from "@/lib/inbox/channel-access"
 import { prisma } from "@/lib/prisma"
 import { withInboxSessionWrite } from "@/lib/inbox/route-auth"
 
-export const POST = withInboxSessionWrite(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const POST = withInboxSessionWrite(withConversationChannelAccess(async (req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
   const { text, deliveryIdempotencyKey } = await req.json()
 
@@ -52,6 +53,7 @@ export const POST = withInboxSessionWrite(async (req, { orgId }, { params }: { p
     const chatId = conv.externalId
     if (token) {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        signal: AbortSignal.timeout(15_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: chatId, text }),
@@ -90,4 +92,4 @@ export const POST = withInboxSessionWrite(async (req, { orgId }, { params }: { p
   })
 
   return NextResponse.json({ success: true, data: msg })
-})
+}))

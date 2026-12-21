@@ -1,0 +1,37 @@
+/**
+ * «Главное → Настройки» of the books (ERP card 008): what the section consists of, in the
+ * order the settings are filled in. A form that is not there yet has no `href`; the card
+ * that brings it writes its address here.
+ */
+export type SettingsItemId =
+  | "functionality" | "organizations" | "policy" | "taxes" | "chart"
+  | "opening" | "parameters" | "posting"
+
+export interface SettingsItem { id: SettingsItemId; href?: string }
+
+const HOME = "/accounting/settings"
+export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administration"; items: readonly SettingsItem[] }[] = [
+  {
+    id: "settings",
+    items: [
+      { id: "functionality", href: `${HOME}/functionality` },
+      { id: "organizations", href: `${HOME}/organizations` },
+      { id: "policy" },
+      { id: "taxes" },
+      { id: "chart" },
+    ],
+  },
+  { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting" }] },
+  { id: "start", items: [{ id: "opening" }] },
+]
+
+/** The order an organization is prepared in. The opening balances are always the last. */
+export const SETUP_ORDER = ["functionality", "parameters", "policy", "taxes", "directories", "opening"] as const
+
+/** «Параметры учёта»: one for the whole tenant, no history. */
+export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms" | "supplierTerms"; href?: string }[] = [
+  { id: "chartSetup" }, { id: "customerTerms" }, { id: "supplierTerms" },
+]
+
+export const settingsHref = (id: string): string | undefined =>
+  SETTINGS_GROUPS.flatMap((group) => group.items).find((item) => item.id === id)?.href

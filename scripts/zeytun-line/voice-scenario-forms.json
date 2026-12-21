@@ -1,0 +1,115 @@
+{
+  "about": "Owner's call 2026-11-30 (e96f9479, TS-1007): «Nurofen paraşok, 3 qutu» was answered «Nurofenin toz forması yoxdur. Hansı formanı istərdiniz?» — the forms there are were not named, on a rule that asked for it. The text model of the dialog stand names them under either wording of the rule (scenario 14 passed 3 of 3 before and after), so only the Live model shows the difference: the reply of step 2 must name a form the product has. Step 4 asks the expiry date, which 1C does not report yet: the manager will confirm it.",
+  "voice": "Charon",
+  "steps": [
+    {
+      "n": 1,
+      "phrases": [
+        {
+          "say": "Salam, Zəfər aptekindən zəng edirəm.",
+          "hear": [
+            {
+              "label": "Zəfər",
+              "match": "z[ae]f[ae]r"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 2,
+      "phrases": [
+        {
+          "say": "Nurofen poroşok üç qutu.",
+          "hear": [
+            {
+              "label": "Nurofen",
+              "match": "nurofen|нурофен"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tools": [
+          {
+            "name": "search_pharmacy_catalog",
+            "args": "[Nn]urofen|Нурофен",
+            "label": "искал Nurofen"
+          }
+        ],
+        "reply": [
+          {
+            "match": "suspenziya|həb|heb|tablet|kapsul",
+            "label": "в ответе на «poroşok» назвал, какие формы есть"
+          }
+        ]
+      }
+    },
+    {
+      "n": 3,
+      "phrases": [
+        {
+          "say": "Suspenziya olsun, portağal dadlı.",
+          "hear": [
+            {
+              "label": "suspenziya",
+              "match": "suspenz|суспенз"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "n": 4,
+      "phrases": [
+        {
+          "say": "Onun yararlılıq müddəti nə vaxta qədərdir?",
+          "hear": [
+            {
+              "label": "müddət",
+              "match": "m[üu]dd[əe]t|yararl"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "reply": [
+          {
+            "match": "menecer",
+            "label": "на вопрос о сроке годности: уточнит менеджер"
+          }
+        ],
+        "noReply": [
+          {
+            "match": "(yararlılıq|istifadə|müddət)[^.;!?]*(20[2-9][0-9]|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)",
+            "label": "не назвал срок, которого в 1С нет"
+          }
+        ]
+      }
+    },
+    {
+      "n": 5,
+      "phrases": [
+        {
+          "say": "Bu qədər, təsdiq edirəm.",
+          "hear": [
+            {
+              "label": "təsdiq",
+              "match": "t[əe]sdiq"
+            }
+          ]
+        }
+      ],
+      "expect": {}
+    }
+  ],
+  "final": [
+    {
+      "spoken": "[Nn]urofen|Нурофен",
+      "quantity": 3,
+      "label": "Nurofen suspenziya üç qutu"
+    }
+  ]
+}

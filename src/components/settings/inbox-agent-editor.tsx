@@ -8,7 +8,6 @@ import {
   INBOX_QUALIFICATION_BOARD_PREFIX,
   INBOX_QUALIFICATION_FLAG,
 } from "@/lib/chatbot-engine"
-import { OMNICHANNEL_AI_FEATURE } from "@/lib/ai/feature-keys"
 import {
   loadOrganizationFeatures,
   updateOrganizationFeature,
@@ -18,10 +17,8 @@ import { InboxAgentEditorView, type InboxAgent } from "@/components/settings/inb
 /**
  * Inbox AI agent persona editor — writes `AiAgentConfig(agentType="inbox")` (the
  * Communication group's own agent, distinct from the CRM "general" chat agent that
- * `lib/social/ai-autoreply.ts generateChannelAiReply` reads). Plus the master switch
- * (`Organization.features` "aiAutoReply") that the engine self-gates on. For AI to
- * actually answer a channel you need: this master ON + the channel set to "AI" in the
- * matrix below + (optional) a custom persona here.
+ * `lib/social/ai-autoreply.ts generateChannelAiReply` reads). Whether the AI answers a
+ * channel is that channel's one choice in the matrix above; there is no switch here.
  *
  * This is the container: it loads and saves for the signed-in tenant. What the
  * card looks like is `InboxAgentEditorView` (./inbox-agent-editor-view.tsx),
@@ -56,13 +53,18 @@ export function isAutoLeadConfigured(configEnabled: boolean, features: string[])
     )
 }
 
-export function InboxAgentEditor() {
+export function InboxAgentEditor({ rulesOnly = false }: {
+  /**
+   * Only the rules for every channel (see InboxAgentEditorView `rulesOnly`). Saving then sends none of
+   * the words — they are edited per channel on the same page, and a stale copy here must not undo them.
+   */
+  rulesOnly?: boolean
+} = {}) {
   const { data: session, status } = useSession()
   const t = useTranslations("settings")
   const orgId = session?.user?.organizationId
   const authHeaders = (): Record<string, string> => (orgId ? { "x-organization-id": String(orgId) } : {})
 
-  const [aiOn, setAiOn] = useState(false)
   const [agent, setAgent] = useState<InboxAgent>(DEFAULTS)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -81,7 +83,6 @@ export function InboxAgentEditor() {
     ])
       .then(([features, cfg, divisionResponse]) => {
         setLoadedFeatures(features)
-        setAiOn(features.includes(OMNICHANNEL_AI_FEATURE))
         const boardFlag = features.find((feature) => feature.startsWith(INBOX_QUALIFICATION_BOARD_PREFIX))
         setQualificationBoardId(boardFlag?.slice(INBOX_QUALIFICATION_BOARD_PREFIX.length) ?? "")
         setBoards((divisionResponse.data?.divisions ?? []).filter(
@@ -117,20 +118,6 @@ export function InboxAgentEditor() {
       .finally(() => setLoading(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status])
-
-  const toggleAi = async (on: boolean) => {
-    setAiOn(on) // optimistic
-    try {
-      const features = await updateOrganizationFeature(
-        OMNICHANNEL_AI_FEATURE,
-        on,
-        orgId ? String(orgId) : undefined,
-      )
-      setAiOn(features.includes(OMNICHANNEL_AI_FEATURE))
-    } catch {
-      setAiOn(!on) // revert on failure
-    }
-  }
 
   const importInputRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
@@ -182,17 +169,20 @@ export function InboxAgentEditor() {
       setSaving(false)
       return
     }
-    const payload = {
-      configName: "Inbox AI Agent",
-      agentType: "inbox",
-      isActive: true,
+    const words = rulesOnly ? {} : {
       systemPrompt: agent.systemPrompt,
       knowledgeBase: agent.knowledgeBase,
       replyLanguage: agent.replyLanguage || null,
       model: agent.model,
       temperature: agent.temperature,
-      escalationEnabled: agent.escalationEnabled,
       greeting: agent.greeting,
+    }
+    const payload = {
+      configName: "Inbox AI Agent",
+      agentType: "inbox",
+      isActive: true,
+      ...words,
+      escalationEnabled: agent.escalationEnabled,
       autoLeadEnabled: agent.autoLeadEnabled,
       autoAssignSales: agent.autoAssignSales,
       autonomousBacklogEnabled: agent.autonomousBacklogEnabled,
@@ -267,8 +257,6 @@ export function InboxAgentEditor() {
     <InboxAgentEditorView
       agent={agent}
       onAgentChange={(patch) => setAgent((a) => ({ ...a, ...patch }))}
-      aiOn={aiOn}
-      onAiOnChange={toggleAi}
       boards={boards}
       qualificationBoardId={qualificationBoardId}
       onQualificationBoardChange={setQualificationBoardId}
@@ -277,6 +265,7 @@ export function InboxAgentEditor() {
       error={error}
       onSave={save}
       importing={importing}
+      rulesOnly={rulesOnly}
       onExport={exportAgent}
       onImport={() => importInputRef.current?.click()}
       importSlot={

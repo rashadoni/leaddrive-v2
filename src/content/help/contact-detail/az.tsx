@@ -36,8 +36,8 @@ export default function ContactdetailHelpAz() {
           kontaktın <strong>tam adı</strong>, altında vəzifəsi və{" "}
           <HelpKey>şirkətdə</HelpKey> sözündən sonra şirkət adı (basıla bilən keçid). Aşağıda e-poçt və
           telefon nömrələri, sonra <strong>əlaqə düymələri</strong> (zəng üçün telefon ikonası, narıncı
-          e-poçt ikonası, yaşıl WhatsApp ikonası) və varsa <strong>teqlər</strong> görünür. Sağ yuxarıda{" "}
-          <HelpKey>Redaktə et</HelpKey> düyməsi var. Adın yanında bəzən rəngli{" "}
+          e-poçt ikonası, yaşıl WhatsApp ikonası) və varsa <strong>teqlər</strong> görünür. Başlığın altında əməllər zolağı var:{" "}
+          <HelpKey>Fəaliyyət əlavə et</HelpKey> və ssenari plitələri, redaktə — <HelpKey>Daha çox</HelpKey> altında. Adın yanında bəzən rəngli{" "}
           <strong>sağlamlıq balı</strong> nişanı da çıxa bilər.
         </p>
         <p>
@@ -150,6 +150,31 @@ export default function ContactdetailHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Addım-addım: şəxsin müqavilələri və sənədi">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>Müqavilələr</HelpKey> tabını açın. O, «Müqavilələr» bölməsi açıq olan istifadəçidə görünür.
+          </p>
+          <HelpCallout kind="see" label="Ekranda görəcəksiniz">
+            Bu şəxslə fiziki şəxs kimi bağlanmış müqavilələr, onlar üzrə müştərinin borcu və{" "}
+            <HelpKey>Yeni müqavilə</HelpKey> düyməsi — usta birbaşa bu şəxslə «Fiziki şəxs»də açılır. Aşağıda{" "}
+            <strong>Şəxsin sənədi</strong> bloku: müqavilələrin tərtib olunduğu soyad-ad, FİN, sənəd və qeydiyyat
+            ünvanı.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Sənədi əlavə etmək və ya düzəltmək üçün «Şəxsin sənədi» blokunda <HelpKey>Əlavə et</HelpKey> və ya{" "}
+            <HelpKey>Dəyiş</HelpKey> basın və saxlayın.
+          </p>
+          <HelpCallout kind="security" label="Sənədi kim görür">
+            Sənədi tam halda kontaktları dəyişə bilən görür və dəyişir. Kontaktları yalnız oxuyan soyad-adı, sənədin
+            növünü və FİN-in son üç işarəsini — «••••P7Q» — görür. Sənəd şirkətinizin açarı ilə şifrələnmiş saxlanılır;
+            artıq imzalanmış müqavilələri kartdakı düzəliş dəyişmir.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: fəaliyyət əlavə et">
         <HelpStep n={1}>
           <p>
@@ -188,14 +213,19 @@ export default function ContactdetailHelpAz() {
       <HelpSection title="Addım-addım: kontaktı redaktə et">
         <HelpStep n={1}>
           <p>
-            Başlıqda sağ yuxarıdakı <HelpKey>Redaktə et</HelpKey> düyməsini (qələm ikonası) basın.
+            Başlığın altında <HelpKey>Daha çox</HelpKey> basın və <HelpKey>Redaktə et</HelpKey> seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Redaktə et» başlıqlı, mövcud dəyərlərlə əvvəlcədən doldurulmuş forma açılır:{" "}
             <strong>Tam ad *</strong>, <strong>Email</strong>, <strong>Telefon</strong>, əlavə telefon
-            nömrələri, <strong>Vəzifə</strong>, <strong>Şöbə</strong>, <strong>Şirkət</strong> (açılan
-            siyahı), <strong>Mənbə</strong>, <strong>Brend</strong> və <strong>Kateqoriya</strong>.
+            nömrələri, <strong>Vəzifə</strong>, <strong>Şöbə</strong>, <strong>Şirkət</strong>,{" "}
+            <strong>Mənbə</strong>, <strong>Brend</strong> və <strong>Kateqoriya</strong>.
           </HelpCallout>
+          <p>
+            Şirkəti siyahıda vərəqləmirsiniz, axtarırsınız: adını yazmağa başlayın və sahənin altındakı
+            siyahıdan seçin. Şirkəti çıxarmaq üçün sahədəki xaçı basın. Belə şirkət hələ yoxdursa, siyahının
+            altında <HelpKey>«…» şirkətini yarat</HelpKey> olacaq — şirkət yaranır və dərhal sahəyə düşür.
+          </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>

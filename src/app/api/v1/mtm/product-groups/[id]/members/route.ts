@@ -53,7 +53,7 @@ export const PUT = withRouteFieldRlsAuth("write", async (
   }
 
   const groups = await prisma.mtmProductGroup.findMany({
-    where: { organizationId: auth.orgId },
+    where: { organizationId: auth.orgId, systemKey: null, isActive: true },
     select: {
       id: true,
       parentId: true,

@@ -1,11 +1,13 @@
 "use client"
 
 /**
- * Məhsullar və Xidmətlər — help məqaləsi (Azərbaycan dili).
- * en.tsx-in güzgüsü: /products kataloqu — satdığınız hər şeyin təkrar
- * istifadəli siyahısı (xidmət / məhsul / əlavə / konsaltinq), qiymət,
- * valyuta, xüsusiyyətlər, teqlər və aktivlik bayrağı; həmçinin məhsul
- * səhifəsi və anbar qalığı olduqda silmə qoruması.
+ * Məhsullar və Xidmətlər — kömək məqaləsi (Azərbaycan dili).
+ *
+ * /products kataloqunu əhatə edir: nə satırsınız və müştəri bunun üçün
+ * necə ödəyir (bir dəfə / hər ay / hər il), qiymət nəyə görə hesablanır,
+ * qiymət — bir rəqəm, miqdara görə və ya razılaşma ilə; necə ödənildiyinə
+ * görə filtrli siyahı, Excel-dən idxal və anbar qalığı olan məhsulun
+ * silinməməsi.
  */
 import {
   HelpSection,
@@ -20,129 +22,222 @@ export default function ProductsHelpAz() {
     <div className="space-y-6">
       <HelpSection title="Bu nə üçün vacibdir">
         <p>
-          <strong>Məhsullar və Xidmətlər</strong> sizin kataloqunuzdur — satdığınız hər şeyin təkrar
-          istifadəli siyahısı. Hər təklifi qiymət və kateqoriya ilə bir dəfə təyin edin və o, hər
-          yazıda eyni şeyi yenidən yazmaq əvəzinə təkrar istifadə edə biləcəyiniz tikinti blokuna
-          çevrilsin.
+          <strong>Məhsullar və Xidmətlər</strong> — nə satdığınızın və müştərinin bunun üçün necə
+          ödədiyinin siyahısıdır. Kommersiya təklifinin sətirləri buradan götürülür: məhsulu
+          seçirsiniz, o da qiyməti və vahidi ilə birlikdə təklifin lazımi blokuna özü düşür.
         </p>
         <p>
-          Kataloq qeydi birdəfəlik <em>məhsul</em>, davamlı <em>xidmət</em>, <em>əlavə</em> və ya{" "}
-          <em>konsaltinq</em> ola bilər. Burada onu səliqəli saxlasanız, qiymətləriniz hər yerdə
-          eyni qalacaq.
+          Bölmə menyunun <strong>Satış</strong> qrupunda, kommersiya təkliflərinin yanındadır.
+          Təşkilatınızda «Satış» modulu yoxdursa, bölmə <strong>Əsas</strong> qrupunda qalır.
         </p>
       </HelpSection>
 
-      <HelpSection title="Kataloq qeydi nəyi saxlayır">
+      <HelpSection title="Məhsulda nə yazılır">
         <p>
-          Hər məhsulun adı, kateqoriyası, seçilmiş valyutada qiyməti, aktivlik bayrağı və iki sərbəst
-          siyahısı var — xüsusiyyətlər və teqlər.
+          Hər məhsul üç əsas suala cavab verir: necə ödənilir, qiymət nəyə görə hesablanır və nə
+          qədərdir. Qalanı istəyə görədir.
         </p>
         <dl className="rounded-md border p-3">
-          <HelpDef term="Ad">Məcburi — məhsulun və ya xidmətin adı.</HelpDef>
-          <HelpDef term="Kateqoriya">Xidmət, Məhsul, Əlavə və ya Konsaltinq.</HelpDef>
-          <HelpDef term="Qiymət">Rəqəm üstəgəl valyuta; <strong>0</strong> <em>Pulsuz</em> kimi göstərilir.</HelpDef>
-          <HelpDef term="Xüsusiyyətlər">Vergüllə ayrılmış siyahı (məs., <em>Azure/AWS, Fasiləsiz</em>).</HelpDef>
-          <HelpDef term="Teqlər">Qruplaşdırma və axtarış üçün vergüllə ayrılmış siyahı.</HelpDef>
-          <HelpDef term="Status">Aktiv və ya Qeyri-aktiv — sadə əlçatanlıq bayrağı.</HelpDef>
+          <HelpDef term="Ad">Mütləqdir — məhsulun və ya xidmətin adı.</HelpDef>
+          <HelpDef term="Müştəri necə ödəyir">
+            <strong>Bir dəfə</strong> (quraşdırma, sazlama, mal), <strong>Hər ay</strong> (abunə,
+            xidmət) və ya <strong>Hər il</strong> (lisenziya, illik dəstək). Sətrin təklifin hansı
+            blokunda duracağı bundan asılıdır.
+          </HelpDef>
+          <HelpDef term="Qiymət nəyə görə hesablanır">
+            Bir söz: kamera, filial, istifadəçi, saat, ədəd — və ya öz sözünüz. Təklifdə miqdar bu
+            vahidlə soruşulur.
+          </HelpDef>
+          <HelpDef term="Qiymət">
+            ƏDV-siz. Üç üsul: <strong>Bir qiymət</strong>, <strong>Miqdardan asılıdır</strong> və
+            ya <strong>Razılaşma ilə</strong>.
+          </HelpDef>
+          <HelpDef term="Təklifdə">
+            Sətir təklifin yekununa daxildir və ya müştəriyə yekundan kənar əlavə seçim kimi
+            göstərilir.
+          </HelpDef>
+          <HelpDef term="Sətrin altında">
+            Təsvir — müştərinin təklifdə və PDF-də sətrin altında gördüyü mətn.
+          </HelpDef>
+          <HelpDef term="Əlavə">
+            Artikul (SKU), vergüllə yazılan xüsusiyyətlər və teqlər, «Satılır» işarəsi.
+          </HelpDef>
         </dl>
         <HelpCallout kind="tip">
           <p>
-            <strong>Xüsusiyyətlər</strong> və <strong>teqlər</strong> hər ikisi vergüllə ayrılmış adi
-            mətn kimi yazılır — «Məlumat köçürməsi, Dəstək» iki ayrı çipə çevrilir. Vergüllərin
-            ətrafındakı boşluqlar kəsilir, boş elementlər atılır, ona görə də dəqiq olmağınıza ehtiyac
-            yoxdur.
+            <strong>Miqdara görə</strong> qiymət — pillələrin siyahısıdır: «1-dən», «6-dan»,
+            «21-dən»… Bütün miqdar çatdığı pillənin qiyməti ilə gedir: «1-dən — 25» və «6-dan —
+            20» pillələri olanda səkkiz vahid 8 × 20 edir, beşi 25-dən, üçü 20-dən deyil. Bu
+            məbləği müştəri ağlında yoxlaya bilir.
           </p>
         </HelpCallout>
       </HelpSection>
 
-      <HelpSection title="Məhsul əlavə et və ya redaktə et">
+      <HelpSection title="Məhsul əlavə et və ya dəyiş">
         <HelpStep n={1}>
           <p>
-            <HelpKey>Yeni məhsul</HelpKey> düyməsini basın. Adı (məcburi) və könüllü təsviri yazın,
-            kateqoriya seçin və valyutası ilə qiymət təyin edin.
+            <HelpKey>Yeni məhsul</HelpKey> düyməsini basın — pəncərə yox, səhifə açılır. Adı
+            yazın. <HelpKey>AI ilə doldur</HelpKey> düyməsi ada görə təsviri, müştərinin necə
+            ödədiyini, vahidi, xüsusiyyətləri və teqləri təklif edir. Yalnız boş sahələri
+            doldurur, qiymətə və artikula heç vaxt toxunmur. Düymə təşkilatınızda Da Vinci AI
+            qoşulu olanda işləyir.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Xüsusiyyətlər və teqləri vergüllə ayrılmış mətn kimi əlavə edin və məhsul satışa açıqdırsa{" "}
-            <HelpKey>Aktiv</HelpKey> bayrağını açıq saxlayın. <HelpKey>Məhsul yarat</HelpKey> ilə
-            yadda saxlayın.
+            <strong>Müştəri necə ödəyir</strong> blokunda <HelpKey>Bir dəfə</HelpKey>,{" "}
+            <HelpKey>Hər ay</HelpKey> və ya <HelpKey>Hər il</HelpKey> seçin. Yeni məhsulda bu
+            mütləqdir.
           </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Qeydi sonradan dəyişmək üçün onun sətrindəki <HelpKey>qələm</HelpKey> ikonuna toxunun (ya
-            da məhsulu açıb <HelpKey>Redaktə et</HelpKey> basın), sahələri düzəldin və{" "}
-            <HelpKey>Dəyişiklikləri saxla</HelpKey> edin.
+            <strong>Qiymət nəyə görə hesablanır</strong> blokunda hazır sözü basın (kamera, filial,
+            istifadəçi, saat, ədəd) və ya öz sözünüzü yazın — bir söz.
+          </p>
+        </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Qiyməti ƏDV-siz yazın. <HelpKey>Bir qiymət</HelpKey> — ədəd və valyuta.{" "}
+            <HelpKey>Miqdardan asılıdır</HelpKey> — pillələr: hansı miqdardan və vahidi neçəyə;{" "}
+            <HelpKey>Pillə əlavə et</HelpKey> növbəti pilləni əlavə edir, ən çoxu səkkiz pillə
+            olur, birincisi həmişə 1-dən başlayır. <HelpKey>Razılaşma ilə</HelpKey> — qiymət
+            yoxdur: təklifdə sətir «razılaşma ilə» seçimi kimi durur və yekuna daxil olmur.
+          </p>
+        </HelpStep>
+        <HelpStep n={5}>
+          <p>
+            Məhsul əlavə seçimdirsə,{" "}
+            <HelpKey>Təklifdə əlavə seçim kimi — yekuna daxil deyil</HelpKey> işarəsini qoyun.{" "}
+            <strong>Müştəri sətrin altında nə görəcək</strong> sahəsinə qısa təsvir yazın.
+            Bükülmüş <HelpKey>Əlavə: artikul, xüsusiyyətlər, teqlər</HelpKey> blokunda artikul,
+            xüsusiyyətlər, teqlər və «Satılır» işarəsi var.
+          </p>
+        </HelpStep>
+        <HelpStep n={6}>
+          <p>
+            Sağda <strong>Təklifdə belə görünür</strong> kartı həmişə göz önündədir: sətir hansı
+            blokda duracaq və neçəyə başa gələcək. Miqdarı − və + düymələri ilə dəyişin — məbləğ
+            və qiymət pilləsi dərhal yenilənir. <HelpKey>Məhsul yarat</HelpKey> düyməsi ilə yadda
+            saxlayın.
+          </p>
+        </HelpStep>
+        <HelpStep n={7}>
+          <p>
+            Məhsulu sonra dəyişmək üçün sətirdəki qələmi basın (və ya məhsulu açıb{" "}
+            <HelpKey>Redaktə et</HelpKey> basın) — eyni forma açılır. Sonda{" "}
+            <HelpKey>Dəyişiklikləri saxla</HelpKey> basın.
           </p>
         </HelpStep>
         <HelpCallout kind="warning">
           <p>
-            Valyuta menyusunda sabit kod dəsti var (AZN, USD, EUR, GBP, RUB, PLN və başqaları). Qiymət
-            və valyuta hər məhsul üçün ayrıca saxlanılır; valyutalar arasında avtomatik çevrilmə
-            yoxdur, ona görə də hər qeydi faktiki hesab kəsdiyiniz valyutada təyin edin.
+            Valyuta siyahıdan seçilir (AZN, USD, EUR, GBP, RUB, PLN və başqaları) və hər məhsulda
+            öz valyutası qalır. Valyutalar arasında avtomatik çevirmə yoxdur, ona görə hesabı
+            həqiqətən kəsdiyiniz valyutanı seçin.
           </p>
         </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Kataloq siyahısı">
         <p>
-          Səhifənin yuxarısında dörd sayğac var: <strong>Cəmi məhsul</strong>, <strong>Aktiv</strong>,{" "}
-          <strong>Ümumi dəyər</strong> (bütün məhsulların qiymətlərinin cəmi) və{" "}
-          <strong>Kateqoriyalar</strong> (neçə fərqli kateqoriya işlətdiyiniz).
+          Səhifənin yuxarısında dörd rəqəm var: <strong>Cəmi məhsul</strong>,{" "}
+          <strong>Aktiv</strong>, <strong>Abunələr</strong> (hər ay və ya hər il ödənilənlər) və{" "}
+          <strong>Ödəniş növü seçilməyib</strong>.
         </p>
         <HelpStep n={1}>
           <p>
-            Kateqoriya həbləri ilə süzün (<HelpKey>Hamısı</HelpKey>, Xidmət, Məhsul, Əlavə,
-            Konsaltinq). Kateqoriya həbi yalnız ən azı bir məhsul onu işlətdikdə görünür və öz
-            sayğacını göstərir.
+            Rəqəmlərin altında müştərinin necə ödədiyinə görə filtr var: <HelpKey>Hamısı</HelpKey>,{" "}
+            <HelpKey>Hər ay</HelpKey>, <HelpKey>Hər il</HelpKey>, <HelpKey>Bir dəfə</HelpKey>,{" "}
+            <HelpKey>Seçilməyib</HelpKey>. Filtr düyməsi yalnız belə məhsullar olanda görünür və
+            onların sayını göstərir.
           </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Cədvəlin axtarış xanasında ada görə axtarın. <strong>Qiymət</strong> sütunu məbləği
-            valyutası ilə göstərir, qiymət 0 olduqda isə <em>Pulsuz</em> yazır.
+            Cədvəldə <strong>Məhsul</strong> (ad və təsvir), <strong>Necə ödənilir</strong>,{" "}
+            <strong>Qiymət</strong>, <strong>Təklifdə</strong> və <strong>Status</strong> var.
+            Qiymət müştərinin eşidəcəyi kimi yazılır: «150 AZN / filial», miqdardan asılı olanda
+            «15–25 AZN / kamera ayda» və ya «razılaşma ilə». Qiyməti 0 olan məhsul «Pulsuz» kimi
+            göstərilir.
           </p>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            <strong>Xüsusiyyətlər</strong> sütunu ilk üç çipi və qalanları üçün <em>+N</em> nişanını
-            göstərir. Məhsul səhifəsini açmaq üçün istənilən sətrə toxunun.
+            <strong>Təklifdə</strong> sütununda «Yekuna daxil» və ya «Seçim, yekundan kənar»
+            yazılır. Sətrin sonunda qələm redaktəni açır, zibil qutusu məhsulu silir. Sətrə
+            basanda məhsulun səhifəsi açılır. Cədvəldə ada görə axtarış var.
           </p>
         </HelpStep>
+        <HelpStep n={4}>
+          <p>
+            Telefonda cədvəl kartlara çevrilir: ad, necə ödənildiyi və qiymət.
+          </p>
+        </HelpStep>
+        <HelpCallout kind="tip">
+          <p>
+            Əvvəl yaradılmış məhsullar <strong>Seçilməyib</strong> qeydi ilə göstərilir. Heç nə
+            pozulmayıb: təklifdə birdəfəlik sətir kimi gedirlər. Belə məhsulu açıb necə
+            ödənildiyini seçin.
+          </p>
+        </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Excel-dən idxal">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>Excel-dən idxal</HelpKey>, sonra <HelpKey>Fayl seç</HelpKey> basın: 5 MB və
+            5000 sətrə qədər .xlsx və ya .csv faylı, birinci sətirdə sütun adları olsun.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Hər sütunun hansı sahəyə getdiyini yoxlayın: ad, kod (artikul), qiymət, valyuta,
+            kateqoriya, qeyd, həmçinin <strong>Vahid (qiymət nəyə görədir)</strong> və{" "}
+            <strong>Necə ödənilir (bir dəfə / ay / il)</strong>. Necə ödənildiyi sözlərdən
+            anlaşılır: «aylıq», «ay», «illik», «il», «birdəfəlik», «monthly», «yearly», «once»,
+            «ежемесячно», «разово».
+          </p>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            <HelpKey>Yoxla</HelpKey> basın — neçə məhsulun əlavə olunacağı və hansı sətirlərin
+            buraxılacağı görünür — sonra <HelpKey>İdxal et</HelpKey>. Kodu və ya adı kataloqda
+            artıq olan məhsulla eyni olan məhsul ikinci dəfə əlavə olunmur.
+          </p>
+        </HelpStep>
+        <HelpCallout kind="tip">
+          <p>
+            «Necə ödənilir» xanası boşdursa və ya oradakı söz anlaşılmırsa, məhsul{" "}
+            <strong>Seçilməyib</strong> qeydi ilə əlavə olunur — necə ödənildiyini sonra onun
+            səhifəsində seçin.
+          </p>
+        </HelpCallout>
       </HelpSection>
 
       <HelpSection title="Məhsul səhifəsi">
         <p>
-          Məhsulu açanda onun qiyməti, kateqoriyası, xüsusiyyət sayı və teq sayı üçün KPI kartları,
-          həmçinin iki tab görünür:
+          Sətrə basanda bir məhsulun səhifəsi açılır: adı, qeydləri (necə ödənilir, aktivdirmi),{" "}
+          <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey> düymələri, dörd fakt — qiymət,
+          necə ödənilir, təklifdə, qiymət nəyə görə hesablanır — qiymət kartı (qiymət miqdardan
+          asılıdırsa, şkala ilə) və təsvir, xüsusiyyətlər və teqlər olan kart. Onun öz kömək
+          məqaləsi var — məhsulun adının yanındakı kömək düyməsi.
         </p>
-        <HelpStep n={1}>
-          <p>
-            <strong>Detallar</strong> — ad, kateqoriya, qiymət, status, təsvir və teqlər.
-          </p>
-        </HelpStep>
-        <HelpStep n={2}>
-          <p>
-            <strong>Xüsusiyyətlər</strong> — hər xüsusiyyət ayrıca yoxlama sətri kimi (heç biri yoxdursa
-            boş hal).
-          </p>
-        </HelpStep>
-        <HelpStep n={3}>
-          <p>
-            Yerində redaktə üçün <HelpKey>Redaktə et</HelpKey> basın, sonra <HelpKey>Saxla</HelpKey>{" "}
-            — və ya ləğv etmək üçün <HelpKey>Ləğv et</HelpKey>. <HelpKey>Sil</HelpKey> məhsulu silir.
-          </p>
-        </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="security">
         <p>
-          Bütün kataloq sizin təşkilatınızla məhdudlaşır — yalnız öz tenantınızın məhsullarını görür və
-          redaktə edirsiniz. Məhsulun hələ anbar qalığı varsa, silmə bloklanır: tətbiq onu saxlayır və{" "}
-          <em>«Hələ anbar qalığı olan məhsulu silmək olmaz»</em> mesajını göstərir ki, istinad olunan
-          element səssizcə yox olmasın. Əvvəlcə həmin ehtiyatı silin və ya başqasına təyin edin, sonra
-          silin.
+          Kataloqu ondan təklif, sövdələşmə, müqavilə və ya hesab yığan hər kəs görür. Onu
+          dəyişmək — məhsul əlavə etmək, redaktə etmək və silmək — susmaya görə administratorun
+          işidir; təşkilat bunu «Parametrlər → Rollar və İcazələr» bölməsində genişləndirə bilər.
+          Yalnız öz təşkilatınızın məhsullarını görürsünüz.
+        </p>
+        <p className="mt-2">
+          Məhsulun hələ anbar qalığı varsa, silmə bloklanır: məhsul yerində qalır və ekranda bu
+          mesaj çıxır:{" "}
+          <em>
+            «Hələ anbar qalığı olan məhsulu silmək olmaz. Əvvəlcə onun ehtiyatını silin və ya
+            başqasına təyin edin.»
+          </em>
         </p>
       </HelpCallout>
     </div>

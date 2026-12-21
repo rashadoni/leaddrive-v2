@@ -66,11 +66,14 @@ export const CONTRACT_TRANSITIONS: Readonly<Record<ContractStatus, readonly Cont
   pending_approval: ["approved", "rejected", "cancelled"],
   approved: ["active", "cancelled"],
   active: ["renewing", "expired", "terminated"],
-  renewing: ["renewed", "expired", "terminated"],
+  // «active» again when its renewal draft is cancelled or deleted (src/lib/clm/contract-renewal.ts).
+  renewing: ["active", "renewed", "expired", "terminated"],
   renewed: [],
   expired: [],
   terminated: [],
-  rejected: [],
+  // «Вернуть в черновик» (owner 2026-11-26): a rejected contract is fixed and
+  // sent for approval again; its old round is superseded, not deleted.
+  rejected: ["draft"],
   cancelled: [],
 }
 

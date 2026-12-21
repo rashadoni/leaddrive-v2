@@ -73,7 +73,7 @@ export const DEMO_JOURNEY_COVERAGE: readonly DemoCoverageArea[] = [
       { id: "inbox.calls", label: "Вкладка звонков и управление WhatsApp-звонком", included: false, reason: "Телефония выключена до Phase D; показывать кнопку звонка без возможности позвонить — обман." },
       { id: "inbox.bulk", label: "Массовые действия над диалогами", included: false, reason: "С одним диалогом клиента массовые действия бессмысленны." },
       { id: "inbox.ai-agent.reply-matrix", label: "AI agent: кто отвечает в каждом канале — Человек / Черновик / AI агент", included: true, kind: "interactive" },
-      { id: "inbox.ai-agent.master-switch", label: "AI agent: главный переключатель «AI отвечает автоматически»", included: true, kind: "observe" },
+      { id: "inbox.ai-agent.learning-mode", label: "AI agent: режим «Обучение» у канала — ИИ молча учится на ответах людей", included: true, kind: "observe" },
       { id: "inbox.ai-agent.prompt", label: "AI agent: системный промпт (роль, цель, правила) со стилем общения в конце", included: true, kind: "observe" },
       { id: "inbox.ai-agent.knowledge", label: "AI agent: база знаний — факты отдельно от правил", included: true, kind: "observe" },
       { id: "inbox.ai-agent.settings", label: "AI agent: модель, язык ответа, температура", included: true, kind: "observe" },

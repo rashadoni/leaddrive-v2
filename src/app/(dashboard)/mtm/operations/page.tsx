@@ -29,7 +29,7 @@ import {
   Users,
   X,
 } from "lucide-react"
-import { PageDescription } from "@/components/page-description"
+import { MtmPageHeader } from "@/components/mtm/page-header"
 import { Badge } from "@/components/mtm/mtm-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -204,7 +204,7 @@ function AudiencePicker({
                 <span className="block break-words text-sm font-medium">{agent.name}</span>
                 {agent.team?.name ? <span className="block break-words text-xs text-muted-foreground">{agent.team.name}</span> : null}
               </span>
-              <Badge variant="outline" className="shrink-0 text-[11px]">{roleLabel(agent.role)}</Badge>
+              <Badge variant="outline" className="shrink-0 text-xs">{roleLabel(agent.role)}</Badge>
             </button>
           )
         })}
@@ -406,7 +406,7 @@ export default function MtmOperationsPage() {
   if (loading) {
     return (
       <div className="space-y-5">
-        <PageDescription icon={Radio} title={t("title")} description={t("subtitle")} />
+        <MtmPageHeader title={t("title")} description={t("subtitle")} />
         <div className="h-96 animate-pulse rounded-xl bg-muted" />
       </div>
     )
@@ -414,9 +414,10 @@ export default function MtmOperationsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <PageDescription icon={Radio} title={t("title")} description={t("subtitle")} />
-        <div className="flex flex-wrap gap-2">
+      <MtmPageHeader
+        title={t("title")}
+        description={t("subtitle")}
+        actions={<>
           <Hint wrap text={t("hint.refresh")}>
             <Button variant="outline" onClick={() => load(true)} disabled={refreshing}>
               {refreshing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Clock3 className="mr-2 h-4 w-4" />}
@@ -429,8 +430,8 @@ export default function MtmOperationsPage() {
               {t("newMessage")}
             </Button>
           </Hint>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Three tiles said «0» on most days (owner, 2026-10-16, from a picture):
           what waits for someone is one line, and only when something does. */}
@@ -467,7 +468,7 @@ export default function MtmOperationsPage() {
                   <Button type="button" variant="ghost" onClick={() => { setMessageType("DIRECT"); setMessageRecipients([]); setAcknowledgementRequired(false); setKeyMessage(false) }} className={mtmTabClass(messageType === "DIRECT")}><UserRound className="mr-2 h-4 w-4" />{t("direct")}</Button>
                 </div>
                 {messageType === "BROADCAST" ? <div><Label htmlFor="operations-message-subject">{t("subject")} *</Label><Input id="operations-message-subject" value={messageSubject} onChange={(event) => setMessageSubject(event.target.value)} placeholder={t("subjectPlaceholder")} className="mt-1.5" /></div> : null}
-                <div><Label htmlFor="operations-message-body">{t("message")} *</Label><Textarea id="operations-message-body" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} placeholder={t("messagePlaceholder")} rows={6} className="mt-1.5 resize-y" maxLength={4000} /><p className="mt-1 text-right text-[11px] text-muted-foreground">{messageBody.length}/4000</p></div>
+                <div><Label htmlFor="operations-message-body">{t("message")} *</Label><Textarea id="operations-message-body" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} placeholder={t("messagePlaceholder")} rows={6} className="mt-1.5 resize-y" maxLength={4000} /><p className="mt-1 text-right text-xs text-muted-foreground">{messageBody.length}/4000</p></div>
                 {messageType === "BROADCAST" ? <label className="flex cursor-pointer items-start gap-3 py-1"><input type="checkbox" checked={acknowledgementRequired || keyMessage} disabled={keyMessage} onChange={(event) => setAcknowledgementRequired(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary disabled:cursor-not-allowed" /><span><span className="block text-sm font-medium">{t("requireAcknowledgement")}</span><span className="block text-xs text-muted-foreground">{t("requireAcknowledgementHint")}</span></span></label> : null}
                 {messageType === "BROADCAST" ? (
                   <div className="space-y-3">
@@ -561,7 +562,7 @@ export default function MtmOperationsPage() {
 
             <Card>
               <CardHeader className="p-5 pb-3"><CardTitle className="text-base">{t("documentLibrary")}</CardTitle><CardDescription>{t("documentLibraryDescription")}</CardDescription></CardHeader>
-              <CardContent className="p-0"><div className="divide-y divide-border">{(data?.documents ?? []).map((document) => { const read = document.assignments.filter((assignment) => assignment.readAt).length; const required = document.assignments.filter((assignment) => assignment.required).length; return <article key={document.id} className="space-y-3 p-4 sm:p-5"><div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sky-700 dark:text-sky-300"><FileText className="h-4 w-4" /></span><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold">{document.title || document.fileName}</h3><p className="truncate text-xs text-muted-foreground">{document.fileName} · {formatBytes(document.sizeBytes)} · {dateTime(document.createdAt)}</p></div><Button asChild variant="outline" size="sm" className="shrink-0"><a href={document.downloadUrl}><Download className="mr-1 h-3.5 w-3.5" />{t("download")}</a></Button></div><div className="flex flex-wrap gap-2"><Badge variant="outline">{t("assignedCount", { count: document.assignments.length })}</Badge><Badge variant={read === document.assignments.length && read > 0 ? "success" : "warning"}>{t("readCount", { read, total: document.assignments.length })}</Badge>{required > 0 ? <Badge variant="destructive">{t("requiredCount", { count: required })}</Badge> : null}</div><div className="flex flex-wrap gap-1.5">{document.assignments.slice(0, 12).map((assignment) => <span key={assignment.id} className={`rounded-full border px-2 py-0.5 text-[11px] ${assignment.readAt ? "border-border text-emerald-700 dark:text-emerald-300" : "border-border text-muted-foreground"}`}>{assignment.agent.name}{assignment.readAt ? " ✓" : ""}</span>)}</div></article> })}{(data?.documents.length ?? 0) === 0 ? <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground"><FileLock2 className="h-5 w-5" />{t("noDocuments")}</div> : null}</div></CardContent>
+              <CardContent className="p-0"><div className="divide-y divide-border">{(data?.documents ?? []).map((document) => { const read = document.assignments.filter((assignment) => assignment.readAt).length; const required = document.assignments.filter((assignment) => assignment.required).length; return <article key={document.id} className="space-y-3 p-4 sm:p-5"><div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sky-700 dark:text-sky-300"><FileText className="h-4 w-4" /></span><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold">{document.title || document.fileName}</h3><p className="truncate text-xs text-muted-foreground">{document.fileName} · {formatBytes(document.sizeBytes)} · {dateTime(document.createdAt)}</p></div><Button asChild variant="outline" size="sm" className="shrink-0"><a href={document.downloadUrl}><Download className="mr-1 h-3.5 w-3.5" />{t("download")}</a></Button></div><div className="flex flex-wrap gap-2"><Badge variant="outline">{t("assignedCount", { count: document.assignments.length })}</Badge><Badge variant={read === document.assignments.length && read > 0 ? "success" : "warning"}>{t("readCount", { read, total: document.assignments.length })}</Badge>{required > 0 ? <Badge variant="destructive">{t("requiredCount", { count: required })}</Badge> : null}</div><div className="flex flex-wrap gap-1.5">{document.assignments.slice(0, 12).map((assignment) => <span key={assignment.id} className={`rounded-full border px-2 py-0.5 text-xs ${assignment.readAt ? "border-border text-emerald-700 dark:text-emerald-300" : "border-border text-muted-foreground"}`}>{assignment.agent.name}{assignment.readAt ? " ✓" : ""}</span>)}</div></article> })}{(data?.documents.length ?? 0) === 0 ? <div className="flex min-h-48 flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground"><FileLock2 className="h-5 w-5" />{t("noDocuments")}</div> : null}</div></CardContent>
             </Card>
           </div>
         </TabsContent>

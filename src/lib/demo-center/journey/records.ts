@@ -234,7 +234,7 @@ export interface DemoQuoteRecord {
   readonly acceptedAt: string | null
   /**
    * Accepting a quote spawns a draft contract (`src/lib/cpq/spawn-contract.ts`,
-   * numbered `<quote>-CTR-<id tail>`); it does not touch the deal.
+   * numbered `<year>-<next>`, as the contract wizard numbers them); it does not touch the deal.
    */
   readonly contractNumber: string | null
 }
@@ -690,15 +690,15 @@ export function applyTransitionEffects(
     case "QUOTE_ACCEPTED": {
       if (!records.quote || records.quote.status === "accepted") return records
       // The product goes draft → sent → viewed → accepted
-      // (QUOTE_TRANSITIONS, src/lib/cpq/types.ts): «viewed» is stamped by the
-      // e-mail's tracking pixel, or marked by hand, before a quote is accepted.
+      // (QUOTE_TRANSITIONS, src/lib/cpq/types.ts): «viewed» is stamped when the
+      // customer opens the quote's link, before a quote is accepted.
       // Accepting it spawns a draft contract and leaves the deal alone.
       const accepted = {
         ...records.quote,
         status: "accepted" as const,
         viewedAt: records.quote.viewedAt ?? at,
         acceptedAt: at,
-        contractNumber: `${records.quote.quoteNumber}-CTR-7d41c2`,
+        contractNumber: `${new Date(at).getUTCFullYear()}-014`,
       }
       return {
         ...records,

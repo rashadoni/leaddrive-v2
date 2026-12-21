@@ -1,3 +1,4 @@
+import { tokenHoldsFacebookCommentScopes } from "@/lib/social/facebook-comments"
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { prisma } from "@/lib/prisma"
@@ -115,6 +116,7 @@ export async function GET(req: NextRequest) {
     app?: string
     messengerAppId?: string
     channelId?: unknown
+    comments?: boolean
   }
   // First point where the payload is HMAC-verified, so this is the first place `ret` may be trusted.
   // Re-normalising on the consuming side keeps the whitelist authoritative even if the issuing side
@@ -168,6 +170,7 @@ export async function GET(req: NextRequest) {
   // 1) short-lived user token
   const shortRes = await fetch(
     `${GRAPH}/oauth/access_token?client_id=${appId}&client_secret=${appSecret}&redirect_uri=${encodeURIComponent(redirectUri)}&code=${encodeURIComponent(code)}`,
+    { signal: AbortSignal.timeout(15_000) },
   )
   if (!shortRes.ok) {
     console.error("[facebook-oauth] short token failed:", await redactedProviderText(shortRes))
@@ -178,6 +181,7 @@ export async function GET(req: NextRequest) {
   // 2) long-lived user token (~60 days)
   const longRes = await fetch(
     `${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${appId}&client_secret=${appSecret}&fb_exchange_token=${encodeURIComponent(shortJson.access_token)}`,
+    { signal: AbortSignal.timeout(15_000) },
   )
   if (!longRes.ok) {
     console.error("[facebook-oauth] long token failed:", await redactedProviderText(longRes))
@@ -188,7 +192,7 @@ export async function GET(req: NextRequest) {
   // 3) list admined pages (each comes with its own long-lived page token)
   const pagesRes = await fetch(
     `${GRAPH}/me/accounts?fields=${messenger ? "id,name,access_token" : "id,name,access_token,instagram_business_account{id,username}"}`,
-    graphBearerInit(longJson.access_token),
+    { ...graphBearerInit(longJson.access_token), signal: AbortSignal.timeout(15_000) },
   )
   if (!pagesRes.ok) {
     console.error("[facebook-oauth] /me/accounts failed:", await redactedProviderText(pagesRes))
@@ -232,6 +236,11 @@ export async function GET(req: NextRequest) {
     )
   }
 
+  // `?comments=1` connect: the person may have unticked a permission in Meta's dialog, so what counts
+  // is what the token holds, never what was asked for.
+  const commentsGranted = payload.comments === true && Boolean(messenger)
+    && await tokenHoldsFacebookCommentScopes(longJson.access_token)
+
   // Pages / Instagram accounts this round trip wired. The channel card reads them as "was anything
   // connected", so a staged connect counts the staged inbox rows it wired even though it writes no
   // SocialAccount.
@@ -256,6 +265,19 @@ export async function GET(req: NextRequest) {
   // 373662722735767 with one minted by app 2414060595720618, and polling of that Page has not succeeded
   // since the minute before the first of them.
   const staged = Boolean(pinnedApp)
+
+  // «Turn on monitoring» on a page's row in Settings → Channels (`channels-monitoring`) writes monitoring accounts
+  // and nothing else. Wiring inbox rows here would switch back on the inbox row of EVERY Page the person granted and
+  // of each linked Instagram account: in tenant `leaddrive` on 2026-10-27 that would have moved @leaddrive.az's
+  // Direct — kept in Fanumsec by the owner since 2026-09-11 — back into the demo workspace. The row the button
+  // was pressed on is the one the page lands on.
+  const monitoringOnly = ret === "channels-monitoring"
+  const originPageId = monitoringOnly && originChannelId
+    ? (await prisma.channelConfig.findFirst({
+        where: { id: originChannelId, organizationId: payload.orgId },
+        select: { pageId: true },
+      }))?.pageId ?? null
+    : null
 
   for (const page of pages) {
     if (!staged && !messenger) {
@@ -286,8 +308,12 @@ export async function GET(req: NextRequest) {
     fbCount++
     // Also wire this page as an INBOX channel (ChannelConfig + Meta DM-webhook subscription) so its
     // Messenger DMs reach the inbox, not just Social Monitoring. Idempotent + fail-soft.
-    const pageChannel = await ensureInboxChannelForPage(payload.orgId, "facebook", page.id, page.name, page.access_token, { staged })
-    if (returnCardType === "facebook" && pageChannel.channelId) wiredForReturnCard.push(pageChannel.channelId)
+    if (monitoringOnly) {
+      if (originChannelId && page.id === originPageId) wiredForReturnCard.push(originChannelId)
+    } else {
+      const pageChannel = await ensureInboxChannelForPage(payload.orgId, "facebook", page.id, page.name, page.access_token, { staged, ...(commentsGranted ? { comments: true } : {}) })
+      if (returnCardType === "facebook" && pageChannel.channelId) wiredForReturnCard.push(pageChannel.channelId)
+    }
 
     const ig = messenger ? undefined : page.instagram_business_account
     if (ig) {
@@ -319,8 +345,10 @@ export async function GET(req: NextRequest) {
         })
       }
       igCount++
-      const igChannel = await ensureInboxChannelForPage(payload.orgId, "instagram", ig.id, `${page.name} / @${igHandle}`, page.access_token, { staged })
-      if (returnCardType === "instagram" && igChannel.channelId) wiredForReturnCard.push(igChannel.channelId)
+      if (!monitoringOnly) {
+        const igChannel = await ensureInboxChannelForPage(payload.orgId, "instagram", ig.id, `${page.name} / @${igHandle}`, page.access_token, { staged })
+        if (returnCardType === "instagram" && igChannel.channelId) wiredForReturnCard.push(igChannel.channelId)
+      }
     }
   }
 

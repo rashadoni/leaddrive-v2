@@ -12,11 +12,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Hint } from "@/components/hint"
 import { BookingPageEditor, type BookingHostOption, type BookingPageDraft } from "@/components/booking/booking-page-editor"
 import { defaultWeeklyHours, parseWeeklyHours } from "@/lib/booking/availability"
+import { parseHostVariants } from "@/lib/booking/host-variants"
+import { parseAddOns } from "@/lib/booking/add-ons"
 
-interface PageRow extends Omit<BookingPageDraft, "description" | "locationText"> {
+interface PageRow extends Omit<BookingPageDraft, "description" | "locationText" | "price" | "category" | "repeatCycleDays" | "hostVariants" | "addOns"> {
+  hostVariants: unknown
+  addOns: unknown
+  capacity: number | null
+  depositAmount: string | null
+  depositPercent: number | null
+  depositFreeHours: number | null
   id: string
   description: string | null
   locationText: string | null
+  price: string | null
+  category: string | null
+  repeatCycleDays: number | null
   url: string
   upcoming: number
 }
@@ -36,7 +47,17 @@ function newDraft(hostIds: string[]): BookingPageDraft {
     locationType: "office",
     locationText: "",
     hostIds,
+    hostVariants: {},
+    addOns: [],
+    photoUrl: null,
+    capacity: 1,
+    depositAmount: "",
+    depositPercent: "",
+    depositFreeHours: 24,
     weekly: defaultWeeklyHours(),
+    price: "",
+    category: "",
+    repeatCycleDays: 0,
     bufferMinutes: 0,
     minNoticeMinutes: 120,
     maxDaysAhead: 14,
@@ -78,11 +99,20 @@ export default function BookingSettingsPage() {
     if (!draft) return
     setSaving(true)
     setError("")
-    const { id, ...body } = draft
+    const { id, price, category, repeatCycleDays, ...body } = draft
+    // An empty field is «no price», and a typed comma is a decimal point here.
+    const amount = price.trim() ? Number(price.trim().replace(",", ".")) : null
     const response = await fetch(id ? `/api/v1/booking-pages/${id}` : "/api/v1/booking-pages", {
       method: id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, description: body.description || null, locationText: body.locationText || null }),
+      body: JSON.stringify({
+        ...body,
+        description: body.description || null,
+        locationText: body.locationText || null,
+        price: amount !== null && Number.isFinite(amount) ? Math.round(amount * 100) / 100 : null,
+        category: category.trim() || null,
+        repeatCycleDays: repeatCycleDays || null,
+      }),
     }).catch(() => null)
     const result = await response?.json().catch(() => null)
     setSaving(false)
@@ -115,7 +145,17 @@ export default function BookingSettingsPage() {
       locationType: page.locationType,
       locationText: page.locationText ?? "",
       hostIds: page.hostIds,
+      hostVariants: parseHostVariants(page.hostVariants),
+      addOns: parseAddOns(page.addOns),
+      photoUrl: page.photoUrl ?? null,
+      capacity: page.capacity ?? 1,
+      depositAmount: page.depositAmount ?? "",
+      depositPercent: page.depositPercent === null || page.depositPercent === undefined ? "" : String(page.depositPercent),
+      depositFreeHours: page.depositFreeHours ?? 24,
       weekly: parseWeeklyHours(page.weekly) ?? defaultWeeklyHours(),
+      price: page.price ?? "",
+      category: page.category ?? "",
+      repeatCycleDays: page.repeatCycleDays ?? 0,
       bufferMinutes: page.bufferMinutes,
       minNoticeMinutes: page.minNoticeMinutes,
       maxDaysAhead: page.maxDaysAhead,
@@ -150,7 +190,13 @@ export default function BookingSettingsPage() {
             <BookingPageEditor
               draft={draft}
               hosts={users}
+              categories={[...new Set(pages.map((page) => page.category?.trim()).filter((name): name is string => Boolean(name)))].sort()}
               linkBase={linkBase}
+              // This screen never read the organisation's currency or the AI
+              // module, and the editor must not guess either: no symbol and no
+              // «write it for me» beats a wrong symbol and a dead button.
+              currency=""
+              ai={false}
               saving={saving}
               error={error}
               onChange={setDraft}

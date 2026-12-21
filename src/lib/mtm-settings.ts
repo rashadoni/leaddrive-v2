@@ -13,11 +13,21 @@ import {
   MTM_CONTACT_SPECIALTY_DEFAULTS,
 } from "@/lib/mtm/contact-specialties"
 import { coerceMtmContactClasses, MTM_CONTACT_CLASS_DEFAULTS } from "@/lib/mtm/contact-classes"
+import { coerceCustomerEtaAgentIds } from "@/lib/mtm/customer-eta-link"
+import {
+  coerceAgentRequestNotifyRoles,
+  MTM_AGENT_REQUEST_NOTIFY_ROLE_DEFAULTS,
+} from "@/lib/mtm/agent-request-notify-roles"
 import {
   coerceMtmRouteTargetTypes,
   MTM_ROUTE_TARGET_TYPE_DEFAULTS,
   type MtmRouteTargetType,
 } from "@/lib/mtm/route-target-types"
+import {
+  coerceMtmVisitEvaluationQuestions,
+  MTM_VISIT_EVALUATION_QUESTION_DEFAULTS,
+  type MtmVisitEvaluationQuestion,
+} from "@/lib/mtm/visit-evaluation-questions"
 
 // F-11: replaces scattered magic numbers in locations/route.ts and mobile/location/route.ts.
 // Defaults match the historical hardcoded values so behavior is identical for orgs
@@ -42,6 +52,9 @@ export const MTM_SETTING_DEFAULTS = {
   // Requests approved in two steps, the manager then HR (owner, 2026-10-21);
   // see attendance-approval-chain.ts.
   attendanceTwoStepApproval: false,
+  // «Ad günləri» on the kabinet panel and in Time: the day and the month, never the year (owner, 2026-12-21, step 6
+  // of the mock «Панель, карточка сотрудника, SİMA»); see src/lib/mtm/announcements.ts.
+  attendanceBirthdaysShown: true,
   // Reliable outside fixes remain accepted and flagged unless the admin opts in.
   attendanceRejectOutsideBranch: false,
   attendanceAllowSharedInstallations: false,
@@ -49,9 +62,18 @@ export const MTM_SETTING_DEFAULTS = {
   attendanceClockDifferenceSeconds: 300,
   // Scheduling and date-only values across route planning and Excel reports.
   timezone: "Asia/Baku",
+  // A forgotten field workday closes itself at this local hour (client via the
+  // owner, 2026-11-21); off until a company asks — see workday-auto-close.ts.
+  workdayAutoCloseEnabled: false,
+  workdayAutoCloseHour: 20,
   // Privacy-first rollout: agents see only their own calendar unless the
   // tenant explicitly enables the separate, sanitized team-meeting feed.
   teamScheduleVisibilityEnabled: false,
+  // Who is told that an agent's request about a client waits (new doctor, new
+  // place, a change to a doctor, a place on the map): the MTM roles ticked
+  // here, each of the requests in its own scope (owner, 2026-12-20; see
+  // agent-request-notify-roles.ts). Default: every role that may decide.
+  agentRequestNotifyRoles: MTM_AGENT_REQUEST_NOTIFY_ROLE_DEFAULTS,
   supportEmail: "",
   supportPhone: "",
 
@@ -83,6 +105,23 @@ export const MTM_SETTING_DEFAULTS = {
   // /api/v1/mtm/settings), so switching back on brings none of them back.
   // Not an agent permission, not a menu switch, and not sent to the phone.
   locationShareLinksEnabled: false,
+  // «Агент едет к вам» (src/lib/mtm/customer-eta-link.ts): when an agent sets
+  // off to the next customer of today's route, the bot sends that customer a
+  // link to where the agent is and when he arrives. OFF by default (owner,
+  // 2026-10-12: a company switches it on if it wants it — Zeytun, whose
+  // customers are doctors, hardly will). Its own switch, apart from the
+  // managers' links above; switching it off ends every link the bot sent.
+  // The channel is the company's choice (owner, 2026-11-02): «sms» through
+  // the SMS provider of its channels, «whatsapp» through its WhatsApp number
+  // with the approved template CUSTOMER_ETA_WHATSAPP_TEMPLATE.
+  customerEtaLinksEnabled: false,
+  customerEtaLinkChannel: "sms",
+  // Whose customers get it (owner, 2026-11-07: «пока не хочу всем включать»):
+  // «all» — every agent's, as it was; «selected» — only the agents in
+  // customerEtaAgentIds, and nobody's while that list is empty. Below the
+  // switch on the same row of the settings page, not a second switch.
+  customerEtaAgentScope: "all",
+  customerEtaAgentIds: [] as string[],
 
   // Route-deviation (POST /mobile/location)
   deviationThresholdMeters: 500,             // distance from polyline that triggers alert
@@ -168,6 +207,12 @@ export const MTM_SETTING_DEFAULTS = {
   // tenant uses, see contact-classes.ts. A client keeps a class the tenant
   // later stops offering; only the choices change.
   contactClasses: MTM_CONTACT_CLASS_DEFAULTS,
+  // What a manager rates on a joint visit, in this order (owner, 2026-10-21:
+  // «в параметрах MTM»). Starts as the six questions everybody had; the
+  // company adds, renames, reorders and deletes. Read when a rating is saved
+  // and sent to the manager's phone; every rating keeps its own copy, so an
+  // edit here changes no rating already given (visit-evaluation-questions.ts).
+  visitEvaluationQuestions: MTM_VISIT_EVALUATION_QUESTION_DEFAULTS,
   // Additive rollout guard: existing tenants may already have weekend routes.
   // Once enabled, create/update APIs reject dates whose effective calendar day
   // does not allow route planning.
@@ -189,6 +234,11 @@ export const MTM_SETTING_DEFAULTS = {
   // `pharmacyPromotionPostingEnabled`, which governs submit/review/posting.
   // Default ON — no change for existing tenants.
   pharmacyPromotionsEnabled: true,
+  // Planograms (menu «Planoqram», /mtm/planograms, the planogram group among the
+  // agent's presentations). For companies that keep shelves in stores; default
+  // OFF, so nobody finds a section he did not ask for. OFF hides and refuses,
+  // it deletes nothing (src/lib/mtm/planogram).
+  planogramsEnabled: false,
 } as const
 
 type WidenSetting<T> = T extends boolean
@@ -205,8 +255,9 @@ type InferredMtmSettingsShape = {
   -readonly [K in keyof typeof MTM_SETTING_DEFAULTS]: WidenSetting<typeof MTM_SETTING_DEFAULTS[K]>
 }
 
-export type MtmSettingsShape = Omit<InferredMtmSettingsShape, "routeTargetTypes"> & {
+export type MtmSettingsShape = Omit<InferredMtmSettingsShape, "routeTargetTypes" | "visitEvaluationQuestions"> & {
   routeTargetTypes: MtmRouteTargetType[]
+  visitEvaluationQuestions: MtmVisitEvaluationQuestion[]
 }
 
 function coerce<K extends keyof MtmSettingsShape>(
@@ -237,6 +288,15 @@ function coerce<K extends keyof MtmSettingsShape>(
     }
     if (key === "contactClasses") {
       return coerceMtmContactClasses(raw) as MtmSettingsShape[K]
+    }
+    if (key === "visitEvaluationQuestions") {
+      return coerceMtmVisitEvaluationQuestions(raw) as MtmSettingsShape[K]
+    }
+    if (key === "customerEtaAgentIds") {
+      return coerceCustomerEtaAgentIds(raw) as MtmSettingsShape[K]
+    }
+    if (key === "agentRequestNotifyRoles") {
+      return coerceAgentRequestNotifyRoles(raw) as MtmSettingsShape[K]
     }
     return (Array.isArray(raw) ? raw : fallback) as MtmSettingsShape[K]
   }

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { getAccessibleDivisionIds } from "@/lib/tasks/board-access"
 import type { Role } from "@/lib/permissions"
+import { CLOSED_TASK_STATUSES, myBoardTasksWhere } from "@/lib/tasks/my-work"
 export { statusBucket, statusBucketLabel, type StatusBucket } from "./status-bucket"
 
 /**
@@ -34,7 +35,25 @@ export interface TaskListFilters {
   cfValue: string
   createdRange: { gte?: Date; lte?: Date } | null
   completedRange: { gte?: Date; lte?: Date } | null
+  /** «Mənim işlərim»: the caller's own tasks (assignee or co-assignee) on live boards. */
+  mine?: boolean
+  /** Only unfinished tasks (status not done/completed/cancelled). */
+  open?: boolean
+  /** Planned day («Başlama tarixi») within this range — the «Təqvim» of Mənim işlərim. */
+  startRange?: { gte?: Date; lte?: Date } | null
+  /** The caller's OWN planned day (TaskPlan) within these calendar days, yyyy-mm-dd inclusive. */
+  planRange?: { gte?: Date; lte?: Date } | null
+  /** Only tasks the caller has NOT planned for any day — their waiting list. */
+  unplanned?: boolean
+  /** A team's page: board tasks of the team's people (assignee or co-assignee). */
+  teamId?: string
+  /** Tasks about one record — both or neither (the inbox panel's reminder card, 2026-11-15). */
+  relatedType?: string
+  relatedId?: string
 }
+
+const dayParam = (value: string | null): Date | undefined =>
+  value && /^\d{4}-\d{2}-\d{2}$/u.test(value) ? new Date(`${value}T00:00:00.000Z`) : undefined
 
 // ISO-8601 range; a malformed bound is ignored (not an error) — filter bars may
 // send partial ranges.
@@ -63,6 +82,16 @@ export function parseTaskListFilters(sp: URLSearchParams): TaskListFilters {
     cfValue: sp.get("cfValue") || "",
     createdRange: dateRange(sp.get("createdAfter"), sp.get("createdBefore")),
     completedRange: dateRange(sp.get("completedAfter"), sp.get("completedBefore")),
+    mine: sp.get("mine") === "1",
+    open: sp.get("open") === "1",
+    startRange: dateRange(sp.get("startAfter"), sp.get("startBefore")),
+    planRange: sp.get("planFrom") || sp.get("planTo")
+      ? { gte: dayParam(sp.get("planFrom")), lte: dayParam(sp.get("planTo")) }
+      : null,
+    unplanned: sp.get("unplanned") === "1",
+    teamId: sp.get("teamId") || "",
+    relatedType: sp.get("relatedType") || "",
+    relatedId: sp.get("relatedId") || "",
   }
 }
 
@@ -90,8 +119,10 @@ export async function buildTaskListWhere(
     ...(f.category ? { category: f.category } : {}),
     ...(f.divisionId === "__none__" ? { divisionId: null } : f.divisionId ? { divisionId: f.divisionId } : {}),
     ...(f.projectId === "__none__" ? { projectId: null } : f.projectId ? { projectId: f.projectId } : {}),
+    ...(f.relatedType && f.relatedId ? { relatedType: f.relatedType, relatedId: f.relatedId } : {}),
     ...(f.createdRange ? { createdAt: f.createdRange } : {}),
     ...(f.completedRange ? { completedAt: f.completedRange } : {}),
+    ...(f.startRange ? { startDate: f.startRange } : {}),
     // Custom-field equality (Brand etc.) — Postgres JSON path filter on the
     // Task.customFields blob, keyed by CustomField.fieldName.
     ...(f.cfKey && f.cfValue ? { customFields: { path: [f.cfKey], equals: f.cfValue } } : {}),
@@ -106,6 +137,24 @@ export async function buildTaskListWhere(
         { title: { contains: f.search, mode: "insensitive" } },
         { taskKey: { contains: f.search, mode: "insensitive" } },
       ],
+    })
+  }
+  // «Mənim işlərim» narrows like search: AND-ed, so the access rules below
+  // still decide what may be seen at all.
+  if (f.mine) and.push(myBoardTasksWhere(userId, false))
+  if (f.open) and.push({ status: { notIn: [...CLOSED_TASK_STATUSES] } })
+  if (f.planRange) and.push({ plans: { some: { userId, day: f.planRange } } })
+  if (f.unplanned) and.push({ plans: { none: { userId } } })
+  // A team's tasks narrow like «mine»: its people's board tasks, and the access
+  // rules below still decide which of them this viewer may see.
+  if (f.teamId) {
+    const members: { userId: string }[] = await prisma.boardTeamMember.findMany({
+      where: { organizationId: orgId, teamId: f.teamId }, select: { userId: true },
+    })
+    const ids = members.map((m) => m.userId)
+    and.push({
+      divisionId: { not: null },
+      OR: [{ assignedTo: { in: ids } }, { collaborators: { some: { userId: { in: ids } } } }],
     })
   }
   if (and.length) where.AND = and

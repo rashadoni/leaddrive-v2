@@ -40,11 +40,17 @@ function routeCapabilityDisabled() {
   }, { status: 403 })
 }
 
+/**
+ * The suffix's own underscore, not «any character»: Prisma does not escape `_` for LIKE, so "_VIEW" also matched
+ * PHOTO_REVIEW, and a photo the manager had checked never reached the journal (2026-12-13).
+ */
+const literalSuffix = (suffix: string) => suffix.replace(/_/g, "\\_")
+
 function routeAuditWhere(organizationId: string, workforceEnabled: boolean): Prisma.MtmAuditLogWhereInput {
   return {
     organizationId,
     AND: [
-      ...VIEWER_READ_ACTION_SUFFIXES.map((suffix) => ({ NOT: { action: { endsWith: suffix } } })),
+      ...VIEWER_READ_ACTION_SUFFIXES.map((suffix) => ({ NOT: { action: { endsWith: literalSuffix(suffix) } } })),
       { action: { notIn: [...VIEWER_READ_ACTIONS] } },
     ],
     ...(workforceEnabled ? {} : {

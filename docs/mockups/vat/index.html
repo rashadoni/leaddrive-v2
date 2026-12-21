@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Макет: Финансы → ƏDV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Тёплый чёрный и белые карточки. Оранжевый — «к уплате» и «ждёт вас», зелёный — «зачтено» и «в порядке», красный — «разобраться». */
+:root{color-scheme:light;--bg:#f5f3f0;--card:#fff;--ink:#1d1a18;--mut:#655c55;--line:#ddd6ce;--hair:#ece7e1;--soft:#f3efea;--act:#1d1a18;--org:#e8590c;--orgt:#9c3a05;--orgs:#fff2e8;--ok:#04704f;--okf:#2f9e6e;--oks:#e8f6ef;--bad:#b42318;--bads:#fdeeec;--nav:#15110e}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scrollbar-color:#b9afa5 transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+::selection{background:#ffd9c2}
+h1,h2,h3,p{margin:0}h1{font-size:24px;line-height:1.2;letter-spacing:-.02em}h2{font-size:18px;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--org);outline-offset:2px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mut{color:var(--mut)}.sm{font-size:13px}.nw{white-space:nowrap}
+
+.tip{background:#fff2e8;border-bottom:1px solid #f3cdb2;padding:10px 24px;display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap;font-size:14px}
+.tip p{flex:1 1 420px;max-width:96ch}
+.seg{display:inline-flex;border:1px solid #cbbfb3;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:7px 13px;min-height:38px;font-weight:600;font-size:13px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{background:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.seg :focus-visible{outline-offset:-3px}
+
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100vh - 58px)}
+aside{background:var(--nav);color:#c9beb4;padding:22px 14px;font-size:14px;font-weight:500}
+aside strong{display:block;color:#fff;font-size:18px;font-weight:800;padding:0 10px 18px}
+aside span{display:block;padding:9px 10px;border-radius:8px}aside span.on{background:#3a2a1e;color:#fff;font-weight:700}
+main{padding:22px 28px 64px;max-width:1240px;width:100%;margin:0 auto}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:14px 0 20px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;border-bottom:3px solid transparent;padding:10px 12px 9px;min-height:44px;font-weight:600;font-size:14px;color:var(--mut);cursor:pointer}
+.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--org)}
+.tabs :focus-visible{outline-offset:-3px}
+
+.btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;border:1px solid #c3b8ac;background:var(--card);border-radius:8px;padding:8px 15px;min-height:42px;font-weight:600;font-size:14px;cursor:pointer;transition:background .15s;text-align:center}
+.btn:hover{background:var(--soft)}.btn.pri{background:var(--act);border-color:var(--act);color:#fff}.btn.pri:hover{background:#3b3531}
+.btn.lnk{border-color:transparent;background:none;color:var(--mut);padding-inline:8px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#c3b8ac}.btn.lnk:hover{color:var(--ink);background:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgb(60 35 15/.05)}
+.stack{display:grid;gap:18px}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--soft);color:var(--mut);white-space:nowrap}
+.chip svg{width:14px;height:14px}.chip.ok{background:var(--oks);color:var(--ok)}.chip.wait{background:var(--orgs);color:var(--orgt)}.chip.bad{background:var(--bads);color:var(--bad)}
+
+/* месяцы */
+.months{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.months button{display:grid;gap:1px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 14px;cursor:pointer;transition:border-color .15s}
+.months button:hover{border-color:#a89a8d}
+.months button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.months b{font-size:15px}.months strong{font-size:17px;letter-spacing:-.01em}
+.months small{display:flex;gap:5px;align-items:center;font-size:13px;font-weight:600;color:var(--mut)}.months small svg{width:14px;height:14px}
+.months .ok{color:var(--ok)}.months .wait{color:var(--orgt)}.months .bad{color:var(--bad)}
+
+/* главный ответ */
+.ans{padding:24px 26px 0}
+.ansh{display:flex;gap:16px 28px;align-items:flex-end;flex-wrap:wrap}
+.ansh>div:first-child{flex:1 1 320px}
+.ansh h2{font-size:17px;font-weight:600}
+.sum{font-size:46px;font-weight:800;line-height:1.1;letter-spacing:-.035em;margin:4px 0 6px;white-space:nowrap}
+.due{display:flex;gap:7px;align-items:center;font-weight:600;font-size:14px;color:var(--orgt)}.due.ok{color:var(--ok)}
+.bar{display:flex;height:22px;border-radius:7px;overflow:hidden;margin:22px 0 0;background:var(--hair)}
+.bar i{display:block;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.bar .z{background:var(--okf)}.bar .hold{background:repeating-linear-gradient(-45deg,#2f9e6e 0 4px,#c7e8d9 4px 9px)}.bar .p{background:var(--org)}
+.eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:6px 14px;align-items:stretch;margin-top:12px}
+.eq.e4{grid-template-columns:1.25fr auto 1.25fr auto 1fr auto 1fr;gap:6px 10px}.bk{background:#faf7f4;border-radius:10px;padding:12px 14px;margin-top:8px;font-size:14px;color:var(--mut);max-width:92ch}
+.eq>span{align-self:center;font-size:24px;font-weight:700;color:var(--mut)}
+.eq button,.eq div{display:grid;gap:1px;align-content:start;text-align:left;border:0;background:none;border-radius:10px;padding:10px 12px;margin:0 -12px}
+.eq button{cursor:pointer}.eq button:hover{background:var(--soft)}
+.eq em{font-style:normal;font-size:14px;font-weight:600;line-height:1.35;color:var(--mut);display:flex;gap:8px;align-items:baseline}
+.eq em::before{content:"";width:10px;height:10px;border-radius:3px;background:#cfc4b8;flex:none}.eq .z em::before{background:var(--okf)}.eq .p em::before{background:var(--org)}
+.eq b{font-size:21px;letter-spacing:-.02em}
+.eq u{font-size:13px;font-weight:600;text-underline-offset:4px;text-decoration-color:#c3b8ac}
+.src{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--hair);margin:16px -26px 0;padding:12px 26px;font-size:14px}
+.src p{flex:1 1 300px}.src svg{color:var(--ok)}
+.spin{width:18px;height:18px;border:3px solid #e6ded6;border-top-color:var(--org);border-radius:50%;animation:sp .8s linear infinite;flex:none}@keyframes sp{to{transform:rotate(360deg)}}
+
+/* вопросы и готово */
+.sec>header{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:18px 22px 14px}.sec>header div{flex:1 1 300px}
+.q{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:16px 22px;border-top:1px solid var(--hair)}
+.q .ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--orgs);color:var(--orgt);align-self:start}
+.q.done .ic{background:var(--oks);color:var(--ok)}
+.q.done{padding-block:9px}.q.done .ic{width:28px;height:28px;margin-left:5px}.q.done b{font-size:14.5px;font-weight:600}
+.q p{font-size:14px;color:var(--mut);max-width:68ch}.q b{font-size:15.5px;line-height:1.35}
+.q .go{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.fin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--hair)}
+.fin>div{padding:18px 22px;display:grid;gap:6px;align-content:start;justify-items:start}.fin>div+div{border-left:1px solid var(--hair)}
+.fin p{font-size:14px;color:var(--mut)}.fin .btn{margin-top:6px}
+.fnote{border-top:1px solid var(--hair);padding:12px 22px;font-size:14px;color:var(--mut);display:flex;gap:10px;align-items:flex-start}.fnote svg{margin-top:2px}
+
+/* подробности */
+.bar2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 22px;border-top:1px solid var(--hair)}
+.fc{border:1px solid #cbbfb3;background:#fff;border-radius:99px;padding:5px 13px;min-height:36px;font-weight:600;font-size:13px;color:var(--mut);cursor:pointer}
+.fc:hover{background:var(--soft)}.fc[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.dt{display:flex;gap:2px;padding:6px 14px 0;overflow-x:auto;scrollbar-width:none}
+.dt button{flex:none;border:0;background:none;border-bottom:3px solid transparent;padding:12px 10px 10px;min-height:48px;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer}
+.dt button:hover{color:var(--ink)}.dt button[aria-selected=true]{color:var(--ink);border-color:var(--org)}.dt :focus-visible{outline-offset:-3px}
+.dt span{font-weight:600;font-size:13px;color:var(--mut)}
+table{width:100%;border-collapse:collapse}
+td,th{padding:11px 10px;text-align:right;border-top:1px solid var(--hair);font-size:14px;vertical-align:middle}
+th{font-size:13px;font-weight:600;color:var(--mut);line-height:1.3;vertical-align:bottom}
+.l{text-align:left}td:first-child,th:first-child{padding-left:22px}td:last-child,th:last-child{padding-right:22px}
+td b{display:block;line-height:1.35}td small{font-size:13px;color:var(--mut);display:block;line-height:1.35}
+td.z{font-weight:700;color:var(--ok)}td.no{color:var(--mut)}
+table.ln td{padding-block:6px}.gh th{padding-top:18px;font-size:15px;font-weight:700;color:var(--ink)}
+tr.tot td{font-weight:700;border-top:2px solid var(--line);font-size:15px}
+.why{background:#faf7f4}.why td{padding-top:12px;padding-bottom:14px;text-align:left;border-top:0}
+.tl{display:flex;flex-wrap:wrap;gap:6px 26px}.tl div{font-size:14px}.tl span{display:block;font-size:13px;color:var(--mut)}
+.mini{border:0;background:none;padding:4px 0;min-height:32px;font-weight:600;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#c3b8ac;white-space:nowrap}
+.nm{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;flex:1}.nm b{flex:1 1 auto}
+.chk{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:2px 12px;padding:14px 22px;border-top:1px solid var(--hair);align-items:center}
+.chk p{font-size:14px;color:var(--mut)}.chk>svg{color:var(--ok)}.chk.w>svg{color:var(--org)}
+
+/* пусто */
+.blank{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:36px;padding:36px;align-items:center}
+.blank h2{font-size:27px;letter-spacing:-.025em;line-height:1.2}.blank .lead{margin:10px 0 22px;color:var(--mut);max-width:52ch;font-size:16px}
+.blank ol{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:18px}
+.blank li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px}.blank li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700}
+.blank li p{font-size:14px;color:var(--mut)}
+
+#hint{position:fixed;z-index:9;background:var(--ink);color:#fff;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.4;max-width:290px;pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 8px 22px rgb(40 20 5/.25)}#hint.on{opacity:1}
+[data-h]:not(button){text-decoration:underline dotted #a89a8d;text-underline-offset:4px;cursor:help}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--act);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:14px;max-width:calc(100vw - 32px);width:max-content;opacity:0;transition:.25s cubic-bezier(.2,.8,.2,1);pointer-events:none;box-shadow:0 10px 30px rgb(40 20 5/.3);z-index:8}.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:1100px){.app{display:block}aside{display:none}}
+@media(max-width:860px){main{padding:18px 14px 56px}.q{grid-template-columns:38px minmax(0,1fr)}.q .go{grid-column:1/-1;justify-content:stretch}.q .go .btn{flex:1 1 200px}.q .go{margin-top:8px}.q.done{grid-template-columns:38px minmax(0,1fr) auto}.q.done .go{grid-column:auto;margin:0}.q.done .go .btn{flex:none}.src p{flex:1 1 200px}
+ .fin{grid-template-columns:1fr}.fin>div+div{border-left:0;border-top:1px solid var(--hair)}.blank{grid-template-columns:1fr;padding:24px 18px;gap:26px}
+ .months{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px}.months button{flex:0 0 152px}
+ .eq,.eq.e4{grid-template-columns:1fr;gap:0}.eq>span{display:none}.eq button,.eq div{grid-template-columns:1fr auto;border-top:1px solid var(--hair);border-radius:0;margin:0;padding:12px 0}.eq u{grid-column:1/-1}
+ .ans{padding:18px 18px 0}.src{margin-inline:-18px;padding-inline:18px}.sec>header,.bar2,.chk,.q,.fnote,.fin>div{padding-inline:18px}
+ .t thead{display:none}.t tbody,.t tr{display:block}.t tr{border-top:1px solid var(--hair);padding:12px 18px}.t td{display:flex;justify-content:space-between;gap:14px;border:0;padding:3px 0!important;text-align:right}
+ .t td::before{content:attr(data-l);color:var(--mut);text-align:left;font-weight:500}.t td[data-l=""]::before{display:none}.t td.l{text-align:left}.t td.e,.t td.no{display:none}.t .why{padding-top:0}.t .gh{padding-bottom:2px}.t .gh th{display:block;border:0;padding:4px 0 0}.t .why td{display:block}.t tr.tot td{font-size:14px;border:0}.t tr.tot{border-top:2px solid var(--line)}}
+@media(max-width:520px){.sum{font-size:38px}.tip{padding:10px 14px}.ansh .btn,.fin .btn{width:100%}.dt{padding-inline:8px}.src .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:0s!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+<div class="app"><aside id="nav" aria-hidden="true"></aside><main id="main"></main></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div><div id="hint" role="tooltip"></div>
+<script>
+{
+let st = { lang: 'az', m: 'oct', empty: false, tab: 'off', f: 'all', open: null, ans: {}, sent: false, order: false, fix: false, read: 0 }
+const L = (a, r) => st.lang === 'az' ? a : r
+const $ = s => document.querySelector(s)
+/* все суммы — целые копейки (qəpik) */
+const nf = c => (c / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const mn = c => `<span class="nw">${nf(c)} ₼</span>`
+const vat = c => Math.round(c * .18)
+const P = { check: '<path d="m4 12.500 5 5L20 6.500"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', warn: '<path d="M12 3 2 20h20zM12 10v4M12 17v.010"/>', ask: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.400-1 .900-1 1.700M12 16.500v.010"/>', sync: '<path d="M20 11a8 8 0 0 0-14-4L3 10M3 4v6h6M4 13a8 8 0 0 0 14 4l3-3M21 20v-6h-6"/>', down: '<path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/>', out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', pay: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 11h18M7 15h4"/>', plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>' }
+const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`
+
+/* ---------- пример: октябрь 2026 ---------- */
+// поставщик: накладная, дата, VÖEN, сумма без ƏDV, зачтено раньше, ƏDV оплачен в октябре, день оплаты
+const SUP = [
+  ['MT260810000214', '27.08.2026', '«Abşeron Təchizat» MMC', '1401234561', 1240000, 111600, 111600, '06.10.2026'],
+  ['MT260910000351', '22.09.2026', '«İşıq Enerji» MMC', '1702345672', 385050, 0, 69309, '08.10.2026'],
+  ['MT261010000102', '02.10.2026', '«Sahil İcarə» MMC', '1303456783', 500000, 0, 90000, '05.10.2026'],
+  ['MT261010000118', '05.10.2026', '«Data Server» MMC', '1604567894', 620000, 0, 111600, '12.10.2026'],
+  ['MT261010000167', '09.10.2026', '«Ofis Ləvazimat» MMC', '1505678905', 148000, 0, 26640, '09.10.2026'],
+  ['MT261010000203', '14.10.2026', '«Nur Daşıma» MMC', '1406789016', 294000, 0, 26460, '20.10.2026'],
+  ['MT261010000219', '15.10.2026', '«Rabitə Xətti» MMC', '1707890127', 76000, 0, 13680, '16.10.2026'],
+  ['MT261010000244', '19.10.2026', '«Kağız Plus» MMC', '1308901238', 64050, 0, 11529, '21.10.2026'],
+  ['MT261010000260', '20.10.2026', '«Memar Dizayn» MMC', '1609012349', 300000, 0, 54000, '22.10.2026', 'link'],
+  ['MT261010000288', '23.10.2026', '«Təmiz Ofis» MMC', '1500123450', 100000, 0, 18000, '26.10.2026', 'appr'],
+  ['MT261010000301', '26.10.2026', '«Texno Servis» MMC', '1401112221', 850000, 0, 0, ''],
+  ['MT261010000317', '28.10.2026', '«Reklam Evi» MMC', '1702223332', 215000, 0, 0, ''],
+].map(([no, day, who, voen, net, before, paid, pd, q]) => ({ no, day, who, voen, vat: vat(net), before, paid, pd, q }))
+// клиент: накладная, день денег, деньги без ƏDV, аванс
+const CUS = [
+  ['«Xəzər Ticarət» MMC', 'MT261010000009', '07.10.2026', 1400000],
+  ['«Günəş Otel» MMC', 'MT260910000077', '09.10.2026', 960000],
+  ['«Araz Klinika» MMC', 'MT261010000014', '16.10.2026', 725000],
+  ['«Kür Anbar» MMC', 'MT260910000081', '21.10.2026', 518250],
+  ['«Mavi Dəniz» MMC', '', '28.10.2026', 400000, 1],
+].map(([who, no, day, net, adv]) => ({ who, no, day, net, adv }))
+const BACK = 9630 // ƏDV накладной, зачтённой в сентябре и отменённой в октябре: строка 324
+const DEB = { open: 1845000, up: 3690000 }
+
+const answered = k => st.ans[k]
+const nowOf = r => r.q && answered(r.q) !== 'yes' ? 0 : Math.min(r.vat - r.before, r.paid)
+const leftOf = r => r.vat - r.before - nowOf(r)
+const stateOf = r => r.q && answered(r.q) !== 'yes' ? (answered(r.q) ? 'later' : 'ask') : leftOf(r) === 0 ? 'full' : nowOf(r) ? 'part' : 'none'
+function calc() {
+  const cus = st.ans.bank === 'yes' ? [...CUS, { who: '«Şəfəq Market» MMC', no: '', day: '26.10.2026', net: 200000, adv: 1, own: 1 }] : CUS
+  const base = cus.reduce((s, r) => s + r.net, 0), out = vat(base)
+  const off = SUP.reduce((s, r) => s + nowOf(r), 0)
+  const wait = SUP.reduce((s, r) => s + (stateOf(r) === 'ask' ? r.paid : 0), 0)
+  const adv = cus.filter(r => r.adv).reduce((s, r) => s + r.net, 0)
+  return { cus, base, out, off, wait, adv, pay: out - off + BACK, unpaid: SUP.filter(r => ['none', 'part'].includes(stateOf(r))).reduce((s, r) => s + leftOf(r), 0) }
+}
+const Q = ['link', 'appr', 'bank']
+const openQ = () => Q.filter(k => !st.ans[k])
+
+/* ---------- месяцы ---------- */
+const MON = {
+  jul: [['İyul', 'июль', 'июля'], 318420, 512640, 'sent'], aug: [['Avqust', 'август', 'августа'], 190420, 604310, 'sent'],
+  sep: [['Sentyabr', 'сентябрь', 'сентября'], 224815, 571230, 'moved'], oct: [['Oktyabr', 'октябрь', 'октября']], nov: [['Noyabr', 'ноябрь', 'ноября'], 81240, 139600, 'run']
+}
+const mname = k => L(MON[k][0][0], MON[k][0][1][0].toUpperCase() + MON[k][0][1].slice(1))
+const mstate = k => k === 'oct' ? (st.sent ? 'sent' : openQ().length ? 'ask' : 'ready') : k === 'sep' && st.fix ? 'fix' : MON[k][3]
+const FIXSUM = 12600
+const msum = k => k === 'oct' ? calc().pay : MON[k][1] + (k === 'sep' && st.fix ? FIXSUM : 0)
+const MS = () => ({ sent: ['ok', 'check', L('Göndərilib', 'Отправлена')], moved: ['bad', 'warn', L('Ödəniş tapılıb', 'Нашёлся платёж')], fix: ['wait', 'clock', L('Düzəliş hazırdır', 'Уточнение готово')], ask: ['wait', 'ask', L(`${openQ().length} sual var`, `Вопросов: ${openQ().length}`)], ready: ['ok', 'check', L('Göndərməyə hazırdır', 'Готова к отправке')], run: ['', 'clock', L('Ay davam edir', 'Месяц идёт')] })
+
+function months() {
+  return `<div class="months" role="group" aria-label="${L('Ay', 'Месяц')}">${Object.keys(MON).map(k => { const [c, i, t] = MS()[mstate(k)]
+    return `<button data-a="m:${k}" aria-pressed="${st.m === k}"><b>${mname(k)}</b><strong>${mn(msum(k))}</strong><small class="${c}">${ic(i)}${t}</small></button>` }).join('')}</div>`
+}
+
+/* ---------- главный ответ ---------- */
+const READ = () => [L('Gələn və göndərilən qaimələr oxunur: 23', 'Читаю входящие и исходящие накладные: 23'), L('ƏDV depozit hesabındakı ödənişlər oxunur: 10', 'Читаю платежи с депозитного счёта ƏDV: 10'), L('Əvvəlki bəyannamələr oxunur: 3', 'Читаю прошлые декларации: 3')]
+function answer() {
+  const k = st.m, s = mstate(k), oct = k === 'oct', c = calc()
+  const pay = msum(k), off = oct ? c.off : MON[k][2], out = oct ? c.out : pay + off, wait = oct ? c.wait : 0
+  const w = x => (x / (out + (oct ? BACK : 0)) * 100).toFixed(2) + '%'
+  const head = { fix: L('Sentyabr üçün düzəlişdən sonra büdcəyə', 'За сентябрь после уточнения в бюджет'), sent: L(`${mname(k)} bəyannaməsi göndərilib. Büdcəyə`, `Декларация за ${MON[k][0][1]} отправлена. В бюджет`), run: L('Noyabr üçün indiyə qədər yığılıb', 'За ноябрь пока набралось') }[s === 'moved' ? 'sent' : s] || L(`${mname(k)} üçün büdcəyə ödəyəcəksiniz`, `За ${MON[k][0][1]} заплатите в бюджет`)
+  const due = { oct: L('Son gün 20 noyabr, 10 gün qalıb', 'Срок 20 ноября, осталось 10 дней'), nov: L('Son gün 20 dekabr. Məbləğ ay bitənə qədər dəyişəcək', 'Срок 20 декабря. До конца месяца сумма изменится') }[k]
+  const reg = { jul: '2608180000412', aug: '2609170000388', sep: '2610190000455', oct: '2611100000471' }[k]
+  const btn = !oct ? '' : s === 'ask' ? `<button class="btn pri" data-a="goto:qs">${L(`${openQ().length} suala cavab verin`, `Ответить на вопросы: ${openQ().length}`)}</button>` : s === 'ready' ? `<button class="btn pri" data-a="goto:qs">${L('Bəyannaməyə keçin', 'Перейти к декларации')}</button>` : `<button class="btn ${st.order ? '' : 'pri'}" data-a="order">${ic(st.order ? 'check' : 'pay')}${st.order ? L('Ödəniş tapşırığı hazırdır: ÖT-0042', 'Поручение создано: ПП-0042') : L('Ödəniş tapşırığı yarat', 'Создать платёжное поручение')}</button>`
+  const link = t => oct ? `<u>${t}</u>` : ''
+  const tag = oct ? 'button' : 'div'
+  return `<section class="card ans"><div class="ansh"><div><h2>${head}</h2><p class="sum">${mn(pay)}</p>
+    ${s === 'sent' || s === 'moved' || s === 'fix' ? `<p class="due ok">${ic('check')}${L('Qeydiyyat №', 'Рег. №')} ${reg}</p>` : `<p class="due">${ic('clock')}${due}</p>`}</div>${btn}</div>
+    <div class="bar" role="img" aria-label="${L('Yaşıl — əvəzləşir, narıncı — büdcəyə', 'Зелёное — к зачёту, оранжевое — в бюджет')}"><i class="z" style="width:${w(off)}"></i><i class="hold" style="width:${w(wait)}"></i><i class="p" style="width:${w(pay - wait)}"></i></div>
+    <div class="eq ${oct ? 'e4' : ''}"><${tag} ${oct ? 'data-a="tab:in"' : ''}><em>${L('Müştərilərdən aldığınız puldakı ƏDV', 'ƏDV в деньгах, полученных от клиентов')}</em><b>${mn(out)}</b>${link(L('5 ödənişə baxın', 'Посмотреть поступления').replace('5', c.cus.length))}</${tag}><span>−</span>
+      <${tag} class="z" ${oct ? 'data-a="tab:off"' : ''}><em>${L('Təchizatçılara ödədiyiniz ƏDV', 'ƏDV, который вы заплатили поставщикам')}</em><b>${mn(off)}</b>${link(wait ? L(`+${nf(wait)} ₼ cavabınızı gözləyir`, `+${nf(wait)} ₼ ждёт вашего ответа`) : L('Qaimələrə baxın', 'Посмотреть накладные'))}</${tag}>${oct ? `<span>+</span><button data-a="back" aria-expanded="${!!st.back}"><em>${L('Geri qaytarılan ƏDV', 'Возврат зачтённого ƏDV')}</em><b>${mn(BACK)}</b><u>${st.back ? L('Bağla', 'Свернуть') : L('Niyə?', 'Почему?')}</u></button>` : ''}<span>=</span>
+      <div class="p"><em>${L('Büdcəyə', 'В бюджет')}</em><b>${mn(pay)}</b></div></div>${oct && st.back ? `<p class="bk">${L('«Çap Evi» MMC, MT260910000298: sentyabrda ondan 96,30 ₼ əvəzləşmişdi, oktyabrda qaimə ləğv olundu. Bu məbləğ oktyabrda büdcəyə qayıdır, sentyabr bəyannaməsi dəyişmir.', '«Çap Evi» MMC, MT260910000298: в сентябре по ней зачли 96,30 ₼, в октябре накладную отменили. Сумма возвращается в бюджет в октябре, декларация за сентябрь не меняется.')}</p>` : ''}
+    <div class="src">${st.read ? `<i class="spin"></i><p role="status"><b>${READ()[st.read - 1]}</b></p>` : `${ic('check')}<p>${L('e-Taxes-dən oxunub: 10 noyabr, 09:40', 'Прочитано с e-Taxes: 10 ноября, 09:40')}<span class="mut"> · «Nümunə Servis» MMC, VÖEN 1400000001</span></p><button class="btn" data-a="read" data-h="${L('e-Taxes açılacaq. ASAN İmza ilə özünüz daxil olursunuz, qalanını genişlənmə oxuyur. Portalda heç nə dəyişmir.', 'Откроется e-Taxes. Вы входите через ASAN İmza сами, остальное читает расширение. На портале ничего не меняется.')}">${ic('sync')}${L('e-Taxes-dən yenilə', 'Обновить из e-Taxes')}</button>`}</div></section>`
+}
+
+/* ---------- вопросы ---------- */
+const QT = () => ({
+  link: { t: L('Bu 540,00 ₼ ƏDV hansı qaiməyə aiddir?', 'К какой накладной относится этот ƏDV 540,00 ₼?'), p: L('22 oktyabrda «Memar Dizayn» MMC-yə ödəmisiniz, ödənişdə qaimə nömrəsi yoxdur. Onlardan eyni ƏDV ilə bir qaimə var: MT261010000260.', '22 октября вы заплатили «Memar Dizayn» MMC, номера накладной в платеже нет. От них есть одна накладная с таким же ƏDV: MT261010000260.'), yes: L('Bu qaiməyə bağla', 'Привязать к этой накладной'), no: L('Hələ əvəzləşdirmə', 'Пока не зачитывать'), dy: L('540,00 ₼ MT261010000260 qaiməsinə bağlandı və əvəzləşir', '540,00 ₼ привязаны к MT261010000260 и идут в зачёт'), dn: L('540,00 ₼ bu ay əvəzləşmir, noyabrda yenə soruşacağıq', '540,00 ₼ в этом месяце не зачитываются, спросим снова в ноябре') },
+  appr: { t: L('«Təmiz Ofis» qaiməsini təsdiqləmisiniz?', 'Вы подтвердили накладную «Təmiz Ofis»?'), p: L('ƏDV-ni (180,00 ₼) ödəmisiniz, amma MT261010000288 e-Taxes-də hələ sizin təsdiqinizi gözləyir.', 'ƏDV (180,00 ₼) вы заплатили, но MT261010000288 в e-Taxes ещё ждёт вашего подтверждения.'), yes: L('Təsdiqlədim, yenidən oxu', 'Подтвердил, прочитать снова'), no: L('Noyabra saxla', 'Оставить на ноябрь'), dy: L('Qaimə təsdiqlənib, 180,00 ₼ əvəzləşir', 'Накладная подтверждена, 180,00 ₼ идут в зачёт'), dn: L('180,00 ₼ noyabra keçdi', '180,00 ₼ перенесены на ноябрь') },
+  bank: { t: L('«Şəfəq Market»dən gələn 2 360,00 ₼ nədir?', 'Что это за 2 360,00 ₼ от «Şəfəq Market»?'), p: L('Pul 26 oktyabrda bank çıxarışınızda var, e-qaimə isə yoxdur. Avansdırsa, onun da ƏDV-si bu ayın bəyannaməsinə düşür.', 'Деньги есть в вашей выписке банка от 26 октября, а e-qaimə нет. Если это аванс, его ƏDV тоже попадает в декларацию этого месяца.'), yes: L('Avansdır, əlavə et', 'Это аванс, добавить'), no: L('Satışa aid deyil', 'К продажам не относится'), dy: L('Avans kimi əlavə olundu: vergi 360,00 ₼ artdı', 'Добавлено как аванс: налог вырос на 360,00 ₼'), dn: L('Bəyannaməyə daxil edilmir', 'В декларацию не входит') }
+})
+function questions() {
+  const n = openQ().length, all = QT()
+  const rows = Q.map(k => { const q = all[k], a = st.ans[k]
+    return a ? `<div class="q done"><span class="ic">${ic('check')}</span><b>${a === 'yes' ? q.dy : q.dn}</b><div class="go">${st.sent ? '' : `<button class="btn lnk" data-a="undo:${k}">${L('Geri qaytar', 'Вернуть')}</button>`}</div></div>`
+      : `<div class="q"><span class="ic">${ic('ask')}</span><div><b>${q.t}</b><p>${q.p}</p></div><div class="go"><button class="btn" data-a="no:${k}">${q.no}</button><button class="btn ${k === openQ()[0] ? 'pri' : ''}" data-a="yes:${k}">${q.yes}</button></div></div>` }).join('')
+  const c = calc()
+  const done = st.sent ? `<header><div><h2>${L('Bəyannamə e-Taxes-də qəbul olunub', 'Декларация принята на e-Taxes')}</h2><p class="mut">${L('Göndərdiyiniz bəyannamə oxundu və LeadDrive-dakı rəqəmlərlə eynidir. Oktyabr bağlandı: rəqəmlər artıq dəyişmir.', 'Отправленная декларация прочитана и совпала с цифрами LeadDrive. Октябрь закрыт: цифры больше не меняются.')}</p></div><span class="chip ok">${ic('check')}${L('Fərq yoxdur', 'Расхождений нет')}</span><button class="btn lnk" data-a="unsend">${L('Maketdə geri qaytar', 'Вернуть в макете')}</button></header>`
+    : n ? `<header><div><h2>${L(`Cavabınızı gözləyir: ${n}`, `Ждут вашего ответа: ${n}`)}</h2><p class="mut">${L('Qalan qaimələrin hamısı öz ödənişi ilə tutuşdurulub. Bunları yalnız siz bilirsiniz.', 'Остальные накладные сами сошлись со своими платежами. Эти знаете только вы.')}</p></div></header>`
+    : `<header><div><h2>${L('Rəqəmlər hazırdır. Bəyannaməni göndərmək qalır', 'Цифры готовы. Осталось отправить декларацию')}</h2><p class="mut">${L('Göndərməyi siz edirsiniz: göndərilmiş bəyannamə geri götürülmür, yalnız dəqiqləşdirilmiş bəyannamə verilir.', 'Отправляете вы сами: отправленную декларацию не отозвать, можно только подать уточнённую.')}</p></div></header>
+      <div class="fin"><div><b>${L('1. Mühasiblə yoxlayın', '1. Проверьте с бухгалтером')}</b><p>${L('Hər qaimə, ödəniş və əvəzləşən ƏDV ayrıca sətirdə.', 'Каждая накладная, платёж и зачтённый ƏDV отдельной строкой.')}</p><button class="btn" data-a="xls">${ic('down')}${L('Excel-i yüklə', 'Скачать Excel')}</button></div>
+      <div><b>${L('2. e-Taxes-də doldurun', '2. Заполните на e-Taxes')}</b><p>${L('Rəqəmlər bəyannamənin sətirləri üzrə düzülüb, hərəsini bir kliklə köçürün.', 'Цифры разложены по строкам декларации, каждая копируется одним нажатием.')}</p><button class="btn" data-a="tab:lines">${ic('copy')}${L('Sətirləri açın', 'Открыть строки')}</button></div>
+      <div><b>${L('3. Göndərin', '3. Отправьте')}</b><p>${L('Göndərəndən sonra LeadDrive bəyannaməni oxuyub öz rəqəmləri ilə tutuşduracaq.', 'После отправки LeadDrive прочитает декларацию и сверит её со своими цифрами.')}</p><button class="btn pri" data-a="send">${ic('check')}${L('Göndərdim, tutuşdur', 'Отправил, сверить')}</button></div></div>
+      <p class="fnote">${ic('clock')}<span>${L('Növbəti mərhələdə 2-ci addımı genişlənmə özü edəcək: qaralamanı portala yazacaq. Göndərmək yenə sizdə qalacaq.', 'На следующем этапе шаг 2 сделает расширение: само запишет черновик на портал. Отправка всё равно останется за вами.')}</span></p>`
+  return `<section class="card sec" id="qs" tabindex="-1">${done}${rows}</section>`
+}
+
+/* ---------- подробности ---------- */
+const SC = () => ({ full: ['ok', L('Tam əvəzləşib', 'Зачтено целиком')], part: ['wait', L('Bir hissəsi', 'Частично')], none: ['', L('Ödənilməyib', 'Не оплачено')], ask: ['wait', L('Cavab gözləyir', 'Ждёт ответа')], later: ['', L('Noyabra qalıb', 'На ноябрь')] })
+const F = { all: () => true, now: r => nowOf(r) > 0, left: r => leftOf(r) > 0 }
+function offTable() {
+  const rank = { ask: 0, later: 1, part: 2, none: 3, full: 4 }, rows = SUP.filter(F[st.f]).sort((a, b) => rank[stateOf(a)] - rank[stateOf(b)]), sum = f => rows.reduce((s, r) => s + f(r), 0), c = calc()
+  const H = [L('Qaimə', 'Накладная'), L('Satıcı', 'Продавец'), L('Qaimədəki ƏDV', 'ƏDV в накладной'), L('Əvvəl əvəzləşib', 'Зачтено раньше'), L('Bu ay əvəzləşir', 'Зачёт в этом месяце'), L('Qalır', 'Осталось'), L('Vəziyyət', 'Состояние')]
+  const fl = [['all', L('Hamısı', 'Все')], ['now', L('Bu ay əvəzləşir', 'Зачёт сейчас')], ['left', L('ƏDV-si qalır', 'Есть остаток')]]
+  return `<div class="bar2">${fl.map(([k, t]) => `<button class="fc" data-a="f:${k}" aria-pressed="${st.f === k}">${t} · ${SUP.filter(F[k]).length}</button>`).join('')}<span style="flex:1"></span><button class="btn" data-a="xls">${ic('down')}${L('Excel-i yüklə', 'Скачать Excel')}</button></div>
+  <table class="t"><thead><tr>${H.map((h, i) => `<th class="${i < 2 ? 'l' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => { const [cl, t] = SC()[stateOf(r)], n = nowOf(r), left = leftOf(r), op = st.open === r.no
+    return `<tr><td class="l" data-l=""><b>${r.no}</b><small>${r.day}</small></td><td class="l" data-l=""><span class="nm"><b>${r.who}</b><button class="mini" data-a="row:${r.no}" aria-expanded="${op}">${op ? L('Bağla', 'Свернуть') : L('Niyə belə?', 'Почему так?')}</button></span></td><td data-l="${H[2]}">${nf(r.vat)}</td><td data-l="${H[3]}" class="${r.before ? '' : 'no'}">${r.before ? nf(r.before) : '—'}</td><td data-l="${H[4]}" class="${n ? 'z' : 'no'}">${n ? nf(n) : '—'}</td><td data-l="${H[5]}" class="${left ? '' : 'no'}">${left ? nf(left) : '—'}</td><td data-l="${H[6]}"><span class="chip ${cl}">${t}</span></td></tr>${op ? why(r) : ''}` }).join('')}
+  <tr class="tot"><td class="l" colspan="2" data-l="">${L('Cəmi', 'Итого')}</td><td data-l="${H[2]}">${nf(sum(r => r.vat))}</td><td data-l="${H[3]}">${nf(sum(r => r.before))}</td><td data-l="${H[4]}" class="z">${nf(sum(nowOf))}</td><td data-l="${H[5]}">${nf(sum(leftOf))}</td><td class="e"></td></tr></tbody></table>
+  <p class="fnote">${ic('pay')}<span>${L(`Təchizatçılara hələ ${nf(c.unpaid)} ₼ ƏDV ödəməmisiniz. Bu ƏDV yalnız ödədiyiniz ayda əvəzləşəcək.`, `Поставщикам ещё не заплачено ${nf(c.unpaid)} ₼ ƏDV. Он пойдёт в зачёт только в том месяце, когда вы заплатите.`)}</span></p>`
+}
+function why(r) {
+  const s = stateOf(r), p = r.paid ? `<div><span>${r.pd}</span>${L('ƏDV depozit hesabından ödənilib', 'Оплачено с депозитного счёта ƏDV')}: <b style="display:inline">${mn(r.paid)}</b></div>` : ''
+  const t = { full: L('ƏDV tam ödənilib, ona görə hamısı əvəzləşir.', 'ƏDV оплачен целиком, поэтому зачитывается весь.'), part: L('ƏDV-nin yarısını ödəmisiniz, ona görə yalnız ödənilən hissə əvəzləşir.', 'Вы оплатили половину ƏDV, поэтому зачитывается только оплаченная часть.'), none: L('Bu qaimə üzrə ƏDV ödənişi yoxdur.', 'Платежа ƏDV по этой накладной нет.'), ask: L('Yuxarıdakı suala cavab verin, sonra əvəzləşəcək.', 'Ответьте на вопрос выше, тогда пойдёт в зачёт.'), later: L('Siz bu ay əvəzləşdirməməyi seçmisiniz.', 'Вы решили не зачитывать в этом месяце.') }[s]
+  return `<tr class="why"><td colspan="7"><div class="tl">${r.before ? `<div><span>${L('Avqust bəyannaməsi', 'Декларация за август')}</span>${L('Əvəzləşib', 'Зачтено')}: <b style="display:inline">${mn(r.before)}</b></div>` : ''}${p}<div><span>${L('Nəticə', 'Итог')}</span>${t}</div></div></td></tr>`
+}
+function inTable() {
+  const c = calc(), H = [L('Müştəri', 'Клиент'), L('Pul nə üçün gəlib', 'За что пришли деньги'), L('Gün', 'День'), L('ƏDV-siz məbləğ', 'Сумма без ƏDV'), 'ƏDV 18 %']
+  return `<table class="t"><thead><tr>${H.map((h, i) => `<th class="${i < 3 ? 'l' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${c.cus.map(r => `<tr><td class="l" data-l=""><b>${r.who}</b></td><td class="l" data-l="">${r.adv ? `<span class="chip wait">${L('Avans', 'Аванс')}</span>` : `${L('Qaimə', 'Накладная')} ${r.no}`}</td><td class="l" data-l="${H[2]}">${r.day}</td><td data-l="${H[3]}">${nf(r.net)}</td><td data-l="${H[4]}"><b>${nf(vat(r.net))}</b></td></tr>`).join('')}<tr class="tot"><td class="l" colspan="3" data-l="">${L('Cəmi', 'Итого')}</td><td data-l="${H[3]}">${nf(c.base)}</td><td data-l="${H[4]}">${nf(c.out)}</td></tr></tbody></table>
+  <p class="fnote">${ic('ask')}<span>${L('Vergi qaimə yazılan günə yox, pulun gəldiyi aya düşür. Ona görə sentyabrın iki qaiməsi də buradadır.', 'Налог относится к месяцу, когда пришли деньги, а не когда выписана накладная. Поэтому здесь и две накладные сентября.')}</span></p>`
+}
+function lines() {
+  const c = calc(), written = c.base - c.adv, close = DEB.open + DEB.up - written
+  const net = SUP.reduce((t, r) => t + Math.round(nowOf(r) / .18), 0)
+  const G = [
+    [L('Satış', 'Продажи'), [['301.1.2.6', L('Xidmətlər: təqdim edilib', 'Услуги: оказано'), DEB.up], ['301.1.2.6', L('Xidmətlər: pul daxil olub', 'Услуги: деньги получены'), written], ['301.1.2.7', L('Avans: pul daxil olub', 'Авансы: деньги получены'), c.adv], ['301', L('18 % üzrə daxil olmuş məbləğ', 'Всего получено по ставке 18 %'), c.base], ['301', L('Hesablanmış ƏDV', 'Начисленный ƏDV'), c.out]]],
+    [L('Müştərilərin borcu', 'Долг клиентов'), [['307.1', L('Ayın əvvəlinə', 'На начало месяца'), DEB.open], ['307.1', L('Ay ərzində yaranan', 'Возник за месяц'), DEB.up], ['307.1', L('Ay ərzində silinən', 'Погашен за месяц'), written], ['307.1', L('Ayın sonuna', 'На конец месяца'), close]]],
+    [L('Əvəzləşmə', 'Зачёт'), [['308', L('Qaimələr üzrə nağdsız ödənilib', 'Оплачено по накладным безналично'), net], ['308', L('Əvəzləşən ƏDV', 'ƏDV к зачёту'), c.off]]],
+    [L('Yekun', 'Итог'), [['324', L('Ləğv olunmuş qaimə üzrə bərpa edilən ƏDV', 'Возврат ƏDV по отменённой накладной'), BACK], ['326', L('Büdcəyə ödənilməlidir', 'К уплате в бюджет'), c.pay]]]]
+  const row = ([n, t, v]) => `<tr class="${n === '326' ? 'tot' : ''}"><td class="l" data-l="${L('Sətir', 'Строка')}">${n}</td><td class="l" data-l="">${t}</td><td data-l="${L('Məbləğ, ₼', 'Сумма, ₼')}"><b>${nf(v)}</b></td><td data-l=""><button class="mini" data-a="copy:${v}">${L('Köçür', 'Копировать')}</button></td></tr>`
+  return `<p class="fnote">${ic('check')}<span>${L('Sətir nömrələri 2026-cı ilin rəsmi formasındandır (Dövlət Vergi Xidmətinin 03.04.2026 tarixli əmri).', 'Номера строк из официальной формы 2026 года (приказ Налоговой службы от 03.04.2026).')}</span></p>
+  <table class="t ln"><thead><tr><th class="l">${L('Sətir', 'Строка')}</th><th class="l">${L('Nədir', 'Что это')}</th><th>${L('Məbləğ, ₼', 'Сумма, ₼')}</th><th></th></tr></thead>${G.map(([h, rows]) => `<tbody><tr class="gh"><th class="l" colspan="4" scope="rowgroup">${h}</th></tr>${rows.map(row).join('')}</tbody>`).join('')}</table>`
+}
+function checks() {
+  const c = calc(), written = c.base - c.adv, bank = !st.ans.bank, link = c.wait
+  const paid = SUP.reduce((s, r) => s + r.paid, 0)
+  const R = [
+    [1, L('Borc keçən ayın sonu ilə eynidir', 'Долг на начало совпал с концом прошлого месяца'), L('Sentyabr bəyannaməsinin sonu və oktyabrın əvvəli: 18 450,00 ₼', 'Конец декларации за сентябрь и начало октября: 18 450,00 ₼')],
+    [1, L('Gələn pul düz bölünüb', 'Поступившие деньги разложены верно'), L(`${nf(c.base)} = borcun qaytarılması ${nf(written)} + avans ${nf(c.adv)}`, `${nf(c.base)} = погашение долга ${nf(written)} + авансы ${nf(c.adv)}`)],
+    [!link, link ? L('ƏDV ödənişlərinin bir hissəsi cavab gözləyir', 'Часть платежей ƏDV ждёт ответа') : L('ƏDV ödənişlərinin hamısının yeri bəllidir', 'У каждого платежа ƏDV есть место'), L(`Ödənilib ${nf(paid)} ₼, əvəzləşir ${nf(c.off)} ₼`, `Заплачено ${nf(paid)} ₼, в зачёте ${nf(c.off)} ₼`) + (link ? L(`, sual ${nf(link)} ₼`, `, под вопросом ${nf(link)} ₼`) : '')],
+    [!bank, bank ? L('Bankda e-qaiməsi olmayan pul var', 'В банке есть деньги без e-qaimə') : L('Bank çıxarışı ilə tutuşdurulub', 'Сверено с выпиской банка'), bank ? L('2 360,00 ₼, «Şəfəq Market» MMC', '2 360,00 ₼, «Şəfəq Market» MMC') : L('Müştərilərdən gələn hər ödənişin izahı var', 'У каждого поступления от клиента есть объяснение')],
+    [1, L('Bu ay xüsusi hallar yoxdur', 'Особых случаев в этом месяце нет'), L('İdxal, ƏDV-dən azad satış, xaricdən alınan xidmət. Olsa, LeadDrive məbləği hazır saymır və xəbərdarlıq edir.', 'Импорт, продажи без ƏDV, услуги из-за рубежа. Если они есть, LeadDrive не считает сумму готовой и предупреждает.')]]
+  return R.map(([ok, t, p]) => `<div class="chk ${ok ? '' : 'w'}">${ic(ok ? 'check' : 'warn')}<div><b>${t}</b><p>${p}</p></div>${ok ? '' : `<button class="btn" data-a="goto:qs">${L('Suala keçin', 'К вопросу')}</button>`}</div>`).join('')
+}
+function details() {
+  const T = [['off', L('Əvəzləşmə', 'Зачёт'), SUP.length], ['in', L('Müştərilərdən gələn', 'Поступления'), calc().cus.length], ['lines', L('Bəyannamə sətirləri', 'Строки декларации')], ['chk', L('Yoxlamalar', 'Проверки'), 5]]
+  return `<section class="card" id="det" tabindex="-1"><div class="dt" role="tablist">${T.map(([k, t, n]) => `<button role="tab" data-a="tab:${k}" aria-selected="${st.tab === k}">${t}${n ? ` <span>${n}</span>` : ''}</button>`).join('')}</div>${{ off: offTable, in: inTable, lines, chk: checks }[st.tab]()}</section>`
+}
+
+/* ---------- остальные месяцы и пусто ---------- */
+function other() {
+  if (st.m === 'sep') return `<section class="card sec"><header><div><h2>${st.fix ? L('Dəqiqləşdirilmiş bəyannamə hazırdır', 'Уточнённая декларация готова') : L('Göndəriləndən sonra sentyabrın bir ödənişi tapılıb', 'После отправки нашёлся ещё один платёж за сентябрь')}</h2><p class="mut">${st.fix ? L('Büdcəyə əlavə 126,00 ₼ ödəniləcək, üstünə gecikmə faizi gəlir. Yeni rəqəmlər köçürməyə hazırdır.', 'В бюджет нужно доплатить 126,00 ₼ и проценты за просрочку. Новые цифры готовы к переносу.') : L('«Dəniz Kafe» MMC 29 sentyabrda 826,00 ₼ ödəyib, bəyannaməyə isə düşməyib. Onun ƏDV-si 126,00 ₼-dir.', '«Dəniz Kafe» MMC заплатила 826,00 ₼ 29 сентября, но в декларацию это не попало. ƏDV с этой суммы 126,00 ₼.')}</p></div>${st.fix ? `<button class="btn lnk" data-a="unfix">${L('Geri qaytar', 'Вернуть')}</button>` : `<button class="btn pri" data-a="fix">${L('Dəqiqləşdirilmiş bəyannamə hazırla', 'Подготовить уточнённую')}</button>`}</header></section>`
+  return `<p class="mut">${L('Maketdə qaimələrin siyahısı yalnız oktyabr üçün hazırlanıb.', 'В макете списки накладных сделаны только для октября.')} <button class="mini" data-a="m:oct">${L('Oktyabra qayıdın', 'Вернуться в октябрь')}</button></p>`
+}
+const blank = () => `<section class="card blank"><div><h2>${L('Hər ay büdcəyə nə qədər ƏDV ödəyəcəyinizi görün', 'Каждый месяц видно, сколько ƏDV платить в бюджет')}</h2><p class="lead">${L('LeadDrive e-Taxes-dən qaimələri, ƏDV ödənişlərini və əvvəlki bəyannamələri oxuyur, əvəzləşməni özü hesablayır.', 'LeadDrive читает с e-Taxes накладные, платежи ƏDV и прошлые декларации и сам считает зачёт.')}</p><button class="btn pri" data-a="fill">${ic('plug')}${L('Genişlənməni quraşdır · 1 dəq', 'Установить расширение · 1 мин')}</button></div>
+  <ol><li><div><b>${L('Genişlənməni quraşdırın', 'Установите расширение')}</b><p>${L('E-qaimə üçün işlətdiyiniz həmin genişlənmədir. Varsa, bu addım keçilir.', 'То же, что для e-qaimə. Если уже стоит, шаг пропускается.')}</p></div></li><li><div><b>${L('e-Taxes-ə özünüz daxil olun', 'Войдите в e-Taxes сами')}</b><p>${L('ASAN İmza ilə. Şifrə və giriş icazəsi brauzerinizdən çıxmır.', 'Через ASAN İmza. Пароль и пропуск портала не покидают ваш браузер.')}</p></div></li><li><div><b>${L('Ayı seçin', 'Выберите месяц')}</b><p>${L('Oxunuş portalda heç nəyi dəyişmir.', 'Чтение ничего не меняет на портале.')}</p></div></li></ol></section>`
+
+function render() {
+  document.documentElement.lang = st.lang
+  const act = document.activeElement?.dataset?.a
+  $('#tip').innerHTML = `<p><b>${L('Bu maketdir, rəqəmlər və şirkətlər uydurmadır.', 'Это макет, цифры и компании вымышлены.')}</b> ${L('Suallara cavab verin: məbləğ dərhal dəyişir.', 'Ответьте на вопросы: сумма сразу меняется.')}</p><div class="seg">${[[false, L('Dolu ekran', 'С данными')], [true, L('İlk giriş', 'Первый вход')]].map(([v, t]) => `<button data-a="empty:${v ? 1 : ''}" aria-pressed="${st.empty === v}">${t}</button>`).join('')}</div><div class="seg">${['az', 'ru'].map(l => `<button data-a="lang:${l}" aria-pressed="${st.lang === l}">${l.toUpperCase()}</button>`).join('')}</div>`
+  $('#nav').innerHTML = `<strong>LeadDrive</strong>${[L('Satış', 'Продажи'), L('Müqavilələr', 'Договоры'), L('Təchizat', 'Закупки'), L('Maliyyə', 'Финансы'), L('Hesabatlar', 'Отчёты')].map((t, i) => `<span class="${i === 3 ? 'on' : ''}">${t}</span>`).join('')}`
+  const tabs = [L('Ümumi', 'Обзор'), L('Debitor', 'Дебиторка'), L('Kreditor', 'Кредиторка'), L('Bank', 'Банк'), L('Fondlar', 'Фонды'), L('Ödənişlər', 'Платежи'), 'E-qaimə', 'ƏDV']
+  $('#main').innerHTML = `<h1>${L('Maliyyə', 'Финансы')}</h1><div class="tabs" role="tablist">${tabs.map((t, i) => `<button role="tab" data-a="ft:${i}" aria-selected="${i === 7}">${t}</button>`).join('')}</div><div class="stack">${st.empty ? blank() : months() + answer() + (st.m === 'oct' ? questions() + details() : other())}</div>`
+  const tb = $('.tabs'); if (tb.scrollWidth > tb.clientWidth) tb.scrollLeft = tb.scrollWidth
+  const dt = $('.dt'), ds = dt?.querySelector('[aria-selected=true]'); if (ds) dt.scrollLeft = ds.offsetLeft - dt.offsetLeft - 20
+  const ms = $('.months'), on = ms?.querySelector('[aria-pressed=true]'); if (on && ms.scrollWidth > ms.clientWidth) ms.scrollLeft = on.offsetLeft - ms.offsetLeft - 60
+  if (act) document.querySelector(`[data-a="${act}"]`)?.focus({ preventScroll: true })
+}
+let tt; const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3200) }
+const go = id => { const e = $('#' + id); if (e) { e.scrollIntoView({ block: 'start' }); e.focus({ preventScroll: true }) } }
+const read = then => { st.read = 1; render(); const step = () => { if (++st.read > 3) { st.read = 0; render(); then() } else { render(); setTimeout(step, 900) } }; setTimeout(step, 900) }
+const A = {
+  lang: v => st.lang = v, empty: v => st.empty = !!v, m: v => st.m = v, f: v => st.f = v, row: v => st.open = st.open === v ? null : v,
+  tab: v => { st.tab = v; setTimeout(() => go('det')) }, goto: v => setTimeout(() => go(v)),
+  yes: k => { st.ans[k] = 'yes'; toast(QT()[k].dy) }, no: k => { st.ans[k] = 'no'; toast(QT()[k].dn) }, undo: k => { delete st.ans[k] },
+  read: () => { if (!st.read) read(() => toast(L('Yeni heç nə yoxdur: rəqəmlər eynidir', 'Нового нет: цифры те же'))) },
+  send: () => read(() => { st.sent = true; render(); toast(L('Tutuşduruldu: fərq yoxdur', 'Сверено: расхождений нет')); go('qs') }), unsend: () => { st.sent = false; st.order = false },
+  order: () => { if (!st.order) toast(L('Tapşırıq «Ödənişlər» bölməsində təsdiq gözləyir', 'Поручение ждёт согласования в «Платежах»')); st.order = true },
+  fix: () => st.fix = true, unfix: () => st.fix = false, back: () => st.back = !st.back, fill: () => { st.empty = false; st.m = 'oct' },
+  xls: () => toast(L('Maketdə fayl yüklənmir: ƏDV_2026-10.xlsx', 'В макете файл не скачивается: ƏDV_2026-10.xlsx')),
+  copy: v => { const t = (v / 100).toFixed(2); navigator.clipboard?.writeText(t).catch(() => {}); toast(L('Köçürüldü: ', 'Скопировано: ') + nf(+v)) },
+  ft: v => { if (v !== '7') toast(L('Maketdə yalnız «ƏDV» bölməsi var', 'В макете есть только раздел «ƏDV»')) }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; hide(); const [k, v] = b.dataset.a.split(':'); A[k](v); render() })
+const h = $('#hint'); const hide = () => h.classList.remove('on')
+const show = e => { const b = e.target.closest?.('[data-h]'); if (!b) return hide(); h.textContent = b.dataset.h; const r = b.getBoundingClientRect(); h.classList.add('on'); h.style.left = Math.max(10, Math.min(innerWidth - h.offsetWidth - 10, r.left + r.width / 2 - h.offsetWidth / 2)) + 'px'; h.style.top = (r.top > h.offsetHeight + 16 ? r.top - h.offsetHeight - 8 : r.bottom + 8) + 'px' }
+document.addEventListener('mouseover', show); document.addEventListener('focusin', e => e.target.matches?.(':focus-visible') ? show(e) : hide()); addEventListener('scroll', hide, { passive: true })
+render()
+}
+</script>
+</body>
+</html>

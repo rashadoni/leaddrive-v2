@@ -55,6 +55,11 @@ export function prepareDatabase() {
   apply('20261014010000_mtm_attendance_utc_guard_clocks')
   apply('20261016180000_personnel_lunch_start')
   apply('20261016210000_mtm_attendance_explanations')
+  apply('20261112090000_mtm_attendance_branch_screens')
+  apply('20261113090000_mtm_attendance_branch_screen_place')
+  apply('20261120090000_mtm_attendance_installation_utc_guard_clock')
+  apply('20261125090000_mtm_attendance_break_labels')
+  apply('20261125100000_mtm_attendance_desk_screens')
   sql(readFileSync('scripts/rls/enable-batch-5.sql', 'utf8'))
   const password = process.env.MTM_E2E_DATABASE_PASSWORD
   assert.match(password ?? '', /^[a-f0-9]{48}$/)
@@ -80,7 +85,7 @@ export async function seedFixture() {
   const organization = await admin.organization.create({ data: { name: 'Fictional Attendance E2E', slug, plan: 'enterprise', features: ['crm', 'mtm'], modules: { crm: true, mtm: true, 'route-field': true }, addons: [], settings: { fixtureOnly: true } } })
   const foreignOrganization = await admin.organization.create({ data: { name: 'Fictional Foreign E2E', slug: `${slug}-foreign`, plan: 'enterprise', features: ['crm', 'mtm'], modules: { crm: true, mtm: true, 'route-field': true }, settings: { fixtureOnly: true } } })
   const users = {}
-  for (const [name, role, org] of [['admin', 'admin', organization], ['hr', 'sales', organization], ['manager', 'manager', organization], ['employee', 'sales', organization], ['field', 'sales', organization], ['outside', 'sales', organization], ['foreign', 'admin', foreignOrganization]]) {
+  for (const [name, role, org] of [['admin', 'admin', organization], ['hr', 'viewer', organization], ['manager', 'manager', organization], ['employee', 'sales', organization], ['field', 'sales', organization], ['outside', 'sales', organization], ['foreign', 'admin', foreignOrganization]]) {
     users[name] = await admin.user.create({ data: { organizationId: org.id, name: `Fixture ${name}`, email: `${name}-${slug}@example.invalid`, passwordHash, role, preferredLanguage: 'en' } })
   }
   const team = await admin.mtmTeam.create({ data: { organizationId: organization.id, name: 'Fixture managed team' } })

@@ -39,6 +39,12 @@ const mockVersionCreate = vi.fn()
 const mockTransaction = vi.fn()
 const mockQueryRaw = vi.fn()
 
+// On completion the contract's other envelopes are voided (src/lib/clm/envelope-guards.ts); what that
+// does to the rows is proved on Postgres — here it only must not get in the way of the order checks.
+vi.mock("@/lib/clm/envelope-guards", () => ({
+  voidOtherContractEnvelopes: vi.fn().mockResolvedValue(0),
+}))
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     esignSigner: {
@@ -245,7 +251,7 @@ afterEach(() => {
 // ═══════════════════════════════════════════════════════════════════
 
 describe("POST /api/v1/sign/[token] — sequential order enforcement", () => {
-  it("returns 409 OUT_OF_ORDER when an earlier signer has not yet signed", async () => {
+  it("returns 409 NOT_YOUR_TURN when an earlier signer has not yet signed", async () => {
     // Signer 2 (order=2) tries to sign, but signer 1 (order=1) is still "sent"
     const signer2 = makeSigner({
       id: SIGNER_2_ID,
@@ -267,7 +273,8 @@ describe("POST /api/v1/sign/[token] — sequential order enforcement", () => {
     const res = await POST(makePOSTReq(TOKEN_2), makeRouteParams(TOKEN_2))
     expect(res.status).toBe(409)
     const json = await res.json()
-    expect(json.code).toBe("OUT_OF_ORDER")
+    // the code the signing page reads (NOT_YOUR_TURN since 2026-12-05; it was OUT_OF_ORDER)
+    expect(json.code).toBe("NOT_YOUR_TURN")
     expect(json.error).toMatch(/waiting for earlier signers/i)
 
     // Transaction must NOT have been called (signing did not proceed)

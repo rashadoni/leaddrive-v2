@@ -22,7 +22,7 @@ export default function loyaltybuilderHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Marketinq və ya loyallıq proqramına cavabdeh əməliyyat administratorusunuz"
-        goal="Sadiqlik proqramının hamısını — səviyyələr, qazanma qaydaları, promo kodlar və iştirakçılar — bir səhifədən qurmaq və üzvlərin nə qazanacağını saxlamazdan əvvəl dəqiq görmək"
+        goal="Loyallıq proqramının hamısını — səviyyələr, qazanma qaydaları, promo kodlar və iştirakçılar — bir səhifədən qurmaq və üzvlərin nə qazanacağını saxlamazdan əvvəl dəqiq görmək"
       >
         Səhifəyə <HelpKey>Loyallıq</HelpKey> → <HelpKey>Loyallıq Konstruktoru</HelpKey> yolu ilə
         çatırsınız. Bu, proqramın <strong>vahid idarəetmə ekranıdır</strong>: yuxarıdakı tab şeriti
@@ -34,7 +34,7 @@ export default function loyaltybuilderHelpAz() {
       <HelpSection title="Səhifədə nə var">
         <p>
           Başlıqda parıltı ikonası ilə <HelpKey>Loyallıq Konstruktoru</HelpKey> adı, altında
-          «Sadiqlik proqramını qurun və üzvlərin nə qazanacağını — saxlamazdan əvvəl — dəqiq görün»
+          «Loyallıq proqramını qurun və üzvlərin nə qazanacağını — saxlamazdan əvvəl — dəqiq görün»
           izahı var. Başlığın altında <strong>altı tablı şerit</strong> gəlir:{" "}
           <HelpKey>İcmal</HelpKey>, <HelpKey>Səviyyələr</HelpKey>,{" "}
           <HelpKey>Qazanma qaydaları</HelpKey>, <HelpKey>Promo kodlar</HelpKey>,{" "}
@@ -81,13 +81,13 @@ export default function loyaltybuilderHelpAz() {
         <HelpStep n={1}>
           <p>
             <HelpKey>Səviyyələr</HelpKey> tabını açın. Proqramda hələ səviyyə yoxdursa,{" "}
-            <HelpKey>Defoltları yarat (Bronze → Diamond)</HelpKey> düyməsi ilə hazır nərdivanı bir
+            <HelpKey>Standart səviyyələri yarat (Bürünc → Brilyant)</HelpKey> düyməsi ilə hazır nərdivanı bir
             kliklə qura bilərsiniz; yoxsa <HelpKey>Yeni səviyyə</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Sağ yuxarıda <HelpKey>Yeni səviyyə</HelpKey> və yeniləmə düymələri görünür; səviyyə
             yoxdursa, yanında <HelpKey>Defoltları yarat</HelpKey> da olur. Səviyyələr varsa, hər biri
-            kod nişanı, ad, eşik (Min ömürlük xal), multiplikator və aktiv/qeyri-aktiv statusu ilə
+            rəngli zolaq, ad, eşik (Min ömürlük xal), multiplikator və aktiv/qeyri-aktiv statusu ilə
             sətir-sətir sadalanır.
           </HelpCallout>
         </HelpStep>
@@ -232,13 +232,13 @@ export default function loyaltybuilderHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Düymə qısaca «Tətbiq olunur…»a keçir, sonra yaşıl <strong>Tətbiq olunub</strong> nişanı
             ilə əvəzlənir. Proqramda hələ səviyyə yoxdursa, nərdivan da quran şablonların altında
-            «Həmçinin Bronze→Diamond səviyyə nərdivanını qurur» qeydi olur.
+            «Həmçinin «Bürünc»dən «Brilyant»a qədər səviyyə nərdivanını qurur» qeydi olur.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
           <p>
             Sağdakı <HelpKey>Canlı önizləmə</HelpKey> panelində <strong>Xal kalkulyatoru</strong>na{" "}
-            <strong>Sifariş məbləği</strong> yazın (və ya USD 10 / 50 / 250 düymələrini basın) və{" "}
+            <strong>Sifariş məbləği</strong> yazın (və ya şirkətin valyutasında 10 / 50 / 250 düymələrini basın) və{" "}
             <strong>Hadisə</strong> seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -246,6 +246,73 @@ export default function loyaltybuilderHelpAz() {
             dərhal göstərir. Heç bir aktiv qayda xal vermirsə, «Bu hadisə üçün hələ aktiv qayda xal
             vermir» yazısı çıxır. Aşağıda <strong>Səviyyə nərdivanı</strong> və{" "}
             <strong>Promo test</strong> bölmələri də var.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: müştəriyə WhatsApp-da mesaj">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>İcmal</HelpKey> tabında <strong>Müştəriyə WhatsApp-da xəbər ver</strong> kartını tapın.
+            Şirkətin WhatsApp nömrəsi qoşulmayıbsa, kart <HelpKey>Nömrəni qoş</HelpKey> təklif edəcək —
+            əvvəlcə onu kanal ayarlarında qoşun.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Açarı yandırın və mesajların <strong>hansı nömrədən</strong> gedəcəyini seçin.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Üç mesaj — «Xal yazıldı», «Xal çıxıldı», «Sizin kartınız» — Meta-dakı yoxlama statusu ilə. CRM mətnləri
+            Meta-ya özü göndərir; status «Meta yoxlayır» olduqca mesaj getmir. Yoxlama adətən bir neçə
+            dəqiqədən bir günə qədər çəkir. Aşağıda mesajın müştəridə necə görünəcəyi var.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Mətnlər təsdiqlənəndə <HelpKey>Özümə sınaq göndər</HelpKey> düyməsini basın — mesaj profilinizdəki
+            telefona gələcək, düyməsi isə kartın nümunəsini açacaq.
+          </p>
+        </HelpStep>
+        <HelpCallout kind="tip">
+          Açarı yandırmaq heç kimə heç nə göndərmir: müştəri mesajlardan yandırdıqdan sonrakı ilk xaldan
+          xəbər tutur. Ardıcıl alışlar bir mesajla gəlir, bir müştəriyə 10 dəqiqədə bir dəfədən tez yox.
+          Hər mesajda imtina yolu yazılıb (STOP).
+        </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Addım-addım: kartın qorunması, xalla ödəniş və QR ilə kart">
+        <HelpStep n={1}>
+          <p>
+            <HelpKey>İcmal</HelpKey> tabında <strong>Kartın qorunması</strong> kartını tapın.{" "}
+            <HelpKey>Mükafat veriləndə müştərinin kodu</HelpKey> açarı administrator söndürənə qədər açıqdır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Kod necə işləyir: müştərinin WhatsApp-ına altı rəqəm, 5 dəqiqə, beş səhv cəhd. Müştəri alışı xalla
+            ödəyəndə də həmin kod lazımdır. WhatsApp yoxdursa, mükafatı və xalla ödənişi yalnız administrator
+            keçirir; bir karta işçilər sutkada beş dəfədən çox xal yaza bilməz; xalı əllə yalnız administrator,
+            səbəbi ilə yazır.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            <strong>Kassada xalla ödəniş</strong> kartında bir xalın dəyərini yazın — məsələn{" "}
+            <HelpKey>0,05</HelpKey> ₼ — və <HelpKey>Saxla</HelpKey> düyməsini basın.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            «500 xal kassada 25,00 ₼ ödəyir» nümunəsi, kassada isə <HelpKey>Bir hissəsini xalla ödə</HelpKey>{" "}
+            işarəsi görünür. <HelpKey>Söndür</HelpKey> onu götürür: xallar yenə yalnız mükafatlara gedir.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            <strong>Müştəri kartı özü alır</strong> kartında administrator <HelpKey>Kassadakı QR ilə qoşulma</HelpKey>{" "}
+            açarını yandırır.
+          </p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">
+            Kassa üçün link və QR. Müştəri QR-ı oxudur, adını və WhatsApp nömrəsini yazır, bu nömrəyə gələn kodu daxil
+            edir — kart açılır, kassir lazım deyil. Qoşulma hədiyyəsini «Qeydiyyat bonusu» qaydası verir. Söndürsəniz,
+            çap olunmuş QR artıq açılmır.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -275,7 +342,7 @@ export default function loyaltybuilderHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          Önizləmə valyutası standart olaraq təşkilatınızın əsas valyutasıdır (məs. USD). Promo
+          Önizləmə valyutası standart olaraq təşkilatınızın əsas valyutasıdır (məs. AZN). Promo
           testdə kodun öz valyutası fərqlidirsə, hesablama həmin kodun valyutasında aparılır — sarı
           «Yanlış valyuta» mesajını görsəniz, kodun valyutasının sifarişlə uyğun olub-olmadığını
           yoxlayın. Promo kodun sərt silinməsi onun redempşinləri varsa bloklanır — bu halda kodu

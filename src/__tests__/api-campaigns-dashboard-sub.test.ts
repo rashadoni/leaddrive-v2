@@ -31,9 +31,10 @@ vi.mock("@/lib/prisma", () => ({
     },
     organization: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(async () => ({ name: "Acme", settings: {} })),
       update: vi.fn(),
     },
-    user: { findMany: vi.fn() },
+    user: { findMany: vi.fn(), findFirst: vi.fn(async () => null) },
     // executive dashboard aggregates
     company: { count: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn() },
     deal: { count: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() },
@@ -63,6 +64,12 @@ vi.mock("@/lib/api-auth", () => {
   }
 })
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }))
+// The org's mail is connected here; whether it is, is the campaign send's own
+// first question (lib/email-sender), tested on Postgres in campaign-send-safety.
+vi.mock("@/lib/email-sender", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email-sender")>()),
+  emailSenderStatus: vi.fn(async () => ({ ready: true, via: "domain", fromName: "Org", fromEmail: "news@org.test", replyTo: "news@org.test" })),
+}))
 vi.mock("@/lib/email", () => ({
   sendEmail: vi.fn().mockResolvedValue({ success: true }),
   renderTemplate: vi.fn().mockImplementation((html) => html),

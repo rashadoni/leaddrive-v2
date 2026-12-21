@@ -33,7 +33,7 @@ export default function forecastwaterfallHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <p>
-          Başlıqda axın ikonu ilə <strong>Satış boru xətti şəlaləsi</strong> adı
+          Başlıqda axın ikonu ilə <strong>Dövr ərzində nə dəyişdi</strong> adı
           və altında qısa izah var. Sağda dövr filtri düymələri dayanır:{" "}
           <HelpKey>Son 7 gün</HelpKey>, <HelpKey>Son 30 gün</HelpKey>,{" "}
           <HelpKey>Son 90 gün</HelpKey>, <HelpKey>Son 180 gün</HelpKey> və{" "}

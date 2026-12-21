@@ -1,6 +1,7 @@
 export const GROUP_MODULE_IDS = [
-  "crm", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
-  "voip", "support", "finance",
+  "crm", "boards", "booking", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
+  "voip", "support", "finance", "approvals", "procurement", "manufacturing",
+  "warehouse", "accounting",
   "analytics", "mtm", "health", "insurance", "public-sector", "media",
   "energy", "settings",
 ] as const
@@ -36,6 +37,30 @@ export const NEW_VOCAB_GROUP_IDS = [
 export const ADDON_FLAG_IDS = ["ai", "voip"] as const
 export type AddonFlagId = (typeof ADDON_FLAG_IDS)[number]
 
+/**
+ * Boards (tasks, boards, task templates) — a module of its own (owner,
+ * 2026-11-06: «выдели отдельно доску как модуль, чтоб мог отдельно выдавать
+ * разрешение только на этот модуль»; 2026-11-08: «он должен быть полностью
+ * раздельным»). Since 2026-11-08 a tenant turns it on and off like any other
+ * group module — its own tick in the tenant editor, its own entry in the plans —
+ * and a person keeps their own tick on the user card. A tenant record that
+ * says nothing about it (written before the split) follows `crm`, see hasModule;
+ * migration 20261205090000_boards_tenant_module wrote it for every tenant.
+ */
+export const BOARDS_MODULE_ID = "boards" as const
+
+/**
+ * Meetings and online booking — a module of its own (owner, 2026-11-10:
+ * «давай тогда выделим его как модуль»). A beauty salon buys the bookings
+ * and wants nothing of deals, forecasts or contracts; until now the section
+ * rode on `sales`, so selling it alone meant selling the whole sales group.
+ * A tenant record written before the split says nothing about it and follows
+ * `sales`, exactly as it did then — migration
+ * 20261213090000_booking_tenant_module wrote the tick for every tenant that
+ * has sales today, so nobody gains or loses access on the day of the split.
+ */
+export const BOOKING_MODULE_ID = "booking" as const
+
 export type ModuleId = GroupModuleId | AddonFlagId | "sms-otp"
 
 interface ModuleDefinition {
@@ -50,6 +75,10 @@ export const MODULE_REGISTRY: Record<ModuleId, ModuleDefinition> = {
   // client records. "Основная" makes that relationship clear in the tenant
   // picker without changing the stable `crm` entitlement key.
   crm:              { name: "Основная",            requires: [] },
+  // Its own module since 2026-11-08 — a tenant can have the boards without CRM.
+  boards:           { name: "Boards",              requires: [] },
+  // Its own module since 2026-11-10 — a salon can have the bookings without sales.
+  booking:          { name: "Booking",             requires: [] },
   sales:            { name: "Sales",               requires: [] },
   contracts:        { name: "Contracts Control",   requires: [] },
   marketing:        { name: "Marketing",           requires: [] },
@@ -64,6 +93,25 @@ export const MODULE_REGISTRY: Record<ModuleId, ModuleDefinition> = {
   voip:             { name: "VoIP / Telephony",     requires: [] },
   support:          { name: "Support",             requires: ["crm"] },
   finance:          { name: "Finance",             requires: [] },
+  // Purchasing for a customer order (docs/sales-procurement/README.md, owner
+  // 2026-11-17): suppliers, purchase requests raised from a deal, supplier
+  // quotes, purchase orders with approval by amount. Off unless a tenant is
+  // given it — no migration writes it for anyone.
+  procurement:      { name: "Procurement",         requires: [] },
+  // Production to a customer's order (docs/module-plans/manufacturing.md, owner
+  // 2026-12-13): what a thing is made of, the workshop's orders and stages, the
+  // worker's phone. Off unless a tenant is given it, like Procurement.
+  manufacturing:    { name: "Manufacturing",       requires: [] },
+  // «Anbar» and «Mühasibat uçotu» — the ERP modules, built card by card
+  // (scripts/erp/README.md). Two modules, not one: stock can be sold without the
+  // books. Off for every tenant until it is given them — migration
+  // 20270301090000_erp_modules_off writes that down — and in no plan.
+  warehouse:        { name: "Warehouse",           requires: [] },
+  accounting:       { name: "Accounting",          requires: [] },
+  // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13): any
+  // PDF sent for signature, and requests somebody decides.
+  // Off unless a tenant is given it; contracts keep signing under their own module.
+  approvals:        { name: "Signatures & Requests", requires: [] },
   analytics:        { name: "Analytics",           requires: [] },
   mtm:              { name: "Route & Field (MTM)", requires: [] },
   health:           { name: "Health Cloud",        requires: [] },
@@ -71,7 +119,14 @@ export const MODULE_REGISTRY: Record<ModuleId, ModuleDefinition> = {
   "public-sector":  { name: "Public Sector Cloud", requires: [] },
   media:            { name: "Media Cloud",         requires: [] },
   energy:           { name: "Energy & Utilities",  requires: [] },
-  settings:         { name: "Settings",            requires: [] },
+  // Always on (owner, 2026-11-06). Settings is where a tenant's admin adds
+  // people, resets passwords and turns on «Голос» — not a product a tenant
+  // buys. Biznesdoktor was saved in the tenant editor with this off, and its
+  // admin had no Settings block at all: no users, no voice switch, nothing to
+  // fix it with from inside the tenant. Who inside a tenant sees which settings
+  // page is the role gate's job (permissionScope/allowedRoles), not this one.
+  settings:         { name: "Settings",            requires: [], alwaysOn: true },
+
 
   /* ── Cross-cutting add-on flags ── */
   ai:               { name: "Da Vinci AI",      requires: [] },
@@ -104,12 +159,23 @@ export const LEGACY_MODULE_MAP: Record<string, GroupModuleId> = {
   // тот же тенантный модуль: бридж оставляет модульный гейт на `social`.
   "social-legal": "social",
   tickets: "support", "knowledge-base": "support", kb: "support", portal: "support",
+  // Procurement (docs/sales-procurement/README.md): purchase orders and
+  // suppliers, the requests sales raises from a deal, and the purchase prices,
+  // costs and margins only management and finance read.
+  procurement: "procurement", "purchase-requests": "procurement", "procurement-costs": "procurement",
+  manufacturing: "manufacturing",
+  // ERP (scripts/erp/README.md): each module answers for its own API and nothing else.
+  warehouse: "warehouse", accounting: "accounting",
+  // «İmzalar»: documents sent for signature (docs/module-plans/sign-approvals.md).
+  signatures: "approvals",
+  // «Sorğular»: leave, expenses, purchases — asked by one person, decided by another.
+  requests: "approvals",
   invoices: "finance", budgeting: "finance", profitability: "finance",
   pricing: "finance", payments: "finance", subscriptions: "finance", finance: "finance",
   reports: "analytics",
   workflows: "settings", "custom-fields": "settings", currencies: "settings",
   audit: "settings", users: "settings", settings: "settings",
-  inventory: "mtm", "energy-utilities": "energy",
+  "energy-utilities": "energy",
 }
 
 /** Scopes that stay module-UNGATED on purpose (nav-less backend verticals +
@@ -387,6 +453,23 @@ export function reconcileModulesWithFeatures(
  * "always true" plan-default branch here silently leaks paid modules.
  */
 export function hasModule(org: OrgModuleContext, moduleId: ModuleId): boolean {
+  // 0. Boards: an explicit boolean — the tenant editor, the plans, the
+  //    2026-11-08 backfill, or the per-user mask — decides. A record written
+  //    before boards were a tenant module says nothing, and follows CRM as it
+  //    did then (also a session minted before the backfill reached the tenant).
+  if (moduleId === BOARDS_MODULE_ID) {
+    const explicit = org.modules?.[BOARDS_MODULE_ID]
+    return typeof explicit === "boolean" ? explicit : hasModule(org, "crm")
+  }
+
+  // 0b. Meetings and booking, the same way: an explicit boolean decides, and a
+  //     record written before the split follows `sales`, where the section
+  //     lived until 2026-11-10.
+  if (moduleId === BOOKING_MODULE_ID) {
+    const explicit = org.modules?.[BOOKING_MODULE_ID]
+    return typeof explicit === "boolean" ? explicit : hasModule(org, "sales")
+  }
+
   // 1. Always-on modules (core CRM, sms-otp) are never gateable.
   if (MODULE_REGISTRY[moduleId]?.alwaysOn) return true
 

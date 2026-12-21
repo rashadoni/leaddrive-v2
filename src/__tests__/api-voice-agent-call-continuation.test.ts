@@ -38,7 +38,7 @@ vi.mock("@/lib/rls-context", () => ({
 }))
 
 import { GET, trimTranscriptTail } from "@/app/api/internal/voice-agent/call-continuation/route"
-import { DEFAULT_INBOUND_GREETING, INBOUND_CALL_CONTEXT } from "@/lib/voip/inbound-answer"
+import { DEFAULT_INBOUND_GREETING, DEFAULT_OUTBOUND_GREETING, INBOUND_CALL_CONTEXT } from "@/lib/voip/inbound-answer"
 
 const originalToken = process.env.FANUM_VOICE_RUNTIME_TOKEN
 const originalOrg = process.env.VOICE_AGENT_ORGANIZATION_ID
@@ -360,9 +360,9 @@ describe("an inbound call the AI answered", () => {
     expect(body.conversation).not.toContain(`4${"字".repeat(298)}`)
   })
 
-  it("adds nothing to an outbound AI call or to a human inbound call", async () => {
+  it("adds nothing to a call a person makes or takes", async () => {
     for (const row of [
-      callbackRow({ continuesCallId: null, direction: "outbound" }),
+      callbackRow({ continuesCallId: null, direction: "outbound", callMode: "human" }),
       inboundRow({ callMode: "human" }),
     ]) {
       mocks.findFirst.mockResolvedValueOnce(row)
@@ -370,6 +370,40 @@ describe("an inbound call the AI answered", () => {
       expect(body).toEqual({ continuation: null, conversation: null })
     }
     expect(mocks.findConfigs).not.toHaveBeenCalled()
+  })
+
+  // Owner, 2026-12-14: the station's own text named one company on every organization's outgoing calls.
+  describe("a call the AI places", () => {
+    const placed = (overrides: Record<string, unknown> = {}) =>
+      callbackRow({ continuesCallId: null, direction: "outbound", channelConfigId: "line-b", ...overrides })
+    const line = (id: string, greeting?: string) => ({ id, settings: { provider: "asterisk", voiceAgentEnabled: true, voiceAgentOutboundGreeting: greeting } })
+    const answer = async () => (await GET(request())).json()
+
+    it("opens with the words of its own line, read again for every call", async () => {
+      mocks.findFirst.mockResolvedValue(placed())
+      mocks.findConfigs.mockResolvedValueOnce([line("line-a", "Salam, A!"), line("line-b", "  Salam, birinci mətn!  ")])
+      expect(await answer()).toEqual({ continuation: null, conversation: null, opening: "Salam, birinci mətn!" })
+      mocks.findConfigs.mockResolvedValueOnce([line("line-a", "Salam, A!"), line("line-b", "Salam, ikinci mətn!")])
+      expect((await answer()).opening).toBe("Salam, ikinci mətn!")
+    })
+
+    it("names no company when the organization wrote nothing, and never leaves the station its own text", async () => {
+      for (const configs of [[line("line-b")], [line("line-b", "   ")], []]) {
+        mocks.findFirst.mockResolvedValueOnce(placed())
+        mocks.findConfigs.mockResolvedValueOnce(configs)
+        expect((await answer()).opening).toBe(DEFAULT_OUTBOUND_GREETING)
+      }
+      expect(DEFAULT_OUTBOUND_GREETING).not.toMatch(/gobustone|zeytun|leaddrive/i)
+    })
+
+    it("does not greet again when it carries on a cut conversation, and greets when that conversation is too old", async () => {
+      mocks.findFirst.mockResolvedValueOnce(callbackRow({ direction: "outbound" })).mockResolvedValueOnce(originalRow())
+      expect(await answer()).toEqual({ continuation: TRANSCRIPT, conversation: null })
+      mocks.findFirst.mockResolvedValueOnce(callbackRow({ direction: "outbound" }))
+        .mockResolvedValueOnce(originalRow({ endedAt: new Date(Date.now() - 60 * 60_000) }))
+      mocks.findConfigs.mockResolvedValueOnce([line("line-b", "Salam!")])
+      expect(await answer()).toMatchObject({ continuation: null, opening: "Salam!" })
+    })
   })
 })
 
@@ -480,9 +514,9 @@ describe("a call the demo placed", () => {
     }
   })
 
-  it("leaves every other call exactly as it was", async () => {
+  it("gives no other call anything of the demo's", async () => {
     mocks.findFirst.mockResolvedValueOnce(demoRow({ consentAudit: { via: "manual" } }))
-    expect(await (await GET(request())).json()).toEqual({ continuation: null, conversation: null })
+    expect(await (await GET(request())).json()).toEqual({ continuation: null, conversation: null, opening: DEFAULT_OUTBOUND_GREETING })
     mocks.findFirst.mockResolvedValueOnce(demoRow({ callMode: "human" }))
     expect(await (await GET(request())).json()).toEqual({ continuation: null, conversation: null })
   })

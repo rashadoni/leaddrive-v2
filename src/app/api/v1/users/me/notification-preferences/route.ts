@@ -7,6 +7,11 @@ import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
  * PUT  /api/v1/users/me/notification-preferences
  *   body: { section: string, push?: boolean, types?: Record<string, boolean> }
  *   → { success: true, data: { section: SectionRow } }
+ *   body: { taskEmails: boolean }
+ *   → { success: true, data: { taskEmails: boolean } }
+ *
+ * `taskEmails` is the person's one switch for mail about tasks
+ * (src/lib/notifications/task-emails.ts); GET returns it beside the sections.
  *
  * Accessibility-aware: sections the viewer's role+org-feature can't access are
  * returned with accessible=false (GET) and are rejected with 400 (PUT).
@@ -29,12 +34,15 @@ import {
   type NotificationPrefs,
   DEFAULT_SECTION_PUSH,
 } from "@/lib/notifications/prefs"
+import { TASK_EMAILS_KEY, taskEmailsOn } from "@/lib/notifications/task-emails"
 
 const putSchema = z.object({
   section: z.string().min(1),
   push: z.boolean().optional(),
   types: z.record(z.string(), z.boolean()).optional(),
 })
+
+const taskEmailsSchema = z.object({ taskEmails: z.boolean() }).strict()
 
 async function attendanceNotificationsEnabled(orgId: string) {
   return readAttendanceFeature(prisma, orgId)
@@ -77,7 +85,7 @@ export const GET = withRlsSessionAuth(async (req, session) => {
       buildSectionRow(section, stored, canNotifySection(ctx, section), attendanceEnabled)
     )
 
-    return NextResponse.json({ success: true, data: { sections } })
+    return NextResponse.json({ success: true, data: { sections, taskEmails: taskEmailsOn(pref?.data) } })
   } catch (e) {
     console.error("[notification-preferences GET]", e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -92,6 +100,24 @@ export const PUT = withRlsSessionAuth(async (req, session) => {
     body = await req.json()
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  }
+
+  // The switch for mail about tasks is the person's own and belongs to no section.
+  const taskEmails = taskEmailsSchema.safeParse(body)
+  if (taskEmails.success) {
+    try {
+      const existing = await prisma.userPreference.findUnique({ where: { userId } })
+      const data = { ...((existing?.data as Record<string, unknown>) ?? {}), [TASK_EMAILS_KEY]: taskEmails.data.taskEmails }
+      await prisma.userPreference.upsert({
+        where: { userId },
+        create: { userId, organizationId: orgId, data },
+        update: { data },
+      })
+      return NextResponse.json({ success: true, data: { taskEmails: taskEmails.data.taskEmails } })
+    } catch (e) {
+      console.error("[notification-preferences PUT taskEmails]", e)
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    }
   }
 
   const parsed = putSchema.safeParse(body)

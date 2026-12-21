@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { isDateKey } from "@/lib/mtm/mobile-week"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 const id = z.string().trim().min(1).max(191)
 const date = z.string().refine(isDateKey)
 /** Where a person sits (owner, 2026-10-22): a department (departament) and a
@@ -18,6 +19,9 @@ export const AttendanceParticipationInputSchema = z.object({ clientRequestId: z.
   included: z.boolean(), previousEventId: id.nullable() }).strict()
 /** Personnel → Employees → card: job title, department (an MTM team) and manager. */
 export const ATTENDANCE_EMPLOYEE_POSITION_MAX = 120
+/** Personnel number (tabel nömrəsi) on the timesheet and «Forma N-1t»; empty = none, absent = keep (a tab opened before the field). */
+export const ATTENDANCE_PERSONNEL_NUMBER_MAX = 32
+const personnelNumber = z.string().trim().max(ATTENDANCE_PERSONNEL_NUMBER_MAX).transform(value => value || null).nullable().optional()
 export const AttendanceEmployeeCardSchema = z.object({ agentId: id,
   position: z.string().trim().max(ATTENDANCE_EMPLOYEE_POSITION_MAX).transform(value => value || null).nullable(),
   ...unitFields, managerId: id.nullable() }).strict()
@@ -31,13 +35,21 @@ export const ATTENDANCE_MANAGER_ROLES = ["ADMIN", "MANAGER"] as const
  * sent only when the page offers them (see `loginEditable`). No password: the
  * person sets their own from a WhatsApp code. */
 export const ATTENDANCE_PHONE_PATTERN = /^\+[1-9]\d{6,14}$/
+/** The number colleagues call at work («Kabinetim» → «Əməkdaşlar»), not the sign-in phone: an office line, an
+ * extension («daxili 105»). Empty = none; absent = keep (a tab opened before the field). */
+export const ATTENDANCE_WORK_PHONE_MAX = 40
+export const isWorkPhoneText = (value: string) => /\d/.test(value) && !/[\r\n<>]/.test(value)
+const workPhone = z.string().trim().max(ATTENDANCE_WORK_PHONE_MAX).transform(value => value || null).nullable()
+  .refine(value => value === null || isWorkPhoneText(value)).optional()
 export const AttendanceEmployeeProfileSchema = z.object({
   name: z.string().trim().min(1).max(200),
   /** The WhatsApp number the person signs in by (a code comes there); spaces and dashes are dropped. */
-  phone: z.string().transform(value => value.replace(/[\s\-()]/g, "")).pipe(z.string().regex(ATTENDANCE_PHONE_PATTERN)).optional(),
+  phone: z.string().transform(value => value.replace(/[\s\-()]/g, "")).pipe(z.string().regex(ATTENDANCE_PHONE_PATTERN).refine(isWholePhoneNumber)).optional(),
   email: z.union([z.literal("").transform(() => null), z.string().trim().toLowerCase().max(320).email(), z.null()]).optional(),
   position: z.string().trim().max(ATTENDANCE_EMPLOYEE_POSITION_MAX).transform(value => value || null).nullable(),
+  personnelNumber,
   ...unitFields, managerId: id.nullable(),
+  workPhone,
   /** Only while the employment history is empty: becomes its first HIRE. */
   hireDate: date.nullable().optional(),
 }).strict().refine(oneUnitEach, { path: ["teamId"] })
@@ -52,7 +64,9 @@ export type AttendanceEmployeeDetail = {
   employee: { id: string; name: string; phone: string | null; email: string | null; role: string; status: string; loginEditable: boolean
     /** The CRM role behind the card; Personnel removes only its own office employees. */
     crmRole?: string | null
-    position: string | null; teamId: string | null; teamName: string | null; departmentId: string | null; departmentName: string | null; managerId: string | null
+    position: string | null; personnelNumber: string | null; teamId: string | null; teamName: string | null; departmentId: string | null; departmentName: string | null; managerId: string | null
+    /** The number colleagues call at work, shown in «Kabinetim» → «Əməkdaşlar»; not the sign-in phone. */
+    workPhone: string | null
     included: boolean; participationVersion: string | null; history: AttendanceEmploymentHistoryItem[]; todayMark: AttendanceEmployeeToday | null }
   teams: AttendanceSection[]; departments: AttendanceDepartment[]; managers: Array<{ id: string; name: string; position: string | null }>
   month: { from: string; to: string; workedDays: number; workedSeconds: number; lateCount: number; absentCount: number; leaveDays: number; sickDays: number; isComplete: boolean } | null
@@ -73,10 +87,14 @@ export type AttendanceEmployeeDirectory = {
   teams: AttendanceSection[]; departments: AttendanceDepartment[]
   managers: Array<{ id: string; name: string; position: string | null }>
   employees: Array<{ id: string; name: string; role: string; teamName: string | null; departmentId: string | null; departmentName: string | null; status: string;
-    position: string | null; teamId: string | null; managerId: string | null; phone?: string | null; todayMark?: AttendanceEmployeeToday | null;
+    position: string | null; personnelNumber?: string | null; teamId: string | null; managerId: string | null; phone?: string | null; todayMark?: AttendanceEmployeeToday | null;
+    /** First time the person got into the phone app (set their password by the code or signed in); null = not yet. */
+    timeSince?: string | null;
     included: boolean; participationVersion: string | null; includedFrom: string | null;
     history: Array<{ id: string; kind: "HIRE" | "TERMINATION" | "REHIRE"; date: string; at: string; byName: string | null }> }>
   timezone: string
+  /** The company's code: the employees' «Kabinetim» link is `/kabinet/<code>` (src/lib/mtm/kabinet). */
+  companySlug?: string | null
 }
 /** Own attendance — day marks, requests, their documents, explanations — is
  * HR's, for the employees HR keeps. A field agent is outside it altogether
@@ -90,10 +108,28 @@ export function mayUseAttendanceSelf(role: string, attendanceEnabled: boolean, p
  * web/mobile transports that don't use withMobileRls. Unknown paths deny. */
 export function officeAttendanceMobilePath(method: string, path: string) {
   if (method === "GET" && path === "/api/v2/mtm/mobile/route-field/attendance/marks") return true
+  if (method === "GET" && path === "/api/v2/mtm/mobile/route-field/attendance/leave") return true
   if ((method === "GET" || method === "POST") && path === "/api/v2/mtm/mobile/route-field/attendance/explanations") return true
   if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/workday-return") return true
   if ((method === "GET" || method === "POST") && ["/api/v2/mtm/mobile/route-field/attendance/location-consent", "/api/v2/mtm/mobile/route-field/attendance/installation"].includes(path)) return true
   if ((method === "POST" || method === "DELETE") && path === "/api/v2/mtm/mobile/route-field/device-tokens") return true
+  // The employee's own computer as a workplace (owner, 2026-11-04). Listed in
+  // `mobile-api-path.ts` only, the Time token got 401 on all three on prod.
+  if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/attendance/desk-pairing") return true
+  if (method === "GET" && path === "/api/v2/mtm/mobile/route-field/attendance/desks") return true
+  if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/desks\/[a-f0-9-]{36}\/revoke$/.test(path)) return true
+  // «Kabinetim» in the Time app (step 4, 2026-12-21): the kabinet's own stores, read with the Time token. Each one
+  // asks `requireAttendanceSelf` again; «Rəhbərlər üçün» also asks the card's CRM login, so an employee gets 403.
+  if (method === "GET" && ["panel", "documents", "my-data", "month", "colleagues", "team-leave", "team-today", "team-approvals", "announcements"]
+    .some(section => path === `/api/v2/mtm/mobile/route-field/attendance/${section}`)) return true
+  // A signature document is a cuid; a uuid is admitted too, and the handler answers 404 for any id not the person's own.
+  if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/documents\/[a-z0-9][a-z0-9-]{19,39}\/(?:sign|copy)$/.test(path)) return true
+  // «Elanlar və ad günləri» (step 6): the person hides their birthday from colleagues, or shows it again.
+  if (method === "POST" && path === "/api/v2/mtm/mobile/route-field/attendance/birthday") return true
+  // A manager's decision on his person's request: the kabinet's `decideTeamRequest`, so the CRM's review rights decide.
+  if (method === "POST" && /^\/api\/v2\/mtm\/mobile\/route-field\/attendance\/team-approvals\/[a-f0-9-]{36}$/.test(path)) return true
+  // The app's language, chosen in Time's profile, for the employee's own notices.
+  if (method === "PUT" && path === "/api/v1/mtm/mobile/language") return true
   if (method === "GET" && ["/api/v1/mtm/mobile/bootstrap", "/api/v1/mtm/mobile/ping", "/api/v1/mtm/mobile/profile",
     "/api/v1/mtm/mobile/notifications", "/api/v2/mtm/mobile/route-field/attendance/requests", "/api/v2/mtm/mobile/route-field/attendance/request-limits"].includes(path)) return true
   if (method === "POST" && ["/api/v1/mtm/mobile/sync/push", "/api/v2/mtm/mobile/route-field/attendance/requests", "/api/v2/mtm/mobile/route-field/attendance/attachments"].includes(path)) return true

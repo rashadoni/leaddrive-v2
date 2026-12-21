@@ -24,8 +24,7 @@ export default function AiAssistantHelpEn() {
             for a new line.
           </p>
           <HelpCallout kind="see">
-            The assistant opens on the right and starts a conversation without leaving your CRM
-            screen.
+            The conversation opens in the centre of the screen. Da Vinci answers in the language of your question, even when the CRM is set to another one.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -48,12 +47,12 @@ export default function AiAssistantHelpEn() {
         <dl className="rounded-md border p-3">
           <HelpDef term="Answer">A concise explanation or analysis based on the available context.</HelpDef>
           <HelpDef term="Results">A read-only table may appear for supported CRM searches. Open a row or the full list to continue in the CRM.</HelpDef>
+          <HelpDef term="Names and the section button">A record named in the answer is a link: press it and the record opens, with the conversation kept beside it. The button under the answer opens the whole section. Da Vinci names only the records you can open in the CRM.</HelpDef>
           <HelpDef term="Could not verify">Da Vinci did not obtain dependable CRM evidence. Refine the object, filters, or period instead of treating an estimate as fact.</HelpDef>
           <HelpDef term="Unavailable">The capability, module, configuration, or permission is not active for this request.</HelpDef>
         </dl>
         <p>
-          The panel can use the current page and recent conversation as context. Select the expand
-          control when a table or long answer needs more room.
+          Da Vinci can use the current page and recent conversation as context. Click a row in a result table: the record opens and the conversation goes on beside it.
         </p>
       </HelpSection>
 
@@ -84,9 +83,10 @@ export default function AiAssistantHelpEn() {
       <HelpSection title="Control the conversation">
         <dl className="rounded-md border p-3">
           <HelpDef term="?">Open this guide.</HelpDef>
-          <HelpDef term="Expand">Widen the panel for long answers and result tables.</HelpDef>
-          <HelpDef term="Clear">Remove the visible conversation from the panel. It does not delete CRM records.</HelpDef>
-          <HelpDef term="Close">Hide the panel. You can also press Escape when no guide is open.</HelpDef>
+          <HelpDef term="Move to the side">Keep the conversation on the right while you work in the CRM. The same button opens it in the centre again.</HelpDef>
+          <HelpDef term="New conversation">Start a new one. The previous one stays in the list.</HelpDef>
+          <HelpDef term="Conversations">Your past conversations: on the left of the centred window, behind the “Conversations” button on a phone and at the side. The one you choose opens and goes on. Only you see them; the bin deletes a conversation for good and changes no CRM records.</HelpDef>
+          <HelpDef term="Close">Hide the window. Escape or a click outside it closes it too.</HelpDef>
         </dl>
       </HelpSection>
 

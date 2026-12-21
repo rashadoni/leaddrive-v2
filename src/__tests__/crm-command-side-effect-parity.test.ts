@@ -90,6 +90,102 @@ describe("an effect inside a transaction cannot escape it", () => {
 })
 
 /**
+ * 2026-11-30, PR checks run 46326448294: a voice receipt answered 409 to
+ * «сделай из него сделку» right after «он квалифицирован».
+ *
+ * Some effects are not news for the outside world but a write the command
+ * still owes the record it changed — the lead's score, which moves the lead's
+ * `updatedAt`. An adapter that answers before that write lands hands its
+ * caller a version that is about to be replaced; the next change is prepared
+ * against it and refused as stale, although nobody touched the record. The
+ * flush therefore tells the adapter when those writes are done.
+ */
+describe("the adapter's answer waits for the writes a command still owes its record", () => {
+  function collect(
+    effect: CrmCommandPostCommitEffect,
+    options?: { answerWaits?: boolean },
+  ): CrmCommandPostCommitEffect[] {
+    const postCommitEffects: CrmCommandPostCommitEffect[] = []
+    dispatchOrDeferCommandEffects({ transaction: {} as never, postCommitEffects }, effect, options)
+    return postCommitEffects
+  }
+
+  async function settledWithin(flush: Promise<void>, ms: number): Promise<boolean> {
+    let settled = false
+    void flush.then(() => { settled = true })
+    await new Promise((resolve) => setTimeout(resolve, ms))
+    return settled
+  }
+
+  it("does not settle the flush while a marked effect is still writing", async () => {
+    let finish!: () => void
+    const score = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+
+    const flush = dispatchCollectedCommandEffects(collect(score, { answerWaits: true }))
+
+    expect(score, "the write must start at the flush, not later").toHaveBeenCalledTimes(1)
+    expect(await settledWithin(flush, 20), "answered while the record was still being written").toBe(false)
+    finish()
+    expect(await settledWithin(flush, 20)).toBe(true)
+  })
+
+  // The rule is narrow on purpose: a webhook endpoint that hangs must not hold
+  // the person's answer.
+  it("does not wait for an effect nobody marked", async () => {
+    const webhook = vi.fn(() => new Promise<void>(() => {}))
+
+    const flush = dispatchCollectedCommandEffects(collect(webhook))
+
+    expect(webhook).toHaveBeenCalledTimes(1)
+    expect(await settledWithin(flush, 20)).toBe(true)
+  })
+
+  it("starts the unmarked effects without waiting for the marked one", async () => {
+    let finish!: () => void
+    const score = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    const notify = vi.fn()
+
+    const flush = dispatchCollectedCommandEffects([
+      ...collect(score, { answerWaits: true }),
+      ...collect(notify),
+    ])
+
+    expect(notify).toHaveBeenCalledTimes(1)
+    finish()
+    await flush
+  })
+
+  // Scoring is an opinion about a record; its failure is logged, and the
+  // action that was already committed still answers.
+  it("settles, and never rejects, when the awaited write fails", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+    const rejects = vi.fn(async () => {
+      throw new Error("scoring failed")
+    })
+    const throws = vi.fn(() => {
+      throw new Error("scoring threw before it started")
+    })
+
+    await expect(dispatchCollectedCommandEffects([
+      ...collect(rejects, { answerWaits: true }),
+      ...collect(throws, { answerWaits: true }),
+    ])).resolves.toBeUndefined()
+
+    expect(consoleError).toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
+  // With no transaction there is no adapter to wait: the command awaits its
+  // own write inline, and the mark must not turn the effect into something else.
+  it("changes nothing for a command that runs without a transaction", async () => {
+    const effect = vi.fn()
+    dispatchOrDeferCommandEffects(undefined, effect, { answerWaits: true })
+    await Promise.resolve()
+    expect(effect).toHaveBeenCalledTimes(1)
+  })
+})
+
+/**
  * The structural half is deliberately weak, and here is why.
  *
  * My first attempt asserted that every effect call sits lexically inside a
@@ -138,6 +234,16 @@ describe("the voice adapter flushes what it collected", () => {
     expect(flush).toBeGreaterThan(-1)
     expect(transactionEnd).toBeGreaterThan(-1)
     expect(flush).toBeGreaterThan(transactionEnd)
+  })
+
+  // The receipt says «записано» when the record is at rest: the executor
+  // awaits the flush, which settles once the writes a command still owed its
+  // record have landed (see `answerWaits`). Without the await the mark on the
+  // lead commands does nothing, and the 409 of 2026-11-30 is back.
+  // The behaviour itself is proved on a real Postgres, with a slowed score, in
+  // ai-voice-assistant-postgres.test.ts («квитанция отвечает, когда лид в покое»).
+  it("awaits the flush before it answers", () => {
+    expect(executor).toContain("await dispatchCollectedCommandEffects(completed.postCommitEffects)")
   })
 
   // The record already exists and its effects already ran; firing them again

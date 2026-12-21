@@ -1,14 +1,5 @@
 // Finance module types
 
-export interface FinanceKPI {
-  label: string
-  /** null where there is no plan: the expense plan has none since 2026-10-07. */
-  plan: number | null
-  fact: number
-  variance: number | null
-  variancePct: number | null
-}
-
 export interface AgingBucket {
   label: string
   amount: number
@@ -17,7 +8,7 @@ export interface AgingBucket {
 
 export interface FinanceAlert {
   id: string
-  type: "overdue_invoice" | "low_cash" | "budget_overspend" | "upcoming_payment"
+  type: "overdue_invoice" | "upcoming_payment"
   severity: "warning" | "critical" | "info"
   /** English fallback string; UI prefers `messageKey` + `params` via next-intl. */
   message: string
@@ -26,16 +17,16 @@ export interface FinanceAlert {
   /** Interpolation values (counts + pre-formatted currency strings) for `messageKey`. */
   params?: Record<string, string | number>
   link?: string
-  amount?: number
 }
 
 export interface MonthlyTrend {
   month: number
   year: number
-  label: string
-  revenue: number
-  expenses: number
+  received: number
+  paid: number
   net: number
+  /** The sales forecast of the month, drawn beside the money; null without one. */
+  plan: number | null
 }
 
 export interface ExpenseBreakdown {
@@ -47,16 +38,37 @@ export interface ExpenseBreakdown {
   color: string
 }
 
+/** Money known from a document marked «paid» with no payment recorded: how much of a figure has no known day. */
+export interface UndatedMoney {
+  amount: number
+  count: number
+}
+
+/** The overview in one currency; what each figure counts is written in lib/finance/overview. */
+export interface CashOnAccounts {
+  /** Null — no statement says it yet. */
+  amount: number | null
+  on: string | null
+  accounts: Array<{ account: string; amount: number; on: string | null }>
+  /** Accounts in this currency without a statement: named, never counted as zero. */
+  unknown: string[]
+}
+
 export interface FinanceDashboardData {
+  currency: string
+  /** Every currency the organization has figures in, the shown one among them. */
+  currencies: string[]
   kpis: {
-    revenue: FinanceKPI
-    expenses: FinanceKPI
-    netProfit: { fact: number; prevMonth: number; changePct: number }
-    cashBalance: { current: number; projected: number }
+    received: { plan: number | null; fact: number; variance: number | null; variancePct: number | null }
+    paid: { fact: number }
+    net: { fact: number }
     arTotal: { amount: number; overdueAmount: number; overdueCount: number }
     apTotal: { amount: number; overdueAmount: number; overdueCount: number }
   }
-  revenueTrend: MonthlyTrend[]
+  undated: { received: UndatedMoney; paid: UndatedMoney }
+  /** Money on the accounts in this currency, as the banks' latest statements say; null — no account in it. */
+  cash: CashOnAccounts | null
+  trend: MonthlyTrend[]
   expenseBreakdown: ExpenseBreakdown[]
   arAging: AgingBucket[]
   alerts: FinanceAlert[]
@@ -84,6 +96,7 @@ export interface Bill {
   notes?: string | null
   createdAt: string
   payments?: BillPayment[]
+  files?: BillFile[]
 }
 
 export interface BillPayment {
@@ -97,20 +110,30 @@ export interface BillPayment {
   notes?: string | null
 }
 
-export interface CreateBillInput {
-  billNumber: string
-  vendorName: string
-  vendorId?: string
-  title: string
-  totalAmount: number
-  currency?: string
-  issueDate?: string
-  dueDate?: string
-  category?: string
-  notes?: string
+/** The bill as the supplier sent it: `/api/finance/payables/<bill>/files/<id>`. */
+export interface BillFile {
+  id: string
+  fileName: string
+  fileSize: number
+  mimeType: string
 }
 
-export interface UpdateBillInput extends Partial<CreateBillInput> {
+/** What the form sends: everything for a new bill, only what was changed for one being corrected. */
+export interface BillInput {
+  billNumber: string
+  vendorName: string
+  vendorId: string | null
+  title: string
+  /** As a decimal number; the server keeps it exact. */
+  totalAmount: number
+  currency: string
+  issueDate: string
+  dueDate: string | null
+  category: string | null
+  notes: string | null
+}
+
+export interface UpdateBillInput extends Partial<BillInput> {
   status?: string
 }
 
@@ -150,7 +173,6 @@ export interface FundTransactionMutationResult extends FundTransaction {
   balanceExact: string
   eventId: string
   aggregateVersion: number
-  warning?: string
 }
 
 export interface FundRule {
@@ -158,9 +180,17 @@ export interface FundRule {
   fundId: string
   name: string
   triggerType: string
+  /** A share: 0.1 is 10%. */
   percentage?: number | null
   fixedAmount?: number | null
   isActive: boolean
+  /** Can it run at all (src/lib/finance/fund-rules.ts): an old «when an invoice is paid» rule never said how much. */
+  runs?: boolean
+  legacy?: boolean
+  /** A monthly rule's first 1st, YYYY-MM-DD. */
+  startsOn?: string | null
+  /** What it has put in so far. */
+  deposits?: { count: number; total: number; lastAt: string; lastAmount: number } | null
 }
 
 export interface CreateFundInput {
@@ -192,6 +222,8 @@ export interface CreateFundRuleInput {
 
 // Receivables types
 export interface ReceivablesData {
+  currency: string
+  currencies: string[]
   total: number
   overdueTotal: number
   overdueCount: number
@@ -202,17 +234,18 @@ export interface ReceivablesData {
 
 // Payables stats
 export interface PayablesStats {
+  currency: string
+  currencies: string[]
   total: number
   overdueTotal: number
   overdueCount: number
   aging: AgingBucket[]
   topVendors: { vendorName: string; vendorId?: string; amount: number; billCount: number }[]
-  upcomingPayments: Bill[]
 }
 
 // Payment Registry types
 export type PaymentDirection = "incoming" | "outgoing"
-export type PaymentSourceType = "bill_payment" | "invoice_payment" | "fund_transaction" | "payment_order"
+export type PaymentSourceType = "bill_payment" | "invoice_payment" | "fund_transaction" | "payment_order" | "bank_line"
 
 export interface PaymentRegistryEntry {
   id: string
@@ -229,6 +262,8 @@ export interface PaymentRegistryEntry {
   category?: string | null
   paymentDate: string
   description?: string | null
+  /** What the row paid, named by the server: the screen says it in the reader's language. */
+  about?: { kind: "invoice" | "bill" | "order"; number: string } | null
   createdBy?: string | null
   createdAt: string
 }
@@ -243,9 +278,8 @@ export interface PaymentRegistryFilters {
 }
 
 export interface PaymentRegistryStats {
-  totalIncoming: number
-  totalOutgoing: number
-  netFlow: number
+  /** One row a currency, the organization's own first: amounts are never added across currencies. */
+  byCurrency: Array<{ currency: string; incoming: number; outgoing: number; net: number }>
   pendingOrdersCount: number
 }
 
@@ -327,3 +361,60 @@ export interface FundBalanceSourceState {
   available: boolean
   source: "crm" | "kafka"
 }
+
+// ─── Bank statements (lib/finance/bank-statement) ─────────────────────────────
+
+export type BankCandidateKind = "invoice" | "invoicePayment" | "bill" | "billPayment" | "order" | "executedOrder"
+export type BankReason = "number" | "taxId" | "account" | "amount" | "name" | "day"
+
+export interface BankCandidate {
+  kind: BankCandidateKind
+  id: string
+  number: string | null
+  party: string | null
+  /** For an invoice or a bill: what is still owed; otherwise the sum paid. */
+  amount: number
+  currency: string
+  day: string | null
+  score?: number
+}
+
+export interface BankLine {
+  id: string
+  bankAccountId: string
+  bookedAt: string
+  direction: "in" | "out"
+  amount: number
+  currency: string
+  counterpartyName: string | null
+  counterpartyTaxId: string | null
+  counterpartyAccount: string | null
+  purpose: string | null
+  bankReference: string | null
+  status: "new" | "done" | "ignored"
+  outcome: string | null
+  category: string | null
+  decidedAt: string | null
+  /** The number of the invoice, bill or order a decided line became. */
+  decidedWith: string | null
+  sure: boolean
+  suggestions: Array<{ kind: BankCandidateKind; id: string; score: number; reasons: BankReason[]; candidate: BankCandidate }>
+}
+
+export interface BankData {
+  accounts: Array<{ id: string; accountName: string; bankName: string; accountNumber: string | null; currency: string; balance: number | null; balanceOn: string | null; waiting: number }>
+  statements: Array<{ id: string; bankAccountId: string; fileName: string; format: string; periodFrom: string | null; periodTo: string | null; lineCount: number; addedCount: number; uploadedAt: string; deletable: boolean }>
+  lines: BankLine[]
+}
+
+export type BankColumnRole = "date" | "credit" | "debit" | "amount" | "counterparty" | "taxId" | "account" | "purpose" | "reference"
+export interface BankTableShape { header: string[]; sample: string[][]; guess: Partial<Record<BankColumnRole, number>>; signature: string }
+
+export type BankUploadResult =
+  | { kind: "columns"; shape: BankTableShape }
+  | { kind: "imported"; statementId: string; lines: number; added: number; known: number; closingBalance: string | null; periodFrom: string | null; periodTo: string | null }
+
+export type BankDecision =
+  | { kind: BankCandidateKind; id: string }
+  | { kind: "other"; category: "fee" | "salary" | "tax" | "transfer" | "refund" | "income" | "expense" }
+  | { kind: "ignore" }

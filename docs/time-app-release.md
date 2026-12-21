@@ -134,3 +134,62 @@ versioned APK and public-redownload hash are recorded in
 Android installation confirmation; release availability does not prove a device
 has installed it. The owner must confirm their own WhatsApp code and password
 on the site when explicitly converting their account.
+
+## Release 1054 — 2026-11-02
+
+Owner in chat: «Да, публикуй». Reviewed main `fb426d8` built as 1054 (hosted Jest 297 suites,
+TypeScript, package/permissions/pinned certificate), certificate re-checked from the APK's v2
+signing block, published as `time-v1.0.0-1054`, public redownload hash verified. Physical
+in-place upgrade of this exact build: NOT RUN (device bridge closed); the same package and key
+were upgraded in place on the owner's S23 on 2026-11-01 (QA 1052) keeping session and open day.
+Evidence: `docs/evidence/time-public-release-1054.json`.
+
+## Release 1055 — 2026-11-03
+
+Owner in chat on the request form: «Давай, делай» (choice of kind first, leaddrive-mtm#228; with
+#227 the calendar days and who approves). Reviewed main `d43d71c` built as 1055 (hosted Jest 298
+suites, package/permissions/pinned certificate), published as `time-v1.0.0-1055`, public redownload
+hash verified. Physical in-place upgrade of this exact build: PASS on the owner's S23 — 1052 → 1055
+with `pm install -r`, first install time and session kept, the new request opens on the kind
+choice, nothing submitted. Evidence: `docs/evidence/time-public-release-1055.json`.
+
+## Release 1058 — 2026-11-03
+
+Server notifications in Time (leaddrive-mtm#229; owner: «я не разбираюсь сам сделай»): Time is a
+second client of the Firebase project `leaddrive-mtm` (app registered in the console the same day),
+registers its push address while signed in, and a tap on an explanation request opens «İzahatlar».
+Reviewed main `db1bf59` built as 1058 (hosted Jest 299 suites, package/permissions/pinned
+certificate, push service required), published as `time-v1.0.0-1058`, public redownload hash
+verified. On the owner's S23: in-place 1055 → 1057 → 1058 kept the session; on 1057 (same source) a
+real «İzahat istə» from the CRM arrived as a notification and its tap opened «İzahatlar».
+Evidence: `docs/evidence/time-public-release-1058.json`.
+
+## Release 1061 — 2026-11-04
+
+HR's decision on a request arrives as a notification and its tap opens «Sorğular» (leaddrive-mtm#230,
+server leaddrive-v2#1291); explanation requests and decisions pop up in the high-importance
+`team-messages` channel, named in Time «Kadrlar: sorğular və izahatlar» (leaddrive-mtm#231, server
+#1294). Reviewed main `f6545f6` built as 1061 (hosted Jest 299 suites, package/permissions/pinned
+certificate, push service required), published as `time-v1.0.0-1061`, public redownload hash verified.
+On the owner's S23: in-place 1058 → 1061 kept the session; a real decision from the CRM arrived and
+its tap opened «Sorğular» (1059), and on 1061 with the server channel it popped up (owner: «работает»).
+Evidence: `docs/evidence/time-public-release-1061.json`.
+
+## Release 1062 — 2026-11-04
+
+Kinds of a break and the desk (owner, 2026-11-04; mockups `docs/mtm-attendance/mockups/desk-and-breaks/`):
+«Fasilə» asks the kind when the company turned kinds on and shows today's minutes against the limit
+(leaddrive-mtm#234, server leaddrive-v2#1331); «Profil → İş yeri kompüterdə → Kompüteri qoş» scans a
+computer's pairing QR and makes it the employee's workplace (leaddrive-mtm#235, server #1333). Reviewed
+main `8eec079` built as 1062 (hosted Jest 302 suites, 2795 tests, package/permissions/pinned certificate),
+published as `time-v1.0.0-1062`, public redownload hash verified. On the owner's S23: in-place 1061 → 1062
+kept the session; «Profil» shows the desk card. Pairing a desk and a break from it end to end wait for the
+server's desk screen and the company's switches. Evidence: `docs/evidence/time-public-release-1062.json`.
+
+## Release 1063 — 2026-11-04
+
+1062 plus the owner's hint in the desk card: «Profil → İş yeri kompüterdə» shows the screen link of the
+company's own server (`https://<server>/screen`, for Zeytun `zeytun.leaddrivecrm.org/screen`, which serves
+the screen page) and «Keçidi göndər» (leaddrive-mtm#236). Main `8053867` built as 1063 (hosted Jest 302
+suites, 2796 tests), published as `time-v1.0.0-1063`, public redownload hash verified; in-place 1062 → 1063
+on the owner's S23 kept the session. Evidence: `docs/evidence/time-public-release-1063.json`.

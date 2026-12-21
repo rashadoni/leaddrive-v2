@@ -73,8 +73,19 @@ let root: Root
 let stored: Array<{ key: string; value: unknown }> = []
 const storedValue = (key: string) => stored.find((row) => row.key === key)?.value
 
+/** Requests the block has sent that the handlers have not answered yet. */
+let inFlight = 0
+
+/**
+ * Until every request the block sent is answered and rendered. A fixed number of ticks was not enough: the
+ * first request in the file loads the tenant-key module (rls-context imports it on demand), which on a busy
+ * runner outlasted six ticks and left the categories tab empty (deploy run 40399662577, 2026-10-26).
+ */
 async function settle() {
-  for (let turn = 0; turn < 6; turn += 1) {
+  const deadline = Date.now() + 10_000
+  // Six quiet ticks after the last answer: the block still reads the body and renders it.
+  for (let quiet = 0; quiet < 6; quiet = inFlight > 0 ? 0 : quiet + 1) {
+    if (Date.now() > deadline) throw new Error(`${inFlight} request(s) still unanswered after 10s`)
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   }
 }
@@ -145,12 +156,18 @@ beforeEach(() => {
     return args.create
   }) as never)
 
+  inFlight = 0
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://localhost:3000")
     const request = new NextRequest(url, init as never)
-    if (url.pathname === "/api/v1/mtm/settings" && init?.method === "PUT") return PUT_SETTINGS(request)
-    if (url.pathname === "/api/v1/mtm/contact-categories") return GET_CATEGORIES(request)
-    throw new Error(`unexpected request: ${init?.method ?? "GET"} ${url.pathname}`)
+    inFlight += 1
+    try {
+      if (url.pathname === "/api/v1/mtm/settings" && init?.method === "PUT") return await PUT_SETTINGS(request)
+      if (url.pathname === "/api/v1/mtm/contact-categories") return await GET_CATEGORIES(request)
+      throw new Error(`unexpected request: ${init?.method ?? "GET"} ${url.pathname}`)
+    } finally {
+      inFlight -= 1
+    }
   }))
 
   container = document.createElement("div")
@@ -170,11 +187,12 @@ describe("MTM settings: the client card in one block", () => {
     expect([...container.querySelectorAll('[role="tab"]')].map((item) => item.textContent)).toEqual([
       // Client TYPES (doctor, pharmacist…) are not called "categories" any more:
       // that word belongs to the A, B, C, VIP letters next to it.
-      "Müştəri növləri",
-      "Kateqoriyalar · A, B, C, D",
+      // Each card names its part and says how it is set now (2026-12-20).
+      "Müştəri növləriKimlərlə işləyirsiniz və kartda nə soruşulur",
+      "KateqoriyalarA, B, C, D",
       // Four fields are off until a tenant asks for them (see below).
-      "Sahələr · 4 gizli",
-      "İxtisaslar · 34",
+      "Kartın sahələri2 məcburi · 4 gizli",
+      "İxtisaslar34 ixtisas",
     ])
     expect(panel("categories").hidden).toBe(false)
     expect(panel("fields").hidden).toBe(true)
@@ -241,7 +259,7 @@ describe("MTM settings: client fields", () => {
     await toggle("specialtyName")
     await toggle("coverage")
     expect(row("specialtyName").dataset.state).toBe("hidden")
-    expect(tab("fields").textContent).toContain("Sahələr · 6 gizli")
+    expect(tab("fields").textContent).toContain("6 gizli")
     expect(panel("fields").textContent).toContain("Yadda saxlanmamış dəyişikliklər var")
     expect(storedValue("contactHiddenFields")).toBeUndefined()
 
@@ -339,7 +357,7 @@ describe("MTM settings: client specialties", () => {
 
     await click([...panel("specialties").querySelectorAll("li button")].find((button) => button.getAttribute("aria-label") === "«Lor» sil"))
     expect(specialtyNames()).toEqual(["Pediatr", "Onkoloq"])
-    expect(tab("specialties").textContent).toContain("İxtisaslar · 2")
+    expect(tab("specialties").textContent).toContain("2 ixtisas")
     expect(storedValue("contactSpecialties")).toEqual(["Pediatr", "Lor"])
 
     await save("specialties")

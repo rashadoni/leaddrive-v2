@@ -57,6 +57,8 @@ vi.mock("@/lib/prisma", () => ({
     },
     auditLog: {
       create: vi.fn().mockResolvedValue({}),
+      // who sent the contract for approval (approval-submitter.ts): nobody on record here
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     user: {
       findMany: vi.fn().mockResolvedValue([]),

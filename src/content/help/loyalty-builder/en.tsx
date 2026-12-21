@@ -89,7 +89,7 @@ export default function loyaltybuilderHelpEn() {
           <HelpCallout kind="see" label="What you'll see">
             The top-right shows <HelpKey>New tier</HelpKey> and a refresh button; if there are no
             tiers, <HelpKey>Seed defaults</HelpKey> appears next to them. When tiers exist, each is
-            listed as a row with a code badge, name, threshold (Min lifetime points), multiplier, and
+            listed as a row with a coloured bar, name, threshold (Min lifetime points), multiplier, and
             active/inactive status.
           </HelpCallout>
         </HelpStep>
@@ -236,13 +236,80 @@ export default function loyaltybuilderHelpEn() {
           <p>
             In the <HelpKey>Live preview</HelpKey> panel on the right, type an{" "}
             <strong>Order amount</strong> into the <strong>Points calculator</strong> (or click the
-            USD 10 / 50 / 250 buttons) and pick an <strong>Event</strong>.
+            10 / 50 / 250 buttons in the company's currency) and pick an <strong>Event</strong>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The table below instantly shows the Multiplier and the points earned (e.g.{" "}
             <strong>+50</strong>) for each tier. If no active rule awards points, it shows "No active
             rule awards points for this event yet." Below it are the <strong>Tier ladder</strong> and{" "}
             <strong>Promo tester</strong> sections too.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Step by step: tell members in WhatsApp">
+        <HelpStep n={1}>
+          <p>
+            On the <HelpKey>Overview</HelpKey> tab find the card <strong>Tell the customer in WhatsApp</strong>.
+            If the company's WhatsApp number is not connected, the card offers <HelpKey>Connect a number</HelpKey> —
+            connect it in the channel settings first.
+          </p>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            Turn the switch on and choose <strong>which number</strong> the messages go from.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Three messages — «Points added», «Points used», «Your card» — with their review status at Meta.
+            CRM submits the texts to Meta itself; while a text is «In review at Meta», its message does not go.
+            Review usually takes from a few minutes to a day. Below is what a member receives.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            Once the texts are approved, press <HelpKey>Send a test to myself</HelpKey> — it goes to the phone in
+            your profile, and its button opens a sample card.
+          </p>
+        </HelpStep>
+        <HelpCallout kind="tip">
+          Turning it on sends nothing to anybody: a member learns about the messages with their first points
+          after that. Several purchases in a row arrive as one message, no more than once in 10 minutes per
+          member. Every message says how to stop them (STOP).
+        </HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Step by step: card protection, paying with points and the card by QR">
+        <HelpStep n={1}>
+          <p>
+            On the <HelpKey>Overview</HelpKey> tab find the <strong>Card protection</strong> card. The switch{" "}
+            <HelpKey>Customer&apos;s code when a reward is handed over</HelpKey> stays on until an administrator turns it off.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            How the code works: six digits in the customer&apos;s WhatsApp, 5 minutes, five wrong tries. The same code is
+            needed when the customer pays for a purchase with points. Without WhatsApp only an administrator hands a
+            reward over or takes points as payment; staff credit one card at most five times a day; points by hand
+            are written only by an administrator, with a reason.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            On the <strong>Paying with points at the till</strong> card type what one point is worth — for example{" "}
+            <HelpKey>0.05</HelpKey> ₼ — and press <HelpKey>Save</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            The example «500 points pay 25.00 ₼ at the till», and the till gets the tick{" "}
+            <HelpKey>Pay part with points</HelpKey>. <HelpKey>Turn off</HelpKey> removes it: points go to rewards only again.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>
+            On the <strong>The customer gets the card themselves</strong> card an administrator turns on{" "}
+            <HelpKey>Join by the QR at the till</HelpKey>.
+          </p>
+          <HelpCallout kind="see" label="What you will see">
+            A link and a QR for the till. The customer scans it, writes a name and a WhatsApp number, enters the code
+            sent to that number — and the card is open, no cashier needed. The joining gift comes from the «Signup
+            bonus» rule. Turn it off and a printed QR no longer opens.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -272,7 +339,7 @@ export default function loyaltybuilderHelpEn() {
 
       <HelpCallout kind="warning">
         <p>
-          The preview currency defaults to your organization's primary currency (e.g. USD). In the
+          The preview currency defaults to your organization's primary currency (e.g. AZN). In the
           promo tester, if a code has a different currency, the math runs in the code's currency — if
           you see the amber "Wrong currency for this code" message, check that the code's currency
           matches the order. Hard-deleting a promo code is blocked once it has redemptions — in that

@@ -1,9 +1,9 @@
 // E3.2 — "AI Assist" for the inbox composer (respond.io-style inline compose helper).
-// Reuses the shared timeout-bounded Anthropic client + the daily AI budget guard, and
+// Reuses the shared timeout-bounded Anthropic client + the monthly AI budget guard, and
 // logs to AiInteractionLog so the spend is visible to checkAiBudget (same accounting as
 // the auto-reply bot). Returns PLAIN TEXT (one suggestion), not JSON — the composer just
 // drops it into the reply box for the agent to edit before sending.
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import { anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { prisma } from "@/lib/prisma"
 import { checkAiBudget, calculateAiCost } from "@/lib/ai/budget"
@@ -65,7 +65,7 @@ function buildPrompt(
     case "translate":
       return `${common}\nTranslate the draft into ${label}. Preserve tone and meaning.${draftBlock}`
     case "suggest":
-      return `${common}\nWrite a helpful, concise reply to the customer's last message, in ${label}. Do not invent facts or make promises you can't keep. If knowledge-base context is present and relevant, use it; if it is insufficient, do not pretend it answers the customer.${inboundBlock}${draftBlock}${kbBlock}`
+      return `${common}\nWrite a helpful, concise reply to the customer's last message, in ${label}. Do not invent facts or make promises you can't keep. You are writing to the customer, never to the support agent: do not ask the agent for anything or comment on the request. If the customer's message is very short or unclear (for example just "+"), write a short friendly reply in ${label} asking what they are interested in. If knowledge-base context is present and relevant, use it; if it is insufficient, do not pretend it answers the customer.${inboundBlock}${draftBlock}${kbBlock}`
   }
 }
 
@@ -101,7 +101,7 @@ export async function runAiAssist(input: AiAssistInput): Promise<AiAssistOutcome
   const prompt = buildPrompt(action, draft, lastInbound, langLabel(lang), kbContext)
   const piiMasker = new PiiMasker()
   const maskedPrompt = piiMasker.mask(prompt)
-  const anthropic = getAnthropicClient()
+  const anthropic = await anthropicFor(organizationId, "inbox-assist", { skipBudget: true })
   const start = Date.now()
 
   let response: AiAssistModelResponse

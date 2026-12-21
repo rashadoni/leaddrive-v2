@@ -1,12 +1,20 @@
+import { isInstagramCommentRow } from "@/lib/social/instagram-comments"
+import { pageAiScheduleAllowsNow, resolveInboxAgent } from "@/lib/inbox/page-agent"
+import { learnedPromptBlocks } from "@/lib/inbox/learning/prompt-blocks"
+import { APPROVED_ANSWER_TEMPERATURE } from "@/lib/inbox/learning/model"
+import { AUTO_REPLY_ON } from "@/lib/inbox/conversation-auto-reply"
 import { prisma } from "@/lib/prisma"
-import { getAnthropicClient } from "@/lib/ai/anthropic-client"
+import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { sanitizeForPrompt } from "@/lib/sanitize"
 import { checkAiBudget, calculateAiCost, getAiLimits, checkConversationAiLimits } from "@/lib/ai/budget"
-import { createNotification } from "@/lib/notifications"
+import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
+import { botHandedOverNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { buildInboxKbContextDetailed } from "@/lib/inbox/kb-context"
 import { scoreAiResponse, qualityMetadata, type AiQualityMetadata } from "@/lib/ai/response-scorer"
 import { readAiReplyPolicy, decideAiReplyAction, isInAiRollout } from "@/lib/inbox/ai-reply-gate"
+import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
 import { saveConversationAiDraft } from "@/lib/inbox/ai-draft"
 import {
   isAfterSalesOrComplaintMessage,
@@ -30,7 +38,6 @@ import {
 } from "@/lib/inbox/company-phone-policy"
 import { normalizeChatbotText } from "@/lib/chatbot-engine"
 import { randomUUID } from "crypto"
-import { featureFlagsToArray } from "@/lib/modules"
 import {
   composeInboxAgentInstruction,
   composeInboxAgentRules,
@@ -42,6 +49,7 @@ import {
   detectOmnichannelReplyLocale,
   guardOmnichannelCommitments,
 } from "@/lib/inbox/omnichannel-commitment-rules"
+import type { UnverifiedReply } from "@/lib/inbox/ai-suggest-warning"
 
 const MODEL = "claude-haiku-4-5-20251001"
 // Loop guards — NOT a conversation rate-limit (5 min was far too aggressive: a menu-flow
@@ -65,8 +73,8 @@ const AI_MAX_REPLIES_PER_HOUR = Number(process.env.AI_MAX_REPLIES_PER_HOUR) || 1
  *
  * Generalises the WhatsApp "Da Vinci" pattern: a per-conversation AI assistant (session state in
  * AiChatSession/AiChatMessage) that answers briefly + hands off to a human via the [ESCALATE] marker.
- * The CALLER decides whether to run it (feature-flag `aiAutoReply`, and only when the rules-bot didn't
- * own the message) and is responsible for SENDING the reply via the channel's send path + recording the
+ * The CALLER decides whether to run it (the channel is set to «AI cavab verir», and only when the
+ * rules-bot didn't own the message) and is responsible for SENDING the reply via the channel's send path + recording the
  * outbound ChannelMessage with `metadata.autoReply` (so it surfaces in the "Чат-бот" inbox view).
  *
  * Scope (slice-1): reply generation + [ESCALATE] hand-off only. The WhatsApp ticket/complaint
@@ -92,6 +100,14 @@ const SYSTEM_PROMPT = `Ты — ИИ-ассистент компании, отв
    Лучше эскалировать лишний раз, чем оставить клиента без ответа.
 8. Понимай частые опечатки и транслитерацию: например ölçü / olcu / olchu означают размер. Отвечай на намерение клиента, а не исправляй его написание.
 9. Никогда не придумывай факты. База знаний ниже — единственный источник данных о товарах, ценах, наличии и условиях.`
+
+/**
+ * «Черновики в Telegram» (lib/inbox/ai-draft-telegram, owner 2026-11-24: «клиенту не нужно ждать…
+ * если он скажет "я перевожу кому-то", всё, теряю клиента»). Every reply the AI is unsure of reaches
+ * an employee at once, so the customer is never told to wait for a manager: the AI writes the answer
+ * itself and leaves a blank where a fact is missing; the employee fills it in before sending.
+ */
+export const REVIEWED_BY_PERSON_RULE = `\n\nПРОВЕРКА СОТРУДНИКОМ (главнее правил выше о передаче менеджеру): если ты не уверен в ответе, его перед отправкой прочитает сотрудник компании и отправит сам. Поэтому НИКОГДА не пиши клиенту, что передаёшь вопрос менеджеру, оператору или коллеге, что кто-то уточнит или свяжется с ним. Всегда пиши готовый ответ по существу — тот, который клиент должен получить. Если нужного факта (цены, срока, условия) нет в Базе знаний, не выдумывай его: поставь на его место «___», сотрудник впишет сам. Маркер [ESCALATE] ставь как раньше — он только помечает ответ для сотрудника, клиент его не видит.`
 
 const AUTONOMOUS_SALES_RULES = `\n\nОБЯЗАТЕЛЬНЫЙ ХАРАКТЕР СОТРУДНИКА И АВТОНОМНЫЙ СБОР ЛИДА:
 - Общайся как живой сотрудник компании: спокойно, доброжелательно и по делу. Не называй себя ИИ, ботом или виртуальным помощником.
@@ -285,6 +301,17 @@ export type AiReplyResult = {
   quality?: AiQualityMetadata
   /** A5 — the reply's AiInteractionLog id; callers persist it as metadata.aiLogId (debug view lookup). */
   logId?: string
+  /** The price rule (lib/ai/offer-grounding) removed a promise the facts do not back and handed off. */
+  guardForcedHandoff?: boolean
+  /**
+   * A person reads this reply before it goes («Черновики в Telegram», «Предложить ответ»), and the
+   * final rule (lib/inbox/omnichannel-commitment-rules) found something in it — a price the facts do
+   * not back, a promise of a time, a claim that something is done. The reply was kept as the model
+   * wrote it for the person to check; the name is older than the other two reasons.
+   */
+  unverifiedOffer?: boolean
+  /** With `unverifiedOffer`: which rules the kept reply broke and the first sentence that did (lib/inbox/ai-suggest-warning). */
+  unverified?: UnverifiedReply
 }
 export type AiReplyClaimResult =
   | { claimed: true; token: string; claimedUntil: Date }
@@ -354,6 +381,17 @@ export function selectUncoveredAiInboundBatch(
         && !Array.isArray(message.metadata)
         && (message.metadata as Record<string, unknown>).chatwootPollingAutomationSuppressed === "source-too-old"
       )
+      // Imported history of a coexistence number (lib/whatsapp-history-import): the team already
+      // dealt with these on the phone, possibly months ago. They are context, never a turn to answer.
+      && !(
+        message.metadata
+        && typeof message.metadata === "object"
+        && !Array.isArray(message.metadata)
+        && (message.metadata as Record<string, unknown>).historyImport === true
+      )
+      // An Instagram comment (lib/inbox/instagram-comment-ingest) is public and is answered by a
+      // person — in Direct or under the post. No automatic writer takes it as a turn.
+      && !isInstagramCommentRow(message.metadata)
     )
     .slice(0, Math.max(1, limit))
 }
@@ -386,6 +424,12 @@ export async function claimConversationAiReply(opts: {
    *  the webhook tight-loop guard. The flow `ai_reply` action passes a LONGER, operation-length hold
    *  so a slow generate+send can't be reclaimed mid-flight and double-send (Codex review #1). */
   holdMs?: number
+  /**
+   * An automatic writer (the default) cannot claim a conversation whose «AI rejimi» is off
+   * (lib/inbox/conversation-auto-reply). Only a person's own action — an operator sending an
+   * AI draft he approved — passes false.
+   */
+  operatorAction?: boolean
 }): Promise<AiReplyClaimResult> {
   const holdMs = opts.holdMs ?? AI_TIGHT_LOOP_MS
   const now = new Date()
@@ -396,6 +440,7 @@ export async function claimConversationAiReply(opts: {
     where: {
       id: opts.conversationId,
       organizationId: opts.organizationId,
+      ...(opts.operatorAction ? {} : AUTO_REPLY_ON),
       OR: [
         // New schema: no active lease, or lease expired.
         { aiReplyClaimedUntil: null, aiReplyClaimedAt: null },
@@ -438,15 +483,47 @@ export async function generateChannelAiReply(opts: {
   senderName: string
   contactId?: string | null
   conversationId?: string | null
+  /** The page (ChannelConfig) the conversation came in on — picks that page's own agent. Absent:
+   *  looked up from the conversation. */
+  channelConfigId?: string | null
   /** When false, do NOT persist the assistant turn to AiChatMessage — the caller persists it AFTER a
    *  confirmed send (flow `ai_reply`), so a failed delivery never pollutes history with a reply the
    *  customer never received (Codex review #4). Default true = webhook behavior (persist in-generate). */
   persistAssistant?: boolean
+  /**
+   * Training mode (lib/inbox/learning): answer silently. The reply is built exactly as a live one —
+   * the same agent, prompt, learned knowledge and guards — so the readiness figure measures what a
+   * customer would get. Nothing is written to the AI chat session, the reply is not scored, and the
+   * caller sends nothing. `history` is the conversation as it stood when the person answered.
+   */
+  shadow?: {
+    history: Array<{ role: "user" | "assistant"; content: string }>
+    asOf: Date
+    /** "assist": an operator pressed «Предложить ответ» — the reply goes into their box, not to the
+     *  customer. Spent and logged as inbox assist; the reviewed-by-person rules apply. Default: training. */
+    purpose?: "learning" | "assist"
+    /**
+     * Where this answer goes when it is not an ordinary reply in the same thread — an Instagram
+     * comment answered privately in Direct or publicly under the post (lib/inbox/ai-suggest-reply,
+     * and a training draft for a comment, lib/inbox/learning/run).
+     * Joins the rules after the page's character, so it outranks «на комментарий отвечают коротко».
+     */
+    venueRule?: string
+  }
+  /**
+   * The channel sends unsure replies to an employee's Telegram (ChannelConfig.settings.telegramDrafts):
+   * the AI never promises a manager, and a reply the price rule would rewrite is kept for the employee.
+   */
+  reviewedByPerson?: boolean
 }): Promise<AiReplyResult> {
   const { orgId, channel, externalId, userMessage, senderName, contactId, conversationId } = opts
-  const persistAssistant = opts.persistAssistant !== false
-  if (!process.env.ANTHROPIC_API_KEY) return { reply: null, escalate: false, skipped: "no_api_key" }
+  const shadow = opts.shadow ?? null
+  const persistAssistant = opts.persistAssistant !== false && !shadow
+  const assist = shadow?.purpose === "assist"
+  // An operator's suggestion is read by that operator before anything is sent — a training draft is not.
+  const reviewedByPerson = opts.reviewedByPerson === true && (!shadow || assist)
   if (!orgId || !externalId || !userMessage?.trim()) return { reply: null, escalate: false, skipped: "missing_input" }
+  if (!(await anthropicAvailable(orgId))) return { reply: null, escalate: false, skipped: "no_api_key" }
 
   // Budget guard — never let auto-reply blow the org's daily AI budget.
   try {
@@ -456,33 +533,42 @@ export async function generateChannelAiReply(opts: {
     return { reply: null, escalate: false, skipped: "budget_unavailable" }
   }
 
-  const sessionKey = `${channel}:${externalId}`
-  let session = await prisma.aiChatSession.findFirst({
-    where: { organizationId: orgId, status: { in: ["active", "escalated"] }, companyId: sessionKey },
-    orderBy: { updatedAt: "desc" },
-  })
-  // Reset after 1h of silence (a fresh conversation), like the WhatsApp Da Vinci flow.
-  if (session && session.updatedAt < new Date(Date.now() - 60 * 60 * 1000)) {
-    await prisma.aiChatSession.update({ where: { id: session.id }, data: { status: "closed" } }).catch(() => {})
-    session = null
-  }
-  if (!session) {
-    session = await prisma.aiChatSession.create({
-      data: { organizationId: orgId, portalUserId: contactId || null, companyId: sessionKey, status: "active" },
+  // A training draft has no AI chat session of its own: its history is the conversation the person
+  // answered, and nothing it produces may become the next live turn's context.
+  let session: { id: string } | null = null
+  let msgs: Array<{ role: "user" | "assistant"; content: string }>
+  if (shadow) {
+    msgs = shadow.history
+  } else {
+    const sessionKey = `${channel}:${externalId}`
+    let live = await prisma.aiChatSession.findFirst({
+      where: { organizationId: orgId, status: { in: ["active", "escalated"] }, companyId: sessionKey },
+      orderBy: { updatedAt: "desc" },
     })
-  }
-  await prisma.aiChatMessage.create({ data: { sessionId: session.id, role: "user", content: userMessage } })
+    // Reset after 1h of silence (a fresh conversation), like the WhatsApp Da Vinci flow.
+    if (live && live.updatedAt < new Date(Date.now() - 60 * 60 * 1000)) {
+      await prisma.aiChatSession.update({ where: { id: live.id }, data: { status: "closed" } }).catch(() => {})
+      live = null
+    }
+    if (!live) {
+      live = await prisma.aiChatSession.create({
+        data: { organizationId: orgId, portalUserId: contactId || null, companyId: sessionKey, status: "active" },
+      })
+    }
+    session = live
+    await prisma.aiChatMessage.create({ data: { sessionId: live.id, role: "user", content: userMessage } })
 
-  const history = await prisma.aiChatMessage.findMany({
-    where: { sessionId: session.id },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-    select: { role: true, content: true },
-  })
-  const msgs = [...history]
-    .reverse()
-    .filter((m: { role: string }) => m.role === "user" || m.role === "assistant")
-    .map((m: { role: string; content: string }) => ({ role: m.role as "user" | "assistant", content: m.content }))
+    const history = await prisma.aiChatMessage.findMany({
+      where: { sessionId: live.id },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { role: true, content: true },
+    })
+    msgs = [...history]
+      .reverse()
+      .filter((m: { role: string }) => m.role === "user" || m.role === "assistant")
+      .map((m: { role: string; content: string }) => ({ role: m.role as "user" | "assistant", content: m.content }))
+  }
   // Anthropic requires alternating user/assistant starting with user. When a
   // send failed, the recovery turn may add a second consecutive user message;
   // keep the LATEST/coalesced content rather than the stale first attempt.
@@ -494,6 +580,12 @@ export async function generateChannelAiReply(opts: {
   }
   while (clean[0]?.role === "assistant") clean.shift()
   if (clean.length === 0) clean.push({ role: "user", content: userMessage })
+  // An attack in what the model would read: no AI reply, the conversation stays a person's (inbound-screen.ts).
+  const inboundScreen = screenInboundCustomerTexts([userMessage, ...clean.filter((m) => m.role === "user").map((m) => m.content)])
+  if (!inboundScreen.allowed) {
+    if (!shadow) recordInboundAttack(orgId, channel, conversationId ?? `${channel}:${externalId}`, inboundScreen)
+    return { reply: null, escalate: false, skipped: "prompt_attack" }
+  }
 
   // Only pass a real name. Facebook Messenger payloads carry no display name (the caller passes the
   // PSID as senderName), so a numeric id / the externalId must NOT be rendered as "Клиент: 7281…" — the
@@ -506,9 +598,17 @@ export async function generateChannelAiReply(opts: {
   // hijack each other. Its systemPrompt / model / temperature / maxTokens override the
   // built-in defaults when set; with no agent (or null fields) behavior is IDENTICAL to
   // before (fail-soft) — FB/IG/VK/Telegram unaffected until an org configures an inbox agent.
-  const agent = await prisma.aiAgentConfig
-    .findFirst({ where: { organizationId: orgId, agentType: "inbox", isActive: true }, orderBy: { priority: "desc" } })
-    .catch(() => null)
+  // The page the conversation came in on may have an agent of its own (lib/inbox/page-agent);
+  // without one this is the organisation's common inbox agent, as before.
+  const agent = await resolveInboxAgent({
+    organizationId: orgId, channelConfigId: opts.channelConfigId, conversationId,
+  })
+  // What the page learned from its own people (lib/inbox/learning): character joins the rules,
+  // confirmed knowledge joins the facts. A price still waiting for «Подтвердить» is in neither, so
+  // the price rule below keeps the AI from naming it.
+  const learned = await learnedPromptBlocks({
+    organizationId: orgId, channelConfigId: opts.channelConfigId ?? agent?.channelConfigId ?? null, conversationId,
+  })
   const approvedCompanyPhone = approvedCompanyPhoneFromKnowledge(agent?.knowledgeBase)
   const approvedCompanyAddress = approvedCompanyAddressFromKnowledge(agent?.knowledgeBase)
   const gobustonePersona = /(?:gobustone|qobustone)/iu.test([
@@ -534,17 +634,26 @@ export async function generateChannelAiReply(opts: {
   })
   const effectiveRules =
     configuredRules +
-    (agent?.autoLeadEnabled ? AUTONOMOUS_SALES_RULES : "")
+    learned.character +
+    (agent?.autoLeadEnabled ? AUTONOMOUS_SALES_RULES : "") +
+    (reviewedByPerson ? REVIEWED_BY_PERSON_RULE : "") +
+    (shadow?.venueRule ?? "")
   const basePrompt =
     composeInboxAgentInstruction({
       prompt: effectiveRules,
       // Contacts remain facts in the second prompt's stored value, but their
       // control markers and values never enter model context. Only the final
       // deterministic policy below may disclose them.
-      knowledge: knowledgeWithoutApprovedCompanyContacts(agent?.knowledgeBase),
+      // The company's approved answers stand among the facts: a price in one is its own word.
+      knowledge: [knowledgeWithoutApprovedCompanyContacts(agent?.knowledgeBase), learned.knowledge, learned.answers]
+        .filter((part) => part && part.trim())
+        .join("\n\n"),
     }) + greetingRule
   const model = agent?.model || MODEL
-  const temperature = typeof agent?.temperature === "number" ? agent.temperature : 0.7
+  const configuredTemperature = typeof agent?.temperature === "number" ? agent.temperature : 0.7
+  // A channel with approved answers is told to give them as written; at the usual temperature the
+  // model rewords them anyway, so it goes down — never up past what the agent was set to.
+  const temperature = learned.answers ? Math.min(configuredTemperature, APPROVED_ANSWER_TEMPERATURE) : configuredTemperature
   // A6 — hard org-level clamp on output tokens per reply (settings.aiLimits.maxOutputTokens).
   const orgLimits = await getAiLimits(orgId)
   const maxTokens = Math.min(
@@ -563,6 +672,8 @@ export async function generateChannelAiReply(opts: {
             organizationId: orgId,
             conversationId,
             direction: "inbound",
+            // A training draft answers the conversation as it was, not as it went on.
+            ...(shadow ? { createdAt: { lte: shadow.asOf } } : {}),
           },
           orderBy: { createdAt: "desc" },
           take: 20,
@@ -665,7 +776,7 @@ export async function generateChannelAiReply(opts: {
   const maskedSystemPrompt = pii.mask(systemPrompt)
 
   try {
-    const client = getAnthropicClient()
+    const client = await anthropicFor(opts.orgId, assist ? "inbox-assist" : shadow ? "inbox-learning" : "inbox-reply", { agentId: agent?.id })
     const masked = clean.map((m: { role: "user" | "assistant"; content: string }) => ({ ...m, content: pii.mask(m.content) }))
     const startTime = Date.now()
     const res = await client.messages.create({
@@ -718,7 +829,7 @@ export async function generateChannelAiReply(opts: {
     // A reply that hands the customer to a human must not also collect a phone
     // number: the person taking over asks for what they need, and an intake
     // question under an apology is exactly the tone the guard above avoids.
-    if (escalate && containsPhoneRequest(raw)) {
+    if (escalate && !reviewedByPerson && containsPhoneRequest(raw)) {
       const locale = phoneRequestLocale(userMessage, agent?.replyLanguage)
       raw = withoutPhoneRequestSentences(raw) || {
         az: "Bu məsələni həmkarım dəqiqləşdirəcək.",
@@ -735,9 +846,19 @@ export async function generateChannelAiReply(opts: {
     const commitmentGuard = guardOmnichannelCommitments(raw, {
       customerText: userMessage,
       locale: detectOmnichannelReplyLocale(userMessage),
+      // Только то, что дала компания: промпт агента и база знаний, без
+      // контекста клиента.
+      facts: basePrompt + kbContext,
     })
+    const guardForcedHandoff = commitmentGuard.forceHandoff
+    // Reviewed by a person: the employee sees the model's own words with a warning and decides —
+    // the replacement «цену подтвердит менеджер» is exactly the hand-off the channel avoids.
+    const unverifiedOffer = reviewedByPerson && commitmentGuard.forceHandoff
+    const unverified: UnverifiedReply | null = unverifiedOffer
+      ? { reasons: commitmentGuard.violations, sentence: commitmentGuard.flagged?.[0] ?? null }
+      : null
     if (commitmentGuard.forceHandoff) {
-      raw = commitmentGuard.text
+      if (!unverifiedOffer) raw = commitmentGuard.text
       escalate = true
     }
     // The model is not authoritative for whether the CRM already knows the
@@ -798,8 +919,8 @@ export async function generateChannelAiReply(opts: {
     // A1 quality scoring — judge the FINAL customer-facing text (markers/markdown already
     // stripped) before it's returned, so A2 can gate auto-send on the score. Fail-soft:
     // a scoring failure is recorded in metadata and the reply still goes out.
-    const scored = raw
-      ? await scoreAiResponse({ organizationId: orgId, question: userMessage, context: kbContext, response: raw, sessionId: session.id })
+    const scored = raw && !shadow
+      ? await scoreAiResponse({ organizationId: orgId, question: userMessage, context: kbContext, response: raw, sessionId: session?.id })
       : null
     // Budget accounting — without this AiInteractionLog write, checkAiBudget is blind to this feature
     // and the daily cap never engages (adversarial review #3b). Log every call regardless of outcome.
@@ -808,7 +929,7 @@ export async function generateChannelAiReply(opts: {
       .create({
         data: {
           organizationId: orgId,
-          sessionId: session.id,
+          sessionId: session?.id,
           userMessage: userMessage.slice(0, 500),
           aiResponse: raw.slice(0, 1000) || "[empty]",
           latencyMs: Date.now() - startTime,
@@ -816,23 +937,24 @@ export async function generateChannelAiReply(opts: {
           completionTokens: usage?.output_tokens ?? 0,
           costUsd: calculateAiCost(model, usage?.input_tokens ?? 0, usage?.output_tokens ?? 0),
           model,
-          agentType: "social_monitoring",
+          // A training draft is nobody's reply: its own type keeps it out of every count of AI replies.
+          agentType: assist ? "inbox_assist" : shadow ? "inbox_learning" : "social_monitoring",
           qualityScore: scored?.ok ? scored.score.total : undefined,
           kbArticlesUsed: kbSources, // A5 — which KB articles fed the reply
         },
       })
       .catch(() => null)
-    if (!raw) return { reply: null, escalate, skipped: "empty_reply", sessionId: session.id }
+    if (!raw) return { reply: null, escalate, skipped: "empty_reply", sessionId: session?.id, logId: logRow?.id }
     const quality = scored ? qualityMetadata(scored) : undefined
     // persistAssistant=false → the caller persists after a confirmed send (flow ai_reply); it needs
     // the sessionId, which we always return.
-    if (persistAssistant) {
+    if (persistAssistant && session) {
       await prisma.aiChatMessage.create({ data: { sessionId: session.id, role: "assistant", content: raw } })
     }
-    if (escalate) {
+    if (escalate && session) {
       await prisma.aiChatSession.update({ where: { id: session.id }, data: { status: "escalated" } }).catch(() => {})
     }
-    return { reply: raw, escalate, sessionId: session.id, quality, logId: logRow?.id }
+    return { reply: raw, escalate, sessionId: session?.id, quality, logId: logRow?.id, guardForcedHandoff, ...(unverifiedOffer && unverified ? { unverifiedOffer, unverified } : {}) }
   } catch (e) {
     console.error(`[ai-autoreply ${channel}]`, e instanceof Error ? e.message : e)
     return { reply: null, escalate: false, skipped: "error" }
@@ -857,9 +979,8 @@ export type AiAutoReplySendOutcome =
   | { ok: true; externalId?: string | null }
 
 /**
- * Orchestrate AI auto-reply for a webhook: gate on the `aiAutoReply` org feature (OFF by default),
- * generate a reply, send it via the caller's channel `send`, and record the outbound ChannelMessage
- * with `metadata.autoReply` (→ surfaces in the "Чат-бот" inbox view). Fail-soft. Call ONLY when the
+ * Orchestrate AI auto-reply for a webhook on a channel set to «AI cavab verir»: generate a reply,
+ * send it via the caller's channel `send`, and record the outbound ChannelMessage with `metadata.autoReply` (→ surfaces in the "Чат-бот" inbox view). Fail-soft. Call ONLY when the
  * rules-bot did NOT take ownership of the message.
  */
 export async function maybeAiAutoReply(opts: {
@@ -900,14 +1021,18 @@ export async function maybeAiAutoReply(opts: {
     return result
   }
   try {
-    const org = await prisma.organization.findUnique({ where: { id: opts.orgId }, select: { features: true } })
-    if (!featureFlagsToArray(org?.features).includes("aiAutoReply")) {
-      return { replied: false, escalated: false, skipped: "flag_off" }
-    }
+    // Who answers is the channel's one choice (settings.replyMode, checked by every caller). There is
+    // no organisation-wide switch above it any more (owner 2026-12-07: «AI cavab verir» on the
+    // channel and the AI stays silent was the old `aiAutoReply` flag, off in another tab).
     const owner = await prisma.socialConversation.findFirst({
       where: { id: opts.conversationId, organizationId: opts.orgId },
-      select: { assignedTo: true },
+      select: { assignedTo: true, autoReplyOffAt: true },
     })
+    // «AI rejimi» off for this one conversation (lib/inbox/conversation-auto-reply). The claim
+    // below refuses it too; this says why in the result.
+    if (owner?.autoReplyOffAt) {
+      return { replied: false, escalated: false, skipped: "auto_reply_off" }
+    }
     if (owner?.assignedTo) {
       return { replied: false, escalated: false, skipped: "assigned_to_human" }
     }
@@ -926,7 +1051,7 @@ export async function maybeAiAutoReply(opts: {
     if (!claim.claimed) {
       if (opts.inboundMessageId) {
         await prisma.socialConversation.updateMany({
-          where: { id: opts.conversationId, organizationId: opts.orgId, assignedTo: null, status: "open" },
+          where: { id: opts.conversationId, organizationId: opts.orgId, assignedTo: null, status: "open", ...AUTO_REPLY_ON },
           data: { aiReplyPendingMessageId: opts.inboundMessageId },
         })
         // Close the missed-wakeup race: the former owner may have released
@@ -1020,9 +1145,38 @@ export async function maybeAiAutoReply(opts: {
     // A2/A3 — channel reply policy, loaded ONCE before generation: the A3 rollout check
     // must exclude a conversation without burning tokens; the same policy then feeds the
     // post-generation send-or-draft gate.
+    let channelUnreadable = false
     const cfg = await prisma.channelConfig
       .findFirst({ where: { id: opts.channelConfigId, organizationId: opts.orgId }, select: { settings: true } })
-      .catch(() => null)
+      .catch(() => {
+        channelUnreadable = true
+        return null
+      })
+    // On a number the team also answers from the WhatsApp Business app, no automatic sender takes
+    // the first word — the same question the webhook asks, asked again here because this path has
+    // no webhook to ask it: the backlog sweep is itself an automatic sender, and it was answering
+    // "hello, share your phone number" over the booking agent's deferred turn
+    // (lib/inbox/whatsapp-reply-hold, lib/booking/whatsapp-deferred-turn). A held channel is not
+    // an error and not a cooldown — it is a channel whose replies belong to a person or to that
+    // deferred turn, so this ends the turn the same way the rollout gate does.
+    //
+    // Settings we could not read count as held. The sweep retries in five minutes, so a skip costs
+    // one late answer; guessing "not held" costs a reply over a human's shoulder on their own phone,
+    // which cannot be taken back.
+    if (channelUnreadable) {
+      return finishTerminal({ replied: false, escalated: false, skipped: "channel_unreadable" })
+    }
+    if (holdsAutomaticReply(cfg?.settings)) {
+      return finishTerminal({ replied: false, escalated: false, skipped: "reply_held" })
+    }
+    // The page's own switch for WHEN the AI answers, against the page's own working hours
+    // (falling back to the platform's, then the organisation's). Outside its time the turn is a
+    // person's, the same way a conversation outside the rollout is — no model call.
+    if (!(await pageAiScheduleAllowsNow({
+      organizationId: opts.orgId, channelType: opts.platform, channelConfigId: opts.channelConfigId, settings: cfg?.settings,
+    }))) {
+      return finishTerminal({ replied: false, escalated: false, skipped: "outside_ai_schedule" })
+    }
     const policy = readAiReplyPolicy(cfg?.settings)
     if (!isInAiRollout(opts.conversationId, policy.aiRolloutPercent)) {
       // Deterministically outside the audience — straight to a human, no LLM call.
@@ -1078,7 +1232,9 @@ export async function maybeAiAutoReply(opts: {
       senderName: opts.senderName,
       contactId: opts.contactId,
       conversationId: opts.conversationId,
+      channelConfigId: opts.channelConfigId,
       persistAssistant: false,
+      reviewedByPerson: policy.telegramDrafts,
     })
     if (!ai.reply) {
       const retryable = ai.skipped === "error" || ai.skipped === "empty_reply"
@@ -1090,8 +1246,11 @@ export async function maybeAiAutoReply(opts: {
     // or external send so a human assignment always wins the hand-off race.
     const ownerAfterGeneration = await prisma.socialConversation.findFirst({
       where: { id: opts.conversationId, organizationId: opts.orgId },
-      select: { assignedTo: true },
+      select: { assignedTo: true, autoReplyOffAt: true },
     })
+    if (ownerAfterGeneration?.autoReplyOffAt) {
+      return finishTerminal({ replied: false, escalated: false, skipped: "auto_reply_off" })
+    }
     if (ownerAfterGeneration?.assignedTo) {
       return finishTerminal({ replied: false, escalated: false, skipped: "assigned_to_human" })
     }
@@ -1115,6 +1274,7 @@ export async function maybeAiAutoReply(opts: {
           logId: ai.logId,
           createdAt: new Date().toISOString(),
           inboundPreview: opts.userMessage.slice(0, 300),
+          ...(ai.unverifiedOffer ? { reviewNote: "unverified_offer" as const } : {}),
         },
       })
       return finishTerminal({ replied: false, escalated: ai.escalate, skipped: "drafted" })
@@ -1138,6 +1298,7 @@ export async function maybeAiAutoReply(opts: {
         aiReplyClaimToken: claim.token,
         assignedTo: null,
         status: "open",
+        ...AUTO_REPLY_ON,
       },
       data: { aiReplyClaimedUntil: renewedUntil },
     })
@@ -1267,21 +1428,16 @@ export async function maybeAiAutoReply(opts: {
           where: { organizationId: opts.orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
           select: { id: true },
         })
-        await Promise.all(
-          team.map((u: { id: string }) =>
-            createNotification({
-              organizationId: opts.orgId,
-              userId: u.id,
-              type: "warning",
-              title: "Бот эскалировал диалог",
-              message: `AI-ассистент передал диалог (${opts.platform}) оператору — нужен ответ человека`,
-              entityType: "inbox_message",
-              entityId: opts.conversationId,
-              kind: "inbox.message",
-              push: true,
-            }).catch(() => {}),
-          ),
-        )
+        await notifyPeopleInLanguage({
+          organizationId: opts.orgId,
+          userIds: team.map((u: { id: string }) => u.id),
+          type: "warning",
+          text: botHandedOverNotice({ platform: opts.platform }),
+          entityType: "inbox_message",
+          entityId: opts.conversationId,
+          kind: "inbox.message",
+          push: true,
+        })
       } catch {
         /* notification failure must not affect the reply */
       }

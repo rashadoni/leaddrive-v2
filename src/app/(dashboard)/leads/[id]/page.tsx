@@ -12,6 +12,8 @@ import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "
 import { toast } from "sonner"
 import { LeadForm } from "@/components/lead-form"
 import { LeadConvertDialog } from "@/components/lead-convert-dialog"
+import Link from "next/link"
+import { LeadCompanyLink } from "@/components/leads/lead-company-link"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { Input } from "@/components/ui/input"
@@ -25,15 +27,19 @@ import {
   Brain, Sparkles, Copy, Send, RefreshCw, CheckCircle,
   Activity as ActivityIcon, Plus, MessageSquare, Zap,
 } from "lucide-react"
+import { ActionTile, MoreActions, NextStepAction, RecordActionBar } from "@/components/record-actions/record-actions"
 import { EnrollInSequenceDialog } from "@/components/sequences/enroll-in-sequence-dialog"
+import { PersonSequenceCard } from "@/components/sequences/person-sequence-card"
 import { useLocale } from "next-intl"
 import { formatDate, formatDateTime } from "@/lib/format-date"
 import { getLeadScoreFactorLabel } from "@/lib/leads/score-factor-labels"
-import { cn } from "@/lib/utils"
+import { cn, fmtAmount } from "@/lib/utils"
 import { InfoHint } from "@/components/info-hint"
 import { InteractionTimeline } from "@/components/interaction-timeline"
 import { ClickToCallButton } from "@/components/call-widget"
 import { useFieldPermissions } from "@/hooks/use-field-permissions"
+import { OwnFieldsCard, useOwnFieldsAccess } from "@/components/custom-fields/own-fields-card"
+import { checkPermission, type Role } from "@/lib/permissions"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { LeadOverview, LeadStatBoxes, LeadEvaluationCard, useLeadTimelineStats } from "@/components/leads/lead-overview"
@@ -66,6 +72,8 @@ interface Lead {
   id: string
   contactName: string
   companyName: string | null
+  /** The linked company card (src/lib/leads/lead-company.ts). */
+  company?: { id: string; name: string } | null
   email: string | null
   phone: string | null
   phoneWhatsApp: string | null
@@ -81,6 +89,8 @@ interface Lead {
   score: number
   scoreDetails: any
   estimatedValue: number | null
+  /** Values of the organisation's own fields; absent when hidden from this role. */
+  customFields?: Record<string, unknown> | null
   notes: string | null
   customerStage: string | null
   salesCallOutcomes: string[]
@@ -92,6 +102,8 @@ interface Lead {
   pipelineId: string | null
   pipeline: { name: string } | null
   convertedAt: string | null
+  /** The deal it became (src/lib/leads/converted-deal.ts); null when there is none the reader may open. */
+  convertedDeal?: { id: string; name: string } | null
   lastScoredAt: string | null
   createdAt: string
   updatedAt: string
@@ -150,6 +162,7 @@ export default function LeadDetailPage() {
   const [showDelete, setShowDelete] = useState(false)
   const [showConvert, setShowConvert] = useState(false)
   const [showEnroll, setShowEnroll] = useState(false)
+  const [sequenceReload, setSequenceReload] = useState(0)
   const [activeTab, setActiveTab] = useState("details")
   const [salesCallOutcomes, setSalesCallOutcomes] = useState<SalesCallStage[]>([])
   const [salesCallReport, setSalesCallReport] = useState("")
@@ -180,6 +193,7 @@ export default function LeadDetailPage() {
   const { isVisible, isEditable } = useFieldPermissions("lead")
   const id = params.id as string
   const orgId = session?.user?.organizationId
+  const ownFields = useOwnFieldsAccess("/api/v1/leads", orgId ? String(orgId) : undefined)
   const timelineStats = useLeadTimelineStats(id, orgId ? String(orgId) : undefined)
   const locale = useLocale()
 
@@ -328,6 +342,7 @@ export default function LeadDetailPage() {
     vkontakte: "VKontakte",
     sms: "SMS",
     "web-chat": "Web Chat",
+    inbound_call: t("sourceInboundCall"),
     email: t("sourceEmail"),
     event: t("sourceEvent"),
     other: t("sourceOther"),
@@ -341,7 +356,7 @@ export default function LeadDetailPage() {
   const [assigneesFailed, setAssigneesFailed] = useState(false)
   useEffect(() => {
     if (!orgId) return
-    fetch("/api/v1/users", { headers: { "x-organization-id": String(orgId) } })
+    fetch("/api/v1/users?module=sales", { headers: { "x-organization-id": String(orgId) } })
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status))
         return r.json()
@@ -424,6 +439,8 @@ export default function LeadDetailPage() {
 
   const handleStatusChange = async (newStatus: string) => {
     if (!lead || lead.status === newStatus || updatingStatus) return
+    // «Converted» means the deal was made: the window that makes it opens, the status is not written bare.
+    if (newStatus === "converted") { setShowConvert(true); return }
     setUpdatingStatus(true)
     try {
       const res = await fetch(`/api/v1/leads/${id}`, {
@@ -741,6 +758,13 @@ export default function LeadDetailPage() {
   // the same set of roles that may override a sales report. A seller moving
   // their own lead off their plate is exactly what this must not allow.
   const canReassign = canOverrideSalesReport
+  const ownFieldsCard = isVisible("customFields") && (
+    <OwnFieldsCard
+      access={ownFields} record="lead" api="/api/v1/leads" recordId={id} values={lead.customFields}
+      canWrite={!role || checkPermission(role as Role, "leads", "write")}
+      orgId={orgId ? String(orgId) : undefined} onSaved={() => void fetchLead()}
+    />
+  )
 
   return (
     <div className="space-y-6">
@@ -780,9 +804,12 @@ export default function LeadDetailPage() {
                     {priorityLabels[lead.priority] || lead.priority}
                   </Badge>
                 </div>
-                {lead.companyName && (
+                {(lead.company || lead.companyName) && (
                   <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
-                    <Building2 className="h-3.5 w-3.5" /> {lead.companyName}
+                    <Building2 className="h-3.5 w-3.5" />
+                    {lead.company
+                      ? <Link href={`/companies/${lead.company.id}`} className="hover:text-primary hover:underline">{lead.company.name}</Link>
+                      : lead.companyName}
                   </p>
                 )}
                 {lead.email && (
@@ -808,33 +835,21 @@ export default function LeadDetailPage() {
               <LeadBrowserCallAction leadId={lead.id} phone={lead.phone} />
             </>
           )}
-          {lead.status !== "converted" && (
-            <Button
-              variant="outline"
-              className="gap-1.5 text-green-600 hover:text-green-700 hover:border-green-300"
-              onClick={() => setShowConvert(true)}
-            >
-              <ArrowRight className="h-4 w-4" />
-              {t("modalConvertToDeal")}
-            </Button>
-          )}
-          <Button variant="outline" className="gap-1.5" onClick={() => setShowEnroll(true)}>
-            <Zap className="h-4 w-4" />
-            {t("addToSequence")}
-          </Button>
-          <Button variant="outline" onClick={() => setShowForm(true)}>
-            <Pencil className="h-4 w-4" />
-            {tc("edit")}
-          </Button>
-          <Button
-            variant="ghost"
-            className="text-red-500 hover:text-red-700"
-            onClick={() => setShowDelete(true)}
-          >
-            <Trash2 className="h-4 w-4" />
-            {tc("delete")}
-          </Button>
         </div>
+        {/* ── The lead's one next thing, the frequent action as a tile, the rare ones under «Daha çox»
+            (owner 2026-12-15, src/components/record-actions). ── */}
+        <RecordActionBar tourId="lead-actions">
+          {lead.convertedDeal ? (
+            <NextStepAction label={t("openDeal")} why={t("actions.openDealWhy")} icon={<ArrowRight />} href={`/deals/${lead.convertedDeal.id}`} testId="lead-open-deal" />
+          ) : lead.status !== "converted" ? (
+            <NextStepAction label={t("modalConvertToDeal")} why={t("actions.convertWhy")} icon={<ArrowRight />} onClick={() => setShowConvert(true)} testId="lead-convert-open" />
+          ) : null}
+          <ActionTile testId="lead-action-sequence" icon={<Zap />} tint="orange" title={t("addToSequence")} sub={t("actions.sequenceSub")} onClick={() => setShowEnroll(true)} />
+          <MoreActions testId="lead-more" items={[
+            { id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: () => setShowForm(true), testId: "lead-edit-open" },
+            { id: "delete", label: tc("delete"), sub: t("actions.deleteSub"), icon: <Trash2 />, onClick: () => setShowDelete(true), danger: true, testId: "lead-delete-open" },
+          ]} />
+        </RecordActionBar>
       </div>
 
       {/* Status pipeline bar */}
@@ -991,6 +1006,10 @@ export default function LeadDetailPage() {
         </div>
 
         <div className="space-y-6 [grid-area:main] min-w-0">
+      {/* The sequence this lead is in, and the touch to do now — renders nothing when there is none. */}
+      <PersonSequenceCard mode="entity" entityType="lead" entityId={id} reloadToken={sequenceReload} />
+      {/* The organisation's own fields stand over the tabs: they are what it keeps this card for. */}
+      {ownFields.fields.length > 0 && ownFieldsCard}
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <ColorStatCard
@@ -1009,7 +1028,7 @@ export default function LeadDetailPage() {
         {isVisible("estimatedValue") && (
           <ColorStatCard
             label={t("modalEstimatedValue")}
-            value={lead.estimatedValue ? `$${lead.estimatedValue.toLocaleString()}` : "---"}
+            value={lead.estimatedValue ? fmtAmount(lead.estimatedValue) : "---"}
             icon={<DollarSign className="h-4 w-4" />}
            
           />
@@ -1074,7 +1093,9 @@ export default function LeadDetailPage() {
             email: isVisible("email") ? lead.email : null,
             phone: isVisible("phone") ? lead.phone : null,
           }}
-          company={lead.companyName ? { name: lead.companyName } : null}
+          company={lead.company
+            ? { name: lead.company.name, href: `/companies/${lead.company.id}` }
+            : lead.companyName ? { name: lead.companyName } : null}
         />
       </CollapsibleSection>
 
@@ -1092,7 +1113,14 @@ export default function LeadDetailPage() {
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
               <span className="text-muted-foreground">{t("modalCompany")}:</span>
-              <span className="font-medium">{lead.companyName || "---"}</span>
+              <LeadCompanyLink
+                leadId={lead.id}
+                orgId={orgId ? String(orgId) : undefined}
+                companyName={lead.companyName}
+                company={lead.company ?? null}
+                editable={isEditable("companyName")}
+                onChanged={fetchLead}
+              />
             </div>
             {isVisible("email") && (
               <div className="flex items-center gap-2">
@@ -1296,6 +1324,7 @@ export default function LeadDetailPage() {
           </div>
         </CardContent>
       </Card>
+      {ownFields.fields.length === 0 && ownFieldsCard}
       </div>
       )}
 
@@ -1754,9 +1783,10 @@ export default function LeadDetailPage() {
           onOpenChange={(open) => {
             if (!open) setShowConvert(false)
           }}
-          onConverted={() => {
+          onConverted={(deal) => {
             setShowConvert(false)
-            fetchLead()
+            if (deal) router.push(`/deals/${deal.id}`)
+            else fetchLead()
           }}
           lead={lead as any}
           orgId={orgId}
@@ -1770,6 +1800,7 @@ export default function LeadDetailPage() {
         entityType="lead"
         entityIds={[id]}
         entityName={lead.contactName}
+        onDone={() => setSequenceReload((n) => n + 1)}
       />
 
       {/* Delete Confirm Dialog */}

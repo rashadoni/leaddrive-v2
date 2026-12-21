@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,7 +8,11 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 import { findSalesPipeline } from "@/lib/pipeline-routing"
+import { OwnFieldsFormBlock, OwnFieldsWorthButtons, OwnFieldsWorthNotice, useOwnFieldsForm } from "@/components/custom-fields/own-fields-form"
+import { readOwnFieldsSave } from "@/components/custom-fields/own-fields-panel"
+import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
 interface SalesAssignee {
   id: string
@@ -27,6 +31,8 @@ interface LeadFormInitialData {
   id?: string
   contactName?: string
   companyName?: string | null
+  /** The linked company card (src/lib/leads/lead-company.ts). */
+  company?: PickedCompany | null
   email?: string | null
   phone?: string | null
   phoneWhatsApp?: string | null
@@ -43,12 +49,29 @@ interface LeadFormInitialData {
   assignedTo?: string | null
   pipelineId?: string | null
   notes?: string | null
+  /** Values of the organisation's own fields. */
+  customFields?: Record<string, unknown> | null
+}
+
+/** What the convert window needs of a lead that has just been made. */
+export interface CreatedLead {
+  id: string
+  contactName: string
+  companyName: string
+  company: PickedCompany | null
+  email: string
+  phone: string
+  estimatedValue?: number
+  source: string
+  interest: string
+  pipelineId: string
 }
 
 interface LeadFormProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSaved: () => void
+  /** A new lead is handed back, so the page can offer its deal at once. */
+  onSaved: (created?: CreatedLead) => void
   initialData?: LeadFormInitialData
   orgId?: string
   /**
@@ -63,6 +86,7 @@ interface LeadFormProps {
 export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSubmit }: LeadFormProps) {
   const t = useTranslations("forms")
   const tc = useTranslations("common")
+  const tcp = useTranslations("companyPicker")
   const isEdit = !!initialData?.id
   const [form, setForm] = useState({
     contactName: initialData?.contactName || "",
@@ -84,6 +108,8 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
     pipelineId: initialData?.pipelineId || "",
     notes: initialData?.notes || "",
   })
+  const initialCompany = initialData?.company ?? null
+  const [company, setCompany] = useState<PickedCompany | null>(initialCompany)
   const [salesAssignees, setSalesAssignees] = useState<SalesAssignee[]>([])
   const [pipelines, setPipelines] = useState<LeadPipeline[]>([])
   const [loadingPipelines, setLoadingPipelines] = useState(false)
@@ -113,6 +139,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
         pipelineId: initialData?.pipelineId || "",
         notes: initialData?.notes || "",
       })
+      setCompany(initialData?.company ?? null)
       setError("")
     }
   }, [open, initialData])
@@ -122,7 +149,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
 
     const controller = new AbortController()
     setLoadingAssignees(true)
-    fetch("/api/v1/users/assignable?role=sales", {
+    fetch("/api/v1/users/assignable?role=sales&module=sales", {
       headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string>,
       signal: controller.signal,
     })
@@ -176,16 +203,41 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
     return () => controller.abort()
   }, [open, orgId])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Own fields belong to the lead's own route; the mention→lead one does not take them.
+  const own = useOwnFieldsForm({
+    open: open && !onSubmit, api: "/api/v1/leads", recordId: initialData?.id, stored: initialData?.customFields, orgId, idPrefix: "lead-form-own",
+  })
+  // A refusal and the question about an empty field are said at the top; the button that caused them is at the bottom.
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const notice = error || own.worth.length > 0
+  useEffect(() => { if (notice) noticeRef.current?.scrollIntoView?.({ block: "nearest" }) }, [notice])
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
+    void submit(false)
+  }
+
+  const submit = async (skipWorth: boolean) => {
     setError("")
+    const checked = own.check(skipWorth)
+    if (!checked.go) {
+      setError(checked.error ?? "")
+      return
+    }
+    setSaving(true)
     try {
+      // The link is sent only when it changed: a role that may not edit the company keeps saving
+      // the rest of the lead, and «×» on a linked card sends null — the text stays, the link goes.
+      // A new lead sends the card it was opened with (the company page's «Новый лид»).
+      const sendCompany = isEdit ? (company?.id ?? null) !== (initialCompany?.id ?? null) : Boolean(company)
       const payload = {
         ...form,
         estimatedValue: parseFloat(form.estimatedValue) || undefined,
         assignedTo: isEdit ? undefined : form.assignedTo || undefined,
+        ...(sendCompany && !onSubmit ? { companyId: company?.id ?? null } : {}),
+        ...(checked.customFields ? { customFields: checked.customFields } : {}),
       }
+      let created: CreatedLead | undefined
       if (onSubmit) {
         await onSubmit(payload)
       } else {
@@ -195,9 +247,17 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
           headers: { "Content-Type": "application/json", ...(orgId ? { "x-organization-id": orgId } : {} as Record<string, string>) },
           body: JSON.stringify(payload),
         })
-        if (!res.ok) throw new Error((await res.json()).error || "Failed")
+        const saved = await readOwnFieldsSave(res)
+        if (!saved.ok) throw new Error(saved.problem ? own.refused(saved.problem) : saved.message || "Failed")
+        const id = isEdit ? null : (await res.json().catch(() => null))?.data?.id
+        if (typeof id === "string") {
+          created = {
+            id, company, contactName: form.contactName, companyName: form.companyName, email: form.email, phone: form.phone,
+            estimatedValue: payload.estimatedValue, source: form.source, interest: form.interest, pipelineId: form.pipelineId,
+          }
+        }
       }
-      onSaved()
+      onSaved(created)
       onOpenChange(false)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save lead")
@@ -213,23 +273,43 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
       <DialogHeader><DialogTitle>{isEdit ? t("editLead") : t("newLead")}</DialogTitle></DialogHeader>
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
         <DialogContent>
-          {error && <div className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          <div ref={noticeRef}>
+            <OwnFieldsWorthNotice form={own} />
+            {error && <div role="alert" className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">{error}</div>}
+          </div>
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>{tc("name")} *</Label><Input value={form.contactName} onChange={e => u("contactName", e.target.value)} required /></div>
-              <div><Label>{tc("company")}</Label><Input value={form.companyName} onChange={e => u("companyName", e.target.value)} /></div>
+              <div><Label>{tc("name")} *</Label><Input value={form.contactName} onChange={e => u("contactName", e.target.value)} autoComplete={NO_AUTOFILL} required /></div>
+              <div>
+                <Label htmlFor="lead-company">{tc("company")}</Label>
+                {onSubmit ? (
+                  // The mention→lead route takes the company as text only.
+                  <Input id="lead-company" value={form.companyName} onChange={e => u("companyName", e.target.value)} />
+                ) : (
+                  <CompanyPicker
+                    id="lead-company"
+                    orgId={orgId}
+                    selected={company}
+                    onSelect={setCompany}
+                    text={form.companyName}
+                    onTextChange={(value) => u("companyName", value)}
+                    unlinkedHint={tcp("notLinked")}
+                    allowCreate
+                  />
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>{tc("email")}</Label><Input type="email" value={form.email} onChange={e => u("email", e.target.value)} /></div>
+              <div><Label>{tc("email")}</Label><Input type="email" value={form.email} onChange={e => u("email", e.target.value)} autoComplete={NO_AUTOFILL} /></div>
               <div>
                 <Label>{tc("phone")} <span className="text-muted-foreground text-[11px]">(SMS / voice)</span></Label>
-                <Input value={form.phone} onChange={e => u("phone", e.target.value)} placeholder="+994 ..." />
+                <Input autoComplete={NO_AUTOFILL} value={form.phone} onChange={e => u("phone", e.target.value)} placeholder="+994 ..." />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label>WhatsApp <span className="text-muted-foreground text-[11px]">{t("whatsappAltHint")}</span></Label>
-                <Input value={form.phoneWhatsApp} onChange={e => u("phoneWhatsApp", e.target.value)} placeholder="+994 ..." />
+                <Input autoComplete={NO_AUTOFILL} value={form.phoneWhatsApp} onChange={e => u("phoneWhatsApp", e.target.value)} placeholder="+994 ..." />
               </div>
               <div>
                 <Label>Telegram</Label>
@@ -237,7 +317,7 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <div><Label>{tc("source")}</Label><Select value={form.source} onChange={e => u("source", e.target.value)}><option value="">{tc("select")}...</option><option value="website">Website</option><option value="referral">Referral</option><option value="cold_call">Cold Call</option><option value="linkedin">LinkedIn</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="vkontakte">VKontakte</option><option value="sms">SMS</option><option value="social">Social</option><option value="email">Email</option><option value="event">{t("sourceEvent")}</option><option value="other">{t("sourceOther")}</option></Select></div>
+              <div><Label>{tc("source")}</Label><Select value={form.source} onChange={e => u("source", e.target.value)}><option value="">{tc("select")}...</option><option value="website">Website</option><option value="referral">Referral</option><option value="cold_call">Cold Call</option><option value="inbound_call">{t("sourceInboundCall")}</option><option value="linkedin">LinkedIn</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="vkontakte">VKontakte</option><option value="sms">SMS</option><option value="social">Social</option><option value="email">Email</option><option value="event">{t("sourceEvent")}</option><option value="other">{t("sourceOther")}</option></Select></div>
               <div><Label>{tc("priority")}</Label><Select value={form.priority} onChange={e => u("priority", e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></Select></div>
               <div><Label>{t("estValue")}</Label><Input type="number" value={form.estimatedValue} onChange={e => u("estimatedValue", e.target.value)} placeholder="0" /></div>
             </div>
@@ -311,14 +391,21 @@ export function LeadForm({ open, onOpenChange, onSaved, initialData, orgId, onSu
               </div>
             </div>
             {isEdit && (
-              <div><Label>{tc("status")}</Label><Select value={form.status} onChange={e => u("status", e.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="converted">Converted</option><option value="lost">Lost</option></Select></div>
+              <div><Label>{tc("status")}</Label><Select value={form.status} onChange={e => u("status", e.target.value)}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option>{initialData?.status === "converted" && <option value="converted">Converted</option>}<option value="lost">Lost</option></Select></div>
             )}
+            <OwnFieldsFormBlock form={own} disabled={saving} />
             <div><Label>{tc("notes")}</Label><Textarea value={form.notes} onChange={e => u("notes", e.target.value)} rows={2} /></div>
           </div>
         </DialogContent>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
-          <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+          {own.worth.length > 0 ? (
+            <OwnFieldsWorthButtons form={own} disabled={saving} onSave={() => void submit(true)} />
+          ) : (
+            <>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tc("cancel")}</Button>
+              <Button type="submit" disabled={saving}>{saving ? tc("saving") : isEdit ? tc("update") : tc("create")}</Button>
+            </>
+          )}
         </DialogFooter>
       </form>
     </Dialog>

@@ -139,10 +139,12 @@ export async function verifySurfaceDemo(snapshot: Awaited<ReturnType<typeof read
     const qr = await get("/api/v1/mtm/attendance/branch-qr")
     if (qr.enabled !== false || qr.canConfigure !== true || items(qr.branches).length !== snapshot.counts.branches) return fail()
     phase = "SURFACE_LEAVE"
-    const leave = await get(`/api/v1/mtm/attendance/leave-balances?year=2026&usedThrough=${REQUEST_DEMO.to}`)
-    if (leave.year !== 2026 || leave.usedThrough !== REQUEST_DEMO.to || leave.policy !== null || leave.canManage !== true || leave.hasMore !== false
-      || !sameIds(items(leave.rows), "employeeId") || items(leave.rows).some(row => row.state !== "POLICY_MISSING"
-        || ["profile", "serviceYears", "allowanceDays", "usedDays", "plannedDays", "remainingDays", "availableDays"].some(key => row[key] !== null))) return fail()
+    // No hire date was recorded for the demo, so no balance may be shown — never a zero in its place.
+    const leave = await get(`/api/v1/mtm/attendance/leave?from=${DEMO.from}&to=${REQUEST_DEMO.to}`)
+    if (leave.canManage !== true || !sameIds(items(leave.people), "id") || items(leave.people).some(row => {
+      const balance = row.balance as Record<string, unknown> | undefined
+      return balance?.state !== "HIRE_DATE_MISSING" || ["hireDate", "workYear", "entitledDays", "usedDays", "plannedDays", "remainingDays"].some(key => balance[key] !== null)
+    })) return fail()
     phase = "SURFACE_MONTHS"
     const months = await get("/api/v1/mtm/attendance/months?month=2026-09")
     if (months.month !== "2026-09" || months.canClose !== true || months.moreEmployees !== false || months.moreSnapshots !== false

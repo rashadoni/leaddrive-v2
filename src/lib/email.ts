@@ -10,54 +10,8 @@ import {
   sanitizeMailHeaders,
 } from "@/lib/secure-smtp"
 import { sanitizeEmailHtml } from "@/lib/sanitize"
-
-interface SmtpConfig {
-  smtpHost: string
-  smtpPort: number
-  smtpUser: string
-  smtpPass: string
-  smtpTls: boolean
-  fromEmail: string
-  fromName: string
-}
-
-async function getSmtpConfig(organizationId?: string): Promise<SmtpConfig | null> {
-  // First try DB settings for the organization
-  if (organizationId) {
-    const org = await prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { settings: true, name: true },
-    })
-    const settings = (org?.settings as { smtp?: Partial<SmtpConfig> } | null) || {}
-    const smtp = settings.smtp
-    if (smtp?.smtpHost && smtp?.smtpUser && smtp?.smtpPass) {
-      return {
-        smtpHost: smtp.smtpHost,
-        smtpPort: smtp.smtpPort || 587,
-        smtpUser: smtp.smtpUser,
-        smtpPass: smtp.smtpPass,
-        smtpTls: smtp.smtpTls !== false,
-        fromEmail: smtp.fromEmail || smtp.smtpUser,
-        fromName: smtp.fromName || org?.name || "LeadDrive CRM",
-      }
-    }
-  }
-
-  // Fallback to env vars
-  if (process.env.SMTP_USER) {
-    return {
-      smtpHost: process.env.SMTP_HOST || "smtp.gmail.com",
-      smtpPort: Number(process.env.SMTP_PORT || 587),
-      smtpUser: process.env.SMTP_USER,
-      smtpPass: process.env.SMTP_PASS || "",
-      smtpTls: true,
-      fromEmail: process.env.SMTP_FROM || process.env.SMTP_USER,
-      fromName: "LeadDrive CRM",
-    }
-  }
-
-  return null
-}
+import { getSmtpConfig, MAIL_NOT_CONNECTED, platformSenderAddress, type SmtpConfig } from "@/lib/email-sender"
+import { verifiedCompanyMail } from "@/lib/company-mail/sender"
 
 function createTransporter(config: SmtpConfig) {
   return createSecureSmtpTransport({
@@ -127,7 +81,11 @@ async function sendViaResend(params: {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) return null
   try {
+    // A 429 means the letter was not taken — the provider's rate limit is shared by every letter and the
+    // company-domain checks — so it is safe to hand it over again after the wait it asks for.
+    for (let attempt = 0; ; attempt++) {
     const res = await fetch("https://api.resend.com/emails", {
+      signal: AbortSignal.timeout(15_000),
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -148,6 +106,11 @@ async function sendViaResend(params: {
         } : {}),
       }),
     })
+    if (res.status === 429 && attempt < 3) {
+      const wait = Math.min(Number(res.headers.get("retry-after")) || 1, 5)
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000))
+      continue
+    }
     if (!res.ok) {
       const t = await res.text()
       console.error("[email] Resend failed:", res.status, t)
@@ -155,6 +118,7 @@ async function sendViaResend(params: {
     }
     const json = await res.json()
     return { messageId: json.id || "resend" }
+    }
   } catch (e) {
     console.error("[email] Resend exception:", e)
     return null
@@ -178,6 +142,7 @@ async function sendViaPostmark(params: {
   if (!token) return null
   try {
     const res = await fetch("https://api.postmarkapp.com/email", {
+      signal: AbortSignal.timeout(15_000),
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -235,6 +200,22 @@ function htmlToPlainText(html: string): string {
     .trim()
 }
 
+/** A link to one of our own unsubscribe pages — never rewritten for click tracking. */
+function isUnsubscribeLink(url: string): boolean {
+  try {
+    const path = new URL(url.replace(/&amp;/g, "&")).pathname.replace(/\/$/, "")
+    return path === "/unsubscribe" || path === "/s/unsubscribe" || path === "/portal/unsubscribe"
+  } catch {
+    return false
+  }
+}
+
+/** What the mail log shows in place of a letter with a one-time link. */
+const ONE_TIME_LINK_BODY =
+  "<p>Birdəfəlik keçid göndərilib, məktubun mətni saxlanılmır.</p>" +
+  "<p>Отправлена одноразовая ссылка, текст письма не хранится.</p>" +
+  "<p>A one-time link was sent; the text of the letter is not kept.</p>"
+
 export async function sendEmail({
   to,
   subject,
@@ -246,12 +227,16 @@ export async function sendEmail({
   campaignId,
   templateId,
   contactId,
+  leadId,
   variantId,
   sentBy,
   sequenceId,
   attachments,
   transactional = false,
   allowProviderFallback = true,
+  companyMailOnly = false,
+  oneTimeLink = false,
+  fromName,
 }: {
   to: string
   subject: string
@@ -263,6 +248,8 @@ export async function sendEmail({
   campaignId?: string
   templateId?: string
   contactId?: string
+  /** The lead the email went to — a campaign also writes to leads, and a lead id is not a contact id. */
+  leadId?: string
   variantId?: string
   sentBy?: string
   /** E4/E5 — tags cadence emails on the EmailLog (daily-limit count + step stats). */
@@ -276,6 +263,22 @@ export async function sendEmail({
   transactional?: boolean
   /** Set false for delivery jobs that must not make a second handoff after an unknown outcome. */
   allowProviderFallback?: boolean
+  /**
+   * Campaign letters (owner 2026-12-05: «Только своя почта»): they leave only from the organization's
+   * verified domain (src/lib/company-mail) — never from the platform's shared address or an SMTP box.
+   * Without one the letter is not sent and the result says `MAIL_NOT_CONNECTED`.
+   */
+  companyMailOnly?: boolean
+  /**
+   * The letter carries a link that signs its reader in or sets a password. The mail log is read by the
+   * organization's staff, so the log keeps that the letter went, not what it said.
+   */
+  oneTimeLink?: boolean
+  /**
+   * Who the letter says it is from when it leaves from the platform's shared address (a partner's demo,
+   * src/lib/demo-center/brand.ts). A company's own verified address keeps the name set with it.
+   */
+  fromName?: string
 }) {
   let safeHeaders: Record<string, string> | undefined
   try {
@@ -296,6 +299,7 @@ export async function sendEmail({
   // that build trusted internal HTML (password reset, ticket replies) pass the
   // rich subset this profile keeps, so nothing legitimate is lost.
   html = sanitizeEmailHtml(html)
+  const loggedBody = oneTimeLink ? ONE_TIME_LINK_BODY : html
 
   // Respect global opt-out unless this is a transactional email. We look up by
   // (organizationId, email) — if any row has surveyId=null we treat it as a
@@ -314,11 +318,12 @@ export async function sendEmail({
           fromEmail: process.env.EMAIL_FROM_ADDRESS || NOREPLY_EMAIL,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "skipped_unsubscribed",
           campaignId,
           templateId,
           contactId,
+          leadId,
           variantId,
           sentBy,
           sequenceId,
@@ -327,6 +332,21 @@ export async function sendEmail({
       return { success: false, error: "Recipient unsubscribed" }
     }
   }
+
+  // The organization's own verified domain comes first for every letter it sends; campaigns have no other way.
+  const companyMail = organizationId ? await verifiedCompanyMail(organizationId) : null
+  if (companyMailOnly && !companyMail) {
+    if (organizationId) {
+      await prisma.emailLog.create({
+        data: {
+          organizationId, direction: "outbound", fromEmail: NOREPLY_EMAIL, toEmail: to, subject, body: loggedBody,
+          status: "failed", errorMessage: MAIL_NOT_CONNECTED.code, campaignId, templateId, contactId, leadId, variantId, sentBy, sequenceId,
+        },
+      }).catch(() => {})
+    }
+    return { success: false, error: MAIL_NOT_CONNECTED.code }
+  }
+  const companyFromStr = companyMail ? `"${companyMail.fromName}" <${companyMail.fromEmail}>` : null
 
   const config = await getSmtpConfig(organizationId)
 
@@ -338,12 +358,13 @@ export async function sendEmail({
   // EMAIL_FROM_ADDRESS MUST be explicitly set: without it we'd try to send from
   // the constants default which won't be a verified domain → every email would
   // 400 from both APIs.
+  // The same rule as `emailSenderStatus` (lib/email-sender), which the campaign
+  // screens and the campaign send ask before anything goes out.
   let centralFromStr: string | null = null
-  const explicitFrom = process.env.EMAIL_FROM_ADDRESS
-  const hasTransactionalProvider = !!(process.env.RESEND_API_KEY || process.env.POSTMARK_SERVER_TOKEN)
-  if (hasTransactionalProvider && explicitFrom) {
-    let orgName = EMAIL_FROM_NAME_FALLBACK
-    if (organizationId) {
+  const explicitFrom = platformSenderAddress()
+  if (explicitFrom) {
+    let orgName = fromName ? assertSafeMailHeaderValue("Sender name", fromName).replaceAll('"', "") : EMAIL_FROM_NAME_FALLBACK
+    if (organizationId && !fromName) {
       const org = await prisma.organization.findUnique({
         where: { id: organizationId },
         select: { name: true },
@@ -353,12 +374,13 @@ export async function sendEmail({
     centralFromStr = `"${orgName}" <${explicitFrom}>`
   }
 
-  const fromEmail = centralFromStr
+  const fallbackFromEmail = centralFromStr
     ? EMAIL_FROM_ADDRESS
     : config?.fromEmail || NOREPLY_EMAIL
+  const fromEmail = companyMail ? companyMail.fromEmail : fallbackFromEmail
 
-  // If neither Resend nor SMTP is configured, log and bail.
-  if (!config && !centralFromStr) {
+  // If neither the company domain, Resend nor SMTP is configured, log and bail.
+  if (!companyMail && !config && !centralFromStr) {
     console.log(`[EMAIL] SMTP not configured | To: ${to} | Subject: ${subject}`)
 
     if (organizationId) {
@@ -369,7 +391,7 @@ export async function sendEmail({
           fromEmail,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "failed",
           errorMessage: "SMTP not configured",
           campaignId,
@@ -408,11 +430,12 @@ export async function sendEmail({
             fromEmail,
             toEmail: to,
             subject,
-            body: html,
+            body: loggedBody,
             status: "pending",
             campaignId,
             templateId,
             contactId,
+            leadId,
             variantId,
             sentBy,
             sequenceId,
@@ -435,12 +458,43 @@ export async function sendEmail({
       }
       // Rewrite links for click tracking (only http/https links in href)
       finalHtml = finalHtml.replace(/href="(https?:\/\/[^"]+)"/g, (match, url) => {
+        // The unsubscribe link stays as it is: a recipient leaving the list is
+        // not a click on the campaign (it would count as engagement and as an
+        // attribution touchpoint).
+        if (isUnsubscribeLink(url)) return match
         // F-29: sign the redirect target so this domain cannot be borrowed to
         // front someone else's page. See src/lib/tracking-link.ts.
         return `href="${withSignedRedirect(`${baseUrl}/api/v1/tracking/click?logId=${logId}&url=${encodeURIComponent(url)}`, url)}"`
       })
     }
 
+    // The company's own domain first (src/lib/company-mail): the letter leaves from its address, and the
+    // customer's answer goes to its mailbox unless the caller routes replies elsewhere (a ticket's token).
+    let info: { messageId: string } | null = null
+    let sentFrom = fromEmail
+    if (companyMail && companyFromStr) {
+      info = await sendViaResend({
+        from: companyFromStr,
+        to,
+        subject,
+        html: finalHtml,
+        text: textBody,
+        replyTo: replyTo || companyMail.replyTo,
+        headers: safeHeaders,
+        attachments: materializedAttachments,
+      })
+      if (!info && (companyMailOnly || !allowProviderFallback)) {
+        throw new Error("Email delivery failed: the company mail domain did not take the letter")
+      }
+      // Not taken: an ordinary letter still reaches the customer the old way, under the company's name.
+      if (!info && !config && !centralFromStr) {
+        throw new Error("Email delivery failed: the company mail domain did not take the letter")
+      }
+    }
+    const fallbackReplyTo = replyTo || companyMail?.replyTo
+
+    if (!info) {
+    sentFrom = fallbackFromEmail
     // Provider fallback chain: Resend → Postmark → per-tenant SMTP. First
     // provider that returns a messageId wins. Postmark only fires if Resend
     // returned null (= no key OR API rejected). The SMTP branch only fires if
@@ -451,7 +505,7 @@ export async function sendEmail({
       subject,
       html: finalHtml,
       text: textBody,
-      replyTo,
+      replyTo: fallbackReplyTo,
       headers: safeHeaders,
       attachments: materializedAttachments,
     })
@@ -467,7 +521,7 @@ export async function sendEmail({
           subject,
           html: finalHtml,
           text: textBody,
-          replyTo,
+          replyTo: fallbackReplyTo,
           headers: safeHeaders,
           attachments: materializedAttachments,
         })
@@ -475,7 +529,6 @@ export async function sendEmail({
       throw new Error("Email delivery failed: Postmark did not confirm delivery")
     }
 
-    let info: { messageId: string }
     if (resendResult) {
       info = { messageId: resendResult.messageId }
     } else if (postmarkResult) {
@@ -487,29 +540,30 @@ export async function sendEmail({
         subject,
         html: finalHtml,
         text: textBody,
-        ...(replyTo ? { replyTo } : {}),
+        ...(fallbackReplyTo ? { replyTo: fallbackReplyTo } : {}),
         ...(safeHeaders ? { headers: safeHeaders } : {}),
         ...(materializedAttachments?.length ? { attachments: materializedAttachments } : {}),
       })
     } else {
       throw new Error("Email delivery failed: Resend + Postmark rejected and no SMTP fallback configured")
     }
+    }
 
     // Update log with success
     if (logId) {
       await prisma.emailLog.update({
         where: { id: logId },
-        data: { status: "sent", messageId: info.messageId },
+        data: { status: "sent", messageId: info.messageId, fromEmail: sentFrom },
       }).catch(() => {})
     } else if (organizationId) {
       await prisma.emailLog.create({
         data: {
           organizationId,
           direction: "outbound",
-          fromEmail,
+          fromEmail: sentFrom,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "sent",
           messageId: info.messageId,
           campaignId,
@@ -534,7 +588,7 @@ export async function sendEmail({
           fromEmail,
           toEmail: to,
           subject,
-          body: html,
+          body: loggedBody,
           status: "failed",
           errorMessage,
           campaignId,

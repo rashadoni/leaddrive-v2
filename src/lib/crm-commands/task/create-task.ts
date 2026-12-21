@@ -8,17 +8,17 @@ import { validateRequiredCustomFields } from "@/lib/custom-fields-validation"
 import { recalcProjectCompletion } from "@/lib/project-rollup"
 import { parseRecurrenceRule } from "@/lib/recurrence/parse"
 import { generateTaskKey } from "@/lib/tasks/task-key"
+import { taskNotificationLocale, taskNotificationText } from "@/lib/tasks/task-notification-text"
 import {
   canCreateTask,
   canMoveToStatus,
   type KanbanStatus,
-  type BoardPermissionFlags,
 } from "@/lib/tasks/board-permission"
-import {
-  resolveEffectiveBoardPermission,
-  isHierarchyConstraintViolation,
-} from "@/lib/tasks/board-hierarchy"
+import { isHierarchyConstraintViolation } from "@/lib/tasks/board-hierarchy"
+import { effectiveBoardRow } from "@/lib/tasks/team-boards"
 import { isValidTaskType, isValidEventType } from "@/lib/tasks/task-types"
+import { resolveTaskWatcher } from "@/lib/tasks/task-watcher"
+import { follow } from "@/lib/tasks/task-notify"
 import type { CrmCommandActorContext } from "../actor-context"
 import {
   dispatchOrDeferCommandEffects,
@@ -96,6 +96,10 @@ export async function createTaskCommand(
   }
 
   let divisionKey: string | null = null
+  // A task made on a board without a stage of its own goes into the board's first column, as
+  // the board names it (owner, 2026-12-03, on Zeytun's «New task / In progress / Completed»:
+  // tasks were made «Backlog», a stage none of their boards has — «В New task»).
+  let firstColumn: { key: string; mapsToStatus: string } | null = null
   if (input.divisionId) {
     const division = await db.division.findFirst({
       where: { id: input.divisionId, organizationId: orgId },
@@ -113,22 +117,13 @@ export async function createTaskCommand(
       throw validationError("Cannot create tasks on a department — pick one of its sections")
     }
 
-    const [sectionRow, departmentRow] = userId
-      ? await Promise.all([
-          db.boardPermission.findUnique({
-            where: { userId_divisionId: { userId, divisionId: division.id } },
-          }),
-          division.parentDivisionId
-            ? db.boardPermission.findUnique({
-                where: { userId_divisionId: { userId, divisionId: division.parentDivisionId } },
-              })
-            : Promise.resolve(null),
-        ])
-      : [null, null]
-    const permission = resolveEffectiveBoardPermission(
-      sectionRow as BoardPermissionFlags | null,
-      departmentRow as BoardPermissionFlags | null,
-    )
+    // The board's own row, else its department's, else the team that owns either (team-boards.ts).
+    const permission = await effectiveBoardRow(db, {
+      organizationId: orgId,
+      userId,
+      divisionId: division.id,
+      parentDivisionId: division.parentDivisionId,
+    })
     const isDivisionHead = Boolean(
       userId && (division.headUserId === userId || division.parent?.headUserId === userId),
     )
@@ -137,9 +132,19 @@ export async function createTaskCommand(
       throw forbiddenError("No permission to create tasks on this board")
     }
 
-    const createStatus = input.status || "pending"
+    if (!input.status) {
+      firstColumn = await db.boardColumn.findFirst({
+        where: { organizationId: orgId, divisionId: division.id },
+        orderBy: [{ sortOrder: "asc" }, { key: "asc" }],
+        select: { key: true, mapsToStatus: true },
+      })
+    }
+    const createStatus = input.status || firstColumn?.mapsToStatus || "pending"
+    // The board's own first column is where anyone who may create a task starts it; only a
+    // stage the caller names is checked against moving there.
     if (
-      !["backlog", "todo", "pending"].includes(createStatus)
+      input.status
+      && !["backlog", "todo", "pending"].includes(createStatus)
       && !canMoveToStatus(access, createStatus as KanbanStatus, "backlog")
     ) {
       throw forbiddenError(`No permission to create a task in status "${createStatus}"`)
@@ -164,17 +169,33 @@ export async function createTaskCommand(
     }
   }
 
+  // «Tapşırığı verən»: whoever the maker picked; nobody picked — none (the card still names its author).
+  let reporterId: string | null = null
+  if (input.reporterId) {
+    const reporter = await db.user.findFirst({
+      where: { id: input.reporterId, organizationId: orgId, isActive: true },
+      select: { id: true },
+    })
+    if (!reporter) throw validationError("reporterId must be an active member of this organization")
+    reporterId = reporter.id
+  }
+  // The person who follows every board task (task-watcher.ts).
+  const watcher = input.divisionId ? await resolveTaskWatcher(db, orgId) : null
+
   const baseData = {
     organizationId: orgId,
     title: input.title,
     description: input.description,
-    status: input.status || "pending",
+    status: input.status || firstColumn?.mapsToStatus || "pending",
+    ...(firstColumn ? { boardColumnKey: firstColumn.key } : {}),
     priority: input.priority || "medium",
     type: input.type || "task",
     eventType: input.eventType || null,
     category: input.category ?? null,
     dueDate: input.dueDate ? new Date(input.dueDate) : null,
-    assignedTo: input.assignedTo,
+    remindAt: input.remindAt ? new Date(input.remindAt) : null,
+    // A reminder must reach somebody: unassigned, it reminds the person who set it.
+    assignedTo: input.assignedTo ?? (input.remindAt && userId ? userId : undefined),
     divisionId: input.divisionId ?? null,
     estimatedHours: input.estimatedHours ?? null,
     estimatedPrice: input.estimatedPrice ?? null,
@@ -182,17 +203,30 @@ export async function createTaskCommand(
     relatedId: input.relatedId,
     projectId: input.projectId ?? null,
     createdBy: userId,
+    reporterId,
     customFields: input.customFields ?? {},
     recurrenceRule: input.recurrenceRule || null,
     recurrenceEndAt: input.recurrenceEndAt ? new Date(input.recurrenceEndAt) : null,
     recurrenceCount: input.recurrenceCount ?? null,
   }
 
+  // A new task on a board goes to the top of it, where it was typed — not under
+  // hundreds of tasks brought over from Bordio (Zeytun, 2026-11-12: «yeni
+  // tasklar ən üstdə olur?», «yoxdur, yenidən yazdım»).
+  let boardPosition: number | undefined
+  if (input.divisionId) {
+    const top = await db.task.aggregate({
+      where: { organizationId: orgId, divisionId: input.divisionId, deletedAt: null },
+      _min: { boardPosition: true },
+    })
+    boardPosition = Math.min(0, top._min.boardPosition ?? 0) - 1024
+  }
+
   let task: Task | null = null
   const maxKeyRetries = 3
   try {
     const createInTransaction = async (tx: Prisma.TransactionClient, taskKey: string | null) => {
-      const created = await tx.task.create({ data: { ...baseData, taskKey } })
+      const created = await tx.task.create({ data: { ...baseData, ...(boardPosition !== undefined ? { boardPosition } : {}), taskKey } })
       if (collaboratorIds.length > 0) {
         await tx.taskCollaborator.createMany({
           data: collaboratorIds.map((collaboratorId) => ({
@@ -212,6 +246,10 @@ export async function createTaskCommand(
           newValue: created.status,
         },
       })
+      // The reporter follows the task from its first minute — the point of
+      // being it is hearing what happens there (as a later change of reporter does).
+      if (reporterId) await follow(tx, orgId, created.id, [reporterId])
+      if (watcher) await follow(tx, orgId, created.id, [watcher.id])
       return created
     }
 
@@ -253,18 +291,40 @@ export async function createTaskCommand(
     }
     executeWorkflows(orgId, "task", "created", createdTask).catch(() => {})
     const urgent = createdTask.priority === "urgent" || createdTask.priority === "critical"
-    createNotification({
-      organizationId: orgId,
-      userId: createdTask.assignedTo || "",
-      type: urgent ? "warning" : "info",
-      title: "New Task",
-      message: `Task created: "${createdTask.title}"${urgent ? ` (${String(createdTask.priority).toUpperCase()})` : ""}`,
-      entityType: "task",
-      entityId: createdTask.id,
-      push: true,
-      kind: "task.created",
-      email: Boolean(createdTask.assignedTo) && createdTask.assignedTo !== userId,
-    }).catch(() => {})
+    void (async () => {
+      // In the assignee's language (task-notification-text.ts).
+      const recipient = createdTask.assignedTo
+        ? await prisma.user.findFirst({ where: { id: createdTask.assignedTo, organizationId: orgId }, select: { preferredLanguage: true } }).catch(() => null)
+        : null
+      const text = taskNotificationText("created", taskNotificationLocale(recipient?.preferredLanguage, actor.locale), createdTask)
+      await createNotification({
+        organizationId: orgId,
+        userId: createdTask.assignedTo || "",
+        type: urgent ? "warning" : "info",
+        title: text.title,
+        message: text.message,
+        entityType: "task",
+        entityId: createdTask.id,
+        push: true,
+        kind: "task.created",
+        email: Boolean(createdTask.assignedTo) && createdTask.assignedTo !== userId,
+      })
+    })().catch(() => {})
+    // The person who follows every task hears of a new one — unless she made it or it is hers to do.
+    if (watcher && watcher.id !== userId && watcher.id !== createdTask.assignedTo) {
+      const text = taskNotificationText("created", taskNotificationLocale(watcher.preferredLanguage, actor.locale), createdTask)
+      createNotification({
+        organizationId: orgId,
+        userId: watcher.id,
+        type: urgent ? "warning" : "info",
+        title: text.title,
+        message: text.message,
+        entityType: "task",
+        entityId: createdTask.id,
+        push: true,
+        kind: "task.created",
+      }).catch(() => {})
+    }
   })
 
   return { entity: createdTask }

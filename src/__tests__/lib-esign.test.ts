@@ -17,6 +17,7 @@ import {
 import { issueToken, verifyToken } from "@/lib/esign/token-issuer"
 import { validateSignaturePayload } from "@/lib/esign/signature-validator"
 import { buildAuditEvent } from "@/lib/esign/audit-event-builder"
+import { configuredSigningBaseUrl, signingBaseUrl } from "@/lib/esign/signing-base-url"
 import {
   AUDIT_ACTOR_TYPES,
   AUDIT_EVENT_TYPES,
@@ -837,10 +838,13 @@ describe("M6 — registry drift guards", () => {
     expect(SIGNATURE_METHODS).toEqual(["drawn", "typed", "uploaded"])
   })
 
-  it("AUDIT_EVENT_TYPES exactly 14 (added envelope_declined in Slice 2 hardening)", () => {
+  it("AUDIT_EVENT_TYPES exactly 20 (the signing code, reminders and copies joined on 2026-12-01)", () => {
     // FIX 6: envelope_declined added alongside envelope_voided so that
     // signer-triggered declines are audited with the correct semantic event.
-    expect(AUDIT_EVENT_TYPES).toHaveLength(14)
+    // 2026-12-01: signer_code_sent / _verified / _failed, signer_reminded,
+    // signer_contact_changed, signer_copy_sent — the database's CHECK lists
+    // the same twenty (prisma/migrations/20270107090000_esign_signer_phone_code).
+    expect(AUDIT_EVENT_TYPES).toHaveLength(20)
     expect(AUDIT_EVENT_TYPES).toContain("envelope_declined")
     expect(AUDIT_EVENT_TYPES).toContain("envelope_voided")
   })
@@ -867,5 +871,27 @@ describe("M6 — registry drift guards", () => {
     expect(DEFAULT_SIGNATURE_LIMITS.maxWidthPx).toBeGreaterThan(0)
     expect(DEFAULT_SIGNATURE_LIMITS.maxHeightPx).toBeGreaterThan(0)
     expect(DEFAULT_SIGNATURE_LIMITS.maxFontSlugChars).toBeGreaterThan(0)
+  })
+})
+
+// Where a signing link points (audit 2026-12-05): each route fell straight back to X-Forwarded-Host,
+// so whoever sent the request chose the host the counterparty's personal token was mailed to.
+describe("signingBaseUrl", () => {
+  const forged = { headers: { get: (name: string) => ({ "x-forwarded-host": "evil.example", "x-forwarded-proto": "http", host: "evil.example" })[name] ?? null } }
+
+  it("the configured address wins over anything the request says", () => {
+    expect(signingBaseUrl(forged, { NEXT_PUBLIC_BASE_URL: "https://app.example.test/" })).toBe("https://app.example.test")
+    expect(signingBaseUrl(forged, { NEXTAUTH_URL: "https://crm.example.test" })).toBe("https://crm.example.test")
+  })
+
+  it("the names are read in one order, and a value that is not an address is passed over", () => {
+    expect(configuredSigningBaseUrl({ NEXT_PUBLIC_BASE_URL: "not an address", NEXT_PUBLIC_APP_URL: " https://a.example.test ", APP_URL: "https://b.example.test" })).toBe("https://a.example.test")
+    expect(configuredSigningBaseUrl({ NEXT_PUBLIC_BASE_URL: "javascript:alert(1)", APP_URL: "https://b.example.test//" })).toBe("https://b.example.test")
+    expect(configuredSigningBaseUrl({})).toBeNull()
+  })
+
+  it("only a machine with nothing configured falls back to the request", () => {
+    expect(signingBaseUrl(forged, {})).toBe("http://evil.example")
+    expect(signingBaseUrl({ headers: { get: () => null } }, {})).toBe("https://localhost:3000")
   })
 })

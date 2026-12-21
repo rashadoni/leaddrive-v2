@@ -4,6 +4,7 @@ import { withSocialConnectAuth } from "@/lib/social/oauth-access"
 import { getTenantInstagramLoginApp, getPinnedMetaApp } from "@/lib/social/tenant-meta-app"
 import { normalizeOAuthReturnKey } from "@/lib/social/oauth-return"
 import { resolveOAuthReturnChannel } from "@/lib/social/oauth-return-channel"
+import { COMMENTS_SCOPE_REQUESTED, IG_COMMENTS_SCOPE } from "@/lib/social/instagram-comments"
 
 /**
  * Start the Instagram-Login OAuth flow ("Path B").
@@ -75,17 +76,29 @@ export const GET = withSocialConnectAuth("write", async (req, auth) => {
   // Instagram-Login scopes. These must be added under Use Cases > "Manage messages and content in
   // Instagram" > API setup with Instagram login > Permissions, else the consent dialog drops them.
   // instagram_business_basic = profile/account; instagram_business_manage_messages = read+reply DMs.
+  // instagram_business_manage_comments = comments under the account's posts into the inbox
+  // (lib/social/instagram-comments). Until Meta approves it for every account it is asked for only
+  // when the link says `?comments=1` — the tester account the App Review video is shot on.
+  const wantsComments = COMMENTS_SCOPE_REQUESTED || new URL(req.url).searchParams.get("comments") === "1"
   const scopes = [
     "instagram_business_basic",
     "instagram_business_manage_messages",
+    ...(wantsComments ? [IG_COMMENTS_SCOPE] : []),
   ].join(",")
 
-  const url = new URL("https://api.instagram.com/oauth/authorize")
+  // Meta's documented Business Login endpoint (api.instagram.com/oauth/authorize only redirects here).
+  const url = new URL("https://www.instagram.com/oauth/authorize")
   url.searchParams.set("client_id", appId)
   url.searchParams.set("redirect_uri", redirectUri)
   url.searchParams.set("response_type", "code")
   url.searchParams.set("scope", scopes)
   url.searchParams.set("state", signedState)
+  // Ask for the account every time. Without it Instagram silently authorizes whichever account the
+  // browser is already signed in to: on 2026-11-06 Zeytun Pharma, holding three accounts, pressed
+  // Connect for a fourth and got "Channel connected" while the consent screen had re-granted the
+  // third one (@rentacarazerbaijan) — no way to pick another account short of logging out of
+  // instagram.com first. force_reauth shows Instagram's login form, where any account can be entered.
+  url.searchParams.set("force_reauth", "true")
 
   const res = NextResponse.redirect(url.toString())
   res.cookies.set("ld_ig_oauth", signedState, {

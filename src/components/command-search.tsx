@@ -81,8 +81,10 @@ export function CommandSearch() {
   const pageResults = useMemo<PageItem[]>(() => {
     const q = query.trim().toLowerCase()
     if (!q) return []
+    // Pages inside another entry (`partOf`) are found here; hidden ones are not.
     return accessibleNavItems(org)
       .filter((it) => {
+        if (it.menuHidden) return false
         const aliases = PAGE_SEARCH_ALIASES[it.href] ?? []
         return (
           navItemMatchesSearch(it, q, tNav) ||

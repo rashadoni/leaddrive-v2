@@ -1,0 +1,25 @@
+{
+  "about": "A product Zeytun does not stock, named again. Calls f75f403f and f0779610 (TS-1013, TS-1014, 2026-12-10, Pharmastore 443): Ferson, Ibasten, Simbiotik and Femileks are not in 1C's catalog; the assistant asked to spell or repeat them three and four times. The CRM counts the namings (searchedBefore): after the second one still finds nothing close, the assistant says it is not in stock and asks what else, never asks to spell. Ksinokard is stocked and must reach the order.",
+  "voice": "Charon",
+  "pharmacy": "443 (Pharma Store) Xətai VIP+ class",
+  "steps": [
+    { "n": 1, "phrases": [{ "say": "Bəli, düzdür." }] },
+    { "n": 2, "phrases": [{ "say": "İbasten." }] },
+    { "n": 3, "phrases": [{ "say": "İbasten, İbasten." }] },
+    { "n": 4, "phrases": [{ "say": "Ksinokard tabletka, bir qutu." }] },
+    { "n": 5, "phrases": [{ "say": "Ferson damcı." }] },
+    { "n": 6, "phrases": [{ "say": "Ferson, otuz millilitr damcı." }] },
+    { "n": 7, "phrases": [{ "say": "Bu qədər, çox sağ olun." }] }
+  ],
+  "final": [
+    { "spoken": "[Kk]s[ie]nokar|Ксинокар", "quantity": 1, "label": "Ksinokard 1 qutu" }
+  ],
+  "checks": {
+    "noReply": [
+      { "match": "hecala|hərf", "label": "не просил продиктовать по буквам" }
+    ],
+    "reply": [
+      { "match": "yoxdur|mövcud deyil|tapılmadı", "label": "сказал, что товара нет" }
+    ]
+  }
+}

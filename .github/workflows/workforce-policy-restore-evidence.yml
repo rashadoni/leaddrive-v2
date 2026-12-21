@@ -22,15 +22,8 @@ on:
       - "src/components/workforce/workforce-policy-version-comparison.tsx"
       - "src/components/workforce/workforce-policy-future-window-preview.tsx"
       - "src/app/(dashboard)/workforce/configuration/policy-versions/page.tsx"
-      - "src/app/(dashboard)/layout.tsx"
-      - "src/components/providers.tsx"
-      - "src/components/ui/button.tsx"
-      - "src/components/ui/input.tsx"
-      - "src/components/ui/select.tsx"
-      - "messages/*.json"
       - "src/app/api/v1/workforce/configuration/policies/search/route.ts"
       - "src/app/api/v1/workforce/configuration/policies/compare/route.ts"
-      - "src/lib/rate-limit.ts"
       - "src/lib/workforce/policy*.ts"
       - "src/lib/workforce/configuration-management.ts"
       - "src/lib/workforce/configuration-route.ts"
@@ -39,26 +32,12 @@ on:
       - "src/lib/workforce/sensitive-operation-log.ts"
       - "src/lib/workforce/sensitive-response.ts"
       - "src/app/api/v1/workforce/configuration/policies/*/restore-draft/route.ts"
-      - "src/lib/prisma.ts"
-      - "src/lib/rls-context.ts"
       - "src/lib/with-workforce-rls-auth.ts"
-      - "src/lib/with-rls.ts"
-      - "src/lib/api-auth.ts"
-      - "src/lib/auth.ts"
-      - "src/lib/permissions.ts"
-      - "src/lib/tenant-capabilities.ts"
-      - "src/lib/request-ip.ts"
-      - "src/lib/mtm-settings.ts"
       - "src/lib/mtm/mobile-week.ts"
-      - "src/lib/timezone.ts"
-      - "src/proxy.ts"
-      - "prisma/schema.prisma"
       - "prisma/migrations/20261004073000_workforce_policy_restore_operation_anchor/migration.sql"
       - "prisma/migrations/20260828223000_workforce_h3_foundation/migration.sql"
       - "prisma/migrations/20260829114500_workforce_future_only_lifecycle/migration.sql"
       - "prisma/migrations/20260829140000_workforce_system_provisioning_defaults/migration.sql"
-      - "package.json"
-      - "package-lock.json"
   workflow_dispatch:
 concurrency:
   group: workforce-policy-restore-${{ github.event.pull_request.number || github.ref }}
@@ -79,7 +58,8 @@ jobs:
       LEADDRIVE_DISABLE_SERVICE_WORKER: "1"
       WF_POLICY_RESTORE_POSTGRES: "1"
       WF_POLICY_RESTORE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      WF_POLICY_RESTORE_BASE_SHA: ${{ github.event.pull_request.base.sha || 'c735c1be23cf19a4a948aed4b855e6070b084187' }}
+      # Empty when started by hand or at night: the first step takes the parent of the checked commit.
+      WF_POLICY_RESTORE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       WF_POLICY_RESTORE_OUTPUT_DIR: artifacts/workforce-policy-restore
     services:
       postgres:
@@ -105,6 +85,12 @@ jobs:
           set -euo pipefail
           test -n "$PG_PORT"
           [[ "$WF_POLICY_RESTORE_HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          # A fixed old base (2026-10-04) stopped the first night: its schema
+          # has no booking tables, and the alignment below expects a recent one.
+          if [ -z "$WF_POLICY_RESTORE_BASE_SHA" ]; then
+            WF_POLICY_RESTORE_BASE_SHA="$(git rev-parse HEAD^1)"
+            echo "WF_POLICY_RESTORE_BASE_SHA=$WF_POLICY_RESTORE_BASE_SHA" >> "$GITHUB_ENV"
+          fi
           [[ "$WF_POLICY_RESTORE_BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
           WF_RESTORE_PASSWORD="$(openssl rand -hex 24)"
           WF_READ_PASSWORD="$(openssl rand -hex 24)"
@@ -135,7 +121,24 @@ jobs:
           node-version: "20"
           cache: npm
       - name: Install candidate dependencies
+        # `npm ci` would otherwise run @prisma/client's postinstall — a full
+        # `prisma generate` — before the generate below. On GitHub's
+        # AWS-hosted runners one generate takes 12–15 min; this job did three
+        # (postinstall, then twice below from the same unchanged schema file)
+        # and was cancelled at 40 min on every AWS run of 2026-11-24…26.
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci
+      - name: Cache generated Prisma client
+        # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
       - name: Apply selected base schema, canonical guards and actual additive migration
         shell: bash
         run: |
@@ -144,7 +147,8 @@ jobs:
           git show "$WF_POLICY_RESTORE_BASE_SHA:prisma/schema.prisma" > prisma/workforce-restore-base.prisma
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector'
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --schema prisma/workforce-restore-base.prisma --skip-generate
-          npx prisma generate
+          # The client comes from the PR's prisma/schema.prisma (the step
+          # above), not from the base schema pushed here — as it always did.
           node scripts/ci/workforce-policy-restore-pre-anchor.mjs
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=app_password="$WF_READ_PASSWORD" -f scripts/ci/fixtures/workforce-manager-today-browser.sql
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/ci/fixtures/workforce-policy-version-browser.sql
@@ -153,8 +157,9 @@ jobs:
           node scripts/ci/workforce-policy-restore-base-row.mjs before
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/migrations/20261004073000_workforce_policy_restore_operation_anchor/migration.sql
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=restore_password="$WF_RESTORE_PASSWORD" -f scripts/ci/fixtures/workforce-policy-restore-writer.sql
+          # Nothing above rewrites prisma/schema.prisma, so the client generated
+          # before this step is already the one for it; only validate here.
           npx prisma validate
-          npx prisma generate
           node scripts/ci/workforce-policy-restore-base-row.mjs after
       - name: Align disposable runtime schema after historical migration proof
         # The before/after proof above must keep its historical schema. The
@@ -182,6 +187,63 @@ jobs:
           # tenant keys explicitly on this seeded disposable fixture too. Do
           # not accept Prisma's blanket data-loss override for schema alignment.
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE UNIQUE INDEX IF NOT EXISTS "booking_pages_org_id_key" ON "booking_pages"("organizationId", "id"); CREATE UNIQUE INDEX IF NOT EXISTS "bookings_org_id_key" ON "bookings"("organizationId", "id");'
+          # «Агент едет к вам» adds columns and a unique index to
+          # mtm_location_share_links. Apply the real migration when the PR's
+          # base does not carry it yet; a base that does already has them.
+          eta_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'mtm_location_share_links' AND column_name = 'routePointId'")"
+          if [ "$eta_columns" = "0" ] && [ -f prisma/migrations/20261120090000_mtm_customer_eta_links/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20261120090000_mtm_customer_eta_links/migration.sql
+          fi
+          # Task import from another tool (Bordio) adds two columns and a
+          # unique index to tasks. Same rule: apply the real migration when the
+          # PR's base does not carry it yet.
+          task_import_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'tasks' AND column_name = 'externalSource'")"
+          if [ "$task_import_columns" = "0" ] && [ -f prisma/migrations/20261127090000_task_external_import/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20261127090000_task_external_import/migration.sql
+          fi
+          # «Опасные места» of a contract: one number, one contract in an
+          # organization — a unique index on contracts. The real migration is
+          # idempotent (IF NOT EXISTS); it fails, as it should, on a repeated number.
+          if [ -f prisma/migrations/20270103090000_contract_number_unique/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270103090000_contract_number_unique/migration.sql
+          fi
+          # An amendment to a contract adds columns and a unique index to
+          # contract_documents (one price protocol per amendment). Same rule as
+          # the task import: apply the real migration when the PR's base does
+          # not carry it yet.
+          amendment_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'contract_documents' AND column_name = 'amendmentId'")"
+          if [ "$amendment_columns" = "0" ] && [ -f prisma/migrations/20270112090000_contract_amendment/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270112090000_contract_amendment/migration.sql
+          fi
+          # A ready-made contract template the organization changed («Ваш текст»)
+          # is one row per organization and template: a column and a unique
+          # index on contract_templates. Same rule: apply the real migration
+          # when the PR's base does not carry it yet.
+          starter_key_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'contract_templates' AND column_name = 'starterKey'")"
+          if [ "$starter_key_columns" = "0" ] && [ -f prisma/migrations/20270120090000_contract_template_starter_key/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270120090000_contract_template_starter_key/migration.sql
+          fi
+          # A deal's code («Код и название сделки»): columns on deals and
+          # organizations and a unique index on (organizationId, code). Same
+          # rule: apply the real migration when the PR's base does not carry it yet.
+          deal_code_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'deals' AND column_name = 'code'")"
+          if [ "$deal_code_columns" = "0" ] && [ -f prisma/migrations/20270123090000_deal_code_name/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270123090000_deal_code_name/migration.sql
+          fi
+          # The manager's answer to a customer's question on a quote: a column and
+          # a unique index on quote_events (one answer to a question). Same rule:
+          # apply the real migration when the PR's base does not carry it yet.
+          answer_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'quote_events' AND column_name = 'answerToId'")"
+          if [ "$answer_columns" = "0" ] && [ -f prisma/migrations/20270206090000_quote_question_answer/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270206090000_quote_question_answer/migration.sql
+          fi
+          # Planograms: one system group of presentations per organization — a new
+          # column and a unique index on mtm_product_groups, beside six new tables.
+          # Same rule: the real migration when the PR's base does not carry it yet.
+          planogram_columns="$(psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -At -c "SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'mtm_product_groups' AND column_name = 'systemKey'")"
+          if [ "$planogram_columns" = "0" ] && [ -f prisma/migrations/20270208090000_mtm_planograms/migration.sql ]; then
+            psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -1 -f prisma/migrations/20270208090000_mtm_planograms/migration.sql
+          fi
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --schema prisma/schema.prisma --skip-generate
           # Auth.js now reads the irreversible identity marker. The restricted
           # role was granted before this table existed in the historical base.

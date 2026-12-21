@@ -28,7 +28,7 @@ import {
   type LucideIcon,
   CheckSquare, Bug, Bookmark, Sparkles, Zap,
   ChevronsUp, ChevronUp, ChevronDown, Equal,
-  Clock, Search, RefreshCw, Plus, MoreHorizontal, X, Loader2, Settings,
+  Clock, Search, RefreshCw, Plus, MoreHorizontal, Loader2, Settings,
   UserCheck, PenLine,
 } from "lucide-react"
 import {
@@ -36,16 +36,33 @@ import {
   type DragStartEvent, type DragEndEvent,
 } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
-import { TaskDetailView } from "@/components/tasks/task-detail-view"
+import { TaskPanel } from "@/components/tasks/task-panel/task-panel"
+import { knownBoardName, rememberBoardNames } from "@/lib/tasks/board-names-cache"
+import { TaskSelectionBar } from "@/components/boards/task-selection-bar"
 import { InlineTasksTable, type InlineTask, type InlineUser } from "@/components/tasks/inline-tasks-table"
-import { resolveLaneKey } from "@/lib/tasks/board-columns"
+import { applyTaskPatch, revertTaskPatch } from "@/lib/client/optimistic-task-patch"
+import { quietReloader } from "@/lib/client/quiet-reload"
+import { boardStageLabels, resolveLaneKey } from "@/lib/tasks/board-columns"
+import { fetchAllBoardTasks } from "@/lib/tasks/fetch-board-tasks"
+import { BOARD_VIEWS, DEFAULT_BOARD_VIEW, type BoardView } from "@/lib/tasks/board-view"
+import { BoardCalendar } from "@/components/boards/board-calendar"
+import { BoardMembersPanel } from "@/components/boards/board-members-panel"
+import { BoardNotesPanel } from "@/components/boards/board-notes-panel"
 import { BoardReports } from "@/components/boards/board-reports"
+import { RunningTimer } from "@/components/tasks/time/running-timer"
+import { BoardProjectTabs } from "@/components/boards/board-project-tabs"
 import { DepartmentBoardView } from "@/components/boards/department-board-view"
+import { ArchivedBoardBanner, BoardManageActions, archiveEntryOf } from "@/components/boards/board-archive-controls"
+import { liveBoardsAnd } from "@/lib/tasks/board-archive"
 import { OperationalReport } from "@/components/tasks/operational-report"
 import { TaskExportMenu } from "@/components/tasks/task-export-menu"
-import { useTaskTypes, useEventTypes, type TaskTypeInfo, type TaskTypeDTO } from "@/components/tasks/use-task-types"
+import { useTaskTypes, useEventTypes, type TaskTypeInfo } from "@/components/tasks/use-task-types"
 import { BoardActionsCtx, CardQuickMenu, type BoardActions } from "@/components/boards/card-quick-menu"
 import { HelpButton } from "@/components/help/help-button"
+import { CreateTaskDialog } from "@/components/boards/create-task-dialog"
+import { mayDeleteTask, mayManageTask } from "@/lib/tasks/task-ownership"
+import { boardListOrder } from "@/lib/tasks/board-list-order"
+import { TASK_PARAM, useTaskInAddress } from "@/lib/tasks/task-in-address"
 
 // Shared CRM surfaces; stage and priority colors retain their meaning.
 const C = {
@@ -111,9 +128,14 @@ const TaskTypeCtx = createContext<Map<string, TaskTypeInfo>>(new Map())
 // Same lookup for the Event-type axis (channel/source) — a second color dot on cards.
 const EventTypeCtx = createContext<Map<string, TaskTypeInfo>>(new Map())
 const PRIORITIES = ["critical", "high", "medium", "low"] as const
-const CATEGORIES = ["Q1", "Q2", "Q3", "Q4"] as const
-const DONE_MAX = 10
-const DONE_WINDOW_DAYS = 14
+// `common.priorityCritical` … — the same words the task list shows (it used to
+// print the raw value capitalised: «High», «Medium» in an Azerbaijani screen).
+const priorityKey = (p: string) => `priority${p[0].toUpperCase()}${p.slice(1)}`
+// The DONE column shows every finished task, newest first, 30 at a time — the
+// next 30 come as it is scrolled to its end, as in Bordio (owner, 2026-11-12:
+// «завершённые задачи не только за 14 дней… все… как в бордио»). The board has
+// them all already: only the drawing is in parts.
+const DONE_PAGE = 30
 
 interface Task {
   id: string
@@ -138,7 +160,12 @@ interface Task {
 }
 
 interface BoardColumnDTO { key: string; label: string; sortOrder: number; mapsToStatus: string; color: string | null }
-interface Division { id: string; key: string; name: string; color: string | null; isDepartment?: boolean; boardColumns?: BoardColumnDTO[] }
+interface Division {
+  id: string; key: string; name: string; color: string | null; isDepartment?: boolean; boardColumns?: BoardColumnDTO[]
+  parentDivisionId?: string | null; sortOrder?: number | null; _count?: { tasks?: number } | null
+  // «Архив» (board-archive.ts): an archived board still opens and works.
+  isActive?: boolean; archivedAt?: string | null; archivedBy?: { id: string; name: string } | null
+}
 interface OrgUser { id: string; name: string; avatar?: string | null }
 
 function fmtDate(d: string | null, locale: string): string {
@@ -162,6 +189,7 @@ export default function BoardPage() {
 
 function BoardInner() {
   const t = useTranslations("board")
+  const tCommon = useTranslations("common")
   const params = useParams<{ divisionId: string }>()
   const divisionId = params.divisionId
   const router = useRouter()
@@ -173,14 +201,32 @@ function BoardInner() {
   // the inline SLA-target editor in Reports. Server still enforces; this only hides.
   const myRole = (session?.user as { role?: string } | undefined)?.role ?? "viewer"
   const canManageBoard = myRole === "admin" || myRole === "superadmin" || myRole === "manager"
+  // A board task is changed by its own people and deleted by its author (task-ownership.ts):
+  // the board does not offer what the server would refuse.
+  const tPanel = useTranslations("taskPanel")
+  const peopleOf = (x: Task) => ({
+    divisionId, createdBy: x.creator?.id ?? null, assignedTo: x.assignee?.id ?? null,
+    collaboratorIds: x.collaborators?.map((c) => c.user.id) ?? [],
+  })
+  const mayManage = (x: Task | undefined) => !x || mayManageTask(myRole, myId, peopleOf(x))
+  const mayDelete = (x: Task | undefined) => !x || mayDeleteTask(myRole, myId, peopleOf(x))
   const locale = useLocale()
   // Org task types (active only) for the type filter, the create dialog, and the
   // card color dots. Falls back to the legacy TYPE_ICON glyphs if none load.
-  const { types: taskTypes, typeMap: taskTypeMap } = useTaskTypes(true)
+  // `typeTeam`: the board's team — choosing a type offers its ticked ones (lib/tasks/team-task-types.ts).
+  const { types: taskTypes, typeMap: taskTypeMap, team: typeTeam } = useTaskTypes(true, divisionId)
   const { types: eventTypes, typeMap: eventTypeMap } = useEventTypes(true)
 
   const [division, setDivision] = useState<Division | null>(null)
   const [divisions, setDivisions] = useState<Division[]>([])
+  // Every board this person may open, the archived ones too — what the archive strip reads.
+  const [allDivisions, setAllDivisions] = useState<Division[]>([])
+  // The tabs above the board come from the board list; it is shown as soon as
+  // it arrives, not after every task has loaded (BoardProjectTabs holds the place).
+  const [divisionsLoaded, setDivisionsLoaded] = useState(false)
+  // The title shows at once on a board switch: the name the sidebar (or the
+  // previous board) already read, until this board's own read lands.
+  const boardTitle = (division?.id === divisionId ? division.name : null) ?? knownBoardName(divisionId)
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -188,9 +234,19 @@ function BoardInner() {
   const [showCreate, setShowCreate] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [openTaskId, setOpenTaskId] = useState<string | null>(null) // task open in the detail modal
-  const [view, setView] = useState<"board" | "list" | "reports">("board")
+  // Every board opens as the table, exactly like a Bordio project (owner,
+  // 2026-11-07: boards opened in different views — a remembered pick per board
+  // showed one as Kanban, another as the calendar). A tab chosen here lasts
+  // while this board is open; another board starts from the table again.
+  const [picked, setPicked] = useState<{ board: string; view: BoardView }>({ board: divisionId, view: DEFAULT_BOARD_VIEW })
+  const view: BoardView = picked.board === divisionId ? picked.view : DEFAULT_BOARD_VIEW
+  const setView = useCallback((next: BoardView) => setPicked({ board: divisionId, view: next }), [divisionId])
+  // «Üzvlər» is for the roles that may manage a board.
+  const [reportsOpen, setReportsOpen] = useState(true)
+  const activeView: BoardView = (view === "members" && !canManageBoard) || (view === "reports" && !reportsOpen) ? DEFAULT_BOARD_VIEW : view
   const [reportsReloadKey, setReportsReloadKey] = useState(0)
-  const [showAllDone, setShowAllDone] = useState(false) // DONE column expanded in-place (vs navigating away)
+  const [doneShown, setDoneShown] = useState(DONE_PAGE)
+  useEffect(() => { setDoneShown(DONE_PAGE) }, [divisionId])
 
   // ── filters (initialised from the URL, then mirrored back to it) ──────────
   const [search, setSearch] = useState(sp.get("q") ?? "")
@@ -200,11 +256,32 @@ function BoardInner() {
   const [eventType, setEventType] = useState(sp.get("eventType") ?? "")
   const [mine, setMine] = useState(sp.get("mine") === "1")
   const [mineCreated, setMineCreated] = useState(sp.get("created") === "1")
+  // «Only mine» is kept per person and board, as Bordio keeps a project's
+  // filter (Zeytun, 2026-11-12: Xayala's Pharmastore in Bordio showed only her
+  // 21 tasks; the CRM showed everyone's — «Pharmastore qarışıqdı»). A link that
+  // says ?mine= wins; otherwise the board opens as the person left it.
+  const mineKey = myId ? `ld-board-mine:${myId}:${divisionId}` : null
+  const mineRestored = useRef<string | null>(null)
+  useEffect(() => {
+    if (!mineKey || mineRestored.current === mineKey) return
+    mineRestored.current = mineKey
+    if (sp.has("mine")) return
+    try { setMine(window.localStorage.getItem(mineKey) === "1") } catch { /* no storage: the default */ }
+  }, [mineKey, sp])
+  const toggleMine = useCallback(() => {
+    setMine((was) => {
+      const next = !was
+      try { if (mineKey) window.localStorage.setItem(mineKey, next ? "1" : "0") } catch { /* no storage: this visit only */ }
+      return next
+    })
+  }, [mineKey])
 
   useEffect(() => {
     // Debounced so typing in the search box writes one history entry, not one
     // per keystroke (filtering itself stays instant — it reads `search` state).
     const id = setTimeout(() => {
+      // While a card is open the address is that card's link (task-in-address.ts).
+      if (new URLSearchParams(window.location.search).has(TASK_PARAM)) return
       const q = new URLSearchParams()
       if (search) q.set("q", search)
       if (type) q.set("type", type)
@@ -214,32 +291,45 @@ function BoardInner() {
       if (mine) q.set("mine", "1")
       if (mineCreated) q.set("created", "1")
       const qs = q.toString()
+      // The address already says this (it does on every opening — the filters
+      // were read from it): replacing it with itself still sent the router to
+      // the server for the page again, beside the board's own first reads.
+      if (qs === new URLSearchParams(window.location.search).toString()) return
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
     }, 300)
     return () => clearTimeout(id)
-  }, [search, type, priority, assignee, eventType, mine, mineCreated, pathname, router])
+  }, [search, type, priority, assignee, eventType, mine, mineCreated, pathname, router, openTaskId])
 
-  const loadTasks = useCallback(async () => {
-    const res = await fetch(`/api/v1/tasks?divisionId=${encodeURIComponent(divisionId)}&limit=200`, { credentials: "include" })
-    if (!res.ok) throw new Error(`Failed to load tasks (${res.status})`)
-    const j = await res.json()
-    setTasks(j?.data?.tasks ?? [])
-  }, [divisionId])
+  // Edits show on the board at once and go to the server behind it
+  // (owner, 2026-11-09); a load never paints over one still on its way —
+  // see quiet-reload.ts. All tasks, not the API's first 200 — see
+  // fetch-board-tasks.ts.
+  const tasksRef = useRef<Task[]>([])
+  useEffect(() => { tasksRef.current = tasks }, [tasks])
+  const reloader = useMemo(() => quietReloader(() => fetchAllBoardTasks<Task>(divisionId), setTasks), [divisionId])
+  const loadTasks = reloader.load
+  const tracked = reloader.track
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [divRes] = await Promise.all([
-        fetch("/api/v1/divisions", { credentials: "include" }),
-        loadTasks(),
-      ])
-      if (divRes.ok) {
-        const dj = await divRes.json()
-        const list: Division[] = dj?.data?.divisions ?? []
-        setDivisions(list)
-        setDivision(list.find((d) => d.id === divisionId) ?? null)
-      }
+      // Archived boards too: this board may be one, and it still opens (board-archive.ts);
+      // the switcher and tabs show the live boards and this board's own archived folder.
+      const readDivisions = fetch("/api/v1/divisions?archived=include", { credentials: "include" })
+        .then(async (divRes) => {
+          if (!divRes.ok) return
+          const dj = await divRes.json()
+          const list: Division[] = dj?.data?.divisions ?? []
+          // The «Hesabatlar» tab is per person (board-reports-access.ts); the server refuses it too.
+          setReportsOpen(dj?.data?.me?.boardReports !== false)
+          rememberBoardNames(list)
+          setAllDivisions(list)
+          setDivisions(liveBoardsAnd(list, divisionId))
+          setDivision(list.find((d) => d.id === divisionId) ?? null)
+        })
+        .finally(() => setDivisionsLoaded(true))
+      await Promise.all([readDivisions, loadTasks()])
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load board")
     } finally {
@@ -324,18 +414,14 @@ function BoardInner() {
   // The DONE lane (the column whose mapsToStatus === "done") gets the windowed view.
   const doneColumnKey = useMemo(() => visibleColumns.find((c) => c.mapsToStatus === "done")?.key ?? null, [visibleColumns])
 
-  // DONE column: by default last 14 days, max 10, newest first; "+N more"
-  // expands the column IN PLACE (showAllDone) rather than navigating to /tasks.
+  // DONE column: every finished task, newest first, DONE_PAGE more at a time.
   const doneView = useMemo(() => {
     const doneItems = (doneColumnKey ? byColumn.get(doneColumnKey) : null) ?? []
     const sorted = [...doneItems].sort((a, b) => new Date(b.completedAt ?? 0).getTime() - new Date(a.completedAt ?? 0).getTime())
-    if (showAllDone) return { shown: sorted, overflow: 0 }
-    const cutoff = Date.now() - DONE_WINDOW_DAYS * 86_400_000
-    const shown = sorted
-      .filter((t2) => (t2.completedAt ? new Date(t2.completedAt).getTime() >= cutoff : true))
-      .slice(0, DONE_MAX)
-    return { shown, overflow: Math.max(0, doneItems.length - shown.length) }
-  }, [byColumn, doneColumnKey, showAllDone])
+    const shown = sorted.slice(0, doneShown)
+    return { shown, overflow: sorted.length - shown.length }
+  }, [byColumn, doneColumnKey, doneShown])
+  const showMoreDone = useCallback(() => setDoneShown((n) => n + DONE_PAGE), [])
 
   const flashToast = useCallback((msg: string) => {
     setToast(msg)
@@ -345,49 +431,56 @@ function BoardInner() {
   // Board move: co-write status (canonical = the target column's mapsToStatus)
   // AND boardColumnKey (the lane), optimistically and on the wire.
   async function move(taskId: string, col: BoardCol, boardPosition?: number) {
-    const prev = tasks
-    setTasks((ts) => ts.map((x) => (x.id === taskId ? {
-      ...x,
+    const original = tasksRef.current.find((x) => x.id === taskId)
+    const patch = {
       status: col.mapsToStatus,
       boardColumnKey: col.key,
       ...(boardPosition !== undefined ? { boardPosition } : {}),
-    } : x)))
-    try {
-      const res = await fetch(`/api/v1/tasks/${taskId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          status: col.mapsToStatus,
-          boardColumnKey: col.key,
-          ...(boardPosition !== undefined ? { boardPosition } : {}),
-        }),
-      })
-      if (!res.ok) {
-        setTasks(prev) // rollback
-        flashToast(res.status === 403 ? t("noPermission") : t("changeFailed"))
-      }
-    } catch {
-      setTasks(prev)
-      flashToast(t("networkError"))
     }
+    setTasks((ts) => ts.map((x) => (x.id === taskId ? applyTaskPatch(x, patch) : x)))
+    // Refused: only this card goes back — another card moved meanwhile stays.
+    const undo = () => { if (original) setTasks((ts) => ts.map((x) => (x.id === taskId ? revertTaskPatch(x, original, patch) : x))) }
+    await tracked(async () => {
+      try {
+        const res = await fetch(`/api/v1/tasks/${taskId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(patch),
+        })
+        if (!res.ok) {
+          undo()
+          flashToast(res.status === 403 ? t("noPermission") : t("changeFailed"))
+        }
+      } catch {
+        undo()
+        flashToast(t("networkError"))
+      }
+    }, false)
   }
 
-  // Generic quick-action PATCH from the card ⋯ menu (priority/type/assignee).
-  // Status changes go through move() (which co-writes boardColumnKey). Refetch on
-  // success so derived display (assignee name, type color) updates.
+  // Generic quick-action PATCH from the card ⋯ menu (priority/type/assignee)
+  // and the list's inline edits. Status changes from the kanban go through
+  // move() (which co-writes boardColumnKey). Shown at once; refused — only
+  // this edit's fields go back. The board is loaded again once quiet, for
+  // what the screen cannot know itself (the server's own side effects).
   const patchTask = useCallback(async (taskId: string, patch: Record<string, unknown>) => {
-    try {
-      const res = await fetch(`/api/v1/tasks/${taskId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(patch),
-      })
-      if (!res.ok) { flashToast(res.status === 403 ? t("noEditPermission") : t("changeFailed")); return }
-      loadTasks().catch(() => {})
-    } catch { flashToast(t("networkError")) }
-  }, [flashToast, loadTasks, t])
+    const original = tasksRef.current.find((x) => x.id === taskId)
+    const people = [...(assignablesRef.current ?? []), ...assigneeOptions]
+    setTasks((ts) => ts.map((x) => (x.id === taskId ? applyTaskPatch(x, patch, people) : x)))
+    const undo = () => { if (original) setTasks((ts) => ts.map((x) => (x.id === taskId ? revertTaskPatch(x, original, patch) : x))) }
+    await tracked(async () => {
+      try {
+        const res = await fetch(`/api/v1/tasks/${taskId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(patch),
+        })
+        if (!res.ok) { undo(); flashToast(res.status === 403 ? t("noEditPermission") : t("changeFailed")) }
+      } catch { undo(); flashToast(t("networkError")) }
+    }, true)
+  }, [assigneeOptions, flashToast, tracked, t])
 
   // ── List view (Bordio-style table of THIS board's tasks) ──────────────────
   // Reuses the same <InlineTasksTable> as /tasks: its own search + Open/Closed
@@ -396,17 +489,22 @@ function BoardInner() {
   // aren't shown here (the board fetch doesn't carry customFields).
   const tc = useTranslations("common")
   const tTask = useTranslations("tasks")
+  const tTime = useTranslations("taskTime")
   const [listSelected, setListSelected] = useState<Set<string>>(new Set())
   const [listSort, setListSort] = useState("")
-  const listStatusLabels: Record<string, string> = {
+  // Each stage by the name of the column it stands in on THIS board (boardStageLabels): Zeytun's
+  // «New task / In progress / Completed», not «Backlog / To Do» the board has no column for.
+  const listStatusLabels: Record<string, string> = boardStageLabels(visibleColumns, {
     backlog: tTask("statusBacklog"), pending: tTask("statusTodo"), todo: tTask("statusTodo"),
     in_progress: tTask("statusInProgress"), completed: tTask("statusCompleted"), cancelled: tTask("statusCancelled"),
     // Boards use the 6 canonical stages — label done/testing/review too so the
     // Status column (and the editor dropdown) shows distinct real words.
     done: tTask("statusCompleted"), testing: tTask("statusTesting"), review: tTask("statusReview"),
-  }
+  })
   const listPriorityLabels: Record<string, string> = {
     urgent: tTask("priorityUrgent"), high: tTask("priorityHigh"), medium: tTask("priorityMedium"), low: tTask("priorityLow"),
+    // Bordio's «critical» came over with the import (2026-11-12); the list showed the bare word.
+    critical: tc("priorityCritical"),
   }
   // Status vocabulary for the list's inline status editor = this board's real
   // columns (mapsToStatus, in column order, deduped) + cancelled (a legitimate
@@ -423,19 +521,29 @@ function BoardInner() {
   // (resolveLaneKey prefers boardColumnKey, so status alone would leave the
   // card stuck in its old kanban lane).
   const listUpdate = useCallback(async (taskId: string, patch: Record<string, unknown>) => {
+    if (!mayManage(tasksRef.current.find((x) => x.id === taskId))) { flashToast(tPanel("notYours")); return }
     if (typeof patch.status === "string") {
       const col = visibleColumns.find((c) => c.mapsToStatus === patch.status)
       if (col) patch = { ...patch, boardColumnKey: col.key }
     }
     await patchTask(taskId, patch)
-  }, [patchTask, visibleColumns])
-  const listTasks: InlineTask[] = useMemo(() => tasks.map((x) => ({
+  }, [patchTask, visibleColumns, mayManage, flashToast, tPanel])
+  // The list keeps its own search (the table's box) but takes the board's
+  // «assigned to me» / «created by me» — the filter a person leaves on.
+  const listSource = useMemo(() => tasks.filter((t2) => {
+    if (mine && t2.assignee?.id !== myId && !(t2.collaborators ?? []).some((c) => c.user.id === myId)) return false
+    if (mineCreated && t2.creator?.id !== myId) return false
+    return true
+  }), [tasks, mine, mineCreated, myId])
+  // Open tasks as the board has them, finished ones newest-closed first, or by
+  // the column picked in the header — src/lib/tasks/board-list-order.ts.
+  const listTasks: InlineTask[] = useMemo(() => boardListOrder(listSource, listSort, { locale, statusOrder: listStatusOptions }).map((x) => ({
     id: x.id, title: x.title, status: x.status, boardColumnKey: x.boardColumnKey ?? null, priority: x.priority,
     type: x.type, eventType: x.eventType, dueDate: x.dueDate,
     assignedTo: x.assignee?.id ?? null, assignee: x.assignee ?? null,
     collaborators: x.collaborators?.map((c) => c.user),
     relatedType: x.category, relatedName: null,
-  })), [tasks])
+  })), [listSource, listSort, locale, listStatusOptions])
   // List groups = the board's OWN kanban columns (same keys, same labels) so
   // Lövhə and Siyahı never disagree on stages or names. Bucketing reuses
   // resolveLaneKey — the exact lane fold the kanban uses. Cancelled (no lane)
@@ -454,29 +562,41 @@ function BoardInner() {
   const toggleListSelect = (id: string) => setListSelected((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
   const toggleListSelectAll = () => setListSelected((p) => (p.size === listTasks.length ? new Set<string>() : new Set(listTasks.map((x) => x.id))))
   const listCreate = useCallback(async (patch: Record<string, unknown>) => {
+    // The table's «Add task…» names a CRM stage; on a board the task goes into the board's
+    // first column instead, which the server picks when no stage is sent (create-task.ts).
+    const fields = { ...patch }
+    delete fields.status
     try {
       const res = await fetch("/api/v1/tasks", {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-        body: JSON.stringify({ ...patch, divisionId }),
+        body: JSON.stringify({ ...fields, divisionId }),
       })
       if (!res.ok) { flashToast(res.status === 403 ? t("noEditPermission") : t("changeFailed")); return }
       loadTasks().catch(() => {})
     } catch { flashToast(t("networkError")) }
   }, [divisionId, flashToast, loadTasks, t])
   const listDelete = useCallback(async (id: string) => {
-    try {
-      const res = await fetch(`/api/v1/tasks/${id}`, { method: "DELETE", credentials: "include" })
-      if (!res.ok) { flashToast(res.status === 403 ? t("noEditPermission") : t("changeFailed")); return }
-      loadTasks().catch(() => {})
-    } catch { flashToast(t("networkError")) }
-  }, [flashToast, loadTasks, t])
+    const at = tasksRef.current.findIndex((x) => x.id === id)
+    const original = tasksRef.current[at]
+    if (!mayDelete(original)) { flashToast(tPanel("notYoursToDelete")); return }
+    setTasks((ts) => ts.filter((x) => x.id !== id))
+    // Refused: the task comes back where it was.
+    const undo = () => { if (original) setTasks((ts) => (ts.some((x) => x.id === id) ? ts : [...ts.slice(0, at), original, ...ts.slice(at)])) }
+    await tracked(async () => {
+      try {
+        const res = await fetch(`/api/v1/tasks/${id}`, { method: "DELETE", credentials: "include" })
+        if (!res.ok) { undo(); flashToast(res.status === 403 ? t("noEditPermission") : t("changeFailed")) }
+      } catch { undo(); flashToast(t("networkError")) }
+    }, true)
+  }, [flashToast, tracked, t, mayDelete, tPanel])
 
   // Lazy assignable-users list for the card ⋯ menu (cached after first open).
   const assignablesRef = useRef<OrgUser[] | null>(null)
   const fetchAssignables = useCallback(async (): Promise<OrgUser[]> => {
     if (assignablesRef.current) return assignablesRef.current
     try {
-      const res = await fetch("/api/v1/users/assignable", { credentials: "include" })
+      // The board's own people (board-people.ts), not the whole company.
+      const res = await fetch(`/api/v1/users/assignable?divisionId=${encodeURIComponent(divisionId)}`, { credentials: "include" })
       const j = res.ok ? await res.json() : null
       const list = (j?.data ?? []) as OrgUser[]
       assignablesRef.current = list
@@ -487,6 +607,7 @@ function BoardInner() {
   const boardActions: BoardActions = {
     columns: visibleColumns,
     types: taskTypes,
+    teamTypes: typeTeam?.taskTypes,
     eventTypes,
     moveToColumn: move,
     patchTask,
@@ -547,11 +668,21 @@ function BoardInner() {
     color: active ? C.text : C.sub,
   })
 
+  // A link to a card: this page shows it once it knows it is a board the person
+  // sees (a folder has its own view). Someone the task was given to who is not on
+  // the board still gets the card, on «Mənim işlərim».
+  useTaskInAddress(openTaskId, setOpenTaskId, !loading && !!division && !division.isDepartment)
+  const linkedTask = sp.get(TASK_PARAM)
+  useEffect(() => {
+    if (!loading && !division && linkedTask) router.replace(`/boards/mine?${TASK_PARAM}=${encodeURIComponent(linkedTask)}`)
+  }, [loading, division, linkedTask, router])
+
   // Access gate: once loaded, if this board isn't in the user's accessible set
   // (the divisions API filters by BoardPermission), `division` stays null → show
   // a denial instead of an empty board. The tasks API is also access-scoped, so
   // this is UX on top of a server-enforced boundary.
   if (!loading && !division) {
+    if (linkedTask) return null
     return (
       <div style={{ background: C.page, minHeight: "100%", color: C.text }} className="flex flex-col items-center justify-center gap-2 p-10 text-center">
         <h1 className="text-lg font-semibold">{t("noAccessTitle")}</h1>
@@ -564,45 +695,55 @@ function BoardInner() {
   // A DEPARTMENT renders the aggregate overview (combined board + Reports across
   // its sections), not the single-board Kanban — see DepartmentBoardView.
   if (!loading && division?.isDepartment) {
-    return <DepartmentBoardView division={division} />
+    return <DepartmentBoardView division={division} canManage={canManageBoard} onChanged={load} />
   }
+  const archiveEntry = archiveEntryOf(division, allDivisions)
 
   return (
     <TaskTypeCtx.Provider value={taskTypeMap}>
     <EventTypeCtx.Provider value={eventTypeMap}>
     <BoardActionsCtx.Provider value={boardActions}>
     <div style={{ background: C.page, minHeight: "100%", color: C.text }} className="flex flex-col">
+      {/* Folders and projects (Bordio's sidebar) as tabs — src/components/boards/board-project-tabs.tsx */}
+      <BoardProjectTabs currentId={divisionId} divisions={divisions} loading={!divisionsLoaded} />
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-2">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0">
-            <Link href="/boards" className="text-xs font-medium transition-colors hover:underline" style={{ color: C.sub }}>
-              {t("boardsTitle")}
-            </Link>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2" style={{ color: C.text }}>{division?.name ?? "Board"} <HelpButton slug="board-view" variant="label" /></h1>
-              {division?.key && (
-                <span
-                  className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
-                  style={{ background: C.card, border: `1px solid ${C.border}`, color: C.sub }}
-                >
-                  {division.key}
-                </span>
-              )}
-            </div>
+      {/* <main> already pads the page (p-3 … lg:p-8), so no top padding here —
+          pt-4 on top of it left an empty band above the breadcrumb. The board
+          switcher sits on the title's line and already names the key, so the
+          key badge only shows when there is nothing to switch to (the title,
+          the badge and the switcher used to repeat the same name three times). */}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-5 pb-3">
+        <div className="min-w-0">
+          <Link href="/boards" className="text-xs font-medium transition-colors hover:underline" style={{ color: C.sub }}>
+            {t("boardsTitle")}
+          </Link>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl font-bold tracking-tight" style={{ color: C.text }}>{boardTitle ?? (divisionsLoaded ? "Board" : (
+              <span aria-hidden className="inline-block h-7 w-40 animate-pulse rounded align-middle" style={{ background: C.border }} />
+            ))}</h1>
+            <HelpButton slug="board-view" variant="label" />
+            {divisions.length > 1 ? (
+              <select
+                value={divisionId}
+                onChange={(e) => router.push(`/boards/${e.target.value}`)}
+                aria-label={t("boardsTitle")}
+                className="h-8 max-w-[18rem] truncate rounded-md border px-2 text-xs"
+                style={{ borderColor: C.input, background: C.card, color: C.text }}
+              >
+                {divisions.map((d) => <option key={d.id} value={d.id}>{d.key} — {d.name}</option>)}
+              </select>
+            ) : division?.key ? (
+              <span
+                className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
+                style={{ background: C.card, border: `1px solid ${C.border}`, color: C.sub }}
+              >
+                {division.key}
+              </span>
+            ) : null}
           </div>
-          {divisions.length > 1 && (
-            <select
-              value={divisionId}
-              onChange={(e) => router.push(`/boards/${e.target.value}`)}
-              className="rounded border px-2 py-1 text-xs"
-              style={{ borderColor: C.input, background: C.card, color: C.text }}
-            >
-              {divisions.map((d) => <option key={d.id} value={d.id}>{d.key} — {d.name}</option>)}
-            </select>
-          )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageBoard && division && <BoardManageActions board={division} onChanged={load} />}
           <button
             onClick={() => loadTasks().catch(() => {})}
             title={t("refresh")}
@@ -635,28 +776,38 @@ function BoardInner() {
         </div>
       </div>
 
+      {archiveEntry && division && (
+        <ArchivedBoardBanner entry={archiveEntry} current={division} canManage={canManageBoard} onChanged={load} />
+      )}
+
+      <RunningTimer onOpenTask={setOpenTaskId} className="mx-5 mb-2" />
+
       {/* Board / Reports tab switch */}
       <div data-crm-tabs="" className="flex items-center gap-1 px-5 pt-1">
-        {(["board", "list", "reports"] as const).map((v) => (
-          <button data-crm-tab="" data-state={view === v ? "active" : "inactive"}
+        {BOARD_VIEWS.filter((v) => (v !== "members" || canManageBoard) && (v !== "reports" || reportsOpen)).map((v) => (
+          <button data-crm-tab="" data-state={activeView === v ? "active" : "inactive"}
             key={v}
             type="button"
             onClick={() => setView(v)}
             className="rounded-t px-3 py-1.5 text-sm font-medium"
           >
-            {v === "board" ? t("boardView") : v === "list" ? tc("list") : t("reportsTab")}
+            {v === "board" ? t("boardView") : v === "list" ? tc("list") : v === "calendar" ? t("calendarTab") : v === "notes" ? t("notesTab") : v === "members" ? t("membersTab") : t("reportsTab")}
           </button>
         ))}
       </div>
 
-      {view === "board" && (
+      {activeView === "board" && (
         <>
-      {/* Toolbar (sticky, single row) */}
+      {/* Toolbar (sticky). It sticks to the very top of the scrolling <main>: a
+          negative top equal to main's padding (p-3 / sm:p-4 / lg:p-8), or the
+          cards showed through the padding band above it; z-20 keeps the cards'
+          own z-10 «⋯» buttons under it (owner, 2026-11-07: «что это за
+          безобразие, когда скролю вниз»). */}
       <div
-        className="sticky top-0 z-10 flex flex-wrap items-center gap-2 px-5 py-2"
+        className="sticky -top-3 z-20 flex flex-wrap items-center gap-2 px-5 py-2 sm:-top-4 lg:-top-8"
         style={{ background: C.page, borderBottom: `1px solid ${C.border}` }}
       >
-        <button onClick={() => setMine((v) => !v)} className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs" style={pill(mine)}>
+        <button onClick={toggleMine} className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs" style={pill(mine)}>
           <UserCheck className="h-3.5 w-3.5" /> {t("assignedToMe")}
         </button>
         <button onClick={() => setMineCreated((v) => !v)} className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs" style={pill(mineCreated)}>
@@ -681,7 +832,7 @@ function BoardInner() {
         </select>
         <select value={priority} onChange={(e) => setPriority(e.target.value)} className="rounded border px-2 py-1.5 text-xs" style={{ borderColor: C.input, background: C.card, color: C.text }}>
           <option value="">{t("priority")}</option>
-          {PRIORITIES.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
+          {PRIORITIES.map((x) => <option key={x} value={x}>{tCommon(priorityKey(x))}</option>)}
         </select>
         <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="rounded border px-2 py-1.5 text-xs" style={{ borderColor: C.input, background: C.card, color: C.text }}>
           <option value="">{t("assignee")}</option>
@@ -707,17 +858,20 @@ function BoardInner() {
             return (
               <DroppableColumn key={col.key} col={col} count={count}>
                 {items.map((t2) => (
-                  <DraggableCard key={t2.id} task={t2} locale={locale} onOpen={() => setOpenTaskId(t2.id)} />
+                  <DraggableCard key={t2.id} task={t2} locale={locale} canMove={mayManage(t2)} onOpen={() => setOpenTaskId(t2.id)} />
                 ))}
-                {isDone && (doneView.overflow > 0 || showAllDone) && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllDone((v) => !v)}
-                    className="rounded-md border border-dashed px-3 py-3 text-center text-xs"
-                    style={{ borderColor: C.border, color: C.sub, background: C.card }}
-                  >
-                    {showAllDone ? t("doneShowLess") : t("doneOverflow", { count: doneView.overflow })}
-                  </button>
+                {isDone && doneView.overflow > 0 && (
+                  <ShowMoreWhenSeen onSeen={showMoreDone}>
+                    <button
+                      type="button"
+                      data-testid="board-done-more"
+                      onClick={showMoreDone}
+                      className="w-full rounded-md border border-dashed px-3 py-3 text-center text-xs"
+                      style={{ borderColor: C.border, color: C.sub, background: C.card }}
+                    >
+                      {t("doneMore", { count: Math.min(DONE_PAGE, doneView.overflow), left: doneView.overflow })}
+                    </button>
+                  </ShowMoreWhenSeen>
                 )}
               </DroppableColumn>
             )
@@ -731,10 +885,25 @@ function BoardInner() {
         </>
       )}
 
-      {view === "list" && (
+      {activeView === "list" && (
         <div className="px-5 pb-8 pt-3">
+          <div className="mb-2 flex flex-wrap items-center gap-2" data-testid="board-list-filters">
+            <button type="button" onClick={toggleMine} aria-pressed={mine} data-testid="board-list-mine" className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs" style={pill(mine)}>
+              <UserCheck className="h-3.5 w-3.5" /> {t("assignedToMe")}
+            </button>
+            <button type="button" onClick={() => setMineCreated((v) => !v)} aria-pressed={mineCreated} className="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs" style={pill(mineCreated)}>
+              <PenLine className="h-3.5 w-3.5" /> {t("createdByMe")}
+            </button>
+          </div>
+          <TaskSelectionBar
+            selectedIds={listSelected}
+            currentBoardId={divisionId}
+            onMoved={() => { setListSelected(new Set()); loadTasks().catch(() => {}) }}
+            onClear={() => setListSelected(new Set())}
+          />
           <InlineTasksTable
             tasks={listTasks}
+            loading={loading}
             customGroups={listGroups}
             groupKeyOf={listGroupKeyOf}
             selectedIds={listSelected}
@@ -753,12 +922,34 @@ function BoardInner() {
             categoryColumnLabel={tc("quarter")}
             sortBy={listSort}
             onSortChange={setListSort}
+            search={search}
+            onSearchChange={setSearch}
+            look="bordio"
           />
         </div>
       )}
 
-      {view === "reports" && (
+      {activeView === "calendar" && (
+        <BoardCalendar tasks={filtered} onOpenTask={setOpenTaskId} />
+      )}
+
+      {activeView === "notes" && <BoardNotesPanel divisionId={divisionId} />}
+
+      {activeView === "members" && (
+        <BoardMembersPanel
+          divisionId={divisionId}
+          parentDivisionId={division?.parentDivisionId ?? null}
+          parentName={divisions.find((d) => d.id === division?.parentDivisionId)?.name ?? null}
+        />
+      )}
+
+      {activeView === "reports" && (
         <>
+          <div className="flex justify-end px-5 pt-3">
+            <Link href={`/boards/time?board=${encodeURIComponent(divisionId)}`} data-testid="board-time-report" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium hover:opacity-80" style={{ borderColor: C.border, background: C.card, color: C.text }}>
+              <Clock className="h-4 w-4" /> {tTime("report")}
+            </Link>
+          </div>
           <BoardReports divisionId={divisionId} assignees={assigneeOptions} onOpenTask={setOpenTaskId} reloadKey={reportsReloadKey} canEditSla={canManageBoard} />
           {/* Per-board operational report — locked to THIS board so it shows only
               this board's tasks (isolated; the global cross-board page was removed). */}
@@ -781,6 +972,10 @@ function BoardInner() {
         <CreateTaskDialog
           divisionId={divisionId}
           taskTypes={taskTypes}
+          // The board shows one person's tasks (the «Mənə təyin olunanlar» tick
+          // or the assignee filter): the new task is theirs, or it would vanish
+          // from the list the moment it is created (Xayala, 2026-11-12).
+          defaultAssignee={mine ? myId : assignee}
           onClose={() => setShowCreate(false)}
           onCreated={() => { setShowCreate(false); loadTasks().catch(() => {}) }}
         />
@@ -790,34 +985,15 @@ function BoardInner() {
           detail/edit UI (shared <TaskDetailView>) over the board. Closing
           refetches so edits (status, title, assignee, delete) reflect on the board. */}
       {openTaskId && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-6"
-          onClick={() => { setOpenTaskId(null); loadTasks().catch(() => {}); setReportsReloadKey((k) => k + 1) }}
-        >
-          <div
-            data-crm-dialog="" className="relative my-4 w-full max-w-5xl rounded-lg border border-border shadow-xl"
-            style={{ background: C.card }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => { setOpenTaskId(null); loadTasks().catch(() => {}); setReportsReloadKey((k) => k + 1) }}
-              aria-label={t("cancel")}
-              className="absolute right-3 top-3 z-10 rounded p-1.5 hover:bg-black/5"
-              style={{ color: C.sub }}
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <div className="max-h-[88vh] overflow-y-auto p-5 sm:p-6">
-              <TaskDetailView
-                taskIdProp={openTaskId}
-                modal
-                boardColumns={visibleColumns.map((c) => ({ key: c.mapsToStatus, label: c.label, columnKey: c.key }))}
-                onClose={() => { setOpenTaskId(null); loadTasks().catch(() => {}); setReportsReloadKey((k) => k + 1) }}
-                onMutated={() => loadTasks().catch(() => {})}
-              />
-            </div>
-          </div>
-        </div>
+        <TaskPanel
+          taskId={openTaskId}
+          columns={visibleColumns.map((c) => ({ key: c.mapsToStatus, label: c.label, columnKey: c.key }))}
+          path={[divisions.find((d) => d.id === division?.parentDivisionId)?.name, division?.name].filter(Boolean).join(" / ")}
+          canEdit={myRole !== "viewer"}
+          onClose={() => { setOpenTaskId(null); loadTasks().catch(() => {}); setReportsReloadKey((k) => k + 1) }}
+          onMutated={() => loadTasks().catch(() => {})}
+          onOpenTask={(id) => setOpenTaskId(id)}
+        />
       )}
     </div>
     </BoardActionsCtx.Provider>
@@ -848,11 +1024,29 @@ function DroppableColumn({ col, count, children }: { col: BoardCol; count: numbe
   )
 }
 
+/**
+ * The «show more» at the end of the DONE column also fires on its own when it
+ * scrolls into view, so the column reads on as in Bordio; the button stays for
+ * a click (and for a browser without IntersectionObserver).
+ */
+function ShowMoreWhenSeen({ onSeen, children }: { onSeen: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!node || typeof IntersectionObserver === "undefined") return
+    const watch = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) onSeen() }, { rootMargin: "200px" })
+    watch.observe(node)
+    return () => watch.disconnect()
+  }, [onSeen])
+  return <div ref={ref}>{children}</div>
+}
+
 // Draggable wrapper (dnd-kit): holds the interactive role/click/keyboard so a
 // click opens the card and a >8px drag moves it. The visual is <Card>; while
 // dragging the source dims (the DragOverlay renders the lifted copy).
-function DraggableCard({ task, locale, onOpen }: { task: Task; locale: string; onOpen: () => void }) {
-  const draggable = useDraggable({ id: task.id })
+function DraggableCard({ task, locale, canMove, onOpen }: { task: Task; locale: string; canMove: boolean; onOpen: () => void }) {
+  // Someone else's task opens on a click but does not move (task-ownership.ts).
+  const draggable = useDraggable({ id: task.id, disabled: !canMove })
   const droppable = useDroppable({ id: task.id })
   const setNodeRef = useCallback((node: HTMLDivElement | null) => {
     draggable.setNodeRef(node)
@@ -868,7 +1062,8 @@ function DraggableCard({ task, locale, onOpen }: { task: Task; locale: string; o
       aria-label={task.title}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen() } }}
-      className="cursor-grab rounded-md transition-shadow hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-1 active:cursor-grabbing"
+      data-can-move={canMove ? "true" : "false"}
+      className={`${canMove ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} rounded-md transition-shadow hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-1`}
       style={{
         opacity: draggable.isDragging ? 0.4 : 1,
         transform: CSS.Transform.toString(draggable.transform),
@@ -954,7 +1149,7 @@ function Card({ task, locale, overlay }: { task: Task; locale: string; overlay?:
         {task.assignee && (
           task.assignee.avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={task.assignee.avatar} alt={task.assignee.name} title={task.assignee.name} className="h-[22px] w-[22px] rounded-full object-cover" />
+            <img loading="lazy" decoding="async" src={task.assignee.avatar} alt={task.assignee.name} title={task.assignee.name} className="h-[22px] w-[22px] rounded-full object-cover" />
           ) : (
             <span
               className="flex h-[22px] w-[22px] items-center justify-center rounded-full text-[10px] font-semibold text-white"
@@ -971,152 +1166,10 @@ function Card({ task, locale, overlay }: { task: Task; locale: string; overlay?:
           <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: C.border }}>
             <div className="h-full rounded-full" style={{ width: `${progress}%`, background: C.amber }} />
           </div>
-          <span className="text-[10px] font-semibold" style={{ color: C.amber }}>{progress}%</span>
+          {/* «3/45» — pieces done of the list (Elvira, 2026-11-12), not a percentage. */}
+          <span className="text-[10px] font-semibold tabular-nums" style={{ color: C.amber }}>{clDone}/{clTotal}</span>
         </div>
       )}
-    </div>
-  )
-}
-
-function CreateTaskDialog({
-  divisionId, taskTypes, onClose, onCreated,
-}: {
-  divisionId: string
-  taskTypes: TaskTypeDTO[]
-  onClose: () => void
-  onCreated: () => void
-}) {
-  const t = useTranslations("board")
-  // Lazy: the full org user list is only fetched when this dialog opens.
-  const [users, setUsers] = useState<OrgUser[]>([])
-  useEffect(() => {
-    let alive = true
-    fetch("/api/v1/users/assignable", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (alive && j) setUsers(j.data ?? []) })
-      .catch(() => {})
-    return () => { alive = false }
-  }, [])
-  const [title, setTitle] = useState("")
-  const [type, setType] = useState<string>(taskTypes[0]?.name ?? "task")
-  const [priority, setPriority] = useState<string>("medium")
-  const [category, setCategory] = useState<string>("")
-  const [assignedTo, setAssignedTo] = useState<string>("")
-  const [dueDate, setDueDate] = useState<string>("")
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  // Spec: the board "New Task" dialog enforces title 3..200 client-side.
-  const valid = title.trim().length >= 3 && title.trim().length <= 200
-
-  async function submit() {
-    if (!valid || saving) return
-    setSaving(true)
-    setError(null)
-    try {
-      const res = await fetch("/api/v1/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          title: title.trim(),
-          divisionId,
-          status: "backlog",
-          type,
-          priority,
-          ...(category ? { category } : {}),
-          ...(assignedTo ? { assignedTo } : {}),
-          ...(dueDate ? { dueDate: new Date(dueDate).toISOString() } : {}),
-        }),
-      })
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}))
-        setError(j?.message || j?.error || t("changeFailed"))
-        return
-      }
-      onCreated()
-    } catch {
-      setError(t("networkError"))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <div data-crm-dialog="" className="mx-4 w-full max-w-md rounded-lg border border-border p-6 shadow-xl" style={{ background: C.card, color: C.text }} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{t("newTask")}</h2>
-          <button onClick={onClose} style={{ color: C.sub }}><X className="h-5 w-5" /></button>
-        </div>
-
-        <label className="mb-1 block text-sm font-medium">{t("titleLabel")}</label>
-        <input
-          autoFocus
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={200}
-          placeholder={t("titlePlaceholder")}
-          className="mb-3 w-full rounded-md border px-3 py-2 text-sm outline-none"
-          style={{ borderColor: C.input }}
-        />
-
-        <div className="mb-3 grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1 block text-sm font-medium">{t("type")}</label>
-            <select value={type} onChange={(e) => setType(e.target.value)} className="w-full rounded-md border px-2 py-2 text-sm" style={{ borderColor: C.input, background: C.card }}>
-              {taskTypes.map((tt) => <option key={tt.id} value={tt.name}>{tt.displayName}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium">{t("priority")}</label>
-            <select value={priority} onChange={(e) => setPriority(e.target.value)} className="w-full rounded-md border px-2 py-2 text-sm" style={{ borderColor: C.input, background: C.card }}>
-              {PRIORITIES.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
-            </select>
-          </div>
-        </div>
-
-        <div className="mb-3 grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1 block text-sm font-medium">{t("assignee")}</label>
-            <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} className="w-full rounded-md border px-2 py-2 text-sm" style={{ borderColor: C.input, background: C.card }}>
-              <option value="">—</option>
-              {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium">{t("category")}</label>
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-md border px-2 py-2 text-sm" style={{ borderColor: C.input, background: C.card }}>
-              <option value="">—</option>
-              {CATEGORIES.map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-          </div>
-        </div>
-
-        <label className="mb-1 block text-sm font-medium">{t("dueDate")}</label>
-        <input
-          type="date"
-          value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-          className="mb-4 w-full rounded-md border px-3 py-2 text-sm outline-none"
-          style={{ borderColor: C.input }}
-        />
-
-        {error && <p className="mb-3 text-sm" style={{ color: C.red }}>{error}</p>}
-
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: C.border }}>{t("cancel")}</button>
-          <button
-            onClick={submit}
-            disabled={!valid || saving}
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-            style={{ background: C.primary }}
-          >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {saving ? t("creating") : t("create")}
-          </button>
-        </div>
-      </div>
     </div>
   )
 }

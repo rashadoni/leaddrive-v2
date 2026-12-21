@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl"
 import { Check, X, MessageCircle, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PhoneInput } from "@/components/ui/phone-input"
 import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
@@ -12,6 +13,8 @@ import { MtmAgentClientPicker, announceDoctorChanges, doctorChangesLabel, type A
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { changeAgentDoctors } from "@/lib/mtm/assign-agent-doctors"
 import { cn } from "@/lib/utils"
+import { useAgentSections } from "@/hooks/use-agent-sections"
+import { accessManagerOptions } from "@/lib/mtm/access-roster"
 import {
   MTM_AGENT_MAP_COLORS,
   MTM_AGENT_MAP_COLOR_KEYS,
@@ -21,9 +24,10 @@ import {
   normalizeMtmAgentTags,
   validateMtmAgentTags,
 } from "@/lib/mtm/agent-tags"
+import { isWholePhoneNumber } from "@/lib/phone-countries"
 
 /** What the server accepts for a number: «+», a country code, at most 15 digits; spaces and dashes are fine. */
-const internationalPhone = (value: string) => /^\+[1-9]\d{6,14}$/.test(value.replace(/[\s\-()]/g, ""))
+const internationalPhone = (value: string) => isWholePhoneNumber(value.replace(/[\s\-()]/g, ""))
 
 const PROFILE_ERROR: Record<string, string> = {
   MTM_AGENT_PHONE_INVALID: "whatsappPhoneInvalid",
@@ -50,6 +54,8 @@ export interface MtmAgentFormData {
   status?: string | null
   canPlanOwnRoutes?: boolean | null
   canSelfPublishRoutes?: boolean | null
+  canTakeOrders?: boolean | null
+  canUsePlanograms?: boolean | null
   managerId?: string | null
   tags?: string[] | null
   mapColor?: string | null
@@ -58,6 +64,9 @@ export interface MtmAgentFormData {
 interface ManagerOption {
   id: string
   name: string
+  role: string
+  status: string
+  managerId?: string | null
 }
 
 /** Why the label just typed was not added: the card would hold too many, the label is too long, or the text cannot be a label. */
@@ -127,10 +136,13 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
     status: "ACTIVE",
     canPlanOwnRoutes: true,
     canSelfPublishRoutes: false,
+    canTakeOrders: false,
+    canUsePlanograms: true,
     managerId: "",
     tags: [] as string[],
     mapColor: "",
   })
+  const sections = useAgentSections()
   const [managers, setManagers] = useState<ManagerOption[]>([])
   // The label being typed, before Enter or a comma turns it into a chip.
   const [tagDraft, setTagDraft] = useState("")
@@ -171,6 +183,8 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
         status: initialData?.status || "ACTIVE",
         canPlanOwnRoutes: initialData?.canPlanOwnRoutes ?? true,
         canSelfPublishRoutes: initialData?.canSelfPublishRoutes ?? false,
+        canTakeOrders: initialData?.canTakeOrders ?? false,
+        canUsePlanograms: initialData?.canUsePlanograms ?? true,
         managerId: initialData?.managerId || "",
         tags: normalizeMtmAgentTags(initialData?.tags ?? []),
         // A key this build does not know draws no ring on the map, so the
@@ -311,6 +325,9 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
         body: JSON.stringify({
           ...form,
           managerId: form.managerId || null,
+          // As the labels below: a row that left these two out must not save a default over what the card holds.
+          canUsePlanograms: isEdit && form.canUsePlanograms === (initialData?.canUsePlanograms ?? true) ? undefined : form.canUsePlanograms,
+          canTakeOrders: isEdit && form.canTakeOrders === (initialData?.canTakeOrders ?? false) ? undefined : form.canTakeOrders,
           phone: isEdit && !phoneChanged ? undefined : form.phone.trim() || null,
           password: isEdit && passwordOpen && password ? password : undefined,
           tags: sendTags ? labels.tags : undefined,
@@ -366,10 +383,10 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
               >
                 {key === "profile" ? tf("tabProfile") : tf("tabClients")}
                 {key === "clients" && clientChoice.contactIds.length > 0 ? (
-                  <span className="ml-1.5 text-[11px] font-bold text-primary">+{clientChoice.contactIds.length}</span>
+                  <span className="ml-1.5 text-xs font-bold text-primary">+{clientChoice.contactIds.length}</span>
                 ) : null}
                 {key === "clients" && (clientChoice.removeIds?.length ?? 0) > 0 ? (
-                  <span className="ml-1 rounded-full px-1.5 py-0.5 text-[11px] font-bold text-red-700 dark:text-red-300">−{clientChoice.removeIds?.length}</span>
+                  <span className="ml-1 rounded-full px-1.5 py-0.5 text-xs font-bold text-red-700 dark:text-red-300">−{clientChoice.removeIds?.length}</span>
                 ) : null}
               </button>
             ))}
@@ -390,7 +407,7 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="phone">{`${tf("whatsappPhone")}${isEdit ? "" : " *"}`}</Label>
-                <Input id="phone" type="tel" inputMode="tel" placeholder="+994501234567" value={form.phone} onChange={e => update("phone", e.target.value)} required={!isEdit} />
+                <PhoneInput id="phone" placeholder="+994501234567" value={form.phone} onValueChange={phone => update("phone", phone)} required={!isEdit} />
               </div>
               <div>
                 <Label htmlFor="email">{tf("emailOptional")}</Label>
@@ -507,6 +524,36 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
                     <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{tf("allowSelfRoutePublishHint")}</span>
                   </span>
                 </label>
+                {sections.planograms ? (
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm">
+                    <input
+                      id="canUsePlanograms"
+                      className="mt-0.5 h-5 w-5 accent-primary"
+                      type="checkbox"
+                      checked={form.canUsePlanograms}
+                      onChange={(event) => setForm((current) => ({ ...current, canUsePlanograms: event.target.checked }))}
+                    />
+                    <span>
+                      <span className="block font-medium">{tf("usePlanograms")}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{tf("usePlanogramsHint")}</span>
+                    </span>
+                  </label>
+                ) : null}
+                {sections.orders ? (
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm">
+                    <input
+                      id="canTakeOrders"
+                      className="mt-0.5 h-5 w-5 accent-primary"
+                      type="checkbox"
+                      checked={form.canTakeOrders}
+                      onChange={(event) => setForm((current) => ({ ...current, canTakeOrders: event.target.checked }))}
+                    />
+                    <span>
+                      <span className="block font-medium">{tf("takeOrders")}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{tf("takeOrdersHint")}</span>
+                    </span>
+                  </label>
+                ) : null}
               </div>
             ) : null}
             <div>
@@ -629,9 +676,10 @@ export function MtmAgentForm({ open, onOpenChange, onSaved, initialData, orgId }
             </div>
             <div>
               <Label htmlFor="managerId">{tf("manager")}</Label>
-              <Select value={form.managerId} onChange={e => update("managerId", e.target.value)}>
+              <Select id="managerId" value={form.managerId} onChange={e => update("managerId", e.target.value)}>
                 <option value="">{tf("noManager")}</option>
-                {managers.filter(m => m.id !== initialData?.id).map(m => (
+                {/* Leaders only, never this card or anyone under it (owner 2026-12-07: agents were offered too). */}
+                {accessManagerOptions(initialData?.id ?? "", managers).map(m => (
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}
               </Select>

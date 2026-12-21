@@ -11,6 +11,7 @@
  * authentication; this function trusts the auth it is handed exactly as the
  * route trusted withRlsAuth.
  */
+import { isManagerOrAbove } from "@/lib/constants"
 import { hasModule } from "@/lib/modules"
 import type { Role } from "@/lib/permissions"
 import { getOrgModuleContext } from "@/lib/api-auth"
@@ -52,6 +53,7 @@ import {
 import { buildAdvisorCapabilities } from "@/lib/ai/advisor/capabilities"
 import {
   canAccessAllVoiceOverdueData,
+  canAccessVoiceData,
   canAccessVoiceRecord,
   canAccessVoiceSection,
   canAccessVoiceWorkload,
@@ -65,17 +67,47 @@ import {
 } from "@/lib/ai/voice/field-access"
 import { executeVoiceTaskList } from "@/lib/ai/voice/task-list"
 import { isVoiceTaskScopeUnavailable } from "@/lib/ai/voice/task-scope"
+import {
+  buildVoiceBookingsSummary,
+  isVoiceBookingScopeUnavailable,
+  voiceBookingAccess,
+} from "@/lib/ai/voice/booking-read"
 import { buildLeadCoverageSummary } from "@/lib/ai/voice/lead-coverage"
+import {
+  MISSED_PHONE_ORDERS_FEATURE,
+  buildMissedSummary,
+  loadMissedPeriod,
+  type MissedPhoneOrdersAccess,
+} from "@/lib/ai/voice/missed-summary"
+import { hiddenChannelIdsFor } from "@/lib/inbox/channel-access"
+import { buildAttendanceSummary } from "@/lib/ai/voice/attendance-summary"
 
 export type VoiceReadOutcome = { status?: number; body: Record<string, unknown> }
 
 export async function executeVoiceReadTool(params: {
   toolName: VoiceToolName
   filter: unknown
-  auth: { orgId: string; userId: string; role: string; hiddenModules?: string[] }
+  auth: {
+    orgId: string
+    userId: string
+    role: string
+    hiddenModules?: string[]
+    /**
+     * Браузерная сессия, ключ интеграции или бот. Нужен встречам: их
+     * операторами могут быть только люди, и дверь, которая этого не передала,
+     * доступа к встречам не получает (отказ, а не «наверное, человек»).
+     */
+    principalType?: string
+    /** Посчитано аутентификацией по настройкам организации, не браузером. */
+    hideCustomerPhoneForOperators?: boolean
+    /** Номера и страницы, скрытые от этого человека: их звонки и переписки он не слышит. */
+    hiddenChannelConfigIds?: readonly string[]
+  }
   logTurn?: (entry: { outcome: string; keys: string[] }) => void
+  /** The language the answer is in: default stages are named in it, as the board names them. */
+  locale?: "az" | "ru" | "en"
 }): Promise<VoiceReadOutcome> {
-  const { toolName, filter, auth, logTurn } = params
+  const { toolName, filter, auth, logTurn, locale } = params
   // Module gate. Every tool has an entry (asserted by test), so a missing one
   // cannot fall through `filterToolsByTenantModules`'s allow-by-default branch.
   const moduleId = VOICE_TOOL_MODULE[toolName]
@@ -184,7 +216,7 @@ export async function executeVoiceReadTool(params: {
     } }
   }
   if (toolName === "get_pipeline_by_stage") {
-    return { body: { data: await buildPipelineSummary(auth.orgId) } }
+    return { body: { data: await buildPipelineSummary(auth.orgId, locale) } }
   }
   if (toolName === "get_sales_in_period") {
     const input = parsed.data as SalesPeriodInput
@@ -384,6 +416,85 @@ export async function executeVoiceReadTool(params: {
   if (toolName === "get_lead_coverage") {
     return { body: { data: await buildLeadCoverageSummary(auth.orgId, now) } }
   }
+  if (toolName === "get_bookings_summary") {
+    const access = await voiceBookingAccess(auth)
+    // Не оператор встреч — отказ ДАННЫМИ: «вам не слышно», а не «записей нет».
+    if (!access) return { body: { data: { error: "ACCESS_SCOPE_UNAVAILABLE" } } }
+    let timezone: string
+    try {
+      timezone = await loadVoiceReportingTimezone(auth.orgId, auth.userId)
+    } catch {
+      return { body: { data: { error: "REPORTING_TIMEZONE_UNAVAILABLE" } } }
+    }
+    const period = (parsed.data as { period?: "today" | "tomorrow" | "week" }).period ?? "today"
+    return { body: { data: await buildVoiceBookingsSummary(access, period, now, timezone) } }
+  }
+  if (toolName === "get_attendance_summary") {
+    let timezone: string
+    try {
+      timezone = await loadVoiceReportingTimezone(auth.orgId, auth.userId)
+    } catch {
+      return { body: { data: { error: "REPORTING_TIMEZONE_UNAVAILABLE" } } }
+    }
+    const range = parsed.data as { from?: string; to?: string }
+    return { body: {
+      data: await buildAttendanceSummary({
+        orgId: auth.orgId,
+        userId: auth.userId,
+        role: auth.role as Role,
+        hiddenModules: auth.hiddenModules,
+        timezone,
+        now,
+        from: range.from,
+        to: range.to,
+      }),
+    } }
+  }
+  if (toolName === "get_missed_summary") {
+    const role = auth.role as Role
+    // Each part has its own paid module and its own role check. A part that
+    // fails either is reported as unavailable, never as a zero.
+    // Below manager, the call journal shows only AI calls the person placed, and
+    // an inbound AI call has no such person: their count would be a false zero.
+    const canSeeCalls = isManagerOrAbove(role)
+      && canAccessVoiceData(role, orgCtx, { module: "voip", permission: "voip" })
+    const canSeeChats = canAccessVoiceData(role, orgCtx, { module: "omnichannel", permission: "inbox" })
+    // The same gate as the sidebar's «Телефонные заказы»: the organization's
+    // feature, the sales module and the role's right to deals.
+    const phoneOrders: MissedPhoneOrdersAccess = orgCtx.modules?.[MISSED_PHONE_ORDERS_FEATURE] !== true
+      ? "absent"
+      : canAccessVoiceSection(role, orgCtx, "orders") ? "allowed" : "denied"
+    if (!canSeeCalls && !canSeeChats && phoneOrders !== "allowed") {
+      return { body: { data: { error: "ACCESS_SCOPE_UNAVAILABLE" } } }
+    }
+    let timezone: string
+    try {
+      timezone = await loadVoiceReportingTimezone(auth.orgId, auth.userId)
+    } catch {
+      return { body: { data: { error: "REPORTING_TIMEZONE_UNAVAILABLE" } } }
+    }
+    const booking = hasModule(orgCtx, "booking") ? await voiceBookingAccess(auth) : null
+    const hiddenChannelIds = await hiddenChannelIdsFor({
+      orgId: auth.orgId,
+      userId: auth.userId,
+      role: auth.role,
+      principalType: auth.principalType === "api_key" ? "api_key" : "session",
+      hiddenChannelConfigIds: auth.hiddenChannelConfigIds,
+    })
+    return { body: {
+      data: await buildMissedSummary({
+        orgId: auth.orgId,
+        userId: auth.userId,
+        role,
+        period: await loadMissedPeriod(auth.orgId, now, timezone),
+        canSeeCalls,
+        canSeeChats,
+        booking,
+        hiddenChannelIds,
+        phoneOrders,
+      }),
+    } }
+  }
   if (toolName === "get_quotes_summary") {
     return { body: { data: await buildQuotesSummary(auth.orgId, now) } }
   }
@@ -394,12 +505,33 @@ export async function executeVoiceReadTool(params: {
     if (!canAccessVoiceRecord(auth.role as Role, orgCtx, f.type)) {
       return { body: { data: { error: "ACCESS_SCOPE_UNAVAILABLE", type: f.type } } }
     }
-    return { body: {
-      data: await findVoiceRecords(auth.orgId, f.type, f.query, {
-        userId: auth.userId,
-        role: auth.role as Role,
-      }),
-    } }
+    let bookingSearch: { booking: Awaited<ReturnType<typeof voiceBookingAccess>>; timezone: string } | null = null
+    if (f.type === "booking") {
+      try {
+        bookingSearch = {
+          booking: await voiceBookingAccess(auth),
+          // Подсказка кандидата — это день и время записи, значит пояс нужен
+          // ещё до поиска.
+          timezone: await loadVoiceReportingTimezone(auth.orgId, auth.userId),
+        }
+      } catch {
+        return { body: { data: { error: "REPORTING_TIMEZONE_UNAVAILABLE" } } }
+      }
+    }
+    try {
+      return { body: {
+        data: await findVoiceRecords(auth.orgId, f.type, f.query, {
+          userId: auth.userId,
+          role: auth.role as Role,
+          ...(bookingSearch ?? {}),
+        }),
+      } }
+    } catch (error) {
+      if (isVoiceBookingScopeUnavailable(error)) {
+        return { body: { data: { error: "ACCESS_SCOPE_UNAVAILABLE", type: f.type } } }
+      }
+      throw error
+    }
   }
 
   if (toolName === "read_record") {
@@ -409,7 +541,28 @@ export async function executeVoiceReadTool(params: {
     if (!canAccessVoiceRecord(auth.role as Role, orgCtx, f.type)) {
       return { body: { data: { error: "ACCESS_SCOPE_UNAVAILABLE", type: f.type } } }
     }
-    return { body: { data: await readVoiceRecord(auth.orgId, f.type, f.id) } }
+    // Пояс нужен только карточке встречи (её время произносят), но читается
+    // он до читателя: отказ настройки — это свой ответ, а не «нет записи».
+    let timezone = "UTC"
+    if (f.type === "booking") {
+      try {
+        timezone = await loadVoiceReportingTimezone(auth.orgId, auth.userId)
+      } catch {
+        return { body: { data: { error: "REPORTING_TIMEZONE_UNAVAILABLE" } } }
+      }
+    }
+    try {
+      return { body: { data: await readVoiceRecord(auth.orgId, f.type, f.id, {
+        role: auth.role as Role,
+        timezone,
+        booking: f.type === "booking" ? await voiceBookingAccess(auth) : null,
+      }) } }
+    } catch (error) {
+      if (isVoiceBookingScopeUnavailable(error)) {
+        return { body: { data: { error: "ACCESS_SCOPE_UNAVAILABLE", type: f.type } } }
+      }
+      throw error
+    }
   }
 
   return { status: 400, body: { error: "Unhandled voice tool" } }

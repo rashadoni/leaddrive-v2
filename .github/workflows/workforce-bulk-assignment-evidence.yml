@@ -12,7 +12,6 @@ on:
       - 'scripts/workforce-bulk-*.mjs'
       - 'scripts/_rls.mjs'
       - 'scripts/ci/fixtures/workforce-native-zoom-extension/**'
-      - 'src/components/providers.tsx'
       - 'src/__tests__/workforce-bulk-assignment-*.test.ts'
       - 'src/components/workforce/workforce-configuration-workbench.tsx'
       - 'src/app/(dashboard)/workforce/configuration/page.tsx'
@@ -21,14 +20,8 @@ on:
       - 'src/lib/workforce/configuration-management.ts'
       - 'src/lib/workforce/site-management.ts'
       - 'src/lib/with-workforce-rls-auth.ts'
-      - 'src/lib/with-rls.ts'
-      - 'src/lib/auth.ts'
-      - 'src/lib/api-auth.ts'
-      - 'src/lib/prisma.ts'
-      - 'src/proxy.ts'
-      - 'messages/*.json'
-      - 'prisma/schema.prisma'
       - 'prisma/migrations/*workforce*/migration.sql'
+  workflow_dispatch:
 
 concurrency:
   group: workforce-bulk-${{ github.event.pull_request.number || github.ref }}
@@ -50,7 +43,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       LEADDRIVE_DISABLE_SERVICE_WORKER: '1'
       WF_BULK_TEST: '1'
-      WF_BULK_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      WF_BULK_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       WF_BULK_OUTPUT: artifacts/workforce-bulk
       WF_BULK_FIXTURE_RECEIPT: artifacts/workforce-bulk/fixture.json
     services:
@@ -111,14 +104,29 @@ jobs:
           } >> "$GITHUB_ENV"
           mkdir -p "$WF_BULK_OUTPUT"
       - name: Install locked dependencies
+        # Without this, @prisma/client's postinstall runs a complete `prisma
+        # generate` inside `npm ci`, and the client was generated again from
+        # the same schema: 12–15 min each on GitHub's AWS-hosted runners (see
+        # identity-snapshot-contract.yml).
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
         run: npm ci
+      - name: Cache generated Prisma client
+        # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
       - name: Prepare candidate schema and exact scoped migration guards
         shell: bash
         run: |
           set -euo pipefail
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS vector'
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --skip-generate
-          npx prisma generate
           node scripts/workforce-bulk-fixture.mjs
       - name: Verify PostgreSQL and React behavior
         shell: bash

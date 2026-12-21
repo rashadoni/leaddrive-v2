@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * SLA Policies — help article (English).
- * Covers only Settings → SLA Policies (the policy list/table, creating a
+ * Response times (SLA) — help article (English).
+ * Covers only Settings → Response times (SLA) (the policy list/table, creating a
  * policy, first-response and resolution targets, priority, business-hours
  * only, active/inactive, edit and delete). Tickets themselves are NOT in scope.
  */
@@ -22,7 +22,7 @@ export default function SlaPoliciesHelpEn() {
         persona="You are a support lead or operations admin"
         goal="Set response and resolution time targets for tickets and split them by priority"
       >
-        Reach the page via <HelpKey>Settings</HelpKey> → <HelpKey>SLA Policies</HelpKey>. All policies
+        Reach the page via <HelpKey>Settings</HelpKey> → <HelpKey>Response times (SLA)</HelpKey>. All policies
         belong to your organization only. Each policy holds two targets for one priority level
         (critical, high, medium, low): the time for the team to send its <strong>first response</strong>
         {" "}and the time for the ticket to be <strong>fully resolved</strong>.
@@ -30,10 +30,10 @@ export default function SlaPoliciesHelpEn() {
 
       <HelpSection title="What's on the page">
         <p>
-          The header shows a clock icon with <HelpKey>SLA Policies</HelpKey>, the line «Response and
+          The header shows a clock icon with <HelpKey>Response times (SLA)</HelpKey>, the line «Response and
           resolution time targets», and the hint «SLA policies: define response and resolution time
           targets for tickets». Top right is the <HelpKey>Add Policy</HelpKey> button. Below sits a card
-          titled <HelpKey>SLA Policies</HelpKey> containing the policy table. If you have no policies
+          titled <HelpKey>Response times (SLA)</HelpKey> containing the policy table. If you have no policies
           yet, the table shows a «No data available» row instead.
         </p>
         <p>

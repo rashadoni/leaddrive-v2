@@ -24,7 +24,11 @@ permissions:
 jobs:
   verify-controller:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 30, not 15 (owner, 2026-11-27). On a pull request that changes the schema
+    # the Prisma client cache misses, and one generate alone takes 12–15 min on
+    # GitHub's AWS-hosted runners: the same job in mtm-route-field-fixture.yml
+    # was cancelled at 15 in #1781.
+    timeout-minutes: 30
     env:
       DATABASE_URL: postgresql://postgres:fixture-only@127.0.0.1:5432/postgres
     services:
@@ -53,7 +57,18 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx prisma generate
+      - name: Cache generated Prisma client
+        # `npm ci --ignore-scripts` generates nothing; one generate is 12–15
+        # min on GitHub's AWS-hosted runners. The key `static-checks` and
+        # deploy.yml use: schema + pinned Prisma, so main's client is reused.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
       - name: Prove ownership fences, auth flow, parity and real immutable database guards
         env:
           MTM_DEMO_TEST_DATABASE_URL: postgresql://postgres:fixture-only@127.0.0.1:5432/postgres

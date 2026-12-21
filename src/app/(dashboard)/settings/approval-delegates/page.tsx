@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { formatDate as formatDay } from "@/lib/format-date"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,6 +42,7 @@ type OrgUser = {
 export default function ApprovalDelegatesPage() {
   const { data: session } = useSession()
   const t = useTranslations("approvalDelegates")
+  const locale = useLocale()
   const tc = useTranslations("common")
   useAutoTour("approvalDelegates")
   const orgId = session?.user?.organizationId
@@ -143,12 +145,9 @@ export default function ApprovalDelegatesPage() {
     }
   }
 
+  // In the CRM's language, not the browser's: «22 Dec 2026» stood on an Azerbaijani page (2026-12-07).
   function formatDate(iso: string) {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
+    return formatDay(iso, locale, { year: "numeric", month: "short", day: "numeric" })
   }
 
   function isActive(d: Delegate) {
@@ -165,7 +164,7 @@ export default function ApprovalDelegatesPage() {
   return (
     <div className="space-y-6">
       <div data-tour-id="approval-delegates-header" className="flex items-center gap-3">
-        <Link href="/settings">
+        <Link href="/contracts">
           <Button variant="ghost" size="icon">
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -260,11 +259,11 @@ export default function ApprovalDelegatesPage() {
       )}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+        <form onSubmit={submitCreate}>
           <DialogHeader>
             <DialogTitle>{t("createTitle")}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={submitCreate} className="space-y-4 pt-2">
+          <DialogContent className="space-y-4">
             <div className="space-y-1.5">
               <Label>{t("delegateTo")}</Label>
               {usersLoading ? (
@@ -327,18 +326,17 @@ export default function ApprovalDelegatesPage() {
             {createError && (
               <p className="text-sm text-destructive">{createError}</p>
             )}
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                {tc("cancel")}
-              </Button>
-              <Button type="submit" disabled={creating}>
-                {creating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {t("save")}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
+          </DialogContent>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+              {tc("cancel")}
+            </Button>
+            <Button type="submit" disabled={creating}>
+              {creating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {t("save")}
+            </Button>
+          </DialogFooter>
+        </form>
       </Dialog>
     </div>
   )

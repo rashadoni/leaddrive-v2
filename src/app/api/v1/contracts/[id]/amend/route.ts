@@ -53,6 +53,8 @@ import { prisma } from "@/lib/prisma"
 import { orgHasModule, moduleDisabledResponse } from "@/lib/api-auth"
 import { withRlsAuth } from "@/lib/with-rls"
 import { countInFlightEnvelopes } from "@/lib/clm/envelope-guards"
+import { needsReapproval, returnToDraftForReapproval } from "@/lib/clm/contract-safety"
+import { signedTextRefusal } from "@/lib/clm/contract-safety-rules"
 
 // ─── Amendable statuses ───────────────────────────────────────────────────────
 
@@ -77,7 +79,8 @@ const AMENDABLE_STATUSES = ["draft", "pending_approval", "approved", "active", "
 // ─── Request schema ───────────────────────────────────────────────────────────
 
 const amendSchema = z.object({
-  renderedBody: z.string().min(1, "renderedBody is required"),
+  // 1 MB cap, as the editor's save (PUT /body): the text was unbounded here.
+  renderedBody: z.string().min(1, "renderedBody is required").max(1_000_000),
   changeNote: z.string().max(1000).optional(),
   title: z.string().min(1).max(500).optional(),
 })
@@ -115,12 +118,13 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
     organizationId: string
     title: string
     status: string
+    signedAt: Date | null
   } | null
 
   try {
     contract = await prisma.contract.findFirst({
       where: { id: contractId, organizationId: orgId },
-      select: { id: true, organizationId: true, title: true, status: true },
+      select: { id: true, organizationId: true, title: true, status: true, signedAt: true },
     })
   } catch (e) {
     console.error("[amend POST] contract lookup failed:", e)
@@ -140,6 +144,17 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         code: "NOT_AMENDABLE",
       },
       { status: 409 }
+    )
+  }
+
+  // A signed contract's text changes by a supplementary agreement; only an administrator corrects it
+  // (contract-safety-rules.ts, signedTextRefusal). The editor's save and the .docx import asked this,
+  // this route did not: whoever edits contracts replaced the signed words through it.
+  const signedRefusal = signedTextRefusal(contract, auth.role)
+  if (signedRefusal) {
+    return NextResponse.json(
+      { error: "Only an administrator may change the text of a signed contract", code: signedRefusal },
+      { status: 403 },
     )
   }
 
@@ -175,6 +190,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
   //   check above.
   for (let attempt = 0; attempt <= 3; attempt++) {
     try {
+      let returnedToDraft = false
       const version = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         // CAS: read current MAX(versionNo) inside the tx
         const maxResult = await tx.$queryRaw<Array<{ max: number | null }>>`
@@ -208,7 +224,10 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
         // returning count===1 means the contract was still in an amendable state
         // when we ran the update. count===0 means a concurrent transition moved it
         // to a terminal state → throw to roll back the tx → caller returns 409.
-        const contractUpdate: Record<string, unknown> = { renderedBody }
+        // `bodyHtml` is cleared with it: the editor shows the rich text when there is one, so the old
+        // one would contradict the words just written here. Without it the editor seeds itself from
+        // `renderedBody` (seed-body-html.ts, getOrSeedBodyHtml).
+        const contractUpdate: Record<string, unknown> = { renderedBody, bodyHtml: null }
         if (title !== undefined) contractUpdate.title = title
 
         const updateResult = await tx.contract.updateMany({
@@ -227,6 +246,16 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
             `Cannot amend: contract moved to a non-amendable state concurrently`
           )
         }
+
+        // An amendment of a contract in approval or approved is approved again
+        // (owner 2026-11-26, «Опасные места»; src/lib/clm/contract-safety.ts).
+        if (needsReapproval(contract)) returnedToDraft = await returnToDraftForReapproval(tx, {
+          orgId,
+          contractId,
+          reason: "contract_changed",
+          actorUserId: userId ?? null,
+          at: new Date(),
+        })
 
         return newVersion
       })
@@ -265,6 +294,7 @@ export const POST = withRlsAuth("contracts", "write", async (req, auth, { params
             createdBy: version.createdBy,
             createdAt: version.createdAt,
           },
+          returnedToDraft,
         },
       })
     } catch (e) {

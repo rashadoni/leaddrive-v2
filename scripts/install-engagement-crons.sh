@@ -4,10 +4,12 @@
 # (and on any new shared-box tenant / dedicated box like fanum):
 #   bash /opt/leaddrive-v2/.next/standalone/scripts/install-engagement-crons.sh
 #
-# Mirrors install-contract-crons.sh. These five features ship working but lie
+# «Сценарии продаж» (sequences) moved to install-resilience-crons.sh on 2026-12-08:
+# every deploy installs it there.
+#
+# Mirrors install-contract-crons.sh. These four features ship working but lie
 # DORMANT until their crontab line exists (no error, just nothing fires):
 #   loyalty-expiry          — D8: expire loyalty points per Organization.settings.loyaltyPointsExpiryDays (daily 02:00; no-op for tenants without expiry configured)
-#   sequences               — S3: advance due sales-sequence enrollment steps (every 15 min)
 #   social-poll             — §5: poll Twitter/TikTok/YouTube/VK/Telegram for mentions (every 30 min; no-op without connected accounts)
 #   post-resolution-survey  — B9: catch-up re-send of CSAT/NPS invites whose primary send failed (hourly; bounded 2h window + 30-day suppression)
 #   account-engagement-recompute — C5: recompute ABM account score+grade from intent signals + write a score snapshot (daily 02:30; no-op until companies are promoted to accounts)
@@ -26,7 +28,6 @@ LOG=/var/log/leaddrive-cron.log
 # "schedule|endpoint-name"
 JOBS=(
   "0 2 * * *|loyalty-expiry"
-  "*/15 * * * *|sequences"
   "*/30 * * * *|social-poll"
   "0 * * * *|post-resolution-survey"
   "30 2 * * *|account-engagement-recompute"

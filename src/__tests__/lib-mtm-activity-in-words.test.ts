@@ -13,6 +13,7 @@ import {
   actionLabelKey,
   activityActorName,
   activityDataSummary,
+  activitySubjectName,
   canonicalAction,
 } from "@/lib/mtm/activity-actions"
 
@@ -34,6 +35,12 @@ const PROD_ACTIONS = [
   "CUSTOMER_CREATE", "CUSTOMER_DELETE", "FIELD_ASSIGNMENT_UPSERT", "ORGANIZATION_BULK_UNASSIGN",
   "VISIT_ACTION_COMPLETE", "VISIT_RESULT_UPDATE", "check_out", "complete_task", "create_order", "login",
   "resolve_alert", "AGENT_CREATE", "WORKDAY_REOPEN", "WORKDAY_REOPEN_UNDO", "HRM_REQUEST_DECISION",
+  // 2026-11-01, Zeytun Pharma: read as «Əməliyyat · Qeyd» (owner: «мало информации»).
+  "CONTACT_CREATE", "FIELD_ORGANIZATION_CREATE", "MOBILE_LOGIN_CODE_SENT", "MOBILE_PASSWORD_SET_BY_CODE",
+  "MOBILE_LOGIN_CODE_ACCEPTED", "CONTACT_BULK_ASSIGN", "MTM_ATTENDANCE_CALENDAR_ADDED", "MTM_ATTENDANCE_SCREEN_PAIRING_STARTED",
+  "MTM_ATTENDANCE_PARTICIPATION_CHANGED", "MTM_ATTENDANCE_EMPLOYEE_CREATED", "MTM_ATTENDANCE_EMPLOYMENT_RECORDED",
+  "WORKFORCE_EMPLOYMENT_EVENT_RECORDED", "CUSTOMER_LOCATION_REQUEST", "MTM_ATTENDANCE_REMINDER_POLICY_CHANGED",
+  "MTM_ATTENDANCE_EXPLANATION_DECIDED", "MTM_ATTENDANCE_EXPLANATION_ANSWERED", "MTM_ATTENDANCE_EXPLANATION_REQUESTED",
 ]
 
 describe("the activity journal in words", () => {
@@ -64,6 +71,26 @@ describe("the activity journal in words", () => {
     expect(activityActorName({ actor: null, agent: null }, t)).toBe("Кто — не записано")
   })
 
+  it("says whom a row is about: the client, else the employee — and him after his card is gone", () => {
+    const t = (key: string) => key
+    const admin = { userId: "u", name: "Rashad" }
+    // The card stays since #1100: the API joins it, removed or not.
+    expect(activitySubjectName({ action: "AGENT_DELETE", actor: admin, agent: { name: "Anar Məmmədov" } }, t)).toBe("Anar Məmmədov")
+    // Removed before #1100: the link to him is null, his name is in the row.
+    expect(activitySubjectName({ action: "AGENT_DELETE", actor: admin, agent: null, oldData: { id: "a1", name: " Anar Məmmədov ", role: "AGENT" } }, t)).toBe("Anar Məmmədov")
+    expect(activitySubjectName({ action: "AGENT_CREATE", actor: admin, agent: null, newData: { name: "Leyla" } }, t)).toBe("Leyla")
+    expect(activitySubjectName({ action: "AGENT_UPDATE", actor: admin, agent: null, oldData: { name: "Old" }, newData: { name: "New" } }, t)).toBe("New")
+    expect(activitySubjectName({ action: "AGENT_UPDATE", actor: admin, agent: null, oldData: { name: "Same", tags: ["note"] }, newData: { phone: "+994" } }, t)).toBe("Same")
+    // No name in the row: nobody, as before — and never a label or the colour.
+    expect(activitySubjectName({ action: "AGENT_UPDATE", actor: admin, agent: null, oldData: { tags: ["slow"], mapColor: "#f00" } }, t)).toBeNull()
+    // Another kind of row does not borrow a name from its data.
+    expect(activitySubjectName({ action: "MAP_ZONE_DELETE", actor: admin, agent: null, oldData: { name: "Zone" } }, t)).toBeNull()
+    // The client wins; the actor is not his own subject.
+    expect(activitySubjectName({ action: "CHECK_IN", actor: null, agent: { name: "Anar" }, subject: { customerName: "Aptek 5" } as never }, t)).toBe("Aptek 5")
+    expect(activitySubjectName({ action: "CHECK_IN", actor: null, agent: { name: "Anar" } }, t)).toBeNull()
+    expect(readFileSync("src/app/(dashboard)/mtm/activity/page.tsx", "utf8")).toContain("activitySubjectName(l, t)")
+  })
+
   it("summarizes a broadcast, a bulk assignment and an upload by their own facts", () => {
     const t = (key: string, values?: Record<string, unknown>) => `${key}:${values?.count ?? ""}`
     expect(activityDataSummary({ action: "MESSAGE_BROADCAST", newData: { recipientAgentIds: ["a", "b", "c"] } }, t)).toBe("detailRecipients:3")
@@ -75,6 +102,50 @@ describe("the activity journal in words", () => {
       expect(messages[locale].detailOrganizations).toContain("{count, plural,")
     }
     expect(messages.ru.detailRecipients).toContain("few {")
+  })
+})
+
+describe("the journal says the facts of a change (owner, 2026-11-01: «мало информации»)", () => {
+  const t = (key: string, values?: Record<string, unknown>) => {
+    let node: unknown = messages.az
+    for (const part of key.split(".")) node = (node as Record<string, unknown> | undefined)?.[part]
+    const raw = typeof node === "string" ? node : key
+    const plural = raw.match(/^\{count, plural,.* other \{# ([^}]*)\}\}$/)
+    if (plural) return `${values?.count} ${plural[1]}`
+    return raw.replace(/\{(\w+)\}/g, (_m, name) => String(values?.[name] ?? ""))
+  }
+
+  it("a calendar day: its date, its name and its kind", () => {
+    expect(activityDataSummary({ action: "MTM_ATTENDANCE_CALENDAR_ADDED", newData: { date: "2026-12-31", kind: "PUBLIC_HOLIDAY", name: "Həmrəylik Günü" } }, t, "az"))
+      .toMatch(/^31 dekabr · Həmrəylik Günü · bayram$/)
+  })
+
+  it("an explanation: the day, lateness or absence, and how it was decided", () => {
+    expect(activityDataSummary({ action: "MTM_ATTENDANCE_EXPLANATION_REQUESTED", newData: { date: "2026-10-30", kind: "LATE" } }, t, "az")).toBe("30 oktyabr · gecikmə")
+    expect(activityDataSummary({ action: "MTM_ATTENDANCE_EXPLANATION_DECIDED", newData: { status: "REJECTED" } }, t, "az")).toBe("rədd edildi")
+  })
+
+  it("a sign-in by code: the phone only as it was masked, and how the password was set", () => {
+    expect(activityDataSummary({ action: "MOBILE_LOGIN_CODE_SENT", newData: { phone: "+99410•••7110", messageId: "wamid.X" } }, t, "az")).toBe("+99410•••7110")
+    expect(activityDataSummary({ action: "MOBILE_LOGIN_CODE_SENT", newData: { phone: "+994105107110" } }, t, "az")).toBeNull()
+    expect(activityDataSummary({ action: "MOBILE_PASSWORD_SET_BY_CODE", newData: { reason: "whatsapp_code" } }, t, "az")).toBe("WhatsApp kodu ilə")
+  })
+
+  it("clients handed over: how many", () => {
+    expect(activityDataSummary({ action: "CONTACT_BULK_ASSIGN", newData: { contactIds: ["a", "b", "c"] } }, t, "az")).toBe("3 müştəri")
+  })
+
+  it("the page shows who, what, to whom and the facts — and no «Qeyd» standing in for nothing", () => {
+    const page = readFileSync("src/app/(dashboard)/mtm/activity/page.tsx", "utf8")
+    for (const id of ["mtm-activity-time", "mtm-activity-who", "mtm-activity-action", "mtm-activity-subject", "mtm-activity-details"]) expect(page).toContain(`data-testid="${id}"`)
+    expect(page).toContain("if (mtmActivityEntityKey(l.entity)) return mtmActivityEntityText(l, t)")
+    // The time column: formatDate in Azerbaijani has no hours, and it stood empty on prod.
+    expect(page).toContain("const timeOf = (iso: string) => formatTime(iso, locale,")
+  })
+
+  it("writes the hour of a row in Azerbaijani too", async () => {
+    const { formatTime } = await import("@/lib/format-date")
+    expect(formatTime("2026-11-01T12:40:59Z", "az", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Baku" })).toBe("16:40")
   })
 })
 

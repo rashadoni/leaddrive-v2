@@ -34,17 +34,19 @@ export default function CompanydetailHelpAz() {
         <p>
           Yuxarıda geriyə qayıt oxu (←), şirkət adının baş hərfi olan rəngli nişan, şirkətin{" "}
           <strong>adı</strong>, yanında sahə (sənaye) və <strong>status</strong> nişanı (məs. yaşıl{" "}
-          <em>active</em>), sağ küncdə isə <HelpKey>Redaktə et</HelpKey> düyməsi durur. Onun altında
+          <em>active</em>). Altında əməllər zolağı: <HelpKey>Yeni sövdələşmə</HelpKey> və <HelpKey>Yeni müqavilə</HelpKey>{" "}
+          plitələri, redaktə — <HelpKey>Daha çox</HelpKey> altında; daha aşağıda «Şirkətin sənədləri və adamları» plitələri —
+          kontaktlar, sövdələşmələr, müqavilələr, lidlər sayı ilə, basılan plitə öz tabını açır. Onun altında
           dörd rəngli KPI kartı, sonra əlaqə məlumatı sətri (veb-sayt, telefon, e-poçt, şəhər/ölkə),
           ən altda isə tablı bölmə gəlir.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Kontaktlar (KPI)">Bu şirkətə bağlı əlaqə şəxslərinin ümumi sayı.</HelpDef>
           <HelpDef term="Aktiv sövdələşmələr (KPI)">Hazırda davam edən sövdələşmələr — Qazanılmış (WON) və İtirilmiş (LOST) xaricdə.</HelpDef>
-          <HelpDef term="Huni (KPI)">Aktiv sövdələşmələrin ümumi dəyəri, manatla (₼).</HelpDef>
+          <HelpDef term="Huni (KPI)">Aktiv sövdələşmələrin ümumi dəyəri, hər valyuta üzrə ayrıca.</HelpDef>
           <HelpDef term="Müştəri günləri (KPI)">Şirkətin CRM-ə əlavə olunmasından keçən gün sayı.</HelpDef>
           <HelpDef term="Əlaqə məlumatı sətri">Veb-sayt, telefon, e-poçt və yer (şəhər, ölkə) kartları; məlumat yoxdursa «—» göstərilir.</HelpDef>
-          <HelpDef term="Tablar">İcmal, Kontaktlar, Sövdələşmələr, Xronologiya, Zənglər (Calls) və Qiymətləndirmə.</HelpDef>
+          <HelpDef term="Tablar">İcmal, Kontaktlar, Sövdələşmələr, Xronologiya, Zənglər və Qiymətləndirmə.</HelpDef>
           <HelpDef term="Vahid xronologiya">Fəaliyyət, sövdələşmə, bilet, zəng, e-poçt və mesajların vahid, tarixə görə düzülmüş lenti.</HelpDef>
         </dl>
         <p>
@@ -62,8 +64,8 @@ export default function CompanydetailHelpAz() {
             <HelpKey>Müştəri günləri</HelpKey>.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Dörd rəngli kart yan-yana durur, hər birində ikona, rəqəm və ad. Huni kartı dəyəri manatla
-            (₼) göstərir. Hər kartın üstünə gələndə nəyi saydığını izah edən ipucu çıxır.
+            Dörd rəngli kart yan-yana durur, hər birində ikona, rəqəm və ad. Huni kartı məbləği
+            sövdələşmələrin hər valyutası üzrə ayrıca göstərir. Hər kartın üstünə gələndə nəyi saydığını izah edən ipucu çıxır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -96,9 +98,11 @@ export default function CompanydetailHelpAz() {
             <HelpKey>Kontaktlar</HelpKey> tabını açın — bu şirkətə bağlı insanların siyahısıdır.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Hər kontakt baş hərfli dairəvi nişan, ad, vəzifə (yoxdursa «—»), sağda isə e-poçt və telefonla
-            sətir kimi göstərilir. Sətrə klikləsəniz, həmin kontaktın səhifəsinə keçirsiniz. Kontakt yoxdursa
-            «Kontakt yoxdur» yazılır.
+            Hər kontakt baş hərfli dairəvi nişan, ad, vəzifə, telefon və e-poçtla sətir kimi göstərilir.
+            Ada klikləsəniz, həmin kontaktın səhifəsinə keçirsiniz. Siyahının üstündə iki düymə var:{" "}
+            <HelpKey>Kontakt əlavə et</HelpKey> yeni adamı birbaşa bu şirkətdə yaradır,{" "}
+            <HelpKey>Mövcud kontaktı bağla</HelpKey> CRM-də artıq olan adamı tapır. Hər sətirdə{" "}
+            <HelpKey>Şirkətdən çıxar</HelpKey> var: kontakt şirkətdən ayrılır, amma CRM-də qalır.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
@@ -109,6 +113,10 @@ export default function CompanydetailHelpAz() {
             Hər sövdələşmə adı, mərhələ nişanı (LEAD, QUALIFIED, PROPOSAL, NEGOTIATION, WON, LOST — rəngli),
             sağda dəyəri (məbləğ + valyuta) və yaranma tarixi ilə sadalanır. Sətrə klik həmin sövdələşmənin
             səhifəsinə aparır. Boşdursa «Sövdələşmə yoxdur» göstərilir.
+          </HelpCallout>
+          <HelpCallout kind="tip">
+            «Sövdələşmələr»in yanında <HelpKey>Lidlər</HelpKey> tabı var: bu şirkətə bağlı lidlər və şirkəti
+            formaya dərhal qoyan <HelpKey>Yeni lid</HelpKey> düyməsi. Tabı lidlərə girişi olanlar görür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
@@ -127,7 +135,7 @@ export default function CompanydetailHelpAz() {
       <HelpSection title="Addım-addım: zənglər və qiymət profili">
         <HelpStep n={1}>
           <p>
-            <HelpKey>Calls</HelpKey> (Zənglər) tabını açın.
+            <HelpKey>Zənglər</HelpKey> tabını açın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Bu tab ilk dəfə açılanda zəng tarixçəsi yüklənir (fırlanan göstərici). Sonra cədvəl görünür:
@@ -158,9 +166,12 @@ export default function CompanydetailHelpAz() {
       </HelpSection>
 
       <HelpSection title="Addım-addım: şirkət məlumatlarını redaktə et">
+        <p>
+          Şirkətinizin yaratdığı sahələr «İcmal» tabında birinci durur — <HelpKey>Xüsusi sahələr</HelpKey> kartı. Yerində dəyişmək üçün <HelpKey>Sahələri dəyiş</HelpKey> basın; şirkət formasında da onlar var.
+        </p>
         <HelpStep n={1}>
           <p>
-            Sağ yuxarıdakı <HelpKey>Redaktə et</HelpKey> düyməsini (qələm ikonası) basın.
+            Adın altında <HelpKey>Daha çox</HelpKey> basın və <HelpKey>Redaktə et</HelpKey> seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             «Şirkəti redaktə et» başlıqlı pəncərə mövcud dəyərlərlə əvvəlcədən doldurulmuş halda açılır:{" "}
@@ -199,7 +210,7 @@ export default function CompanydetailHelpAz() {
       <HelpCallout kind="warning">
         <p>
           Telefon nömrəsi yanındakı zəng ikonası real zəng başladır — yanlışlıqla basmayın. Zəng tarixçəsi
-          yalnız <HelpKey>Calls</HelpKey> tabını açanda yüklənir, ona görə cədvəl ilk anda boş görünə bilər.
+          yalnız <HelpKey>Zənglər</HelpKey> tabını açanda yüklənir, ona görə cədvəl ilk anda boş görünə bilər.
         </p>
       </HelpCallout>
 

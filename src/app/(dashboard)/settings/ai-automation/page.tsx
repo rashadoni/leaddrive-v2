@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
+import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -178,6 +179,10 @@ const AI_FEATURE_KEYS: { key: AiAutomationFlag; labelKey: string; descKey: strin
   { key: "ai_daily_briefing", labelKey: "dailyBriefing", descKey: "dailyBriefingDesc", category: "analytics" },
   { key: "ai_anomaly_detection", labelKey: "anomalyDetection", descKey: "anomalyDetectionDesc", category: "analytics" },
   { key: "ai_lead_scoring", labelKey: "leadScoring", descKey: "leadScoringDesc", category: "analytics" },
+  { key: "ai_semantic_search", labelKey: "contractSemanticSearch", descKey: "contractSemanticSearchDesc", category: "copilot" },
+  { key: "ai_clause_extraction", labelKey: "contractClauseExtraction", descKey: "contractClauseExtractionDesc", category: "copilot" },
+  { key: "ai_risk_scoring", labelKey: "contractRiskScoring", descKey: "contractRiskScoringDesc", category: "copilot" },
+  { key: "ai_redline", labelKey: "contractRedline", descKey: "contractRedlineDesc", category: "copilot" },
   { key: "ai_auto_acknowledge_shadow", labelKey: "autoAcknowledgeShadow", descKey: "autoAcknowledgeShadowDesc", category: "autopilot", scenario: "acknowledge", mode: "shadow" },
   { key: "ai_auto_followup_shadow", labelKey: "autoFollowupShadow", descKey: "autoFollowupShadowDesc", category: "autopilot", scenario: "followup", mode: "shadow" },
   { key: "ai_auto_payment_reminder_shadow", labelKey: "paymentReminderShadow", descKey: "paymentReminderShadowDesc", category: "autopilot", scenario: "payment", mode: "shadow" },
@@ -237,11 +242,12 @@ export default function AiAutomationPage() {
   useAutoTour("aiAutomation")
   const orgId = (session?.user as { organizationId?: string } | undefined)?.organizationId
   const [features, setFeatures] = useState<AiFeature[]>([])
-  const [budget, setBudget] = useState<{ spent: number; limit: number; remaining: number } | null>(null)
-  const [budgetLimit, setBudgetLimit] = useState("")
-  // A6 — granular AI limits (per-conversation, per-contact/day, output tokens).
-  const [aiLimits, setAiLimits] = useState<{ maxRepliesPerConversation: string; maxRepliesPerContactPerDay: string; maxOutputTokens: string }>({ maxRepliesPerConversation: "", maxRepliesPerContactPerDay: "", maxOutputTokens: "" })
+  const [budget, setBudget] = useState<{ spent: number; limit: number | null; remaining: number | null } | null>(null)
+  // A6 — granular AI limits (per customer per thirty days, output tokens).
+  const [aiLimits, setAiLimits] = useState<{ maxRepliesPerContactPerMonth: string; maxOutputTokens: string }>({ maxRepliesPerContactPerMonth: "", maxOutputTokens: "" })
   const [savingLimits, setSavingLimits] = useState(false)
+  // The server refuses a number out of range; say so instead of looking saved.
+  const [limitsResult, setLimitsResult] = useState<"saved" | "failed" | null>(null)
   const [stats, setStats] = useState<{ approvedThisMonth: number; rejectedThisMonth: number; pending: number; minutesSaved: number; byFeature: Record<string, number> } | null>(null)
   const [advisorSettings, setAdvisorSettings] = useState<AdvisorSettingsPayload | null>(null)
   const [advisorSettingsError, setAdvisorSettingsError] = useState<AdvisorSettingsError | null>(null)
@@ -251,7 +257,6 @@ export default function AiAutomationPage() {
     actionTypeDailyLimit: "25",
     maxAutonomyLevel: "L2" as AdvisorSettingsPayload["settings"]["maxAutonomyLevel"],
   })
-  const [savingBudget, setSavingBudget] = useState(false)
   const [savingAdvisor, setSavingAdvisor] = useState(false)
   const [advisorBusyKey, setAdvisorBusyKey] = useState<string | null>(null)
   const [delivery, setDelivery] = useState({ telegramBotToken: "", telegramChatId: "", slackWebhookUrl: "" })
@@ -319,13 +324,11 @@ export default function AiAutomationPage() {
       if (budgetRes?.data) {
         if (budgetRes.data.limits) {
           setAiLimits({
-            maxRepliesPerConversation: String(budgetRes.data.limits.maxRepliesPerConversation),
-            maxRepliesPerContactPerDay: String(budgetRes.data.limits.maxRepliesPerContactPerDay),
+            maxRepliesPerContactPerMonth: String(budgetRes.data.limits.maxRepliesPerContactPerMonth),
             maxOutputTokens: String(budgetRes.data.limits.maxOutputTokens),
           })
         }
         setBudget(budgetRes.data)
-        setBudgetLimit(String(budgetRes.data.limit))
       }
 
       if (deliveryRes?.data) {
@@ -359,36 +362,24 @@ export default function AiAutomationPage() {
     setToggling(null)
   }
 
-  const saveBudgetLimit = async () => {
-    const val = parseFloat(budgetLimit)
-    if (isNaN(val) || val <= 0) return
-    setSavingBudget(true)
-    try {
-      await fetch("/api/v1/settings/ai-budget", {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ limit: val }),
-      })
-      setBudget(prev => prev ? { ...prev, limit: val, remaining: Math.max(0, val - prev.spent) } : prev)
-    } catch {}
-    setSavingBudget(false)
-  }
-
   const saveAiLimits = async () => {
     const ints = {
-      maxRepliesPerConversation: parseInt(aiLimits.maxRepliesPerConversation),
-      maxRepliesPerContactPerDay: parseInt(aiLimits.maxRepliesPerContactPerDay),
+      maxRepliesPerContactPerMonth: parseInt(aiLimits.maxRepliesPerContactPerMonth),
       maxOutputTokens: parseInt(aiLimits.maxOutputTokens),
     }
-    if (Object.values(ints).some((v) => !Number.isInteger(v) || v <= 0)) return
+    if (Object.values(ints).some((v) => !Number.isInteger(v) || v <= 0)) { setLimitsResult("failed"); return }
     setSavingLimits(true)
+    setLimitsResult(null)
     try {
-      await fetch("/api/v1/settings/ai-budget", {
+      const res = await fetch("/api/v1/settings/ai-budget", {
         method: "PATCH",
         headers,
         body: JSON.stringify({ aiLimits: ints }),
       })
-    } catch {}
+      setLimitsResult(res.ok ? "saved" : "failed")
+    } catch {
+      setLimitsResult("failed")
+    }
     setSavingLimits(false)
   }
 
@@ -632,39 +623,33 @@ export default function AiAutomationPage() {
                   </PopoverContent>
                 </Popover>
               </h3>
-              <Badge variant={budget.spent >= budget.limit ? "destructive" : budget.spent >= budget.limit * 0.8 ? "secondary" : "outline"} className="text-xs">
-                ${budget.spent.toFixed(3)} / ${budget.limit.toFixed(2)}
+              <Badge variant={budget.limit !== null && budget.spent >= budget.limit ? "destructive" : budget.limit !== null && budget.spent >= budget.limit * 0.8 ? "secondary" : "outline"} className="text-xs">
+                ${budget.spent.toFixed(3)}{budget.limit !== null ? ` / $${budget.limit.toFixed(2)}` : ""}
               </Badge>
             </div>
-            {/* Progress bar */}
-            <div className="h-2 bg-muted rounded-full overflow-hidden mb-3">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  budget.spent >= budget.limit ? "bg-red-500" : budget.spent >= budget.limit * 0.8 ? "bg-amber-500" : "bg-emerald-500"
-                }`}
-                style={{ width: `${Math.min(100, (budget.spent / budget.limit) * 100)}%` }}
-              />
-            </div>
+            {/* Progress bar: only against a limit the organization set. */}
+            {budget.limit !== null && (
+              <div className="h-2 bg-muted rounded-full overflow-hidden mb-3">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    budget.spent >= budget.limit ? "bg-red-500" : budget.spent >= budget.limit * 0.8 ? "bg-amber-500" : "bg-emerald-500"
+                  }`}
+                  style={{ width: `${Math.min(100, (budget.spent / budget.limit) * 100)}%` }}
+                />
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs text-muted-foreground whitespace-nowrap">{t("dailyLimit")}: $</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0.5"
-                value={budgetLimit}
-                onChange={e => setBudgetLimit(e.target.value)}
-                className="h-7 w-20 text-xs border border-input rounded px-2 bg-background"
-              />
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveBudgetLimit} disabled={savingBudget}>
-                {savingBudget ? "..." : t("save")}
-              </Button>
-              <span className="text-[10px] text-muted-foreground sm:ml-auto">{t("budgetRemaining")}: ${budget.remaining.toFixed(3)}</span>
+              {/* The organization's own limit (owner, 2026-11-11), set in «ИИ и расходы». */}
+              <span className="text-xs text-muted-foreground">{t("monthlyLimit")}: {budget.limit !== null ? `$${budget.limit.toFixed(2)}` : t("noMonthlyLimit")}</span>
+              <Link href="/settings/ai-spend" className="text-xs font-medium text-primary hover:underline">{t("spendLink")}</Link>
+              {budget.remaining !== null && (
+                <span className="text-[10px] text-muted-foreground sm:ml-auto">{t("budgetRemaining")}: ${budget.remaining.toFixed(3)}</span>
+              )}
             </div>
-            {/* A6 — granular limits: one level below the daily USD cap. */}
+            {/* A6 — granular limits: one level below the monthly USD cap. */}
             <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
               {([
-                ["maxRepliesPerConversation", t("limitPerConversation")],
-                ["maxRepliesPerContactPerDay", t("limitPerContactDay")],
+                ["maxRepliesPerContactPerMonth", t("limitPerContactMonth")],
                 ["maxOutputTokens", t("limitOutputTokens")],
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex flex-col gap-1 text-[10px] text-muted-foreground">
@@ -673,7 +658,7 @@ export default function AiAutomationPage() {
                     type="number"
                     min="1"
                     value={aiLimits[key]}
-                    onChange={(e) => setAiLimits((prev) => ({ ...prev, [key]: e.target.value }))}
+                    onChange={(e) => { setLimitsResult(null); setAiLimits((prev) => ({ ...prev, [key]: e.target.value })) }}
                     className="h-7 w-24 rounded border border-input bg-background px-2 text-xs"
                   />
                 </label>
@@ -681,6 +666,8 @@ export default function AiAutomationPage() {
               <Button size="sm" variant="outline" className="h-7 text-xs" onClick={saveAiLimits} disabled={savingLimits}>
                 {savingLimits ? "..." : t("save")}
               </Button>
+              {limitsResult === "saved" && <span role="status" className="text-xs text-green-600">{t("saved")}</span>}
+              {limitsResult === "failed" && <span role="alert" className="text-xs text-red-600">{t("limitsSaveFailed")}</span>}
               <span className="basis-full text-[10px] text-muted-foreground">{t("limitsHint")}</span>
             </div>
           </CardContent>
@@ -1139,13 +1126,15 @@ export default function AiAutomationPage() {
 
       {/* Feature Toggles */}
       <div data-tour-id="ai-toggles" className="space-y-6 mb-8">
-        {grouped.analytics.length > 0 && (
-          <div>
-            <h2 className="text-sm font-semibold flex items-center gap-1.5 mb-3 text-blue-600">
-              <Eye className="h-4 w-4" /> {t("analytics")}
+        {/* Analytics, then the copilot: tools a person calls on a record (the contract's AI buttons
+            and its smart search) — the same one switch per row. */}
+        {([["analytics", Eye, "text-blue-600"], ["copilot", Sparkles, "text-violet-600"]] as const).map(([group, GroupIcon, groupColor]) => grouped[group].length > 0 && (
+          <div key={group} data-testid={`ai-group-${group}`}>
+            <h2 className={`text-sm font-semibold flex items-center gap-1.5 mb-3 ${groupColor}`}>
+              <GroupIcon className="h-4 w-4" /> {t(group)}
             </h2>
             <div className="grid gap-2">
-              {grouped.analytics.map(f => {
+              {grouped[group].map(f => {
                 const previewKey = ANALYTICS_PREVIEW_KEYS[f.key]
                 const isFeatExpanded = expandedFeature === f.key
                 return (
@@ -1201,7 +1190,7 @@ export default function AiAutomationPage() {
               })}
             </div>
           </div>
-        )}
+        ))}
 
         {grouped.autopilot.length > 0 && (
           <div>

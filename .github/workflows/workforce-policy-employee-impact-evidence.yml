@@ -20,23 +20,9 @@ on:
       - "src/components/workforce/workforce-policy-version-comparison.tsx"
       - "src/components/workforce/workforce-policy-restore-draft.tsx"
       - "src/components/workforce/workforce-policy-future-window-preview.tsx"
-      - "src/components/ui/button.tsx"
-      - "src/components/ui/input.tsx"
-      - "src/components/ui/select.tsx"
       - "src/app/(dashboard)/workforce/configuration/policy-versions/page.tsx"
       - "src/app/api/v1/workforce/configuration/policies/search/route.ts"
       - "src/app/api/v1/workforce/configuration/policies/compare/route.ts"
-      - "src/components/providers.tsx"
-      - "src/app/(dashboard)/layout.tsx"
-      - "src/lib/auth.ts"
-      - "src/lib/api-auth.ts"
-      - "src/lib/rls-context.ts"
-      - "src/lib/prisma.ts"
-      - "src/lib/tenant-capabilities.ts"
-      - "src/lib/permissions.ts"
-      - "src/lib/rate-limit.ts"
-      - "src/proxy.ts"
-      - "messages/*.json"
       - "src/lib/workforce/policy*.ts"
       - "src/lib/workforce/team-membership.ts"
       - "src/lib/workforce/sensitive-operation-log.ts"
@@ -44,17 +30,11 @@ on:
       - "src/lib/workforce/access*.ts"
       - "src/lib/workforce/granular-access-rollout.ts"
       - "src/lib/with-workforce-rls-auth.ts"
-      - "src/lib/with-rls.ts"
-      - "src/lib/mtm-settings.ts"
       - "src/lib/mtm/mobile-week.ts"
-      - "src/lib/timezone.ts"
-      - "prisma/schema.prisma"
       - "prisma/migrations/20260828223000_workforce_h3_foundation/migration.sql"
       - "prisma/migrations/20260829114500_workforce_future_only_lifecycle/migration.sql"
       - "prisma/migrations/20260829140000_workforce_system_provisioning_defaults/migration.sql"
       - "prisma/migrations/20260830130000_workforce_employee_team_membership_history/migration.sql"
-      - "package.json"
-      - "package-lock.json"
       - "vitest.config.ts"
   workflow_dispatch:
 
@@ -145,7 +125,25 @@ jobs:
           cache: npm
 
       - name: Install exact candidate dependencies
+        # Without this, @prisma/client's postinstall runs a complete `prisma
+        # generate` inside `npm ci`, and the client was generated again from
+        # the same schema: 12–15 min each on GitHub's AWS-hosted runners (see
+        # identity-snapshot-contract.yml).
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci
+
+      - name: Cache generated Prisma client
+        # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
+        uses: actions/cache@v5
+        id: cache-prisma-client
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+
+      - name: Generate Prisma client
+        if: steps.cache-prisma-client.outputs.cache-hit != 'true'
+        run: npx prisma generate --schema prisma/schema.prisma
 
       - name: Prepare current schema and separate SELECT-only role
         shell: bash
@@ -155,7 +153,6 @@ jobs:
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=app_password="$WF_IMPACT_APP_PASSWORD" -f scripts/ci/fixtures/workforce-manager-today-browser.sql
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/ci/fixtures/workforce-policy-version-browser.sql
           psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=impact_password="$WF_IMPACT_READER_PASSWORD" -f scripts/ci/fixtures/workforce-policy-employee-impact.sql
-          npx prisma generate
 
       - name: Verify populated real PostgreSQL snapshots, locks, RLS and bounds
         run: npx vitest run src/__tests__/lib-workforce-policy-employee-impact-postgres.test.ts --maxWorkers=1

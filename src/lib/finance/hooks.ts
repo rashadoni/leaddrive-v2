@@ -1,7 +1,11 @@
 "use client"
+import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSession } from "next-auth/react"
 import { checkPermission, type Role } from "@/lib/permissions"
+import type { AnswerInput } from "./vat/store"
+import type { VatView } from "./vat/types"
+import type { FinancePanel } from "./panel-types"
 import { isOwnOrderToApprove } from "./payment-order-approval"
 import type {
   FinanceDashboardData,
@@ -9,7 +13,8 @@ import type {
   PayablesStats,
   Bill,
   BillPayment,
-  CreateBillInput,
+  BillFile,
+  BillInput,
   UpdateBillInput,
   Fund,
   FundTransaction,
@@ -28,6 +33,11 @@ import type {
   BankAccount,
   CreateBankAccountInput,
   FundBalanceSourceState,
+  BankCandidate,
+  BankColumnRole,
+  BankData,
+  BankDecision,
+  BankUploadResult,
 } from "./types"
 
 function useOrgId() {
@@ -61,50 +71,64 @@ export function useFinanceAccess(): {
   }
 }
 
+/** A refused request, with the server's code: the screen says it in the reader's language. */
+export class FinanceApiError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message)
+  }
+}
+
 async function apiFetch<T>(url: string, orgId: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      // A form with a file names its own type, with the boundary in it.
+      ...(options?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       "x-organization-id": orgId,
       ...options?.headers,
     },
   })
   const json = await res.json()
-  if (!res.ok) throw new Error(json.error || "API error")
+  if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
   return json.data ?? json
 }
 
 // ─── Finance Dashboard ─────────────────────────────────────────────────────
 
-export function useFinanceDashboard(year: number, dateRange?: { dateFrom?: string; dateTo?: string }) {
+// `currency`: the figures are of one at a time; null is the organization's own. While another one loads, the previous
+// figures stay — they carry their own currency, so nothing on the screen is mislabelled meanwhile.
+export function useFinanceDashboard(year: number, dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
   const orgId = useOrgId()
   return useQuery({
-    queryKey: ["finance", "dashboard", year, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, orgId],
+    queryKey: ["finance", "dashboard", year, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency, orgId],
     queryFn: () => {
       const qs = new URLSearchParams({ year: year.toString() })
       if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
       if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
+      if (currency) qs.set("currency", currency)
       return apiFetch<FinanceDashboardData>(`/api/finance/dashboard?${qs}`, orgId)
     },
     enabled: !!orgId,
+    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
   })
 }
 
 // ─── Receivables (A/R) ─────────────────────────────────────────────────────
 
-export function useReceivables(dateRange?: { dateFrom?: string; dateTo?: string }) {
+export function useReceivables(dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
   const orgId = useOrgId()
   return useQuery({
-    queryKey: ["finance", "receivables", dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, orgId],
+    queryKey: ["finance", "receivables", orgId, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency],
     queryFn: () => {
       const qs = new URLSearchParams()
       if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
       if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
+      if (currency) qs.set("currency", currency)
       const suffix = qs.toString() ? `?${qs}` : ""
       return apiFetch<ReceivablesData>(`/api/finance/receivables${suffix}`, orgId)
     },
     enabled: !!orgId,
+    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
   })
 }
 
@@ -119,18 +143,20 @@ export function usePayables() {
   })
 }
 
-export function usePayablesStats(dateRange?: { dateFrom?: string; dateTo?: string }) {
+export function usePayablesStats(dateRange?: { dateFrom?: string; dateTo?: string }, currency: string | null = null) {
   const orgId = useOrgId()
   return useQuery({
-    queryKey: ["finance", "payables-stats", dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, orgId],
+    queryKey: ["finance", "payables-stats", orgId, dateRange?.dateFrom ?? null, dateRange?.dateTo ?? null, currency],
     queryFn: () => {
       const qs = new URLSearchParams()
       if (dateRange?.dateFrom) qs.set("dateFrom", dateRange.dateFrom)
       if (dateRange?.dateTo) qs.set("dateTo", dateRange.dateTo)
+      if (currency) qs.set("currency", currency)
       const suffix = qs.toString() ? `?${qs}` : ""
       return apiFetch<PayablesStats>(`/api/finance/payables/stats${suffix}`, orgId)
     },
     enabled: !!orgId,
+    placeholderData: (previous, query) => (query?.queryKey.includes(orgId) ? previous : undefined),
   })
 }
 
@@ -138,7 +164,7 @@ export function useCreateBill() {
   const orgId = useOrgId()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateBillInput) =>
+    mutationFn: (input: BillInput) =>
       apiFetch<Bill>("/api/finance/payables", orgId, {
         method: "POST",
         body: JSON.stringify(input),
@@ -165,6 +191,30 @@ export function useUpdateBill() {
       qc.invalidateQueries({ queryKey: ["finance", "payables-stats", orgId] })
       qc.invalidateQueries({ queryKey: ["finance", "dashboard"] })
     },
+  })
+}
+
+/** The bill itself, as the supplier sent it. */
+export function useAddBillFile() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ billId, file }: { billId: string; file: File }) => {
+      const body = new FormData()
+      body.append("file", file)
+      return apiFetch<BillFile>(`/api/finance/payables/${billId}/files`, orgId, { method: "POST", body })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
+  })
+}
+
+export function useRemoveBillFile() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ billId, fileId }: { billId: string; fileId: string }) =>
+      apiFetch<void>(`/api/finance/payables/${billId}/files/${fileId}`, orgId, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
   })
 }
 
@@ -337,7 +387,7 @@ export function useCreateFundRule() {
     mutationFn: (input: CreateFundRuleInput) =>
       apiFetch<FundRule>(`/api/finance/funds/${input.fundId}/rules`, orgId, {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify(fundRuleBody(input)),
       }),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["finance", "fund-rules", vars.fundId, orgId] })
@@ -349,7 +399,7 @@ export function useUpdateFundRule() {
   const orgId = useOrgId()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, fundId, ...input }: Partial<CreateFundRuleInput> & { id: string; fundId: string }) =>
+    mutationFn: ({ id, fundId, ...input }: Partial<CreateFundRuleInput> & { id: string; fundId: string; isActive?: boolean }) =>
       apiFetch<FundRule>(`/api/finance/funds/${fundId}/rules`, orgId, {
         method: "PUT",
         body: JSON.stringify({ id, ...input }),
@@ -395,7 +445,7 @@ export function usePaymentRegistry(filters?: PaymentRegistryFilters, page = 1) {
         headers: { "Content-Type": "application/json", "x-organization-id": orgId },
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "API error")
+      if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
       return json as { data: PaymentRegistryEntry[]; stats: PaymentRegistryStats; total: number }
     },
     enabled: !!orgId,
@@ -638,9 +688,157 @@ export function useEQaimeInvoices(filters: Record<string, string | number | unde
     queryFn: async (): Promise<EQaimeList> => {
       const res = await fetch(`/api/finance/e-qaime?${query}`, { headers: { "x-organization-id": orgId } })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "API error")
+      if (!res.ok) throw new FinanceApiError(json.error || "API error", typeof json.code === "string" ? json.code : undefined)
       return json as EQaimeList
     },
+    enabled: !!orgId,
+    placeholderData: (previous) => previous,
+  })
+}
+
+// ─── Bank statements ─────────────────────────────────────────────────────────
+
+/** Everything a decision on the bank moves: the invoices, bills and orders it pays, the overview's money. */
+function useRefreshFinance() {
+  const qc = useQueryClient()
+  return () => {
+    qc.invalidateQueries({ queryKey: ["finance"] })
+    qc.invalidateQueries({ queryKey: ["invoices"] })
+  }
+}
+
+export function useBank(view: "todo" | "done", account: string | null) {
+  const orgId = useOrgId()
+  const params = new URLSearchParams({ view })
+  if (account) params.set("account", account)
+  return useQuery({
+    queryKey: ["finance", "bank", orgId, view, account],
+    queryFn: () => apiFetch<BankData>(`/api/finance/bank?${params}`, orgId),
+    enabled: !!orgId,
+  })
+}
+
+export function useUploadStatement() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: ({ bankAccountId, file, columns }: { bankAccountId: string; file: File; columns?: Partial<Record<BankColumnRole, number>> }) => {
+      const body = new FormData()
+      body.append("bankAccountId", bankAccountId)
+      body.append("file", file)
+      if (columns) body.append("columns", JSON.stringify(columns))
+      return apiFetch<BankUploadResult>("/api/finance/bank/statements", orgId, { method: "POST", body })
+    },
+    onSuccess: (result) => { if (result.kind === "imported") refresh() },
+  })
+}
+
+export function useDeleteStatement() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`/api/finance/bank/statements/${id}`, orgId, { method: "DELETE" }),
+    onSuccess: refresh,
+  })
+}
+
+export function useDecideBankLine() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: ({ lineId, decision }: { lineId: string; decision: BankDecision }) =>
+      apiFetch<void>(`/api/finance/bank/lines/${lineId}`, orgId, { method: "POST", body: JSON.stringify(decision) }),
+    onSettled: refresh,
+  })
+}
+
+export function useUndoBankLine() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (lineId: string) => apiFetch<void>(`/api/finance/bank/lines/${lineId}`, orgId, { method: "DELETE" }),
+    onSettled: refresh,
+  })
+}
+
+export function useConfirmSureLines() {
+  const orgId = useOrgId()
+  const refresh = useRefreshFinance()
+  return useMutation({
+    mutationFn: (lineIds: string[]) =>
+      apiFetch<{ done: number; skipped: string[] }>("/api/finance/bank/lines/sure", orgId, { method: "POST", body: JSON.stringify({ lineIds }) }),
+    onSettled: refresh,
+  })
+}
+
+export function useBankLineChoices(lineId: string | null) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "bank-choices", orgId, lineId],
+    queryFn: () => apiFetch<BankCandidate[]>(`/api/finance/bank/lines/${lineId}/choices`, orgId),
+    enabled: !!orgId && !!lineId,
+  })
+}
+
+// ─── «ƏDV» ───────────────────────────────────────────────────────────────────
+
+export function useVat(own: string | null, month: string | null) {
+  const orgId = useOrgId()
+  const params = new URLSearchParams()
+  if (own) params.set("own", own)
+  if (month) params.set("month", month)
+  return useQuery({
+    queryKey: ["finance", "vat", orgId, own, month],
+    queryFn: () => apiFetch<VatView>(`/api/finance/vat?${params}`, orgId),
+    enabled: !!orgId,
+    placeholderData: (previous) => previous,
+  })
+}
+
+export type VatAction =
+  | { path: "profile"; method: "PUT"; body: { ownVoen: string; startMonth: string; openingDebt: number } }
+  | { path: "payments"; method: "POST"; body: { ownVoen: string; invoiceId: string; day: string; vat: number } | { ownVoen: string; invoiceId: string; bankLineId: string } | { ownVoen: string; invoiceId: string; paymentId: string } }
+  | { path: `payments/${string}`; method: "PUT" }
+  | { path: "answers"; method: "PUT"; body: AnswerInput }
+  | { path: "sent"; method: "POST"; body: { ownVoen: string; month: string; registrationNo?: string } }
+  | { path: "sent"; method: "PUT"; body: { ownVoen: string; month: string } }
+
+/** Everything a person does on the tab: one request, then the figures are read again. */
+export function useVatAction() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (action: VatAction) =>
+      apiFetch<unknown>(`/api/finance/vat/${action.path}`, orgId, { method: action.method, ...("body" in action ? { body: JSON.stringify(action.body) } : {}) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["finance"] }),
+  })
+}
+
+type VatTie = Extract<VatAction, { path: "payments"; method: "POST" }>["body"]
+
+/** Several payments tied to their invoices at one press: one after another, the figures read once at the end. */
+export function useVatTieMany() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (ties: VatTie[]) => {
+      let done = 0
+      for (const body of ties) {
+        try { await apiFetch<unknown>("/api/finance/vat/payments", orgId, { method: "POST", body: JSON.stringify(body) }); done += 1 } catch { /* counted below */ }
+      }
+      return { done, failed: ties.length - done }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["finance"] }),
+  })
+}
+
+// ─── The panel ───────────────────────────────────────────────────────────────
+
+export function useFinancePanel(currency: string | null) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "panel", orgId, currency],
+    queryFn: () => apiFetch<FinancePanel>(`/api/finance/panel${currency ? `?currency=${currency}` : ""}`, orgId),
     enabled: !!orgId,
     placeholderData: (previous) => previous,
   })

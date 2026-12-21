@@ -54,6 +54,8 @@ const scratch = vi.hoisted(() => {
   process.env.NEXTAUTH_SECRET ||= "fictional-login-code-test-secret-0123456789"
   // LeadDrive's own WhatsApp channel lives in this organization.
   process.env.MTM_LOGIN_CODE_SENDER_ORGANIZATION_ID = "org-login-code-sender"
+  // …and of its WhatsApp numbers, this one sends the codes.
+  process.env.MTM_LOGIN_CODE_SENDER_PHONE_NUMBER_ID = "100200300"
   return { name, url: url.toString() }
 })
 
@@ -171,6 +173,10 @@ pgDescribe("MTM sign-in by a WhatsApp code on a real Postgres", () => {
     }))
     await bypass(async () => {
       await prisma.organization.create({ data: { id: SENDER, name: "Fictional platform sender", slug: SENDER } })
+      // 2026-10-29: the sender had two active numbers and the codes went from
+      // the one without the template. That one is written first, so a «first
+      // active channel» lookup picks it.
+      await prisma.channelConfig.create({ data: { organizationId: SENDER, channelType: "whatsapp", configName: "Another WhatsApp", accessToken: "fixture-other-token", phoneNumberId: "900800700", isActive: true } })
       await prisma.channelConfig.create({ data: { organizationId: SENDER, channelType: "whatsapp", configName: "Platform WhatsApp", accessToken: "fixture-sender-token", phoneNumberId: "100200300", isActive: true } })
       await prisma.organization.create({ data: { id: ORG, name: "Fictional pharmacy company", slug: ORG, modules: { "route-field": true, personnel: true } } })
       await prisma.mtmSetting.create({ data: { organizationId: ORG, key: "attendanceEnabled", value: true } })
@@ -242,6 +248,33 @@ pgDescribe("MTM sign-in by a WhatsApp code on a real Postgres", () => {
     expect(response.status).toBe(200)
     expect((await response.json()).data).toEqual({ sent: true, resendAfterSeconds: 60, expiresInSeconds: 600 })
     expect(sent).toHaveLength(0)
+  })
+
+  // Owner, 2026-11-21: «если номера нет в базе то и отп чтоб не приходило и
+  // писалось что такого номера нет». The app that can say it asks for it.
+  const askAsCurrentApp = (phone: string) => post(requestCode, "/code", { organizationSlug: ORG, phone, language: "az", reportUnknownPhone: true })
+
+  it.each([
+    ["a number nobody has", "+994501119998"],
+    ["a dismissed person's number", "+994501110004"],
+  ])("tells the app that %s is not in the company, and sends nothing", async (_label, phone) => {
+    const codesBefore = await bypass(() => prisma.otpCode.count({ where: { organizationId: ORG, phone } }))
+    const response = await askAsCurrentApp(phone)
+    expect(response.status).toBe(404)
+    expect((await response.json()).code).toBe("MTM_LOGIN_CODE_NO_PHONE")
+    expect(sent).toHaveLength(0)
+    expect(await bypass(() => prisma.otpCode.count({ where: { organizationId: ORG, phone } }))).toBe(codesBefore)
+  })
+
+  it("does not call a number that is in the company unknown", async () => {
+    // Two people share it: it is there, and somebody has to sort it out.
+    const shared = await askAsCurrentApp("+994501110003")
+    expect(shared.status).toBe(200)
+    expect((await shared.json()).data.sent).toBe(true)
+    expect(sent).toHaveLength(0)
+    const own = await askAsCurrentApp("+994501110001")
+    expect(own.status).toBe(200)
+    expect((await own.json()).data.sent).toBe(true)
   })
 
   it("takes the right code once, sets the person's own password, signs in, and the password works by number", async () => {
@@ -964,6 +997,76 @@ pgDescribe("MTM sign-in by a WhatsApp code on a real Postgres", () => {
     expect(sent).toHaveLength(0)
   })
 
+  // Owner, 2026-12-08: «в компании эти модули должны работать отдельно друг от
+  // друга». He had an office card in Personnel and made himself an agent in
+  // Route & Field: the agent form refused his number, and Route Field opened
+  // the office card. Each app now opens its own card of the number.
+  it("gives one number an office card in Time and a field card in Route Field, each app opening its own", async () => {
+    const PHONE = "+994501110006"
+    const { officeId, agentId, userId } = await bypass(async () => {
+      const user = await prisma.user.create({ data: { organizationId: ORG, name: "Fictional owner", email: "owner@example.invalid", phone: PHONE, passwordHash: "!fixture", role: "admin" } })
+      const officeCard = await prisma.mtmAgent.create({ data: { organizationId: ORG, userId: user.id, name: "Fictional owner", role: "EMPLOYEE", attendanceParticipant: true } })
+      const agentCard = await prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Fictional owner in the field", role: "AGENT" } })
+      return { officeId: officeCard.id, agentId: agentCard.id, userId: user.id }
+    })
+
+    // The agent form takes the number the office card already has…
+    const setPhone = (id: string, phone: string) => updateAgent(
+      new NextRequest(`http://localhost:3000/api/v1/mtm/agents/${id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone }) }),
+      { params: Promise.resolve({ id }) },
+    )
+    webSession.current = { orgId: ORG, userId: "fictional-admin", role: "admin", email: "admin@example.invalid", name: "Fictional admin", principalType: "session" }
+    try {
+      expect((await setPhone(agentId, "+994 50 111 00 06")).status).toBe(200)
+      // …but not another field card's: two agents with one number sign in by nobody's code.
+      const other = await bypass(() => prisma.mtmAgent.create({ data: { organizationId: ORG, name: "Fictional other agent", role: "AGENT" } }))
+      const taken = await setPhone(other.id, PHONE)
+      expect(taken.status).toBe(409)
+      expect((await taken.json()).code).toBe("MTM_AGENT_PHONE_TAKEN")
+    } finally {
+      webSession.current = null
+    }
+    expect(await bypass(() => prisma.mtmAgent.findUniqueOrThrow({ where: { id: agentId }, select: { phone: true } }))).toEqual({ phone: PHONE })
+
+    const signUp = async (application: "ROUTE_FIELD" | "TIME", password: string) => {
+      await bypass(() => prisma.otpCode.updateMany({ where: { organizationId: ORG, phone: PHONE }, data: { createdAt: new Date(Date.now() - 120_000) } }))
+      sent.length = 0
+      expect((await post(requestCode, "/code", { organizationSlug: ORG, phone: PHONE, application, language: "az", reportUnknownPhone: true })).status).toBe(200)
+      expect(sent).toHaveLength(1)
+      const accepted = await post(verifyCode, "/code/verify", { organizationSlug: ORG, phone: PHONE, application, code: codeOf(sent[0]) })
+      expect(accepted.status).toBe(200)
+      const { data: proof } = await accepted.json()
+      const set = await post(setPassword, "/password", { setupToken: proof.setupToken, password })
+      expect(set.status).toBe(200)
+      return jwt.verify((await set.json()).data.token, process.env.NEXTAUTH_SECRET!) as Record<string, unknown>
+    }
+
+    // Route Field's code sets the field card's own password and signs it in.
+    expect(await signUp("ROUTE_FIELD", STRONG)).toMatchObject({ agentId, role: "AGENT" })
+    // Time's code, to the same number, is for the office card.
+    expect(await signUp("TIME", "Fictional-Time-Pass-2026!")).toMatchObject({ agentId: officeId, userId, role: "EMPLOYEE" })
+
+    const cards = await bypass(() => prisma.mtmAgent.findMany({ where: { id: { in: [agentId, officeId] } }, select: { id: true, passwordHash: true } }))
+    const hash = Object.fromEntries(cards.map(card => [card.id, card.passwordHash!]))
+    expect(await bcrypt.compare(STRONG, hash[agentId])).toBe(true)
+    expect(await bcrypt.compare("Fictional-Time-Pass-2026!", hash[officeId])).toBe(true)
+
+    // The password form, by number, opens the card of the app asking.
+    const byNumber = async (application: "ROUTE_FIELD" | "TIME" | undefined, password: string) =>
+      post(signIn, "", { phone: PHONE, password, organizationSlug: ORG, ...(application ? { application } : {}) })
+    const field = await byNumber("ROUTE_FIELD", STRONG)
+    expect(field.status).toBe(200)
+    expect((await field.json()).data.agent).toMatchObject({ id: agentId, role: "AGENT" })
+    const time = await byNumber("TIME", "Fictional-Time-Pass-2026!")
+    expect(time.status).toBe(200)
+    expect((await time.json()).data.agent).toMatchObject({ id: officeId, role: "EMPLOYEE" })
+    // One app's password does not open the other app's card.
+    expect((await byNumber("ROUTE_FIELD", "Fictional-Time-Pass-2026!")).status).toBe(401)
+    expect((await byNumber("TIME", STRONG)).status).toBe(401)
+    // An old build that does not say which app it is: two cards, as before — nobody's.
+    expect((await byNumber(undefined, STRONG)).status).toBe(401)
+  })
+
   it("says aloud that codes cannot be sent while the template is missing — to everybody, and withdraws the code", async () => {
     await bypass(() => prisma.otpCode.updateMany({ where: { organizationId: ORG, phone: "+994501110001" }, data: { createdAt: new Date(Date.now() - 120_000) } }))
     metaAnswers = () => new Response(JSON.stringify({ error: { code: 132001, message: "Template name does not exist in the translation" } }), { status: 404 })
@@ -979,5 +1082,29 @@ pgDescribe("MTM sign-in by a WhatsApp code on a real Postgres", () => {
     const stranger = await ask("+994501119998")
     expect(stranger.status).toBe(503)
     expect(sent).toHaveLength(0)
+  })
+
+  it("sends from the named number even when another active number was written later, and from no other when the named one is gone", async () => {
+    await bypass(async () => {
+      await prisma.otpCode.updateMany({ where: { organizationId: ORG, phone: "+994501110001" }, data: { createdAt: new Date(Date.now() - 120_000) } })
+      await prisma.channelConfig.updateMany({ where: { organizationId: SENDER, phoneNumberId: "900800700" }, data: { configName: "Another WhatsApp, touched last" } })
+    })
+    expect((await ask("+994501110001")).status).toBe(200)
+    expect(sent.map((message) => [message.url, message.authorization])).toEqual([
+      ["https://graph.facebook.com/v21.0/100200300/messages", "Bearer fixture-sender-token"],
+    ])
+
+    sent.length = 0
+    await bypass(() => prisma.otpCode.updateMany({ where: { organizationId: ORG, phone: "+994501110001" }, data: { createdAt: new Date(Date.now() - 120_000) } }))
+    await bypass(() => prisma.channelConfig.updateMany({ where: { organizationId: SENDER, phoneNumberId: "100200300" }, data: { isActive: false } }))
+    try {
+      const response = await ask("+994501110001")
+      expect(response.status).toBe(503)
+      expect((await response.json()).code).toBe("MTM_LOGIN_CODE_UNAVAILABLE")
+      // The other active number is not tried in its place.
+      expect(sent).toHaveLength(0)
+    } finally {
+      await bypass(() => prisma.channelConfig.updateMany({ where: { organizationId: SENDER, phoneNumberId: "100200300" }, data: { isActive: true } }))
+    }
   })
 })

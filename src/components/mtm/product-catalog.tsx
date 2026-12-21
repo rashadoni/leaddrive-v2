@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNo
 import { useLocale, useTranslations } from "next-intl"
 import Link from "next/link"
 import {
-  AlertTriangle, ArrowRight, Check, CheckCircle2, Download, FileText, FolderOpen, FolderPlus, Loader2, PackageOpen,
+  AlertTriangle, Check, CheckCircle2, Download, FileText, FolderOpen, FolderPlus, Loader2, Pencil,
   Presentation, Search, Stethoscope, Trash2, UploadCloud, Users, X,
 } from "lucide-react"
 import { ConfirmDialog } from "@/components/delete-confirm-dialog"
 import { Hint, HintValue } from "@/components/hint"
 import { HOME_ICON, HomePill, type HomeTone } from "@/components/mtm/home-parts"
+import { MtmPageHeader } from "@/components/mtm/page-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatFileSize } from "@/lib/format-file-size"
@@ -117,6 +118,8 @@ export function MtmProductCatalog() {
   const [pending, setPending] = useState<Map<string, boolean>>(() => new Map())
   const [viewerSave, setViewerSave] = useState<SaveState>("idle")
   const [deleting, setDeleting] = useState<Product | null>(null)
+  const [deletingGroup, setDeletingGroup] = useState<ProductGroup | null>(null)
+  const [groupRefusal, setGroupRefusal] = useState("")
   const [leavingFor, setLeavingFor] = useState<string | null>(null)
 
   const load = useCallback(async (select?: string) => {
@@ -178,6 +181,7 @@ export function MtmProductCatalog() {
     setChosenIds(new Set())
     setPending(new Map())
     setViewerSave("idle")
+    setGroupRefusal("")
   }, [selectedGroupId])
 
   /** Another group, unless ticks not saved would be lost without a word. */
@@ -221,6 +225,45 @@ export function MtmProductCatalog() {
     } finally {
       setGroupBusy(false)
     }
+  }
+
+  /** Resolves to what went wrong, in words, or to nothing. */
+  const renameGroup = async (group: ProductGroup, name: string): Promise<string | null> => {
+    const response = await fetch(`/api/v1/mtm/product-groups/${group.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }).catch(() => null)
+    if (response?.status === 409) return t("groupNameTaken")
+    if (!response?.ok) return t("saveFailed")
+    setGroups((current) => current.map((candidate) => candidate.id === group.id ? { ...candidate, name } : candidate))
+    setNotice(t("groupRenamed", { name }))
+    return null
+  }
+
+  const notEmpty = (group: ProductGroup, products: number, subgroups: number) =>
+    t("groupNotEmpty", { name: group.name, products, subgroups, both: products && subgroups ? "yes" : "no" })
+
+  /** A group that is not empty is told so at once, not after a question. */
+  const askDeleteGroup = (group: ProductGroup) => {
+    const inside = products.filter((product) => product.groupId === group.id).length
+    const subgroups = groups.filter((candidate) => candidate.parentId === group.id).length
+    if (inside || subgroups) {
+      setGroupRefusal(notEmpty(group, inside, subgroups))
+      return
+    }
+    setGroupRefusal("")
+    setDeletingGroup(group)
+  }
+
+  const deleteGroup = async (group: ProductGroup) => {
+    const response = await fetch(`/api/v1/mtm/product-groups/${group.id}`, { method: "DELETE" }).catch(() => null)
+    const body = await response?.json().catch(() => null)
+    // Somebody added to it meanwhile: say what is inside now.
+    if (body?.code === "MTM_PRODUCT_GROUP_NOT_EMPTY") throw new Error(notEmpty(group, Number(body.products) || 0, Number(body.subgroups) || 0))
+    if (!response?.ok) throw new Error(t("deleteGroupFailed"))
+    setNotice(t("groupDeleted", { name: group.name }))
+    await load(group.parentId ?? undefined)
   }
 
   const toggleChosen = (productId: string, on: boolean) => {
@@ -377,13 +420,7 @@ export function MtmProductCatalog() {
 
   return (
     <div className="space-y-4" data-testid="mtm-product-catalog">
-      <header className="flex flex-wrap items-start gap-3">
-        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", HOME_ICON.orange)}><PackageOpen className="h-5 w-5" aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold leading-tight">{t("title")}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{t("subtitle")}</p>
-        </div>
-      </header>
+      <MtmPageHeader title={t("title")} description={t("subtitle")} />
 
       {loadError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-l-4 border-border border-l-red-500 bg-card text-foreground dark:border-l-red-500 p-3 text-sm">
@@ -457,11 +494,11 @@ export function MtmProductCatalog() {
                           {t("groupSummary", { products: productCount, agents: productGroupViewers(products, group.id).size })}
                         </span>
                         {readiness === "PARTLY" ? (
-                          <HomePill tone="amber" className="mt-1 text-[11px]">{t("readiness.PARTLY", { count: productsNobodySees(products, group.id).length })}</HomePill>
+                          <HomePill tone="amber" className="mt-1 text-xs">{t("readiness.PARTLY", { count: productsNobodySees(products, group.id).length })}</HomePill>
                         ) : null}
                       </span>
-                      {readiness !== "PARTLY" ? (
-                        <HomePill tone={READINESS_TONE[readiness]} className="text-[11px]">{t(`readiness.${readiness}`)}</HomePill>
+                      {readiness !== "PARTLY" && readiness !== "READY" ? (
+                        <HomePill tone={READINESS_TONE[readiness]} className="text-xs">{t(`readiness.${readiness}`)}</HomePill>
                       ) : null}
                     </button>
                     </Hint>
@@ -495,6 +532,9 @@ export function MtmProductCatalog() {
               onDiscard={() => { setPending(new Map()); setViewerSave("idle") }}
               onDelete={setDeleting}
               onNewSubgroup={() => openGroupForm(selectedGroup.id)}
+              onRename={(name) => renameGroup(selectedGroup, name)}
+              onDeleteGroup={() => askDeleteGroup(selectedGroup)}
+              groupRefusal={groupRefusal}
               draft={draft}
               draftBusy={draftBusy}
               draftError={draftError}
@@ -517,6 +557,16 @@ export function MtmProductCatalog() {
         onConfirm={() => deleting ? deleteProduct(deleting) : Promise.resolve()}
         title={deleting ? t("deleteTitle", { name: deleting.name }) : undefined}
         description={deleting ? t("deleteText", { count: deleting._count.presentationSessions }) : undefined}
+        confirmLabel={t("deleteConfirm")}
+        loadingLabel={t("deleting")}
+        icon={<Trash2 className="h-5 w-5 text-destructive" aria-hidden="true" />}
+      />
+      <ConfirmDialog
+        open={deletingGroup != null}
+        onOpenChange={(open) => { if (!open) setDeletingGroup(null) }}
+        onConfirm={() => deletingGroup ? deleteGroup(deletingGroup) : Promise.resolve()}
+        title={deletingGroup ? t("deleteGroupTitle", { name: deletingGroup.name }) : undefined}
+        description={t("deleteGroupText")}
         confirmLabel={t("deleteConfirm")}
         loadingLabel={t("deleting")}
         icon={<Trash2 className="h-5 w-5 text-destructive" aria-hidden="true" />}
@@ -548,7 +598,7 @@ function StepBadge({ n, done }: { n: number; done: boolean }) {
   )
 }
 
-function StepCard({ testId, n, done, title, titleHint, badge, children, footer, footerClassName }: {
+function StepCard({ testId, n, done, title, titleHint, badge, children, footer, footerClassName, bodyClassName }: {
   testId: string
   n: number
   done: boolean
@@ -558,15 +608,16 @@ function StepCard({ testId, n, done, title, titleHint, badge, children, footer, 
   children: ReactNode
   footer?: ReactNode
   footerClassName?: string
+  bodyClassName?: string
 }) {
   return (
     <section data-testid={testId} className={cn(CARD, "flex min-w-0 flex-col")}>
-      <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+      <header className="flex min-h-14 flex-wrap items-center gap-3 border-b border-border px-4 py-2.5">
         <StepBadge n={n} done={done} />
         <HintValue text={titleHint} className="min-w-0 truncate text-[15px] font-semibold">{title}</HintValue>
-        {badge ? <span className="ml-auto flex items-center gap-2">{badge}</span> : null}
+        {badge ? <span className="ml-auto flex flex-wrap items-center justify-end gap-2">{badge}</span> : null}
       </header>
-      <div className="flex flex-1 flex-col gap-3 p-4">{children}</div>
+      <div className={cn("flex flex-1 flex-col gap-3 p-4", bodyClassName)}>{children}</div>
       {footer ? <div className={cn("rounded-b-2xl border-t border-border px-4 py-2.5 text-xs", footerClassName)}>{footer}</div> : null}
     </section>
   )
@@ -576,6 +627,63 @@ function StepCard({ testId, n, done, title, titleHint, badge, children, footer, 
 function agentNames(agentIds: string[], fieldAgents: Agent[]): string[] {
   const ids = new Set(agentIds)
   return fieldAgents.filter((agent) => ids.has(agent.id)).map((agent) => agent.name)
+}
+
+/**
+ * The chosen group, top to bottom: its name and numbers, its presentations
+ * one row each, then «Who sees it» across the whole width.
+ *
+ * Owner, 2026-11-30, on the screen with three presentations and 31 agents:
+ * «исправь тут ui он уродлив». Each presentation card repeated the same nine
+ * names, «Who sees it» was a half-width column of 31 cards — 22 of them
+ * «sees nothing in this group» — and every group said «Ready». Now the names
+ * are said once, under «Who sees it»; a row says how many see it (names under
+ * the pointer); the agents who see nothing wait behind one line; and the list
+ * of groups speaks only when a group needs something.
+ */
+/** The group's name being changed, in its own place on the screen. */
+function RenameGroup({ name, onRename, onClose }: {
+  name: string
+  onRename: (name: string) => Promise<string | null>
+  onClose: () => void
+}) {
+  const t = useTranslations("mtmProductCatalog")
+  const [value, setValue] = useState(name)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  const submit = async () => {
+    const next = value.trim()
+    if (!next) return setError(t("groupNameRequired"))
+    if (next === name) return onClose()
+    setBusy(true)
+    const problem = await onRename(next)
+    setBusy(false)
+    if (problem) setError(problem)
+    else onClose()
+  }
+
+  return (
+    <form className="flex flex-wrap items-center gap-2" data-testid="mtm-product-group-rename-form" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <Input
+        autoFocus
+        aria-label={t("groupName")}
+        aria-invalid={error ? true : undefined}
+        value={value}
+        maxLength={160}
+        disabled={busy}
+        onChange={(event) => { setValue(event.target.value); setError("") }}
+        onKeyDown={(event) => { if (event.key === "Escape") onClose() }}
+        className="w-full max-w-sm"
+        data-testid="mtm-product-group-rename-name"
+      />
+      <Button type="submit" disabled={busy}>
+        {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check aria-hidden="true" />}{t("save")}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+      {error ? <p role="alert" className="w-full text-sm text-red-700 dark:text-red-300">{error}</p> : null}
+    </form>
+  )
 }
 
 function GroupDetail(props: {
@@ -600,6 +708,9 @@ function GroupDetail(props: {
   onDiscard: () => void
   onDelete: (product: Product) => void
   onNewSubgroup: () => void
+  onRename: (name: string) => Promise<string | null>
+  onDeleteGroup: () => void
+  groupRefusal: string
   draft: Draft | null
   draftBusy: boolean
   draftError: string
@@ -615,6 +726,8 @@ function GroupDetail(props: {
   const t = useTranslations("mtmProductCatalog")
   const locale = useLocale()
   const { group, groups, products, groupProducts, fieldAgents, draft, chosen, pending } = props
+  const [showIdle, setShowIdle] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const readiness = productGroupReadiness(products, group.id)
   const parents = productGroupAncestry(groups, group.id).slice(1).reverse()
   const managers = group.members.filter((member) => member.role === "MANAGER")
@@ -622,9 +735,13 @@ function GroupDetail(props: {
   const readyProducts = groupProducts.filter(productPresentationReady)
   const showings = productGroupShowings(products, group.id, props.deletedShowings)
   const query = props.agentQuery.trim().toLocaleLowerCase(locale)
-  const shownAgents = query ? fieldAgents.filter((agent) => agent.name.toLocaleLowerCase(locale).includes(query)) : fieldAgents
   const editing = group.canManage && chosen.length > 0
   const allChosen = groupProducts.length > 0 && chosen.length === groupProducts.length
+  // Who sees something here first; the order holds while ticks change, so a row never jumps under the pointer.
+  const seeing = fieldAgents.filter((agent) => viewers.has(agent.id))
+  const idle = fieldAgents.filter((agent) => !viewers.has(agent.id))
+  const ordered = [...seeing, ...idle]
+  const matches = (agent: Agent) => !query || agent.name.toLocaleLowerCase(locale).includes(query)
 
   return (
     <div className="min-w-0 space-y-4" data-testid="mtm-product-group-detail">
@@ -633,6 +750,9 @@ function GroupDetail(props: {
           {parents.length ? (
             <p className="truncate text-xs text-muted-foreground">{parents.map((parent) => parent.name).join(" › ")} ›</p>
           ) : null}
+          {renaming ? (
+            <RenameGroup name={group.name} onRename={props.onRename} onClose={() => setRenaming(false)} />
+          ) : (
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-xl font-semibold">{group.name}</h2>
             <Hint text={t(`readinessHint.${readiness}`)}>
@@ -644,124 +764,162 @@ function GroupDetail(props: {
               </span>
             </Hint>
           </div>
-          {managers.length ? (
-            <p className="mt-1 text-xs text-muted-foreground">
-              <HintValue text={t("hint.managers")}>{t("managers")}</HintValue>: {managers.map((member) => member.agent.name).join(", ")}
-            </p>
-          ) : null}
+          )}
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+            <span>{t("groupSummary", { products: groupProducts.length, agents: viewers.size })}</span>
+            <span aria-hidden="true">·</span>
+            <Hint text={readiness === "READY" ? t("stepVisitHint") : t(`visitBlocked.${readiness}`)}>
+              <span tabIndex={0} data-testid="mtm-product-step-visit" className="outline-none">
+                <span className="font-semibold tabular-nums text-foreground">{showings}</span> {t("showingsUnit", { count: showings })}
+              </span>
+            </Hint>
+            {managers.length ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span><HintValue text={t("hint.managers")}>{t("managers")}</HintValue>: {managers.map((member) => member.agent.name).join(", ")}</span>
+              </>
+            ) : null}
+          </p>
         </div>
         {group.canManage ? (
-          <Hint text={t("newSubgroupHint", { name: group.name })}>
-            <Button variant="outline" onClick={props.onNewSubgroup} data-testid="mtm-product-subgroup-new">
-              <FolderPlus aria-hidden="true" />{t("newSubgroup")}
-            </Button>
-          </Hint>
+          <div className="flex flex-wrap gap-2">
+            <Hint text={t("renameGroupHint")}>
+              <Button variant="outline" onClick={() => setRenaming(true)} disabled={renaming} data-testid="mtm-product-group-rename">
+                <Pencil aria-hidden="true" />{t("renameGroup")}
+              </Button>
+            </Hint>
+            <Hint text={t("newSubgroupHint", { name: group.name })}>
+              <Button variant="outline" onClick={props.onNewSubgroup} data-testid="mtm-product-subgroup-new">
+                <FolderPlus aria-hidden="true" />{t("newSubgroup")}
+              </Button>
+            </Hint>
+            <Hint text={t("deleteGroupHint")}>
+              <Button variant="outline" onClick={props.onDeleteGroup} className="text-destructive hover:text-destructive" data-testid="mtm-product-group-delete">
+                <Trash2 aria-hidden="true" />{t("deleteGroup")}
+              </Button>
+            </Hint>
+          </div>
         ) : null}
       </div>
+      {props.groupRefusal ? (
+        <p role="alert" data-testid="mtm-product-group-refusal" className="rounded-xl border border-l-4 border-border border-l-amber-500 bg-card p-3 text-sm text-foreground dark:border-l-amber-500">{props.groupRefusal}</p>
+      ) : null}
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-2">
-        <StepCard
-          testId="mtm-product-step-presentations"
-          n={1}
-          done={readyProducts.length > 0}
-          title={t("stepPresentations")}
-          titleHint={t("stepPresentationsHint")}
-          badge={(
-            <>
-              <HomePill tone="zinc">{groupProducts.length}</HomePill>
-              {group.canManage && groupProducts.length > 1 ? (
-                allChosen
-                  ? <Button size="sm" variant="ghost" onClick={() => props.onChooseAll(false)} data-testid="mtm-product-choose-none">{t("chooseNone")}</Button>
-                  : <Button size="sm" variant="outline" onClick={() => props.onChooseAll(true)} data-testid="mtm-product-choose-all">{t("chooseAll")}</Button>
-              ) : null}
-            </>
-          )}
-        >
-          {groupProducts.length ? (
-            <ul className="space-y-2">
-              {groupProducts.map((product) => {
-                const kind = product.document ? presentationKind(product.document) : null
-                const ready = productPresentationReady(product)
-                const isChosen = props.chosenIds.has(product.id)
-                const seenBy = agentNames(product.viewerAgentIds, fieldAgents)
-                return (
-                  <li
-                    key={product.id}
-                    data-testid={`mtm-product-${product.id}`}
-                    className={cn(
-                      "flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors",
-                      isChosen ? "border-foreground" : "border-border",
+      <StepCard
+        testId="mtm-product-step-presentations"
+        n={1}
+        done={readyProducts.length > 0}
+        title={t("stepPresentations")}
+        titleHint={t("stepPresentationsHint")}
+        bodyClassName="gap-0 p-0"
+        badge={(
+          <>
+            <HomePill tone="zinc">{groupProducts.length}</HomePill>
+            {group.canManage && groupProducts.length > 1 ? (
+              allChosen
+                ? <Button size="sm" variant="ghost" onClick={() => props.onChooseAll(false)} data-testid="mtm-product-choose-none">{t("chooseNone")}</Button>
+                : <Button size="sm" variant="outline" onClick={() => props.onChooseAll(true)} data-testid="mtm-product-choose-all">{t("chooseAll")}</Button>
+            ) : null}
+          </>
+        )}
+      >
+        {groupProducts.length ? (
+          <ul className="divide-y divide-border">
+            {groupProducts.map((product) => {
+              const kind = product.document ? presentationKind(product.document) : null
+              const ready = productPresentationReady(product)
+              const isChosen = props.chosenIds.has(product.id)
+              const seenBy = agentNames(product.viewerAgentIds, fieldAgents)
+              return (
+                <li
+                  key={product.id}
+                  data-testid={`mtm-product-${product.id}`}
+                  className={cn(
+                    "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors",
+                    isChosen ? "bg-muted/60 shadow-[inset_3px_0_0_hsl(var(--primary))]" : null,
+                  )}
+                >
+                  {group.canManage ? (
+                    <Hint text={t("chooseHint")}>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0 cursor-pointer accent-[hsl(var(--primary))]"
+                        checked={isChosen}
+                        aria-label={product.name}
+                        data-testid={`mtm-product-choose-${product.id}`}
+                        onChange={(event) => props.onChoose(product.id, event.target.checked)}
+                      />
+                    </Hint>
+                  ) : null}
+                  <span className={cn(
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-xs font-bold",
+                    kind === "PPT" ? "text-orange-700 dark:text-orange-300" : "text-rose-700 dark:text-rose-300",
+                  )}>{kind ?? <FileText className="h-4 w-4" aria-hidden="true" />}</span>
+                  <span className="min-w-[12rem] flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate font-medium">{product.name}</span>
+                      {product.presentationVersion ? <HomePill tone="zinc">v{product.presentationVersion.replace(/^v/i, "")}</HomePill> : null}
+                    </span>
+                    {ready && product.document ? (
+                      <span className="mt-0.5 flex min-w-0 gap-1 text-xs text-muted-foreground">
+                        <span className="truncate">{product.document.fileName}</span>
+                        <span className="shrink-0">· {formatFileSize(product.document.sizeBytes, locale)}</span>
+                        <Hint text={t("hint.openedCount")}>
+                          <span className="shrink-0">· {t("showings", { count: product._count.presentationSessions })}</span>
+                        </Hint>
+                      </span>
+                    ) : (
+                      <span className="mt-0.5 block text-xs text-amber-700 dark:text-amber-300">{t("fileMissing")}</span>
                     )}
-                  >
-                    {group.canManage ? (
-                      <Hint text={t("chooseHint")}>
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 shrink-0 cursor-pointer accent-[hsl(var(--primary))]"
-                          checked={isChosen}
-                          aria-label={product.name}
-                          data-testid={`mtm-product-choose-${product.id}`}
-                          onChange={(event) => props.onChoose(product.id, event.target.checked)}
-                        />
+                  </span>
+                  <Hint text={seenBy.length ? t("seenBy", { names: seenBy.join(", ") }) : t("seenByNobody")}>
+                    <span
+                      tabIndex={0}
+                      data-testid={`mtm-product-seen-${product.id}`}
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1.5 text-sm outline-none sm:w-36",
+                        seenBy.length ? "text-foreground" : "font-medium text-amber-700 dark:text-amber-300",
+                      )}
+                    >
+                      {seenBy.length ? <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <AlertTriangle className="h-4 w-4" aria-hidden="true" />}
+                      {seenBy.length ? t("seenCount", { count: seenBy.length }) : t("seenByNone")}
+                      {seenBy.length ? <span className="sr-only">{t("seenBy", { names: seenBy.join(", ") })}</span> : null}
+                    </span>
+                  </Hint>
+                  <span className="ml-auto flex shrink-0 items-center gap-1">
+                    {ready ? (
+                      <Hint text={t("downloadHint")}>
+                        <a
+                          href={`/api/v1/mtm/products/${product.id}/presentation`}
+                          download={product.document?.fileName}
+                          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />{t("download")}
+                        </a>
                       </Hint>
                     ) : null}
-                    <span className={cn(
-                      "flex h-10 w-9 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold",
-                      kind === "PPT" ? "text-orange-700 dark:text-orange-300" : "text-rose-700 dark:text-rose-300",
-                    )}>{kind ?? <FileText className="h-4 w-4" aria-hidden="true" />}</span>
-                    <span className="min-w-[11rem] flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="truncate font-medium">{product.name}</span>
-                        {product.presentationVersion ? <HomePill tone="zinc">v{product.presentationVersion.replace(/^v/i, "")}</HomePill> : null}
-                      </span>
-                      {ready && product.document ? (
-                        <span className="mt-0.5 flex min-w-0 gap-1 text-xs text-muted-foreground">
-                          <span className="truncate">{product.document.fileName}</span>
-                          <span className="shrink-0">· {formatFileSize(product.document.sizeBytes, locale)}</span>
-                        </span>
-                      ) : (
-                        <span className="mt-0.5 block text-xs text-amber-700 dark:text-amber-300">{t("fileMissing")}</span>
-                      )}
-                      <HintValue text={t("hint.openedCount")} className="mt-1 inline-block text-xs font-medium text-foreground">
-                        {t("showings", { count: product._count.presentationSessions })}
-                      </HintValue>
-                      <span data-testid={`mtm-product-seen-${product.id}`} className={cn("mt-1 block text-xs", seenBy.length ? "text-foreground" : "font-medium text-amber-700 dark:text-amber-300")}>
-                        {seenBy.length ? t("seenBy", { names: seenBy.join(", ") }) : t("seenByNobody")}
-                      </span>
-                    </span>
-                    <span className="ml-auto flex shrink-0 flex-wrap justify-end gap-2">
-                      {ready ? (
-                        <Hint text={t("downloadHint")}>
-                          <a
-                            href={`/api/v1/mtm/products/${product.id}/presentation`}
-                            download={product.document?.fileName}
-                            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                          >
-                            <Download className="h-3.5 w-3.5" aria-hidden="true" />{t("download")}
-                          </a>
-                        </Hint>
-                      ) : null}
-                      {group.canManage ? (
-                        <Hint text={t("deleteHint")}>
-                          <button
-                            type="button"
-                            data-testid={`mtm-product-delete-${product.id}`}
-                            onClick={() => props.onDelete(product)}
-                            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-red-200 px-3 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />{t("delete")}
-                          </button>
-                        </Hint>
-                      ) : null}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("emptyProducts")}</p>
-          )}
+                    {group.canManage ? (
+                      <Hint text={t("deleteHint")}>
+                        <button
+                          type="button"
+                          data-testid={`mtm-product-delete-${product.id}`}
+                          onClick={() => props.onDelete(product)}
+                          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-red-700 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 dark:text-red-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />{t("delete")}
+                        </button>
+                      </Hint>
+                    ) : null}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="px-4 pt-4 text-sm text-muted-foreground">{t("emptyProducts")}</p>
+        )}
 
+        <div className={cn("space-y-3 p-4", groupProducts.length ? "border-t border-border" : null)}>
           {group.canManage ? (
             draft ? (
               <div data-testid="mtm-product-draft" className="space-y-3 rounded-xl border border-l-4 border-border border-l-primary bg-card p-3">
@@ -797,11 +955,11 @@ function GroupDetail(props: {
                 onDragLeave={() => props.onDragging(false)}
                 onDrop={props.onDrop}
                 className={cn(
-                  "flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-4 text-center transition-colors focus-within:ring-2 focus-within:ring-ring/40",
+                  "flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border-2 border-dashed px-4 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring/40",
                   props.dragging ? "border-primary" : "border-zinc-300 hover:border-primary/60 hover:bg-muted/40 dark:border-border",
                 )}
               >
-                <UploadCloud className="h-6 w-6 text-primary" aria-hidden="true" />
+                <UploadCloud className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="text-sm font-semibold">{t("dropTitle")}</span>
                 <span className="text-xs text-muted-foreground">{t("dropHint", { size: formatFileSize(MAX_MOBILE_DOCUMENT_BYTES, locale) })}</span>
                 <input
@@ -818,81 +976,100 @@ function GroupDetail(props: {
             <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{t("readOnlyHint")}</p>
           )}
           {props.draftError ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{props.draftError}</p> : null}
-        </StepCard>
-
-        <StepCard
-          testId="mtm-product-step-agents"
-          n={2}
-          done={readiness === "READY"}
-          title={t("stepAgents")}
-          titleHint={t("stepAgentsHint")}
-          badge={<HomePill tone="zinc">{t("agentsOf", { count: viewers.size, total: fieldAgents.length })}</HomePill>}
-          footer={group.canManage && chosen.length > 0 ? (
-            <SaveBar
-              changeCount={props.changeCount}
-              state={props.viewerSave}
-              onSave={props.onSave}
-              onDiscard={props.onDiscard}
-            />
-          ) : group.canManage ? null : <span className="text-muted-foreground">{t("readOnlyHint")}</span>}
-          footerClassName={props.changeCount > 0 ? "border-t-2 border-t-orange-400 dark:border-t-orange-500" : undefined}
-        >
-          <p className="text-sm" data-testid="mtm-product-chosen">
-            {editing
-              ? t("chosen", { count: chosen.length, names: chosen.map((product) => product.name).join(", ") })
-              : group.canManage && groupProducts.length > 0
-                ? <span className="text-muted-foreground">{t("nothingChosen")}</span>
-                : null}
-          </p>
-          {fieldAgents.length > 8 ? (
-            <label className="relative block">
-              <span className="sr-only">{t("agentSearch")}</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input value={props.agentQuery} onChange={(event) => props.onAgentQuery(event.target.value)} placeholder={t("agentSearch")} className="pl-9" />
-            </label>
-          ) : null}
-          {editing && fieldAgents.length > 1 ? (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => props.onAllAgents(true)} data-testid="mtm-product-agents-all">{t("selectAll")}</Button>
-              <Button size="sm" variant="ghost" onClick={() => props.onAllAgents(false)} data-testid="mtm-product-agents-none">{t("selectNone")}</Button>
-            </div>
-          ) : null}
-          {fieldAgents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("noFieldAgents")}{" "}
-              <Link href="/mtm/agents" prefetch={false} className="font-medium text-primary hover:underline">{t("openAgents")}</Link>
-            </p>
-          ) : (
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-              {shownAgents.map((agent) => editing ? (
-                <li key={agent.id}>
-                  <AgentChoice agent={agent} chosen={chosen} pending={pending.get(agent.id)} onChange={(on) => props.onAgent(agent.id, on)} />
-                </li>
-              ) : (
-                <li key={agent.id}>
-                  <AgentSummary agent={agent} groupProducts={groupProducts} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </StepCard>
-      </div>
-
-      <section data-testid="mtm-product-step-visit" className={cn(CARD, "flex flex-wrap items-center gap-4 p-4")}>
-        <StepBadge n={3} done={readiness === "READY"} />
-        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", HOME_ICON.blue)}><Stethoscope className="h-5 w-5" aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <HintValue text={t("stepVisitHint")} className="text-[15px] font-semibold">{t("stepVisit")}</HintValue>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {readiness === "READY" ? t("visitReady") : t(`visitBlocked.${readiness}`)}
-          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <ArrowRight className="hidden h-4 w-4 text-muted-foreground sm:block" aria-hidden="true" />
-          <HintValue text={t("hint.openedCount")} className="text-[28px] font-bold leading-none tabular-nums">{showings}</HintValue>
-          <span className="text-sm text-muted-foreground">{t("showingsUnit", { count: showings })}</span>
-        </div>
-      </section>
+      </StepCard>
+
+      <StepCard
+        testId="mtm-product-step-agents"
+        n={2}
+        done={readiness === "READY"}
+        title={t("stepAgents")}
+        titleHint={t("stepAgentsHint")}
+        badge={(
+          <>
+            {editing && fieldAgents.length > 8 ? (
+              <label className="relative block w-56">
+                <span className="sr-only">{t("agentSearch")}</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input value={props.agentQuery} onChange={(event) => props.onAgentQuery(event.target.value)} placeholder={t("agentSearch")} className="h-9 pl-9" />
+              </label>
+            ) : null}
+            {editing && fieldAgents.length > 1 ? (
+              <>
+                <Button size="sm" variant="outline" onClick={() => props.onAllAgents(true)} data-testid="mtm-product-agents-all">{t("selectAll")}</Button>
+                <Button size="sm" variant="ghost" onClick={() => props.onAllAgents(false)} data-testid="mtm-product-agents-none">{t("selectNone")}</Button>
+              </>
+            ) : null}
+            <HomePill tone="zinc">{t("agentsOf", { count: viewers.size, total: fieldAgents.length })}</HomePill>
+          </>
+        )}
+        footer={group.canManage && chosen.length > 0 ? (
+          <SaveBar
+            changeCount={props.changeCount}
+            state={props.viewerSave}
+            onSave={props.onSave}
+            onDiscard={props.onDiscard}
+          />
+        ) : group.canManage ? null : <span className="text-muted-foreground">{t("readOnlyHint")}</span>}
+        footerClassName={props.changeCount > 0 ? "border-t-2 border-t-orange-400 dark:border-t-orange-500" : undefined}
+      >
+        <p className="text-sm" data-testid="mtm-product-chosen">
+          {editing
+            ? t("chosen", { count: chosen.length, names: chosen.map((product) => product.name).join(", ") })
+            : group.canManage && groupProducts.length > 0
+              ? <span className="text-muted-foreground">{t("nothingChosen")}</span>
+              : null}
+        </p>
+        {fieldAgents.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("noFieldAgents")}{" "}
+            <Link href="/mtm/agents" prefetch={false} className="font-medium text-primary hover:underline">{t("openAgents")}</Link>
+          </p>
+        ) : editing ? (
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {ordered.filter(matches).map((agent) => (
+              <li key={agent.id}>
+                <AgentChoice agent={agent} chosen={chosen} pending={pending.get(agent.id)} onChange={(on) => props.onAgent(agent.id, on)} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <>
+            {seeing.length ? (
+              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {seeing.map((agent) => (
+                  <li key={agent.id}>
+                    <AgentSummary agent={agent} groupProducts={groupProducts} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {idle.length ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  data-testid="mtm-product-idle-toggle"
+                  aria-expanded={showIdle}
+                  onClick={() => setShowIdle((open) => !open)}
+                  className="inline-flex items-center gap-2 rounded-full text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
+                  <span>{t("idleAgents", { count: idle.length })}</span>
+                  <span className="font-medium text-primary">{showIdle ? t("hideIdle") : t("showIdle")}</span>
+                </button>
+                {showIdle ? (
+                  <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                    {idle.map((agent) => (
+                      <li key={agent.id}>
+                        <AgentSummary agent={agent} groupProducts={groupProducts} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        )}
+      </StepCard>
     </div>
   )
 }
@@ -923,7 +1100,7 @@ function AgentChoice({ agent, chosen, pending, onChange }: {
         data-testid={`mtm-product-agent-${agent.id}`}
         className={cn(
           "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm transition-colors hover:border-primary/60",
-          shown === "none" ? "border-border" : "border-foreground",
+          after ? "border-orange-400 dark:border-orange-500" : shown === "none" ? "border-border" : "border-foreground/40",
         )}
       >
         <input
@@ -937,7 +1114,6 @@ function AgentChoice({ agent, chosen, pending, onChange }: {
           <span className="block truncate font-medium">{agent.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{after ? `${now} → ${after}` : now}</span>
         </span>
-        {after ? <HomePill tone="amber" className="shrink-0 text-[11px]">{t("changed")}</HomePill> : null}
       </label>
     </Hint>
   )
@@ -947,18 +1123,23 @@ function AgentChoice({ agent, chosen, pending, onChange }: {
 function AgentSummary({ agent, groupProducts }: { agent: Agent; groupProducts: Product[] }) {
   const t = useTranslations("mtmProductCatalog")
   const seen = groupProducts.filter((product) => product.viewerAgentIds.includes(agent.id)).map((product) => product.name)
+  const all = seen.length > 0 && seen.length === groupProducts.length
   return (
     <div
       data-testid={`mtm-product-agent-${agent.id}`}
-      className={cn(
-        "flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 text-sm",
-        seen.length ? "border-foreground" : "border-border",
-      )}
+      className="flex min-h-11 items-center gap-3 rounded-xl border border-border px-3 py-2 text-sm"
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "h-2 w-2 shrink-0 rounded-full",
+          seen.length ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-600",
+        )}
+      />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{agent.name}</span>
+        <span className={cn("block truncate font-medium", seen.length ? null : "text-muted-foreground")}>{agent.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {seen.length ? t("agentGroupSees", { names: seen.join(", ") }) : t("agentGroupSeesNothing")}
+          {all ? t("agentSeesAll", { count: seen.length }) : seen.length ? t("agentGroupSees", { names: seen.join(", ") }) : t("agentGroupSeesNothing")}
         </span>
       </span>
     </div>

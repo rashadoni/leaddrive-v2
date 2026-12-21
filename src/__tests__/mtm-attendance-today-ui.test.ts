@@ -43,12 +43,13 @@ const risk = { id: "risk-1", employeeId: "id-Рашад", employeeName: "Кам�
   usualName: null, usualDays: null, observedDays: null, deltaSeconds: null, thresholdSeconds: null, branchName: null, distanceMeters: null, dismissal: null } as AttendanceRiskItem
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+let rulesToday = today
 let requests: AttendanceReviewItem[] = [], requestsStatus = 200, decisionStatus = 200, passedToHr = false
 // Null: this user may not ask for explanations (the route refuses).
 let explanations: unknown[] | null = null
 const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
   const url = String(input)
-  if (url.startsWith("/api/v1/mtm/attendance/rules")) return json({ success: true, data: { today, canManageRules: true } })
+  if (url.startsWith("/api/v1/mtm/attendance/rules")) return json({ success: true, data: { today: rulesToday, canManageRules: true } })
   if (url.startsWith("/api/v1/mtm/attendance/report")) return json({ success: true, data: currentReport })
   if (url.startsWith("/api/v1/mtm/attendance/explanations") && init?.method === "POST" && !url.includes("/decision")) return json({ success: true, data: { created: 2, already: 0, notNeeded: 0 } }, 201)
   if (url.startsWith("/api/v1/mtm/attendance/explanations") && !init?.method) return explanations ? json({ success: true, data: { items: explanations } }) : json({ error: "Forbidden" }, 403)
@@ -77,6 +78,7 @@ async function type(field: HTMLInputElement, value: string) {
 }
 
 beforeEach(() => {
+  rulesToday = today
   requests = [leaveRequest("r1", "Айсель Мамедова"), leaveRequest("r2", "Мурад Гасанов")]; requestsStatus = 200; decisionStatus = 200; passedToHr = false; explanations = null; currentReport = report
   container = document.createElement("div"); document.body.append(container); root = createRoot(container)
   fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock)
@@ -110,15 +112,91 @@ describe("Personnel → Today", () => {
     expect(items[3].textContent).toContain("Эльвин")
   })
 
-  // Owner, 2026-10-16 (approved mockup): who is at work, on a break, gone and not yet in.
-  it("shows who is at work now, and a name opens the employee for an administrator", async () => {
+  // Owner, 2026-11-02 (approved mockup after the HRSS clip): everyone of the day in one table, a row opens the day.
+  it("lists everyone of the day with a status, the absent and late first, and a row opens the day card", async () => {
     await render()
-    const now = byTestId("attendance-today-now")!
-    const names = (key: string) => [...now.querySelectorAll(`[data-testid="attendance-now-${key}"] li a`)].map(link => link.textContent)
-    expect(names("working")).toEqual(["Айсель", "Эльвин", "Нигяр"])
-    expect(names("notYet")).toEqual(["Рашад"])
-    expect(byTestId("attendance-now-working")!.textContent).toContain(p("nowSince").replace("{time}", "08:55"))
-    expect(now.querySelector("li a")!.getAttribute("href")).toBe(`/mtm/attendance/people/${encodeURIComponent("id-Айсель")}`)
+    const rows = [...container.querySelectorAll<HTMLElement>('[data-testid="attendance-board-row"]')]
+    expect(rows.map(row => row.dataset.employee)).toEqual(["id-Рашад", "id-Нигяр", "id-Айсель", "id-Эльвин"])
+    expect(rows.map(row => row.querySelector('[data-testid="attendance-board-status"]')!.getAttribute("data-status"))).toEqual(["absent", "working", "working", "working"])
+    expect(rows[2].textContent).toContain(p("statusWorking").replace("{time}", "08:55"))
+    expect(rows[1].textContent).toContain("25 мин")
+    // No departments and no sections: no strip of cards, and the hint does not talk about cards.
+    expect(byTestId("attendance-board-groups")).toBeNull()
+    expect(byTestId("attendance-board-hint")!.textContent).toBe(p("boardRefreshHint"))
+    expect(byTestId("attendance-board-filter-all")!.textContent).toBe(`${p("filterAll")}4`)
+    expect(byTestId("attendance-board-filter-late")!.textContent).toBe(`${p("filterLate")}1`)
+    expect(byTestId("attendance-board-filter-absent")!.textContent).toBe(`${p("filterAbsent")}1`)
+
+    await act(async () => rows[1].click())
+    const card = document.body.querySelector<HTMLElement>('[data-testid="attendance-board-card"]')!
+    expect(card.textContent).toContain("Нигяр")
+    expect(card.querySelector('[data-testid="attendance-board-deviations"]')!.textContent).toContain("25 мин")
+    expect([...card.querySelectorAll("a")].map(link => link.getAttribute("href"))).toEqual([
+      `/mtm/attendance/timesheet?date=${today}&employeeId=${encodeURIComponent("id-Нигяр")}`, `/mtm/attendance/people/${encodeURIComponent("id-Нигяр")}`])
+    // Without the right to ask (the explanations route refuses) the card asks nothing.
+    expect(card.querySelector('[data-testid="attendance-board-ask"]')).toBeNull()
+    const tab = [...card.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(item => item.textContent === p("drawerTabMarks"))!
+    await act(async () => tab.click())
+    expect(card.querySelector('[data-testid="attendance-board-tab-marks"]')!.textContent).toContain("09:25")
+  })
+
+  it("adds the departments up, and a department card keeps only its people in the table and in the filters", async () => {
+    const people = [["Айсель", "d-sales", "Продажи", "t-baku", "Баку"], ["Нигяр", "d-sales", "Продажи", "t-regions", "Регионы"], ["Рашад", "d-stock", "Склад", null, null], ["Эльвин", "d-stock", "Склад", null, null]] as const
+    currentReport = buildMtmAttendanceReport({ from: range.from, to: range.to, now: "2026-10-14T08:00:00Z", rules: [], calendar: [], dayKinds: kinds,
+      employees: people.map(([name, departmentId, departmentName, teamId, teamName]) => ({ id: `id-${name}`, name, departmentId, departmentName, teamId, teamName })),
+      workdays: [day("id-Айсель", today, "08:55"), day("id-Нигяр", today, "09:25"), day("id-Эльвин", today, "09:00")] })
+    await render()
+    const cards = [...container.querySelectorAll<HTMLButtonElement>('[data-testid="attendance-board-group"]')]
+    // Two departments make a pair across the row, not two of four columns with emptiness beside (prod, 2026-11-03).
+    expect(byTestId("attendance-board-groups")!.className).toContain("sm:grid-cols-2")
+    expect(byTestId("attendance-board-groups")!.className).not.toMatch(/xl:grid-cols-[34]/)
+    expect(cards.map(card => card.textContent!.split(p("boardShow"))[0])).toEqual([p("boardDepartment").replace("{name}", "Продажи"), p("boardDepartment").replace("{name}", "Склад")])
+    expect(cards.map(card => card.querySelector('[data-testid="attendance-board-percent"]')!.textContent)).toEqual(["100%", "50%"])
+    expect(cards[1].querySelector('[data-testid="attendance-board-facts"]')!.textContent).toContain(p("boardAbsent").replace("{count}", "1"))
+    expect(cards[0].textContent).toContain("Регионы")
+    // The tiles above count the same people.
+    expect(byTestId("attendance-today-arrived-value")!.textContent).toBe("3")
+    expect(byTestId("attendance-board-hint")!.textContent).toBe(p("boardHint"))
+
+    await act(async () => cards[1].click())
+    expect(cards[1].getAttribute("aria-pressed")).toBe("true")
+    expect([...container.querySelectorAll<HTMLElement>('[data-testid="attendance-board-row"]')].map(row => row.dataset.employee)).toEqual(["id-Рашад", "id-Эльвин"])
+    expect(byTestId("attendance-board-filter-all")!.textContent).toBe(`${p("filterAll")}2`)
+    expect(byTestId("attendance-board-filter-late")!.textContent).toBe(`${p("filterLate")}0`)
+    await act(async () => cards[1].click())
+    expect(container.querySelectorAll('[data-testid="attendance-board-row"]')).toHaveLength(4)
+  })
+
+  it("filters by status and finds by name", async () => {
+    await render()
+    await act(async () => byTestId("attendance-board-filter-late")!.click())
+    expect([...container.querySelectorAll<HTMLElement>('[data-testid="attendance-board-row"]')].map(row => row.dataset.employee)).toEqual(["id-Нигяр"])
+    await act(async () => byTestId("attendance-board-filter-all")!.click())
+    await type(byTestId("attendance-board-people")!.querySelector("input")!, "айс")
+    expect([...container.querySelectorAll<HTMLElement>('[data-testid="attendance-board-row"]')].map(row => row.dataset.employee)).toEqual(["id-Айсель"])
+    await type(byTestId("attendance-board-people")!.querySelector("input")!, "никто")
+    expect(byTestId("attendance-board-people")!.textContent).toContain(p("peopleNobody"))
+  })
+
+  it("asks the absent for an explanation from the day card", async () => {
+    explanations = []
+    await render()
+    await act(async () => container.querySelector<HTMLElement>(`[data-testid="attendance-board-row"][data-employee="id-Рашад"]`)!.click())
+    const card = document.body.querySelector<HTMLElement>('[data-testid="attendance-board-card"]')!
+    expect(card.querySelector('[data-testid="attendance-board-explanation"]')!.textContent).toContain(p("explainNotAsked"))
+    await act(async () => card.querySelector<HTMLButtonElement>('[data-testid="attendance-board-ask"]')!.click())
+    const sent = fetchMock.mock.calls.find(([url, init]) => String(url) === "/api/v1/mtm/attendance/explanations" && init?.method === "POST")!
+    expect(JSON.parse(String(sent[1]!.body))).toEqual({ items: [{ agentId: "id-Рашад", date: today, kind: "ABSENT" }] })
+  })
+
+  it("draws twelve people, then everyone on request, without a frame of its own", async () => {
+    currentReport = reportOf(Array.from({ length: 11 }, (_, index) => ({ name: `Сотрудник ${String(index + 1).padStart(2, "0")}`, start: "08:50" })))
+    await render()
+    expect(container.querySelectorAll('[data-testid="attendance-board-row"]')).toHaveLength(12)
+    const more = buttonIn(byTestId("attendance-board-people"), p("peopleShowAll").replace("{count}", "15"))!
+    await act(async () => more.click())
+    expect(container.querySelectorAll('[data-testid="attendance-board-row"]')).toHaveLength(15)
+    expect(byTestId("attendance-board-people")!.innerHTML).not.toMatch(/overflow-y-(auto|scroll)|overflow-(auto|scroll)\b/)
   })
 
   // Owner, 2026-10-20: the «Kadr uçotu» clip says it under «Now», and so does the product.
@@ -348,6 +426,8 @@ describe("Personnel → Today", () => {
     // 09:20 — Рашад has not marked in: absent, ticked; HR asks with the one button.
     expect(rowOf("Рашад").dataset.type).toBe("absent")
     expect(tick("Рашад").checked).toBe(true)
+    // Or one press next to the name, no ticking (owner, 2026-11-20).
+    expect(rowOf("Рашад").querySelector('[data-testid="attendance-explain-ask-one"]')?.textContent).toBe(p("drawerAsk"))
     explanations = [explanationOf("Рашад", "ABSENT", "REQUESTED"), explanationOf("Нигяр", "LATE", "REQUESTED")]
     await act(async () => ask()!.click())
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
@@ -361,8 +441,9 @@ describe("Personnel → Today", () => {
     expect(rashad().dataset.type).toBe("late")
     // His late row carries the answer, is not ticked for another question, and says what the answer is to.
     expect(rashad().querySelector('[data-testid="attendance-explain-status"]')?.textContent).toBe(p("explainAnswered"))
-    expect(tick("Рашад").checked).toBe(false)
-    expect(tick("Рашад").disabled).toBe(true)
+    // Already asked: no box at all — a box that would not tick read as broken (owner, 2026-11-20).
+    expect(rashad().querySelector('input[type="checkbox"]')).toBeNull()
+    expect(rashad().querySelector('[data-testid="attendance-explain-ask-one"]')).toBeNull()
     expect(rashad().querySelector('[data-testid="attendance-explain-about"]')?.textContent).toBe(p("explainForAbsent"))
     // Nobody is left to ask, so there is nothing to press: the bar is gone.
     expect(byTestId("attendance-explain-bar")).toBeNull()
@@ -385,7 +466,7 @@ describe("Personnel → Today", () => {
     currentReport = reportOf([{ name: "Рашад", start: "11:30" }, { name: "Камран", start: "11:40" }])
     await minute()
     expect(tick("Камран").checked).toBe(true)
-    expect(tick("Рашад").checked).toBe(false)
+    expect(rowOf("Рашад").querySelector('input[type="checkbox"]')).toBeNull()
     expect(byTestId("attendance-explain-bar")!.textContent).toContain(ru.personnel.explainSelectAll.replace("{count}", "1"))
     expect(ask()!.textContent).toBe(ru.personnel.explainAsk.replace("{count}", "1"))
     explanations = [...explanations, explanationOf("Камран", "LATE", "REQUESTED")]
@@ -411,7 +492,7 @@ describe("Personnel → Today", () => {
     const own = items[1]
     expect(own.querySelector("p")!.textContent).toBe("Рашад")
     expect(own.querySelector('[data-testid="attendance-explain-about"]')?.textContent).toBe(p("explainForAbsent"))
-    expect(own.querySelector<HTMLInputElement>('input[type="checkbox"]')!.disabled).toBe(true)
+    expect(own.querySelector('input[type="checkbox"]')).toBeNull()
     expect(own.querySelector("a")!.getAttribute("href")).toBe(`/mtm/attendance/timesheet?date=${today}&employeeId=${encodeURIComponent("id-Рашад")}`)
     // The card's count includes his row, and «the rest, no questions» is Айсель alone.
     expect(card.querySelector("span.rounded-full")?.textContent).toBe("4")
@@ -445,6 +526,19 @@ describe("Personnel → Today", () => {
     await act(async () => buttonIn(byTestId("attendance-explain-answer"), p("explainAccept"))!.click())
     const decision = fetchMock.mock.calls.find(([url]) => String(url) === "/api/v1/mtm/attendance/explanations/e1/decision")!
     expect(JSON.parse(String(decision[1]!.body))).toEqual({ decision: "ACCEPTED" })
+  })
+
+  // Owner's Sunday check, 2026-11-01: someone came on a day off and the card
+  // read «Gəlib 1 · 0 nəfərdən» — one of nobody.
+  it("on a day nobody was due says «day off» under whoever came, not «of 0»", async () => {
+    const sunday = "2026-10-18"
+    rulesToday = sunday
+    currentReport = buildMtmAttendanceReport({ from: range.from, to: range.to, now: "2026-10-18T08:00:00Z", rules: [], calendar: [], dayKinds: kinds, approvedRequests: [],
+      employees: ["Айсель", "Нигяр"].map(name => ({ id: `id-${name}`, name, teamId: null, teamName: null })), workdays: [day("id-Айсель", sunday, "10:00")] })
+    await render()
+    expect(byTestId("attendance-today-arrived-value")?.textContent).toBe("1")
+    expect(byTestId("attendance-today-arrived")?.textContent).toContain(p("kpiDayOff"))
+    expect(byTestId("attendance-today-arrived")?.textContent).not.toContain("из 0")
   })
 
   it("without the right to ask draws no ticks and no button", async () => {

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { reportingZone } from "@/lib/crm-metrics"
 import { canRead, checkPermission, type Module, type Role } from "@/lib/permissions"
 import { isManagerOrAbove } from "@/lib/constants"
 import { hasModule, LEGACY_MODULE_MAP, type ModuleId } from "@/lib/modules"
@@ -135,10 +136,8 @@ export async function loadChatAnalyticsTimezone(orgId: string, userId: string): 
     }),
   ])
   const settings = jsonObject(organization?.settings)
-  return resolveEffectiveTimezone({
-    userTimezone: user?.timezone,
-    orgTimezone: typeof settings.timezone === "string" ? settings.timezone : null,
-  })
+  // Neither set (true of production in 2026): Baku, as «Finance» counts its days (lib/crm-metrics).
+  return reportingZone(user?.timezone, typeof settings.timezone === "string" ? settings.timezone : null)
 }
 
 function requireMetricAccess(ctx: ChatAnalyticsContext, access: MetricAccess): ChatAnalyticsResult | null {

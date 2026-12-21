@@ -4,8 +4,10 @@
 # deals → per-campaign influence + attributed revenue, recording an
 # AttributionCalculationRun. Idempotent (re-running just refreshes influences).
 #
-# Add to crontab (e.g. nightly, after touchpoint sources have settled):
-#   30 2 * * * /usr/local/lib/leaddrive-v2/ops/current/cron-scripts/cron-attribution-recompute.sh >> /var/log/leaddrive-attribution-cron.log 2>&1
+# Do NOT add this script to crontab: scripts/install-resilience-crons.sh
+# schedules /api/cron/attribution-recompute nightly through cron-trigger.sh
+# (the jobs process), and removes a crontab line naming this script. It stays
+# for a run by hand.
 
 # Read only the cron credential from the canonical app environment. Do not
 # source it: app.env contains values that are not safe shell input.

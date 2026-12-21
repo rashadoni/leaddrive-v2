@@ -22,23 +22,31 @@ const english = JSON.parse(await readFile('messages/en.json', 'utf8'))
 const messages = english.mtmAttendance
 /** Personnel labels (`personnel.*`), for the screens rebuilt on 2026-10-14. */
 const pt = key => { const value = key.split('.').reduce((node, part) => node?.[part], english.personnel); assert.equal(typeof value, 'string', `Missing label personnel.${key}`); return value }
+/** The branch screen's own labels (`attendanceBranchScreen.*`). */
+const st = key => { const value = english.attendanceBranchScreen?.[key]; assert.equal(typeof value, 'string', `Missing label attendanceBranchScreen.${key}`); return value }
+/** Every film the first-visit window can offer on a Personnel screen, read from the registry the window reads. */
+const personnelVideoSlugs = [...(await readFile('src/content/help/video-assets.ts', 'utf8')).matchAll(/slug: "([a-z0-9-]+)", routes: \[([^\]]*)\]/g)]
+  .filter(([, , paths]) => paths.includes('"/mtm/attendance')).map(([, slug]) => slug)
+assert.ok(personnelVideoSlugs.includes('personnel-leave'), 'the help-video registry is not read as expected')
+assert.ok(personnelVideoSlugs.length <= 50, 'more Personnel films than one preference write takes')
+const lt = key => { const value = english.personnelLeave[key]; assert.equal(typeof value, 'string', `Missing label personnelLeave.${key}`); return value }
 const t = (key, vars = {}) => {
   assert.equal(typeof messages[key], 'string', `Missing label ${key}`)
   return messages[key].replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? `{${name}}`))
 }
-const routes = ['', 'timesheet', 'settings', 'requests', 'decisions', 'employees', 'branches', 'branches/report', 'shifts', 'leave-balances', 'months', 'installations', 'branch-qr', 'review', 'location-settings', 'recordings']
+const routes = ['', 'timesheet', 'settings', 'requests', 'decisions', 'employees', 'branches', 'branches/report', 'shifts', 'leave', 'leave-balances', 'months', 'installations', 'branch-qr', 'review', 'location-settings', 'recordings']
 // The former pages are tabs of the four Personnel destinations now. Each route
 // key keeps its case name; the value is [address, sidebar destination].
 const destinations = {
   '': ['', ''], timesheet: ['timesheet', 'timesheet'], settings: ['settings?tab=hours', 'settings'], requests: ['requests', ''],
   decisions: ['timesheet?view=decisions', 'timesheet'], employees: ['people?tab=employees', 'people'], branches: ['people?tab=branches', 'people'],
-  'branches/report': ['timesheet?view=branches', 'timesheet'], shifts: ['settings?tab=shifts', 'settings'], 'leave-balances': ['settings?tab=leave', 'settings'],
+  'branches/report': ['timesheet?view=branches', 'timesheet'], shifts: ['settings?tab=shifts', 'settings'], 'leave-balances': ['leave?tab=balances', 'leave'], leave: ['leave', 'leave'],
   months: ['timesheet?view=months', 'timesheet'], installations: ['people?tab=phones', 'people'], 'branch-qr': ['settings?tab=qr', 'settings'],
   review: ['review', ''], 'location-settings': ['settings?tab=location', 'settings'], recordings: ['recordings', null],
   'day-kinds': ['settings?tab=day-kinds', 'settings'], 'request-limits': ['settings?tab=requests', 'settings'], 'hr-access': ['settings?tab=access', 'settings'],
 }
-const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/people', '/mtm/attendance/reports', '/mtm/attendance/settings']
-const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-toggle-refresh-hide', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
+const personnelHrefs = ['/mtm/attendance', '/mtm/attendance/timesheet', '/mtm/attendance/leave', '/mtm/attendance/people', '/mtm/attendance/documents', '/mtm/attendance/announcements', '/mtm/attendance/explanations', '/mtm/attendance/reports', '/mtm/attendance/settings']
+const caseNames = ['fixture-rls', 'credentials-and-roles', 'hr-read-grant', 'mobile-workday', 'report-scope-exports', 'views-crud', 'deliveries-crud', 'rules-calendar', 'day-kinds-quotas', 'employee-participation', 'employment-history', 'branches-assignments', 'geo-policy-consent', 'requests-decisions', 'hr-recording-batch', 'installation-decisions', 'shift-day-night', 'leave-policy-profile', 'month-freeze', 'risk-dismissal', ...routes.map(route => `page:${route || 'report'}`), 'browser-report-tabs-filters-pagination', 'browser-views-save-rename-delete-cancel', 'browser-employee-search-switch-history', 'browser-branch-create-edit-archive-cancel', 'browser-request-approve-reject-revoke', 'browser-qr-branch-screen-pair-show-revoke', 'browser-locales-mobile-width', 'hr-revoke-fresh-session', 'final-privacy-invariants', 'browser-settings-hr-catalogue-quotas', 'browser-delivery-create-edit-cancel-delete', 'browser-batch-recording-and-decision-journal', 'browser-shift-publish-cancel-and-leave-profile', 'browser-geo-off-legal-block-and-branch-summary', 'browser-installation-approve-revoke-history', 'browser-month-frozen-download']
 caseNames.push('browser-rules-calendar-crud', 'browser-hr-grant-revoke', 'browser-kind-create-archive-restore', 'browser-employment-record', 'browser-primary-branch-assignment', 'browser-risk-dismissal', 'browser-leave-policy-publication', 'browser-month-preview-close-blockers', 'browser-sidebar-click-traversal', 'browser-branch-lost-acknowledgement-retry', 'browser-catalogue-competing-tabs', 'browser-private-document-download-and-permissions')
 caseNames.push('employee-explanations-authentication', 'browser-existing-crm-phone-hire')
 const manifest = {
@@ -148,20 +156,16 @@ async function openTimesheetExtras() {
 }
 async function readyLeaveBalances() {
   const started = Date.now()
-  const waiting = page.waitForResponse(response => new URL(response.url()).pathname === `${apiRoot}/leave-balances` && response.request().method() === 'GET', { timeout: 120000 })
+  const waiting = page.waitForResponse(response => new URL(response.url()).pathname === `${apiRoot}/leave` && response.request().method() === 'GET', { timeout: 120000 })
   void waiting.catch(() => {})
   await readyPage('leave-balances')
   const response = await waiting
-  const body = await response.json().catch(() => null)
-  manifest.timings.push({ route: `${apiRoot}/leave-balances`, phase: 'navigation-to-complete-response', elapsedMs: Date.now() - started, status: response.status() })
-  if (response.status() !== 200 || body?.success !== true) {
-    const error = new Error('Leave report did not load')
-    error.safeDiagnostic = `GET leave-balances: received ${response.status()}${/^MTM_[A-Z_]+$/.test(body?.code ?? '') ? ` ${body.code}` : ''}`
-    throw error
-  }
-  assert.ok(body.data.rows.length)
-  await page.getByTestId('leave-row').first().waitFor()
+  manifest.timings.push({ route: `${apiRoot}/leave`, phase: 'navigation-to-complete-response', elapsedMs: Date.now() - started, status: response.status() })
+  assert.equal(response.status(), 200)
+  await page.getByTestId('leave-balances').waitFor()
 }
+/** One leave balance as the server counts it now. */
+const leavePerson = async (id, who = 'admin') => (await api(who, `/leave?from=${date(0)}&to=${date(30)}`)).people.find(person => person.id === id)
 /** Filters apply themselves (2026-10-16): wait for the read whose query carries the final values. */
 async function filterResponse(action, path, expected) {
   const waiting = page.waitForResponse(response => {
@@ -202,6 +206,11 @@ async function login(context, user, slug) {
   const session = await (await context.request.get('/api/auth/session')).json()
   assert.equal(session.user.id, user.id)
   assert.equal(session.user.organizationId, user.organizationId)
+  // A film on a Personnel screen opens its «first time here» window over that page, and every click
+  // behind it times out: «personnel-leave» (2026-12-20) did this to three scenarios. Marked as seen, as
+  // the boards and contracts runs do; the window itself is proven there.
+  const seen = await context.request.fetch('/api/v1/users/me/preferences', { method: 'PUT', timeout: 120000, data: { helpVideoSeen: personnelVideoSlugs } })
+  assert.equal(seen.status(), 200, 'the help-video preference was not saved')
 }
 async function mobileLogin(role) {
   const response = await request(sessions[role], '/api/v1/mtm/mobile/auth', { method: 'POST', body: { email: fixture.users[role].email, password: fixture.password, organizationSlug: fixture.organization.slug } })
@@ -482,16 +491,15 @@ try {
     assert.ok(directory.plans.length >= 2)
   })
   await run('leave-policy-profile', 'authenticated-http', async () => {
-    const year = Number(today.slice(0, 4))
-    const initial = await api('admin', `/leave-balances?year=${year}`)
-    assert.equal(initial.policy, null)
-    const policy = { requestId: randomUUID(), expectedRevisionId: null, year, reason: 'Fictional policy only', policy: { basisDate: `${year}-01-01`, counting: 'WORKING_DAYS', minutesPerDay: 480, reviewed: true, tiers: [{ category: 'Fixture category', minimumYears: 0, days: 20 }] } }
-    await api('admin', '/leave-balances/policy', { method: 'POST', body: policy })
-    await api('admin', '/leave-balances/profiles', { method: 'POST', body: { requestId: randomUUID(), expectedRevisionId: null, year, reason: 'Fictional opening balance', agentId: fixture.agents.employee.id, profile: { category: 'Fixture category', serviceStart: `${year - 1}-01-01`, openingDays: 2 } } })
-    const balances = await api('admin', `/leave-balances?year=${year}`)
-    const employee = balances.rows.find(row => row.employeeId === fixture.agents.employee.id)
-    assert.equal(employee.state, 'READY'); assert.equal(employee.allowanceDays, 20)
-    await api('hr', '/leave-balances/policy', { method: 'POST', body: { ...policy, requestId: randomUUID() }, status: 403 })
+    const agentId = fixture.agents.employee.id, input = { requestId: randomUUID(), agentId, expectedVersion: 0, hireDate: date(-400), baseDays: null, extraDays: 2, reason: 'Fictional opening balance' }
+    assert.equal((await leavePerson(agentId)).balance.state, 'HIRE_DATE_MISSING')
+    await api('admin', '/leave/entitlements', { method: 'POST', body: input })
+    await api('admin', '/leave/entitlements', { method: 'POST', body: input })
+    const saved = await leavePerson(agentId)
+    assert.equal(saved.entitlementVersion, 1); assert.equal(saved.balance.state, 'OPENING_MISSING')
+    const norm = await api('admin', '/leave/norm', { method: 'PUT', body: { days: 20, version: null } })
+    assert.equal(norm.days, 20)
+    await api('hr', '/leave/norm', { method: 'PUT', body: { days: 30, version: norm.version }, status: 403 })
   })
   await run('month-freeze', 'authenticated-http+database', async () => {
     const previous = new Date(`${today.slice(0, 7)}-01T12:00:00Z`); previous.setUTCMonth(previous.getUTCMonth() - 1)
@@ -530,7 +538,7 @@ try {
     assert.equal((await fixture.admin.mtmAgentWorkday.findUniqueOrThrow({ where: { id: state.workdayId } })).status, 'COMPLETED')
     return { detector: 'synthetic seeded case; detector logic NOT_RUN here', reviewPreservesWorkday: true }
   })
-  const pageEndpoints = { '': '/report', timesheet: '/report', settings: '/rules', requests: '/requests', decisions: '/decisions', employees: '/employees', branches: '/branches', 'branches/report': '/report', shifts: '/shifts', 'leave-balances': '/leave-balances', months: '/months', installations: '/installations', 'branch-qr': '/branch-qr', review: '/review', 'location-settings': '/location-policy', recordings: '/recordings' }
+  const pageEndpoints = { '': '/report', timesheet: '/report', settings: '/rules', requests: '/requests', decisions: '/decisions', employees: '/employees', branches: '/branches', 'branches/report': '/report', shifts: '/shifts', leave: '/leave', 'leave-balances': '/leave', months: '/months', installations: '/installations', 'branch-qr': '/branch-screens', review: '/review', 'location-settings': '/location-policy', recordings: '/recordings' }
   for (const route of routes) await run(`page:${route || 'report'}`, 'browser-navigation', async () => {
     const loaded = page.waitForResponse(response => new URL(response.url()).pathname === `${apiRoot}${pageEndpoints[route]}` && response.request().method() === 'GET', { timeout: 120000 })
     void loaded.catch(() => {})
@@ -727,62 +735,115 @@ try {
     assert.equal(correctionResult.decisionNote, 'Fictional correction rejected with context')
     return { correctionComparison: true, correctionDecisionReturnedToEmployee: true }
   })
-  await run('browser-qr-toggle-refresh-hide', 'browser-action+database-backed-http', async () => {
+  await run('browser-qr-branch-screen-pair-show-revoke', 'browser-action+database-backed-http', async () => {
     assert.ok(state.branch)
     await readyPage('branch-qr')
     const toggle = page.getByRole('switch', { name: t('qrRule') })
     assert.equal(await toggle.getAttribute('aria-checked'), 'false')
-    let visibilitySession, windowId
+    let kioskContext, visibilitySession, windowId
     try {
       // The component aborts the old PUT response while loading its new state.
       // Prove the real status and resulting state without reading a discarded body.
-      await clickResponse(toggle, '/api/v1/mtm/settings', 'PUT', 200, false)
+      await clickResponse(toggle, '/api/v1/mtm/attendance/policy', 'PUT', 200, false)
       await poll(async () => await toggle.getAttribute('aria-checked') === 'true', 'QR enabled')
       assert.equal((await api('admin', '/branch-qr')).enabled, true)
-      const qr = page.getByRole('img', { name: t('qrImageAlt') })
+      // A signed-in browser shows no code and cannot mint one (owner, 2026-10-29).
+      assert.equal(await page.locator('main img').count(), 0)
+      await api('admin', '/branch-qr', { method: 'POST', body: { branchId: state.branch.id }, status: 410 })
+      const row = page.getByTestId('attendance-qr-branch').filter({ hasText: state.branch.name })
+      await row.getByTestId('attendance-qr-branch-unscreened').waitFor({ timeout: 120000 })
+      const pairing = await clickResponse(button('qrScreenPair', row), `${apiRoot}/branch-screens`)
+      assert.equal(await row.getByTestId('attendance-qr-pairing-code').textContent(), pairing.code)
+      // The tablet at the branch: a browser with no CRM session at all, standing
+      // at the branch's current point (owner, 2026-10-30: a screen elsewhere gets no code).
+      const point = await fixture.admin.mtmAttendanceBranchRevision.findFirst({ where: { branchId: state.branch.id }, orderBy: { version: 'desc' }, select: { latitude: true, longitude: true } })
+      const atBranch = { latitude: point.latitude, longitude: point.longitude, accuracy: 15 }
+      kioskContext = await browser.newContext({ baseURL: origin.origin, viewport: { width: 1024, height: 768 }, locale: 'en-US', permissions: ['geolocation'], geolocation: atBranch })
+      await kioskContext.route('**/*', route => new URL(route.request().url()).origin === origin.origin ? route.continue() : route.abort())
+      const kiosk = await kioskContext.newPage()
+      await kiosk.goto('/screen?lang=en', { waitUntil: 'domcontentloaded', timeout: 120000 })
+      // An unpaired screen first offers the desk's own pairing QR (owner, 2026-11-04); a tablet at the entrance takes the administrator's code.
+      await kiosk.getByTestId('desk-screen-pair').waitFor({ timeout: 120000 })
+      await kiosk.getByTestId('desk-screen-reception-link').click()
+      await kiosk.getByTestId('branch-screen-pair').waitFor({ timeout: 120000 })
+      await kiosk.locator('#branch-screen-code').fill(pairing.code.toLowerCase())
+      const paired = kiosk.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/public/attendance-screen/pair', { timeout: 120000 })
+      void paired.catch(() => {})
+      await kiosk.getByRole('button', { name: st('pairButton'), exact: true }).click()
+      assert.equal((await paired).status(), 200)
+      const qr = kiosk.getByRole('img', { name: st('qrAlt') })
       await qr.waitFor({ timeout: 120000 })
       assert.ok((await qr.getAttribute('src')).startsWith('data:image/png;base64,'))
-      await button('qrRefresh').click()
-      await qr.waitFor({ timeout: 120000 })
+      assert.equal(await kiosk.getByTestId('branch-screen-branch').textContent(), state.branch.name)
+      // The secret is an httpOnly cookie of the screen's own routes: no script reads it.
+      assert.equal(await kiosk.evaluate(() => document.cookie.includes('ld_branch_screen')), false)
+      const [cookie] = (await kioskContext.cookies()).filter(item => item.name === 'ld_branch_screen')
+      assert.equal(cookie?.httpOnly, true); assert.equal(cookie?.path, '/api/v1/public/attendance-screen')
+      await row.getByText(t('qrScreenJustPaired'), { exact: true }).waitFor({ timeout: 30000 })
+      await kiosk.screenshot({ path: `${output}/branch-screen-qr.png`, fullPage: false })
       // Release Playwright's own per-session capture handle before minimizing
       // the native window. A separate CDP session cannot undo that override.
       // Never assign document.visibilityState or dispatch synthetic events.
-      visibilitySession = playwrightFocusSession(page)
+      visibilitySession = playwrightFocusSession(kiosk)
       await visibilitySession.send('Emulation.setFocusEmulationEnabled', { enabled: false })
       ;({ windowId } = await visibilitySession.send('Browser.getWindowForTarget'))
       await visibilitySession.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } })
       await poll(async () => (await visibilitySession.send('Browser.getWindowBounds', { windowId })).bounds.windowState === 'minimized', 'Native Chromium window minimized')
       await poll(async () => {
-        const visibilityState = await page.evaluate(() => document.visibilityState)
-        manifest.qrLifecycle = { nativeWindowState: 'minimized', visibilityState, focusOverrideSession: 'Playwright original main-frame session' }
+        const visibilityState = await kiosk.evaluate(() => document.visibilityState)
+        manifest.qrLifecycle = { nativeWindowState: 'minimized', visibilityState, focusOverrideSession: 'Playwright original main-frame session', page: 'branch screen' }
         return visibilityState === 'hidden'
       }, 'QR native window background visibility')
       await poll(async () => await qr.count() === 0, 'QR hidden in background')
       manifest.qrLifecycle.qrAbsentWhileHidden = true
       await visibilitySession.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
-      await page.bringToFront()
-      await poll(async () => await page.evaluate(() => document.visibilityState) === 'visible', 'QR native window foreground visibility')
+      await kiosk.bringToFront()
+      await poll(async () => await kiosk.evaluate(() => document.visibilityState) === 'visible', 'QR native window foreground visibility')
       await qr.waitFor({ timeout: 120000 })
       manifest.qrLifecycle.qrRestoredInForeground = true
-      await clickResponse(toggle, '/api/v1/mtm/settings', 'PUT', 200, false)
-      await poll(async () => await toggle.getAttribute('aria-checked') === 'false', 'QR disabled')
+      // Carried ~3 km away: at its next refresh the screen shows no code and
+      // says why; the administrator's list marks it; back at the branch the code returns.
+      await kioskContext.setGeolocation({ ...atBranch, latitude: atBranch.latitude + 0.03 })
+      await kiosk.getByTestId('branch-screen-away').waitFor({ timeout: 120000 })
       assert.equal(await qr.count(), 0)
+      assert.ok((await kiosk.getByTestId('branch-screen-away').textContent()).includes(st('notAtBranchTitle')))
+      const awayPlace = (await api('admin', '/branch-screens')).branches.find(item => item.id === state.branch.id).screens[0].place
+      assert.equal(awayPlace.state, 'AWAY'); assert.ok(awayPlace.distanceMeters > 3000)
+      await kiosk.screenshot({ path: `${output}/branch-screen-away.png`, fullPage: false })
+      await kioskContext.setGeolocation(atBranch)
+      await qr.waitFor({ timeout: 120000 })
+      manifest.qrLifecycle.qrWithheldAwayFromBranch = true
+      // Disconnected: the screen's next request is refused and it asks for a code again.
+      const [screen] = (await api('admin', '/branch-screens')).branches.find(item => item.id === state.branch.id).screens
+      await button('qrScreenRevoke', row).click()
+      await clickResponse(button('qrScreenRevokeYes', row), `${apiRoot}/branch-screens/${screen.id}/revoke`)
+      await row.getByTestId('attendance-qr-branch-unscreened').waitFor({ timeout: 30000 })
+      await kiosk.reload({ waitUntil: 'domcontentloaded', timeout: 120000 })
+      await kiosk.getByTestId('desk-screen-pair').waitFor({ timeout: 120000 })
+      assert.equal(await qr.count(), 0)
+      await page.bringToFront()
+      await clickResponse(toggle, '/api/v1/mtm/attendance/policy', 'PUT', 200, false)
+      await poll(async () => await toggle.getAttribute('aria-checked') === 'false', 'QR disabled')
     } finally {
       // Failed lifecycle assertions must still leave the disposable policy OFF.
       try {
         await request(sessions.admin, '/api/v1/mtm/settings', { method: 'PUT', body: { attendanceBranchQrEnabled: false } })
       } finally {
-        if (visibilitySession) {
-          try {
-            if (windowId !== undefined) await visibilitySession.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
-            await page.bringToFront()
-          } finally {
-            await visibilitySession.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+        try {
+          if (visibilitySession) {
+            try {
+              if (windowId !== undefined) await visibilitySession.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
+            } finally {
+              await visibilitySession.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+            }
           }
+        } finally {
+          await kioskContext?.close()
+          await page.bringToFront()
         }
       }
     }
-    return { enabledThenDisabled: true, refresh: true, hidesInBackground: true, nativeWindowMinimizeAndRestore: true, playwrightFocusOverrideDisabled: true, cameraScan: 'NOT_RUN' }
+    return { enabledThenDisabled: true, signedInBrowserGetsNoCode: true, pairedWithoutSignIn: true, secretHttpOnly: true, hidesInBackground: true, nativeWindowMinimizeAndRestore: true, revokedScreenUnpaired: true, cameraScan: 'NOT_RUN' }
   })
   await run('browser-settings-hr-catalogue-quotas', 'browser-action+database-backed-http', async () => {
     await readyPage('request-limits')
@@ -877,21 +938,19 @@ try {
     await clickResponse(button('shiftPublish', editor), `${apiRoot}/shifts`)
     assert.ok((await api('admin', `/shifts?from=${date(10)}&to=${date(12)}`)).plans.length)
     await readyLeaveBalances()
-    await clickResponse(button('leaveNext'), `${apiRoot}/leave-balances`, 'GET')
-    await clickResponse(button('leavePrev'), `${apiRoot}/leave-balances`, 'GET')
-    const row = page.getByTestId('leave-row').filter({ hasText: 'Fixture employee' })
-    await button('leaveEdit', row).click()
-    const profile = page.getByTestId('leave-profile')
-    await profile.getByLabel(t('leaveOpening'), { exact: false }).fill('3')
-    await profile.getByLabel(t('leaveReason')).fill('Fictional browser balance update')
-    await clickResponse(button('leavePublish', profile), `${apiRoot}/leave-balances/profiles`)
-    assert.equal((await api('admin', `/leave-balances?year=${today.slice(0, 4)}`)).rows.find(row => row.employeeId === fixture.agents.employee.id).profile.value.openingDays, 3)
+    // The row that still misses what was used before LeadDrive asks for it in place.
+    const opening = page.getByTestId(`leave-opening-${fixture.agents.employee.id}`)
+    await opening.getByLabel(lt('usedBefore'), { exact: true }).fill('3')
+    await clickResponse(opening.getByRole('button', { name: lt('save'), exact: true }), `${apiRoot}/leave/entitlements`)
+    const person = await leavePerson(fixture.agents.employee.id)
+    assert.equal(person.balance.state, 'READY'); assert.equal(person.balance.entitledDays, 22); assert.ok(person.balance.usedDays >= 3)
   })
   await run('browser-geo-off-legal-block-and-branch-summary', 'browser-action+database-backed-http', async () => {
     await readyPage('location-settings')
     const editor = page.getByTestId('geo-policy-editor')
     await editor.locator('#geo-text-en').fill('')
-    assert.equal(await editor.getByLabel(t('geoPolicyEnable')).isEnabled(), false)
+    // The double check is chosen above the agreement; it waits for all three texts.
+    assert.equal(await page.getByTestId('geo-policy-status').getByLabel(t('geoPolicyEnable')).isEnabled(), false)
     await clickResponse(button('geoPolicySave', editor), `${apiRoot}/location-policy`)
     assert.equal((await api('admin', '/location-policy')).policy.enabled, false)
     await readyPage('branches/report')
@@ -937,10 +996,11 @@ try {
     // Settings is one page of cards (2026-10-14); a card opens its editor.
     await readyPage('settings?tab=')
     await page.getByTestId('attendance-settings-hub').waitFor({ timeout: 120000 })
-    // An administrator sees twelve cards: reminders, request approval and the
-    // checks of marks came from MTM → Settings → Company (owner, 2026-10-18, #882).
+    // An administrator sees thirteen cards: reminders, request approval and the
+    // checks of marks came from MTM → Settings → Company (owner, 2026-10-18, #882);
+    // kinds of breaks were added on 2026-11-04.
     assert.deepEqual(await page.locator('[data-testid^="attendance-settings-card-"]').evaluateAll(cards => cards.map(card => card.dataset.testid.replace('attendance-settings-card-', ''))),
-      ['hours', 'holidays', 'shifts', 'day-kinds', 'reminders', 'leave', 'requests', 'approval', 'qr', 'location', 'checks', 'access'])
+      ['hours', 'holidays', 'shifts', 'day-kinds', 'breaks', 'reminders', 'requests', 'approval', 'qr', 'location', 'checks', 'access'])
     // The organization switch sits on top of Personnel → Settings (moved from MTM settings).
     await page.getByTestId('attendance-feature-on').waitFor({ timeout: 120000 })
     await page.getByTestId('attendance-settings-card-hours').click()
@@ -1022,6 +1082,8 @@ try {
     await page.locator('#employee-search').fill('Fixture roster 01')
     const card = await rosterCard('Fixture roster 01')
     await page.getByTestId('employee-row').filter({ hasText: 'Fixture roster 01' }).getByRole('link', { name: pt('employeeEditNamed').replace('{name}', 'Fixture roster 01'), exact: true }).click()
+    // The card is in tabs since 2026-12-20: the history has its own, the working card is the first.
+    await page.getByTestId('employee-tab-history').click()
     const history = page.getByTestId('employees-history')
     await history.waitFor()
     await page.locator('#employment-kind').selectOption('HIRE')
@@ -1030,8 +1092,9 @@ try {
     await clickResponse(button('employeesSaveChange', history), `${apiRoot}/employees/history`)
     await history.getByTestId('employment-event').waitFor()
     // The job title is saved from the same page.
+    await page.getByTestId('employee-tab-main').click()
     await page.locator('#employee-position').fill('Fixture clerk')
-    await clickResponse(page.getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
+    await clickResponse(page.locator('form').filter({ has: page.locator('#employee-position') }).getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
     const saved = await rosterCard('Fixture roster 01')
     assert.equal(saved.role, 'EMPLOYEE'); assert.equal(saved.position, 'Fixture clerk')
   })
@@ -1080,14 +1143,11 @@ try {
   })
   await run('browser-leave-policy-publication', 'browser-action+database-backed-http', async () => {
     await readyLeaveBalances()
-    const policy = page.getByTestId('leave-policy')
-    await policy.locator('summary').click()
-    await policy.getByLabel(t('leaveNormDays')).first().fill('21')
-    await button('leaveAddTier', policy).click(); await button('leaveRemoveTier', policy).last().click()
-    await policy.getByLabel(t('leaveReason')).fill('Fictional browser policy revision; not client legal approval')
-    await policy.getByLabel(t('leaveConfirmed')).check()
-    await clickResponse(button('leavePublish', policy), `${apiRoot}/leave-balances/policy`)
-    assert.equal((await api('admin', `/leave-balances?year=${today.slice(0, 4)}`)).rows.find(row => row.employeeId === fixture.agents.employee.id).allowanceDays, 21)
+    await page.getByTestId('leave-norm').getByRole('button', { name: lt('change'), exact: true }).click()
+    const form = page.getByTestId('leave-norm-form')
+    await form.locator('input').fill('21')
+    await clickResponse(form.getByRole('button', { name: lt('save'), exact: true }), `${apiRoot}/leave/norm`, 'PUT')
+    assert.equal((await leavePerson(fixture.agents.employee.id)).balance.baseDays, 21)
   })
   await run('browser-month-preview-close-blockers', 'browser-action+synthetic-historical-facts', async () => {
     assert.ok(state.closedMonth)
@@ -1291,30 +1351,29 @@ try {
     const form = page.getByTestId('attendance-add-employee-form')
     await form.getByLabel(pt('addEmployeeName'), { exact: true }).fill(name)
     await form.getByTestId('attendance-add-employee-phone').fill(phone)
+    await form.locator('input[type="date"]').fill(today)
     // The fixture's actual user quota is full. Existing-person hiring must not
-    // require another seat; new-account creation remains refused.
+    // require another seat (owner, 2026-10-29: «пусть добавляется как
+    // сотрудник»): the add form hires that person through their own card.
     assert.ok(fixture.organization.maxUsers !== -1 && before.users >= fixture.organization.maxUsers)
-    await clickResponse(form.getByRole('button', { name: pt('addEmployeeSubmit'), exact: true }), `${apiRoot}/employees/new`, 'POST', 403)
-    const result = page.getByTestId('attendance-phone-match')
-    await result.waitFor()
-    assert.ok((await result.innerText()).includes(name))
-    // Also exercise the original PHONE_TAKEN branch with a free fixture seat.
-    try {
-      await fixture.admin.organization.update({ where: { id: organizationId }, data: { maxUsers: before.users + 1 } })
-      await clickResponse(form.getByRole('button', { name: pt('addEmployeeSubmit'), exact: true }), `${apiRoot}/employees/new`, 'POST', 409)
-      await result.waitFor()
-    } finally {
-      await fixture.admin.organization.update({ where: { id: organizationId }, data: { maxUsers: fixture.organization.maxUsers } })
-    }
-    assert.ok((await result.innerText()).includes(pt('addEmployeePhoneExistingHire')))
-    await page.screenshot({ path: `${output}/existing-crm-phone-match.png`, fullPage: false })
-    await result.getByRole('link', { name: pt('addEmployeePhoneOpenProfile'), exact: true }).click()
-    await page.locator('#employee-hire-date').fill(today)
-    await clickResponse(page.getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
+    await clickResponse(form.getByRole('button', { name: pt('addEmployeeSubmit'), exact: true }), `${apiRoot}/employees/new`, 'POST', 201)
+    await form.waitFor({ state: 'detached' })
     const directory = await api('admin', '/employees')
     const hired = directory.employees.find(row => row.id === card.id)
     assert.ok(hired); assert.equal(hired.history[0].kind, 'HIRE'); assert.equal(hired.history[0].date, today)
     assert.deepEqual({ users: await fixture.admin.user.count({ where: { organizationId } }), cards: await fixture.admin.mtmAgent.count({ where: { organizationId } }) }, before)
+    // Already in the list: a second add is refused and points to their page.
+    await page.getByTestId('attendance-add-employee').click()
+    await form.getByLabel(pt('addEmployeeName'), { exact: true }).fill(name)
+    await form.getByTestId('attendance-add-employee-phone').fill(phone)
+    await clickResponse(form.getByRole('button', { name: pt('addEmployeeSubmit'), exact: true }), `${apiRoot}/employees/new`, 'POST', 409)
+    const result = page.getByTestId('attendance-phone-match')
+    await result.waitFor()
+    assert.ok((await result.innerText()).includes(name))
+    assert.ok((await result.innerText()).includes(pt('addEmployeePhoneAlreadyEnrolled')))
+    await page.screenshot({ path: `${output}/existing-crm-phone-match.png`, fullPage: false })
+    await result.getByRole('link', { name: pt('addEmployeePhoneOpenProfile'), exact: true }).click()
+    await page.getByTestId('attendance-employee-back').waitFor()
     const afterUser = await fixture.admin.user.findUniqueOrThrow({ where: { id: user.id } })
     const afterCard = await fixture.admin.mtmAgent.findUniqueOrThrow({ where: { id: card.id } })
     for (const key of ['id', 'phone', 'email', 'role', 'passwordHash', 'hiddenModules']) assert.deepEqual(afterUser[key], user[key])

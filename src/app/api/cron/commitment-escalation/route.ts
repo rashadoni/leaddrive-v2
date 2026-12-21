@@ -1,12 +1,20 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { withJobLease } from "@/lib/cron/job-lease"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { createNotification, deliverNotificationPush } from "@/lib/notifications"
+import { promiseLateNotice } from "@/lib/notifications/crm-notice-text"
+import { readersLanguages } from "@/lib/notifications/notify-in-language"
 import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
-import { COMMITMENT_ALERT_TITLES, nextEscalationStep } from "@/lib/commitments/escalation"
+import { nextEscalationStep } from "@/lib/commitments/escalation"
+import { runTaskReminders } from "@/lib/tasks/task-reminders"
+import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
+import { runRequestReminders } from "@/lib/requests/reminders"
+import { runPendingOutcomes } from "@/lib/requests/outcome"
+import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
+import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 
 /**
  * Missed-promise escalation.
@@ -43,11 +51,43 @@ export async function POST(req: NextRequest) {
     })
   }
 
+  analyseCallsAfterTheAnswer(new Date())
+
   return runWithRlsBypass(async () => {
     try {
+      // The same minute also rings tasks' own «Напомнить» (lib/tasks/task-reminders, the inbox
+      // panel): a reminder set for 11:00 rings at 11:00, and a minute of the crontab already starts
+      // fifteen schedules, so it rides this one under the same lease.
       const run = await withJobLease(
         { name: "commitment-escalation", ttlMs: 180_000 },
-        () => runEscalationTick(new Date()),
+        async () => {
+          const now = new Date()
+          const escalation = await runEscalationTick(now)
+          const reminders = await runTaskReminders(now)
+          // «The customer has been silent for three days» (lib/cpq/client-link) rides the same tick for
+          // the same reason, once in ten minutes: a day's precision is all it needs. Its failure costs
+          // the tick nothing.
+          const quotes = now.getUTCMinutes() % 10 === 3
+            ? await runQuoteSilenceReminders(now).catch((error) => {
+                console.error("[commitment-escalation] quote reminders failed", error instanceof Error ? error.name : typeof error)
+                return { reminded: 0 }
+              })
+            : null
+          // «Sorğular»: a request nobody has answered for a day asks again (lib/requests/reminders).
+          const requests = now.getUTCMinutes() % 10 === 7
+            ? await runRequestReminders(now).catch((error) => {
+                console.error("[commitment-escalation] request reminders failed", error instanceof Error ? error.name : typeof error)
+                return { reminded: 0 }
+              })
+            : null
+          // An approved request whose payment order or purchase could not be prepared at once (lib/requests/outcome).
+          if (requests) {
+            await runPendingOutcomes(now).catch((error) => {
+              console.error("[commitment-escalation] request outcomes failed", error instanceof Error ? error.name : typeof error)
+            })
+          }
+          return { ...escalation, reminders, ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}) }
+        },
       )
       if (run.status === "skipped") {
         return NextResponse.json({ success: true, data: { skipped: run.reason } })
@@ -58,6 +98,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Escalation run failed" }, { status: 500 })
     }
   })
+}
+
+/**
+ * Conversation analysis of calls (lib/call-quality) rides this tick as well, every fifth minute — but after
+ * the answer and under a lease of its own: a model reads each call for seconds, and a task's reminder must
+ * not wait for that. `after` needs a request to outlive; a handler called with none has nothing to schedule.
+ */
+function analyseCallsAfterTheAnswer(now: Date) {
+  // Two minutes of every five, each with its own lease: a recorded call of a person is first made readable
+  // (lib/calls/track-transcription), and the analysis takes it on its next minute.
+  const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick : null
+  if (!tick) return
+  try {
+    after(() => runWithRlsBypass(() => tick(now)))
+  } catch (error) {
+    console.warn("[commitment-escalation] call analysis not scheduled", error instanceof Error ? error.name : typeof error)
+  }
 }
 
 async function runEscalationTick(now: Date) {
@@ -109,13 +166,14 @@ async function runEscalationTick(now: Date) {
     if (step === "none") continue
 
     if (step === "notify-assignee") {
+      // The languages are read before the transaction that writes the rows.
+      const languageOf = await readersLanguages(task.organizationId, task.assignedTo ? [task.assignedTo] : [])
       const reminders: CommitmentReminder[] = task.assignedTo
         ? [{
           organizationId: task.organizationId,
           userId: task.assignedTo,
           type: "warning",
-          title: COMMITMENT_ALERT_TITLES.assignee,
-          message: task.title,
+          ...promiseLateNotice({ task: task.title, tell: "assignee" })(languageOf(task.assignedTo)),
           entityType: "task",
           entityId: task.id,
           idempotencyKey: commitmentNotificationKey(task, "assignee", task.assignedTo),
@@ -144,12 +202,12 @@ async function runEscalationTick(now: Date) {
     // No recipient means there is nothing durable to prove. Leave the stamp
     // empty so adding a manager later makes the next tick deliver the alert.
     if (managers.length === 0) continue
+    const languageOf = await readersLanguages(task.organizationId, managers.map((manager: { id: string }) => manager.id))
     const reminders: CommitmentReminder[] = managers.map((manager) => ({
       organizationId: task.organizationId,
       userId: manager.id,
       type: "error",
-      title: COMMITMENT_ALERT_TITLES.manager,
-      message: task.title,
+      ...promiseLateNotice({ task: task.title, tell: "manager" })(languageOf(manager.id)),
       entityType: "task",
       entityId: task.id,
       idempotencyKey: commitmentNotificationKey(task, "manager", manager.id),

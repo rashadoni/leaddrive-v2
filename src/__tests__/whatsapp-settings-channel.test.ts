@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { NextRequest } from "next/server"
 
-vi.mock("@/lib/with-rls", () => ({ withRls: (handler: (req: NextRequest, auth: {orgId: string}) => unknown) => (req: NextRequest) => handler(req, { orgId: "org_1" }) }))
+vi.mock("@/lib/with-rls", () => ({
+  withRls: (handler: (req: NextRequest, auth: {orgId: string}) => unknown) => (req: NextRequest) => handler(req, { orgId: "org_1" }),
+  // POST submits to Meta, so it asks for the channel-settings permission (2026-12-20).
+  withRlsAuth: (_module: string, _action: string, handler: (req: NextRequest, auth: {orgId: string}) => unknown) =>
+    (req: NextRequest) => handler(req, { orgId: "org_1" }),
+}))
 vi.mock("@/lib/prisma", () => ({ prisma: {
   channelConfig: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   channelMessage: { findMany: vi.fn() },

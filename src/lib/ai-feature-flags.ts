@@ -24,10 +24,7 @@ import {
   INBOX_QUALIFICATION_FLAG,
   INBOX_QUALIFICATION_BOARD_PREFIX,
 } from "@/lib/chatbot-engine"
-import {
-  OMNICHANNEL_AI_FEATURE,
-  SUPPORT_AI_DISABLED_FEATURE,
-} from "@/lib/ai/feature-keys"
+import { SUPPORT_AI_DISABLED_FEATURE } from "@/lib/ai/feature-keys"
 
 /**
  * AI automation toggles surfaced in Settings → AI automation. The
@@ -39,6 +36,12 @@ export const AI_AUTOMATION_FLAGS = [
   "ai_daily_briefing",
   "ai_anomaly_detection",
   "ai_lead_scoring",
+  // Contract tools a person calls on a contract (2026-11-26: they had no switch anywhere,
+  // so «Ağıllı axtarış», «Bəndləri çıxar», the playbook risk and redline answered 403 to everyone).
+  "ai_semantic_search",
+  "ai_clause_extraction",
+  "ai_risk_scoring",
+  "ai_redline",
   "ai_auto_acknowledge_shadow",
   "ai_auto_acknowledge",
   "ai_auto_followup_shadow",
@@ -73,7 +76,6 @@ export type AiAutomationFlag = (typeof AI_AUTOMATION_FLAGS)[number]
 
 /** Inbox toggles that share the same endpoint but are not `ai_*` names. */
 export const INBOX_TOGGLE_FLAGS = [
-  OMNICHANNEL_AI_FEATURE,
   "chatbotAutoReply",
   INBOX_QUALIFICATION_FLAG,
 ] as const

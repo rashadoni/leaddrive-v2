@@ -48,7 +48,8 @@ describe("the visits page", () => {
   const view = readFileSync("src/app/(dashboard)/mtm/visits/page.tsx", "utf8")
 
   it("reaches every visit of the period, not only the latest 200", () => {
-    expect(view).toContain("fetch(`/api/v1/mtm/visits?limit=${VISIT_PAGE_SIZE}&range=${historyRange}&page=${nextPage}`, { headers })")
+    expect(view).toContain("fetch(`/api/v1/mtm/visits?${visitListQuery(historyRange, agentFilter, nextPage)}`, { headers })")
+    expect(view).toContain("const params = new URLSearchParams({ limit: String(VISIT_PAGE_SIZE), range })")
     expect(view).toContain('data-testid="mtm-visits-load-more"')
     // A reload in between must not glue an old page onto the new list.
     expect(view).toContain("if (visitRequestRef.current.id !== requestId) return")

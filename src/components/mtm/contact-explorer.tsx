@@ -27,8 +27,9 @@ import {
   UserRoundPlus,
   UsersRound,
 } from "lucide-react"
+import { openRowOnClick } from "@/lib/client/open-row"
 import { toast } from "sonner"
-import { PageDescription } from "@/components/page-description"
+import { MtmPageTitle } from "@/components/mtm/page-header"
 import { HelpButton } from "@/components/help/help-button"
 import {
   ContactTransferDialog,
@@ -910,10 +911,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
     <div data-testid="mtm-contact-explorer" aria-busy={loading} className="space-y-4">
       {scoped ? null : (
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <PageDescription icon={UsersRound} title={t("title")} />
-          <HelpButton slug="mtm-contacts" variant="label" />
-        </div>
+        <MtmPageTitle title={t("title")} />
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-1">
             <MtmFilterSelect testId="mtm-contact-saved-view" label={tf("view")} value={activeSavedViewId} allLabel={t("savedViewsPlaceholder")} clearable={false}
@@ -924,19 +922,21 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
               }}
               options={savedViews.map((view) => ({ value: view.id, label: `${view.isDefault ? "★ " : ""}${view.name}${view.isShared ? ` · ${t("sharedView")}` : ""}` }))} />
             <Hint wrap text={t("hint.saveView")}>
-              <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label={t("saveCurrentView")} disabled={savedViewsBusy}
+              <Button type="button" variant="ghost" size="sm" className="min-h-10 gap-1.5 px-3" aria-label={t("saveCurrentView")} disabled={savedViewsBusy}
                 onClick={() => {
                   setSavedViewName("")
                   setSavedViewDefault(false)
                   setSaveViewOpen(true)
                 }}>
-                <Bookmark className="h-4 w-4" />
+                <Bookmark className="h-4 w-4" aria-hidden="true" />
+                {t("saveViewShort")}
               </Button>
             </Hint>
             {activeSavedView?.canDelete ? (
               <Hint wrap text={t("hint.deleteView")}>
-                <Button type="button" variant="ghost" size="icon" className="h-10 w-10 rounded-full text-destructive" aria-label={t("deleteSavedView")} disabled={savedViewsBusy} onClick={() => void deleteActiveSavedView()}>
-                  <Trash2 className="h-4 w-4" />
+                <Button type="button" variant="ghost" size="sm" className="min-h-10 gap-1.5 px-3 text-destructive" aria-label={t("deleteSavedView")} disabled={savedViewsBusy} onClick={() => void deleteActiveSavedView()}>
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  {t("deleteViewShort")}
                 </Button>
               </Hint>
             ) : null}
@@ -953,6 +953,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
               {t("refresh")}
             </Button>
           </Hint>
+          <HelpButton slug="mtm-contacts" variant="quiet" />
         </div>
       </div>
       )}
@@ -1113,7 +1114,7 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
             <span className="min-w-0 flex-1">{t("coverageUnsignedBanner")}</span>
             {payload?.capabilities.actorRole === "ADMIN" ? (
               <Hint text={t("hint.coverageUnsignedAction")}>
-                <Link href="/mtm/settings?tab=admin" className="font-semibold text-primary hover:underline">{t("coverageUnsignedAction")}</Link>
+                <Link href="/mtm/settings?open=implementer" className="font-semibold text-primary hover:underline">{t("coverageUnsignedAction")}</Link>
               </Hint>
             ) : null}
           </div>
@@ -1274,10 +1275,12 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
                   <th scope="col" className="w-[6.5rem] px-3 py-2.5 font-medium"><HintValue text={t("hint.category")}>{t("category")}</HintValue></th>
                   {showsCoverageColumn ? <th scope="col" className="w-[14%] px-3 py-2.5 font-medium"><HintValue text={t("hint.colCoverage")}>{t("coverage")}</HintValue></th> : null}
                   <th scope="col" className="w-[22%] px-3 py-2.5 font-medium">{t("workplace")}</th>
-                  <th scope="col" className="w-[13%] px-3 py-2.5 font-medium"><HintValue text={t("hint.colLastVisit")}>{t("lastVisit")}</HintValue></th>
-                  <th scope="col" className="w-[10%] px-3 py-2.5 font-medium"><HintValue text={t("hint.colNextVisit")}>{t("nextVisit")}</HintValue></th>
+                  {/* The last and the next visit share one cell, two lines like every
+                      other cell (owner, 2026-11-01: «всё лезет друг на друга») — a
+                      tenth of the width could not hold «planlaşdırılmayıb». */}
+                  <th scope="col" className="w-[17%] px-3 py-2.5 font-medium"><HintValue text={t("hint.colVisits")}>{t("visitsColumn")}</HintValue></th>
                   {showsCommunication ? <th scope="col" className="w-[13%] px-3 py-2.5 font-medium">{t("communication")}</th> : null}
-                  {scoped ? null : <th scope="col" className="w-[15%] px-3 py-2.5 font-medium"><HintValue text={t("hint.colOwner")}>{ownerLabel}</HintValue></th>}
+                  {scoped ? null : <th scope="col" className="w-[16%] px-3 py-2.5 font-medium"><HintValue text={t("hint.colOwner")}>{ownerLabel}</HintValue></th>}
                   <th scope="col" className="w-[9.5rem] px-3 py-2.5"><span className="sr-only">{t("rowActions")}</span></th>
                 </tr>
               </thead>
@@ -1298,16 +1301,19 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
                   ].filter(Boolean).join(" · ")
                   const ownerCell = (
                     <td className="px-3 py-2" data-testid={`mtm-contact-owner-${contact.id}`}>
-                      {owners.length > 0 ? owners.map((owner) => (
-                        <p key={owner.id} className="truncate [&+p]:mt-1" title={owner.name}>
+                      {/* The responsible one on the first line, the next one grey
+                          under it: a row stays two lines whatever the count. */}
+                      {owners.length > 0 ? owners.slice(0, 2).map((owner, index) => (
+                        <p key={owner.id} className={index === 0 ? "truncate" : "mt-0.5 truncate text-xs text-muted-foreground"} title={owners.map((item) => item.name).join(", ")}>
                           {owner.name}
-                          {owner.status !== "ACTIVE" ? <span className="mt-0.5 block text-xs font-normal text-amber-700 dark:text-amber-300">{t("agentInactive")}</span> : null}
+                          {index === 1 && owners.length > 2 ? <span className="ml-1">{t("ownersMore", { count: owners.length - 2 })}</span> : null}
+                          {owner.status !== "ACTIVE" ? <span className="ml-1 text-xs font-normal text-amber-700 dark:text-amber-300">{t("agentInactive")}</span> : null}
                         </p>
                       )) : <span className="text-muted-foreground">{noOwnerLabel}</span>}
                     </td>
                   )
                   return (
-                    <tr key={contact.id} className="hover:bg-muted/25">
+                    <tr key={contact.id} className="cursor-pointer hover:bg-muted/25" onClick={(event) => openRowOnClick(event, `/mtm/contacts/${contact.id}?returnTo=${encodeURIComponent(returnHref)}`, (href) => router.push(href))}>
                       <td>
                         <FieldCheckbox
                           checked={selected.has(contact.id)}
@@ -1352,20 +1358,22 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
                           </>
                         ) : <span className="text-muted-foreground">{t("noWorkplace")}</span>}
                       </td>
-                      <td className="px-3 py-2" data-testid={`mtm-contact-last-visit-${contact.id}`}>
-                        {lastVisit ? (
-                          <Link href={`/mtm/visits?visitId=${lastVisit.id}`} className="block truncate hover:text-primary hover:underline">
-                            <span className="font-medium">{visitDay(lastVisit.checkInAt)}</span>
-                            {lastVisit.agent ? <span className="text-muted-foreground"> · {shortPersonName(lastVisit.agent.name)}</span> : null}
-                          </Link>
-                        ) : <span className="font-semibold text-orange-600 dark:text-orange-400">{t("noVisitHistory")}</span>}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2" data-testid={`mtm-contact-next-visit-${contact.id}`}>
-                        {nextPoint ? (
-                          <Link href={`/mtm/routes?routeId=${nextPoint.routeId}`} className="font-medium hover:text-primary hover:underline">
-                            {visitDay(nextPoint.plannedTime ?? nextPoint.route.date)}
-                          </Link>
-                        ) : <HintValue text={t("notPlanned")}><span className="text-muted-foreground">—</span></HintValue>}
+                      <td className="px-3 py-2">
+                        <div data-testid={`mtm-contact-last-visit-${contact.id}`} className="truncate">
+                          {lastVisit ? (
+                            <Link href={`/mtm/visits?visitId=${lastVisit.id}`} className="hover:text-primary hover:underline">
+                              <span className="font-medium">{visitDay(lastVisit.checkInAt)}</span>
+                              {lastVisit.agent ? <span className="text-muted-foreground"> · {shortPersonName(lastVisit.agent.name)}</span> : null}
+                            </Link>
+                          ) : <span className="text-muted-foreground">{t("noVisitHistory")}</span>}
+                        </div>
+                        <p data-testid={`mtm-contact-next-visit-${contact.id}`} className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {nextPoint ? (
+                            <Link href={`/mtm/routes?routeId=${nextPoint.routeId}`} className="hover:text-primary hover:underline">
+                              {t("nextVisitOn", { date: visitDay(nextPoint.plannedTime ?? nextPoint.route.date) })}
+                            </Link>
+                          ) : t("nextVisitNone")}
+                        </p>
                       </td>
                       {showsCommunication ? (
                         <td className="px-3 py-2">
@@ -1422,11 +1430,13 @@ export function MtmContactExplorer({ agentScope }: { agentScope?: MtmContactExpl
         </div>
         <p className="text-xs text-muted-foreground">{t("pageOf", { page, pages: pageCount })}</p>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="icon" className="h-10 w-10" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || loading} aria-label={t("previousPage")}>
-            <ChevronLeft className="h-4 w-4" />
+          <Button type="button" variant="outline" size="sm" className="min-h-10 gap-1" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || loading}>
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            {t("previousPage")}
           </Button>
-          <Button type="button" variant="outline" size="icon" className="h-10 w-10" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page >= pageCount || loading} aria-label={t("nextPage")}>
-            <ChevronRight className="h-4 w-4" />
+          <Button type="button" variant="outline" size="sm" className="min-h-10 gap-1" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page >= pageCount || loading}>
+            {t("nextPage")}
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </section>
@@ -1707,7 +1717,7 @@ function ContactCoverageCell({
           {coverage.groupLabel ? <p className="mt-1 text-xs text-muted-foreground">{coverage.groupLabel}</p> : null}
         </>
       ) : null}
-      {proof ? <p className="mt-1 text-[11px] text-muted-foreground" title={proof}>{proof}</p> : null}
+      {proof ? <p className="mt-1 text-xs text-muted-foreground" title={proof}>{proof}</p> : null}
     </div>
   )
 }

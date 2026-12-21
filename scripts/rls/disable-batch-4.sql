@@ -404,10 +404,6 @@ DROP POLICY IF EXISTS tenant_isolation ON "stage_validation_rules";
 ALTER TABLE "stage_validation_rules" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "stage_validation_rules" DISABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS tenant_isolation ON "stock_movements";
-ALTER TABLE "stock_movements" NO FORCE ROW LEVEL SECURITY;
-ALTER TABLE "stock_movements" DISABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS tenant_isolation ON "storefronts";
 ALTER TABLE "storefronts" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "storefronts" DISABLE ROW LEVEL SECURITY;
@@ -551,10 +547,6 @@ ALTER TABLE "visual_references" DISABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "volunteer_activities";
 ALTER TABLE "volunteer_activities" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "volunteer_activities" DISABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS tenant_isolation ON "warehouses";
-ALTER TABLE "warehouses" NO FORCE ROW LEVEL SECURITY;
-ALTER TABLE "warehouses" DISABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation ON "web_actions";
 ALTER TABLE "web_actions" NO FORCE ROW LEVEL SECURITY;

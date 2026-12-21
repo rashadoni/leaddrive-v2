@@ -49,5 +49,17 @@ export const DELETE = withRlsAuth("settings", "write", async (_req: NextRequest,
   }
 
   await prisma.taskType.delete({ where: { id } })
+  // A team that ticked it unticks it too (lib/tasks/team-task-types.ts): a type added later under the
+  // same name must not arrive ticked for a team that never chose it.
+  const ticking: { id: string; taskTypes: string[] }[] = await prisma.boardTeam.findMany({
+    where: { organizationId: auth.orgId, taskTypes: { has: existing.name } },
+    select: { id: true, taskTypes: true },
+  })
+  for (const team of ticking) {
+    await prisma.boardTeam.updateMany({
+      where: { id: team.id, organizationId: auth.orgId },
+      data: { taskTypes: team.taskTypes.filter((name) => name !== existing.name) },
+    })
+  }
   return NextResponse.json({ success: true })
 })

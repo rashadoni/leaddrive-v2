@@ -35,6 +35,8 @@ const MODEL_ENTITY_TYPE: Record<string, string> = {
   mtmVisit: "mtm_visit",
   mtmRoute: "mtm_route",
   mtmTask: "mtm_task",
+  // A field hidden on incoming bills hides the spoken bill figures too.
+  bill: "bill",
 }
 
 function supported(types: Array<string | undefined>): string[] {
@@ -74,6 +76,16 @@ export function voiceFieldEntitiesForTool(
     case "get_boards_summary": return ["task"]
     case "get_quotes_summary": return ["quote"]
     case "get_field_summary": return ["mtm_visit", "mtm_task"]
+    // У встреч настраиваемых полей нет вовсе (их нет в ENTITY_FIELDS), значит
+    // скрывать нечего и этот гейт к ним не применяется — как к проектам,
+    // товарам и доскам. Границу «чей это день» держит BookingAccess, а не
+    // права на поля. Появятся настраиваемые поля у встреч — завести здесь.
+    case "get_bookings_summary": return []
+    // Says the names of the people who asked for this user, from leads and contacts.
+    case "get_missed_summary": return ["lead", "contact"]
+    // Employee cards have no configurable fields (not in ENTITY_FIELDS); who may
+    // see whom is the attendance report's own scope.
+    case "get_attendance_summary": return []
     case "get_workload_by_person": {
       const focus = typeof filter.focus === "string" ? filter.focus : "all"
       const type = { tasks: "task", leads: "lead", deals: "deal", tickets: "ticket" }[focus]

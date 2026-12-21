@@ -22,6 +22,8 @@ export interface LifecycleAlertRow {
     currency: string
     status: string
     company: { name: string } | null
+    /** A contract with a private person (FİN) has no company: the person names the other side. */
+    contact?: { fullName: string | null } | null
   } | null
 }
 
@@ -39,6 +41,8 @@ export interface LifecycleStageRow {
     valueAmount: number | null
     currency: string
     company: { name: string } | null
+    /** A contract with a private person (FİN) has no company: the person names the other side. */
+    contact?: { fullName: string | null } | null
   } | null
 }
 
@@ -51,7 +55,7 @@ export function buildLifecycleView(alerts: readonly LifecycleAlertRow[], stages:
       contractId: a.contractId,
       contractNumber: a.contract?.contractNumber ?? "—",
       contractTitle: a.contract?.title ?? "—",
-      companyName: a.contract?.company?.name ?? null,
+      companyName: a.contract?.company?.name ?? a.contract?.contact?.fullName ?? null,
       contractStatus: a.contract?.status ?? "unknown",
       endDate: a.contract?.endDate ?? null,
       valueAmount: a.contract?.valueAmount ?? null,
@@ -89,7 +93,7 @@ export function buildLifecycleView(alerts: readonly LifecycleAlertRow[], stages:
     contractId: s.contractId,
     contractNumber: s.contract?.contractNumber ?? "—",
     contractTitle: s.contract?.title ?? "—",
-    companyName: s.contract?.company?.name ?? null,
+    companyName: s.contract?.company?.name ?? s.contract?.contact?.fullName ?? null,
     valueAmount: s.contract?.valueAmount ?? null,
     currency: s.contract?.currency ?? "USD",
     currentStageLabel: s.label,

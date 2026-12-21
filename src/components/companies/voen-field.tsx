@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Hint } from "@/components/hint"
+import { NO_AUTOFILL } from "@/lib/client/no-autofill"
 
 export interface TaxpayerCardView {
   voen: string
@@ -81,7 +82,7 @@ export function VoenField({
       <div>
         <Label htmlFor="voen">VÖEN</Label>
         <div className="mt-1 flex gap-2">
-          <Input
+          <Input autoComplete={NO_AUTOFILL}
             id="voen"
             inputMode="numeric"
             value={value}

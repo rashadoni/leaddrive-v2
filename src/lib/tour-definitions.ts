@@ -17,13 +17,13 @@ interface TourDef {
 
 export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   // ── Inbox — chatbot auto-reply ──
+  // «Автоответы» (2026-11-27): the switch, the try-it box, the rules, the new-rule button.
   chatbotRules: {
     steps: [
-      { targetId: "cb-master", titleKey: "masterTitle", descKey: "masterDesc" },
-      { targetId: "cb-form", titleKey: "formTitle", descKey: "formDesc" },
-      { targetId: "cb-trigger", titleKey: "triggerTitle", descKey: "triggerDesc" },
-      { targetId: "cb-channels", titleKey: "channelsTitle", descKey: "channelsDesc" },
-      { targetId: "cb-rules", titleKey: "rulesTitle", descKey: "rulesDesc" },
+      { targetId: "ar-status", titleKey: "statusTitle", descKey: "statusDesc" },
+      { targetId: "ar-tester", titleKey: "testerTitle", descKey: "testerDesc" },
+      { targetId: "ar-rules", titleKey: "rulesTitle", descKey: "rulesDesc" },
+      { targetId: "ar-new", titleKey: "newTitle", descKey: "newDesc" },
     ],
   },
 
@@ -49,13 +49,14 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   },
 
   dealDetail: {
+    // Only what stands on the page when it opens: the feed and Da Vinci are
+    // opened by a press, so a step pointing at them would point at nothing.
     steps: [
       { targetId: "deal-stage-progress", titleKey: "stageTitle", descKey: "stageDesc" },
-      { targetId: "deal-ai-prediction", titleKey: "aiPredTitle", descKey: "aiPredDesc" },
-      { targetId: "deal-ai-suggestions", titleKey: "aiSugTitle", descKey: "aiSugDesc" },
+      { targetId: "deal-kpi-chips", titleKey: "kpiTitle", descKey: "kpiDesc" },
+      { targetId: "deal-next-steps", titleKey: "nextTitle", descKey: "nextDesc" },
       { targetId: "deal-quick-actions", titleKey: "quickTitle", descKey: "quickDesc" },
       { targetId: "deal-sidebar", titleKey: "sidebarTitle", descKey: "sidebarDesc" },
-      { targetId: "deal-timeline", titleKey: "timelineTitle", descKey: "timelineDesc" },
     ],
   },
 
@@ -145,9 +146,9 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
 
   finance: {
     steps: [
-      { targetId: "finance-tabs", titleKey: "tabsTitle", descKey: "tabsDesc" },
-      { targetId: "finance-overview", titleKey: "overviewTitle", descKey: "overviewDesc" },
-      { targetId: "finance-ar", titleKey: "arTitle", descKey: "arDesc" },
+      { targetId: "finance-figures", titleKey: "figuresTitle", descKey: "figuresDesc" },
+      { targetId: "finance-attention", titleKey: "attentionTitle", descKey: "attentionDesc" },
+      { targetId: "finance-wall", titleKey: "wallTitle", descKey: "wallDesc" },
     ],
   },
 
@@ -267,7 +268,7 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   loyalty: {
     steps: [
       { targetId: "loyalty-kpis", titleKey: "kpisTitle", descKey: "kpisDesc" },
-      { targetId: "loyalty-tiers", titleKey: "tiersTitle", descKey: "tiersDesc" },
+      { targetId: "loyalty-next-actions", titleKey: "nextActionsTitle", descKey: "nextActionsDesc" },
       { targetId: "loyalty-top-members", titleKey: "topMembersTitle", descKey: "topMembersDesc" },
       { targetId: "loyalty-recent-tx", titleKey: "recentTxTitle", descKey: "recentTxDesc" },
     ],
@@ -295,10 +296,9 @@ export const TOUR_DEFINITIONS: Record<string, TourDef> = {
   ]},
   smtpSettings: { steps: [
     { targetId: "smtp-header", titleKey: "headerTitle", descKey: "headerDesc" },
-    { targetId: "smtp-managed-email", titleKey: "managedTitle", descKey: "managedDesc" },
-    { targetId: "smtp-presets", titleKey: "presetsTitle", descKey: "presetsDesc" },
-    { targetId: "smtp-credentials", titleKey: "credentialsTitle", descKey: "credentialsDesc" },
-    { targetId: "smtp-test-email", titleKey: "testTitle", descKey: "testDesc" },
+    { targetId: "company-mail-card", titleKey: "cardTitle", descKey: "cardDesc" },
+    { targetId: "company-mail-faq", titleKey: "faqTitle", descKey: "faqDesc" },
+    { targetId: "smtp-advanced", titleKey: "advancedTitle", descKey: "advancedDesc" },
   ]},
   leadRules: { steps: [
     { targetId: "lead-rules-header", titleKey: "headerTitle", descKey: "headerDesc" },

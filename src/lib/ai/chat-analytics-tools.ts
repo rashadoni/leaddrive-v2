@@ -200,10 +200,19 @@ export function requiredChatAnalyticsTool(message: string): ChatAnalyticsToolNam
   const implicitSectionHelp = /(что\s+(?:это|такое)|расскажи\s+(?:про|о)|what\s+is|tell\s+me\s+about|nədir|haqqında\s+danış)/u.test(text)
   if ((sectionHelp && sectionWord) || (implicitSectionHelp && knownSection)) return "explain_crm_section"
 
-  const ranking = /((?:кто|who|which\s+(?:employee|manager|agent|person))[^.!?]{0,80}(?:больше|меньше|лучше|хуже|эффективн|результативн|наибольш|наименьш|максим|миним|\bmost\b|\bleast\b|\bfewest\b|\bfewer\b|\bmore\b|\bbest\b|\bworst\b|effective|productive|highest|lowest|maximum|minimum|rank(?:s|ed)?\s+(?:first|last))|у\s+кого|наибольш|наименьш|максим|миним|топ|лидер|аутсайдер|рейтинг|сам(?:ый|ая|ые)\s+(?:больш|мал|лучш|худш|эффективн|результативн)|\btop\b|\bbottom\b|\bmost\b|\bleast\b|\bfewest\b|\bfewer\b|\bbest\b|\bworst\b|effective|productive|highest|lowest|maximum|minimum|\branking\b|who\s+has|kimdə|kim\s+daha|reytinq|ən\s+(?:çox|az|yaxşı|pis|səmərəli|məhsuldar))/u.test(text)
+  const superlative = /(больше|меньше|лучше|хуже|эффективн|результативн|наибольш|наименьш|максим|миним|(?<!\p{L})топ|сам(?:ый|ая|ые|ое)\s|\btop\b|\bbottom\b|\bmost\b|\bleast\b|\bfewest\b|\bfewer\b|\bmore\b|\bbest\b|\bworst\b|\b(?:bigg|larg|old|long)est\b|effective|productive|highest|lowest|maximum|minimum|rank(?:s|ed)?\s+(?:first|last)|(?<!\p{L})(?:daha|ən)\s)/u.test(text)
+  // The ranking tool compares employees. «Самые большие сделки», «кто из клиентов больше должен» and a bare «у кого
+  // просрочены задачи» ask for records: forced onto it, they were refused as unverifiable (asked of the live model,
+  // 2026-12-14). Those go to the model, which reads the records by name.
+  const employees = /((?<!\p{L})(?:кто|у\s+кого|who|kim|kimdə|kimin)(?!\p{L})|менеджер|сотрудник|продав(?:ец|ц)|агент|оператор|employee|manager|\bagents?\b|\bperson\b|menecer|əməkdaş|satıcı|işçi)/u.test(text)
+    && !/(клиент|компани[ийяюе]|customer|client|compan(?:y|ies)|müştəri|şirkət)/u.test(text)
+  const ranking = /(рейтинг|лидер|аутсайдер|\branking\b|reytinq)/u.test(text) || (employees && superlative)
   const kpiArena = /(kpi\s*-?\s*(?:arena|арена|arenası)|leaderboard|рейтинг\s+kpi)/u.test(text)
   if (kpiArena && ranking) return "get_kpi_arena"
   if (ranking) return "get_crm_ranking"
+
+  // «Какая сделка больше всего…» is no report either: the «всего» is part of the superlative.
+  if (superlative && !messageCarriesExplicitPeriod(text.replace(/((?:боль|мень|луч|ху)(?:ш|ж)?е)\s+всего/gu, "$1"))) return null
 
   const crmEntity = /(лид|сдел(?:к|ок)|продаж|коммерческ|предложен|котиров|задач|тикет|обращен|lead|deal|opportunit|sale|quote|proposal|task|ticket|lid|sövdələş|satış|təklif|tapşır|bilet)/u.test(text)
   const monthName = "(?:январ\\p{L}*|феврал\\p{L}*|март\\p{L}*|апрел\\p{L}*|ма[йяе]|июн\\p{L}*|июл\\p{L}*|август\\p{L}*|сентябр\\p{L}*|октябр\\p{L}*|ноябр\\p{L}*|декабр\\p{L}*|january|february|march|april|may|june|july|august|september|october|november|december|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr)"
@@ -214,6 +223,14 @@ export function requiredChatAnalyticsTool(message: string): ChatAnalyticsToolNam
   const resolvedPeriodIntent = explicitPeriodFromMessage(analyticsMatchText(text), "2000-01-01") !== null
   const unsupportedPriorPeriod = /(?:(?:прошл|предыдущ)\p{L}*\s+(?:недел\p{L}*|квартал\p{L}*|год\p{L}*)|(?:last|previous|past)\s+(?:week|quarter|year)|(?:keçən|əvvəlki)\s+(?:həftə\p{L}*|rüb\p{L}*|il\p{L}*))/u.test(text)
   const reportIntent = explicitCalendarDate || resolvedPeriodIntent || unsupportedPriorPeriod || /(сколько|количеств|число|итог|всего|сводк|отч[её]т|статистик|сегодня|вчера|выруч|доход|сумм|средн|процент|конверси|динамик|тренд|сравн|за\s+прошл\p{L}*\s+недел\p{L}*|(?:^|\s)(?:с|по)\s+\d{1,4}|\bq[1-4]\b|\b[iv]{1,3}\s+квартал|\b20\d{2}\b|\bytd\b|\bmtd\b|\bwtd\b|\bqtd\b|с\s+начала\s+(?:года|месяца|недели|квартала)|how\s+many|\bcount\b|number\s+of|\btotal\b|summary|report|statistic|today|yesterday|revenue|amount|average|percent|rate|conversion|trend|growth|compare|versus|last\s+week|year\s+to\s+date|month\s+to\s+date|week\s+to\s+date|quarter\s+to\s+date|neçə|\bsay\b|cəmi|ümumi|xülasə|icmal|hesabat|statistika|gəlir|məbləğ|orta|faiz|müqayisə|bu\s+gün|dünən)/u.test(text)
+  // «Сколько открытых сделок», «просроченные задачи», «лиды по источникам» ask about records as they stand now, not
+  // about what happened in a period: forced onto the period report they were answered «created in all time» or asked
+  // for a period (asked of the live model, 2026-12-15). Without a stated period they go to the model, which counts them
+  // with count_records by the CRM's own rules.
+  const stateIntent = /(открыт|просроч|неоплач|не\s+оплач|текущ|сейчас|ждут|ожида|в\s+работе|по\s+(?:источник|этап|стади|статус|менеджер|сотрудник|воронк)|у\s+кого|\bopen\b|overdue|unpaid|outstanding|\bnow\b|current|waiting|pending|by\s+(?:source|stage|status|owner|pipeline)|açıq|gecik|ödənilməmiş|hazırda|indi|gözləy|mənbə|mərhələ|status(?:a|u)?\s+görə|kimdə|kimin)/u.test(text)
+  // «cəmi», «всего», «total» resolve to all time; for a question about now that is the word «in total», not a period.
+  const statedPeriod = explicitPeriodFromMessage(analyticsMatchText(text), "2000-01-01")
+  if (stateIntent && !explicitCalendarDate && (!statedPeriod || statedPeriod.period === "all_time")) return null
   if (crmEntity && reportIntent) return "get_crm_period_report"
 
   return null

@@ -35,8 +35,8 @@ export default function ContactdetailHelpEn() {
           contact's <strong>full name</strong> next to it, the position below, and after the word{" "}
           <HelpKey>at</HelpKey> the company name (a clickable link). Below that are the email and phone
           numbers, then the <strong>action buttons</strong> (a call/phone icon, an orange email icon, a
-          green WhatsApp icon) and any <strong>tags</strong>. Top-right is the <HelpKey>Edit</HelpKey>{" "}
-          button. A colored <strong>health-score</strong> badge may also appear next to the name.
+          green WhatsApp icon) and any <strong>tags</strong>. Under the header is the actions bar: tiles for adding an activity and a sales sequence,{" "}
+          editing under <HelpKey>More</HelpKey>. A colored <strong>health-score</strong> badge may also appear next to the name.
         </p>
         <p>
           Under the header are four <strong>KPI cards</strong>: <strong>Last Contact</strong> (how many
@@ -147,6 +147,31 @@ export default function ContactdetailHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Step by step: the person's contracts and document">
+        <HelpStep n={1}>
+          <p>
+            Open the <HelpKey>Contracts</HelpKey> tab. It is there for whoever has the «Contracts» section open.
+          </p>
+          <HelpCallout kind="see" label="What you'll see">
+            Contracts with this person as an individual, what the client owes on them, and{" "}
+            <HelpKey>New contract</HelpKey> — the wizard opens on «Individual» with this person. Below, the block{" "}
+            <strong>The person&apos;s document</strong>: the full name, FİN, document and registration address the
+            contracts are made by.
+          </HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>
+            To add or correct the document, press <HelpKey>Add</HelpKey> or <HelpKey>Change</HelpKey> in «The
+            person&apos;s document» and save.
+          </p>
+          <HelpCallout kind="security" label="Who sees the document">
+            The whole document is seen and changed by someone who may change contacts. Someone who only reads contacts
+            sees the full name, the kind of document and the FİN&apos;s last three signs — «••••P7Q». The document is
+            kept encrypted with your company&apos;s key; changing the card does not change contracts already signed.
+          </HelpCallout>
+        </HelpStep>
+      </HelpSection>
+
       <HelpSection title="Step by step: log an activity">
         <HelpStep n={1}>
           <p>
@@ -185,14 +210,19 @@ export default function ContactdetailHelpEn() {
       <HelpSection title="Step by step: edit the contact">
         <HelpStep n={1}>
           <p>
-            Click the <HelpKey>Edit</HelpKey> button (pencil icon) in the top-right of the header.
+            Click <HelpKey>More</HelpKey> under the header and choose <HelpKey>Edit</HelpKey>.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             An «Edit» form opens, prefilled with the current values: <strong>Full Name *</strong>,{" "}
             <strong>Email</strong>, <strong>Phone</strong>, extra phone numbers, <strong>Position</strong>,{" "}
-            <strong>Department</strong>, <strong>Company</strong> (dropdown), <strong>Source</strong>,{" "}
+            <strong>Department</strong>, <strong>Company</strong>, <strong>Source</strong>,{" "}
             <strong>Brand</strong> and <strong>Category</strong>.
           </HelpCallout>
+          <p>
+            The company is searched for, not scrolled to: start typing its name and pick it in the list under
+            the field. The cross in the field takes the company off. If there is no such company yet, the list
+            ends with <HelpKey>Create company «…»</HelpKey> — it is made and goes straight into the field.
+          </p>
         </HelpStep>
         <HelpStep n={2}>
           <p>

@@ -43,9 +43,11 @@ interface Props {
   orgId?: string | null
   /** Custom className for the trigger button */
   className?: string
+  /** The module whose people are offered (`?module=` — lib/module-people.ts); unset = the whole organization. */
+  module?: string
 }
 
-export function UserPicker({ users, disabled, label, onSelect, orgId, className }: Props) {
+export function UserPicker({ users, disabled, label, onSelect, orgId, className, module: peopleModule }: Props) {
   const t = useTranslations("common")
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
@@ -58,7 +60,7 @@ export function UserPicker({ users, disabled, label, onSelect, orgId, className 
   useEffect(() => {
     if (!open || fetched !== null) return
     setLoading(true)
-    fetch("/api/v1/users/assignable", {
+    fetch(`/api/v1/users/assignable${peopleModule ? `?module=${encodeURIComponent(peopleModule)}` : ""}`, {
       headers: orgId ? { "x-organization-id": orgId } : {} as Record<string, string>,
     })
       .then((r) => r.json())

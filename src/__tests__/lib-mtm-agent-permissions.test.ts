@@ -103,6 +103,9 @@ describe("agent permission registry", () => {
     // Planning is on unless taken away; self-publishing is off unless given.
     expect(agentCardFlagCount(cards, "canPlanOwnRoutes")).toEqual({ granted: 2, total: 3 })
     expect(agentCardFlagCount(cards, "canSelfPublishRoutes")).toEqual({ granted: 1, total: 3 })
+    // So are planograms (everyone who had them keeps them) and orders (nobody has them yet).
+    expect(agentCardFlagCount([...cards, { role: "AGENT", status: "ACTIVE", canUsePlanograms: false, canTakeOrders: true }], "canUsePlanograms")).toEqual({ granted: 3, total: 4 })
+    expect(agentCardFlagCount([...cards, { role: "AGENT", status: "ACTIVE", canUsePlanograms: false, canTakeOrders: true }], "canTakeOrders")).toEqual({ granted: 1, total: 4 })
   })
 
   it("has a title and an explanation for every row in the interface", () => {
@@ -259,6 +262,12 @@ const FACTS: Partial<Record<AgentPermissionId, Fact[]>> = {
   clientTransfer: [
     { check: () => !canManageFieldMasterData(agent) },
     { file: "src/app/api/v1/mtm/contact-transfers/route.ts", contains: "if (!actor || !canManageFieldMasterData(actor)) {" },
+  ],
+  customerHoursRequest: [
+    // Only the agent himself proposes, about his own place; a manager decides.
+    { file: "src/app/api/v2/mtm/mobile/route-field/organizations/[id]/hours-request/route.ts", contains: 'if (!actor || actor.role !== "AGENT" || !actor.agentId || actor.agentId !== auth.agentId) return null' },
+    { file: "src/app/api/v2/mtm/mobile/route-field/organizations/[id]/hours-request/route.ts", contains: "AND: [customerScopeForActor(actor, asOf)]" },
+    { file: "src/app/api/v1/mtm/customer-hours-requests/[id]/decision/route.ts", contains: "canReviewMtmRouteRequest(actor, request.requestedByAgentId)" },
   ],
   taskExecute: [{
     file: "src/app/api/v1/mtm/mobile/tasks/[id]/progress/route.ts",

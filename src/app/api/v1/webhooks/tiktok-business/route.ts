@@ -9,7 +9,8 @@ import { ingestMentionWithResult } from "@/lib/social/ingest-mention"
 import { matchInboundLeadId } from "@/lib/inbound-lead-match"
 import { CONVERTED_STATUS } from "@/lib/social/mention-status"
 import { executeWorkflows } from "@/lib/workflow-engine"
-import { createNotification } from "@/lib/notifications"
+import { newLeadNotice } from "@/lib/notifications/crm-notice-text"
+import { notifyInLanguage } from "@/lib/notifications/notify-in-language"
 import { fireWebhooks } from "@/lib/webhooks"
 import { refreshProfileForSource } from "@/lib/unified-profile/profile-builder"
 import { withSocialMonitoringTenantCollectionFence } from "@/lib/social/monitoring-import-fence"
@@ -265,11 +266,10 @@ async function processLeadAdEvent(
   await refreshProfileForSource(prisma, organizationId, "lead", lead.id).catch((error) => {
     console.error("[tiktok-business-webhook] profile refresh failed", error)
   })
-  await createNotification({
+  await notifyInLanguage({
     organizationId,
     type: "info",
-    title: "Новый лид",
-    message: `Создан лид «${lead.contactName}» из TikTok Lead Ads`,
+    text: newLeadNotice({ name: lead.contactName, source: "TikTok Lead Ads" }),
     entityType: "lead",
     entityId: lead.id,
   }).catch((error) => {

@@ -1,0 +1,26 @@
+{
+  "why": "Files almost every change touches. On 2026-12-13 they started a dozen unrelated module checks on each pull request, and a merge waited 2.5–3.5 hours to go live instead of 35–50 minutes. A module's check starts from the module's own files; the whole set runs at night (nightly-module-checks.yml).",
+  "paths": [
+    "messages/*.json", "messages/en.json", "messages/ru.json", "messages/az.json",
+    "prisma/schema.prisma", "prisma/migrations/**",
+    "package.json", "package-lock.json", "next.config.ts", "test-baseline.json",
+    ".github/workflows/deploy.yml", ".github/workflows/pr-checks.yml",
+    "src/proxy.ts",
+    "src/lib/prisma.ts", "src/lib/api-auth.ts", "src/lib/auth.ts", "src/lib/with-rls.ts", "src/lib/rls-context.ts",
+    "src/lib/permissions.ts", "src/lib/modules.ts", "src/lib/nav-items.ts", "src/lib/tenant-capabilities.ts",
+    "src/lib/timezone.ts", "src/lib/format-date.ts", "src/lib/rate-limit.ts", "src/lib/request-ip.ts", "src/lib/mtm-settings.ts",
+    "src/lib/utils.ts", "src/lib/crypto/**",
+    "src/components/ui/button.tsx", "src/components/ui/input.tsx", "src/components/ui/select.tsx", "src/components/ui/badge.tsx",
+    "src/components/ui/dialog.tsx", "src/components/ui/**",
+    "src/components/sidebar.tsx", "src/components/providers.tsx", "src/components/task-form.tsx", "src/components/tour/**",
+    "src/app/layout.tsx", "src/app/(dashboard)/layout.tsx", "src/app/globals.css", "src/app/api/auth/**"
+  ],
+  "exceptions": {
+    "identity-crm-auth-e2e.yml": {
+      "src/proxy.ts": "the session cookie this check signs in with is read here",
+      "src/lib/api-auth.ts": "the session this check proves is resolved here",
+      "src/lib/auth.ts": "the sign-in itself",
+      "src/app/api/auth/**": "the sign-in itself"
+    }
+  }
+}

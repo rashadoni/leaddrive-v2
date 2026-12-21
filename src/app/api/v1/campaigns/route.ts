@@ -60,7 +60,7 @@ export const GET = withRlsAuth("campaigns", "read", async (req, { orgId }) => {
   }
 })
 
-export const POST = withRlsAuth("campaigns", "write", async (req, { orgId }) => {
+export const POST = withRlsAuth("campaigns", "write", async (req, { orgId, userId }) => {
   const body = await req.json()
   const parsed = createCampaignSchema.safeParse(body)
   if (!parsed.success) {
@@ -69,7 +69,9 @@ export const POST = withRlsAuth("campaigns", "write", async (req, { orgId }) => 
 
   try {
     const campaign = await prisma.campaign.create({
-      data: { organizationId: orgId, ...parsed.data },
+      // The author signs the campaign's letters (`{{manager_name}}`); until
+      // 2026-12-05 nobody was recorded and every letter signed as the company.
+      data: { organizationId: orgId, createdBy: userId || null, ...parsed.data },
     })
     return NextResponse.json({ success: true, data: campaign }, { status: 201 })
   } catch (e) {

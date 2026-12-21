@@ -8,10 +8,18 @@
  *
  * Query params:
  *   status=pending|in_progress|completed|cancelled  — filter by milestone status
- *   overdue=true                                    — dueAt < now AND status NOT IN (completed, cancelled)
- *   upcoming=N                                      — dueAt within N days AND status NOT IN (completed, cancelled)
+ *   overdue=true                                    — the due DAY is before today AND status NOT IN (completed, cancelled)
+ *   upcoming=N                                      — the due day is today or within N days AND status NOT IN (completed, cancelled)
+ *   open=1                                          — only open deadlines (not completed or cancelled)
+ *   mine=1                                          — only the ones the signed-in person watches (ownerUserId)
+ *   party=ours|counterparty                         — whose obligation («Сроки и обязательства»)
+ *   companyId=… | contactId=…                       — one counterparty's («Договоры → Контрагенты»)
  *   page=1                                          — 1-based page index (default 1)
  *   pageSize=50                                     — rows per page (default 50, max 200)
+ *
+ * Each row says who added it (`createdByName`) and whether the contract AI found it (`foundByAi`): «Сроки и
+ * обязательства» shows where a deadline came from. The dates contracts have by themselves are another route's
+ * (./automatic).
  *
  * requireAuth("contracts", "read"). Org-scoped; no cross-tenant leak possible.
  * Read-only: per-contract create/update/delete stays on /contracts/[id]/milestones.
@@ -20,6 +28,7 @@ import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { startOfUtcDay } from "@/lib/contract-lifecycle/expire-ended"
 
 type MilestoneRow = Prisma.ContractMilestoneGetPayload<{
   select: {
@@ -33,7 +42,17 @@ type MilestoneRow = Prisma.ContractMilestoneGetPayload<{
     ownerUserId: true
     createdAt:   true
     updatedAt:   true
-    contract: { select: { id: true; contractNumber: true; title: true } }
+    party: true
+    repeat: true
+    eventText: true
+    eventAt: true
+    afterEventDays: true
+    afterEventWorkingDays: true
+    remindDaysBefore: true
+    clauseRef: true
+    createdBy: true
+    metadata: true
+    contract: { select: { id: true; contractNumber: true; title: true; status: true; company: { select: { name: true } } } }
   }
 }>
 
@@ -63,7 +82,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
   )
 
   // --- Build where clause ---
-  const now = new Date()
+  // «Overdue» is a day that has passed: on its own day a deadline is «today», as the card and the
+  // reminder say (deadlineState, src/lib/clm/contract-deadlines.ts). Days are UTC, as there.
+  const today = startOfUtcDay(new Date())
 
   // Status filter (validate against enum, ignore unknown values)
   const statusFilter: MilestoneStatus | undefined =
@@ -71,8 +92,8 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       ? (statusParam as MilestoneStatus)
       : undefined
 
-  // Overdue = dueAt < now AND status NOT in (completed, cancelled)
-  // Upcoming = dueAt in [now, now + N days] AND status NOT in (completed, cancelled)
+  // Overdue = due day before today AND status NOT in (completed, cancelled)
+  // Upcoming = due day in [today, today + N days] AND status NOT in (completed, cancelled)
   // These are mutually exclusive; overdue wins if both params set.
   //
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,10 +112,21 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
   // completed milestone is not overdue — and an empty list is an honest answer
   // where a full one was a lie.
   if (overdue) {
-    where.dueAt = { lt: now }
+    where.dueAt = { lt: today }
   } else if (upcomingActive) {
-    where.dueAt = { gte: now, lte: new Date(now.getTime() + (upcomingDays as number) * 24 * 60 * 60 * 1000) }
+    where.dueAt = { gte: today, lt: new Date(today.getTime() + ((upcomingDays as number) + 1) * 24 * 60 * 60 * 1000) }
   }
+
+  // «Сроки и обязательства»: the deadlines page reads open ones, its own or everybody's, of one side.
+  if (sp.get("open") === "1" && !overdue && !upcomingActive) where.status = { notIn: TERMINAL_STATUSES }
+  if (sp.get("mine") === "1") where.ownerUserId = auth.userId ?? "__nobody__"
+  const party = sp.get("party")
+  if (party === "ours" || party === "counterparty") where.party = party
+  // «Договоры → Контрагенты»: one counterparty's deadlines — a company's, or a private person's contracts (no company).
+  const companyId = sp.get("companyId")
+  const contactId = sp.get("contactId")
+  if (companyId) where.contract = { organizationId: orgId, companyId }
+  else if (contactId) where.contract = { organizationId: orgId, contactId, companyId: null }
 
   if (overdue || upcomingActive) {
     where.AND = [
@@ -109,7 +141,7 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
     const total = await prisma.contractMilestone.count({ where })
     const rows: MilestoneRow[] = await prisma.contractMilestone.findMany({
       where,
-      orderBy: { dueAt: "asc" },
+      orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {
@@ -123,11 +155,23 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
         ownerUserId: true,
         createdAt:   true,
         updatedAt:   true,
+        party: true,
+        repeat: true,
+        eventText: true,
+        eventAt: true,
+        afterEventDays: true,
+        afterEventWorkingDays: true,
+        remindDaysBefore: true,
+        clauseRef: true,
+        createdBy: true,
+        metadata: true,
         contract: {
           select: {
             id:             true,
             contractNumber: true,
             title:          true,
+            status:         true,
+            company:        { select: { name: true } },
           },
         },
       },
@@ -135,8 +179,9 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
 
     // Attach owner name (optional; ownerUserId may be null). We batch-load in
     // a single extra query to avoid N+1.
+    // The same lookup names who added a deadline: the page says where each row came from.
     const ownerIds: string[] = [...new Set(
-      rows.map((r) => r.ownerUserId).filter((id): id is string => id !== null)
+      rows.flatMap((r) => [r.ownerUserId, r.createdBy]).filter((id): id is string => id !== null)
     )]
     const ownerMap = new Map<string, string | null>()
     if (ownerIds.length > 0) {
@@ -158,9 +203,22 @@ export const GET = withRlsAuth("contracts", "read", async (req, auth) => {
       completedAt: m.completedAt,
       status: m.status,
       isOverdue:
-        !TERMINAL_STATUSES.includes(m.status as MilestoneStatus) && m.dueAt < now,
+        !TERMINAL_STATUSES.includes(m.status as MilestoneStatus) && m.dueAt !== null && m.dueAt < today,
+      party: m.party,
+      repeat: m.repeat,
+      eventText: m.eventText,
+      eventAt: m.eventAt,
+      afterEventDays: m.afterEventDays,
+      afterEventWorkingDays: m.afterEventWorkingDays,
+      remindDaysBefore: m.remindDaysBefore,
+      clauseRef: m.clauseRef,
+      contractStatus: m.contract.status,
+      companyName: m.contract.company?.name ?? null,
       ownerUserId: m.ownerUserId,
       ownerName: m.ownerUserId ? (ownerMap.get(m.ownerUserId) ?? null) : null,
+      createdByName: m.createdBy ? (ownerMap.get(m.createdBy) ?? null) : null,
+      // The card marks a deadline it made from an obligation the contract AI found (`metadata.foundByAi`).
+      foundByAi: (m.metadata as { foundByAi?: unknown } | null)?.foundByAi === true,
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
     }))

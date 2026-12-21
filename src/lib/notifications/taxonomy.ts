@@ -24,10 +24,11 @@ import { navItems, NAV_GROUP_ORDER } from "@/lib/nav-items"
  * - "contact"        → "core"        (contacts nav items use module "core")
  * - "campaign"       → "campaigns"
  * - "invoice"        → "invoices"
+ * - "bill", "payment_order", "finance" → "finance" (the treasury — Finance group, the right of /api/finance)
  * - "social_mention" → "social"      (Social Monitoring group — own module since the 2026-08-01 split)
  * - "briefing"       → "ai"          (AI daily briefing — gated by ai module)
  * - "budget_plan"    → "budgeting"   (Budget plan notifications — gated by budgeting module)
- * - "quote"          → "quotes"      (CPQ quotes — Sales group, gated by sales module)
+ * - "quote"          → "offers"      (CPQ quotes — Sales group; the `offers` right, as the quote routes)
  * - "complaint"      → "tickets"     (Complaint register lives under tickets module, Support group)
  * - "inbox_message"  → "omnichannel" (Inbound inbox messages — Communication group)
  * - "order"          → "mtm"         (MTM field orders — gated by mtm module, Route & Field group)
@@ -40,7 +41,34 @@ import { navItems, NAV_GROUP_ORDER } from "@/lib/nav-items"
 // legacy vocabulary; see the moduleToSection comment below).
 export const ENTITY_TO_MODULE: Record<string, string> = {
   booking: "bookings",
+  // The WhatsApp booking agent reached its reply limit for a client
+  // (BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, src/lib/booking/whatsapp-reply-limit-notification.ts).
+  booking_reply_limit: "bookings",
+  // A WhatsApp client's time held for a person to confirm (BOOKING_REQUEST_NOTIFICATION_ENTITY,
+  // src/lib/booking/whatsapp-request-notification.ts).
+  booking_request: "bookings",
+  // Clients whose birthday is tomorrow, the morning before (BOOKING_BIRTHDAY_NOTIFICATION_ENTITY,
+  // src/lib/booking/birthday-notification.ts).
+  booking_birthday: "bookings",
+  // The organization's monthly AI limit is used up (AI_BUDGET_NOTIFICATION_ENTITY,
+  // src/lib/ai/budget-exhausted-notification.ts). "settings" — the always-on module where the
+  // limit is raised — not "ai": the limit stops the booking agent and the inbox AI of an
+  // organization that never bought the Da Vinci module, and a module it may not have ("core"
+  // included: a Meetings-only record has no CRM) would hide the row from its administrators,
+  // the only people told. It has no entry in NOTIFICATION_KINDS on purpose: a bell row and an
+  // e-mail, with nothing to switch off — and no «Settings» section of one switch on everyone's
+  // notification preferences.
+  ai_budget: "settings",
+  // The company mail got connected, stopped working or was given up (COMPANY_MAIL_NOTIFICATION_ENTITY,
+  // src/lib/company-mail/notification.ts) — for the administrators, under the always-on module, as above.
+  mail_domain: "settings",
+  // The 9 o'clock «touches today» line of a sales sequence (SEQUENCE_DIGEST_ENTITY,
+  // src/lib/sequence-touch-digest.ts) — Sales, where the touch queue lives.
+  sequence_touches: "deals",
   task:           "tasks",
+  // «Müzakirə» in a record's card (src/lib/discussions/notify.ts): seen by whoever may open the record.
+  deal_discussion:     "deals",
+  contract_discussion: "contracts",
   deal:           "deals",       // → sales group (LEGACY_MODULE_MAP deals→sales)
   lead:           "leads",       // → sales group (LEGACY_MODULE_MAP leads→sales)
   contact:        "core",
@@ -49,7 +77,17 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   contract:       "contracts",
   campaign:       "campaigns",
   invoice:        "invoices",
-  quote:          "quotes",      // CPQ quote — gated by sales module (Sales group)
+  // The treasury (src/lib/finance/telegram-notify.ts): vendor bills, payment orders, and `finance` — the coming
+  // deadlines of bills and invoices together. The `finance` right, as /api/finance: a rep reads invoices, not these.
+  // Unmapped until 2026-12-13, the rows were written and shown to nobody.
+  bill:           "finance",
+  payment_order:  "finance",
+  finance:        "finance",
+  // A quote is read with the `offers` right (the scope of /api/v1/quotes and of the Quotes screen) in
+  // the `sales` module. Until 2026-12-06 it stood here as "quotes" — a legacy id with no row in the role
+  // matrix, so the role gate refused everybody but an administrator: a manager or a seller was never
+  // shown «quote accepted» in the bell, and never got its push.
+  quote:          "offers",
   // Phase 2+ emitters — added here so the read-gate allowlist covers them
   social_mention: "social",      // Social Monitoring nav items use module "social" (own group)
   briefing:       "ai",          // AI daily briefing uses module "ai"
@@ -64,10 +102,37 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   mtm_location_request: "mtm",
   // «Yeni həkim»: an agent asks for a new doctor (MTM_CONTACT_CREATE_REQUEST_NOTIFICATION_ENTITY).
   mtm_contact_create_request: "mtm",
+  // A change to a doctor, a new client place (src/lib/mtm/client-request-notification.ts).
+  mtm_contact_change_request: "mtm",
+  mtm_customer_create_request: "mtm",
   mtm_attendance_request: "mtm",
   mtm_attendance_risk: "mtm",
   mtm_attendance_reminder: "mtm",
   mtm_attendance_installation: "mtm",
+  mtm_attendance_public_calendar: "mtm",
+  // An employee's explanation for a late or absent day (ATTENDANCE_EXPLANATION_NOTIFICATION_ENTITY).
+  mtm_attendance_explanation: "mtm",
+  // Purchasing for a customer order (src/lib/procurement/notify.ts). Both open in the
+  // Procurement module, as the screens do: an order needs the `procurement` scope
+  // (/procurement/orders), a request the `purchase-requests` one (/procurement/requests).
+  // Unmapped until 2026-12-04, every procurement notice — the hourly «order is late»
+  // included — was written to the table and shown to nobody: the bell filtered it out
+  // and the push gate refused it.
+  // An order a field agent took on his phone (src/lib/pharmacy-orders/agent-orders.ts): «Sifarişlər», read with the deals right.
+  phone_order:      "deals",
+  purchase_order:   "procurement",
+  purchase_request: "purchase-requests",
+  // Production (src/lib/manufacturing/notify.ts). An order opens its card; a stage — the
+  // worker's own list, where its two buttons are.
+  production_order: "manufacturing",
+  production_stage: "manufacturing",
+  // A document sent for signature (src/lib/sign-docs/notify.ts) — «İmzalar».
+  sign_document:    "signatures",
+  // A request to decide, or an answer to mine (src/lib/requests/notify.ts) — «Sorğular».
+  approval_request: "requests",
+  // An employee disagreed with an answer of a call's quality checklist (src/lib/call-quality/dispute-notice.ts):
+  // «Söhbət analitikası», read with the telephony right. The id is the call's.
+  call_quality_dispute: "voip",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -155,12 +220,27 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
   [
     { kind: "booking.created", entityType: "booking" },
     { kind: "booking.cancelled", entityType: "booking" },
+    { kind: "booking.replyLimitReached", entityType: "booking_reply_limit" },
+    { kind: "booking.requestPending", entityType: "booking_request" },
+    { kind: "booking.birthday", entityType: "booking_birthday" },
     { kind: "task.created",     entityType: "task" },
     { kind: "task.completed",   entityType: "task" },
+    // «Напомнить» from the inbox panel (lib/tasks/task-reminders): the person asked for it himself.
+    { kind: "task.reminder",    entityType: "task" },
+    // Bordio-style task card (2026-11-07): a message on a task you follow, and an @-mention.
+    { kind: "task.comment",     entityType: "task" },
+    { kind: "task.mentioned",   entityType: "task" },
     { kind: "deal.created",     entityType: "deal" },
     { kind: "deal.won",         entityType: "deal" },
     { kind: "deal.lost",        entityType: "deal" },
     { kind: "deal.stage",       entityType: "deal" },
+    // Called with @ in the record's «Müzakirə». Followers get a bell row alone — nothing to switch off here.
+    { kind: "deal.discussion_mention",     entityType: "deal_discussion" },
+    { kind: "contract.discussion_mention", entityType: "contract_discussion" },
+    // Sales sequences («Сценарии продаж»): the 9 o'clock line, and a deal starting one by itself.
+    { kind: "sequence.touchesToday", entityType: "sequence_touches" },
+    { kind: "sequence.autoStarted",  entityType: "deal" },
+    { kind: "phone_order.from_agent", entityType: "phone_order" },
     { kind: "lead.created",     entityType: "lead" },
     { kind: "lead.converted",   entityType: "lead" },
     { kind: "lead.status",      entityType: "lead" },
@@ -175,13 +255,30 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "contract.signed",             entityType: "contract" },
     { kind: "contract.declined",           entityType: "contract" },
     { kind: "contract.renewal_due",        entityType: "contract" },
+    // Sent since 2026-12 with nothing to switch them off by: an approval nobody answered, a deadline's
+    // reminder, and the month's invoice the finance job drafted — an invoice's notice, so it sits with Finance.
+    { kind: "contract.approval_overdue",   entityType: "contract" },
+    { kind: "contract.milestone_reminder", entityType: "contract" },
+    { kind: "contract.monthly_invoice",    entityType: "invoice" },
     // Phase 2a — CPQ quote transitions (Sales section, gated by sales module)
     { kind: "quote.sent",       entityType: "quote" },
     { kind: "quote.accepted",   entityType: "quote" },
     { kind: "quote.rejected",   entityType: "quote" },
+    // The quote's own page for its customer (src/lib/cpq/client-link.ts, 2026-12-06)
+    { kind: "quote.viewed",     entityType: "quote" },
+    { kind: "quote.question",   entityType: "quote" },
+    { kind: "quote.silent",     entityType: "quote" },
     // Phase 2a — Finance invoice events (Finance section, gated by invoices module)
     { kind: "invoice.paid",        entityType: "invoice" },
     { kind: "invoice.overdue",     entityType: "invoice" },
+    // A recurring invoice made on its day, sent or left a draft (src/lib/invoices/recurring-issue.ts).
+    { kind: "invoice.recurring_issued", entityType: "invoice" },
+    // The treasury's own, sent to administrators when «In-app» is ticked in «Finance → Payment notifications».
+    { kind: "bill.overdue",            entityType: "bill" },
+    { kind: "bill.payment_recorded",   entityType: "bill" },
+    { kind: "finance.deadlines",       entityType: "finance" },
+    { kind: "payment_order.pending",   entityType: "payment_order" },
+    { kind: "payment_order.executed",  entityType: "payment_order" },
     // Phase 2b — Support: new complaint (Support section, gated by tickets module)
     { kind: "complaint.created",   entityType: "complaint" },
     // Phase 2b — Communication: inbound inbox message with assigned agent (Communication section)
@@ -196,10 +293,47 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "mtm.locationRequest.submitted", entityType: "mtm_location_request" },
     // «Yeni həkim»: an agent asks for a new doctor; on unless switched off, like the pin request.
     { kind: "mtm.contactCreateRequest.submitted", entityType: "mtm_contact_create_request" },
+    // A change to a doctor and a new client place: told to the roles the company ticks (2026-12-20).
+    { kind: "mtm.contactChangeRequest.submitted", entityType: "mtm_contact_change_request" },
+    { kind: "mtm.customerCreateRequest.submitted", entityType: "mtm_customer_create_request" },
     { kind: "mtm.attendanceRequest.submitted", entityType: "mtm_attendance_request" },
     { kind: "mtm.attendanceInstallation.requested", entityType: "mtm_attendance_installation" },
     { kind: "mtm.attendanceRisk.detected", entityType: "mtm_attendance_risk" },
     { kind: "mtm.attendanceReminder.detected", entityType: "mtm_attendance_reminder" },
+    { kind: "mtm.attendancePublicCalendar.found", entityType: "mtm_attendance_public_calendar" },
+    { kind: "mtm.attendanceExplanation.answered", entityType: "mtm_attendance_explanation" },
+    // Procurement: the kinds src/lib/procurement/notify.ts writes (`procurement.<event.kind>`).
+    // «The deal changed» is told about requests and orders alike — same section either way.
+    { kind: "procurement.request.submitted",      entityType: "purchase_request" },
+    { kind: "procurement.order.pending_approval", entityType: "purchase_order" },
+    { kind: "procurement.order.approved",         entityType: "purchase_order" },
+    { kind: "procurement.order.rejected",         entityType: "purchase_order" },
+    { kind: "procurement.order.sent",             entityType: "purchase_order" },
+    { kind: "procurement.order.status",           entityType: "purchase_order" },
+    { kind: "procurement.order.received",         entityType: "purchase_order" },
+    { kind: "procurement.order.delivery_moved",   entityType: "purchase_order" },
+    { kind: "procurement.order.overdue",          entityType: "purchase_order" },
+    { kind: "procurement.order.cancelled",        entityType: "purchase_order" },
+    { kind: "procurement.deal.changed",           entityType: "purchase_order" },
+    // Manufacturing: the kinds src/lib/manufacturing/notify.ts writes (`manufacturing.<event.kind>`).
+    { kind: "manufacturing.order.assigned",       entityType: "production_order" },
+    { kind: "manufacturing.stage.next",           entityType: "production_stage" },
+    { kind: "manufacturing.order.problem",        entityType: "production_order" },
+    { kind: "manufacturing.order.ready",          entityType: "production_order" },
+    { kind: "manufacturing.order.overdue",        entityType: "production_order" },
+    // «İmzalar»: my turn to sign, everybody signed, somebody refused, a code that did not go.
+    { kind: "signature.your_turn",   entityType: "sign_document" },
+    { kind: "signature.completed",   entityType: "sign_document" },
+    { kind: "signature.declined",    entityType: "sign_document" },
+    { kind: "signature.undelivered", entityType: "sign_document" },
+    // «Sorğular»: somebody waits for my decision, mine was decided, a question and its answer.
+    { kind: "request.to_decide", entityType: "approval_request" },
+    { kind: "request.approved",  entityType: "approval_request" },
+    { kind: "request.rejected",  entityType: "approval_request" },
+    { kind: "request.question",  entityType: "approval_request" },
+    { kind: "request.answer",    entityType: "approval_request" },
+    // «Söhbət analitikası»: an employee pressed «Razı deyiləm» and waits for a supervisor's decision.
+    { kind: "call_quality.dispute", entityType: "call_quality_dispute" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

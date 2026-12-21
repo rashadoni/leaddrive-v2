@@ -1,9 +1,13 @@
 import { logOperationalFailure } from "./telemetry/operational-failure"
+import { rememberRoleAccess } from "./role-access-server"
+import type { RoleAccessMap } from "./role-access"
 import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { PrismaAdapter } from "@auth/prisma-adapter"
 import { prisma } from "./prisma"
 import { readLegacyCrmCredentialBoundary } from "./identity/legacy-crm-boundary"
+import { sessionRefreshDeferred } from "./auth-refresh-scope"
+import { sessionReadKey, shareSessionRead } from "./auth-refresh-flight"
 import { authenticateIdentityCrmPassword, resolveIdentityCrmSession, type IdentityCrmClaims } from "./identity/crm-session"
 import { runWithRlsBypass, runWithTenant } from "./rls-context"
 import {
@@ -14,17 +18,26 @@ import {
   pickCandidateByPassword,
 } from "./auth-credentials"
 import {
+  REMEMBERED_SESSION_SECONDS,
+  continueSessionLifetime,
+  rememberMeRequested,
+  startSessionLifetime,
+} from "./auth-session-lifetime"
+import {
   createSessionFingerprint,
   hasCurrentSessionFingerprint,
 } from "./session-invalidation"
 import { requireAuthSecret } from "./auth-secret"
 import { moduleRecordFromOrgFields } from "./modules"
-import { applyUserModuleMask, effectiveHiddenModules } from "./user-module-access"
+import { applyUserModuleMask, effectiveHiddenChannels, effectiveHiddenModules } from "./user-module-access"
+import { effectiveSettingsSections } from "./settings-sections"
 import { readTenantLandingPath } from "./tenant-landing"
 import { applyVerifiedTwoFactorSessionUpdate } from "./two-factor-nonce"
 import { requiresTwoFactorSetup, resolveTwoFactorMethod } from "./two-factor-policy"
 import { checkRateLimit, hashForRateLimit, RATE_LIMIT_CONFIG } from "./rate-limit"
 import { REVIEWER_ROLE, reviewerAccessOpen } from "./reviewer-grant"
+import { crmSessionRole } from "./platform-admin/password-sign-in"
+import { PLATFORM_VISIT_PROVIDER, PLATFORM_VISIT_ROLE, takeVisitTicket, visitUntil } from "./platform-admin/visits"
 
 const AUTH_SECRET = requireAuthSecret()
 
@@ -57,6 +70,77 @@ async function crmSessionAuthority(user: { id: string; organizationId: string; r
 }
 
 /**
+ * Everything the session refresh reads from the database, in the order and with the refusals
+ * it always had: `null` is "deny" — no such person, deactivated, company suspended (superadmin
+ * excepted), no CRM authority, or a reviewer whose grant is missing, closed or over. Otherwise
+ * the fresh row (with the role the authority names), the identity claims to keep, and a
+ * reviewer's end date. The fingerprint is checked by the caller against its own token.
+ */
+async function readSessionFacts(refreshWhere: { id: string }, identityCrmHint: unknown, platformVisitId?: unknown) {
+  // RLS: token-rotation refresh also precedes any tenant context — bypass-wrapped.
+  const row = await runWithRlsBypass(() => prisma.user.findUnique({
+    where: refreshWhere,
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      isActive: true,
+      passwordHash: true,
+      // Keep long-lived JWTs in sync when an administrator disables
+      // 2FA after the token was issued. Without these fields a stale
+      // needsSetup2fa/needs2fa claim could strand the user on setup.
+      totpEnabled: true,
+      smsAuthEnabled: true,
+      verifiedPhone: true,
+      require2fa: true,
+      organizationId: true,
+      // Part of the exact session fingerprint below; logout-all
+      // advances it without changing the password hash.
+      passwordChangedAt: true,
+      // Re-read on every resolution, like the role: an admin unticking
+      // a module must take effect on the person's next request, not at
+      // their next sign-in.
+      hiddenModules: true,
+      hiddenChannelConfigIds: true,
+      settingsSections: true,
+      platformSupport: true,
+      organization: {
+        select: { isActive: true, slug: true, plan: true, addons: true, features: true, modules: true, settings: true },
+      },
+    },
+  }))
+  // Fail CLOSED for a deleted user: the token names a `sub` but no row
+  // exists → invalidate rather than let a stale
+  // role/org token keep working until 8h expiry. (Codex review.)
+  if (!row) return null
+  // The platform's own visitor (lib/platform-admin/visits): its row is never active, and only the visit
+  // this session was opened for lets it in. Nobody else's session can carry a visit.
+  if (row.platformSupport || platformVisitId) {
+    if (!row.platformSupport || row.organization?.isActive !== true) return null
+    const until = await visitUntil(platformVisitId, row.id)
+    return until
+      ? { user: { ...row, role: PLATFORM_VISIT_ROLE }, claims: undefined, reviewerAccessUntil: null, platformVisitUntil: until }
+      : null
+  }
+  // Fail CLOSED for a deactivated user — org-deactivation is caught in
+  // requireAuth, but per-user isActive=false was not enforced here.
+  if (!row.isActive) return null
+  // Tenant suspension revokes ordinary Auth.js sessions immediately,
+  // including routes that call auth() directly instead of requireAuth.
+  // The superadmin exception is deliberate and mirrors authorize() and
+  // resolveCookieSession rather than being inferred from a stale token.
+  if (row.role !== "superadmin" && row.organization?.isActive !== true) return null
+  const authority = await crmSessionAuthority(row, identityCrmHint)
+  if (!authority) return null
+  const user = { ...row, role: await crmSessionRole(row.id, authority.role) }
+  // A reviewer's session ends with their grant: at the end date, or the
+  // moment an admin closes it, whichever comes first.
+  const reviewerAccessUntil = await reviewerAccessUntilFor(user)
+  if (reviewerAccessUntil === false) return null
+  return { user, claims: authority.claims, reviewerAccessUntil, platformVisitUntil: undefined }
+}
+
+/**
  * RLS: NextAuth's PrismaAdapter queries users/accounts/sessions during OAuth
  * flows with no tenant context (it runs BEFORE any guard). Wrap every adapter
  * method in a cross-tenant bypass scope so those bootstrap queries don't fail
@@ -68,6 +152,19 @@ function bypassAdapter<A extends object>(adapter: A): A {
     wrapped[k] = typeof v === "function" ? (...args: unknown[]) => runWithRlsBypass(() => (v as (...a: unknown[]) => unknown)(...args)) : v
   }
   return wrapped as A
+}
+
+/**
+ * The organization's own module record, for a person who holds a ticked section
+ * of Settings AND has modules hidden from them: the proxy's API gate reads the
+ * masked `modules`, and a section's routes must answer as they do for an admin
+ * (lib/settings-sections.ts — Channels' WhatsApp part answers to the inbox).
+ * Absent for everyone else, so the token does not grow for them.
+ */
+function sectionTenantModules(token: { settingsSections?: unknown; hiddenModules?: unknown }, tenantModules: Record<string, boolean> | undefined): Record<string, boolean> | undefined {
+  const holdsSections = Array.isArray(token.settingsSections) && token.settingsSections.length > 0
+  const hidesModules = Array.isArray(token.hiddenModules) && token.hiddenModules.length > 0
+  return holdsSections && hidesModules ? tenantModules : undefined
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -240,6 +337,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             needs2fa: twoFactorMethod ? true : undefined,
             twoFactorMethod: twoFactorMethod || undefined,
             needsSetup2fa: requiresTwoFactorSetup(user) ? true : undefined,
+            // The "Remember me" box (auth-session-lifetime.ts).
+            rememberMe: rememberMeRequested(credentials),
           }
         } catch {
           logOperationalFailure("auth-login")
@@ -253,8 +352,31 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     // already had passwords. Keeping them meant keeping a first-login branch
     // that minted an organization and an admin account for any federated
     // identity that appeared. Password login is now the only method.
+    // «Открыть CRM» from the platform administration: a one-time ticket, sixty seconds (lib/platform-admin/visits).
+    Credentials({
+      id: PLATFORM_VISIT_PROVIDER,
+      name: PLATFORM_VISIT_PROVIDER,
+      credentials: { ticket: {} },
+      async authorize(credentials) {
+        const taken = await takeVisitTicket(credentials?.ticket)
+        if (!taken) return null
+        const visitor = await runWithRlsBypass(() => prisma.user.findUnique({
+          where: { id: taken.userId }, select: { id: true, name: true, email: true, passwordHash: true, passwordChangedAt: true },
+        }))
+        if (!visitor) return null
+        return {
+          id: visitor.id, name: visitor.name, email: visitor.email, platformVisitId: taken.visitId,
+          sessionFingerprint: createSessionFingerprint({
+            principalId: visitor.id, passwordHash: visitor.passwordHash, passwordChangedAt: visitor.passwordChangedAt, secret: AUTH_SECRET,
+          }),
+        }
+      },
+    }),
   ],
-  session: { strategy: "jwt", maxAge: 8 * 60 * 60 }, // 8 hours
+  // The longest a session can live: 30 days, for "Remember me". A session
+  // without it still ends after 8 idle hours — enforced in the jwt callback by
+  // auth-session-lifetime.ts, because Auth.js has one cookie lifetime for all.
+  session: { strategy: "jwt", maxAge: REMEMBERED_SESSION_SECONDS },
   // Every page Auth.js can render is pointed at our own /login. Any entry left
   // undefined here falls back to the framework's stock, unbranded page, which
   // the 2026-08 penetration re-test reported as authentication metadata
@@ -311,7 +433,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // here: a federated identity arriving at this callback would previously
       // have been handed a brand-new organization with an admin role and an
       // empty password. Refuse anything that is not the credentials provider.
-      if (account && account.provider !== "credentials") return false
+      if (account && account.provider !== "credentials" && account.provider !== PLATFORM_VISIT_PROVIDER) return false
       return true // Credentials — already authorized in authorize()
     },
     async jwt({ token, user, account, trigger, session: updateData }) {
@@ -333,9 +455,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // JWT issuance is itself an authorization boundary. Credentials login
         // filters inactive users earlier, but OAuth and adapter flows arrive
         // here directly, so repeat both revocation checks against fresh rows.
-        if (!dbUser.isActive) {
+        const visitId = account?.provider === PLATFORM_VISIT_PROVIDER ? (user as { platformVisitId?: string }).platformVisitId : undefined
+        const visitEnds = dbUser.platformSupport ? await visitUntil(visitId, dbUser.id) : null
+        if (!!dbUser.platformSupport !== (account?.provider === PLATFORM_VISIT_PROVIDER)) return null
+        if (dbUser.platformSupport ? !visitEnds : !dbUser.isActive) {
           return null
         }
+        token.platformVisitId = visitEnds ? visitId : undefined
+        token.platformVisitUntil = visitEnds ?? undefined
         // Preserve the existing, explicit superadmin exception used by
         // credentials auth and resolveCookieSession: a platform superadmin may
         // administer tenants even when their home/system org is inactive.
@@ -346,9 +473,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // Only this provider can issue canonical password authority. Adapter
         // profiles and browser session updates cannot bootstrap a private hint.
         if (hint !== undefined && account?.provider !== "credentials") return null
-        const authority = await crmSessionAuthority(dbUser, hint)
+        const authority = visitEnds ? { role: PLATFORM_VISIT_ROLE, claims: undefined } : await crmSessionAuthority(dbUser, hint)
         if (!authority) return null
-        dbUser = { ...dbUser, role: authority.role }
+        dbUser = { ...dbUser, role: await crmSessionRole(dbUser.id, authority.role) }
         if (authority.claims) token.identityCrm = authority.claims
         else delete token.identityCrm
         // An outside reviewer signs in only while their grant is open.
@@ -373,6 +500,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.sessionFingerprint = currentSessionFingerprint
         token.name = dbUser.name
         token.role = dbUser.role
+        startSessionLifetime(token, {
+          rememberMe: (user as { rememberMe?: unknown }).rememberMe === true,
+          role: dbUser.role,
+          nowSeconds: Math.floor(Date.now() / 1000),
+        })
         token.organizationId = dbUser.organizationId
         token.organizationSlug = dbUser.organization?.slug || ""
         token.organizationName = dbUser.organization?.name || ""
@@ -390,17 +522,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // the sidebar, the page guard and the proxy's API gate — which all read
         // this record — agree without knowing the mask exists.
         token.hiddenModules = effectiveHiddenModules(dbUser.role, dbUser.hiddenModules)
+        token.hiddenChannelConfigIds = effectiveHiddenChannels(dbUser.role, dbUser.hiddenChannelConfigIds)
+        token.settingsSections = effectiveSettingsSections(dbUser.role, dbUser.settingsSections)
+        const signInTenantModules = moduleRecordFromOrgFields({
+          features: dbUser.organization?.features,
+          modules: dbUser.organization?.modules,
+        })
         token.modules = applyUserModuleMask({
           plan: token.plan as string,
           addons: token.addons as string[],
-          modules: moduleRecordFromOrgFields({
-            features: dbUser.organization?.features,
-            modules: dbUser.organization?.modules,
-          }),
+          modules: signInTenantModules,
         }, token.hiddenModules as string[])
+        token.sectionTenantModules = sectionTenantModules(token, signInTenantModules)
         // Стартовая страница тенанта: корень «/» ведёт сюда (см. proxy.ts).
         // Кладём в токен, чтобы Edge-прокси не ходил в БД ради редиректа.
         token.landingPath = readTenantLandingPath(dbUser.organization?.settings)
+        // The organization's own rights for its roles (role-access.ts), re-read like the role.
+        token.roleAccess = rememberRoleAccess(dbUser.organizationId, dbUser.organization?.settings)
 
         // Enforce the same MFA policy for OAuth users as for credentials
         // users. The provider's own MFA posture is not an assurance claim
@@ -424,6 +562,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // takes effect on the next token rotation rather than waiting for the
       // user to sign out + back in.
       if (!user) {
+        // Not remembered and idle for 8 hours → signed out, before any DB read.
+        if (!continueSessionLifetime(token, Math.floor(Date.now() / 1000))) {
+          return null
+        }
+        // The proxy resolving an API call: the route resolves the session again and runs the full,
+        // fail-closed refresh below — doing it twice cost ~80 ms of database work per request
+        // (lib/auth-refresh-scope). A session update is never deferred.
+        if (sessionRefreshDeferred() && trigger !== "update") return token
         try {
           // F-36: refresh by the JWT subject id, not by email. A missing
           // `token.sub` is rejected instead of falling back to an ambiguous
@@ -433,62 +579,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (!refreshWhere) {
             return null
           }
-          let freshUser = await runWithRlsBypass(() => prisma.user.findUnique({
-            where: refreshWhere,
-            select: {
-              id: true,
-              name: true,
-              role: true,
-              isActive: true,
-              passwordHash: true,
-              // Keep long-lived JWTs in sync when an administrator disables
-              // 2FA after the token was issued. Without these fields a stale
-              // needsSetup2fa/needs2fa claim could strand the user on setup.
-              totpEnabled: true,
-              smsAuthEnabled: true,
-              verifiedPhone: true,
-              require2fa: true,
-              organizationId: true,
-              // Part of the exact session fingerprint below; logout-all
-              // advances it without changing the password hash.
-              passwordChangedAt: true,
-              // Re-read on every resolution, like the role: an admin unticking
-              // a module must take effect on the person's next request, not at
-              // their next sign-in.
-              hiddenModules: true,
-              organization: {
-                select: { isActive: true, slug: true, plan: true, addons: true, features: true, modules: true, settings: true },
-              },
-            },
-          }))
-          // Fail CLOSED for a deleted user: the token names a `sub` but no row
-          // exists → invalidate rather than let a stale
-          // role/org token keep working until 8h expiry. (Codex review.)
-          if (!freshUser) {
-            return null
-          }
-          // Fail CLOSED for a deactivated user — org-deactivation is caught in
-          // requireAuth, but per-user isActive=false was not enforced here.
-          if (!freshUser.isActive) {
-            return null
-          }
-          // Tenant suspension revokes ordinary Auth.js sessions immediately,
-          // including routes that call auth() directly instead of requireAuth.
-          // The superadmin exception is deliberate and mirrors authorize() and
-          // resolveCookieSession rather than being inferred from a stale token.
-          if (freshUser.role !== "superadmin" && freshUser.organization?.isActive !== true) {
-            return null
-          }
-          const authority = await crmSessionAuthority(freshUser, token.identityCrm)
-          if (!authority) return null
-          freshUser = { ...freshUser, role: authority.role }
-          if (authority.claims) token.identityCrm = authority.claims
+          // The read itself — the person, their CRM eligibility, a reviewer's grant — is shared
+          // by requests that arrive together (lib/auth-refresh-flight). A session update always
+          // reads for itself. Each request gets its own copy: nothing below can reach another's.
+          const read = () => readSessionFacts(refreshWhere, token.identityCrm, token.platformVisitId)
+          const facts = structuredClone(trigger === "update"
+            ? await read()
+            : await shareSessionRead(sessionReadKey(token), read))
+          if (!facts) return null
+          const freshUser = facts.user
+          if (facts.claims) token.identityCrm = facts.claims
           else delete token.identityCrm
-          // A reviewer's session ends with their grant: at the end date, or the
-          // moment an admin closes it, whichever comes first.
-          const freshReviewerAccessUntil = await reviewerAccessUntilFor(freshUser)
-          if (freshReviewerAccessUntil === false) return null
-          token.reviewerAccessUntil = freshReviewerAccessUntil ?? undefined
+          token.reviewerAccessUntil = facts.reviewerAccessUntil ?? undefined
+          token.platformVisitUntil = facts.platformVisitUntil
           const currentSessionFingerprint = createSessionFingerprint({
             principalId: freshUser.id,
             passwordHash: freshUser.passwordHash,
@@ -509,15 +612,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           // sign-in. Always set (even when empty) so Clear All survives a
           // refresh.
           token.hiddenModules = effectiveHiddenModules(freshUser.role, freshUser.hiddenModules)
+          token.hiddenChannelConfigIds = effectiveHiddenChannels(freshUser.role, freshUser.hiddenChannelConfigIds)
+          token.settingsSections = effectiveSettingsSections(freshUser.role, freshUser.settingsSections)
+          const freshTenantModules = moduleRecordFromOrgFields({
+            features: freshUser.organization?.features,
+            modules: freshUser.organization?.modules,
+          })
           token.modules = applyUserModuleMask({
             plan: (token.plan as string) || "starter",
             addons: (token.addons as string[]) || [],
-            modules: moduleRecordFromOrgFields({
-              features: freshUser.organization?.features,
-              modules: freshUser.organization?.modules,
-            }),
+            modules: freshTenantModules,
           }, token.hiddenModules as string[])
+          token.sectionTenantModules = sectionTenantModules(token, freshTenantModules)
           token.landingPath = readTenantLandingPath(freshUser.organization?.settings)
+          token.roleAccess = rememberRoleAccess(freshUser.organizationId, freshUser.organization?.settings)
 
           // Re-arm setup (but not a factor challenge) when the fresh user row
           // explicitly requires MFA and has no usable method. This repairs
@@ -593,8 +701,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           addons: (token.addons as string[]) || [],
           modules: (token.modules as Record<string, boolean>) || undefined,
           hiddenModules: (token.hiddenModules as string[] | undefined) || [],
+          hiddenChannelConfigIds: (token.hiddenChannelConfigIds as string[] | undefined) || [],
+          settingsSections: (token.settingsSections as string[] | undefined) || [],
+          sectionTenantModules: (token.sectionTenantModules as Record<string, boolean> | undefined) || undefined,
           landingPath: (token.landingPath as string | undefined) || undefined,
+          roleAccess: (token.roleAccess as RoleAccessMap | undefined) || {},
           reviewerAccessUntil: (token.reviewerAccessUntil as string | undefined) || undefined,
+          platformVisit: token.platformVisitId && token.platformVisitUntil
+            ? { id: token.platformVisitId, until: token.platformVisitUntil } : undefined,
           needs2fa: token.needs2fa as boolean | undefined,
           twoFactorMethod: token.twoFactorMethod as "totp" | "sms" | undefined,
           needsSetup2fa: token.needsSetup2fa as boolean | undefined,

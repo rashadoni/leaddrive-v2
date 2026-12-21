@@ -218,6 +218,20 @@ describe("PATCH /api/v1/contracts/[id]/deviations/[flagId] — acknowledge", () 
     expect(res.status).toBe(404)
   })
 
+  it("a body that is not JSON is the caller's mistake: 400, and nothing is written", async () => {
+    const res = await patchFlag(
+      new NextRequest("http://localhost/api/v1/contracts/ctr-1/deviations/flag-1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-organization-id": "org-1" },
+        body: "{not json",
+      }),
+      makeFlagParams(),
+    )
+    expect(res.status).toBe(400)
+    const flags = (prisma as unknown as { contractDeviationFlag: { updateMany: ReturnType<typeof vi.fn> } }).contractDeviationFlag
+    expect(flags.updateMany).not.toHaveBeenCalled()
+  })
+
   it("returns 403 for viewer (requireAuth write gate)", async () => {
     vi.mocked(requireAuth).mockResolvedValue(auth403 as any)
     const res = await patchFlag(

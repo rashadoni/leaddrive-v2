@@ -10,7 +10,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { runWithTenant } from "@/lib/rls-context"
 import { requireAuth, isAuthError } from "@/lib/api-auth"
-import { canReadCall } from "@/lib/calls/access"
+import { canReadCall, mayHearStaffCall, STAFF_CALL_MARK } from "@/lib/calls/access"
 import { resolveTranscriptionClient } from "@/lib/transcription/transcribe"
 import {
   isValidAudioUrl,
@@ -64,10 +64,16 @@ export async function postWithClient(
       contactId: true,
       callMode: true,
       userId: true,
+      ...STAFF_CALL_MARK,
     },
   })
   if (!call) return NextResponse.json({ error: "Not found" }, { status: 404 })
   if (!canReadCall(auth.role, call, auth.userId)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  // This route answers with the transcript: an employee's recorded call is read by the team's lead and by that
+  // employee (lib/calls/access).
+  if (!mayHearStaffCall({ role: auth.role, userId: auth.userId }, call)) {
+    return NextResponse.json({ error: "Forbidden", code: "STAFF_CALL_CLOSED" }, { status: 403 })
+  }
   if (call.callMode === "ai") {
     return NextResponse.json(
       { error: "AI-call transcripts are written only by the correlated voice-agent callback" },
@@ -97,10 +103,10 @@ export async function postWithClient(
   }
 
   // Resolve provider — explicit-injected wins for tests + DI.
-  const client = injectedClient !== undefined ? injectedClient : resolveTranscriptionClient()
+  const client = injectedClient !== undefined ? injectedClient : await resolveTranscriptionClient(auth.orgId, "call-transcription")
   if (!client) {
     return NextResponse.json(
-      { error: "Transcription provider not configured (set OPENAI_API_KEY)" },
+      { error: "Transcription is not available for this organization (no OpenAI key it may use, or the monthly AI limit is spent)" },
       { status: 503 },
     )
   }
