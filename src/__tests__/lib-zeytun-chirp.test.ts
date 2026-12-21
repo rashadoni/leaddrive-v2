@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
-  CHIRP_KEY_FILE, CHIRP_PHRASE_LIMIT, CHIRP_TIMEOUT_MS, createChirpRecognizer, TOKEN_REFRESH_AHEAD_MS, createZeytunSecondEar, heardProducts, pairHeard,
+  CHIRP_KEY_FILE, CHIRP_PHRASE_LIMIT, CHIRP_TIMEOUT_MS, createChirpRecognizer, TOKEN_REFRESH_AHEAD_MS, createZeytunSecondEar, heardProducts, namedInCatalog, pairHeard,
   UTTERANCE_WAIT_MS, type ChirpHeard, type ChirpRecognizer,
 } from "@/lib/voice-agent/pharmacy/zeytun-chirp"
 import { createInboundPilotHandler, LINE_TALK_HINTS, type InboundPilotCatalog, type InboundPilotDependencies } from "@/lib/voice-agent/pharmacy/zeytun-inbound-pilot"
@@ -383,6 +383,28 @@ describe("the line takes the pharmacy's phrases and searches what Chirp heard", 
     const second = await (await f.send(lookup("Ketanol"))).json()
     // The model already has both Ketonal items: nothing to add, and never Adefa.
     expect(second.candidates.map((found: { name: string }) => found.name)).toEqual(["Ketonal 100 mq", "Ketonal krem"])
+  })
+
+  // Call 832c46fa (TS-1025, 2026-12-21): «Keday 150 milliqram» was looked up as «Deksalqin», then «Ketonal», to the
+  // end. Chirp had it right, but the phrase before it, «150 milliqram», counted as a product too.
+  it("offers the catalog's own name it heard when the model's word is like nothing the caller said", async () => {
+    const texts = ["150 milliqram", "Adefa 150 milliqram", "Adefa, Ketonal", "yox Adefa"]
+    const f = routeFixture({ recognize: async () => ({ text: texts.shift()!, ms: 600 }) })
+    vi.spyOn(console, "log").mockImplementation(() => undefined)
+    const heard = async (query: string, seqs: number[]) => {
+      for (const seq of seqs) await f.send(utterance(seq))
+      await settle()
+      f.state.now += 1000
+      const body = await (await f.send(lookup(query))).json()
+      return body.candidates.map((found: { name: string; alsoHeard?: string }) => [found.name, found.alsoHeard ?? null])
+    }
+    expect(await heard("Smekta", [1, 2])).toEqual([["Adefa № 30", "Adefa milliqram"], ["Adefa forte", "Adefa milliqram"]])
+    // Two names: which of them the lookup was cannot be told. A refused one is no name to offer.
+    expect(await heard("Smekta", [3])).toEqual([])
+    expect(namedInCatalog(heardProducts("yox Adefa"), new Set(), () => ({ name: "Адефа № 30" }))).toBeNull()
+    // Close is not the same name: «Sedat» is not «Седатив».
+    expect(namedInCatalog(heardProducts("Sedal 150 milliqram"), new Set(), () => ({ name: "Седатив чай" }))).toBeNull()
+    expect(namedInCatalog(heardProducts("Dyufalak 200-dür."), new Set(), () => ({ name: "Дюфалак 667 мг/мл 200 мл (Сироп)" }))?.words).toBe("Dyufalak 200-dür")
   })
 
   it("waits up to 0.8 s for a phrase that has just arrived", async () => {

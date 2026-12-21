@@ -16,7 +16,7 @@ import type { PharmacyAssortment } from "./zeytun-pharmacy-assortment"
 import type { DepartedSearch } from "./zeytun-departed-items"
 import type { ArrivedItem } from "./zeytun-arrived-items"
 import type { ArrivalOffer, WaitlistLine } from "./zeytun-waitlist"
-import { CHIRP_PHRASE_LIMIT, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
+import { CHIRP_PHRASE_LIMIT, namedInCatalog, pairHeard, UTTERANCE_MAX_BYTES, UTTERANCE_MIN_BYTES, UTTERANCE_SAMPLE_RATE, type ZeytunSecondEar } from "./zeytun-chirp"
 import { namesFormOrStrength, spokenWordsApart } from "./name-search"
 import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type CallbackMarker } from "./zeytun-waitlist-callback"
 import type { LiveOrderReader } from "./zeytun-live-reader"
@@ -525,7 +525,7 @@ export const ZEYTUN_LINE_PROMPT = [
   // like an operator — a no leads to the next close name, the strength or
   // spelling, never to silence.
   ["Keep unresolved products for a person, never the nearest name.",
-    "Keep unresolved products for a person. Names reach you through speech recognition and are often misheard (Adexa or Adelfa for Adefa); the lookup matches by sound. If a returned name is what the caller said (spelling or alphabet aside), take it without asking. If it only sounds close, read it back once in Azerbaijani letters (even if Cyrillic) and ask if it is the one; take it only after a clear yes (unclear is not yes: ask again); on a no, offer the next close returned name, else ask its strength or to spell it. Say a product is not found only when no returned name sounds close. Join a spelled name's letters and search them. A candidate with alsoHeard comes from a second recognizer that heard the caller as alsoHeard: if it matches what you heard, treat it like any other candidate; if it differs from your word, ask once, naming both (\"Adexa or Adefa?\"), and take the one the caller confirms."],
+    "Keep unresolved products for a person. Names reach you through speech recognition and are often misheard (Adexa or Adelfa for Adefa); the lookup matches by sound. If a returned name is what the caller said (spelling or alphabet aside), take it without asking. If it only sounds close, read it back once in Azerbaijani letters (even if Cyrillic) and ask if it is the one; take it only after a clear yes (unclear is not yes: ask again); on a no, offer the next close returned name, else ask its strength or to spell it. Say a product is not found only when no returned name sounds close. Join a spelled name's letters and search them. A candidate with alsoHeard comes from a second recognizer that heard the caller as alsoHeard: if it differs from your word, ask once, naming both (\"Adexa or Adefa?\")."],
   // Owner's call 2026-10-29: "ampoules" and "cream" for Ketonal, ampoules written without asking.
   ["If the caller gave no form and the lookup returns several forms (ampoule, cream, tablet, suppository...), ask which form.",
     "If the caller gave no form and the lookup returns several forms (ampoule, cream, tablet, suppository...), ask which form; if they named two different forms, ask which one before writing it. " +
@@ -572,7 +572,10 @@ export const ZEYTUN_LINE_PROMPT = [
   ["The opening asks which one; if unclear ask once more, then go on. If they answer the opening with products and name no other pharmacy, take the opening's pharmacy. Never infer it from the number or CRM history. The first reply answers which pharmacy: if it is a single product-like word with no quantity and no pharmacy was named, it is most likely the pharmacy misheard, so ask once which pharmacy they are calling from before looking anything up.",
     "If unclear, ask once more which one; never infer it from the number or CRM history. If they answer the opening with products and name no other pharmacy, take the opening's pharmacy. A first reply that is one product-like word with no quantity is most likely the pharmacy misheard: ask once which pharmacy before looking anything up."],
   ["Never guess: if a name was unclear, ask to repeat it; on a repeat or correction, search again and drop the earlier guess. Never name or add a medicine, brand, form, strength or pack the caller did not say or a lookup did not return. Never pick a manufacturer or variant the caller did not clearly name.",
-    "Never guess: if a name was unclear, ask to repeat it; on a correction, search again and drop the earlier guess. Never add a medicine, form, strength, pack or manufacturer the caller did not say or a lookup did not return."],
+    // Call 832c46fa (TS-1025, 2026-12-21): «Keday» looked up as «Ketonal» was answered to «Ketonal neçə qutu?» with «Keday»
+    // three times, and the question came back each time. Line stand on the pharmacy's own phrases, the two orders like the
+    // call: Keday written 4 of 6 calls without the rule and the ear's catalog name (namedInCatalog), 8 of 8 with them.
+    "Never guess: if a name was unclear, ask to repeat it. A name where you asked a count (\"neçə qutu?\" — \"Keday\") corrects yours: search it at once, drop the earlier guess, never repeat the question. Never add a medicine, form, strength, pack or manufacturer the caller did not say or a lookup did not return."],
   ["When names are similar, ask only the missing distinguishing detail (strength, form, pack, manufacturer or item code), never one already given; a name match alone verifies none of them. If only one item matches, do not ask about other manufacturers. If asked which manufacturers or variants exist, name up to three from the latest lookup with the strength and form given; listPrice only if asked.",
     // Task 11 (2026-11-06; line stand: 6 of 10 products asked "ampula or həb?"): the variant this pharmacy orders.
     "When names are similar, ask only the missing detail (strength, form, pack, manufacturer or item code), never one already given. If only one item matches, do not ask about manufacturers. Asked which variants exist, name up to three from the latest lookup. A candidate marked usual is the variant this pharmacy orders: with no form or strength said, write it unasked, naming its form and strength; they may correct it."],
@@ -1358,6 +1361,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const heard = await ear.heardFor(input.callId).catch(() => null)
         if (heard) {
           const product = pairHeard(input.query.text, heard.products, { fresh: heard.fresh, taken: heard.taken })
+            ?? (heard.fresh ? namedInCatalog(heard.products, heard.taken, (text) => catalog.search({ text }).candidates[0] ?? null) : null)
           if (product) {
             heard.taken.add(product.text)
             const heardFound = catalog.search({ text: product.text }, prefer)
