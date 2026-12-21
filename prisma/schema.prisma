@@ -173,6 +173,10 @@ model Organization {
   cashFlowAlerts             CashFlowAlert[]
   bills                      Bill[]
   eQaimeInvoices             EQaimeInvoice[]
+  vatProfiles                VatProfile[]
+  vatPayments                VatPayment[]
+  vatAnswers                 VatAnswer[]
+  vatMonthsSent              VatMonthSent[]
   billPayments               BillPayment[]
   billFiles                  BillFile[]
   funds                      Fund[]
@@ -6430,6 +6434,7 @@ model EQaimeInvoice {
   portalSyncedAt        DateTime     @default(now())
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
+  vatPayments           VatPayment[]
 
   @@unique([organizationId, ownVoen, direction, portalId, priorSystem])
   @@index([organizationId, direction, issuedAt])
@@ -6564,6 +6569,83 @@ model BankAccount {
   @@map("bank_accounts")
 }
 
+/// Finance → «ƏDV» (lib/finance/vat): the first month a company keeps its VAT here and what its customers owed before it.
+model VatProfile {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownVoen        String
+  ownName        String
+  /// YYYY-MM
+  startMonth     String
+  /// Net of VAT: the end of line 307.1 in the declaration of the month before.
+  openingDebt    Decimal      @default(0) @db.Decimal(18, 2)
+  createdBy      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, ownVoen])
+  @@map("vat_profiles")
+}
+
+/// VAT paid to a supplier through the deposit account. Without an invoice it waits for a person to name one.
+model VatPayment {
+  id             String             @id @default(cuid())
+  organizationId String
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownVoen        String
+  invoiceId      String?
+  invoice        EQaimeInvoice?     @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  /// The line of the bank statement this payment was read from.
+  bankLineId     String?            @unique
+  bankLine       BankStatementLine? @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
+  paidOn         DateTime           @db.Date
+  amount         Decimal            @db.Decimal(18, 2)
+  createdBy      String?
+  createdAt      DateTime           @default(now())
+
+  @@index([organizationId, ownVoen, paidOn])
+  @@index([invoiceId])
+  @@map("vat_payments")
+}
+
+/// What only a person knows about the month: whether money is a sale, whether an invoice is approved, special cases.
+model VatAnswer {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownVoen        String
+  /// bank_line | invoice_payment | invoice | payment | month
+  refType        String
+  refId          String
+  /// The month the answer is for, when it is only for one («not this month»); empty otherwise.
+  month          String       @default("")
+  answer         String
+  answeredBy     String?
+  answeredAt     DateTime     @default(now())
+
+  @@unique([organizationId, ownVoen, refType, refId, month])
+  @@map("vat_answers")
+}
+
+/// A month whose declaration was sent: the lines as they were then, and the state of every invoice.
+model VatMonthSent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownVoen        String
+  month          String
+  declared       Json
+  registrationNo String?
+  /// How many times a corrected declaration replaced the first one.
+  corrections    Int          @default(0)
+  sentBy         String?
+  sentAt         DateTime     @default(now())
+
+  @@unique([organizationId, ownVoen, month])
+  @@map("vat_months_sent")
+}
+
 /// One uploaded bank statement (lib/finance/bank-statement). Its file is kept sealed under `bank-statements/<org>/`.
 model BankStatement {
   id             String       @id @default(cuid())
@@ -6632,6 +6714,7 @@ model BankStatementLine {
   decidedBy           String?
   decidedAt           DateTime?
   createdAt           DateTime              @default(now())
+  vatPayment          VatPayment?
 
   @@unique([bankAccountId, lineKey])
   @@index([organizationId, status])

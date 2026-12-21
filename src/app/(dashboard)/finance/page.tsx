@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useSearchParams } from "next/navigation"
+import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FinanceDashboard } from "@/components/finance/finance-dashboard"
@@ -11,7 +12,10 @@ import { BankDashboard } from "@/components/finance/bank-dashboard"
 import { FundManager } from "@/components/finance/fund-manager"
 import { PaymentsDashboard } from "@/components/finance/payments-dashboard"
 import { EQaimeDashboard } from "@/components/finance/e-qaime-dashboard"
-import { LayoutDashboard, FileText, CreditCard, PiggyBank, Banknote, FileSpreadsheet, Landmark } from "lucide-react"
+import { VatDashboard } from "@/components/finance/vat-dashboard"
+import { orgFromSession } from "@/lib/nav-items"
+import { VAT_FEATURE } from "@/lib/finance/vat/types"
+import { LayoutDashboard, FileText, CreditCard, PiggyBank, Banknote, FileSpreadsheet, Landmark, Receipt } from "lucide-react"
 import { DidYouKnow } from "@/components/did-you-know"
 import { HelpButton } from "@/components/help/help-button"
 import { useAutoTour } from "@/components/tour/tour-provider"
@@ -24,6 +28,8 @@ export default function FinancePage() {
   useAutoTour("finance")
   const initialTab = searchParams.get("tab") || "overview"
   const [activeTab, setActiveTab] = useState(initialTab)
+  const { data: session } = useSession()
+  const vatOn = orgFromSession(session?.user).modules?.[VAT_FEATURE] === true
 
   const TABS = [
     { value: "overview", label: t("tabOverview"), icon: LayoutDashboard },
@@ -33,7 +39,8 @@ export default function FinancePage() {
     { value: "funds", label: t("tabFunds"), icon: PiggyBank },
     { value: "payments", label: t("tabPayments"), icon: Banknote },
     { value: "e-qaime", label: t("tabEqaime"), icon: FileSpreadsheet },
-  ] as const
+    ...(vatOn ? [{ value: "vat", label: t("tabVat"), icon: Receipt }] : []),
+  ]
 
   return (
     <div className="flex-1 space-y-6 p-4 md:p-6">
@@ -79,6 +86,12 @@ export default function FinancePage() {
         <TabsContent value="e-qaime">
           <EQaimeDashboard />
         </TabsContent>
+
+        {vatOn && (
+          <TabsContent value="vat">
+            <VatDashboard onOpenTab={setActiveTab} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   )

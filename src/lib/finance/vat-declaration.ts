@@ -55,7 +55,10 @@ export interface VatSaleReduction {
 }
 
 /** Turnover this version does not calculate: its lines change the offset itself. */
-export type VatUnsupported = "import" | "zero_rated" | "exempt" | "nonresident" | "private_use"
+export type VatUnsupported =
+  | "import" | "zero_rated" | "exempt" | "nonresident" | "private_use"
+  /** Kinds of e-qaimə the rules read so far do not explain (an advance invoice, a resale…), money in another currency. */
+  | "other_kind" | "return_unclear" | "foreign_currency"
 
 export interface VatMonth {
   purchases: readonly VatPurchase[]
