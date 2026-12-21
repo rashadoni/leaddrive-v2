@@ -79,9 +79,15 @@ export async function POST(request: Request) {
   }
   const challengeSalt = (parsed.data.challenge as { salt: string }).salt
 
+  // The partner's own site the form sits on, from the browser's Origin. It is
+  // stored as the request's source, and from there names whose demo this is
+  // (src/lib/demo-center/brand.ts).
+  const partnerSite = demoPartnerSiteForOrigin(request.headers.get("Origin"))
+
   const created = await runWithRlsBypass(() =>
     prisma.demoRequest.create({
       data: {
+        ...(partnerSite ? { source: partnerSite } : {}),
         name: parsed.data.name,
         company: parsed.data.company,
         jobTitle: parsed.data.jobTitle || null,
@@ -103,6 +109,7 @@ export async function POST(request: Request) {
         email: true,
         emailNormalized: true,
         locale: true,
+        source: true,
         phone: true,
         message: true,
         requestedModules: true,
@@ -133,7 +140,6 @@ export async function POST(request: Request) {
   // to reach the person — name, phone, email (owner, 2026-12-21). The address
   // is set in Demo Center, not in code. A missing address or a mail outage
   // never costs the prospect the request.
-  const partnerSite = demoPartnerSiteForOrigin(request.headers.get("Origin"))
   if (partnerSite) {
     try {
       const partner = await getSitePartnerSetting(partnerSite)

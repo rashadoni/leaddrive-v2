@@ -17840,6 +17840,7 @@
       "liveCallOn": "Real AI zəngi icazəlidir",
       "liveSocialTitle": "Müştərinin öz Facebook səhifəsi",
       "liveSocialBody": "Gələn qutusu fəsillərində müştəri bu gün üçün öz Facebook səhifələrindən birini qoşa bilər. Yalnız həmin səhifəyə demo kodu ilə yazan şəxs göstərilir və ona LeadDrive-ın demo AI agenti cavab verir; başqalarının mesajları saxlanmır. Səhifə ən gec Bakı vaxtı ilə 23:59-da, yaxud müştəri «Ayır» düyməsini basanda, demonu bitirəndə və ya sessiya bitəndə daha tez tətbiqimizdən ayrılır.",
+      "partnerDemo": "Sorğu {partner} saytından gəlib: məktub və demo onun adı ilə açılır, LeadDrive adı görünmür. Canlı zəng, WhatsApp və Facebook bağlantısı bu demoda yoxdur, çünki onlar LeadDrive nömrəsi və tətbiqi ilə işləyir.",
       "liveSocialUnavailable": "Bu serverdə qurulmayıb: DEMO_SOCIAL_META_APP_CONFIG_ID LeadDrive Inc.-in staged Facebook tətbiqi sətrini göstərməlidir.",
       "liveSocialOn": "Öz Facebook səhifəsi icazəlidir",
       "leadLink": "CRM-də lid",

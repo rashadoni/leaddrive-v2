@@ -1,3 +1,4 @@
+import { DEMO_BRAND_IDS, demoBrandOf, demoBrandText } from "./brand"
 import { DEMO_PREPARED_INTENTS, DEMO_PREPARED_INTENT_IDS, stepNarration } from "./assistant/prepared-answers"
 import { PROSPECT_TO_CLOSED_WON, withLiveCall, type DemoJourneyManifest, type DemoJourneyStep } from "./journey"
 
@@ -67,16 +68,26 @@ export function stepVoiceUrl(step: Pick<DemoJourneyStep, "title" | "instruction"
   return demoVoiceUrl(stepNarration(step))
 }
 
-/** Every text the guide can say: each step of every manifest variant, and each fixed prepared answer. */
+/**
+ * Every text the guide can say: each step of every manifest variant, and each
+ * fixed prepared answer — in LeadDrive's words and in each partner's
+ * (brand.ts). A partner's story never has the live call. Biznes Doktoru's five
+ * recordings are the originals with LeadDrive's name cut out (2026-12-21); a
+ * sentence edited later is recorded like any other.
+ */
 export function demoGuideVoiceTexts(manifests: readonly DemoJourneyManifest[] = [PROSPECT_TO_CLOSED_WON, withLiveCall(PROSPECT_TO_CLOSED_WON)]): string[] {
   const texts = new Set<string>()
   for (const manifest of manifests) {
     for (const section of manifest.sections) for (const step of section.steps) texts.add(stepNarration(step))
   }
+  const own = manifests[0] ? new Set(manifests[0].sections.flatMap((section) => section.steps.map((step) => stepNarration(step)))) : new Set<string>()
   for (const id of DEMO_PREPARED_INTENT_IDS) {
     const answer = DEMO_PREPARED_INTENTS[id].answer
     // The step-dependent answer is a step narration, already in the set.
-    if (answer && id !== "screen_help") texts.add((answer as () => string)())
+    if (!answer || id === "screen_help") continue
+    texts.add((answer as () => string)())
+    own.add((answer as () => string)())
   }
+  for (const id of DEMO_BRAND_IDS) for (const text of own) texts.add(demoBrandText(text, demoBrandOf(id)))
   return [...texts]
 }

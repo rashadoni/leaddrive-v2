@@ -1,7 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
-import Image from "next/image"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ArrowRight, BarChart3, CheckCircle2, Clock3, Layers3, LoaderCircle, LockKeyhole, Mail, Play, ShieldCheck, ShieldX, Sparkles, TrendingUp, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { DemoModuleManifest } from "@/lib/demo-center/catalog"
@@ -9,6 +8,8 @@ import { getDemoJourneyScenario, withLiveCall, type DemoProspectIdentity } from 
 import { DemoJourneyPlayer } from "@/components/demo-center/journey/demo-journey-player"
 import type { DemoLiveCallState } from "@/components/demo-center/journey/demo-live-call"
 import { DemoPlayer } from "@/components/demo-center/demo-player"
+import { DemoBrandProvider, DemoLogo, useDemoBrand } from "@/components/demo-center/demo-brand"
+import { demoBrandOf, demoBrandStory } from "@/lib/demo-center/brand"
 
 type AccessState = "ready" | "verified" | "active" | "active_elsewhere" | "completed" | "expired" | "revoked" | "connection_lost" | "unavailable"
 
@@ -43,7 +44,17 @@ interface AccessPayload {
   error?: string
 }
 
-export function DemoAccessShell({ token }: { token: string }) {
+/** `brandId`: the request's site, resolved by the page on the server, so the partner's name is there from the first paint. */
+export function DemoAccessShell({ token, brandId = null }: { token: string; brandId?: string | null }) {
+  return (
+    <DemoBrandProvider brand={demoBrandOf(brandId)}>
+      <AccessShell token={token} />
+    </DemoBrandProvider>
+  )
+}
+
+function AccessShell({ token }: { token: string }) {
+  const brand = useDemoBrand()
   const [payload, setPayload] = useState<AccessPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [opening, setOpening] = useState(false)
@@ -180,6 +191,15 @@ export function DemoAccessShell({ token }: { token: string }) {
     }
   }
 
+  // Its steps are also what the guide says aloud: a recording is found by the
+  // step's exact text, so the story itself carries the partner's name.
+  const liveCallEnabled = payload?.liveCall?.enabled === true
+  const scenarioId = payload?.scenario?.scenarioId
+  const manifest = useMemo(() => {
+    const story = scenarioId ? getDemoJourneyScenario(scenarioId) : null
+    return story ? demoBrandStory(liveCallEnabled ? withLiveCall(story) : story, brand) : null
+  }, [scenarioId, liveCallEnabled, brand])
+
   if (loading && !payload) return <LoadingScreen />
 
   // A scenario grant opens the guided journey. The manifest is looked up by
@@ -187,14 +207,13 @@ export function DemoAccessShell({ token }: { token: string }) {
   // grant was not issued for; an unknown id falls through to the states
   // below rather than rendering an empty player.
   if (payload?.state === "active" && payload.company && payload.watermark && payload.scenario && payload.identity) {
-    const manifest = getDemoJourneyScenario(payload.scenario.scenarioId)
     if (manifest && manifest.version === payload.scenario.scenarioVersion) {
       return <DemoJourneyPlayer
         key={token}
         token={token}
         // The live-call variant replaces only the call section; the grant
         // decides, via the server, which one this prospect walks.
-        manifest={payload.liveCall?.enabled ? withLiveCall(manifest) : manifest}
+        manifest={manifest}
         liveCall={payload.liveCall?.enabled ? payload.liveCall : undefined}
         assistantVoice={payload.assistantVoice === true}
         identity={payload.identity}
@@ -232,7 +251,7 @@ export function DemoAccessShell({ token }: { token: string }) {
 
       <div className="mx-auto flex min-h-dvh w-full max-w-[1560px] flex-col gap-8 px-5 py-6 sm:px-9 lg:px-12">
         <header className="flex items-center justify-between">
-          <Image src="/logo.svg" alt="LeadDrive CRM" width={164} height={40} priority className="h-9 w-auto" />
+          <DemoLogo width={164} height={40} className="h-9" />
           <div className="inline-flex h-10 items-center gap-2 rounded-full border border-[#d9e2e7] bg-white/85 px-3.5 text-sm font-semibold text-[#17384a] shadow-sm backdrop-blur">
             <span aria-hidden="true" className="text-base">🇦🇿</span>
             <span className="hidden sm:inline">Azərbaycan dili</span><span className="sm:hidden">AZ</span>
@@ -373,13 +392,14 @@ function LoadingScreen() {
 }
 
 function DemoPreview({ moduleCount, sectionCount, company }: { moduleCount: number; sectionCount?: number; company?: string }) {
+  const brand = useDemoBrand()
   return (
     <div className="relative overflow-hidden rounded-[26px] border border-black/[0.07] bg-[#f8faf9]/95 p-3 shadow-[0_28px_90px_-38px_rgba(10,37,64,0.38)] backdrop-blur-sm sm:p-4">
       <div className="relative aspect-[16/10] overflow-hidden rounded-[20px] border border-[#dfe8eb] bg-[#f8fafc]">
         <div className="grid h-full grid-cols-[64px_minmax(0,1fr)] sm:grid-cols-[150px_minmax(0,1fr)]">
           <div className="border-r border-[#dfe8eb] bg-[#0a2540] p-3 text-white sm:p-4">
             <div className="flex h-8 items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6d00] text-[9px] font-black">LD</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6d00] text-[9px] font-black">{brand?.initials ?? "LD"}</span>
               <span className="hidden text-xs font-semibold sm:block">LeadDrive</span>
             </div>
             <div className="mt-8 space-y-2.5">

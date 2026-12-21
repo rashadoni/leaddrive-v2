@@ -3,6 +3,7 @@ import { platformAnthropic } from "@/lib/ai/gateway"
 import { calculateAiCost } from "@/lib/ai/budget"
 import { noStoreHeaders, validRawDemoToken } from "@/lib/demo-center/access"
 import { loadActiveDemoGrant } from "@/lib/demo-center/active-grant"
+import { demoBrandText, type DemoBrand } from "@/lib/demo-center/brand"
 import { demoAnswerHash } from "@/lib/demo-center/assistant-voice"
 import { demoAssistantVoiceEnabled } from "@/lib/demo-center/assistant-voice-switch"
 import { buildAssistantGrounding } from "@/lib/demo-center/assistant/context"
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // (active-grant.ts — the voice routes check exactly the same way).
     const active = await loadActiveDemoGrant(request, token, now)
     if (!active.ok) return refuse("not_enabled", active.status)
-    const { grant, manifest } = active
+    const { grant, manifest, brand } = active
 
     // The claimed position must exist in the story; anything else is treated
     // as the start rather than trusted or echoed back.
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         sectionTitle: findSection(manifest, sectionId)?.title ?? null,
         stepTitle: located?.step.title ?? null,
       })
-      const reply = route ? guideReply(route.intent, manifest, sectionId, located?.step ?? null) : null
+      const reply = route ? guideReply(route.intent, manifest, sectionId, located?.step ?? null, brand) : null
       if (route && reply) {
         const { answer, audio, action } = reply
         await prisma.demoAccessEvent.create({
@@ -202,7 +203,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const response = await platformAnthropic("demo").messages.create({
         model: DEMO_ASSISTANT_MODEL,
         max_tokens: DEMO_ASSISTANT_MAX_TOKENS,
-        system: buildAssistantSystemPrompt(grounding),
+        system: demoBrandText(buildAssistantSystemPrompt(grounding), brand),
         // A prospect may type a phone number or an address into a question.
         messages: [{ role: "user", content: new PiiMasker().mask(asked.question!) }],
       })
@@ -216,6 +217,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return refuse("unavailable", 502)
     }
     if (!answer) return refuse("unavailable", 502)
+    // The model knows the product by its maker's name too: what it says is hashed and spoken as the partner says it.
+    answer = demoBrandText(answer, brand)
 
     // Neither the question nor the answer is stored — only where it was
     // asked and what it cost, so the admin timeline shows what the demo
@@ -293,6 +296,7 @@ function guideReply(
   manifest: DemoJourneyManifest,
   sectionId: string,
   step: Parameters<typeof stepNarration>[0] | null,
+  brand: DemoBrand | null,
 ): { answer: string; audio: string | null; action: DemoAssistantAction | null } | null {
   if (isNavigationIntent(intent)) {
     const moduleId = DEMO_NAVIGATION_INTENTS[intent].moduleId
@@ -303,10 +307,11 @@ function guideReply(
       const answer = stepNarration(step)
       return { answer, audio: demoVoiceUrl(answer), action: { kind: "point_step" } }
     }
-    return { answer: `${module.title}. ${module.pitch}`, audio: null, action: { kind: "open_module", moduleId } }
+    return { answer: demoBrandText(`${module.title}. ${module.pitch}`, brand), audio: null, action: { kind: "open_module", moduleId } }
   }
-  const answer = preparedAnswer(intent, { step })
-  if (!answer) return null
+  const prepared = preparedAnswer(intent, { step })
+  if (!prepared) return null
+  const answer = demoBrandText(prepared, brand)
   return { answer, audio: demoVoiceUrl(answer), action: intent === "screen_help" ? { kind: "point_step" } : null }
 }
 

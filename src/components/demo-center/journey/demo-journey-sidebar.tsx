@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import { useTranslations } from "next-intl"
 import { CheckCircle2, ChevronRight, Lock } from "lucide-react"
-import { Logo } from "@/components/logo"
+import { DemoSidebarLogo } from "@/components/demo-center/demo-brand"
 import { NAV_ACTIVE_BAR, NAV_ACTIVE_ICON, NAV_GROUP_LABEL, NAV_GROUP_ORDER, navItems, type NavItem } from "@/lib/nav-items"
 import { cn } from "@/lib/utils"
 import { DEMO_JOURNEY_STRINGS as S } from "./strings"
@@ -58,8 +58,8 @@ export function DemoJourneySidebar({ visibleRoutes, reachableRoutes, doneRoutes 
               used to wait for 1536px, so on a 1470px laptop — the owner's own —
               the menu was six unlabelled glyphs (2026-10-13). At 1440 with a
               224px rail the scene keeps the 876px it has at 1280 today. */}
-          <span className="min-[1440px]:hidden"><Logo size="sm" sidebar collapsed /></span>
-          <span className="hidden min-[1440px]:inline"><Logo size="sm" sidebar /></span>
+          <span className="min-[1440px]:hidden"><DemoSidebarLogo collapsed /></span>
+          <span className="hidden min-[1440px]:inline"><DemoSidebarLogo /></span>
         </span>
       </div>
       {/* The demo scrolls as one page, so a full-height rail left its entries

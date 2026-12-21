@@ -1,9 +1,11 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { AiAgentKnowledgeSourcesView, AiAgentPageHeader } from "@/components/settings/ai-agent-page-view"
 import { ChannelReplyMatrixView, type ChannelReplyRow, type UiMode } from "@/components/settings/channel-reply-matrix-view"
 import { InboxAgentEditorView, type InboxAgentEditorField } from "@/components/settings/inbox-agent-editor-view"
+import { useDemoBrand } from "@/components/demo-center/demo-brand"
+import { demoBrandDeep } from "@/lib/demo-center/brand"
 import type { DemoSceneProps } from "../scene-props"
 import { demoTarget } from "../demo-target"
 import { DEMO_JOURNEY_STRINGS as S } from "../strings"
@@ -31,6 +33,9 @@ export function AiAgentScene({ snapshot, reviewMode, dispatch, hint }: DemoScene
   const chosen = snapshot.ui[AI_AGENT_REPLY_MODE_PATH]
   const telegram: UiMode = isDemoUiMode(chosen) ? chosen : "agent"
   const rows = demoChannelRows(telegram)
+  const brand = useDemoBrand()
+  // Shown in fields: their text is a value, which only the scene itself can say the partner's way.
+  const agent = useMemo(() => demoBrandDeep(AI_AGENT_DEMO_AGENT, brand), [brand])
 
   const chooseMode = (row: ChannelReplyRow, mode: UiMode) => {
     if (reviewMode) {
@@ -77,7 +82,7 @@ export function AiAgentScene({ snapshot, reviewMode, dispatch, hint }: DemoScene
       </div>
 
       <InboxAgentEditorView
-        agent={AI_AGENT_DEMO_AGENT}
+        agent={agent}
         onAgentChange={showOnly}
         boards={[]}
         qualificationBoardId=""

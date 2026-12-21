@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { getDemoModules } from "./catalog"
+import { demoBrandOf, demoBrandText } from "./brand"
 import { sendDemoAccessEmail } from "./email"
 import { getDemoJourneyScenario } from "./journey"
 import { issueCapabilityToken } from "./security"
@@ -44,7 +45,8 @@ export type IssueDemoGrantResult =
     }
 
 export async function issueDemoGrant(params: {
-  request: { id: string; name: string; company: string; email: string }
+  /** `source` says whose demo it is (brand.ts): the letter, the page and what is live in it follow. */
+  request: { id: string; name: string; company: string; email: string; source: string }
   options: DemoGrantOptions
   /** Who the grant is issued on behalf of — an admin, or the sales manager the public form issues as. */
   actorUserId: string
@@ -59,6 +61,13 @@ export async function issueDemoGrant(params: {
   const moduleManifests = getDemoModules(moduleIds)
   // Callers validated the id already; an unknown one becomes «no scenario».
   const scenario = options.scenarioId ? getDemoJourneyScenario(options.scenarioId) : null
+  // A partner's demo stays on the screen: the call, the WhatsApp thread and
+  // the Facebook connection run on LeadDrive's own number and Meta app, whose
+  // name reaches the prospect's phone and cannot be changed for one demo.
+  const brand = demoBrandOf(params.request.source)
+  const live = Boolean(scenario) && !brand
+  const liveCallEnabled = live && options.liveCallEnabled
+  const liveSocialEnabled = live && Boolean(options.liveSocialEnabled)
 
   const grant = await runWithRlsBypass(() => prisma.$transaction(async (tx) => {
     // Lock the request row first in every issue/finalize path. This serializes
@@ -108,13 +117,13 @@ export async function issueDemoGrant(params: {
         scenarioVersion: scenario?.version ?? null,
         // The admin allowed one real AI call to the prospect's proven phone,
         // and is the one on whose behalf it is placed.
-        liveCallEnabled: Boolean(scenario) && options.liveCallEnabled,
+        liveCallEnabled,
         // The live WhatsApp thread with the demo's agent is offered to every
         // guided demo (owner, 2026-10-18); the call stays the owner's switch.
-        liveWhatsAppEnabled: Boolean(scenario),
+        liveWhatsAppEnabled: live,
         // The admin allowed the prospect's own Facebook Page for the day; the
         // server's Meta app must exist as well before anything is offered.
-        liveSocialEnabled: Boolean(scenario) && Boolean(options.liveSocialEnabled),
+        liveSocialEnabled,
         locale: options.locale,
         watermark: `${params.request.company} • ${params.request.email}`,
         linkExpiresAt,
@@ -128,8 +137,9 @@ export async function issueDemoGrant(params: {
               scenarioId: scenario?.scenarioId ?? null,
               scenarioVersion: scenario?.version ?? null,
               moduleCount: moduleIds.length,
-              liveCallEnabled: Boolean(scenario) && options.liveCallEnabled,
-              liveSocialEnabled: Boolean(scenario) && Boolean(options.liveSocialEnabled),
+              liveCallEnabled,
+              liveSocialEnabled,
+              ...(brand ? { brand: brand.id } : {}),
               linkValidDays: options.linkValidDays,
               sessionDurationMinutes: options.sessionDurationMinutes,
               inactivityMinutes: options.inactivityMinutes,
@@ -149,8 +159,9 @@ export async function issueDemoGrant(params: {
     name: params.request.name,
     company: params.request.company,
     token: issued.token,
-    moduleNames: scenario ? [scenario.title] : moduleManifests.map((module) => module.title),
+    moduleNames: (scenario ? [scenario.title] : moduleManifests.map((module) => module.title)).map((title) => demoBrandText(title, brand)),
     linkExpiresAt,
+    brand,
   })
 
   if (!delivery.success) {
