@@ -48,13 +48,21 @@
 
 ## Запись на демо-компании прода (решение владельца 2026-12-21)
 
-Владелец на вопрос «локальный стенд или демо на проде» — «Демо на проде». Отсюда пять условий.
+Владелец на вопрос «локальный стенд или демо на проде» — «Демо на проде», на вопрос, в какой организации, — «Организация demo».
 
-**Не в LeadDrive Inc.** Прежняя запись на проде (`record-mtm-routes-guide.yml`) шла в организацию `leaddrive`, то
-есть в LeadDrive Inc. Её реквизиты, директор и сотрудники настоящие. Урок документов печатает директора из
-«Bizim rekvizitlər» в приказе, а «Hamıya göndər» с выбором «Bütün komandalar» дошёл бы до настоящих людей. Нужна
-организация с выдуманными данными: демо-организация `demo`, если в ней можно включить Kadr uçotu, или новая компания
-«Nümunə MMC». Какую — решает владелец. В озвучке название компании не звучит, урок подойдёт к любой.
+**Организация — `demo`** (владелец 2026-12-21: «Организация demo»), а не LeadDrive Inc. Прежняя запись на проде
+(`record-mtm-routes-guide.yml`) шла в `leaddrive`, то есть в LeadDrive Inc. Там настоящие реквизиты, директор и
+сотрудники: урок документов печатает директора из «Bizim rekvizitlər» в приказе, а «Hamıya göndər» с выбором
+«Bütün komandalar» дошёл бы до настоящих людей. `demo` — это «Demo Mebel», в ней все данные выдуманные. Её сид
+(`scripts/seeds/demo-journey-clips.mjs`) удаляет и пишет только свои кампании, доски и лиды, кейсы Kadr uçotu он
+не тронет. Чего отсюда не видно и что нужно проверить до записи:
+
+- включён ли у `demo` Kadr uçotu (карточка тенанта, «Что включено у клиента»), и есть ли там уже выдуманные
+  сотрудники — кейс встаёт рядом с ними;
+- кто стоит директором в «Bizim rekvizitlər» у `demo`. Если там уже выдуманное имя, подписантом от компании
+  сделать его и поправить имя в сцене 3 урока документов, а реквизиты не трогать: их видят и другие ролики `demo`;
+- под каким входом рекордер приходит в `demo` (`HELP_VIDEO_EMAIL`). Урокам нужен вход HR или администратора
+  Kadr uçotu.
 
 **Сообщения уходят по-настоящему.** Отправка документа шлёт ссылку и код в WhatsApp с номера LeadDrive.
 «Hamıya göndər» шлёт её каждому выбранному, объявление с галочкой отправляет пуш. Поэтому:
@@ -64,6 +72,10 @@
 - Elçin Quliyev, подписант от компании, — пользователь с почтой владельца: его ссылка приходит письмом;
 - **номера, почты и пароли — только в переменных окружения записывающей сессии, не в git.** Репозиторий
   публичный, в этом файле их нет и не будет.
+- **в кадре они размыты.** Вкладка «Əsas» карточки показывает телефон и почту входа, а вход в кабинет — набранный
+  номер. Сценарии размывают эти поля (`hidePrivate` в `personnel.mjs`) до того, как поле появится в кадре. Лист
+  кадров каждого ролика проверить и на это. Рабочие телефоны (`İş telefonu`) кабинет показывает в «Əməkdaşlar»
+  открыто, поэтому они в кейсе выдуманные;
 
 **Подпись просит код.** На проде страница подписи ждёт код из WhatsApp. Урок её показывает, но не подписывает.
 Подписанный документ для «Sənədlərim» владелец подписывает при подготовке кейса кодом на своём телефоне. Если
@@ -71,9 +83,9 @@
 проверить до записи.
 
 **Флаги удалённой записи:** адрес `https://app.leaddrivecrm.org`, `CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org`,
-`ALLOW_MUTATIONS=1`, `HELP_VIDEO_ORG_SLUG` — слаг выбранной демо-организации.
+`ALLOW_MUTATIONS=1`, `HELP_VIDEO_ORG_SLUG=demo`.
 
-**После записи:** если демо-организацию будут показывать людям, номера в карточках заменить на выдуманные
+**После записи:** `demo` показывают людям, поэтому номера в карточках заменить на выдуманные
 (+994 50 000 00 0x), а пароли Time у Aynur и Kamran сбросить. Сами кейсы остаются.
 
 Вместо dev-бокса можно записывать в GitHub Actions, как `record-mtm-routes-guide.yml`: ключ Gemini лежит в
@@ -82,7 +94,7 @@
 
 ## Кейсы — создать до записи
 
-Демо-организация на проде (выше — какая), язык az, Kadr uçotu включён. «Bizim rekvizitlər»: выдуманное название, директор Elçin Quliyev.
+Организация `demo` на проде («Demo Mebel»), язык az, Kadr uçotu включён. Подписант от компании — Elçin Quliyev (или директор, который уже стоит в реквизитах `demo`, см. выше).
 
 | кто | вход в CRM | в Kadr uçotu | отдел | что нужно для уроков |
 |---|---|---|---|---|
@@ -116,7 +128,7 @@
 ## Запуск
 
 ```bash
-CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org ALLOW_MUTATIONS=1 HELP_VIDEO_ORG_SLUG=<слаг демо-организации> GUIDE_KABINET_COMPANY=<тот же слаг> GUIDE_KABINET_PHONE=<номер Aynur> GUIDE_KABINET_PASSWORD=<её пароль Time> GUIDE_LEAD_PHONE=<номер Kamran> GUIDE_LEAD_PASSWORD=<его пароль Time> GUIDE_RULES_PDF=<путь к PDF> GUIDE_TIMEZONE=Asia/Baku GUIDE_BROWSER_LOCALE=az-AZ node scripts/produce-guides.mjs https://app.leaddrivecrm.org az personnel-dossier personnel-documents personnel-kabinet personnel-announcements
+CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org ALLOW_MUTATIONS=1 HELP_VIDEO_ORG_SLUG=demo GUIDE_KABINET_COMPANY=demo GUIDE_KABINET_PHONE=<номер Aynur> GUIDE_KABINET_PASSWORD=<её пароль Time> GUIDE_LEAD_PHONE=<номер Kamran> GUIDE_LEAD_PASSWORD=<его пароль Time> GUIDE_RULES_PDF=<путь к PDF> GUIDE_TIMEZONE=Asia/Baku GUIDE_BROWSER_LOCALE=az-AZ node scripts/produce-guides.mjs https://app.leaddrivecrm.org az personnel-dossier personnel-documents personnel-kabinet personnel-announcements
 ```
 
 `HELP_VIDEO_EMAIL` и `HELP_VIDEO_PASSWORD` — вход Günel Həsənova. Без `ALLOW_MUTATIONS=1` рекордер против прода только наводит курсор, а урокам нужны настоящие нажатия. Проверка каждого ролика — `silencedetect`, `freezedetect` и лист

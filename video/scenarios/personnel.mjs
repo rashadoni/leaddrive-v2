@@ -20,7 +20,7 @@
  *   GUIDE_EMPLOYEE         the employee of the case            (default «Aynur Məmmədova»)
  *   GUIDE_EMPTY_EMPLOYEE   the one whose file is empty         (default «Rauf Əliyev»)
  *   GUIDE_LEAD             her manager                         (default «Kamran Hüseynov»)
- *   GUIDE_KABINET_COMPANY  the company's code in /kabinet/<code> (required for the kabinet films)
+ *   GUIDE_KABINET_COMPANY  the company's code in /kabinet/<code> — its slug (default «demo», the owner's choice)
  *   GUIDE_KABINET_PHONE / GUIDE_KABINET_PASSWORD   the employee's Time login
  *   GUIDE_LEAD_PHONE / GUIDE_LEAD_PASSWORD         the manager's Time login
  *   GUIDE_RULES_PDF        a demo PDF «Daxili intizam qaydaları» (the documents film saves it as a template)
@@ -47,6 +47,12 @@ const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.
 // change is a scene with a route. A route that depends on the take (the kabinet's language, the signing link
 // the kabinet handed out) is a getter: the recorder reads `unit.route` when it reaches the scene, after the
 // earlier scenes' `do` have run and set these.
+// The case's sign-in numbers and e-mails are real ones the owner controls (the takes send real WhatsApp messages
+// on prod, docs/help-video-scripts/personnel-kadr-ucotu.md): they must never be readable in a film. The card's
+// «Əsas» tab shows the sign-in phone and e-mail, the kabinet's sign-in form the typed phone. A style tag lives
+// until the page reloads, so it is added again after every page load a scene makes.
+const hidePrivate = (p) => p.addStyleTag({ content:
+  "#employee-phone, #employee-email, [data-testid='kabinet-phone'], [data-testid='kabinet-password'] { filter: blur(7px) !important; }" }).catch(() => {});
 let takeLang = "az";
 let signPath = null;
 const remember = (lang) => { takeLang = ["az", "ru", "en"].includes(lang) ? lang : "az"; };
@@ -66,6 +72,7 @@ const FIN_SHOW = `${FIN_SECRET} button >> nth=0`; // «Göstər», then «Gizlə
 const CHILDREN = tid("dossier-children");
 const HISTORY = tid("employees-history");
 const openCard = async (p, h, name) => {
+  await hidePrivate(p);
   await waitFor(p, ROW(name));
   await centre(p, ROW(name));
   await h.click([ROW_LINK(name)]);
@@ -99,7 +106,7 @@ const TEMPLATE_ADD = tid("template-add");
 const RULES_TITLE = { az: "Daxili intizam qaydaları", ru: "Правила внутреннего распорядка", en: "Internal rules" };
 
 // ── Kabinet ────────────────────────────────────────────────────────────────
-const KABINET = (l) => `/kabinet/${env("GUIDE_KABINET_COMPANY", "numune")}${l === "az" ? "" : `?lang=${l}`}`;
+const KABINET = (l) => `/kabinet/${env("GUIDE_KABINET_COMPANY", "demo")}${l === "az" ? "" : `?lang=${l}`}`;
 const SIGN_IN = tid("kabinet-sign-in");
 const PANEL = tid("kabinet-panel");
 const TODAY = tid("kabinet-today");
@@ -110,9 +117,11 @@ const SIGN_BUTTON = `${TO_SIGN} [data-testid^='kabinet-sign-']`;
 // Signs in as this person whoever the kabinet holds now: its cookie outlives a film within one language's
 // browser (the kabinet film ends as the manager), so a panel already open is signed out of first.
 const signIn = async (p, h, phone, password) => {
+  await hidePrivate(p);
   await waitFor(p, `${SIGN_IN}, ${PANEL}`);
   if (await visible(p, PANEL)) await clickIf(p, h, tid("kabinet-sign-out"));
   await waitFor(p, SIGN_IN);
+  await hidePrivate(p); // signing out may have reloaded the page
   await h.fill([tid("kabinet-phone")], phone);
   await h.fill([tid("kabinet-password")], password);
   await h.click([tid("kabinet-sign-in-submit")]);
