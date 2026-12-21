@@ -292,4 +292,31 @@ pgDescribe("doctors from Excel on a real Postgres", () => {
       { agentId: agents.get("second"), role: "SECONDARY" },
     ])
   })
+
+  it("turns «Surname Name» of the clients already stored into «Name Surname», and touches nothing else", async () => {
+    const write = (id: string, firstName: string, lastName: string, displayName: string, middleName: string | null = null) =>
+      ({ id, organizationId: ORG, firstName, lastName, middleName, displayName })
+    await bypass(() => prisma.mtmContact.createMany({ data: [
+      write("name-turned", "Rəna", "Abbasova", "Abbasova Rəna"),
+      write("name-three", "Aydın", "Abbasov", "Abbasov Aydın Rauf", "Rauf"),
+      write("name-already", "Adisə", "Səlimova", "Adisə Səlimova"),
+      write("name-by-hand", "Farid", "Məmmədov", "Dr Farid"),
+      write("name-alone", "Aytən", "—", "Aytən"),
+    ] }))
+    const force = "ALTER TABLE \"mtm_contacts\" ENABLE ROW LEVEL SECURITY; ALTER TABLE \"mtm_contacts\" FORCE ROW LEVEL SECURITY;"
+    prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, force)
+    const migration = readFileSync(path.join(ROOT, "prisma/migrations/20270228090000_mtm_contact_name_first/migration.sql"), "utf8")
+    // Twice: a second run finds nothing left to turn.
+    for (let run = 0; run < 2; run++) prismaCli(["db", "execute", "--url", scratch!.url, "--stdin"], process.env, migration)
+    const rows = await bypass(() => prisma.mtmContact.findMany({ where: { id: { startsWith: "name-" } }, select: { id: true, displayName: true } })) as Array<{ id: string; displayName: string }>
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.displayName]))).toEqual({
+      "name-turned": "Rəna Abbasova",
+      "name-three": "Aydın Abbasov Rauf",
+      "name-already": "Adisə Səlimova",
+      "name-by-hand": "Dr Farid",
+      "name-alone": "Aytən",
+    })
+    const [table] = await bypass(() => prisma.$queryRaw`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'mtm_contacts'::regclass`) as Array<Record<string, boolean>>
+    expect(table).toEqual({ relrowsecurity: true, relforcerowsecurity: true })
+  })
 })

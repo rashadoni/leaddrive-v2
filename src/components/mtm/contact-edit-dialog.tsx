@@ -469,11 +469,11 @@ export function MtmContactEditDialog({
           ) : null}
 
           <FormSection title={t("identityTitle")} description={t("identityDescription")}>
-            <Field id="contact-last-name" label={t("lastName")} required={isRequired("lastName")}>
-              <Input id="contact-last-name" value={form.lastName} onChange={(event) => update("lastName", event.target.value)} maxLength={120} required />
-            </Field>
             <Field id="contact-first-name" label={t("firstName")} required={isRequired("firstName")}>
               <Input id="contact-first-name" value={form.firstName} onChange={(event) => update("firstName", event.target.value)} maxLength={120} required />
+            </Field>
+            <Field id="contact-last-name" label={t("lastName")} required={isRequired("lastName")}>
+              <Input id="contact-last-name" value={form.lastName} onChange={(event) => update("lastName", event.target.value)} maxLength={120} required />
             </Field>
             {shows("middleName") ? (
               <Field id="contact-middle-name" label={t("middleName")} required={isRequired("middleName")}>

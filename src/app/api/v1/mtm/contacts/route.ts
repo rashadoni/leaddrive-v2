@@ -29,6 +29,7 @@ import {
 import { contactCategoryWhere } from "@/lib/mtm/contact-categories"
 import { contactSpecialtyFilterValues } from "@/lib/mtm/contact-explorer"
 import { contactFieldFilters } from "@/lib/mtm/list-field-filters"
+import { personNameContains } from "@/lib/mtm/person-name"
 import {
   mtmClientCategoryCounts,
   mtmClientPendingRoutePoint,
@@ -120,7 +121,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
   if (search) {
     and.push({
       OR: [
-        { displayName: { contains: search, mode: "insensitive" } },
+        personNameContains(search),
         { externalCode: { contains: search, mode: "insensitive" } },
         { specialtyName: { contains: search, mode: "insensitive" } },
         { phone: { contains: search, mode: "insensitive" } },

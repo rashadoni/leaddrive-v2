@@ -9,6 +9,7 @@ import {
 } from "@/lib/mtm/field-scope"
 import { currentDateKey } from "@/lib/mtm/mobile-week"
 import { isAgentInRouteScope, resolveMtmRouteActor } from "@/lib/mtm/route-permissions"
+import { personNameContains } from "@/lib/mtm/person-name"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import { isValidTimezone } from "@/lib/timezone"
 import { withRouteFieldRlsAuth } from "@/lib/with-mtm-rls-auth"
@@ -109,7 +110,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     if (search) {
       and.push({
         OR: [
-          { displayName: { contains: search, mode: "insensitive" } },
+          personNameContains(search),
           { externalCode: { contains: search, mode: "insensitive" } },
           { specialtyName: { contains: search, mode: "insensitive" } },
           {

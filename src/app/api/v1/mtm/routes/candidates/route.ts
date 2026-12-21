@@ -7,6 +7,7 @@ import { CoverageSnapshotExplanationSchema } from "@/lib/mtm/coverage-policy"
 import { readGovernedCoverage, type GovernedCoverageRead } from "@/lib/mtm/coverage-read"
 import { resolveMtmRouteActor, isAgentInRouteScope } from "@/lib/mtm/route-permissions"
 import { resolveWorkCalendarDay, type WorkCalendarOverride } from "@/lib/mtm/work-calendar"
+import { personNameContains } from "@/lib/mtm/person-name"
 import { withRouteFieldRlsAuth } from "@/lib/with-mtm-rls-auth"
 import {
   createMtmRouteCandidateCursor,
@@ -530,7 +531,7 @@ export const GET = withRouteFieldRlsAuth("read", async (req, auth) => {
     if (search) {
       contactAnd.push({
         OR: [
-          { displayName: { contains: search, mode: "insensitive" } },
+          personNameContains(search),
           { externalCode: { contains: search, mode: "insensitive" } },
           { specialtyName: { contains: search, mode: "insensitive" } },
           {

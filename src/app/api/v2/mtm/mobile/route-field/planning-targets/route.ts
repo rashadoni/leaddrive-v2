@@ -13,6 +13,7 @@ import {
 import type { WorkCalendarOverride } from "@/lib/mtm/work-calendar"
 import { getMtmSettings } from "@/lib/mtm-settings"
 import { currentDateKey, isDateKey } from "@/lib/mtm/mobile-week"
+import { personNameContains } from "@/lib/mtm/person-name"
 import { isValidTimezone } from "@/lib/timezone"
 import {
   issueRouteFieldPlanningTargetPage,
@@ -130,7 +131,7 @@ function planningContactSearchWhere(search: string): Prisma.MtmContactWhereInput
   if (!search) return null
   return {
     OR: [
-      { displayName: { contains: search, mode: "insensitive" } },
+      personNameContains(search),
       { specialtyName: { contains: search, mode: "insensitive" } },
     ],
   }

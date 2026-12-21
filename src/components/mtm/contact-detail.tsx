@@ -600,8 +600,8 @@ export function MtmContactDetail({ contactId }: { contactId: string }) {
             <SectionCard title={t("identityTitle")} description={t("identityDescription")}>
               <dl>
                 {shows("externalCode") ? <DefinitionRow label={t("externalCode")} value={contact.externalCode} /> : null}
-                <DefinitionRow label={t("lastName")} value={contact.lastName} />
                 <DefinitionRow label={t("firstName")} value={contact.firstName} />
+                <DefinitionRow label={t("lastName")} value={contact.lastName} />
                 {shows("middleName") ? <DefinitionRow label={t("middleName")} value={contact.middleName} /> : null}
                 {shows("birthDate") ? <DefinitionRow label={t("birthDate")} value={contact.birthDate ? dateFormatter.format(new Date(contact.birthDate)) : null} /> : null}
                 {shows("gender") ? <DefinitionRow label={t("gender")} value={contact.gender} /> : null}
