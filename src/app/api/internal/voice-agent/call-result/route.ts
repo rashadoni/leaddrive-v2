@@ -905,7 +905,7 @@ function announceLineOrderLater(organizationId: string, callId: string) {
 function recoverLineOrder(callId: string, transcription: string) {
   // Loaded here, not at the top: the line's host belongs to the line process, not to every result.
   void (async () => {
-    const [{ lineRegistry }, { geminiJsonText }, gateway] = await Promise.all([
+    const [{ lineRegistry }, { geminiJsonText, readAfterCallAgainWhenSilent }, gateway] = await Promise.all([
       import("@/lib/voice-agent/pharmacy/zeytun-line-host"), import("@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"),
       import("@/lib/ai/gateway")])
     // The line of the call's organization; with one line installed, that line.
@@ -916,9 +916,16 @@ function recoverLineOrder(callId: string, transcription: string) {
       const access = await gateway.aiKeyOrRefusal(orgId, "gemini", "phone-line")
       return gateway.isAiUnavailable(access) ? null : access
     }
-    const result = await host.recoverOrderFromTranscript(callId, transcription, geminiJsonText(keyFor))
-    // Every outcome but "nothing to do": a reading that gave no answer was silent until 2026-12-07.
-    if (!["skipped", "not_needed", "nothing_new"].includes(result.status)) console.log("[zeytun-line] transcript order", JSON.stringify(result))
+    const generate = geminiJsonText(keyFor)
+    // A model that gave no answer is asked again minutes later (2026-12-19: it hung for the whole call).
+    await readAfterCallAgainWhenSilent(() => host.recoverOrderFromTranscript!(callId, transcription, generate), {
+      // Every outcome but "nothing to do": a reading that gave no answer was silent until 2026-12-07.
+      onOutcome: (result, attempt) => {
+        if (!["skipped", "not_needed", "nothing_new"].includes(result.status)) {
+          console.log("[zeytun-line] transcript order", JSON.stringify(attempt > 1 ? { ...result, attempt } : result))
+        }
+      },
+    })
   })().catch((error: unknown) => console.warn("[zeytun-line] transcript order failed", error instanceof Error ? error.name : typeof error))
 }
 

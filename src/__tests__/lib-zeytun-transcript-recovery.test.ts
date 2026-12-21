@@ -5,7 +5,9 @@ import { join } from "node:path"
 
 import { geminiTranscriptReader, markPharmacyAnswers, orderedBeyondPharmacyAnswer, parseTranscriptOrder, PHARMACY_ANSWER_MARK, recoveredOrderLines,
   TRANSCRIPT_LINE_MARK, TRANSCRIPT_MODEL, transcriptOrderRequest, transcriptRecoveryNeeded,
+  AFTER_CALL_READ_AGAIN_MS, geminiJsonText, readAfterCallAgainWhenSilent,
 } from "@/lib/voice-agent/pharmacy/zeytun-transcript-recovery"
+import { createOrderReader } from "@/lib/voice-agent/pharmacy/zeytun-order-reader"
 
 // Owner's queue 2026-11-06, task 1b: a call that ended without the agent's final save.
 describe("zeytun transcript recovery", () => {
@@ -153,5 +155,46 @@ describe("zeytun transcript recovery", () => {
     // A second refusal is no answer; it is not asked a third time.
     const always = (async () => new Response("{}", { status: 400 })) as unknown as typeof fetch
     expect(await geminiTranscriptReader(async () => ({ apiKey: "k" }), always)("x", "org-zeytun")).toBeNull()
+  })
+
+  describe("the reading after the call, when the model gives no answer (2026-12-19)", () => {
+    // The model as it was on the demo line that afternoon: the request hangs until the reader's timeout.
+    const hanging: typeof fetch = (_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("timed out", "TimeoutError")))
+    })
+    const answering = (lines: unknown[]): typeof fetch => async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ lines }) }] } }] }), { status: 200 })
+
+    it("tells a model that did not answer from an answer that lists nothing", async () => {
+      const read = (fetcher: typeof fetch) => createOrderReader(
+        (request) => geminiJsonText(async () => ({ apiKey: "k" }), fetcher, 30)(request, "org-demo"), () => [])
+      expect(await read(hanging)("Müştəri: 10 paçka Enterol")).toBeNull()
+      expect(await read(answering([]))("Müştəri: salam")).toEqual([])
+    })
+
+    it("asks again two and ten minutes later while there is no answer, and keeps the answer it gets", async () => {
+      const outcomes = [{ status: "no_answer" }, { status: "saved", added: 2 }]
+      const waited: number[] = [], seen: [string, number][] = []
+      const result = await readAfterCallAgainWhenSilent(async () => outcomes.shift()!, {
+        wait: async (ms) => { waited.push(ms) }, onOutcome: (outcome, attempt) => seen.push([outcome.status, attempt]),
+      })
+      expect(result).toEqual({ status: "saved", added: 2 })
+      expect(waited).toEqual([AFTER_CALL_READ_AGAIN_MS[0]])
+      expect(seen).toEqual([["no_answer", 1], ["saved", 2]])
+      expect(AFTER_CALL_READ_AGAIN_MS).toEqual([120_000, 600_000])
+    })
+
+    it("stops after the last delay, and never asks again what the reading itself decided", async () => {
+      let calls = 0
+      const waited: number[] = []
+      const silent = await readAfterCallAgainWhenSilent(async () => { calls++; return { status: "no_answer" } },
+        { wait: async (ms) => { waited.push(ms) } })
+      expect([silent.status, calls, waited]).toEqual(["no_answer", 3, [120_000, 600_000]])
+      for (const status of ["nothing_read", "nothing_new", "not_needed", "saved", "already_reviewed", "skipped"]) {
+        let runs = 0
+        await readAfterCallAgainWhenSilent(async () => { runs++; return { status } }, { wait: async () => { throw new Error("waited") } })
+        expect([status, runs]).toEqual([status, 1])
+      }
+    })
   })
 })
