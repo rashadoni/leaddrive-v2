@@ -312,19 +312,6 @@ CREATE POLICY tenant_isolation ON "intent_signal_config"
     OR current_setting('app.rls_bypass', true) = 'on'
   );
 
-ALTER TABLE "inventory_items" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "inventory_items" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "inventory_items";
-CREATE POLICY tenant_isolation ON "inventory_items"
-  USING (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  )
-  WITH CHECK (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  );
-
 ALTER TABLE "invoice_payments" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "invoice_payments" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "invoice_payments";
@@ -524,19 +511,6 @@ ALTER TABLE "lightning_pages" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "lightning_pages" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "lightning_pages";
 CREATE POLICY tenant_isolation ON "lightning_pages"
-  USING (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  )
-  WITH CHECK (
-    "organizationId" = current_setting('app.org_id', true)
-    OR current_setting('app.rls_bypass', true) = 'on'
-  );
-
-ALTER TABLE "low_stock_alerts" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "low_stock_alerts" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "low_stock_alerts";
-CREATE POLICY tenant_isolation ON "low_stock_alerts"
   USING (
     "organizationId" = current_setting('app.org_id', true)
     OR current_setting('app.rls_bypass', true) = 'on'

@@ -96,10 +96,6 @@ DROP POLICY IF EXISTS tenant_isolation ON "intent_signal_config";
 ALTER TABLE "intent_signal_config" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "intent_signal_config" DISABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS tenant_isolation ON "inventory_items";
-ALTER TABLE "inventory_items" NO FORCE ROW LEVEL SECURITY;
-ALTER TABLE "inventory_items" DISABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS tenant_isolation ON "invoice_payments";
 ALTER TABLE "invoice_payments" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "invoice_payments" DISABLE ROW LEVEL SECURITY;
@@ -163,10 +159,6 @@ ALTER TABLE "lightning_page_widgets" DISABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "lightning_pages";
 ALTER TABLE "lightning_pages" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "lightning_pages" DISABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS tenant_isolation ON "low_stock_alerts";
-ALTER TABLE "low_stock_alerts" NO FORCE ROW LEVEL SECURITY;
-ALTER TABLE "low_stock_alerts" DISABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation ON "loyalty_accounts";
 ALTER TABLE "loyalty_accounts" NO FORCE ROW LEVEL SECURITY;
