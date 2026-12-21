@@ -7736,12 +7736,12 @@
       "listDesc": "Red rows = overdue. Click to send reminders or record payments. AI auto-enrolls overdue invoices in payment reminder journeys."
     },
     "finance": {
-      "tabsTitle": "Your Financial Hub",
-      "tabsDesc": "Five modules in one place. Start with Overview for the big picture, then drill into specifics.",
-      "overviewTitle": "The Big Picture",
-      "overviewDesc": "Received, paid out and the difference by month, what customers owe you and what you owe. Anything late stands at the top.",
-      "arTitle": "Chase Your Money",
-      "arDesc": "Aging report: current, 30d, 60d, 90+ days overdue. Focus on 90+ first — those are at risk of write-off."
+      "figuresTitle": "Three figures",
+      "figuresDesc": "How much is on the accounts, how much is owed to you and how much you owe.",
+      "attentionTitle": "What waits for you",
+      "attentionDesc": "The most urgent comes first. The rest is gathered by kind; the whole list is in its section.",
+      "wallTitle": "Sections",
+      "wallDesc": "Each tile is a section: what it is for and what is in it now. Press to open."
     },
     "profitability": {
       "kpiTitle": "Are You Making Money?",
@@ -10630,7 +10630,157 @@
     "roiCurrencyMismatch": "revenue in {revenue}, budget in {cost} — no exchange rates to compare"
   },
   "finance": {
+    "panel": {
+      "loading": "Loading…",
+      "loadFailed": "The panel could not be read. Refresh the page.",
+      "back": "Finance panel",
+      "cash": "On the accounts",
+      "cashOn": "by the statement of {day}",
+      "cashNone": "No bank statement yet",
+      "cashUnknown": "{count} accounts without a statement",
+      "owedToUs": "Owed to us",
+      "owedLate": "{sum} of it overdue",
+      "owedFine": "nothing overdue",
+      "weOwe": "We owe",
+      "weOweLate": "{sum} of it overdue",
+      "weOweVat": "plus VAT {sum}",
+      "weOweFine": "nothing overdue",
+      "attTitle": "Needs attention: {count}",
+      "attTop": "The most urgent. The rest is gathered by kind.",
+      "attKinds": "The most urgent of each kind. The whole list is in its own section.",
+      "attMore": "{count} more — show by kind",
+      "attLess": "Collapse",
+      "attRest": "The other {count} — in the section",
+      "calmTitle": "Nothing is waiting for you today",
+      "calmText": "When something comes up, it will be here.",
+      "all": "All",
+      "kind": {
+        "late": "Overdue invoices",
+        "pay": "Bills to pay",
+        "vat": "VAT questions",
+        "bank": "Bank lines"
+      },
+      "row": {
+        "lateSub": "{sum} · {count} days overdue",
+        "latePill": "Overdue",
+        "payTitle": "{name} · bill {number}",
+        "paySub": "you owe {sum}",
+        "daysLeft": "{count} days left",
+        "today": "Today",
+        "daysLate": "{count} days late",
+        "vatSub": "For the {month} declaration",
+        "bankSure": "Found by the CRM: document and sum match",
+        "bankAsk": "Say what it is",
+        "noName": "Unnamed"
+      },
+      "open": "Open",
+      "answer": "Answer",
+      "look": "Look",
+      "bulkBank": "Confirm the {count} the CRM is sure of",
+      "bulkBankDone": "{count} lines confirmed, payments recorded",
+      "bulkFailed": "It did not work. Check in the Bank section.",
+      "bulkVat": "Settle {count} at once",
+      "block": {
+        "money": "Where the money is",
+        "tax": "Taxes",
+        "in": "Owed to us",
+        "out": "We owe",
+        "whole": "The whole picture"
+      },
+      "tile": {
+        "bank": {
+          "name": "Bank",
+          "what": "Upload a statement and the CRM finds the payments"
+        },
+        "payments": {
+          "name": "Payments",
+          "what": "The register of all money in and out"
+        },
+        "funds": {
+          "name": "Funds",
+          "what": "Money set aside for taxes, salaries, reserve"
+        },
+        "eqaime": {
+          "name": "E-invoices",
+          "what": "Electronic invoices read from e-Taxes"
+        },
+        "vat": {
+          "name": "VAT",
+          "what": "How much VAT to pay for the month"
+        },
+        "receivables": {
+          "name": "Receivables",
+          "what": "Customers' unpaid invoices and delays"
+        },
+        "recurring": {
+          "name": "Recurring invoices",
+          "what": "Invoices that make themselves every month"
+        },
+        "payables": {
+          "name": "Payables",
+          "what": "Suppliers' bills and when to pay"
+        },
+        "orders": {
+          "name": "Payment orders",
+          "what": "Who allowed what to be paid"
+        },
+        "overview": {
+          "name": "Overview and charts",
+          "what": "Money by month, where it went, Excel"
+        }
+      },
+      "new": "New",
+      "fig": {
+        "bankWaiting": "{count} lines waiting",
+        "bankDone": "All sorted",
+        "bankNone": "Add an account",
+        "payments": "{count} payments this month",
+        "funds": "{count} funds",
+        "eqaime": "{count} invoices",
+        "eqaimeRead": "read {day}",
+        "eqaimeNone": "Not brought in yet",
+        "vatStart": "Open to start",
+        "vatQuestions": "{count} questions · {days} days",
+        "vatReady": "Ready to send",
+        "vatSent": "Sent",
+        "vatRunning": "Month in progress",
+        "vatCheck": "Needs checking",
+        "lateCount": "{count} invoices overdue",
+        "noLate": "Nothing overdue",
+        "dueSoon": "{count} bills this week",
+        "noDue": "Nothing to pay this week",
+        "orders": "{count} waiting for approval",
+        "noOrders": "None waiting",
+        "recurring": "{count} schedules"
+      }
+    },
     "vat": {
+      "sure": {
+        "title": "The CRM found the invoices of {count} payments itself",
+        "text": "The invoice number is in the payment's purpose. Look and tie them all at once.",
+        "open": "See the list",
+        "close": "Collapse",
+        "go": "Tie all {count}",
+        "done": "{count} payments tied to their invoices",
+        "part": "{done} tied, {failed} failed"
+      },
+      "one": {
+        "progress": "Question {done} of {total}",
+        "skip": "I don't know, later",
+        "skipped": "All right, we will come back to it",
+        "listTitle": "All questions: {count} left",
+        "listOpen": "Show as a list",
+        "listClose": "Collapse",
+        "pick": "Answer this one",
+        "answeredTitle": "What you have answered"
+      },
+      "step": {
+        "answer": "Answer the questions: {count}",
+        "answered": "Questions done",
+        "check": "Check the figures",
+        "send": "Send on e-Taxes",
+        "sent": "Sent"
+      },
       "months": {
         "1": "January",
         "2": "February",

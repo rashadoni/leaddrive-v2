@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { typedNumber } from "@/lib/clm/contract-documents"
 import { formatDate } from "@/lib/format-date"
-import { FinanceApiError, useFinanceAccess, useVat, useVatAction, type VatAction } from "@/lib/finance/hooks"
+import { FinanceApiError, useFinanceAccess, useVat, useVatAction, useVatTieMany, type VatAction } from "@/lib/finance/hooks"
 import { lastDay, nextMonth } from "@/lib/finance/vat/chain"
 import { declarationRows } from "@/lib/finance/vat/rows"
 import { SPECIAL_CASES, type VatMonthView, type VatPurchaseRow, type VatQuestion, type VatView } from "@/lib/finance/vat/types"
@@ -254,6 +254,14 @@ function Answer({ month, view, canWrite, own, act, busy, onOpen }: Shared & { on
           </Button>
         )}
       </div>
+      <ol className="grid gap-2 sm:grid-cols-3" data-testid="vat-steps">
+        {([["answer", month.questions.length > 0 || month.blockers.length > 0 ? "now" : "done"], ["check", month.declared ? "done" : month.ready ? "now" : "later"], ["send", month.declared ? "done" : "later"]] as const).map(([step, at], index) => (
+          <li key={step} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-sm font-medium ${at === "now" ? "border-primary/60 bg-primary/5 text-foreground" : at === "done" ? "border-border text-emerald-700 dark:text-emerald-400" : "border-border text-muted-foreground"}`}>
+            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs ${at === "now" ? "bg-primary text-primary-foreground" : at === "done" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-muted"}`}>{at === "done" ? <Check className="h-3.5 w-3.5" /> : index + 1}</span>
+            {step === "answer" ? (at === "done" ? w.t("step.answered") : w.t("step.answer", { count: month.questions.length })) : step === "send" && at === "done" ? w.t("step.sent") : w.t(`step.${step}`)}
+          </li>
+        ))}
+      </ol>
       <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={w.t("barLabel")}>
         <span className="bg-emerald-600" style={{ width: share(lines["308"].vat + less) }} />
         <span className="bg-primary" style={{ width: refund ? "0%" : share(sum) }} />
@@ -286,18 +294,97 @@ function Term({ sign, label, value, tone = "", link, onClick }: { sign: string; 
 
 // ─── What waits for a person ─────────────────────────────────────────────────
 
+/** A question in a line: the panel of «Finance» lists them with the same words. */
+export function useVatQuestionTitle(): (question: VatQuestion, month: string) => string {
+  const w = useWords()
+  return (question, month) =>
+    question.kind === "payment" ? w.t("q.paymentTitle", { sum: w.money(question.vat) })
+      : question.kind === "awaiting" ? w.t("q.awaitingTitle", { name: question.name })
+        : question.kind === "receipt" ? w.t("q.receiptTitle", { sum: w.money(question.amount), name: question.name || w.t("unknownPayer") })
+          : w.t("q.specialTitle", { month: w.month(month) })
+}
+
+const isSure = (question: VatQuestion) => question.kind === "payment" && !!question.likely?.sure
+const keyOf = (question: VatQuestion) => `${question.kind}:${question.id}`
+type Tie = Extract<VatAction, { path: "payments"; method: "POST" }>["body"]
+const tieOf = (own: string, question: Extract<VatQuestion, { kind: "payment" }>, invoiceId: string): Tie =>
+  question.id.startsWith("bank:") ? { ownVoen: own, invoiceId, bankLineId: question.id.slice(5) } : { ownVoen: own, invoiceId, paymentId: question.id }
+
+/**
+ * One question at a time (owner 2026-12-21: «что будет, когда список длинный?»). Twelve questions are one card with
+ * «3 of 12», not twelve cards; the payments that name their own invoice are tied at one press; the list is there for
+ * whoever wants it, folded.
+ */
 function Questions({ month, own, canWrite, act, busy, onOpen, onSend, onMonth }: Shared & { onOpen: (tab: Details) => void; onSend: () => void; onMonth: (month: string) => void }) {
   const w = useWords()
+  const title = useVatQuestionTitle()
+  const tieMany = useVatTieMany()
+  const [skipped, setSkipped] = useState<string[]>([])
+  const [picked, setPicked] = useState<string | null>(null)
+  const [listed, setListed] = useState(false)
+  const [sureOpen, setSureOpen] = useState(false)
+  // The most questions this month has had while the screen is open: «3 of 12» counts from it.
+  const [most, setMost] = useState(month.questions.length)
+  if (month.questions.length > most) setMost(month.questions.length)
+
   const special = month.answers.find((a) => a.refType === "month")
   const named = special && special.answer !== "none" ? special.answer.split(",") : []
   const later = month.answers.filter((a) => a.answer === "later")
   const nothing = month.questions.length === 0 && month.blockers.length === 0
   if (month.state === "sent") return null
 
+  const sure = month.questions.filter(isSure) as Extract<VatQuestion, { kind: "payment" }>[]
+  // One sure payment is an ordinary question; several are settled together.
+  const together = canWrite && sure.length > 1 ? sure : []
+  const one = month.questions.filter((question) => !together.includes(question as never))
+  const current = one.find((question) => keyOf(question) === picked) ?? one.find((question) => !skipped.includes(keyOf(question))) ?? one[0] ?? null
+  const done = most - month.questions.length
+  const skip = () => {
+    if (!current) return
+    setPicked(null)
+    setSkipped((list) => (one.every((question) => [...list, keyOf(current)].includes(keyOf(question))) ? [] : [...list, keyOf(current)]))
+    toast.message(w.t("one.skipped"))
+  }
+  const tieAll = async () => {
+    const result = await tieMany.mutateAsync(together.map((question) => tieOf(own, question, question.likely!.id)))
+    if (result.failed) toast.error(w.t("sure.part", result))
+    else toast.success(w.t("sure.done", { count: result.done }))
+  }
+  const answered = !!special || later.length > 0 || month.said.length > 0
+
   return (
-    <Card data-testid="vat-questions"><CardContent className="space-y-3 p-5 sm:p-6">
-      {month.questions.length > 0 && <div><h2 className="text-lg font-semibold">{w.t("askTitle", { count: month.questions.length })}</h2><p className="text-sm text-muted-foreground">{w.t("askText")}</p></div>}
-      {month.questions.map((question) => <Question key={`${question.kind}:${question.id}`} {...{ question, month, own, canWrite, act, busy }} />)}
+    <div className="space-y-4" data-testid="vat-questions">
+      {together.length > 0 && (
+        <Card className="border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30" data-testid="vat-sure"><CardContent className="space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <div className="min-w-0 flex-1 basis-72"><h2 className="font-semibold">{w.t("sure.title", { count: together.length })}</h2><p className="text-sm text-muted-foreground">{w.t("sure.text")}</p></div>
+            <Button variant="ghost" size="sm" aria-expanded={sureOpen} onClick={() => setSureOpen((on) => !on)}>{w.t(sureOpen ? "sure.close" : "sure.open")}</Button>
+            <Button disabled={busy || tieMany.isPending} onClick={tieAll}>{w.t("sure.go", { count: together.length })}</Button>
+          </div>
+          {sureOpen && (
+            <ul className="divide-y divide-emerald-200/70 text-sm dark:divide-emerald-900">
+              {together.map((question) => (
+                <li key={question.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
+                  <span className="min-w-0"><b className="font-medium">{question.likely!.name}</b> <span className="text-muted-foreground">{question.likely!.serial} · {w.day(question.day)}</span></span>
+                  <b className="whitespace-nowrap tabular-nums">{w.money(question.vat)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent></Card>
+      )}
+
+      {current && (
+        <Card data-testid="vat-one"><CardContent className="space-y-4 p-5 sm:p-6">
+          <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground">
+            <b data-testid="vat-progress">{w.t("one.progress", { done: done + 1, total: most })}</b>
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-emerald-600 transition-[width]" style={{ width: `${(done / most) * 100}%` }} /></span>
+          </div>
+          <Question key={keyOf(current)} {...{ question: current, month, own, canWrite, act, busy }} />
+          {canWrite && one.length > 1 && <button type="button" className="text-sm font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={skip}>{w.t("one.skip")}</button>}
+        </CardContent></Card>
+      )}
+
       {month.blockers.map((issue, index) => (
         <div key={index} className="flex gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm dark:border-red-900 dark:bg-red-950/30" data-testid="vat-blocker">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" />
@@ -305,45 +392,70 @@ function Questions({ month, own, canWrite, act, busy, onOpen, onSend, onMonth }:
             : w.t(`blocker.${issue.code}`, { serial: issue.serial ?? "—", sum: w.money("vat" in issue ? issue.vat : "difference" in issue ? Math.abs(issue.difference) : 0) })}</p>
         </div>
       ))}
-      {canWrite && special && (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Check className="h-4 w-4 text-emerald-600" />
-          {named.length ? w.t("specialNamed", { list: named.map((key) => w.t(`special.${key}`)).join(", ") }) : w.t("specialNone")}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => act({ path: "answers", method: "PUT", body: { ownVoen: own, on: "special", month: month.month, answer: null } })}>{w.t("undo")}</Button>
-        </p>
-      )}
-      {canWrite && later.map((answer) => (
-        <p key={answer.refId} className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Check className="h-4 w-4 text-emerald-600" />
-          {w.t("laterSaid", { serial: month.purchases.find((row) => row.id === answer.refId)?.serial ?? w.t("laterPayment") })}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => act({ path: "answers", method: "PUT", body: { ownVoen: own, on: "later", id: answer.refId, month: month.month, answer: null } })}>{w.t("undo")}</Button>
-        </p>
-      ))}
-      {canWrite && month.said.map((row) => (
-        <p key={row.id} className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Check className="h-4 w-4 text-emerald-600" />
-          {w.t(`said.${row.answer}`, { name: row.name || w.t("unknownPayer"), sum: w.money(row.amount), day: w.day(row.day) })}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => act({ path: "answers", method: "PUT", body: row.answer === "not_sale" ? { ownVoen: own, on: "receipt", id: row.id, answer: null } : row.answer === "not_vat" ? { ownVoen: own, on: "bank_payment", id: row.id, answer: null } : { ownVoen: own, on: "invoice", id: row.id, answer: null } })}>{w.t("undo")}</Button>
-        </p>
-      ))}
-      {nothing && month.state === "running" && <p className="text-sm text-muted-foreground">{w.t("runningText")}</p>}
-      {nothing && month.state !== "running" && (
-        month.earlierOpen ? (
+
+      {(month.questions.length > 1 || answered) && (
+        <Card data-testid="vat-list"><CardContent className="space-y-2 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">{w.t("earlierFirst", { month: w.month(month.earlierOpen) })}</p>
-            <Button variant="outline" size="sm" onClick={() => onMonth(month.earlierOpen!)}>{w.t("openMonth", { month: w.month(month.earlierOpen) })}</Button>
+            <h2 className="text-sm font-semibold">{w.t("one.listTitle", { count: month.questions.length })}</h2>
+            <Button variant="ghost" size="sm" aria-expanded={listed} onClick={() => setListed((on) => !on)}>{w.t(listed ? "one.listClose" : "one.listOpen")}</Button>
           </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-4" data-testid="vat-ready">
-            <div className="max-w-2xl"><h2 className="text-lg font-semibold">{w.t(month.state === "moved" ? "movedTitle" : "readyTitle")}</h2>
-              <p className="text-sm text-muted-foreground">{month.state === "moved"
-                ? w.t("movedText", { was: w.money(month.declared!.lines["326"].vat), now: w.money(month.lines["326"].vat) }) : w.t("readyText")}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => onOpen("lines")}><Copy className="mr-1.5 h-4 w-4" />{w.t("openLines")}</Button>
-              {canWrite && <Button onClick={onSend}><Check className="mr-1.5 h-4 w-4" />{w.t(month.state === "moved" ? "sentCorrection" : "sentButton")}</Button>}
-            </div>
-          </div>
-        )
+          {listed && (
+            <>
+              <ul className="divide-y divide-border/60 text-sm">
+                {month.questions.map((question) => (
+                  <li key={keyOf(question)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+                    <span className="min-w-0 flex-1 basis-64">{title(question, month.month)}{"name" in question && question.kind === "payment" && question.name ? <span className="text-muted-foreground"> · {question.name}</span> : null}</span>
+                    {!together.includes(question as never) && keyOf(question) !== (current && keyOf(current)) && <Button size="sm" variant="outline" onClick={() => { setPicked(keyOf(question)); document.querySelector('[data-testid="vat-one"]')?.scrollIntoView?.({ behavior: "smooth", block: "center" }) }}>{w.t("one.pick")}</Button>}
+                  </li>
+                ))}
+              </ul>
+              {canWrite && answered && <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{w.t("one.answeredTitle")}</h3>}
+              {canWrite && special && (
+                <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Check className="h-4 w-4 text-emerald-600" />
+                  {named.length ? w.t("specialNamed", { list: named.map((key) => w.t(`special.${key}`)).join(", ") }) : w.t("specialNone")}
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => act({ path: "answers", method: "PUT", body: { ownVoen: own, on: "special", month: month.month, answer: null } })}>{w.t("undo")}</Button>
+                </p>
+              )}
+              {canWrite && later.map((answer) => (
+                <p key={answer.refId} className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Check className="h-4 w-4 text-emerald-600" />
+                  {w.t("laterSaid", { serial: month.purchases.find((row) => row.id === answer.refId)?.serial ?? w.t("laterPayment") })}
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => act({ path: "answers", method: "PUT", body: { ownVoen: own, on: "later", id: answer.refId, month: month.month, answer: null } })}>{w.t("undo")}</Button>
+                </p>
+              ))}
+              {canWrite && month.said.map((row) => (
+                <p key={row.id} className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Check className="h-4 w-4 text-emerald-600" />
+                  {w.t(`said.${row.answer}`, { name: row.name || w.t("unknownPayer"), sum: w.money(row.amount), day: w.day(row.day) })}
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => act({ path: "answers", method: "PUT", body: row.answer === "not_sale" ? { ownVoen: own, on: "receipt", id: row.id, answer: null } : row.answer === "not_vat" ? { ownVoen: own, on: "bank_payment", id: row.id, answer: null } : { ownVoen: own, on: "invoice", id: row.id, answer: null } })}>{w.t("undo")}</Button>
+                </p>
+              ))}
+            </>
+          )}
+        </CardContent></Card>
       )}
-    </CardContent></Card>
+
+      {nothing && (
+        <Card><CardContent className="p-5 sm:p-6">
+          {month.state === "running" ? <p className="text-sm text-muted-foreground">{w.t("runningText")}</p>
+            : month.earlierOpen ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm">{w.t("earlierFirst", { month: w.month(month.earlierOpen) })}</p>
+                <Button variant="outline" size="sm" onClick={() => onMonth(month.earlierOpen!)}>{w.t("openMonth", { month: w.month(month.earlierOpen) })}</Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-4" data-testid="vat-ready">
+                <div className="max-w-2xl"><h2 className="text-lg font-semibold">{w.t(month.state === "moved" ? "movedTitle" : "readyTitle")}</h2>
+                  <p className="text-sm text-muted-foreground">{month.state === "moved"
+                    ? w.t("movedText", { was: w.money(month.declared!.lines["326"].vat), now: w.money(month.lines["326"].vat) }) : w.t("readyText")}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => onOpen("lines")}><Copy className="mr-1.5 h-4 w-4" />{w.t("openLines")}</Button>
+                  {canWrite && <Button onClick={onSend}><Check className="mr-1.5 h-4 w-4" />{w.t(month.state === "moved" ? "sentCorrection" : "sentButton")}</Button>}
+                </div>
+              </div>
+            )}
+        </CardContent></Card>
+      )}
+    </div>
   )
 }
 
@@ -354,35 +466,32 @@ function Question({ question, month, own, canWrite, act, busy }: Pick<Shared, "m
   const [cases, setCases] = useState<string[]>([])
   const open = month.purchases.filter((row) => row.state !== "void" && row.left > 0)
   const answer = (body: Extract<VatAction, { path: "answers" }>["body"]) => act({ path: "answers", method: "PUT", body })
-  const tie = (id: string) => act({ path: "payments", method: "POST", body: question.id.startsWith("bank:") ? { ownVoen: own, invoiceId: id, bankLineId: question.id.slice(5) } : { ownVoen: own, invoiceId: id, paymentId: question.id } })
-  const words = question.kind === "payment"
-    ? { title: w.t("q.paymentTitle", { sum: w.money(question.vat) }), text: w.t(question.likely ? "q.paymentLikely" : "q.paymentText", { day: w.day(question.day), name: question.name ?? question.label ?? "", serial: question.likely?.serial ?? "", seller: question.likely?.name ?? "" }) }
-    : question.kind === "awaiting"
-      ? { title: w.t("q.awaitingTitle", { name: question.name }), text: w.t("q.awaitingText", { sum: w.money(question.vat), serial: question.serial }) }
-      : question.kind === "receipt"
-        ? { title: w.t("q.receiptTitle", { sum: w.money(question.amount), name: question.name || w.t("unknownPayer") }), text: w.t(question.source === "bank" ? "q.receiptBank" : "q.receiptInvoice", { day: w.day(question.day), label: question.label || "—" }) }
-        : { title: w.t("q.specialTitle", { month: w.month(month.month) }), text: w.t("q.specialText") }
+  const title = useVatQuestionTitle()
+  const tie = (id: string) => question.kind === "payment" ? act({ path: "payments", method: "POST", body: tieOf(own, question, id) }) : Promise.resolve(false)
+  const text = question.kind === "payment"
+    ? w.t(question.likely ? "q.paymentLikely" : "q.paymentText", { day: w.day(question.day), name: question.name ?? question.label ?? "", serial: question.likely?.serial ?? "", seller: question.likely?.name ?? "" })
+    : question.kind === "awaiting" ? w.t("q.awaitingText", { sum: w.money(question.vat), serial: question.serial })
+      : question.kind === "receipt" ? w.t(question.source === "bank" ? "q.receiptBank" : "q.receiptInvoice", { day: w.day(question.day), label: question.label || "—" })
+        : w.t("q.specialText")
 
   return (
-    <div className="space-y-3 rounded-lg border border-amber-300/70 bg-amber-50/60 p-4 dark:border-amber-900 dark:bg-amber-950/20" data-testid={`vat-question-${question.kind}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex max-w-2xl gap-3"><CircleHelp className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" />
-          <div><p className="font-medium">{words.title}</p><p className="text-sm text-muted-foreground">{words.text}</p></div>
-        </div>
+    <div className="space-y-4" data-testid={`vat-question-${question.kind}`}>
+      <div className="space-y-4">
+        <div className="max-w-2xl space-y-1.5"><h2 className="text-balance text-xl font-semibold leading-snug sm:text-2xl">{title(question, month.month)}</h2><p className="text-sm text-muted-foreground">{text}</p></div>
         {canWrite && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [&>button]:max-sm:w-full">
             {question.kind === "payment" && <>
-              {question.likely && <Button size="sm" disabled={busy} onClick={() => tie(question.likely!.id)}>{w.t("q.tieLikely")}</Button>}
-              {open.length > 0 && <Button size="sm" variant="outline" onClick={() => setChoosing((on) => !on)}>{w.t("q.chooseInvoice")}</Button>}
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => answer({ ownVoen: own, on: "later", id: question.id, month: month.month, answer: "later" })}>{w.t("q.later")}</Button>
-              {question.id.startsWith("bank:") && <Button size="sm" variant="ghost" disabled={busy} onClick={() => answer({ ownVoen: own, on: "bank_payment", id: question.id, answer: "not_vat" })}>{w.t("q.notVat")}</Button>}
+              {question.likely && <Button disabled={busy} onClick={() => tie(question.likely!.id)}>{w.t("q.tieLikely")}</Button>}
+              {open.length > 0 && <Button variant="outline" onClick={() => setChoosing((on) => !on)}>{w.t("q.chooseInvoice")}</Button>}
+              <Button variant="outline" disabled={busy} onClick={() => answer({ ownVoen: own, on: "later", id: question.id, month: month.month, answer: "later" })}>{w.t("q.later")}</Button>
+              {question.id.startsWith("bank:") && <Button variant="ghost" disabled={busy} onClick={() => answer({ ownVoen: own, on: "bank_payment", id: question.id, answer: "not_vat" })}>{w.t("q.notVat")}</Button>}
             </>}
             {question.kind === "awaiting" && <>
-              <Button size="sm" disabled={busy} onClick={() => answer({ ownVoen: own, on: "invoice", id: question.id, answer: "accepted" })}>{w.t("q.accepted")}</Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => answer({ ownVoen: own, on: "later", id: question.id, month: month.month, answer: "later" })}>{w.t("q.later")}</Button>
+              <Button disabled={busy} onClick={() => answer({ ownVoen: own, on: "invoice", id: question.id, answer: "accepted" })}>{w.t("q.accepted")}</Button>
+              <Button variant="outline" disabled={busy} onClick={() => answer({ ownVoen: own, on: "later", id: question.id, month: month.month, answer: "later" })}>{w.t("q.later")}</Button>
             </>}
             {question.kind === "receipt" && (question.mode === "net" ? ["sale_net", "sale_gross", "not_sale"] as const : ["sale_gross", "sale_net", "not_sale"] as const).map((said, index) => (
-              <Button key={said} size="sm" variant={index === 0 ? "default" : "outline"} disabled={busy} onClick={() => answer({ ownVoen: own, on: "receipt", id: question.id, answer: said })}>{w.t(`q.${said}`)}</Button>
+              <Button key={said} variant={index === 0 ? "default" : "outline"} disabled={busy} onClick={() => answer({ ownVoen: own, on: "receipt", id: question.id, answer: said })}>{w.t(`q.${said}`)}</Button>
             ))}
           </div>
         )}
@@ -399,7 +508,7 @@ function Question({ question, month, own, canWrite, act, busy }: Pick<Shared, "m
         </div>
       )}
       {question.kind === "special" && canWrite && (
-        <div className="space-y-3 pl-8">
+        <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
             {SPECIAL_CASES.map((key) => (
               <label key={key} className="flex items-start gap-2 text-sm">
