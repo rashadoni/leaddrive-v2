@@ -37055,7 +37055,11 @@
     "drawerNoCorrections": "Günə düzəliş edilməyib.",
     "drawerPending": "Qərar gözləyir",
     "drawerClose": "Bağla",
-    "boardRefreshHint": "Hər dəqiqə özü yenilənir. Sətir əməkdaşın gününü açır."
+    "boardRefreshHint": "Hər dəqiqə özü yenilənir. Sətir əməkdaşın gününü açır.",
+    "employeeCardWorkPhone": "İş telefonu",
+    "employeeCardWorkPhoneHint": "İş yoldaşları «Kabinetim»də görür. Daxil olmaq üçün olan nömrə göstərilmir.",
+    "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, daxili 105",
+    "employeeWorkPhoneInvalid": "İş telefonunu yoxlayın: rəqəmlər olmalıdır, 40 simvoldan çox olmamalıdır."
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field — Android üçün",
@@ -42692,7 +42696,17 @@
       "MTM_ATTENDANCE_CORRECTION_OUTSIDE_MARKS": "Bu düzəlişi yalnız kadrlar şöbəsi edə bilər.",
       "MTM_ATTENDANCE_DISABLED": "Şirkətdə iş vaxtının uçotu söndürülüb.",
       "MTM_ATTENDANCE_SELF_REQUIRED": "Siz şirkətin iş vaxtı uçotunda deyilsiniz.",
-      "generic": "Alınmadı. Yenidən cəhd edin."
+      "generic": "Alınmadı. Yenidən cəhd edin.",
+      "KABINET_MONTH_INVALID": "Bu ay açılmır — son 12 ayı seçin.",
+      "KABINET_NOT_A_LEAD": "Bu bölmə komandası olan rəhbərlər üçündür.",
+      "MTM_ATTENDANCE_DECISION_INVALID": "Rədd etmək üçün səbəbi yazın (ən azı 3 hərf).",
+      "MTM_ATTENDANCE_DECISION_FORBIDDEN": "Bu müraciət barədə qərar sizə aid deyil.",
+      "MTM_ATTENDANCE_DECISION_KIND_UNAVAILABLE": "Bu növ müraciəti burada həll etmək olmur — kadrlar şöbəsinə müraciət edin.",
+      "MTM_ATTENDANCE_REQUEST_CHANGED": "Müraciət siz baxarkən dəyişib. Siyahı yeniləndi — yenidən baxın.",
+      "MTM_ATTENDANCE_REQUEST_AWAITING_HR": "Siz artıq təsdiqləmisiniz — indi kadrlar şöbəsi qərar verir.",
+      "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "Öz müraciətiniz barədə qərar verə bilməzsiniz.",
+      "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "Müraciət tapılmadı — geri götürülmüş ola bilər.",
+      "MTM_ATTENDANCE_SCOPE_DENIED": "Bu əməkdaş sizin komandanızda deyil."
     },
     "bar": {
       "signOut": "Çıxış"
@@ -42731,7 +42745,8 @@
     },
     "blocks": {
       "work": "İş vaxtım",
-      "papers": "Sənədlər və məlumatlar"
+      "papers": "Sənədlər və məlumatlar",
+      "lead": "Rəhbərlər üçün"
     },
     "tiles": {
       "clock": "Giriş-çıxış",
@@ -42751,7 +42766,19 @@
       "documents": "{count, plural, one {# sənəd} other {# sənəd}}",
       "fileMissing": "{count, plural, one {# sahə boş} other {# sahə boş}}",
       "fileFull": "tam doludur",
-      "open": "Aç"
+      "open": "Aç",
+      "tabel": "Tabelim",
+      "tabelDesc": "Ay üzrə günlər və saatlar",
+      "colleagues": "Əməkdaşlar",
+      "colleaguesDesc": "Şöbələr və iş telefonları",
+      "approvals": "Təsdiq gözləyənlər",
+      "approvalsDesc": "Komandanızın müraciətləri",
+      "team": "Komandam bu gün",
+      "teamDesc": "Kim işdədir, kim gecikib",
+      "tabelDays": "{count, plural, one {# gün} other {# gün}}",
+      "people": "{count, plural, one {# nəfər} other {# nəfər}}",
+      "requests": "müraciət",
+      "noRequests": "boşdur"
     },
     "account": {
       "title": "Hesabım",
@@ -42860,6 +42887,100 @@
       "work": "İş",
       "missing": "Boş qalanlar: {list}"
     },
-    "newTab": "Yeni pəncərədə açılır"
+    "newTab": "Yeni pəncərədə açılır",
+    "tabel": {
+      "about": "Ay üzrə hər gününüz — kadrlar şöbəsinin tabelində necə sayılırsa, elə.",
+      "month": "Ay",
+      "previous": "Əvvəlki ay",
+      "next": "Növbəti ay",
+      "closed": "Ay bağlanıb — kadrlar təsdiqləyib",
+      "worked": "İşlənib",
+      "workedValue": "{days} gün · {hours}",
+      "lateCount": "Gecikmə",
+      "lateValue": "{count} dəfə · {minutes} dəq",
+      "absent": "Gəlməyib",
+      "none": "yoxdur",
+      "leave": "Məzuniyyət / xəstəlik",
+      "leaveValue": "{leave} gün / {sick} gün",
+      "late": "gecikmə",
+      "planned": "Plan",
+      "lateBy": "{minutes} dəqiqə gecikmə",
+      "earlyBy": "{minutes} dəqiqə tez çıxış",
+      "corrected": "Bu günün vaxtını kadrlar şöbəsi düzəldib.",
+      "missingFinish": "Günün sonu qeyd olunmayıb.",
+      "askFix": "Səhvdir? Düzəliş istə",
+      "pick": "Günə basın — təfsilat burada görünəcək.",
+      "howCounted": "Rəqəmlər bu günə qədərdir. Gecikmə iş rejimindəki başlanğıc vaxtından və icazə verilən dəqiqələrdən sonra sayılır.",
+      "kinds": {
+        "WORKED": "İş günü",
+        "OPEN": "Gün davam edir",
+        "MISSING_FINISH": "Günün sonu yoxdur",
+        "ABSENT": "Gəlməyib",
+        "WEEKEND": "İstirahət günü",
+        "HOLIDAY": "Bayram",
+        "UPCOMING": "Qabaqdadır",
+        "INVALID_FACTS": "Yoxlanılır",
+        "NOT_EMPLOYED": "İşdə deyildi",
+        "APPROVED_REQUEST": "Təsdiqlənmiş müraciət"
+      }
+    },
+    "colleagues": {
+      "about": "Şirkətin əməkdaşları, şöbələri və iş telefonları.",
+      "search": "Ad, vəzifə və ya şöbə",
+      "department": "Şöbə",
+      "allDepartments": "Bütün şöbələr",
+      "noDepartment": "Şöbəsiz",
+      "count": "{count, plural, one {# nəfər} other {# nəfər}}",
+      "you": "siz",
+      "onLeave": "Məzuniyyətdə · {date}-dək",
+      "noPhone": "iş telefonu yazılmayıb",
+      "phoneNote": "Burada yalnız kadrlar şöbəsinin kartda yazdığı iş telefonu görünür. Şəxsi nömrəniz heç kimə göstərilmir.",
+      "capped": "Siyahı çox uzundur — ilk 2000 nəfər göstərilir. Axtarışdan istifadə edin."
+    },
+    "teamLeave": {
+      "title": "Komandanın təqvimi",
+      "lead": "{who} — {until} tarixinədək kim məzuniyyətdədir.",
+      "unit": "«{name}»",
+      "company": "Bütün şirkət",
+      "none": "Bu müddətdə heç kim məzuniyyətdə deyil.",
+      "now": "indi",
+      "onlyLeave": "Yalnız təsdiqlənmiş məzuniyyətlər görünür. Xəstəlik və digər səbəblər iş yoldaşlarına göstərilmir."
+    },
+    "approvals": {
+      "about": "Komandanızın sizdən qərar gözləyən müraciətləri — CRM və Time tətbiqindəki ilə eyni növbə.",
+      "approve": "Təsdiqlə",
+      "reject": "Rədd et",
+      "cancel": "Ləğv et",
+      "saving": "Saxlanılır…",
+      "why": "Səbəb (əməkdaş görəcək)",
+      "approved": "{name} — təsdiqləndi. Əməkdaş bildiriş alacaq.",
+      "rejected": "{name} — rədd edildi. Əməkdaş bildiriş alacaq.",
+      "passedToHr": "{name} — sizin təsdiqiniz kadrlar şöbəsinə göndərildi.",
+      "twoStep": "Təsdiqiniz kadrlar şöbəsinə gedəcək — son qərarı onlar verir.",
+      "attachments": "{count, plural, one {# fayl əlavə olunub — CRM-də baxın} other {# fayl əlavə olunub — CRM-də baxın}}",
+      "none": "Hazırda sizdən qərar gözləyən müraciət yoxdur.",
+      "more": "Daha çox müraciət var — həll etdikcə növbəti 50 görünəcək."
+    },
+    "team": {
+      "about": "Komandanızın bu günü — kadrlar şöbəsinin «Bu gün» səhifəsindəki kimi.",
+      "filter": "Süzgəc",
+      "arrived": "Gəlib: {arrived} / {expected}",
+      "late": "Gecikib: {count}",
+      "absent": "Gəlməyib: {count}",
+      "notYet": "Hələ yoxdur: {count}",
+      "away": "İcazədə: {count}",
+      "nobody": "Bu gün komandanızdan heç kim gözlənilmir.",
+      "lateBy": "{minutes} dəqiqə gecikib",
+      "status": {
+        "working": "İşdədir · {time}-dən",
+        "paused": "Fasilədə · {time}-dən",
+        "left": "Gedib · {time}",
+        "absent": "Gəlməyib",
+        "notYet": "Hələ gəlməyib",
+        "away": "İcazədə",
+        "check": "Yoxlanılır"
+      },
+      "howCounted": "Komandanız — CRM-də sizə tabe olan əməkdaşlar. Gecikmə iş rejiminin başlanğıc vaxtından sayılır."
+    }
   }
 }

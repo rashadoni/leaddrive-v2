@@ -121,3 +121,92 @@ textarea.kb-input { resize: vertical; }
   .kb-row { flex-wrap: wrap; }
   .kb-table th:nth-child(4), .kb-table td:nth-child(4) { display: none; }
 }
+
+/* step 3b — «Tabelim»: the month as a calendar, a day's detail beside it */
+.kb-month-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.kb-icon-btn { width: 42px; height: 42px; padding: 0; justify-content: center; }
+.kb-icon-btn svg { width: 18px; height: 18px; }
+.kb-month-pick { width: auto; min-width: 190px; font-weight: 700; text-transform: capitalize; }
+.kb-split-tabel { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); margin-top: 14px; }
+.kb-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.kb-cal-head { padding: 0 2px 2px; font-size: 12px; font-weight: 700; color: var(--mw-muted); text-transform: capitalize; }
+.kb-day {
+  position: relative; display: grid; align-content: space-between; gap: 4px; min-height: 64px; padding: 7px 8px; border: 1.5px solid var(--mw-line);
+  border-radius: 12px; background: var(--mw-block); text-align: left; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.kb-day:hover { border-color: var(--mw-line-strong); }
+.kb-day[aria-pressed="true"] { border-color: var(--mw-accent); box-shadow: 0 0 0 3px var(--mw-accent-soft); }
+.kb-day[data-today] .kb-day-n { background: var(--mw-accent); color: #ffffff; }
+.kb-day[data-kind="WEEKEND"], .kb-day[data-kind="NOT_EMPLOYED"] { background: var(--mw-row); }
+.kb-day[data-kind="UPCOMING"] { border-style: dashed; }
+.kb-day[data-kind="ABSENT"] { border-color: #fca5a5; }
+.kb-day-n { justify-self: start; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 999px; font-size: 13px; font-weight: 800; color: var(--mw-ink); }
+.kb-day-h { font-size: 13px; font-weight: 700; color: var(--mw-text); font-variant-numeric: tabular-nums; }
+.kb-day-code {
+  justify-self: start; display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 7px;
+  background: color-mix(in srgb, var(--kb-code, #64748b) 18%, transparent); color: var(--kb-code, #64748b); font-size: 12px; font-weight: 800;
+}
+.dark .kb-day-code { background: color-mix(in srgb, var(--kb-code, #94a3b8) 30%, transparent); color: #ffffff; }
+.kb-day-late { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 999px; background: #f59e0b; }
+.kb-day-detail { display: grid; gap: 8px; align-content: start; }
+.kb-day-kind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--mw-ink); }
+.kb-facts-tight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kb-note[data-tone="amber"], small[data-tone="amber"] { color: #b45309; font-weight: 700; }
+.dark .kb-note[data-tone="amber"], .dark small[data-tone="amber"] { color: #fbbf24; }
+.kb-note-top { margin: 0 0 10px; }
+
+/* «Əməkdaşlar» and «Komandam bu gün»: people in two columns */
+.kb-filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.kb-search { position: relative; flex: 1 1 260px; display: flex; align-items: center; }
+.kb-search svg { position: absolute; left: 12px; width: 17px; height: 17px; color: var(--mw-muted); pointer-events: none; }
+.kb-search .kb-input { padding-left: 38px; }
+.kb-filter-pick { flex: 0 1 260px; }
+.kb-grid-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kb-people > section { margin-top: 18px; }
+.kb-person { justify-content: flex-start; }
+.kb-person .kb-row-main { flex: 1; }
+.kb-person[data-me] { box-shadow: inset 0 0 0 1.5px var(--mw-accent-soft); }
+.kb-avatar { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; background: #ffa45c; color: #0a2540; font-size: 13px; font-weight: 800; }
+.kb-phone { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--mw-block); font-size: 13px; font-weight: 700; color: var(--mw-ink); white-space: nowrap; }
+.kb-phone:hover { box-shadow: inset 0 0 0 1.5px var(--mw-accent); }
+.kb-phone svg { width: 15px; height: 15px; color: #12a594; }
+.kb-phone-none { flex: none; font-size: 12.5px; }
+.kb-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.kb-chip { height: 34px; padding: 0 14px; border: 1.5px solid var(--mw-line); border-radius: 999px; background: var(--mw-block); font-size: 13px; font-weight: 700; color: var(--mw-text); }
+.kb-chip[aria-pressed="true"] { border-color: var(--mw-ink); color: var(--mw-ink); }
+.kb-badge[data-tone="blue"] { background: #dbeafe; color: #1e40af; }
+.kb-badge[data-tone="grey"] { background: var(--mw-line); color: var(--mw-muted); }
+.dark .kb-badge[data-tone="blue"] { background: #1e3a8a; color: #bfdbfe; }
+
+/* «Komandanın təqvimi»: who is away, on a three-month track */
+.kb-team-leave { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--mw-line); }
+.kb-track-scale { display: flex; justify-content: space-between; margin: 0 0 4px; padding-left: 40%; font-size: 12px; color: var(--mw-muted); }
+.kb-leave-row .kb-row-main { flex: 0 0 38%; }
+.kb-track { position: relative; flex: 1; height: 12px; border-radius: 999px; background: var(--mw-line); overflow: hidden; }
+.kb-track-bar { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: #6fd6c4; }
+.kb-track-bar[data-now] { background: #f59e0b; }
+
+/* «Təsdiq gözləyənlər» */
+.kb-approval { align-items: flex-start; }
+.kb-approval .kb-row-main { flex: 1; gap: 4px; }
+.kb-kind { font-size: 12.5px; color: var(--mw-ink); }
+.kb-actions { align-self: center; }
+.kb-danger { border-color: #fca5a5; color: #b91c1c; }
+.dark .kb-danger { color: #fca5a5; }
+
+@media (max-width: 1180px) {
+  .kb-split-tabel { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .kb-grid-list { grid-template-columns: 1fr; }
+  .kb-track-scale { padding-left: 0; }
+  .kb-leave-row .kb-row-main { flex-basis: 100%; }
+  .kb-actions { width: 100%; justify-content: flex-end; }
+}
+@media (max-width: 640px) {
+  .kb-tabel .kb-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kb-cal { gap: 4px; }
+  .kb-day { min-height: 52px; padding: 5px; }
+  .kb-day-h { font-size: 11px; }
+  .kb-day-code { min-width: 20px; padding: 0 4px; font-size: 11px; }
+}

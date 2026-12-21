@@ -7,8 +7,11 @@ import type { KabinetDocument } from "@/lib/mtm/kabinet/documents"
 import type { AttendanceRequestDto } from "@/lib/mtm/attendance-request-contract"
 import type { OwnLeave } from "@/lib/mtm/leave-contract"
 import type { EmployeeDossierView } from "@/lib/mtm/employee-dossier"
+import type { KabinetColleague, KabinetMonth, KabinetMonthDay, KabinetTeamLeave } from "@/lib/mtm/kabinet/team"
+import type { KabinetApproval, KabinetTeamPerson, KabinetTeamToday } from "@/lib/mtm/kabinet/lead"
 
 export type { KabinetPanel, KabinetDay, KabinetDocument, AttendanceRequestDto, OwnLeave, EmployeeDossierView }
+export type { KabinetColleague, KabinetMonth, KabinetMonthDay, KabinetTeamLeave, KabinetApproval, KabinetTeamPerson, KabinetTeamToday }
 
 export const KABINET_API = "/api/v1/public/kabinet"
 
@@ -63,6 +66,11 @@ export function foldText(value: string): string {
 export function hoursText(seconds: number): string {
   const minutes = Math.max(0, Math.round(seconds / 60))
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`
+}
+
+/** The company's own name of a day kind, in the page's language. */
+export function namesIn(names: { az: string; ru: string; en: string } | null | undefined, locale: string): string | null {
+  return names ? names[locale === "ru" || locale === "en" ? locale : "az"] : null
 }
 
 export function initials(name: string): string {

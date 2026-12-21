@@ -391,7 +391,7 @@ export async function readAttendanceEmployee(actor: AttendanceReviewer, agentId:
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const access = await attendanceEmployeeManager(tx, actor), timezone = access.timezone, organizationId = actor.organizationId
     const card = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE },
-      select: { id: true, name: true, phone: true, email: true, role: true, status: true, position: true, personnelNumber: true, teamId: true, managerId: true, attendanceExcluded: true, team: { select: { name: true } }, departmentId: true, department: { select: { name: true } },
+      select: { id: true, name: true, phone: true, email: true, role: true, status: true, position: true, personnelNumber: true, workPhone: true, teamId: true, managerId: true, attendanceExcluded: true, team: { select: { name: true } }, departmentId: true, department: { select: { name: true } },
         user: { select: { id: true, name: true, phone: true, email: true, role: true, hiddenModules: true, mtmAttendanceAll: true, settingsSections: true, isActive: true, anonymizedAt: true, identityAccount: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } },
         identityActorBinding: { select: { account: { select: { cutoverAt: true, phoneClaim: { select: { normalizedPhone: true } } } } } } } })
     if (!card) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
@@ -429,7 +429,7 @@ export async function readAttendanceEmployee(actor: AttendanceReviewer, agentId:
       employee: { id: card.id, name: card.user?.name ?? card.name, phone, email: realEmail(card.email) ?? realEmail(card.user?.email),
         role: card.role, status: card.status, crmRole: deletedUser ? null : card.user?.role ?? null, loginEditable: (access.isAdmin || hrMayChangeLogin(card.role, deletedUser ? null : card.user)) && (deletedUser ? !card.identityActorBinding?.account.cutoverAt
           : !card.user?.identityAccount?.cutoverAt && !card.identityActorBinding?.account.cutoverAt && (!card.user || !LOGIN_LOCKED_ROLES.has(card.user.role))),
-        position: card.position ?? null, personnelNumber: card.personnelNumber ?? null, teamId: card.teamId, teamName: card.team?.name ?? null, departmentId: card.departmentId, departmentName: card.department?.name ?? null, managerId: card.managerId,
+        position: card.position ?? null, personnelNumber: card.personnelNumber ?? null, workPhone: card.workPhone ?? null, teamId: card.teamId, teamName: card.team?.name ?? null, departmentId: card.departmentId, departmentName: card.department?.name ?? null, managerId: card.managerId,
         included: !card.attendanceExcluded, participationVersion: participation.at(-1)?.id ?? null, todayMark: marks.get(agentId) ?? null,
         history: events.map(event => ({ id: event.id, kind: event.kind, date: employmentDate(event, timezone), at: event.effectiveAt.toISOString(), byName: names.get(event.recordedByUserId) ?? null })) } }
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 15_000 })
@@ -442,7 +442,8 @@ export async function readAttendanceEmployee(actor: AttendanceReviewer, agentId:
  */
 export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentId: string, raw: unknown) {
   const parsed = AttendanceEmployeeProfileSchema.safeParse(raw)
-  if (!parsed.success) throw new AttendanceRequestError(parsed.error.issues.some(issue => issue.path[0] === "phone") ? "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID" : "MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
+  if (!parsed.success) throw new AttendanceRequestError(parsed.error.issues.some(issue => issue.path[0] === "phone") ? "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID"
+    : parsed.error.issues.some(issue => issue.path[0] === "workPhone") ? "MTM_ATTENDANCE_EMPLOYEE_WORK_PHONE_INVALID" : "MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
   const input = parsed.data, organizationId = actor.organizationId
   const editsLogin = input.phone !== undefined || input.email !== undefined
   const save = async (tx: Prisma.TransactionClient) => {
@@ -451,8 +452,8 @@ export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentI
     await tx.$executeRaw`SELECT set_config('lock_timeout', '3s', true)`
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'identity-registry:' + organizationId}, 0))`
     const access = await attendanceEmployeeManager(tx, actor), timezone = access.timezone, scopeBefore = await ownFieldScope(tx, actor, access)
-    const [card] = await tx.$queryRaw<Array<{ name: string; role: string; phone: string | null; email: string | null; userId: string | null; position: string | null; personnelNumber: string | null; teamId: string | null; departmentId: string | null; managerId: string | null }>>`
-      SELECT name, "role", phone, email, "userId", "position", "personnelNumber", "teamId", "departmentId", "managerId" FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId}
+    const [card] = await tx.$queryRaw<Array<{ name: string; role: string; phone: string | null; email: string | null; userId: string | null; position: string | null; personnelNumber: string | null; workPhone: string | null; teamId: string | null; departmentId: string | null; managerId: string | null }>>`
+      SELECT name, "role", phone, email, "userId", "position", "personnelNumber", "workPhone", "teamId", "departmentId", "managerId" FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId}
         AND ${attendanceTrackedCardSql()} FOR UPDATE`
     if (!card) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_NOT_FOUND", 404)
     if (card.userId) await tx.$queryRaw`SELECT id FROM users WHERE "organizationId" = ${organizationId} AND id = ${card.userId} FOR UPDATE`
@@ -488,12 +489,14 @@ export async function updateAttendanceEmployee(actor: AttendanceReviewer, agentI
     // The CRM user needs an address; without a real one it keeps one that reaches nobody.
     const userEmail = emailChange ? input.email ?? `staff-${randomUUID()}@${NO_EMAIL_DOMAIN}` : undefined
     if (user) await tx.user.update({ where: { id: user.id }, data: { name: input.name, ...(phoneChange ? { phone: input.phone } : {}), ...(userEmail ? { email: userEmail } : {}) } })
-    await tx.mtmAgent.update({ where: { organizationId, id: agentId }, data: { name: input.name, position: input.position, personnelNumber, teamId, departmentId, managerId: input.managerId,
+    // A tab opened before the work phone sends no such field: the card keeps its number.
+    const workPhone = input.workPhone === undefined ? card.workPhone : input.workPhone
+    await tx.mtmAgent.update({ where: { organizationId, id: agentId }, data: { name: input.name, position: input.position, personnelNumber, workPhone, teamId, departmentId, managerId: input.managerId,
       ...(phoneChange ? { phone: input.phone } : {}), ...(emailChange ? { email: input.email ?? null } : {}) } })
     await refuseWiderFieldScope(tx, actor, access, scopeBefore)
     const hire = input.hireDate && !(await history(tx, organizationId, [agentId])).length ? await recordAttendanceInitialHire(tx, actor, agentId, input.hireDate, timezone) : null
-    const before = { name: user?.name ?? card.name, phone: beforePhone, email: beforeEmail, position: card.position, personnelNumber: card.personnelNumber, teamId: card.teamId, departmentId: card.departmentId, managerId: card.managerId }
-    const after = { name: input.name, phone: phoneChange ? input.phone! : beforePhone, email: emailChange ? input.email ?? null : beforeEmail, position: input.position, personnelNumber, teamId, departmentId, managerId: input.managerId }
+    const before = { name: user?.name ?? card.name, phone: beforePhone, email: beforeEmail, position: card.position, personnelNumber: card.personnelNumber, workPhone: card.workPhone, teamId: card.teamId, departmentId: card.departmentId, managerId: card.managerId }
+    const after = { name: input.name, phone: phoneChange ? input.phone! : beforePhone, email: emailChange ? input.email ?? null : beforeEmail, position: input.position, personnelNumber, workPhone, teamId, departmentId, managerId: input.managerId }
     const audit = await tx.mtmAuditLog.create({ data: { organizationId, actorUserId: actor.userId, agentId, entity: "agent", entityId: agentId,
       action: "MTM_ATTENDANCE_EMPLOYEE_UPDATED", metadataKind: "mtm_attendance_employee_card", oldData: before,
       newData: { ...after, ...(hire ? { hireEventId: hire.id, hireDate: input.hireDate } : {}) } }, select: { id: true } })

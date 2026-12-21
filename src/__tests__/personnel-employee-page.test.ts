@@ -77,11 +77,13 @@ describe("Personnel → employee page", () => {
     await render()
     await edit("employee-name", "Togrul Məmmədov"); await edit("employee-phone", "+994 55 000 11 22"); await edit("employee-email", "togrul@example.test")
     await edit("employee-position", "Менеджер"); await edit("employee-department", "team-kassa"); await edit("employee-manager", "m-saida"); await edit("employee-hire-date", "2026-03-02")
+    // The number colleagues call (owner 2026-12-21, «Kabinetim» → «Əməkdaşlar») — not the sign-in phone.
+    await edit("employee-work-phone", " +994 12 444 55 66, доб. 12 ")
     // The section names its department (owner, 2026-10-22: department above the section).
     expect(field("employee-department-unit").value).toBe("dep-finance")
     await submit(saveForm)
     expect(String(posts()[0][0])).toBe("/api/v1/mtm/attendance/employees/togrul")
-    expect(JSON.parse(String(posts()[0][1]!.body))).toEqual({ name: "Togrul Məmmədov", position: "Менеджер", departmentId: "dep-finance", teamId: "team-kassa", managerId: "m-saida",
+    expect(JSON.parse(String(posts()[0][1]!.body))).toEqual({ name: "Togrul Məmmədov", position: "Менеджер", workPhone: "+994 12 444 55 66, доб. 12", departmentId: "dep-finance", teamId: "team-kassa", managerId: "m-saida",
       phone: "+994550001122", email: "togrul@example.test", hireDate: "2026-03-02" })
     expect(container.textContent).toContain(p("employeeSaved"))
   })

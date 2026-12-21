@@ -12,9 +12,9 @@ import {
 } from "@/components/kabinet/kabinet-api"
 import { useRefusal } from "@/components/kabinet/use-refusal"
 
-type Load<T> = { state: "loading" } | { state: "failed"; problem: string } | { state: "ready"; value: T }
+export type Load<T> = { state: "loading" } | { state: "failed"; problem: string } | { state: "ready"; value: T }
 
-function useLoad<T>(path: string, version = 0): [Load<T>, () => void] {
+export function useLoad<T>(path: string, version = 0): [Load<T>, () => void] {
   const refusal = useRefusal()
   const [load, setLoad] = useState<Load<T>>({ state: "loading" })
   const [again, setAgain] = useState(0)
@@ -32,15 +32,15 @@ function useLoad<T>(path: string, version = 0): [Load<T>, () => void] {
   return [load, () => setAgain((value) => value + 1)]
 }
 
-function Waiting<T>({ load, children }: { load: Load<T>; children: (value: T) => React.ReactNode }) {
+export function Waiting<T>({ load, children }: { load: Load<T>; children: (value: T) => React.ReactNode }) {
   const t = useTranslations("kabinet")
   if (load.state === "loading") return <p className="kb-empty" role="status">{t("loading")}</p>
   if (load.state === "failed") return <p className="kb-error" role="alert">{load.problem}</p>
   return <>{children(load.value)}</>
 }
 
-const dateText = (key: string, locale: string) => formatDate(`${key}T12:00:00.000Z`, locale, { day: "numeric", month: "long", weekday: "short", timeZone: "UTC" })
-const dayText = (key: string, locale: string) => formatDate(`${key}T12:00:00.000Z`, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+export const dateText = (key: string, locale: string) => formatDate(`${key}T12:00:00.000Z`, locale, { day: "numeric", month: "long", weekday: "short", timeZone: "UTC" })
+export const dayText = (key: string, locale: string) => formatDate(`${key}T12:00:00.000Z`, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
 
 // ── Giriş-çıxış ─────────────────────────────────────────────────────────────────────────────────────────────
 

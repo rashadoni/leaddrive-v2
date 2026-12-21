@@ -10,6 +10,9 @@
  *    without Azerbaijani letters.
  *  - «İmzala» opens the signing page in the window the press opened.
  *  - A request is sent as Time's own store reads it.
+ *  - Step 3b: «Tabelim» is the month as a calendar with a day's detail; «Əməkdaşlar» finds a colleague typed without
+ *    Azerbaijani letters and calls the work phone; «Komandanın təqvimi» sits under «Məzuniyyət»; «Rəhbərlər üçün» is
+ *    drawn only for a manager, a refusal asks why and a decision sends the request as it was read.
  *
  * People and numbers are invented.
  */
@@ -22,6 +25,8 @@ import { KabinetApp } from "@/components/kabinet/kabinet-app"
 import { AttendanceRequestInputSchema } from "@/lib/mtm/attendance-request-contract"
 import type { KabinetPanel } from "@/lib/mtm/kabinet/panel"
 import type { KabinetDocument } from "@/lib/mtm/kabinet/documents"
+import type { KabinetColleague, KabinetMonth, KabinetMonthDay, KabinetTeamLeave } from "@/lib/mtm/kabinet/team"
+import type { KabinetApproval, KabinetTeamToday } from "@/lib/mtm/kabinet/lead"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const az = JSON.parse(readFileSync("messages/az.json", "utf8"))
@@ -37,6 +42,9 @@ const panel: KabinetPanel = {
   documents: { turn: 1, signed: 4, first: { id: "doc-order", title: "Məzuniyyət əmri № 47-M" } },
   requests: { pending: 1 },
   file: { percent: 80, missing: 2 },
+  month: { workedDays: 15, lateCount: 1 },
+  colleagues: 34,
+  lead: null,
   requestKinds: [
     { key: "ANNUAL_LEAVE", unit: "DAYS", names: { az: "İllik məzuniyyət", ru: "Ежегодный отпуск", en: "Annual leave" } },
     { key: "SICK_LEAVE", unit: "DAYS", names: { az: "Xəstəlik", ru: "Больничный", en: "Sick leave" } },
@@ -48,6 +56,38 @@ const toSign: KabinetDocument[] = [
   { id: "doc-order", title: "Məzuniyyət əmri № 47-M", source: "leave_order", templateKey: null, orderNumber: null, leaveOrderNumber: "47-M", sentAt: "2026-12-20T09:00:00Z", status: "waiting", state: "turn", signedAt: null, expiresAt: "2026-12-27T09:00:00Z" },
   { id: "doc-contract", title: "Əmək müqaviləsinə əlavə", source: "file", templateKey: null, orderNumber: null, leaveOrderNumber: null, sentAt: "2026-12-21T09:00:00Z", status: "waiting", state: "after_company", signedAt: null, expiresAt: null },
 ]
+
+// December 2026, as the timesheet counts it: weekends, working days up to today, one late, one day of leave, today going on.
+const WORKED = { key: "WORKED", code: "İ", color: "#12A594", group: "WORK", names: { az: "İş günü", ru: "Рабочий день", en: "Working day" } }
+const days: KabinetMonthDay[] = Array.from({ length: 31 }, (_, index) => {
+  const date = `2026-12-${String(index + 1).padStart(2, "0")}`, weekday = new Date(`${date}T12:00:00Z`).getUTCDay()
+  const base = { date, calendarName: null, isWorkingDay: weekday !== 0 && weekday !== 6, startedAt: null, completedAt: null, workedSeconds: null, expectedSeconds: 28_800, lateSeconds: 0, earlyLeaveSeconds: 0, corrected: false }
+  if (!base.isWorkingDay) return { ...base, kind: "WEEKEND" as const, dayKind: { key: "WEEKEND", code: "İG", color: "#94A3B8", group: "CALENDAR", names: { az: "İstirahət günü", ru: "Выходной", en: "Day off" } }, expectedSeconds: 0 }
+  if (date === "2026-12-10") return { ...base, kind: "APPROVED_REQUEST" as const, dayKind: { key: "ANNUAL_LEAVE", code: "M", color: "#F26B1D", group: "PAID_LEAVE", names: { az: "Əmək məzuniyyəti", ru: "Ежегодный отпуск", en: "Annual leave" } } }
+  if (date > "2026-12-22") return { ...base, kind: "UPCOMING" as const, dayKind: null }
+  const late = date === "2026-12-15" ? 720 : 0
+  if (date === "2026-12-22") return { ...base, kind: "OPEN" as const, dayKind: WORKED, startedAt: "2026-12-22T05:02:00.000Z", workedSeconds: 9000 }
+  return { ...base, kind: "WORKED" as const, dayKind: WORKED, startedAt: `${date}T05:0${late ? 9 : 0}:00.000Z`, completedAt: `${date}T14:05:00.000Z`, workedSeconds: 29_100, lateSeconds: late }
+})
+const month: KabinetMonth = { month: "2026-12", months: ["2026-12", "2026-11", "2026-10"], today: "2026-12-22", timezone: "Asia/Baku", closed: false, days,
+  totals: { workedDays: 15, workedSeconds: 15 * 29_100, lateCount: 1, lateSeconds: 720, earlyLeaveCount: 0, absentCount: 0, leaveDays: 1, sickDays: 0, isComplete: true } }
+const colleagues: KabinetColleague[] = [
+  { id: "c-aynur", name: "Aynur Məmmədova", position: "Marketinq mütəxəssisi", department: "Marketinq", team: null, workPhone: null, onLeaveUntil: null, me: true },
+  { id: "c-kamran", name: "Kamran Hüseynov", position: "Marketinq rəhbəri", department: "Marketinq", team: null, workPhone: "+994 12 555 10 10, daxili 105", onLeaveUntil: "2026-12-26", me: false },
+  { id: "c-gunel", name: "Günel Rzayeva", position: "Mühasib", department: "Maliyyə", team: null, workPhone: "+994 12 555 20 20", onLeaveUntil: null, me: false },
+]
+const teamLeave: KabinetTeamLeave = { today: "2026-12-22", to: "2027-03-24", unit: { kind: "department", name: "Marketinq" },
+  spans: [{ id: "leave-1", agentId: "c-kamran", name: "Kamran Hüseynov", position: "Marketinq rəhbəri", from: "2026-12-22", to: "2026-12-26", days: 5, me: false }] }
+const approvalsList: KabinetApproval[] = [
+  { id: "11111111-1111-4111-8111-111111111111", version: "2026-12-21T10:00:00.000Z", employeeName: "Rauf Əliyev", teamName: null, kind: "SICK_LEAVE", unit: "DAYS",
+    names: { az: "Xəstəlik", ru: "Больничный", en: "Sick leave" }, startDate: "2026-12-23", endDate: "2026-12-24", startTime: null, endTime: null, reason: "Həkim tövsiyəsi",
+    submittedAt: "2026-12-21T10:00:00.000Z", passesToHr: false, attachments: 1 },
+]
+const teamToday: KabinetTeamToday = { today: "2026-12-22", timezone: "Asia/Baku", expected: 2, arrived: 1, late: 1, absent: 0, away: 1, notYet: 1, people: [
+  { id: "t-rauf", name: "Rauf Əliyev", position: "Satış meneceri", department: "Marketinq", team: null, status: "working", since: "2026-12-22T05:14:00.000Z", late: true, lateSeconds: 840, away: null },
+  { id: "t-leyla", name: "Leyla Həsənova", position: null, department: "Marketinq", team: null, status: "notYet", since: null, late: false, lateSeconds: 0, away: null },
+  { id: "t-orxan", name: "Orxan Qasımov", position: null, department: "Marketinq", team: null, status: "away", since: null, late: false, lateSeconds: 0, away: { az: "Ezamiyyət", ru: "Командировка", en: "Business trip" } },
+] }
 
 let root: Root, container: HTMLDivElement
 let calls: Array<{ method: string; url: string; body: unknown }>
@@ -75,6 +115,15 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
     return AttendanceRequestInputSchema.safeParse(body).success ? answer({ request: { id: "req-1", status: "PENDING" }, idempotent: false }, 201) : answer(null, 400, { code: "MTM_ATTENDANCE_REQUEST_INVALID" })
   }
   if (url.startsWith(`${API}/leave`)) return answer({ today: "2026-12-22", balance: panel.leave, preview: { days: 5, holidays: [], before: 14, after: 9 } })
+  if (url.startsWith(`${API}/month`)) return answer({ ...month, month: new URL(url, "http://x").searchParams.get("month") ?? month.month })
+  if (url === `${API}/colleagues`) return answer({ today: "2026-12-22", people: colleagues, capped: false })
+  if (url === `${API}/team-leave`) return answer(teamLeave)
+  if (url === `${API}/team/today`) return answer(teamToday)
+  if (url === `${API}/team/approvals`) return answer({ items: approvalsList, more: false })
+  if (url.startsWith(`${API}/team/approvals/`) && method === "POST") {
+    if (body?.decision === "REJECTED" && !(typeof body.note === "string" && body.note.length >= 3)) return answer(null, 400, { code: "MTM_ATTENDANCE_DECISION_INVALID" })
+    return answer({ status: body?.decision, passedToHr: false })
+  }
   throw new Error(`unexpected ${method} ${url}`)
 }
 
@@ -193,5 +242,113 @@ describe("«Kabinetim» signed in", () => {
     await click(byTest("kabinet-sign-out"))
     expect(byTest("kabinet-sign-in")).toBeTruthy()
     expect(calls.some(call => call.method === "DELETE" && call.url === `${API}/session`)).toBe(true)
+  })
+})
+
+describe("«Kabinetim» step 3b", () => {
+  beforeEach(() => { signedIn = true; panel.lead = null })
+
+  it("draws «Tabelim» and «Əməkdaşlar» with their figures, and «Rəhbərlər üçün» only for a manager", async () => {
+    await render("numune")
+    expect(byTest("kabinet-tile-tabel")?.textContent).toContain("15 gün")
+    expect(byTest("kabinet-tile-colleagues")?.textContent).toContain("34 nəfər")
+    expect(byTest("kabinet-block-lead")).toBeNull()
+    await act(async () => root.unmount()); root = createRoot(container)
+    panel.lead = { pending: 3, arrived: 7, expected: 8 }
+    await render("numune")
+    const lead = byTest("kabinet-block-lead")!
+    expect(lead.textContent).toContain("Rəhbərlər üçün")
+    expect(byTest("kabinet-tile-approvals")?.textContent).toContain("3")
+    expect(byTest("kabinet-tile-team")?.textContent).toContain("7 / 8")
+    // A manager the CRM lets read but not decide gets the team tile alone.
+    await act(async () => root.unmount()); root = createRoot(container)
+    panel.lead = { pending: null, arrived: 7, expected: 8 }
+    await render("numune")
+    expect(byTest("kabinet-tile-approvals")).toBeNull()
+    expect(byTest("kabinet-tile-team")).toBeTruthy()
+  })
+
+  it("«Tabelim» is the month as a calendar; a day pressed tells its hours, and the month can be changed", async () => {
+    await render("numune")
+    await click(byTest("kabinet-tile-tabel"))
+    const tabel = byTest("kabinet-tabel")!
+    expect(byTest("kabinet-tabel-totals")?.textContent).toContain("15 gün · 121:15")
+    expect(byTest("kabinet-tabel-totals")?.textContent).toContain("1 dəfə · 12 dəq")
+    expect(tabel.querySelectorAll(".kb-day")).toHaveLength(31)
+    // December 2026 starts on a Tuesday: one empty cell under Monday.
+    expect(tabel.querySelector(".kb-cal")!.children[7]!.getAttribute("aria-hidden")).toBe("true")
+    // Today is shown first.
+    expect(byTest("kabinet-day-detail")?.textContent).toContain("22 dekabr 2026")
+    expect(byTest("kabinet-day-2026-12-10")?.textContent).toContain("M")
+    await click(byTest("kabinet-day-2026-12-15"))
+    const detail = byTest("kabinet-day-detail")!
+    expect(detail.textContent).toContain("12 dəqiqə gecikmə")
+    expect(detail.textContent).toContain("09:09")
+    expect(detail.textContent).toContain("8:05")
+    const pick = byTest<HTMLSelectElement>("kabinet-tabel-month")!
+    await act(async () => { pick.value = "2026-11"; pick.dispatchEvent(new Event("change", { bubbles: true })) }); await settle()
+    expect(calls.some(call => call.url === `${API}/month?month=2026-11`)).toBe(true)
+    // «Səhvdir?» goes to a correction request.
+    await click(container.querySelector<HTMLElement>(".kb-day[data-kind='WORKED']"))
+    await click([...byTest("kabinet-day-detail")!.querySelectorAll<HTMLElement>("button")].find(button => button.textContent?.includes("Düzəliş istə")) ?? null)
+    expect(byTest<HTMLSelectElement>("kabinet-ask-kind")?.value).toBe("TIME_CORRECTION")
+  })
+
+  it("«Əməkdaşlar» finds a colleague typed without Azerbaijani letters and calls the work phone", async () => {
+    await render("numune")
+    await click(byTest("kabinet-tile-colleagues"))
+    const people = byTest("kabinet-colleagues")!
+    expect(people.textContent).toContain("Maliyyə")
+    expect(people.textContent).toContain("Məzuniyyətdə · 26 dekabr-dək")
+    expect(people.textContent).toContain("iş telefonu yazılmayıb")
+    await type(byTest<HTMLInputElement>("kabinet-colleagues-search"), "huseynov")
+    expect(people.textContent).toContain("Kamran Hüseynov")
+    expect(people.textContent).not.toContain("Günel")
+    // The line is dialled, not the extension glued on.
+    expect(people.querySelector<HTMLAnchorElement>("a.kb-phone")?.getAttribute("href")).toBe("tel:+994125551010")
+  })
+
+  it("«Komandanın təqvimi» sits under «Məzuniyyət» and says who is away now", async () => {
+    await render("numune")
+    await click(byTest("kabinet-tile-leave"))
+    const calendar = byTest("kabinet-team-leave")!
+    expect(calendar.textContent).toContain("Komandanın təqvimi")
+    expect(calendar.textContent).toContain("«Marketinq»")
+    expect(calendar.textContent).toContain("Kamran Hüseynov")
+    expect(calendar.textContent).toContain("indi")
+    expect(calendar.textContent).toContain("Xəstəlik və digər səbəblər iş yoldaşlarına göstərilmir")
+  })
+
+  it("«Təsdiq gözləyənlər»: refusing asks why, approving sends the request as it was read", async () => {
+    panel.lead = { pending: 1, arrived: 1, expected: 2 }
+    await render("numune")
+    await click(byTest("kabinet-tile-approvals"))
+    const id = approvalsList[0]!.id
+    const row = byTest(`kabinet-approval-${id}`)!
+    expect(row.textContent).toContain("Rauf Əliyev")
+    expect(row.textContent).toContain("Xəstəlik")
+    expect(row.textContent).toContain("1 fayl əlavə olunub")
+    await click(byTest(`kabinet-reject-${id}`))
+    expect(byTest<HTMLButtonElement>(`kabinet-reject-send-${id}`)?.disabled).toBe(true)
+    await type(byTest<HTMLInputElement>(`kabinet-reject-note-${id}`), "Sənəd yoxdur")
+    await click(byTest(`kabinet-reject-send-${id}`))
+    expect(calls.find(call => call.method === "POST" && call.url === `${API}/team/approvals/${id}`)?.body).toEqual({ decision: "REJECTED", version: "2026-12-21T10:00:00.000Z", note: "Sənəd yoxdur" })
+    expect(byTest("kabinet-approvals")?.textContent).toContain("Rauf Əliyev — rədd edildi")
+    // The panel's figures are read again after a decision.
+    expect(calls.filter(call => call.url === `${API}/panel`).length).toBeGreaterThan(1)
+  })
+
+  it("«Komandam bu gün» lists the people with their state and filters the late ones", async () => {
+    panel.lead = { pending: 0, arrived: 1, expected: 2 }
+    await render("numune")
+    await click(byTest("kabinet-tile-team"))
+    const team = byTest("kabinet-team-today")!
+    expect(team.textContent).toContain("Gəlib: 1 / 2")
+    expect(team.textContent).toContain("İşdədir · 09:14-dən")
+    expect(team.textContent).toContain("14 dəqiqə gecikib")
+    expect(team.textContent).toContain("Ezamiyyət")
+    await click([...team.querySelectorAll<HTMLElement>(".kb-chip")].find(chip => chip.textContent?.startsWith("Gecikib")) ?? null)
+    expect(team.textContent).toContain("Rauf Əliyev")
+    expect(team.textContent).not.toContain("Leyla Həsənova")
   })
 })

@@ -37059,7 +37059,11 @@
     "drawerNoCorrections": "The day has not been corrected.",
     "drawerPending": "Waiting for a decision",
     "drawerClose": "Close",
-    "boardRefreshHint": "Refreshes itself every minute. A row opens the employee's day."
+    "boardRefreshHint": "Refreshes itself every minute. A row opens the employee's day.",
+    "employeeCardWorkPhone": "Work phone",
+    "employeeCardWorkPhoneHint": "Colleagues see it in «Kabinetim». The sign-in number is not shown.",
+    "employeeCardWorkPhonePlaceholder": "+994 12 555 12 34, ext. 105",
+    "employeeWorkPhoneInvalid": "Check the work phone: it needs digits and no more than 40 characters."
   },
   "fieldAppDownload": {
     "pageTitle": "LeadDrive Route Field for Android",
@@ -42696,7 +42700,17 @@
       "MTM_ATTENDANCE_CORRECTION_OUTSIDE_MARKS": "Only HR can make this correction.",
       "MTM_ATTENDANCE_DISABLED": "Work-time records are switched off in the company.",
       "MTM_ATTENDANCE_SELF_REQUIRED": "You are not in the company's work-time records.",
-      "generic": "That did not work. Try again."
+      "generic": "That did not work. Try again.",
+      "KABINET_MONTH_INVALID": "This month does not open — choose one of the last 12.",
+      "KABINET_NOT_A_LEAD": "This section is for managers who have a team.",
+      "MTM_ATTENDANCE_DECISION_INVALID": "To refuse, write the reason (at least 3 letters).",
+      "MTM_ATTENDANCE_DECISION_FORBIDDEN": "This request is not yours to decide.",
+      "MTM_ATTENDANCE_DECISION_KIND_UNAVAILABLE": "This kind of request cannot be decided here — ask HR.",
+      "MTM_ATTENDANCE_REQUEST_CHANGED": "The request changed while you were looking at it. The list is updated — look again.",
+      "MTM_ATTENDANCE_REQUEST_AWAITING_HR": "You have already approved it — HR decides now.",
+      "MTM_ATTENDANCE_REQUEST_SELF_APPROVAL": "You cannot decide your own request.",
+      "MTM_ATTENDANCE_REQUEST_NOT_FOUND": "The request was not found — it may have been withdrawn.",
+      "MTM_ATTENDANCE_SCOPE_DENIED": "This employee is not in your team."
     },
     "bar": {
       "signOut": "Sign out"
@@ -42735,7 +42749,8 @@
     },
     "blocks": {
       "work": "My work time",
-      "papers": "Documents and details"
+      "papers": "Documents and details",
+      "lead": "For managers"
     },
     "tiles": {
       "clock": "In and out",
@@ -42755,7 +42770,19 @@
       "documents": "{count, plural, one {# document} other {# documents}}",
       "fileMissing": "{count, plural, one {# field empty} other {# fields empty}}",
       "fileFull": "complete",
-      "open": "Open"
+      "open": "Open",
+      "tabel": "My timesheet",
+      "tabelDesc": "Days and hours by month",
+      "colleagues": "Colleagues",
+      "colleaguesDesc": "Departments and work phones",
+      "approvals": "Waiting for you",
+      "approvalsDesc": "Your team's requests",
+      "team": "My team today",
+      "teamDesc": "Who is at work, who is late",
+      "tabelDays": "{count, plural, one {# day} other {# days}}",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "requests": "requests",
+      "noRequests": "empty"
     },
     "account": {
       "title": "My account",
@@ -42864,6 +42891,100 @@
       "work": "Work",
       "missing": "Not filled in: {list}"
     },
-    "newTab": "Opens in a new window"
+    "newTab": "Opens in a new window",
+    "tabel": {
+      "about": "Every day of your month — as HR's timesheet counts it.",
+      "month": "Month",
+      "previous": "Previous month",
+      "next": "Next month",
+      "closed": "Month closed — approved by HR",
+      "worked": "Worked",
+      "workedValue": "{days} days · {hours}",
+      "lateCount": "Late",
+      "lateValue": "{count} times · {minutes} min",
+      "absent": "Absent",
+      "none": "none",
+      "leave": "Leave / sick",
+      "leaveValue": "{leave} days / {sick} days",
+      "late": "late",
+      "planned": "Plan",
+      "lateBy": "{minutes} min late",
+      "earlyBy": "Left {minutes} min early",
+      "corrected": "HR corrected the time of this day.",
+      "missingFinish": "The end of the day was not marked.",
+      "askFix": "Wrong? Ask for a correction",
+      "pick": "Press a day — its details appear here.",
+      "howCounted": "Figures are up to today. Lateness counts from the start of your work schedule, after the minutes allowed.",
+      "kinds": {
+        "WORKED": "Working day",
+        "OPEN": "Day in progress",
+        "MISSING_FINISH": "No end of day",
+        "ABSENT": "Absent",
+        "WEEKEND": "Day off",
+        "HOLIDAY": "Holiday",
+        "UPCOMING": "Ahead",
+        "INVALID_FACTS": "Being checked",
+        "NOT_EMPLOYED": "Not employed yet",
+        "APPROVED_REQUEST": "Approved request"
+      }
+    },
+    "colleagues": {
+      "about": "The company's employees, their departments and work phones.",
+      "search": "Name, job or department",
+      "department": "Department",
+      "allDepartments": "All departments",
+      "noDepartment": "No department",
+      "count": "{count, plural, one {# person} other {# people}}",
+      "you": "you",
+      "onLeave": "On leave until {date}",
+      "noPhone": "no work phone",
+      "phoneNote": "Only the work phone HR wrote on the card is shown here. Your personal number is shown to nobody.",
+      "capped": "The list is very long — the first 2,000 are shown. Use the search."
+    },
+    "teamLeave": {
+      "title": "Team calendar",
+      "lead": "{who} — who is on leave until {until}.",
+      "unit": "“{name}”",
+      "company": "The whole company",
+      "none": "Nobody is on leave in these days.",
+      "now": "now",
+      "onlyLeave": "Only approved leave is shown. Sick leave and other reasons are not shown to colleagues."
+    },
+    "approvals": {
+      "about": "Your team's requests waiting for your decision — the same queue as in the CRM and the Time app.",
+      "approve": "Approve",
+      "reject": "Refuse",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "why": "Reason (the employee will see it)",
+      "approved": "{name} — approved. The employee will be notified.",
+      "rejected": "{name} — refused. The employee will be notified.",
+      "passedToHr": "{name} — your approval went on to HR.",
+      "twoStep": "Your approval goes on to HR — they make the final decision.",
+      "attachments": "{count, plural, one {# file attached — see it in the CRM} other {# files attached — see them in the CRM}}",
+      "none": "No request is waiting for your decision now.",
+      "more": "There are more requests — the next 50 appear as you decide these."
+    },
+    "team": {
+      "about": "Your team's day — as on HR's «Today» page.",
+      "filter": "Filter",
+      "arrived": "Came: {arrived} / {expected}",
+      "late": "Late: {count}",
+      "absent": "Absent: {count}",
+      "notYet": "Not yet: {count}",
+      "away": "Away: {count}",
+      "nobody": "Nobody of your team is expected today.",
+      "lateBy": "{minutes} min late",
+      "status": {
+        "working": "At work · since {time}",
+        "paused": "On a break · since {time}",
+        "left": "Left · {time}",
+        "absent": "Absent",
+        "notYet": "Not in yet",
+        "away": "Away",
+        "check": "Being checked"
+      },
+      "howCounted": "Your team — the employees who report to you in the CRM. Lateness counts from the start of the work schedule."
+    }
   }
 }

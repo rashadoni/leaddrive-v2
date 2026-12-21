@@ -7513,6 +7513,9 @@ model MtmAgent {
   personnelNumber String?       @db.VarChar(32)
   email          String?
   phone          String?
+  /// The number colleagues call at work (Personnel → Employees → card), shown in «Kabinetim» → «Əməkdaşlar».
+  /// Not the sign-in phone: that one is the person's own and is shown to nobody else.
+  workPhone      String?        @db.VarChar(40)
   externalCode   String?
   passwordHash   String? // for mobile app login
   role           MtmAgentRole   @default(AGENT)
