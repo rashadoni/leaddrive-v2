@@ -55,7 +55,14 @@ done
 [[ -f $EXTENSIONS_FANUM && -f $EXTENSIONS_ROOT ]] || fail "the station's dialplan files are not where expected" 3
 id "$ASTERISK_USER" >/dev/null 2>&1 || fail "no $ASTERISK_USER user on this machine" 3
 
-calls=$(asterisk -rx "core show channels count" 2>/dev/null | awk '/active call/ {print $1; exit}')
+# Asterisk's answer is read whole before it is searched. A reader that stops at its
+# first match (awk exit, grep -q) leaves asterisk writing the rest into a closed
+# pipe; under pipefail that SIGPIPE (141) is the whole command failing, and the
+# install stopped or rolled back on a station that answered correctly.
+ask_asterisk() { asterisk -rx "$1" 2>/dev/null || true; }
+
+channels=$(ask_asterisk "core show channels count")
+calls=$(awk '/active call/ {print $1; exit}' <<<"$channels")
 [[ $calls =~ ^[0-9]+$ ]] || fail "cannot read the number of calls from Asterisk" 4
 (( calls == 0 )) || fail "$calls call(s) on the station now: nothing changed, run it again when there are none" 4
 
@@ -112,7 +119,7 @@ if [[ $mode == remove ]]; then
   grep -vFx -- "$INCLUDE_LINE" "$EXTENSIONS_ROOT" > "$stage/extensions.conf" || true
   replace "$stage/extensions.conf" "$EXTENSIONS_ROOT" "$EXTENSIONS_ROOT"
   asterisk -rx "dialplan reload" >/dev/null
-  if asterisk -rx "dialplan show fanum-outbound" 2>/dev/null | grep -Fq "$GOSUB"; then
+  if [[ $(ask_asterisk "dialplan show fanum-outbound") == *"$GOSUB"* ]]; then
     restore_dialplan
     fail "the line is still in the loaded dialplan; the previous files are back" 5
   fi
@@ -163,8 +170,8 @@ replace "$stage/extensions.conf" "$EXTENSIONS_ROOT" "$EXTENSIONS_ROOT"
 replace "$stage/extensions_fanum.conf" "$EXTENSIONS_FANUM" "$EXTENSIONS_FANUM"
 
 if ! asterisk -rx "dialplan reload" >/dev/null 2>&1 \
-    || ! asterisk -rx "dialplan show fanum-phone-tracks" 2>/dev/null | grep -Fq "fanum-phone-tracks-agi.py" \
-    || ! asterisk -rx "dialplan show fanum-outbound" 2>/dev/null | grep -Fq "$GOSUB" \
+    || [[ $(ask_asterisk "dialplan show fanum-phone-tracks") != *fanum-phone-tracks-agi.py* ]] \
+    || [[ $(ask_asterisk "dialplan show fanum-outbound") != *"$GOSUB"* ]] \
     || ! python3 -I "$AGI_LIVE" --self-check >/dev/null 2>&1; then
   rollback
   fail "the reloaded dialplan or the helper did not verify; the previous files are back" 5

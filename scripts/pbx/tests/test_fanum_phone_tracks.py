@@ -401,11 +401,17 @@ ASTERISK_STUB = """#!/usr/bin/env bash
 command="$2"
 printf '%s\\n' "$command" >> "$STUB_LOG"
 case "$command" in
-  "core show channels count") printf '0 active channels\\n%s active calls\\n7 calls processed\\n' "${STUB_CALLS:-0}" ;;
+  # The real Asterisk goes on writing after the line the installer looks for; the
+  # pause makes a reader that stops at its match certain to have closed the pipe.
+  "core show channels count")
+    printf '0 active channels\\n%s active calls\\n' "${STUB_CALLS:-0}"; sleep 0.2; printf '7 calls processed\\n' ;;
   "dialplan reload") [ "${STUB_RELOAD_FAILS:-}" = 1 ] && exit 1; echo "Dialplan reloaded." ;;
   "dialplan show fanum-phone-tracks")
-    grep -Fqx '#include "fanum-phone-tracks.conf"' "$STUB_ROOT_CONF" && [ -f "$STUB_TRACKS_CONF" ] && cat "$STUB_TRACKS_CONF" ;;
-  "dialplan show fanum-outbound") [ "${STUB_HIDE_GOSUB:-}" = 1 ] || cat "$STUB_FANUM_CONF" ;;
+    grep -Fqx '#include "fanum-phone-tracks.conf"' "$STUB_ROOT_CONF" && [ -f "$STUB_TRACKS_CONF" ] && cat "$STUB_TRACKS_CONF"
+    sleep 0.2; printf -- '-= 1 extension (5 priorities) in 1 context. =-\\n' ;;
+  "dialplan show fanum-outbound")
+    [ "${STUB_HIDE_GOSUB:-}" = 1 ] || cat "$STUB_FANUM_CONF"
+    sleep 0.2; printf -- '-= 1 extension (9 priorities) in 1 context. =-\\n' ;;
 esac
 exit 0
 """
