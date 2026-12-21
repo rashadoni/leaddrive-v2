@@ -46,19 +46,43 @@
     кабинет «My page», а сам кабинет зовётся «My kabinet». Урок говорит «My kabinet».
 13. **Дни рождения:** на странице HR — на месяц вперёд, в кабинете — на две недели.
 
-## Сначала: куда уйдут сообщения
+## Запись на демо-компании прода (решение владельца 2026-12-21)
 
-Отправка документа шлёт ссылку и код в WhatsApp сотрудника с номера LeadDrive, объявление с галочкой — пуш,
-«Hamıya göndər» — WhatsApp каждому. Номера кейса «+994 50 000 00 0x» выдуманные, но кому они принадлежат на самом
-деле, никто не проверял: **на демо-тенанте прода сообщения уйдут живым людям.** Поэтому:
+Владелец на вопрос «локальный стенд или демо на проде» — «Демо на проде». Отсюда пять условий.
 
-- лучше локальный стенд выложенной сборки (как «İstehsal» 2026-12-14): там нет отправителя WhatsApp, и ничего не
-  уходит наружу; страница подписи тогда кода не просит;
-- если всё же прод — номера сотрудников кейса только те, что принадлежат владельцу или команде.
+**Не в LeadDrive Inc.** Прежняя запись на проде (`record-mtm-routes-guide.yml`) шла в организацию `leaddrive`, то
+есть в LeadDrive Inc. Её реквизиты, директор и сотрудники настоящие. Урок документов печатает директора из
+«Bizim rekvizitlər» в приказе, а «Hamıya göndər» с выбором «Bütün komandalar» дошёл бы до настоящих людей. Нужна
+организация с выдуманными данными: демо-организация `demo`, если в ней можно включить Kadr uçotu, или новая компания
+«Nümunə MMC». Какую — решает владелец. В озвучке название компании не звучит, урок подойдёт к любой.
+
+**Сообщения уходят по-настоящему.** Отправка документа шлёт ссылку и код в WhatsApp с номера LeadDrive.
+«Hamıya göndər» шлёт её каждому выбранному, объявление с галочкой отправляет пуш. Поэтому:
+
+- у Aynur, Kamran и Rauf номера, которые принадлежат владельцу или команде. В Kadr uçotu один номер — одна карточка,
+  значит номеров три. Rauf может обойтись без номера, только с почтой владельца, тогда ссылка уйдёт письмом;
+- Elçin Quliyev, подписант от компании, — пользователь с почтой владельца: его ссылка приходит письмом;
+- **номера, почты и пароли — только в переменных окружения записывающей сессии, не в git.** Репозиторий
+  публичный, в этом файле их нет и не будет.
+
+**Подпись просит код.** На проде страница подписи ждёт код из WhatsApp. Урок её показывает, но не подписывает.
+Подписанный документ для «Sənədlərim» владелец подписывает при подготовке кейса кодом на своём телефоне. Если
+шаблон приглашения `contract_sign_request` Meta ещё не одобрила, ссылка уйдёт письмом, а не в WhatsApp. Это
+проверить до записи.
+
+**Флаги удалённой записи:** адрес `https://app.leaddrivecrm.org`, `CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org`,
+`ALLOW_MUTATIONS=1`, `HELP_VIDEO_ORG_SLUG` — слаг выбранной демо-организации.
+
+**После записи:** если демо-организацию будут показывать людям, номера в карточках заменить на выдуманные
+(+994 50 000 00 0x), а пароли Time у Aynur и Kamran сбросить. Сами кейсы остаются.
+
+Вместо dev-бокса можно записывать в GitHub Actions, как `record-mtm-routes-guide.yml`: ключ Gemini лежит в
+секретах окружения `production`. Но для этого нужен новый `workflow_dispatch` в `main` и подготовка кейсов на проде.
+Ни то, ни другое не сделано.
 
 ## Кейсы — создать до записи
 
-Компания «Nümunə MMC», язык az, Kadr uçotu включён. «Bizim rekvizitlər»: название, директор Elçin Quliyev.
+Демо-организация на проде (выше — какая), язык az, Kadr uçotu включён. «Bizim rekvizitlər»: выдуманное название, директор Elçin Quliyev.
 
 | кто | вход в CRM | в Kadr uçotu | отдел | что нужно для уроков |
 |---|---|---|---|---|
@@ -92,11 +116,10 @@
 ## Запуск
 
 ```bash
-GUIDE_KABINET_COMPANY=<код компании> GUIDE_KABINET_PHONE=<номер Aynur> GUIDE_KABINET_PASSWORD=<её пароль> GUIDE_LEAD_PHONE=<номер Kamran> GUIDE_LEAD_PASSWORD=<его пароль> GUIDE_RULES_PDF=<путь к PDF> GUIDE_TIMEZONE=Asia/Baku GUIDE_BROWSER_LOCALE=az-AZ node scripts/produce-guides.mjs <адрес стенда> az personnel-dossier personnel-documents personnel-kabinet personnel-announcements
+CONFIRM_REMOTE_HELP_VIDEO=app.leaddrivecrm.org ALLOW_MUTATIONS=1 HELP_VIDEO_ORG_SLUG=<слаг демо-организации> GUIDE_KABINET_COMPANY=<тот же слаг> GUIDE_KABINET_PHONE=<номер Aynur> GUIDE_KABINET_PASSWORD=<её пароль Time> GUIDE_LEAD_PHONE=<номер Kamran> GUIDE_LEAD_PASSWORD=<его пароль Time> GUIDE_RULES_PDF=<путь к PDF> GUIDE_TIMEZONE=Asia/Baku GUIDE_BROWSER_LOCALE=az-AZ node scripts/produce-guides.mjs https://app.leaddrivecrm.org az personnel-dossier personnel-documents personnel-kabinet personnel-announcements
 ```
 
-Против удалённого адреса рекордер по умолчанию только наводит курсор (`READONLY`) и требует
-`CONFIRM_REMOTE_HELP_VIDEO=<хост>`; урокам нужны настоящие нажатия — `ALLOW_MUTATIONS=1`, и только на демо-компании. Проверка каждого ролика — `silencedetect`, `freezedetect` и лист
+`HELP_VIDEO_EMAIL` и `HELP_VIDEO_PASSWORD` — вход Günel Həsənova. Без `ALLOW_MUTATIONS=1` рекордер против прода только наводит курсор, а урокам нужны настоящие нажатия. Проверка каждого ролика — `silencedetect`, `freezedetect` и лист
 кадров глазами, как у прошлых уроков.
 
 ## Где играть

@@ -158,9 +158,9 @@ export default {
     scenes: [
       {
         voice: {
-          az: "Kadr uçotunda hər əməkdaşın kartı var, kartın içində isə onun şəxsi işi: sənəd və ünvan, ailə, təhsil və əmək müqaviləsi. Nümunə MMC-nin marketoloqu Aynur Məmmədovanın kartını açırıq.",
-          ru: "В кадровом учёте у каждого сотрудника есть карточка, а в ней — его личное дело: документ и адрес, семья, образование и трудовой договор. Откроем карточку Айнур Мамедовой, маркетолога компании «Nümunə MMC».",
-          en: "In Personnel every employee has a card, and inside it their personal file: document and address, family, education and the labour contract. Let's open the card of Aynur Məmmədova, a marketer at Nümunə MMC.",
+          az: "Kadr uçotunda hər əməkdaşın kartı var, kartın içində isə onun şəxsi işi: sənəd və ünvan, ailə, təhsil və əmək müqaviləsi. Marketinq şöbəsindən Aynur Məmmədovanın kartını açırıq.",
+          ru: "В кадровом учёте у каждого сотрудника есть карточка, а в ней — его личное дело: документ и адрес, семья, образование и трудовой договор. Откроем карточку Айнур Мамедовой из отдела маркетинга.",
+          en: "In Personnel every employee has a card, and inside it their personal file: document and address, family, education and the labour contract. Let's open the card of Aynur Məmmədova from Marketing.",
         },
         ready: [ROW(EMPLOYEE)],
         do: async (p, l, h) => { remember(l); await centre(p, ROW(EMPLOYEE)); await h.hover([ROW(EMPLOYEE)]); await h.holdUntil(0.75); await openCard(p, h, EMPLOYEE); },
