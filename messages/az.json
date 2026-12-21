@@ -28249,6 +28249,77 @@
       "goodTitle": "Yaxşı edilənlər ({name})",
       "confidence": "Əminlik",
       "transcriptTitle": "Söhbət",
+      "explainOpen": "Bu nədir?",
+      "explainClose": "Bağla",
+      "explainWhat": "Nədir?",
+      "explainFrom": "Haradan gəlir?",
+      "explainCan": "Nə edə bilərsiniz?",
+      "explain": {
+        "course": {
+          "what": "Müştərinin əhvalı söhbət boyu — hər replikasının sözlərinə görə. Yuxarı — razı, aşağı — narazı.",
+          "from": "AI müştərinin hər replikasını oxuyub qiymətləndirib. Nömrəli nöqtə — əhvalın kəskin dəyişdiyi yerdir; qrafikin altında ondan dərhal əvvəl operatorun nə dediyi yazılıb.",
+          "can": "Nöqtəyə və ya «replika N»-ə basın — söhbətin həmin yeri açılıb işıqlanacaq."
+        },
+        "measured": {
+          "what": "Kompüterin saydığı rəqəmlər: kim nə qədər danışdı, neçə söz və neçə replika dedi. Rəy deyil, faktdır.",
+          "from": "Söhbətin mətnindən sayılır. Danışıq vaxtı, sükut və sözü kəsmək yalnız müştəri ilə operator ayrı-ayrı yazılanda ölçülür.",
+          "can": "Operator söhbətin çoxunu danışıbsa, müştəri özünü dinlənilməmiş hiss edə bilər. Vaxt göstərilibsə, ona basın — yazı həmin andan səslənəcək."
+        },
+        "said": {
+          "what": "Söhbətdə deyilmiş vacib sözlər: müştəri şikayət edəcəyini deyir, rəhbəri istəyir, kobud söz, problemi başqasının üstünə atmaq və s.",
+          "from": "AI tapıb, CRM isə hər sitatı zəngin mətnində axtarıb: mətndə olmayan sitat siqnalla birlikdə atılır. Yəni burada gördüyünüz sözlər həqiqətən deyilib.",
+          "can": "«Söhbətdə göstər» — sözün yerinə keçin. «Düzdür / Səhvdir» — AI-ni yoxlayın: «Səhvdir» siqnalı bütün saylardan çıxarır."
+        },
+        "judged": {
+          "what": "AI-nin fikri: müştəri hansı əhvalla başladı və bitirdi, zəng necə bitdi, operator nəyi yaxşı etdi.",
+          "from": "Müştərinin sözlərindən çıxarılıb. «Əminlik» AI-nin bu fikrə nə qədər əmin olduğunu göstərir. Bu fakt deyil, fikirdir.",
+          "can": "Razı deyilsinizsə, siqnalın altında «Səhvdir» basın. Yaxşı zəngi komandaya nümunə kimi saxlayın — düymə kartın yuxarısındadır."
+        },
+        "checklist": {
+          "what": "Şirkətinizin hər zəngə verdiyi suallar: salamlaşdı? növbəti addımı dedi? Yanındakı rəqəm — cavablanmış suallardan neçəsi «Bəli»dir.",
+          "from": "AI cavablayır. «Bəli» yalnız operatorun öz sözləri ilə, sitatla verilir. «Səbəb olmayıb» və «Cavab yoxdur» hesaba düşmür.",
+          "can": "Rəhbər «Dəyiş» ilə cavabı dəyişir və sonda «Siyahıya baxdım» basır; operator razı deyilsə, «Razı deyiləm» yazır. Nəticə «Operatorlar» vərəqindəki qiymətə düşür, suallar «Keyfiyyət siyahısı» vərəqində dəyişir."
+        },
+        "transcript": {
+          "what": "Zəngin özü — replika-replika: solda müştəri, sağda operator.",
+          "from": "Replikanın üstündə müştərinin əhvalı, dönüş nöqtəsi və siqnal yazılır. Sarı fon — siqnalın sitatı, yaşıl fon — yaxşı edilən.",
+          "can": "Replikanın üstündəki siqnala basın — yuxarıda onun kartı açılacaq. Vaxt varsa, ona basın — yazı həmin yerdən səslənəcək."
+        }
+      },
+      "cardGuide": {
+        "title": "Bu səhifə necə yaranıb?",
+        "step1Title": "Zəng bitdi",
+        "step1": "Söhbət mətn kimi saxlanıb — replika-replika, kim nə deyib.",
+        "step2Title": "AI bir dəfə oxudu",
+        "step2": "Vacib sözləri, müştərinin hər replikadakı əhvalını və siyahı suallarının cavablarını tapdı.",
+        "step3Title": "CRM yoxladı",
+        "step3": "Hər sitatı zəngin mətnində axtardı. Mətndə olmayan sitat atıldı.",
+        "step4Title": "Qərar sizindir",
+        "step4": "«Düzdür / Səhvdir», cavabı dəyişmək, zəngi nümunə kimi saxlamaq.",
+        "explainAll": "Hər bloku izah et",
+        "explainNone": "İzahları gizlət",
+        "explainHint": "Hər blokun yuxarısında «Bu nədir?» var — o blokun nə olduğunu və nə edə biləcəyinizi deyir.",
+        "hide": "Gizlət",
+        "show": "Bu səhifə necə yaranıb?"
+      },
+      "sectionsLabel": "Bu zəngdə",
+      "sections": {
+        "course": "Gediş",
+        "measured": "Ölçülüb",
+        "said": "Deyilib",
+        "judged": "AI-nin qiyməti",
+        "checklist": "Siyahı",
+        "transcript": "Söhbət"
+      },
+      "showInConversation": "Söhbətdə göstər",
+      "showSignal": "Siqnalın kartına keç",
+      "moodAtStart": "əvvəldə",
+      "moodAtWorst": "ən pis an",
+      "moodAtEnd": "sonda",
+      "legendCustomer": "Müştəri (solda)",
+      "legendOperator": "{name} (sağda)",
+      "legendSignal": "siqnalın sitatı",
+      "legendGood": "yaxşı edilən",
       "kinds": {
         "complaint_intent": "Müştəri şikayət edəcəyini dedi",
         "left_upset": "Müştəri söhbəti narazı bitirdi",
@@ -28346,6 +28417,7 @@
         "title": "Keyfiyyət siyahısı",
         "sub": "Şirkətinizin sualları · AI cavablayıb, rəhbər cavabı dəyişə bilər",
         "score": "{yes} / {all}",
+        "scoreSays": "Cavablanmış {all} sualdan «Bəli» — {yes}",
         "answers": {
           "yes": "Bəli",
           "no": "Xeyr",

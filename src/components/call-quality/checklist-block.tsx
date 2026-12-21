@@ -18,6 +18,7 @@
 import { useState, type ReactNode } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { Check, CircleHelp, ClipboardCheck, Loader2, MessageSquareWarning, Minus, Pencil, Ruler, Undo2, X, type LucideIcon } from "lucide-react"
+import { BlockHeader } from "./explain"
 import { MotionCard } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format-date"
@@ -213,7 +214,15 @@ function AnswerRow({ answer, checklist, onSaved, turnLink }: {
   )
 }
 
-export function ChecklistBlock({ callId, checklist, operatorIsPerson, onSaved, turnLink }: {
+/** How the answers split, as one bar: «yes» green, «no» red, the rest grey — and the words under it. */
+const SPLIT: Array<{ value: AnswerValue; bar: string }> = [
+  { value: "yes", bar: "bg-emerald-500" },
+  { value: "no", bar: "bg-red-500" },
+  { value: "na", bar: "bg-slate-300 dark:bg-slate-600" },
+  { value: "unknown", bar: "bg-slate-200 dark:bg-slate-700" },
+]
+
+export function ChecklistBlock({ callId, checklist, operatorIsPerson, onSaved, turnLink, explainOpen, onExplain, highlight = "" }: {
   callId: string
   checklist: CardChecklist
   /** A person took the call: only a person sees their answers and may disagree — the AI operator does not. */
@@ -222,12 +231,18 @@ export function ChecklistBlock({ callId, checklist, operatorIsPerson, onSaved, t
   onSaved: () => void
   /** A link to a turn of the conversation, with its time when the call has times. */
   turnLink: (turn: number) => ReactNode
+  /** «Bu nədir?» of the block — the card holds which explanations are open. */
+  explainOpen: boolean
+  onExplain: () => void
+  /** The ring the card puts on the block it has just taken the reader to. */
+  highlight?: string
 }) {
   const t = useTranslations("slice2.callQuality")
   const locale = useLocale()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const answered = checklist.yes + checklist.no
+  const split = SPLIT.map((part) => ({ ...part, count: checklist.answers.filter((answer) => answer.answer === part.value).length })).filter((part) => part.count > 0)
 
   async function review(reviewed: boolean) {
     setBusy(true)
@@ -239,21 +254,39 @@ export function ChecklistBlock({ callId, checklist, operatorIsPerson, onSaved, t
   }
 
   return (
-    <MotionCard surface="card" className="p-4 mb-4" data-testid="card-checklist">
-      <div className="flex items-start gap-2.5 mb-3">
-        <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-          <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold leading-5 flex items-center gap-2 flex-wrap">
-            {t("checklist.title")}
-            <span className="tabular-nums px-2 py-0.5 rounded-full bg-muted text-xs" data-testid="card-checklist-score">
-              {answered === 0 ? "—" : t("checklist.score", { yes: checklist.yes, all: answered })}
-            </span>
-          </h2>
-          <p className="text-xs text-muted-foreground">{t("checklist.sub")}</p>
+    <MotionCard surface="card" className={`p-4 mb-4 scroll-mt-20 transition-shadow ${highlight}`} id="section-checklist" data-testid="card-checklist">
+      <BlockHeader
+        block="checklist"
+        icon={ClipboardCheck}
+        title={t("checklist.title")}
+        aside={
+          <span className="tabular-nums px-2 py-0.5 rounded-full bg-muted text-xs" data-testid="card-checklist-score">
+            {answered === 0 ? "—" : t("checklist.score", { yes: checklist.yes, all: answered })}
+          </span>
+        }
+        sub={t("checklist.sub")}
+        open={explainOpen}
+        onToggle={onExplain}
+      />
+
+      {split.length > 0 && (
+        <div className="mb-3" data-testid="card-checklist-split">
+          <div className="flex h-2.5 rounded-full overflow-hidden bg-muted" aria-hidden="true">
+            {split.map((part) => (
+              <div key={part.value} className={part.bar} style={{ width: `${(part.count / checklist.answers.length) * 100}%` }} />
+            ))}
+          </div>
+          <p className="mt-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-muted-foreground">
+            {answered > 0 && <span className="font-medium text-foreground">{t("checklist.scoreSays", { yes: checklist.yes, all: answered })}</span>}
+            {split.map((part) => (
+              <span key={part.value} className="inline-flex items-center gap-1">
+                <span className={`w-2 h-2 rounded-full ${part.bar}`} aria-hidden="true" />
+                {t(`checklist.answers.${part.value}`)} {part.count}
+              </span>
+            ))}
+          </p>
         </div>
-      </div>
+      )}
 
       <ul className="divide-y divide-border">
         {checklist.answers.map((answer) => (

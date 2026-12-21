@@ -28253,6 +28253,77 @@
       "goodTitle": "Done well ({name})",
       "confidence": "Confidence",
       "transcriptTitle": "The conversation",
+      "explainOpen": "What is this?",
+      "explainClose": "Close",
+      "explainWhat": "What it is:",
+      "explainFrom": "Where it comes from:",
+      "explainCan": "What you can do:",
+      "explain": {
+        "course": {
+          "what": "The customer's mood through the conversation, by the words of each of their turns. Up is pleased, down is dissatisfied.",
+          "from": "The AI read and rated every turn of the customer. A numbered point is where the mood changed sharply; under the line, what the operator said just before.",
+          "can": "Press a point or «turn N» — that place in the conversation opens and lights up."
+        },
+        "measured": {
+          "what": "Numbers the computer counted: who talked how much, how many words and turns. Not an opinion — a fact.",
+          "from": "Counted from the text of the conversation. Talk time, silence and interruptions are measured only when the customer and the operator are recorded apart.",
+          "can": "If the operator did most of the talking, the customer may have felt unheard. Where a time is shown, press it — the recording plays from that moment."
+        },
+        "said": {
+          "what": "Important words said in the conversation: the customer says they will complain, asks for a supervisor, a rude word, the problem pushed onto someone else, and so on.",
+          "from": "The AI found them, and the CRM looked up every quote in the text of the call: a quote that is not there is thrown away with its signal. So the words here were really said.",
+          "can": "«Show in the conversation» takes you to the place. «Right / A mistake» checks the AI: «A mistake» takes the signal out of every count."
+        },
+        "judged": {
+          "what": "The AI's opinion: the mood the customer started and ended with, how the call ended, what the operator did well.",
+          "from": "Drawn from the customer's words. «Confidence» is how sure the AI is of it. It is an opinion, not a fact.",
+          "can": "Disagree — press «A mistake» under the signal. Keep a good call as an example for the team — the button is at the top of the card."
+        },
+        "checklist": {
+          "what": "Your company's questions for every call: did they greet? did they name the next step? The number beside it is how many of the answered questions got «Yes».",
+          "from": "The AI answers. «Yes» only by the operator's own words, with a quote. «No occasion» and «No answer» do not count.",
+          "can": "A supervisor changes an answer with «Change» and at the end presses «I have checked the list»; an operator who disagrees writes «I disagree». It goes into the mark on the «Operators» tab; the questions are changed on the «Quality checklist» tab."
+        },
+        "transcript": {
+          "what": "The call itself, turn by turn: the customer on the left, the operator on the right.",
+          "from": "Above a turn: the customer's mood, a turning point and a signal. Yellow is the words of a signal, green is what was done well.",
+          "can": "Press a signal above a turn — its card above opens. Where there is a time, press it — the recording plays from that place."
+        }
+      },
+      "cardGuide": {
+        "title": "How this page was made",
+        "step1Title": "The call ended",
+        "step1": "The conversation was kept as text — turn by turn, who said what.",
+        "step2Title": "The AI read it once",
+        "step2": "It found the important words, the customer's mood in every turn and the answers to your checklist.",
+        "step3Title": "The CRM checked it",
+        "step3": "It looked up every quote in the text of the call. A quote that is not there was thrown away.",
+        "step4Title": "You decide",
+        "step4": "«Right / A mistake», change an answer, keep the call as an example.",
+        "explainAll": "Explain every block",
+        "explainNone": "Hide the explanations",
+        "explainHint": "Every block has «What is this?» at the top — what the block is and what you can do with it.",
+        "hide": "Hide",
+        "show": "How was this page made?"
+      },
+      "sectionsLabel": "In this call",
+      "sections": {
+        "course": "How it went",
+        "measured": "Measured",
+        "said": "Said",
+        "judged": "AI's judgement",
+        "checklist": "Checklist",
+        "transcript": "Conversation"
+      },
+      "showInConversation": "Show in the conversation",
+      "showSignal": "Go to the signal",
+      "moodAtStart": "at the start",
+      "moodAtWorst": "at the worst",
+      "moodAtEnd": "at the end",
+      "legendCustomer": "Customer (left)",
+      "legendOperator": "{name} (right)",
+      "legendSignal": "words of a signal",
+      "legendGood": "done well",
       "kinds": {
         "complaint_intent": "The customer said they would complain",
         "left_upset": "The customer ended the call dissatisfied",
@@ -28350,6 +28421,7 @@
         "title": "Quality checklist",
         "sub": "Your company's questions · answered by the AI, a supervisor may change an answer",
         "score": "{yes} of {all}",
+        "scoreSays": "«Yes» on {yes} of {all} answered",
         "answers": {
           "yes": "Yes",
           "no": "No",

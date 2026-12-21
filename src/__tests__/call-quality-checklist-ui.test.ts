@@ -160,6 +160,10 @@ describe("«Söhbət analitikası», step 2", () => {
       expect(block).toContain("Keyfiyyət siyahısı")
       // «Yes» of what could be answered: neither «no occasion» nor «no answer» is in the count.
       expect(words("card-checklist-score")).toBe("3 / 5")
+      // What «3 / 5» means, said in words, and how all the answers split.
+      expect(words("card-checklist-split")).toContain("Cavablanmış 5 sualdan «Bəli» — 3")
+      expect(words("card-checklist-split")).toContain("Bəli 3")
+      expect(words("card-checklist-split")).toContain("Xeyr 2")
 
       expect(words("answer-ready:greeting")).toContain("Salamlaşdı və özünü təqdim etdi")
       expect(words("answer-ready:greeting")).toContain("Bəli")
@@ -395,7 +399,8 @@ describe("«Söhbət analitikası», step 2", () => {
       await render(createElement(CallCard, { callId: "c-aysel" }))
       expect(words("card-example")).toBe("Nümunə zəng")
       expect(byTest("card-example-toggle")).toBeNull()
-      expect(byTest("card-checklist")!.querySelectorAll("button")).toHaveLength(0)
+      // «Bu nədir?» only explains; nothing on the list changes anything.
+      expect(byTest("card-checklist")!.querySelectorAll('button:not([data-testid="explain-checklist-toggle"])')).toHaveLength(0)
     })
   })
 
