@@ -9,13 +9,31 @@ const installerPath = "scripts/pbx/fanum-inbound-browser-install"
 const servicePath = "scripts/pbx/payload/fanum-inbound-browser-spool.service"
 const timerPath = "scripts/pbx/payload/fanum-inbound-browser-spool.timer"
 
-describe("inbound browser station bundle", () => {
-  it("passes the executable AGI lifecycle and retry suite", () => {
-    expect(() => execFileSync(
+/**
+ * The station suite's own account of a failure: which tests and on what line. Without it CI showed only
+ * «Command failed: python3 -m uni…» — the assertion message cuts the error to one line (PR #2255).
+ */
+function stationSuiteFailure(): string {
+  try {
+    execFileSync(
       "python3",
       ["-m", "unittest", "discover", "-s", "scripts/pbx/tests", "-p", "test_*.py"],
       { encoding: "utf8", stdio: "pipe" },
-    )).not.toThrow()
+    )
+    return ""
+  } catch (error) {
+    const { stdout, stderr } = error as { stdout?: unknown; stderr?: unknown }
+    const lines = `${String(stderr ?? "")}\n${String(stdout ?? "")}`.split("\n")
+    const telling = lines.filter((line) =>
+      /^(FAIL|ERROR):|^FAILED|^Ran |Error\b|Exception\b/u.test(line) || /^ {2}File ".*test_[^"]*", line \d+/u.test(line))
+    return ["The station suite failed:", ...telling].slice(0, 24).join("\n")
+  }
+}
+
+describe("inbound browser station bundle", () => {
+  it("passes the executable AGI lifecycle and retry suite", () => {
+    const failure = stationSuiteFailure()
+    if (failure) throw new Error(failure)
     // The whole station suite (~200 tests, ~23 s locally) runs in this one
     // test: vitest's default 30 s cut it on a busy CI runner (#1365).
   }, 120_000)
