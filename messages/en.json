@@ -12681,6 +12681,9 @@
         "operatorAnalysis": "Calls made and taken in the CRM's browser are recorded in two tracks and analysed."
       },
       "n": {
+        "connection": {
+          "incomingOnly": "Incoming calls work without these details: the station reaches the CRM by itself. For the CRM to place calls — the green handset, «Brauzerdən zəng et», «AI özü zəng edir» — fill in the ARI address, the user name and the password."
+        },
         "active": {
           "on": "Calls from and into the CRM work.",
           "off": "Telephony is off: no calls can be made from the CRM."
@@ -12721,6 +12724,7 @@
         "off": "Off",
         "connectionFilled": "Filled in",
         "connectionEmpty": "Not filled in",
+        "connectionIncomingOnly": "Incoming calls work · fill in to call from the CRM",
         "numbers": "Numbers and where calls go",
         "hours": "Days and hours",
         "working": "Working",

@@ -534,6 +534,9 @@ export default function VoipSettingsPage() {
     : provider === "threecx" ? Boolean(serverUrl.trim() && apiKey.trim())
       : provider === "asterisk" ? Boolean(ariHost.trim() && ariUsername.trim())
         : Boolean(sipServer.trim() && sipUsername.trim())
+  // The station's incoming calls reach the CRM by themselves: the ARI address is only for calls the CRM places.
+  // Owner, 2026-12-21, on Zeytun's «Doldurulmayıb» beside a working line: say what works and what is missing.
+  const incomingOnly = provider === "asterisk" && !connectionFilled && isActive && (orderLine !== null || aiAnswers)
 
   const setVoiceAgent = (enabled: boolean) => {
     setVoiceAgentEnabled(enabled)
@@ -565,7 +568,9 @@ export default function VoipSettingsPage() {
   const tileState = (tile: VoipWallTile): TileState => {
     switch (tile.id) {
       case "provider": return { text: providerLabel[provider], tone: "value" }
-      case "connection": return connectionFilled ? { text: t("wall.s.connectionFilled"), tone: "on" } : { text: t("wall.s.connectionEmpty"), tone: "off" }
+      case "connection":
+        if (connectionFilled) return { text: t("wall.s.connectionFilled"), tone: "on" }
+        return incomingOnly ? { text: t("wall.s.connectionIncomingOnly"), tone: "value" } : { text: t("wall.s.connectionEmpty"), tone: "off" }
       case "numbers": return { text: t("wall.s.numbers"), tone: "off" }
       case "hours": return { text: t("wall.s.hours"), tone: "off" }
       case "active": return isActive ? { text: t("wall.s.working"), tone: "on" } : { text: t("wall.s.notWorking"), tone: "off" }
@@ -601,6 +606,7 @@ export default function VoipSettingsPage() {
   const tileNow = (tile: VoipWallTile): string => {
     const turned = (on: boolean) => t(`wall.n.${tile.id}.${on ? "on" : "off"}`)
     switch (tile.id) {
+      case "connection": if (incomingOnly) return t("wall.n.connection.incomingOnly"); break
       case "active": return turned(isActive)
       case "aiOperator": return turned(voiceAgentEnabled)
       case "whoAnswers":
