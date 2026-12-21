@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { productsAsSaid } from "@/lib/voice-agent/pharmacy/zeytun-said-product"
+import { productsAsSaid, uncountedLines } from "@/lib/voice-agent/pharmacy/zeytun-said-product"
 
 // Call b01eda41 (TS-1015, 2026-12-12): «Nurofen 200 mq № 10-u qeyd etdim» was said, the suspension was saved.
 // Names are the catalog's own, ids synthetic.
@@ -62,5 +62,48 @@ describe("the order holds the product the assistant said it wrote", () => {
     expect(productsAsSaid([line("a1"), line("a4", 2)], ["Nurofen 200 mq № 10-u qeyd etdim."], LOOKUPS)).toEqual([])
     // A product no lookup of the call returned, and a line with none.
     expect(productsAsSaid([line("zz"), line(null)], ["Nurofen 200 mq № 10-u qeyd etdim."], LOOKUPS)).toEqual([])
+  })
+})
+
+// Call 7585d3b7 (TS-1024, 2026-12-21): «Dufalak 200» was heard as «Qepatrombin 100»; the pharmacy said Dufalak again,
+// got it — and one box of Gepatrombin it never ordered, suppositories where the ointment had been named.
+const OINTMENT = { externalId: "d1", name: "Гепатромбин Г 20 гр (Мазь) (Hemopharma) (Сербия)", nameAz: "Gepatrombin G 20 qr (Məlhəm) (Hemopharma) (Serbiya)" }
+const SUPPOSITORY = { externalId: "d2", name: "Гепатромбин Г № 10 (Свечи) (Hemopharma) (Сербия)", nameAz: "Gepatrombin G № 10 (Şam) (Hemopharma) (Serbiya)" }
+const DUFALAC = { externalId: "e1", name: "Дюфалак 667 мг/мл 200 мл (Сироп)", nameAz: "Düfalak 200 ml (Lactulose)" }
+const SHOWN = [{ query: "Qepatrombin 100", candidates: [SUPPOSITORY, OINTMENT] }, { query: "Dufalac", candidates: [DUFALAC] }, ...LOOKUPS]
+const turns = (...said: string[]) => said.map((text) => ({ agent: text.startsWith("AI: "), text: text.replace(/^(?:AI|M): /u, "") }))
+const CALL = turns("M: Qepatrombin 100", "AI: Gepatrombinin məlhəm, yoxsa şam formasını istəyirsiniz?", "M: Zefalak 200-dür.",
+  "AI: Gepatrombin G məlhəm, neçə qutu edək?", "M: Dufalak, Dufalak, Duphaston yox, Dufalak.", "M: Deflyu",
+  "AI: Düfalak 200 ml neçə flakon edək?", "M: beş dənə", "AI: Düfalak 200 ml, 5 flakon. Daha?")
+
+describe("a product asked «neçə qutu?» and answered with another one is not ordered", () => {
+  it("the call itself: Gepatrombin was never counted, Düfalak was", () => {
+    expect(uncountedLines([line("d2", 1), line("e1", 5)], CALL, SHOWN)).toEqual([0])
+  })
+
+  it("keeps the line when it was counted, agreed to, asked for again, written later, or not answered yet", () => {
+    const after = (...said: string[]) => uncountedLines([line("d1", 1)], turns("AI: Gepatrombin G məlhəm, neçə qutu edək?", ...said), SHOWN)
+    expect(after("M: iki dənə", "AI: Daha?")).toEqual([])
+    expect(after("M: Yazın, zəhmət olmasa.", "AI: Daha?")).toEqual([])
+    expect(after("M: Gepatrombin dedim", "AI: Daha?")).toEqual([])
+    expect(after("M: Düfalak", "AI: Gepatrombin, 1 qutu. Daha?")).toEqual([])
+    // The save comes before the assistant's next words: the answer may still be on its way.
+    expect(after("M: Düfalak")).toEqual([])
+    // Nothing was recognized after the question: no answer is known, the line stays.
+    expect(after("AI: Daha?")).toEqual([])
+    // It was counted in one phrase before the question.
+    expect(uncountedLines([line("d1", 2)], turns("M: Gepatrombin iki qutu", "AI: Gepatrombin G məlhəm, neçə qutu edək?", "M: Düfalak", "AI: Daha?"), SHOWN)).toEqual([])
+  })
+
+  it("the question is about the product of its own sentence (TS-1010, TS-1020)", () => {
+    expect(uncountedLines([line("b1", 1)], turns("AI: Enterol 1 qutu qeyd etdim. Bəs Sefekon-D neçə qutu edək?", "M: Deksametazon", "AI: Oldu."), SHOWN)).toEqual([])
+    expect(uncountedLines([line("b1", 1)], turns("AI: Enterol qeyd edildi. Amoksiklav neçə qutu?", "M: Ehtiyac yoxdur", "AI: Oldu."), SHOWN)).toEqual([])
+  })
+
+  it("reads what the assistant said in the line's later wording, but not a question still waiting for its answer", () => {
+    const saved = [line("d2", 1)]
+    expect(productsAsSaid(saved, ["Gepatrombin G məlhəm, neçə qutu edək?", "Daha?"], SHOWN)).toEqual([{ index: 0, from: "d2", to: "d1" }])
+    expect(productsAsSaid(saved, ["Gepatrombin G məlhəm, 2 qutu. Daha?"], SHOWN)).toEqual([{ index: 0, from: "d2", to: "d1" }])
+    expect(productsAsSaid(saved, ["Gepatrombin G məlhəm, neçə qutu edək?"], SHOWN)).toEqual([])
   })
 })
