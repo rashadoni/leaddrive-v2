@@ -55,6 +55,15 @@ export async function readEmployeeDossierFile(tx: Prisma.TransactionClient, orga
   return (await keptFile(tx, organizationId, agentId)).dossier
 }
 
+/**
+ * The person's own file, as «Kabinetim» shows it to them (src/lib/mtm/kabinet): the card's view without the three
+ * secrets, never editable — what is wrong in it the person tells HR, who changes it.
+ */
+export async function readOwnDossierView(tx: Prisma.TransactionClient, organizationId: string, agentId: string, today: string): Promise<EmployeeDossierView> {
+  const kept = await keptFile(tx, organizationId, agentId)
+  return dossierView(kept.dossier, { version: kept.version, updatedAt: kept.updatedAt, editable: false }, today)
+}
+
 /** The card this file belongs to: one Personnel lists, of this organization. */
 async function cardOf(tx: Prisma.TransactionClient, organizationId: string, agentId: string) {
   const card = await tx.mtmAgent.findFirst({ where: { organizationId, id: agentId, ...ATTENDANCE_TRACKED_CARD_WHERE }, select: { id: true, userId: true } })

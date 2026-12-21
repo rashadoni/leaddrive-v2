@@ -91,7 +91,7 @@ function isPersonnelApiPath(pathname: string): boolean {
 // click redirects are loaded by unauthenticated recipients (email clients, SMS).
 // Without this, the auth middleware 307→/login and open/click/attribution silently
 // under-count. The routes themselves are RLS-context-wrapped (runWithRlsBypass).
-const publicPaths = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp"]
+const publicPaths = ["/login", "/forgot-password", "/reset-password", "/api/auth", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/sms-otp", "/api/v1/public", "/api/v1/demo-request", "/api/v1/ping", "/api/v1/sign/", "/api/v1/tracking/", "/sign/", "/ticket-closure/", "/demo-access/", "/demo-open", "/portal", "/home", "/pricing", "/plans", "/features", "/demo", "/about", "/contact", "/blog", "/legal", "/landing", "/marketing", "/embed/", "/s/", "/widget.js", "/track.js", "/offline", "/c/", "/f/", "/share/location/", "/k/", "/q/", "/field", "/time", "/screen", "/book/", "/board/", "/connect/whatsapp", "/kabinet"]
 const publicExactPaths = new Set(["/manifest.json", "/sw.js", "/unsubscribe"])
 
 /**
@@ -333,6 +333,14 @@ function withCspHeaders(response: NextResponse, nonce: string, allowSameOriginFr
   // nothing keeps a copy and no search engine lists it. The page loads nothing
   // from another host, so nothing needs the referrer.
   if (!!pathname && matchesPublicPath(pathname, "/k/")) {
+    response.headers.set("Referrer-Policy", "no-referrer")
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
+    response.headers.set("Pragma", "no-cache")
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+  }
+  // «Kabinetim» (/kabinet): one employee's own leave, requests and documents — nothing keeps a copy, no search
+  // engine lists it, and no other site is told it was opened.
+  if (!!pathname && matchesPublicPath(pathname, "/kabinet")) {
     response.headers.set("Referrer-Policy", "no-referrer")
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private")
     response.headers.set("Pragma", "no-cache")
@@ -654,10 +662,24 @@ const authMiddleware = auth(async (req) => {
     }
   }
 
+  // «Kabinetim», the employee's page (src/lib/mtm/kabinet): every request of it, whatever the method, in a bucket of
+  // its own — an office opens it from one address, and the 10/min lead-form bucket would refuse the fourth person.
+  const kabinetApi = pathname.startsWith("/api/v1/public/kabinet/")
+  if (kabinetApi) {
+    const key = `kabinet:${clientIp(req)}`
+    if (!checkRateLimit(key, RATE_LIMIT_CONFIG.kabinet)) {
+      log429("kabinet", key, pathname)
+      return withCspHeaders(
+        NextResponse.json({ error: "Too many requests. Please try again later.", code: "KABINET_TOO_MANY" }, { status: 429 }),
+        nonce,
+      )
+    }
+  }
+
   // Rate limit public API POST endpoints (these bypass auth but must not bypass
   // rate limits). This must run BEFORE the public-path early return below.
   if (
-    ((pathname.startsWith("/api/v1/public/") && pathname !== CSP_REPORT_URI && pathname !== WEB_VITALS_URI && pathname !== CLIENT_ERROR_URI)
+    ((pathname.startsWith("/api/v1/public/") && !kabinetApi && pathname !== CSP_REPORT_URI && pathname !== WEB_VITALS_URI && pathname !== CLIENT_ERROR_URI)
       || pathname === "/api/v1/demo-request")
     && req.method === "POST"
   ) {
@@ -721,7 +743,7 @@ const authMiddleware = auth(async (req) => {
 
   // Rate limit public API GET endpoints before the public-path bypass below;
   // otherwise enumeration requests return early without consuming a bucket.
-  if (pathname.startsWith("/api/v1/public/") && req.method === "GET") {
+  if (pathname.startsWith("/api/v1/public/") && !kabinetApi && req.method === "GET") {
     const ip = clientIp(req)
     const isDemoAccess = pathname.startsWith("/api/v1/public/demo-access/")
     // The answer behind a «ссылка на местоположение». Its token is the whole
@@ -774,6 +796,9 @@ const authMiddleware = auth(async (req) => {
     const appDownloadPage = matchesPublicPath(pathname, "/field") || matchesPublicPath(pathname, "/time")
     // The branch screen (a tablet at the entrance, no account) has the same switch.
     const branchScreenPage = matchesPublicPath(pathname, "/screen")
+    // «Kabinetim» is opened by people with no language cookie on a new computer; it speaks Azerbaijani until they
+    // choose, and its AZ · RU · EN switch is a `?lang=` link like the app pages'.
+    const kabinetPage = matchesPublicPath(pathname, "/kabinet")
     const linkLocaleQuery = pathname.startsWith("/legal/")
       || pathname.startsWith("/share/location/")
       || pathname.startsWith("/ticket-closure/")
@@ -783,6 +808,7 @@ const authMiddleware = auth(async (req) => {
       || matchesPublicPath(pathname, "/connect/whatsapp")
       || appDownloadPage
       || branchScreenPage
+      || kabinetPage
       ? req.nextUrl.searchParams.get("lang")
       : null
     // The guided demo exists in exactly one language — the scenario's — so it
@@ -802,7 +828,7 @@ const authMiddleware = auth(async (req) => {
         ? linkLocaleQuery
         // An agent opening the link for the first time has no language cookie;
         // these apps are used in Azerbaijan, so their pages start in Azerbaijani.
-        : localeCookie ?? (appDownloadPage || branchScreenPage ? "az" : undefined))
+        : localeCookie ?? (appDownloadPage || branchScreenPage || kabinetPage ? "az" : undefined))
     if (publicLocale) {
       requestHeaders.set("x-locale", publicLocale)
     }

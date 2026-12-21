@@ -31,6 +31,10 @@ export const RATE_LIMIT_CONFIG = {
   // address for everybody signing in. The routes limit each number and each
   // address themselves; this is only the flood ceiling (2026-11-05).
   mobileAuth: { maxRequests: 300, windowMs: 60000 } as RateLimitConfig,
+  // «Kabinetim» (/api/v1/public/kabinet/*, src/lib/mtm/kabinet): the employees of an office open their panel from one
+  // address at nine in the morning, a few requests each. Sign-in inside it is limited per address and per number by
+  // Time's own handlers; this is only the flood ceiling.
+  kabinet: { maxRequests: 300, windowMs: 60000 } as RateLimitConfig,
 }
 
 /**

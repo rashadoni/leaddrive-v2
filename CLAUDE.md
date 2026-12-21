@@ -3756,6 +3756,36 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
   attendance database gate» в `static-checks` и в деплое), `lib-mtm-employee-templates.test.ts` (места подписи на настоящих
   PDF), `mtm-employee-documents-ui.test.ts`.
 
+## «Kabinetim»: вход сотрудника с компьютера — `src/lib/mtm/kabinet` (2026-12-20)
+
+Шаг 3а того же макета («Начинай шаг 3»): `/kabinet/<адрес компании>` — сотрудник Kadr uçotu входит тем же номером и
+паролем, что в Time (или кодом из WhatsApp ставит пароль), и видит свою панель стеной плиток, как «Bütün modullar»: «Bu
+gün», «İş vaxtım» (Giriş-çıxış, Məzuniyyət, Müraciətlərim), «Sənədlər və məlumatlar» (İmzalanacaq sənədlər, Sənədlərim,
+Mənim məlumatlarım), «Hesabım». Ссылку для сотрудников HR берёт в блоке «Kim artıq Time-dadır» на странице сотрудников.
+
+- **Второго входа нет: кабинет — это Time в браузере.** Вход, код и пароль идут прямо в обработчики Time
+  (`/api/v1/mtm/mobile/auth*` с `application: "TIME"`, `askTime` в `time-sign-in.ts`), и полученный токен Time ложится в
+  куку `ld_kabinet` — httpOnly, Secure, SameSite=Strict, путь только `/api/v1/public/kabinet`, 7 дней. Скрипту страницы токен
+  не отдаётся никогда. Сессии CRM на `/kabinet` нет (`documentCarriesSession`).
+- **Каждый запрос проверяет токен тем же `resolveMobileAuth`, что запросы Time** (`kabinetAuthOfToken`, проба по пути
+  профиля Time): уволен, сменён пароль, выключен Kadr uçotu, снято участие — следующее нажатие отвечает 401
+  `KABINET_SIGNED_OUT` и стирает куку. Полевой агент и компания без Kadr uçotu — 403 `KABINET_NOT_FOR_YOU`.
+- **Маршрут кабинета — только `withKabinet`** (`session.ts`): запись принимается только с той же страницы (`Sec-Fetch-Site`
+  и `Origin`), обработчик идёт под `runWithTenant` организации человека, `AttendanceRequestError` — его кодом. Свои
+  данные читаются прежними хранилищами раздела (заявки, отпуск, личное дело — `readOwnDossierView`, секреты точками),
+  чужих путей нет: ни одного id человека в запросе. Обёртка названа в обоих поисках пропусков RLS и в
+  `rls-bypass-classifier.test.ts`.
+- **«İmzala» выдаёт новую ссылку на подпись** (`openOwnSigning`): токен подписанта меняется сравнением-и-заменой, ссылка из
+  WhatsApp перестаёт работать (экран это говорит), журнал конверта пишет `signer_reminded` с `{by: "kabinet"}`. Только
+  когда очередь сотрудника (409 `KABINET_DOCUMENT_NOT_YOUR_TURN`, пока не подписала компания). Копия — только подписанному.
+- **Прокси**: страница `/kabinet` открыта, без кэша и индексации, язык — `?lang=`, по умолчанию az; все запросы к
+  `/api/v1/public/kabinet/` — своя корзина `kabinet:<ip>` (300 в минуту), не общие публичные.
+- Не сделано (3б и дальше): табель, «Əməkdaşlar», «Rəhbərlər üçün», календарь команды, объявления (шаг 6), отметка прихода с
+  компьютера — отмечаются по-прежнему в Time.
+- Стерегут `mtm-kabinet-postgres.test.ts` (настоящие маршруты под политикой тенанта: вход, чужая страница, агент, свои
+  заявки, документы и очередь подписи, личное дело, смена пароля в другом месте; шаг «MTM attendance database gate» в
+  `static-checks` и в деплое) и `kabinet-ui.test.ts` (настоящий кабинет в jsdom, az).
+
 ## MTM: «Parametrlər» — стена плиток: `src/app/(dashboard)/mtm/settings/settings-wall.ts` (2026-12-20)
 
 Владелец: «параметры не все понятны… интерактивнее с понятными иконками и сеткой, как когда нажимаешь все модули»;
