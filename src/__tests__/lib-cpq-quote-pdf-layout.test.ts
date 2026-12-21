@@ -11,10 +11,11 @@
 import { describe, it, expect } from "vitest"
 import { inflateSync } from "node:zlib"
 import { jsPDF } from "jspdf"
-import { generateQuotePdf, layoutQuoteTable, quotePdfLanguage, QUOTE_COLUMN_GAP, type QuotePdfInput } from "@/lib/cpq/quote-pdf"
+import { generateQuotePdf, layoutQuoteTable, quotePdfLanguage, QUOTE_COLUMN_GAP, QUOTE_PAGE_BOTTOM, QUOTE_ROW_SPLITS_ABOVE, type QuotePdfInput } from "@/lib/cpq/quote-pdf"
 import { registerUnicodeFont } from "@/lib/pdf/unicode-font"
 
-interface Run { text: string; x: number; y: number; size: number; bold: boolean }
+/** `page` counts from 1: jsPDF writes one content stream a page, in the pages' order. */
+interface Run { text: string; x: number; y: number; size: number; bold: boolean; page: number }
 
 const PT_PER_MM = 72 / 25.4
 
@@ -49,7 +50,9 @@ function pdfRuns(bytes: Uint8Array): Run[] {
   const boldFonts = new Set(dejaVu.length >= 2 ? [dejaVu[dejaVu.length - 1][1]] : [])
   const decode = (hex: string) => (hex.match(/.{4}/g) ?? []).map((unit) => map.get(unit.toLowerCase()) ?? "?").join("")
   const runs: Run[] = []
+  let page = 0
   for (const stream of streams) {
+    const before = runs.length
     for (const block of stream.matchAll(/BT([\s\S]*?)ET/g)) {
       let size = 0
       let bold = false
@@ -61,9 +64,10 @@ function pdfRuns(bytes: Uint8Array): Run[] {
         else if (op[3]) leading = Number(op[3])
         else if (op[4]) { x += Number(op[4]); y += Number(op[5]) }
         else if (op[0] === "T*") y -= leading
-        else if (op[6]) runs.push({ text: decode(op[6]), x, y, size, bold })
+        else if (op[6]) runs.push({ text: decode(op[6]), x, y, size, bold, page: page + 1 })
       }
     }
+    if (runs.length > before) page += 1
   }
   return runs
 }
@@ -131,7 +135,8 @@ describe("quote PDF language", () => {
     const texts = runs.map((r) => r.text)
     // The decoder tells the weights apart (the gap checks below rely on it).
     expect(runs.find((r) => r.text === "CƏMİ")?.bold).toBe(true)
-    expect(runs.find((r) => r.text === "Ofis stulu")?.bold).toBe(false)
+    expect(runs.find((r) => r.text === "Ofis stulu")?.bold).toBe(true)
+    expect(runs.find((r) => r.text === "24")?.bold).toBe(false)
     for (const word of ["KOMMERSİYA TƏKLİFİ", "TƏKLİF EDƏN", "MÜŞTƏRİ", "Mal / xidmət", "Miqdar", "Qiymət, AZN", "Məbləğ, AZN", "Ara cəm", "CƏMİ"]) {
       expect(texts).toContain(word)
     }
@@ -301,7 +306,8 @@ describe("quote PDF in blocks", () => {
     expect(texts.filter((t) => /\b310,00\b|365,80/.test(t))).toEqual([])
     expect(texts).not.toContain("ИТОГО")
     // The monthly block stands above the one-time one, whatever order the lines were saved in.
-    const monthly = runs.find((r) => r.text === "Каждый месяц")!
+    // The same words label the sums at the top; the blocks' own titles are the larger ones.
+    const monthly = runs.find((r) => r.text === "Каждый месяц" && r.size > 12)!
     const once = runs.find((r) => r.text === "Один раз" && r.size === monthly.size)!
     const optional = runs.find((r) => r.text === "По вашему желанию")!
     expect(monthly.y).toBeGreaterThan(once.y)
@@ -402,4 +408,174 @@ describe("quote PDF in blocks", () => {
     // No line names a unit — no column for it.
     expect(texts).not.toContain("Ед.")
   })
+})
+
+/**
+ * Owner 2026-12-21, on KP-2026-006: «что за ужасное оформление… чтоб таких косяков не было с переходом
+ * страниц». Page 1 ended with the title «İstəyinizə görə» and its table header with no row under them,
+ * the description stood in a narrow strip beside an empty half of the page, and the note had the third
+ * page to itself.
+ */
+describe("quote PDF: the look and the page breaks", () => {
+  const mm = (run: Run) => 297 - run.y / PT_PER_MM
+  const bullets = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => `• ${prefix}-${String(i + 1).padStart(2, "0")} modul`).join("\n")
+  const option = (k: number) => ({
+    productName: `Seçim ${k}`,
+    description: bullets(`S${k}`, 4),
+    quantity: "1",
+    unitPrice: String(50 * k),
+    lineDiscountAmount: "0",
+    lineDiscountPct: null,
+    lineTotal: String(50 * k),
+    sortOrder: k,
+    billingPeriod: "month",
+    unit: "paket",
+    optional: true,
+  })
+  /** The owner's quote in shape: one monthly line with a long list under it, options, a note. */
+  const proposal = (listed: number, overrides: Partial<QuotePdfInput["quote"]> = {}) =>
+    quote({
+      version: 1,
+      subtotal: "400",
+      totalAmount: "4800",
+      notes: "Birinci qeyd sətri.\nİkinci qeyd sətri.\nÜçüncü qeyd sətri.",
+      lineItems: [
+        { productName: "LeadDrive CRM", description: listed > 0 ? bullets("M", listed) : null, quantity: "5", unitPrice: "80", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "400", sortOrder: 0, billingPeriod: "month", unit: "istifadəçi" },
+        ...[1, 2, 3, 4, 5, 6].map(option),
+      ],
+      ...overrides,
+    })
+  const isFooter = (run: Run) => mm(run) > QUOTE_PAGE_BOTTOM + 5
+
+  it("what the customer pays stands at the top, above the first table; the term's sum is not there unless asked", () => {
+    const runs = render("az", proposal(6))
+    const price = runs.find((r) => r.text === "400,00 AZN" && r.size >= 14)!
+    const firstHeader = runs.find((r) => r.text === "Mal / xidmət")!
+    expect(price.page).toBe(1)
+    expect(price.y).toBeGreaterThan(firstHeader.y)
+    // Beside the one sum: what it does not say by itself.
+    const vat = runs.find((r) => r.text === "ƏDV tətbiq edilmir.")!
+    expect(Math.abs(mm(vat) - mm(price))).toBeLessThan(10)
+    expect(vat.x).toBeGreaterThan(price.x + widthPt(price))
+    expect(runs.map((r) => r.text).filter((t) => /4 800,00|12 ay üçün/.test(t))).toEqual([])
+  })
+
+  it("a description runs the width of the table, a bullet's second line hangs under its words", () => {
+    const long = "• Omni-Channel: WhatsApp, Instagram, Facebook Messenger və Telegram mesajları bir pəncərədə toplanır. Hər yazışmanın cavabdehi olur, cavabsız qalan mesajlar görünür."
+    const runs = render("az", proposal(0, { lineItems: [{ ...proposal(0).lineItems[0], description: `Bir sistemdə hər şey.\n${long}` }] }))
+    const amountHeader = runs.find((r) => r.text === "Məbləğ, AZN")!
+    const unitHeader = runs.find((r) => r.text === "Vahid")!
+    const first = runs.find((r) => r.text.startsWith("Omni-Channel"))!
+    const second = runs.find((r) => r.page === first.page && r.x === first.x && r.y < first.y && r.y > first.y - 12)!
+    // Past the item column, under the numbers' columns — and still inside the table.
+    expect(first.x + widthPt(first)).toBeGreaterThan(unitHeader.x)
+    expect(first.x + widthPt(first)).toBeLessThanOrEqual(amountHeader.x + widthPt(amountHeader) + 0.5)
+    const bullet = runs.find((r) => r.text === "•" && Math.abs(r.y - first.y) < 0.5)!
+    expect(bullet.x).toBeLessThan(first.x)
+    expect(second.text.length).toBeGreaterThan(3)
+    expect(runs.filter((r) => r.text === "•")).toHaveLength(1)
+    // The paragraph before the list starts where the bullet does.
+    expect(runs.find((r) => r.text === "Bir sistemdə hər şey.")!.x).toBeCloseTo(bullet.x, 1)
+  })
+
+  it("a line without a discount leaves its discount cell empty", () => {
+    const lineItems = [
+      { productName: "Endirimli", description: null, quantity: "1", unitPrice: "100", lineDiscountAmount: "10", lineDiscountPct: null, lineTotal: "90", sortOrder: 0 },
+      { productName: "Endirimsiz", description: null, quantity: "1", unitPrice: "200", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "200", sortOrder: 1 },
+    ]
+    const runs = render("az", quote({ lineItems, subtotal: "290", totalAmount: "290" }))
+    const plainRow = runs.find((r) => r.text === "Endirimsiz")!
+    expect(runs.filter((r) => Math.abs(r.y - plainRow.y) < 0.5).map((r) => r.text)).toEqual(["2", "Endirimsiz", "1", "200,00", "200,00"])
+    expect(runs.map((r) => r.text)).toContain("10,00")
+    expect(runs.map((r) => r.text)).not.toContain("0,00")
+  })
+
+  // The first row's list grows a line at a time, so every edge of every page passes under every
+  // part of the document: a title, a header, a row, a total, the note.
+  it("nothing is left alone at a page's edge, whatever the length of the text", () => {
+    const seen = { pages: new Set<number>(), splitRows: 0, movedTotals: 0 }
+    for (let listed = 0; listed <= 75; listed += 1) {
+      const runs = render("az", proposal(listed))
+      const at = `listed ${listed}`
+      const body = runs.filter((r) => !isFooter(r))
+      seen.pages.add(Math.max(...runs.map((r) => r.page)))
+      // Nothing of the document stands in the footer's room, and nothing leaves the page.
+      for (const run of body) expect(mm(run), `${at}: «${run.text}»`).toBeLessThanOrEqual(QUOTE_PAGE_BOTTOM + 0.5)
+      for (const run of runs) expect((run.x + widthPt(run)) / PT_PER_MM, `${at}: «${run.text}»`).toBeLessThanOrEqual(210 - 10)
+      const under = (run: Run) => body.filter((r) => r.page === run.page && r.y < run.y - 1)
+      const over = (run: Run) => body.filter((r) => r.page === run.page && r.y > run.y + 1)
+
+      // A table header always has a row, or the rest of one, under it.
+      const headers = body.filter((r) => r.text === "Mal / xidmət")
+      for (const header of headers) {
+        const below = under(header)
+        expect(below.length, `${at}: header alone on page ${header.page}`).toBeGreaterThan(0)
+        expect(below.some((r) => /^(LeadDrive CRM|Seçim \d)/.test(r.text)), `${at}: no row under the header on page ${header.page}`).toBe(true)
+      }
+      // A block's title has its table right under it.
+      for (const title of body.filter((r) => r.size > 12 && (r.text === "Hər ay" || r.text === "İstəyinizə görə"))) {
+        const header = headers.find((r) => r.page === title.page && r.y < title.y)
+        expect(header, `${at}: «${title.text}» without its table`).toBeTruthy()
+        expect((title.y - header!.y) / PT_PER_MM, `${at}: «${title.text}»`).toBeLessThan(12)
+      }
+      // The block's total stays with the end of its last row.
+      const total = body.find((r) => r.text === "Aylıq cəmi")!
+      const listEnd = body.filter((r) => /^M-\d\d modul$/.test(r.text)).at(-1) ?? body.find((r) => r.text === "LeadDrive CRM")!
+      expect(total.page, `${at}: the total left its row`).toBe(listEnd.page)
+      expect(total.y).toBeLessThan(listEnd.y)
+
+      // A short row is whole on one page.
+      for (const k of [1, 2, 3, 4, 5, 6]) {
+        const parts = body.filter((r) => r.text === `Seçim ${k}` || r.text.startsWith(`S${k}-`))
+        expect(parts).toHaveLength(5)
+        expect(new Set(parts.map((r) => r.page)).size, `${at}: «Seçim ${k}» cut in two`).toBe(1)
+      }
+      // The long row, when it goes on over the page: at least two lines on each side, and the next page says whose they are.
+      const list = body.filter((r) => /^M-\d\d modul$/.test(r.text))
+      expect(list).toHaveLength(listed)
+      const listPages = [...new Set(list.map((r) => r.page))]
+      if (listPages.length > 1) {
+        seen.splitRows += 1
+        expect(listed * 3.4, at).toBeGreaterThan(QUOTE_ROW_SPLITS_ABOVE - 10)
+        for (const page of listPages) expect(list.filter((r) => r.page === page).length, `${at}: page ${page}`).toBeGreaterThanOrEqual(2)
+        const head = body.find((r) => r.text === "LeadDrive CRM")!
+        expect(list.filter((r) => r.page === head.page).length, at).toBeGreaterThanOrEqual(3)
+        for (const page of listPages.slice(1)) {
+          expect(body.some((r) => r.page === page && r.text === "LeadDrive CRM (davamı)"), `${at}: page ${page}`).toBe(true)
+        }
+      }
+      if (total.page !== body.find((r) => r.text === "LeadDrive CRM")!.page) seen.movedTotals += 1
+
+      // The note: its title with its text, never one line alone.
+      const label = body.find((r) => r.text === "QEYD")!
+      const noteLines = body.filter((r) => /qeyd sətri\.$/.test(r.text))
+      expect(noteLines).toHaveLength(3)
+      expect(noteLines.filter((r) => r.page === label.page && r.y < label.y).length, `${at}: the note's title alone`).toBeGreaterThanOrEqual(2)
+      for (const page of new Set(noteLines.map((r) => r.page))) {
+        expect(noteLines.filter((r) => r.page === page).length, `${at}: one line of the note alone`).toBeGreaterThanOrEqual(2)
+      }
+      // Every page but the first opens with a table header or the note — not with a total or a stray line.
+      for (const page of new Set(body.map((r) => r.page))) {
+        if (page === 1) continue
+        const top = body.filter((r) => r.page === page).sort((a, b) => b.y - a.y)[0]
+        expect(["№", "Mal / xidmət", "QEYD", "İstəyinizə görə"].includes(top.text) || /AZN$/.test(top.text) || top.text === "Vahid" || top.text === "Miqdar", `${at}: page ${page} opens with «${top.text}»`).toBe(true)
+        expect(over(top)).toHaveLength(0)
+      }
+    }
+    // The sweep did meet what it is for.
+    expect(seen.pages.has(2) && seen.pages.has(3)).toBe(true)
+    expect(seen.splitRows).toBeGreaterThan(10)
+    expect(seen.movedTotals).toBeGreaterThan(3)
+  }, 120_000)
+
+  it("the one-time quote keeps its total with its last row too", () => {
+    for (let rows = 30; rows <= 44; rows += 1) {
+      const lineItems = Array.from({ length: rows }, (_, i) => ({ productName: `Mal ${i + 1}`, description: null, quantity: "1", unitPrice: "10", lineDiscountAmount: "0", lineDiscountPct: null, lineTotal: "10", sortOrder: i }))
+      const runs = render("az", quote({ lineItems, subtotal: String(rows * 10), totalAmount: String(rows * 10), notes: null }))
+      const total = runs.find((r) => r.text === "CƏMİ")!
+      const last = runs.find((r) => r.text === `Mal ${rows}`)!
+      expect(total.page, `rows ${rows}`).toBe(last.page)
+      expect(mm(total), `rows ${rows}`).toBeLessThanOrEqual(QUOTE_PAGE_BOTTOM)
+    }
+  }, 60_000)
 })
