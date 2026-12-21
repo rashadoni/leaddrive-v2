@@ -13,6 +13,7 @@ import {
 } from "recharts"
 import { Plus, DollarSign, AlertTriangle, Clock, CreditCard, Trash2, ArrowRight, XCircle, Paperclip, Pencil } from "lucide-react"
 import type { Bill } from "@/lib/finance/types"
+import { usePageJob } from "@/lib/client/page-job"
 import { BillDialog, BillPaymentDialog, localDay } from "./bill-dialog"
 import { CurrencySwitch, fmt, money, useAgingLabel } from "./finance-shared"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
@@ -48,7 +49,9 @@ export function APDashboard() {
   // there is nothing to select for.
   const canSelect = canWrite || canDelete
   /** The bill in the window: a new one or one of the list. */
-  const [opened, setOpened] = useState<"new" | string | null>(null)
+  const [opened, setOpened] = useState<"new" | "new-file" | string | null>(null)
+  // «Read a supplier's bill from a file» — Da Vinci's job on the page — is the new bill's own window.
+  usePageJob("bill-file", canWrite, () => setOpened("new-file"))
   const [paying, setPaying] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
@@ -322,7 +325,7 @@ export function APDashboard() {
         ) : null}
       </div>
 
-      {opened === "new" && <BillDialog bill={null} readOnly={false} mayRemoveFiles={canDelete} categories={categories} onClose={() => setOpened(null)} />}
+      {(opened === "new" || opened === "new-file") && <BillDialog bill={null} readOnly={false} fromFile={opened === "new-file"} mayRemoveFiles={canDelete} categories={categories} onClose={() => setOpened(null)} />}
       {openedBill && <BillDialog key={openedBill.id} bill={openedBill} readOnly={!canWrite} mayRemoveFiles={canDelete} categories={categories} onClose={() => setOpened(null)} />}
       {payingBill && <BillPaymentDialog bill={payingBill} onClose={() => setPaying(null)} />}
     </div>

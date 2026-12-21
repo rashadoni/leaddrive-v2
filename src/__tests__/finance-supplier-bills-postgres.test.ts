@@ -216,6 +216,24 @@ CREATE POLICY tenant_isolation ON "${table}"
     }
   })
 
+  it("a bill kept as a draft is no debt, never late, until it is taken into work", async () => {
+    // Read from the supplier's file (src/lib/finance/bill-read.ts), a bill is saved as a draft for the person to check.
+    const id = await entered({ status: "draft", dueDate: day(-3), totalAmount: 80 })
+    expect(await open(id)).toMatchObject({ status: "draft", totalAmount: 80, balanceDue: 80 })
+    // A debt is a bill of an open status, and a draft is not one of them.
+    const { openBillsWhere } = await import("@/lib/finance/open-items")
+    const owed = (): Promise<number> => bypass(async () => await prisma.bill.count({ where: { ...openBillsWhere(ORG), id } }))
+    expect(await owed()).toBe(0)
+    // Corrected while a draft, it stays a draft — its day is past, and it is still not «overdue».
+    expect((await change(id, { totalAmount: 90 })).data).toMatchObject({ status: "draft", balanceDue: 90 })
+    // «В работу» — the list's own press: from then on it is a debt, and late.
+    expect((await change(id, { status: "pending" })).data.status).toBe("overdue")
+    expect(await owed()).toBe(1)
+    // A new bill is a draft or a bill in work, nothing else by its sender's word.
+    expect((await enter({ status: "paid" })).status).toBe(400)
+    expect((await open(await entered({ status: "pending" }))).status).toBe("pending")
+  })
+
   it("one number is one bill of a supplier in a year", async () => {
     const first = await entered({ vendorName: "Bakcell", billNumber: "15", issueDate: "2026-03-01" })
     expect(await enter({ vendorName: "BAKCELL", billNumber: "15", issueDate: "2026-09-01" })).toMatchObject({ status: 409, code: "NUMBER_TAKEN" })

@@ -25,6 +25,22 @@ export default function FinanceBillsHelpEn() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Fill a bill in from a file">
+        <HelpStep n={1}>
+          <p>Press <HelpKey>New Bill</HelpKey> and, at the top of the window, choose the supplier's bill with <HelpKey>Choose a file</HelpKey>: a PDF or a photo (JPG, PNG, WEBP). The same window opens from the <HelpKey>Da Vinci</HelpKey> button in the top bar — «Read a supplier's bill from a file».</p>
+          <HelpCallout kind="see" label="What you will see">Up to half a minute of «reading», then the fields filled in: supplier, number, amount, currency, date. The file stands beside the fields, to check them against.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Look at the mark beside each field: <HelpKey>from the file</HelpKey> — the value was taken from the file; <HelpKey>not in the file</HelpKey> — the file does not say it, the field is empty; <HelpKey>not readable</HelpKey> — it is in the file but could not be read. Fill in what is empty and correct what is wrong.</p>
+          <HelpCallout kind="see" label="What you will see">As soon as you change a field its mark goes: it is yours now.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p>Press <HelpKey>Save as a draft</HelpKey>. If everything is right, press <HelpKey>Activate</HelpKey> on that line of the list.</p>
+          <HelpCallout kind="see" label="What you will see">The bill in the list with the status «Draft», and the file that was read attached to it. A draft is not a debt and is never overdue — only after «Activate».</HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="security">Da Vinci saves and pays nothing by itself, and never makes up what the file does not say. The reading is paid from the company's AI limit (Settings → AI & spend).</HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Correct a bill">
         <HelpStep n={1}>
           <p>Press <HelpKey>Edit</HelpKey> in the bill’s row, or the number itself.</p>

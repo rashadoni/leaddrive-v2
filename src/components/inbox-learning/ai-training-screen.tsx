@@ -22,6 +22,7 @@ import {
 import type { ChannelDetail, ChannelSummary, DifferenceView, LearnedItemView, LearningProgress } from "@/lib/inbox/learning/service"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import { PriceListDialog } from "@/components/inbox-learning/price-list-dialog"
+import { usePageJob } from "@/lib/client/page-job"
 import { AgentWordsCard, ChannelExtras, CommonRules, ModeChooser, useChannelAgent } from "@/components/inbox-learning/agent-panel"
 
 /**
@@ -68,6 +69,8 @@ export function AiTrainingScreen() {
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [pasting, setPasting] = useState(false)
+  // «Paste a price list» — one of Da Vinci's jobs on the page — is this screen's own window, on the channel that is open.
+  usePageJob("price-list", Boolean(selected), () => setPasting(true))
   const [removed, setRemoved] = useState<LearnedItemView[]>([])
   const [flash, setFlash] = useState<string | null>(null)
   const [handover, setHandover] = useState(false)

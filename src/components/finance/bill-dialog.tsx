@@ -20,13 +20,14 @@ import { Label } from "@/components/ui/label"
 import { Select } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { typedNumber } from "@/lib/clm/contract-documents"
-import { CURRENCY_SYMBOLS } from "@/lib/currency"
+import { CURRENCY_SYMBOLS, getCurrencySymbol } from "@/lib/currency"
 import { BILL_FILE_ACCEPT, BILL_FILES_MAX, REFUSED_FIELD, billFileRefusal, type BillRefusal } from "@/lib/finance/bills"
-import { FinanceApiError, useAddBillFile, useCreateBill, useCreateBillPayment, useRemoveBillFile, useUpdateBill } from "@/lib/finance/hooks"
+import { FinanceApiError, useAddBillFile, useCreateBill, useCreateBillPayment, useReadBillFile, useRemoveBillFile, useUpdateBill, type BillFileRead } from "@/lib/finance/hooks"
 import type { Bill, BillFile, BillInput } from "@/lib/finance/types"
 import { formatDate } from "@/lib/format-date"
 import { formatFileSize } from "@/lib/format-file-size"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
+import { BillFieldMarkPill, BillFilePreview, BillFileReader, billReadRefusal, type BillFieldMark, type BillReadState } from "./bill-file-reader"
 import { money } from "./finance-shared"
 
 type Field = "vendor" | "billNumber" | "title" | "totalAmount" | "currency" | "issueDate" | "dueDate"
@@ -53,10 +54,12 @@ function formOf(bill: Bill | null) {
 
 export const billFileUrl = (billId: string, fileId: string) => `/api/finance/payables/${billId}/files/${fileId}`
 
-export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose }: {
+export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, fromFile = false, onClose }: {
   /** The bill as the list has it now; null — a new one. */
   bill: Bill | null
   readOnly: boolean
+  /** A new bill opened to be read from the supplier's file (Da Vinci's job on the page). */
+  fromFile?: boolean
   /** A file already stored goes only by the hand of who may delete in «Finance». */
   mayRemoveFiles: boolean
   /** Categories already used: «Аренда» and «аренда » would be two slices of the overview. */
@@ -69,6 +72,7 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
   const update = useUpdateBill()
   const addFile = useAddBillFile()
   const removeFile = useRemoveBillFile()
+  const readFile = useReadBillFile()
   const { currency, setCurrency } = useCurrencyField(bill?.currency)
 
   const [start, setStart] = useState(() => formOf(bill))
@@ -82,11 +86,19 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
   const [refused, setRefused] = useState<{ field: Field | null; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
+  /** The supplier's file the form was filled from, and what it gave: said at each field until the person changes it. */
+  const [read, setRead] = useState<BillReadState>({ step: "idle" })
+  const [marks, setMarks] = useState<Partial<Record<Field, BillFieldMark>>>({})
+  const [vat, setVat] = useState<string | null>(null)
+  const readFrom = read.step === "done" ? read.file : null
 
   const paid = bill?.paidAmount ?? 0
   const set = (changes: Partial<typeof form>) => {
     setForm((now) => ({ ...now, ...changes }))
     setRefused(null)
+    // A field the person has changed is theirs now, not the file's.
+    const touched = Object.keys(changes).map((key) => (key === "vendorName" || key === "vendorId" ? "vendor" : key)) as Field[]
+    setMarks((now) => (touched.some((field) => now[field]) ? Object.fromEntries(Object.entries(now).filter(([field]) => !touched.includes(field as Field))) : now))
   }
   const total = typedNumber(form.totalAmount)
   const changed = JSON.stringify(form) !== JSON.stringify(start) || (startCurrency !== null && currency !== startCurrency) || queue.length > 0
@@ -129,10 +141,59 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
     setQueue((now) => [...now, ...added])
   }
 
+  const readProblem = (code: string | undefined, said: string) => (
+    code === "FILE_TYPE" ? t("readType") : code === "FILE_TOO_BIG" ? t("fileTooBig") : code === "IMAGE_TOO_BIG" ? t("readImageTooBig")
+      : code === "FILE_EMPTY" || code === "NO_FILE" ? t("fileBroken") : code === "RATE_LIMITED" ? t("readBusy") : code === "NOTHING_READ" ? t("readNothing")
+        // Why Da Vinci is not there is said by the gateway itself, in the reader's language.
+        : code === "AI_UNAVAILABLE" && said ? said : t("readFailed")
+  )
+
+  /** What the file says goes into the form; what it does not say is marked, never guessed. */
+  const applyRead = (file: File, result: BillFileRead) => {
+    const { values, gaps, vendor } = result
+    const changes: Partial<typeof form> = {}
+    const next: Partial<Record<Field, BillFieldMark>> = {}
+    if (values.vendorName) {
+      Object.assign(changes, { vendorName: vendor?.name ?? values.vendorName, vendorId: vendor?.id ?? null })
+      next.vendor = "file"
+    } else next.vendor = gaps.vendorName
+    for (const key of ["billNumber", "title", "totalAmount", "issueDate", "dueDate"] as const) {
+      const value = values[key]
+      if (value) { changes[key] = value; next[key] = "file" } else next[key] = gaps[key]
+    }
+    if (values.currency) { setCurrency(values.currency); next.currency = "file" } else next.currency = gaps.currency
+    // To the cent: a tax is not rounded to whole manats the way the lists round a debt.
+    const taxed = values.vatAmount ? `${Number(values.vatAmount).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${getCurrencySymbol(values.currency ?? currency)}` : null
+    if (taxed && !form.notes.trim()) changes.notes = t("readVat", { sum: taxed })
+    setForm((now) => ({ ...now, ...changes }))
+    setMarks(next)
+    setVat(taxed)
+    setRefused(null)
+    setRead({ step: "done", file, filled: Object.values(next).filter((mark) => mark === "file").length })
+  }
+
+  const chooseToRead = (file: File) => {
+    // The file read before gives way to this one, among the bill's files too.
+    const before = read.step === "idle" ? null : read.file
+    setQueue((now) => [...now.filter((item) => item.file !== before), ...(billFileRefusal(file) || files.length + now.length >= BILL_FILES_MAX ? [] : [{ file }])])
+    setMarks({})
+    setVat(null)
+    const refusal = billReadRefusal(file)
+    if (refusal) { setRead({ step: "failed", file, text: readProblem(refusal, "") }); return }
+    setRead({ step: "reading", file })
+    readFile.mutate(file, {
+      onSuccess: (result) => applyRead(file, result),
+      onError: (error) => setRead({ step: "failed", file, text: readProblem(error instanceof FinanceApiError ? error.code : undefined, error instanceof Error ? error.message : "") }),
+    })
+  }
+
+  // Read from a file, the bill is kept as a draft: no debt until the person takes it into work.
+  const asDraft = !billId && read.step === "done"
   const asInput = (): BillInput => ({
     vendorId: form.vendorId, vendorName: form.vendorName.trim(), billNumber: form.billNumber.trim(), title: form.title.trim(),
     totalAmount: total ?? 0, currency, issueDate: form.issueDate, dueDate: form.dueDate || null,
     category: form.category.trim() || null, notes: form.notes.trim() || null,
+    ...(asDraft ? { status: "draft" as const } : {}),
   })
 
   const save = async () => {
@@ -148,6 +209,7 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
     try {
       let id = billId
       const now = asInput()
+      const draft = asDraft
       if (!id) {
         id = (await create.mutateAsync(now)).id
         setBillId(id)
@@ -178,7 +240,7 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
       }
       setQueue(left)
       if (left.length > 0) { toast.error(t("savedWithoutFiles", { count: left.length })); return }
-      toast.success(t(bill ? "saved" : "created"))
+      toast.success(t(draft ? "draftSaved" : bill ? "saved" : "created"))
       onClose()
     } catch (error) {
       const refusal = refusalText(error)
@@ -200,12 +262,16 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
   const payments = bill?.payments ?? []
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) close() }} widthClassName="max-w-[42rem]" maxHeightClassName="max-h-[92vh]">
+    <Dialog open onOpenChange={(open) => { if (!open) close() }} widthClassName={readFrom ? "max-w-[66rem]" : "max-w-[42rem]"} maxHeightClassName="max-h-[92vh]">
       <DialogHeader><DialogTitle>{bill ? t("billTitleOf", { number: bill.billNumber }) : t("newBillTitle")}</DialogTitle></DialogHeader>
       <DialogContent>
-        <fieldset disabled={readOnly || saving} className="grid gap-4">
+       <div className={readFrom ? "grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : undefined}>
+        {readFrom && <BillFilePreview file={readFrom} />}
+        <div className="min-w-0">
+        {!bill && !readOnly && !billId && <BillFileReader state={read} highlighted={fromFile} disabled={saving} onChoose={chooseToRead} />}
+        <fieldset disabled={readOnly || saving || read.step === "reading"} className="grid gap-4">
           <div>
-            <Label htmlFor={fieldId("vendor")}>{t("vendor")} *</Label>
+            <Label htmlFor={fieldId("vendor")}>{t("vendor")} *</Label><BillFieldMarkPill mark={marks.vendor} />
             <div className={problems.vendor ? `mt-1 rounded-md ${PROBLEM_FIELD}` : "mt-1"}>
               <CompanyPicker
                 id={fieldId("vendor")}
@@ -224,17 +290,17 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor={fieldId("billNumber")}>{t("billNumber")} *</Label>
+              <Label htmlFor={fieldId("billNumber")}>{t("billNumber")} *</Label><BillFieldMarkPill mark={marks.billNumber} />
               <Input {...field("billNumber")} value={form.billNumber} maxLength={50} onChange={(e) => set({ billNumber: e.target.value })} />
               {problem("billNumber")}
             </div>
             <div>
-              <Label htmlFor={fieldId("title")}>{t("billTitle")} *</Label>
+              <Label htmlFor={fieldId("title")}>{t("billTitle")} *</Label><BillFieldMarkPill mark={marks.title} />
               <Input {...field("title")} value={form.title} maxLength={300} placeholder={t("billTitlePlaceholder")} onChange={(e) => set({ title: e.target.value })} />
               {problem("title")}
             </div>
             <div>
-              <Label htmlFor={fieldId("totalAmount")}>{t("amount")} *</Label>
+              <Label htmlFor={fieldId("totalAmount")}>{t("amount")} *</Label><BillFieldMarkPill mark={marks.totalAmount ?? marks.currency} />
               <div className="flex gap-2">
                 <div className="min-w-0 flex-1">
                   <Input {...field("totalAmount")} inputMode="decimal" value={form.totalAmount} onChange={(e) => set({ totalAmount: e.target.value })} />
@@ -252,6 +318,7 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
               </div>
               {problem("totalAmount")}
               {problem("currency")}
+              {vat && marks.totalAmount === "file" && <p className="mt-1 text-xs text-muted-foreground" data-testid="bill-read-vat">{t("readVat", { sum: vat })}</p>}
               {paid > 0 && !readOnly && <p className="mt-1 text-xs text-muted-foreground">{t("currencyLocked", { currency })}</p>}
             </div>
             <div>
@@ -260,12 +327,12 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
               <datalist id="bill-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist>
             </div>
             <div>
-              <Label htmlFor={fieldId("issueDate")}>{t("issueDate")} *</Label>
+              <Label htmlFor={fieldId("issueDate")}>{t("issueDate")} *</Label><BillFieldMarkPill mark={marks.issueDate} />
               <Input {...field("issueDate")} type="date" value={form.issueDate} onChange={(e) => set({ issueDate: e.target.value })} />
               {problem("issueDate")}
             </div>
             <div>
-              <Label htmlFor={fieldId("dueDate")}>{t("dueDate")}</Label>
+              <Label htmlFor={fieldId("dueDate")}>{t("dueDate")}</Label><BillFieldMarkPill mark={marks.dueDate} />
               <Input {...field("dueDate")} type="date" value={form.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
               {problem("dueDate")}
             </div>
@@ -344,10 +411,12 @@ export function BillDialog({ bill, readOnly, mayRemoveFiles, categories, onClose
           </section>
         )}
         {refused && !refused.field && <div className="mt-4"><FieldProblem text={refused.text} testId="bill-refused" /></div>}
+        </div>
+       </div>
       </DialogContent>
       <DialogFooter>
         <Button variant="outline" onClick={close} disabled={saving}>{readOnly ? t("close") : t("cancel")}</Button>
-        {!readOnly && <Button onClick={() => void save()} disabled={saving}>{saving ? t("saving") : billId ? t("save") : t("createBill")}</Button>}
+        {!readOnly && <Button onClick={() => void save()} disabled={saving || read.step === "reading"} data-testid="bill-save">{saving ? t("saving") : billId ? t("save") : asDraft ? t("saveDraft") : t("createBill")}</Button>}
       </DialogFooter>
     </Dialog>
   )

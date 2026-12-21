@@ -1,4 +1,5 @@
 "use client"
+import type { BillFormField, BillReadGap, BillReadValues } from "@/lib/finance/bill-read"
 import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSession } from "next-auth/react"
@@ -205,6 +206,24 @@ export function useAddBillFile() {
       return apiFetch<BillFile>(`/api/finance/payables/${billId}/files`, orgId, { method: "POST", body })
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
+  })
+}
+
+/** What a supplier's bill file says (src/lib/finance/bill-read.ts). Nothing is saved by the reading. */
+export interface BillFileRead {
+  values: BillReadValues
+  gaps: Partial<Record<BillFormField, BillReadGap>>
+  vendor: { id: string; name: string } | null
+}
+
+export function useReadBillFile() {
+  const orgId = useOrgId()
+  return useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData()
+      body.append("file", file)
+      return apiFetch<BillFileRead>("/api/finance/payables/read-file", orgId, { method: "POST", body })
+    },
   })
 }
 
