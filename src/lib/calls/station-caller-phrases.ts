@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 
@@ -41,7 +42,7 @@ export async function keepCallerPhrase(orgId: string, callId: string, seq: numbe
   if (await stat(target).then(() => true, () => false)) return false
   await ensureTenantDataKeys(orgId)
   await mkdir(directory, { recursive: true, mode: 0o700 })
-  const temporary = `${target}.${process.pid}.${Date.now()}.tmp`
+  const temporary = `${target}.${randomUUID()}.tmp`
   await writeFile(temporary, sealTenantFile(orgId, pcm), { mode: 0o600 })
   await rename(temporary, target)
   return true

@@ -94,6 +94,16 @@ function softVowelsPlain(word: string): string[] {
   return plain === word ? [] : [plain]
 }
 
+// «Doktor Laktobaz № 10 saşe» (call 5795054b, 2026-12-16) was answered «hazırda yoxdur» with the product in the
+// feed: 1C writes it glued, «ДрЛактобас», and «Др» is said «doktor». Such a name is indexed as «doktor» and
+// «лактобас» too. Only behind «Др» / «Dr»: other glued names have other medicines inside them — split,
+// «CoPlavix» came above Plavix for «Plavix 75».
+const DOCTOR_NAME = /(?<![\p{L}\p{M}])(?:Dr|Др)(?:(?=\p{Lu}\p{Ll}{2})([\p{L}\p{M}]+)|(?![\p{L}\p{M}]))/gu
+function doctorWords(rawName: string): string[] {
+  const words = [...rawName.normalize("NFC").matchAll(DOCTOR_NAME)].flatMap(([, glued]) => ["doktor", ...(glued ? [glued.toLowerCase()] : [])])
+  return [...new Set(words)]
+}
+
 // Recognizers write the same sound with different letters: "Moshpa" and
 // "Noşpa", "Ketenal", "Ushag" and "uşaq". Spelling slack is measured on this
 // folded form, where Azerbaijani letters and their digraphs are one letter.
@@ -229,8 +239,8 @@ export class PharmacyNameSearch {
     for (const amount of itemStrengths(name)) this.itemAmounts[item].add(amount)
     const labels = new Set([name])
     let own: Set<string> | null = null
+    let rest = rawName
     if (this.indexWords && source.length) {
-      let rest = rawName
       for (const part of source) rest = rest.replace(part, " ")
       own = new Set(pharmacyWords(normalizePharmacyLabel(rest)))
     }
@@ -243,6 +253,12 @@ export class PharmacyNameSearch {
           if (label !== word && own?.has(word)) own.add(label)
           if (!this.words.has(label)) this.addWord(label)
         }
+      }
+      // The product's own name only: a maker («Dr.Müller Pharma») is not asked for as «doktor».
+      for (const label of doctorWords(rest)) {
+        labels.add(label)
+        own?.add(label)
+        if (!this.words.has(label)) this.addWord(label)
       }
     }
     for (const label of labels) {
