@@ -9,7 +9,45 @@
     "date": "2026-12-21",
     "what": "take",
     "branch": "erp/009-chart-of-accounts"
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-21",
+    "what": "step",
+    "step": 6
    }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
   ]
  }
 }

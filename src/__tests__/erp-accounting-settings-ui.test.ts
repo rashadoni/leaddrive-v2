@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** ERP card 008: «Главное → Настройки» as a person sees it, on the real components. The API is `fetch`. */
+/** ERP cards 008 and 009: «Главное → Настройки» as a person sees it, on the real components. The API is `fetch`. */
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { act, createElement, Suspense, type ComponentProps, type FunctionComponent, type ReactNode } from "react"
@@ -21,9 +21,13 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 import SettingsPage from "@/app/(dashboard)/accounting/settings/page"
 import FunctionalityPage from "@/app/(dashboard)/accounting/settings/functionality/page"
 import ParametersPage from "@/app/(dashboard)/accounting/settings/parameters/page"
+import ChartPage from "@/app/(dashboard)/accounting/settings/chart/page"
+import ChartSetupPage from "@/app/(dashboard)/accounting/settings/parameters/chart/page"
 import OrganizationsPage from "@/app/(dashboard)/accounting/settings/organizations/page"
 import OrganizationPage from "@/app/(dashboard)/accounting/settings/organizations/[id]/page"
 import { LegalEntityFilter } from "@/components/erp/legal-entity-filter"
+import { parseSupply, type ChartAccount } from "@/lib/erp/chart"
+import { CHART_SUPPLY } from "@/lib/erp/chart-supply"
 import { FUNCTIONALITY } from "@/lib/erp/functionality"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -148,6 +152,127 @@ describe("«Настройки» of the books", () => {
   })
 })
 
+describe("the chart of accounts", () => {
+  const SUPPLIED: ChartAccount[] = parseSupply(CHART_SUPPLY).map(({ area: _area, ...account }) => ({ ...account, id: account.code, supplied: true }))
+  const OWN: ChartAccount = { ...SUPPLIED.find((account) => account.code === "205.01")!, id: "own-1", code: "205.01.1", parentCode: "205.01", name: "Mərkəzi anbar", supplied: false }
+  const answerWith = (accounts: ChartAccount[], mayWrite = true) => (call: Call) => call.method === "GET"
+    ? { body: { success: true, data: { accounts, mayWrite } } }
+    : call.method === "POST" ? { status: 201, body: { success: true, data: { account: OWN } } } : { body: { success: true, data: { id: OWN.id } } }
+  const row = (code: string) => at(`[data-account="${code}"]`)
+  const cells = (code: string) => [...row(code).querySelectorAll("td")].map((cell) => cell.textContent)
+
+  it.each([
+    ["az", ["Hesab kodu", "Hesabın adı", "Növ", "Miq.", "B/arx.", "Subkonto 1", "Subkonto 2", "Subkonto 3", ""], ["Mühasibat uçotunun hesablar planı", "Yarat", "Çap", "Hesabın təsviri"]],
+    ["ru", ["Код счёта", "Наименование счёта", "Вид", "Кол.", "Заб.", "Субконто 1", "Субконто 2", "Субконто 3", ""], ["План счетов бухгалтерского учёта", "Создать", "Печать", "Описание счёта"]],
+  ])("u1-A-31: columns, commands and links of the form, in %s", async (locale, columns, [title, create, print, description]) => {
+    respond = answerWith(SUPPLIED)
+    await show(createElement(ChartPage), locale)
+    expect(at("h1").textContent).toBe(title)
+    expect([...container.querySelectorAll("th")].map((th) => th.textContent)).toEqual(columns)
+    button(create); button(print)
+    const links = at('[data-testid="erp-chart-links"]')
+    expect(links.querySelector('a[href="/accounting/settings/parameters/chart"]')).toBeTruthy()
+    const w = words(locale).erpChart.links
+    for (const name of [w.setup, w.items, w.counterparties, `${w.inDocuments} ${w.show}`]) expect(links.textContent).toContain(name)
+
+    await press(button(`2${SUPPLIED.find((account) => account.code === "2")!.name}`))
+    const kind = words(locale).erpChart.kindShort
+    const subkonto = words(locale).erpChart.subkonto
+    expect(cells("205.01")).toEqual(["205.01", "Anbarlarda olan mallar", kind.A, "+", "", subkonto.items, subkonto.batches, "", ""])
+    await press(row("205.01"))
+    const opened = at('[data-account-description="205.01"]')
+    expect(opened.querySelector("h2")!.textContent).toBe(description)
+    expect(opened.textContent).toContain("205 Mallar")
+    // What stands outside the nine sections has its tab too, with the off-balance mark.
+    await press(button(words(locale).erpChart.offBalanceTab))
+    expect(cells("001")[4]).toBe("+")
+    expect(cells("000").slice(0, 3)).toEqual(["000", "Köməkçi hesab", kind.AP])
+  })
+
+  it("finds an account by its code or name in any section, without the Azerbaijani letters too", async () => {
+    respond = answerWith(SUPPLIED)
+    await show(createElement(ChartPage))
+    const shown = () => [...container.querySelectorAll("[data-account]")].map((tr) => tr.getAttribute("data-account"))
+    await type("input[type=search]", "edv-nin depozit")
+    expect(shown()).toEqual(["224.04", "224.04.1"])
+    await type("input[type=search]", "731.1")
+    expect(shown()).toEqual(["731.10"])
+    await type("input[type=search]", "yoxdur belə")
+    expect(container.textContent).toContain("Belə hesab yoxdur")
+  })
+
+  it("u1-A-31: «Çap» prints every account, whatever section is open", async () => {
+    respond = answerWith(SUPPLIED)
+    const page = { document: document.implementation.createHTMLDocument(""), focus: vi.fn(), print: vi.fn() }
+    vi.stubGlobal("open", vi.fn(() => page))
+    await show(createElement(ChartPage))
+    await press(button("Çap"))
+    expect(page.print).toHaveBeenCalledTimes(1)
+    expect(page.document.querySelectorAll("tbody tr")).toHaveLength(SUPPLIED.length)
+    expect([...page.document.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Hesab kodu", "Hesabın adı", "Val.", "Miq.", "B/arx.", "Növ", "Subkonto 1", "Subkonto 2", "Subkonto 3"])
+  })
+
+  it("u1-A-35: an own subaccount is added under a supplied account and may be deleted, a supplied one may not", async () => {
+    respond = answerWith(SUPPLIED)
+    await show(createElement(ChartPage))
+    await press(button("Yarat"))
+    await submit(at('[data-testid="erp-new-account"]'))
+    expect(at("#erp-account-name").className).toMatch(/destructive|red/)
+    expect(calls.filter((call) => call.method === "POST")).toEqual([])
+    await type("#erp-account-parent", "20")
+    expect(at('[data-testid="erp-new-account"]').textContent).toContain("Bu hesaba subhesab əlavə olunmur")
+    await type("#erp-account-parent", "205.01")
+    expect(at<HTMLInputElement>("#erp-account-suffix").value).toBe("1")
+    await type("#erp-account-name", "Mərkəzi anbar")
+    await submit(at('[data-testid="erp-new-account"]'))
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: "/api/v1/accounting/accounts", body: { parentId: "205.01", suffix: "1", name: "Mərkəzi anbar" } })
+    expect(row("205.01.1").textContent).toContain("Öz hesabınız")
+    const own = at('[data-account-description="205.01.1"]')
+    expect([...own.querySelectorAll("button")].map((el) => el.textContent)).toEqual(["205.01 Anbarlarda olan mallar", "Sil"])
+    await press(button("Sil", own))
+    await press([...document.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button')].find((el) => el.textContent?.trim() === "Sil")!)
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/v1/accounting/accounts/own-1" })
+    expect(container.querySelector('[data-account="205.01.1"]')).toBeNull()
+
+    await press(row("205.01"))
+    expect([...at('[data-account-description="205.01"]').querySelectorAll("button")].map((el) => el.textContent)).not.toContain("Sil")
+  })
+
+  it("offers a reader nothing the server would refuse", async () => {
+    respond = answerWith([...SUPPLIED, OWN], false)
+    await show(createElement(ChartPage), "ru")
+    await type("input[type=search]", "205.01.1")
+    await press(row("205.01.1"))
+    const labels = [...container.querySelectorAll("button")].map((el) => el.textContent?.trim())
+    for (const label of ["Создать", "Создать субсчёт", "Удалить"]) expect(labels).not.toContain(label)
+    expect(labels).toContain("Печать")
+  })
+
+  it("u1-A-24: «Настройка плана счетов» shows three settings and changes none", async () => {
+    await show(createElement(ChartSetupPage), "ru")
+    expect([...container.querySelectorAll('[data-testid^="erp-chart-setup-"]')].map((line) => [line.querySelector("dt")!.textContent, line.querySelector("dd > p")?.textContent ?? line.querySelector("dd")!.textContent])).toEqual([
+      ["Учёт сумм НДС по приобретённым ценностям", "По контрагентам и счетам-фактурам полученным"],
+      ["Учёт запасов", "По номенклатуре и партиям"],
+      ["Учёт движения денежных средств", "По расчётным счетам и статьям движения денежных средств"],
+    ])
+    for (const control of container.querySelectorAll<HTMLInputElement>("input, select, button")) expect(control.disabled).toBe(true)
+    expect(calls).toEqual([])
+  })
+
+  it("u1-A-26: stock is kept by items always, by batches, and not by warehouses", async () => {
+    await show(createElement(ChartSetupPage))
+    const stock = at('[data-testid="erp-chart-setup-stock"]')
+    expect([...stock.querySelectorAll("li")].map((li) => [li.querySelector("label")?.textContent ?? li.textContent, li.querySelector("input")?.checked ?? "always"])).toEqual([
+      ["Nomenklatura (ehtiyatların adlarına) üzrə aparılır", "always"],
+      ["Partiyalar (daxil olma sənədləri) üzrə uçot aparılır", true],
+      ["Anbarlara (saxlama yerlərinə) dair", false],
+    ])
+    const by = at<HTMLSelectElement>('[data-testid="erp-stock-warehouses-by"]')
+    expect([by.disabled, [...by.options].map((option) => option.text)]).toEqual([true, ["Miqdar üzrə", "Miqdar və məbləğə dair"]])
+    expect(stock.textContent).toContain("Nomenklatura üzrə və partiyalara")
+  })
+})
+
 describe("the organizations", () => {
   it("lists them; a reader is not offered what the server would refuse", async () => {
     respond = () => ({ body: { success: true, data: { organizations: [], mayWrite: false } } })
@@ -239,6 +364,8 @@ describe("the «Organization» filter", () => {
       "accounting/settings": "the menu of the settings",
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
+      "accounting/settings/parameters/chart": "one for the whole company",
+      "accounting/settings/chart": "one chart for every organization",
       "accounting/settings/organizations": "the organizations themselves",
       "accounting/settings/organizations/[id]": "the organization itself",
       "warehouse": "the way in, no data",
