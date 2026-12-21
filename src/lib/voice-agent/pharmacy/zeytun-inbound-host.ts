@@ -564,7 +564,9 @@ export function createInboundPilotHost(options: {
       const read = createOrderReader((request) => generate(request, orgId), (name) => catalog.search({ text: name }).candidates
         .map((item) => ({ externalId: item.externalId, name: item.name, nameAz: item.nameAz ?? null })))
       const lines = await read(transcript)
-      if (!lines?.length) return { status: "nothing_read" }
+      // No answer from the model (it hung, 2026-12-19) is not "the call ordered nothing": the caller reads again.
+      if (lines === null) return { status: "no_answer" }
+      if (!lines.length) return { status: "nothing_read" }
       const merged = recoveredOrderLines(order?.lines ?? [], lines,
         (name) => catalog.search({ text: name }).candidates[0]?.externalId ?? null)
       if (!merged) return { status: "nothing_new" }
