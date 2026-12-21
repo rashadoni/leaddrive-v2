@@ -29,6 +29,10 @@ const endpoints = [
   ["GET", "/request-limits?month=2026-11"], ["POST", "/attachments"], ["GET", `/attachments/${fixtureId}`],
   ["GET", "/location-consent"], ["POST", "/location-consent"],
   ["GET", "/installation"], ["POST", "/installation"],
+  // «Kabinetim» in the Time app (step 4): the kabinet's own stores for the Time token.
+  ["GET", "/panel"], ["GET", "/documents"], ["POST", "/documents/ckabinetfixturedoc000000001/sign"],
+  ["POST", "/documents/ckabinetfixturedoc000000001/copy"], ["GET", "/my-data"], ["GET", "/month?month=2026-11"],
+  ["GET", "/colleagues"], ["GET", "/team-leave"], ["GET", "/team-today"], ["GET", "/team-approvals"], ["POST", `/team-approvals/${fixtureId}`],
 ] as const
 
 function request(path: string, method: string, body?: unknown) {
@@ -80,7 +84,8 @@ describe("attendance uses reachable Route & Field mobile routes", () => {
     expect(await retired.json()).toMatchObject({ code: "CRM_MODULE_UNAVAILABLE" })
   })
 
-  it.each(["/unknown", "/requests/id/decision", "/requests/a%2Fb", "/attachments/id/extra", "/installation/id"])(
+  it.each(["/unknown", "/requests/id/decision", "/requests/a%2Fb", "/attachments/id/extra", "/installation/id",
+    "/documents/id", "/documents/id/decline", "/documents/id/sign/extra", "/panel/id", "/team-approvals/id/decision"])(
     "does not grant mobile entry to an unreviewed suffix %s", async (suffix) => {
       expect(isMtmApiPath(`${prefix}${suffix}`)).toBe(false)
       expect(isMtmMobileApiPath(`${prefix}${suffix}`)).toBe(false)
