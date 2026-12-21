@@ -48,6 +48,7 @@ if (!adminUrl && process.env.CALL_QUALITY_DB_GATE === "required") {
 }
 
 const RELAY_SECRET = "relay-secret-".padEnd(48, "r")
+const STATION_TOKEN = "station-token-".padEnd(48, "s")
 
 const scratch = vi.hoisted(() => {
   const admin = process.env.CALL_QUALITY_TEST_DATABASE_URL
@@ -63,6 +64,7 @@ const scratch = vi.hoisted(() => {
   process.env.TENANT_PII_MASTER_KEY = "0123456789abcdef".repeat(4) // gitleaks:allow — synthetic test key
   process.env.BROWSER_SOFTPHONE_TICKET_SECRET = "ticket-secret-".padEnd(48, "t") // gitleaks:allow — synthetic test key
   process.env.SOFTPHONE_RELAY_SECRET = "relay-secret-".padEnd(48, "r") // gitleaks:allow — synthetic test key
+  process.env.FANUM_VOICE_RUNTIME_TOKEN = "station-token-".padEnd(48, "s") // gitleaks:allow — synthetic test key
   return { name, role, adminDb: db.toString() }
 })
 
@@ -197,6 +199,8 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
   let gateway!: typeof import("@/lib/ai/gateway")
   let verify!: typeof import("@/app/api/internal/softphone/verify-ticket/route")
   let upload!: typeof import("@/app/api/internal/softphone/call-audio/route")
+  let stationGrant!: typeof import("@/app/api/internal/asterisk/call-recording-grant/route")
+  let stationTracks!: typeof import("@/app/api/internal/asterisk/call-tracks/route")
   let card!: typeof import("@/app/api/v1/conversation-insights/calls/[id]/route")
   let board!: typeof import("@/app/api/v1/conversation-insights/quality/route")
   let playback!: typeof import("@/app/api/v1/calls/[id]/recording/route")
@@ -316,6 +320,8 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
     gateway = await import("@/lib/ai/gateway")
     verify = await import("@/app/api/internal/softphone/verify-ticket/route")
     upload = await import("@/app/api/internal/softphone/call-audio/route")
+    stationGrant = await import("@/app/api/internal/asterisk/call-recording-grant/route")
+    stationTracks = await import("@/app/api/internal/asterisk/call-tracks/route")
     card = await import("@/app/api/v1/conversation-insights/calls/[id]/route")
     board = await import("@/app/api/v1/conversation-insights/quality/route")
     playback = await import("@/app/api/v1/calls/[id]/recording/route")
@@ -452,6 +458,81 @@ describe.skipIf(!scratch)("a person's call recorded as two tracks, on a real Pos
       await admin.callLog.delete({ where: { id: "c-gone" } })
       expect((await part(grant!, 0, Buffer.alloc(1600, 0xff))).status).toBe(404)
       expect(await admin.callTrackRecording.count()).toBe(0)
+    })
+  })
+
+  describe("a call on the employee's own phone, recorded by the station", () => {
+    // Owner, 2026-12-21: «мне нужно чтоб все звонки попадали» → «Запись на станции». A call the CRM placed on the
+    // employee's own phone: the station asks when the phone answers, and records the two sides apart.
+    const askStation = async (callId: string, token = STATION_TOKEN) => {
+      const { providerCallId } = await admin.callLog.findUniqueOrThrow({ where: { id: callId }, select: { providerCallId: true } })
+      const response = await stationGrant.POST(json("/api/internal/asterisk/call-recording-grant", { callId: providerCallId }, { authorization: `Bearer ${token}` }))
+      return { status: response.status, body: await response.json() as { record?: boolean; grant?: string } }
+    }
+    const stationPart = (grant: string, number: number, body: Buffer, options: { last?: boolean; token?: string } = {}) =>
+      stationTracks.POST(new NextRequest(
+        `http://localhost:3000/api/internal/asterisk/call-tracks?part=${number}&last=${options.last ? 1 : 0}&truncated=0`,
+        { method: "POST", headers: { "content-type": "application/octet-stream", authorization: `Bearer ${options.token ?? STATION_TOKEN}`, "x-recording-grant": grant }, body: new Uint8Array(body) },
+      ))
+
+    it("asks when the phone answers, records the two sides apart, and the call is read, played and analysed like a browser call", async () => {
+      await call("c-phone")
+      const asked = await askStation("c-phone")
+      expect(asked).toMatchObject({ status: 200, body: { record: true, grant: expect.any(String) } })
+      // The same leave the relay is given: it names this call and nothing else.
+      expect(store.readRecordingGrant(asked.body.grant)).toEqual({ callLogId: "c-phone", orgId: SHOP })
+
+      const tracks = tracksOf(PHRASES, CALL_MS)
+      const customer = audio.encodeMulaw(tracks.customer)
+      const operator = audio.encodeMulaw(tracks.operator)
+      const count = Math.ceil(CALL_MS / 60_000)
+      for (let index = 0; index < count; index += 1) {
+        const from = index * 60_000 * 8
+        const to = Math.min(CALL_MS, (index + 1) * 60_000) * 8
+        const response = await stationPart(asked.body.grant!, index, Buffer.concat([customer.subarray(from, to), operator.subarray(from, to)]), { last: index === count - 1 })
+        expect(response.status).toBe(200)
+      }
+      await admin.callLog.update({ where: { id: "c-phone" }, data: { status: "completed", endedAt: new Date() } })
+      // Once asked, a call is not given a second leave: it is being recorded.
+      expect((await askStation("c-phone")).body).toEqual({ record: false })
+
+      const now = new Date()
+      expect(await transcribe(now)).toMatchObject({ transcribed: 1 })
+      const transcription = (await admin.callLog.findUniqueOrThrow({ where: { id: "c-phone" }, select: { transcription: true } })).transcription!
+      expect(transcription.split("\n").slice(0, 2)).toEqual(["Müştəri: Salam, sifarişim üç gündür gəlməyib, nə vaxt çatacaq?", "Operator: Salam, bir dəqiqə, sifarişinizi yoxlayıram."])
+      // The recording played is the mix of the two sides.
+      expect((await played("c-phone")).status).toBe(200)
+      expect(await analyse(minutesOn(now, 2))).toMatchObject({ analysed: 1 })
+    }, 60_000)
+
+    it("records nothing the organization did not turn on, nothing but a person's own placed call, and nothing without the station's token", async () => {
+      await recordingOn(false)
+      await call("c-off")
+      expect(await askStation("c-off")).toEqual({ status: 200, body: { record: false } })
+      await recordingOn(true)
+      await call("c-in", { direction: "inbound" })
+      await call("c-ai", { callMode: "ai" })
+      await call("c-over", { status: "completed", endedAt: new Date() })
+      await call("c-old", { createdAt: new Date(Date.now() - 5 * 60 * 60_000) })
+      for (const id of ["c-in", "c-ai", "c-over", "c-old"]) expect((await askStation(id)).body, id).toEqual({ record: false })
+      // A call in the browser is the relay's to record: once it has tracks, the station is not given it.
+      await call("c-browser")
+      const { grant: relayGrant } = await joined("c-browser")
+      expect((await part(relayGrant!, 0, Buffer.alloc(1600, 0xff))).status).toBe(200)
+      expect((await askStation("c-browser")).body).toEqual({ record: false })
+
+      await call("c-ok")
+      expect((await askStation("c-ok", "x".repeat(48))).status).toBe(401)
+      const { body: { grant } } = await askStation("c-ok")
+      const body = Buffer.alloc(1600, 0xff)
+      // Each poster on its own path with its own proof: the station's token does not open the relay's path, nor the
+      // relay's secret the station's, and the token without a grant records nothing.
+      expect((await stationPart(grant!, 0, body, { token: "x".repeat(48) })).status).toBe(401)
+      expect((await part(grant!, 0, body, { secret: STATION_TOKEN })).status).toBe(401)
+      expect((await stationPart("not-a-grant", 0, body)).status).toBe(403)
+      expect((await admin.callTrackRecording.findMany({ select: { callLogId: true } })).map((entry) => entry.callLogId)).toEqual(["c-browser"])
+      expect((await stationPart(grant!, 0, body)).status).toBe(200)
+      expect((await admin.callTrackRecording.findMany({ select: { callLogId: true }, orderBy: { callLogId: "asc" } })).map((entry) => entry.callLogId)).toEqual(["c-browser", "c-ok"])
     })
   })
 

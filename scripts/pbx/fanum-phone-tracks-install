@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Record a salesperson's call on their own phone in two tracks (owner,
+# 2026-12-21: «мне нужно чтоб все звонки попадали» → «Запись на станции»).
+#
+# Run as root from the package directory that holds this script and its three
+# files (fanum-phone-tracks-agi.py, fanum-phone-tracks.conf,
+# fanum-call-recordings.py), in a quiet hour:
+#   sudo bash fanum-phone-tracks-install --check    # says whether it would install; changes nothing
+#   sudo bash fanum-phone-tracks-install            # installs
+#   sudo bash fanum-phone-tracks-install --remove   # takes the dialplan line out again
+#
+# It refuses while any call is up: the one added line shifts the steps of
+# [fanum-outbound], and a dialplan reload under a live call is not done here.
+# The live dialplan is changed in one place only — a Gosub before
+# [fanum-outbound]'s hand-off to the dial gate — and only if that context reads
+# exactly as expected; anything else and nothing is touched. Everything it
+# replaces is backed up first; if the reloaded dialplan or the helpers do not
+# verify, the previous files come back and the dialplan is reloaded again.
+# No call is placed and no recording is made by the installer itself.
+set -Eeuo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+readonly ROOT_ONLY=yes
+readonly AGI_LIVE=/usr/local/lib/fanum-voice/fanum-phone-tracks-agi.py
+readonly UPLOADER_LIVE=/usr/local/lib/fanum-voice/fanum-call-recordings.py
+readonly CONF_LIVE=/etc/asterisk/fanum-phone-tracks.conf
+readonly EXTENSIONS_FANUM=/etc/asterisk/extensions_fanum.conf
+readonly EXTENSIONS_ROOT=/etc/asterisk/extensions.conf
+readonly SPOOL=/var/spool/asterisk/fanum-phone-tracks
+readonly DROPIN_DIR=/etc/systemd/system/fanum-call-recordings.service.d
+readonly BACKUPS=/var/backups/fanum-phone-tracks
+readonly ASTERISK_USER=asterisk
+readonly INCLUDE_LINE='#include "fanum-phone-tracks.conf"'
+readonly GOSUB='Gosub(fanum-phone-tracks,s,1)'
+
+fail() { printf 'fanum-phone-tracks-install: %s\n' "$1" >&2; exit "${2:-1}"; }
+note() { logger -t fanum-phone-tracks-install "$1" 2>/dev/null || true; }
+
+mode=install
+case "${1:-}" in
+  "") ;;
+  --check) mode=check ;;
+  --remove) mode=remove ;;
+  *) fail "usage: fanum-phone-tracks-install [--check|--remove]" 2 ;;
+esac
+[[ $# -le 1 ]] || fail "usage: fanum-phone-tracks-install [--check|--remove]" 2
+if [[ $ROOT_ONLY == yes ]]; then
+  [[ $(id -u) -eq 0 ]] || fail "run it as root (sudo)" 2
+fi
+
+package=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+for file in fanum-phone-tracks-agi.py fanum-phone-tracks.conf fanum-call-recordings.py; do
+  [[ -f $package/$file && ! -L $package/$file ]] || fail "$file is not in $package" 3
+done
+[[ -f $EXTENSIONS_FANUM && -f $EXTENSIONS_ROOT ]] || fail "the station's dialplan files are not where expected" 3
+id "$ASTERISK_USER" >/dev/null 2>&1 || fail "no $ASTERISK_USER user on this machine" 3
+
+calls=$(asterisk -rx "core show channels count" 2>/dev/null | awk '/active call/ {print $1; exit}')
+[[ $calls =~ ^[0-9]+$ ]] || fail "cannot read the number of calls from Asterisk" 4
+(( calls == 0 )) || fail "$calls call(s) on the station now: nothing changed, run it again when there are none" 4
+
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+helper=$package/fanum-phone-tracks-agi.py
+if [[ $mode == remove ]]; then
+  python3 -I "$helper" --remove-dialplan "$EXTENSIONS_FANUM" "$stage/extensions_fanum.conf" \
+    || fail "the dialplan line is not there as installed: nothing changed" 4
+else
+  if ! python3 -I "$helper" --install-dialplan "$EXTENSIONS_FANUM" "$stage/extensions_fanum.conf"; then
+    if grep -Fq "$GOSUB" "$EXTENSIONS_FANUM"; then
+      fail "already installed: nothing changed" 0
+    fi
+    fail "[fanum-outbound] does not read as expected: nothing changed" 4
+  fi
+  python3 -I "$helper" --self-check || fail "the station config (/etc/fanum-pbx-coordinator.env) is not readable: nothing changed" 4
+fi
+for script in fanum-phone-tracks-agi.py fanum-call-recordings.py; do
+  python3 -I -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' "$package/$script" \
+    || fail "$script does not compile: nothing changed" 3
+done
+
+if [[ $mode == check ]]; then
+  printf 'phone_tracks=ready calls=0 dialplan=fanum-outbound\n'
+  exit 0
+fi
+
+backup_dir=$BACKUPS/$(date -u +%Y%m%dT%H%M%SZ)-$$
+install -d -m 0700 "$BACKUPS" "$backup_dir"
+cp -p -- "$EXTENSIONS_FANUM" "$backup_dir/extensions_fanum.conf"
+cp -p -- "$EXTENSIONS_ROOT" "$backup_dir/extensions.conf"
+[[ -f $UPLOADER_LIVE ]] && cp -p -- "$UPLOADER_LIVE" "$backup_dir/fanum-call-recordings.py"
+note "mode=$mode backup=$backup_dir by=${SUDO_USER:-?}"
+
+# A file put in place whole: written beside, given the live owner and mode, renamed over.
+replace() {
+  local source=$1 target=$2 reference=$3 next
+  next=$(dirname -- "$target")/.$(basename -- "$target").next.$$
+  cp -- "$source" "$next"
+  chown --reference="$reference" -- "$next"
+  chmod --reference="$reference" -- "$next"
+  mv -f -- "$next" "$target"
+}
+
+restore_dialplan() {
+  replace "$backup_dir/extensions_fanum.conf" "$EXTENSIONS_FANUM" "$backup_dir/extensions_fanum.conf"
+  replace "$backup_dir/extensions.conf" "$EXTENSIONS_ROOT" "$backup_dir/extensions.conf"
+  asterisk -rx "dialplan reload" >/dev/null 2>&1 || true
+}
+
+if [[ $mode == remove ]]; then
+  replace "$stage/extensions_fanum.conf" "$EXTENSIONS_FANUM" "$EXTENSIONS_FANUM"
+  grep -vFx -- "$INCLUDE_LINE" "$EXTENSIONS_ROOT" > "$stage/extensions.conf" || true
+  replace "$stage/extensions.conf" "$EXTENSIONS_ROOT" "$EXTENSIONS_ROOT"
+  asterisk -rx "dialplan reload" >/dev/null
+  if asterisk -rx "dialplan show fanum-outbound" 2>/dev/null | grep -Fq "$GOSUB"; then
+    restore_dialplan
+    fail "the line is still in the loaded dialplan; the previous files are back" 5
+  fi
+  rm -f -- "$CONF_LIVE" "$AGI_LIVE"
+  # The tracks of calls already recorded still go out: the directory, the
+  # uploader and its permission to write there stay.
+  printf 'phone_tracks=removed backup=%s asterisk_reloaded=yes calls_placed=no\n' "$backup_dir"
+  exit 0
+fi
+
+had_dropin=no
+[[ -f $DROPIN_DIR/phone-tracks.conf ]] && had_dropin=yes
+rollback() {
+  restore_dialplan
+  rm -f -- "$CONF_LIVE" "$AGI_LIVE"
+  if [[ -f $backup_dir/fanum-call-recordings.py ]]; then
+    replace "$backup_dir/fanum-call-recordings.py" "$UPLOADER_LIVE" "$backup_dir/fanum-call-recordings.py"
+  fi
+  if [[ $had_dropin == no ]]; then
+    rm -f -- "$DROPIN_DIR/phone-tracks.conf"
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
+}
+# Any step below that fails puts everything back before the script ends.
+trap 'trap - ERR; rollback; fail "a step did not complete; the previous files are back" 5' ERR
+
+install -d -o root -g root -m 0755 "$(dirname -- "$AGI_LIVE")"
+install -o root -g root -m 0755 -- "$helper" "$AGI_LIVE"
+if [[ -f $UPLOADER_LIVE ]]; then
+  replace "$package/fanum-call-recordings.py" "$UPLOADER_LIVE" "$UPLOADER_LIVE"
+else
+  install -o root -g root -m 0755 -- "$package/fanum-call-recordings.py" "$UPLOADER_LIVE"
+fi
+cp -- "$package/fanum-phone-tracks.conf" "$stage/fanum-phone-tracks.conf"
+replace "$stage/fanum-phone-tracks.conf" "$CONF_LIVE" "$EXTENSIONS_FANUM"
+install -d -o "$ASTERISK_USER" -g "$ASTERISK_USER" -m 0700 "$SPOOL"
+install -d -o root -g root -m 0755 "$DROPIN_DIR"
+printf '[Service]\n# Two tracks of a salesperson'"'"'s phone call (fanum-phone-tracks-install).\nReadWritePaths=-%s\n' "$SPOOL" \
+  > "$stage/phone-tracks.conf"
+install -o root -g root -m 0644 -- "$stage/phone-tracks.conf" "$DROPIN_DIR/phone-tracks.conf"
+systemctl daemon-reload
+
+cp -- "$EXTENSIONS_ROOT" "$stage/extensions.conf"
+if ! grep -Fxq -- "$INCLUDE_LINE" "$stage/extensions.conf"; then
+  printf '\n%s\n' "$INCLUDE_LINE" >> "$stage/extensions.conf"
+fi
+replace "$stage/extensions.conf" "$EXTENSIONS_ROOT" "$EXTENSIONS_ROOT"
+replace "$stage/extensions_fanum.conf" "$EXTENSIONS_FANUM" "$EXTENSIONS_FANUM"
+
+if ! asterisk -rx "dialplan reload" >/dev/null 2>&1 \
+    || ! asterisk -rx "dialplan show fanum-phone-tracks" 2>/dev/null | grep -Fq "fanum-phone-tracks-agi.py" \
+    || ! asterisk -rx "dialplan show fanum-outbound" 2>/dev/null | grep -Fq "$GOSUB" \
+    || ! python3 -I "$AGI_LIVE" --self-check >/dev/null 2>&1; then
+  rollback
+  fail "the reloaded dialplan or the helper did not verify; the previous files are back" 5
+fi
+note "installed backup=$backup_dir"
+printf 'phone_tracks=installed backup=%s spool=%s asterisk_reloaded=yes calls_placed=no\n' "$backup_dir" "$SPOOL"

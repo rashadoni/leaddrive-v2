@@ -81,6 +81,31 @@ export function operatorCallAnalysisOn(settings: unknown): boolean {
   return Boolean(settings) && typeof settings === "object" && (settings as { operatorCallAnalysis?: unknown }).operatorCallAnalysis === true
 }
 
+/**
+ * Whether this call is to be recorded as two tracks, and the leave to do it — for whoever records it: the
+ * softphone relay for a call in the browser, the station for a call on the employee's own phone. The organization's
+ * own decision — `operatorCallAnalysis` on the call's VoIP channel, off until an administrator turns it on. Never
+ * fails the call: a switch that could not be read is a call that is not recorded. Call outside tenant RLS (no session).
+ */
+export async function recordingGrantForCall(orgId: string, call: { id: string; channelConfigId: string | null }): Promise<string | null> {
+  try {
+    const channel: { settings: unknown } | null = await prisma.channelConfig.findFirst({
+      where: {
+        organizationId: orgId,
+        channelType: "voip",
+        isActive: true,
+        ...(call.channelConfigId ? { id: call.channelConfigId } : {}),
+      },
+      orderBy: { createdAt: "asc" },
+      select: { settings: true },
+    })
+    if (!operatorCallAnalysisOn(channel?.settings)) return null
+    return issueRecordingGrant({ callLogId: call.id, orgId })
+  } catch {
+    return null
+  }
+}
+
 function tracksDirectory(orgId: string, callLogId: string) {
   if (!ID.test(orgId) || !ID.test(callLogId)) throw new Error("invalid_recording_id")
   return path.join(runtimePrivateUploadDirectory("call-recordings"), orgId, `${callLogId}.tracks`)

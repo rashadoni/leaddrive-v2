@@ -9711,6 +9711,8 @@ warm_station_route_modules() {
     "POST /api/internal/asterisk/inbound-browser-ready" \
     "POST /api/internal/asterisk/station-heartbeat" \
     "POST /api/internal/asterisk/call-recording" \
+    "POST /api/internal/asterisk/call-recording-grant" \
+    "POST /api/internal/asterisk/call-tracks" \
     "POST /api/internal/voice-agent/pharmacy-inbound" \
     "POST /api/internal/voice-agent/call-result" \
     "GET /api/internal/voice-agent/runtime-config" \

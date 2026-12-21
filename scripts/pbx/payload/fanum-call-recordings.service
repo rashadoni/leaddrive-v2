@@ -1,5 +1,5 @@
 [Unit]
-Description=Send the line's finished call recordings to the CRM
+Description=Send finished call recordings and phone-call tracks to the CRM
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=/usr/local/lib/fanum-voice/fanum-call-recordings.py
@@ -14,7 +14,9 @@ TimeoutStartSec=15min
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
-ReadWritePaths=/var/spool/asterisk/fanum-recordings
+# The second path holds a salesperson's two phone-call tracks (fanum-phone-tracks.conf);
+# the dash lets the unit start on a station where it was never installed.
+ReadWritePaths=/var/spool/asterisk/fanum-recordings -/var/spool/asterisk/fanum-phone-tracks
 ProtectHome=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
