@@ -116,7 +116,12 @@ describe("Workforce tenant retention guard", () => {
 
     await expect(hardDeleteTenant("tenant-1")).rejects.toBeInstanceOf(WorkforceRetentionBlockedError)
     expect(db.$executeRaw).toHaveBeenCalledTimes(1)
-    expect(db.$executeRawUnsafe).toHaveBeenCalledTimes(2)
+    // The three declarations of a whole-tenant deletion: audit journal, event history, ERP books.
+    expect(db.$executeRawUnsafe.mock.calls.map(([sql]) => sql)).toEqual([
+      "SET LOCAL app.audit_log_purge = 'on'",
+      "SET LOCAL app.event_history_purge = 'on'",
+      "SET LOCAL app.erp_ledger_purge = 'on'",
+    ])
     expect(db.organization.delete).toHaveBeenCalledTimes(1)
   })
 

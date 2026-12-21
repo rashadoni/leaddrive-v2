@@ -11,6 +11,8 @@
 // so a tenant created before the new feature was added won't see it until
 // backfilled. The script is idempotent; re-running on already-up-to-date
 // orgs is a no-op.
+// `warehouse` and `accounting` (the ERP modules, scripts/erp/README.md) are in no
+// plan on purpose: a tenant gets one only by the switch on its card.
 export const TENANT_PLANS = {
   starter: {
     maxUsers: 3,

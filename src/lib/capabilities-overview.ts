@@ -14,6 +14,8 @@ interface OverviewDefinition {
   capabilityId?: string
   openPath?: string
   setupPath?: string
+  /** Shown only to a tenant that has it: a section still being built is not offered to the rest. */
+  ownersOnly?: true
 }
 
 /** Presentation metadata only. Existing module, capability and navigation gates decide access. */
@@ -33,6 +35,8 @@ export const CAPABILITIES_OVERVIEW_CATALOG: readonly OverviewDefinition[] = [
   { id: "finance", module: "finance", goal: "operations" },
   { id: "procurement", module: "procurement", goal: "operations", openPath: "/procurement/suppliers" },
   { id: "manufacturing", module: "manufacturing", goal: "operations", openPath: "/manufacturing/orders" },
+  { id: "warehouse", module: "warehouse", goal: "operations", openPath: "/warehouse", ownersOnly: true },
+  { id: "accounting", module: "accounting", goal: "operations", openPath: "/accounting", ownersOnly: true },
   { id: "approvals", module: "approvals", goal: "operations", openPath: "/requests" },
   { id: "analytics", module: "analytics", goal: "operations" },
   { id: "social", module: "social", goal: "operations", capabilityId: "brand-monitoring", openPath: "/social-monitoring" },
@@ -84,7 +88,7 @@ export function resolveCapabilitiesOverview(
       ? resolveTenantCapability(capability, { ...context, requested: capabilitySettings.requested }).enabled
       : hasModule(context, definition.module)
     // Industry products are shown only to tenants that actually have them.
-    if (definition.goal === "industry" && !enabled) continue
+    if ((definition.goal === "industry" || definition.ownersOnly) && !enabled) continue
     const hidden = hiddenModules.includes(definition.module as typeof hiddenModules[number])
     const fieldCapability = definition.capabilityId === "route-field" || definition.capabilityId === "personnel"
     const candidates = navigation.filter(item => !item.href.startsWith("/marketplace") && (

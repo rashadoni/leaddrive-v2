@@ -64,6 +64,8 @@ const MAP = {
   procurement: "procurement", "purchase-requests": "procurement", "procurement-costs": "procurement",
   // manufacturing (docs/module-plans/manufacturing.md) — mirror only, like procurement.
   manufacturing: "manufacturing",
+  // ERP (scripts/erp/README.md) — mirror only, as above.
+  warehouse: "warehouse", accounting: "accounting",
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md) — mirror only, as above.
   signatures: "approvals",
   requests: "approvals",
