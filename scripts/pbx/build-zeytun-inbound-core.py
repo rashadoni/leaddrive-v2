@@ -29,7 +29,7 @@ def build(source, bridge):
     replace("        self.is_demo_call = False\n", "        self.is_demo_call = False\n        self.pharmacy_preview = False\n        self.pharmacy_bridge = None\n"
             "        self.pharmacy_whatsapp = False\n        self.pharmacy_filler_only = False\n"
             "        self.pharmacy_farewell_spoke = 0.0\n        self.pharmacy_closing_reopened_seq = -1\n"
-            "        self.pharmacy_closing_deciding = False\n")
+            "        self.pharmacy_closing_deciding = False\n        self.pharmacy_closed_since = None\n")
     start = text.index("        # Started before the prompt fetch so the two CRM round-trips overlap;")
     end = text.index("        ws = None\n", start)
     normal = text[start:end]
@@ -224,6 +224,23 @@ def build(source, bridge):
         # the closing with more than a goodbye (this much speech) is given the time a lookup takes to begin;
         # «sağ olun» is hung up on as before.
         return 3.5 if self.pharmacy_farewell_spoke >= 1.2 else 1.0
+
+    PHARMACY_CLOSED_CAP_SECONDS = 20.0
+
+    def _pharmacy_closing_overdue(self, farewell, now):
+        # Pharmacy 443's call 2026-12-21 (832c46fa): the closing was heard in full, then people went on talking
+        # near the phone. Every phrase restarted the quiet the station waits for (_pharmacy_farewell_wait; the
+        # longest pause was 3.44 s of 3.5), and the line listened to them for four minutes, paid for all the way.
+        # A closed call ends this long after the agent's last word, whoever talks. Something more ordered gets its
+        # lookup long before that and reopens the call (_pharmacy_reopen_after_closing), which ends this count.
+        with self.state_lock:
+            if (not self.pharmacy_preview or self.closing_response_seq is None or farewell == "playing"
+                    or self.pharmacy_closing_deciding):
+                self.pharmacy_closed_since = None
+                return False
+            if self.pharmacy_closed_since is None:
+                self.pharmacy_closed_since = now
+            return now - self.pharmacy_closed_since >= self.PHARMACY_CLOSED_CAP_SECONDS
 
     def _pharmacy_reopen_after_closing(self, event):
         # A product lookup after the closing. Owner's call 2026-12-07 (6841a2bb): his «Çox sağ olun» reached
@@ -450,6 +467,12 @@ def build(source, bridge):
     # after the closing has played. Other calls keep the core's waits.
     replace("                elif now - caller_quiet_since >= CALL_FAREWELL_CALLER_WAIT_SECONDS:\n",
             "                elif now - caller_quiet_since >= (self._pharmacy_farewell_wait() if self.pharmacy_preview else CALL_FAREWELL_CALLER_WAIT_SECONDS):\n")
+    # Talk near the phone after the closing kept the line open for four minutes (_pharmacy_closing_overdue).
+    replace("            if farewell == \"caller\":\n                farewell_done_at = None\n",
+            "            if self._pharmacy_closing_overdue(farewell, now):\n"
+            "                self._end_call_at_deadline(\"farewell_cap\")\n"
+            "                return\n"
+            "            if farewell == \"caller\":\n                farewell_done_at = None\n")
     # Owner's call 2026-11-30: a product named after the goodbye. How long the caller has spoken since the
     # closing (_pharmacy_farewell_wait), and a closing the model reopened by looking a product up
     # (_pharmacy_reopen_after_closing) is not read as a closing again.
