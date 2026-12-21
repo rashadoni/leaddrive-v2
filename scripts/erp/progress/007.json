@@ -1,0 +1,15 @@
+{
+ "key": "007",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/007-modules-warehouse-accounting",
+  "taken_at": "2026-12-21",
+  "history": [
+   {
+    "date": "2026-12-21",
+    "what": "take",
+    "branch": "erp/007-modules-warehouse-accounting"
+   }
+  ]
+ }
+}
