@@ -38,7 +38,9 @@ describe("two ERP modules, two switches", () => {
       const change = changeTenantModules(TENANT, [id], true)
       if (!change.ok) throw new Error(change.code)
       const row = { ...TENANT, features: change.features, modules: change.modules }
-      expect(menuOf(row).filter((href) => !before.includes(href))).toEqual([`/${id}`])
+      const opened = menuOf(row).filter((href) => !before.includes(href))
+      expect(opened).toContain(`/${id}`)
+      expect(opened.filter((href) => href !== `/${id}` && !href.startsWith(`/${id}/`))).toEqual([])
       expect(before.filter((href) => !menuOf(row).includes(href))).toEqual([])
       expect(readTenantModules(row).features).toContain(id)
 

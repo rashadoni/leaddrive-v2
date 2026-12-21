@@ -187,7 +187,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     await expect(rls.runWithTenant(OTHER, () => prisma.erpLegalEntity.create({ data: { organizationId: ORG, shortName: "X", name: "X" } }))).rejects.toThrow()
 
     const { PrismaClient } = await import("@prisma/client")
-    const bare = new PrismaClient<import("@prisma/client").Prisma.PrismaClientOptions>()
+    const bare = new PrismaClient()
     try {
       await expect(bare.$queryRawUnsafe(`SELECT "id" FROM "erp_legal_entities"`)).rejects.toThrow(/without a tenant/)
       await expect(bare.$queryRawUnsafe(`SELECT "id" FROM "erp_legal_entity_signers"`)).rejects.toThrow(/without a tenant/)
