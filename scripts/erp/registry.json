@@ -224,7 +224,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3110ef4aa49521dff0c2477059e9eca3dd23aca0f085c9db71e11c621f36bbb4",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3110ef4aa49521dff0c2477059e9eca3dd23aca0f085c9db71e11c621f36bbb4",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Налоги и отчёты» u1-A-09: one organization over it, two pages in the first version",
+     "the organizations of the books on a real Postgres u1-A-09, u1-A-11, u1-A-15: the two tax pages keep separate histories, and only «General» is taken",
+     "the settings of the books with a history u1-A-09: a record of a tax page carries that page's values only"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-10",
@@ -235,7 +249,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "201f574e8f3ca32ae71e9276b72fe8b9737d187810979c9f5c1f31eb418b6b55",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "201f574e8f3ca32ae71e9276b72fe8b9737d187810979c9f5c1f31eb418b6b55",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Налоги и отчёты» u1-A-10: each page has its history with the month and the values, and «Create» adds a record from a new month",
+     "the organizations of the books on a real Postgres u1-A-10, u1-A-12: a document of January takes January's record, one of March the record from March",
+     "the settings of the books with a history u1-A-10: a document takes the record of the latest month not later than its day"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-11",
@@ -246,7 +274,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3fd40c8a7243b965858d545d2f8b4dda909973c22d850e3b810d95fe29bb5917",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3fd40c8a7243b965858d545d2f8b4dda909973c22d850e3b810d95fe29bb5917",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Налоги и отчёты» u1-A-11: «General» is chosen, «Simplified» is seen, and nothing of the Russian form is left",
+     "the organizations of the books on a real Postgres u1-A-09, u1-A-11, u1-A-15: the two tax pages keep separate histories, and only «General» is taken"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-12",
@@ -257,7 +298,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "785c99b303bc289725e6b605111bd5cb2b3b0bef6aee2dc6a23276646444b0df",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "785c99b303bc289725e6b605111bd5cb2b3b0bef6aee2dc6a23276646444b0df",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Налоги и отчёты» u1-A-12, u1-A-15: the exemption is off, and an advance is always registered on receipt",
+     "the organizations of the books on a real Postgres u1-A-10, u1-A-12: a document of January takes January's record, one of March the record from March"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-13",
@@ -301,7 +355,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "91bc52198d220fedf8254758b4009ec2cec582701036ba1214753bb7dc36fef3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "91bc52198d220fedf8254758b4009ec2cec582701036ba1214753bb7dc36fef3",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Налоги и отчёты» u1-A-12, u1-A-15: the exemption is off, and an advance is always registered on receipt",
+     "the organizations of the books on a real Postgres u1-A-09, u1-A-11, u1-A-15: the two tax pages keep separate histories, and only «General» is taken"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-16",
@@ -312,7 +379,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "010": {
+     "hash": "716c768f971919451576081ac3517ddb60f1f659dcdb889f9f9a5f3a1bba930d",
+     "date": "2026-12-21",
+     "card": "010",
+     "branch": "erp/010-taxes-and-accounting-policy",
+     "tests": [
+      "«Учётная политика» u1-A-16#010: over posted documents the record is taken, and a window names the months to post again",
+      "the organizations of the books on a real Postgres u1-A-16#010: over a month with posted documents the record is taken, the months are named and nothing else in the books changes",
+      "the settings of the books with a history u1-A-16#010: the months to post again begin after the record's own"
+     ],
+     "run_id": "50849790907",
+     "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    }
+   }
   },
   {
    "id": "А-16а",
@@ -334,7 +416,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "dddb641034833b7ed6a184bfc249ef773863685e505db6a9b1321081f0d6fb56",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "dddb641034833b7ed6a184bfc249ef773863685e505db6a9b1321081f0d6fb56",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Учётная политика» u1-A-17: the form has no «save»: a change raises «Apply from», and «OK» writes it with that month",
+     "the organizations of the books on a real Postgres u1-A-17, u1-A-18: an organization has its settings from the start, and a change is a new record that leaves the earlier ones",
+     "the settings of the books with a history u1-A-17: a policy is not written without the month it applies from"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-18",
@@ -345,7 +441,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4a62124a6e8ba790824b01805c6aff2ccb36bda04539d8360098aeaf178723b4",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4a62124a6e8ba790824b01805c6aff2ccb36bda04539d8360098aeaf178723b4",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "the organizations of the books on a real Postgres u1-A-17, u1-A-18: an organization has its settings from the start, and a change is a new record that leaves the earlier ones"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-19",
@@ -356,7 +464,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "010": {
+     "hash": "90cd296942cee77494327922f0be34d1c9f56f19c713059ce9883a7a24046dfa",
+     "date": "2026-12-21",
+     "card": "010",
+     "branch": "erp/010-taxes-and-accounting-policy",
+     "tests": [
+      "«Учётная политика» u1-A-19#010: both ways to value stock are seen, «Average» stands and the other cannot be chosen",
+      "the organizations of the books on a real Postgres u1-A-19#010, u1-A-21, u1-A-22#010: the valuation, the cost account and the VAT fields live in the history"
+     ],
+     "run_id": "50849790907",
+     "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    }
+   }
   },
   {
    "id": "А-19а",
@@ -389,7 +511,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2f5ce56e8c8ed55714565afa187d6602b95294abd8e77933e4d6cbafd154f000",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "2f5ce56e8c8ed55714565afa187d6602b95294abd8e77933e4d6cbafd154f000",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Учётная политика» u1-A-21: the main cost account is 721 until the accountant takes a subaccount",
+     "the organizations of the books on a real Postgres u1-A-19#010, u1-A-21, u1-A-22#010: the valuation, the cost account and the VAT fields live in the history"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-22",
@@ -400,7 +535,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "010": {
+     "hash": "697e6c73595e8dd57935f27e8f74b02dee0f8bfdb0fcf749a9756685a63adb7b",
+     "date": "2026-12-21",
+     "card": "010",
+     "branch": "erp/010-taxes-and-accounting-policy",
+     "tests": [
+      "the organizations of the books on a real Postgres u1-A-19#010, u1-A-21, u1-A-22#010: the valuation, the cost account and the VAT fields live in the history"
+     ],
+     "run_id": "50849790907",
+     "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    }
+   }
   },
   {
    "id": "А-22а",
@@ -411,7 +559,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bc040c5077b29177497c05b3cbe46f0448910469c9aa600d3ea41c9c7e7a0f77",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "bc040c5077b29177497c05b3cbe46f0448910469c9aa600d3ea41c9c7e7a0f77",
+    "date": "2026-12-21",
+    "card": "010",
+    "branch": "erp/010-taxes-and-accounting-policy",
+    "kind": "tests",
+    "tests": [
+     "«Учётная политика» u1-A-22a: the VAT account opens with «Wholesale», is not filled in by itself, and 217.АВ stands last without a name",
+     "the organizations of the books on a real Postgres u1-A-22a, u1-A-22b#010: each switch is written by itself, and «Wholesale» with the account empty is a record too"
+    ],
+    "run_id": "50849790907",
+    "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+   }
   },
   {
    "id": "А-22б",
@@ -422,7 +583,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "010": {
+     "hash": "2f59c2be7f49136a1b84b6ce20ba64411fe3227ba17df7233acd1f645ce87337",
+     "date": "2026-12-21",
+     "card": "010",
+     "branch": "erp/010-taxes-and-accounting-policy",
+     "tests": [
+      "«Учётная политика» u1-A-22b#010: «Retail» alone marks the form changed and leaves nothing to write it with",
+      "the organizations of the books on a real Postgres u1-A-22a, u1-A-22b#010: each switch is written by itself, and «Wholesale» with the account empty is a record too",
+      "the settings of the books with a history u1-A-22b#010: each switch is its own, and «Retail» alone does not call for a month"
+     ],
+     "run_id": "50849790907",
+     "sha": "3a23521d60b6fed5d2a27fb21a77cdafb1c40e57"
+    }
+   }
   },
   {
    "id": "А-23",
