@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 /**
- * The sidebar with the modules' pictures (owner 2026-12-20, mock «Панель с иконками модулей» — «Давай»): every group
- * of the menu carries its module's picture from «Все модули», its name in plain letters and how many entries it holds;
- * folded, the sidebar is a column of module tiles, each opening its entries beside it; the menu search shows each
- * page's module. The real Sidebar on real React in jsdom; the server answers zero for every badge but the inbox.
+ * The sidebar's modules (owner 2026-12-21, beside a competitor's menu: «иконки меню у них аккуратнее, у нас как-то
+ * колхоз»; mock «Меню, помощник настройки…» — «Давай»): every group of the menu carries its module's line icon and
+ * its name, in the order of «Все модули»; the module of the page you are on is the lit one; an entry is its name
+ * alone. Folded, the sidebar is a column of icons with a short name under each, an icon opening its entries beside
+ * it; the menu search names each page's module. The coloured pictures of 2026-12-20 are gone from the menu.
+ * The real Sidebar on real React in jsdom; the server answers zero for every badge but the inbox.
  */
 import { act, createElement, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -27,7 +29,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useRouter
 vi.mock("next/link", () => ({
   default: ({ children, href, className, ...rest }: { children?: ReactNode; href: string; className?: string }) => createElement("a", { href, className, ...rest }, children),
 }))
-const t = vi.hoisted(() => Object.assign((key: string) => key, { has: () => false, rich: (key: string) => key }))
+const shortNames = vi.hoisted(() => new Set<string>())
+const t = vi.hoisted(() => Object.assign((key: string) => key, { has: (key: string) => shortNames.has(key), rich: (key: string) => key }))
 vi.mock("next-intl", () => ({ useTranslations: () => t, useLocale: () => "az" }))
 vi.mock("@/contexts/ticket-badge-context", () => ({
   useTicketBadge: () => ({ newTicketCount: 0, setNewTicketCount: () => {}, resetBadge: () => {}, lastCheckedAt: "", updateLastChecked: () => {} }),
@@ -36,7 +39,7 @@ vi.mock("@/lib/push-client", () => ({ registerPush: async () => ({ ok: true }) }
 
 import { Sidebar } from "@/components/sidebar"
 import { navItems } from "@/lib/nav-items"
-import { navGroupModuleId, navItemModuleId } from "@/lib/module-wall"
+import { WALL_BLOCK_ORDER, WALL_MODULES, navGroupModuleId } from "@/lib/module-wall"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -47,6 +50,8 @@ beforeEach(() => {
   state.pathname = "/deals"
   state.narrow = false
   state.inboxCount = 0
+  session.user.role = "admin"
+  shortNames.clear()
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -78,37 +83,57 @@ const $ = (selector: string) => document.querySelector<HTMLElement>(selector)
 const $$ = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
 
 describe("the expanded sidebar", () => {
-  it("every group header carries its module's picture, its name and how many entries it holds", async () => {
+  it("every group header carries its module's line icon and its name; the page's module is the lit one", async () => {
     await render()
     const headers = $$("[data-testid='sidebar-group-toggle']")
     expect(headers.length).toBeGreaterThan(3)
     for (const header of headers) {
       const group = header.getAttribute("data-group")!
-      const tile = header.querySelector("[data-module-tile]")!
-      expect(tile.getAttribute("data-module-tile")).toBe(navGroupModuleId(group) ?? "module")
-      expect(tile.querySelector("img")!.getAttribute("src")).toMatch(/^\/icons\/modules\/[A-Za-z]+\.svg$/)
-      expect(header.textContent).toContain(`groups.${group}`)
-      // the count is the group's own entries
-      const count = Number(header.querySelector("[data-testid='sidebar-group-count']")!.textContent)
-      expect(count).toBeGreaterThan(0)
+      const icon = header.querySelector("svg[data-module-icon]")!
+      expect(icon.getAttribute("data-module-icon")).toBe(navGroupModuleId(group) ?? "module")
+      expect(header.textContent).toBe(`groups.${group}`)
     }
+    // the coloured tiles, the entry counts and the arrows are gone from the menu
+    expect($("aside [data-module-tile]")).toBeNull()
+    expect($("aside img")).toBeNull()
+    expect($("[data-testid='sidebar-group-count']")).toBeNull()
+    for (const header of headers) expect(header.querySelectorAll("svg")).toHaveLength(1)
+
     const sales = $("[data-testid='sidebar-group-toggle'][data-group='Sales']")!
-    expect(sales.querySelector("[data-module-tile]")!.getAttribute("data-module-tile")).toBe("sales")
-    // on the dark sidebar the tiles are grey-blue; the page's module is the lighter one with a frame
-    expect(sales.querySelector("[data-module-tile]")!.getAttribute("data-tone")).toBe("active")
-    const tones = headers.filter((header) => header !== sales).map((header) => header.querySelector("[data-module-tile]")!.getAttribute("data-tone"))
-    expect(new Set(tones)).toEqual(new Set(["muted"]))
-    // the picture fills most of its tile on the sidebar (owner: «чуть крупнее»)
-    for (const header of headers) {
-      const tile = header.querySelector<HTMLElement>("[data-module-tile]")!
-      const picture = Number(tile.querySelector("img")!.getAttribute("width"))
-      expect(picture / Number.parseFloat(tile.style.width)).toBeGreaterThanOrEqual(0.8)
-    }
+    expect(sales.getAttribute("data-active")).toBe("true")
+    expect(headers.filter((header) => header.getAttribute("data-active") === "true")).toEqual([sales])
     expect(sales.getAttribute("aria-expanded")).toBe("true")
-    // the open group's entries are listed, and the page's entry is lit
-    expect($("[data-testid='sidebar-nav-item'][data-nav-href='/deals']")!.getAttribute("data-nav-active")).toBe("true")
-    // the header no longer shouts in capitals
+    // the open group's entries are listed by name alone, and the page's entry is lit
+    const deals = $("[data-testid='sidebar-nav-item'][data-nav-href='/deals']")!
+    expect(deals.getAttribute("data-nav-active")).toBe("true")
+    expect(deals.querySelector("svg")).toBeNull()
+    expect(deals.textContent).toBe("deals")
+    // the header does not shout in capitals
     expect(sales.className).not.toContain("uppercase")
+  })
+
+  it("the groups stand in the order of «Все модули», the settings last", async () => {
+    session.user.role = "superadmin"
+    await render()
+    const groups = $$("[data-testid='sidebar-group-toggle']").map((header) => header.getAttribute("data-group")!)
+    expect(groups.at(-1)).toBe("Settings")
+    const place = (group: string) => {
+      const moduleId = navGroupModuleId(group)
+      const def = WALL_MODULES.find((entry) => entry.id === moduleId)
+      // a group no module names stands after the blocks
+      return def ? WALL_BLOCK_ORDER.indexOf(def.block) * 100 + WALL_MODULES.indexOf(def) : 10_000
+    }
+    const placed = groups.slice(0, -1).map(place)
+    expect(placed).toEqual([...placed].sort((left, right) => left - right))
+    // with this many modules the menu names the wall's blocks above them
+    const captions = $$("[data-testid='sidebar-block-caption']").map((caption) => caption.textContent)
+    expect(captions.slice(0, 3)).toEqual(["blocks.sales", "blocks.talk", "blocks.marketing"])
+  })
+
+  it("a short menu has no block captions", async () => {
+    await render()
+    expect($$("[data-testid='sidebar-group-toggle']").length).toBeLessThan(10)
+    expect($("[data-testid='sidebar-block-caption']")).toBeNull()
   })
 
   it("a closed group with an unread entry carries a dot; open, the entry's own badge says it", async () => {
@@ -121,7 +146,7 @@ describe("the expanded sidebar", () => {
     expect(omni.querySelector("[data-testid='sidebar-group-badge']")).toBeNull()
   })
 
-  it("the menu search shows each page's module picture, and names the group for a screen reader", async () => {
+  it("the menu search names each page's module", async () => {
     await render()
     const input = $("[data-testid='sidebar-search']") as HTMLInputElement
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
@@ -136,27 +161,33 @@ describe("the expanded sidebar", () => {
       const href = result.getAttribute("data-nav-href")!
       const item = navItems.find((entry) => entry.href === href)!
       const moduleMark = result.querySelector("[data-testid='sidebar-search-result-module']")!
-      expect(moduleMark.querySelector("[data-module-tile]")!.getAttribute("data-module-tile")).toBe(navItemModuleId(item) ?? "module")
       expect(moduleMark.textContent).toBe(`groups.${item.group}`)
-      expect(moduleMark.querySelector("[data-module-tile]")!.getAttribute("data-tone")).toBe("muted")
+      expect(result.querySelector("[data-module-tile]")).toBeNull()
     }
   })
 })
 
 describe("the folded sidebar", () => {
-  it("is a column of module tiles, the page's module ringed; a tile opens its entries beside it", async () => {
+  it("is a column of module icons with a name under each, the page's module lit; an icon opens its entries beside it", async () => {
     state.narrow = true
     await render()
     expect($("[data-testid='sidebar-group-toggle']")).toBeNull()
-    // no long column of grey entry icons: one tile per module
+    // no long column of grey entry icons: one icon per module
     expect($$("aside [data-testid='sidebar-nav-item']")).toHaveLength(0)
     const tiles = $$("[data-testid='sidebar-module-tile']")
     expect(tiles.map((tile) => tile.getAttribute("data-group"))).toContain("Sales")
     const sales = tiles.find((tile) => tile.getAttribute("data-group") === "Sales")!
     expect(sales.getAttribute("data-active")).toBe("true")
-    expect(sales.querySelector("[data-module-tile]")!.getAttribute("data-tone")).toBe("active")
-    expect(tiles.filter((tile) => tile !== sales).every((tile) => tile.querySelector("[data-module-tile]")!.getAttribute("data-tone") === "muted")).toBe(true)
+    expect(tiles.filter((tile) => tile.getAttribute("data-active") === "true")).toEqual([sales])
+    expect(sales.querySelector("svg[data-module-icon]")!.getAttribute("data-module-icon")).toBe("sales")
+    expect($("aside [data-module-tile]")).toBeNull()
     expect(sales.getAttribute("aria-label")).toBe("groups.Sales")
+    // the name under the icon: the short one where the language has it, the full one otherwise
+    expect(sales.querySelector("[data-testid='sidebar-module-name']")!.textContent).toBe("groups.Sales")
+    shortNames.add("groupsShort.Sales")
+    await render()
+    expect($("[data-testid='sidebar-module-tile'][data-group='Sales'] [data-testid='sidebar-module-name']")!.textContent).toBe("groupsShort.Sales")
+    shortNames.clear()
 
     await act(async () => sales.click())
     await flush()
