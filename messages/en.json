@@ -303,6 +303,7 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "setupHelper": "Company details, VAT, bank account and channels in a few short steps",
     "vatDeclaration": "How much VAT to pay each month, by the lines of the declaration",
     "requests": "Leave, expenses, purchases and other requests",
     "salesFields": "Your own fields of deals and leads",
@@ -589,7 +590,138 @@
     "loadFailed": "Couldn't load agents",
     "retry": "Retry"
   },
+  "setupHelper": {
+    "names": {
+      "finance": "Finance",
+      "contracts": "Contracts",
+      "channels": "Channels",
+      "and": " and "
+    },
+    "invite": {
+      "title": "{names}: ready in {count, plural, one {# short step} other {# short steps}}",
+      "text": "About {minutes} min. Any step can be skipped or continued later — the CRM works meanwhile, nothing is closed.",
+      "start": "Start the setup",
+      "continue": "Continue",
+      "later": "Later",
+      "hide": "Do not show again",
+      "minute": "~1 minute",
+      "waiting": "The setup helper is waiting",
+      "progress": "{done} / {count}",
+      "always": "The helper is always here: Settings → Setup helper.",
+      "without": "You can do without it — everything is set up by hand in Settings."
+    },
+    "steps": {
+      "company": {
+        "title": "Company details",
+        "why": "Enter the VÖEN — we take the name, address and director from the tax register."
+      },
+      "tax": {
+        "title": "Tax regime",
+        "why": "Choose how VAT stands in an invoice."
+      },
+      "bank": {
+        "title": "Bank account",
+        "why": "Printed in invoices and contracts."
+      },
+      "channels": {
+        "title": "Channels",
+        "why": "Where your clients write to you."
+      }
+    },
+    "page": {
+      "title": "Setup helper",
+      "subtitle": "A few short steps. Each writes to its own place in Settings — nothing has to be filled in twice.",
+      "progress": "{done} / {count}",
+      "progressWord": "steps done",
+      "close": "Close — I will continue later",
+      "summary": "Already set up",
+      "notYet": "not set up yet",
+      "skipped": "skipped — later",
+      "saved": "Saved",
+      "saveFailed": "Could not save. Try again.",
+      "loading": "Loading…",
+      "loadFailed": "Could not open the helper. Reload the page.",
+      "nothing": "Nothing to set up — the helper is not offered",
+      "nothingText": "Leads, deals and contacts work right away.",
+      "adminOnly": "The setup is done by an administrator",
+      "adminOnlyText": "These steps change the company's settings — an administrator fills them in.",
+      "next": "Next step",
+      "back": "Go back"
+    },
+    "company": {
+      "voen": "VÖEN",
+      "find": "Find in the tax register",
+      "finding": "Searching…",
+      "again": "Find again",
+      "address": "Address",
+      "director": "Director",
+      "fromRegister": "The tax register's data",
+      "current": "In settings now",
+      "confirm": "Correct, confirm",
+      "manual": "Not right — I will type it",
+      "noVoen": "No VÖEN — skip this step",
+      "needVoen": "A VÖEN is 10 digits.",
+      "notFound": "This VÖEN is not in the tax register. Check the digits.",
+      "unavailable": "The tax register does not answer now. Try a little later or type the details yourself.",
+      "busy": "Too many lookups — try again in a minute.",
+      "inactive": "The tax register says this company's activity is suspended.",
+      "vatPayer": "A VAT payer, by the tax register."
+    },
+    "tax": {
+      "simplified": "Simplified tax",
+      "simplifiedText": "No VAT line.",
+      "vat": "Profit tax · VAT payer",
+      "vatText": "18% VAT on its own line.",
+      "no_vat": "Profit tax · no VAT",
+      "no_vatText": "The price as it is.",
+      "service": "Service",
+      "vatLine": "VAT 18%",
+      "total": "Total",
+      "confirm": "Confirm",
+      "skip": "I do not know — I will ask the accountant",
+      "choose": "Choose a regime.",
+      "registerSays": "The tax register says the company is a VAT payer, so the second option is chosen.",
+      "rate": "VAT {rate}%",
+      "rateNone": "no VAT"
+    },
+    "bank": {
+      "bank": "Bank",
+      "bankPlaceholder": "For example: Nümunə Bank",
+      "account": "Account number (IBAN)",
+      "add": "Add the account",
+      "skip": "I will fill it in later",
+      "needBank": "Write the bank's name.",
+      "needAccount": "Write the account number.",
+      "badAccount": "The account number is wrong: its check digits do not match. Copy it as the statement has it.",
+      "others": "Finance already has {count, plural, one {# bank account} other {# bank accounts}}.",
+      "more": "The other requisites (bank code, SWIFT, correspondent account) are in «Our requisites»."
+    },
+    "channels": {
+      "whatsapp": "WhatsApp",
+      "whatsappText": "The company's number — all conversations in one inbox.",
+      "connectWhatsapp": "Connect a number",
+      "whatsappOn": "{count, plural, one {# number connected} other {# numbers connected}}",
+      "mail": "Company mail",
+      "mailText": "Letters go from your own domain.",
+      "connectMail": "Connect mail",
+      "mailOn": "{domain} connected",
+      "mailPending": "{domain}: waiting for the DNS records",
+      "mailFailed": "{domain}: not working — check the records",
+      "openMail": "Open mail",
+      "skip": "I will connect later",
+      "done": "A channel is connected",
+      "open": "Open channels"
+    },
+    "done": {
+      "title": "Done!",
+      "text": "Steps set up: {done} of {count}.",
+      "textSkipped": "Steps set up: {done} of {count}; put off: {skipped}.",
+      "go": "Go to «{name}»",
+      "review": "Back to the steps"
+    }
+  },
   "nav": {
+    "setupHelper": "Setup helper",
     "vatDeclaration": "VAT declaration",
     "pharmacyPhoneOrdersFormer": "Phone orders",
     "requestsBadge": "Waiting for your decision: {count}",
