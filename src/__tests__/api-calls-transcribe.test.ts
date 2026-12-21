@@ -144,6 +144,58 @@ describe("POST /api/v1/calls/[id]/transcribe — idempotency", () => {
   })
 })
 
+/* ── An employee's recorded call ──────────────────────────────── */
+
+// Owner 2026-12-21: the recording and the words of an employee's call are for the team's lead and that
+// employee. This route answers with the transcript, so it is one of the doors.
+describe("POST /api/v1/calls/[id]/transcribe — an employee's recorded call", () => {
+  const staffCall = {
+    id: "c1", recordingUrl: "station-recording:v1", transcription: "Müştəri: Salam\nOperator: Salam", duration: 30,
+    callMode: "human", userId: "sales-1", contactId: "contact-1", trackRecording: { id: "tracks-1" },
+  }
+  const as = (role: string, userId: string) => vi.mocked(requireAuth).mockResolvedValue({ ...auth(), role, userId } as never)
+
+  it("is not read out to a colleague, and nothing is transcribed or written for them", async () => {
+    as("sales", "sales-2")
+    vi.mocked(prisma.callLog.findFirst).mockResolvedValue(staffCall as never)
+    const client = stubClient({ transcript: "fresh" })
+    const spy = vi.spyOn(client, "transcribe")
+
+    const res = await postWithClient(makeReq({ force: true }), params("c1"), client)
+
+    expect(res.status).toBe(403)
+    expect(await res.json()).toMatchObject({ code: "STAFF_CALL_CLOSED" })
+    expect(spy).not.toHaveBeenCalled()
+    expect(prisma.callLog.update).not.toHaveBeenCalled()
+  })
+
+  it("is read by the employee who was on it and by the team's lead", async () => {
+    for (const [role, userId] of [["sales", "sales-1"], ["manager", "lead-1"]] as const) {
+      as(role, userId)
+      vi.mocked(prisma.callLog.findFirst).mockResolvedValue(staffCall as never)
+      const res = await postWithClient(makeReq(), params("c1"), stubClient({ transcript: "fresh" }))
+      expect(res.status).toBe(200)
+      expect((await res.json()).transcript).toBe(staffCall.transcription)
+    }
+  })
+
+  it("asks the database whether the call is such a recording", async () => {
+    as("sales", "sales-2")
+    vi.mocked(prisma.callLog.findFirst).mockResolvedValue(null)
+    await postWithClient(makeReq(), params("c1"), stubClient({ transcript: "x" }))
+    expect(prisma.callLog.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      select: expect.objectContaining({ userId: true, trackRecording: { select: { id: true } } }),
+    }))
+  })
+
+  it("leaves a call that was not recorded this way open as before", async () => {
+    as("sales", "sales-2")
+    vi.mocked(prisma.callLog.findFirst).mockResolvedValue({ ...staffCall, trackRecording: null } as never)
+    const res = await postWithClient(makeReq(), params("c1"), stubClient({ transcript: "fresh" }))
+    expect(res.status).toBe(200)
+  })
+})
+
 /* ── Missing recording / invalid URL ──────────────────────────── */
 
 describe("POST /api/v1/calls/[id]/transcribe — pre-flight", () => {

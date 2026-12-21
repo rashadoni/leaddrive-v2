@@ -59,6 +59,18 @@ vi.mock("@/lib/mobile-auth", async () => {
   const { makeMobileAuthMock } = await import("./mocks/mobile-auth")
   return makeMobileAuthMock()
 })
+/**
+ * The browser push, as the person's browser would be handed it. Everything before it — who may be told,
+ * their settings — is the real gate in lib/notifications.
+ */
+const pushes = vi.hoisted(() => ({ sent: [] as { orgId: string; userId: string | null; title: string; body?: string; url?: string }[] }))
+vi.mock("@/lib/push-send", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/push-send")>()),
+  sendPushToUser: vi.fn(async (orgId: string, userId: string | null, payload: { title: string; body?: string; url?: string }) => {
+    pushes.sent.push({ orgId, userId, title: payload.title, body: payload.body, url: payload.url })
+    return { sent: 1, removed: 0 }
+  }),
+}))
 
 /** The model: the lists it was asked with, and what it answers to a conversation and a list. */
 const model = vi.hoisted(() => ({
@@ -178,6 +190,7 @@ describe.skipIf(!scratch)("the quality checklist and the operators' table on a r
   let peopleRoute!: typeof import("@/app/api/v1/conversation-insights/people/route")
   let boardRoute!: typeof import("@/app/api/v1/conversation-insights/quality/route")
   let recordingRoute!: typeof import("@/app/api/v1/calls/[id]/recording/route")
+  let bellRoute!: typeof import("@/app/api/v1/notifications/route")
 
   const PEOPLE = {
     "u-manager": { orgId: SHOP, role: "manager", name: "Rəhbər Nərgiz" },
@@ -185,6 +198,11 @@ describe.skipIf(!scratch)("the quality checklist and the operators' table on a r
     "u-rauf": { orgId: SHOP, role: "support", name: "Rauf Qasımov" },
     // Works in the shop and has taken no call yet.
     "u-new": { orgId: SHOP, role: "sales", name: "Yeni Əməkdaş" },
+    // The people a disagreement is decided by, besides the manager: an administrator who reads in Russian,
+    // a manager with telephony hidden in their card, and one who no longer works here.
+    "u-admin": { orgId: SHOP, role: "admin", name: "Samir Əliyev" },
+    "u-quiet": { orgId: SHOP, role: "manager", name: "Lalə Quliyeva" },
+    "u-gone": { orgId: SHOP, role: "manager", name: "Tural Məmmədov" },
     "u-other": { orgId: OTHER, role: "admin", name: "Digər" },
   } as const
   const as = (userId: keyof typeof PEOPLE) => {
@@ -287,6 +305,10 @@ describe.skipIf(!scratch)("the quality checklist and the operators' table on a r
     peopleRoute = await import("@/app/api/v1/conversation-insights/people/route")
     boardRoute = await import("@/app/api/v1/conversation-insights/quality/route")
     recordingRoute = await import("@/app/api/v1/calls/[id]/recording/route")
+    bellRoute = await import("@/app/api/v1/notifications/route")
+    await admin.user.update({ where: { id: "u-admin" }, data: { preferredLanguage: "ru" } })
+    await admin.user.update({ where: { id: "u-quiet" }, data: { hiddenModules: ["voip"] } })
+    await admin.user.update({ where: { id: "u-gone" }, data: { isActive: false } })
   }, 300_000)
 
   afterAll(async () => {
@@ -301,6 +323,8 @@ describe.skipIf(!scratch)("the quality checklist and the operators' table on a r
   beforeEach(async () => {
     await admin.callLog.deleteMany({})
     await admin.systemJobLease.deleteMany({})
+    await admin.notification.deleteMany({})
+    pushes.sent.length = 0
     // Settings around the checklist: a save of the list must leave them as they are.
     await admin.organization.updateMany({ data: { settings: { language: "az", callQuality: { kept: "as it was" }, invoice: { prefix: "INV" } } } })
     model.asked.length = 0
@@ -549,6 +573,70 @@ describe.skipIf(!scratch)("the quality checklist and the operators' table on a r
       // An operator does not decide their own disagreement.
       expect(await act(step.id, { action: "decide", accept: true, answer: "yes" })).toMatchObject({ status: 403 })
       expect((await answerOf("c-rauf", "next_step")).disputeStatus).toBe("open")
+    })
+
+    // Owner 2026-12-21: «Колокольчик и пуш». Told means the person's own bell shows it and their browser
+    // gets it — a row in the table that no bell lists is nobody told (CLAUDE.md, the procurement lesson).
+    it("tells the people who decide a disagreement — in their bell and as a push, each in their language — and nobody else", async () => {
+      type BellRow = { entityType: string | null; entityId: string | null; title: string; message: string; url: string | null; isRead: boolean }
+      const bellOf = async (userId: keyof typeof PEOPLE) => {
+        as(userId)
+        const res = await bellRoute.GET(get("/api/v1/notifications"))
+        expect(res.status, userId).toBe(200)
+        return ((await res.json()).data.notifications as BellRow[]).filter((row) => row.entityType === "call_quality_dispute")
+      }
+      const NOTE = "Müştəriyə «sabah zəng edəcəm» dedim, yazıda yoxdur."
+      const step = await answerOf("c-rauf", "next_step")
+
+      // Refused disagreements tell nobody.
+      as("u-aysel")
+      expect(await act(step.id, { action: "dispute", note: NOTE })).toMatchObject({ status: 404 })
+      as("u-rauf")
+      expect(await act(step.id, { action: "dispute", note: "ab" })).toMatchObject({ status: 400 })
+      expect(await admin.notification.count()).toBe(0)
+
+      expect(await act(step.id, { action: "dispute", note: NOTE })).toMatchObject({ status: 200 })
+
+      // The manager: in the bell, unread, opening the call's card — in the organization's language.
+      const managers = await bellOf("u-manager")
+      expect(managers).toHaveLength(1)
+      expect(managers[0]).toMatchObject({ title: "Əməkdaş cavabla razı deyil", entityId: "c-rauf", url: "/voip/insights/c-rauf", isRead: false })
+      expect(managers[0].message).toContain("Rauf Qasımov")
+      // The administrator reads in Russian — and gets it in Russian.
+      const admins = await bellOf("u-admin")
+      expect(admins).toHaveLength(1)
+      expect(admins[0]).toMatchObject({ title: "Сотрудник не согласен с ответом", url: "/voip/insights/c-rauf" })
+      expect(admins[0].message).toContain("Rauf Qasımov")
+      // What the employee wrote stays in the card: a push is read on a locked screen.
+      expect(JSON.stringify([managers, admins])).not.toContain("sabah zəng edəcəm")
+
+      // Nobody else: not the employee, not a colleague, not a manager with telephony hidden or one who left,
+      // not another organization — no row was written for them at all.
+      for (const who of ["u-rauf", "u-aysel", "u-new", "u-quiet", "u-other"] as const) expect(await bellOf(who), who).toEqual([])
+      const told = await admin.notification.findMany({ where: { entityType: "call_quality_dispute" }, select: { userId: true, organizationId: true }, orderBy: { userId: "asc" } })
+      expect(told).toEqual([{ userId: "u-admin", organizationId: SHOP }, { userId: "u-manager", organizationId: SHOP }])
+
+      // And a push to each of the two, with no setting ever touched (the VoIP section is off by default).
+      await vi.waitFor(() => expect(pushes.sent.map((push) => push.userId).sort()).toEqual(["u-admin", "u-manager"]))
+      expect(pushes.sent.every((push) => push.orgId === SHOP && push.url === "/voip/insights/c-rauf")).toBe(true)
+      expect(JSON.stringify(pushes.sent)).not.toContain("sabah zəng edəcəm")
+
+      // Pressed again, the disagreement is refused — and nobody is told twice.
+      as("u-rauf")
+      expect(await act(step.id, { action: "dispute", note: "Bir də deyirəm" })).toMatchObject({ status: 409 })
+      expect(await admin.notification.count()).toBe(2)
+
+      // A supervisor who disagrees about their own call is not told about it; the others are.
+      await personCall("c-lead", "u-manager", ORDER_LATE("Nərgiz"))
+      await analyse()
+      await admin.notification.deleteMany({})
+      pushes.sent.length = 0
+      as("u-manager")
+      const own = await answerOf("c-lead", "next_step")
+      expect(await act(own.id, { action: "dispute", note: "Addımı demişdim." })).toMatchObject({ status: 200 })
+      expect(await bellOf("u-manager")).toEqual([])
+      expect((await bellOf("u-admin")).map((row) => row.url)).toEqual(["/voip/insights/c-lead"])
+      await vi.waitFor(() => expect(pushes.sent.map((push) => push.userId)).toEqual(["u-admin"]))
     })
 
     it("accepts a disagreement by naming another answer, or declines and leaves the answer", async () => {

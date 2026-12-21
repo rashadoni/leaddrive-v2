@@ -12,7 +12,7 @@
 
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
-import { accessibleCallWhere, exposeCallForClient } from "@/lib/calls/access"
+import { accessibleCallWhere, exposeCallForClient, STAFF_CALL_MARK } from "@/lib/calls/access"
 import { channelVisible } from "@/lib/inbox/channel-access"
 import { isContactLinkablePlatform } from "@/lib/inbox/contact-link"
 import type { Role } from "@/lib/permissions"
@@ -42,6 +42,8 @@ const CALL_SELECT = {
   startedAt: true,
   endedAt: true,
   createdAt: true,
+  userId: true,
+  ...STAFF_CALL_MARK,
 } as const
 
 function visibleWhere(hidden: ReadonlySet<string>): Prisma.ChannelMessageWhereInput | undefined {
@@ -144,7 +146,9 @@ export async function loadThreadHistory(
 
   return {
     messages,
-    callLogs: calls.map(exposeCallForClient),
+    // What an employee said on a recorded call is for the team's lead and for that employee (lib/calls/access).
+    callLogs: (calls as Prisma.CallLogGetPayload<{ select: typeof CALL_SELECT }>[])
+      .map((call) => exposeCallForClient(call, { role: options.role as Role, userId: options.userId })),
     conversationIds: threadConversationIds,
   }
 }

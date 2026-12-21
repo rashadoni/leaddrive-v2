@@ -75,6 +75,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // «İmzalar» — the document itself (src/app/(dashboard)/signatures/[id]).
     case "sign_document":  return `/signatures/${entityId}`
     case "approval_request": return `/requests/${entityId}`
+    // A disagreement with an answer of the quality checklist: the call's card, where it is decided.
+    case "call_quality_dispute": return `/voip/insights/${encodeURIComponent(entityId)}`
     // Procurement — the order or request card itself.
     case "phone_order":      return `/orders/${entityId}`
     case "purchase_order":   return `/procurement/orders/${entityId}`

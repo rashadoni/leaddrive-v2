@@ -20,6 +20,7 @@
 import { randomBytes } from "node:crypto"
 import type { Prisma } from "@prisma/client"
 import { logAudit, prisma } from "@/lib/prisma"
+import { tellSupervisorsOfDispute } from "@/lib/call-quality/dispute-notice"
 import {
   AGREEMENT_MIN_ANSWERS,
   CHECKLIST_MAX_QUESTIONS,
@@ -202,7 +203,8 @@ export type DisputeOutcome = "ok" | "not_found" | "not_yours" | "already"
 /** The operator of the call says an answer is wrong, once, in their own words. */
 export async function disputeAnswer(input: Reader & { answerId: string; note: string; now?: Date }): Promise<DisputeOutcome> {
   const at = input.now ?? new Date()
-  return prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<DisputeOutcome> => {
+  let callId: string | null = null
+  const outcome = await prisma.$transaction(async (tx: Prisma.TransactionClient): Promise<DisputeOutcome> => {
     // Looked up among the calls this person may see, so somebody else's answer reads as one that does not exist.
     const row: AnswerRow | null = await tx.callQualityAnswer.findFirst({ where: { id: input.answerId, organizationId: input.organizationId, call: callsOf(input) }, select: ANSWER_ROW })
     if (!row) return "not_found"
@@ -213,8 +215,15 @@ export async function disputeAnswer(input: Reader & { answerId: string; note: st
       where: { id: row.id, organizationId: input.organizationId, disputeStatus: null, answer: row.answer },
       data: { disputeStatus: "open", disputedAnswer: row.answer, disputeNote: input.note, disputedById: input.userId, disputedAt: at },
     })
-    return changed.count === 1 ? "ok" : "already"
+    if (changed.count !== 1) return "already"
+    callId = row.callLogId
+    return "ok"
   })
+  // The people who decide it hear of it — once it is written, and whatever becomes of the notice.
+  if (outcome === "ok" && callId && input.userId) {
+    await tellSupervisorsOfDispute({ organizationId: input.organizationId, callId, operatorId: input.userId })
+  }
+  return outcome
 }
 
 export type DecisionOutcome = "ok" | "not_found" | "forbidden" | "not_open" | "answer_required"

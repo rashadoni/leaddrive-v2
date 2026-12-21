@@ -78,6 +78,7 @@ const notificationEntityUrls: Record<string, string> = {
   quote: "/quotes",
   sign_document: "/signatures",
   approval_request: "/requests",
+  call_quality_dispute: "/voip/insights",
   phone_order: "/orders",
   purchase_order: "/procurement/orders",
   purchase_request: "/procurement/requests",

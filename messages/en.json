@@ -12386,6 +12386,7 @@
       "unavailable": "This call is unavailable or you do not have access.",
       "transcript": "Transcript",
       "transcriptUnavailable": "No transcript is available for this call.",
+      "forLeadAndOperator": "This call's recording and text are open to the team's lead and the employee who took it.",
       "recording": "Recording",
       "openRecording": "Open recording",
       "recordingUnavailable": "No recording is available for this call.",
@@ -31933,6 +31934,7 @@
       "Signatures & Requests": "Signatures & Requests",
       "Analytics": "Analytics",
       "Communication": "Communication",
+      "VoIP": "VoIP",
       "Route & Field": "Route & Field",
       "Health Cloud": "Health Cloud",
       "Insurance Cloud": "Insurance Cloud",
@@ -31954,6 +31956,7 @@
       "Signatures & Requests": "A document waits for your signature, a request for your decision; signed, approved or refused",
       "Analytics": "Reports and insights",
       "Communication": "Calls, messages, emails",
+      "VoIP": "Calls and conversation analysis",
       "Route & Field": "Field agent routes and visits",
       "Health Cloud": "Patient and clinical events",
       "Insurance Cloud": "Policy and claim events",
@@ -31963,6 +31966,7 @@
       "Settings": "System configuration events"
     },
     "kinds": {
+      "call_quality_dispute": "An employee disagrees with an answer in a call check",
       "phone_order_from_agent": "New order from an agent",
       "request_answer": "Your question is answered",
       "request_question": "A question about your request",

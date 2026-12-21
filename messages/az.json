@@ -12382,6 +12382,7 @@
       "unavailable": "Bu zəng əlçatan deyil və ya ona baxmaq icazəniz yoxdur.",
       "transcript": "Transkript",
       "transcriptUnavailable": "Bu zəng üçün transkript yoxdur.",
+      "forLeadAndOperator": "Bu zəngin yazısı və mətni komanda rəhbəri və zəngi aparan əməkdaş üçündür.",
       "recording": "Yazı",
       "openRecording": "Zəng yazısını aç",
       "recordingUnavailable": "Bu zəng üçün yazı yoxdur.",
@@ -31929,6 +31930,7 @@
       "Signatures & Requests": "İmza və sorğular",
       "Analytics": "Analitika",
       "Communication": "Kommunikasiya",
+      "VoIP": "VoIP",
       "Route & Field": "Marşrut və Sahə",
       "Health Cloud": "Səhiyyə Buludu",
       "Insurance Cloud": "Sığorta Buludu",
@@ -31950,6 +31952,7 @@
       "Signatures & Requests": "Sənəd imzanızı, sorğu qərarınızı gözləyir, imzalandı, təsdiqləndi və ya imtina edildi",
       "Analytics": "Hesabatlar və analitika",
       "Communication": "Zənglər, mesajlar, e-poçtlar",
+      "VoIP": "Zənglər və söhbət analitikası",
       "Route & Field": "Agent marşrutları və ziyarətlər",
       "Health Cloud": "Xəstə və klinik hadisələr",
       "Insurance Cloud": "Polis və sığorta hadisələri",
@@ -31959,6 +31962,7 @@
       "Settings": "Sistem konfiqurasiya hadisələri"
     },
     "kinds": {
+      "call_quality_dispute": "Əməkdaş zəngin qiymətləndirilməsindəki cavabla razı deyil",
       "phone_order_from_agent": "Agentdən yeni sifariş",
       "request_answer": "Sualınıza cavab verildi",
       "request_question": "Sorğunuza sual verildi",

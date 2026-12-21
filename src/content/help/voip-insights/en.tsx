@@ -126,7 +126,7 @@ export default function voipinsightsHelpEn() {
           </HelpCallout>
         </HelpStep>
         <p>
-          <strong>When the operator disagrees.</strong> An operator sees the answers on their own calls. Below an answer they think is wrong they press <HelpKey>I disagree</HelpKey> and write why — once per answer. A supervisor sees it in the strip at the top of the «Operators» tab and on the call&apos;s card, presses <HelpKey>Decide</HelpKey> and either accepts (choosing the right answer) or declines, with a word or two for the operator if they wish. While a disagreement waits there is no <HelpKey>Change</HelpKey> next to that answer — it is changed only by the decision. The operator sees the outcome below the same answer: «accepted» or «declined».
+          <strong>When the operator disagrees.</strong> An operator sees the answers on their own calls. Below an answer they think is wrong they press <HelpKey>I disagree</HelpKey> and write why — once per answer. Supervisors and administrators are told at once — in the bell and with a browser push; the notice opens the call&apos;s card. The disagreement is also in the strip at the top of the «Operators» tab and on the call&apos;s card. A supervisor presses <HelpKey>Decide</HelpKey> and either accepts (choosing the right answer) or declines, with a word or two for the operator if they wish. While a disagreement waits there is no <HelpKey>Change</HelpKey> next to that answer — it is changed only by the decision. The operator sees the outcome below the same answer: «accepted» or «declined».
         </p>
       </HelpSection>
 
@@ -197,6 +197,7 @@ export default function voipinsightsHelpEn() {
           <HelpDef term="What is recorded">The conversation, as two tracks: the customer apart, the operator apart. That is why it shows who said what, who began speaking over the other and where nobody spoke. Up to an hour of a conversation is recorded.</HelpDef>
           <HelpDef term="What happens after a call">In a few minutes the recording becomes text, turn by turn; a few minutes later the call is analysed. Meanwhile the card says «The recording is becoming text».</HelpDef>
           <HelpDef term="What is kept">The recording you can play — for 90 days. The two separate tracks are deleted as soon as the text has been made from them.</HelpDef>
+          <HelpDef term="Who listens and reads">The recording and the text — the team&apos;s lead, an administrator and the employee who took the call. Colleagues see in the journal and on the customer&apos;s and the lead&apos;s card that the call took place, and the note about it, but not the recording, the text or the summary. A call kept as an example can be played by everyone who has this section.</HelpDef>
           <HelpDef term="Which calls do not come here">Calls taken elsewhere than the CRM browser (a desk phone, another provider), and calls made before the switch was turned on.</HelpDef>
         </dl>
       </HelpSection>

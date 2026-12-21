@@ -108,6 +108,9 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   // section is off by default and would have swallowed it (src/lib/discussions/notify.ts).
   "deal.discussion_mention",
   "contract.discussion_mention",
+  // An employee disagreed with an answer about their call and waits for a supervisor (owner 2026-12-21:
+  // «Колокольчик и пуш»); the VoIP section is off by default (src/lib/call-quality/dispute-notice.ts).
+  "call_quality.dispute",
 ])
 
 // ---------------------------------------------------------------------------

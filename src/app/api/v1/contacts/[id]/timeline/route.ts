@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
+import { mayHearStaffCall, STAFF_CALL_MARK } from "@/lib/calls/access"
+import type { Role } from "@/lib/permissions"
 
 /**
  * Unified interaction timeline for a contact (Slice 1 — backend).
@@ -41,8 +43,11 @@ type TimelineEntry = {
   meta?: Record<string, unknown>
 }
 
-export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise<{ id: string }> }) => {
+export const GET = withRls(async (_req, { orgId, session }, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params
+  // An employee's recorded call: its words are for the team's lead and that employee (lib/calls/access), so
+  // a colleague's line of the timeline shows what was noted about the call, never what was said on it.
+  const viewer = { role: (session?.role || "viewer") as Role, userId: session?.userId }
 
   try {
     const [activities, tasks, calls, emails, messages, tickets] = await Promise.all([
@@ -64,7 +69,7 @@ export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise
         where: { contactId: id, organizationId: orgId },
         orderBy: { createdAt: "desc" },
         take: PER_SOURCE,
-        select: { id: true, direction: true, status: true, disposition: true, notes: true, transcription: true, startedAt: true, createdAt: true },
+        select: { id: true, direction: true, status: true, disposition: true, notes: true, transcription: true, startedAt: true, createdAt: true, userId: true, ...STAFF_CALL_MARK },
       }),
       prisma.emailLog.findMany({
         where: { contactId: id, organizationId: orgId },
@@ -109,7 +114,7 @@ export const GET = withRls(async (_req, { orgId }, { params }: { params: Promise
         channel: "phone",
         direction: c.direction,
         title: null, // UI: localized "{direction} call"
-        subtitle: snippet(c.disposition || c.notes || c.transcription),
+        subtitle: snippet(c.disposition || c.notes || (mayHearStaffCall(viewer, c) ? c.transcription : null)),
         date: (c.startedAt || c.createdAt).toISOString(),
         meta: { status: c.status, disposition: c.disposition },
       })),

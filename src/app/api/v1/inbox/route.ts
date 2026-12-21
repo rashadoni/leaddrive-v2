@@ -5,7 +5,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { withInboxSessionWrite } from "@/lib/inbox/route-auth"
-import { accessibleCallWhere, exposeCallForClient } from "@/lib/calls/access"
+import { accessibleCallWhere, exposeCallForClient, STAFF_CALL_MARK } from "@/lib/calls/access"
 import type { Role } from "@/lib/permissions"
 import { isContactLinkablePlatform } from "@/lib/inbox/contact-link"
 import { summarizeThreadConversations, type ThreadConversationSummary } from "@/lib/inbox/thread-conversations"
@@ -975,6 +975,8 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
     const threadCallConversationIds = (c: ThreadCallTarget): string[] =>
       [...new Set([c.socialConversationId, ...(c.threadConversations ?? []).map((tc) => tc.id)].filter((id): id is string => Boolean(id)))]
     const callConvIds = Array.from(new Set(conversations.flatMap((c: ThreadCallTarget) => threadCallConversationIds(c))))
+    // What an employee said on a recorded call is for the team's lead and for that employee (lib/calls/access).
+    const callViewer = { role: auth.role as Role, userId: auth.userId }
     if (callConvIds.length > 0) {
       const callRows = await prisma.callLog.findMany({
         where: { organizationId: orgId, conversationId: { in: callConvIds } },
@@ -999,9 +1001,11 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
           startedAt: true,
           endedAt: true,
           createdAt: true,
+          userId: true,
+          ...STAFF_CALL_MARK,
         },
       })
-      const safeCallRows = callRows.map(exposeCallForClient)
+      const safeCallRows = callRows.map((row: (typeof callRows)[number]) => exposeCallForClient(row, callViewer))
       type ConversationWithCalls = { socialConversationId?: string | null; callLogs?: typeof safeCallRows }
       const callsByConversation = new Map<string, typeof safeCallRows>()
       for (const call of safeCallRows) {
@@ -1055,12 +1059,14 @@ export const GET = withRlsAuth("inbox", "read", async (req, auth) => {
             startedAt: true,
             endedAt: true,
             createdAt: true,
+            userId: true,
+            ...STAFF_CALL_MARK,
           },
         })
         const callsByContact = new Map<string, Array<ReturnType<typeof exposeCallForClient>>>()
         for (const row of contactCallRows ?? []) {
           const arr = callsByContact.get(row.contactId as string) ?? []
-          arr.push(exposeCallForClient(row))
+          arr.push(exposeCallForClient(row, callViewer))
           callsByContact.set(row.contactId as string, arr)
         }
         if (callsByContact.size > 0) {

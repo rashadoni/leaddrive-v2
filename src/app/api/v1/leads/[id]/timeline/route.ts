@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { applyRecordFilter } from "@/lib/sharing-rules"
 import { withRlsAuth } from "@/lib/with-rls"
+import { mayHearStaffCall, STAFF_CALL_MARK } from "@/lib/calls/access"
 
 /**
  * Unified interaction timeline for a LEAD.
@@ -52,7 +53,7 @@ type TimelineEntry = {
 type ActivityTimelineRow = { id: string; type: string; subject: string | null; description: string | null; createdAt: Date; createdBy: string | null }
 type TaskTimelineRow = { id: string; title: string; description: string | null; status: string; priority: string; createdAt: Date }
 type FormTimelineRow = { id: string; source: string | null; createdAt: Date }
-type CallTimelineRow = { id: string; direction: string; status: string; disposition: string | null; notes: string | null; transcription: string | null; insights: unknown; startedAt: Date | null; createdAt: Date }
+type CallTimelineRow = { id: string; direction: string; status: string; disposition: string | null; notes: string | null; transcription: string | null; insights: unknown; startedAt: Date | null; createdAt: Date; userId: string | null; trackRecording: { id: string } | null }
 type EmailTimelineRow = { id: string; direction: string; subject: string | null; body: string | null; status: string; createdAt: Date }
 type MessageTimelineRow = { id: string; direction: string; channelType: string; subject: string | null; body: string | null; status: string; createdAt: Date }
 type TicketTimelineRow = { id: string; ticketNumber: string; subject: string; description: string | null; status: string; priority: string; createdAt: Date }
@@ -107,7 +108,7 @@ export const GET = withRlsAuth("leads", "read", async (_req, auth, { params }: {
         where: { organizationId: auth.orgId, leadId: id },
         orderBy: { createdAt: "desc" },
         take: PER_SOURCE,
-        select: { id: true, direction: true, status: true, disposition: true, notes: true, transcription: true, insights: true, startedAt: true, createdAt: true },
+        select: { id: true, direction: true, status: true, disposition: true, notes: true, transcription: true, insights: true, startedAt: true, createdAt: true, userId: true, ...STAFF_CALL_MARK },
       }),
       prisma.emailLog.findMany({
         where: { organizationId: auth.orgId, leadId: id },
@@ -154,16 +155,22 @@ export const GET = withRlsAuth("leads", "read", async (_req, auth, { params }: {
         date: f.createdAt.toISOString(),
         meta: { source: f.source },
       })),
-      ...calls.map((c): TimelineEntry => ({
-        id: `call:${c.id}`,
-        kind: "call",
-        channel: "phone",
-        direction: c.direction,
-        title: null,
-        subtitle: callInsightSummary(c.insights) || snippet(c.disposition || c.notes || c.transcription),
-        date: (c.startedAt || c.createdAt).toISOString(),
-        meta: { status: c.status, disposition: c.disposition },
-      })),
+      ...calls.map((c): TimelineEntry => {
+        // An employee's recorded call: what was said on it (and the summary written from it) is for the
+        // team's lead and that employee (lib/calls/access). A colleague sees what was noted about the call.
+        const open = mayHearStaffCall({ role: auth.role, userId: auth.userId }, c)
+        return {
+          id: `call:${c.id}`,
+          kind: "call",
+          channel: "phone",
+          direction: c.direction,
+          title: null,
+          subtitle: (open ? callInsightSummary(c.insights) : undefined)
+            || snippet(c.disposition || c.notes || (open ? c.transcription : null)),
+          date: (c.startedAt || c.createdAt).toISOString(),
+          meta: { status: c.status, disposition: c.disposition },
+        }
+      }),
       ...emails.map((e): TimelineEntry => ({
         id: `email:${e.id}`,
         kind: "email",
