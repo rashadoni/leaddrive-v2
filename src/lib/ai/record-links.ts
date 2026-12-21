@@ -62,7 +62,7 @@ export class RecordLinks {
       .replace(/(?<=\])\(r\d+\)/g, "")
       .replace(/ ?\((r\d+)\)/g, (whole, mark: string) => (this.page(mark) ? "" : whole))
       // A mark written as a word («r4 və r5 eyni adla», 2026-12-21) is the record it stands for: its name, linked.
-      .replace(/(?<![\p{L}\d_/[(])r(\d+)(?![\p{L}\d_])/gu, (whole, n: string) => {
+      .replace(/(?<![\p{L}\d_/])r(\d+)(?![\p{L}\d_])/gu, (whole, n: string) => {
         const page = this.pages[Number(n) - 1]
         if (!page) return whole
         links.push(`[${this.names.get(page) ?? "↗"}](${page})`)
