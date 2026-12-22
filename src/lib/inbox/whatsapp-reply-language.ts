@@ -19,8 +19,15 @@
  *
  * And what is held after the model, because no wording is trusted alone:
  *  - a reply that is plainly not in the turn's language is rewritten into it once, by a second,
- *    short request that changes nothing but the language (`replyInLanguage`);
+ *    short request that changes nothing but the language (`replyInLanguage`) — and the code checks
+ *    that it did: the sums and the masks are the same, a greeting that was not there is cut, the
+ *    markers that call a person never leave the code;
  *  - a Russian or English reply does not open with «Salam» (`greetingInLanguage`).
+ *
+ * On the real model with this wording (Haiku, 2026-12-22, made-up questions on the production key):
+ * 48 answers of 48 were in the language of the turn by the model alone — Russian, English, a number
+ * fixed to one language, a dialog under way — none opened with «Salam» and none greeted twice. The
+ * hold after the model fired on none of them; it stays for the reply that will miss.
  *
  * A message whose language the code cannot tell gets no order at all: the model is given the rule
  * it had (the customer's language, Azerbaijani when in doubt) and nothing is checked afterwards.
@@ -236,11 +243,47 @@ export function rewriteInstruction(language: ReplyLanguage): string {
 ${IN_ITS_OWN_WORDS[language]}`
 }
 
+/** The markers by which the assistant calls a person. They are routing, not words for the customer. */
+const ROUTING_MARKER = /\[(?:ESCALATE|CREATE_TICKET|COMPLAINT)\]/g
+/** What the PII mask leaves in place of a phone, an address, a name: it must come back as it went. */
+const MASKED = /\[[A-Z]+_\d+\]/g
+const OPENS_WITH_GREETING = /^\s*(?:salam(?:lar)?|sabahınız xeyir|günaydın|здравствуй(?:те)?|привет|добрый (?:день|вечер)|доброе утро|hello|hi|hey|good (?:morning|afternoon|evening))(?![\p{L}\p{M}])/iu
+
+/**
+ * The sums of a text — every figure of three digits and more, however its thousands are written:
+ * «15 000», «15,000» and «15000» are one figure. Smaller ones are left out on purpose: «2 otaqlı»
+ * becomes «двухкомнатная», and a changed small price is the price guard's to catch after this.
+ */
+function sumsOf(text: string): string[] {
+  const figures = text.replace(MASKED, " ").match(/\d{1,3}(?:[ \u00a0.,]\d{3})+(?!\d)|\d+/g) ?? []
+  return figures.map((figure) => figure.replace(/\D/g, "")).filter((digits) => digits.length >= 3).sort()
+}
+
+const sameList = (left: string[], right: string[]) => left.length === right.length && left.every((item, index) => item === right[index])
+
+/**
+ * What the code takes of a rewrite, or null when it takes none of it. The real model (the direct
+ * rewrites of 2026-12-22, eleven of them) kept every sum and every mask, but three times opened with a
+ * greeting the reply did not have («Salam,», «Здравствуйте.») — so a greeting that was not there is
+ * cut, and a rewrite that is not in the language, lost or changed a sum, or lost a mask is refused.
+ */
+function acceptedRewrite(written: string, again: string, language: ReplyLanguage): string | null {
+  let text = again.replace(ROUTING_MARKER, "").trim()
+  if (OPENS_WITH_GREETING.test(text) && !OPENS_WITH_GREETING.test(written)) text = text.replace(/^[^\n.!?]*[.!?,]*\s*/u, "")
+  if (!text || replyMissesLanguage(text, language)) return null
+  if (!sameList(sumsOf(written), sumsOf(text))) return null
+  if (!sameList([...(written.match(MASKED) ?? [])].sort(), [...(text.match(MASKED) ?? [])].sort())) return null
+  return text
+}
+
 /**
  * The reply in the language of the turn: as the model wrote it when it is in that language (or when
- * the turn has none), otherwise rewritten once by `rewrite`. A rewrite that fails, comes back empty
- * or is itself in the wrong language is dropped — the customer then gets the first answer, which is
- * still an answer.
+ * the turn has none), otherwise rewritten once by `rewrite`.
+ *
+ * The rewrite is given the words for the customer only. The markers that call a person stay with the
+ * code and are put back after it, so a rewrite can neither lose one nor add one. A rewrite that
+ * fails, comes back empty or is refused (`acceptedRewrite`) is dropped — the customer then gets the
+ * first answer, which is still an answer.
  */
 export async function replyInLanguage(input: {
   reply: string
@@ -249,14 +292,17 @@ export async function replyInLanguage(input: {
 }): Promise<{ reply: string; rewritten: boolean; missed: boolean }> {
   const { reply, language } = input
   if (!language || !replyMissesLanguage(reply, language)) return { reply, rewritten: false, missed: false }
+  const markers = reply.match(ROUTING_MARKER) ?? []
+  const written = reply.replace(ROUTING_MARKER, "").trim()
   let again = ""
   try {
-    again = (await input.rewrite({ system: rewriteInstruction(language), text: reply })).trim()
+    again = await input.rewrite({ system: rewriteInstruction(language), text: written })
   } catch {
     again = ""
   }
-  if (!again || replyMissesLanguage(again, language)) return { reply, rewritten: false, missed: true }
-  return { reply: again, rewritten: true, missed: true }
+  const accepted = acceptedRewrite(written, again, language)
+  if (!accepted) return { reply, rewritten: false, missed: true }
+  return { reply: markers.length ? `${accepted}\n\n${markers.join(" ")}` : accepted, rewritten: true, missed: true }
 }
 
 /**

@@ -1400,16 +1400,45 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(spent).toEqual([{ userMessage: asks, promptTokens: 200, completionTokens: 20 }])
     })
 
-    it("keeps the marker that calls a person through the rewrite", async () => {
+    it("keeps the marker that calls a person out of the rewrite's hands: the team is called all the same", async () => {
       const phone = nextPhone()
       scripted = "3 otaqlı mənzilin dəqiq qiymətini menecer təsdiqləməlidir. [CREATE_TICKET]"
-      rewritten = "Точную цену трёхкомнатной квартиры должен подтвердить менеджер. [CREATE_TICKET]"
+      // The rewrite returns words only — it was given words only.
+      rewritten = "Точную цену трёхкомнатной квартиры должен подтвердить менеджер."
 
       await metaDelivers(FOLLOWS, phone, "Сколько стоит трёхкомнатная квартира?")
 
-      expect(rewrites.map((request) => request.text)).toEqual([scripted])
+      expect(rewrites.map((request) => request.text)).toEqual(["3 otaqlı mənzilin dəqiq qiymətini menecer təsdiqləməlidir."])
       expect(sentTo(phone)).toEqual(["Точную цену трёхкомнатной квартиры должен подтвердить менеджер."])
       expect(await teamCalled()).toBe(true)
+    })
+
+    it("refuses a rewrite that changed the sum, and sends the model's own answer", async () => {
+      const phone = nextPhone()
+      scripted = AS_THE_MODEL_ANSWERED
+      rewritten = "Парковочное место стоит 18 000 AZN."
+
+      await metaDelivers(FOLLOWS, phone, "А сколько стоит парковочное место?")
+
+      expect(rewrites).toHaveLength(1)
+      expect(sentTo(phone)).toEqual([AS_THE_MODEL_ANSWERED])
+      expect(await assistantTurns(phone)).toEqual([AS_THE_MODEL_ANSWERED])
+    })
+
+    // What the real rewrite did on 2026-12-22 to a reply that greeted nobody: it opened with «Salam,».
+    it("cuts a greeting the rewrite added to a reply that had none", async () => {
+      const phone = nextPhone()
+      scripted = "Парковочное место стоит 15 000 AZN, обращайтесь."
+      rewritten = "Salam,\n\nParkinq yeri 15 000 AZN-dir, müraciət edin."
+      await bypass(() => prisma.aiAgentConfig.updateMany({ where: { organizationId: SPOKEN, channelConfigId: RUSSIAN_ONLY.id }, data: { replyLanguage: "az" } }))
+      try {
+        await metaDelivers(RUSSIAN_ONLY, phone, "А сколько стоит парковочное место?")
+      } finally {
+        await bypass(() => prisma.aiAgentConfig.updateMany({ where: { organizationId: SPOKEN, channelConfigId: RUSSIAN_ONLY.id }, data: { replyLanguage: "ru" } }))
+      }
+
+      expect(rewrites.map((request) => request.told)).toEqual([language.rewriteInstruction("az")])
+      expect(sentTo(phone)).toEqual(["Parkinq yeri 15 000 AZN-dir, müraciət edin."])
     })
 
     it("sends the model's own answer when the rewrite comes back empty — it is still an answer", async () => {
