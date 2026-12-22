@@ -5987,6 +5987,13 @@ model SocialConversation {
   /// decides, as before. Read through src/lib/inbox/conversation-auto-reply.ts only.
   autoReplyOffAt             DateTime?
   autoReplyOffBy             String?
+  /// «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert): the customer message the head of
+  /// sales was already told about, on which rung (1 — the first notice, 2 — the second person) and
+  /// when. One waiting episode is announced once per rung however many passes overlap: the pass
+  /// claims the episode by compare-and-set on these three before it writes a notice.
+  unansweredAlertMessageId   String?
+  unansweredAlertLevel       Int?
+  unansweredAlertAt          DateTime?
   /// Which advertisement brought this conversation — Meta's `referral` on the
   /// first Click-to-WhatsApp message, kept first-touch so a later tap cannot
   /// rewrite last month's report. The rest of the payload (body, creative,
