@@ -72,7 +72,7 @@ const SEVERITY_ORDER: Record<SignalSeverity, number> = { critical: 0, warning: 1
  * the one worked out from the course of the conversation («said they would complain» names the call better
  * than «left upset»); then the order of the kinds' list.
  */
-function signalRank(signal: { kind: SignalKind; severity: SignalSeverity }): number {
+export function signalRank(signal: { kind: SignalKind; severity: SignalSeverity }): number {
   return SEVERITY_ORDER[signal.severity] * 100 + (SIGNAL_KINDS[signal.kind].from === "said" ? 0 : 50) + SIGNAL_KIND_LIST.indexOf(signal.kind)
 }
 const bySignalRank = (a: BoardSignal, b: BoardSignal) => signalRank(a) - signalRank(b)
@@ -245,6 +245,22 @@ function trustOf(rows: TrustRow[]): BoardTrust[] {
     .sort((a, b) => b.confirmed + b.dismissed - (a.confirmed + a.dismissed))
 }
 
+/** What the tiles count: calls, by the signals that stand. The weekly report counts with the same function. */
+export function countSignalTiles(rows: ReadonlyArray<{ callLogId: string; kind: string; area: string; severity: string; status: string }>): Omit<BoardTiles, "readable" | "analysed"> {
+  // A signal the supervisor called a mistake is not counted anywhere.
+  const standing = rows.filter((row) => row.status !== "dismissed")
+  const callsWith = (test: (row: (typeof rows)[number]) => boolean) => new Set(standing.filter(test).map((row) => row.callLogId)).size
+  const open = (row: (typeof rows)[number]) => row.status === "open"
+  return {
+    attention: callsWith((row) => open(row) && ATTENTION_SEVERITIES.includes(row.severity as SignalSeverity)),
+    urgent: callsWith((row) => open(row) && row.severity === "critical"),
+    leftUpset: callsWith(TILE_SIGNALS.left_upset),
+    saved: callsWith((row) => row.kind === "saved_call"),
+    complaintIntent: callsWith(TILE_SIGNALS.complaint),
+    operatorConduct: callsWith(TILE_SIGNALS.conduct),
+  }
+}
+
 export async function readBoard(input: Reader & { days: number; filter: BoardFilter; now?: Date }): Promise<Board> {
   const now = input.now ?? new Date()
   const days = Math.min(Math.max(Math.trunc(input.days) || BOARD_DEFAULT_DAYS, 1), BOARD_MAX_DAYS)
@@ -276,20 +292,8 @@ export async function readBoard(input: Reader & { days: number; filter: BoardFil
       : [],
   ])
 
-  // A signal the supervisor called a mistake is not counted anywhere.
-  const standing = signalRows.filter((row) => row.status !== "dismissed")
-  const callsWith = (test: (row: SignalRow) => boolean) => new Set(standing.filter(test).map((row) => row.callLogId)).size
   const open = (row: SignalRow) => row.status === "open"
-  const tiles: BoardTiles = {
-    readable,
-    analysed,
-    attention: callsWith((row) => open(row) && ATTENTION_SEVERITIES.includes(row.severity as SignalSeverity)),
-    urgent: callsWith((row) => open(row) && row.severity === "critical"),
-    leftUpset: callsWith(TILE_SIGNALS.left_upset),
-    saved: callsWith((row) => row.kind === "saved_call"),
-    complaintIntent: callsWith(TILE_SIGNALS.complaint),
-    operatorConduct: callsWith(TILE_SIGNALS.conduct),
-  }
+  const tiles: BoardTiles = { readable, analysed, ...countSignalTiles(signalRows) }
 
   const wanted = (row: SignalRow): boolean => {
     // A tile's calls are picked by the test that counted the tile: its number is the number of rows.
