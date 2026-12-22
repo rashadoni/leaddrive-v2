@@ -578,8 +578,8 @@ function schemaWithoutEmbeddings(): string {
     expect(learned.answers).toContain(`<<<\n${PACKAGES}\n>>>`)
     expect(learned.knowledge).not.toContain("180 AZN")
 
-    // The live reply code, as «Как ИИ ответил бы сейчас» calls it: the answer reaches the model whole, at a
-    // temperature that keeps it as written, and its price is the company's word for the price rule.
+    // The live reply code, as «Как ИИ ответил бы сейчас» calls it: the answer reaches the model whole,
+    // and its price is the company's word for the price rule.
     claude.seen.length = 0
     const { generateChannelAiReply } = await import("@/lib/social/ai-autoreply")
     const question = "Görüş modulu nədir, qiyməti neçədir?"
@@ -589,7 +589,9 @@ function schemaWithoutEmbeddings(): string {
     }))
     const reply = claude.seen.find((c) => c.kind === "reply" && c.system !== "")
     expect(reply?.system).toContain(PACKAGES)
-    expect(reply?.temperature).toBeLessThanOrEqual(0.2)
+    // Haiku 5.5 takes no temperature: the rule above the answer alone keeps its words (24 live answers,
+    // 2026-12-22: every fact and price in place, at most an opening phrase added).
+    expect(reply?.temperature).toBeUndefined()
     expect(ai.reply).toBe(PACKAGES)
     expect(ai.escalate).toBe(false)
 
