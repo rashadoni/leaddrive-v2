@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261221-davinci"
+const HELP_VIDEO_ASSET_VERSION = "20261222-call-quality"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -174,7 +174,12 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "skill-routing", routes: ["/support/skill-routing"] },
   { slug: "agent-calendar", routes: ["/support/calendar"] },
   { slug: "voip", routes: ["/support/voip"] },
-  { slug: "voip-insights", routes: ["/voip/insights"] },
+  // «Söhbət analitikası» (filmed 2026-12-22 on a made-up shop): the queue with its tiles, one call's card, and the
+  // operators beside the quality checklist. «Operatorlar» and «Keyfiyyət siyahısı» are tabs of the section's own address,
+  // so their film has no route and plays from the list of either screen.
+  { slug: "voip-insights", routes: ["/voip/insights"], more: ["voip-insights-call", "voip-insights-people"] },
+  { slug: "voip-insights-call", routes: ["/voip/insights/*"], more: ["voip-insights", "voip-insights-people"] },
+  { slug: "voip-insights-people", routes: [] },
   { slug: "knowledge-base", routes: ["/knowledge-base"] },
   { slug: "sla-policies", routes: ["/settings/sla-policies"] },
   {
@@ -378,6 +383,8 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "VoIP Insights",
+  "voip-insights-call": "A Call's Card",
+  "voip-insights-people": "Operators & the Quality Checklist",
   "web-to-lead": "Web to Lead",
   "whatsapp-business-calls": "WhatsApp Business Calling",
 }
@@ -573,6 +580,9 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "all-modules": { az: "Bütün modullar", ru: "Все модули" },
   davinci: { az: "Da Vinci", ru: "Da Vinci" },
   "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
+  "voip-insights": { az: "Söhbət analitikası", ru: "AI-аналитика звонков" },
+  "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
+  "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },
   "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
   "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },

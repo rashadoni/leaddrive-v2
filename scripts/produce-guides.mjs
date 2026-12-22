@@ -465,6 +465,9 @@ async function recordSection(context, slug, lang, audio, out, poster) {
         if (isDo) await unit.do?.(page, lang, helpers);
         else await performAction(page, unit);
       } catch (e) { log(`      · scene ${i + 1} action skipped: ${e.message}`); }
+      // A film that opens another screen in its first scene (a call's card, from the queue) is known by
+      // that screen, not by the one it starts on: its scenario names the scene the poster is taken after.
+      if (scenario.posterAfterScene === i + 1) await cleanPoster(page, poster);
 
       // Hold the scene for exactly its narration length (+ tail).
       const targetEnd = offsets[i] + durMs + TAIL_MS;
@@ -920,7 +923,9 @@ async function applyGuideStyles(page) {
 // this runs after each navigation; a fresh page is always expanded, so the
 // single toggle click is idempotent. Best-effort — a miss just leaves it open.
 async function collapseSidebar(page) {
-  await page.locator("button:has(svg.lucide-chevron-left)").first()
+  // The button was a chevron until the menu was redrawn on 2026-12-21; since then it carries a test id,
+  // and with the chevron alone every film was recorded with the menu open.
+  await page.locator("[data-testid='sidebar-collapse'], button:has(svg.lucide-chevron-left)").first()
     .click({ timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(250);
 }
@@ -942,6 +947,18 @@ async function dismissTours(page) {
     if (!clicked) return;
     await page.waitForTimeout(350);
   }
+}
+
+// The poster is a still of the page itself: the drawn cursor and its click pulse leave for the shot.
+async function cleanPoster(page, poster) {
+  const cursor = (visibility) => page.evaluate((v) => {
+    const el = document.getElementById("ld-pilot-cursor");
+    if (el) el.style.visibility = v;
+    if (v) for (const pulse of document.querySelectorAll(".ld-pilot-pulse")) pulse.remove();
+  }, visibility).catch(() => {});
+  await cursor("hidden");
+  await page.screenshot({ path: poster, type: "jpeg", quality: 90 }).catch(() => {});
+  await cursor("");
 }
 
 async function injectCursor(page) {
