@@ -4149,8 +4149,10 @@ export default {
           await h.holdUntil(0.6);
           await h.click(LC("receipt-reject"));
           await waitFor(p, LC("reject-fake"));
-          await h.holdUntil(0.85);
+          await h.holdUntil(0.8);
           await h.click(LC("reject-fake"));
+          await waitFor(p, LC("receipt-note"));
+          await h.moveTo(LC("receipt-note"));
         },
       },
       {
@@ -4168,8 +4170,11 @@ export default {
           await h.click(LC("campaign-tab-receipts"));
           await waitFor(p, LC("receipts-rejected"));
           await h.click(LC("receipts-rejected"));
+          await waitFor(p, LC("receipt-row"));
           await h.holdUntil(0.6);
           await h.click(LC("receipts-winners"));
+          await waitFor(p, LC("receipt-row"));
+          await h.hover(LC("receipt-row"));
         },
       },
     ],

@@ -65,7 +65,7 @@ async function picture(receipt: Receipt): Promise<Buffer> {
   const rows = [
     [receipt.store.toUpperCase(), "", 30, true], ["VÖEN 1700000001", "", 20, false], [`Çek № ${receipt.number}`, `${date.split("-").reverse().join(".")} ${time}`, 20, false], ["", "", 14, false],
     ...receipt.lines.map(([name, quantity, price]) => [`${name}  x${quantity}`, (quantity * price).toFixed(2), 23, false]),
-    ["", "", 14, false], ["CƏMİ", total, 30, true], ["", "", 10, false], [`Fiskal ID: ${fiscal}`, "", 20, false], ["TƏŞƏKKÜR EDİRİK!", "", 20, false],
+    ["", "", 14, false], ["CƏMİ", total, 30, true], ["", "", 10, false], [hand ? "" : `Fiskal ID: ${fiscal}`, "", 20, false], ["TƏŞƏKKÜR EDİRİK!", "", 20, false],
   ] as Array<[string, string, number, boolean]>
   let y = 78
   const text = rows.map(([left, right, size, bold], index) => {
