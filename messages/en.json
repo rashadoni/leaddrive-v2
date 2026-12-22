@@ -34003,6 +34003,7 @@
     },
     "kinds": {
       "call_quality_weekly_report": "The weekly report on calls is ready",
+      "call_quality_complaint": "A customer said on a call that they will complain",
       "call_quality_dispute": "An employee disagrees with an answer in a call check",
       "phone_order_from_agent": "New order from an agent",
       "request_answer": "Your question is answered",
