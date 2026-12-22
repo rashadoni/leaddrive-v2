@@ -38325,7 +38325,7 @@
       }
     },
     "addEmployee": "Add employee",
-    "addEmployeeHint": "The employee marks arrival and departure in the MTM app. Field agents are added in Route & Field, not here.",
+    "addEmployeeHint": "The employee marks arrival and departure in the LeadDrive Time app. Field agents are added in Route & Field, not here.",
     "addEmployeeNumberNote": "The personnel number is issued on saving — the next one in order.",
     "addEmployeeName": "Full name",
     "addEmployeeEmail": "Email (optional)",
@@ -38333,7 +38333,7 @@
     "addEmployeeCodeNote": "HR doesn't set a password. On first sign-in the employee gets a code in WhatsApp and sets their own password. Forgot it? The same way, with a code.",
     "addEmployeeSubmit": "Add",
     "addEmployeeSaving": "Adding…",
-    "addEmployeeDone": "{name} was added. Ask them to open the MTM app and tap “Get a code in WhatsApp” — the code goes to {phone}, and they set their own password.",
+    "addEmployeeDone": "{name} was added. Ask them to open the LeadDrive Time app and tap “Get a code in WhatsApp” — the code goes to {phone}, and they set their own password.",
     "importOpen": "Load employees",
     "importTitle": "Load employees",
     "importHint": "We check the list first and show what will change. Nothing is written until you press the button.",
@@ -38649,7 +38649,7 @@
         "done": "Tracked: {count}"
       },
       "app": {
-        "title": "MTM app",
+        "title": "LeadDrive Time app",
         "todo": "Nobody has marked in the app in the last 30 days",
         "done": "Marking in the app: {count} of {total}"
       }

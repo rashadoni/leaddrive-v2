@@ -74,6 +74,8 @@ await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, s
   JSON.stringify({ language: "az", timezone: TZ, invoice: { companyName: "LeadDrive Demo", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
 const admin = `film-u-${randomUUID().slice(0, 8)}`
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, 'az', true, now())`, admin, ORG, LOGIN, hash)
+// The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
+await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Aydan Nağıyeva', 'aydan@numune.example', 'manager', $3, 'az', true, now())`, `film-u-${randomUUID().slice(0, 8)}`, ORG, hash)
 for (const [key, value] of [["attendanceEnabled", true], ["timezone", TZ]]) await sql(`INSERT INTO mtm_settings (id, "organizationId", key, value, "updatedAt") VALUES ($1, $2, $3, $4::jsonb, now())`, randomUUID(), ORG, key, JSON.stringify(value))
 await sql(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ($1, $2, '2026-01-01', $3, '09:00', '18:00', 60, '13:00', 10, '{0,6}', $4)`, randomUUID(), ORG, TZ, admin)
 

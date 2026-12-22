@@ -38321,7 +38321,7 @@
       }
     },
     "addEmployee": "Əməkdaş əlavə et",
-    "addEmployeeHint": "Əməkdaş gəliş və gedişi MTM tətbiqində qeyd edəcək. Sahə agentləri burada yox, «Marşrut və sahə» bölməsində əlavə olunur.",
+    "addEmployeeHint": "Əməkdaş gəliş və gedişi LeadDrive Time tətbiqində qeyd edəcək. Sahə agentləri burada yox, «Marşrut və sahə» bölməsində əlavə olunur.",
     "addEmployeeNumberNote": "Tabel nömrəsi saxlananda verilir — sıradakı növbəti nömrə.",
     "addEmployeeName": "Ad və soyad",
     "addEmployeeEmail": "Email (məcburi deyil)",
@@ -38329,7 +38329,7 @@
     "addEmployeeCodeNote": "Parolu kadr işçisi təyin etmir. Tətbiqə ilk girişdə əməkdaş WhatsApp-a kod alacaq və parolu özü təyin edəcək. Parolu unutsa — yenə kodla.",
     "addEmployeeSubmit": "Əlavə et",
     "addEmployeeSaving": "Əlavə olunur…",
-    "addEmployeeDone": "{name} əlavə olundu. Qoy MTM tətbiqini açıb «Kodu WhatsApp-a göndər» düyməsini bassın — kod {phone} nömrəsinə gələcək, parolu əməkdaş özü təyin edəcək.",
+    "addEmployeeDone": "{name} əlavə olundu. Qoy LeadDrive Time tətbiqini açıb «Kodu WhatsApp-a göndər» düyməsini bassın — kod {phone} nömrəsinə gələcək, parolu əməkdaş özü təyin edəcək.",
     "importOpen": "Əməkdaşları yüklə",
     "importTitle": "Əməkdaşları yüklə",
     "importHint": "Əvvəlcə siyahını yoxlayıb nəyin dəyişəcəyini göstərəcəyik. Yalnız sizin düyməniz ilə yazılır.",
@@ -38645,7 +38645,7 @@
         "done": "Uçotda: {count}"
       },
       "app": {
-        "title": "MTM tətbiqi",
+        "title": "LeadDrive Time tətbiqi",
         "todo": "Son 30 gündə tətbiqdə heç kim qeyd olunmayıb",
         "done": "Tətbiqdə qeyd olunur: {total} nəfərdən {count}"
       }

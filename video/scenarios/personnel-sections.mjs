@@ -11,7 +11,7 @@
 const tid = (id) => `[data-testid='${id}']`;
 const waitFor = (p, selector, ms = 12000) => p.locator(selector).first().waitFor({ state: "visible", timeout: ms }).catch(() => {});
 const visible = (p, selector) => p.locator(selector).first().isVisible().catch(() => false);
-const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
+const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" }), null, { timeout: 4000 }).catch(() => {});
 const top = (p) => p.evaluate(() => { for (const el of [document.scrollingElement, document.querySelector("main")]) el?.scrollTo({ top: 0, behavior: "smooth" }); }).catch(() => {});
 // h.click falls back to the middle of <main> when nothing matches: here that would press a random button.
 const press = async (p, h, selector) => { await centre(p, selector); if (await visible(p, selector)) await h.click([selector]); else console.log(`    ! not on the screen: ${selector}`); };
@@ -70,10 +70,10 @@ export default {
         "Yesterday Zaur forgot to mark when he left and asks for a correction: from eight fifty-five to six ten in the evening. Once approved, his day in the timesheet is put right, and the trace of the correction stays."),
         do: async (p, l, h) => { await show(p, h, REQUEST("Zaur Nəbiyev")); await h.holdUntil(0.62); await press(p, h, `${REQUEST("Zaur Nəbiyev")} button >> nth=0`); } },
       { voice: v(
-        "Yanında — «Diqqətinizi tələb edir»: bu gün gecikən və səbəbsiz gəlməyənlər. Onlar artıq seçilib, bir düymə ilə hamısından izahat istəmək olar. Məzuniyyətdə və ya ezamiyyətdə olanlar bura düşmür.",
-        "Рядом — «Нужно ваше внимание»: кто сегодня опоздал или не пришёл без причины. Они уже отмечены, и объяснительную можно запросить у всех одной кнопкой. Те, кто в отпуске или командировке, сюда не попадают.",
-        "Next to it is «Needs your attention»: who was late today or did not come without a reason. They are ticked already, and one button asks all of them for an explanation. People on leave or on a trip are not listed here."),
-        do: async (p, l, h) => { await show(p, h, tid("attendance-explain-bar")); await h.holdUntil(0.55); await press(p, h, tid("attendance-explain-ask")); } },
+        "Yanında — «Diqqətinizi tələb edir»: bu gün gecikən və səbəbsiz gəlməyənlər. «Hamısını seç» — və bir düymə ilə hamısından izahat istəmək olar. Məzuniyyətdə və ya ezamiyyətdə olanlar bura düşmür.",
+        "Рядом — «Нужно ваше внимание»: кто сегодня опоздал или не пришёл без причины. «Выбрать всех» — и объяснительную можно запросить у всех одной кнопкой. Те, кто в отпуске или командировке, сюда не попадают.",
+        "Next to it is «Needs your attention»: who was late today or did not come without a reason. «Select all» — and one button asks all of them for an explanation. People on leave or on a trip are not listed here."),
+        do: async (p, l, h) => { await show(p, h, tid("attendance-explain-bar")); await h.holdUntil(0.4); const all = `${tid("attendance-explain-bar")} input[type=checkbox]`; if (!(await p.locator(all).first().isChecked().catch(() => true))) await h.click([all]); await h.holdUntil(0.62); await press(p, h, tid("attendance-explain-ask")); } },
       { voice: v(
         "Ən aşağıda bütün həftə: hər gün neçə nəfər gəlib, neçəsi gecikib. Günə basanda tabel açılır. Səhər bir səhifə kifayətdir — kimin işdə olduğunu, kimə nə cavab vermək lazım olduğunu bilirsiniz.",
         "В самом низу — вся неделя: сколько человек пришло в каждый день и сколько опоздало. Нажали на день — открылся табель. Утром хватает одной страницы: вы знаете, кто на работе и кому что ответить.",
@@ -110,7 +110,7 @@ export default {
         "Şöbəni seçmək, ya da əməkdaşı adı ilə tapmaq olar. Əvvəlki aylar da buradadır: ayın adının yanındakı oxa basın.",
         "Можно выбрать отдел или найти сотрудника по имени. Прошлые месяцы тоже здесь: нажмите стрелку рядом с названием месяца.",
         "You can choose a department or find an employee by name. Earlier months are here too: press the arrow next to the month's name."),
-        do: async (p, l, h) => { await h.hover([`${tid("attendance-timesheet-filters")} select`]); await h.holdUntil(0.5); await h.click([`${tid("attendance-month-switcher")} button >> nth=0`]); } },
+        do: async (p, l, h) => { await h.click([`${tid("attendance-timesheet-filters")} button >> nth=0`]); await h.hover([`${tid("attendance-timesheet-filters")} select`]); await h.holdUntil(0.5); await h.click([`${tid("attendance-month-switcher")} button >> nth=0`]); } },
       { voice: v(
         "Hazır tabeli Excel və ya PDF kimi yükləyib mühasibatlığa vermək olar. Fayl ekranda gördüyünüz ay üçündür.",
         "Готовый табель можно скачать в Excel или PDF и отдать в бухгалтерию. Файл — за тот месяц, который вы видите на экране.",
@@ -170,7 +170,7 @@ export default {
         "«Telefonlar» — əlavə nəzarət, ilkin olaraq söndürülüb. Yandırsanız, əməkdaş yeni telefondan qeyd etməzdən əvvəl siz həmin telefonu təsdiqləyirsiniz. Məkan və biometrika burada lazım deyil.",
         "«Телефоны» — дополнительный контроль, изначально выключен. Включите — и прежде чем сотрудник отметится с нового телефона, вы этот телефон одобрите. Ни место, ни биометрия для этого не нужны.",
         "«Phones» is an extra check, off to begin with. Turn it on, and before an employee marks from a new phone you approve that phone. Neither location nor biometrics are needed for it."),
-        route: `${BASE}/people?tab=phones`, do: async (p, l, h) => { await waitFor(p, "main h1, main h2"); await h.hover(["main section >> nth=0"]); } },
+        route: `${BASE}/people?tab=phones`, do: async (p, l, h) => { await waitFor(p, "main h1, main h2"); await h.hover(["main [role=switch]", "main section >> nth=0"]); } },
     ],
   },
 
@@ -302,7 +302,7 @@ export default {
         "«Кто видит табель» — здесь кадровику открывают табель всей компании. Руководители и так видят только свою команду. На этом настройка закончена: остальное табель делает сам.",
         "«Who sees the timesheet» — here you open the whole company's timesheet to an HR employee. Managers see only their own team anyway. That is all the setting up: the timesheet does the rest."),
         route: `${BASE}/settings?tab=access`, ready: [tid("attendance-hr-access")],
-        do: async (p, l, h) => { await waitFor(p, tid("attendance-hr-access")); await h.hover([tid("attendance-hr-access")]); } },
+        do: async (p, l, h) => { await waitFor(p, tid("attendance-hr-access")); await h.hover([`${tid("attendance-hr-access")} li:has-text('Aydan')`]); } },
     ],
   },
 };

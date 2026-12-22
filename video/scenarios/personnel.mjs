@@ -45,7 +45,7 @@ const clickIf = async (p, h, selector) => { if (await visible(p, selector)) awai
 // Date inputs: Playwright's fill takes ISO whatever the browser's locale shows.
 const setValue = async (p, h, selector, value) => { await h.moveTo([selector]); await p.locator(selector).first().fill(value).catch(() => {}); };
 const choose = async (p, h, selector, option) => { await h.moveTo([selector]); await p.locator(selector).first().selectOption(option).catch(() => {}); };
-const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
+const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" }), null, { timeout: 4000 }).catch(() => {});
 // The recorder re-injects its cursor only when a scene's `route` differs from the page it is on, so every page
 // change is a scene with a route. A route that depends on the take (the kabinet's language, the signing link
 // the kabinet handed out) is a getter: the recorder reads `unit.route` when it reaches the scene, after the
