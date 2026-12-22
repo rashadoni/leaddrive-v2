@@ -1816,7 +1816,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
           const request = JSON.parse(String(sent)) as { system?: unknown }
           const system = typeof request.system === "string" ? request.system : JSON.stringify(request.system ?? "")
           const says = (text: string) => new Response(JSON.stringify({
-            id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+            id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
             content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
           }), { status: 200, headers: { "content-type": "application/json" } })
           if (system.startsWith("Ты — Da Vinci")) {
