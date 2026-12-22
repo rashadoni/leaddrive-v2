@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { PharmacyNameSearch } from "@/lib/voice-agent/pharmacy/name-search"
+import { PharmacyNameSearch, spokenWordsApart } from "@/lib/voice-agent/pharmacy/name-search"
 import { createSpokenForms, formScore, itemStrengths, spokenStrengths, type SpokenForms } from "@/lib/voice-agent/pharmacy/spoken-forms"
 
 // Labels copied in shape from the Zeytun feed (2026-10-23 live probe): the
@@ -103,6 +103,45 @@ describe("PharmacyNameSearch word ranking for spoken requests", () => {
     expect(index.find("Xenocard tabletka")[0]).toBe("ksinokard")
     expect(index.find("Ksenokart")[0]).toBe("ksinokard")
     expect(index.find("Xolosas")[0]).toBe("xolosas")
+  })
+
+  // Call 5a000669 (pharmacy 443, 2026-12-22): "Nosmax sprey" found nothing while "Nosmaks sprey" came first. 1C writes
+  // a brand's "x" as «кс»; of the feed's 635 such names, written with "x" 141 were not among the five candidates.
+  it("reads a Latin x inside a word and at its end as ks too", () => {
+    const index = search()
+    index.add("nosmaks", "Носмакс 25 мл (Спрей) (Altug Medikal) (Турция)")
+    index.add("nose-frida", "Аспиратор «NOSE FRIDA» в пластиковой упаковке (Frida) (Швеция)")
+    index.add("novopassit", "Ново-пассит 200 мг № 10 (Таблетки) (Teva) (Чехия)")
+    index.add("plaviks", "Плавикс 75 мг № 28 (Таблетки) (Sanofi) (Франция)")
+    index.add("maksikold", "Максиколд № 10 (Таблетки) (Фармстандарт) (Россия)")
+    index.add("bronxomunal", "Бронхо-мунал П 3,5 мг № 10 (Капсулы) (Sandoz) (Словения)")
+    index.add("bronksol", "Бронксол 100 мл (Сироп) (Biofarma) (Турция)")
+    index.add("xlorofillipt", "Хлорофиллипт 20 мл (Спрей) (Вифитех) (Россия)")
+    expect(index.find("Nosmax sprey")[0]).toBe("nosmaks")
+    expect(index.find("Nosmax")[0]).toBe("nosmaks")
+    expect(index.find("Nosmaks sprey")[0]).toBe("nosmaks")
+    expect(index.find("Plavix 75")[0]).toBe("plaviks")
+    expect(index.find("Maxicold")[0]).toBe("maksikold")
+    // Written, not said: the same reading.
+    expect(index.find("nosmax", { typed: true })[0]).toBe("nosmaks")
+    // Azerbaijani "x" is still «х»: the name written that way comes before the one the other reading finds.
+    expect(index.find("Bronxomunal")[0]).toBe("bronxomunal")
+    expect(index.find("Bronxo-munal kapsul")[0]).toBe("bronxomunal")
+    expect(index.find("Bronxol sirop")[0]).toBe("bronksol")
+    expect(index.find("Xlorofillipt sprey")[0]).toBe("xlorofillipt")
+  })
+
+  it("measures a word and its other reading of x as one word", () => {
+    expect(spokenWordsApart("nosmax", "носмакс")).toBe(0)
+    expect(spokenWordsApart("носмакс", "nosmax")).toBe(0)
+    expect(spokenWordsApart("plavix", "plaviks")).toBe(0)
+    expect(spokenWordsApart("xenokart", "ксинокард")).toBeLessThanOrEqual(0.2)
+    // «х» stays itself, and an "x" at the start before a consonant has one reading.
+    expect(spokenWordsApart("bronxo", "бронхо")).toBe(0)
+    expect(spokenWordsApart("xlor", "kslor")).toBeGreaterThan(0)
+    // Nothing else comes closer: f and x are still alike sounds, half an edit apart.
+    expect(spokenWordsApart("adefa", "adexa")).toBeCloseTo(0.1)
+    expect(spokenWordsApart("nosmax", "novopassit")).toBeGreaterThan(0.3)
   })
 
   // Owner, 2026-11-03: "товаров 9к" — a rule for every name, not a fix per
@@ -313,7 +352,7 @@ class ScanSearch {
     }
     const covered = new Map<string, number>(), brands = new Map<string, string>()
     for (const [position, word] of (named.length ? named : said.filter((each) => !SCAN_QUANTITY.has(each))).entries()) {
-      const matches = this.matchWord(word, typed)
+      const matches = this.matchSpoken(word, typed)
       if (!matches.size) continue
       const [closest] = [...matches].sort(([a, left], [b, right]) => right - left || a.localeCompare(b))[0]
       const weight = Math.log(1 + this.ids.size / this.terms.get(closest)!.size)
@@ -343,6 +382,20 @@ class ScanSearch {
       const fit = (id: string) => [formScore(this.forms.get(id) ?? null, asked), asked.strengths.some((amount) => this.amounts.get(id)!.has(amount)) ? 1 : 0]
       const ranked = places.map((at) => order[at]).sort((a, b) => fit(b)[0] - fit(a)[0] || fit(b)[1] - fit(a)[1] || order.indexOf(a) - order.indexOf(b))
       places.forEach((place, k) => { result[place] = ranked[k] })
+    }
+    return result
+  }
+
+  // A Latin "x" is «х» in Azerbaijani and «кс» in a brand's own spelling: the word as written and the word with
+  // its "x" read as "ks" (at the start only before a vowel), the closer of the two per catalog word, in the
+  // words' own order.
+  private matchSpoken(word: string, typed: boolean): Map<string, number> {
+    const written = this.matchWord(word, typed), read = word.replace(/^x(?=[aeiouyıəöü])|(?<=\p{L})x/gu, "ks")
+    if (read === word) return written
+    const asKs = this.matchWord(read, typed), result = new Map<string, number>()
+    for (const label of this.words.keys()) {
+      const score = Math.max(written.get(label) ?? -Infinity, asKs.get(label) ?? -Infinity)
+      if (score > -Infinity) result.set(label, score)
     }
     return result
   }
@@ -491,7 +544,8 @@ describe("PharmacyNameSearch answers exactly as a scan of the whole index", () =
       // Items added after a search: the per-call buffers must grow with the index.
       for (let i = 0; i < 200; i++) add(`late-${round}-${i}`, `${pick(vocabulary)} ${pick(vocabulary)} ${spell(cyrillic)}`)
     }
-  })
+    // The scan is the slow definition (18-20 s here, a third longer beside other suites): it is given twice the usual time.
+  }, 60_000)
 })
 
 // Call e92a3909 (pharmacy 443, 2026-12-15): "Lugol" and "Lüqol" found nothing; 1C writes «Люголя р-р с глицерином».
