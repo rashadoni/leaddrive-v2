@@ -63,9 +63,9 @@ let root: Root
 let catalog: CatalogProduct[] = []
 let picked: CatalogProduct[] = []
 
-function Harness({ optionalApart }: { optionalApart: boolean }) {
+function Harness({ optionalApart, inFlow }: { optionalApart: boolean; inFlow: boolean }) {
   const [value, setValue] = useState("")
-  return createElement(ProductCombobox, { value, onNameChange: setValue, onSelect: (p: CatalogProduct) => picked.push(p), currency: "AZN", placeholder: "axtar", optionalApart })
+  return createElement(ProductCombobox, { value, onNameChange: setValue, onSelect: (p: CatalogProduct) => picked.push(p), currency: "AZN", placeholder: "axtar", optionalApart, inFlow })
 }
 
 const tidy = (text: string | null | undefined) => (text ?? "").replace(/[  ]/g, " ").replace(/\s+/g, " ").trim()
@@ -77,9 +77,9 @@ const words = (el: Element | null | undefined) => [...(el?.children ?? [])].map(
 const groups = () => [...container.querySelectorAll<HTMLElement>('[data-testid^="product-group-"]')].map(words)
 const blockButton = (id: string) => byTestId(`product-block-${id}`)!
 async function settle() { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }) }
-async function open(optionalApart = true) {
+async function open(optionalApart = true, inFlow = false) {
   const intl = { locale: "az", timeZone: "Asia/Baku", messages: az } as Parameters<typeof NextIntlClientProvider>[0]
-  await act(async () => root.render(createElement(NextIntlClientProvider, intl, createElement(Harness, { optionalApart }))))
+  await act(async () => root.render(createElement(NextIntlClientProvider, intl, createElement(Harness, { optionalApart, inFlow }))))
   await act(async () => input().focus())
   await settle()
 }
@@ -212,6 +212,19 @@ describe("the product list of a quote", () => {
     expect(options()).toHaveLength(0)
     expect(tidy(byTestId("product-picker")!.textContent)).toContain(String(o.quickCreate.notFound).replace("{name}", "Route and Field"))
     expect(tidy(byTestId("product-create")!.textContent)).toBe(String(o.quickCreate.createNamed).replace("{name}", "Route and Field"))
+  })
+
+  it("lies over the page, and stands in the page's flow where its place asks for that", async () => {
+    // jsdom lays nothing out, so this holds the one thing the layout turns on. Why it matters: a deal's section
+    // is `overflow-hidden`, and the list lying over it was cut to three rows of nineteen on a live deal.
+    const overThePage = () => /(^|\s)absolute(\s|$)/.test(byTestId("product-picker")!.className)
+    await open(true)
+    expect(overThePage()).toBe(true)
+    act(() => root.unmount())
+    root = createRoot(container)
+    await open(false, true)
+    expect(overThePage()).toBe(false)
+    expect(options()).toHaveLength(19)
   })
 })
 

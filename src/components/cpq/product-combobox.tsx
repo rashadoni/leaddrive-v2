@@ -60,6 +60,12 @@ interface ProductComboboxProps {
   currency: string
   /** A quote: a product «by the customer's wish» stands in a block of its own, as its line will. A deal has no such block. */
   optionalApart?: boolean
+  /**
+   * The list stands in the page's flow, under the field, and the page grows by it — instead of lying over the
+   * page. For a place whose own frame cuts whatever hangs out of it: a deal's section is `overflow-hidden`, and
+   * the list over it was cut to three rows (seen on a live deal the day the list was rebuilt).
+   */
+  inFlow?: boolean
 }
 
 /** The typed text marked inside a name. */
@@ -91,7 +97,7 @@ function Marked({ text, query }: { text: string; query: string }) {
  *
  *  A product the catalog does not have is made right here (owner 2026-12-14: «если нет продукта, не могу
  *  создать его») by whoever may change the catalog: name, price, how it is paid — and the line is added. */
-export function ProductCombobox({ value, onNameChange, onSelect, disabled, placeholder, className, currency, optionalApart = false }: ProductComboboxProps) {
+export function ProductCombobox({ value, onNameChange, onSelect, disabled, placeholder, className, currency, optionalApart = false, inFlow = false }: ProductComboboxProps) {
   const to = useTranslations("productOffer")
   const locale = useLocale()
   const priceWords = useMemo(() => ({ onRequest: to("onRequest"), perMonth: to("perMonth"), perYear: to("perYear") }), [to])
@@ -209,7 +215,7 @@ export function ProductCombobox({ value, onNameChange, onSelect, disabled, place
         onFocus={() => setOpen(true)}
       />
       {open && !disabled && creatingName === null && loaded && (
-        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg" data-testid="product-picker">
+        <div className={`${inFlow ? "relative" : "absolute z-50"} mt-1 w-full overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg`} data-testid="product-picker">
           {blocks.length > 1 && (
             <div className="flex flex-wrap gap-1.5 border-b bg-muted/30 px-3 py-2.5" role="group" aria-label={to("picker.blocks")}>
               {(["all", ...blocks] as const).map((id) => {

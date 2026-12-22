@@ -257,8 +257,9 @@ export function DealLineItems({ dealId, orgId, onSaved, onCountChange }: {
       )}
 
       {showPicker ? (
-        <div className="max-w-md">
-          <ProductCombobox value={picking} onNameChange={setPicking} onSelect={addProduct} placeholder={t("searchProduct")} currency={currency} />
+        // In the flow of the section: the section's frame is `overflow-hidden` and would cut a list lying over it.
+        <div className="max-w-xl">
+          <ProductCombobox value={picking} onNameChange={setPicking} onSelect={addProduct} placeholder={t("searchProduct")} currency={currency} inFlow />
         </div>
       ) : null}
 

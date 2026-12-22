@@ -571,7 +571,8 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       // than the job's window are outside it; a text that does not say who spoke cannot be read at all —
       // whatever the job stored for it.
       await call("c-person", CALM("insan"), { callMode: "human" })
-      await call("c-old", CALM("köhnə"), { createdAt: new Date(Date.now() - 9 * 86_400_000) })
+      // Nine days before the test's own clock: before the job's window at NOW and the card's at the real time alike.
+      await call("c-old", CALM("köhnə"), { createdAt: minutes(-9 * 24 * 60) })
       await call("c-unlabelled", "Salam, kartım bloklanıb. Bir az gözləyin, yoxlayıram. Sağ olun.")
       await run(NOW)
       expect(await quality("c-unlabelled")).toMatchObject({ status: "not_enough" })
