@@ -27584,6 +27584,8 @@ model ErpItemFolder {
   createdAt      DateTime @default(now())
 
   @@id([organizationId, id])
+  /// A product names its folder by the id alone (the deploy's tenant cascade check, migration 20270306090000).
+  @@unique([id], map: "erp_item_folders_id_key")
   @@map("erp_item_folders")
 }
 
@@ -27596,6 +27598,7 @@ model ErpNomenclatureGroup {
   createdAt      DateTime @default(now())
 
   @@id([organizationId, id])
+  @@unique([id], map: "erp_nomenclature_groups_id_key")
   @@map("erp_nomenclature_groups")
 }
 
