@@ -9,7 +9,7 @@ export async function answer(run: () => Promise<Response>): Promise<Response> {
   try {
     return await run()
   } catch (error) {
-    if (error instanceof ErpRefusal) return refuse(error.code, error.status)
+    if (error instanceof ErpRefusal) return refuse(error.code, error.status, error.more)
     console.error("[erp]", error)
     return refuse("FAILED", 500)
   }

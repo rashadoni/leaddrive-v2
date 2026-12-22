@@ -5376,6 +5376,18 @@ model Product {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  // «Номенклатура» of the books (ERP card 012, src/lib/erp/nomenclature.ts): the same product, with the
+  // book's fields. The sale price is `price`, the article `sku`, the unit `unit` — no copies.
+  /// "goods" | "materials" | "services"; NULL — nobody has said yet.
+  erpKind             String?
+  fullName            String?
+  /// The folder of the list it stands in (erp_item_folders).
+  folderId            String?
+  /// The item's code in the tax service's classifier, needed for e-qaimə.
+  vatCode             String?
+  nomenclatureGroupId String?
+  comment             String?
+
   // M4 back-relation — PerformanceObligation.productId is optional;
   // ON DELETE SET NULL preserves the PO row if the product is removed.
   performanceObligations PerformanceObligation[]
@@ -5392,6 +5404,7 @@ model Product {
   cost ProductCost?
 
   @@index([organizationId])
+  @@unique([organizationId, id], map: "products_organizationId_id_key")
   contractDocumentLines ContractDocumentLine[]
 
   @@map("products")
@@ -27559,4 +27572,61 @@ model ErpAccountingPolicy {
   @@id([organizationId, id])
   @@unique([organizationId, legalEntityId, validFrom], map: "erp_accounting_policies_month_key")
   @@map("erp_accounting_policies")
+}
+
+/// A folder of the «Номенклатура» list (ERP card 012, src/lib/erp/nomenclature-store.ts).
+model ErpItemFolder {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  parentId       String?
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_item_folders")
+}
+
+/// «Номенклатурные группы»: what revenue on 601 is split by (ERP card 012).
+model ErpNomenclatureGroup {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_nomenclature_groups")
+}
+
+/// «Классификатор единиц измерения» (ERP card 012). A product names its unit by `name`.
+model ErpUnit {
+  organizationId String
+  id             String   @default(cuid())
+  /// The international code (796 for a piece); empty for one of a person's own.
+  code           String   @default("")
+  name           String
+  fullName       String   @default("")
+  /// Came with the program.
+  supplied       Boolean  @default(false)
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_units")
+}
+
+/// «% НДС» of an item from a day (ERP card 012); `validFrom` NULL — from the beginning.
+model ErpItemVatRate {
+  organizationId String
+  id             String    @default(cuid())
+  productId      String
+  validFrom      DateTime? @db.Date
+  /// "18" | "0" | "none"
+  rate           String
+  createdById    String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_item_vat_rates")
 }
