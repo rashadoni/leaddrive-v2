@@ -44215,7 +44215,7 @@
   },
   "personnelAnnouncements": {
     "pageTitle": "Announcements",
-    "pageHint": "An announcement goes to the whole company or to one department; employees read it in «My page» and in the Time app. Pin what matters — it stays on top.",
+    "pageHint": "An announcement goes to the whole company or to one department; employees read it in «My kabinet» and in the Time app. Pin what matters — it stays on top.",
     "managersOnly": "Announcements are written by HR and an administrator.",
     "loading": "Loading…",
     "new": "New announcement",
@@ -44281,7 +44281,7 @@
     "birthdays": {
       "title": "Coming birthdays",
       "switch": "Show birthdays to employees",
-      "switchHint": "«My page» and Time show the day and the month only, never the year.",
+      "switchHint": "«My kabinet» and Time show the day and the month only, never the year.",
       "none": "No birthdays in the coming month.",
       "today": "Today",
       "where": "The birth date comes from the employee's personal file. An employee can hide their own birthday from colleagues."
