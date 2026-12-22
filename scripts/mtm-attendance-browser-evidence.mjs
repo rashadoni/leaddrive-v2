@@ -77,6 +77,23 @@ const today = dateKey(new Date())
 const date = delta => new Date(Date.parse(`${today}T12:00:00Z`) + delta * 86400000).toISOString().slice(0, 10)
 const configuration = (from = today, to = from) => ({ version: 1, mode: 'DAY', columns: ['employee', 'date', 'status', 'worked'], showTotals: true, filters: { from, to, form: 'ALL' } })
 async function persist() { await writeFile(`${output}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n') }
+/**
+ * Whether the application still answers, asked after a failed case. On 2026-12-13 and 2026-12-22 the dev
+ * server fell silent on the first page, every following case waited out its two minutes, and the job was
+ * stopped at its 75-minute limit without a word about why. Null while it answers, otherwise what is wrong.
+ */
+async function serverSilence() {
+  let last = ''
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // Any answer, an error too, is a live server: the cases below then fail by themselves and at once.
+    try { await fetch(new URL('/api/v1/ping', origin), { signal: AbortSignal.timeout(20000) }); return null }
+    catch (error) { last = error?.name === 'TimeoutError' ? 'no answer in 20 s' : 'connection refused' }
+  }
+  let alive = 'unknown'
+  const pid = Number(process.env.MTM_E2E_APP_PID)
+  if (Number.isInteger(pid) && pid > 1) { try { process.kill(pid, 0); alive = 'running' } catch { alive = 'gone' } }
+  return `the application stopped answering: /api/v1/ping twice, ${last}; its process is ${alive}`
+}
 async function run(name, transport, action) {
   const startedAt = new Date().toISOString()
   try {
@@ -90,6 +107,13 @@ async function run(name, transport, action) {
     manifest.cases.push({ name, transport, status: 'FAIL', startedAt, completedAt: new Date().toISOString(), diagnostic, ...(code ? { code } : {}), sourceLine: error?.stack?.match(/mtm-attendance-browser-evidence\.mjs:(\d+):/)?.[1] ?? null })
     console.log(`FAIL ${name}: ${diagnostic}`)
     if (page && !page.isClosed()) await page.screenshot({ path: `${output}/failure-${name.replace(/[^a-z0-9-]/gi, '-')}.png`, fullPage: false }).catch(() => {})
+    const silence = await serverSilence()
+    if (silence) {
+      const stop = new Error('Application silent')
+      stop.safeDiagnostic = `After «${name}» ${silence}. The cases below were not run`
+      console.log(`::error::Attendance check stopped. ${stop.safeDiagnostic}`)
+      throw stop
+    }
   }
   await persist()
 }
@@ -1434,7 +1458,7 @@ try {
 } catch (error) {
   manifest.cases.push({ name: 'harness', status: 'FAIL', diagnostic: error?.safeDiagnostic || error?.name || 'Harness error' })
 } finally {
-  for (const name of caseNames) if (!manifest.cases.some(item => item.name === name)) manifest.cases.push({ name, status: 'NOT_RUN', reason: 'Earlier setup did not complete' })
+  for (const name of caseNames) if (!manifest.cases.some(item => item.name === name)) manifest.cases.push({ name, status: 'NOT_RUN', reason: 'The run stopped before this case' })
   for (const [name, reason] of [
     ['physical-apk-os-permissions', 'Separate S23 device run; this workflow has no USB phone'],
     ['external-email-delivery', 'No recipients/providers; schedules are disabled and no cron is invoked'],
