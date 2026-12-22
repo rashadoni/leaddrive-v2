@@ -3058,6 +3058,31 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertEqual(" ".join(tts.texts), "Ketonal geli on qutu. Daha nə əlavə edək?")
         self.assertEqual(len(asked), 1)
 
+    def test_markup_the_model_writes_is_never_voiced(self):
+        # Pharmacy 443's call 2026-12-22 (TS-1026): "<no speech>{pause}" after an answer was voiced, and the pharmacist
+        # heard the agent laugh. The answer is voiced without it; a turn of nothing but markup or dots is not voiced.
+        tts, logs = FakeTts(), []
+        relay = self.relay(tts)
+        relay.log = lambda status, **fields: logs.append((status, fields))
+        relay.SILENCE_LIMIT_SECONDS = 0.05
+        relay.filter(self.content("Ursobil, 2 qutu. Başqa nə əlavə edək?<no speech>{pause} ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        # (A whole turn of it is read at its end: the model's own audio is not waited for that long.)
+        relay.SILENCE_LIMIT_SECONDS = 2.0
+        relay.filter(self.content("<no speech> ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 2))
+        time.sleep(0.1)
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        self.assertIn("markup_dropped", [status for status, _ in logs])
+        speak = bridge_module.zeytun_speakable_text
+        self.assertEqual(speak("[laughs] Bəli, qeyd etdim."), "Bəli, qeyd etdim.")
+        self.assertEqual(speak("Salam! Nə sifariş edək?"), "Salam! <breath> Nə sifariş edək?")
+        for empty in ("<no speech>", "<no ", "{pause}", "...", "…"):
+            self.assertFalse(bridge_module.zeytun_has_words(empty), empty)
+
     def test_english_is_told_from_azerbaijani_with_latin_names(self):
         english = bridge_module.zeytun_is_english
         self.assertTrue(english("What else would you like to order?"))
