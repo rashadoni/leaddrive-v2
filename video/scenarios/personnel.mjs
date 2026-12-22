@@ -24,7 +24,6 @@
  *   GUIDE_KABINET_PHONE / GUIDE_KABINET_PASSWORD   the employee's Time login
  *   GUIDE_LEAD_PHONE / GUIDE_LEAD_PASSWORD         the manager's Time login
  *   GUIDE_RULES_PDF        a demo PDF «Daxili intizam qaydaları» (the documents film saves it as a template)
- *   GUIDE_COMPANY_SIGNER   who signs for the company first   (default «Nərgiz Məmmədova», the director of `demo`)
  *   GUIDE_FIN              the FİN typed into the file         (default «1ABCD2E», shown back as ••••D2E)
  */
 const env = (name, fallback = "") => process.env[name] || fallback;
@@ -33,7 +32,6 @@ const EMPTY_EMPLOYEE = env("GUIDE_EMPTY_EMPLOYEE", "Rauf Əliyev");
 const LEAD = env("GUIDE_LEAD", "Kamran Hüseynov");
 const FIN = env("GUIDE_FIN", "1ABCD2E");
 // Whoever «Bizim rekvizitlər» names as the director signs for the company; in `demo` that is Nərgiz Məmmədova.
-const COMPANY_SIGNER = env("GUIDE_COMPANY_SIGNER", "Nərgiz Məmmədova");
 
 const tid = (id) => `[data-testid='${id}']`;
 const sel = (...list) => [...list, "main"];
@@ -88,29 +86,25 @@ const openCard = async (p, h, name) => {
 };
 
 // ── Personnel → Documents ──────────────────────────────────────────────────
-const COUNTS = tid("documents-counts");
-const SEND_OPEN = tid("documents-send-open");
-const PICK_SEARCH = tid("documents-pick-search");
-const PICK_PERSON = (name) => `${tid("documents-pick-person")}:has-text('${name}')`;
+// The page is a wall of tiles since 2026-12-22 (PR 2334): a paper opens as three steps with the sheet beside them.
+const WALL = tid("document-wall");
+const DOC_TILE = (name) => tid(`document-tile-${name}`);
+const SAVED_TILE = (title) => `[data-testid^='document-tile-saved-']:has-text('${title}')`;
 const SEND_FORM = tid("document-send");
-const WHAT_ORDER = "[data-testid^='send-what-order-']:not([disabled])";
-const WHAT_HIRE = tid("send-what-template-hire");
-const HIRE_FORM = tid("template-form-hire");
-const PREVIEW = tid("template-preview");
-const SIGNER_PICK = tid("send-company-signer");
+const PAPER = tid("document-paper");
+const NEXT = tid("send-next");
 const SEND_SUBMIT = tid("send-submit");
+const SEND_SEARCH = tid("send-search");
+const SEND_PERSON = (name) => `${tid("send-person")}:has-text('${name}')`;
+const SIGNERS = tid("send-signers");
+const SHELF = (name) => tid(`documents-shelf-${name}`);
 const DOC_ROW = tid("document-row");
-const BATCH_OPEN = tid("documents-batch-open");
-const BATCH_SEARCH = tid("batch-search");
-const BATCH_PERSON = (name) => `${tid("batch-person")}:has-text('${name}') input[type=checkbox]`;
-const BATCH_SAVED = "[data-testid^='batch-what-saved-']";
-const BATCH_SAVED_NAMED = (title) => `label:has-text('${title}') ${BATCH_SAVED}`;
-const BATCH_SUBMIT = tid("batch-submit");
 const BATCH_ROW = tid("batch-row");
-const BATCH_EXPAND = tid("batch-open");
-const SAVED = tid("saved-templates");
+const TEMPLATE_FORM = tid("template-add-form");
 const TEMPLATE_NAME = tid("template-name");
 const TEMPLATE_ADD = tid("template-add");
+// The order is an Azerbaijani paper whatever the narration speaks.
+const TRIP = { destination: "Gəncə", purpose: "Filialda təlim keçirmək" };
 const RULES_TITLE = { az: "Daxili intizam qaydaları", ru: "Правила внутреннего распорядка", en: "Internal rules" };
 
 // ── Kabinet ────────────────────────────────────────────────────────────────
@@ -307,8 +301,8 @@ export default {
 
   // ════════════════════════════════════════════════════════════════════════
   // 2. «Sənədlər» — documents for signature
-  // Before each take: the employee has an issued leave order that is not in signing (recall the previous
-  // take's), and «Bizim rekvizitlər» names the director. No template named RULES_TITLE[lang] yet.
+  // Before each take: the employee has an issued leave order that is not in signing (recall the previous take's), and
+  // «Bizim rekvizitlər» names a director who works in the CRM. No template named RULES_TITLE[lang] yet.
   // ════════════════════════════════════════════════════════════════════════
   "personnel-documents": {
     route: "/mtm/attendance/documents",
@@ -316,135 +310,127 @@ export default {
     scenes: [
       {
         voice: {
-          az: "«Sənədlər» — əməkdaşlara imza üçün göndərilən əmr və sənədlər. Yuxarıda dörd rəqəm: imza gözləyənlər, bu ay imzalananlar, imtina edilənlər və üç gündən çox cavabsız qalanlar.",
-          ru: "«Документы» — приказы и документы, отправленные сотрудникам на подпись. Сверху четыре цифры: ждут подписи, подписано в этом месяце, отказ и без ответа больше трёх дней.",
-          en: "«Documents» holds the orders and papers sent to employees for signature. Four numbers at the top: waiting for signature, signed this month, declined, and no answer for over three days.",
+          az: "«Sənədlər» bölməsi bir sualla başlayır: nə göndərək? Hər sənəd bir plitədir: əmrlər, tanışlıq vərəqi, öz PDF faylınız. Aşağıda isə artıq göndərilənlər.",
+          ru: "Раздел «Документы» начинается с одного вопроса: что отправим? Каждый документ — это плитка: приказы, лист ознакомления, свой PDF-файл. А ниже — всё, что уже отправлено.",
+          en: "«Documents» starts with one question: what shall we send? Every paper is a tile: orders, an acknowledgement sheet, a PDF of your own. Below is everything already sent.",
         },
-        ready: [COUNTS],
-        do: async (p, l, h) => { await h.hover([COUNTS]); },
+        ready: [WALL],
+        do: async (p, l, h) => { await h.hover([WALL]); await h.holdUntil(0.35); await h.hover([DOC_TILE("template-acquaintance")]); await h.holdUntil(0.55); await h.hover([DOC_TILE("pdf")]); await h.holdUntil(0.8); await h.hover([SHELF("waiting")]); },
       },
       {
         voice: {
-          az: "«Sənəd göndər» basırıq və əməkdaşı adı ilə tapırıq — Aynur Məmmədova.",
-          ru: "Нажимаем «Отправить документ» и находим сотрудника по имени — Айнур Мамедова.",
-          en: "We press «Send a document» and find the employee by name — Aynur Məmmədova.",
+          az: "Məzuniyyət əmri artıq verilib, və plitə özü deyir: Aynur üçün hazırdır. Basırıq. Solda qısa məlumat, sağda isə əmrin özü, imzalanacağı kimi. Hər şey doğrudursa, davam edirik.",
+          ru: "Приказ об отпуске уже выдан, и плитка сама говорит: готов для Айнур. Нажимаем. Слева — коротко главное, справа — сам приказ, каким его подпишут. Если всё верно, идём дальше.",
+          en: "The leave order has already been issued, and the tile says so itself: ready for Aynur. We press it. On the left, the essentials; on the right, the order itself, just as it will be signed. If everything is right, we go on.",
         },
         do: async (p, l, h) => {
-          await h.click([SEND_OPEN]);
-          await h.fill([PICK_SEARCH], "Aynur");
-          await waitFor(p, PICK_PERSON(EMPLOYEE), 8000);
-          await h.click([PICK_PERSON(EMPLOYEE)]);
-          await waitFor(p, SEND_FORM);
+          await h.hover([DOC_TILE("leave")]); await h.holdUntil(0.28);
+          await h.click([DOC_TILE("leave")]); await waitFor(p, PAPER, 8000);
+          await h.holdUntil(0.6); await h.hover([PAPER]); await h.holdUntil(0.88); await h.hover([NEXT]);
         },
       },
       {
         voice: {
-          az: "Nə göndəririk: «Məzuniyyətlər» bölməsində verilmiş məzuniyyət əmri artıq siyahıdadır — tarixləri və günlərin sayı ilə. Kim imzalayır: əvvəlcə şirkət adından direktor Nərgiz Məmmədova, əməkdaş isə sonuncu.",
-          ru: "Что отправляем: приказ об отпуске, выданный в разделе «Отпуска», уже в списке — с датами и числом дней. Кто подписывает: сначала от имени компании директор Наргиз Мамедова, сотрудник — последним.",
-          en: "What goes: the leave order issued under «Leave» is already in the list, with its dates and number of days. Who signs: first the director, Nərgiz Məmmədova, on behalf of the company, and the employee last.",
+          az: "Kim imzalayır: əvvəl şirkət adından direktor, sonra əməkdaş. Direktoru CRM özü qoyub, onu çıxarmaq da olar. Keçid WhatsApp-a gedir, imza kodla təsdiqlənir. Göndəririk.",
+          ru: "Кто подписывает: сначала директор от имени компании, потом сотрудник. Директора CRM поставила сама, его можно и убрать. Ссылка придёт в WhatsApp, а подпись подтверждается кодом. Отправляем.",
+          en: "Who signs: first the director for the company, then the employee. The CRM put the director there itself, and you can remove them. The link goes to WhatsApp, and a code confirms the signature. We send it.",
         },
         do: async (p, l, h) => {
-          await centre(p, WHAT_ORDER);
-          await h.click([WHAT_ORDER]);
-          await h.holdUntil(0.5);
-          await centre(p, SIGNER_PICK);
-          await choose(p, h, SIGNER_PICK, { label: COMPANY_SIGNER });
+          await h.click([NEXT]); await waitFor(p, SIGNERS, 6000); await h.hover([SIGNERS]);
+          await h.holdUntil(0.55); await h.hover([tid("send-how")]); await h.holdUntil(0.9);
+          await h.click([SEND_SUBMIT]); await waitFor(p, tid("documents-page-notice"), 12000);
         },
       },
       {
         voice: {
-          az: "Burada hazır şablonlar da var: işə qəbul əmri, ezamiyyət əmri və tanışlıq vərəqi. İşə qəbul əmrini seçəndə CRM onu özü doldurur — vəzifə, şöbə, işə qəbul tarixi, müqavilənin nömrəsi və sınaq müddəti kartdan və şəxsi işdən gəlir, əmrin nömrəsi isə ilin əvvəlki əmrindən sonrakıdır. «PDF-ə bax» sənədi yeni pəncərədə açır və heç nə yazmır.",
-          ru: "Здесь есть и готовые шаблоны: приказ о приёме на работу, приказ о командировке и лист ознакомления. Выбираем приказ о приёме — CRM заполняет его сама: должность, отдел, дата приёма, номер договора и испытательный срок берутся из карточки и личного дела, а номер приказа — следующий за прошлым в этом году. «Посмотреть PDF» открывает документ в новом окне и ничего не записывает.",
-          en: "There are ready templates here too: a hire order, a business trip order and an acknowledgement sheet. Choose the hire order and the CRM fills it in: position, department, hire date, contract number and probation come from the card and the personal file, and the order number follows the year's last one. «See the PDF» opens the document in a new window and writes nothing.",
+          az: "Sənəd siyahıdadır. İmzalayanların üzləri növbə ilə düzülüb: yaşıl işarə imzalayıb, saat isə gözlənilir. Gecikirsə, «Xatırlat» basın: yeni keçid gedəcək. Səhv göndərilibsə, «Daha çox» altında «Geri götür» var.",
+          ru: "Документ в списке. Лица подписывающих стоят по очереди: зелёная галочка — подписал, часы — ждём. Если кто-то тянет, нажмите «Напомнить»: уйдёт новая ссылка. Отправили по ошибке — под «Ещё» есть «Отозвать».",
+          en: "The paper is in the list. The signers' faces stand in order: a green tick means signed, a clock means we are waiting. If somebody is slow, press «Remind» and a new link goes out. Sent by mistake? «Recall» is under «More».",
         },
         do: async (p, l, h) => {
-          await centre(p, WHAT_HIRE);
-          await h.click([WHAT_HIRE]);
-          await waitFor(p, HIRE_FORM, 5000);
-          await h.hover([HIRE_FORM]);
-          await h.holdUntil(0.75);
-          await h.hover([PREVIEW]);
+          await centre(p, DOC_ROW); await h.hover([`${DOC_ROW} ${tid("document-chain")}`]); await h.holdUntil(0.5);
+          await h.hover([tid("document-remind")]); await h.holdUntil(0.76);
+          await h.click([`${tid("document-more")} > button`]); await h.hover([tid("document-recall")]);
+          await h.holdUntil(0.97); await p.keyboard.press("Escape").catch(() => {});
         },
       },
       {
         voice: {
-          az: "Bu dəfə məzuniyyət əmrini göndəririk. «Göndər» — və keçid birinci imzalayana, direktora gedir. Əməkdaşın növbəsi direktor imzalayandan sonra çatacaq: keçid və kod onun WhatsApp-ına gələcək.",
-          ru: "Сейчас отправляем приказ об отпуске. «Отправить» — и ссылка уходит первому, кто подписывает, директору. Очередь сотрудника наступит после подписи директора: ссылка и код придут ей в WhatsApp.",
-          en: "This time we send the leave order. «Send» — and the link goes to the first signer, the director. The employee's turn comes after the director signs: the link and the code arrive on her WhatsApp.",
+          az: "İndi ezamiyyət əmri. Əməkdaşı seçirik: Kamran Hüseynov. CRM yalnız bilmədiyini soruşur: hara, nə vaxt və nə üçün. Yazdıqca sağdakı vərəq dolur. Əmrin nömrəsi və tarixi isə artıq yerindədir.",
+          ru: "Теперь приказ о командировке. Выбираем сотрудника: Кямран Гусейнов. CRM спрашивает только то, чего не знает: куда, когда и зачем. Пока мы пишем, лист справа заполняется. А номер и дата приказа уже на месте.",
+          en: "Now a business trip order. We choose the employee: Kamran Hüseynov. The CRM asks only what it doesn't know: where, when and what for. As we type, the sheet on the right fills in. The order's number and date are already there.",
         },
         do: async (p, l, h) => {
-          await centre(p, WHAT_ORDER);
-          await h.click([WHAT_ORDER]);
-          await h.holdUntil(0.3);
-          await centre(p, SEND_SUBMIT);
-          await h.click([SEND_SUBMIT]);
-          await waitFor(p, DOC_ROW, 10000);
+          await p.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" })).catch(() => {});
+          await h.click([DOC_TILE("template-trip")]); await waitFor(p, SEND_PERSON(LEAD), 8000); await h.click([SEND_PERSON(LEAD)]);
+          await waitFor(p, tid("template-form-trip"), 8000);
+          const year = new Date().getFullYear() + 1;
+          await put(p, h, "#template-destination", TRIP.destination);
+          await p.locator("#template-from").fill(`${year}-02-08`, { timeout: 4000 }).catch(() => {});
+          await p.locator("#template-to").fill(`${year}-02-10`, { timeout: 4000 }).catch(() => {});
+          await put(p, h, "#template-purpose", TRIP.purpose);
+          await h.holdUntil(0.7); await h.hover([PAPER]); await h.holdUntil(0.86); await h.hover([tid("template-fact-number")]);
         },
       },
       {
         voice: {
-          az: "Sənəd siyahıdadır: «İmza gözləyir» və kimin növbəsidir. Keçid çatmayıbsa və ya kimsə gecikirsə — «Xatırlat». Səhv göndərilib — «Geri götür», və göndərilmiş keçidlər dərhal işləmir.",
-          ru: "Документ в списке: «Ждёт подписи» и чья очередь. Если ссылка не дошла или кто-то тянет — «Напомнить». Отправили по ошибке — «Отозвать», и отправленные ссылки сразу перестают работать.",
-          en: "The document is in the list: «Waiting» and whose turn it is. If the link didn't arrive or someone is slow — «Remind». Sent by mistake — «Recall», and the links already sent stop working at once.",
-        },
-        do: async (p, l, h) => { await centre(p, DOC_ROW); await h.hover([DOC_ROW]); await h.holdUntil(0.45); await h.hover([tid("document-remind")]); await h.holdUntil(0.75); await h.hover([tid("document-recall")]); },
-      },
-      {
-        voice: {
-          az: "Hamıya göndərilən sənədlər üçün «Sizin şablonlar» var. Daxili intizam qaydalarını PDF kimi bir dəfə əlavə edirik — sonra onu istənilən əməkdaşa və ya hamıya bir neçə kliklə göndərmək olar.",
-          ru: "Для документов, которые уходят всем, есть «Ваши шаблоны». Один раз добавляем правила внутреннего распорядка в PDF — потом их можно в пару нажатий отправить любому сотруднику или всем.",
-          en: "For papers that go to everyone there are «Your templates». We add the internal rules as a PDF once — then they go to any employee, or to everyone, in a couple of clicks.",
+          az: "Bu əmri indi göndərmirik, plitələrə qayıdırıq. Tez-tez göndərdiyiniz sənədi şablon edin: «Şablon əlavə et», PDF faylı seçin, ad verin. Daxili qaydalar indi ayrıca plitədir.",
+          ru: "Этот приказ сейчас не отправляем, возвращаемся к плиткам. Документ, который уходит часто, сделайте шаблоном: «Добавить шаблон», выберите PDF-файл, дайте название. Внутренние правила теперь — отдельная плитка.",
+          en: "We won't send this order now, so back to the tiles. A paper you send often can be a template: «Add template», choose the PDF file, give it a name. The internal rules are now a tile of their own.",
         },
         do: async (p, l, h) => {
-          await centre(p, SAVED);
-          await h.hover([SAVED]);
-          await h.fill([TEMPLATE_NAME], RULES_TITLE[l] ?? RULES_TITLE.az);
-          if (env("GUIDE_RULES_PDF")) await p.locator(`${SAVED} input[type=file]`).first().setInputFiles(env("GUIDE_RULES_PDF")).catch(() => {});
-          await h.holdUntil(0.7);
-          await h.click([TEMPLATE_ADD]);
+          await h.click([tid("send-cancel")]); await waitFor(p, WALL, 5000); await h.holdUntil(0.3);
+          await h.click([DOC_TILE("add")]); await waitFor(p, TEMPLATE_FORM, 5000);
+          if (env("GUIDE_RULES_PDF")) await p.locator(`${TEMPLATE_FORM} input[type=file]`).first().setInputFiles(env("GUIDE_RULES_PDF")).catch(() => {});
+          await put(p, h, TEMPLATE_NAME, RULES_TITLE[l] ?? RULES_TITLE.az); await h.holdUntil(0.74);
+          await h.click([TEMPLATE_ADD]); await waitFor(p, SAVED_TILE(RULES_TITLE[l] ?? RULES_TITLE.az), 10000);
+          await h.hover([SAVED_TILE(RULES_TITLE[l] ?? RULES_TITLE.az)]);
         },
       },
       {
         voice: {
-          az: "«Hamıya göndər»: bir sənəd — hər seçilən əməkdaşa öz nüsxəsi, hər kəs özününkünü imzalayır. Şablonu seçirik, adamları axtarışla və ya şöbə ilə tapırıq. Sənəd ya hamıya gedir, ya heç kimə: nömrəsi də, e-poçtu da olmayan əməkdaş siyahıda qeyd olunur.",
-          ru: "«Отправить всем»: один документ — каждому выбранному своя копия, каждый подписывает свою. Выбираем шаблон, людей находим поиском или по отделу. Документ уходит либо всем, либо никому: сотрудник без номера и почты отмечен в списке.",
-          en: "«Send to everyone»: one document, a copy of its own for each employee chosen, and everyone signs their own. We choose the template and find the people by search or by department. It goes to everyone or to no one: an employee with neither a number nor an e-mail is marked in the list.",
+          az: "Şablonu bir nəfərə də, hamıya da göndərmək olar. Plitəni basırıq və adamları seçirik. Hər kəs öz nüsxəsini alacaq və yalnız onu imzalayacaq. Kartında nə nömrə, nə e-poçt olan əməkdaşı seçmək olmur: yanında kartına keçid var.",
+          ru: "Шаблон можно отправить и одному, и сразу всем. Нажимаем плитку и отмечаем людей. Каждый получит свою копию и подпишет только её. Сотрудника, у которого в карточке нет ни номера, ни почты, отметить нельзя: рядом ссылка на его карточку.",
+          en: "A template can go to one person or to everyone. We press the tile and tick people. Each gets a copy of their own and signs only that. An employee with neither a number nor an e-mail on the card can't be ticked: a link to their card stands beside the name.",
         },
         do: async (p, l, h) => {
-          await h.click([BATCH_OPEN]);
-          await waitFor(p, BATCH_SAVED, 8000);
-          await clickIf(p, h, BATCH_SAVED_NAMED(RULES_TITLE[l] ?? RULES_TITLE.az));
-          await h.holdUntil(0.4);
-          for (const name of [EMPLOYEE, EMPTY_EMPLOYEE, LEAD]) {
-            await h.fill([BATCH_SEARCH], name.split(" ")[0]);
-            await clickIf(p, h, BATCH_PERSON(name));
-          }
+          await h.click([SAVED_TILE(RULES_TITLE[l] ?? RULES_TITLE.az)]); await waitFor(p, SEND_PERSON(EMPLOYEE), 8000); await h.holdUntil(0.25);
+          for (const name of [EMPLOYEE, EMPTY_EMPLOYEE, LEAD]) await clickIf(p, h, SEND_PERSON(name));
+          await h.holdUntil(0.6); await h.hover([NEXT]);
         },
       },
       {
         voice: {
-          az: "Göndəririk. Siyahıda bu, bir sətirdir: neçə nəfər imzalayıb, neçə nəfər gözləyir. Açanda hər kəs görünür; «Xatırlat» gözləyənlərin hamısına yeni keçid göndərir, «Hamısını geri götür» isə hələ imzalamayanlardan sənədi geri alır.",
-          ru: "Отправляем. В списке это одна строка: сколько подписали, сколько ждут. Раскрываем — видно каждого; «Напомнить» шлёт новую ссылку всем, кто ждёт, а «Отозвать у всех» забирает документ у тех, кто ещё не подписал.",
-          en: "We send it. In the list it is one line: how many have signed and how many are waiting. Open it to see each person; «Remind» sends everyone waiting a new link, and «Take back from all» withdraws it from those who haven't signed.",
+          az: "Göndəririk. Siyahıda bu, bir sətirdir: neçə nəfər imzalayıb, kimlər qalır. «Daha çox» altında «Kimlər» hər kəsi ayrıca göstərir, «Xatırlat» isə yalnız imzalamayanlara gedir.",
+          ru: "Отправляем. В списке это одна строка: сколько подписали и кто остался. Под «Ещё» пункт «Кто» показывает каждого отдельно, а «Напомнить» уходит только тем, кто не подписал.",
+          en: "We send it. In the list it is one line: how many have signed and who is left. Under «More», «People» shows each person, and «Remind» goes only to those who haven't signed.",
         },
         do: async (p, l, h) => {
-          // A take in another language left its own sending in the list: wait for this one, the newest, on top.
-          const before = await p.locator(BATCH_ROW).count().catch(() => 0);
-          await h.click([BATCH_SUBMIT]);
-          await p.waitForFunction(([selector, count]) => document.querySelectorAll(selector).length > count, [BATCH_ROW, before], { timeout: 10000 }).catch(() => {});
-          await centre(p, BATCH_ROW);
-          await h.click([`${BATCH_ROW} >> nth=0 >> ${BATCH_EXPAND}`]);
-          await h.holdUntil(0.6);
-          await h.hover([tid("batch-remind")]);
+          await h.click([NEXT]); await waitFor(p, SEND_SUBMIT, 6000);
+          await h.click([SEND_SUBMIT]); await waitFor(p, tid("documents-page-notice"), 20000); await waitFor(p, BATCH_ROW, 8000);
+          await centre(p, BATCH_ROW); await h.hover([`${BATCH_ROW} ${tid("document-say")}`]); await h.holdUntil(0.55);
+          await h.click([`${BATCH_ROW} ${tid("batch-more")} > button`]); await h.click([`${BATCH_ROW} ${tid("batch-open")}`]);
+          await waitFor(p, tid("batch-copies"), 6000); await centre(p, tid("batch-copies")); await h.holdUntil(0.82); await h.hover([tid("batch-remind")]);
         },
       },
       {
         voice: {
-          az: "İmza «İmzalar» bölməsindəki ilə eynidir: şəxsi keçid, WhatsApp kodu və imzalanmış nüsxə. Əmrin nömrəsi il ərzində təkrarlanmır; geri götürülmüş əmrin nömrəsi də məşğul qalır. Mətnlər nümunədir — hüquqşünas onları oxumayıb.",
-          ru: "Подпись та же, что в разделе «Подписи»: личная ссылка, код в WhatsApp и подписанный экземпляр. Номер приказа в течение года не повторяется; номер отозванного приказа тоже остаётся занятым. Тексты — образцы, юрист их не читал.",
-          en: "Signing is the same as in «Signatures»: a personal link, a WhatsApp code and the signed copy. An order number never repeats within the year, and a recalled order keeps its number. The texts are samples — no lawyer has read them.",
+          az: "Dörd plitə sənədləri ayırır: imza gözləyir, sizin köməyiniz lazımdır, imzalanıb və arxiv. Kömək lazım olan sənəd özü yerində qalmır: imtina, vaxtı bitmiş və ya çatmayan keçid burada toplanır, yanında isə nə etmək lazım olduğu yazılıb.",
+          ru: "Четыре плитки раскладывают документы: ждут подписи, нужна ваша помощь, подписаны и архив. То, что само не подпишется, собирается во второй: отказ, истёкший срок или недошедшая ссылка, и рядом — что с этим сделать.",
+          en: "Four tiles sort the papers: waiting for signature, needs your help, signed and archive. What will not get signed by itself gathers in the second one: a refusal, an expired term or a link that never arrived, with what to do beside it.",
         },
-        do: async (p, l, h) => { await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {}); await h.hover([COUNTS]); },
+        do: async (p, l, h) => {
+          await centre(p, SHELF("waiting")); await h.hover([SHELF("waiting")]); await h.holdUntil(0.22); await h.click([SHELF("help")]);
+          await h.holdUntil(0.45); await h.click([SHELF("signed")]); await h.holdUntil(0.7); await h.click([SHELF("archive")]); await h.holdUntil(0.9); await h.click([SHELF("waiting")]);
+        },
+      },
+      {
+        voice: {
+          az: "İmzalanmış nüsxə həm burada, həm də əməkdaşın kabinetində qalır. Əmrin nömrəsi il ərzində təkrarlanmır. Hazır mətnlər nümunədir: göndərməzdən əvvəl hüquqşünasınıza göstərin.",
+          ru: "Подписанный экземпляр остаётся и здесь, и в кабинете сотрудника. Номер приказа в течение года не повторяется. Готовые тексты — образцы: перед отправкой покажите их своему юристу.",
+          en: "The signed copy stays both here and in the employee's kabinet. An order number never repeats within the year. The ready texts are samples: show them to your lawyer before you send them.",
+        },
+        do: async (p, l, h) => { await p.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" })).catch(() => {}); await h.hover([WALL]); },
       },
     ],
   },
