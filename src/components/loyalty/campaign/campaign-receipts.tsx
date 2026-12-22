@@ -1,7 +1,7 @@
 "use client"
 
 /** Receipts of a campaign: the queue for a person first — the photo, what was read from it, accept or reject. */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Check, ChevronDown, HelpCircle, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -19,13 +19,19 @@ export function CampaignReceipts({ id, mayManage, waiting, onChanged }: { id: st
   const [more, setMore] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  // A receipt decided here stays where it was, with its answer, until another list is opened: the queue is asked for
+  // again right after the decision, and the row would leave from under the person's eyes.
+  const decided = useRef(new Set<string>())
 
   const load = useCallback(async (page: number) => {
     const answer = await ask<{ entries: StaffEntry[]; more: boolean }>(`/${encodeURIComponent(id)}/entries?filter=${filter}&page=${page}`)
     setFailed(!answer.ok)
     if (!answer.ok) return
     setMore(answer.data.more)
-    setRows((now) => (page === 0 || !now ? answer.data.entries : [...now, ...answer.data.entries.filter((row) => !now.some((old) => old.id === row.id))]))
+    setRows((now) => {
+      const kept = (now ?? []).filter((row) => page > 0 || decided.current.has(row.id))
+      return [...kept, ...answer.data.entries.filter((row) => !kept.some((old) => old.id === row.id))]
+    })
   }, [id, filter])
 
   // A new receipt in the queue (the campaign is asked for every 20 s) brings the list again.
@@ -35,8 +41,11 @@ export function CampaignReceipts({ id, mayManage, waiting, onChanged }: { id: st
 
   function pick(next: EntryFilter) {
     setFilter(next)
+    decided.current.clear()
     setRows(null)
     setOpen(null)
+    // The same list pressed again is asked for again: the effect above answers only to a new one.
+    if (next === filter) void load(0)
   }
 
   return (
@@ -62,6 +71,7 @@ export function CampaignReceipts({ id, mayManage, waiting, onChanged }: { id: st
               </button>
               {open === row.id && (
                 <ReceiptDetail campaignId={id} entry={row} mayManage={mayManage} onDecided={(entry) => {
+                  decided.current.add(entry.id)
                   setRows((now) => now?.map((old) => (old.id === entry.id ? entry : old)) ?? null)
                   onChanged()
                 }} />

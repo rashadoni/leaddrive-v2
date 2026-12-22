@@ -150,6 +150,24 @@ describe("the staff", () => {
     expect(changed).toHaveBeenCalled()
   })
 
+  it("a receipt just decided stays with its answer when the queue is asked for again", async () => {
+    let queue = [RECEIPT, { ...RECEIPT, id: "e2", phone: "+994 55 ••• 44 55" }]
+    const screen = (waiting: number) => createElement(CampaignReceipts, { id: "c1", mayManage: true, waiting, onChanged: vi.fn() })
+    const answers = (url: string): [number, unknown] => {
+      if (!url.endsWith("/entries/e1")) return [200, { success: true, data: { entries: queue, more: false } }]
+      queue = queue.slice(1)
+      return [200, { success: true, data: { entry: { ...RECEIPT, status: "approved", reason: null, reviewedBy: "Aysel" }, told: false } }]
+    }
+    await show(screen(2), answers)
+    await click(at("receipt-row"))
+    await click(at("receipt-approve"))
+    await show(screen(1), answers)
+    expect(container.querySelectorAll("[data-testid='receipt-row']")).toHaveLength(2)
+    expect(at("receipt-note")?.textContent).toContain("Qəbz təsdiqləndi")
+    await click(at("receipts-review"))
+    expect(container.querySelectorAll("[data-testid='receipt-row']")).toHaveLength(1)
+  })
+
   it("who only reads the module is offered no decision", async () => {
     await show(createElement(CampaignReceipts, { id: "c1", mayManage: false, waiting: 1, onChanged: vi.fn() }), () => [200, { success: true, data: { entries: [RECEIPT], more: false } }])
     await click(at("receipt-row"))

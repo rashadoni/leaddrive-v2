@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, Camera, Download, Gift, Loader2, Pause, Play, Plus, QrCode, ReceiptText, Square, Trash2 } from "lucide-react"
+import { HelpButton } from "@/components/help/help-button"
 import { Button } from "@/components/ui/button"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
 import type { CampaignListRow, CampaignState } from "@/lib/loyalty/campaign/admin"
@@ -61,7 +62,7 @@ function CampaignList() {
           <h1 className="flex items-center gap-2 text-3xl font-bold"><Gift className="h-8 w-8 text-primary" /> {t("title")}</h1>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        {list && list.campaigns.length > 0 && make}
+        <div className="flex items-center gap-2">{list && list.campaigns.length > 0 && make}<HelpButton slug="loyalty-campaigns" variant="label" /></div>
       </header>
       {!list && !failed && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> {t("loading")}</p>}
       {failed && !list && <Notice tone="bad">{t("loadFailed")} <Button size="sm" variant="outline" className="ml-2" onClick={() => void load()}>{t("retry")}</Button></Notice>}

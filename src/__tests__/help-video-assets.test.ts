@@ -224,6 +224,17 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
   })
 
+  it("«Kampaniyalar»: five films of one screen, in the order of the work", () => {
+    // Filmed in az on 2026-12-22. The list, a campaign and its tabs share one address, so the other four have no route.
+    const slugs = ["loyalty-campaigns", "loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-rules"]
+    const entry = getHelpVideoForPath("/loyalty/campaigns", "az")!
+    expect(getHelpVideoPlaylist(entry, "az").map((film) => film.slug)).toEqual(slugs)
+    for (const slug of slugs) expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, "az")!, "az"), slug).toBeGreaterThan(30)
+    // Not recorded in ru and en yet: the screen stays silent there.
+    for (const locale of ["ru", "en"] as const) expect(getHelpVideoForPath("/loyalty/campaigns", locale)).toBeNull()
+    expect(formatHelpVideoTitle("loyalty-campaigns-prizes", "az")).toBe("Hədiyyəni təhvil vermək")
+  })
+
   it("a film of a list has no address of its own: the card's route plays the card's film", () => {
     for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-from-word", "contract-template-word"]) {
       expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
@@ -355,6 +366,7 @@ describe("help video assets", () => {
       ["/loyalty/earn-rules", "loyalty-earn-rules"],
       ["/loyalty/promo-codes", "loyalty-promo-codes"],
       ["/loyalty/pos", "loyalty-pos"],
+      ["/loyalty/campaigns", "loyalty-campaigns"],
       ["/email-templates", "email-templates"],
       ["/email-log", "email-log"],
       ["/attribution/models", "attribution-models"],
