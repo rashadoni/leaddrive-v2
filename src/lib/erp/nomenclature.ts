@@ -3,6 +3,7 @@
  * directories and the blank it is loaded from. Read by the screen and the server alike.
  */
 import { z } from "zod"
+import { WAREHOUSE_KINDS_NOW, WAREHOUSE_LIMITS, type WarehouseKind } from "@/lib/erp/warehouses"
 
 /** «Виды номенклатуры». The first version works with goods and services; materials are shown and not used. */
 export const ITEM_KINDS = ["goods", "materials", "services"] as const
@@ -131,7 +132,7 @@ export function rateOn(history: readonly { validFrom: string | null; rate: VatRa
 /** The directories the wizard loads in the first version; warehouses come with card 013, bank accounts with 031. */
 export const LOADABLE = ["nomenclature", "nomenclatureGroups", "units", "warehouses", "bankAccounts"] as const
 export type Loadable = (typeof LOADABLE)[number]
-export const LOADABLE_NOW: readonly Loadable[] = ["nomenclature", "nomenclatureGroups", "units"]
+export const LOADABLE_NOW: readonly Loadable[] = ["nomenclature", "nomenclatureGroups", "units", "warehouses"]
 
 export interface BlankColumn {
   /** The header as 1C writes it. */
@@ -148,7 +149,7 @@ const column = (key: string, also: readonly string[], field: string | undefined,
   ({ key, also, field, required, read: Boolean(field), max })
 
 /** The 20 columns of 1C's blank for «Nomenklatura», in its order. */
-export const BLANKS: Record<"nomenclature" | "nomenclatureGroups" | "units", readonly BlankColumn[]> = {
+export const BLANKS: Record<"nomenclature" | "nomenclatureGroups" | "units" | "warehouses", readonly BlankColumn[]> = {
   nomenclature: [
     column("Adı", ["Наименование", "Name"], "name", true, LIMITS.name),
     column("Qrupa daxildir", ["Входит в группу", "Folder"], "folder", false, LIMITS.folder),
@@ -177,7 +178,25 @@ export const BLANKS: Record<"nomenclature" | "nomenclatureGroups" | "units", rea
     column("Adı", ["Наименование", "Name"], "name", true, 20),
     column("Tam ad", ["Полное наименование", "Full name"], "fullName", false, 100),
   ],
+  // «Anbar (saxlanma yerləri)» (ERP card 013): the fields of the warehouse's card in its order. The columns of the
+  // program's own blank for it were not seen; «Məsul şəxs» is not one — it has its history and is set on the card.
+  warehouses: [
+    column("Qrup", ["Группа", "Group"], undefined),
+    column("Adı", ["Наименование", "Name"], "name", true, WAREHOUSE_LIMITS.name),
+    column("Anbarın növü", ["Тип склада", "Warehouse kind"], "kind"),
+    column("Qiymətlərin növü", ["Тип цен", "Price kind"], undefined),
+    column("Şərh", ["Комментарий", "Comment"], "comment", false, WAREHOUSE_LIMITS.comment),
+  ],
 }
+
+const WAREHOUSE_KIND_WORDS: Record<WarehouseKind, readonly string[]> = {
+  wholesale: ["Topdan anbar", "Оптовый склад", "Wholesale warehouse"],
+  retail: ["Pərakəndə mağaza", "Розничный магазин", "Retail store"],
+  unautomated: ["Avtolaşdırılmamış satış nöqtəsi", "Неавтоматизированная торговая точка", "Non-automated outlet"],
+}
+/** The kind of a warehouse a table names, in any of the screen's languages; empty — the wholesale one. */
+export const warehouseKindOfWord = (word: string): WarehouseKind | null =>
+  !word.trim() ? "wholesale" : (Object.keys(WAREHOUSE_KIND_WORDS) as WarehouseKind[]).find((kind) => WAREHOUSE_KIND_WORDS[kind].some((one) => fold(one) === fold(word))) ?? null
 
 export type RowProblem = { column: string; problem: "required" | "tooLong" | "unknownKind" | "kindNotUsed" | "unknownUnit" | "unknownRate" | "badCode" | "exists" | "duplicate" | "ambiguous" }
 export interface ReadRow { row: number; values: Record<string, string>; problems: RowProblem[] }
@@ -211,6 +230,12 @@ export function readRow(catalog: keyof typeof BLANKS, row: number, raw: Record<s
     const rate = values.vatRate ? rateOfWord(values.vatRate) : NEW_ITEM.vatRate
     if (!rate) problems.push({ column: "ƏDV-nin %", problem: "unknownRate" })
     else values.vatRate = rate
+  }
+  if (catalog === "warehouses") {
+    const kind = warehouseKindOfWord(values.kind ?? "")
+    if (!kind) problems.push({ column: "Anbarın növü", problem: "unknownKind" })
+    else if (!WAREHOUSE_KINDS_NOW.includes(kind)) problems.push({ column: "Anbarın növü", problem: "kindNotUsed" })
+    else values.kind = kind
   }
   if (catalog === "units" && values.code && !/^\d{3}$/.test(values.code)) problems.push({ column: "Kod", problem: "badCode" })
   return { row, values, problems }

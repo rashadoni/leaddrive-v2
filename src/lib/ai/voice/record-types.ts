@@ -110,6 +110,8 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   "accounting/settings/organizations/[id]": "config",
   // An item of «Номенклатура»: the CRM product with the book's fields, not yet a record the assistant opens.
   "warehouse/nomenclature/[id]": "pending",
+  "warehouse/warehouses/[id]": "pending",
+  "warehouse/counterparties/[id]": "pending",
   "settings/channels/connect/[channel]": "config",
   // Reached from the contracts and the personnel section: requisites, a person's own data.
   "contracts/counterparties/company/[id]": "pending",

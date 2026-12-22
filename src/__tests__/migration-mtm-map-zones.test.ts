@@ -11,6 +11,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const FOLDER = "prisma/migrations/20261010120000_mtm_map_zones"
 const migration = readFileSync(`${FOLDER}/migration.sql`, "utf8")
@@ -74,8 +75,8 @@ describe("MTM map zones migration", () => {
 
   it("is the model the application reads: mapped to the table, with its organization and every column", () => {
     expect(model).toContain('@@map("mtm_map_zones")')
-    expect(model).toMatch(/organization\s+Organization\s+@relation\(fields: \[organizationId\], references: \[id\], onDelete: Cascade\)/)
-    expect(schema).toMatch(/\n\s+mtmMapZones\s+MtmMapZone\[\]\n/)
+    // The key to its organization is the migration's; the schema declares only the relations code reads.
+    expect(organizationForeignKeys()).toContain("'mtm_map_zones'")
     // The same columns on both sides: a field without a column fails on the
     // first query, a column without a field is never written.
     const columns = Array.from(sql.matchAll(/^\s+"(\w+)" (?:TEXT|DOUBLE PRECISION|INTEGER|JSONB|TIMESTAMP)/gm), (match) => match[1])

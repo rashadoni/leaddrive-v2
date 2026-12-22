@@ -172,7 +172,7 @@ describe("«Загрузка данных из файла»", () => {
     expect(container.querySelector("[data-testid=load-plan]")).toBeNull()
     // Only directories, and counterparties are not among them.
     expect(container.querySelector("[data-testid=load-catalog-counterparties]")).toBeNull()
-    expect(at("[data-testid=load-catalog-warehouses]").hasAttribute("disabled")).toBe(true)
+    expect(at("[data-testid=load-catalog-bankAccounts]").hasAttribute("disabled")).toBe(true)
 
     await press(at("[data-testid=load-next]"))
     const bold = [...at("[data-testid=blank-columns]").querySelectorAll("span.font-semibold")].map((el) => el.textContent)

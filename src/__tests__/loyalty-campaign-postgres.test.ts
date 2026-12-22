@@ -32,6 +32,7 @@ import ExcelJS from "exceljs"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { dayInZone } from "@/lib/loyalty/campaign/rules"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const adminUrl = process.env.LOYALTY_CAMPAIGN_TEST_DATABASE_URL
 if (!adminUrl && process.env.LOYALTY_CAMPAIGN_DB_GATE === "required") throw new Error("LOYALTY_CAMPAIGN_TEST_DATABASE_URL is required by the loyalty campaign database gate")
@@ -252,6 +253,7 @@ const reading = (over: Record<string, unknown> = {}) => ({
     createdDb = true
     cli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb })
     sql(scratch!.adminDb, `${migrationRules()}\n${RLS_TABLES.map(tenantPolicy).join("\n")}\nGRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
+    sql(scratch!.adminDb, organizationForeignKeys())
     vi.stubGlobal("fetch", vi.fn(fakeOutside))
     prisma = (await import("@/lib/prisma")).prisma
     rls = await import("@/lib/rls-context")
