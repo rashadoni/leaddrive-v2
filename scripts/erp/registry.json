@@ -1695,18 +1695,7 @@
    "pre_look_behavior": true,
    "blocked_by": [],
    "text_hash": "20ec028e76fc011af2471020eaed4f32233528e2d2f7513a05265dc707da035d",
-   "status": "blocked_to_look",
-   "prelook": {
-    "hash": "20ec028e76fc011af2471020eaed4f32233528e2d2f7513a05265dc707da035d",
-    "date": "2026-12-22",
-    "card": "013",
-    "kind": "tests",
-    "tests": [
-     "«Склады» and «Контрагенты» on a real Postgres u2-B-208a#pre: a company that has no warehouse gets «Основной склад» in its language — without one nothing is posted"
-    ],
-    "run_id": "51091838372",
-    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
-   }
+   "status": "blocked_to_look"
   },
   {
    "id": "B-209",

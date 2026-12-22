@@ -92,11 +92,6 @@
    },
    {
     "date": "2026-12-22",
-    "what": "prelook",
-    "rule": "u2-B-208a"
-   },
-   {
-    "date": "2026-12-22",
     "what": "step",
     "step": 8
    },
@@ -108,6 +103,10 @@
     "date": "2026-12-22",
     "what": "close",
     "branch": "erp/013-warehouses-counterparties-settings"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "note"
    }
   ],
   "steps_done": [
