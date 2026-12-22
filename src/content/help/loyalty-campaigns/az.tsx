@@ -36,7 +36,7 @@ export default function LoyaltyCampaignsHelpAz() {
           <strong>Hədiyyənin verilməsi.</strong> <HelpKey>Hədiyyələr</HelpKey> vərəqində alıcının kodunu yazın və <HelpKey>Hədiyyəni verdim</HelpKey> basın. Kod bir dəfə işləyir. Bunu kassa əməkdaşı da edə bilər.
         </HelpStep>
         <HelpStep n={3}>
-          <strong>Qaydaların dəyişməsi.</strong> Başlamış kampaniyada tarix, məhsul və hədiyyə dəyişikliyini ikinci əməkdaş <HelpKey>İcmal</HelpKey> vərəqində təsdiqləyir. Ad və mağazalar dərhal dəyişir.
+          <strong>Qaydaların dəyişməsi.</strong> Kampaniyanın adının yanında <HelpKey>Redaktə et</HelpKey> basın. Başlamış kampaniyada tarix, məhsul və hədiyyə dəyişikliyini ikinci əməkdaş <HelpKey>İcmal</HelpKey> vərəqində təsdiqləyir. Ad və mağazalar dərhal dəyişir.
         </HelpStep>
       </HelpSection>
 
