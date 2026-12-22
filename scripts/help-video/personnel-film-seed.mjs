@@ -1,0 +1,183 @@
+/**
+ * The company of the «Kadr uçotu» films (Bu gün, Tabel, Əməkdaşlar, İzahatlar, Hesabatlar, Parametrlər): thirteen
+ * invented people, a month of marks, leave, a business trip, requests and explanations. Everybody and every number
+ * is made up (+44 7700 900xxx is Ofcom's range for films); nothing leaves this computer.
+ *
+ * The month of marks is written as rows — nobody can mark yesterday through the app. Everything else goes through
+ * the stand's own routes, as an administrator or as the employee in Time, so the screens show what the product made.
+ *
+ *   DATABASE_URL=postgresql://…@127.0.0.1/film NEXTAUTH_URL=http://localhost:4551 FILM_SEED_PASSWORD=… \
+ *     node scripts/help-video/personnel-film-seed.mjs
+ *
+ * FILM_TZ: the company's clock (default Asia/Baku). «Bu gün» is a picture of the middle of a working day, so a film
+ * recorded in the evening takes a zone where it is afternoon. Only a database and a stand on this computer.
+ */
+import { randomUUID } from "node:crypto"
+import bcrypt from "bcryptjs"
+import { PrismaClient } from "@prisma/client"
+
+const BASE = process.env.NEXTAUTH_URL, PASSWORD = process.env.FILM_SEED_PASSWORD, TZ = process.env.FILM_TZ || "Asia/Baku"
+for (const url of [process.env.DATABASE_URL, BASE]) if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("Only a stand on this computer")
+if (!PASSWORD || PASSWORD.length < 10) throw new Error("FILM_SEED_PASSWORD")
+const ORG = `org-film-personnel-${Date.now().toString(36)}`, SLUG = "demo", LOGIN = "nergiz@numune.example"
+const db = new PrismaClient()
+const began = Date.now(), step = (what) => console.error(`${Math.round((Date.now() - began) / 1000)}s ${what}`)
+const sql = (text, ...values) => db.$transaction(async (tx) => { await tx.$executeRawUnsafe("SELECT set_config('app.rls_bypass','on',true)"); return tx.$executeRawUnsafe(text, ...values) })
+const rows = (text, ...values) => db.$transaction(async (tx) => { await tx.$executeRawUnsafe("SELECT set_config('app.rls_bypass','on',true)"); return tx.$queryRawUnsafe(text, ...values) })
+
+// ── The clock ───────────────────────────────────────────────────────────────────────────────────────────────
+const parts = (at) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at).map((p) => [p.type, p.value]))
+const NOW = new Date(), p0 = parts(NOW), TODAY = `${p0.year}-${p0.month}-${p0.day}`, CLOCK = `${p0.hour}:${p0.minute}`
+const add = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay()
+/** A wall-clock time of the company as an instant. */
+const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
+const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+
+// ── People: [name, position, section, hire date, how the month goes] ─────────────────────────────────────
+const PEOPLE = [
+  ["Kamran Hüseynov", "Marketinq rəhbəri", "Marketinq", "2022-04-11", {}],
+  ["Aynur Məmmədova", "Marketinq mütəxəssisi", "Marketinq", "2024-09-04", { late: { 4: 18 } }],
+  ["Nigar Səfərova", "Dizayner", "Marketinq", "2025-02-03", { leave: [6, 10] }],
+  ["Orxan Quliyev", "Satış rəhbəri", "Satış", "2021-06-15", {}],
+  ["Rauf Əliyev", "Satış meneceri", "Satış", "2026-04-10", { late: { 1: 25, 5: 40, 9: 32, 0: 47 } }],
+  ["Günel Həsənova", "Satış meneceri", "Satış", "2025-08-18", { late: { 7: 12 }, today: "leave" }],
+  ["Tural İsmayılov", "Satış meneceri", "Satış", "2026-01-12", { absent: [3], today: "absent" }],
+  ["Sevda Cəfərova", "Baş mühasib", "Mühasibatlıq", "2020-03-02", {}],
+  ["Elçin Babayev", "Mühasib", "Mühasibatlıq", "2023-11-20", { sick: [8, 6], late: { 0: 14 } }],
+  ["Vüsal Kərimov", "Anbar müdiri", "Anbar", "2021-09-01", { over: [2, 3, 7] }],
+  ["Zaur Nəbiyev", "Anbardar", "Anbar", "2024-05-13", { unfinished: 1, over: [3, 7] }],
+  ["Fərid Abbasov", "Anbardar", "Anbar", "2026-02-02", { absent: [5], today: "absent" }],
+  ["Lalə Rzayeva", "Kadrlar üzrə mütəxəssis", "Kadrlar", "2023-01-16", { trip: [2, 1] }],
+]
+
+/** Which department a section belongs to: the board groups by department, the reports by section. */
+const DEPARTMENT = { "Marketinq": "Kommersiya", "Satış": "Kommersiya", "Mühasibatlıq": "Maliyyə və kadrlar", "Kadrlar": "Maliyyə və kadrlar", "Anbar": "Logistika" }
+
+// ── The stand's routes ──────────────────────────────────────────────────────────────────────────────────────
+const jar = new Map()
+async function call(path, { method = "GET", body, token, form, ok = [200, 201] } = {}) {
+  const res = await fetch(BASE + path, { method, redirect: "manual", headers: { origin: BASE, ...(token ? { authorization: `Bearer ${token}`, "x-field-device-id": "film-phone" } : { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }),
+    ...(form ? { "content-type": "application/x-www-form-urlencoded" } : body ? { "content-type": "application/json" } : {}) }, body: form ? new URLSearchParams(form) : body ? JSON.stringify(body) : undefined })
+  if (!token) for (const c of res.headers.getSetCookie()) { const [kv] = c.split(";"), i = kv.indexOf("="); jar.set(kv.slice(0, i), kv.slice(i + 1)) }
+  const text = await res.text(); let data; try { data = JSON.parse(text) } catch { data = text.slice(0, 300) }
+  if (!form && !ok.includes(res.status)) throw new Error(`${method} ${path} → ${res.status} ${JSON.stringify(data).slice(0, 400)}`)
+  return data
+}
+const hr = async (path, options) => { const r = await call(`/api/v1/mtm/attendance${path}`, options); return r?.data ?? r }
+
+// ── The company ─────────────────────────────────────────────────────────────────────────────────────────────
+// An earlier run's company steps aside: its history tables refuse to be deleted.
+await sql(`UPDATE organizations SET slug = 'old-' || id, "isActive" = false WHERE slug = $1`, SLUG)
+const hash = await bcrypt.hash(PASSWORD, 10)
+await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'LeadDrive Demo', $2, 'enterprise', '["crm","mtm"]', '{"crm":true,"mtm":true,"route-field":true}', $3::jsonb, 100, 1000, now())`, ORG, SLUG,
+  JSON.stringify({ language: "az", timezone: TZ, invoice: { companyName: "LeadDrive Demo", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }))
+const admin = `film-u-${randomUUID().slice(0, 8)}`
+await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, 'az', true, now())`, admin, ORG, LOGIN, hash)
+for (const [key, value] of [["attendanceEnabled", true], ["timezone", TZ]]) await sql(`INSERT INTO mtm_settings (id, "organizationId", key, value, "updatedAt") VALUES ($1, $2, $3, $4::jsonb, now())`, randomUUID(), ORG, key, JSON.stringify(value))
+await sql(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ($1, $2, '2026-01-01', $3, '09:00', '18:00', 60, '13:00', 10, '{0,6}', $4)`, randomUUID(), ORG, TZ, admin)
+
+const csrf = await call("/api/auth/csrf")
+await call("/api/auth/callback/credentials", { method: "POST", form: { csrfToken: csrf.csrfToken, email: LOGIN, password: PASSWORD, organizationSlug: SLUG, redirect: "false", json: "true" } })
+const session = await call("/api/auth/session"); if (session?.user?.organizationId !== ORG) throw new Error("The stand did not sign in: " + JSON.stringify(session).slice(0, 200))
+
+step("signed in")
+const id = {}, departments = {}, sections = {}
+for (const [i, [name, position, section, hireDate]] of PEOPLE.entries()) {
+  const made = await hr("/employees/new", { method: "POST", body: { name, phone: `+447700900${String(200 + i)}`, position, hireDate, ...(departments[DEPARTMENT[section]] ? { departmentId: departments[DEPARTMENT[section]] } : { newDepartmentName: DEPARTMENT[section] }), ...(sections[section] ? { teamId: sections[section] } : { newTeamName: section }) } })
+  id[name] = made.agentId
+  const [placed] = await rows(`SELECT "departmentId" AS d, "teamId" AS t FROM mtm_agents WHERE id = $1`, made.agentId)
+  departments[DEPARTMENT[section]] ??= placed.d; sections[section] ??= placed.t
+}
+// Everyone has been in Time since they were hired; two have not opened it yet.
+await sql(`UPDATE mtm_agents SET "attendanceIncludedFrom" = '2026-01-01', "createdAt" = '2026-01-01' WHERE "organizationId" = $1 AND "attendanceIncludedFrom" IS NOT NULL`, ORG)
+await sql(`UPDATE mtm_agents SET "passwordHash" = $2 WHERE "organizationId" = $1 AND name <> ALL($3)`, ORG, hash, ["Tural İsmayılov", "Fərid Abbasov"])
+for (const [boss, team] of [["Kamran Hüseynov", ["Aynur Məmmədova", "Nigar Səfərova"]], ["Orxan Quliyev", ["Rauf Əliyev", "Günel Həsənova", "Tural İsmayılov"]]]) {
+  await sql(`UPDATE mtm_agents SET role = 'MANAGER' WHERE id = $1`, id[boss])
+  for (const name of team) await sql(`UPDATE mtm_agents SET "managerId" = $2 WHERE id = $1`, id[name], id[boss])
+}
+
+await call("/api/v1/mtm/attendance/calendar/official", { method: "POST", body: { year: Number(TODAY.slice(0, 4)) } }).catch((e) => console.error("holidays:", e.message))
+step("people")
+// ── The month of marks ──────────────────────────────────────────────────────────────────────────────────────
+const holidays = new Set()
+const first = add(`${TODAY.slice(0, 7)}-01`, 0), from = add(first, -31).slice(0, 7) + "-01"
+const workdays = []; for (let d = from; d < TODAY; d = add(d, 1)) if (![0, 6].includes(weekday(d)) && !holidays.has(d)) workdays.push(d)
+/** The nth working day before today: 1 is the last one. */
+const back = (n) => workdays[workdays.length - n]
+const seeded = (text) => { let h = 7; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h }
+const marks = { days: [], events: [] }
+async function mark(name, day, { start, end = null, lunch = true, state }) {
+  const workday = randomUUID(), events = [["START", start]]
+  if (lunch) { const out = 13 * 60 + (seeded(name + day) % 6); events.push(["PAUSE", hhmm(out)]); events.push(["RESUME", hhmm(out + 60)]) }
+  if (end) events.push(["FINISH", end])
+  const live = day === TODAY ? events.filter(([, clock]) => clock <= CLOCK) : events
+  const paused = live.at(-1)[0] === "PAUSE", pause = live.find((e) => e[0] === "PAUSE"), resume = live.find((e) => e[0] === "RESUME"), done = live.find((e) => e[0] === "FINISH")
+  marks.days.push({ id: workday, agent: id[name], day, status: state ?? (done ? "COMPLETED" : paused ? "PAUSED" : "STARTED"), start: at(day, start), paused: paused ? at(day, pause[1]) : null, done: done ? at(day, done[1]) : null, pause: pause && resume ? (minutes(resume[1]) - minutes(pause[1])) * 60 : 0 })
+  for (const [type, clock] of live) marks.events.push({ id: randomUUID(), agent: id[name], workday, type, at: at(day, clock) })
+}
+const away = {} // name → set of days with a recorded reason
+for (const [name, , , hired, how] of PEOPLE) {
+  away[name] = new Set()
+  const span = (start, length) => { for (let i = 0; i < length; i++) away[name].add(back(start - i)) }
+  if (how.leave) span(how.leave[0], 5); if (how.sick) span(how.sick[0], 3); if (how.trip) span(how.trip[0], 2)
+  for (const [i, day] of workdays.entries()) {
+    const n = workdays.length - i
+    if (day < hired || away[name].has(day) || how.absent?.includes(n)) continue
+    const s = seeded(`${name}|${day}`), late = how.late?.[n], start = hhmm(9 * 60 + (late ?? (s % 14) - 9)), over = how.over?.includes(n)
+    await mark(name, day, { start, end: how.unfinished === n ? null : hhmm(18 * 60 + (over ? 95 + (s % 30) : late ? 0 : 2 + (s % 14))) })
+  }
+  if (how.today || TODAY < hired || [0, 6].includes(weekday(TODAY))) continue
+  await mark(name, TODAY, { start: how.late?.[0] ? hhmm(9 * 60 + how.late[0]) : hhmm(9 * 60 + (seeded(name) % 14) - 9), end: hhmm(18 * 60 + 2 + (seeded(name) % 14)) })
+}
+
+// timestamps are kept without a zone, in UTC
+const UTC = (column) => `(${column} AT TIME ZONE 'UTC')`
+await sql(`INSERT INTO mtm_agent_workdays (id, "organizationId", "agentId", "workDate", status, "startedAt", "pausedAt", "completedAt", "totalPausedSeconds", "updatedAt")
+  SELECT id, $1, agent, day, status::"MtmWorkdayStatus", ${UTC("start")}, ${UTC("paused")}, ${UTC("done")}, pause, now() FROM jsonb_to_recordset($2::jsonb) AS r(id text, agent text, day date, status text, start timestamptz, paused timestamptz, done timestamptz, pause int)`, ORG, JSON.stringify(marks.days))
+await sql(`INSERT INTO mtm_agent_workday_events (id, "organizationId", "agentId", "workdayId", type, "occurredAt", "claimedAt", "appliedAt", "serverReceivedAt")
+  SELECT id, $1, agent, workday, type::"MtmWorkdayEventType", ${UTC("at")}, ${UTC("at")}, ${UTC("at")}, ${UTC("at")} FROM jsonb_to_recordset($2::jsonb) AS r(id text, agent text, workday text, type text, at timestamptz)`, ORG, JSON.stringify(marks.events))
+
+step("marks")
+// ── What HR recorded, what people asked and explained ───────────────────────────────────────────────────────
+const directory = await hr("/recordings"), kind = (key) => directory.catalogue.items.find((k) => k.key === key)?.key
+const record = (names, key, start, end, reason) => hr("/recordings", { method: "POST", body: { clientRequestId: randomUUID(), agentIds: names.map((n) => id[n]), dayKindKey: kind(key), catalogueVersion: directory.catalogue.version, unit: "DAYS", startDate: start, endDate: end, reason } })
+await record(["Nigar Səfərova"], "ANNUAL_LEAVE", back(6), back(2), "Əmək məzuniyyəti")
+await record(["Elçin Babayev"], "SICK_LEAVE", back(8), back(6), "Xəstəlik vərəqəsi")
+await record(["Lalə Rzayeva"], "BUSINESS_TRIP", back(2), back(1), "Gəncə filialına ezamiyyət")
+await record(["Günel Həsənova"], "ANNUAL_LEAVE", TODAY, add(TODAY, 3), "Əmək məzuniyyəti")
+
+const time = async (name) => (await call("/api/v1/mtm/mobile/auth", { method: "POST", token: "none", body: { application: "TIME", phone: `+447700900${200 + PEOPLE.findIndex((x) => x[0] === name)}`, password: PASSWORD, organizationSlug: SLUG } })).data.token
+const mine = (token, path, body) => call(`/api/v2/mtm/mobile/route-field/attendance${path}`, { method: "POST", token, body })
+const next = (n) => { let d = TODAY; while (n) { d = add(d, 1); if (![0, 6].includes(weekday(d))) n-- } return d }
+const aynur = await time("Aynur Məmmədova"), rauf = await time("Rauf Əliyev"), zaur = await time("Zaur Nəbiyev"), elchin = await time("Elçin Babayev")
+await mine(aynur, "/requests", { clientRequestId: randomUUID(), kind: "ANNUAL_LEAVE", unit: "DAYS", startDate: next(14), endDate: add(next(14), 6), reason: "Əmək məzuniyyəti", attachmentIds: [] })
+await mine(zaur, "/requests", { clientRequestId: randomUUID(), kind: "TIME_CORRECTION", unit: "HOURS", startDate: back(1), endDate: back(1), startTime: "08:55", endTime: "18:10", reason: "Dünən çıxışı qeyd etməyi unutdum", attachmentIds: [] })
+await mine(elchin, "/requests", { clientRequestId: randomUUID(), kind: "HOURLY_ABSENCE", unit: "HOURS", startDate: next(1), endDate: next(1), startTime: "15:00", endTime: "17:00", reason: "Həkim qəbulu", attachmentIds: [] })
+
+step("requests")
+// Explanations: decided ones earlier in the month, one answered and waiting, one asked and silent.
+const ask = (items) => hr("/explanations", { method: "POST", body: { items: items.map(([name, date, k]) => ({ agentId: id[name], date, kind: k })) } })
+await ask([["Rauf Əliyev", back(9), "LATE"], ["Rauf Əliyev", back(5), "LATE"], ["Rauf Əliyev", back(1), "LATE"], ["Aynur Məmmədova", back(4), "LATE"], ["Tural İsmayılov", back(3), "ABSENT"]])
+await mine(rauf, "/explanations", { date: back(9), kind: "LATE", text: "Metroda qatar gecikdi, 20 dəqiqə tuneldə dayandıq." })
+await mine(rauf, "/explanations", { date: back(5), kind: "LATE", text: "Yuxuya qalmışam." })
+await mine(rauf, "/explanations", { date: back(1), kind: "LATE", text: "Səhər müştəri ilə görüşdüm, sonra ofisə gəldim." })
+await mine(aynur, "/explanations", { date: back(4), kind: "LATE", text: "Uşağı bağçaya aparmışdım, yol bağlı idi." })
+const listed = (await hr(`/explanations?from=${from}&to=${TODAY}`)).items, of = (name, date) => listed.find((x) => x.employeeId === id[name] && x.date === date).id
+await hr(`/explanations/${of("Rauf Əliyev", back(9))}/decision`, { method: "POST", body: { decision: "ACCEPTED" } })
+await hr(`/explanations/${of("Rauf Əliyev", back(5))}/decision`, { method: "POST", body: { decision: "REJECTED" } })
+await hr(`/explanations/${of("Aynur Məmmədova", back(4))}/decision`, { method: "POST", body: { decision: "ACCEPTED" } })
+
+step("explanations")
+// Almost everyone has opened Time; three phones wait for HR's yes, two have it.
+for (const name of ["Kamran Hüseynov", "Nigar Səfərova", "Orxan Quliyev", "Günel Həsənova", "Sevda Cəfərova", "Vüsal Kərimov"]) await time(name)
+// They did it over the last weeks, not all this morning.
+for (const [i, name] of Object.keys(id).entries()) await sql(`UPDATE mtm_audit_logs SET "createdAt" = "createdAt" - make_interval(days => $3::int) WHERE "organizationId" = $1 AND "agentId" = $2 AND action = 'MOBILE_LOGIN'`, ORG, id[name], 12 + (i * 5) % 17)
+
+// ── Branches ────────────────────────────────────────────────────────────────────────────────────────────────
+const branch = (name, address, latitude, longitude) => hr("/branches", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, branchId: null, name, address, latitude, longitude, radiusMeters: 150, active: true } }).then((r) => r.branch.id)
+const office = await branch("Baş ofis", "Bakı şəh., Nümunə küç. 12", 40.4093, 49.8671), store = await branch("Anbar", "Bakı şəh., Nümunə şossesi 5", 40.4401, 49.9312)
+for (const [name, , department] of PEOPLE) await hr("/branches/assignments", { method: "POST", body: { requestId: randomUUID(), expectedRevisionId: null, agentId: id[name], branchId: department === "Anbar" ? store : office } })
+await call("/api/v1/users/me/preferences", { method: "PUT", body: { helpVideoSeen: ["personnel-leave", "personnel-dossier", "personnel-kabinet", "personnel-documents", "personnel-announcements", "personnel-today", "personnel-timesheet", "personnel-people", "personnel-explanations", "personnel-reports", "personnel-settings"] } }).catch(() => {})
+console.log(JSON.stringify({ organization: ORG, slug: SLUG, login: LOGIN, tz: TZ, today: TODAY, clock: CLOCK, people: PEOPLE.length, workdays: workdays.length }))
+await db.$disconnect()

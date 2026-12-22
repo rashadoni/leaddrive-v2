@@ -24,6 +24,7 @@
  *   GUIDE_KABINET_PHONE / GUIDE_KABINET_PASSWORD   the employee's Time login
  *   GUIDE_LEAD_PHONE / GUIDE_LEAD_PASSWORD         the manager's Time login
  *   GUIDE_RULES_PDF        a demo PDF «Daxili intizam qaydaları» (the documents film saves it as a template)
+ *   GUIDE_COMPANY_SIGNER   who signs for the company first   (default «Nərgiz Məmmədova», the director of `demo`)
  *   GUIDE_FIN              the FİN typed into the file         (default «1ABCD2E», shown back as ••••D2E)
  */
 const env = (name, fallback = "") => process.env[name] || fallback;
@@ -31,6 +32,8 @@ const EMPLOYEE = env("GUIDE_EMPLOYEE", "Aynur Məmmədova");
 const EMPTY_EMPLOYEE = env("GUIDE_EMPTY_EMPLOYEE", "Rauf Əliyev");
 const LEAD = env("GUIDE_LEAD", "Kamran Hüseynov");
 const FIN = env("GUIDE_FIN", "1ABCD2E");
+// Whoever «Bizim rekvizitlər» names as the director signs for the company; in `demo` that is Nərgiz Məmmədova.
+const COMPANY_SIGNER = env("GUIDE_COMPANY_SIGNER", "Nərgiz Məmmədova");
 
 const tid = (id) => `[data-testid='${id}']`;
 const sel = (...list) => [...list, "main"];
@@ -49,10 +52,10 @@ const centre = (p, selector) => p.locator(selector).first().evaluate((el) => el.
 // earlier scenes' `do` have run and set these.
 // The case's sign-in numbers and e-mails are real ones the owner controls (the takes send real WhatsApp messages
 // on prod, docs/help-video-scripts/personnel-kadr-ucotu.md): they must never be readable in a film. The card's
-// «Əsas» tab shows the sign-in phone and e-mail, the kabinet's sign-in form the typed phone. A style tag lives
+// «Vəzifə və əlaqə» section shows the sign-in phone and e-mail, the kabinet's sign-in form the typed phone. A style tag lives
 // until the page reloads, so it is added again after every page load a scene makes.
 const hidePrivate = (p) => p.addStyleTag({ content:
-  "#employee-phone, #employee-email, [data-testid='kabinet-phone'], [data-testid='kabinet-password'] { filter: blur(7px) !important; }" }).catch(() => {});
+  "#employee-phone, #employee-email, [data-testid='employee-view-main'] dd, [data-testid='kabinet-phone'], [data-testid='kabinet-password'] { filter: blur(7px) !important; }" }).catch(() => {});
 let takeLang = "az";
 let signPath = null;
 const remember = (lang) => { takeLang = ["az", "ru", "en"].includes(lang) ? lang : "az"; };
@@ -61,14 +64,19 @@ const remember = (lang) => { takeLang = ["az", "ru", "en"].includes(lang) ? lang
 const EMPLOYEES = "/mtm/attendance/people?tab=employees";
 const ROW = (name) => `${tid("employee-row")}:has-text('${name}')`;
 const ROW_LINK = (name) => `${ROW(name)} a`;
-const TAB = (name) => tid(`employee-tab-${name}`);
+// The card is a wall of tiles since 2026-12-22 (PR 2317): a section opens as text, «Dəyiş» turns it into fields.
+const CARD_TILE = (name) => tid(`employee-tile-${name}`);
+const CARD_PANEL = (name) => tid(`employee-panel-${name}`);
+const EDIT = tid("employee-edit");
+const ASK = tid("dossier-ask");
+const ANSWER = "#dossier-answer";
+const ANSWER_SAVE = tid("dossier-answer-save");
+const openSection = async (p, h, name) => { await centre(p, CARD_TILE(name)); await h.click([CARD_TILE(name)]); await waitFor(p, CARD_PANEL(name)); };
 const SUMMARY = tid("dossier-summary");
-const GAP = (gap) => tid(`dossier-gap-${gap}`);
 const SAVE = tid("dossier-save");
 const PROBLEM = tid("dossier-problem");
-const FIN_SECRET = tid("dossier-secret-fin");
-const FIN_VALUE = tid("dossier-secret-fin-value");
-const FIN_SHOW = `${FIN_SECRET} button >> nth=0`; // «Göstər», then «Gizlət»
+const FIN_VALUE = tid("dossier-fact-fin");
+const FIN_SHOW = tid("dossier-reveal"); // «Nömrələri göstər», then «Nömrələri gizlət»
 const CHILDREN = tid("dossier-children");
 const HISTORY = tid("employees-history");
 const openCard = async (p, h, name) => {
@@ -89,7 +97,7 @@ const WHAT_ORDER = "[data-testid^='send-what-order-']:not([disabled])";
 const WHAT_HIRE = tid("send-what-template-hire");
 const HIRE_FORM = tid("template-form-hire");
 const PREVIEW = tid("template-preview");
-const COMPANY_SIGNER = tid("send-company-signer");
+const SIGNER_PICK = tid("send-company-signer");
 const SEND_SUBMIT = tid("send-submit");
 const DOC_ROW = tid("document-row");
 const BATCH_OPEN = tid("documents-batch-open");
@@ -127,28 +135,35 @@ const signIn = async (p, h, phone, password) => {
   await h.click([tid("kabinet-sign-in-submit")]);
   await waitFor(p, PANEL);
 };
-const openTile = async (p, h, id) => { await centre(p, TILE(id)); await h.click([TILE(id)]); await waitFor(p, SECTION(id)); };
+// A section opens on «Açılır…» and fetches its rows: the next step waits for them, otherwise the recorder finds no
+// field yet, points at <main> and types into nothing (the colleague search stayed empty, 22.12).
+const openTile = async (p, h, id) => {
+  await centre(p, TILE(id)); await h.click([TILE(id)]); await waitFor(p, SECTION(id));
+  await p.locator(`${SECTION(id)} p.kb-empty[role=status]`).first().waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+};
 // Leave dates per language: a take sends a real application, and a second one over the same days is refused.
-const LEAVE_DAYS = { az: ["2027-02-01", "2027-02-05"], ru: ["2027-02-08", "2027-02-12"], en: ["2027-02-15", "2027-02-19"] };
+const LEAVE_DAYS = env("GUIDE_LEAVE_DAYS") // «2027-04-05,2027-04-09» — a rehearsal's own days, so the takes keep theirs
+  ? Object.fromEntries(["az", "ru", "en"].map((l) => [l, env("GUIDE_LEAVE_DAYS").split(",")]))
+  : { az: ["2027-02-01", "2027-02-05"], ru: ["2027-02-08", "2027-02-12"], en: ["2027-02-15", "2027-02-19"] };
 
 // ── Personnel → Announcements ──────────────────────────────────────────────
 const ANNOUNCEMENTS = "/mtm/attendance/announcements";
 const NEWS = {
   az: {
     title: "Yeni il tətili: 31 dekabr – 4 yanvar",
-    body: "31 dekabrdan 4 yanvaradək ofis bağlıdır. Təcili sual olsa, kadrlar şöbəsinə — Günel Həsənovaya yazın.",
+    body: "31 dekabrdan 4 yanvaradək ofis bağlıdır. Təcili sual olsa, kadrlar şöbəsinə yazın.",
     sales: "Satış: ilin yekun hesabatı 27 dekabradək",
     salesBody: "Dekabr satışlarının yekununu 27 dekabradək rəhbərinizə göndərin.",
   },
   ru: {
     title: "Новогодние выходные: 31 декабря – 4 января",
-    body: "С 31 декабря по 4 января офис закрыт. Срочный вопрос — пишите в отдел кадров, Гюнель Гасановой.",
+    body: "С 31 декабря по 4 января офис закрыт. Срочный вопрос — пишите в отдел кадров.",
     sales: "Продажи: итоговый отчёт за год до 27 декабря",
     salesBody: "Итоги продаж за декабрь отправьте руководителю до 27 декабря.",
   },
   en: {
     title: "New Year days off: 31 December – 4 January",
-    body: "The office is closed from 31 December to 4 January. Anything urgent — write to HR, Günel Həsənova.",
+    body: "The office is closed from 31 December to 4 January. Anything urgent — write to HR.",
     sales: "Sales: the year's closing report by 27 December",
     salesBody: "Send your December sales results to your manager by 27 December.",
   },
@@ -167,87 +182,90 @@ export default {
     scenes: [
       {
         voice: {
-          az: "Kadr uçotunda hər əməkdaşın kartı var, kartın içində isə onun şəxsi işi: sənəd və ünvan, ailə, təhsil və əmək müqaviləsi. Marketinq şöbəsindən Aynur Məmmədovanın kartını açırıq.",
-          ru: "В кадровом учёте у каждого сотрудника есть карточка, а в ней — его личное дело: документ и адрес, семья, образование и трудовой договор. Откроем карточку Айнур Мамедовой из отдела маркетинга.",
-          en: "In Personnel every employee has a card, and inside it their personal file: document and address, family, education and the labour contract. Let's open the card of Aynur Məmmədova from Marketing.",
+          az: "Kadr uçotunda hər əməkdaşın kartı var, kartın içində isə onun şəxsi işi: sənəd, ünvan, ailə, təhsil və əmək müqaviləsi. Marketinq şöbəsindən Aynur Məmmədovanın kartını açırıq.",
+          ru: "В кадровом учёте у каждого сотрудника есть карточка, а в ней — его личное дело: документ, адрес, семья, образование и трудовой договор. Откроем карточку Айнур Мамедовой из отдела маркетинга.",
+          en: "In Personnel every employee has a card, and inside it their personal file: the document, the address, family, education and the labour contract. Let's open the card of Aynur Məmmədova from Marketing.",
         },
         ready: [ROW(EMPLOYEE)],
         do: async (p, l, h) => { remember(l); await centre(p, ROW(EMPLOYEE)); await h.hover([ROW(EMPLOYEE)]); await h.holdUntil(0.75); await openCard(p, h, EMPLOYEE); },
       },
       {
         voice: {
-          az: "Yuxarıda kartın bölmələri: «Əsas», sonra şəxsi işin dörd bölməsi, daha sonra «Sənədlər», «Məzuniyyət» və «Tarixçə». Onların üstündəki sətir göstərir ki, şəxsi iş yetmiş səkkiz faiz doludur, və nəyin çatmadığını adbaad deyir: FİN və müqavilənin nömrəsi.",
-          ru: "Наверху разделы карточки: «Основное», четыре раздела личного дела, потом «Документы», «Отпуск» и «История». Строка над ними говорит, что личное дело заполнено на семьдесят восемь процентов, и называет, чего не хватает: FİN и номера договора.",
-          en: "At the top are the card's sections: «Main», the four sections of the personal file, then «Documents», «Leave» and «History». The line above them says the file is seventy-eight percent filled and names what is missing: the FİN and the contract number.",
+          az: "Kart iki blokdan ibarətdir: solda şəxsi məlumatlar, sağda iş. Hər plitə içində nə olduğunu deyir. Nəsə çatmırsa, narıncı ilə yazılır: burada FİN və müqavilənin nömrəsi yoxdur. Yuxarıdakı sətir də eynisini deyir: iki məlumat çatmır.",
+          ru: "Карточка — это два блока: слева личные данные, справа работа. Каждая плитка говорит, что внутри. Если чего-то не хватает, это написано оранжевым: здесь нет FİN и номера договора. О том же говорит полоса наверху: не хватает двух полей.",
+          en: "The card is two blocks: personal details on the left, work on the right. Every tile says what is inside. If something is missing, it says so in orange: here it is the FİN and the contract number. The strip at the top says the same: two details are missing.",
         },
-        do: async (p, l, h) => { await h.moveTo([tid("employee-tabs")]); await h.holdUntil(0.45); await h.hover([SUMMARY]); },
+        do: async (p, l, h) => { await h.hover([CARD_TILE("address")]); await h.holdUntil(0.4); await h.hover([CARD_TILE("person")]); await h.holdUntil(0.6); await h.hover([CARD_TILE("contract")]); await h.holdUntil(0.75); await h.hover([SUMMARY]); },
       },
       {
         voice: {
-          az: "Çatmayan yazıya basmaq bəs edir: CRM lazımi bölməni açır və kursoru həmin xanaya qoyur. FİN-i yazırıq — yeddi işarə, latın hərfləri və rəqəmlər.",
-          ru: "Достаточно нажать на то, чего не хватает: CRM откроет нужный раздел и поставит курсор в это поле. Пишем FİN — семь знаков, латинские буквы и цифры.",
-          en: "Just press what is missing: the CRM opens the right section and puts the cursor into that field. We type the FİN — seven characters, Latin letters and digits.",
+          az: "Hansı bölməyə yazmaq lazım olduğunu axtarmırıq — «İndi doldur» basırıq. CRM bir-bir soruşur və cavabı harada tapmağı deyir. FİN vəsiqənin üstündədir: yeddi işarə, latın hərfləri və rəqəmlər.",
+          ru: "Искать, в каком разделе это пишут, не нужно — нажимаем «Заполнить сейчас». CRM спрашивает по одному и подсказывает, где найти ответ. FİN — на удостоверении: семь знаков, латинские буквы и цифры.",
+          en: "No need to look for the right section — press «Fill in now». The CRM asks one question at a time and tells you where to find the answer. The FİN is on the identity card: seven characters, Latin letters and digits.",
         },
-        do: async (p, l, h) => { await h.click([GAP("fin")]); await h.holdUntil(0.4); await h.fill(["#dossier-person-fin"], FIN); },
+        do: async (p, l, h) => { await h.click([tid("dossier-ask-start")]); await waitFor(p, ASK); await h.holdUntil(0.55); await h.fill([ANSWER], FIN); },
       },
       {
         voice: {
-          az: "«Ailə» bölməsində ailə üzvünü əlavə edirik: uşaq, adı və doğum tarixi. Tutaq ki, tələsik ili səhv yazdıq — iki min iyirmi yeddi.",
-          ru: "В разделе «Семья» добавляем члена семьи: ребёнок, имя и дата рождения. Допустим, второпях ошиблись в годе — две тысячи двадцать седьмой.",
-          en: "Under «Family» we add a family member: a child, the name and the date of birth. Say we typed the year wrong in a hurry — twenty twenty-seven.",
+          az: "«Yadda saxla və davam et» — cavab dərhal yadda saxlanır və növbəti sual açılır: müqavilənin nömrəsi. Onu da yazırıq. İndi şəxsi iş tam doludur, narıncı yazılar yoxa çıxdı.",
+          ru: "«Сохранить и дальше» — ответ сохранён сразу, и открывается следующий вопрос: номер договора. Пишем и его. Теперь личное дело заполнено полностью, оранжевые надписи исчезли.",
+          en: "«Save and continue» — the answer is saved at once and the next question opens: the contract number. We type that too. Now the personal file is complete, and the orange notes are gone.",
         },
         do: async (p, l, h) => {
-          await h.click([TAB("family")]);
-          await h.click(["#dossier-family-add"]);
+          await h.click([ANSWER_SAVE]);
+          await p.waitForFunction((q) => document.querySelector(q)?.value === "", ANSWER, { timeout: 8000 }).catch(() => {});
+          await h.holdUntil(0.45);
+          await h.fill([ANSWER], "ƏM-2026/014");
+          await h.click([ANSWER_SAVE]);
+          await waitFor(p, SUMMARY);
+          await h.hover([SUMMARY]);
+        },
+      },
+      {
+        voice: {
+          az: "İstənilən plitəyə basanda bölmə aşağıda açılır, əvvəlcə sadə mətn kimi. Dəyişmək üçün «Dəyiş» basırıq. Ailəyə uşaq əlavə edək: adı və doğum tarixi. Tutaq ki, tələsik ili səhv yazdıq — iki min iyirmi yeddi.",
+          ru: "Нажимаете на любую плитку — раздел открывается ниже, сначала простым текстом. Чтобы поправить, нажимаем «Изменить». Добавим в семью ребёнка: имя и дата рождения. Допустим, второпях ошиблись в годе — две тысячи двадцать седьмой.",
+          en: "Press any tile and its section opens below, first as plain text. To change it, press «Change». Let's add a child to the family: the name and the date of birth. Say we typed the year wrong in a hurry — twenty twenty-seven.",
+        },
+        do: async (p, l, h) => {
+          await openSection(p, h, "family");
           await h.holdUntil(0.35);
+          await h.click([EDIT]);
+          await h.click(["#dossier-family-add"]);
           await h.fill(["#dossier-family-members-0-name"], "Məmmədova Leyla");
           await setValue(p, h, "#dossier-family-members-0-birthDate", "2027-03-10");
         },
       },
       {
         voice: {
-          az: "«Əmək müqaviləsi»: nömrəni və sınaq müddətini yazırıq — üç ay. Bölmələr eyni şəxsi işin hissələridir, ona görə bir bölmədən digərinə keçəndə yazdıqlarınız itmir.",
-          ru: "«Трудовой договор»: пишем номер и испытательный срок — три месяца. Все разделы — части одного личного дела, поэтому при переходе между ними набранное не пропадает.",
-          en: "«Labour contract»: we type the number and the probation — three months. The sections are parts of one personal file, so moving between them loses nothing you typed.",
-        },
-        do: async (p, l, h) => {
-          await h.click([TAB("contract")]);
-          await h.fill(["#dossier-contract-number"], "ƏM-2026/014");
-          await h.holdUntil(0.45);
-          await h.fill(["#dossier-contract-probationMonths"], "3");
-        },
-      },
-      {
-        voice: {
-          az: "«Yadda saxla». CRM səhvi tapır və özü «Ailə» bölməsinə qayıdır: tarix qırmızı çərçivədədir, altında isə səbəb — tarix bu gündən sonra ola bilməz. Heç nə yadda saxlanmayıb, yazdıqlarınız yerindədir.",
-          ru: "«Сохранить». CRM находит ошибку и сама возвращается в «Семью»: дата в красной рамке, под ней причина — дата не может быть позже сегодняшней. Ничего не сохранено, набранное на месте.",
-          en: "«Save». The CRM finds the mistake and goes back to «Family» by itself: the date is outlined in red, with the reason under it — the date cannot be later than today. Nothing is saved, and what you typed is still there.",
+          az: "«Yadda saxla». Tarix qırmızı çərçivədədir, altında isə səbəb: tarix bu gündən sonra ola bilməz. Heç nə yadda saxlanmayıb, yazdıqlarınız yerindədir.",
+          ru: "«Сохранить». Дата в красной рамке, под ней причина: дата не может быть позже сегодняшней. Ничего не сохранено, набранное на месте.",
+          en: "«Save». The date is outlined in red, with the reason under it: the date cannot be later than today. Nothing is saved, and what you typed is still there.",
         },
         do: async (p, l, h) => { await h.click([SAVE]); await waitFor(p, PROBLEM, 5000); await h.holdUntil(0.4); await h.hover([PROBLEM]); },
       },
       {
         voice: {
-          az: "İli düzəldib yenidən yadda saxlayırıq. İndi şəxsi iş tam doludur. Ailədə on dörd yaşadək bir uşaq görünür — uşaqlara görə əlavə məzuniyyət günləri «Məzuniyyət» bölməsində əməkdaşın normasına yazılır.",
-          ru: "Исправляем год и сохраняем снова. Теперь личное дело заполнено полностью. В семье виден один ребёнок до четырнадцати лет — дополнительные дни отпуска за детей записываются в норму сотрудника в разделе «Отпуск».",
-          en: "We fix the year and save again. Now the personal file is complete. One child under fourteen shows in the family — extra leave days for children are written into the employee's norm under «Leave».",
+          az: "İli düzəldib yenidən yadda saxlayırıq, və bölmə yenə sadə mətnə çevrilir. On dörd yaşadək bir uşaq görünür: uşaqlara görə əlavə məzuniyyət günləri «Məzuniyyət» bölməsində əməkdaşın normasına yazılır.",
+          ru: "Исправляем год и сохраняем снова — раздел опять становится простым текстом. Виден один ребёнок до четырнадцати лет: дополнительные дни отпуска за детей записываются в норму сотрудника в разделе «Отпуск».",
+          en: "We fix the year and save again, and the section turns back into plain text. One child under fourteen shows: extra leave days for children are written into the employee's norm under «Leave».",
         },
         do: async (p, l, h) => {
           await setValue(p, h, "#dossier-family-members-0-birthDate", "2017-03-10");
           await h.click([SAVE]);
-          await h.holdUntil(0.45);
-          await h.hover([SUMMARY]);
-          await h.holdUntil(0.7);
+          await waitFor(p, tid("dossier-view-family"));
+          await h.holdUntil(0.5);
           await h.hover([CHILDREN]);
         },
       },
       {
         voice: {
-          az: "Saxlanandan sonra FİN, sənədin nömrəsi və sosial sığorta nömrəsi nöqtələrlə görünür — yalnız son üç işarə. Tam nömrə lazım olanda «Göstər» basılır, və bunu kimin basdığı jurnala yazılır. «Gizlət» — və nömrə yenə bağlıdır.",
-          ru: "После сохранения FİN, номер документа и номер соцстрахования видны точками — только последние три знака. Когда нужен весь номер, нажимают «Показать», и кто нажал, записывается в журнал. «Скрыть» — и номер снова закрыт.",
-          en: "Once saved, the FİN, the document number and the social insurance number show as dots — only the last three characters. When the whole number is needed, press «Show», and who pressed it is written to the journal. «Hide» — and the number is closed again.",
+          az: "Şəxsiyyət sənədində FİN və sənədin nömrəsi nöqtələrlə görünür — yalnız son üç işarə. Tam nömrə lazım olanda «Nömrələri göstər» basılır, və kimin baxdığı jurnala yazılır. «Nömrələri gizlət» — və nömrə yenə bağlıdır.",
+          ru: "В удостоверении личности FİN и номер документа видны точками — только последние три знака. Когда нужен весь номер, нажимают «Показать номера», и кто смотрел, записывается в журнал. «Скрыть номера» — и номер снова закрыт.",
+          en: "In the identity document the FİN and the document number show as dots — only the last three characters. When the whole number is needed, press «Show the numbers», and who looked is written to the journal. «Hide the numbers» — and they are closed again.",
         },
         do: async (p, l, h) => {
-          await h.click([TAB("person")]);
+          await openSection(p, h, "person");
           await h.hover([FIN_VALUE]);
           await h.holdUntil(0.45);
           await h.click([FIN_SHOW]);
@@ -257,17 +275,17 @@ export default {
       },
       {
         voice: {
-          az: "«Tarixçə» əməkdaşın işə qəbul və işdən çıxma tarixlərini saxlayır. Məzuniyyət ili də işə qəbul tarixindən sayılır.",
-          ru: "«История» хранит даты приёма и увольнения сотрудника. Рабочий год для отпуска тоже считается от даты приёма.",
-          en: "«History» keeps the employee's hire and leaving dates. The work year for leave is counted from the hire date, too.",
+          az: "Nadir lazım olanlar «Daha çox» düyməsinin altındadır: qeyd və tətbiq, əmək tarixçəsi, əməkdaşın silinməsi. Əmək tarixçəsi işə qəbul və işdən çıxma tarixlərini saxlayır, məzuniyyət ili də işə qəbul tarixindən sayılır.",
+          ru: "То, что нужно редко, — под кнопкой «Ещё»: отметки и приложение, трудовая история, удаление сотрудника. Трудовая история хранит даты приёма и увольнения, и рабочий год для отпуска тоже считается от даты приёма.",
+          en: "What is rarely needed is under «More»: check-in and the app, employment history, deleting the employee. The employment history keeps the hire and leaving dates, and the work year for leave is counted from the hire date, too.",
         },
-        do: async (p, l, h) => { await h.click([TAB("history")]); await h.hover([HISTORY]); },
+        do: async (p, l, h) => { await h.click([tid("employee-more")]); await h.holdUntil(0.5); await h.click([tid("employee-more-history")]); await waitFor(p, HISTORY); await h.hover([HISTORY]); },
       },
       {
         voice: {
-          az: "Satış şöbəsindən Rauf Əliyevin şəxsi işi isə hələ boşdur: sıfır faiz və çatmayan doqquz yazı. Hamısını bir gündə yazmaq lazım deyil — hər birinə basıb işi addım-addım doldurmaq olar.",
-          ru: "А личное дело Рауфа Алиева из отдела продаж пока пустое: ноль процентов и девять пустых пунктов. Заполнять всё за один день не нужно — нажимайте на пункт и заполняйте дело шаг за шагом.",
-          en: "Rauf Əliyev from Sales, on the other hand, has an empty file: zero percent and nine things missing. There's no need to fill it all in one day — press each one and complete the file step by step.",
+          az: "Satış şöbəsindən Rauf Əliyevin şəxsi işi isə hələ boşdur: doqquz məlumat çatmır. Hamısını bir gündə yazmaq lazım deyil. «İndi doldur» basın, bilmədiyiniz sualda «Sonra» deyin — CRM qalanını növbəti dəfə soruşacaq.",
+          ru: "А личное дело Рауфа Алиева из отдела продаж пока пустое: не хватает девяти полей. Заполнять всё за один день не нужно. Нажмите «Заполнить сейчас», а на вопросе без ответа — «Потом»: остальное CRM спросит в следующий раз.",
+          en: "Rauf Əliyev from Sales, on the other hand, has an empty file: nine details are missing. There's no need to fill it all in one day. Press «Fill in now», and on a question you cannot answer press «Later» — the CRM will ask the rest next time.",
         },
         // Not EMPLOYEES itself: the recorder thinks it is still there (the card opened by a click), and would not move.
         route: `${EMPLOYEES}#rauf`,
@@ -280,7 +298,7 @@ export default {
           ru: "Личное дело хранится зашифрованным ключом компании. Его ведут отдел кадров и администратор, а своё личное дело меняете не вы, а администратор. Сотрудник видит свои данные в «Моём кабинете», в разделе «Мои данные», — скрытые номера там тоже точками.",
           en: "The personal file is kept encrypted with the company's key. HR and administrators keep it; your own file is changed by an administrator, not by you. The employee sees their details in «My kabinet» under «My details» — the hidden numbers are dots there too.",
         },
-        do: async (p, l, h) => { await h.moveTo([tid("employee-tabs")]); await h.holdUntil(0.5); await h.hover([SUMMARY]); },
+        do: async (p, l, h) => { await h.hover([CARD_TILE("person")]); await h.holdUntil(0.5); await h.hover([SUMMARY]); },
       },
     ],
   },
@@ -319,16 +337,16 @@ export default {
       },
       {
         voice: {
-          az: "Nə göndəririk: «Məzuniyyətlər» bölməsində verilmiş məzuniyyət əmri artıq siyahıdadır — tarixləri və günlərin sayı ilə. Kim imzalayır: əvvəlcə şirkət adından direktor Elçin Quliyev, əməkdaş isə sonuncu.",
-          ru: "Что отправляем: приказ об отпуске, выданный в разделе «Отпуска», уже в списке — с датами и числом дней. Кто подписывает: сначала от имени компании директор Эльчин Гулиев, сотрудник — последним.",
-          en: "What goes: the leave order issued under «Leave» is already in the list, with its dates and number of days. Who signs: first the director, Elçin Quliyev, on behalf of the company, and the employee last.",
+          az: "Nə göndəririk: «Məzuniyyətlər» bölməsində verilmiş məzuniyyət əmri artıq siyahıdadır — tarixləri və günlərin sayı ilə. Kim imzalayır: əvvəlcə şirkət adından direktor Nərgiz Məmmədova, əməkdaş isə sonuncu.",
+          ru: "Что отправляем: приказ об отпуске, выданный в разделе «Отпуска», уже в списке — с датами и числом дней. Кто подписывает: сначала от имени компании директор Наргиз Мамедова, сотрудник — последним.",
+          en: "What goes: the leave order issued under «Leave» is already in the list, with its dates and number of days. Who signs: first the director, Nərgiz Məmmədova, on behalf of the company, and the employee last.",
         },
         do: async (p, l, h) => {
           await centre(p, WHAT_ORDER);
           await h.click([WHAT_ORDER]);
           await h.holdUntil(0.5);
-          await centre(p, COMPANY_SIGNER);
-          await choose(p, h, COMPANY_SIGNER, { label: "Elçin Quliyev" });
+          await centre(p, SIGNER_PICK);
+          await choose(p, h, SIGNER_PICK, { label: COMPANY_SIGNER });
         },
       },
       {
@@ -408,10 +426,12 @@ export default {
           en: "We send it. In the list it is one line: how many have signed and how many are waiting. Open it to see each person; «Remind» sends everyone waiting a new link, and «Take back from all» withdraws it from those who haven't signed.",
         },
         do: async (p, l, h) => {
+          // A take in another language left its own sending in the list: wait for this one, the newest, on top.
+          const before = await p.locator(BATCH_ROW).count().catch(() => 0);
           await h.click([BATCH_SUBMIT]);
-          await waitFor(p, BATCH_ROW, 10000);
+          await p.waitForFunction(([selector, count]) => document.querySelectorAll(selector).length > count, [BATCH_ROW, before], { timeout: 10000 }).catch(() => {});
           await centre(p, BATCH_ROW);
-          await h.click([BATCH_EXPAND]);
+          await h.click([`${BATCH_ROW} >> nth=0 >> ${BATCH_EXPAND}`]);
           await h.holdUntil(0.6);
           await h.hover([tid("batch-remind")]);
         },
@@ -453,6 +473,7 @@ export default {
           en: "Opened from the link, the company is already filled in. Aynur signs in with the number and password she uses in the Time app. The first time, or if she forgot it, she sets the password herself with a WhatsApp code — HR will never know it.",
         },
         get route() { return KABINET(takeLang); },
+        ready: [SIGN_IN, PANEL],
         do: async (p, l, h) => {
           await h.hover([tid("kabinet-forgot")]);
           await h.holdUntil(0.5);
@@ -500,6 +521,7 @@ export default {
         },
         // Without the address (the window did not open) the scene stays on the kabinet and only the voice plays.
         get route() { return signPath ?? KABINET(takeLang); },
+        ready: [tid("sign-go"), PANEL],
         do: async (p, l, h) => { await h.moveTo(["main", "body"]); },
       },
       {
@@ -510,6 +532,7 @@ export default {
         },
         // `#back`: a route of its own, so the recorder leaves the signing page even when the previous scene stayed here.
         get route() { return `${KABINET(takeLang)}#back`; },
+        ready: [PANEL],
         do: async (p, l, h) => { await waitFor(p, PANEL); await openTile(p, h, "docs"); await h.hover([tid("kabinet-documents")]); },
       },
       {
@@ -657,6 +680,7 @@ export default {
           en: "In Aynur's kabinet the announcements are right on the panel: the pinned one at the top, the coming birthdays beside it. She does not see the Sales announcement — she is in Marketing.",
         },
         get route() { return KABINET(takeLang); },
+        ready: [SIGN_IN, PANEL],
         do: async (p, l, h) => {
           await signIn(p, h, env("GUIDE_KABINET_PHONE"), env("GUIDE_KABINET_PASSWORD"));
           await centre(p, tid("kabinet-news"));

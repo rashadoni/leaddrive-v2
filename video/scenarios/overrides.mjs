@@ -44,6 +44,7 @@
  */
 // «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
 import personnel from "./personnel.mjs";
+import personnelSections from "./personnel-sections.mjs";
 const showDetail = (p) => p.evaluate(() => {
   const d = document.querySelector("[data-tour-id='ai-actions-detail']");
   if (d) d.scrollIntoView({ block: "start" }); else window.scrollTo(0, 320);
@@ -1052,6 +1053,7 @@ const CQ_CHECKLIST_AGREEMENT = ["[data-testid='checklist-agreement']"];
 
 export default {
   ...personnel,
+  ...personnelSections,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },
