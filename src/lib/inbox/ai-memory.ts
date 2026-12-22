@@ -205,3 +205,12 @@ export function withoutMemoryMarks(reply: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim()
 }
+
+/**
+ * The turns with our marks taken off — for code that reads the conversation's own words (which
+ * language the customer writes in, lib/inbox/whatsapp-reply-language): the marks are Russian words of
+ * ours, and «[через 7 дн.] Salam» is not a customer writing in Russian.
+ */
+export function withoutMemoryMarksInTurns<T extends { role: string; content: string }>(turns: readonly T[]): T[] {
+  return turns.map((turn) => ({ ...turn, content: withoutMemoryMarks(turn.content) }))
+}

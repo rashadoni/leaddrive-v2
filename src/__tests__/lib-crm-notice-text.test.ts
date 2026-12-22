@@ -99,6 +99,7 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   promiseLateNotice: (["assignee", "manager"] as const).map((tell) => [notices.promiseLateNotice({ task: "AC-12", tell }), ["AC-12"]]),
   callbackUnansweredNotice: [[notices.callbackUnansweredNotice(), []]],
   callNeedsPersonNotice: [true, false].map((personal) => [notices.callNeedsPersonNotice({ personal, name: "Kamran" }), ["Kamran"]]),
+  callsWeeklyReportNotice: [[notices.callsWeeklyReportNotice({ period: "14.12 – 20.12.2026", analysed: 86, attention: 5 }), ["14.12 – 20.12.2026", "86", "5"]]],
   checklistDisputeNotice: [[notices.checklistDisputeNotice({ operator: "Kamran" }), ["Kamran"]], [notices.checklistDisputeNotice({ operator: null }), []]],
   taskMentionNotice: [[notices.taskMentionNotice({ author: "Kamran", task: "TSK-7", words: "AC-12" }), ["Kamran", "TSK-7", "AC-12"]]],
   recurringTaskFailedNotice: [[notices.recurringTaskFailedNotice({ title: "AC-12" }), ["AC-12"]]],

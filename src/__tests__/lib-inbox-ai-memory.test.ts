@@ -22,8 +22,10 @@ import {
   rememberConversation,
   speakerOf,
   withoutMemoryMarks,
+  withoutMemoryMarksInTurns,
   type MemoryRow,
 } from "@/lib/inbox/ai-memory"
+import { whatsAppTurnLanguage } from "@/lib/inbox/whatsapp-reply-language"
 import { offerFactsFrom, isUngroundedOffer } from "@/lib/ai/offer-grounding"
 import { screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
 
@@ -243,6 +245,27 @@ describe("a price and the remembered conversation", () => {
   it("the rule names every mark the model will read", () => {
     for (const mark of [EMPLOYEE_MARK, COMPANY_MARK, HIDDEN_MARK]) expect(AI_MEMORY_RULE).toContain(mark)
     expect(AI_MEMORY_RULE).toContain("[через N дн.]")
+  })
+})
+
+describe("the conversation's own words", () => {
+  it("are read without our marks — a customer back after three days is not a customer writing in Russian", () => {
+    const turns = rememberConversation([
+      customer("Qiymət neçədir?", T),
+      employee("145 000 AZN-dən başlayır.", T + 60_000),
+      customer("Mənzil hələ satılır?", T + 3 * DAY + 60_000),
+      ai("Bəli, satılır.", T + 3 * DAY + 61_000),
+      customer("👍", T + 3 * DAY + 62_000),
+    ], "👍").turns
+    const earlier = turns.slice(0, -1)
+    // As the model reads them, the lines carry Russian words of ours…
+    expect(JSON.stringify(earlier)).toMatch(/через 3 дн\./)
+    expect(JSON.stringify(earlier)).toContain(EMPLOYEE_MARK)
+    // …and the code that asks which language the customer writes in is given none of them.
+    const plain = withoutMemoryMarksInTurns(earlier)
+    expect(JSON.stringify(plain)).not.toMatch(/[а-яё]/i)
+    expect(plain.map((turn) => turn.role)).toEqual(earlier.map((turn) => turn.role))
+    expect(whatsAppTurnLanguage({ message: "👍", earlier: plain })).toEqual({ language: "az", by: "conversation" })
   })
 })
 
