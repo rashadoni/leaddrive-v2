@@ -46,6 +46,8 @@ import { TrialsCard } from "@/app/admin/tenants/trials-card"
 import type { OwnerTrialRow } from "@/lib/trial/owner-trials"
 
 const DAY = 24 * 60 * 60_000
+/** What the invented person types as their password: long enough, a letter and a digit. */
+const CHOSEN = "numune-parol-2027" // gitleaks:allow — a made-up password of a made-up person, used only by this test
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 let sent: Array<{ method: string; url: string; body: Record<string, unknown> | null }> = []
 /** What the stand-in server answers next, by path. */
@@ -186,13 +188,13 @@ describe("the sign-up page", () => {
     await click("start-finish")
     expect(by("start-error-password")!.textContent).toBe("Parol qısadır: ən azı 10 işarə.")
     expect(posts(FINISH)).toEqual([])
-    await type("start-password", "numune-parol-2027")
+    await type("start-password", CHOSEN)
     await click("start-finish")
-    expect(posts(FINISH)).toEqual([{ ticket: "row.123.mac", email: "aysel@numune.test", password: "numune-parol-2027" }])
+    expect(posts(FINISH)).toEqual([{ ticket: "row.123.mac", email: "aysel@numune.test", password: CHOSEN }])
 
     // Nobody is sent a temporary password: the page signs in with the one just set, and enters.
     expect(entry.signIns).toHaveLength(1)
-    expect(entry.signIns[0]).toMatchObject({ email: "aysel@numune.test", password: "numune-parol-2027", redirect: false })
+    expect(entry.signIns[0]).toMatchObject({ email: "aysel@numune.test", password: CHOSEN, redirect: false })
     expect(entry.entered).toBe(1)
     expect(by("start-ready")!.textContent).toContain("Şirkət yaradıldı")
     expect(document.cookie).toContain("NEXT_LOCALE=az")
@@ -255,7 +257,7 @@ describe("the sign-up page", () => {
     await type("start-code", "123456")
     await click("start-confirm")
     await type("start-email", "aysel@numune.test")
-    await type("start-password", "numune-parol-2027")
+    await type("start-password", CHOSEN)
     await click("start-finish")
     expect(by("start-error-email")!.textContent).toBe("Bu e-poçtla artıq hesab var. Başqa e-poçt yazın və ya daxil olun.")
     expect(entry.signIns).toEqual([])

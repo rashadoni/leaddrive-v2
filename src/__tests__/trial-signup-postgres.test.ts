@@ -230,7 +230,7 @@ async function solvedCheck() {
     }
     throw new Error(`never happened: ${what}`)
   }
-  const PASSWORD = "numune-parol-2027"
+  const PASSWORD = "numune-parol-2027" // gitleaks:allow — a made-up password of a made-up person, used only by this test
   const FIRST = { company: "«Nümunə Ticarət» MMC", name: "Aysel Məmmədova", phone: "050 000 00 01", e164: "+994500000001", email: "aysel@numune.test" }
   let firstOrg!: { id: string }
   let firstAdmin!: { id: string }

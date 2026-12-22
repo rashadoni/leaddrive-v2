@@ -190,7 +190,7 @@ describe("what a person may type", () => {
 describe("the ticket a right code gives", () => {
   it("is good for half an hour, for the row it was signed for, and not after a letter of it changes", async () => {
     const { TRIAL_TICKET_MS, readTrialTicket, trialTicket } = await import("@/lib/trial/signup-store")
-    const secret = "trial-test-secret-0123456789"
+    const secret = "trial-test-secret-0123456789" // gitleaks:allow — synthetic test key
     const now = new Date(START)
     const ticket = trialTicket(secret, "row-1", now)
     expect(readTrialTicket(secret, ticket, now)).toBe("row-1")
