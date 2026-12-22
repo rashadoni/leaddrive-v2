@@ -109,6 +109,7 @@ const workdays = []; for (let d = from; d < TODAY; d = add(d, 1)) if (![0, 6].in
 const back = (n) => workdays[workdays.length - n]
 const seeded = (text) => { let h = 7; for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h }
 const marks = { days: [], events: [] }
+// Nobody but the ones with `over` works past the norm: a minute more would already be overtime in the reports.
 async function mark(name, day, { start, end = null, lunch = true, state }) {
   const workday = randomUUID(), events = [["START", start]]
   if (lunch) { const out = 13 * 60 + (seeded(name + day) % 6); events.push(["PAUSE", hhmm(out)]); events.push(["RESUME", hhmm(out + 60)]) }
@@ -126,11 +127,11 @@ for (const [name, , , hired, how] of PEOPLE) {
   for (const [i, day] of workdays.entries()) {
     const n = workdays.length - i
     if (day < hired || away[name].has(day) || how.absent?.includes(n)) continue
-    const s = seeded(`${name}|${day}`), late = how.late?.[n], start = hhmm(9 * 60 + (late ?? (s % 14) - 9)), over = how.over?.includes(n)
-    await mark(name, day, { start, end: how.unfinished === n ? null : hhmm(18 * 60 + (over ? 95 + (s % 30) : late ? 0 : 2 + (s % 14))) })
+    const s = seeded(`${name}|${day}`), late = how.late?.[n], start = hhmm(9 * 60 + (late ?? s % 9)), over = how.over?.includes(n)
+    await mark(name, day, { start, end: how.unfinished === n ? null : hhmm(18 * 60 + (over ? 95 + (s % 30) : late ? 0 : Math.floor(s / 97) % ((s % 9) + 1))) })
   }
   if (how.today || TODAY < hired || [0, 6].includes(weekday(TODAY))) continue
-  await mark(name, TODAY, { start: how.late?.[0] ? hhmm(9 * 60 + how.late[0]) : hhmm(9 * 60 + (seeded(name) % 14) - 9), end: hhmm(18 * 60 + 2 + (seeded(name) % 14)) })
+  await mark(name, TODAY, { start: how.late?.[0] ? hhmm(9 * 60 + how.late[0]) : hhmm(9 * 60 + (seeded(name) % 9)), end: hhmm(18 * 60) })
 }
 
 // timestamps are kept without a zone, in UTC
