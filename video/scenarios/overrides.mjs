@@ -1059,11 +1059,6 @@ const lcFilm = () => JSON.parse(lcText("film.json") || "{}");
 const lcTab = (tab) => (lcFilm().campaign ? `/loyalty/campaigns?id=${lcFilm().campaign}&tab=${tab}` : "/loyalty/campaigns");
 const lcReading = (which) => lcWrite("reading.json", JSON.stringify(lcFilm()[which]));
 const lcSend = (page, file) => page.setInputFiles(LC("win-file")[0], join(process.env.FILM_DIR ?? "", file));
-/** A date field takes the whole day at once: typing goes part by part and differs between browsers. */
-const lcDate = async (page, h, id, days) => {
-  await h.hover(LC(id));
-  await page.locator(LC(id)[0]).fill(new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10));
-};
 /** The shopper's page stands in the frame as a phone does: its own width, on a quiet ground. */
 const lcPhone = (page) => page.addStyleTag({ content: `
   html, body { background: #3a332b !important; }
@@ -3947,11 +3942,139 @@ export default {
       },
     ],
   },
+  // «Konstruktor»: the same made-up company sets its program up, from nothing to the first reward.
+  "loyalty-builder": {
+    route: "/loyalty/builder",
+    title: { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности", en: "Loyalty Builder" },
+    posterAfterScene: 2,
+    scenes: [
+      {
+        ready: LC("builder-launch"),
+        voice: {
+          az: "«Konstruktor»da bütün loyallıq proqramı bir səhifədədir. Yuxarıdakı plitələr onun hissələridir: səviyyələr, xal qaydaları, promo kodlar, mükafatlar və iştirakçılar. Başlatma siyahısı isə növbəti addımı göstərir.",
+          ru: "В «Конструкторе» вся программа лояльности — на одной странице. Плитки вверху — её части: уровни, правила баллов, промокоды, награды и участники. А список запуска показывает следующий шаг.",
+          en: "In the Builder the whole loyalty program is on one page. The tiles at the top are its parts: tiers, earning rules, promo codes, rewards and members. The launch list shows the next step.",
+        },
+        do: async (p, l, h) => {
+          await h.hover(LC("builder-tab-tiers"));
+          await h.holdUntil(0.45);
+          await h.moveTo(LC("builder-tab-rewards"));
+          await h.holdUntil(0.75);
+          await h.moveTo(LC("builder-launch"));
+        },
+      },
+      {
+        voice: {
+          az: "Ən tez başlanğıc hazır şablondur. Alışa görə xal şablonunu tətbiq edirik: bir düymə qaydanı yaradır, səviyyələr yoxdursa, onları da qurur.",
+          ru: "Быстрее всего начать с готового шаблона. Применяем баллы за покупку: одна кнопка создаёт правило, а если уровней ещё нет — и уровни.",
+          en: "The quickest start is a ready template. We apply points for a purchase: one press makes the rule, and the tiers too when there are none yet.",
+        },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='quick-start'] li:nth-child(1)");
+          await h.holdUntil(0.4);
+          await h.click("[data-testid='quick-start'] li:nth-child(1) button");
+          await p.locator("[data-testid='quick-start'] li:nth-child(1) button").waitFor({ state: "detached", timeout: 60_000 }).catch(() => {});
+        },
+      },
+      {
+        voice: {
+          az: "Səviyyələri açaq. Müştəri xal topladıqca yuxarı qalxır. Forma üç sual verir: adı nədir, neçə xaldan başlayır və nə qədər çox xal qazanır. Yandakı pilləkən isə bu səviyyənin yerini göstərir.",
+          ru: "Откроем уровни. Чем больше баллов набрал клиент, тем он выше. Форма задаёт три вопроса: как называется, со скольких баллов начинается и насколько больше баллов даёт. А лестница рядом показывает место этого уровня.",
+          en: "Let us open the tiers. The more points a customer collects, the higher they climb. The form asks three things: the name, how many points it starts at, and how many more points it gives. The ladder beside it shows where this tier stands.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("builder-tab-tiers"));
+          await waitFor(p, LC("catalog-row"));
+          await h.holdUntil(0.2);
+          await h.click("[data-testid='catalog-row']:nth-child(3) [data-testid='row-edit']");
+          await waitFor(p, LC("tier-form"));
+          await h.hover(LC("tier-name"));
+          await h.holdUntil(0.55);
+          await h.moveTo(LC("tier-from"));
+          await h.holdUntil(0.75);
+          await h.hover(LC("preview-ladder"));
+        },
+      },
+      {
+        voice: {
+          az: "Promo kod da belə qurulur. Hazır nümunəni seçirik: on faiz endirim və müştərinin deyəcəyi söz. Yandakı kupon kassanın hesabını göstərir. Müddəti seçirik, istəsək şərt də qoyuruq və yadda saxlayırıq.",
+          ru: "Промокод создаётся так же. Берём готовый пример: скидка десять процентов и слово, которое назовёт клиент. Купон рядом показывает, как посчитает касса. Выбираем срок, при желании ставим условия и сохраняем.",
+          en: "A promo code is made the same way. We take a ready example: ten percent off and the word the customer will say. The coupon beside it shows how the till will count. We choose how long it lasts, add conditions if we like, and save.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("form-back"));
+          await h.click(LC("builder-tab-promos"));
+          await waitFor(p, LC("catalog-new"));
+          await h.click(LC("catalog-new"));
+          await waitFor(p, LC("idea-ten"));
+          await h.click(LC("idea-ten"));
+          await h.holdUntil(0.45);
+          await h.hover(LC("sample-result"));
+          await h.holdUntil(0.66);
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("days-month"));
+          await h.click(LC("days-month"));
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("form-save"));
+          await h.click(LC("form-save"));
+          await waitFor(p, LC("catalog-row"));
+        },
+      },
+      {
+        voice: {
+          az: "Mükafat müştərinin xalla aldığı hədiyyədir. Nə hədiyyə etdiyimizi və neçə xala olduğunu yazırıq. Forma dərhal deyir: adi müştəri bu mükafata neçə manatlıq alışdan sonra çatacaq.",
+          ru: "Награда — это подарок, который клиент берёт за баллы. Пишем, что дарим и за сколько баллов. Форма сразу говорит, после покупок на какую сумму обычный клиент её получит.",
+          en: "A reward is a gift customers take for points. We write what it is and how many points it costs. The form says at once how much a plain customer has to spend to reach it.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("builder-tab-rewards"));
+          await waitFor(p, LC("catalog-new"));
+          await h.click(LC("catalog-new"));
+          await waitFor(p, LC("idea-freeCoffee"));
+          await h.click(LC("idea-freeCoffee"));
+          await h.holdUntil(0.55);
+          await h.hover(LC("reward-means"));
+          await h.holdUntil(0.85);
+          await h.click(LC("form-save"));
+          await waitFor(p, LC("catalog-row"));
+        },
+      },
+      {
+        voice: {
+          az: "İcmala qayıdaq. Sağdakı kalkulyatorda alış məbləğini seçin: hər səviyyənin neçə xal alacağı görünür.",
+          ru: "Вернёмся к обзору. В калькуляторе справа выберите сумму покупки — видно, сколько баллов получит каждый уровень.",
+          en: "Back to the overview. Pick a purchase amount in the calculator on the right to see how many points each tier gets.",
+        },
+        do: async (p, l, h) => {
+          await h.click(LC("builder-tab-overview"));
+          await waitFor(p, LC("builder-launch"));
+          await h.hover("[data-tour-id='lb-preview'] h3");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-tour-id='lb-preview'] h3 >> nth=1");
+        },
+      },
+      {
+        voice: {
+          az: "Aşağıda müştərilər üçün ayarlar var: kartı özü alması, WhatsApp mesajları, kassada xalla ödəniş və kartın qorunması. Hər ayarın yanında onun indi açıq və ya bağlı olduğu yazılıb.",
+          ru: "Ниже — настройки для клиентов: как получить карту самому, сообщения в WhatsApp, оплата баллами на кассе и защита карты. У каждой написано, включена она сейчас или нет.",
+          en: "Below are the settings for customers: getting the card themselves, WhatsApp messages, paying with points at the till, and card protection. Each one says whether it is on now.",
+        },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='builder-settings'] h2");
+          await h.holdUntil(0.4);
+          await h.moveTo("[data-testid='builder-settings'] h3 >> nth=0");
+          await h.holdUntil(0.7);
+          await h.hover("[data-testid='builder-settings'] h3 >> nth=3");
+        },
+      },
+    ],
+  },
   // «Kampaniyalar» (receipt campaigns), five films on one made-up company: scripts/help-video/loyalty-campaign-film-seed.ts.
   // 1 of 5: a campaign is made and started for real, in the film.
   "loyalty-campaigns": {
     route: "/loyalty/campaigns",
     title: { az: "Kampaniya qurmaq" },
+    posterAfterScene: 3,
     scenes: [
       {
         ready: LC("campaign-row"),
@@ -3963,64 +4086,79 @@ export default {
         },
       },
       {
-        voice: { az: "Yeni kampaniya quraq. Bu ad alıcının telefonunda görünəcək. Tarixlər isə məhsulun hansı günlərdə alınmalı olduğunu göstərir." },
+        voice: { az: "Yeni kampaniya beş addımda qurulur, yanda isə nəticə dərhal görünür. Adı yazırıq — alıcının telefonunda belə görünəcək. Müddəti bir düymə ilə seçirik: məhsul bu günlərdə alınmalıdır." },
         do: async (p, l, h) => {
           await h.click(LC("campaign-new"));
           await waitFor(p, LC("campaign-form"));
+          await h.holdUntil(0.3);
           await h.fill(LC("campaign-name"), "Qəhvə həftəsi");
-          await lcDate(p, h, "campaign-starts", 0);
-          await lcDate(p, h, "campaign-ends", 21);
-          await lcDate(p, h, "campaign-collect", 35);
+          await h.holdUntil(0.7);
+          await h.click(LC("length-14"));
+          await h.hover(LC("days-said"));
         },
       },
       {
-        voice: { az: "Məhsulu yazırıq. Yanında isə qəbzdə necə çap olunduğunu göstəririk: mağazalar adı qısaldır, sistem məhsulu məhz bu yazıya görə tanıyır." },
+        voice: { az: "İkinci addım məhsullardır. Adını və qəbzdə necə çap olunduğunu yazırıq: mağazalar adı qısaldır, sistem məhsulu məhz bu yazıya görə tanıyır. Yandakı qəbzdə yoxlayaq: sistem bu sətri tanıyır." },
         do: async (p, l, h) => {
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("product-name"));
           await h.fill(LC("product-name"), "Nümunə qəhvə 95 q");
-          await h.holdUntil(0.45);
           await h.fill(LC("product-printed"), "QEHVE NUMUNE 95Q");
+          await h.holdUntil(0.68);
+          await h.fill(LC("try-line"), "QEHVE NUMUNE 95Q");
+          await waitFor(p, LC("try-known"));
+          await h.moveTo(LC("try-known"));
         },
       },
       {
-        voice: { az: "Hədiyyənin sayını, udma şansını və gündəlik limitini yazırıq. Sistem aşağıda dərhal hesablayır: min qəbzə orta hesabla neçə hədiyyə düşəcək." },
+        voice: { az: "Hədiyyənin sayını və udma şansını yazırıq. Bir düymə gündəlik limiti günlərə bərabər bölür ki, hədiyyələr ilk gündə bitməsin. Yandakı yüz qutu isə göstərir: orta hesabla neçəsindən hədiyyə çıxacaq." },
         do: async (p, l, h) => {
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("prize-name"));
           await h.fill(LC("prize-name"), "Qəhvə fincanı");
           await h.fill(LC("prize-total"), "300");
           await h.fill(LC("prize-chance"), "20");
-          await h.fill(LC("prize-daily"), "25");
-          await h.holdUntil(0.75);
-          await h.hover(LC("chance-sum"));
+          await h.holdUntil(0.45);
+          await h.click(LC("prize-even"));
+          await h.holdUntil(0.72);
+          await h.moveTo(LC("chance-sum"));
         },
       },
       {
-        voice: { az: "Mağazaların adını hər sətirdə bir-bir yazıb siyahıya əlavə edirik. Hər mağaza öz QR kodunu alır, siz də qəbzin haradan gəldiyini görürsünüz." },
+        voice: { az: "Bütün mağazalara bir QR kod vermək olar, hər mağazaya öz kodunu da. Öz kodu olanda qəbzin haradan gəldiyini görürsünüz. Qalibin hədiyyəni haradan alacağını da burada seçirik." },
         do: async (p, l, h) => {
+          await h.click(LC("step-next"));
+          await waitFor(p, LC("stores-each"));
+          await h.hover(LC("stores-one"));
+          await h.holdUntil(0.22);
+          await h.click(LC("stores-each"));
           await h.hover(LC("stores-bulk"));
           await p.locator(LC("stores-bulk")[0]).fill("Nur market · Yasamal\nGünay market · Xırdalan");
-          await h.holdUntil(0.45);
+          await h.holdUntil(0.5);
           await h.click(LC("stores-add"));
+          await h.holdUntil(0.72);
+          await h.click("[data-testid='campaign-form'] button:has-text('Qəbzi aldığınız')");
         },
       },
       {
-        voice: { az: "Qaralamanı saxlayırıq və kampaniyanı başladırıq. Sistem xəbərdarlıq edir: bundan sonra tarixləri, məhsulları və hədiyyələri yalnız ikinci əməkdaşın təsdiqi ilə dəyişmək olar." },
+        voice: { az: "Son addımda hər şey bir yerdədir. Baxırıq və kampaniyanı başladırıq. Bundan sonra tarixləri, məhsulları və hədiyyələri yalnız ikinci əməkdaşın təsdiqi ilə dəyişmək olar." },
         do: async (p, l, h) => {
-          await h.click(LC("campaign-save"));
+          await h.click(LC("step-next"));
           await waitFor(p, LC("campaign-start"));
-          await h.holdUntil(0.3);
+          await h.hover(LC("go-products"));
+          await h.holdUntil(0.35);
           await h.click(LC("campaign-start"));
-          await waitFor(p, LC("campaign-sure-yes"));
-          await h.holdUntil(0.85);
-          await h.click(LC("campaign-sure-yes"));
           await waitFor(p, LC("campaign-note"));
         },
       },
       {
-        voice: { az: "Kampaniya işləyir. «İcmal» vərəqindən QR kodu yükləyin, çap edin və mağazada asın. «Alıcı kimi aç» düyməsi alıcının telefonunda nə gördüyünü göstərir." },
+        voice: { az: "Kampaniya işləyir. Növbəti iş də yazılıb: QR kodu yükləyin, çap edin və mağazada asın. «Alıcı kimi aç» düyməsi alıcının telefonunda nə gördüyünü göstərir." },
         do: async (p, l, h) => {
-          await h.click(LC("campaign-tab-overview"));
           await waitFor(p, LC("campaign-qr"));
+          await h.hover(LC("campaign-now"));
+          await h.holdUntil(0.3);
           await h.hover("[data-testid='campaign-qr'] img");
-          await h.holdUntil(0.45);
+          await h.holdUntil(0.5);
           await h.moveTo("[data-testid='campaign-qr'] a[download]");
           await h.holdUntil(0.75);
           await h.moveTo("[data-testid='campaign-qr'] a[target='_blank']");
@@ -4129,13 +4267,15 @@ export default {
         },
       },
       {
-        voice: { az: "Solda qəbzin şəkli, sağda sistemin oxuduqları. Tarix uyğundur, qəbz yenidir, amma məhsulun adı tanış deyil: mağaza onu öz bildiyi kimi qısaldıb." },
+        voice: { az: "Solda qəbzin şəkli var. Sağda isə bu qəbzin niyə sizə gəldiyi yazılıb: mağaza məhsulun adını öz bildiyi kimi qısaldıb. Aşağıda sistemin nəyi yoxladığı və qəbzdə nə oxuduğu görünür." },
         do: async (p, l, h) => {
           await h.hover("[data-testid='receipt-detail'] img");
-          await h.holdUntil(0.35);
-          await h.moveTo("[data-testid='receipt-detail'] h3");
+          await h.holdUntil(0.25);
+          await h.moveTo("[data-testid='receipt-why'] h3");
           await h.holdUntil(0.7);
-          await h.moveTo("[data-testid='receipt-detail'] ul:last-of-type li");
+          await h.moveTo("[data-testid='receipt-detail'] h3:has-text('Yoxlama')");
+          await h.holdUntil(0.85);
+          await h.moveTo("[data-testid='receipt-detail'] h3:has-text('Qəbzdə yazılıb')");
         },
       },
       {
@@ -4162,11 +4302,17 @@ export default {
         },
       },
       {
-        voice: { az: "Məsləhət: tanınmayan adı kampaniyanın qaydalarında həmin məhsula əlavə edin — növbəti belə qəbzi sistem özü qəbul edəcək." },
+        voice: { az: "Məsləhət: «Qaydalar» vərəqində, «Məhsullar» addımında həmin yazını nümunə qəbzdə yoxlayın. Sistem onu tanımır — bir düymə ilə məhsula əlavə edin. Dəyişiklik təsdiqlənəndən sonra belə qəbzləri sistem özü qəbul edəcək." },
         do: async (p, l, h) => {
-          await h.hover(LC("campaign-tab-setup"));
-          await h.holdUntil(0.35);
           await h.click(LC("campaign-tab-setup"));
+          await waitFor(p, LC("step-products"));
+          await h.click(LC("step-products"));
+          await waitFor(p, LC("try-line"));
+          await h.fill(LC("try-line"), "QARA CAY NMN YRP");
+          await waitFor(p, LC("try-unknown"));
+          await h.holdUntil(0.55);
+          await h.click(LC("try-add"));
+          await waitFor(p, LC("try-known"));
           await h.hover(LC("product-printed"));
         },
       },
@@ -4221,9 +4367,9 @@ export default {
       {
         voice: { az: "Aşağıda hər hədiyyədən neçə ədəd qaldığı, neçəsinin qazanıldığı, neçəsinin verildiyi və bu günün limiti var." },
         do: async (p, l, h) => {
-          await h.hover("section:has-text('Hədiyyələrin sayı') ul li:nth-child(1)");
+          await h.hover("[data-testid='prize-stock']:nth-child(1)");
           await h.holdUntil(0.6);
-          await h.moveTo("section:has-text('Hədiyyələrin sayı') ul li:nth-child(3)");
+          await h.moveTo("[data-testid='prize-stock']:nth-child(3)");
         },
       },
       {
@@ -4240,34 +4386,15 @@ export default {
   "loyalty-campaigns-rules": {
     get route() { return lcTab("overview"); },
     title: { az: "Nəticələr və qaydaların dəyişməsi" },
+    posterAfterScene: 2,
     scenes: [
       {
-        ready: LC("campaign-funnel"),
-        voice: { az: "«İcmal» kampaniyanın necə getdiyini göstərir: neçə nəfər QR kodu açıb, nömrəsini təsdiqləyib, qəbz göndərib və hədiyyə qazanıb. Harada itirdiyinizi bir baxışda görürsünüz." },
+        ready: LC("campaign-now"),
+        voice: { az: "«İcmal» açılanda ən yuxarıda indi nə etməli olduğunuz yazılıb. Rauf termosların sayını yüz əllidən iki yüzə qaldırmağı təklif edib. Başlamış kampaniyanın qaydalarını bir nəfər təkbaşına dəyişə bilmir: qərarı ikinci əməkdaş verir." },
         do: async (p, l, h) => {
-          await h.hover("[data-testid='campaign-funnel'] li:nth-child(1)");
-          await h.holdUntil(0.45);
-          await h.moveTo("[data-testid='campaign-funnel'] li:nth-child(3)");
-          await h.holdUntil(0.75);
-          await h.moveTo("[data-testid='campaign-funnel'] li:nth-child(5)");
-        },
-      },
-      {
-        voice: { az: "Burada qəbzlərin günlər üzrə sayı və qalan hədiyyələr var. Rədd edilən qəbzlərin səbəbləri də yanındadır." },
-        do: async (p, l, h) => {
-          await h.hover("section:has-text('Gündəlik qəbz sayı') ul");
-          await h.holdUntil(0.4);
-          await h.moveTo("section:has-text('Qalan hədiyyələr') ul li:nth-child(2)");
-          await h.holdUntil(0.7);
-          await h.moveTo("section:has-text('Niyə rədd edilib') ul li");
-        },
-      },
-      {
-        voice: { az: "Başlamış kampaniyanın qaydalarını bir nəfər təkbaşına dəyişə bilmir. Rauf termosların sayını yüz əllidən iki yüzə qaldırmağı təklif edib. Dəyişiklik ikinci əməkdaşın qərarını gözləyir." },
-        do: async (p, l, h) => {
-          await h.hover(LC("campaign-pending"));
-          await h.holdUntil(0.6);
-          await h.moveTo("[data-testid='campaign-pending'] li");
+          await h.hover(LC("campaign-now"));
+          await h.holdUntil(0.3);
+          await h.moveTo("[data-testid='campaign-pending'] p");
         },
       },
       {
@@ -4277,6 +4404,26 @@ export default {
           await h.click(LC("campaign-approve-change"));
           await waitFor(p, LC("campaign-note"));
           await h.moveTo(LC("campaign-note"));
+        },
+      },
+      {
+        voice: { az: "Aşağıda alıcıların hansı addıma çatdığı görünür: neçə nəfər QR kodu açıb, nömrəsini təsdiqləyib, qəbz göndərib və hədiyyə qazanıb. Oxların altındakı faiz alıcıları harada itirdiyinizi bir baxışda göstərir." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='campaign-funnel'] li:nth-child(1)");
+          await h.holdUntil(0.35);
+          await h.moveTo("[data-testid='campaign-funnel'] li:nth-child(3)");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-testid='campaign-funnel'] li:nth-child(5)");
+        },
+      },
+      {
+        voice: { az: "Burada qəbzlərin günlər üzrə sayı və qalan hədiyyələr var. Qəbzlərin niyə rədd edildiyi də aşağıda görünür." },
+        do: async (p, l, h) => {
+          await h.hover("section:has-text('Gündəlik qəbz sayı') ul");
+          await h.holdUntil(0.4);
+          await h.moveTo("section:has-text('Qalan hədiyyələr') ul li:nth-child(2)");
+          await h.holdUntil(0.7);
+          await h.hover("section:has-text('Niyə rədd edilib') ul li");
         },
       },
       {
@@ -4290,11 +4437,13 @@ export default {
         },
       },
       {
-        voice: { az: "Kampaniyanı istənilən vaxt dayandırıb davam etdirə bilərsiniz. «Bitir» isə onu həmişəlik bağlayır: yeni qəbz qəbul edilmir, qazanılmış hədiyyələr isə verilir." },
+        voice: { az: "Kampaniyanı istənilən vaxt dayandırıb davam etdirə bilərsiniz. «Daha çox» altındakı «Bitir» isə onu həmişəlik bağlayır: yeni qəbz qəbul edilmir, qazanılmış hədiyyələr isə verilir." },
         do: async (p, l, h) => {
           await h.hover(LC("campaign-pause"));
-          await h.holdUntil(0.5);
-          await h.moveTo("button:has-text('Bitir')");
+          await h.holdUntil(0.4);
+          await h.click(LC("campaign-more"));
+          await waitFor(p, LC("campaign-finish"));
+          await h.moveTo(LC("campaign-finish"));
         },
       },
     ],

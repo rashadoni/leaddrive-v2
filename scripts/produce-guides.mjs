@@ -372,6 +372,12 @@ async function produceLanguage(lang) {
   });
   await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseUrl }]);
   await installInitScripts(context, lang, userId);
+  // A film taken anew already has its «first time in this section» window, and it would stand over the whole take:
+  // the section counts as offered to the person who films (their own preference, kept on the server).
+  if (!READONLY) {
+    const offered = await api.put("/api/v1/users/me/preferences", { data: { helpVideoSeen: sections.slice(0, 50) } }).catch(() => null);
+    if (!offered?.ok()) console.warn("  ⚠ the first-visit window could not be marked as shown");
+  }
 
   try {
     for (const slug of sections) {

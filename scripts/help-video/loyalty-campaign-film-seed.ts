@@ -126,11 +126,18 @@ async function main() {
   guard()
   mkdirSync(DIR, { recursive: true })
   await runWithRlsBypass(async () => {
+    // A stand made by `db push` has no key from these tables to the company: they do not leave with it.
+    await prisma.loyaltyCampaignEntry.deleteMany({ where: { organizationId: ORG } })
+    await prisma.loyaltyCampaignPlayer.deleteMany({ where: { organizationId: ORG } })
+    await prisma.loyaltyCampaign.deleteMany({ where: { organizationId: ORG } })
+    await prisma.auditLog.deleteMany({ where: { organizationId: ORG } })
+    // «Konstruktor» is filmed from an empty program.
+    for (const table of [prisma.promoCode, prisma.loyaltyEarnRule, prisma.loyaltyReward, prisma.loyaltyTier]) await table.deleteMany({ where: { organizationId: ORG } })
     for (const id of [ORG, SENDER]) await prisma.organization.deleteMany({ where: { id } })
     await prisma.organization.create({ data: { id: SENDER, name: "LeadDrive (stand)", slug: "film-sender" } })
     await prisma.channelConfig.create({ data: { organizationId: SENDER, channelType: "whatsapp", configName: "Film", apiKey: "film", phoneNumberId: "pn-film", isActive: true } })
     await prisma.organization.create({
-      data: { id: ORG, name: "Nümunə Çay MMC", slug: "numune-cay", plan: "enterprise", modules: { crm: true, sales: true, loyalty: true, settings: true }, features: ["crm", "sales", "loyalty", "settings"], settings: { language: "az", timezone: ZONE } },
+      data: { id: ORG, name: "Nümunə Çay MMC", slug: "numune-cay", plan: "enterprise", modules: { crm: true, sales: true, loyalty: true, settings: true }, features: ["crm", "sales", "loyalty", "settings"], settings: { language: "az", timezone: ZONE, invoice: { defaultCurrency: "AZN" } } },
     })
     for (const person of PEOPLE) {
       await prisma.user.create({ data: { ...person, organizationId: ORG, preferredLanguage: "az", passwordHash: await bcrypt.hash(person.id === AYNUR.userId ? process.env.FILM_SEED_PASSWORD! : `${person.id}-${process.env.FILM_SEED_PASSWORD}`, 10) } })
