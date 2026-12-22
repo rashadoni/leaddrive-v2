@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { productsAsSaid, productsAsWorded, strengthCountedLines, unaskedLines, uncountedLines } from "@/lib/voice-agent/pharmacy/zeytun-said-product"
+import { productsAsSaid, productsNamedOver, unaskedLines, uncountedLines } from "@/lib/voice-agent/pharmacy/zeytun-said-product"
 
 // Call b01eda41 (TS-1015, 2026-12-12): «Nurofen 200 mq № 10-u qeyd etdim» was said, the suspension was saved.
 // Names are the catalog's own, ids synthetic.
@@ -108,8 +108,9 @@ describe("a product asked «neçə qutu?» and answered with another one is not 
   })
 })
 
-// Pharmacy 443, call 5a000669 (TS-1026, 2026-12-22): her complaint, three mistakes of one order. Names are the
-// catalog's own and the lookups are the call's, in its order; ids synthetic.
+// Pharmacy 443, call 5a000669 (TS-1026, 2026-12-22). Names are the catalog's own and the lookups are the call's, in
+// its order; ids synthetic. (The strength written as the count and the line saved under another product's id are
+// lib-zeytun-dose-and-named.test.ts.)
 const CARBOCON = { externalId: "k1", name: "Карбокон № 20 (Таблетки) (<>) (Италия)", nameAz: "Carbocon № 20 (Həb) (Via Luigi Razza) (İtaliya)" }
 const KARSIL = { externalId: "k2", name: "Карсил  22,5 мг № 80 (Таблетки) (Sopharma ) (Болгария)", nameAz: "Karsil 225 mq № 80 (Həb) (Sopharma ) (Bolqarıstan)" }
 const KARSIL_FORTE = { externalId: "k3", name: "Карсил форте  90 мг № 30 (Капсулы) (Sopharma ) (Болгария)", nameAz: "Karsil forte 90 mq № 30 (Kapsul) (Sopharma ) (Bolqarıstan)" }
@@ -118,7 +119,6 @@ const VASIRIVA_15 = { externalId: "v1", name: "Васирива 15 мг № 30 (
 const VASIRIVA_20 = { externalId: "v2", name: "Васирива 20 мг № 30 (Таблетки) (HETERO LABS LTD) (Индия)" }
 const BLEMAREN = { externalId: "m1", name: "Блемарен № 80 (Шипучие таблетки) (LABORATORİOS MEDİCAMENTOS İNTERNACİONALES S.A.) (Испания)" }
 const VENODIOL = { externalId: "n1", name: "Венодиол-ультра 50 гр (Гель) (VÖRLD MEDİSİN İLAÇ SAN VE TİC AŞ) (Турция)" }
-const ADEFA = { externalId: "f1", name: "Адефа № 20 (Таблетки) (<>) (Турция)", nameAz: "Adefa № 20 (Həb)" }
 const CALL_LOOKUPS = [
   { query: "Vasiriva", candidates: [VASIRIVA_20, VASIRIVA_15] },
   { query: "Blemaren", candidates: [BLEMAREN] },
@@ -126,79 +126,7 @@ const CALL_LOOKUPS = [
   { query: "Karsil tabletka", candidates: [KARSIL, KARSIL_FORTE, KARTIL] },
   { query: "Enalapril ultra gel", candidates: [VENODIOL] },
 ]
-const CALL_AGENT = [
-  "Hmm... bir saniyə. Vasiriva 15 mq, 15 qutu. Daha?",
-  "Anlamadım, nə əlavə edək?",
-  "Blemaren N80 fışıldayan tablet var, neçə qutu istəyirsiniz?",
-  "Lüqana hazırda yoxdur, başqa nə əlavə edək?",
-  "Blemaren, 1 qutu. Daha?",
-  "Carbocon № 20 qeyd etdim. Başqa nə əlavə edək?Carbocon № 20 qeyd etdim. Başqa nə əlavə edək?",
-  "Karsil 22.5 mq № 80 tablet var, neçə qutu istəyirsiniz?",
-  "Karsil, 1 qutu. Başqa nə əlavə edək?",
-  "Venadiol ultra gel nəzərdə tutursunuz, yoxsa başqa bir şey?",
-  "Venadiol ultra gel, 1 qutu. Başqa nə əlavə edək?",
-]
-const worded = (externalId: string | null, spoken: string, quantity = 1) => ({ externalId, spoken, quantity })
-
-describe("the line is the product its own words and the assistant name", () => {
-  it("the call itself: «Karsil, 1 qutu» was said, and the line saved under the id of the product before it", () => {
-    const saved = [worded("v1", "Vasiriva 15", 15), worded("m1", "Blemaren tabletka"), worded("k1", "Karsil tabletka")]
-    expect(productsAsWorded(saved, CALL_AGENT, CALL_LOOKUPS)).toEqual([{ index: 2, from: "k1", to: "k2" }])
-    // Already at the save made while its count was being asked: the question is about Karsil.
-    expect(productsAsWorded(saved, CALL_AGENT.slice(0, 7), CALL_LOOKUPS)).toEqual([{ index: 2, from: "k1", to: "k2" }])
-    // Saved as said: nothing to change.
-    expect(productsAsWorded([worded("k2", "Karsil tabletka")], CALL_AGENT, CALL_LOOKUPS)).toEqual([])
-  })
-
-  it("changes nothing unless the words, the assistant and one candidate agree", () => {
-    // The assistant's latest word on either product is the saved one's: «Carbocon qeyd etdim» was the last thing said.
-    expect(productsAsWorded([worded("k1", "Karsil tabletka")], CALL_AGENT.slice(0, 6), CALL_LOOKUPS)).toEqual([])
-    // The words name the saved product, however it is spelled; or name no product a lookup returned.
-    expect(productsAsWorded([worded("k1", "Karbokon tabletka")], CALL_AGENT, CALL_LOOKUPS)).toEqual([])
-    expect(productsAsWorded([worded("k1", "kapsul tabletka")], CALL_AGENT, CALL_LOOKUPS)).toEqual([])
-    // Two candidates of the named brand and nothing said to tell them apart.
-    expect(productsAsWorded([worded("k1", "Karsil")], [CALL_AGENT[5], "Karsil, 1 qutu. Daha?"], CALL_LOOKUPS)).toEqual([])
-    // The order has that brand on another line already: which of the two this one is cannot be told.
-    expect(productsAsWorded([worded("k1", "Karsil tabletka"), worded("k3", "Karsil forte")], CALL_AGENT, CALL_LOOKUPS)).toEqual([])
-    // A substitute the caller agreed to keeps its place: the assistant confirmed it by its own name.
-    expect(productsAsWorded([worded("f1", "Karsil tabletka", 2)], ["Karsil hazırda yoxdur, Adefa var, neçə qutu yazım?", "Adefa, 2 qutu. Daha?"],
-      [...CALL_LOOKUPS, { query: "substitute: Karsil", candidates: [ADEFA] }])).toEqual([])
-    // A line with no product, and one no lookup of the call returned.
-    expect(productsAsWorded([worded(null, "Karsil tabletka"), worded("zz", "Karsil tabletka")], CALL_AGENT, CALL_LOOKUPS)).toEqual([])
-  })
-})
-
-const turnsOf = (...lines: string[]) => lines.map((line) => ({ agent: line.startsWith("A: "), text: line.slice(3) }))
-
-describe("a strength is not a count", () => {
-  const vasiriva = [worded("v1", "Vasiriva 15", 15)]
-  it("the call itself: «Vasiriva 15, Vasiriva 15.» was written as fifteen boxes of the 15 mg", () => {
-    expect(strengthCountedLines(vasiriva, turnsOf("C: Vasiriva 15, Vasiriva 15.", "A: Hmm... bir saniyə. Vasiriva 15 mq, 15 qutu. Daha?",
-      "C: bir dənə", "A: Anlamadım, nə əlavə edək?", "C: Vasiriva 15 milliqram tabletka", "A: Vasiriva tablet formasını qeyd etdim."), CALL_LOOKUPS)).toEqual([0])
-  })
-
-  it("a count the caller said clears it: with its unit, on its own, or by a yes to the assistant's count", () => {
-    for (const said of ["Vasiriva 15, 15 qutu", "Vasiriva on beş milliqram, on beş qutu", "Vasiriva 15, 15", "Васирива 15, 15 упаковок"]) {
-      expect(strengthCountedLines(vasiriva, turnsOf(`C: ${said}`), CALL_LOOKUPS), said).toEqual([])
-    }
-    expect(strengthCountedLines(vasiriva, turnsOf("C: Vasiriva 15", "A: Vasiriva 15 mq-dan neçə qutu?", "C: 15"), CALL_LOOKUPS)).toEqual([])
-    expect(strengthCountedLines(vasiriva, turnsOf("C: Vasiriva 15", "A: Vasiriva 15 mq, 15 qutu, düzdür?", "C: Bəli"), CALL_LOOKUPS)).toEqual([])
-    // Her strength, each time as a strength.
-    for (const said of ["Vasiriva 15", "Vasiriva tabletka 15", "Vasiriva 15-ci", "Vasiriva on beş milliqram"]) {
-      expect(strengthCountedLines(vasiriva, turnsOf(`C: ${said}`), CALL_LOOKUPS), said).toEqual([0])
-    }
-  })
-
-  it("judges only a strength on the product's own label that the caller's words hold", () => {
-    // Five boxes of a product whose label has no 5; one box; a number Live gave no words for; a product no lookup returned.
-    expect(strengthCountedLines([worded("f1", "Adefa 5", 5)], turnsOf("C: Adefa 5"), [{ query: "Adefa", candidates: [ADEFA] }])).toEqual([])
-    expect(strengthCountedLines([worded("v1", "Vasiriva 15", 1)], turnsOf("C: Vasiriva 15"), CALL_LOOKUPS)).toEqual([])
-    expect(strengthCountedLines(vasiriva, turnsOf("C: Lüqana", "A: Vasiriva 15 mq, 15 qutu. Daha?"), CALL_LOOKUPS)).toEqual([])
-    expect(strengthCountedLines([worded("zz", "Vasiriva 15", 15)], turnsOf("C: Vasiriva 15"), CALL_LOOKUPS)).toEqual([])
-    // The pack on the label is not a strength: thirty boxes of «№ 30» are thirty boxes.
-    expect(strengthCountedLines([worded("v1", "Vasiriva 15", 30)], turnsOf("C: Vasiriva 30"), CALL_LOOKUPS)).toEqual([])
-  })
-})
+const turnsOf = (...said: string[]) => said.map((turn) => ({ agent: turn.startsWith("A: "), text: turn.slice(3) }))
 
 describe("a product nobody named is not ordered", () => {
   const talk = turnsOf("C: Blemaren tabletka", "A: Blemaren N80 fışıldayan tablet var, neçə qutu istəyirsiniz?", "C: Lüqana.",
@@ -211,6 +139,18 @@ describe("a product nobody named is not ordered", () => {
 
   it("the call itself: Carbocon came from a lookup of a misheard «bir dənə» and was only ever said to be written", () => {
     expect(unaskedLines(order, talk, CALL_LOOKUPS)).toEqual([1])
+  })
+
+  it("the order as it was saved: the line worded «Karsil tabletka» becomes Karsil first, and nothing is left to doubt", () => {
+    // One line held Carbocon's id under the words «Karsil tabletka». Left as it is, it is a product nobody named; the
+    // pilot corrects it by its words before this check (productsNamedOver), and Karsil was named and counted.
+    const saved = [{ externalId: "m1", spoken: "Blemaren", quantity: 1 }, { externalId: "k1", spoken: "Karsil tabletka", quantity: 1 },
+      { externalId: "n1", spoken: "Venadiol ultra gel", quantity: 1 }]
+    expect(unaskedLines(saved, talk, CALL_LOOKUPS)).toEqual([1])
+    const fixes = productsNamedOver(saved, talk.filter((turn) => turn.agent).map((turn) => turn.text), CALL_LOOKUPS)
+    expect(fixes).toEqual([{ index: 1, from: "k1", to: "k2" }])
+    const fixed = saved.map((entry, index) => ({ ...entry, externalId: fixes.find((fix) => fix.index === index)?.to ?? entry.externalId }))
+    expect(unaskedLines(fixed, talk, CALL_LOOKUPS)).toEqual([])
   })
 
   it("keeps a product the caller named, the lookup named, or the assistant asked about", () => {
