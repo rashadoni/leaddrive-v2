@@ -259,8 +259,11 @@ export function heardProducts(text: string): HeardProduct[] {
   for (const part of parts) {
     if (part.some((word) => PHARMACY_WORD.test(word))) continue
     const named = part.filter((word) => !NOT_PRODUCT.test(word) && spokenNameKey(word))
-    if (!named.length) continue
-    products.push({ text: searchText(part).slice(0, 240), words: named.join(" ").slice(0, 80),
+    // "bir flakon" is a quantity: with its words taken out nothing is left to search, and the catalog refuses an empty
+    // text — the next lookup of the call was then answered "catalog_unavailable" (line stand 2026-12-22, two calls of four).
+    const text = searchText(part).slice(0, 240)
+    if (!named.length || !spokenNameKey(text)) continue
+    products.push({ text, words: named.join(" ").slice(0, 80),
       keys: [...new Set(named.flatMap((word) => spokenNameKey(word).split(" ")).filter(Boolean))] })
   }
   return products

@@ -150,6 +150,8 @@ describe("a phrase split into its products", () => {
     expect(heardProducts("Noşpa, Mezim forte və Adefa").map(product => product.words)).toEqual(["Noşpa", "Mezim forte", "Adefa"])
     expect(heardProducts("bəli")).toEqual([])
     expect(heardProducts("on qutu")).toEqual([])
+    // Every unit the pharmacy counts in, not only boxes (line stand 2026-12-22: «bir flakon» broke the next lookup).
+    for (const quantity of ["bir flakon", "flakon", "2 ampula", "üç ədəd", "beş dənə", "bir paket", "5 blister"]) expect(heardProducts(quantity), quantity).toEqual([])
     expect(heardProducts("Zəfər aptekindən zəng edirəm")).toEqual([])
     // Chirp's "kutu" is the caller's "qutu" (voice stand 2026-11-04): a unit, never a product.
     expect(heardProducts("5 kutu")).toEqual([])
