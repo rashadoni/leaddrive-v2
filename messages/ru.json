@@ -34003,6 +34003,7 @@
     },
     "kinds": {
       "call_quality_weekly_report": "Готов недельный отчёт по звонкам",
+      "call_quality_complaint": "Клиент сказал на звонке, что пожалуется",
       "call_quality_dispute": "Сотрудник не согласен с ответом в проверке звонка",
       "phone_order_from_agent": "Новый заказ от агента",
       "request_answer": "На ваш вопрос ответили",

@@ -174,7 +174,7 @@ export default function voipinsightsHelpEn() {
 
       <HelpSection title="What the signals mean">
         <dl className="rounded-md border p-3">
-          <HelpDef term="The customer said they would complain">Urgent. The customer named a complaint to the regulator, a court, management or social media.</HelpDef>
+          <HelpDef term="The customer said they would complain">Urgent. The customer named a complaint to the regulator, a court, management or social media. A few minutes after the call the managers and administrators with telephony open are notified.</HelpDef>
           <HelpDef term="The customer ended the call dissatisfied">By the end the customer&apos;s mood is negative; urgent when they are very dissatisfied.</HelpDef>
           <HelpDef term="The customer asked for a manager or another person">The customer demanded someone else instead of the person they were talking to.</HelpDef>
           <HelpDef term="The customer said they would leave">Cancel an order or the service, go to a competitor, close the account.</HelpDef>
