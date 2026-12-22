@@ -3,18 +3,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { BriefcaseBusiness, CalendarDays, ChevronLeft, History, UserRound } from "lucide-react"
+import { CalendarPlus, ChevronLeft, History, Send, SlidersHorizontal, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PhoneInput } from "@/components/ui/phone-input"
 import { HomePill, type HomeTone } from "@/components/mtm/home-parts"
-import { MTM_TAB_ROW, mtmTabClass } from "@/components/mtm/calm-classes"
+import { MoreActions } from "@/components/record-actions/record-actions"
 import { MtmAttendanceEmployeeRemove } from "@/components/mtm/attendance-employee-remove"
 import { MtmAttendanceDepartmentField, applyAttendanceUnitRename, departmentPayload, emptyDepartmentValue, type DepartmentValue } from "@/components/mtm/attendance-department-field"
 import { LeaveEmployeeSection } from "@/components/mtm/leave/leave-employee"
 import { MtmAttendanceEmployeePreparation } from "@/components/mtm/attendance-employee-preparation"
-import { DOSSIER_TABS, DossierPanel, DossierSummary, dossierTabOf, jumpToDossierField, useEmployeeDossier, type DossierTab } from "@/components/mtm/attendance-employee-dossier"
+import { DOSSIER_TABS, DossierGuide, DossierPanel, dossierTabOf, dossierTile, jumpToDossierField, useEmployeeDossier, type DossierTab } from "@/components/mtm/attendance-employee-dossier"
 import { EmployeeDocumentsPanel } from "@/components/mtm/attendance-employee-documents"
+import { jumpToProblem } from "@/components/contracts/field-problem"
+import { leaveNumber } from "@/components/mtm/leave/leave-format"
 import { createDateFormatter, formatTime } from "@/lib/format-date"
 import { formatAttendanceDuration } from "@/lib/mtm/attendance-presentation"
 import { mtmStatusLabel } from "@/lib/mtm/status-labels"
@@ -28,10 +30,14 @@ const SAVE_ERRORS: Record<string, string> = {
   MTM_ATTENDANCE_EMPLOYEE_MANAGER_INVALID: "employeeManagerInvalid", MTM_ATTENDANCE_EMPLOYEE_SECTION_ELSEWHERE: "employeeSectionElsewhere",
   MTM_ATTENDANCE_EMPLOYEE_WORK_PHONE_INVALID: "employeeWorkPhoneInvalid",
 }
-/** The card's tabs: the working card, the four views of the personal file, documents, leave and the employment history. */
-const CARD_TABS = ["main", ...DOSSIER_TABS, "documents", "leave", "history"] as const
-type CardTab = (typeof CARD_TABS)[number]
-const isDossierTab = (tab: CardTab): tab is DossierTab => (DOSSIER_TABS as readonly string[]).includes(tab)
+/** The two blocks of tiles, and what «Daha çox» opens. */
+const PERSONAL = ["person", "address", "family", "education"] as const, WORK = ["main", "contract", "leave", "documents"] as const, RARE = ["setup", "history", "remove"] as const
+type TileTab = (typeof PERSONAL)[number] | (typeof WORK)[number]
+type CardTab = TileTab | (typeof RARE)[number]
+const CARD_TABS: readonly CardTab[] = [...PERSONAL, ...WORK, ...RARE]
+/** The drawings are the ones of «Kabinetim»: an employee sees the same sections under the same pictures. */
+const ICON: Record<TileTab, string> = { person: "me", address: "home", family: "colleagues", education: "education", main: "account", contract: "sign", leave: "leave", documents: "docs" }
+const isDossierTab = (tab: CardTab | null): tab is DossierTab => (DOSSIER_TABS as readonly (string | null)[]).includes(tab)
 type Employee = AttendanceEmployeeDetail["employee"]
 type Form = { name: string; phone: string; email: string; position: string; workPhone: string; department: DepartmentValue; managerId: string; hireDate: string }
 type Change = { kind: "HIRE" | "TERMINATION" | "REHIRE"; date: string; reason: string }
@@ -39,29 +45,41 @@ const formOf = (employee: Employee): Form => ({ name: employee.name, phone: empl
   department: emptyDepartmentValue(employee.departmentId, employee.teamId), managerId: employee.managerId ?? "", hireDate: "" })
 const nextKind = (history: Employee["history"]): Change["kind"] => !history.length ? "HIRE" : history.at(-1)!.kind === "TERMINATION" ? "REHIRE" : "TERMINATION"
 
-function Section({ title, icon, children, testId }: { title: string; icon: ReactNode; children: ReactNode; testId: string }) {
-  return <section className="flex flex-col gap-4 rounded-2xl border bg-card p-5" data-testid={testId}>
-    <h2 className="flex items-center gap-2 text-base font-semibold"><span className="flex h-8 w-8 items-center justify-center rounded-lg text-orange-700 dark:text-orange-300" aria-hidden="true">{icon}</span>{title}</h2>
-    {children}
-  </section>
-}
-function Field({ id, label, hint, children, missing }: { id: string; label: string; hint?: ReactNode; children: ReactNode; missing?: boolean }) {
-  const p = useTranslations("personnel")
-  // An empty field HR is expected to fill says so beside its label.
-  return <div className="space-y-1.5"><label htmlFor={id} className="flex flex-wrap items-center gap-2 text-sm font-medium">{label}{missing ? <span className="text-xs font-normal text-amber-700 dark:text-amber-400" data-testid="employee-field-missing">{p("employeeNotFilled")}</span> : null}</label>{children}
+function Field({ id, label, hint, children }: { id: string; label: string; hint?: ReactNode; children: ReactNode }) {
+  return <div className="space-y-1.5"><label htmlFor={id} className="block text-sm font-medium">{label}</label>{children}
     {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}</div>
+}
+const Picture = ({ name, className }: { name: string; className: string }) => <span className={`grid shrink-0 place-items-center rounded-2xl bg-white shadow-sm ring-1 ring-black/5 ${className}`} aria-hidden="true">
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img src={`/icons/kabinet/${name}.svg`} alt="" className="h-[70%] w-[70%]" /></span>
+
+/** What the leave and documents tiles say; null — not read yet or not readable here, and the tile says what is inside. */
+type Counts = { leaveLeft: number | null; waiting: number | null }
+function useCardCounts(agentId: string, revision: unknown): Counts {
+  const [counts, setCounts] = useState<Counts>({ leaveLeft: null, waiting: null })
+  useEffect(() => {
+    const controller = new AbortController(), id = encodeURIComponent(agentId)
+    const read = (url: string) => fetch(url, { cache: "no-store", signal: controller.signal }).then(async response => response.ok ? (await response.json())?.data : null).catch(() => null)
+    void Promise.all([read(`/api/v1/mtm/attendance/leave/employees/${id}`), read(`${ENDPOINT}/${id}/documents`)]).then(([leave, sent]) => {
+      if (controller.signal.aborted) return
+      const balance = leave?.person?.balance
+      setCounts({ leaveLeft: balance?.state === "READY" && typeof balance.remainingDays === "number" ? balance.remainingDays : null,
+        waiting: Array.isArray(sent?.documents) ? sent.documents.filter((row: { status?: string }) => row.status === "waiting").length : null })
+    })
+    return () => controller.abort()
+  }, [agentId, revision])
+  return counts
 }
 
 /**
- * Personnel → Employees → one employee (owner, 2026-10-16: «просил редактируемыми
- * сделать сотрудников»; the card under a 200-row list meant scrolling down and
- * back). Everything about the person on one page: who they are and how they sign
- * in, their job, this month so far, and the employment history.
+ * Personnel → Employees → one employee (owner, 2026-10-16: «просил редактируемыми сделать сотрудников»): everything
+ * about the person on one page.
  *
- * Since 2026-12-20 the page is in tabs (owner, mock «Панель, карточка сотрудника, SİMA»): the working card
- * first, then the personal file (attendance-employee-dossier.tsx), leave and the history. A tab that is not
- * open stays on the page, hidden: what was typed in it is still there, and one «Save» in the header saves
- * whichever of the two forms is open.
+ * Since 2026-12-22 the page is a wall of tiles in place of eight tabs of fields (owner: «как же запутаны тут карточки…
+ * должно быть легко понятным»; mock `docs/mockups/personnel-card` — «Давай»): a tile says what is in its section or
+ * what it lacks, opens under its pair of blocks as text, and becomes fields on «Dəyiş». What the personal file lacks is
+ * asked for one question at a time. The rare things — the employment history, tracking, removal — are under «Daha çox».
+ * What was typed in a section that is closed or left stays, and its tile says it is not saved.
  */
 export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; back: string }) {
   const p = useTranslations("personnel"), t = useTranslations("mtmAttendance"), statusText = useTranslations("mtmStatus"), locale = useLocale()
@@ -70,21 +88,32 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null), [saved, setSaved] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
-  const d = useTranslations("personnelDossier"), [tab, setTab] = useState<CardTab>("main")
-  // The documents tab reads its lists the first time it is opened, then stays as it is.
-  const [documentsSeen, setDocumentsSeen] = useState(false)
-  useEffect(() => { if (tab === "documents") setDocumentsSeen(true) }, [tab])
+  const d = useTranslations("personnelDossier"), [tab, setTab] = useState<CardTab | null>(null), [editing, setEditing] = useState<ReadonlySet<CardTab>>(new Set())
+  // Each press of «Sənəd göndər» opens the documents on a fresh send form.
+  const [sends, setSends] = useState(0)
+  // Read again when leave or the documents were open: that is where the figures change.
+  const counts = useCardCounts(agentId, tab === "leave" || tab === "documents")
   const dossier = useEmployeeDossier(agentId, detail?.today ?? new Date().toISOString().slice(0, 10))
   // The address names the tab, so a reload or a link opens the same one.
   useEffect(() => { const named = new URLSearchParams(window.location.search).get("tab") as CardTab | null; if (named && CARD_TABS.includes(named)) setTab(named) }, [])
-  const open = useCallback((next: CardTab) => {
+  const open = useCallback((next: CardTab | null) => {
     setTab(next)
     const url = new URL(window.location.href)
-    if (next === "main") url.searchParams.delete("tab"); else url.searchParams.set("tab", next)
+    if (next === null) url.searchParams.delete("tab"); else url.searchParams.set("tab", next)
     window.history.replaceState(null, "", url)
+    // The panel may open below the fold: it comes into view, the tile that opened it stays where it was if both fit.
+    if (next) window.setTimeout(() => document.getElementById("employee-panel")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }), 40)
   }, [])
-  const openField = useCallback((next: DossierTab, field: string) => { open(next); jumpToDossierField(field) }, [open])
-  async function saveDossier() { const refused = await dossier.save(); if (refused) openField(dossierTabOf(refused.field), refused.field) }
+  const edit = useCallback((next: CardTab, on: boolean) => setEditing(current => { const set = new Set(current); if (on) set.add(next); else set.delete(next); return set }), [])
+  const openField = useCallback((next: DossierTab, field: string) => { open(next); edit(next, true); jumpToDossierField(field) }, [open, edit])
+  const openMain = (field?: string) => { open("main"); edit("main", true); setSaved(null); if (field) window.setTimeout(() => jumpToProblem(field), 60) }
+  async function saveDossier() {
+    const refused = await dossier.save()
+    if (refused === "failed") return
+    if (refused) { openField(dossierTabOf(refused.field), refused.field); return }
+    // One file, one save: whatever section was being changed is saved with it.
+    setEditing(current => new Set([...current].filter(name => !isDossierTab(name))))
+  }
 
   const load = useCallback(async () => {
     request.current?.abort()
@@ -102,14 +131,14 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   }, [agentId])
   useEffect(() => { void load(); return () => request.current?.abort() }, [load])
 
-  async function post(url: string, body: unknown, done: string) {
+  async function post(url: string, body: unknown, done: string): Promise<boolean> {
     setBusy(true); setError(null); setSaved(null)
     try {
       const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       const result = await response.json().catch(() => null)
-      if (!response.ok || result?.success !== true) { setError(SAVE_ERRORS[result?.code] ?? (result?.code === "MTM_ATTENDANCE_EMPLOYEE_DATE_INVALID" ? "employeeDateInvalid" : "employeeSaveFailed")); return }
-      await load(); setSaved(done)
-    } catch { setError("employeeSaveFailed") }
+      if (!response.ok || result?.success !== true) { setError(SAVE_ERRORS[result?.code] ?? (result?.code === "MTM_ATTENDANCE_EMPLOYEE_DATE_INVALID" ? "employeeDateInvalid" : "employeeSaveFailed")); return false }
+      await load(); setSaved(done); return true
+    } catch { setError("employeeSaveFailed"); return false }
     finally { setBusy(false) }
   }
   function save(event: FormEvent<HTMLFormElement>) {
@@ -118,7 +147,7 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
     const login = detail.employee.loginEditable
     void post(`${ENDPOINT}/${encodeURIComponent(agentId)}`, { name: form.name, position: form.position.trim() || null, workPhone: form.workPhone.trim() || null, ...departmentPayload(form.department), managerId: form.managerId || null,
       // No number yet stays no number: an empty field is not sent (the number is the sign-in).
-      ...(login ? { ...(form.phone.trim() ? { phone: form.phone } : {}), email: form.email.trim() || null } : {}), ...(form.hireDate ? { hireDate: form.hireDate } : {}) }, "employeeSaved")
+      ...(login ? { ...(form.phone.trim() ? { phone: form.phone } : {}), email: form.email.trim() || null } : {}), ...(form.hireDate ? { hireDate: form.hireDate } : {}) }, "employeeSaved").then(done => { if (done) edit("main", false) })
   }
   function recordChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -152,107 +181,134 @@ export function MtmAttendanceEmployeePage({ agentId, back }: { agentId: string; 
   const tiles = month ? [[p("monthWorked"), p("monthWorkedValue", { days: month.workedDays, hours: formatAttendanceDuration(month.workedSeconds) })], [p("monthLate"), String(month.lateCount)],
     [p("monthAbsent"), String(month.absentCount)], [p("monthLeave"), p("monthLeaveValue", { leave: month.leaveDays, sick: month.sickDays })]] : []
 
-  return <div className="space-y-5" data-testid="attendance-employee-page">
+  const manager = detail.managers.find(item => item.id === employee.managerId)?.name ?? null, unit = [employee.departmentName, employee.teamName].filter(Boolean).join(", ")
+  const lacking = [employee.phone ? null : ["employee-phone", p("employeeMissingPhone")], employee.position?.trim() ? null : ["employee-position", p("employeeMissingPosition")], hire ? null : ["employee-hire-date", p("employeeMissingHire")]].filter(item => item !== null)
+  const mainChanged = JSON.stringify(form) !== JSON.stringify(formOf(employee))
+  const tileOf = (name: TileTab): { text: string; missing: boolean } => isDossierTab(name) ? dossierTile(dossier, name, d) ?? { text: d(`tiles.${name}`), missing: false }
+    : name === "main" ? lacking.length ? { text: d("tileMissing", { fields: lacking.map(item => item[1]).join(", ") }), missing: true } : { text: [unit, manager ? p("employeeTileManager", { name: manager }) : null].filter(Boolean).join(" · ") || d("tiles.main"), missing: false }
+    : name === "leave" ? { text: counts.leaveLeft === null ? d("tiles.leave") : d("tileLeave", { count: counts.leaveLeft, days: leaveNumber(counts.leaveLeft, locale) }), missing: false }
+    : { text: counts.waiting ? d("tileWaiting", { count: counts.waiting }) : d("tiles.documents"), missing: false }
+  const unsaved = (name: TileTab) => isDossierTab(name) ? dossier.changed(name) : name === "main" && mainChanged
+
+  const tile = (name: TileTab) => {
+    const { text, missing } = tileOf(name), pending = unsaved(name)
+    return <button key={name} type="button" id={`employee-tile-${name}`} data-testid={`employee-tile-${name}`} aria-expanded={tab === name} aria-controls="employee-panel" onClick={() => open(tab === name ? null : name)}
+      className={`flex min-h-[5.5rem] w-full min-w-0 items-center gap-3.5 rounded-2xl border-2 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === name ? "border-primary bg-card" : "border-transparent bg-muted/60 hover:border-border hover:bg-card"}`}>
+      <Picture name={ICON[name]} className="h-12 w-12" />
+      <span className="min-w-0 flex-1"><b className="block text-base leading-snug">{d(`tabs.${name}`)}</b>
+        <span className={`mt-0.5 line-clamp-2 text-sm leading-snug ${pending || missing ? "font-semibold text-orange-700 dark:text-orange-300" : "text-muted-foreground"}`} data-testid={pending ? `employee-tile-${name}-unsaved` : missing ? `employee-tile-${name}-missing` : undefined}>{pending ? d("tileUnsaved") : text}</span></span>
+    </button>
+  }
+  const block = (heading: string, names: readonly TileTab[], order: string) => <section className={`rounded-3xl border bg-card p-4 sm:p-5 ${order}`} aria-label={heading}>
+    <h2 className="mb-3.5 text-lg font-bold">{heading}</h2><div className="grid gap-2.5 @[30rem]:grid-cols-2">{names.map(tile)}</div></section>
+
+  const editNow = tab !== null && editing.has(tab), closeButton = <Button type="button" variant="ghost" className="min-h-11 rounded-full px-4" onClick={() => { const from = tab; open(null); document.getElementById(`employee-tile-${from}`)?.focus() }} data-testid="employee-panel-close">{d("close")}</Button>
+  const actions = !tab ? null : tab === "main" ? editNow
+      ? <><Button type="button" variant="outline" className="min-h-11 rounded-full px-5" disabled={busy} onClick={() => { setForm(formOf(employee)); setError(null); edit("main", false) }} data-testid="employee-cancel">{d("cancel")}</Button><Button type="submit" className="min-h-11 rounded-full px-6" disabled={busy}>{p(busy ? "employeeCardSaving" : "employeeSave")}</Button></>
+      : <Button type="button" variant="outline" className="min-h-11 rounded-full px-5" onClick={() => openMain()} data-testid="employee-edit">{d("edit")}</Button>
+    : isDossierTab(tab) && dossier.view?.editable ? editNow
+      ? <><Button type="button" variant="outline" className="min-h-11 rounded-full px-5" disabled={dossier.busy} onClick={() => { dossier.revert(tab); edit(tab, false) }} data-testid="employee-cancel">{d("cancel")}</Button>
+        <Button type="button" className="min-h-11 rounded-full px-6" data-testid="dossier-save" disabled={dossier.busy || !dossier.dirty} onClick={() => void saveDossier()}>{d(dossier.busy ? "saving" : "save")}</Button></>
+      : <Button type="button" variant="outline" className="min-h-11 rounded-full px-5" onClick={() => edit(tab, true)} data-testid="employee-edit">{d("edit")}</Button> : null
+  const said = tab === "main" || tab === "history" || tab === "setup" || tab === "remove" ? saved ? <span role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{p(saved)}</span> : null
+    : isDossierTab(tab) && dossier.notice ? <span role={dossier.notice.tone === "ok" ? "status" : "alert"} data-testid="dossier-notice" className={`max-w-md text-sm font-semibold ${dossier.notice.tone === "ok" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}>{d(dossier.notice.key)}
+      {dossier.notice.key === "stale" ? <button type="button" className="ml-2 font-semibold underline" onClick={dossier.reload}>{d("reload")}</button> : null}</span> : null
+  const text = "mt-0.5 break-words text-base font-semibold", need = (field: string) => <button type="button" className="min-h-10 rounded-xl border border-dashed border-orange-500 px-3.5 text-sm font-semibold text-orange-700 hover:border-solid dark:text-orange-300" data-testid="employee-field-missing" onClick={() => openMain(field)}>{d("write")}</button>
+  const facts: Array<[string, ReactNode, string?]> = [[p("employeeCardPosition"), employee.position?.trim() || need("employee-position")], [p("employeeCardDepartment"), unit], [p("employeeCardManager"), manager],
+    [p("employeeCardHired"), hire ? date(hire.date) : need("employee-hire-date"), "employee-hire"], [p("employeePhone"), employee.phone || need("employee-phone")], [p("employeeCardWorkPhone"), employee.workPhone],
+    [p("addEmployeeEmail"), employee.email], [p("employeeCardPersonnelNumber"), employee.personnelNumber, "employee-personnel-number"]]
+
+  const content = !tab ? null : isDossierTab(tab) ? <DossierPanel state={dossier} tab={tab} editing={editNow} onEdit={field => { if (field) openField(tab, field); else edit(tab, true) }} />
+    : tab === "documents" ? <EmployeeDocumentsPanel key={sends} agentId={agentId} name={employee.name} sendNow={sends > 0} />
+    : tab === "leave" ? <LeaveEmployeeSection agentId={agentId} revision={employee.history.length} />
+    : tab === "remove" ? <MtmAttendanceEmployeeRemove detail={detail} back={back} onDismissed={() => { void load(); setSaved("removeDismissed") }} />
+    : tab === "setup" ? <div className="space-y-5">
+      <div id="employee-participation" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/50 px-4 py-3">
+        <span className="min-w-0 flex-[1_1_16rem] text-sm"><span className="block font-semibold">{t("employeesParticipation")}</span><span className="text-muted-foreground">{p("employeeParticipationHint")}</span></span>
+        <Button type="button" variant="ghost" role="switch" aria-checked={employee.included} aria-label={t("employeesParticipationNamed", { name: employee.name })} disabled={busy} className="min-h-11 gap-2 px-0 hover:bg-transparent" onClick={toggleParticipation}>
+          <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 ${employee.included ? "justify-end bg-primary" : "justify-start bg-zinc-400 dark:bg-zinc-600"}`}><span className="h-5 w-5 rounded-full bg-white" /></span>{t(employee.included ? "employeesIncluded" : "employeesExcluded")}
+        </Button></div>
+      <MtmAttendanceEmployeePreparation detail={detail} onPhone={() => openMain("employee-phone")} /></div>
+    : tab === "history" ? <div className="space-y-5" data-testid="employees-history">
+      {employee.history.length ? <ol className="divide-y" aria-label={t("employeesHistoryList")}>{[...employee.history].reverse().map(event => <li key={event.id} className="py-2.5 text-sm" data-testid="employment-event">
+        <strong>{t(`employees${event.kind === "HIRE" ? "Hire" : event.kind === "TERMINATION" ? "Termination" : "Rehire"}`)} · {date(event.date)}</strong>
+        <p className="mt-0.5 text-xs text-muted-foreground">{t("employeesAuthor", { name: event.byName ?? t("employeesAuthorUnknown") })}</p></li>)}</ol>
+        : <p className="text-sm text-muted-foreground">{t("employeesNoHistory")}</p>}
+      <form aria-label={t("employeesRecordChange")} className="space-y-3 border-t pt-4" onSubmit={recordChange}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-1.5"><label htmlFor="employment-kind" className="text-sm font-medium">{t("employeesChange")}</label>
+            <select id="employment-kind" className={SELECT} value={change.kind} disabled={busy} onChange={event => setChange(current => ({ ...current, kind: event.target.value as Change["kind"] }))}>
+              <option value={nextKind(employee.history)}>{t(`employees${nextKind(employee.history) === "HIRE" ? "Hire" : nextKind(employee.history) === "TERMINATION" ? "Termination" : "Rehire"}`)}</option></select></div>
+          <div className="space-y-1.5"><label htmlFor="employment-date" className="text-sm font-medium">{t(change.kind === "TERMINATION" ? "employeesLastWorkingDate" : "employeesHireDate")}</label>
+            <Input id="employment-date" type="date" className="min-h-11" value={change.date} disabled={busy} onChange={event => setChange(current => ({ ...current, date: event.target.value }))} /></div>
+          <div className="space-y-1.5"><label htmlFor="employment-reason" className="text-sm font-medium">{t("employeesReason")}</label>
+            <Input id="employment-reason" maxLength={1000} className="min-h-11" value={change.reason} disabled={busy} onChange={event => setChange(current => ({ ...current, reason: event.target.value }))} /></div>
+        </div>
+        <Button type="submit" variant="outline" className="min-h-11 rounded-full" disabled={busy}>{t("employeesSaveChange")}</Button>
+      </form></div>
+    : !editNow ? <><dl className="grid gap-x-7 gap-y-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="employee-view-main">{facts.map(([name, value, testId]) => <div key={name} className="min-w-0" data-testid={testId}><dt className="text-sm text-muted-foreground">{name}</dt>
+        <dd className={text}>{value || <span className="font-normal text-muted-foreground">—</span>}</dd></div>)}</dl>
+        {terminated ? <p className="mt-5 text-sm font-semibold text-destructive">{p("employeeCardTerminated", { date: date(terminated.date) })}</p> : null}</>
+    : <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+      <Field id="employee-name" label={p("addEmployeeName")}><Input id="employee-name" required maxLength={200} className="min-h-11" value={form.name} onChange={event => set("name")(event.target.value)} /></Field>
+      <Field id="employee-position" label={p("employeeCardPosition")}>
+        <Input id="employee-position" maxLength={ATTENDANCE_EMPLOYEE_POSITION_MAX} className="min-h-11" placeholder={p("employeeCardPositionPlaceholder")} value={form.position} onChange={event => set("position")(event.target.value)} /></Field>
+      <MtmAttendanceDepartmentField id="employee-department" teams={detail.teams} departments={detail.departments ?? []} value={form.department} onChange={set("department")}
+        onRenamed={renamed => setDetail(current => current && { ...applyAttendanceUnitRename(current, renamed), employee: { ...current.employee,
+          ...(renamed.kind === "DEPARTMENT" && current.employee.departmentId === renamed.id ? { departmentName: renamed.name } : {}),
+          ...(renamed.kind === "SECTION" && current.employee.teamId === renamed.id ? { teamName: renamed.name } : {}) } })} />
+      <Field id="employee-manager" label={p("employeeCardManager")} hint={p("employeeCardManagerHint")}>
+        <select id="employee-manager" className={SELECT} value={form.managerId} onChange={event => set("managerId")(event.target.value)}>
+          <option value="">{p("employeeCardNoManager")}</option>
+          {form.managerId && !detail.managers.some(item => item.id === form.managerId) ? <option value={form.managerId}>{p("employeeCardManagerUnavailable")}</option> : null}
+          {detail.managers.map(item => <option key={item.id} value={item.id}>{item.position ? `${item.name} · ${item.position}` : item.name}</option>)}</select></Field>
+      <Field id="employee-phone" label={p("employeePhone")} hint={employee.loginEditable ? p("employeePhoneHint") : p("employeeLoginLocked")}>
+        <PhoneInput id="employee-phone" placeholder="+994501234567" className="min-h-11" disabled={!employee.loginEditable} value={form.phone} onValueChange={set("phone")} /></Field>
+      {/* Not the sign-in phone: the number colleagues see in «Kabinetim» → «Əməkdaşlar» (owner 2026-12-21, step 3b). */}
+      <Field id="employee-work-phone" label={p("employeeCardWorkPhone")} hint={p("employeeCardWorkPhoneHint")}>
+        <Input id="employee-work-phone" type="tel" maxLength={ATTENDANCE_WORK_PHONE_MAX} className="min-h-11" placeholder={p("employeeCardWorkPhonePlaceholder")} value={form.workPhone} onChange={event => set("workPhone")(event.target.value)} data-testid="employee-work-phone" /></Field>
+      <Field id="employee-email" label={p("addEmployeeEmail")}>
+        <Input id="employee-email" type="email" maxLength={320} className="min-h-11" disabled={!employee.loginEditable} value={form.email} onChange={event => set("email")(event.target.value)} /></Field>
+      {hire ? <div className="space-y-1.5" data-testid="employee-hire"><span className="block text-sm font-medium">{p("employeeCardHired")}</span><p className="flex min-h-11 items-center rounded-md bg-muted/50 px-3 text-sm">{date(hire.date)}</p>
+        <p className="text-xs text-muted-foreground">{p("employeeHireInHistory")}</p></div>
+        : <Field id="employee-hire-date" label={p("employeeCardHired")} hint={p("employeeHireFirst")}><Input id="employee-hire-date" type="date" className="min-h-11" value={form.hireDate} onChange={event => set("hireDate")(event.target.value)} /></Field>}
+      {/* Issued by the server, never typed (owner, 2026-11-03): text, not a field. */}
+      <div className="space-y-1" data-testid="employee-personnel-number"><span className="block text-sm font-medium">{p("employeeCardPersonnelNumber")}</span><p className="text-xl font-semibold tabular-nums">{employee.personnelNumber ?? "—"}</p>
+        <p className="text-xs text-muted-foreground">{p(employee.personnelNumber ? "employeeCardPersonnelNumberHint" : "employeeCardPersonnelNumberPending")}</p></div>
+    </div>
+  const picture = tab && tab in ICON ? <Picture name={ICON[tab as TileTab]} className="h-12 w-12" /> : null
+  const panelHead = tab ? <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-3">{picture}<h2 className="min-w-0 flex-[1_1_12rem] text-xl font-bold">{d(`tabs.${tab}`)}</h2>{said}<div className="flex flex-wrap items-center gap-2">{actions}{editNow ? null : closeButton}</div></div> : null
+  const shownError = error ? <p role="alert" className="mb-4 text-sm font-semibold text-destructive">{p(error)}</p> : null
+  // On one column the panel stands under the block its tile is in, on two — under both.
+  const panel = tab ? <section id="employee-panel" data-testid={`employee-panel-${tab}`} aria-label={d(`tabs.${tab}`)} className={`scroll-mt-20 rounded-3xl border bg-card p-4 sm:p-6 @[56rem]:order-3 @[56rem]:col-span-2 ${(PERSONAL as readonly string[]).includes(tab) ? "order-2" : "order-4"}`}>
+    {tab === "main" && editNow ? <form onSubmit={save} aria-label={p("employeeTitle", { name: employee.name })}>{panelHead}{shownError}{content}</form> : <>{panelHead}{shownError}{content}</>}</section> : null
+
+  return <div className="@container space-y-5" data-testid="attendance-employee-page">
     {backLink}
-    <form onSubmit={save} className="space-y-5" aria-label={p("employeeTitle", { name: employee.name })}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-semibold text-primary" aria-hidden="true">{initials}</span>
-          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p("employeeCardHeading")}</p><h1 className="break-words text-2xl font-semibold tracking-tight">{employee.name}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{[employee.position, employee.departmentName, employee.teamName].filter(Boolean).join(" · ") || mtmStatusLabel(statusText, "role", employee.role)}
-              <HomePill tone={todayTone}>{today}</HomePill></p></div></div>
-        <div className="flex flex-wrap items-center gap-3">
-          {tab === "main" && saved ? <span role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{p(saved)}</span> : null}
-          {isDossierTab(tab) && dossier.notice ? <span role={dossier.notice.tone === "ok" ? "status" : "alert"} data-testid="dossier-notice" className={`max-w-md text-sm font-medium ${dossier.notice.tone === "ok" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}`}>{d(dossier.notice.key)}
-            {dossier.notice.key === "stale" ? <button type="button" className="ml-2 font-semibold underline" onClick={dossier.reload}>{d("reload")}</button> : null}</span> : null}
-          {dossier.dirty && !(isDossierTab(tab) && dossier.notice) ? <span className="text-sm font-medium text-amber-700 dark:text-amber-400" data-testid="dossier-unsaved">{d("unsaved")}</span> : null}
-          {/* Hidden, not removed, on the other tabs: Enter in a field of the working card still saves it. */}
-          <Button type="submit" className={`min-h-11 rounded-full px-6 ${tab === "main" ? "" : "hidden"}`} disabled={busy}>{p(busy ? "employeeCardSaving" : "employeeSave")}</Button>
-          {isDossierTab(tab) ? <Button type="button" className="min-h-11 rounded-full px-6" data-testid="dossier-save" disabled={dossier.busy || !dossier.dirty || !dossier.view?.editable} onClick={() => void saveDossier()}>{d(dossier.busy ? "saving" : "save")}</Button> : null}</div>
-      </div>
-      {error ? <p role="alert" className="text-sm text-destructive">{p(error)}</p> : null}
-      <DossierSummary state={dossier} onOpen={openField} />
-      <div role="tablist" aria-label={d("tabsLabel")} className={MTM_TAB_ROW} data-testid="employee-tabs">
-        {CARD_TABS.map(name => <button key={name} type="button" role="tab" id={`employee-tab-${name}`} data-testid={`employee-tab-${name}`} aria-selected={tab === name} aria-controls={`employee-panel-${isDossierTab(name) ? "dossier" : name}`}
-          className={`text-sm ${mtmTabClass(tab === name)}`}
-          onClick={() => open(name)}>{d(`tabs.${name}`)}{isDossierTab(name) && dossier.problem && dossierTabOf(dossier.problem.field) === name ? <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-destructive align-middle" aria-hidden="true" /> : null}</button>)}
-      </div>
-      <div id="employee-panel-main" role="tabpanel" aria-labelledby="employee-tab-main" className={tab === "main" ? "grid items-stretch gap-5 lg:grid-cols-2" : "hidden"}>
-        <Section title={p("sectionPersonal")} icon={<UserRound className="h-4 w-4" />} testId="employee-section-personal">
-          <Field id="employee-name" label={p("addEmployeeName")}><Input id="employee-name" required maxLength={200} className="min-h-11" value={form.name} onChange={event => set("name")(event.target.value)} /></Field>
-          <Field id="employee-phone" label={p("employeePhone")} hint={employee.loginEditable ? p("employeePhoneHint") : p("employeeLoginLocked")} missing={!form.phone}>
-            <PhoneInput id="employee-phone" placeholder="+994501234567" className="min-h-11" disabled={!employee.loginEditable} value={form.phone} onValueChange={set("phone")} /></Field>
-          <Field id="employee-email" label={p("addEmployeeEmail")}>
-            <Input id="employee-email" type="email" maxLength={320} className="min-h-11" disabled={!employee.loginEditable} value={form.email} onChange={event => set("email")(event.target.value)} /></Field>
-        </Section>
-        <Section title={p("sectionWork")} icon={<BriefcaseBusiness className="h-4 w-4" />} testId="employee-section-work">
-          <Field id="employee-position" label={p("employeeCardPosition")} missing={!form.position.trim()}>
-            <Input id="employee-position" maxLength={ATTENDANCE_EMPLOYEE_POSITION_MAX} className="min-h-11" placeholder={p("employeeCardPositionPlaceholder")} value={form.position} onChange={event => set("position")(event.target.value)} /></Field>
-          {/* Not the sign-in phone: the number colleagues see in «Kabinetim» → «Əməkdaşlar» (owner 2026-12-21, step 3b). */}
-          <Field id="employee-work-phone" label={p("employeeCardWorkPhone")} hint={p("employeeCardWorkPhoneHint")}>
-            <Input id="employee-work-phone" type="tel" maxLength={ATTENDANCE_WORK_PHONE_MAX} className="min-h-11" placeholder={p("employeeCardWorkPhonePlaceholder")} value={form.workPhone}
-              onChange={event => set("workPhone")(event.target.value)} data-testid="employee-work-phone" /></Field>
-          {/* Issued by the server, never typed (owner, 2026-11-03): text, not a field. */}
-          <div className="space-y-1" data-testid="employee-personnel-number"><span className="block text-sm font-medium">{p("employeeCardPersonnelNumber")}</span>
-            <p className="text-2xl font-semibold tabular-nums">{employee.personnelNumber ?? "—"}</p>
-            <p className="text-xs text-muted-foreground">{p(employee.personnelNumber ? "employeeCardPersonnelNumberHint" : "employeeCardPersonnelNumberPending")}</p></div>
-          <MtmAttendanceDepartmentField id="employee-department" teams={detail.teams} departments={detail.departments ?? []} value={form.department} onChange={set("department")}
-            onRenamed={unit => setDetail(current => current && { ...applyAttendanceUnitRename(current, unit), employee: { ...current.employee,
-              ...(unit.kind === "DEPARTMENT" && current.employee.departmentId === unit.id ? { departmentName: unit.name } : {}),
-              ...(unit.kind === "SECTION" && current.employee.teamId === unit.id ? { teamName: unit.name } : {}) } })} />
-          <Field id="employee-manager" label={p("employeeCardManager")} hint={p("employeeCardManagerHint")}>
-            <select id="employee-manager" className={SELECT} value={form.managerId} onChange={event => set("managerId")(event.target.value)}>
-              <option value="">{p("employeeCardNoManager")}</option>
-              {form.managerId && !detail.managers.some(manager => manager.id === form.managerId) ? <option value={form.managerId}>{p("employeeCardManagerUnavailable")}</option> : null}
-              {detail.managers.map(manager => <option key={manager.id} value={manager.id}>{manager.position ? `${manager.name} · ${manager.position}` : manager.name}</option>)}</select></Field>
-          {hire ? <div className="space-y-1.5" data-testid="employee-hire"><span className="block text-sm font-medium">{p("employeeCardHired")}</span>
-            <p className="flex min-h-11 items-center rounded-md bg-muted/50 px-3 text-sm">{date(hire.date)}</p>
-            <p className={`text-xs ${terminated ? "font-medium text-destructive" : "text-muted-foreground"}`}>{terminated ? p("employeeCardTerminated", { date: date(terminated.date) }) : p("employeeHireInHistory")}</p></div>
-            : <Field id="employee-hire-date" label={p("employeeCardHired")} hint={p("employeeHireFirst")} missing={!form.hireDate}>
-              <Input id="employee-hire-date" type="date" className="min-h-11" value={form.hireDate} onChange={event => set("hireDate")(event.target.value)} /></Field>}
-        </Section>
-      </div>
-    </form>
-    <div id="employee-panel-dossier" role="tabpanel" aria-labelledby={`employee-tab-${isDossierTab(tab) ? tab : "person"}`} className={isDossierTab(tab) ? "" : "hidden"}>
-      <DossierPanel state={dossier} tab={isDossierTab(tab) ? tab : null} /></div>
-    <div className={tab === "main" ? "space-y-5" : "hidden"}>
-      <MtmAttendanceEmployeePreparation detail={detail} />
-      <Section title={p("sectionMonth")} icon={<CalendarDays className="h-4 w-4" />} testId="employee-section-month">
-        {month ? <>
-          <p className="text-xs text-muted-foreground">{p("monthPeriod", { from: date(month.from), to: date(month.to) })}</p>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map(([label, value]) => <div key={label} className="rounded-xl bg-muted/50 p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd></div>)}</dl>
-          <Link href={`/mtm/attendance/timesheet?date=${month.to}&employeeId=${encodeURIComponent(agentId)}`} prefetch={false} className="text-sm font-semibold text-primary hover:underline">{p("monthOpenTimesheet")} →</Link>
-        </> : <p className="text-sm text-muted-foreground">{p("monthUnavailable")}</p>}
-        <div id="employee-participation" className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <span className="text-sm"><span className="block font-medium">{t("employeesParticipation")}</span><span className="text-xs text-muted-foreground">{p("employeeParticipationHint")}</span></span>
-          <Button type="button" variant="ghost" role="switch" aria-checked={employee.included} aria-label={t("employeesParticipationNamed", { name: employee.name })} disabled={busy} className="min-h-11 gap-2 px-0 hover:bg-transparent" onClick={toggleParticipation}>
-            <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 ${employee.included ? "justify-end bg-primary" : "justify-start bg-zinc-400 dark:bg-zinc-600"}`}><span className="h-5 w-5 rounded-full bg-white" /></span>{t(employee.included ? "employeesIncluded" : "employeesExcluded")}
-          </Button></div>
-      </Section>
-      <MtmAttendanceEmployeeRemove detail={detail} back={back} onDismissed={() => { void load(); setSaved("removeDismissed") }} />
+    <section className="rounded-3xl border bg-card p-4 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center gap-4"><span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl border text-xl font-bold text-orange-700 dark:text-orange-300" aria-hidden="true">{initials}</span>
+        <div className="min-w-0 flex-[1_1_12rem]"><h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{employee.name}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">{[employee.position, employee.departmentName, employee.teamName].filter(Boolean).join(" · ") || mtmStatusLabel(statusText, "role", employee.role)}<HomePill tone={todayTone}>{today}</HomePill></p></div>
+        <div className="flex flex-wrap items-stretch gap-2 max-sm:w-full">
+          <Button type="button" variant="outline" className="min-h-16 rounded-xl px-5 text-[15px] font-semibold max-sm:min-h-14 max-sm:flex-[1_1_45%] max-sm:px-3" onClick={() => { setSends(current => current + 1); open("documents") }} data-testid="employee-send-document"><Send className="mr-2 h-4 w-4 max-sm:hidden" aria-hidden="true" />{d("sendDocument")}</Button>
+          {/* The same form as «Tabel» and «Bu gün» open, with this person already chosen. */}
+          <Button asChild variant="outline" className="min-h-16 rounded-xl px-5 text-[15px] font-semibold max-sm:min-h-14 max-sm:flex-[1_1_45%] max-sm:px-3"><Link href={`/mtm/attendance/recordings?employeeId=${encodeURIComponent(agentId)}`} prefetch={false} data-testid="employee-write-leave"><CalendarPlus className="mr-2 h-4 w-4 max-sm:hidden" aria-hidden="true" />{d("writeLeave")}</Link></Button>
+          <MoreActions testId="employee-more" items={[
+            { id: "setup", label: d("tabs.setup"), sub: d("rare.setup"), icon: <SlidersHorizontal />, onClick: () => open("setup"), testId: "employee-more-setup" },
+            { id: "history", label: d("tabs.history"), sub: d("rare.history"), icon: <History />, onClick: () => open("history"), testId: "employee-more-history" },
+            { id: "remove", label: d("tabs.remove"), sub: d("rare.remove"), icon: <Trash2 />, onClick: () => open("remove"), testId: "employee-more-remove", danger: true },
+          ]} /></div></div>
+      <DossierGuide state={dossier} onOpen={openField} />
+    </section>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 @[56rem]:grid-cols-[repeat(2,minmax(0,1fr))]">
+      {block(p("sectionPersonal"), PERSONAL, "@container order-1")}{block(p("sectionWork"), WORK, "@container order-3 @[56rem]:order-2")}{panel}
     </div>
-    <div id="employee-panel-history" role="tabpanel" aria-labelledby="employee-tab-history" className={tab === "history" ? "" : "hidden"}>
-      <Section title={p("employeeCardHistory")} icon={<History className="h-4 w-4" />} testId="employees-history">
-        {employee.history.length ? <ol className="divide-y" aria-label={t("employeesHistoryList")}>{[...employee.history].reverse().map(event => <li key={event.id} className="py-2.5 text-sm" data-testid="employment-event">
-          <strong>{t(`employees${event.kind === "HIRE" ? "Hire" : event.kind === "TERMINATION" ? "Termination" : "Rehire"}`)} · {date(event.date)}</strong>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("employeesAuthor", { name: event.byName ?? t("employeesAuthorUnknown") })}</p></li>)}</ol>
-          : <p className="text-sm text-muted-foreground">{t("employeesNoHistory")}</p>}
-        <form aria-label={t("employeesRecordChange")} className="mt-auto space-y-3 border-t pt-4" onSubmit={recordChange}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5"><label htmlFor="employment-kind" className="text-sm font-medium">{t("employeesChange")}</label>
-              <select id="employment-kind" className={SELECT} value={change.kind} disabled={busy} onChange={event => setChange(current => ({ ...current, kind: event.target.value as Change["kind"] }))}>
-                <option value={nextKind(employee.history)}>{t(`employees${nextKind(employee.history) === "HIRE" ? "Hire" : nextKind(employee.history) === "TERMINATION" ? "Termination" : "Rehire"}`)}</option></select></div>
-            <div className="space-y-1.5"><label htmlFor="employment-date" className="text-sm font-medium">{t(change.kind === "TERMINATION" ? "employeesLastWorkingDate" : "employeesHireDate")}</label>
-              <Input id="employment-date" type="date" className="min-h-11" value={change.date} disabled={busy} onChange={event => setChange(current => ({ ...current, date: event.target.value }))} /></div>
-            <div className="space-y-1.5 sm:col-span-2"><label htmlFor="employment-reason" className="text-sm font-medium">{t("employeesReason")}</label>
-              <Input id="employment-reason" maxLength={1000} className="min-h-11" value={change.reason} disabled={busy} onChange={event => setChange(current => ({ ...current, reason: event.target.value }))} /></div>
-          </div>
-          <Button type="submit" variant="outline" className="min-h-11 rounded-full" disabled={busy}>{t("employeesSaveChange")}</Button>
-        </form>
-      </Section>
-    </div>
-    <div id="employee-panel-documents" role="tabpanel" aria-labelledby="employee-tab-documents" className={tab === "documents" ? "" : "hidden"}>
-      {documentsSeen ? <EmployeeDocumentsPanel agentId={agentId} name={employee.name} /> : null}</div>
-    <div id="employee-panel-leave" role="tabpanel" aria-labelledby="employee-tab-leave" className={tab === "leave" ? "" : "hidden"}>
-      <LeaveEmployeeSection agentId={agentId} revision={employee.history.length} /></div>
+    <section className="rounded-3xl border bg-card p-4 sm:p-6" data-testid="employee-section-month">
+      <div className="mb-4 flex flex-wrap items-center gap-3"><Picture name="tabel" className="h-11 w-11" /><div className="min-w-0 flex-[1_1_12rem]"><h2 className="text-lg font-bold">{p("sectionMonth")}</h2>
+        {month ? <p className="text-sm text-muted-foreground">{p("monthPeriod", { from: date(month.from), to: date(month.to) })}</p> : null}</div>
+        {month ? <Button asChild variant="outline" className="min-h-11 rounded-full px-5"><Link href={`/mtm/attendance/timesheet?date=${month.to}&employeeId=${encodeURIComponent(agentId)}`} prefetch={false}>{p("monthOpenTimesheet")}</Link></Button> : null}</div>
+      {month ? <dl className="grid grid-cols-2 gap-2.5 @[48rem]:grid-cols-4">{tiles.map(([label, value]) => <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-muted/60 px-4 py-3.5"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-xl font-bold tabular-nums">{value}</dd></div>)}</dl>
+        : <p className="text-sm text-muted-foreground">{p("monthUnavailable")}</p>}
+    </section>
   </div>
 }
