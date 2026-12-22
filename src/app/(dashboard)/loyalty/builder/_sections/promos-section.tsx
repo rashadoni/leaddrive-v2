@@ -1,45 +1,28 @@
 "use client"
 
 /**
- * D8 Loyalty — slice-2-full Phase D-2 admin UI: promo-code catalog.
- *
- * Admin CRUD over PromoCode. Operators can:
- *   - Create a new promo code (UPPER alphanumeric slug, percentage/fixed,
- *     optional limits + validity window)
- *   - Edit existing code (description, discountValue, limits, window,
- *     active). `code` and `discountType` immutable post-create.
- *   - Toggle active (PATCH isActive)
- *   - Hard-delete (blocked if any redemptions exist; deactivate instead)
- *
- * Operator gets per-code redemption count surface to see "12/100 used".
+ * Promo codes: the list and the form that makes one in three steps — how much and what the code is, when it works, whom it
+ * serves — with the coupon and the till's own arithmetic beside it (`promoPreview` is what the till counts with).
+ * The code and the kind of discount stay as they were once the code exists; a code that has been used is switched off,
+ * not deleted (the server refuses with 409).
  */
-import { useCallback, useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
-import { MotionCard } from "@/components/ui/motion"
-import { HelpButton } from "@/components/help/help-button"
-import { InfoHint } from "@/components/info-hint"
-import { LoyaltyFormActions } from "@/components/loyalty/loyalty-form-actions"
+import { useEffect, useRef, useState } from "react"
+import { useLocale, useTranslations } from "next-intl"
+import { Banknote, CalendarDays, Hash, NotebookPen, Percent, Plus, ReceiptText, Save, Sparkles, Tag, TicketPercent, UserRound, Users } from "lucide-react"
+import { CatalogHead, CatalogRow, DaysChoice, FirstLook, FormHead, Loading, OnOff, Refused, dayOf, momentOf, shownDay, useCatalog } from "@/components/loyalty/guided/catalog"
+import { ChoiceTile, Chip, GuidedLayout, IconTile, Labeled, PreviewFrame, Question, StepCard, StepNav, StepRail, SwitchLine, Unit } from "@/components/loyalty/guided/guided"
 import { LoyaltyConfirmDialog } from "@/components/loyalty/loyalty-confirm-dialog"
-import {
-  AlertCircle,
-  Loader2,
-  Pencil,
-  Percent,
-  Plus,
-  RefreshCw,
-  Tag,
-  Trash2,
-  X,
-} from "lucide-react"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { defaultCurrencyCode, getCurrencySymbol } from "@/lib/currency"
+import { promoPreview } from "@/lib/loyalty/preview"
 
-type DiscountType = "percentage" | "fixed"
-
-interface PromoCodeRow {
+interface PromoRow {
   id: string
-  organizationId: string
   code: string
   description: string | null
-  discountType: string
+  discountType: "percentage" | "fixed"
   discountValue: number
   currency: string | null
   minOrderAmount: number | null
@@ -48,675 +31,296 @@ interface PromoCodeRow {
   validFrom: string | null
   validUntil: string | null
   isActive: boolean
-  createdBy: string | null
-  createdAt: string
-  updatedAt: string
   redemptionCount: number
 }
 
-interface ListResponse {
-  codes: PromoCodeRow[]
-  total: number
-}
-
-interface FormState {
+interface Draft {
   code: string
-  description: string
-  discountType: DiscountType
-  discountValue: string
+  kind: "percentage" | "fixed"
+  value: string
   currency: string
-  minOrderAmount: string
-  usageLimit: string
-  perCustomerLimit: string
-  validFrom: string
-  validUntil: string
+  note: string
+  minOrder: string
+  limit: string
+  perCustomer: string
+  from: string
+  until: string
   isActive: boolean
 }
 
-const EMPTY_FORM: FormState = {
-  code: "",
-  description: "",
-  discountType: "percentage",
-  discountValue: "",
-  currency: "AZN",
-  minOrderAmount: "",
-  usageLimit: "",
-  perCustomerLimit: "",
-  validFrom: "",
-  validUntil: "",
-  isActive: true,
+const STEPS = ["discount", "days", "limits"] as const
+type Step = (typeof STEPS)[number]
+type Gap = "value" | "percent" | "code" | "codeLetters" | "days"
+
+const text = (value: number | null) => (value === null ? "" : String(value))
+const number = (value: string) => Number(value.replace(",", ".").trim())
+const amountOnly = (value: string) => value.replace(/[^\d.,]/g, "")
+const digits = (value: string) => value.replace(/\D/g, "")
+
+function draftOf(row: PromoRow | null): Draft {
+  if (!row) return { code: "", kind: "percentage", value: "", currency: defaultCurrencyCode(), note: "", minOrder: "", limit: "", perCustomer: "", from: "", until: "", isActive: true }
+  return {
+    code: row.code, kind: row.discountType, value: text(row.discountValue), currency: row.currency ?? defaultCurrencyCode(), note: row.description ?? "",
+    minOrder: text(row.minOrderAmount), limit: text(row.usageLimit), perCustomer: text(row.perCustomerLimit), from: dayOf(row.validFrom), until: dayOf(row.validUntil), isActive: row.isActive,
+  }
 }
 
-const PROMO_PRESETS = [
-  { key: "tenPercent", code: "SAVE10", discountType: "percentage" as const, discountValue: "10" },
-  { key: "welcome", code: "WELCOME", discountType: "percentage" as const, discountValue: "15" },
-  { key: "fixedAmount", code: "TAKE5", discountType: "fixed" as const, discountValue: "5" },
-] as const
-
-function toIsoOrNull(local: string): string | null {
-  if (!local) return null
-  const d = new Date(local)
-  if (isNaN(d.getTime())) return null
-  return d.toISOString()
+function gapOf(step: Step, draft: Draft): Gap | null {
+  if (step === "discount") {
+    if (!(number(draft.value) > 0)) return "value"
+    if (draft.kind === "percentage" && number(draft.value) > 100) return "percent"
+    if (!draft.code.trim()) return "code"
+    if (!/^[A-Z0-9_-]{1,32}$/.test(draft.code.trim())) return "codeLetters"
+  }
+  if (step === "days" && draft.from && draft.until && draft.from > draft.until) return "days"
+  return null
 }
 
-function toLocalInput(iso: string | null): string {
-  if (!iso) return ""
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ""
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+const optional = (value: string) => (value.trim() === "" ? null : number(value))
+
+function bodyOf(draft: Draft, row: PromoRow | null) {
+  return {
+    description: draft.note.trim() || null,
+    discountValue: number(draft.value),
+    ...(draft.kind === "fixed" ? { currency: draft.currency } : row ? {} : { currency: null }),
+    minOrderAmount: optional(draft.minOrder),
+    usageLimit: optional(draft.limit),
+    perCustomerLimit: optional(draft.perCustomer),
+    // A day the person did not touch keeps the hour it was stored with.
+    ...(row && draft.from === dayOf(row.validFrom) ? {} : { validFrom: momentOf(draft.from, false) }),
+    ...(row && draft.until === dayOf(row.validUntil) ? {} : { validUntil: momentOf(draft.until, true) }),
+    isActive: draft.isActive,
+    ...(row ? {} : { code: draft.code.trim(), discountType: draft.kind }),
+  }
 }
 
 export function PromosSection({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("slice2.promoCodes")
+  const g = useTranslations("slice2.loyaltyGuide.promo")
   const tc = useTranslations("slice2.common")
+  const locale = useLocale()
+  const { rows, failed, busy, load, send } = useCatalog<PromoRow>("/api/v1/promo-codes", "codes")
+  const [open, setOpen] = useState<PromoRow | "new" | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+  const [going, setGoing] = useState<PromoRow | null>(null)
+  const money = (value: number, currency?: string | null) => `${loyaltyNumber(value, locale)} ${getCurrencySymbol(currency ?? undefined)}`
 
-  const [data, setData] = useState<ListResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [activeFilter, setActiveFilter] = useState<"" | "true" | "false">("")
+  if (open) return <PromoForm row={open === "new" ? null : open} busy={busy} send={send} onDone={() => setOpen(null)} />
 
-  const [showForm, setShowForm] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormState>(EMPTY_FORM)
-  const [deleteTarget, setDeleteTarget] = useState<PromoCodeRow | null>(null)
-
-  const load = useCallback(async function load() {
-    setLoading(true)
-    try {
-      const qs = activeFilter ? `?active=${activeFilter}` : ""
-      const res = await fetch(`/api/v1/promo-codes${qs}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = (await res.json()) as ListResponse
-      setData(json)
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorFetchFailed"))
-    } finally {
-      setLoading(false)
-    }
-  }, [activeFilter, tc])
-
-  useEffect(() => {
-    load()
-  }, [load])
-
-  function openCreate() {
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setShowForm(true)
+  async function change(row: PromoRow, isActive: boolean) {
+    const answer = await send("PATCH", `/${row.id}`, { isActive })
+    setRefused(answer.ok ? null : tc("errorGeneric"))
   }
-
-  function openEdit(row: PromoCodeRow) {
-    setEditingId(row.id)
-    setForm({
-      code: row.code,
-      description: row.description ?? "",
-      discountType: row.discountType as DiscountType,
-      discountValue: String(row.discountValue),
-      currency: row.currency ?? "",
-      minOrderAmount:
-        row.minOrderAmount === null ? "" : String(row.minOrderAmount),
-      usageLimit: row.usageLimit === null ? "" : String(row.usageLimit),
-      perCustomerLimit:
-        row.perCustomerLimit === null ? "" : String(row.perCustomerLimit),
-      validFrom: toLocalInput(row.validFrom),
-      validUntil: toLocalInput(row.validUntil),
-      isActive: row.isActive,
-    })
-    setShowForm(true)
+  async function remove(row: PromoRow) {
+    const answer = await send("DELETE", `/${row.id}`)
+    setGoing(null)
+    setRefused(answer.ok ? null : answer.status === 409 ? g("used", { code: row.code }) : tc("errorDeleteFailed"))
   }
-
-  function closeForm() {
-    setShowForm(false)
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-  }
-
-  function applyPreset(preset: (typeof PROMO_PRESETS)[number]) {
-    setForm({
-      ...form,
-      code: preset.code,
-      description: t(`presetDescriptions.${preset.key}`),
-      discountType: preset.discountType,
-      discountValue: preset.discountValue,
-      currency: preset.discountType === "fixed" ? "AZN" : form.currency,
-      isActive: true,
-    })
-  }
-
-  async function submit() {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      if (!editingId && !form.code.trim()) throw new Error(t("errorCodeRequired"))
-      const dv = Number(form.discountValue)
-      if (!Number.isFinite(dv) || dv <= 0) {
-        throw new Error(t("errorDiscountInvalid"))
-      }
-      if (form.discountType === "percentage" && dv > 100) {
-        throw new Error(t("errorPctMax"))
-      }
-      const moa =
-        form.minOrderAmount.trim() === "" ? null : Number(form.minOrderAmount)
-      if (moa !== null && (!Number.isFinite(moa) || moa < 0)) {
-        throw new Error(t("errorMinOrderInvalid"))
-      }
-      const ul = form.usageLimit.trim() === "" ? null : Number(form.usageLimit)
-      if (ul !== null && (!Number.isInteger(ul) || ul < 0)) {
-        throw new Error(t("errorUsageLimitInvalid"))
-      }
-      const pcl =
-        form.perCustomerLimit.trim() === "" ? null : Number(form.perCustomerLimit)
-      if (pcl !== null && (!Number.isInteger(pcl) || pcl < 0)) {
-        throw new Error(t("errorPerCustomerInvalid"))
-      }
-      const currency =
-        form.discountType === "fixed" ? form.currency.trim().toUpperCase() : null
-      if (form.discountType === "fixed" && (!currency || currency.length < 3)) {
-        throw new Error(t("errorCurrencyRequired"))
-      }
-
-      const basePayload = {
-        description: form.description.trim() || null,
-        discountValue: dv,
-        currency,
-        minOrderAmount: moa,
-        usageLimit: ul,
-        perCustomerLimit: pcl,
-        validFrom: toIsoOrNull(form.validFrom),
-        validUntil: toIsoOrNull(form.validUntil),
-        isActive: form.isActive,
-      }
-
-      let res: Response
-      if (editingId) {
-        // PATCH — drop code + discountType (immutable post-create).
-        const { currency: _c, ...patchable } = basePayload
-        void _c
-        const finalPatch =
-          form.discountType === "fixed"
-            ? { ...patchable, currency }
-            : patchable
-        res = await fetch(`/api/v1/promo-codes/${editingId}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(finalPatch),
-        })
-      } else {
-        res = await fetch("/api/v1/promo-codes", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            code: form.code.trim().toUpperCase(),
-            discountType: form.discountType,
-            ...basePayload,
-          }),
-        })
-      }
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
-      closeForm()
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorGeneric"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function remove(row: PromoCodeRow) {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/v1/promo-codes/${row.id}`, {
-        method: "DELETE",
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
-      setDeleteTarget(null)
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorDeleteFailed"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function toggleActive(row: PromoCodeRow) {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/v1/promo-codes/${row.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ isActive: !row.isActive }),
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorGeneric"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const codes = data?.codes ?? []
-  const noCodes = !loading && codes.length === 0
+  const make = <Button size="lg" className="px-6" onClick={() => { setRefused(null); setOpen("new") }} data-testid="catalog-new"><Plus /> {t("newCode")}</Button>
 
   return (
-      <div className="max-w-6xl mx-auto">
-        <header className={`mb-6 flex items-start gap-4 flex-wrap ${embedded ? "justify-end" : "justify-between"}`}>
-          {!embedded && (
-            <div className="min-w-0">
-              <h1 className="text-3xl font-bold flex flex-wrap items-center gap-2">
-                <Tag className="w-8 h-8 text-primary" />
-                {t("title")}
-                <HelpButton slug="loyalty-promo-codes" variant="label" />
-              </h1>
-              <p className="text-muted-foreground mt-2 max-w-2xl">
-                {t("subtitle")}
-              </p>
-            </div>
-          )}
-          <div className="flex gap-2">
-            <button
-              onClick={openCreate}
-              disabled={busy}
-              className="inline-flex items-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 disabled:opacity-50" data-crm-button="default"
+    <div className="mx-auto max-w-6xl">
+      <CatalogHead icon={TicketPercent} tint="rose" title={t("title")} text={t("subtitle")} help="loyalty-promo-codes" embedded={embedded}>{rows && rows.length > 0 && make}</CatalogHead>
+      {refused && <Refused text={refused} />}
+      {failed && !rows && <Refused text={tc("errorFetchFailed")} onRetry={() => void load()} />}
+      {!rows && !failed && <Loading />}
+      {rows?.length === 0 && <FirstLook icon={TicketPercent} tint="rose" title={t("emptyTitle")} text={t("emptyDesc")}>{make}</FirstLook>}
+      {rows && rows.length > 0 && (
+        <OnOff rows={rows}>
+          {(shown) => shown.map((row) => (
+            <CatalogRow
+              key={row.id} active={row.isActive} busy={busy} onActive={(next) => void change(row, next)} onEdit={() => { setRefused(null); setOpen(row) }} onDelete={() => setGoing(row)}
+              picture={<IconTile icon={row.discountType === "percentage" ? Percent : Banknote} tint="rose" />}
+              title={<><span className="font-mono">{row.code}</span> · {row.discountType === "percentage" ? `${loyaltyNumber(row.discountValue, locale)}%` : money(row.discountValue, row.currency)}</>}
+              text={[
+                row.minOrderAmount ? g("line.min", { amount: money(row.minOrderAmount, row.currency) }) : g("line.any"),
+                row.validUntil ? g("line.until", { day: shownDay(dayOf(row.validUntil)) }) : null,
+                row.perCustomerLimit ? g("line.perCustomer", { count: row.perCustomerLimit }) : null,
+              ].filter(Boolean).join(" · ")}
             >
-              <Plus className="w-4 h-4" />
-              {t("newCode")}
-            </button>
-            <button
-              onClick={load}
-              disabled={loading || busy}
-              className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted disabled:opacity-50"
-              aria-label={tc("refresh")}
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
-        </header>
+              <div className="w-44 text-sm">
+                <p className="flex justify-between gap-2"><span className="text-muted-foreground">{t("colUsed")}</span><span className="tabular-nums"><b className="font-semibold">{loyaltyNumber(row.redemptionCount, locale)}</b>{row.usageLimit ? <span className="text-muted-foreground"> / {loyaltyNumber(row.usageLimit, locale)}</span> : null}</span></p>
+                {row.usageLimit ? <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (row.redemptionCount / row.usageLimit) * 100)}%` }} /></div> : null}
+              </div>
+            </CatalogRow>
+          ))}
+        </OnOff>
+      )}
+      <LoyaltyConfirmDialog
+        open={Boolean(going)} busy={busy} confirmLabel={tc("delete")} cancelLabel={tc("cancel")}
+        title={going ? t("deleteDialogTitle", { code: going.code }) : ""} description={g("deleteText")}
+        onOpenChange={(next) => { if (!next) setGoing(null) }} onConfirm={() => { if (going) void remove(going) }}
+      />
+    </div>
+  )
+}
 
-        <div className="mb-4 flex items-center gap-2">
-          <label className="text-xs font-medium">{t("filterStatus")}</label>
-          <select
-            value={activeFilter}
-            onChange={(e) =>
-              setActiveFilter(e.target.value as "" | "true" | "false")
+const LOOK = { discount: { icon: TicketPercent, tint: "rose" }, days: { icon: CalendarDays, tint: "amber" }, limits: { icon: Users, tint: "teal" } } as const
+
+function PromoForm({ row, busy, send, onDone }: { row: PromoRow | null; busy: boolean; send: ReturnType<typeof useCatalog<PromoRow>>["send"]; onDone: () => void }) {
+  const t = useTranslations("slice2.promoCodes")
+  const g = useTranslations("slice2.loyaltyGuide.promo")
+  const c = useTranslations("slice2.loyaltyGuide.common")
+  const tc = useTranslations("slice2.common")
+  const locale = useLocale()
+  const [draft, setDraft] = useState(() => draftOf(row))
+  const [step, setStep] = useState<Step>("discount")
+  const [gap, setGap] = useState<Gap | null>(null)
+  const [tried, setTried] = useState<ReadonlySet<Step>>(new Set())
+  const [refused, setRefused] = useState<string | null>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const change = (part: Partial<Draft>) => { setDraft((now) => ({ ...now, ...part })); setGap(null); setRefused(null) }
+  const said = (...gaps: Gap[]) => (gap && gaps.includes(gap) ? g(`gaps.${gap}`) : null)
+  const symbol = getCurrencySymbol(draft.currency)
+  const discount = number(draft.value) > 0 ? (draft.kind === "percentage" ? `${loyaltyNumber(number(draft.value), locale)}%` : `${loyaltyNumber(number(draft.value), locale)} ${symbol}`) : null
+  const at = STEPS.indexOf(step)
+
+  useEffect(() => {
+    if (gap) top.current?.querySelector<HTMLElement>("[data-problem] input")?.focus()
+  }, [gap])
+
+  const stop = (where: Step, found: Gap) => { setStep(where); setGap(found); setTried((now) => new Set(now).add(where)) }
+  function goOn() {
+    const found = gapOf(step, draft)
+    if (found) return stop(step, found)
+    setStep(STEPS[at + 1])
+  }
+  async function save() {
+    for (const each of STEPS) {
+      const found = gapOf(each, draft)
+      if (found) return stop(each, found)
+    }
+    const answer = await send(row ? "PATCH" : "POST", row ? `/${row.id}` : "", bodyOf(draft, row))
+    if (answer.ok) return onDone()
+    if (answer.status === 409) setStep("discount")
+    setRefused(answer.status === 409 ? g("taken", { code: draft.code }) : tc("errorGeneric"))
+  }
+
+  const value: Record<Step, string | null> = {
+    discount: discount && draft.code ? `${draft.code} · ${discount}` : discount,
+    days: draft.until ? c("days.untilShort", { day: shownDay(draft.until) }) : draft.from ? c("days.fromShort", { day: shownDay(draft.from) }) : c("days.always"),
+    limits: draft.limit ? g("limits.times", { count: Number(draft.limit) }) : c("unlimited"),
+  }
+  const rail = STEPS.map((key) => {
+    const good = gapOf(key, draft) === null
+    return { key, title: g(`steps.${key}`), ...LOOK[key], value: value[key], done: good && (row !== null || STEPS.indexOf(key) < at || key === "discount"), wrong: tried.has(key) && !good }
+  })
+  const saving = <Button type="button" size="lg" className="max-sm:order-first max-sm:w-full" aria-disabled={busy} onClick={() => void save()} data-testid="form-save"><Save /> {row ? tc("save") : g("save")}</Button>
+
+  return (
+    <div ref={top} className="mx-auto max-w-6xl" data-testid="promo-form">
+      <FormHead title={row ? row.code : t("newCode")} back={g("back")} onBack={onDone} />
+      <div className="space-y-4">
+        <StepRail steps={rail} current={step} onPick={(key) => { setStep(key); setGap(null) }} label={g("rail")} />
+        {refused && <Refused text={refused} />}
+        <GuidedLayout preview={<CouponPreview draft={draft} discount={discount} />}>
+          <StepCard
+            key={step} title={g(`${step}Title`)} text={g(`${step}Text`)} testId={`step-card-${step}`}
+            footer={
+              <StepNav back={at > 0 ? () => { setStep(STEPS[at - 1]); setGap(null) } : undefined} backLabel={c("back")} next={at < STEPS.length - 1 ? goOn : undefined} nextLabel={at < STEPS.length - 1 ? c("next", { step: g(`steps.${STEPS[at + 1]}`) }) : undefined} quiet={row !== null}>
+                {(row !== null || at === STEPS.length - 1) && saving}
+              </StepNav>
             }
-            className="px-2 py-1 border border-input rounded text-sm"
           >
-            <option value="">{t("filterAll")}</option>
-            <option value="true">{t("statusActive")}</option>
-            <option value="false">{t("statusInactive")}</option>
-          </select>
-        </div>
-
-        {error && (
-          <MotionCard className="mb-4 p-4 border border-destructive bg-destructive/10 rounded-lg flex items-start gap-2">
-            <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-            <p className="text-sm">{error}</p>
-          </MotionCard>
-        )}
-
-        {showForm && (
-          <MotionCard className="mb-6 p-4 border border-border rounded-lg">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-semibold">
-                {editingId ? t("editCode") : t("createCode")}
-              </h2>
-              <button
-                onClick={closeForm}
-                className="p-1 rounded hover:bg-muted"
-                aria-label={tc("close")}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <LoyaltyFormActions
-              busy={busy}
-              cancelLabel={tc("cancel")}
-              submitLabel={editingId ? tc("save") : tc("create")}
-              helperText={tc("liveFormHint")}
-              onCancel={closeForm}
-              onSubmit={submit}
-            />
-            {!editingId && (
-              <div className="mb-4">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">{t("presetsTitle")}</p>
-                <div className="flex flex-wrap gap-2">
-                  {PROMO_PRESETS.map((preset) => (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      onClick={() => applyPreset(preset)}
-                      className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted"
-                    >
-                      {t(`presets.${preset.key}`)}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            {step === "discount" && (
+              <>
+                {!row && !draft.value && !draft.code && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-muted-foreground">{c("ideas")}</span>
+                    {(["ten", "welcome", "money"] as const).map((idea) => (
+                      <Chip key={idea} testId={`idea-${idea}`} onClick={() => change({ kind: idea === "money" ? "fixed" : "percentage", value: idea === "welcome" ? "15" : idea === "ten" ? "10" : "5", code: g(`ideas.${idea}Code`), perCustomer: idea === "welcome" ? "1" : "" })}><Sparkles aria-hidden /> {idea === "money" ? g("ideas.money", { amount: `5 ${symbol}` }) : g(`ideas.${idea}`)}</Chip>
+                    ))}
+                  </div>
+                )}
+                <Question icon={TicketPercent} tint="rose" title={g("discount.title")} hint={row ? g("discount.fixed") : undefined}>
+                  <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={g("discount.title")}>
+                    <ChoiceTile selected={draft.kind === "percentage"} disabled={row !== null} icon={Percent} tint="rose" title={g("discount.percentage")} text={g("discount.percentageText")} onClick={() => change({ kind: "percentage" })} testId="kind-percentage" />
+                    <ChoiceTile selected={draft.kind === "fixed"} disabled={row !== null} icon={Banknote} tint="rose" title={g("discount.money")} text={g("discount.moneyText", { amount: `5 ${symbol}` })} onClick={() => change({ kind: "fixed" })} testId="kind-fixed" />
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-3">
+                    <Labeled label={g("discount.value")} problem={said("value", "percent")} className="w-44">
+                      {(props) => <Unit unit={draft.kind === "percentage" ? "%" : symbol}><Input {...props} inputMode="decimal" maxLength={9} value={draft.value} className="h-12 pr-10 text-xl font-bold tabular-nums md:text-xl" onChange={(event) => change({ value: amountOnly(event.target.value) })} data-testid="promo-value" /></Unit>}
+                    </Labeled>
+                    <div className="flex flex-wrap gap-2 pb-1.5">{["5", "10", "15", "20"].map((ready) => <Chip key={ready} selected={draft.value === ready} onClick={() => change({ value: ready })}>{ready}{draft.kind === "percentage" ? "%" : ` ${symbol}`}</Chip>)}</div>
+                  </div>
+                </Question>
+                <Question icon={Tag} tint="orange" title={g("code.title")} hint={row ? g("code.fixed") : g("code.hint")}>
+                  <Labeled label={g("code.label")} problem={said("code", "codeLetters")}>
+                    {(props) => <Input {...props} value={draft.code} disabled={row !== null} maxLength={32} autoComplete="off" spellCheck={false} placeholder={g("code.example")} className="h-12 max-w-sm font-mono text-lg font-semibold uppercase tracking-wide placeholder:font-normal md:text-lg" onChange={(event) => change({ code: event.target.value.toLocaleUpperCase("en-US").replace(/\s+/g, "") })} data-testid="promo-code" />}
+                  </Labeled>
+                  {!row && !draft.code && <div className="mt-3 flex flex-wrap items-center gap-2">{(["sale", "hello", "gift"] as const).map((word) => { const ready = `${g(`code.${word}`)}${number(draft.value) > 0 ? Math.round(number(draft.value)) : 10}`; return <Chip key={word} onClick={() => change({ code: ready })}><Sparkles aria-hidden /> <span className="font-mono">{ready}</span></Chip> })}</div>}
+                </Question>
+              </>
             )}
-            <div className="mb-4 rounded-lg border bg-muted/60 p-3 text-sm">
-              <p className="font-medium">{t("previewTitle")}</p>
-              <p className="mt-1 text-muted-foreground">
-                {t("previewBody", {
-                  code: form.code || "SUMMER25",
-                  discount: form.discountType === "percentage" ? `${form.discountValue || 10}%` : `${form.discountValue || 5} ${form.currency || "AZN"}`,
-                })}
-              </p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="md:col-span-2 border-b pb-1 text-xs font-semibold text-muted-foreground">
-                {t("sectionCodeDiscount")}
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldCode")} {editingId ? `(${t("codeImmutable")})` : ""}
-                </label>
-                <input
-                  type="text"
-                  value={form.code}
-                  onChange={(e) =>
-                    setForm({ ...form, code: e.target.value.toUpperCase() })
-                  }
-                  disabled={!!editingId}
-                  placeholder="SUMMER25"
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono uppercase disabled:bg-muted disabled:text-muted-foreground"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldDiscountType")} {editingId ? `(${t("typeImmutable")})` : ""}
-                </label>
-                <select
-                  value={form.discountType}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      discountType: e.target.value as DiscountType,
-                    })
-                  }
-                  disabled={!!editingId}
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm disabled:bg-muted disabled:text-muted-foreground"
-                >
-                  <option value="percentage">{t("typePercentage")}</option>
-                  <option value="fixed">{t("typeFixed")}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {form.discountType === "percentage"
-                    ? t("fieldDiscountPct")
-                    : t("fieldDiscountFixed")}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.discountValue}
-                  onChange={(e) =>
-                    setForm({ ...form, discountValue: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                />
-              </div>
-              {form.discountType === "fixed" && (
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    {t("fieldCurrency")}
-                  </label>
-                  <select
-                    value={form.currency}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        currency: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-input rounded-md text-sm uppercase font-mono"
-                  >
-                    <option value="AZN">AZN</option>
-                    <option value="USD">USD</option>
-                    <option value="EUR">EUR</option>
-                  </select>
-                </div>
-              )}
-              <div className="md:col-span-2">
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldDescription")}
-                </label>
-                <input
-                  type="text"
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                />
-              </div>
-              <div className="md:col-span-2 border-b pb-1 pt-2 text-xs font-semibold text-muted-foreground">
-                {t("sectionRestrictions")}
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldMinOrder")} <InfoHint text={t("hintMinOrder")} />
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.minOrderAmount}
-                  onChange={(e) =>
-                    setForm({ ...form, minOrderAmount: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    {t("fieldUsageLimit")} <InfoHint text={t("hintUsageLimit")} />
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={form.usageLimit}
-                    onChange={(e) =>
-                      setForm({ ...form, usageLimit: e.target.value })
-                    }
-                    placeholder={t("phUnlimited")}
-                    className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1">
-                    {t("fieldPerCustomerLimit")} <InfoHint text={t("hintPerCustomerLimit")} />
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={form.perCustomerLimit}
-                    onChange={(e) =>
-                      setForm({ ...form, perCustomerLimit: e.target.value })
-                    }
-                    placeholder={t("phUnlimited")}
-                    className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                  />
-                </div>
-              </div>
-              <div className="md:col-span-2 border-b pb-1 pt-2 text-xs font-semibold text-muted-foreground">
-                {t("sectionValidity")}
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldValidFrom")}
-                </label>
-                <input
-                  type="datetime-local"
-                  value={form.validFrom}
-                  onChange={(e) =>
-                    setForm({ ...form, validFrom: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldValidUntil")}
-                </label>
-                <input
-                  type="datetime-local"
-                  value={form.validUntil}
-                  onChange={(e) =>
-                    setForm({ ...form, validUntil: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                />
-              </div>
-              <div className="md:col-span-2 border-b pb-1 pt-2 text-xs font-semibold text-muted-foreground">
-                {t("sectionStatus")}
-              </div>
-              <div className="flex items-center gap-2 md:col-span-2">
-                <input
-                  id="code-active"
-                  type="checkbox"
-                  checked={form.isActive}
-                  onChange={(e) =>
-                    setForm({ ...form, isActive: e.target.checked })
-                  }
-                />
-                <label
-                  htmlFor="code-active"
-                  className="text-sm cursor-pointer select-none"
-                >
-                  {t("fieldActive")}
-                </label>
-              </div>
-            </div>
-          </MotionCard>
-        )}
-
-        {loading && (
-          <MotionCard className="p-12 text-center text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin inline mr-2" />
-            {tc("loading")}
-          </MotionCard>
-        )}
-
-        {!loading && noCodes && (
-          <MotionCard className="p-12 text-center text-muted-foreground">
-            <Tag className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p className="font-medium">{t("emptyTitle")}</p>
-            <p className="text-sm mt-1">{t("emptyDesc")}</p>
-          </MotionCard>
-        )}
-
-        {!loading && codes.length > 0 && (
-          <div className="space-y-2">
-            {codes.map((row) => (
-              <MotionCard key={row.id} className="p-4 border border-border rounded-lg">
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <span className="font-mono font-semibold text-base">
-                        {row.code}
-                      </span>
-                      <span className="px-2 py-0.5 bg-muted text-xs rounded inline-flex items-center gap-1">
-                        {row.discountType === "percentage" ? (
-                          <>
-                            <Percent className="w-3 h-3" />
-                            {row.discountValue}%
-                          </>
-                        ) : (
-                          <>
-                            {row.discountValue} {row.currency}
-                          </>
-                        )}
-                      </span>
-                      {!row.isActive && (
-                        <span className="px-2 py-0.5 bg-muted text-muted-foreground text-xs rounded">
-                          {t("statusInactive")}
-                        </span>
-                      )}
-                    </div>
-                    {row.description && (
-                      <p className="text-sm text-muted-foreground mb-1">
-                        {row.description}
-                      </p>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      <span className="mr-3">
-                        {t("colUsed")}: {row.redemptionCount}
-                        {row.usageLimit !== null ? `/${row.usageLimit}` : ""}
-                      </span>
-                      {row.perCustomerLimit !== null && (
-                        <span className="mr-3">
-                          {t("colPerCustomer")}: {row.perCustomerLimit}
-                        </span>
-                      )}
-                      {row.minOrderAmount !== null && (
-                        <span className="mr-3">
-                          {t("colMinOrder")}: {row.minOrderAmount}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => toggleActive(row)}
-                      disabled={busy}
-                      className="px-2 py-1 border border-border rounded-md text-xs hover:bg-muted disabled:opacity-50"
-                    >
-                      {row.isActive ? t("disable") : t("enable")}
-                    </button>
-                    <button
-                      onClick={() => openEdit(row)}
-                      disabled={busy}
-                      className="p-2 border border-border rounded-md hover:bg-muted disabled:opacity-50"
-                      aria-label={tc("edit")}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setDeleteTarget(row)}
-                      disabled={busy}
-                      className="p-2 border border-border rounded-md text-destructive hover:bg-destructive/10 disabled:opacity-50"
-                      aria-label={tc("delete")}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </MotionCard>
-            ))}
-          </div>
-        )}
-        <LoyaltyConfirmDialog
-          open={!!deleteTarget}
-          title={deleteTarget ? t("deleteDialogTitle", { code: deleteTarget.code }) : ""}
-          description={deleteTarget ? t("confirmDelete", { code: deleteTarget.code }) : ""}
-          confirmLabel={tc("delete")}
-          cancelLabel={tc("cancel")}
-          busy={busy}
-          onOpenChange={(open) => {
-            if (!open) setDeleteTarget(null)
-          }}
-          onConfirm={() => {
-            if (deleteTarget) void remove(deleteTarget)
-          }}
-        />
+            {step === "days" && (
+              <Question icon={CalendarDays} tint="amber" title={g("days.title")} hint={g("days.hint")}>
+                <DaysChoice from={draft.from} until={draft.until} onChange={change} problem={said("days")} />
+              </Question>
+            )}
+            {step === "limits" && (
+              <>
+                <Limit icon={ReceiptText} tint="green" title={g("limits.minTitle")} none={g("limits.any")} label={g("limits.minLabel")} unit={symbol} ready={["20", "50", "100"]} value={draft.minOrder} onChange={(minOrder) => change({ minOrder: amountOnly(minOrder) })} testId="promo-min" />
+                <Limit icon={Hash} tint="teal" title={g("limits.allTitle")} none={c("unlimited")} label={g("limits.allLabel")} unit={g("limits.unit")} ready={["50", "100", "500"]} value={draft.limit} onChange={(limit) => change({ limit: digits(limit) })} testId="promo-limit" />
+                <Limit icon={UserRound} tint="orange" title={g("limits.oneTitle")} none={c("unlimited")} label={g("limits.oneLabel")} unit={g("limits.unit")} ready={["1", "2", "5"]} value={draft.perCustomer} onChange={(perCustomer) => change({ perCustomer: digits(perCustomer) })} testId="promo-per-customer" />
+                <Question icon={NotebookPen} tint="stone" title={g("note.title")} hint={g("note.hint")}>
+                  <Labeled label={g("note.label")}>{(props) => <Input {...props} value={draft.note} maxLength={500} className="h-11" placeholder={g("note.example")} onChange={(event) => change({ note: event.target.value })} data-testid="promo-note" />}</Labeled>
+                </Question>
+                <SwitchLine checked={draft.isActive} onChange={(isActive) => change({ isActive })} icon={TicketPercent} title={draft.isActive ? g("active.on") : g("active.off")} text={draft.isActive ? g("active.onText") : g("active.offText")} testId="form-active" />
+              </>
+            )}
+          </StepCard>
+        </GuidedLayout>
       </div>
+    </div>
+  )
+}
+
+/** A limit people mostly leave open: «no limit», a few ready numbers, or their own. */
+function Limit({ icon, tint, title, none, label, unit, ready, value, onChange, testId }: { icon: typeof Tag; tint: "green" | "teal" | "orange"; title: string; none: string; label: string; unit: string; ready: string[]; value: string; onChange: (value: string) => void; testId: string }) {
+  return (
+    <Question icon={icon} tint={tint} title={title}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip selected={value === ""} onClick={() => onChange("")} testId={`${testId}-none`}>{none}</Chip>
+        {ready.map((one) => <Chip key={one} selected={value === one} onClick={() => onChange(one)}>{one}</Chip>)}
+        <span className="w-36"><Unit unit={unit}><Input inputMode="decimal" aria-label={label} value={value} maxLength={9} placeholder="…" className="h-9 pr-14 font-semibold tabular-nums" onChange={(event) => onChange(event.target.value)} data-testid={testId} /></Unit></span>
+      </div>
+    </Question>
+  )
+}
+
+/** The coupon as a customer hears of it, and what the till makes of a purchase with it. */
+function CouponPreview({ draft, discount }: { draft: Draft; discount: string | null }) {
+  const g = useTranslations("slice2.loyaltyGuide.promo.preview")
+  const locale = useLocale()
+  const [sample, setSample] = useState("100")
+  const symbol = getCurrencySymbol(draft.currency)
+  const total = number(sample) || 0
+  const money = (value: number) => `${loyaltyNumber(value, locale, { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 })} ${symbol}`
+  const answer = discount
+    ? promoPreview(
+        { id: "draft", code: draft.code || "CODE", discountType: draft.kind, discountValue: number(draft.value), currency: draft.kind === "fixed" ? draft.currency : null, minOrderAmount: optional(draft.minOrder), usageLimit: null, perCustomerLimit: null, validFrom: momentOf(draft.from, false), validUntil: momentOf(draft.until, true), isActive: draft.isActive },
+        { subtotal: total, currency: draft.currency },
+      )
+    : null
+  const off = answer?.ok ? (answer.amount ?? 0) : 0
+  const why = answer && !answer.ok ? (answer.reason === "min_order_not_met" ? g("why.min", { amount: money(optional(draft.minOrder) ?? 0) }) : answer.reason === "not_yet_valid" ? g("why.early", { day: shownDay(draft.from) }) : answer.reason === "expired" ? g("why.late") : answer.reason === "inactive" ? g("why.off") : g("why.other")) : null
+  return (
+    <PreviewFrame title={g("title")} text={g("text")} testId="preview-coupon">
+      <div className="relative overflow-hidden rounded-2xl bg-rose-700 px-5 pb-4 pt-5 text-white" aria-hidden>
+        <p className="text-4xl font-extrabold leading-none tracking-tight">{discount ? `−${discount}` : "—"}</p>
+        <p className="mt-2 text-sm">{draft.until ? g("until", { day: shownDay(draft.until) }) : g("noEnd")}</p>
+        <div className="-mx-5 mt-4 border-t-2 border-dashed border-white/50 px-5 pt-3.5"><p className="break-all font-mono text-xl font-bold tracking-widest">{draft.code || g("noCode")}</p></div>
+        <span className="absolute -left-3 bottom-[46px] h-6 w-6 rounded-full bg-stone-100 dark:bg-stone-900" /><span className="absolute -right-3 bottom-[46px] h-6 w-6 rounded-full bg-stone-100 dark:bg-stone-900" />
+      </div>
+      <div className="mt-5 border-t border-border pt-4 text-sm">
+        <Labeled label={g("sample")}>{(props) => <Unit unit={symbol}><Input {...props} inputMode="decimal" value={sample} maxLength={9} className="bg-card pr-10 font-semibold tabular-nums" onChange={(event) => setSample(amountOnly(event.target.value))} data-testid="sample-amount" /></Unit>}</Labeled>
+        {why ? <p className="mt-3 font-medium text-amber-900 dark:text-amber-200" role="status" data-testid="sample-why">{why}</p> : (
+          <dl className="mt-3 space-y-1.5" data-testid="sample-result">
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{g("discount")}</dt><dd className="font-medium tabular-nums">−{money(off)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-border pt-1.5 text-base"><dt className="font-semibold">{g("pay")}</dt><dd className="font-bold tabular-nums">{money(Math.max(0, total - off))}</dd></div>
+          </dl>
+        )}
+      </div>
+    </PreviewFrame>
   )
 }
