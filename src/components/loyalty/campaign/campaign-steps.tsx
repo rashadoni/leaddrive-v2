@@ -7,7 +7,7 @@ import { CalendarCheck2, CalendarDays, Download, Flag, Gift, HandCoins, Info, La
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { ChoiceTile, Chip, Counter, IconTile, Labeled, Question, Wrong, type Tint } from "@/components/loyalty/guided/guided"
+import { ChoiceTile, Chip, Counter, IconTile, Labeled, Question, Unit, Wrong, type Tint } from "@/components/loyalty/guided/guided"
 import type { CampaignState } from "@/lib/loyalty/campaign/admin"
 import { chanceFromPercent, percentText, type RulesProblem } from "@/lib/loyalty/campaign/rules"
 import { COLLECT_DAYS, NEW_PRIZE, NEW_PRODUCT, addDays, daysBetween, printedOf, prizeLasts, stepProblem, type Draft, type Problem, type StepKey } from "./campaign-draft"
@@ -30,11 +30,6 @@ function useSaid(problem: Problem | null) {
 const replaced = <T,>(rows: T[], index: number, part: Partial<T>) => rows.map((row, at) => (at === index ? { ...row, ...part } : row))
 const without = <T,>(rows: T[], index: number) => rows.filter((_, at) => at !== index)
 const digits = (value: string) => value.replace(/\D/g, "")
-
-/** A number field with its unit inside, so «20» is never read without «%». */
-function Unit({ unit, children }: { unit: string; children: React.ReactNode }) {
-  return <span className="relative block">{children}<span className="pointer-events-none absolute inset-y-0 right-3.5 grid place-items-center text-sm text-muted-foreground" aria-hidden>{unit}</span></span>
-}
 
 const LENGTHS = [14, 30, 60] as const
 

@@ -287,7 +287,7 @@ async function main() {
   ]
   for (const [key, label] of tabs) {
     await step(`the builder tab «${key}» opens`, async () => {
-      await page.locator('[data-crm-tab]', { hasText: say(label) }).first().click({ timeout: 60000 })
+      await page.getByTestId(`builder-tab-${key}`).click({ timeout: 60000 })
       await settle(page)
       await shoot(page, `03-builder-tab-${key}`)
     })
@@ -295,7 +295,7 @@ async function main() {
 
   await step('a reward is created from an example', async () => {
     try {
-      await page.locator('[data-crm-tab]', { hasText: say('slice2.loyaltyBuilder.tabRewards') }).first().click({ timeout: 60000 })
+      await page.getByTestId('builder-tab-rewards').click({ timeout: 60000 })
       await page.getByRole('button', { name: say('slice2.loyaltyRewards.newReward') }).first().click({ timeout: 60000 })
       await page.getByRole('button', { name: say('slice2.loyaltyRewards.examples.freeCoffee') }).click({ timeout: 60000 })
       await shoot(page, '04-reward-form')
@@ -317,7 +317,7 @@ async function main() {
   await step('the member portal is switched on from the builder', async () => {
     const toggle = page.getByRole('switch', { name: say('slice2.loyaltyBuilder.memberPortalTitle') })
     try {
-      await page.locator('[data-crm-tab]', { hasText: say('slice2.loyaltyBuilder.tabOverview') }).first().click({ timeout: 60000 })
+      await page.getByTestId('builder-tab-overview').click({ timeout: 60000 })
       await toggle.waitFor({ timeout: 60000 })
       if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click()
       await page.waitForFunction(() => true, null, { timeout: 2000 })

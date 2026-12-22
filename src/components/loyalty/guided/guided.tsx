@@ -9,6 +9,7 @@
 import { useId } from "react"
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Minus, Plus, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
 /** One part of the module — one colour, on every screen where it is met. */
@@ -112,13 +113,13 @@ export function StepCard({ title, text, children, footer, testId }: { title: str
 }
 
 /** «Geri» on the left, the way on at the right: the button says where it leads. */
-export function StepNav({ back, next, backLabel, nextLabel, nextTestId = "step-next", children }: { back?: () => void; next?: () => void; backLabel: string; nextLabel?: string; nextTestId?: string; children?: React.ReactNode }) {
+export function StepNav({ back, next, backLabel, nextLabel, nextTestId = "step-next", quiet = false, children }: { /** The way on is not the main button here: saving is. */ quiet?: boolean; back?: () => void; next?: () => void; backLabel: string; nextLabel?: string; nextTestId?: string; children?: React.ReactNode }) {
   return (
     <>
       {back && <Button type="button" variant="ghost" size="lg" className="px-4 max-sm:order-last max-sm:w-full" onClick={back} data-testid="step-back"><ArrowLeft /> {backLabel}</Button>}
       <span className="flex-1 max-sm:hidden" />
       {children}
-      {next && <Button type="button" size="lg" className="max-sm:w-full max-sm:px-3" onClick={next} data-testid={nextTestId}>{nextLabel} <ArrowRight /></Button>}
+      {next && <Button type="button" size="lg" variant={quiet ? "outline" : "default"} className="max-sm:w-full max-sm:px-3" onClick={next} data-testid={nextTestId}>{nextLabel} <ArrowRight /></Button>}
     </>
   )
 }
@@ -233,5 +234,22 @@ export function PreviewFrame({ title, text, children, testId }: { title: string;
       {text && <p className="mt-0.5 text-sm leading-5 text-muted-foreground">{text}</p>}
       <div className="mt-4">{children}</div>
     </section>
+  )
+}
+
+/** A field with its unit inside, so «20» is never read without «%»; `before` — a sign that is read first, as «×2». */
+export function Unit({ unit, before = false, children }: { unit: string; before?: boolean; children: React.ReactNode }) {
+  return <span className="relative block">{children}<span className={cn("pointer-events-none absolute inset-y-0 grid", before ? "left-3.5" : "right-3.5", "place-items-center text-sm text-muted-foreground")} aria-hidden>{unit}</span></span>
+}
+
+/** On or off, said in words: what it is and what follows. */
+export function SwitchLine({ checked, onChange, icon, title, text, testId, disabled }: { checked: boolean; onChange: (next: boolean) => void; icon?: LucideIcon; title: string; text?: string; testId?: string; disabled?: boolean }) {
+  const id = useId()
+  return (
+    <div className="flex items-center gap-3.5 rounded-xl border border-border p-3.5 sm:p-4">
+      {icon && <IconTile icon={icon} tint={checked ? "green" : "stone"} className="max-sm:h-9 max-sm:w-9" />}
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer"><span className="block font-semibold leading-snug">{title}</span>{text && <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{text}</span>}</label>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} data-testid={testId} />
+    </div>
   )
 }
