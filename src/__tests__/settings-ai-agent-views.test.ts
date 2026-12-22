@@ -78,7 +78,7 @@ const AGENT: InboxAgent = {
   systemPrompt: "# Rol\nSatış köməkçisi",
   knowledgeBase: "- LeadDrive CRM Bakıda hazırlanıb",
   replyLanguage: "",
-  model: "claude-haiku-4-5-20251001",
+  model: "claude-haiku-5-5",
   temperature: 0.7,
   escalationEnabled: true,
   greeting: "Salam!",
@@ -144,7 +144,7 @@ describe("the AI agent card as a view", () => {
   })
 
   it("offers the model the demo's agent really answers with", () => {
-    expect(INBOX_AGENT_MODELS.map((model) => model.value)).toContain("claude-haiku-4-5-20251001")
+    expect(INBOX_AGENT_MODELS.map((model) => model.value)).toContain("claude-haiku-5-5")
     expect(LEADDRIVE_AGENT_PROFILE.greeting.length).toBeGreaterThan(0)
   })
 })

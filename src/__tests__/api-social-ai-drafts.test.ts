@@ -15,7 +15,7 @@ const { draftSocialReply, publishReply, requestSocialReplyEnqueue } = vi.hoisted
     reply: "Təşəkkür edirik, sizinlə əlaqə saxlayacağıq.",
     tone: "grateful",
     reasoning: "Thanks the user and keeps the answer concise.",
-    snapshot: { model: "claude-haiku-4-5-20251001", temperature: 0.4, promptVersion: "social-reply-v4-tenant-responder", maskedPromptSha256: "hash", inputTokens: 10, outputTokens: 5 },
+    snapshot: { model: "claude-haiku-5-5", temperature: 0.4, promptVersion: "social-reply-v4-tenant-responder", maskedPromptSha256: "hash", inputTokens: 10, outputTokens: 5 },
   })),
   publishReply: vi.fn(
     async (): Promise<{ ok: boolean; externalReplyId?: string; error?: string; retriable?: boolean }> =>
@@ -76,7 +76,7 @@ vi.mock("@/lib/prisma", () => ({
         configName: "Social AI Agent",
         version: 7,
         systemPrompt: "Use the tenant brand voice.",
-        model: "claude-haiku-4-5-20251001",
+        model: "claude-haiku-5-5",
         temperature: 0.2,
         greeting: "",
         escalationEnabled: true,
@@ -86,7 +86,7 @@ vi.mock("@/lib/prisma", () => ({
         id: "agent-1",
         version: 7,
         systemPrompt: "Use the tenant brand voice.",
-        model: "claude-haiku-4-5-20251001",
+        model: "claude-haiku-5-5",
         temperature: 0.2,
       })),
     },
@@ -188,7 +188,7 @@ beforeEach(() => {
     reply: "Təşəkkür edirik, sizinlə əlaqə saxlayacağıq.",
     tone: "grateful",
     reasoning: "Thanks the user and keeps the answer concise.",
-    snapshot: { model: "claude-haiku-4-5-20251001", temperature: 0.4, promptVersion: "social-reply-v4-tenant-responder", maskedPromptSha256: "hash", inputTokens: 10, outputTokens: 5 },
+    snapshot: { model: "claude-haiku-5-5", temperature: 0.4, promptVersion: "social-reply-v4-tenant-responder", maskedPromptSha256: "hash", inputTokens: 10, outputTokens: 5 },
   })
   publishReply.mockResolvedValue({ ok: true, externalReplyId: "ext-reply-1" })
 })

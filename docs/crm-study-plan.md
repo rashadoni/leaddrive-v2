@@ -317,7 +317,7 @@
 ## PHASE 6: AI — 4 тикета
 
 ### S-040: AI Command Center — конфигурация
-- Model selector (Claude Opus 4.6, Sonnet 4.6, Haiku 4.5)
+- Model selector (Claude Opus 4.6, Sonnet 4.6, Haiku 5.5)
 - Agent configuration constructor
 - System prompts, token limits, temperature
 - Knowledge base integration (article selection)

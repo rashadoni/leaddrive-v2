@@ -24,6 +24,7 @@ import { validateSandboxMessages, SANDBOX_MAX_MESSAGES, SANDBOX_MAX_CONTENT } fr
 import { POST } from "@/app/api/v1/ai-configs/[id]/test/route"
 import { prisma } from "@/lib/prisma"
 import { requireAuth } from "@/lib/api-auth"
+import { SMALL_TASK_THINKING_TOKENS } from "@/lib/ai/small-task"
 
 // The AI gateway (src/lib/ai/gateway) falls back to the platform key, and an
 // installation without one has no AI: the mocked client stands behind this one.
@@ -67,7 +68,7 @@ describe("validateSandboxMessages", () => {
 })
 
 describe("POST /ai-configs/[id]/test", () => {
-  const okConfig = { model: "claude-haiku-4-5-20251001", systemPrompt: "Be nice", temperature: 0.5, maxTokens: 2048, toolsEnabled: ["add_note"] }
+  const okConfig = { model: "claude-haiku-5-5", systemPrompt: "Be nice", temperature: 0.5, maxTokens: 2048, toolsEnabled: ["add_note"] }
 
   it("404 when the config isn't in the org", async () => {
     vi.mocked(prisma.aiAgentConfig.findFirst).mockResolvedValue(null as never)
@@ -99,8 +100,9 @@ describe("POST /ai-configs/[id]/test", () => {
     const callArg = llmCreate.mock.calls[0][0]
     expect(callArg.system).toBe("Be nice")
     expect("tools" in callArg).toBe(false)
-    // output tokens capped for a preview
-    expect(callArg.max_tokens).toBeLessThanOrEqual(1024)
+    // The answer is capped for a preview; Haiku 5.5 gets its room to think on top.
+    expect(callArg.max_tokens).toBeLessThanOrEqual(1024 + SMALL_TASK_THINKING_TOKENS)
+    expect("temperature" in callArg).toBe(false)
     expect(vi.mocked(prisma.aiInteractionLog.create)).toHaveBeenCalledTimes(1)
   })
 

@@ -80,7 +80,7 @@ function task(overrides: Record<string, unknown> = {}) {
       agentSnapshot: {
         id: "agent-1",
         version: 4,
-        model: "claude-haiku-4-5-20251001",
+        model: "claude-haiku-5-5",
         binding: "SUBJECT",
         systemPrompt: "SECRET INTERNAL PROMPT",
       },
@@ -217,7 +217,7 @@ describe("manual engagement tasks API", () => {
         agent: {
           id: "agent-1",
           version: 4,
-          model: "claude-haiku-4-5-20251001",
+          model: "claude-haiku-5-5",
           binding: "SUBJECT",
         },
       },

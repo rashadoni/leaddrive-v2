@@ -12,7 +12,8 @@ import { createTicketWithAssignment } from "@/lib/ticket-factory"
 import { ASSISTANT_ESCALATION_DESCRIPTION_HEAD, chatTicketDescription } from "@/lib/ticketing/chat-transcript"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 import { assistantEscalationSubject } from "@/lib/ticketing/customer-ticket-text"
-import { resolveAiModel } from "@/lib/ai/budget"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
+import { SMALL_TASK_MODEL } from "@/lib/ai/small-task"
 import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
 import { TERMINAL_TICKET_STATUSES } from "@/lib/ticketing/agent-desktop"
 import { guardOmnichannelOffers } from "@/lib/inbox/omnichannel-commitment-rules"
@@ -441,7 +442,7 @@ export async function POST(req: NextRequest) {
   })
   if (portalAi) {
     const startTime = Date.now()
-    let usedModel = "claude-haiku-4-5-20251001"
+    let usedModel: string = SMALL_TASK_MODEL
     let usage: { input_tokens: number; output_tokens: number } | undefined
 
     try {
@@ -453,7 +454,7 @@ export async function POST(req: NextRequest) {
       const guardrailPrompts = await getGuardrails(user.organizationId)
 
       // Determine model and parameters from config or defaults
-      const model = resolveAiModel(agentConfig?.model, "claude-haiku-4-5-20251001")
+      const model = agentModel(agentConfig?.model)
       const maxTokens = agentConfig?.maxTokens || 2048
       const temperature = agentConfig?.temperature ?? 0.7
       const kbMaxArticles = agentConfig?.kbMaxArticles || 5
@@ -543,9 +544,7 @@ export async function POST(req: NextRequest) {
       }))
 
       const response = await client.messages.create({
-        model,
-        max_tokens: maxTokens,
-        temperature,
+        ...modelRequest(model, maxTokens, temperature),
         system: maskedSystemPrompt,
         messages: maskedMessages,
       })

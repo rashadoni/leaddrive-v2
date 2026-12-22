@@ -1,6 +1,6 @@
 /**
  * The small text tasks on Claude Haiku 5.5. The model here behaves the way the real one does where
- * it differs from Haiku 4.5: it refuses a temperature with a 400, its answer comes after a thinking
+ * it differs from the models before it: it refuses a temperature with a 400, its answer comes after a thinking
  * block, and a limit with no room to think ends the reply before a word of it is written. A call
  * written for the old model fails each of these quietly — as «AI said nothing».
  */
@@ -61,7 +61,8 @@ import { generateTriageSuggestion } from "@/lib/ai/triage"
 import { aiSentimentDetailed } from "@/lib/sentiment"
 import { compareAnswers, extractCharacter, extractKnowledge } from "@/lib/inbox/learning/judge"
 import { KNOWN_AI_MODELS, calculateAiCost } from "@/lib/ai/budget"
-import { answerText } from "@/lib/ai/small-task"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
 const ticket = { id: "t1", organizationId: "org-1", subject: "Sistemə girə bilmirik", description: "Satış dayanıb" }
 
@@ -125,9 +126,18 @@ describe("the model around them", () => {
     expect(calculateAiCost("claude-haiku-5-5", 1, 0, { readTokens: 200_000 })).toBeCloseTo(0.01, 4)
   })
 
-  it("is not offered to agents: their calls send a temperature, and it would refuse every one", () => {
-    expect(KNOWN_AI_MODELS).not.toContain("claude-haiku-5-5")
-    expect(KNOWN_AI_MODELS).toContain("claude-haiku-4-5-20251001")
+  it("is offered to agents, and called without the temperature it refuses", () => {
+    expect(KNOWN_AI_MODELS).toContain(SMALL_TASK_MODEL)
+    expect(modelRequest(SMALL_TASK_MODEL, 500, 0.7)).toEqual(smallTask(500))
+    expect(modelRequest("claude-sonnet-4-6", 500, 0.7)).toEqual({ model: "claude-sonnet-4-6", max_tokens: 500, temperature: 0.7 })
+  })
+
+  it("answers for a stored model that is not offered any more", () => {
+    const gone = ["claude-haiku", "4", "5", "20251001"].join("-")
+    expect(KNOWN_AI_MODELS).not.toContain(gone)
+    expect(agentModel(gone)).toBe(SMALL_TASK_MODEL)
+    expect(agentModel(null)).toBe(SMALL_TASK_MODEL)
+    expect(agentModel("claude-opus-4-8")).toBe("claude-opus-4-8")
   })
 
   it("an answer that never came is empty, not the thinking", () => {

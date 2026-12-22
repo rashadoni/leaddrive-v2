@@ -913,7 +913,7 @@ async function main() {
         data: {
           organizationId: org.id,
           configName: String((c as any).config_name || "Default"),
-          model: String((c as any).model || "claude-haiku-4-5-20251001"),
+          model: String((c as any).model || "claude-haiku-5-5"),
           maxTokens: toInt((c as any).max_tokens) || 1024,
           temperature: toFloat((c as any).temperature) || 1.0,
           systemPrompt: toStr((c as any).system_prompt_template),

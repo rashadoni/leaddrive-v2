@@ -93,8 +93,8 @@ describe("ai relevance judge", () => {
       expect.objectContaining({ maxRetries: 0, timeout: 5_000 }),
     )
     const call = deps.create.mock.calls[0]?.[0]
-    // 16, а не 8: на проде вердикт не доезжал в восьми токенах.
-    expect(call).toMatchObject({ max_tokens: 16 })
+    // 16 на вердикт и место на размышление сверху.
+    expect(call).toMatchObject({ max_tokens: 3016 })
     expect(call.messages[0].content).toContain("Platform: instagram")
     expect(call.messages[0].content).toContain("Parent publication:")
   })
@@ -135,16 +135,19 @@ describe("ai relevance judge", () => {
    * обрезка по max_tokens оставляла преамбулу, и строгое равенство отвечало
    * INVALID_RESPONSE почти всегда. Согласие с разметкой вышло 3% и 8% — то есть
    * судья был бы бесполезен, а по логам выглядел бы просто «неуверенным».
+   *
+   * Haiku 5.5 начатый за неё ответ отклоняет (400), а рассуждает отдельным блоком,
+   * который в вердикт попасть не должен.
    */
-  it("starts the answer for the model so it cannot open with a preamble", async () => {
-    deps.create.mockResolvedValueOnce(reply("about_subject"))
-    await judgeSubjectRelevance("org-1", input)
+  it("starts no answer for the model and reads the verdict past its thinking", async () => {
+    deps.create.mockResolvedValueOnce({
+      content: [{ type: "thinking", thinking: "unsure at first" }, { type: "text", text: "about_subject" }],
+    })
+    const result = await judgeSubjectRelevance("org-1", input)
 
     const [request] = deps.create.mock.calls[0]
-    expect(request.messages.at(-1)).toEqual({ role: "assistant", content: "verdict:" })
-    // Без пробела на конце: иначе провайдер отвергает начатый ответ.
-    expect(request.messages.at(-1).content).not.toMatch(/\s$/)
-    expect(request.max_tokens).toBeGreaterThanOrEqual(12)
+    expect(request.messages.map((message: { role: string }) => message.role)).toEqual(["user"])
+    expect(result.verdict).toBe("about_subject")
   })
 
   it("forbids explanation in the prompt", () => {

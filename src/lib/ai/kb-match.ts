@@ -2,8 +2,9 @@ import { anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { prisma } from "@/lib/prisma"
 import { calculateAiCost } from "@/lib/ai/budget"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 
-const KB_MODEL = "claude-haiku-4-5-20251001"
+const KB_MODEL = SMALL_TASK_MODEL
 
 export interface KbMatchResult {
   articleId: string
@@ -102,8 +103,7 @@ Output STRICT JSON (no markdown, no code fences):
   let response: KbMatchModelResponse
   try {
     response = await anthropic.messages.create({
-      model: KB_MODEL,
-      max_tokens: 300,
+      ...smallTask(300),
       messages: [{ role: "user", content: maskedPrompt }],
     }) as KbMatchModelResponse
   } catch (e) {

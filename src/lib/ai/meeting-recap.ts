@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma"
 import { calculateAiCost } from "@/lib/ai/budget"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 
-const RECAP_MODEL = "claude-haiku-4-5-20251001"
+const RECAP_MODEL = SMALL_TASK_MODEL
 
 export interface MeetingRecapDraft {
   summary: string
@@ -102,8 +103,7 @@ Produce STRICT JSON (no markdown, no code fences):
   let response: RecapModelResponse
   try {
     response = await anthropic.messages.create({
-      model: RECAP_MODEL,
-      max_tokens: 900,
+      ...smallTask(900),
       messages: [{ role: "user", content: maskedPrompt }],
     }) as RecapModelResponse
   } catch (e) {

@@ -41,7 +41,7 @@ vi.mock("@/lib/prisma", () => ({
 }))
 
 vi.mock("@/lib/ai/budget", () => ({
-  KNOWN_AI_MODELS: ["claude-haiku-4-5-20251001", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-opus-4-8"],
+  KNOWN_AI_MODELS: ["claude-haiku-5-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-6", "claude-opus-4-8"],
 }))
 
 import { GET, PUT } from "@/app/api/v1/social/agent/route"
@@ -66,7 +66,7 @@ describe("social agent persona API", () => {
     const json = await res.json()
 
     expect(res.status).toBe(200)
-    expect(json.data).toMatchObject({ configured: false, model: "claude-haiku-4-5-20251001" })
+    expect(json.data).toMatchObject({ configured: false, model: "claude-haiku-5-5" })
   })
 
   it("scopes the lookup to the tenant and agentType social", async () => {
@@ -83,7 +83,7 @@ describe("social agent persona API", () => {
         configName: "Legacy Social Agent",
         version: 7,
         systemPrompt: "Legacy prompt",
-        model: "claude-haiku-4-5-20251001",
+        model: "claude-haiku-5-5",
         temperature: 0.2,
         greeting: null,
         escalationEnabled: true,
@@ -136,7 +136,7 @@ describe("social agent persona API", () => {
       configName: "Social AI Agent",
       version: 2,
       systemPrompt: "Old voice",
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
       temperature: 0.2,
       greeting: null,
       escalationEnabled: true,

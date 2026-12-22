@@ -1,61 +1,29 @@
 "use client"
 
 /**
- * D8 Loyalty — slice-2-full Phase B admin UI: earn-rule catalog.
- *
- * Admin CRUD over LoyaltyEarnRule. Each rule answers "how does this
- * trigger (purchase / signup / referral / ...) translate into points?"
- * Rules are evaluated in (priority DESC, createdAt ASC) order; first
- * match wins.
- *
- * Slice-2-full earn-pipeline (D8 Phase C) reads from this table.
+ * What points are given for: the list of rules and the form that makes one in three steps — for what, how many, on what
+ * terms — with the points each tier would get beside it, counted by the rule engine itself (`earnPreview`).
+ * What a rule is for stays as it was once the rule exists. A rule gives points one way: by the amount, or a fixed number.
  */
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { seedLanguage, shownRuleName } from "@/lib/loyalty/seed-texts"
-import { MotionCard } from "@/components/ui/motion"
-import { HelpButton } from "@/components/help/help-button"
-import { InfoHint } from "@/components/info-hint"
-import { LoyaltyFormActions } from "@/components/loyalty/loyalty-form-actions"
+import { Cake, CalendarDays, ChevronDown, ClipboardCheck, Coins, Crown, Gift, Handshake, MessageSquareHeart, NotebookPen, Plus, ReceiptText, Save, Settings2, ShoppingBag, Sparkles, UserPlus, Users, type LucideIcon } from "lucide-react"
+import { CatalogHead, CatalogRow, DaysChoice, FirstLook, FormHead, Loading, OnOff, Refused, dayOf, momentOf, shownDay, useCatalog } from "@/components/loyalty/guided/catalog"
+import { ChoiceTile, Chip, GuidedLayout, IconTile, Labeled, PreviewFrame, Question, StepCard, StepNav, StepRail, SwitchLine, Unit, type Tint } from "@/components/loyalty/guided/guided"
 import { LoyaltyConfirmDialog } from "@/components/loyalty/loyalty-confirm-dialog"
-import { buildEarnRuleWizardPayload, type EarnRuleWizardScenario } from "@/lib/loyalty/ux"
-import {
-  AlertCircle,
-  Coins,
-  Loader2,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Trash2,
-  X,
-} from "lucide-react"
+import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { getCurrencySymbol, defaultCurrencyCode } from "@/lib/currency"
+import { MAX_POINTS_FLAT, MAX_POINTS_RATE, type EarnRuleTrigger } from "@/lib/loyalty/limits"
+import { earnPreview, type PreviewTier } from "@/lib/loyalty/preview"
+import { seedLanguage, shownRuleName, shownTier } from "@/lib/loyalty/seed-texts"
+import { tierColor } from "@/lib/loyalty/tier-colors"
 
-type Trigger =
-  | "purchase"
-  | "deal_won"
-  | "signup"
-  | "referral"
-  | "birthday"
-  | "review"
-  | "survey"
-  | "custom"
-
-const TRIGGERS: Trigger[] = [
-  "purchase",
-  "deal_won",
-  "signup",
-  "referral",
-  "birthday",
-  "review",
-  "survey",
-  "custom",
-]
-
-interface LoyaltyEarnRuleRow {
+interface RuleRow {
   id: string
-  organizationId: string
   name: string
-  trigger: string
+  trigger: EarnRuleTrigger
   pointsRate: number | null
   pointsFlat: number | null
   minOrderAmount: number | null
@@ -65,772 +33,320 @@ interface LoyaltyEarnRuleRow {
   isActive: boolean
   validFrom: string | null
   validUntil: string | null
-  metadata: Record<string, unknown>
-  createdBy: string | null
-  createdAt: string
-  updatedAt: string
 }
 
-interface ListResponse {
-  rules: LoyaltyEarnRuleRow[]
-  total: number
-}
-
-interface FormState {
+interface Draft {
   name: string
-  trigger: Trigger
-  pointsRate: string
-  pointsFlat: string
-  minOrderAmount: string
-  productCategory: string
+  trigger: EarnRuleTrigger
+  way: "rate" | "flat"
+  points: string
+  minOrder: string
+  category: string
   priority: string
-  applyTierMultiplier: boolean
+  tiers: boolean
+  from: string
+  until: string
   isActive: boolean
-  validFrom: string
-  validUntil: string
 }
 
-const EMPTY_FORM: FormState = {
-  name: "",
-  trigger: "purchase",
-  pointsRate: "",
-  pointsFlat: "",
-  minOrderAmount: "",
-  productCategory: "",
-  priority: "0",
-  applyTierMultiplier: true,
-  isActive: true,
-  validFrom: "",
-  validUntil: "",
-}
+/** What a rule may be for, each with the picture it has everywhere in the module. */
+const WHY: Array<{ key: EarnRuleTrigger; icon: LucideIcon; tint: Tint; flat: string }> = [
+  { key: "purchase", icon: ShoppingBag, tint: "green", flat: "100" },
+  { key: "signup", icon: UserPlus, tint: "teal", flat: "100" },
+  { key: "birthday", icon: Cake, tint: "rose", flat: "100" },
+  { key: "referral", icon: Users, tint: "orange", flat: "250" },
+  { key: "review", icon: MessageSquareHeart, tint: "amber", flat: "50" },
+  { key: "survey", icon: ClipboardCheck, tint: "teal", flat: "50" },
+  { key: "deal_won", icon: Handshake, tint: "green", flat: "100" },
+  { key: "custom", icon: Settings2, tint: "stone", flat: "100" },
+]
+const lookOf = (trigger: string) => WHY.find((row) => row.key === trigger) ?? WHY[WHY.length - 1]
+/** Only these know an amount to count from. */
+const byAmount = (trigger: EarnRuleTrigger) => trigger === "purchase" || trigger === "deal_won"
 
-const BUSINESS_SCENARIOS: Trigger[] = ["purchase", "signup", "referral", "birthday", "review", "survey", "custom"]
+const STEPS = ["why", "points", "terms"] as const
+type Step = (typeof STEPS)[number]
+type Gap = "points" | "whole" | "much" | "name" | "days"
 
-function defaultFlatForTrigger(trigger: Trigger): string {
-  if (trigger === "signup") return "100"
-  if (trigger === "referral") return "250"
-  if (trigger === "birthday") return "100"
-  if (trigger === "review" || trigger === "survey") return "50"
-  return "100"
-}
+const number = (value: string) => Number(value.replace(",", ".").trim())
+const amountOnly = (value: string) => value.replace(/[^\d.,]/g, "")
+const optional = (value: string) => (value.trim() === "" ? null : number(value))
+const written = (value: number | null) => (value === null ? "" : String(value))
 
-function toIsoOrNull(local: string): string | null {
-  if (!local) return null
-  const d = new Date(local)
-  if (isNaN(d.getTime())) return null
-  return d.toISOString()
-}
-
-function toLocalInput(iso: string | null): string {
-  if (!iso) return ""
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ""
-  // YYYY-MM-DDTHH:mm for <input type="datetime-local">
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+function gapOf(step: Step, draft: Draft): Gap | null {
+  if (step === "points") {
+    const points = number(draft.points)
+    if (!(points > 0)) return "points"
+    if (draft.way === "flat" && !Number.isInteger(points)) return "whole"
+    if (points > (draft.way === "flat" ? MAX_POINTS_FLAT : MAX_POINTS_RATE)) return "much"
+  }
+  if (step === "terms") {
+    if (!draft.name.trim()) return "name"
+    if (draft.from && draft.until && draft.from > draft.until) return "days"
+  }
+  return null
 }
 
 export function EarnRulesSection({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("slice2.loyaltyEarnRules")
+  const g = useTranslations("slice2.loyaltyGuide.earn")
   const tc = useTranslations("slice2.common")
   const locale = useLocale()
-  const shownName = (row: LoyaltyEarnRuleRow) => shownRuleName(row.name, seedLanguage(locale))
+  const { rows, failed, busy, load, send } = useCatalog<RuleRow>("/api/v1/loyalty-earn-rules", "rules")
+  const [open, setOpen] = useState<RuleRow | "new" | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+  const [going, setGoing] = useState<RuleRow | null>(null)
+  const nameOf = (row: RuleRow) => shownRuleName(row.name, seedLanguage(locale))
+  const symbol = getCurrencySymbol()
 
-  const [data, setData] = useState<ListResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [triggerFilter, setTriggerFilter] = useState<Trigger | "">("")
-  const [activeFilter, setActiveFilter] = useState<"" | "true" | "false">("")
+  if (open) return <RuleForm row={open === "new" ? null : open} busy={busy} send={send} onDone={() => setOpen(null)} />
 
-  const [showForm, setShowForm] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormState>(EMPTY_FORM)
-  const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<LoyaltyEarnRuleRow | null>(null)
-
-  const load = useCallback(async function load() {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams()
-      if (triggerFilter) params.set("trigger", triggerFilter)
-      if (activeFilter) params.set("active", activeFilter)
-      const qs = params.toString() ? `?${params.toString()}` : ""
-      const res = await fetch(`/api/v1/loyalty-earn-rules${qs}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = (await res.json()) as ListResponse
-      setData(json)
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorFetchFailed"))
-    } finally {
-      setLoading(false)
-    }
-  }, [activeFilter, tc, triggerFilter])
-
-  useEffect(() => {
-    load()
-  }, [load])
-
-  function openCreate() {
-    setEditingId(null)
-    setForm({
-      ...EMPTY_FORM,
-      name: t("defaultRuleNames.purchase"),
-      pointsRate: "1",
-    })
-    setAdvancedOpen(false)
-    setShowForm(true)
+  async function change(row: RuleRow, isActive: boolean) {
+    const answer = await send("PATCH", `/${row.id}`, { isActive })
+    setRefused(answer.ok ? null : tc("errorGeneric"))
   }
-
-  function openEdit(row: LoyaltyEarnRuleRow) {
-    setEditingId(row.id)
-    setForm({
-      name: shownName(row),
-      trigger: row.trigger as Trigger,
-      pointsRate: row.pointsRate === null ? "" : String(row.pointsRate),
-      pointsFlat: row.pointsFlat === null ? "" : String(row.pointsFlat),
-      minOrderAmount:
-        row.minOrderAmount === null ? "" : String(row.minOrderAmount),
-      productCategory: row.productCategory ?? "",
-      priority: String(row.priority),
-      applyTierMultiplier: row.applyTierMultiplier,
-      isActive: row.isActive,
-      validFrom: toLocalInput(row.validFrom),
-      validUntil: toLocalInput(row.validUntil),
-    })
-    setAdvancedOpen(true)
-    setShowForm(true)
+  async function remove(row: RuleRow) {
+    const answer = await send("DELETE", `/${row.id}`)
+    setGoing(null)
+    setRefused(answer.ok ? null : tc("errorDeleteFailed"))
   }
-
-  function closeForm() {
-    setShowForm(false)
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setAdvancedOpen(false)
-  }
-
-  function chooseScenario(trigger: Trigger) {
-    const purchaseLike = trigger === "purchase" || trigger === "deal_won"
-    setForm({
-      ...form,
-      trigger,
-      name: form.name.trim() ? form.name : t(`defaultRuleNames.${trigger}`),
-      pointsRate: purchaseLike ? form.pointsRate || "1" : "",
-      pointsFlat: purchaseLike ? "" : form.pointsFlat || defaultFlatForTrigger(trigger),
-      minOrderAmount: purchaseLike ? form.minOrderAmount : "",
-      applyTierMultiplier: purchaseLike,
-    })
-  }
-
-  function chooseAwardType(type: "rate" | "flat") {
-    setForm({
-      ...form,
-      pointsRate: type === "rate" ? form.pointsRate || "1" : "",
-      pointsFlat: type === "flat" ? form.pointsFlat || defaultFlatForTrigger(form.trigger) : "",
-    })
-  }
-
-  async function submit() {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      if (!form.name.trim()) throw new Error(t("errorNameRequired"))
-      const rate = form.pointsRate.trim() === "" ? null : Number(form.pointsRate)
-      const flat = form.pointsFlat.trim() === "" ? null : Number(form.pointsFlat)
-      if (rate === null && flat === null) {
-        throw new Error(t("errorAwardRequired"))
-      }
-      if (rate !== null && (!Number.isFinite(rate) || rate < 0)) {
-        throw new Error(t("errorRateInvalid"))
-      }
-      if (flat !== null && (!Number.isInteger(flat) || flat < 0)) {
-        throw new Error(t("errorFlatInvalid"))
-      }
-      if (rate !== null && flat !== null) {
-        throw new Error(t("errorSingleAward"))
-      }
-      const moa =
-        form.minOrderAmount.trim() === "" ? null : Number(form.minOrderAmount)
-      if (moa !== null && (!Number.isFinite(moa) || moa < 0)) {
-        throw new Error(t("errorMinOrderInvalid"))
-      }
-      const prio = Number(form.priority)
-      if (!Number.isInteger(prio)) {
-        throw new Error(t("errorPriorityInvalid"))
-      }
-
-      let res: Response
-      if (editingId) {
-        const payload = {
-          name: form.name.trim(),
-          trigger: form.trigger,
-          pointsRate: rate,
-          pointsFlat: flat,
-          minOrderAmount: moa,
-          productCategory: form.productCategory.trim() || null,
-          priority: prio,
-          applyTierMultiplier: form.applyTierMultiplier,
-          isActive: form.isActive,
-          validFrom: toIsoOrNull(form.validFrom),
-          validUntil: toIsoOrNull(form.validUntil),
-        }
-        // PATCH — drop `trigger` (immutable for taxonomy stability).
-        // The name goes only when it was changed: a default one is shown in the screen's language, not rewritten into it.
-        const before = data?.rules.find((row) => row.id === editingId)
-        const { trigger: _trigger, name, ...rest } = payload
-        void _trigger
-        const patchable = before && name === shownName(before) ? rest : { ...rest, name }
-        res = await fetch(`/api/v1/loyalty-earn-rules/${editingId}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(patchable),
-        })
-      } else {
-        const payload = buildEarnRuleWizardPayload({
-          name: form.name,
-          scenario: form.trigger as EarnRuleWizardScenario,
-          awardType,
-          pointsRate: rate,
-          pointsFlat: flat,
-          minOrderAmount: moa,
-          productCategory: form.productCategory,
-          priority: prio,
-          applyTierMultiplier: form.applyTierMultiplier,
-          isActive: form.isActive,
-          validFrom: toIsoOrNull(form.validFrom),
-          validUntil: toIsoOrNull(form.validUntil),
-        })
-        res = await fetch("/api/v1/loyalty-earn-rules", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        })
-      }
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
-      closeForm()
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorGeneric"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function remove(row: LoyaltyEarnRuleRow) {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/v1/loyalty-earn-rules/${row.id}`, {
-        method: "DELETE",
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
-      setDeleteTarget(null)
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorDeleteFailed"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function toggleActive(row: LoyaltyEarnRuleRow) {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/v1/loyalty-earn-rules/${row.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ isActive: !row.isActive }),
-      })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`)
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorGeneric"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const rules = data?.rules ?? []
-  const noRules = !loading && rules.length === 0
-  const awardType: "rate" | "flat" = form.pointsRate.trim() !== "" && form.pointsFlat.trim() === "" ? "rate" : "flat"
-  const showAdvanced = !!editingId || advancedOpen
-  const showPurchaseFields = form.trigger === "purchase" || form.trigger === "deal_won"
-  const exampleAmount = 100
-  const previewPoints =
-    form.pointsRate.trim() !== ""
-      ? Math.round(exampleAmount * Number(form.pointsRate || 0))
-      : Number(form.pointsFlat || 0)
-  const hasDualAward = form.pointsRate.trim() !== "" && form.pointsFlat.trim() !== ""
+  const make = <Button size="lg" className="px-6" onClick={() => { setRefused(null); setOpen("new") }} data-testid="catalog-new"><Plus /> {t("newRule")}</Button>
 
   return (
-      <div className="max-w-6xl mx-auto">
-        <header className={`mb-6 flex items-start gap-4 flex-wrap ${embedded ? "justify-end" : "justify-between"}`}>
-          {!embedded && (
-            <div className="min-w-0">
-              <h1 className="text-3xl font-bold flex flex-wrap items-center gap-2">
-                <Coins className="w-8 h-8 text-primary" />
-                {t("title")}
-                <HelpButton slug="loyalty-earn-rules" variant="label" />
-              </h1>
-              <p className="text-muted-foreground mt-2 max-w-2xl">
-                {t("subtitle")}
-              </p>
-            </div>
-          )}
-          <div className="flex gap-2">
-            <button
-              onClick={openCreate}
-              disabled={busy}
-              className="inline-flex items-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 disabled:opacity-50" data-crm-button="default"
-            >
-              <Plus className="w-4 h-4" />
-              {t("newRule")}
-            </button>
-            <button
-              onClick={load}
-              disabled={loading || busy}
-              className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted disabled:opacity-50"
-              aria-label={tc("refresh")}
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
-        </header>
-
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <label className="text-xs font-medium">{t("filterTrigger")}</label>
-          <select
-            value={triggerFilter}
-            onChange={(e) => setTriggerFilter(e.target.value as Trigger | "")}
-            className="px-2 py-1 border border-input rounded text-sm"
-          >
-            <option value="">{t("filterAll")}</option>
-            {TRIGGERS.map((tr) => (
-              <option key={tr} value={tr}>
-                {t(`triggers.${tr}`)}
-              </option>
-            ))}
-          </select>
-          <label className="text-xs font-medium ml-2">{t("filterStatus")}</label>
-          <select
-            value={activeFilter}
-            onChange={(e) =>
-              setActiveFilter(e.target.value as "" | "true" | "false")
-            }
-            className="px-2 py-1 border border-input rounded text-sm"
-          >
-            <option value="">{t("filterAll")}</option>
-            <option value="true">{t("statusActive")}</option>
-            <option value="false">{t("statusInactive")}</option>
-          </select>
-        </div>
-
-        {error && (
-          <MotionCard className="mb-4 p-4 border border-destructive bg-destructive/10 rounded-lg flex items-start gap-2">
-            <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-            <p className="text-sm">{error}</p>
-          </MotionCard>
-        )}
-
-        {showForm && (
-          <MotionCard className="mb-6 p-4 border border-border rounded-lg">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-semibold">
-                {editingId ? t("editRule") : t("createRule")}
-              </h2>
-              <button
-                onClick={closeForm}
-                className="p-1 rounded hover:bg-muted"
-                aria-label={tc("close")}
+    <div className="mx-auto max-w-6xl">
+      <CatalogHead icon={Coins} tint="amber" title={t("title")} text={t("subtitle")} help="loyalty-earn-rules" embedded={embedded}>{rows && rows.length > 0 && make}</CatalogHead>
+      {refused && <Refused text={refused} />}
+      {failed && !rows && <Refused text={tc("errorFetchFailed")} onRetry={() => void load()} />}
+      {!rows && !failed && <Loading />}
+      {rows?.length === 0 && <FirstLook icon={Coins} tint="amber" title={t("emptyTitle")} text={t("emptyDesc")}>{make}</FirstLook>}
+      {rows && rows.length > 0 && (
+        <OnOff rows={rows}>
+          {(shown) => shown.map((row) => {
+            const look = lookOf(row.trigger)
+            return (
+              <CatalogRow
+                key={row.id} active={row.isActive} busy={busy} onActive={(next) => void change(row, next)} onEdit={() => { setRefused(null); setOpen(row) }} onDelete={() => setGoing(row)}
+                picture={<IconTile icon={look.icon} tint={look.tint} />}
+                title={nameOf(row)}
+                text={[
+                  t(`triggers.${row.trigger}`),
+                  row.minOrderAmount ? g("line.min", { amount: `${loyaltyNumber(row.minOrderAmount, locale)} ${symbol}` }) : null,
+                  row.applyTierMultiplier ? g("line.tiers") : null,
+                  row.validUntil ? g("line.until", { day: shownDay(dayOf(row.validUntil)) }) : null,
+                ].filter(Boolean).join(" · ")}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <LoyaltyFormActions
-              busy={busy}
-              cancelLabel={tc("cancel")}
-              submitLabel={editingId ? tc("save") : tc("create")}
-              helperText={tc("liveFormHint")}
-              submitDisabled={!form.name.trim()}
-              onCancel={closeForm}
-              onSubmit={submit}
-            />
-            {!editingId && (
-              <div className="mb-4 space-y-4">
-                <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("wizardScenario")}</p>
-                  <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-                    {BUSINESS_SCENARIOS.map((tr) => (
-                      <button
-                        key={tr}
-                        type="button"
-                        onClick={() => chooseScenario(tr)}
-                        className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
-                          form.trigger === tr ? "border-primary bg-primary/5 text-foreground" : "hover:bg-muted"
-                        }`}
-                      >
-                        <span className="font-medium">{t(`triggers.${tr}`)}</span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">{t(`scenarioHelp.${tr}`)}</span>
-                      </button>
-                    ))}
+                <p className="text-base font-semibold tabular-nums @[720px]:w-44 @[720px]:text-right">{row.pointsRate !== null ? g("line.rate", { points: loyaltyNumber(row.pointsRate, locale), symbol }) : g("line.flat", { points: loyaltyNumber(row.pointsFlat ?? 0, locale) })}</p>
+              </CatalogRow>
+            )
+          })}
+        </OnOff>
+      )}
+      <LoyaltyConfirmDialog
+        open={Boolean(going)} busy={busy} confirmLabel={tc("delete")} cancelLabel={tc("cancel")}
+        title={going ? t("deleteDialogTitle", { name: nameOf(going) }) : ""} description={g("deleteText")}
+        onOpenChange={(next) => { if (!next) setGoing(null) }} onConfirm={() => { if (going) void remove(going) }}
+      />
+    </div>
+  )
+}
+
+const LOOK = { why: { icon: Gift, tint: "orange" }, points: { icon: Coins, tint: "amber" }, terms: { icon: NotebookPen, tint: "teal" } } as const
+
+function RuleForm({ row, busy, send, onDone }: { row: RuleRow | null; busy: boolean; send: ReturnType<typeof useCatalog<RuleRow>>["send"]; onDone: () => void }) {
+  const t = useTranslations("slice2.loyaltyEarnRules")
+  const g = useTranslations("slice2.loyaltyGuide.earn")
+  const c = useTranslations("slice2.loyaltyGuide.common")
+  const tc = useTranslations("slice2.common")
+  const locale = useLocale()
+  const symbol = getCurrencySymbol()
+  const first = row ? shownRuleName(row.name, seedLanguage(locale)) : t("defaultRuleNames.purchase")
+  const [draft, setDraft] = useState<Draft>(() => row
+    ? { name: first, trigger: row.trigger, way: row.pointsRate !== null ? "rate" : "flat", points: written(row.pointsRate ?? row.pointsFlat), minOrder: written(row.minOrderAmount), category: row.productCategory ?? "", priority: String(row.priority), tiers: row.applyTierMultiplier, from: dayOf(row.validFrom), until: dayOf(row.validUntil), isActive: row.isActive }
+    : { name: first, trigger: "purchase", way: "rate", points: "1", minOrder: "", category: "", priority: "0", tiers: true, from: "", until: "", isActive: true })
+  const [step, setStep] = useState<Step>(row ? "points" : "why")
+  const [gap, setGap] = useState<Gap | null>(null)
+  const [tried, setTried] = useState<ReadonlySet<Step>>(new Set())
+  const [refused, setRefused] = useState<string | null>(null)
+  const [finer, setFiner] = useState(Boolean(row && (row.productCategory || row.priority !== 0)))
+  const top = useRef<HTMLDivElement>(null)
+  const change = (part: Partial<Draft>) => { setDraft((now) => ({ ...now, ...part })); setGap(null); setRefused(null) }
+  const said = (...gaps: Gap[]) => (gap && gaps.includes(gap) ? g(`gaps.${gap}`) : null)
+  const at = STEPS.indexOf(step)
+  const amount = byAmount(draft.trigger)
+
+  useEffect(() => {
+    if (gap) top.current?.querySelector<HTMLElement>("[data-problem] input")?.focus()
+  }, [gap])
+
+  /** Another reason brings its own usual points and its own name, unless the name was written by hand. */
+  function choose(trigger: EarnRuleTrigger) {
+    const own = draft.name.trim() && !WHY.some((one) => draft.name === t(`defaultRuleNames.${one.key}`))
+    const rate = byAmount(trigger)
+    change({ trigger, name: own ? draft.name : t(`defaultRuleNames.${trigger}`), way: rate ? "rate" : "flat", points: rate ? "1" : lookOf(trigger).flat, minOrder: rate ? draft.minOrder : "", tiers: rate })
+  }
+  const stop = (where: Step, found: Gap) => { setStep(where); setGap(found); setTried((now) => new Set(now).add(where)) }
+  function goOn() {
+    const found = gapOf(step, draft)
+    if (found) return stop(step, found)
+    setStep(STEPS[at + 1])
+  }
+  async function save() {
+    for (const each of STEPS) {
+      const found = gapOf(each, draft)
+      if (found) return stop(each, found)
+    }
+    const answer = await send(row ? "PATCH" : "POST", row ? `/${row.id}` : "", {
+      // A default name is shown in the screen's language: it goes only when it was changed.
+      ...(row && draft.name.trim() === first ? {} : { name: draft.name.trim() }),
+      ...(row ? {} : { trigger: draft.trigger }),
+      pointsRate: draft.way === "rate" ? number(draft.points) : null,
+      pointsFlat: draft.way === "flat" ? number(draft.points) : null,
+      minOrderAmount: amount ? optional(draft.minOrder) : row ? row.minOrderAmount : null,
+      productCategory: draft.category.trim() || null,
+      priority: Math.trunc(Number(draft.priority)) || 0,
+      applyTierMultiplier: draft.tiers,
+      isActive: draft.isActive,
+      // A day the person did not touch keeps the hour it was stored with.
+      ...(row && draft.from === dayOf(row.validFrom) ? {} : { validFrom: momentOf(draft.from, false) }),
+      ...(row && draft.until === dayOf(row.validUntil) ? {} : { validUntil: momentOf(draft.until, true) }),
+    })
+    if (answer.ok) return onDone()
+    setRefused(tc("errorGeneric"))
+  }
+
+  const points = number(draft.points)
+  const value: Record<Step, string | null> = {
+    why: t(`triggers.${draft.trigger}`),
+    points: points > 0 ? (draft.way === "rate" ? g("line.rate", { points: loyaltyNumber(points, locale), symbol }) : g("line.flat", { points: loyaltyNumber(points, locale) })) : null,
+    terms: draft.until ? c("days.untilShort", { day: shownDay(draft.until) }) : c("days.always"),
+  }
+  const rail = STEPS.map((key) => {
+    const good = gapOf(key, draft) === null
+    return { key, title: g(`steps.${key}`), ...LOOK[key], value: value[key], done: good && (row !== null || STEPS.indexOf(key) < at), wrong: tried.has(key) && !good }
+  })
+
+  return (
+    <div ref={top} className="mx-auto max-w-6xl" data-testid="rule-form">
+      <FormHead title={row ? first : t("newRule")} back={g("back")} onBack={onDone} />
+      <div className="space-y-4">
+        <StepRail steps={rail} current={step} onPick={(key) => { setStep(key); setGap(null) }} label={g("rail")} />
+        {refused && <Refused text={refused} />}
+        <GuidedLayout preview={<PointsPreview draft={draft} name={draft.name} />}>
+          <StepCard
+            key={step} title={g(`${step}Title`)} text={row && step === "why" ? g("whyFixed") : g(`${step}Text`)} testId={`step-card-${step}`}
+            footer={
+              <StepNav back={at > 0 ? () => { setStep(STEPS[at - 1]); setGap(null) } : undefined} backLabel={c("back")} next={at < STEPS.length - 1 ? goOn : undefined} nextLabel={at < STEPS.length - 1 ? c("next", { step: g(`steps.${STEPS[at + 1]}`) }) : undefined} quiet={row !== null}>
+                {(row !== null || at === STEPS.length - 1) && <Button type="button" size="lg" className="max-sm:order-first max-sm:w-full" aria-disabled={busy} onClick={() => void save()} data-testid="form-save"><Save /> {row ? tc("save") : g("save")}</Button>}
+              </StepNav>
+            }
+          >
+            {step === "why" && (
+              <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={g("whyTitle")}>
+                {WHY.map((one) => <ChoiceTile key={one.key} selected={draft.trigger === one.key} disabled={row !== null} icon={one.icon} tint={one.tint} title={t(`triggers.${one.key}`)} text={g(`why.${one.key}`)} onClick={() => choose(one.key)} testId={`why-${one.key}`} />)}
+              </div>
+            )}
+            {step === "points" && (
+              <>
+                {amount && (
+                  <Question icon={Coins} tint="amber" title={g("points.wayTitle")}>
+                    <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={g("points.wayTitle")}>
+                      <ChoiceTile selected={draft.way === "rate"} icon={ReceiptText} tint="amber" title={g("points.rate")} text={g("points.rateText")} onClick={() => change({ way: "rate", points: draft.way === "rate" ? draft.points : "1" })} testId="way-rate" />
+                      <ChoiceTile selected={draft.way === "flat"} icon={Gift} tint="amber" title={g("points.flat")} text={g("points.flatText")} onClick={() => change({ way: "flat", points: draft.way === "flat" ? draft.points : lookOf(draft.trigger).flat })} testId="way-flat" />
+                    </div>
+                  </Question>
+                )}
+                <Question icon={Sparkles} tint="orange" title={draft.way === "rate" ? g("points.rateTitle", { symbol }) : g("points.flatTitle")}>
+                  <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+                    <Labeled label={g("points.label")} problem={said("points", "whole", "much")} className="w-44">
+                      {(props) => <Unit unit={g("points.unit")}><Input {...props} inputMode="decimal" maxLength={8} value={draft.points} className="h-12 pr-14 text-xl font-bold tabular-nums md:text-xl" onChange={(event) => change({ points: amountOnly(event.target.value) })} data-testid="rule-points" /></Unit>}
+                    </Labeled>
+                    <div className="flex flex-wrap gap-2 pb-1.5">{(draft.way === "rate" ? ["1", "2", "5", "10"] : ["50", "100", "250", "500"]).map((ready) => <Chip key={ready} selected={draft.points === ready} onClick={() => change({ points: ready })}>{ready}</Chip>)}</div>
                   </div>
+                </Question>
+                {amount && (
+                  <Question icon={ShoppingBag} tint="green" title={g("points.minTitle")}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Chip selected={draft.minOrder === ""} onClick={() => change({ minOrder: "" })}>{g("points.any")}</Chip>
+                      {["10", "20", "50"].map((ready) => <Chip key={ready} selected={draft.minOrder === ready} onClick={() => change({ minOrder: ready })}>{g("points.from", { amount: `${ready} ${symbol}` })}</Chip>)}
+                      <span className="w-32"><Unit unit={symbol}><Input inputMode="decimal" aria-label={g("points.minLabel")} value={draft.minOrder} maxLength={9} placeholder="…" className="h-9 pr-9 font-semibold tabular-nums" onChange={(event) => change({ minOrder: amountOnly(event.target.value) })} data-testid="rule-min" /></Unit></span>
+                    </div>
+                  </Question>
+                )}
+              </>
+            )}
+            {step === "terms" && (
+              <>
+                <Question icon={NotebookPen} tint="stone" title={g("terms.nameTitle")} hint={g("terms.nameHint")}>
+                  <Labeled label={t("fieldName")} problem={said("name")}>{(props) => <Input {...props} value={draft.name} maxLength={100} className="h-11 font-medium" onChange={(event) => change({ name: event.target.value })} data-testid="rule-name" />}</Labeled>
+                </Question>
+                <Question icon={CalendarDays} tint="amber" title={g("terms.daysTitle")}>
+                  <DaysChoice from={draft.from} until={draft.until} onChange={change} problem={said("days")} />
+                </Question>
+                <div className="space-y-3">
+                  <SwitchLine checked={draft.tiers} onChange={(tiers) => change({ tiers })} icon={Crown} title={g("terms.tiers")} text={g("terms.tiersText")} testId="rule-tiers" />
+                  <SwitchLine checked={draft.isActive} onChange={(isActive) => change({ isActive })} icon={Coins} title={draft.isActive ? g("active.on") : g("active.off")} text={draft.isActive ? g("active.onText") : g("active.offText")} testId="form-active" />
                 </div>
                 <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">{t("wizardAwardType")}</p>
-                  <div className="inline-flex rounded-lg bg-muted p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => chooseAwardType("rate")}
-                      className={`rounded-md px-3 py-1.5 text-sm font-medium ${awardType === "rate" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-                    >
-                      {t("awardTypeRate")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => chooseAwardType("flat")}
-                      className={`rounded-md px-3 py-1.5 text-sm font-medium ${awardType === "flat" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-                    >
-                      {t("awardTypeFlat")}
-                    </button>
-                  </div>
-                </div>
-                <div className="rounded-lg border bg-muted/60 p-3 text-sm">
-                  <p className="font-medium">{t("wizardPreviewTitle")}</p>
-                  <p className="mt-1 text-muted-foreground">
-                    {awardType === "rate"
-                      ? t("wizardPreviewRate", { amount: exampleAmount, points: Number.isFinite(previewPoints) ? previewPoints : 0 })
-                      : t("wizardPreviewFlat", { points: Number.isFinite(previewPoints) ? previewPoints : 0 })}
-                  </p>
-                  {hasDualAward && (
-                    <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                      {t("warningDualAward")}
-                    </p>
+                  <button type="button" aria-expanded={finer} onClick={() => setFiner(!finer)} className="inline-flex items-center gap-1.5 rounded-lg py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" data-testid="rule-finer">{g("terms.finer")} <ChevronDown className={`h-4 w-4 transition-transform ${finer ? "rotate-180" : ""}`} aria-hidden /></button>
+                  {finer && (
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <Labeled label={t("fieldProductCategory")}>{(props) => <Input {...props} value={draft.category} maxLength={100} className="h-11" onChange={(event) => change({ category: event.target.value })} />}</Labeled>
+                      <Labeled label={g("terms.priority")} hint={g("terms.priorityHint")}>{(props) => <Input {...props} inputMode="numeric" value={draft.priority} maxLength={6} className="h-11 tabular-nums" onChange={(event) => change({ priority: event.target.value.replace(/[^\d-]/g, "") })} />}</Labeled>
+                    </div>
                   )}
                 </div>
-              </div>
+              </>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldName")}
-                </label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                />
-              </div>
-              <div className={editingId ? "" : "hidden"}>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldTrigger")} {editingId ? `(${t("triggerImmutable")})` : ""} <InfoHint text={t("hintTrigger")} />
-                </label>
-                <select
-                  value={form.trigger}
-                  onChange={(e) =>
-                    setForm({ ...form, trigger: e.target.value as Trigger })
-                  }
-                  disabled={!!editingId}
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm disabled:bg-muted disabled:text-muted-foreground"
-                >
-                  {TRIGGERS.map((tr) => (
-                    <option key={tr} value={tr}>
-                      {t(`triggers.${tr}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {(awardType === "rate" || showAdvanced) && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldPointsRate")} <InfoHint text={t("hintPointsRate")} />
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.pointsRate}
-                  onChange={(e) =>
-                    setForm({ ...form, pointsRate: e.target.value })
-                  }
-                  placeholder={t("phPointsRate")}
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                />
-              </div>
-              )}
-              {(awardType === "flat" || showAdvanced) && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldPointsFlat")} <InfoHint text={t("hintPointsFlat")} />
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.pointsFlat}
-                  onChange={(e) =>
-                    setForm({ ...form, pointsFlat: e.target.value })
-                  }
-                  placeholder={t("phPointsFlat")}
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                />
-              </div>
-              )}
-              {(showPurchaseFields || showAdvanced) && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldMinOrder")} <InfoHint text={t("hintMinOrder")} />
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.minOrderAmount}
-                  onChange={(e) =>
-                    setForm({ ...form, minOrderAmount: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                />
-              </div>
-              )}
-              {showAdvanced && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldProductCategory")}
-                </label>
-                <input
-                  type="text"
-                  value={form.productCategory}
-                  onChange={(e) =>
-                    setForm({ ...form, productCategory: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                />
-              </div>
-              )}
-              {showAdvanced && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldPriority")} <InfoHint text={t("hintPriority")} />
-                </label>
-                <input
-                  type="number"
-                  step="1"
-                  value={form.priority}
-                  onChange={(e) =>
-                    setForm({ ...form, priority: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-                />
-              </div>
-              )}
-              {showAdvanced && (
-              <div className="flex items-center gap-2 pt-6">
-                <input
-                  id="rule-apply-multiplier"
-                  type="checkbox"
-                  checked={form.applyTierMultiplier}
-                  onChange={(e) =>
-                    setForm({ ...form, applyTierMultiplier: e.target.checked })
-                  }
-                />
-                <label
-                  htmlFor="rule-apply-multiplier"
-                  className="text-sm cursor-pointer select-none"
-                >
-                  {t("fieldApplyTierMultiplier")} <InfoHint text={t("hintApplyTierMultiplier")} />
-                </label>
-              </div>
-              )}
-              {showAdvanced && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldValidFrom")}
-                </label>
-                <input
-                  type="datetime-local"
-                  value={form.validFrom}
-                  onChange={(e) =>
-                    setForm({ ...form, validFrom: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                />
-              </div>
-              )}
-              {showAdvanced && (
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t("fieldValidUntil")}
-                </label>
-                <input
-                  type="datetime-local"
-                  value={form.validUntil}
-                  onChange={(e) =>
-                    setForm({ ...form, validUntil: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                />
-              </div>
-              )}
-              <div className="flex items-center gap-2 md:col-span-2">
-                <input
-                  id="rule-active"
-                  type="checkbox"
-                  checked={form.isActive}
-                  onChange={(e) =>
-                    setForm({ ...form, isActive: e.target.checked })
-                  }
-                />
-                <label
-                  htmlFor="rule-active"
-                  className="text-sm cursor-pointer select-none"
-                >
-                  {t("fieldActive")}
-                </label>
-              </div>
-            </div>
-            {!editingId && (
-              <button
-                type="button"
-                onClick={() => setAdvancedOpen(!advancedOpen)}
-                className="mt-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              >
-                {advancedOpen ? t("hideAdvanced") : t("showAdvanced")}
-              </button>
-            )}
-          </MotionCard>
-        )}
-
-        {loading && (
-          <MotionCard className="p-12 text-center text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin inline mr-2" />
-            {tc("loading")}
-          </MotionCard>
-        )}
-
-        {!loading && noRules && (
-          <MotionCard className="p-12 text-center text-muted-foreground">
-            <Coins className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p className="font-medium">{t("emptyTitle")}</p>
-            <p className="text-sm mt-1">{t("emptyDesc")}</p>
-          </MotionCard>
-        )}
-
-        {!loading && rules.length > 0 && (
-          <div className="space-y-2">
-            {rules.map((row) => (
-              <MotionCard key={row.id} className="p-4 border border-border rounded-lg">
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <p className="font-medium truncate">{shownName(row)}</p>
-                      <span className="px-2 py-0.5 bg-muted text-xs rounded">
-                        {t(`triggers.${row.trigger}`)}
-                      </span>
-                      {!row.isActive && (
-                        <span className="px-2 py-0.5 bg-muted text-muted-foreground text-xs rounded">
-                          {t("statusInactive")}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mb-1 text-sm text-foreground">
-                      {row.pointsRate !== null
-                        ? t("summaryRate", {
-                            trigger: t(`triggers.${row.trigger}`),
-                            rate: row.pointsRate,
-                            min:
-                              row.minOrderAmount === null
-                                ? t("summaryAnyPurchase")
-                                : t("summaryFromAmount", { min: row.minOrderAmount }),
-                            tier: row.applyTierMultiplier ? t("summaryTierStack") : t("summaryNoTierStack"),
-                          })
-                        : t("summaryFlat", {
-                            trigger: t(`triggers.${row.trigger}`),
-                            points: row.pointsFlat ?? 0,
-                            tier: row.applyTierMultiplier ? t("summaryTierStack") : t("summaryNoTierStack"),
-                          })}
-                    </p>
-                    <details className="text-xs text-muted-foreground">
-                      <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground">
-                        {t("advancedDetails")}
-                      </summary>
-                      <p className="mt-1">
-                        {row.pointsRate !== null && (
-                          <span className="mr-3">
-                            {t("colRate")}: {row.pointsRate}
-                          </span>
-                        )}
-                        {row.pointsFlat !== null && (
-                          <span className="mr-3">
-                            {t("colFlat")}: {row.pointsFlat}
-                          </span>
-                        )}
-                        {row.minOrderAmount !== null && (
-                          <span className="mr-3">
-                            {t("colMinOrder")}: {row.minOrderAmount}
-                          </span>
-                        )}
-                        <span className="mr-3">
-                          {t("colPriority")}: {row.priority}
-                        </span>
-                        {!row.applyTierMultiplier && (
-                          <span className="mr-3">{t("noTierStack")}</span>
-                        )}
-                      </p>
-                    </details>
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => toggleActive(row)}
-                      disabled={busy}
-                      className="px-2 py-1 border border-border rounded-md text-xs hover:bg-muted disabled:opacity-50"
-                    >
-                      {row.isActive ? t("disable") : t("enable")}
-                    </button>
-                    <button
-                      onClick={() => openEdit(row)}
-                      disabled={busy}
-                      className="p-2 border border-border rounded-md hover:bg-muted disabled:opacity-50"
-                      aria-label={tc("edit")}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setDeleteTarget(row)}
-                      disabled={busy}
-                      className="p-2 border border-border rounded-md text-destructive hover:bg-destructive/10 disabled:opacity-50"
-                      aria-label={tc("delete")}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </MotionCard>
-            ))}
-          </div>
-        )}
-        <LoyaltyConfirmDialog
-          open={!!deleteTarget}
-          title={deleteTarget ? t("deleteDialogTitle", { name: shownName(deleteTarget) }) : ""}
-          description={deleteTarget ? t("confirmDelete", { name: shownName(deleteTarget) }) : ""}
-          confirmLabel={tc("delete")}
-          cancelLabel={tc("cancel")}
-          busy={busy}
-          onOpenChange={(open) => {
-            if (!open) setDeleteTarget(null)
-          }}
-          onConfirm={() => {
-            if (deleteTarget) void remove(deleteTarget)
-          }}
-        />
+          </StepCard>
+        </GuidedLayout>
       </div>
+    </div>
+  )
+}
+
+/** What a customer gets by this rule alone, tier by tier, for an amount that can be tried. */
+function PointsPreview({ draft, name }: { draft: Draft; name: string }) {
+  const t = useTranslations("slice2.loyaltyEarnRules")
+  const g = useTranslations("slice2.loyaltyGuide.earn.preview")
+  const locale = useLocale()
+  const symbol = getCurrencySymbol()
+  const [sample, setSample] = useState("100")
+  const [tiers, setTiers] = useState<PreviewTier[]>([])
+  useEffect(() => {
+    let gone = false
+    fetch("/api/v1/loyalty-tiers").then((response) => (response.ok ? response.json() : null)).then((json: { tiers?: PreviewTier[] } | null) => { if (!gone) setTiers(json?.tiers ?? []) }).catch(() => {})
+    return () => { gone = true }
+  }, [])
+  const points = number(draft.points)
+  const amount = byAmount(draft.trigger)
+  const min = optional(draft.minOrder) ?? 0
+  const rows = points > 0
+    ? earnPreview(
+        [{ id: "draft", name, trigger: draft.trigger, pointsRate: draft.way === "rate" ? points : null, pointsFlat: draft.way === "flat" ? points : null, minOrderAmount: amount ? optional(draft.minOrder) : null, productCategory: null, priority: 0, applyTierMultiplier: draft.tiers, isActive: true, validFrom: null, validUntil: null, createdAt: new Date(0) }],
+        tiers, { trigger: draft.trigger, orderAmount: number(sample) || 0, currency: defaultCurrencyCode() },
+      )
+    : []
+  const look = lookOf(draft.trigger)
+  const tierName = (code: string | null) => {
+    const tier = tiers.find((one) => one.code === code)
+    return tier ? shownTier({ ...tier, name: tier.name ?? tier.code }, seedLanguage(locale)).name : g("customer")
+  }
+  const nothing = rows.length > 0 && rows.every((row) => row.award === 0)
+  return (
+    <PreviewFrame title={g("title")} text={g("text")} testId="preview-points">
+      <div className="flex items-center gap-3 rounded-xl bg-card p-3.5"><IconTile icon={look.icon} tint={look.tint} /><p className="min-w-0 break-words font-semibold leading-snug">{t(`triggers.${draft.trigger}`)}</p></div>
+      {amount && <Labeled label={g("sample")} className="mt-4">{(props) => <Unit unit={symbol}><Input {...props} inputMode="decimal" value={sample} maxLength={9} className="bg-card pr-10 font-semibold tabular-nums" onChange={(event) => setSample(amountOnly(event.target.value))} data-testid="sample-amount" /></Unit>}</Labeled>}
+      {nothing ? <p className="mt-4 text-sm font-medium text-amber-900 dark:text-amber-200" role="status" data-testid="sample-why">{g("less", { amount: `${loyaltyNumber(min, locale)} ${symbol}` })}</p> : (
+        <ul className="mt-4 space-y-2 text-sm" data-testid="sample-result">
+          {rows.map((row) => (
+            <li key={row.tierCode ?? "none"} className="flex items-center gap-3">
+              <span className={`h-5 w-2 shrink-0 rounded-full ${tierColor(row.tierCode)}`} aria-hidden />
+              <span className="min-w-0 flex-1 break-words">{tierName(row.tierCode)}</span>
+              <b className="text-base font-bold tabular-nums">+{loyaltyNumber(row.award, locale)}</b><span className="text-muted-foreground">{g("points")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PreviewFrame>
   )
 }

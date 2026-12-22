@@ -346,8 +346,11 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     expect((await choices("docs-aynur")).body.data.templates.hire.number).toBe("2-K")
     const count = await links()
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "hire", fields })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN", problem: "number:taken" } })
-    // A wrong field is named; an acquaintance sheet takes no company signer.
-    expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...offered.templates.trip, destination: "Gəncə", from: "2027-01-14", to: "2027-01-12", purpose: "Yoxlama" } }))
+    // A wrong field is named; an acquaintance sheet takes no company signer. The trip's days stand next to today:
+    // a day further than a year from now is refused before the order of the two is looked at (`from:range`), and
+    // with January 2027 written here this case would have gone red on 16 January 2028.
+    const fromToday = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+    expect(await sendJson("docs-aynur", { source: "template", templateKey: "trip", fields: { ...offered.templates.trip, destination: "Gəncə", from: fromToday(10), to: fromToday(8), purpose: "Yoxlama" } }))
       .toMatchObject({ status: 400, body: { code: "MTM_ATTENDANCE_DOCUMENT_INVALID", problem: "to:order" } })
     expect(await sendJson("docs-aynur", { source: "template", templateKey: "acquaintance", fields: { issuedOn: today, document: "Qaydalar" }, companySignerId: "docs-admin" })).toMatchObject({ status: 400 })
     expect(await links()).toBe(count)

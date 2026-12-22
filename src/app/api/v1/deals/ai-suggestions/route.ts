@@ -11,6 +11,7 @@ import { moduleContextForUser } from "@/lib/user-module-access"
 import { canRead } from "@/lib/permissions"
 import { hasModule } from "@/lib/modules"
 import { applyRecordFilter } from "@/lib/sharing-rules"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 
 /**
  * AI Deal Suggestions (Copilot mode)
@@ -123,8 +124,7 @@ export const GET = withRlsAuth("deals", "read", async (req, auth) => {
 
     const anthropic = await anthropicFor(orgId, "deals")
     const response = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 300,
+      ...smallTask(300),
       messages: [
         {
           role: "user",
@@ -136,7 +136,7 @@ ${maskedContext}`,
       ],
     })
 
-    const text = piiMasker.unmask(response.content[0]?.type === "text" ? response.content[0].text : "")
+    const text = piiMasker.unmask(answerText(response.content))
 
     // Parse JSON array from response
     let suggestions: any[] = []
@@ -152,7 +152,7 @@ ${maskedContext}`,
     // Log interaction
     const inputTokens = response.usage?.input_tokens || 0
     const outputTokens = response.usage?.output_tokens || 0
-    const cost = calculateAiCost("claude-haiku-4-5-20251001", inputTokens, outputTokens)
+    const cost = calculateAiCost(SMALL_TASK_MODEL, inputTokens, outputTokens)
 
     await prisma.aiInteractionLog.create({
       data: {
@@ -162,7 +162,7 @@ ${maskedContext}`,
         promptTokens: inputTokens,
         completionTokens: outputTokens,
         costUsd: cost,
-        model: "claude-haiku-4-5-20251001",
+        model: SMALL_TASK_MODEL,
         agentType: "deal_advisor",
         isCopilot: true,
       },

@@ -108,14 +108,13 @@ async function judge(envelope, subject) {
   ].filter(Boolean).join("\n")
   try {
     const response = await anthropic.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 16,
+      model: "claude-haiku-5-5",
+      // 16 на ответ, остальное — на размышление, как в src/lib/ai/small-task.ts.
+      max_tokens: 3016,
+      output_config: { effort: "medium" },
       system: buildPrompt(subject),
       messages: [
         { role: "user", content: message },
-        // Ответ начат за модель: продолжение после «verdict:» не оставляет ей
-        // места на вступление. Без пробела на конце — иначе API отвергнет.
-        { role: "assistant", content: "verdict:" },
       ],
     })
     const answer = response.content.map(block => block.text ?? "").join("").trim().toLowerCase()
