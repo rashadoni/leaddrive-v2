@@ -602,6 +602,9 @@ export const navItems: NavItem[] = [
   //   - nothing     — /settings/notifications is the person's OWN preferences.
   // The dashboard layout refuses the same pages by URL (isNavPathRoleBlocked).
   { module: "settings", href: "/settings/organization", icon: Building2, tKey: "organizationSettings", group: "Settings", permissionScope: "settings" },
+  // «Помощник настройки» (src/lib/setup-helper.ts): its steps write the company's settings, so it is the
+  // administrators' — the page says so to anyone else who opens its address.
+  { module: "settings", href: "/settings/setup-helper", icon: SlidersHorizontal, tKey: "setupHelper", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/billing", icon: CreditCard, tKey: "billingSettings", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/roles", icon: UserCog, tKey: "rolesSettings", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/security", icon: Lock, tKey: "securitySettings", group: "Settings", allowedRoles: ADMIN_ROLES },

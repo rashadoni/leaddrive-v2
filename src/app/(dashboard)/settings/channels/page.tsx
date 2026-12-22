@@ -1,5 +1,6 @@
 "use client"
 
+import { SetupHelperInvite } from "@/components/setup-helper/setup-helper-invite"
 import Link from "next/link"
 import type { ComponentType, ReactNode } from "react"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
@@ -1725,9 +1726,13 @@ function explainWhatsAppTestError(message: string, c: (typeof copy)[LocaleKey]) 
 
 export default function ChannelsPage() {
   return (
-    <Suspense fallback={<div className="min-h-[70vh] rounded-xl border bg-card" />}>
-      <ChannelsPageInner />
-    </Suspense>
+    <>
+      {/* «Помощник настройки» for a company whose only thing to set up is its channels. An offer, not a gate. */}
+      <SetupHelperInvite home="channels" quiet className="mb-5" />
+      <Suspense fallback={<div className="min-h-[70vh] rounded-xl border bg-card" />}>
+        <ChannelsPageInner />
+      </Suspense>
+    </>
   )
 }
 

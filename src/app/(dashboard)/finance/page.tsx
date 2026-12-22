@@ -1,5 +1,6 @@
 "use client"
 
+import { SetupHelperInvite } from "@/components/setup-helper/setup-helper-invite"
 import { useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
@@ -60,6 +61,7 @@ export default function FinancePage() {
       {!section ? (
         <>
           <DidYouKnow page="finance" className="mb-4" />
+          <SetupHelperInvite home="finance" className="mb-5" />
           <FinancePanel onOpen={open} />
         </>
       ) : (

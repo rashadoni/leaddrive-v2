@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { withRls, withRlsAuth } from "@/lib/with-rls"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
 import { companySigner } from "@/lib/company-signer"
+import { TAX_REGIMES } from "@/lib/setup-helper"
 import {
   COMPANY_MARKS,
   MARK_FILE_FIELD,
@@ -31,6 +32,9 @@ const invoiceSettingsSchema = z.object({
   numberPrefix: text(20),
   defaultPaymentTerms: text(50),
   defaultTaxRate: z.number().min(0).max(1).optional(),
+  // «Помощник настройки»: the regime the company named. Kept so that the step shows the choice back; what it changes
+  // is `defaultTaxRate`, which the helper sends with it (src/lib/setup-helper.ts).
+  taxRegime: z.enum(TAX_REGIMES).optional(),
   defaultCurrency: text(10),
   companyName: text(200),
   companyAddress: text(500),

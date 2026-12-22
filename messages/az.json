@@ -303,6 +303,7 @@
     "saved": "Saxlanıldı"
   },
   "navDesc": {
+    "setupHelper": "Bir neçə qısa addımla şirkət məlumatları, ƏDV, bank hesabı və kanallar",
     "vatDeclaration": "Hər ay büdcəyə nə qədər ƏDV ödəniləcək və bəyannamənin sətirləri",
     "requests": "Məzuniyyət, xərc, satınalma və başqa sorğular",
     "salesFields": "Sövdələşmə və lidlərin öz sahələri",
@@ -589,7 +590,138 @@
     "loadFailed": "Agentlər yüklənmədi",
     "retry": "Yenidən cəhd et"
   },
+  "setupHelper": {
+    "names": {
+      "finance": "Maliyyə",
+      "contracts": "Müqavilələr",
+      "channels": "Kanallar",
+      "and": " və "
+    },
+    "invite": {
+      "title": "{names} — {count} qısa addımda hazır",
+      "text": "Təxminən {minutes} dəqiqə. Hər addımı keçmək və ya sonra davam etmək olar — CRM bu vaxt işləyir, heç nə bağlanmır.",
+      "start": "Quraşdırmağa başla",
+      "continue": "Davam et",
+      "later": "Sonra",
+      "hide": "Bir daha göstərmə",
+      "minute": "~1 dəqiqə",
+      "waiting": "Quraşdırma köməkçisi gözləyir",
+      "progress": "{done} / {count}",
+      "always": "Köməkçi həmişə buradadır: Parametrlər → Quraşdırma köməkçisi.",
+      "without": "Onsuz da işləmək olar — hər şey Parametrlərdən əl ilə qurulur."
+    },
+    "steps": {
+      "company": {
+        "title": "Şirkət məlumatları",
+        "why": "VÖEN yazın — ad, ünvan və direktoru vergi orqanından götürək."
+      },
+      "tax": {
+        "title": "Vergi rejimi",
+        "why": "Hesab-fakturada ƏDV-nin necə görünəcəyini seçin."
+      },
+      "bank": {
+        "title": "Bank hesabı",
+        "why": "Hesab-faktura və müqavilələrdə çap olunur."
+      },
+      "channels": {
+        "title": "Kanallar",
+        "why": "Müştərilərin sizə yazdığı yer."
+      }
+    },
+    "page": {
+      "title": "Quraşdırma köməkçisi",
+      "subtitle": "Bir neçə qısa addım. Hər biri Parametrlərdəki öz yerinə yazılır — ikinci dəfə doldurmaq lazım deyil.",
+      "progress": "{done} / {count}",
+      "progressWord": "addım hazırdır",
+      "close": "Bağla — sonra davam edərəm",
+      "summary": "Qurulanlar",
+      "notYet": "hələ qurulmayıb",
+      "skipped": "keçildi — sonra",
+      "saved": "Yadda saxlanıldı",
+      "saveFailed": "Yadda saxlamaq alınmadı. Yenidən cəhd edin.",
+      "loading": "Yüklənir…",
+      "loadFailed": "Köməkçini açmaq alınmadı. Səhifəni yeniləyin.",
+      "nothing": "Qurulacaq heç nə yoxdur — köməkçi təklif olunmur",
+      "nothingText": "Lidlər, sövdələşmələr və kontaktlar dərhal işləyir.",
+      "adminOnly": "Quraşdırmanı administrator edir",
+      "adminOnlyText": "Bu addımlar şirkətin parametrlərini dəyişir — onları administrator doldurur.",
+      "next": "Növbəti addım",
+      "back": "Geri qayıt"
+    },
+    "company": {
+      "voen": "VÖEN",
+      "find": "Vergi orqanında axtar",
+      "finding": "Axtarılır…",
+      "again": "Yenidən axtar",
+      "address": "Ünvan",
+      "director": "Direktor",
+      "fromRegister": "Vergi orqanının məlumatı",
+      "current": "İndi parametrlərdə",
+      "confirm": "Düzdür, təsdiqlə",
+      "manual": "Düz deyil — əl ilə yazacam",
+      "noVoen": "VÖEN yoxdur — bu addımı keç",
+      "needVoen": "VÖEN 10 rəqəmdir.",
+      "notFound": "Bu VÖEN vergi orqanında tapılmadı. Rəqəmləri yoxlayın.",
+      "unavailable": "Vergi orqanı indi cavab vermir. Bir azdan yenə cəhd edin və ya məlumatı əl ilə yazın.",
+      "busy": "Çox sorğu göndərildi — bir dəqiqədən sonra yenə cəhd edin.",
+      "inactive": "Vergi orqanına görə bu şirkətin fəaliyyəti dayandırılıb.",
+      "vatPayer": "Vergi orqanına görə ƏDV ödəyicisidir."
+    },
+    "tax": {
+      "simplified": "Sadələşdirilmiş vergi",
+      "simplifiedText": "ƏDV sətri yoxdur.",
+      "vat": "Mənfəət vergisi · ƏDV ödəyicisi",
+      "vatText": "18% ƏDV ayrıca sətirlə.",
+      "no_vat": "Mənfəət vergisi · ƏDV-siz",
+      "no_vatText": "Qiymət olduğu kimi.",
+      "service": "Xidmət",
+      "vatLine": "ƏDV 18%",
+      "total": "Cəmi",
+      "confirm": "Təsdiqlə",
+      "skip": "Bilmirəm — mühasibdən soruşacam",
+      "choose": "Rejimi seçin.",
+      "registerSays": "Vergi orqanına görə şirkət ƏDV ödəyicisidir — ikinci variant seçilib.",
+      "rate": "ƏDV {rate}%",
+      "rateNone": "ƏDV-siz"
+    },
+    "bank": {
+      "bank": "Bank",
+      "bankPlaceholder": "Məsələn: Nümunə Bank",
+      "account": "Hesab nömrəsi (IBAN)",
+      "add": "Hesabı əlavə et",
+      "skip": "Sonra dolduracam",
+      "needBank": "Bankın adını yazın.",
+      "needAccount": "Hesab nömrəsini yazın.",
+      "badAccount": "Hesab nömrəsi düz deyil: yoxlama rəqəmləri uyğun gəlmir. Çıxarışdakı kimi köçürün.",
+      "others": "Maliyyədə artıq {count} bank hesabı var.",
+      "more": "Qalan rekvizitlər (bank kodu, SWIFT, müxbir hesab) — «Bizim rekvizitlər»də."
+    },
+    "channels": {
+      "whatsapp": "WhatsApp",
+      "whatsappText": "Şirkətin nömrəsi — bütün yazışmalar bir qutuda.",
+      "connectWhatsapp": "Nömrəni qoş",
+      "whatsappOn": "{count, plural, one {# nömrə qoşulub} other {# nömrə qoşulub}}",
+      "mail": "Şirkət poçtu",
+      "mailText": "Məktublar öz domeninizdən gedir.",
+      "connectMail": "Poçtu qoş",
+      "mailOn": "{domain} qoşulub",
+      "mailPending": "{domain}: DNS yazıları gözlənilir",
+      "mailFailed": "{domain}: işləmir — yazıları yoxlayın",
+      "openMail": "Poçtu aç",
+      "skip": "Sonra qoşacam",
+      "done": "Kanal qoşulub",
+      "open": "Kanalları aç"
+    },
+    "done": {
+      "title": "Hazırdır!",
+      "text": "{count} addımdan {done}-i quruldu.",
+      "textSkipped": "{count} addımdan {done}-i quruldu, {skipped}-i sonraya qaldı.",
+      "go": "{name} bölməsinə keç",
+      "review": "Addımlara qayıt"
+    }
+  },
   "nav": {
+    "setupHelper": "Quraşdırma köməkçisi",
     "vatDeclaration": "ƏDV bəyannaməsi",
     "pharmacyPhoneOrdersFormer": "Telefon sifarişləri",
     "requestsBadge": "Sizin qərarınızı gözləyir: {count}",
