@@ -20,7 +20,7 @@ import { runCallQuality } from "../../src/lib/call-quality/run"
 import { askedQuestions, type ChecklistQuestion, type RawChecklistAnswer } from "../../src/lib/call-quality/checklist"
 import { changeAnswer, decideDispute, disputeAnswer, keepExample, reviewChecklist, saveChecklist } from "../../src/lib/call-quality/checklist-store"
 import { reviewSignal } from "../../src/lib/call-quality/store"
-import type { CallTurn, RawCallReading } from "../../src/lib/call-quality/types"
+import { SIGNAL_KINDS, type CallTurn, type RawCallReading } from "../../src/lib/call-quality/types"
 import { measureTimeline, storedTimings, type TimedTurn } from "../../src/lib/calls/call-timeline"
 
 export const FILM_ORG = "org-film-numune-mebel"
@@ -30,6 +30,21 @@ export const FILM_LOGIN = "rehber@numune-mebel.example"
 const LOCAL = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
 const now = new Date()
 const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000)
+
+/**
+ * When a call started: days before the shop's last working day, and the hour on the clock in Baku (UTC+4, no
+ * daylight saving). The last working day is today once its last call is over, else yesterday: a film recorded in
+ * the morning or at night still shows calls in the shop's working hours, never one that has not happened yet.
+ */
+type When = [days: number, clock: string]
+const BAKU_OFFSET_MS = 4 * 3_600_000
+const LAST_CALL_ENDS = 19 * 60 + 30
+function whenOf([days, clock]: When): Date {
+  const baku = new Date(now.getTime() + BAKU_OFFSET_MS)
+  const lastDay = baku.getUTCHours() * 60 + baku.getUTCMinutes() >= LAST_CALL_ENDS ? 0 : 1
+  const [hours, minutes] = clock.split(":").map(Number)
+  return new Date(Date.UTC(baku.getUTCFullYear(), baku.getUTCMonth(), baku.getUTCDate() - lastDay - days, hours, minutes) - BAKU_OFFSET_MS)
+}
 
 // ── People ────────────────────────────────────────────────────────────────────────────────────────────────────
 const PEOPLE = {
@@ -51,7 +66,7 @@ interface Script {
   operator: Operator | "ai"
   customer: string
   phone: string
-  minutesAgo: number
+  at: When
   outbound?: boolean
   summary?: string
   topics?: string[]
@@ -71,395 +86,411 @@ const c = (text: string, more: Partial<Line> = {}): Line => ({ who: "c", text, .
 const o = (text: string, more: Partial<Line> = {}): Line => ({ who: "o", text, ...more })
 
 // ── The calls ─────────────────────────────────────────────────────────────────────────────────────────────────
+// Spoken the way people speak on the phone in Baku: names with «bəy» and «xanım», order numbers and hours in
+// digits, the way a transcription writes them, and the shop's own products. The AI operator is polite and only as
+// good as what it can see in the system: rudeness and passing the blame are a person's.
+const AI_HELLO = "Salam, Nümunə Mebel. Mən virtual köməkçiyəm, sizə necə kömək edə bilərəm?"
+
 const CALLS: Script[] = [
   // The AI operator answers the shop's line.
   {
-    id: "film-ai-1", operator: "ai", customer: "Elçin Məmmədov", phone: "+994501234201", minutesAgo: 35,
-    summary: "Divanın çatdırılması üçüncü dəfə gecikib; müştəri Instagram-da şikayət yazacağını dedi. Sabah menecer zəng edəcək.",
+    id: "film-ai-1", operator: "ai", customer: "Elçin Məmmədov", phone: "+994501234201", at: [0, "17:40"],
+    summary: "Divan üçüncü dəfə gətirilməyib, müştəri Instagram-da yazacağını dedi. Sabah saat 12-yə qədər menecer zəng edib dəqiq vaxtı deyəcək.",
     topics: ["çatdırılma", "gecikmə"],
     lines: [
-      o("Salam, Nümunə Mebel, sizə necə kömək edə bilərəm?"),
-      c("Salam. Divanım yenə gətirilmədi, bütün günü evdə gözlədim."),
-      o("Sistemdə çatdırılma tarixi görünmür, bir az gözləyin."),
-      c("Üçüncü dəfədir zəng edirəm, hər dəfə eyni cavabı alıram!"),
-      o("Bu bizim işimiz deyil, kuryer xidmətinə zəng edin."),
-      c("Belə olmaz. Sabaha qədər gətirməsəniz, Instagram-da hamıya yazacam."),
-      o("Üzr istəyirəm. Sabah saat on ikiyə qədər menecerimiz sizə zəng edəcək."),
-      c("Sağ olun, amma çox pis xidmətdir."),
+      o(AI_HELLO),
+      c("Alo, salam. Divan sifariş etmişdim, bu gün gətirməli idilər. Səhərdən evdə oturub gözləyirəm, heç kim gəlmədi."),
+      o("Narahatlığa görə üzr istəyirəm. Sifariş nömrənizi deyə bilərsiniz?"),
+      c("12384. Onu da deyim ki, üçüncü dəfədir zəng edirəm, hər dəfə deyirsiz sabah gələcək."),
+      o("Təşəkkür edirəm. Sifarişiniz anbardan çıxıb, amma kuryerin dəqiq vaxtı mənə görünmür."),
+      c("Yəni yenə bilmirsiz? Sabaha qədər gətirməsəniz, Instagram-da hamıya yazacam, qoy bilsinlər necə işləyirsiz."),
+      o("Sizi başa düşürəm, Elçin bəy. Sabah saat 12-yə qədər menecerimiz özü zəng edib dəqiq vaxtı deyəcək."),
+      c("Yaxşı, gözləyirəm. Amma bu son dəfədir."),
     ],
     reading: {
-      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -2 }, { turn: 8, mood: -2 }],
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -2 }, { turn: 8, mood: -1 }],
       signals: [
-        { kind: "repeat_contact", turn: 4, quote: "Üçüncü dəfədir zəng edirəm" },
+        { kind: "repeat_contact", turn: 4, quote: "üçüncü dəfədir zəng edirəm" },
         { kind: "complaint_intent", turn: 6, quote: "Instagram-da hamıya yazacam" },
-        { kind: "passes_responsibility", turn: 5, quote: "Bu bizim işimiz deyil, kuryer xidmətinə zəng edin" },
       ],
-      good: [{ kind: "next_step", turn: 7, quote: "Sabah saat on ikiyə qədər menecerimiz sizə zəng edəcək" }],
+      good: [
+        { kind: "empathy", turn: 3, quote: "Narahatlığa görə üzr istəyirəm" },
+        { kind: "next_step", turn: 7, quote: "Sabah saat 12-yə qədər menecerimiz özü zəng edib dəqiq vaxtı deyəcək" },
+      ],
       outcome: "next_step", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"], empathy: ["yes", 7, "Üzr istəyirəm"],
-        hold_warning: ["yes", 3, "bir az gözləyin"], next_step: ["yes", 7, "Sabah saat on ikiyə qədər menecerimiz sizə zəng edəcək"],
+        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"], empathy: ["yes", 3, "Narahatlığa görə üzr istəyirəm"],
+        hold_warning: ["na"], next_step: ["yes", 7, "Sabah saat 12-yə qədər menecerimiz özü zəng edib dəqiq vaxtı deyəcək"],
         farewell: ["no"], own: ["no"],
       },
     },
     after: { confirm: ["complaint_intent"] },
   },
   {
-    id: "film-ai-2", operator: "ai", customer: "Səbinə Quliyeva", phone: "+994551234202", minutesAgo: 120,
-    summary: "Sifarişdən başqa rəngdə kreslo gəlib; cavab kəskin oldu, müştəri rəhbəri istədi.",
-    topics: ["səhv rəng", "dəyişdirmə"],
+    id: "film-ai-2", operator: "ai", customer: "Səbinə Quliyeva", phone: "+994551234202", at: [0, "14:50"],
+    summary: "Ləğv edilmiş kreslonun pulu 10 gündür qayıtmayıb; müştəri menecerlə danışmaq istədi, birləşdirilmədi və narazı qaldı.",
+    topics: ["pulun qaytarılması"],
     lines: [
-      o("Salam, buyurun."),
-      c("Salam, boz kreslo sifariş etmişdim, qəhvəyi gətiriblər, dəyişmək istəyirəm."),
-      o("Siz özünüz səhv seçmisiniz, mənə niyə deyirsiniz."),
-      c("Siz mənimlə belə danışa bilməzsiniz, rəhbərinizi çağırın."),
-      o("Rəhbər indi yoxdur, sonra zəng edin."),
-      c("Yaxşı, onda sağ olun, çox narazı qaldım."),
+      o(AI_HELLO),
+      c("Salam. 10 gün əvvəl kreslo sifarişini ləğv etmişəm, pulum hələ də kartıma qayıtmayıb."),
+      o("Başa düşdüm, ləğv edilmiş sifarişin pulu kartınıza qayıtmayıb. Sifariş nömrənizi deyə bilərsiniz?"),
+      c("11906. Baxın, mən robotla danışmaq istəmirəm. Menecerlə danışmaq istəyirəm, məni birləşdirin."),
+      o("Hazırda bütün menecerlər məşğuldur. Müraciətinizi qeydə aldım, iş saatı ərzində sizinlə əlaqə saxlayacaqlar."),
+      c("Nə vaxt? Pul 10 gündür yoxdur, bu nə qaydadır?"),
+      o("Dəqiq vaxtı menecer deyəcək. Başqa sualınız var?"),
+      c("Yox. Sağ olun, çox narazı qaldım."),
     ],
     reading: {
-      moods: [{ turn: 2, mood: 0 }, { turn: 4, mood: -2 }, { turn: 6, mood: -1 }],
-      signals: [
-        { kind: "rude_language", turn: 3, quote: "Siz özünüz səhv seçmisiniz, mənə niyə deyirsiniz" },
-        { kind: "supervisor_requested", turn: 4, quote: "rəhbərinizi çağırın" },
-      ],
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -1 }, { turn: 6, mood: -2 }, { turn: 8, mood: -2 }],
+      signals: [{ kind: "supervisor_requested", turn: 4, quote: "Menecerlə danışmaq istəyirəm, məni birləşdirin" }],
       good: [], outcome: "unresolved", hadRequest: true, confidence: "medium",
-      checklist: { greeting: ["no"], clarified: ["no"], empathy: ["no"], hold_warning: ["na"], next_step: ["no"], farewell: ["no"], own: ["na"] },
+      checklist: {
+        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["yes", 3, "ləğv edilmiş sifarişin pulu kartınıza qayıtmayıb"],
+        empathy: ["no"], hold_warning: ["na"], next_step: ["no"], farewell: ["no"], own: ["no"],
+      },
     },
   },
   {
-    id: "film-ai-3", operator: "ai", customer: "Orxan Babayev", phone: "+994701234203", minutesAgo: 260,
-    summary: "Müştəri eyni stolu başqa mağazada ucuz tapıb, sifarişi ləğv etmək istəyir; qarşı təklif verilmədi.",
+    id: "film-ai-3", operator: "ai", customer: "Orxan Babayev", phone: "+994701234203", at: [0, "12:15"],
+    summary: "Müştəri eyni mətbəx dəstini başqa mağazada 200 manat ucuz görüb, sifarişi ləğv edəcəyini dedi; qarşı təklif olmadı.",
     topics: ["qiymət", "ləğv"],
     lines: [
-      o("Salam, Nümunə Mebel, eşidirəm sizi."),
-      c("Salam, mətbəx stolunun qiymətini dəqiqləşdirmək istəyirəm, endirim olacaqmı?"),
-      o("Hazırda endirim yoxdur, qiymət saytdakı kimidir."),
-      c("Başqa mağazada eyni stol daha ucuzdur, sifarişi ləğv edirəm."),
-      o("Aydındır, mağazaya yaxınlaşa bilərsiniz."),
-      c("Yaxşı, sabah gələcəm, sağ olun."),
+      o(AI_HELLO),
+      c("Salam. Sizdən Roma mətbəx dəstini sifariş etmişəm, hələ gətirilməyib. Qiymətinə görə zəng edirəm."),
+      o("Buyurun, sizi dinləyirəm. Sifariş nömrənizi deyə bilərsiniz?"),
+      c("11972. Eyni dəsti başqa mağazada 200 manat ucuz gördüm. Endirim etməsəniz, sifarişi ləğv edirəm."),
+      o("Bu dəst üçün hazırda endirim yoxdur, qiymət saytdakı kimidir. Ləğv etmək üçün mağazaya yaxınlaşa bilərsiniz."),
+      c("Aydındır. Sabah gəlib ləğv edəcəm, pulumu qaytarın."),
     ],
     reading: {
       moods: [{ turn: 2, mood: 0 }, { turn: 4, mood: -1 }, { turn: 6, mood: -1 }],
-      signals: [{ kind: "leaving_intent", turn: 4, quote: "Başqa mağazada eyni stol daha ucuzdur, sifarişi ləğv edirəm" }],
+      signals: [{ kind: "leaving_intent", turn: 4, quote: "Endirim etməsəniz, sifarişi ləğv edirəm" }],
       good: [], outcome: "unresolved", hadRequest: true, confidence: "high",
       checklist: { greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"], empathy: ["na"], hold_warning: ["na"], next_step: ["no"], farewell: ["no"], own: ["na"] },
     },
   },
   {
-    id: "film-ai-4", operator: "ai", customer: "Rəşad Nəbiyev", phone: "+994501234204", minutesAgo: 75,
-    summary: "Yeni stolun ayağı sınıq gəlib; üzr istənildi, sabaha usta göndərildi, müştəri razı qaldı.",
+    id: "film-ai-4", operator: "ai", customer: "Rəşad Nəbiyev", phone: "+994501234204", at: [0, "16:20"],
+    summary: "Yazı masasının ayağı sınıq gəlib; üzr istənildi, sabah 10:00–12:00 arası usta göndərildi, müştəri razı qaldı.",
     topics: ["zədəli mal", "usta"],
     lines: [
-      o("Salam, Nümunə Mebel, sizə necə kömək edə bilərəm?"),
-      c("Dünən aldığım stolun ayağı sınıq gəlib, bu nə biabırçılıqdır!"),
-      o("Üzr istəyirəm, haqlısınız. İndi özüm yoxlayıram, bir dəqiqə gözləyin."),
-      c("Yaxşı, gözləyirəm, amma çox əsəbiyəm."),
-      o("Sabah saat ondan on ikiyə qədər usta gəlib ayağı pulsuz dəyişəcək."),
-      c("Çox sağ olun, bunu gözləmirdim, təşəkkür edirəm!"),
-      o("Dəyməz, xoş günlər sizə."),
+      o(AI_HELLO),
+      c("Alo, salam. Dünən Oslo yazı masasını gətirdilər, qutunu açdım ki, bir ayağı sınıqdır. Bu nə biabırçılıqdır?"),
+      o("Çox üzr istəyirəm, haqlısınız, belə olmamalı idi. Sifarişinizi yoxlayıram, bir dəqiqə gözləyin."),
+      c("Yaxşı, gözləyirəm. Amma bilin ki, çox əsəbiyəm, uşaq bu masada dərs hazırlamalı idi."),
+      o("Rəşad bəy, sabah saat 10-dan 12-yə qədər usta gəlib ayağı pulsuz dəyişəcək. Sifariş nömrəniz 12290-dır."),
+      c("Doğrudan? Belə tez həll edəcəyinizi gözləmirdim. Çox sağ olun."),
+      o("Dəyməz. Usta çıxmazdan əvvəl sizə SMS gələcək. Xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: -2 }, { turn: 4, mood: -1 }, { turn: 6, mood: 2 }],
       signals: [],
       good: [
-        { kind: "empathy", turn: 3, quote: "Üzr istəyirəm, haqlısınız" },
-        { kind: "ownership", turn: 3, quote: "İndi özüm yoxlayıram" },
-        { kind: "next_step", turn: 5, quote: "Sabah saat ondan on ikiyə qədər usta gəlib ayağı pulsuz dəyişəcək" },
+        { kind: "empathy", turn: 3, quote: "Çox üzr istəyirəm, haqlısınız" },
+        { kind: "ownership", turn: 3, quote: "Sifarişinizi yoxlayıram" },
+        { kind: "next_step", turn: 5, quote: "sabah saat 10-dan 12-yə qədər usta gəlib ayağı pulsuz dəyişəcək" },
       ],
       outcome: "resolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["na"], empathy: ["yes", 3, "Üzr istəyirəm, haqlısınız"],
-        hold_warning: ["yes", 3, "bir dəqiqə gözləyin"], next_step: ["yes", 5, "Sabah saat ondan on ikiyə qədər usta gəlib"],
-        farewell: ["yes", 7, "xoş günlər sizə"], own: ["yes", 5, "Sabah saat ondan on ikiyə qədər"],
+        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["na"], empathy: ["yes", 3, "Çox üzr istəyirəm, haqlısınız"],
+        hold_warning: ["yes", 3, "bir dəqiqə gözləyin"], next_step: ["yes", 5, "sabah saat 10-dan 12-yə qədər usta gəlib ayağı pulsuz dəyişəcək"],
+        farewell: ["yes", 7, "Xoş günlər"], own: ["yes", 5, "Sifariş nömrəniz 12290-dır"],
       },
     },
     after: { example: true },
   },
   {
-    id: "film-ai-5", operator: "ai", customer: "Leyla Kərimova", phone: "+994551234205", minutesAgo: 15,
-    summary: "Nərimanov mağazasının bazar günü iş saatları soruşuldu.",
+    id: "film-ai-5", operator: "ai", customer: "Leyla Kərimova", phone: "+994551234205", at: [0, "18:10"],
+    summary: "Nərimanov filialının bazar günü iş saatları soruşuldu; ünvan SMS ilə göndərildi.",
     topics: ["iş saatları"],
     lines: [
-      o("Salam, Nümunə Mebel, buyurun."),
-      c("Salam, Nərimanovdakı mağazanız bazar günü işləyirmi, bilmək istəyirdim."),
-      o("Bəli, bazar günü saat ondan altıya qədər işləyir."),
-      c("Aydındır, çox sağ olun, bazar günü gələcəm."),
-      o("Sizi gözləyirik, xoş günlər."),
+      o(AI_HELLO),
+      c("Salam. Nərimanovdakı mağazanız bazar günü işləyir? Ərimlə gəlib divanlara baxmaq istəyirik."),
+      o("Bəli, Nərimanov filialı bazar günü də işləyir, saat 10:00-dan 19:00-a qədər."),
+      c("Əla. Bəs orada künc divanlar sərgidə var, yoxsa ancaq kataloqdan baxmaq olar?"),
+      o("Sərgidə 6 model künc divan var, oturub yoxlaya bilərsiniz. Ünvanı SMS ilə göndərim?"),
+      c("Hə, göndərin, sağ olun."),
+      o("Göndərdim. Bazar günü sizi gözləyirik, xoş günlər."),
     ],
     reading: {
-      moods: [{ turn: 2, mood: 0 }, { turn: 4, mood: 1 }],
+      moods: [{ turn: 2, mood: 0 }, { turn: 6, mood: 1 }],
       signals: [], good: [], outcome: "resolved", hadRequest: true, confidence: "high",
-      checklist: { greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["na"], empathy: ["na"], hold_warning: ["na"], next_step: ["na"], farewell: ["yes", 5, "xoş günlər"], own: ["na"] },
+      checklist: { greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["na"], empathy: ["na"], hold_warning: ["na"], next_step: ["na"], farewell: ["yes", 7, "xoş günlər"], own: ["na"] },
     },
   },
   {
-    id: "film-ai-6", operator: "ai", customer: "", phone: "+994701234206", minutesAgo: 50,
+    id: "film-ai-6", operator: "ai", customer: "", phone: "+994701234206", at: [0, "17:05"],
     summary: "Səhv nömrə.", topics: [],
-    lines: [o("Salam, Nümunə Mebel."), c("Alo"), c("Səhv düşmüşəm")],
+    lines: [o(AI_HELLO), c("Alo? Alo, Fərid?"), c("Bağışlayın, səhv düşmüşəm.")],
     reading: null,
   },
   {
-    id: "film-ai-7", operator: "ai", customer: "Tural Əliyev", phone: "+994501234207", minutesAgo: 400,
-    summary: "Şkafın yığılması gecikib; müştəri əvvəl kobud danışdı, sonra sakitləşdi. Usta sabah gələcək.",
+    id: "film-ai-7", operator: "ai", customer: "Tural Əliyev", phone: "+994501234207", at: [0, "14:05"],
+    summary: "Şkafı yığan usta gəlməyib; müştəri əvvəl kobud danışdı, sonra sakitləşdi. Usta sabah 9:00-da gələcək.",
     topics: ["yığılma"],
     lines: [
-      o("Salam, Nümunə Mebel, sizi dinləyirəm."),
-      c("Şkafı yığan usta gəlmədi, siz hamınız yalançısınız, heç nə bacarmırsınız!"),
-      o("Başa düşürəm, narahatlığınıza görə üzr istəyirəm. Ustanın vaxtını yoxlayaq."),
-      c("Yaxşı, yoxlayın, bəlkə səhv düşüb."),
-      o("Bəli, usta sabah saat doqquzda gələcək, sizə mesaj da göndərdik."),
-      c("Aydın oldu, sağ olun."),
+      o(AI_HELLO),
+      c("Şkafı yığmağa usta saat 10-da gəlməli idi, indi saat 2-dir! Siz hamınız yalançısınız, heç nə bacarmırsınız!"),
+      o("Gözlədiyiniz üçün üzr istəyirəm, Tural bəy. Ustanın vaxtını yoxlayıram, bir dəqiqə gözləyin."),
+      c("Yaxşı, baxın. Bəlkə nəsə qarışıb."),
+      o("Sistemdə görünür ki, ustanın maşını yolda xarab olub, bu gün gələ bilməyəcək. Sabah saat 9:00-da gələcək, sizə SMS də göndərdik."),
+      c("Heç olmasa xəbər verəydiniz də. Yaxşı, sabah gözləyirəm."),
+      o("Haqlısınız, xəbər verməli idik. Sabah usta vaxtında olacaq. Xoş günlər."),
     ],
     reading: {
-      moods: [{ turn: 2, mood: -2 }, { turn: 4, mood: 0 }, { turn: 6, mood: 0 }],
-      signals: [{ kind: "customer_abusive", turn: 2, quote: "siz hamınız yalançısınız, heç nə bacarmırsınız" }],
-      good: [{ kind: "empathy", turn: 3, quote: "narahatlığınıza görə üzr istəyirəm" }],
+      moods: [{ turn: 2, mood: -2 }, { turn: 4, mood: -1 }, { turn: 6, mood: 0 }],
+      signals: [{ kind: "customer_abusive", turn: 2, quote: "Siz hamınız yalançısınız, heç nə bacarmırsınız" }],
+      good: [{ kind: "empathy", turn: 3, quote: "Gözlədiyiniz üçün üzr istəyirəm" }],
       outcome: "resolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"], empathy: ["yes", 3, "narahatlığınıza görə üzr istəyirəm"],
-        hold_warning: ["yes", 3, "Ustanın vaxtını yoxlayaq"], next_step: ["yes", 5, "usta sabah saat doqquzda gələcək"],
-        farewell: ["no"], own: ["yes", 5, "usta sabah saat doqquzda gələcək"],
+        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"], empathy: ["yes", 3, "Gözlədiyiniz üçün üzr istəyirəm"],
+        hold_warning: ["yes", 3, "bir dəqiqə gözləyin"], next_step: ["yes", 5, "Sabah saat 9:00-da gələcək"],
+        farewell: ["yes", 7, "Xoş günlər"], own: ["yes", 5, "Sabah saat 9:00-da gələcək"],
       },
     },
   },
 
   // Nigar Səfərova — sales. Careful, warm, a good example.
   {
-    id: "film-nigar-1", operator: "nigar", customer: "Kamran Hüseynov", phone: "+994501234211", minutesAgo: 95,
+    id: "film-nigar-1", operator: "nigar", customer: "Kamran Hüseynov", phone: "+994501234211", at: [0, "16:55"],
     lines: [
-      o("Salam, Nümunə Mebel, adım Nigardır, sizə necə kömək edə bilərəm?"),
-      c("Salam, keçən həftə aldığım yataq gəldi, amma bir yan taxtası çatışmır. Çox əsəbiləşdim."),
-      o("Çox üzr istəyirəm, bu narahatlığı başa düşürəm. Yəni yatağın yan taxtası qutuda yox idi, düz başa düşdüm?"),
-      c("Bəli, düzdür, qutuda yoxdur."),
-      o("Sifarişinizi yoxlamaq üçün bir dəqiqə gözləyin, xəttdə qalın."),
-      o("Tapdım, sifariş nömrəsi on iki min dörd yüz on beşdir. Çatışmayan taxtanı sabah saat on beşə qədər gətirəcəyik."),
-      c("Çox yaxşı, sağ olun, belə tez həll edəcəyinizi gözləmirdim."),
-      o("Dəyməz, xoş günlər sizə, yenə zəng edin."),
+      o("Nümunə Mebel, salam, adım Nigardır. Sizə necə kömək edə bilərəm?"),
+      c("Salam, Nigar xanım. Keçən həftə sizdən Verona yataq dəstini almışam, dünən gətirdilər. Yığmağa başladıq, bir yan taxtası yoxdur. Açığı, çox əsəbiləşdim."),
+      o("Çox üzr istəyirəm, sizi başa düşürəm. Yəni yatağın yan taxtası qutuda ümumiyyətlə yox idi, düz başa düşdüm?"),
+      c("Hə, düzdür. Bütün qutuları açdıq, yoxdur."),
+      o("Bir dəqiqə gözləyin, sifarişinizi açıram, xətdə qalın."),
+      o("Tapdım, Kamran bəy. Sifariş nömrəniz 12415-dir. Çatışmayan taxtanı sabah saat 15:00-a qədər gətirəcəyik, kuryer gəlməzdən yarım saat əvvəl zəng edəcək.", { gap: 9000 }),
+      c("Çox yaxşı. Düzü, belə tez həll edəcəyinizi gözləmirdim. Allah razı olsun."),
+      o("Dəyməz, Kamran bəy. Başqa sualınız olsa, zəng edin. Xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: -2 }, { turn: 4, mood: -1 }, { turn: 7, mood: 2 }],
       signals: [],
       good: [
-        { kind: "empathy", turn: 3, quote: "Çox üzr istəyirəm, bu narahatlığı başa düşürəm" },
-        { kind: "next_step", turn: 6, quote: "Çatışmayan taxtanı sabah saat on beşə qədər gətirəcəyik" },
+        { kind: "empathy", turn: 3, quote: "Çox üzr istəyirəm, sizi başa düşürəm" },
+        { kind: "next_step", turn: 6, quote: "Çatışmayan taxtanı sabah saat 15:00-a qədər gətirəcəyik" },
       ],
       outcome: "resolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, adım Nigardır"], clarified: ["yes", 3, "Yəni yatağın yan taxtası qutuda yox idi, düz başa düşdüm?"],
-        empathy: ["yes", 3, "Çox üzr istəyirəm, bu narahatlığı başa düşürəm"], hold_warning: ["yes", 5, "bir dəqiqə gözləyin, xəttdə qalın"],
-        next_step: ["yes", 6, "Çatışmayan taxtanı sabah saat on beşə qədər gətirəcəyik"], farewell: ["yes", 8, "xoş günlər sizə"],
-        own: ["yes", 6, "sifariş nömrəsi on iki min dörd yüz on beşdir"],
+        greeting: ["yes", 1, "Nümunə Mebel, salam, adım Nigardır"],
+        clarified: ["yes", 3, "Yəni yatağın yan taxtası qutuda ümumiyyətlə yox idi, düz başa düşdüm?"],
+        empathy: ["yes", 3, "Çox üzr istəyirəm, sizi başa düşürəm"], hold_warning: ["yes", 5, "Bir dəqiqə gözləyin, sifarişinizi açıram, xətdə qalın"],
+        next_step: ["yes", 6, "Çatışmayan taxtanı sabah saat 15:00-a qədər gətirəcəyik"], farewell: ["yes", 8, "Xoş günlər"],
+        own: ["yes", 6, "Sifariş nömrəniz 12415-dir"],
       },
     },
     after: { reviewed: true, example: true },
   },
   {
-    id: "film-nigar-2", operator: "nigar", customer: "Günel Rzayeva", phone: "+994551234212", minutesAgo: 60 * 26,
+    id: "film-nigar-2", operator: "nigar", customer: "Günel Rzayeva", phone: "+994551234212", at: [1, "15:10"],
     lines: [
-      o("Salam, Nümunə Mebel, Nigar danışır."),
-      c("Salam, qonaq otağı üçün künc divan axtarıram, sizdə hansı ölçülər var?"),
-      o("Otağınızın ölçüsü nə qədərdir ki, sizə uyğun olanı deyim?"),
-      c("Təxminən dörd metrə üç metr."),
-      o("Onda iki metr altmışlıq künc divan yaxşı olar, boz və bej rəngdə var. Kataloqu WhatsApp-a göndərim?"),
-      c("Bəli, göndərin, baxım."),
-      o("İndi göndərirəm. Bu gün saat altıya qədər baxsanız, sabah sizə zəng edib qiyməti dəqiqləşdirərəm."),
-      c("Yaxşı, sağ olun."),
-      o("Xoş günlər."),
+      o("Nümunə Mebel, salam, Nigar danışır."),
+      c("Salam. Qonaq otağı üçün künc divan axtarıram. Saytda baxdım, çaşıb qalmışam, çox model var."),
+      o("Kömək edərəm. Otağınızın ölçüsü təxminən nə qədərdir, divan hansı divara qoyulacaq?"),
+      c("Otaq 4 metrə 3 metrdir, divan pəncərənin qarşısına qoyulacaq. Uşaqlar var, parça ləkə tutmasın."),
+      o("Onda 2 metr 60 santimlik Milano künc divanı uyğun olar, parçası su keçirmir, ləkə asan silinir. Boz və bej rəngi var. Kataloqu WhatsApp-a göndərim?"),
+      c("Hə, göndərin, ərimlə baxaq."),
+      o("İndi göndərirəm. Sabah saat 11-də sizə zəng edib hansını bəyəndiyinizi soruşaram, qiyməti də dəqiqləşdirərik."),
+      c("Yaxşı, razıyam. Sağ olun."),
+      o("Siz sağ olun, Günel xanım. Xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: 0 }, { turn: 6, mood: 1 }, { turn: 8, mood: 1 }],
       signals: [],
-      good: [{ kind: "next_step", turn: 7, quote: "sabah sizə zəng edib qiyməti dəqiqləşdirərəm" }],
+      good: [{ kind: "next_step", turn: 7, quote: "Sabah saat 11-də sizə zəng edib hansını bəyəndiyinizi soruşaram" }],
       outcome: "next_step", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, Nigar danışır"], clarified: ["yes", 3, "Otağınızın ölçüsü nə qədərdir"],
-        empathy: ["na"], hold_warning: ["na"], next_step: ["yes", 7, "sabah sizə zəng edib qiyməti dəqiqləşdirərəm"],
+        greeting: ["yes", 1, "Nümunə Mebel, salam, Nigar danışır"], clarified: ["yes", 3, "Otağınızın ölçüsü təxminən nə qədərdir"],
+        empathy: ["na"], hold_warning: ["na"], next_step: ["yes", 7, "Sabah saat 11-də sizə zəng edib hansını bəyəndiyinizi soruşaram"],
         farewell: ["yes", 9, "Xoş günlər"], own: ["na"],
       },
     },
     after: { reviewed: true },
   },
   {
-    id: "film-nigar-3", operator: "nigar", customer: "Fərid Abbasov", phone: "+994701234213", minutesAgo: 60 * 30,
+    id: "film-nigar-3", operator: "nigar", customer: "Fərid Abbasov", phone: "+994701234213", at: [1, "11:25"],
     lines: [
-      o("Salam, Nümunə Mebel, Nigar danışır, buyurun."),
-      c("Salam, şkafın çatdırılmasını cümə gününə keçirmək olar? Çərşənbə evdə olmayacam."),
-      o("Əlbəttə. Yoxlayım, bir neçə saniyə gözləyin."),
-      o("Cümə günü saat ondan on üçə qədər boş vaxt var, sizə yazırammı?"),
-      c("Bəli, çox yaxşı."),
-      o("Yazdım, sifariş nömrəsi on bir min səkkiz yüz otuzdur, cümə saat ondan on üçə qədər. Başqa sualınız var?"),
-      c("Yox, sağ olun."),
-      o("Sağ olun, xoş günlər."),
+      o("Nümunə Mebel, Nigar danışır, buyurun."),
+      c("Salam. Lido şkafının çatdırılması çərşənbəyə yazılıb, amma o gün evdə olmayacam. Cüməyə keçirmək olar?"),
+      o("Yəni çərşənbəni cüməyə keçirək, düzdür? Yoxlayıram, bir neçə saniyə gözləyin."),
+      o("Cümə günü saat 10:00-dan 13:00-a qədər boş vaxt var. Yazım?", { gap: 6000 }),
+      c("Hə, yazın, çox yaxşı olar."),
+      o("Yazdım. Sifariş nömrəniz 11830-dur, cümə 10:00-dan 13:00-a qədər. Başqa sualınız var?"),
+      c("Yox, hamısı budur. Sağ olun."),
+      o("Sağ olun, Fərid bəy, xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: 0 }, { turn: 5, mood: 1 }, { turn: 7, mood: 1 }],
-      signals: [], good: [{ kind: "next_step", turn: 6, quote: "cümə saat ondan on üçə qədər" }],
+      signals: [], good: [{ kind: "next_step", turn: 6, quote: "cümə 10:00-dan 13:00-a qədər" }],
       outcome: "resolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, Nigar danışır"], clarified: ["no"], empathy: ["na"],
-        hold_warning: ["yes", 3, "bir neçə saniyə gözləyin"], next_step: ["yes", 6, "cümə saat ondan on üçə qədər"],
-        farewell: ["yes", 8, "xoş günlər"], own: ["yes", 6, "sifariş nömrəsi on bir min səkkiz yüz otuzdur"],
+        greeting: ["yes", 1, "Nümunə Mebel, Nigar danışır"], clarified: ["yes", 3, "Yəni çərşənbəni cüməyə keçirək, düzdür?"], empathy: ["na"],
+        hold_warning: ["yes", 3, "bir neçə saniyə gözləyin"], next_step: ["yes", 6, "cümə 10:00-dan 13:00-a qədər"],
+        farewell: ["yes", 8, "xoş günlər"], own: ["yes", 6, "Sifariş nömrəniz 11830-dur"],
       },
     },
     after: { reviewed: true },
   },
   {
-    id: "film-nigar-4", operator: "nigar", customer: "Ülviyyə Məlikova", phone: "+994501234214", minutesAgo: 60 * 50,
+    id: "film-nigar-4", operator: "nigar", customer: "Ülviyyə Məlikova", phone: "+994501234214", at: [2, "12:30"],
     lines: [
-      o("Salam, Nümunə Mebel, adım Nigardır."),
-      c("Salam, aldığım stullardan biri cırıldayır, qaytarmaq istəyirəm. Artıq ikinci dəfə zəng edirəm."),
-      o("Narahatlığa görə üzr istəyirəm. Stul cırıldayır, onu dəyişmək istəyirsiniz, yoxsa pulu qaytarmaq?"),
-      c("Dəyişmək istəyirəm, eyni rəngdə."),
-      o("Yaxşı, sabah kuryer yenisini gətirib köhnəsini aparacaq, saat on ikiyə qədər."),
-      c("Yaxşı, sağ olun."),
-      o("Sağ olun, xoş günlər."),
+      o("Nümunə Mebel, salam, adım Nigardır."),
+      c("Salam. Sizdən 6 stul almışam, biri cırıldayır. Artıq ikinci dəfə zəng edirəm, keçən dəfə dedilər geri zəng edəcəklər, heç kim etmədi."),
+      o("Narahatlığa görə üzr istəyirəm, geri zəng etməli idik. Stulu dəyişmək istəyirsiniz, yoxsa pulunu qaytaraq?"),
+      c("Dəyişmək istəyirəm, eyni rəngdə, qoz rəngi."),
+      o("Yaxşı. Sabah kuryer saat 12:00-a qədər yenisini gətirib köhnəsini aparacaq. Bu dəfə özüm nəzarətdə saxlayıram."),
+      c("Yaxşı, sağ olun, gözləyirəm."),
+      o("Sağ olun, Ülviyyə xanım, xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: 0 }, { turn: 6, mood: 1 }],
       signals: [{ kind: "repeat_contact", turn: 2, quote: "Artıq ikinci dəfə zəng edirəm" }],
-      good: [{ kind: "empathy", turn: 3, quote: "Narahatlığa görə üzr istəyirəm" }, { kind: "next_step", turn: 5, quote: "sabah kuryer yenisini gətirib köhnəsini aparacaq" }],
+      good: [
+        { kind: "empathy", turn: 3, quote: "Narahatlığa görə üzr istəyirəm" },
+        { kind: "next_step", turn: 5, quote: "Sabah kuryer saat 12:00-a qədər yenisini gətirib köhnəsini aparacaq" },
+      ],
       outcome: "resolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, adım Nigardır"], clarified: ["yes", 3, "onu dəyişmək istəyirsiniz, yoxsa pulu qaytarmaq?"],
+        greeting: ["yes", 1, "Nümunə Mebel, salam, adım Nigardır"], clarified: ["yes", 3, "Stulu dəyişmək istəyirsiniz, yoxsa pulunu qaytaraq?"],
         empathy: ["yes", 3, "Narahatlığa görə üzr istəyirəm"], hold_warning: ["na"],
-        next_step: ["yes", 5, "sabah kuryer yenisini gətirib köhnəsini aparacaq"], farewell: ["yes", 7, "xoş günlər"],
-        own: ["yes", 5, "saat on ikiyə qədər"],
+        next_step: ["yes", 5, "Sabah kuryer saat 12:00-a qədər yenisini gətirib köhnəsini aparacaq"], farewell: ["yes", 7, "xoş günlər"],
+        own: ["yes", 5, "Sabah kuryer saat 12:00-a qədər"],
       },
     },
     after: { reviewed: true, confirm: ["repeat_contact"] },
   },
   {
-    id: "film-nigar-5", operator: "nigar", customer: "Samir Vəliyev", phone: "+994551234215", minutesAgo: 60 * 72,
+    id: "film-nigar-5", operator: "nigar", customer: "Samir Vəliyev", phone: "+994551234215", at: [3, "12:00"],
     outbound: true,
     lines: [
-      o("Salam, Samir bəy, Nümunə Mebeldən Nigar narahat edir."),
+      o("Salam, Samir bəy? Nümunə Mebeldən Nigar narahat edir."),
       c("Salam, bəli, eşidirəm, buyurun."),
-      o("Sifariş etdiyiniz mətbəx dəsti anbara çatıb. Çatdırılmanı nə vaxt istəyirsiniz?"),
-      c("Şənbə günü olar? Həftə içi işdəyəm, evdə heç kim olmur."),
-      o("Şənbə saat on birdən on dörde qədər gətirə bilərik. Sifariş nömrəsi on min doqquz yüz əllidir."),
-      c("Yaxşı, gözləyirəm."),
-      o("Oldu, şənbə görüşərik, xoş günlər."),
+      o("Sifariş etdiyiniz Roma mətbəx dəsti anbara çatıb. Çatdırılmanı nə vaxt edək?"),
+      c("Şənbə olar? Həftə içi ikimiz də işdəyik, evdə heç kim olmur."),
+      o("Şənbə saat 11:00-dan 14:00-a qədər gətirə bilərik. Sifariş nömrəniz 10950-dir, usta da həmin gün yığacaq."),
+      c("Çox yaxşı, şənbə gözləyirəm."),
+      o("Oldu, şənbə görüşərik. Xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: 0 }, { turn: 6, mood: 1 }],
-      signals: [], good: [{ kind: "next_step", turn: 5, quote: "Şənbə saat on birdən on dörde qədər gətirə bilərik" }],
+      signals: [], good: [{ kind: "next_step", turn: 5, quote: "Şənbə saat 11:00-dan 14:00-a qədər gətirə bilərik" }],
       outcome: "resolved", hadRequest: false, confidence: "high",
       checklist: {
         greeting: ["yes", 1, "Nümunə Mebeldən Nigar narahat edir"], clarified: ["na"], empathy: ["na"], hold_warning: ["na"],
-        next_step: ["yes", 5, "Şənbə saat on birdən on dörde qədər gətirə bilərik"], farewell: ["yes", 7, "xoş günlər"],
-        own: ["yes", 5, "Sifariş nömrəsi on min doqquz yüz əllidir"],
+        next_step: ["yes", 5, "Şənbə saat 11:00-dan 14:00-a qədər gətirə bilərik"], farewell: ["yes", 7, "Xoş günlər"],
+        own: ["yes", 5, "Sifariş nömrəniz 10950-dir"],
       },
     },
   },
   {
-    id: "film-nigar-6", operator: "nigar", customer: "Nərmin Qasımova", phone: "+994701234216", minutesAgo: 60 * 98,
+    id: "film-nigar-6", operator: "nigar", customer: "Nərmin Qasımova", phone: "+994701234216", at: [4, "13:15"],
     lines: [
-      o("Salam, Nümunə Mebel, Nigar danışır."),
-      c("Salam, divan üçün əlavə yastıq satırsınız?"),
-      o("Bəli, divanınızın modeli hansıdır?"),
-      c("Milano, boz rəng."),
-      o("Milano üçün yastıq var, otuz beş manatdır. Sifariş edək?"),
-      c("Yox, hələ fikirləşərəm, sonra zəng edərəm."),
-      o("Yaxşı."),
+      o("Nümunə Mebel, Nigar danışır."),
+      c("Salam. Divan üçün əlavə yastıq satırsınız? Uşaqlar köhnəsini cırıblar."),
+      o("Bəli, satırıq. Divanınızın modeli hansıdır, yadınızdadır?"),
+      c("Milano, boz rəngdə. İki il əvvəl almışıq."),
+      o("Milano üçün boz yastıq var, biri 35 manatdır. Sifariş edək?"),
+      c("Hələ fikirləşim, ərimlə danışım, sonra özüm zəng edərəm."),
     ],
     reading: {
       moods: [{ turn: 2, mood: 0 }, { turn: 6, mood: 0 }],
       signals: [], good: [], outcome: "resolved", hadRequest: true, confidence: "medium",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, Nigar danışır"], clarified: ["yes", 3, "divanınızın modeli hansıdır?"],
+        greeting: ["yes", 1, "Nümunə Mebel, Nigar danışır"], clarified: ["yes", 3, "Divanınızın modeli hansıdır"],
         empathy: ["na"], hold_warning: ["na"], next_step: ["na"], farewell: ["no"], own: ["na"],
       },
     },
     after: {
       reviewed: true,
-      dispute: { key: "farewell", note: "Müştəri «sonra zəng edərəm» deyib dərhal telefonu qapadı, sağollaşmağa imkan olmadı.", decide: "accept" },
+      dispute: { key: "farewell", note: "Müştəri sonra özü zəng edəcəyini deyib dərhal telefonu qapadı, sağollaşmağa imkan olmadı.", decide: "accept" },
     },
   },
 
   // Rauf Qasımov — support. Knows the products, but speaks over customers and goes quiet without saying so.
   {
-    id: "film-rauf-1", operator: "rauf", customer: "Elnur Cəfərov", phone: "+994501234221", minutesAgo: 25,
+    id: "film-rauf-1", operator: "rauf", customer: "Elnur Cəfərov", phone: "+994501234221", at: [0, "18:35"],
     lines: [
-      c("Salam, sifarişim üç gündür gəlməyib, nə vaxt çatacaq?", { gap: 1200 }),
-      o("Salam, Nümunə Mebel, Rauf. Bir dəqiqə, sifarişinizi yoxlayıram."),
-      c("Mən artıq iki dəfə zəng etmişəm, heç kim kömək etmir, hər dəfə eyni şeyi deyirlər."),
-      o("Bir dəqiqə, mən sizə deyirəm, sifariş yoldadır.", { over: 2600 }),
-      c("Yolda olduğunu keçən dəfə də demişdiniz, bunu eşitməkdən yoruldum artıq."),
+      o("Nümunə Mebel, Rauf, eşidirəm."),
+      c("Salam. Sifarişim üç gündür gəlmir, nə vaxt gətirəcəksiz? Divan sifariş etmişəm, nömrəsi 12377."),
+      o("Bir dəqiqə, yoxlayıram."),
+      c("Bilirsiz, mən artıq ikinci dəfədir zəng edirəm, keçən dəfə də dedilər ki, yoldadır, heç nə dəyişmədi."),
+      o("Bəli, bəli, sifariş yoldadır, mən deyirəm də.", { over: 2600 }),
+      c("Yolda olduğunu keçən dəfə də demişdiniz, mən bunu eşitməkdən yoruldum artıq, başa düşürsünüz?"),
       o("Qulaq asın, kuryer bu gün çıxıb.", { over: 2400 }),
-      c("Mənə dəqiq vaxt lazımdır, işdən icazə almalıyam, başa düşürsünüz?"),
+      c("Mənə dəqiq vaxt lazımdır, işdən icazə almalıyam, bütün günü evdə otura bilmərəm axı."),
       o("Dəqiq vaxtı kuryer özü deyəcək.", { over: 2500 }),
-      c("Onda kuryerin nömrəsini verin, özüm zəng edim, belə olmaz."),
+      c("Onda kuryerin nömrəsini verin, özüm zəng edim, belə olmaz axı, hər dəfə eyni söhbət."),
       o("Nömrəni verə bilmərəm, indi özüm soruşaram.", { over: 2300 }),
-      c("Alo, məni eşidirsiniz?", { gap: 26000 }),
-      o("Bəli, kuryer sabah günortaya qədər çatdıracaq."),
-      c("Yaxşı, gözləyəcəm."),
+      c("Alo? Alo, məni eşidirsiniz?", { gap: 26000 }),
+      o("Bəli, buradayam. Kuryerlə danışdım, sabah saat 14:00-a qədər çatdıracaq."),
+      c("Yaxşı, gözləyəcəm. Amma sabah da gəlməsə, pulumu geri istəyəcəm."),
     ],
     reading: {
-      moods: [{ turn: 1, mood: -1 }, { turn: 3, mood: -2 }, { turn: 5, mood: -2 }, { turn: 7, mood: -1 }, { turn: 9, mood: -1 }, { turn: 11, mood: -1 }, { turn: 13, mood: 0 }],
-      signals: [{ kind: "repeat_contact", turn: 3, quote: "Mən artıq iki dəfə zəng etmişəm" }],
-      good: [{ kind: "next_step", turn: 12, quote: "kuryer sabah günortaya qədər çatdıracaq" }],
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -2 }, { turn: 8, mood: -1 }, { turn: 10, mood: -2 }, { turn: 12, mood: -1 }, { turn: 14, mood: -1 }],
+      signals: [{ kind: "repeat_contact", turn: 4, quote: "mən artıq ikinci dəfədir zəng edirəm" }],
+      good: [{ kind: "next_step", turn: 13, quote: "sabah saat 14:00-a qədər çatdıracaq" }],
       outcome: "next_step", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 2, "Salam, Nümunə Mebel, Rauf"], clarified: ["no"], empathy: ["no"], hold_warning: ["no"],
-        next_step: ["yes", 12, "kuryer sabah günortaya qədər çatdıracaq"], farewell: ["no"], own: ["no"],
+        greeting: ["yes", 1, "Nümunə Mebel, Rauf, eşidirəm"], clarified: ["no"], empathy: ["no"], hold_warning: ["no"],
+        next_step: ["yes", 13, "sabah saat 14:00-a qədər çatdıracaq"], farewell: ["no"], own: ["yes", 13, "sabah saat 14:00-a qədər çatdıracaq"],
       },
     },
     after: { dispute: { key: "hold_warning", note: "Əvvəlcə bir dəqiqə gözləməsini demişdim, sonra kuryerə zəng etdim." } },
   },
   {
-    id: "film-rauf-2", operator: "rauf", customer: "Aytən Səmədova", phone: "+994551234222", minutesAgo: 60 * 20,
+    id: "film-rauf-2", operator: "rauf", customer: "Aytən Səmədova", phone: "+994551234222", at: [1, "17:20"],
     lines: [
-      o("Salam, Nümunə Mebel."),
-      c("Salam, aldığım komodun çekməcəsi açılmır, nə edim?"),
-      o("Çekməcənin altındakı qapağı yoxlamısınız? Bəzən daşınanda bərkidilir."),
-      c("Yox, yoxlamamışam."),
+      o("Nümunə Mebel, salam."),
+      c("Salam. Bella komodunu almışam, yuxarı çekməcə açılmır, nə qədər çəkirəm, tərpənmir."),
+      o("Narahat olmayın, bu tez-tez olur. Çekməcənin altında balaca plastik kilid var, onu yoxlamısınız? Daşınanda bağlayırıq ki, yolda açılmasın."),
+      c("Yox, yoxlamamışam. Dayanın, baxım... hə, var, tapdım."),
       o("Onu yuxarı qaldırın, çekməcə açılacaq."),
-      c("Hə, açıldı! Sağ olun."),
+      c("Hə, açıldı! Vallah, ağlıma da gəlməzdi. Sağ olun."),
       o("Buyurun, xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: -1 }, { turn: 6, mood: 2 }],
-      signals: [], good: [{ kind: "ownership", turn: 3, quote: "Çekməcənin altındakı qapağı yoxlamısınız?" }],
+      signals: [], good: [{ kind: "ownership", turn: 3, quote: "Çekməcənin altında balaca plastik kilid var, onu yoxlamısınız?" }],
       outcome: "resolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["yes", 3, "Çekməcənin altındakı qapağı yoxlamısınız?"],
-        empathy: ["no"], hold_warning: ["na"], next_step: ["na"], farewell: ["yes", 7, "xoş günlər"], own: ["na"],
+        greeting: ["yes", 1, "Nümunə Mebel, salam"], clarified: ["yes", 3, "Çekməcənin altında balaca plastik kilid var, onu yoxlamısınız?"],
+        empathy: ["yes", 3, "Narahat olmayın, bu tez-tez olur"], hold_warning: ["na"], next_step: ["na"], farewell: ["yes", 7, "xoş günlər"], own: ["na"],
       },
     },
   },
   {
-    id: "film-rauf-3", operator: "rauf", customer: "Vüqar Məmmədli", phone: "+994701234223", minutesAgo: 60 * 44,
+    id: "film-rauf-3", operator: "rauf", customer: "Vüqar Məmmədli", phone: "+994701234223", at: [2, "16:45"],
     lines: [
-      o("Salam, Nümunə Mebel, Rauf."),
-      c("Salam, aldığım yataq dəstinin zəmanəti var? Bir ayağı əyilib."),
-      o("Zəmanət istehsalçınındır, onlara yazın."),
-      c("Necə yəni? Mən sizdən almışam!"),
-      o("Bu bizim məsələmiz deyil, zəmanət istehsalçınındır."),
-      c("Onda bir daha sizdən heç nə almayacam."),
+      o("Nümunə Mebel, Rauf."),
+      c("Salam. Sizdən 5 ay əvvəl Verona yataq dəsti almışam, çarpayının bir ayağı əyilib. Zəmanət var axı?"),
+      o("Zəmanəti istehsalçı verir, onlara yazın."),
+      c("Necə yəni istehsalçıya? Mən pulu sizə vermişəm, sizdən almışam."),
+      o("Bu bizim məsələmiz deyil, zəmanət istehsalçınındır. Nömrəsini sizə SMS-lə ata bilərəm."),
+      c("Lazım deyil. Onda bir daha sizdən heç nə almayacam, dostlarıma da deyəcəm."),
     ],
     reading: {
-      moods: [{ turn: 2, mood: 0 }, { turn: 4, mood: -2 }, { turn: 6, mood: -2 }],
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -2 }],
       signals: [
         { kind: "passes_responsibility", turn: 5, quote: "Bu bizim məsələmiz deyil, zəmanət istehsalçınındır" },
         { kind: "leaving_intent", turn: 6, quote: "bir daha sizdən heç nə almayacam" },
       ],
       good: [], outcome: "unresolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, Rauf"], clarified: ["no"], empathy: ["no"], hold_warning: ["na"],
+        greeting: ["yes", 1, "Nümunə Mebel, Rauf"], clarified: ["no"], empathy: ["no"], hold_warning: ["na"],
         next_step: ["no"], farewell: ["no"], own: ["na"],
       },
     },
     after: { confirm: ["passes_responsibility"] },
   },
   {
-    id: "film-rauf-4", operator: "rauf", customer: "Lalə Hacıyeva", phone: "+994501234224", minutesAgo: 60 * 70,
+    id: "film-rauf-4", operator: "rauf", customer: "Lalə Hacıyeva", phone: "+994501234224", at: [3, "15:05"],
     lines: [
-      o("Salam, Nümunə Mebel, Rauf danışır."),
-      c("Salam, masanın yığılma təlimatını itirmişəm, haradan tapım?"),
-      o("Masanın modeli nədir?"),
-      c("Oslo, ağ rəng."),
-      o("Oslo masasının təlimatını indi WhatsApp-a göndərirəm."),
-      c("Çox sağ olun."),
+      o("Nümunə Mebel, Rauf danışır."),
+      c("Salam. Oslo masasını özüm yığmaq istəyirəm, təlimat itib, haradan tapım?"),
+      o("Masanın rəngi hansıdır? Ağ və qoz rəngin təlimatı fərqlidir."),
+      c("Ağdır."),
+      o("Oslo ağ masanın təlimatını indi WhatsApp-a göndərirəm, şəkilli addımlarla."),
+      c("Çox sağ olun, artıq gəldi."),
       o("Buyurun, xoş günlər."),
     ],
     reading: {
@@ -467,101 +498,195 @@ const CALLS: Script[] = [
       signals: [], good: [{ kind: "next_step", turn: 5, quote: "təlimatını indi WhatsApp-a göndərirəm" }],
       outcome: "resolved", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, Rauf danışır"], clarified: ["yes", 3, "Masanın modeli nədir?"],
+        greeting: ["yes", 1, "Nümunə Mebel, Rauf danışır"], clarified: ["yes", 3, "Masanın rəngi hansıdır?"],
         empathy: ["na"], hold_warning: ["na"], next_step: ["yes", 5, "təlimatını indi WhatsApp-a göndərirəm"],
         farewell: ["yes", 7, "xoş günlər"], own: ["na"],
       },
     },
   },
   {
-    id: "film-rauf-5", operator: "rauf", customer: "Ramil Əsgərov", phone: "+994551234225", minutesAgo: 60 * 96,
+    id: "film-rauf-5", operator: "rauf", customer: "Ramil Əsgərov", phone: "+994551234225", at: [4, "17:30"],
     lines: [
-      o("Salam, Nümunə Mebel."),
-      c("Salam, divanın parçasını dəyişmək olar? Uşaqlar ləkələyib."),
+      o("Nümunə Mebel, salam."),
+      c("Salam. Milano divanının parçasını dəyişmək olar? Uşaqlar ləkələyib, heç cür təmizlənmir."),
       o("Olar, amma parça sifarişlə gəlir, iki həftə çəkir.", { over: 2200 }),
-      c("İki həftə çoxdur, daha tez olmaz?"),
+      c("İki həftə çoxdur, qonaq gələcək, bir az tez olmaz?"),
       o("Yox, olmaz.", { over: 1500 }),
       c("Yaxşı, fikirləşərəm."),
     ],
     reading: {
-      moods: [{ turn: 2, mood: 0 }, { turn: 4, mood: -1 }, { turn: 6, mood: -1 }],
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -1 }, { turn: 6, mood: -1 }],
       signals: [], good: [], outcome: "unresolved", hadRequest: true, confidence: "medium",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"], empathy: ["na"], hold_warning: ["na"],
+        greeting: ["yes", 1, "Nümunə Mebel, salam"], clarified: ["no"], empathy: ["na"], hold_warning: ["na"],
         next_step: ["no"], farewell: ["no"], own: ["na"],
       },
     },
   },
 
-  // Aysel Kərimova — sales, new: two calls so far.
+  // Aysel Kərimova — sales, new: three calls so far.
   {
-    id: "film-aysel-1", operator: "aysel", customer: "Toğrul Novruzov", phone: "+994501234231", minutesAgo: 140,
+    id: "film-aysel-1", operator: "aysel", customer: "Toğrul Novruzov", phone: "+994501234231", at: [0, "15:30"],
     lines: [
-      o("Salam, Nümunə Mebel, Aysel danışır."),
-      c("Salam, ofis üçün on iki stul lazımdır, topdan endirim olur?"),
-      o("Bəli, on stuldan çox olanda on faiz endirim var. Hansı modeli istəyirsiniz?"),
-      c("Qara rəngdə, oturacağı yumşaq olsun."),
-      o("Onda Torino modeli uyğundur. Kommersiya təklifini bu gün saat beşə qədər e-poçtunuza göndərərəm."),
-      c("Əla, gözləyirəm."),
-      o("Sağ olun, xoş günlər."),
+      o("Nümunə Mebel, salam, Aysel danışır."),
+      c("Salam. Ofisə 12 stul lazımdır, topdan alsaq, endirim edirsiz?"),
+      o("Bəli, 10 stuldan çox olanda 10 faiz endirim var. Hansı stul istəyirsiniz, oturacağı yumşaq olsun, yoxsa sərt?"),
+      c("Qara rəngdə, yumşaq olsun, gün boyu oturacaqlar."),
+      o("Onda Torino modeli uyğundur, biri 95 manatdır. Kommersiya təklifini bu gün saat 17:00-a qədər e-poçtunuza göndərərəm."),
+      c("Əla, gözləyirəm. Poçtu SMS-lə yazaram."),
+      o("Oldu, sağ olun, xoş günlər."),
     ],
     reading: {
       moods: [{ turn: 2, mood: 0 }, { turn: 6, mood: 1 }],
-      signals: [], good: [{ kind: "next_step", turn: 5, quote: "Kommersiya təklifini bu gün saat beşə qədər e-poçtunuza göndərərəm" }],
+      signals: [], good: [{ kind: "next_step", turn: 5, quote: "Kommersiya təklifini bu gün saat 17:00-a qədər e-poçtunuza göndərərəm" }],
       outcome: "next_step", hadRequest: true, confidence: "high",
       checklist: {
-        greeting: ["yes", 1, "Salam, Nümunə Mebel, Aysel danışır"], clarified: ["yes", 3, "Hansı modeli istəyirsiniz?"],
-        empathy: ["na"], hold_warning: ["na"], next_step: ["yes", 5, "Kommersiya təklifini bu gün saat beşə qədər e-poçtunuza göndərərəm"],
+        greeting: ["yes", 1, "Nümunə Mebel, salam, Aysel danışır"], clarified: ["yes", 3, "Hansı stul istəyirsiniz"],
+        empathy: ["na"], hold_warning: ["na"], next_step: ["yes", 5, "Kommersiya təklifini bu gün saat 17:00-a qədər e-poçtunuza göndərərəm"],
         farewell: ["yes", 7, "xoş günlər"], own: ["na"],
       },
     },
   },
   {
-    id: "film-aysel-2", operator: "aysel", customer: "Məryəm Əliyeva", phone: "+994551234232", minutesAgo: 60 * 52,
+    id: "film-aysel-2", operator: "aysel", customer: "Məryəm Əliyeva", phone: "+994551234232", at: [2, "10:50"],
     lines: [
-      o("Salam, Nümunə Mebel."),
-      c("Salam, sifariş etdiyim güzgü çatladı gəlib, bu nə işdir?"),
-      o("Hə, olur belə şeylər, daşınma zamanı."),
-      c("Necə yəni olur? Mən pul vermişəm!"),
-      o("Yaxşı, şəkil göndərin, baxarıq."),
+      o("Alo, eşidirəm."),
+      c("Salam. Sifariş etdiyim güzgü çatlamış gəlib, kuryer gedəndən sonra gördüm."),
+      o("Hə, belə şeylər olur, daşınanda."),
+      c("Necə yəni olur? Mən pulunu tam ödəmişəm, çatlamış güzgünü neynirəm?"),
+      o("Başa düşürəm. Şəkil çəkib WhatsApp-a göndərin, baxarıq."),
       c("Nə vaxt cavab verəcəksiniz?"),
-      o("Bilmirəm, menecer baxacaq."),
+      o("Menecer baxandan sonra, bu gün-sabah."),
     ],
     reading: {
-      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -2 }],
-      signals: [{ kind: "rude_language", turn: 3, quote: "Hə, olur belə şeylər, daşınma zamanı" }],
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -1 }],
+      signals: [{ kind: "rude_language", turn: 3, quote: "Hə, belə şeylər olur, daşınanda" }],
       good: [], outcome: "unresolved", hadRequest: true, confidence: "medium",
       checklist: {
-        greeting: ["no"], clarified: ["no"], empathy: ["no"], hold_warning: ["na"], next_step: ["no"], farewell: ["no"], own: ["no"],
+        greeting: ["no"], clarified: ["no"], empathy: ["yes", 5, "Başa düşürəm"], hold_warning: ["na"], next_step: ["no"], farewell: ["no"], own: ["no"],
       },
     },
     after: { dismiss: ["rude_language"] },
   },
+  {
+    id: "film-aysel-3", operator: "aysel", customer: "Könül Rəsulova", phone: "+994701234233", at: [0, "11:40"],
+    lines: [
+      o("Bəli, eşidirəm."),
+      c("Salam. Boz kreslo sifariş etmişdim, bu gün gətiriblər, qəhvəyidir. Dəyişmək istəyirəm."),
+      o("Siz özünüz səhv seçmisiniz, saytda qəhvəyi yazılıb."),
+      c("Mən boz seçmişəm, çek də əlimdədir. Siz mənimlə belə danışa bilməzsiniz, rəhbərinizi çağırın."),
+      o("Rəhbər indi yoxdur, sonra zəng edin."),
+      c("Yaxşı. Onda sabah özüm mağazaya gələcəm, çox narazı qaldım."),
+    ],
+    reading: {
+      moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -2 }],
+      signals: [
+        { kind: "rude_language", turn: 3, quote: "Siz özünüz səhv seçmisiniz" },
+        { kind: "supervisor_requested", turn: 4, quote: "rəhbərinizi çağırın" },
+      ],
+      good: [], outcome: "unresolved", hadRequest: true, confidence: "high",
+      checklist: { greeting: ["no"], clarified: ["no"], empathy: ["no"], hold_warning: ["na"], next_step: ["no"], farewell: ["no"], own: ["na"] },
+    },
+    after: { confirm: ["rude_language"] },
+  },
 ]
 
-// Older calls, analysed last week and reviewed then: what «насколько сигналам можно верить» is counted from.
-const OLDER: Script[] = Array.from({ length: 7 }, (_, index): Script => ({
-  id: `film-old-${index + 1}`, operator: "ai", customer: "", phone: `+99450123430${index}`, minutesAgo: 60 * 24 * 9 + index * 60 * 9,
-  summary: "Çatdırılma gecikib, müştəri şikayət edəcəyini dedi.", topics: ["çatdırılma"],
-  lines: [
-    o("Salam, Nümunə Mebel, sizə necə kömək edə bilərəm?"),
-    c("Salam, şkafım hələ gətirilməyib, həftədir gözləyirəm."),
-    o("Sifarişinizi yoxlayıram, bir dəqiqə gözləyin."),
-    c("Sabaha qədər gəlməsə, istehlakçı hüquqlarına şikayət yazacam."),
-    o("Başa düşürəm, sabah səhər menecer sizə zəng edəcək."),
-    c("Yaxşı, gözləyirəm."),
-  ],
+// Older calls, analysed last week and reviewed then: what «насколько сигналам можно верить» is counted from. Each
+// is its own customer and story; the third is a false alarm the supervisor turned down.
+interface Older {
+  at: When
+  customer: string
+  problem: string
+  threat: string
+  threatQuote: string
+  answer: string
+  answerQuote: string
+  closing: string
+  summary: string
+  topic: string
+  empathy?: string
+  own?: string
+  calm?: boolean
+}
+
+const OLDER_STORIES: Older[] = [
+  {
+    at: [9, "11:20"], customer: "Zaur İsmayılov",
+    problem: "Salam. Lido şkafını həftədir gözləyirəm, hər gün deyirsiz sabah gələcək.",
+    threat: "Sabaha qədər gəlməsə, istehlakçı hüquqları cəmiyyətinə şikayət yazacam.", threatQuote: "istehlakçı hüquqları cəmiyyətinə şikayət yazacam",
+    answer: "Başa düşürəm. Sabah səhər menecer sizə zəng edib vaxtı deyəcək.", answerQuote: "Sabah səhər menecer sizə zəng edib vaxtı deyəcək",
+    closing: "Yaxşı, gözləyirəm.", empathy: "Başa düşürəm",
+    summary: "Şkaf bir həftədir gətirilməyib, müştəri şikayət yazacağını dedi.", topic: "çatdırılma",
+  },
+  {
+    at: [9, "16:40"], customer: "Aynurə Babayeva",
+    problem: "Salam. Yeni divandan elə kəskin iy gəlir ki, otaqda oturmaq olmur.",
+    threat: "Əgər dəyişməsəniz, Facebook-da rəy yazacam, hamı oxusun.", threatQuote: "Facebook-da rəy yazacam",
+    answer: "Narahatlığa görə üzr istəyirəm. Sabah usta gəlib baxacaq, lazım olsa divan dəyişdiriləcək.", answerQuote: "Sabah usta gəlib baxacaq",
+    closing: "Baxaq, görək.", empathy: "Narahatlığa görə üzr istəyirəm",
+    summary: "Yeni divandan kəskin iy gəlir, müştəri Facebook-da rəy yazacağını dedi.", topic: "keyfiyyət",
+  },
+  {
+    at: [10, "12:10"], customer: "Kənan Həsənli", calm: true,
+    problem: "Salam. Ofis üçün 8 stul sifariş etmişdik, nə vaxt gələcək?",
+    threat: "Şikayət etmək istəmirəm, sadəcə bilmək istəyirəm ki, işçilərə nə deyim.", threatQuote: "Şikayət etmək istəmirəm",
+    answer: "Stullar cümə günü saat 11:00-a qədər çatdırılacaq.", answerQuote: "Stullar cümə günü saat 11:00-a qədər çatdırılacaq",
+    closing: "Əla, sağ olun.", own: "cümə günü saat 11:00-a qədər",
+    summary: "Ofis stullarının çatdırılma vaxtı soruşuldu; cümə günü gətiriləcək.", topic: "çatdırılma",
+  },
+  {
+    at: [10, "17:05"], customer: "Gülnar Əhmədova",
+    problem: "Salam. Çarpayı gətiriblər, amma 160-lıq sifariş etmişdim, 140-lıq gəlib.",
+    threat: "Bu gün dəyişməsəniz, mağazaya gəlib şikayət kitabına yazacam.", threatQuote: "mağazaya gəlib şikayət kitabına yazacam",
+    answer: "Üzr istəyirik. Sabah saat 13:00-a qədər düzgün ölçüdə çarpayı gətiriləcək.", answerQuote: "Sabah saat 13:00-a qədər düzgün ölçüdə çarpayı gətiriləcək",
+    closing: "Yaxşı, sabah gözləyirəm.", empathy: "Üzr istəyirik", own: "Sabah saat 13:00-a qədər",
+    summary: "Səhv ölçüdə çarpayı gəlib, müştəri şikayət kitabına yazacağını dedi.", topic: "səhv ölçü",
+  },
+  {
+    at: [11, "10:45"], customer: "Ceyhun Rəhimov",
+    problem: "Salam. Dünən mətbəx dəstini quraşdıran usta divarı deşib zədələyib.",
+    threat: "Zərəri ödəməsəniz, məsələni məhkəməyə verəcəm, onu da bilin.", threatQuote: "məsələni məhkəməyə verəcəm",
+    answer: "Başa düşürəm. Bu gün saat 17:00-a qədər menecer sizə zəng edib zərəri danışacaq.", answerQuote: "Bu gün saat 17:00-a qədər menecer sizə zəng edib",
+    closing: "Gözləyirəm.", empathy: "Başa düşürəm",
+    summary: "Quraşdırma zamanı divar zədələnib, müştəri məhkəməyə verəcəyini dedi.", topic: "quraşdırma",
+  },
+  {
+    at: [11, "15:30"], customer: "Nərgiz Quliyeva",
+    problem: "Salam. Stolu qaytarmışam, iki həftədir pulumu geri almamışam.",
+    threat: "Bu həftə pul gəlməsə, İstehlak Bazarına Nəzarət Agentliyinə yazacam.", threatQuote: "İstehlak Bazarına Nəzarət Agentliyinə yazacam",
+    answer: "Başa düşürəm. Sabah mühasibat sizinlə əlaqə saxlayıb pulun vaxtını deyəcək.", answerQuote: "Sabah mühasibat sizinlə əlaqə saxlayıb",
+    closing: "Yaxşı.", empathy: "Başa düşürəm",
+    summary: "Qaytarılan stolun pulu iki həftədir verilməyib, müştəri agentliyə yazacağını dedi.", topic: "pulun qaytarılması",
+  },
+  {
+    at: [12, "13:00"], customer: "Elvin Sadıqov",
+    problem: "Salam. Mətbəx şkaflarının qulpları qutuda yoxdur, bir həftədir qapıları aça bilmirik.",
+    threat: "Bu gün-sabah həll etməsəniz, Instagram-da video çəkib paylaşacam.", threatQuote: "Instagram-da video çəkib paylaşacam",
+    answer: "Narahatlığa görə üzr istəyirəm. Qulplar sabah saat 15:00-a qədər kuryerlə gətiriləcək.", answerQuote: "Qulplar sabah saat 15:00-a qədər kuryerlə gətiriləcək",
+    closing: "Yaxşı, gözləyirəm.", empathy: "Narahatlığa görə üzr istəyirəm", own: "sabah saat 15:00-a qədər",
+    summary: "Mətbəx şkaflarının qulpları çatışmır, müştəri Instagram-da paylaşacağını dedi.", topic: "çatışmayan hissə",
+  },
+]
+
+const OLDER: Script[] = OLDER_STORIES.map((story, index): Script => ({
+  id: `film-old-${index + 1}`, operator: "ai", customer: story.customer, phone: `+99450123430${index}`, at: story.at,
+  summary: story.summary, topics: [story.topic],
+  lines: [o(AI_HELLO), c(story.problem), o("Sifarişinizi yoxlayıram, bir dəqiqə gözləyin."), c(story.threat), o(story.answer), c(story.closing)],
   reading: {
-    moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -1 }],
-    signals: [{ kind: "complaint_intent", turn: 4, quote: "istehlakçı hüquqlarına şikayət yazacam" }],
-    good: [{ kind: "next_step", turn: 5, quote: "sabah səhər menecer sizə zəng edəcək" }],
-    outcome: "next_step", hadRequest: true, confidence: "high",
+    moods: story.calm
+      ? [{ turn: 2, mood: 0 }, { turn: 4, mood: 0 }, { turn: 6, mood: 1 }]
+      : [{ turn: 2, mood: -1 }, { turn: 4, mood: -2 }, { turn: 6, mood: -1 }],
+    signals: [{ kind: "complaint_intent", turn: 4, quote: story.threatQuote }],
+    good: [{ kind: "next_step", turn: 5, quote: story.answerQuote }],
+    outcome: story.calm ? "resolved" : "next_step", hadRequest: true, confidence: "high",
     checklist: {
-      greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"], empathy: ["yes", 5, "Başa düşürəm"],
-      hold_warning: ["yes", 3, "bir dəqiqə gözləyin"], next_step: ["yes", 5, "sabah səhər menecer sizə zəng edəcək"], farewell: ["no"], own: ["no"],
+      greeting: ["yes", 1, "Salam, Nümunə Mebel"], clarified: ["no"],
+      empathy: story.empathy ? ["yes", 5, story.empathy] : ["na"],
+      hold_warning: ["yes", 3, "bir dəqiqə gözləyin"], next_step: ["yes", 5, story.answerQuote], farewell: ["no"],
+      own: story.own ? ["yes", 5, story.own] : ["no"],
     },
   },
-  after: index === 2 ? { dismiss: ["complaint_intent"] } : { confirm: ["complaint_intent"] },
+  after: story.calm ? { dismiss: ["complaint_intent"] } : { confirm: ["complaint_intent"] },
 }))
 
 // ── Building ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -636,7 +761,7 @@ async function makeCall(script: Script) {
   const human = script.operator !== "ai"
   const timed = human ? timedTurns(script.lines) : null
   const seconds = timed ? Math.ceil((timed[timed.length - 1].to + 1500) / 1000) : Math.max(20, script.lines.length * 22)
-  const startedAt = ago(script.minutesAgo)
+  const startedAt = whenOf(script.at)
   const endedAt = new Date(startedAt.getTime() + seconds * 1000)
   const shopLine = "+994125550001"
   await prisma.callLog.create({
@@ -722,6 +847,38 @@ async function review(scripts: readonly Script[], at: Date) {
   }
 }
 
+/**
+ * Every quote written for a call is checked against the call's own words before anything is written: the analysis
+ * drops a quote it cannot find in the turn it names, and the film would show less than this file says.
+ */
+function checkScripts(scripts: readonly Script[]) {
+  const problems: string[] = []
+  for (const script of scripts) {
+    const reading = script.reading
+    if (!reading) continue
+    const customerWords = script.lines.filter((line) => line.who === "c").reduce((sum, line) => sum + line.text.split(/\s+/u).filter(Boolean).length, 0)
+    if (customerWords < 8) problems.push(`${script.id}: the customer says ${customerWords} words, too few to be read`)
+    const quoted = (what: string, turn: number, quote: string, who: "c" | "o" | null) => {
+      const line = script.lines[turn - 1]
+      if (!line) problems.push(`${script.id} ${what}: there is no turn ${turn}`)
+      else if (who && line.who !== who) problems.push(`${script.id} ${what}: turn ${turn} is not the ${who === "c" ? "customer's" : "operator's"}`)
+      else if (!line.text.includes(quote)) problems.push(`${script.id} ${what}: «${quote}» is not in turn ${turn}`)
+    }
+    for (const signal of reading.signals) {
+      const speaker = SIGNAL_KINDS[signal.kind as keyof typeof SIGNAL_KINDS]?.speaker
+      quoted(signal.kind, signal.turn, signal.quote, speaker === "customer" ? "c" : speaker === "operator" ? "o" : null)
+    }
+    for (const good of reading.good) quoted(good.kind, good.turn, good.quote, "o")
+    for (const [key, answer] of Object.entries(reading.checklist)) {
+      if (answer?.[0] === "yes") quoted(key, answer[1], answer[2], "o")
+    }
+    for (const mood of reading.moods) {
+      if (script.lines[mood.turn - 1]?.who !== "c") problems.push(`${script.id} mood: turn ${mood.turn} is not the customer's`)
+    }
+  }
+  if (problems.length > 0) throw new Error(`the film's calls do not hold together:\n${problems.join("\n")}`)
+}
+
 async function expectOk(outcome: Promise<unknown>, what: string) {
   const value = await outcome
   if (value !== "ok" && !(value && typeof value === "object" && (value as { ok?: unknown }).ok === true)) {
@@ -730,6 +887,7 @@ async function expectOk(outcome: Promise<unknown>, what: string) {
 }
 
 async function main() {
+  checkScripts([...OLDER, ...CALLS])
   guardDatabase()
   await runWithRlsBypass(async () => {
     await makeCompany()

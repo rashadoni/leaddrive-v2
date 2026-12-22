@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Выбор продукта в КП — было и станет</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F3F4F7; --card: #fff; --ink: #1A2332; --soft: #5F6B7A; --faint: #8A94A1;
+    --line: #E6E8EC; --muted: #F1F2F5; --brand: #EA580C; --brand-soft: #FFF1E8; --brand-line: #F9C9A8;
+    --ok: #15803D; --ok-soft: #ECFDF3; --bad: #B42318; --bad-soft: #FEF3F2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Plus Jakarta Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 32px 28px 56px; }
+  h1 { font-size: 24px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lead { color: var(--soft); margin: 0 0 26px; max-width: 760px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .stage h3 { font-size: 15px; margin: 0 0 12px; }
+  .side h2 { font-size: 13px; font-weight: 600; margin: 0 0 -6px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+  .tag.was { background: var(--bad-soft); color: var(--bad); }
+  .tag.will { background: var(--ok-soft); color: var(--ok); }
+  .stage { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 1px 2px rgba(26,35,50,.04); }
+  .add { border: 1px dashed #D5D9E0; border-radius: 12px; padding: 14px; }
+  .add label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .row { display: flex; gap: 8px; }
+  .field { flex: 1; min-width: 0; position: relative; }
+  .input { width: 100%; height: 40px; border: 1px solid #D5D9E0; border-radius: 10px; padding: 0 12px 0 36px; font: inherit; color: var(--ink); background: #fff; outline: none; }
+  .input:focus, .input.on { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(234,88,12,.14); }
+  .input::placeholder { color: var(--faint); }
+  .glass { position: absolute; left: 11px; top: 11px; width: 18px; height: 18px; color: var(--faint); pointer-events: none; }
+  .ghost { height: 40px; padding: 0 14px; border: 1px solid #D5D9E0; border-radius: 10px; background: #fff; font: inherit; font-weight: 600; color: var(--ink); white-space: nowrap; cursor: pointer; }
+  .hint { margin: 8px 0 0; font-size: 12px; color: var(--soft); }
+
+  /* the list */
+  .pop { margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 12px 32px -8px rgba(26,35,50,.18), 0 2px 6px rgba(26,35,50,.06); overflow: hidden; }
+  .scroll { max-height: 560px; overflow-y: auto; }
+
+  /* was */
+  .old-item { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 12px; }
+  .old-item .n { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .old-item .sku { display: block; font: 12px ui-monospace, monospace; color: var(--soft); }
+  .old-item .p { flex: none; font-size: 12px; color: var(--soft); white-space: nowrap; }
+  .old-foot { border-top: 1px solid var(--line); padding: 9px 12px; color: var(--brand); font-weight: 600; }
+  .notes { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .notes li { display: flex; gap: 10px; align-items: flex-start; color: var(--soft); }
+  .notes b { color: var(--ink); font-weight: 600; }
+  .mark { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; margin-top: 1px; }
+  .was-notes .mark { background: var(--bad-soft); color: var(--bad); }
+  .will-notes .mark { background: var(--ok-soft); color: var(--ok); }
+
+  /* will */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: #FBFBFC; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--soft); cursor: pointer; }
+  .chip:hover { border-color: #C9CED6; color: var(--ink); }
+  .chip b { font-weight: 600; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .chip.on { border-color: var(--brand-line); background: var(--brand-soft); color: #B4430A; font-weight: 600; }
+  .chip.on b { color: #C2520F; }
+  .chip.none { opacity: .45; }
+  .more { position: relative; }
+  .below { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; display: none; align-items: flex-end; justify-content: center; padding-bottom: 10px; background: linear-gradient(to bottom, rgba(255,255,255,0), #fff 72%); pointer-events: none; }
+  .below.on { display: flex; }
+  .below button { pointer-events: auto; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; box-shadow: 0 2px 8px rgba(26,35,50,.12); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .below button:hover { border-color: var(--brand); color: var(--brand); }
+  .group { padding: 4px 0 6px; }
+  .group + .group { border-top: 1px solid var(--line); }
+  .gh { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; }
+  .gh .ic { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex: none; }
+  .gh .ic svg { width: 13px; height: 13px; }
+  .g-month .ic { background: #FFF1E8; color: #C2520F; }
+  .g-once .ic { background: #EEF4EE; color: #2F7A45; }
+  .g-opt .ic { background: #F3EFFA; color: #6B4FA8; }
+  .gh .t { font-size: 13px; font-weight: 700; }
+  .gh .s { font-size: 12px; color: var(--faint); margin-left: auto; white-space: nowrap; }
+  .item { position: relative; display: flex; align-items: baseline; gap: 14px; width: 100%; padding: 7px 14px 7px 44px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .item:hover { background: var(--muted); }
+  .item .n { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+  .item .sku { display: block; font: 11.5px ui-monospace, monospace; color: var(--faint); font-weight: 400; }
+  .item .p { flex: none; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .item .p b { font-weight: 600; }
+  .item .p span { color: var(--soft); font-size: 12.5px; }
+  .item .plus { position: absolute; left: 15px; top: 50%; margin-top: -10px; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: transparent; font-weight: 700; line-height: 1; }
+  .item:hover .plus { background: var(--brand); color: #fff; }
+  .fam { padding: 7px 14px 9px 44px; }
+  .fam .n { font-weight: 500; display: flex; align-items: baseline; gap: 10px; }
+  .fam .n .w { min-width: 0; overflow-wrap: anywhere; }
+  .fam .n .u { margin-left: auto; color: var(--soft); font-size: 12.5px; white-space: nowrap; }
+  .vars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .var { display: inline-flex; align-items: baseline; gap: 8px; height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .var b { font-weight: 600; }
+  .var i { font-style: normal; color: var(--soft); }
+  .var:hover { border-color: var(--brand); background: var(--brand-soft); }
+  mark { background: #FFE2CC; color: inherit; border-radius: 3px; padding: 0 1px; }
+  .empty { padding: 18px 14px; color: var(--soft); }
+  .foot { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-top: 1px solid var(--line); background: #FBFBFC; padding: 10px 14px; font: inherit; font-weight: 600; color: var(--brand); cursor: pointer; text-align: left; }
+  .foot:hover { background: var(--brand-soft); }
+  .added { display: none; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); color: #14532D; font-weight: 500; }
+  .added.on { display: flex; }
+  .added svg { width: 18px; height: 18px; flex: none; }
+  .try { margin: 12px 0 0; font-size: 12.5px; color: var(--soft); }
+  .try button { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  @media (max-width: 900px) {
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .page { padding: 20px 14px 40px; }
+    .row { flex-wrap: wrap; }
+    .ghost { width: 100%; }
+    .item { flex-wrap: wrap; gap: 1px 14px; padding: 8px 14px; }
+    .item .n { flex-basis: 100%; }
+    .item .p { text-align: left; }
+    .item .plus { display: none; }
+    .fam { padding-left: 14px; }
+    .gh .s { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Выбор продукта в КП: было и станет</h1>
+  <p class="lead">Список под полем «Sətir əlavə et» на странице КП и в сделке. Справа он живой: нажимайте на группы, печатайте в поле, выбирайте продукт. Данные — пример каталога из 19 продуктов, цены выдуманы.</p>
+
+  <div class="cols">
+    <!-- ───────────── было ───────────── -->
+    <section class="side">
+      <h2><span class="tag was">Сейчас</span> первые 8 по алфавиту, остальное не видно</h2>
+      <div class="stage">
+        <div class="add">
+          <label>Sətir əlavə et</label>
+          <div class="row">
+            <div class="field">
+              <svg class="glass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input class="input on" placeholder="Kataloqda tapın və ya özünüz yazın…" readonly>
+            </div>
+          </div>
+          <div class="pop" id="old"></div>
+        </div>
+        <ul class="notes was-notes">
+          <li><span class="mark">1</span><span><b>Видно 8 из 19.</b> Остальные 11 не показываются, пока не начнёшь печатать, и список об этом молчит.</span></li>
+          <li><span class="mark">2</span><span><b>Названия обрезаны.</b> Пакеты ИИ отличаются только числом, а оно как раз в обрезанном хвосте.</span></li>
+          <li><span class="mark">3</span><span><b>Всё вперемешку.</b> Ежемесячное, разовое и опции идут одним алфавитным списком.</span></li>
+        </ul>
+      </div>
+      <div class="stage">
+        <h3>Что меняется</h3>
+        <ul class="notes will-notes" style="margin-top:0">
+          <li><span class="mark">1</span><span><b>Видны все продукты</b>, разложенные по блокам КП: «Hər ay», «Bir dəfə», «Müştərinin istəyi ilə». Куда встанет строка, понятно до нажатия.</span></li>
+          <li><span class="mark">2</span><span><b>Кнопки-группы сверху</b> с числом продуктов: одно нажатие — и остаётся только нужный блок.</span></li>
+          <li><span class="mark">3</span><span><b>Пакеты одного продукта — одной строкой.</b> Три пакета ИИ стоят рядом кнопками с числом и ценой, от меньшего к большему.</span></li>
+          <li><span class="mark">4</span><span><b>Название не обрезается</b> — длинное переносится на вторую строку. Поиск понимает «suni» как «Süni».</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ───────────── станет ───────────── -->
+    <section class="side">
+      <h2><span class="tag will">Станет</span> те же блоки, что в самом КП</h2>
+      <div class="stage">
+        <div class="add">
+          <label for="q">Sətir əlavə et</label>
+          <div class="row">
+            <div class="field">
+              <svg class="glass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input class="input on" id="q" placeholder="Kataloqda tapın və ya özünüz yazın…" autocomplete="off">
+            </div>
+            <button class="ghost" type="button">+ Öz sətrini əlavə et</button>
+          </div>
+          <div class="pop">
+            <div class="chips" id="chips"></div>
+            <div class="more"><div class="scroll" id="list"></div><div class="below" id="below"><button type="button" id="belowBtn"></button></div></div>
+            <button class="foot" type="button" id="create"></button>
+          </div>
+          <div class="added" id="added">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+            <span id="addedText"></span>
+          </div>
+        </div>
+        <p class="try">Попробуйте: <button type="button" data-q="suni">suni</button> · <button type="button" data-q="visitor">visitor</button> · <button type="button" data-q="whats">whats</button> · <button type="button" data-q="">очистить</button></p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// Пример каталога (названия и цены выдуманы). period: month | once; opt — «по желанию клиента», в итог не входит.
+const P = [
+  { n: "Nümunə CRM", price: 45, unit: "istifadəçi", period: "month" },
+  { n: "Omni-Channel", price: 35, unit: "platforma", period: "month" },
+  { n: "Visitor Analytics", price: 110, unit: "filial", period: "month" },
+  { n: "Booking Appointment (Meta üzərindən görüşlərin qeydiyyatı)", price: 120, unit: "100 qeydiyyat", period: "month" },
+  { n: "Meta Platformasının inteqrasiyası", price: 200, unit: "istifadəçi", period: "once" },
+  { n: "CRM", sku: "SD-001", price: 0, unit: "", period: "once" },
+  { n: "Süni intellekt: WhatsApp və Instagram-da cavab — 1 000 müraciət", price: 90, unit: "paket", period: "month", opt: true },
+  { n: "Süni intellekt: WhatsApp və Instagram-da cavab — 3 000 müraciət", price: 240, unit: "paket", period: "month", opt: true },
+  { n: "Süni intellekt: WhatsApp və Instagram-da cavab — 5 000 müraciət", price: 360, unit: "paket", period: "month", opt: true },
+  { n: "Süni intellekt: zənglərə cavab — 300 dəqiqə", price: 50, unit: "paket", period: "month", opt: true },
+  { n: "Süni intellekt: zənglərə cavab — 1 000 dəqiqə", price: 150, unit: "paket", period: "month", opt: true },
+  { n: "Süni intellekt: zənglərə cavab — 3 000 dəqiqə", price: 420, unit: "paket", period: "month", opt: true },
+  { n: "Süni intellekt: zənglərin təhlili", price: 40, unit: "paket", period: "month", opt: true },
+  { n: "Virtual ATS (PBX) serveri", price: 70, unit: "server", period: "month", opt: true },
+  { n: "WhatsApp: cavab mesajı", price: 0.04, unit: "mesaj", period: "month", opt: true },
+  { n: "WhatsApp: reklam mesajı", price: 0.12, unit: "mesaj", period: "month", opt: true },
+  { n: "Visitor Analytics: implementasiya", price: 130, unit: "filial", period: "once", opt: true },
+  { n: "1C inteqrasiyası", price: 300, unit: "filial", period: "once", opt: true },
+  { n: "Bitrix24-dən məlumatların köçürülməsi", onRequest: true, unit: "xidmət", period: "once", opt: true },
+]
+const GROUPS = [
+  { id: "month", t: "Hər ay", s: "yekuna daxildir", chip: "Hər ay", icon: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.7 5.6L4 16M4 20v-4h4"/>' },
+  { id: "once", t: "Bir dəfə", s: "yekuna daxildir", chip: "Bir dəfə", icon: '<path d="M5 12.5 10 17 19 7"/>' },
+  { id: "opt", t: "Müştərinin istəyi ilə", s: "yekuna daxil deyil", chip: "İstəyə görə", icon: '<path d="M12 5v14M5 12h14"/>' },
+]
+const groupOf = (p) => (p.opt ? "opt" : p.period)
+const money = (v) => v.toLocaleString("az", { maximumFractionDigits: 2 }).replace(".", ",")
+const fold = (s) => s.toLowerCase().replace(/ə/g, "e").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ç/g, "c").replace(/ğ/g, "g").replace(/i̇/g, "i")
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))
+function lit(name, q) {
+  if (!q) return esc(name)
+  const at = fold(name).indexOf(fold(q))
+  return at < 0 ? esc(name) : esc(name.slice(0, at)) + "<mark>" + esc(name.slice(at, at + q.length)) + "</mark>" + esc(name.slice(at + q.length))
+}
+function priceHtml(p, inOpt) {
+  if (p.onRequest) return "<span>razılaşma ilə</span>"
+  const per = (p.unit ? " / " + esc(p.unit) : "") + (p.period === "month" ? " ayda" : inOpt ? " · bir dəfə" : "")
+  return "<b>" + money(p.price) + " AZN</b><span>" + per + "</span>"
+}
+
+// было: как сегодня — алфавит, первые восемь, название в одну строку
+const oldBox = document.getElementById("old")
+const oldPrice = (p) => (p.onRequest ? "razılaşma ilə" : money(p.price) + " AZN" + (p.unit ? " / " + p.unit : "") + (p.period === "month" ? " ayda" : ""))
+oldBox.innerHTML = [...P].sort((a, b) => a.n.localeCompare(b.n, "az")).slice(0, 8)
+  .map((p) => '<div class="old-item"><span class="n">' + esc(p.n) + (p.sku ? '<span class="sku">' + p.sku + "</span>" : "") + '</span><span class="p">' + oldPrice(p) + "</span></div>").join("") +
+  '<div class="old-foot">+ Yeni məhsul yarat</div>'
+
+// станет
+let only = "all", query = ""
+const list = document.getElementById("list"), chips = document.getElementById("chips"), create = document.getElementById("create"), input = document.getElementById("q")
+function familyOf(p) { const at = p.n.indexOf(" — "); return at > 0 ? { fam: p.n.slice(0, at), v: p.n.slice(at + 3) } : null }
+function render() {
+  const found = P.filter((p) => !query || fold(p.n).includes(fold(query)))
+  const count = (id) => found.filter((p) => id === "all" || groupOf(p) === id).length
+  chips.innerHTML = [{ id: "all", chip: "Hamısı" }, ...GROUPS].map((g) =>
+    '<button type="button" class="chip' + (only === g.id ? " on" : "") + (count(g.id) ? "" : " none") + '" data-g="' + g.id + '">' + g.chip + " <b>" + count(g.id) + "</b></button>").join("")
+  let html = ""
+  for (const g of GROUPS) {
+    if (only !== "all" && only !== g.id) continue
+    const rows = found.filter((p) => groupOf(p) === g.id)
+    if (!rows.length) continue
+    // сначала «в месяц», потом разовое; пакеты одного продукта — рядом и по цене
+    const fams = new Map()
+    for (const p of rows) { const f = familyOf(p); const key = f && rows.filter((o) => familyOf(o)?.fam === f.fam).length > 1 ? "f:" + f.fam : "p:" + p.n; if (!fams.has(key)) fams.set(key, []); fams.get(key).push(p) }
+    const order = [...fams.entries()].sort((a, b) => (a[1][0].period === b[1][0].period ? 0 : a[1][0].period === "month" ? -1 : 1))
+    html += '<div class="group g-' + g.id + '"><div class="gh"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + g.icon + '</svg></span><span class="t">' + g.t + '</span><span class="s">' + g.s + "</span></div>"
+    for (const [key, items] of order) {
+      if (key.startsWith("f:")) {
+        const first = items[0]
+        html += '<div class="fam"><div class="n"><span class="w">' + lit(key.slice(2), query) + '</span><span class="u">' + (first.unit ? "/ " + esc(first.unit) : "") + (first.period === "month" ? " ayda" : "") + '</span></div><div class="vars">' +
+          items.slice().sort((a, b) => a.price - b.price).map((p) => '<button type="button" class="var" data-n="' + esc(p.n) + '" data-g="' + g.id + '"><b>' + lit(familyOf(p).v, query) + "</b><i>" + money(p.price) + " AZN</i></button>").join("") + "</div></div>"
+      } else {
+        const p = items[0]
+        html += '<button type="button" class="item" data-n="' + esc(p.n) + '" data-g="' + g.id + '"><span class="n">' + lit(p.n, query) + (p.sku ? '<span class="sku">' + p.sku + "</span>" : "") + '</span><span class="p">' + priceHtml(p, g.id === "opt") + '</span><span class="plus">+</span></button>'
+      }
+    }
+    html += "</div>"
+  }
+  list.innerHTML = html || '<div class="empty">«' + esc(query) + '» kataloqda tapılmadı.</div>'
+  create.textContent = query.trim() ? "+ «" + query.trim() + "» məhsulunu yarat" : "+ Yeni məhsul yarat"
+  list.scrollTop = 0
+  below()
+}
+// «ниже ещё N»: сколько продуктов не поместилось в окно списка
+function below() {
+  const edge = list.getBoundingClientRect().bottom
+  const hidden = [...list.querySelectorAll("[data-n]")].filter((el) => el.getBoundingClientRect().top > edge - 24).length
+  document.getElementById("below").classList.toggle("on", hidden > 0)
+  document.getElementById("belowBtn").textContent = "↓ aşağıda daha " + hidden + " məhsul"
+}
+list.addEventListener("scroll", below)
+document.getElementById("belowBtn").addEventListener("click", () => list.scrollBy({ top: 320, behavior: "smooth" }))
+chips.addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { only = b.dataset.g; render() } })
+list.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-n]"); if (!b) return
+  const g = GROUPS.find((x) => x.id === b.dataset.g)
+  document.getElementById("addedText").textContent = "«" + b.dataset.n + "» — «" + g.t + "» blokuna əlavə olundu"
+  document.getElementById("added").classList.add("on")
+})
+input.addEventListener("input", () => { query = input.value; only = "all"; render() })
+document.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => { input.value = b.dataset.q; query = b.dataset.q; only = "all"; render(); input.focus() }))
+render()
+</script>
+</body>
+</html>

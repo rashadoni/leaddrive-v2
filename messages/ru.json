@@ -30349,6 +30349,15 @@
     }
   },
   "productOffer": {
+    "picker": {
+      "all": "Все",
+      "optionalShort": "По желанию",
+      "inTotal": "входит в итог",
+      "blocks": "Блоки",
+      "below": "ниже ещё {count, plural, one {# продукт} few {# продукта} many {# продуктов} other {# продукта}}",
+      "rest": "Есть ещё {count, plural, one {# продукт} few {# продукта} many {# продуктов} other {# продукта}} — начните печатать название.",
+      "blockEmpty": "В этом блоке подходящих продуктов нет."
+    },
     "quickCreate": {
       "create": "Создать новый продукт",
       "createNamed": "Создать продукт «{name}»",

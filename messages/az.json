@@ -30345,6 +30345,15 @@
     }
   },
   "productOffer": {
+    "picker": {
+      "all": "Hamısı",
+      "optionalShort": "İstəyə görə",
+      "inTotal": "yekuna daxildir",
+      "blocks": "Bloklar",
+      "below": "aşağıda daha {count} məhsul",
+      "rest": "Daha {count} məhsul var — adını yazın.",
+      "blockEmpty": "Bu blokda uyğun məhsul yoxdur."
+    },
     "quickCreate": {
       "create": "Yeni məhsul yarat",
       "createNamed": "«{name}» məhsulunu yarat",
