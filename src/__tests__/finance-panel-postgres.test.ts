@@ -73,7 +73,12 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
   // The panel counts days on the organization's own day (Baku, as no zone is set here: finance/today.ts), not on UTC.
   // From 20:00 to 24:00 UTC Baku is already a day ahead, and a fixture built on the UTC day read every invoice one day
   // later than the test expected (static-checks-db on #2269, 2026-12-21 20:32 UTC).
-  const bakuDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
+  //
+  // The routes read the clock themselves, a minute or two after the fixture was dated: a run that midnight in Baku fell
+  // into read every invoice a day later all the same. So the clock they read is held at the moment the fixture is built
+  // on, for the whole file — the JS clock only; the database keeps its own, and nothing here compares the two.
+  const builtAt = new Date()
+  const bakuDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku", year: "numeric", month: "2-digit", day: "2-digit" }).format(builtAt)
   const today = new Date(`${bakuDay}T00:00:00.000Z`)
   const days = (n: number) => new Date(today.getTime() + n * 86_400_000)
   // The scratch organization has no currency of its own set, so the figures are asked for in manats by name.
@@ -84,6 +89,7 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
   }
 
   beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: builtAt })
     const control = adminUrl!
     sql(control, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
     sql(control, `CREATE DATABASE "${scratch!.name}"`)
@@ -129,6 +135,7 @@ describe.skipIf(!scratch)("the «Finance» panel on a real Postgres under row-le
   }, 300_000)
 
   afterAll(async () => {
+    vi.useRealTimers()
     await app?.$disconnect()
     if (scratch) {
       sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch.name}" WITH (FORCE);`)

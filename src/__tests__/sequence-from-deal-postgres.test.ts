@@ -264,6 +264,18 @@ CREATE POLICY tenant_isolation ON "${table}"
 
   it("the deal page and the contact's card read it with every step's day; the menu counts the owner's touches", async () => {
     as(SALES, "sales")
+    // The touch became due when the case before this one started the plan, and «late» is «due before today» on the
+    // routes' own clock: read afresh, it was a late touch whenever midnight in Baku fell between the two cases. The
+    // clock is held at the moment the touch became due (the JS clock only).
+    vi.useFakeTimers({ toFake: ["Date"], now: (await enrollments({ sequenceId: byHand }))[0].nextStepAt })
+    try {
+      await dueTouchAsThePagesReadIt()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  async function dueTouchAsThePagesReadIt() {
     const deal = await call(forDeal.GET(req("/api/v1/sequences/for-deal?dealId=deal-elvin&tzOffset=-240")))
     expect(deal.status).toBe(200)
     expect(deal.body.data.contact).toMatchObject({ id: "ct-elvin", name: "Elvin Quliyev" })
@@ -292,7 +304,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     as(OTHER_ADMIN, "admin", OTHER)
     expect((await call(forEntity.GET(req("/api/v1/sequences/for-entity?entityType=contact&entityId=ct-elvin")))).status).toBe(404)
     expect((await call(forDeal.GET(req("/api/v1/sequences/for-deal?dealId=deal-elvin")))).status).toBe(404)
-  })
+  }
 
   it("a sequence set to start on a stage starts when the deal moves there — once — and the owner is told", async () => {
     const onStage = await makeSequence({ name: "Təklif mərhələsi", autoStartStage: "PROPOSAL", steps })

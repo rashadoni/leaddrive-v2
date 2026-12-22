@@ -75,9 +75,13 @@ function schemaWithoutVectors(): string {
   let createdRole = false
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const bypass = (fn: () => Promise<unknown>): Promise<any> => rls.runWithRlsBypass(fn) as Promise<any>
+  // Everything below is dated from this moment, and the screens read the clock themselves a minute or two later:
+  // «won this month» was 0 whenever the month turned in Baku in between. The clock they read is held at this moment
+  // for the file — the JS clock only; the database keeps its own, and nothing here compares the two.
   const now = new Date()
 
   beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now })
     sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'crm-metrics-fixture-only' NOSUPERUSER NOBYPASSRLS`)
     createdRole = true
     sql(adminUrl!, `CREATE DATABASE "${scratch!.name}"`)
@@ -119,6 +123,7 @@ function schemaWithoutVectors(): string {
   }, 300_000)
 
   afterAll(async () => {
+    vi.useRealTimers()
     await prisma?.$disconnect()
     if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
     if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)

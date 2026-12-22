@@ -56,7 +56,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const adminUrl = process.env.BOOKING_CLIENT_LINK_TEST_DATABASE_URL
 if (!adminUrl && process.env.BOOKING_CLIENT_LINK_DB_GATE === "required") {
@@ -606,11 +606,20 @@ pgDescribe("booking a customer the CRM already has", () => {
       const bakuDay = (days: number) => new Date(Date.now() + 4 * 3_600_000 + days * DAY).toISOString().slice(0, 10)
 
       beforeAll(async () => {
-        ({ GET: birthdaysGet, PUT: birthdaysPut } = await import("@/app/api/v1/bookings/clients/birthdays/route"))
+        // «Ad günləri» counts from today in Baku on the route's own clock, and these cases build on each other: the
+        // people born «today» and «tomorrow» in one case are told about the next morning in another. Read afresh each
+        // time, the clock put them a day off whenever midnight in Baku fell between two readings. It is held at one
+        // moment for this group — the JS clock only; the database keeps its own.
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date() })
+        ;({ GET: birthdaysGet, PUT: birthdaysPut } = await import("@/app/api/v1/bookings/clients/birthdays/route"))
         greetRoute = await import("@/app/api/v1/bookings/clients/[type]/[id]/greet/route")
         notify = (await import("@/lib/booking/birthdays")).sendBookingBirthdayNotices
         bell = (await import("@/app/api/v1/notifications/route")).GET
         await bypass(() => prisma.customField.create({ data: { organizationId: SALON, entityType: "contact", fieldName: "sach_tipi", fieldLabel: "Saç tipi", fieldType: "text" } }))
+      })
+
+      afterAll(() => {
+        vi.useRealTimers()
       })
 
       it("is stored with the client, read back, changed and cleared one thing at a time", async () => {

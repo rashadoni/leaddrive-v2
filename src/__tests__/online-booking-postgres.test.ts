@@ -2303,7 +2303,10 @@ pgDescribe("online booking on a real Postgres", () => {
       // A meeting a day out, booked the ordinary way — the database refuses a
       // row written around its canonical event, and the client's own message
       // keeps Meta's window open, so the reminder may be text with buttons.
-      const startsAt = await slotWithin(slug, 18 * 3600_000, 24 * 3600_000)
+      // The run looks at meetings more than 18 and at most 24 hours ahead, on its own clock, a little later than
+      // this: the first time «18 hours or more» ahead was 17:59:59 ahead by then whenever the test ran in the
+      // seconds before a half hour, and nothing was sent. A time 19 to 23 hours ahead stays inside for an hour.
+      const startsAt = await slotWithin(slug, 19 * 3600_000, 23 * 3600_000)
       expect((await book(slug, startsAt, "Günel")).status).toBe(201)
       // By this scenario's own page — never by the time alone (see the move scenario below).
       const booking = await bypass(() => prisma.booking.findFirstOrThrow({ where: { organizationId: ORG, bookingPage: { slug }, startsAt: new Date(startsAt) } }))
@@ -2359,7 +2362,9 @@ pgDescribe("online booking on a real Postgres", () => {
      */
     async function meetingADayOut(title: string, name: string) {
       const slug = await newPage({ title, durationMinutes: 30, maxDaysAhead: 2 })
-      const startsAt = await slotWithin(slug, 18 * 3600_000, 24 * 3600_000)
+      // Well inside the hours the default run looks at (see the scenario above): a meeting that had slipped under
+      // 18 hours would be «not reminded» whatever the setting, and these scenarios would prove nothing.
+      const startsAt = await slotWithin(slug, 19 * 3600_000, 23 * 3600_000)
       expect((await book(slug, startsAt, name)).status).toBe(201)
       const booking = await bypass(() => prisma.booking.findFirstOrThrow({
         where: { organizationId: ORG, bookingPage: { slug }, startsAt: new Date(startsAt) },
