@@ -196,22 +196,19 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("finance-bank", "ru")).toBe("Выписка банка")
   })
   it("«Söhbət analitikası»: the queue, a call's card and the operators are one list, opened from either screen", () => {
-    // Filmed in az on 2026-12-22. The section's address plays the queue's film first; a call's own page plays the card's
-    // first; «Operatorlar» and «Keyfiyyət siyahısı» are tabs of the section's address, so their film has no route.
+    // Filmed in az, ru and en on 2026-12-22. The section's address plays the queue's film first; a call's own page plays
+    // the card's first; «Operatorlar» and «Keyfiyyət siyahısı» are tabs of the section's address, so their film has no route.
     const films = (path: string, locale: HelpVideoLocale) => {
       const entry = getHelpVideoForPath(path, locale)
       return entry ? getHelpVideoPlaylist(entry, locale).map((film) => film.slug) : null
     }
-    expect(films("/voip/insights", "az")).toEqual(["voip-insights", "voip-insights-call", "voip-insights-people"])
-    expect(films("/voip/insights/cmxcall0001", "az")).toEqual(["voip-insights-call", "voip-insights", "voip-insights-people"])
+    for (const locale of ["az", "ru", "en"] as const) {
+      expect(films("/voip/insights", locale), locale).toEqual(["voip-insights", "voip-insights-call", "voip-insights-people"])
+      expect(films("/voip/insights/cmxcall0001", locale), locale).toEqual(["voip-insights-call", "voip-insights", "voip-insights-people"])
+      expect(getHelpVideoForSlug("voip-insights-people", locale)?.routes, locale).toEqual([])
+    }
     expect(resolveHelpVideoRouteEntry("/voip/insights")?.slug).toBe("voip-insights")
     expect(resolveHelpVideoRouteEntry("/voip/insights/cmxcall0001")?.slug).toBe("voip-insights-call")
-    expect(getHelpVideoForSlug("voip-insights-people", "az")?.routes).toEqual([])
-    // Not recorded in ru and en yet: those screens stay silent instead of playing another language's film.
-    for (const locale of ["ru", "en"] as const) {
-      expect(films("/voip/insights", locale)).toBeNull()
-      expect(films("/voip/insights/cmxcall0001", locale)).toBeNull()
-    }
     // Named as the menu names the section, and as the tabs name themselves.
     expect(formatHelpVideoTitle("voip-insights", "az")).toBe("Söhbət analitikası")
     expect(formatHelpVideoTitle("voip-insights", "ru")).toBe("AI-аналитика звонков")
@@ -219,8 +216,14 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     expect(formatHelpVideoTitle("voip-insights-call", "ru")).toBe("Карточка звонка")
     expect(formatHelpVideoTitle("voip-insights-people", "az")).toBe("Operatorlar və keyfiyyət siyahısı")
     expect(formatHelpVideoTitle("voip-insights-people", "ru")).toBe("Операторы и чек-лист")
+    // In English the page is headed «Conversation Intelligence», and the film is named as its page.
+    expect(formatHelpVideoTitle("voip-insights", "en")).toBe("Conversation Intelligence")
+    expect(formatHelpVideoTitle("voip-insights-call", "en")).toBe("A Call's Card")
+    expect(formatHelpVideoTitle("voip-insights-people", "en")).toBe("Operators & the Quality Checklist")
     for (const slug of ["voip-insights", "voip-insights-call", "voip-insights-people"]) {
-      expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, "az")!, "az")).toBeGreaterThan(60)
+      for (const locale of ["az", "ru", "en"] as const) {
+        expect(getHelpVideoDurationSeconds(getHelpVideoForSlug(slug, locale)!, locale), `${slug}.${locale}`).toBeGreaterThan(60)
+      }
     }
   })
 
@@ -298,10 +301,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261222-call-quality",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261222-call-quality-ru-en",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261222-call-quality",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261222-call-quality-ru-en",
     )
   })
 

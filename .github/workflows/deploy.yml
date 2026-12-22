@@ -404,6 +404,7 @@ jobs:
         # A checkout without the script (an older recovery target) generates
         # as before.
         run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate
 
@@ -1307,6 +1308,16 @@ jobs:
           INBOX_UNANSWERED_ALERT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           INBOX_UNANSWERED_ALERT_DB_GATE: required
 
+      - name: WhatsApp key watch database gate
+        # Same gate as in pr-checks: a WhatsApp key Meta stops accepting is told to that
+        # organization's administrators once, never to another organization, never on a
+        # minute Meta did not answer; a key pasted into the form is the key the number
+        # uses; the signing templates are submitted once. FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/whatsapp-key-watch-postgres.test.ts
+        env:
+          WHATSAPP_KEY_WATCH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          WHATSAPP_KEY_WATCH_DB_GATE: required
+
       - name: Inbox comments board database gate
         # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
         # src/lib/inbox/comment-keyword-rules): a comment one organization received is
@@ -1535,6 +1546,7 @@ jobs:
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
         run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate
 
@@ -1830,6 +1842,7 @@ jobs:
 
       - name: Generate Prisma client
         run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate
 

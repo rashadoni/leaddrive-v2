@@ -131,6 +131,25 @@ export const DISK_CRIT_GIB = 6
 export const DISK_WARN_PERCENT = 10
 export const DISK_CRIT_PERCENT = 5
 
+// The keys of the WhatsApp numbers. On 2026-12-21 the key of the number LeadDrive writes from for every
+// company — sign-in codes, signing codes and links — expired, and for 28 hours nothing said so. Production
+// now asks Meta about every number's key once an hour (src/lib/whatsapp-key-watch.ts) and leaves what it
+// learned on the number's own row; this watch reads the count of dead keys there, so the owner hears of it in
+// Telegram too, and not only in the CRM whose own messages may be the thing that stopped.
+//
+// One read-only statement, through the same `sudo -u postgres` the backup repository is asked with. It is
+// written without a `>` on purpose: the contract test reads every `>` in the probe as a redirection.
+export const WHATSAPP_KEYS_DB = process.env.LD_HOST_WATCH_DB ?? 'leaddrive_v2'
+export const WHATSAPP_KEYS_SQL = [
+  "select format('wakeys=read checked=%s dead=%s platformdead=%s',",
+  "coalesce(floor(extract(epoch from max(jsonb_extract_path_text(settings, 'keyWatch', 'checkedAt')::timestamptz)))::bigint::text, ''),",
+  "count(*) filter (where jsonb_extract_path_text(settings, 'keyWatch', 'state') = 'dead'),",
+  "count(*) filter (where jsonb_extract_path_text(settings, 'keyWatch', 'state') = 'dead' and jsonb_extract_path_text(settings, 'keyWatch', 'platform') = 'true'))",
+  `from channel_configs where "channelType" = 'whatsapp' and "isActive"`,
+].join(' ')
+// The check runs once an hour; six without an answer from Meta about any key is the check itself not running.
+export const WHATSAPP_KEYS_STALE_HOURS = 6
+
 /**
  * The one command that runs on production. Read-only by construction: it asks
  * systemd what it already knows and df how much room is left. The host does the
@@ -156,6 +175,8 @@ export function probeProgram(jobs = WATCHED_JOBS, mounts = WATCHED_MOUNTS, backu
     'else',
     "  printf 'backupdir=missing\\n'",
     'fi',
+    // What production's hourly look at the WhatsApp keys left behind. Silent where there is no such database.
+    `timeout 10 sudo -n -u postgres psql -d ${WHATSAPP_KEYS_DB} -Atqc "${WHATSAPP_KEYS_SQL.replaceAll('"', '\\"')}" 2>/dev/null || true`,
     `for unit in ${jobs.map((job) => job.unit).join(' ')}; do`,
     '  stamp="$(systemctl show -p ExecMainExitTimestamp --value "$unit.service" 2>/dev/null || true)"',
     '  finished=""',
@@ -196,7 +217,7 @@ function splitFound(value) {
 }
 
 export function parseProbe(text) {
-  const out = { now: NaN, jobs: new Map(), disks: [], files: new Map(), backupDir: '', newest: null, offsite: {}, sizes: new Map() }
+  const out = { now: NaN, jobs: new Map(), disks: [], files: new Map(), backupDir: '', newest: null, offsite: {}, sizes: new Map(), waKeys: null }
   for (const line of text.split('\n')) {
     if (!line.trim()) continue
     const fields = Object.fromEntries(
@@ -209,6 +230,7 @@ export function parseProbe(text) {
         }),
     )
     if (fields.now !== undefined) out.now = Number(fields.now) * 1000
+    else if (fields.wakeys !== undefined) out.waKeys = fields
     else if (fields.unit !== undefined) out.jobs.set(fields.unit, fields)
     else if (fields.disk !== undefined) out.disks.push(fields)
     else if (fields.size !== undefined) {
@@ -363,6 +385,47 @@ function assessOffsiteCopy(state, probe) {
     return { key: 'offsite', critical: false, text: `копия файлов клиентов прошла с отказами (${state.offsite_failures ?? '?'})${backlog}` }
   }
   return null
+}
+
+/**
+ * Verdicts about the keys of the WhatsApp numbers, from what production's own hourly check wrote down.
+ * Silent until that check has run once: before it is deployed, and on a host with no number, there is
+ * nothing to read and nothing wrong.
+ */
+export function assessWhatsAppKeys(probe) {
+  const seen = probe?.waKeys
+  if (!seen) return []
+  const problems = []
+  const dead = Number(seen.dead)
+  const platformDead = Number(seen.platformdead)
+  if (Number.isFinite(platformDead) && platformDead > 0) {
+    problems.push({
+      key: 'wa-key-platform',
+      critical: true,
+      text: 'ключ WhatsApp номера LeadDrive больше не принимается Meta: коды входа и подписи не уходят ни одному клиенту. Выпустите новый ключ в Meta и вставьте его у номера в CRM: «Настройки → Каналы»',
+    })
+  }
+  const others = (Number.isFinite(dead) ? dead : 0) - (Number.isFinite(platformDead) ? platformDead : 0)
+  if (others > 0) {
+    problems.push({
+      key: 'wa-key',
+      critical: false,
+      text: `у ${others} номер(ов) WhatsApp клиентов не работает ключ Meta: сообщения с них не уходят. Администраторам этих компаний CRM уже написала`,
+    })
+  }
+  const checked = Number(seen.checked) * 1000
+  if (seen.checked && Number.isFinite(checked) && checked > 0) {
+    const now = Number.isFinite(probe.now) ? probe.now : Date.now()
+    const age = now - checked
+    if (age > WHATSAPP_KEYS_STALE_HOURS * 3600_000) {
+      problems.push({
+        key: 'wa-key-stale',
+        critical: false,
+        text: `проверка ключей WhatsApp на проде не получала ответа Meta ${hours(age)} ч (должна раз в час): работают ли ключи, сейчас неизвестно`,
+      })
+    }
+  }
+  return problems
 }
 
 /** Verdicts about free space, one per filesystem however many paths share it. */
@@ -537,7 +600,7 @@ async function main() {
     ...assessPage(page),
     ...(read.error
       ? [{ key: 'unreachable', critical: true, text: `не удалось прочитать состояние прода по ssh: ${read.error}` }]
-      : [...assessJobs(read.probe), ...assessBackupFiles(read.probe), ...assessUploadsOffsite(read.probe), ...assessDisks(read.probe), ...assessDeployBackups(read.probe)]),
+      : [...assessJobs(read.probe), ...assessBackupFiles(read.probe), ...assessUploadsOffsite(read.probe), ...assessDisks(read.probe), ...assessDeployBackups(read.probe), ...assessWhatsAppKeys(read.probe)]),
     // From this box's own history: it speaks even in the hour no sizes were read.
     ...assessGrowth(growth),
   ]

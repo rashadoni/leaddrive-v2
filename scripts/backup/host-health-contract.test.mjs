@@ -27,6 +27,10 @@ import {
   WATCHED_BACKUP_FILES,
   WATCHED_JOBS,
   WATCHED_MOUNTS,
+  WHATSAPP_KEYS_DB,
+  WHATSAPP_KEYS_SQL,
+  WHATSAPP_KEYS_STALE_HOURS,
+  assessWhatsAppKeys,
   assessBackupFiles,
   assessDisks,
   assessUploadsOffsite,
@@ -127,7 +131,9 @@ function probeOnHost({ systemdFinished = '', repository = null, repositoryFails 
 esac`);
   // Every argument is checked: a probe that asked for anything but `info`
   // would be running something on production's backup repository.
-  stub('sudo', `: > ${asked}
+  // The read of the WhatsApp keys goes through the same sudo and is not the repository: no database here.
+  stub('sudo', `case "$*" in "-n -u postgres psql "*) exit 1 ;; esac
+: > ${asked}
 [ "$*" = "-n -u postgres pgbackrest --log-level-console=info --output=json info" ] || exit 9
 ${repositoryFails ? 'exit 1' : `cat <<'JSON'\n${JSON.stringify(repository)}\nJSON`}`);
   try {
@@ -600,4 +606,80 @@ test('the growth history keeps a day and a bit, and ignores a pass without sizes
   assert.equal(history.at(-1).at, NOW);
   const same = recordGrowth(history, parseProbe(`now=${Math.round(NOW / 1000)}\n`), NOW + HOUR);
   assert.equal(same, history, 'a pass that measured no sizes changes nothing');
+});
+
+// ── The keys of the WhatsApp numbers ────────────────────────────────────────
+// 2026-12-21: the key of the number every sign-in and signing code goes from
+// expired, and nothing said so for 28 hours.
+
+const waProbe = (line, now = NOW) => parseProbe([`now=${Math.round(now / 1000)}`, line, ''].join('\n'));
+
+test('the WhatsApp keys are read by one statement that only reads', () => {
+  assert.match(WHATSAPP_KEYS_SQL, /^select /);
+  assert.doesNotMatch(WHATSAPP_KEYS_SQL, /\b(insert|update|delete|drop|alter|truncate|create|grant|copy)\b|;/i);
+  // A `>` in the probe is read as a redirection by the test above, so the statement has none.
+  assert.doesNotMatch(WHATSAPP_KEYS_SQL, />/);
+  assert.match(probeProgram(), new RegExp(`sudo -n -u postgres psql -d ${WHATSAPP_KEYS_DB} -Atqc "select `));
+});
+
+test('the statement reaches psql whole, and its answer is parsed', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'host-watch-wa-'));
+  const got = path.join(dir, 'statement');
+  const file = path.join(dir, 'sudo');
+  // What psql is handed is written down, so the quoting through the remote shell is what is under test.
+  writeFileSync(file, `#!/bin/bash
+case "$*" in
+  "-n -u postgres psql -d ${WHATSAPP_KEYS_DB} -Atqc "*) printf '%s' "\${@: -1}" > ${got}; echo 'wakeys=read checked=1797957780 dead=2 platformdead=1' ;;
+  *) exit 9 ;;
+esac
+`);
+  chmodSync(file, 0o755);
+  try {
+    const out = execFileSync('bash', ['-c', probeProgram()], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
+    assert.equal(readFileSync(got, 'utf8'), WHATSAPP_KEYS_SQL);
+    assert.deepEqual(
+      { checked: parseProbe(out).waKeys.checked, dead: parseProbe(out).waKeys.dead, platformdead: parseProbe(out).waKeys.platformdead },
+      { checked: '1797957780', dead: '2', platformdead: '1' },
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a host with no such database says nothing about the keys', () => {
+  // This machine: sudo or postgres is missing, or the database is. The line is simply not there.
+  assert.deepEqual(assessWhatsAppKeys(parseProbe(`now=${Math.round(NOW / 1000)}\n`)), []);
+});
+
+test('before the hourly check has run once, nothing is said', () => {
+  assert.deepEqual(assessWhatsAppKeys(waProbe('wakeys=read checked= dead=0 platformdead=0')), []);
+});
+
+test('keys that work and were looked at within the hour are silence', () => {
+  assert.deepEqual(assessWhatsAppKeys(waProbe(`wakeys=read checked=${agoHours(1)} dead=0 platformdead=0`)), []);
+});
+
+test('the dead key of the number LeadDrive writes from is an alarm that says what stopped and what to do', () => {
+  const problems = assessWhatsAppKeys(waProbe(`wakeys=read checked=${agoHours(0)} dead=1 platformdead=1`));
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].critical, true);
+  assert.match(problems[0].text, /коды входа и подписи не уходят ни одному клиенту/);
+  assert.match(problems[0].text, /Настройки → Каналы/);
+});
+
+test("a client's dead key is a warning of its own, counted apart from the platform's", () => {
+  const both = assessWhatsAppKeys(waProbe(`wakeys=read checked=${agoHours(0)} dead=3 platformdead=1`));
+  assert.deepEqual(both.map((p) => [p.key, p.critical]), [['wa-key-platform', true], ['wa-key', false]]);
+  assert.match(both[1].text, /у 2 номер/);
+  const client = assessWhatsAppKeys(waProbe(`wakeys=read checked=${agoHours(0)} dead=1 platformdead=0`));
+  assert.deepEqual(client.map((p) => [p.key, p.critical]), [['wa-key', false]]);
+});
+
+test('a check that stopped hearing from Meta is said, by production clock', () => {
+  const fresh = assessWhatsAppKeys(waProbe(`wakeys=read checked=${agoHours(WHATSAPP_KEYS_STALE_HOURS - 1)} dead=0 platformdead=0`));
+  assert.deepEqual(fresh, []);
+  const stale = assessWhatsAppKeys(waProbe(`wakeys=read checked=${agoHours(WHATSAPP_KEYS_STALE_HOURS + 2)} dead=0 platformdead=0`));
+  assert.equal(stale.length, 1);
+  assert.equal(stale[0].critical, false);
+  assert.match(stale[0].text, new RegExp(`${WHATSAPP_KEYS_STALE_HOURS + 2} ч`));
 });

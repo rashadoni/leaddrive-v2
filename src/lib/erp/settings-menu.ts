@@ -1,7 +1,8 @@
 /**
  * «Главное → Настройки» of the books (ERP card 008): what the section consists of, in the
  * order the settings are filled in. A form that is not there yet has no `href`; the card
- * that brings it writes its address here.
+ * that brings it writes its address here. «Проведение документов» lives with «Склад» (card 013): it is
+ * about stock first.
  */
 export type SettingsItemId =
   | "functionality" | "organizations" | "policy" | "taxes" | "chart"
@@ -21,7 +22,7 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
       { id: "chart", href: `${HOME}/chart` },
     ],
   },
-  { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting" }] },
+  { id: "administration", items: [{ id: "parameters", href: `${HOME}/parameters` }, { id: "posting", href: "/warehouse/posting" }] },
   { id: "start", items: [{ id: "opening" }] },
 ]
 

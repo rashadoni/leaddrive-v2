@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261222-call-quality"
+const HELP_VIDEO_ASSET_VERSION = "20261222-call-quality-ru-en"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -399,7 +399,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-leave": "Personnel · Leave",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
-  "voip-insights": "VoIP Insights",
+  "voip-insights": "Conversation Intelligence",
   "voip-insights-call": "A Call's Card",
   "voip-insights-people": "Operators & the Quality Checklist",
   "web-to-lead": "Web to Lead",
