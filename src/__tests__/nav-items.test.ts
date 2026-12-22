@@ -510,6 +510,7 @@ describe("admin sidebar catalog (derived — no drift from navItems)", () => {
       "/loyalty/builder",
       "/loyalty/dashboard",
       "/loyalty/pos",
+      "/loyalty/campaigns",
       "/loyalty/tiers",
       "/loyalty/earn-rules",
       "/loyalty/promo-codes",
