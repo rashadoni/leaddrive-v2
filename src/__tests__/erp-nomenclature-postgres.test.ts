@@ -147,7 +147,7 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     product = await import("@/app/api/v1/products/[id]/route")
     await rls.runWithRlsBypass(async () => {
       for (const id of [ORG, OTHER]) {
-        await prisma.organization.create({ data: { id, name: id, slug: id, settings: { defaultCurrency: "AZN" }, modules: { crm: true, sales: true, warehouse: true } } })
+        await prisma.organization.create({ data: { id, name: id, slug: id, settings: { invoice: { defaultCurrency: "AZN" } }, modules: { crm: true, sales: true, warehouse: true } } })
         for (const role of ["admin", "manager", "viewer"]) {
           await prisma.user.create({ data: { id: `${role}-${id}`, organizationId: id, email: `${role}@${id}.example`, name: role, passwordHash: "x", role } })
         }
