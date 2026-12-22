@@ -323,9 +323,8 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     expect(back.lines).toHaveLength(1)
     // Nothing deletes a document: the database refuses even a statement of its own.
     await expect(rls.runWithTenant(ORG, () => prisma.$executeRawUnsafe(`DELETE FROM erp_documents WHERE id = $1`, made.id))).rejects.toThrow()
-    // A posted one is card 015's: its mark unposts it, not this frame.
+    // A posted one: since card 015 the mark takes its posting off first (erp-receipts-postgres.test.ts, u4-D-1.5#015).
     await rls.runWithTenant(ORG, () => prisma.$executeRawUnsafe(`UPDATE erp_documents SET state = 'posted' WHERE id = $1`, made.id))
-    expect((await marking(made.id)).body.code).toBe("DOCUMENT_POSTED")
-    expect((await rewrite(made.id, { legalEntityId: "bare", lines: [], updatedAt: card(await open(made.id)).updatedAt })).body.code).toBe("DOCUMENT_POSTED")
+    expect(card(await marking(made.id)).state).toBe("marked")
   })
 })
