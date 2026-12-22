@@ -91,6 +91,9 @@ export const HELP_VIDEO_AVAILABILITY: Readonly<Record<string, readonly HelpVideo
   "signatures": ["az", "en", "ru"],
   "signatures-everyone": ["az", "en", "ru"],
   "territories": ["az", "en", "ru"],
+  "voip-insights": ["az"],
+  "voip-insights-call": ["az"],
+  "voip-insights-people": ["az"],
   "web-to-lead": ["az", "en", "ru"],
   "whatsapp-business-calls": ["az", "en", "ru"],
 }
@@ -234,4 +237,7 @@ export const HELP_VIDEO_DURATIONS: Readonly<Record<string, number>> = {
   "signatures-everyone.az": 66,
   "signatures-everyone.en": 73,
   "signatures-everyone.ru": 89,
+  "voip-insights.az": 140,
+  "voip-insights-call.az": 146,
+  "voip-insights-people.az": 114,
 }

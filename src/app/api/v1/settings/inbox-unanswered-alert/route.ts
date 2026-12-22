@@ -11,7 +11,10 @@ import {
 /**
  * «Клиент без ответа N минут» — the organization's one setting (src/lib/inbox/unanswered-alert).
  *
- * GET  — the setting and the people who can be told: working, with Omni-Channel open to them.
+ * GET  — the setting and the people who can be told: working, with Omni-Channel open to them; for each,
+ *        whether the employees' bot will bring them the card with «Götür» (they linked their Telegram);
+ *        and whether the organization keeps business hours at all — without them «only in business
+ *        hours» means «always».
  * PUT  — only the keys that were sent change. The people named must be among those above: a notice
  *        to somebody who cannot open the inbox would be written and shown to nobody.
  *
@@ -21,15 +24,26 @@ import {
 
 type Person = { id: string; name: string | null; role: string; hiddenModules: unknown }
 
-async function inboxPeople(organizationId: string): Promise<Array<{ id: string; name: string; role: string }>> {
-  const people: Person[] = await prisma.user.findMany({
-    where: { organizationId, isActive: true, role: { not: "reviewer" } },
-    select: { id: true, name: true, role: true, hiddenModules: true },
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-  })
+type InboxPerson = { id: string; name: string; role: string; telegram: boolean }
+
+async function inboxPeople(organizationId: string): Promise<InboxPerson[]> {
+  const [people, linked]: [Person[], Array<{ userId: string }>] = await Promise.all([
+    prisma.user.findMany({
+      where: { organizationId, isActive: true, role: { not: "reviewer" } },
+      select: { id: true, name: true, role: true, hiddenModules: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
+    prisma.telegramStaffLink.findMany({ where: { organizationId, bot: { isActive: true } }, select: { userId: true } }),
+  ])
+  const withTelegram = new Set(linked.map((link) => link.userId))
   return people
     .filter((person) => userOpensModule(person, "omnichannel"))
-    .map((person) => ({ id: person.id, name: (person.name ?? "").trim(), role: person.role }))
+    .map((person) => ({ id: person.id, name: (person.name ?? "").trim(), role: person.role, telegram: withTelegram.has(person.id) }))
+}
+
+/** Whether any hours are kept: with none, every hour is a business hour. */
+async function keepsHours(organizationId: string): Promise<boolean> {
+  return (await prisma.businessHours.count({ where: { organizationId, isActive: true } })) > 0
 }
 
 async function stored(organizationId: string): Promise<UnansweredAlertSettings | null> {
@@ -40,7 +54,8 @@ async function stored(organizationId: string): Promise<UnansweredAlertSettings |
 export const GET = withRlsAuth("settings", "read", async (_req, auth) => {
   const settings = await stored(auth.orgId)
   if (!settings) return NextResponse.json({ error: "Organization not found" }, { status: 404 })
-  return NextResponse.json({ data: { settings, people: await inboxPeople(auth.orgId) } })
+  const [people, hours] = await Promise.all([inboxPeople(auth.orgId), keepsHours(auth.orgId)])
+  return NextResponse.json({ data: { settings, people, hours: { configured: hours } } })
 })
 
 export const PUT = withRlsAuth("settings", "write", async (req, auth) => {
@@ -67,5 +82,5 @@ export const PUT = withRlsAuth("settings", "write", async (req, auth) => {
   await logAudit(auth.orgId, "update", "organization", auth.orgId, "inbox unanswered alert", {
     userId: auth.userId, oldValue: current, newValue: merged.value,
   })
-  return NextResponse.json({ data: { settings: merged.value, people } })
+  return NextResponse.json({ data: { settings: merged.value, people, hours: { configured: await keepsHours(auth.orgId) } } })
 })

@@ -97,7 +97,18 @@ function migrationGuards(): string {
 
 const BANK = "org-bank"
 const OTHER = "org-other"
-const NOW = new Date("2026-12-20T10:01:00.000Z")
+/**
+ * The test's own clock, close to the real one: the latest 10:01 or 16:01 UTC at least an hour ago. The job is run at it,
+ * while the page and the board read the real time (their routes pass no moment): a clock fixed on one date made every
+ * call of the test «older than the week» seven days later and turned the gate red for every release. Both times are
+ * afternoon in Baku, so no day of the organization splits under the data.
+ */
+const NOW = (() => {
+  const hourAgo = Date.now() - 60 * 60_000
+  const day = new Date(hourAgo)
+  day.setUTCHours(0, 0, 0, 0)
+  return new Date([16, 10, -8].map((hour) => day.getTime() + hour * 3_600_000 + 60_000).find((at) => at <= hourAgo)!)
+})()
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000)
 
 const BLOCKED_CARD = [

@@ -1028,13 +1028,15 @@ const CQ_TALK_SHARE = ["[data-testid='card-talk-share']"];
 const CQ_MEASURED_TABLE = ["[data-testid='card-measured-table']"];
 const CQ_SIGNAL = ["[data-testid='card-signal-repeat_contact']"];
 const CQ_SIGNAL_JUMP = ["[data-testid='card-signal-repeat_contact'] a[href^='#turn-']"];
-const CQ_SIGNAL_REVIEW = ["[data-testid^='signal-review-']"];
+// The «Deyilib» signal's own «Düzdür / Səhvdir», not the first pair on the page (that one is a measured signal's).
+const CQ_SIGNAL_REVIEW = ["[data-testid='card-signal-repeat_contact'] [data-testid^='signal-review-']", "[data-testid^='signal-review-']"];
 const CQ_MOOD_JOURNEY = ["[data-testid='card-mood-journey']"];
 const CQ_CHECKLIST_SPLIT = ["[data-testid='card-checklist-split']"];
 const CQ_ANSWER_HOLD = ["[data-testid='answer-ready:hold_warning']"];
 const CQ_TRANSCRIPT_LEGEND = ["[data-testid='card-transcript-legend']"];
 const CQ_TRANSCRIPT = ["[data-testid='card-transcript']"];
-const CQ_WALK = ["[data-testid='card-walk']", "[data-testid='card-back']"];
+// «Növbəti zəng» itself: the button under the conversation, where the previous scene ends; else the one above the card.
+const CQ_WALK = ["[data-testid='card-next'] a", "[data-testid='card-walk'] a:last-of-type", "[data-testid='card-walk']", "[data-testid='card-back']"];
 const CQ_PEOPLE_DISPUTES = ["[data-testid='people-disputes']"];
 const CQ_PEOPLE_TABLE = ["[data-testid='people-table']"];
 const CQ_PEOPLE_NIGAR = ["[data-testid='people-row-film-u-nigar']"];
@@ -4023,6 +4025,8 @@ export default {
   "voip-insights-call": {
     route: "/voip/insights",
     title: { az: "Zəngin kartı" },
+    // The film starts on the queue and is shown on a call's page: its poster is the card, not the queue.
+    posterAfterScene: 1,
     scenes: [
       {
         ready: CQ_ROW_RAUF,
