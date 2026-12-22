@@ -101,6 +101,8 @@ export function tenantFileLocations(): TenantFileLocation[] {
     pathEncodedLocation("bill-files", runtimePrivateUploadDirectory("bill-files")),
     // Bank statements as the bank gave them (src/lib/finance/bank-statement/files.ts): `<orgId>/<hex>.<ext>`.
     pathEncodedLocation("bank-statements", runtimePrivateUploadDirectory("bank-statements")),
+    // Photos of receipts sent to a loyalty campaign (src/lib/loyalty/campaign/photos.ts).
+    pathEncodedLocation("loyalty-receipts", runtimePrivateUploadDirectory("loyalty-receipts")),
     ownedFileLocation("mtm-attendance", runtimePrivateUploadDirectory("mtm-attendance"), async (names) =>
       ownersBy<{ storageKey: string; organizationId: string }>((row) => row.storageKey)(
         await prisma.mtmAttendanceAttachment.findMany({ where: { storageKey: { in: names } }, select: { storageKey: true, organizationId: true } }),
