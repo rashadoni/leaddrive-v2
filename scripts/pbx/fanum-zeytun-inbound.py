@@ -908,9 +908,36 @@ class ZeytunSpeechRelay:
                      "question; they may not have heard it, or you did not hear them. Ask once, in a few Azerbaijani "
                      "words, whether they hear you, and repeat that question briefly.")
 
+    # Owner 2026-12-22 («Линия с недосказанным»): an order not finished and people talking near the phone, not to
+    # the agent, kept the line open to its 15-minute limit (stand 2026-12-21, after an unheard product). When the
+    # agent has said no word for AWAY_SECONDS while the line heard at least AWAY_PHRASES phrases, it is asked once
+    # whether the order goes on; with still no one answering it AWAY_CLOSE_SECONDS later it says goodbye, and the
+    # station hangs up AWAY_HANGUP_SECONDS after that whatever it said. An answer in words to a phrase heard after
+    # either note means the pharmacy is back: the count starts again. The order stays as it was saved: an order not
+    # finished on the call goes to the managers as such.
+    AWAY_SECONDS = 45.0
+    AWAY_PHRASES = 4
+    AWAY_CLOSE_SECONDS = 30.0
+    AWAY_CLOSE_PHRASES = 3
+    AWAY_HANGUP_SECONDS = 15.0
+    AWAY_ASK = ("Station note, never read it aloud: for some time the line has heard only talk that is not meant for "
+                "you. Ask once, briefly, in Azerbaijani: «Sifarişə davam edirik?»")
+    AWAY_CLOSE = ("Station note, never read it aloud: the caller is not talking to you. Say only this, now: "
+                  "«Sifarişinizi menecerimiz yoxlayacaq. Sağ olun, xoş günlər!»")
+
     def __init__(self, tts, inject, speakable, alive, room=None, log=None, clock=time.monotonic,
-                 progress=None, recovering=None, ask=None, quiet=None, playing=None, rebuilt=None):
+                 progress=None, recovering=None, ask=None, quiet=None, playing=None, rebuilt=None,
+                 hang_up=None, closing=None):
         self.tts, self.inject, self.speakable, self.alive = tts, inject, speakable, alive
+        # Set by the core: ends the call as a caller hang-up does; and whether the call is closing already.
+        self.hang_up = hang_up
+        self.closing = closing or (lambda: False)
+        self.worded_at = clock()
+        self.phrases_since = 0
+        self.away_stage = 0
+        self.away_at = None
+        self.away_asks = 0
+        self.away_note_owed = False
         # Set by the core: True while it waits for a rebuilt session's first audio, and hangs up without it.
         self.rebuilt = rebuilt or (lambda: False)
         self.rebuilt_since = None
@@ -969,6 +996,7 @@ class ZeytunSpeechRelay:
             now = self.clock()
             self.caller_done_at = now
             self.caller_end_at = now
+            self.phrases_since += 1
             self.caller_speaking = False
             self.ack_due_at = None if self.THINK_ACK_SECONDS is None else now + self.THINK_ACK_SECONDS
 
@@ -997,6 +1025,55 @@ class ZeytunSpeechRelay:
         if played:
             self.log("turn_filler")
         return played
+
+    def worded(self):
+        """The agent's voice says words now: a reply to a phrase heard after a note means the pharmacy is back."""
+        with self.lock:
+            if self.away_note_owed:
+                # Its answer to the station's note, whatever was heard in between: not the pharmacy coming back.
+                self.away_note_owed = False
+            elif self.away_stage and self.phrases_since:
+                self.away_stage, self.away_at = 0, None
+            if not self.away_stage:
+                self.phrases_since = 0
+            self.worded_at = self.clock()
+
+    def away_tick(self):
+        """One check of a line where nobody talks to the agent (the watch thread calls it)."""
+        if self.hang_up is None or self.closing():
+            return False
+        with self.lock:
+            now = self.clock()
+            if self.away_stage == 2:
+                if now - self.away_at < self.AWAY_HANGUP_SECONDS:
+                    return False
+                self.away_stage = 3
+                action = "hangup"
+            elif any(not turn["finished"] or turn["pieces"] for turn in self.turns if not turn["cancelled"]) or self.playing():
+                return False
+            elif self.away_stage == 0:
+                if now - self.worded_at < self.AWAY_SECONDS or self.phrases_since < self.AWAY_PHRASES:
+                    return False
+                action = "ask" if self.away_asks == 0 else "close"
+            elif self.away_stage == 1:
+                if now - max(self.away_at, self.worded_at) < self.AWAY_CLOSE_SECONDS or self.phrases_since < self.AWAY_CLOSE_PHRASES:
+                    return False
+                action = "close"
+            else:
+                return False
+            if action == "ask":
+                self.away_stage, self.away_asks = 1, self.away_asks + 1
+            elif action == "close":
+                self.away_stage = 2
+            self.away_at, self.phrases_since = now, 0
+            self.away_note_owed = action != "hangup"
+        self.log("away_" + action)
+        if action == "hangup":
+            self.hang_up()
+        else:
+            self.ask({"clientContent": {"turns": [{"role": "user", "parts": [{"text": self.AWAY_ASK if action == "ask" else self.AWAY_CLOSE}]}],
+                                        "turnComplete": True}})
+        return True
 
     def silence_tick(self):
         """One check of the silence after a question (the watch thread calls it)."""
@@ -1068,6 +1145,7 @@ class ZeytunSpeechRelay:
                 self.think_ack_tick()
                 self.turn_filler_tick()
                 self.silence_tick()
+                self.away_tick()
             except Exception as error:  # never the call's problem: the watch stops and says why
                 self.log("silence_watch_error", reason=type(error).__name__)
                 return
@@ -1395,6 +1473,8 @@ class ZeytunSpeechRelay:
                 if turn["final_taken"]:
                     break
                 continue
+            if not zeytun_is_english(piece):
+                self.worded()
             if zeytun_is_english(piece):
                 with self.lock:
                     # Counted as said: the model's own English audio must not
@@ -2675,7 +2755,8 @@ class ZeytunInboundBridge:
         return (project, key) if project and key else None
 
     def speech_relay(self, key, inject, speakable, alive, room=None, log=None, tts=None,
-                     progress=None, recovering=None, ask=None, quiet=None, playing=None, rebuilt=None):
+                     progress=None, recovering=None, ask=None, quiet=None, playing=None, rebuilt=None,
+                     hang_up=None, closing=None):
         """The call's TTS relay, created once; None while the model speaks itself."""
         if self.tts_model is None:
             return None
@@ -2684,7 +2765,7 @@ class ZeytunInboundBridge:
                                             vertex=self.tts_vertex(), own=self.speech_token())
             self.relay = ZeytunSpeechRelay(engine, inject, speakable, alive, room=room, log=log,
                                            progress=progress, recovering=recovering, ask=ask, quiet=quiet,
-                                           playing=playing, rebuilt=rebuilt)
+                                           playing=playing, rebuilt=rebuilt, hang_up=hang_up, closing=closing)
             warm = getattr(engine, "warm", None)
             if warm is not None:
                 warm()

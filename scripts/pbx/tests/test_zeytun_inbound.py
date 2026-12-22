@@ -2199,6 +2199,76 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertFalse(at(110.0))
         self.assertEqual([moment for moment, _, _ in played], [25.0, 45.0, 69.0])
 
+    def away_relay(self):
+        """A relay whose away watch is driven by hand: clock, asks, the hang-up and closing are the test's."""
+        state = {"now": 0.0, "asked": [], "hung": [], "closing": False}
+        relay = bridge_module.ZeytunSpeechRelay(FakeTts(), lambda event: None, lambda: self.speak, lambda: self.live,
+                                                clock=lambda: state["now"], ask=state["asked"].append,
+                                                hang_up=lambda: state["hung"].append(state["now"]),
+                                                closing=lambda: state["closing"])
+        return relay, state
+
+    @staticmethod
+    def talk(relay, state, until, every=6.0):
+        """Phrases near the phone, none of them answered in words, until this moment."""
+        while state["now"] + every <= until:
+            state["now"] += every
+            relay.caller_spoke()
+            relay.caller_done()
+            relay.away_tick()
+
+    def test_an_unfinished_order_with_nobody_talking_to_the_agent_asks_then_says_goodbye_and_hangs_up(self):
+        # Owner 2026-12-22, «Линия с недосказанным»: the line stayed open to its limit (stand 2026-12-21).
+        relay, state = self.away_relay()
+        self.talk(relay, state, 42.0)
+        self.assertEqual(state["asked"], [])
+        self.talk(relay, state, 48.0)
+        self.assertEqual(len(state["asked"]), 1)
+        self.assertIn("Sifarişə davam edirik?", state["asked"][0]["clientContent"]["turns"][0]["parts"][0]["text"])
+        # The agent asks it (its words do not count as the pharmacy being back), and the talk goes on.
+        relay.worded()
+        self.talk(relay, state, 76.0)
+        self.assertEqual(len(state["asked"]), 1)
+        self.talk(relay, state, 84.0)
+        self.assertEqual(len(state["asked"]), 2)
+        self.assertIn("Sağ olun, xoş günlər!", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
+        # The goodbye, asked at 78 s, voiced after a phrase heard in between: still the agent's own answer.
+        relay.worded()
+        self.talk(relay, state, 90.0)
+        self.assertEqual(state["hung"], [])
+        self.talk(relay, state, 96.0)
+        self.assertEqual(state["hung"], [96.0])
+        self.talk(relay, state, 200.0)
+        self.assertEqual(len(state["hung"]), 1)
+
+    def test_the_pharmacy_answering_after_the_question_starts_the_count_again(self):
+        relay, state = self.away_relay()
+        self.talk(relay, state, 48.0)
+        relay.worded()  # «Sifarişə davam edirik?»
+        self.talk(relay, state, 54.0)  # «Bəli, Ketonal iki qutu»
+        relay.worded()  # «Ketonal, 2 qutu. Daha?»
+        self.talk(relay, state, 95.0)
+        self.assertEqual(len(state["asked"]), 1)
+        self.assertEqual(state["hung"], [])
+        # Away again later: no second question, the goodbye.
+        self.talk(relay, state, 102.0)
+        self.assertEqual(len(state["asked"]), 2)
+        self.assertIn("Sağ olun", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
+
+    def test_an_ordinary_order_or_a_closing_call_is_never_counted(self):
+        relay, state = self.away_relay()
+        for moment in range(6, 300, 6):
+            self.talk(relay, state, float(moment))
+            relay.worded()
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+        # Silence alone is not talk: nothing is asked with no phrase heard.
+        state["now"] = 400.0
+        self.assertFalse(relay.away_tick())
+        # A call saying goodbye already is the farewell's to end (PHARMACY_CLOSED_CAP_SECONDS).
+        state["closing"] = True
+        self.talk(relay, state, 500.0)
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+
     def test_an_unanswered_question_is_asked_again_once_after_six_quiet_seconds(self):
         # Owner's call 2026-11-05 (4c36453f): "krem" never reached the model; 23 s of silence.
         relay, state = self.nudge_relay()
