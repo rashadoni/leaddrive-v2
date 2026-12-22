@@ -119,8 +119,12 @@ async function main() {
       report[customer.name] = await replies(customer.phone, index + 1)
     }
   }
-  // The film types the prices itself: before it starts, the sales number knows only the address.
-  await prisma.aiAgentConfig.update({ where: { id: sales.id }, data: { knowledgeBase: ABOUT } })
+  // The film writes the prices itself, and first gives the number a text of its own: before it starts, the sales
+  // number has only the text of every channel, which WhatsApp does not read.
+  await prisma.aiAgentConfig.delete({ where: { id: sales.id } })
+  await prisma.aiAgentConfig.create({ data: {
+    organizationId: FILM_ORG, configName: "Inbox AI Agent", agentType: "inbox", isActive: true, systemPrompt: "Qısa və mehriban yaz.", knowledgeBase: ABOUT,
+  } })
 
   const called: Array<{ title: string }> = await prisma.notification.findMany({ where: { organizationId: FILM_ORG }, select: { title: true } })
   console.log(JSON.stringify({ organization: FILM_SLUG, login: FILM_LOGIN, replies: report, notifications: called.map((row) => row.title) }, null, 1))

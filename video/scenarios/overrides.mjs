@@ -1055,6 +1055,8 @@ const AG_MODE_NOW = ["[data-testid='mode-now']"];
 const AG_TAB = { az: { knowledge: "Biliklər", character: "Xarakter" }, ru: { knowledge: "Знания", character: "Характер" }, en: { knowledge: "Knowledge", character: "Character" } };
 const AG_TAB_BUTTON = (lang, tab) => [`[data-testid='learning-section-bar'] button:has-text('${AG_TAB[lang][tab]}')`];
 const AG_KNOWLEDGE = ["[data-testid='agent-words-knowledge']"];
+const AG_KNOWLEDGE_OWN = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-copy)"];
+const AG_KNOWLEDGE_IS_OWN = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-undo-2)"];
 const AG_KNOWLEDGE_EDIT = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-pencil)"];
 const AG_KNOWLEDGE_TEXT = ["#agent-words-knowledge-text"];
 const AG_KNOWLEDGE_SAVE = ["[data-testid='agent-words-knowledge'] button:not(:has(svg))"];
@@ -4239,7 +4241,7 @@ export default {
     route: "/inbox/ai-agent",
     title: { az: "AI agent: qiymət sualları", en: "AI Agent: Price Questions", ru: "AI agent: вопросы о цене" },
     // The page itself opens on «Yüklənir…»: the poster is the conversation where the AI names the price.
-    posterAfterScene: 5,
+    posterAfterScene: 6,
     scenes: [
       {
         ready: AG_MODE_NOW,
@@ -4259,10 +4261,21 @@ export default {
         },
       },
       {
-        voice: { az: "«Biliklər»ə keçin, «Şirkət haqqında mətn»də «Dəyiş» basın və qiymətlərinizi yazın: hər sətirdə bir məhsul və onun qiyməti." },
+        // WhatsApp answers from the number's own text only: a text marked «bütün kanallar» does not reach it
+        // (lib/inbox/page-agent `whatsAppPageTurn`), so the prices need this step first.
+        voice: { az: "«Biliklər»ə keçin. «Şirkət haqqında mətn»in yanında «bütün kanallar» yazılıbsa, əvvəlcə «Bu kanal üçün ayrıca yaz» basın: WhatsApp nömrəsi yalnız öz mətnini oxuyur." },
         do: async (p, l, h) => {
           await h.click(AG_TAB_BUTTON(l, "knowledge"));
           await h.sleep(500);
+          await h.moveTo(AG_KNOWLEDGE);
+          await h.holdUntil(0.6);
+          await h.click(AG_KNOWLEDGE_OWN);
+          await waitFor(p, AG_KNOWLEDGE_IS_OWN);
+        },
+      },
+      {
+        voice: { az: "Sonra «Dəyiş» basın və qiymətlərinizi yazın: hər sətirdə bir məhsul və onun qiyməti." },
+        do: async (p, l, h) => {
           await h.click(AG_KNOWLEDGE_EDIT);
           await waitFor(p, AG_KNOWLEDGE_TEXT);
           await h.typeIn(AG_KNOWLEDGE_TEXT, AG_PRICES, 0.95);
