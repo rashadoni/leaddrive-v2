@@ -79,8 +79,8 @@ const configuration = (from = today, to = from) => ({ version: 1, mode: 'DAY', c
 async function persist() { await writeFile(`${output}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n') }
 /**
  * Whether the application still answers, asked after a failed case. On 2026-12-13 and 2026-12-22 the dev
- * server fell silent on the first page, every following case waited out its two minutes, and the job was
- * stopped at its 75-minute limit without a word about why. Null while it answers, otherwise what is wrong.
+ * server fell silent on the first page (next.config.ts, `turbopackFileSystemCacheForDev`), every following
+ * case waited out its two minutes, and the job ran for over an hour without a word about why. Null while it answers, otherwise what is wrong.
  */
 async function serverSilence() {
   let last = ''
