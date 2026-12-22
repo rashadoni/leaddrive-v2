@@ -751,8 +751,12 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
     await tenant(ORG, () => prisma.mtmSetting.updateMany({ where: { organizationId: ORG, key: "attendanceEnabled" }, data: { value: true } }))
   })
 
+  // The first of the month three months ahead: at least 59 days from today, further than any day the cases above
+  // leave in the company's calendar (the latest is the moved rest day, `monday + 23` — 37 days at most). With "two
+  // months ahead" the roster's first day met that rest day whenever the 1st was a Wednesday a month out, and the
+  // night shift that starts on it was gone: the case would have been red on 26–31 July 2027, and again in October.
   function shiftPeriod() {
-    const date = new Date(), from = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 2, 1)).toISOString().slice(0, 10)
+    const date = new Date(), from = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 3, 1)).toISOString().slice(0, 10)
     return { from, to: addDateKeyDays(from, 27) }
   }
   const shiftReviewer = { organizationId: ORG, userId: "fixture-admin", principalType: "session" as const }
