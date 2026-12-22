@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карточка сотрудника</title>
+<meta name="claude:search" content="Clickable mock-up of an employee card in an HR module. A wall of tiles says what is filled in and what is missing; a tile opens as readable facts with one edit button, and a guided mode asks for the missing details one question at a time. White blocks, warm grey ground, orange accent, Azerbaijani and Russian. All data is invented.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#161412);--card:light-dark(#fff,#211e1b);--row:light-dark(#f6f5f3,#2b2723);--ink:light-dark(#1d1a17,#f5f2ee);--mut:light-dark(#66605a,#b5ada5);--line:light-dark(#e4e0db,#3b3630);--acc:#ea580c;--acct:light-dark(#b8420a,#ff9b63);--soft:light-dark(#fff1e8,#3a2415);--ok:light-dark(#157347,#6fd39f);--okb:light-dark(#e6f5ec,#17322a);--btn:light-dark(#1d1a17,#f5f2ee);--btnt:light-dark(#fff,#1d1a17);--bad:light-dark(#c42121,#ff8d85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:16px 20px 72px;display:grid;gap:18px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;color:var(--mut);font-size:14px}
+.top a{color:var(--acct);font-weight:700;text-decoration:none}
+.lang button{border:1px solid var(--line);background:none;min-height:36px;padding:0 14px;border-radius:10px}.lang [aria-pressed=true]{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+.block{background:var(--card);border-radius:22px;padding:22px;box-shadow:0 1px 2px rgb(40 25 10/.06),0 14px 30px -22px rgb(40 25 10/.35)}
+.who{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.ava{flex:none;width:68px;height:68px;border-radius:22px;background:var(--soft);color:var(--acct);display:grid;place-items:center;font-size:24px;font-weight:800}
+.who>div{flex:1 1 200px}h1{margin:0;font-size:clamp(25px,3.4vw,34px);line-height:1.1;font-weight:800}
+.who p{margin:5px 0 0;color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;flex:0 1 auto!important;position:relative}
+.b{min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px}.b:hover{border-color:var(--acc)}
+.b.main{background:var(--btn);color:var(--btnt);border-color:var(--btn)}.b.txt{border:0;background:none;color:var(--acct);padding:0 8px}
+.go{margin-top:20px;border-radius:18px;background:var(--soft);padding:18px 20px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.go.done{background:var(--okb)}.go>div{flex:1 1 320px}.go b{font-size:18px;display:block}.go small{font-size:15px;color:var(--mut)}
+.dots{display:flex;gap:5px;margin-top:12px;max-width:420px}.dots i{flex:1;height:8px;border-radius:8px;background:light-dark(#f2d5c2,#5a3a26)}.dots i.on{background:var(--acc)}.done .dots i{background:var(--ok)}
+.ask{display:block}.ask label{display:block;font-size:22px;font-weight:800;margin:4px 0 2px}.ask .line{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.ask input{flex:1 1 220px;font-size:19px;min-height:54px}
+.wall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+h2{margin:0 0 14px;font-size:19px;font-weight:800}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.t{display:flex;gap:13px;align-items:center;text-align:left;width:100%;min-height:92px;padding:12px;border-radius:18px;border:2px solid transparent;background:var(--row);transition:.18s}
+.t:hover{background:var(--card);border-color:var(--line);transform:translateY(-2px)}.t[aria-expanded=true]{background:var(--card);border-color:var(--acc)}
+.t svg.i,.ph svg.i{flex:none;width:50px;height:50px;padding:7px;border-radius:15px;background:#fff;box-shadow:0 4px 12px -6px rgb(40 25 10/.45)}
+.t b{display:block;font-size:16px;line-height:1.25}.t span{display:block;font-size:14px;line-height:1.35;color:var(--mut);margin-top:3px}.t span.miss{color:var(--acct);font-weight:700}
+.panel{grid-column:1/-1;animation:in .25s}@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+.ph{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:18px}.ph h3{margin:0;flex:1 1 180px;font-size:22px;font-weight:800}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:18px 26px;margin:0}
+.facts dt,.f label{font-size:14px;color:var(--mut)}.facts dd{margin:2px 0 0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.need{border:1.5px dashed var(--acc);background:var(--soft);color:var(--acct);border-radius:12px;min-height:42px;padding:0 14px;font-weight:700;font-size:15px}
+.f{display:block}.f label{display:block;margin-bottom:5px}input,select{width:100%;min-height:48px;padding:0 14px;border-radius:13px;border:1.5px solid var(--line);background:var(--card)}
+input:focus,select:focus{border-color:var(--acc);outline:3px solid light-dark(#fbd9c4,#5a3014)}.bad{border-color:var(--bad)!important}.err{color:var(--bad);font-size:14px;font-weight:600;margin:6px 0 0}
+.note{color:var(--mut);font-size:14px;margin:18px 0 0}.said{color:var(--ok);font-weight:700}
+.li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;background:var(--row);border-radius:15px;padding:12px 16px;margin-top:10px}.li span{color:var(--mut);font-size:14px}.li b{display:block}
+.mem{display:grid;grid-template-columns:1fr 2fr 1.3fr auto;gap:10px;align-items:end;margin-top:12px}
+.month{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.month div{background:var(--row);border-radius:16px;padding:14px 16px}.month span{font-size:14px;color:var(--mut)}.month b{display:block;font-size:22px;font-weight:800}
+.menu{position:absolute;right:0;top:52px;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;width:min(290px,86vw);box-shadow:0 20px 40px -16px rgb(40 25 10/.5)}.menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:11px;padding:10px 12px;font-weight:700}.menu button:hover{background:var(--row)}.menu small{display:block;font-weight:500;color:var(--mut)}
+@media(max-width:880px){.wall{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){main{padding-inline:16px}.block{padding:16px}.tiles{grid-template-columns:minmax(0,1fr)}.t{min-height:76px}.month{grid-template-columns:repeat(2,minmax(0,1fr))}.mem{grid-template-columns:minmax(0,1fr)}.go .b{width:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+{
+const ICONS = {"me": "<svg viewBox=\"0 0 48 48\"><rect x=\"4\" y=\"9\" width=\"40\" height=\"30\" rx=\"6\" fill=\"#12A594\"/><circle cx=\"16\" cy=\"21\" r=\"5\" fill=\"#fff\"/><path d=\"M8.5 33c0-4.4 3.4-7 7.5-7s7.5 2.6 7.5 7z\" fill=\"#fff\" opacity=\".92\"/><rect x=\"27\" y=\"17\" width=\"12\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".95\"/><rect x=\"27\" y=\"23.5\" width=\"9\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".7\"/><rect x=\"27\" y=\"30\" width=\"11\" height=\"3\" rx=\"1.5\" fill=\"#12355B\"/></svg>", "colleagues": "<svg viewBox=\"0 0 48 48\"><circle cx=\"33\" cy=\"17\" r=\"6.5\" fill=\"#6FD6C4\"/><path d=\"M22 39c0-7 5-11 11-11s11 4 11 11z\" fill=\"#6FD6C4\"/><circle cx=\"17\" cy=\"15\" r=\"8\" fill=\"#8B5CF6\"/><path d=\"M3 40c0-8.5 6.3-13.5 14-13.5S31 31.5 31 40z\" fill=\"#8B5CF6\"/><circle cx=\"38\" cy=\"36\" r=\"8\" fill=\"#FFB020\"/><path d=\"M35 33.4c.3 2.3 2.4 4.6 4.7 5.1l1.6-1.5c.3-.3.8-.3 1.1 0l1 .9\" fill=\"none\" stroke=\"#12355B\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "account": "<svg viewBox=\"0 0 48 48\"><circle cx=\"24\" cy=\"17\" r=\"9\" fill=\"#12355B\"/><path d=\"M7 43c0-9 7.6-15 17-15s17 6 17 15z\" fill=\"#56B4F5\"/><circle cx=\"36\" cy=\"34\" r=\"8\" fill=\"#FFB020\"/><circle cx=\"36\" cy=\"34\" r=\"2.6\" fill=\"#12355B\"/></svg>", "sign": "<svg viewBox=\"0 0 48 48\"><rect x=\"6\" y=\"5\" width=\"27\" height=\"36\" rx=\"5\" fill=\"#2F6FED\"/><rect x=\"11.5\" y=\"12\" width=\"16\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".95\"/><rect x=\"11.5\" y=\"18.5\" width=\"11\" height=\"3\" rx=\"1.5\" fill=\"#fff\" opacity=\".7\"/><path d=\"M11.5 33.5c2.4-5.6 4.6-5.6 4.4-1.6-.1 3 2.4 2 4.1-.4 1.2-1.7 2.3-.6 3.5.6\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M38.2 13.2l4.6 4.6-13 13-6.2 1.6 1.6-6.2z\" fill=\"#FFB020\"/><path d=\"M38.2 13.2l4.6 4.6-3 3-4.6-4.6z\" fill=\"#F26B1D\"/></svg>", "leave": "<svg viewBox=\"0 0 48 48\"><circle cx=\"33\" cy=\"14\" r=\"8\" fill=\"#FFB020\"/><path d=\"M4 40c6-6 12-8 20-8s14 2 20 8z\" fill=\"#6FD6C4\"/><path d=\"M17 33V15\" stroke=\"#12355B\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M6 17c1.5-6 6.5-9 11-9s9.5 3 11 9c-3.5-2.4-7.2-3.4-11-3.4S9.5 14.6 6 17z\" fill=\"#F26B1D\"/></svg>", "docs": "<svg viewBox=\"0 0 48 48\"><path d=\"M4 14a5 5 0 0 1 5-5h10l4 4h16a5 5 0 0 1 5 5v19a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z\" fill=\"#FFB020\"/><path d=\"M4 19a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v18a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z\" fill=\"#F26B1D\"/><path d=\"M17 29.5l4.5 4.5 9-9.5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "tabel": "<svg viewBox=\"0 0 48 48\"><rect x=\"4\" y=\"8\" width=\"40\" height=\"34\" rx=\"6\" fill=\"#56B4F5\"/><rect x=\"4\" y=\"8\" width=\"40\" height=\"9\" rx=\"6\" fill=\"#12355B\"/><rect x=\"13\" y=\"4\" width=\"4\" height=\"8\" rx=\"2\" fill=\"#12355B\"/><rect x=\"31\" y=\"4\" width=\"4\" height=\"8\" rx=\"2\" fill=\"#12355B\"/><rect x=\"9\" y=\"21.5\" width=\"7\" height=\"6\" rx=\"1.5\" fill=\"#fff\"/><rect x=\"20.5\" y=\"21.5\" width=\"7\" height=\"6\" rx=\"1.5\" fill=\"#fff\"/><rect x=\"32\" y=\"21.5\" width=\"7\" height=\"6\" rx=\"1.5\" fill=\"#FFB020\"/><rect x=\"9\" y=\"31\" width=\"7\" height=\"6\" rx=\"1.5\" fill=\"#fff\"/><rect x=\"20.5\" y=\"31\" width=\"7\" height=\"6\" rx=\"1.5\" fill=\"#12A594\"/><rect x=\"32\" y=\"31\" width=\"7\" height=\"6\" rx=\"1.5\" fill=\"#fff\" opacity=\".7\"/></svg>", "home": "<svg viewBox=\"0 0 48 48\"><path d=\"M24 5 4 22h6v20h28V22h6z\" fill=\"#56B4F5\"/><path d=\"M24 5 4 22h6l14-12 14 12h6z\" fill=\"#12355B\"/><rect x=\"19\" y=\"27\" width=\"10\" height=\"15\" rx=\"2\" fill=\"#FFB020\"/></svg>", "edu": "<svg viewBox=\"0 0 48 48\"><path d=\"M12 22v12c0 4 24 4 24 0V22z\" fill=\"#56B4F5\"/><path d=\"M24 8 2 19l22 11 22-11z\" fill=\"#12355B\"/><path d=\"M41 21v13\" stroke=\"#FFB020\" stroke-width=\"3\"/><circle cx=\"41\" cy=\"36\" r=\"3.4\" fill=\"#FFB020\"/></svg>"};
+let ru = false, open = null, edit = false, ask = -1, menu = false, shown = false, said = '', bad = {}, draft = {};
+const T = (p) => Array.isArray(p) ? p[ru ? 1 : 0] : p;
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const M = [['yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','sentyabr','oktyabr','noyabr','dekabr'],['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']];
+const day = (v) => { const [y,m,d] = v.split('-'); return `${+d} ${M[ru?1:0][m-1]} ${y}`; };
+
+// value store: what the card knows about the person
+const V = { legal:'Məmmədova Aynur Rauf qızı', birth:'1994-12-25', gender:'f', citizen:'Azərbaycan', kind:'id', fin:'', num:'AA4821937', on:'2021-06-14', by:'ASAN xidmət №1',
+  reg:'Bakı, Nəsimi r-nu, Bülbül pr. 12, m. 34', live:'Bakı, Yasamal r-nu, Şərifzadə küç. 7, m. 15', ename:'Məmmədov Rauf', erel:'father', etel:'+994 12 000 00 55',
+  marital:'married', members:[{rel:'spouse',name:'Məmmədov Elnur',birth:'1991-05-08'}], level:'bachelor', school:'Bakı Dövlət Universiteti', spec:'Marketinq', year:'2016', mil:'no',
+  pos:'Marketinq mütəxəssisi', dep:'Marketinq', boss:'Kamran Hüseynov', hired:'2023-09-04', wtel:'+994 12 000 00 21', tel:'+994 50 000 00 01', mail:'aynur@example.com',
+  cno:'', con:'2023-09-04', term:'ind', prob:'3', reg2:'full', place:'main', ssn:'1200345210' };
+const O = { gender:{f:['Qadın','Женский'],m:['Kişi','Мужской']}, kind:{id:['Şəxsiyyət vəsiqəsi','Удостоверение личности'],res:['Yaşamaq icazəsi','Вид на жительство'],pas:['Xarici pasport','Паспорт иностранца']},
+  rel:{spouse:['Həyat yoldaşı','Супруг(а)'],child:['Uşaq','Ребёнок'],mother:['Ana','Мать'],father:['Ata','Отец']}, marital:{single:['Subay','Не в браке'],married:['Evli','В браке'],divorced:['Boşanmış','В разводе']},
+  level:{secondary:['Orta','Среднее'],bachelor:['Bakalavr','Бакалавр'],master:['Magistr','Магистр']}, mil:{no:['Hərbi mükəlləf deyil','Не военнообязанная'],yes:['Hərbi mükəlləfdir','Военнообязанная']},
+  term:{ind:['Müddətsiz','Бессрочный'],fix:['Müddətli','Срочный']}, reg2:{full:['Tam iş vaxtı','Полный день'],part:['Natamam iş vaxtı','Неполный день']}, place:{main:['Əsas iş yeri','Основное место'],add:['Əlavə iş yeri','По совместительству']} };
+O.erel = O.rel;
+// key, label, type (t text, d date, s select, x secret, r read-only), required
+const S = {
+ doc:{ n:['Şəxsiyyət sənədi','Документ'], i:'me', f:[['legal',['Soyad, ad, ata adı','Фамилия, имя, отчество'],'t',1],['birth',['Doğum tarixi','Дата рождения'],'d',1],['gender',['Cins','Пол'],'s'],['citizen',['Vətəndaşlıq','Гражданство'],'t'],['kind',['Sənədin növü','Вид документа'],'s'],['fin','FİN','x',1],['num',['Seriya və nömrə','Серия и номер'],'x',1],['on',['Verilmə tarixi','Когда выдан'],'d'],['by',['Kim verib','Кем выдан'],'t']], s:()=>`${T(O.kind[V.kind])}, ${mask(V.num)}` },
+ addr:{ n:['Ünvan və yaxın adam','Адрес и близкий человек'], i:'home', f:[['reg',['Qeydiyyat ünvanı','Адрес регистрации'],'t',1],['live',['Yaşadığı ünvan','Где живёт'],'t'],['ename',['Təcili halda kimə zəng edək','Кому звонить в экстренном случае'],'t'],['erel',['Kimidir','Кем приходится'],'s'],['etel',['Telefonu','Телефон'],'t']], s:()=>['Bakı, Yasamal','Баку, Ясамал'] },
+ fam:{ n:['Ailə','Семья'], i:'colleagues', f:[['marital',['Ailə vəziyyəti','Семейное положение'],'s',1]], s:()=>{const k=V.members.filter(m=>m.rel==='child').length;return `${T(O.marital[V.marital])}, ${k?T([`${k} uşaq`,`детей: ${k}`]):T(['uşaq yazılmayıb','детей не записано'])}`} },
+ edu:{ n:['Təhsil və hərbi uçot','Образование и воинский учёт'], i:'edu', f:[['level',['Təhsil','Образование'],'s',1],['school',['Təhsil müəssisəsi','Учебное заведение'],'t'],['spec',['İxtisas','Специальность'],'t'],['year',['Bitirdiyi il','Год окончания'],'t'],['mil',['Hərbi uçot','Воинский учёт'],'s']], s:()=>`${T(O.level[V.level])}, ${V.spec}` },
+ job:{ n:['Vəzifə və əlaqə','Должность и связь'], i:'account', f:[['pos',['Vəzifə','Должность'],'t'],['dep',['Şöbə','Отдел'],'t'],['boss',['Rəhbəri','Руководитель'],'t'],['hired',['İşə qəbul','Принята на работу'],'r'],['wtel',['İş telefonu — hamı görür','Рабочий телефон — видят все'],'t'],['tel',['WhatsApp — tətbiqə giriş','WhatsApp — вход в приложение'],'t'],['mail','E-poçt','t']], s:()=>`${V.dep}, ${T(['rəhbəri','руководитель'])} ${V.boss}` },
+ con:{ n:['Əmək müqaviləsi','Трудовой договор'], i:'sign', f:[['cno',['Müqavilənin nömrəsi','Номер договора'],'t',1],['con',['Bağlandığı tarix','Дата договора'],'d',1],['term',['Müddət','Срок'],'s'],['prob',['Sınaq müddəti, ay','Испытательный срок, мес.'],'t'],['reg2',['İş rejimi','Режим работы'],'s'],['place',['İş yeri','Место работы'],'s'],['ssn',['SSN (sosial sığorta)','SSN (соцстрахование)'],'x']], s:()=>`№ ${V.cno}, ${T(O.term[V.term]).toLowerCase()}` },
+ lea:{ n:['Məzuniyyət','Отпуск'], i:'leave', s:()=>['30 gün qalıb','Осталось 30 дней'] },
+ docs:{ n:['İmzalanan sənədlər','Документы на подпись'], i:'docs', s:()=>['1 sənəd imza gözləyir','1 документ ждёт подписи'] } };
+const Q = { fin:['FİN kodu nədir?','Какой у неё FİN?',['Vəsiqənin üstündə, 7 işarə. Məsələn: 1ABCD2E','На удостоверении, 7 знаков. Например: 1ABCD2E']], cno:['Əmək müqaviləsinin nömrəsi?','Номер трудового договора?',['Müqavilənin birinci səhifəsində. Məsələn: ƏM-2026/014','На первой странице договора. Например: ƏM-2026/014']] };
+const mask = (v) => v ? '••••' + v.slice(-3) : '';
+const all = Object.entries(S).flatMap(([k,s]) => (s.f||[]).filter(f=>f[3]).map(f => ({ k, f })));
+const gaps = () => all.filter(x => !V[x.f[0]]);
+const check = (k, v) => k==='fin' && v && !/^[A-Z0-9]{7}$/i.test(v) ? ['FİN 7 işarədir: latın hərfləri və rəqəmlər.','FİN — это 7 знаков: латинские буквы и цифры.'] : ['birth','on','con'].includes(k) && v > today() ? ['Tarix bu gündən sonra ola bilməz.','Дата не может быть позже сегодняшней.'] : null;
+const svg = (i) => ICONS[i].replace('<svg', '<svg class="i" aria-hidden="true"');
+const opts = (o, v) => Object.entries(o).map(([k,n]) => `<option value="${k}" ${k===v?'selected':''}>${T(n)}</option>`).join('');
+
+const tile = (k) => { const s = S[k], g = gaps().filter(x => x.k===k).map(x => T(x.f[1]));
+  return `<button class="t" id="t-${k}" data-open="${k}" aria-expanded="${open===k}">${svg(s.i)}<div><b>${T(s.n)}</b>${g.length ? `<span class="miss">${T(['Çatmır','Не хватает'])}: ${g.join(', ')}</span>` : `<span>${esc(T(s.s()))}</span>`}</div></button>`; };
+const fact = ([k,l,t,req]) => { const v = V[k]; return `<div><dt>${T(l)}</dt><dd>${!v ? (req ? `<button class="need" data-edit="${k}">${T(['+ Yaz','+ Вписать'])}</button>` : '—') : t==='d'||t==='r' ? day(v) : t==='s' ? T(O[k][v]) : t==='x' ? `${shown ? esc(v) : mask(v)} ` : esc(v)}</dd></div>`; };
+const field = ([k,l,t]) => t==='r' ? fact([k,l,t]) : `<div class="f"><label for="f-${k}">${T(l)}</label>${t==='s' ? `<select id="f-${k}" data-k="${k}">${opts(O[k],draft[k])}</select>` : `<input id="f-${k}" data-k="${k}" type="${t==='d'?'date':'text'}" value="${esc(draft[k])}" class="${bad[k]?'bad':''}" autocomplete="off">`}${bad[k] ? `<p class="err">${T(bad[k])}</p>` : ''}</div>`;
+const members = () => edit ? `${draft.members.map((m,i) => `<div class="mem"><div class="f"><label for="m-r${i}">${T(['Kimidir','Кем приходится'])}</label><select id="m-r${i}" data-m="${i}.rel">${opts(O.rel,m.rel)}</select></div><div class="f"><label for="m-n${i}">${T(['Soyad, ad','Фамилия, имя'])}</label><input id="m-n${i}" data-m="${i}.name" value="${esc(m.name)}"></div><div class="f"><label for="m-b${i}">${T(['Doğum tarixi','Дата рождения'])}</label><input type="date" id="m-b${i}" data-m="${i}.birth" value="${esc(m.birth)}" class="${bad['m'+i]?'bad':''}"></div><button class="b txt" data-del="${i}">${T(['Sil','Удалить'])}</button>${bad['m'+i]?`<p class="err" style="grid-column:1/-1;margin:0;text-align:right">${T(bad['m'+i])}</p>`:''}</div>`).join('')}<p><button class="b" data-add>${T(['+ Ailə üzvü əlavə et','+ Добавить члена семьи'])}</button></p>`
+  : V.members.map(m => `<div class="li"><div><b>${esc(m.name)}</b><span>${T(O.rel[m.rel])}${m.birth ? ', ' + day(m.birth) : ''}</span></div></div>`).join('');
+const li = (a,b,c) => `<div class="li"><div><b>${T(a)}</b><span>${T(b)}</span></div>${c}</div>`;
+const panel = () => { if (!open) return ''; const s = S[open]; let body;
+  if (open==='lea') body = `<div class="month"><div><b>41</b><span>${T(['Bu il haqqı','Положено за год'])}</span></div><div><b>6</b><span>${T(['İstifadə edib','Использовано'])}</span></div><div><b>5</b><span>${T(['Təsdiqlənib, qabaqda','Одобрено впереди'])}</span></div><div><b>30</b><span>${T(['Qalıb','Осталось'])}</span></div></div>${li(['11–15 yanvar 2027, 5 gün','11–15 января 2027, 5 дней'],['Əmr № 1-M verilib','Приказ № 1-M выдан'],`<button class="b">${T(['Əmrə bax','Открыть приказ'])}</button>`)}`;
+  else if (open==='docs') body = li(['Məzuniyyət əmri № 1-M','Приказ об отпуске № 1-M'],['Bu gün göndərilib, Aynurun imzasını gözləyir','Отправлен сегодня, ждёт подписи Айнур'],`<button class="b">${T(['Xatırlat','Напомнить'])}</button>`) + li(['Yanğın təhlükəsizliyi qaydaları','Правила пожарной безопасности'],['İmzalanıb','Подписан'],`<button class="b">${T(['Yüklə','Скачать'])}</button>`);
+  else { body = `<dl class="facts">${s.f.map(edit ? field : fact).join('')}</dl>${open==='fam' ? members() : ''}`; if (s.f.some(f=>f[2]==='x') && !edit) body += `<p class="note"><button class="b txt" style="padding:0" data-show>${shown ? T(['Nömrələri gizlət','Скрыть номера']) : T(['Nömrələri göstər','Показать номера'])}</button> ${T(['Kimin baxdığı jurnala yazılır.','Кто смотрел, записывается в журнал.'])}</p>`; }
+  const act = open==='lea' ? `<button class="b main">${T(['Məzuniyyət yaz','Оформить отпуск'])}</button>` : open==='docs' ? `<button class="b main">${T(['İmzaya göndər','Отправить на подпись'])}</button>` : edit ? `<button class="b" data-cancel>${T(['Ləğv et','Отмена'])}</button><button class="b main" data-save>${T(['Yadda saxla','Сохранить'])}</button>` : `${said ? `<span class="said" role="status">✓ ${T(said)}</span>` : ''}<button class="b" data-edit>${T(['Dəyiş','Изменить'])}</button>`;
+  return `<section class="block panel" id="panel"><div class="ph">${svg(s.i)}<h3>${T(s.n)}</h3>${act}${edit ? '' : `<button class="b txt" data-close>${T(['Bağla','Закрыть'])}</button>`}</div>${body}</section>`; };
+const guide = () => { const g = gaps(), done = all.length - g.length, dots = `<div class="dots" aria-hidden="true">${all.map((_,i) => `<i class="${i<done?'on':''}"></i>`).join('')}</div>`;
+  if (!g.length) return `<div class="go done"><div><b>✓ ${T(['Şəxsi iş tam doludur','Личное дело заполнено'])}</b><small>${T(['Əmr və müqavilə üçün hər şey var.','Для приказов и договора есть всё.'])}</small>${dots}</div></div>`;
+  if (ask >= 0) { const x = g[ask % g.length], k = x.f[0]; return `<div class="go ask"><small>${T([`${g.length} sual qalıb`,`Осталось вопросов: ${g.length}`])}</small><label for="q">${T(Q[k])}</label><small>${T(Q[k][2])}</small><div class="line"><input id="q" data-q="${k}" autocomplete="off" class="${bad.q?'bad':''}"><button class="b main" data-next>${T(['Yadda saxla və davam et','Сохранить и дальше'])}</button><button class="b txt" data-later>${T(['Sonra','Потом'])}</button></div>${bad.q ? `<p class="err">${T(bad.q)}</p>` : ''}${dots}</div>`; }
+  return `<div class="go"><div><b>${T([`${g.length} məlumat çatmır`,`Не хватает данных: ${g.length}`])}</b><small>${g.map(x => T(x.f[1])).join(', ')}</small>${dots}</div><button class="b main" data-ask>${T(['İndi doldur','Заполнить сейчас'])}</button></div>`; };
+const wall = (n, ks) => `<section class="block"><h2>${T(n)}</h2><div class="tiles">${ks.map(tile).join('')}</div></section>${innerWidth<=880 && ks.includes(open) ? panel() : ''}`;
+const L = ['doc','addr','fam','edu'], R = ['job','con','lea','docs'];
+
+function draw(focus) {
+  document.documentElement.lang = ru ? 'ru' : 'az';
+  document.getElementById('app').innerHTML = `<div class="top"><a href="#card">‹ ${T(['Əməkdaşlar','Сотрудники'])}</a><span>${T(['Maket, məlumatlar uydurmadır','Макет, данные выдуманы'])} <span class="lang"><button data-ru="0" aria-pressed="${!ru}">Az</button> <button data-ru="1" aria-pressed="${ru}">Ru</button></span></span></div>
+  <section class="block" id="card"><div class="who"><div class="ava" style="flex:none" aria-hidden="true">AM</div><div><h1>Aynur Məmmədova</h1><p>${esc(V.pos)}, ${esc(V.dep)}. ${T(['Bu gün 09:04-də gəlib','Сегодня пришла в 09:04'])}</p></div>
+  <div class="acts"><button class="b" data-open="docs">${T(['Sənəd göndər','Отправить документ'])}</button><button class="b" data-open="lea">${T(['Məzuniyyət yaz','Оформить отпуск'])}</button><button class="b" data-menu aria-expanded="${menu}">${T(['Daha çox','Ещё'])}</button>${menu ? `<div class="menu"><button>${T(['Uçotdan çıxar','Убрать из учёта'])}<small>${T(['Tabeldə görünməyəcək','Не будет в табеле'])}</small></button><button>${T(['İşdən çıxma yaz','Записать увольнение'])}<small>${T(['Son iş gününü soruşacaq','Спросит последний рабочий день'])}</small></button></div>` : ''}</div></div>${guide()}</section>
+  <div class="wall">${wall(['Şəxsi məlumatlar','Личные данные'],L)}${wall(['İş','Работа'],R)}${innerWidth>880 ? panel() : ''}</div>
+  <section class="block"><div class="ph" style="margin-bottom:14px">${svg('tabel')}<h3 style="font-size:19px">${T(['Bu ay','Этот месяц'])}</h3><button class="b">${T(['Tabeli aç','Открыть табель'])}</button></div><div class="month"><div><b>${T(['15 gün','15 дней'])}</b><span>${T(['İşləyib, 118 saat','Отработано, 118 ч'])}</span></div><div><b>2</b><span>${T(['Gecikmə','Опоздания'])}</span></div><div><b>0</b><span>${T(['Gəlməyib','Не пришла'])}</span></div><div><b>1</b><span>${T(['Məzuniyyət günü','День отпуска'])}</span></div></div><p class="note">${T(['4 sentyabr 2023-dən işləyir.','Работает с 4 сентября 2023.'])}</p></section>`;
+  if (focus) document.getElementById(focus)?.focus();
+}
+const start = (k) => { draft = structuredClone(V); edit = true; bad = {}; said = ''; draw(k ? 'f-'+k : ''); };
+const show = () => document.getElementById('panel')?.scrollIntoView({ block:'nearest', behavior:'smooth' });
+document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) { if (menu) { menu = false; draw(); } return; } const d = b.dataset;
+  if ('ru' in d) { ru = d.ru==='1'; draw(); }
+  else if ('menu' in d) { menu = !menu; draw(); }
+  else if (d.open) { const same = open===d.open && b.classList.contains('t'); open = same ? null : d.open; edit = false; shown = false; said = ''; menu = false; draw(same ? 't-'+d.open : ''); show(); }
+  else if ('close' in d) { const k = open; open = null; edit = false; draw('t-'+k); }
+  else if ('edit' in d) start(d.edit);
+  else if ('cancel' in d) { edit = false; bad = {}; draw(); }
+  else if ('show' in d) { shown = !shown; draw(); }
+  else if ('add' in d) { draft.members.push({ rel:'child', name:'', birth:'' }); draw('m-n'+(draft.members.length-1)); }
+  else if (d.del) { draft.members.splice(+d.del,1); draw(); }
+  else if ('save' in d) { bad = {}; for (const f of S[open].f) { const p = check(f[0], draft[f[0]]); if (p) bad[f[0]] = p; } if (open==='fam') draft.members.forEach((m,i) => { if (m.birth > today()) bad['m'+i] = check('birth', m.birth); });
+    const k = Object.keys(bad)[0]; if (k) return draw(k[0]==='m' && /\d/.test(k) ? 'm-b'+k.slice(1) : 'f-'+k); Object.assign(V, draft); edit = false; said = ['Yadda saxlanıldı','Сохранено']; draw(); }
+  else if ('ask' in d) { ask = 0; bad = {}; draw('q'); }
+  else if ('later' in d) { ask = gaps().length > ask+1 ? ask+1 : -1; bad = {}; draw('q'); }
+  else if ('next' in d) next();
+});
+function next() { const q = document.getElementById('q'), k = q.dataset.q, v = q.value.trim(), p = !v ? ['Yazın və ya «Sonra» basın.','Впишите или нажмите «Потом».'] : check(k, v); if (p) { bad.q = p; draw('q'); document.getElementById('q').value = v; return; } V[k] = k==='fin' ? v.toUpperCase() : v; bad = {}; ask = gaps().length ? 0 : -1; draw('q'); }
+document.addEventListener('keydown', (e) => { if (e.key==='Enter' && e.target.id==='q') next(); if (e.key==='Escape' && menu) { menu = false; draw(); } });
+document.addEventListener('input', (e) => { const d = e.target.dataset; if (d.k) draft[d.k] = e.target.value; if (d.m) { const [i,k] = d.m.split('.'); draft.members[i][k] = e.target.value; } });
+let wide = innerWidth > 880; addEventListener('resize', () => { if (wide !== innerWidth > 880) { wide = !wide; draw(); } });
+draw();
+}
+</script>
+</body>
+</html>

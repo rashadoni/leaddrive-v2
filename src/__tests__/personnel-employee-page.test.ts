@@ -24,6 +24,11 @@ async function render() {
   await act(async () => root.render(createElement(NextIntlClientProvider, { locale: "ru", timeZone: "Asia/Baku", messages: ru, children: createElement(MtmAttendanceEmployeePage, { agentId: "togrul", back: BACK }) })))
   for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
 }
+const press = async (id: string) => { const target = container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`); expect(target, id).not.toBeNull(); await act(async () => target!.click()) }
+const rare = async (name: "setup" | "history" | "remove") => { await press("employee-more"); await press(`employee-more-${name}`) }
+/** The page with the job's fields open: since 2026-12-22 the card is a wall of tiles, a section opens as text first. */
+const renderFields = async () => { await render(); await press("employee-tile-main"); await press("employee-edit") }
+const renderRare = async (name: "setup" | "history" | "remove") => { await render(); await rare(name) }
 const field = (id: string) => container.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!
 async function edit(id: string, value: string) {
   await act(async () => { const input = field(id); Object.getOwnPropertyDescriptor(input.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype, "value")!.set!.call(input, value)
@@ -39,6 +44,7 @@ beforeEach(() => {
     month: { from: "2026-10-01", to: "2026-10-16", workedDays: 9, workedSeconds: 292800, lateCount: 2, absentCount: 1, leaveDays: 0, sickDays: 0, isComplete: true },
     employee: { id: "togrul", name: "Togrul", phone: "+994501112233", email: null, role: "EMPLOYEE", status: "ACTIVE", loginEditable: true, position: null, personnelNumber: null, teamId: null, teamName: null, departmentId: null, departmentName: null, managerId: null,
       included: true, participationVersion: null, history: [], todayMark: { status: "STARTED", startedAt: "2026-10-16T04:57:00.000Z", completedAt: null } } }
+  window.history.replaceState(null, "", "/mtm/attendance/people/togrul")
   fetchMock.mockReset(); fetchMock.mockImplementation(async (_url, options) => options?.method === "POST" ? json({ eventId: "e1", idempotent: false }) : json(detail)); vi.stubGlobal("fetch", fetchMock)
 })
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals() })
@@ -48,7 +54,7 @@ describe("Personnel → employee page", () => {
   it("shows actual preparation gaps and optional approval without inventing a delivered invitation or arrival", async () => {
     detail.preparation = { checkedAt: "2026-10-16T06:00:00Z", date: detail.today, login: "CONTACT_MISSING", schedule: "DEFAULT", branch: null, installations: { required: false, approved: 0, pending: 1 } }
     detail.employee.included = false
-    await render()
+    await renderRare("setup")
     const preparation = container.querySelector('[data-testid="employee-preparation"]')!
     expect(preparation.textContent).toContain(p("preparation.loginCONTACT_MISSING"))
     expect(preparation.textContent).toContain(p("preparation.scheduleDEFAULT"))
@@ -59,22 +65,29 @@ describe("Personnel → employee page", () => {
     expect(preparation.querySelector('a[href="#employee-phone"]')).not.toBeNull()
     expect(container.querySelector('#employee-participation')).not.toBeNull()
     expect(posts()).toHaveLength(0)
+    // The number is changed in «Vəzifə və əlaqə»: the row opens its field.
+    await act(async () => preparation.querySelector<HTMLAnchorElement>('a[href="#employee-phone"]')!.click())
+    expect(field("employee-phone")).not.toBeNull()
   })
   it("shows the person, how they sign in, their work, this month and the history, with a way back to the same list", async () => {
     await render()
     expect(container.querySelector('[data-testid="attendance-employee-back"]')!.getAttribute("href")).toBe(BACK)
     expect(container.querySelector("h1")!.textContent).toBe("Togrul")
     expect(container.textContent).toContain(p("todayAt", { time: "08:57" }))
+    // What HR should fill is named on the tile, and stands in its place inside as a button that opens the field.
+    expect(container.querySelector('[data-testid="employee-tile-main-missing"]')!.textContent).toContain(`${p("employeeMissingPosition")}, ${p("employeeMissingHire")}`)
+    await press("employee-tile-main")
+    expect(container.querySelector('[data-testid="employee-view-main"]')!.textContent).toContain("+994501112233")
+    const missing = [...container.querySelectorAll<HTMLButtonElement>('[data-testid="employee-field-missing"]')]
+    expect(missing).toHaveLength(2); await act(async () => missing[0]!.click())
     expect(field("employee-name").value).toBe("Togrul"); expect(field("employee-phone").value).toBe("501112233")
-    // Empty fields HR should fill say so beside their label.
-    expect([...container.querySelectorAll('[data-testid="employee-field-missing"]')].length).toBe(2)
     const month = container.querySelector('[data-testid="employee-section-month"]')!.textContent!
     expect(month).toContain(p("monthWorkedValue", { days: 9, hours: "81:20" })); expect(month).toContain(p("monthLate"))
-    expect(container.querySelector('[data-testid="employees-history"]')!.textContent).toContain(t("employeesNoHistory"))
+    await rare("history"); expect(container.querySelector('[data-testid="employees-history"]')!.textContent).toContain(t("employeesNoHistory"))
   })
 
   it("saves name, phone, email, job and the first hire date in one request, then says so", async () => {
-    await render()
+    await renderFields()
     await edit("employee-name", "Togrul Məmmədov"); await edit("employee-phone", "+994 55 000 11 22"); await edit("employee-email", "togrul@example.test")
     await edit("employee-position", "Менеджер"); await edit("employee-department", "team-kassa"); await edit("employee-manager", "m-saida"); await edit("employee-hire-date", "2026-03-02")
     // The number colleagues call (owner 2026-12-21, «Kabinetim» → «Əməkdaşlar») — not the sign-in phone.
@@ -86,17 +99,19 @@ describe("Personnel → employee page", () => {
     expect(JSON.parse(String(posts()[0][1]!.body))).toEqual({ name: "Togrul Məmmədov", position: "Менеджер", workPhone: "+994 12 444 55 66, доб. 12", departmentId: "dep-finance", teamId: "team-kassa", managerId: "m-saida",
       phone: "+994550001122", email: "togrul@example.test", hireDate: "2026-03-02" })
     expect(container.textContent).toContain(p("employeeSaved"))
+    // Saved: the section is a text again.
+    expect(container.querySelector("#employee-name")).toBeNull()
   })
 
   it("does not send an empty number for someone who has none yet", async () => {
     detail.employee = { ...detail.employee, phone: null }
-    await render(); await edit("employee-position", "Кассир"); await submit(saveForm)
+    await renderFields(); await edit("employee-position", "Кассир"); await submit(saveForm)
     expect(JSON.parse(String(posts()[0][1]!.body))).not.toHaveProperty("phone")
   })
 
   it("leaves an administrator's sign-in alone and does not send it", async () => {
     detail.employee = { ...detail.employee, loginEditable: false }
-    await render()
+    await renderFields()
     expect((field("employee-phone") as HTMLInputElement).disabled).toBe(true); expect((field("employee-email") as HTMLInputElement).disabled).toBe(true)
     expect(container.textContent).toContain(p("employeeLoginLocked"))
     await submit(saveForm)
@@ -110,18 +125,20 @@ describe("Personnel → employee page", () => {
     ["SOMETHING_ELSE", "employeeSaveFailed"],
   ])("says %s in words and keeps what was typed", async (code, text) => {
     fetchMock.mockImplementation(async (_url, options) => options?.method === "POST" ? json(null, 409, code) : json(detail))
-    await render(); await edit("employee-phone", "+994550001122"); await submit(saveForm)
+    await renderFields(); await edit("employee-phone", "+994550001122"); await submit(saveForm)
     expect(container.querySelector('[role="alert"]')!.textContent).toBe(p(text)); expect(field("employee-phone").value).toBe("550001122")
   })
 
   it("shows a recorded hire date instead of an input, and records history and participation on the page", async () => {
     detail.employee = { ...detail.employee, history: [{ id: "h1", kind: "HIRE", date: "2026-03-02", at: "2026-03-01T20:00:00.000Z", byName: "Saida" }], participationVersion: "pv1" }
-    await render()
+    await renderFields()
     expect(container.querySelector("#employee-hire-date")).toBeNull()
     expect(container.querySelector('[data-testid="employee-hire"]')!.textContent).toContain("2 марта 2026")
+    await rare("history")
     await edit("employment-date", "2026-10-31"); await edit("employment-reason", "По собственному желанию")
     await submit(`form[aria-label="${t("employeesRecordChange")}"]`)
     expect(JSON.parse(String(posts()[0][1]!.body))).toMatchObject({ agentId: "togrul", kind: "TERMINATION", date: "2026-10-31", previousEventId: "h1" })
+    await rare("setup")
     await act(async () => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click())
     expect(String(posts()[1][0])).toBe("/api/v1/mtm/attendance/employees/participation")
     expect(JSON.parse(String(posts()[1][1]!.body))).toMatchObject({ agentId: "togrul", included: false, previousEventId: "pv1" })
@@ -131,7 +148,7 @@ describe("Personnel → employee page", () => {
   it("deletes an employee without history and returns to the list", async () => {
     push.calls = []
     detail.employee = { ...detail.employee, crmRole: "viewer" }
-    await render()
+    await renderRare("remove")
     const block = container.querySelector('[data-testid="attendance-employee-remove"]')!
     const button = (text: string) => [...container.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === text)!
     await act(async () => button(p("removeButton")).click())
@@ -146,7 +163,7 @@ describe("Personnel → employee page", () => {
     fetchMock.mockImplementation(async (url, options) => options?.method === "POST"
       ? String(url).endsWith("/remove") && String(options.body).includes("DELETE") ? json(null, 409, "MTM_ATTENDANCE_EMPLOYEE_HAS_HISTORY") : json({ eventId: "e", idempotent: false })
       : json(detail))
-    await render()
+    await renderRare("remove")
     const button = (text: string) => [...container.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === text)!
     await act(async () => button(p("removeButton")).click()); await act(async () => button(p("removeConfirmButton")).click())
     const form = container.querySelector('[data-testid="attendance-employee-dismiss"]')!
@@ -160,7 +177,7 @@ describe("Personnel → employee page", () => {
 
   it("does not offer removal of a CRM user, and says where that is done", async () => {
     detail.employee = { ...detail.employee, crmRole: "admin" }
-    await render()
+    await renderRare("remove")
     expect(container.querySelector('[data-testid="attendance-employee-remove-crm"]')!.textContent).toBe(p("removeCrmUser"))
     expect([...container.querySelectorAll("button")].some(item => item.textContent === p("removeButton"))).toBe(false)
   })
@@ -169,7 +186,7 @@ describe("Personnel → employee page", () => {
   // The card shows the issued number as text: there is nothing to type, and the save does not send one.
   it("shows the issued personnel number as text and never sends one", async () => {
     detail.employee = { ...detail.employee, personnelNumber: "0007" }
-    await render()
+    await renderFields()
     const block = container.querySelector('[data-testid="employee-personnel-number"]')!
     expect(block.querySelector("input")).toBeNull()
     expect(block.textContent).toBe(p("employeeCardPersonnelNumber") + "0007" + p("employeeCardPersonnelNumberHint"))
@@ -178,7 +195,7 @@ describe("Personnel → employee page", () => {
   })
 
   it("says the number is on its way for someone who has none yet", async () => {
-    await render()
+    await renderFields()
     expect(container.querySelector('[data-testid="employee-personnel-number"]')!.textContent).toBe(p("employeeCardPersonnelNumber") + "—" + p("employeeCardPersonnelNumberPending"))
   })
 
@@ -192,7 +209,7 @@ describe("Personnel → employee page", () => {
       const body = JSON.parse(String(options.body)); patches.push(body)
       return body.kind === "SECTION" ? json(null, 409, "MTM_ATTENDANCE_UNIT_NAME_TAKEN") : json({ ...body, name: body.name.trim(), changed: true })
     })
-    await render()
+    await renderFields()
     const renameButton = (kind: string) => container.querySelector<HTMLButtonElement>(`[data-testid="unit-rename-${kind}"]`)
     expect(renameButton("department")!.textContent).toBe(p("unitRename"))
     expect(renameButton("section")).not.toBeNull()
@@ -225,7 +242,7 @@ describe("Personnel → employee page", () => {
   })
 
   it("offers no rename until an existing department or section is chosen", async () => {
-    await render()
+    await renderFields()
     expect(container.querySelector('[data-testid="unit-rename-department"]')).toBeNull()
     expect(container.querySelector('[data-testid="unit-rename-section"]')).toBeNull()
     await edit("employee-department-unit", "dep-finance")
