@@ -18,6 +18,11 @@
  *              be checked before any voice quota is spent. Its files go to
  *              video/.tmp-guides/rehearsal and never to video/player.
  *   ENGINE_AZ=azure / ENGINE_RU=gemini / ENGINE_EN=gemini  per-language override.
+ *   ENGINE_RU=prerecorded / ENGINE_EN=prerecorded  the narration of that language was
+ *              made elsewhere and already lies in video/.tmp-guides/audio/<slug>.<lang>/
+ *              scene-NN.mp3: the recorder only lays it over the picture and calls no
+ *              voice service. A scene with no file stops the film; FORCE re-records the
+ *              picture and keeps these files.
  * There is NO local TTS and NO local fallback — AGENTS.md forbids it, so an
  * exhausted engine skips the section rather than degrading to a local voice.
  * NOTE: Gemini's preview model is heavily rate-limited (~1–2 req / ~60s), so
@@ -697,7 +702,8 @@ async function ensureSceneAudio(slug, lang) {
       ? (localized(units[i].voice, lang) || localized(units[i].heading, lang))
       : sceneText(scenario, units[i], lang);
     const mp3 = resolve(dir, `scene-${String(i + 1).padStart(2, "0")}.mp3`);
-    if (!existsSync(mp3) || FORCE) {
+    // Narration made elsewhere is never made again here: FORCE retakes the picture over the same voice.
+    if (!existsSync(mp3) || (FORCE && ENGINE[lang] !== "prerecorded")) {
       await tts(text, lang, mp3);
     }
     if (!scenario.scenes) units[i].__lang = lang; // for the declarative "fill" action
@@ -711,6 +717,9 @@ async function tts(text, lang, outMp3) {
   if (engine === "rehearsal") return rehearsalSilence(text, outMp3);
   if (engine === "gemini") return geminiTTS(text, outMp3);
   if (engine === "azure") return azureTTS(text, lang, outMp3);
+  if (engine === "prerecorded") {
+    throw new Error(`ENGINE_${lang.toUpperCase()}=prerecorded, and this scene has no narration file: ${outMp3}`);
+  }
   throw new Error(`No TTS engine mapped for lang "${lang}" (ENGINE=${JSON.stringify(ENGINE)})`);
 }
 
