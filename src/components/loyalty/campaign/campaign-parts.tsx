@@ -2,6 +2,8 @@
 
 /** Receipt campaigns, the staff's screens: what they share — asking the server, dates, states. */
 import { useTranslations } from "next-intl"
+import type { LucideIcon } from "lucide-react"
+import { IconTile, type Tint } from "@/components/loyalty/guided/guided"
 
 export type Asked<T> = { ok: true; data: T } | { ok: false; code: string; body: Record<string, unknown> }
 
@@ -46,13 +48,16 @@ export function CampaignMark({ status, phase }: { status: string; phase: string 
   return <Mark tone="wait">{phase === "paused" ? t("status.paused") : t("status.soon")}</Mark>
 }
 
-export function Block({ title, hint, action, children, testId }: { title: string; hint?: string; action?: React.ReactNode; children: React.ReactNode; testId?: string }) {
+export function Block({ title, hint, icon, tint = "stone", action, children, testId, className = "" }: { title: string; hint?: string; icon?: LucideIcon; tint?: Tint; action?: React.ReactNode; children: React.ReactNode; testId?: string; className?: string }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-5" data-testid={testId}>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">{title}</h2>
-          {hint && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{hint}</p>}
+    <section className={`min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6 ${className}`} data-testid={testId}>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3.5">
+          {icon && <IconTile icon={icon} tint={tint} />}
+          <div className="min-w-0 self-center">
+            <h2 className="text-lg font-semibold leading-snug">{title}</h2>
+            {hint && <p className="mt-0.5 max-w-prose text-sm leading-5 text-muted-foreground">{hint}</p>}
+          </div>
         </div>
         {action}
       </div>
