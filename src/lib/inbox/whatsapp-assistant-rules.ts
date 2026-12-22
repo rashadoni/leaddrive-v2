@@ -18,17 +18,25 @@
  * «The company's own words» are the number's instructions and knowledge, the knowledge base and the
  * services — never these rules, whose own numbers and words about money would otherwise count.
  *
- * A company that wrote «цены не называй» keeps the old pair too, price list or not
- * (`companyForbidsPrices`). The first wording left that to the model as the last sentence of rule 19,
- * and on the real model (Haiku, ten made-up questions run with the production key on 2026-12-22) it
- * named the price all the same. The same run showed what the wording of rule 19 now says outright:
- * asked about something the list does not have, the model answered «we have no such flat» and called
- * nobody — absence from the list is not absence from the company.
+ * A company that wrote «цены не называй» is read in code (`companyForbidsPrices`) and held in code.
+ * The first wording left the ban to the model as the last sentence of rule 19, and on the real model
+ * (Haiku, made-up questions run with the production key on 2026-12-22) it named the price all the
+ * same. The second gave such a company the old pair of rules — and the second run named the price
+ * again, twice out of two, beside «о ценах не говори», «НЕ отвечай сам» and the company's own ban:
+ * the list was in front of it. So no wording is trusted with it. Such a company gets its own pair,
+ * which says outright that the company forbade prices, and the webhook hands the price guard NO facts
+ * for it: every price the model writes anyway is cut before sending and a person is called.
  *
- * The price guard is untouched: the webhook still hands it the whole prompt before the customer
- * context as its facts, and the rules for a company with a price list are worded to add nothing to
- * them — no number on a line about money, no word of a discount — so the guard accepts exactly what
- * it accepted before (pinned in lib-whatsapp-assistant-rules.test.ts). Known and left as it is by the
+ * The same runs showed what rule 19 says about a thing the list does not have: asked for it, the
+ * model answered «we have no such flat» (az in the first run, «в нашем предложении есть только…» in
+ * Russian in the second) and called nobody — absence from the list is not absence from the company.
+ * The rule now gives the sentence to say.
+ *
+ * The price guard itself is untouched, and for every other company so are its facts: the webhook
+ * still hands it the whole prompt before the customer context, and the rules for a company with a
+ * price list are worded to add nothing to them — no number on a line about money, no word of a
+ * discount — so the guard accepts exactly what it accepted before (pinned in
+ * lib-whatsapp-assistant-rules.test.ts). Known and left as it is by the
  * owner's word on 2026-12-22 («Только цены»): because the commitment rules, which are part of those
  * facts, mention «скидку», a promised discount WITHOUT a number passes the guard on WhatsApp, and so
  * do the «prices» 17 and 19 — the numbers of the rules about money.
@@ -38,6 +46,8 @@ import { offerFactsFrom } from "@/lib/ai/offer-grounding"
 export type WhatsAppPriceRules = {
   /** The company's own words name at least one price, and do not forbid naming prices. */
   priceList: boolean
+  /** The company itself told the assistant not to name prices: the price guard gets no facts. */
+  forbidden: boolean
   /** Rule 5 — the short one. */
   brief: string
   /** Rule 19 — what to do with a question about a price. */
@@ -60,7 +70,20 @@ export const PRICE_RULES_WITH_PRICE_LIST = {
   brief:
     "О ценах говори только то, что записано в сведениях компании ниже (дополнительные инструкции, факты компании, услуги, база знаний, готовые ответы). Не придумывай, не округляй и не считай сам.",
   sales:
-    'ЦЕНЫ И ПРОДАЖИ — когда клиент спрашивает цену, стоимость, тариф ("сколько стоит", "qiymət", "price"), действуй по порядку. (а) Цена того, о чём он спрашивает, записана в сведениях компании ниже — назови её сам, как она записана; маркер НЕ ставь и менеджера не зови. На общий вопрос о ценах коротко перечисли записанные. (б) Того, о чём он спрашивает, в сведениях нет — это НЕ значит, что компания этого не предлагает: не говори, что этого нет, не придумывай цену и не подставляй цену другого товара или услуги; напиши, что точную цену должен подтвердить менеджер (не обещай, что он позвонит или напишет), и поставь [CREATE_TICKET]. Сам ничего не считай: взносы и доли называй так, как они записаны. Снижение цены, особые условия и рассрочку называй, только если они прямо записаны там же.',
+    'ЦЕНЫ И ПРОДАЖИ — когда клиент спрашивает цену, стоимость, тариф ("сколько стоит", "qiymət", "price"), действуй по порядку. (а) Цена того, о чём он спрашивает, записана в сведениях компании ниже — назови её сам, как она записана; маркер НЕ ставь и менеджера не зови. На общий вопрос о ценах коротко перечисли записанные. (б) Того, о чём он спрашивает, в сведениях нет — сведения не полный список того, что продаёт компания. Не пиши, что этого нет, что компания этого не предлагает или что есть «только» записанное; не придумывай цену и не подставляй цену другого товара или услуги. Ответь по образцу, на языке клиента: «Точную цену на <то, о чём он спросил> должен подтвердить менеджер» (не обещай, что менеджер позвонит или напишет) — и поставь [CREATE_TICKET]. Сам ничего не считай: взносы и доли называй так, как они записаны. Снижение цены, особые условия и рассрочку называй, только если они прямо записаны там же.',
+} as const
+
+/**
+ * The two rules of a company that told its assistant not to name prices. They say so outright — the
+ * old pair («о ценах не говори», «НЕ отвечай сам») did not keep the real model from reading the price
+ * off the list beside it — and name what to do instead. They are not what holds the ban: the webhook
+ * gives the price guard no facts for such a company, so a price written anyway never leaves.
+ */
+export const PRICE_RULES_PRICES_FORBIDDEN = {
+  brief:
+    "Компания запретила называть клиентам цены. Не называй ни одной цены, суммы и доли — даже если они записаны в сведениях компании ниже: они там не для клиента.",
+  sales:
+    'ЦЕНЫ И ПРОДАЖИ: компания запретила называть цены. Когда клиент спрашивает цену, стоимость, тариф ("сколько стоит", "qiymət", "price") — не пиши ни одной цифры, даже записанной в сведениях ниже. Напиши, что точную цену должен подтвердить менеджер (не обещай, что он позвонит или напишет), сделай то, что компания велит делать вместо этого в своих инструкциях, если велит, и поставь [CREATE_TICKET].',
 } as const
 
 /** Whether the company's own words name a price: a number on a line about money. */
@@ -110,7 +133,7 @@ const PRICE_BAN_RE = new RegExp([
  * hold it: with a price list beside such an instruction it named the price. The verb has to reach
  * the price within a few plain words of one clause, so «не говори о конкурентах, цены у нас ниже» is
  * not a ban. A sentence that merely sounds like one («не называй цены со скидкой») counts — the
- * mistake then is the old behaviour, a manager, never a price the company did not want said.
+ * mistake then is a manager, never a price the company did not want said.
  */
 export function companyForbidsPrices(companyFacts: string): boolean {
   return PRICE_BAN_RE.test(fold(companyFacts))
@@ -118,8 +141,19 @@ export function companyForbidsPrices(companyFacts: string): boolean {
 
 /** The pair of price rules for a turn, by what the company itself gave the assistant. */
 export function whatsAppPriceRules(companyFacts: string): WhatsAppPriceRules {
-  const priceList = companyNamesPrices(companyFacts) && !companyForbidsPrices(companyFacts)
-  return { priceList, ...(priceList ? PRICE_RULES_WITH_PRICE_LIST : PRICE_RULES_WITHOUT_PRICE_LIST) }
+  if (companyForbidsPrices(companyFacts)) return { priceList: false, forbidden: true, ...PRICE_RULES_PRICES_FORBIDDEN }
+  const priceList = companyNamesPrices(companyFacts)
+  return { priceList, forbidden: false, ...(priceList ? PRICE_RULES_WITH_PRICE_LIST : PRICE_RULES_WITHOUT_PRICE_LIST) }
+}
+
+/**
+ * What the price guard may take for the company's facts on this turn: everything the company gave
+ * the model — or nothing, when the company forbade naming prices. With no facts the guard cuts every
+ * price, share and word of a discount from the reply and calls a person
+ * (lib/inbox/omnichannel-commitment-rules: «пустая строка — фактов нет, и любая цена уйдёт к человеку»).
+ */
+export function whatsAppOfferFacts(rules: Pick<WhatsAppPriceRules, "forbidden">, promptBeforeCustomer: string): string {
+  return rules.forbidden ? "" : promptBeforeCustomer
 }
 
 /** Da Vinci's base rules for WhatsApp. The company's own words and the commitment rules follow them. */
