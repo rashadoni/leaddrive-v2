@@ -357,7 +357,10 @@ describe("the page where a plan is chosen", () => {
     expect(by("trial-count")!.textContent).toContain("Sınaq · 9 gün qalıb")
     expect(by("trial-back")!.getAttribute("href")).toBe("/")
     expect(by("trial-ended")).toBeNull()
-    expect(container.textContent).toContain("Sorğunu menecer təsdiqləyir — kart burada soruşulmur.")
+    // The site has no price table: terms are agreed per company. Until 2026-12-22 this line sent the reader
+    // to «the table on the site», which does not exist.
+    expect(container.textContent).toContain("Şərtləri menecer sizinlə razılaşdırır — kart burada soruşulmur.")
+    expect(container.textContent).not.toMatch(/saytdakı|cədvəl/)
     expect(["starter", "professional", "enterprise"].map((plan) => by(`trial-plan-${plan}`)!.querySelector("h3")!.textContent)).toEqual(["Starter", "Professional", "Enterprise"])
     expect(by("trial-plan-starter")!.textContent).toContain("3 istifadəçi · 500 kontakt")
     // The thousands are kept together by a no-break space: the number never wraps in two.

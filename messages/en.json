@@ -11168,7 +11168,7 @@
       "failed": "The data could not be read.",
       "again": "Try again",
       "none": "Your company is not on a trial — its plan is already in force.",
-      "intro": "Prices follow the table on the site. A manager confirms the request — no card is asked for here.",
+      "intro": "A manager agrees the terms with you — no card is asked for here.",
       "yours": "what you used in the trial",
       "limits": "{users} users · {contacts} contacts",
       "unlimited": "Unlimited",
