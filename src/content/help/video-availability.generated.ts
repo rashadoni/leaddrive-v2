@@ -191,7 +191,7 @@ export const HELP_VIDEO_DURATIONS: Readonly<Record<string, number>> = {
   "finance-recurring.az": 49,
   "finance-recurring.en": 51,
   "finance-recurring.ru": 59,
-  "inbox-ai-agent.az": 98,
+  "inbox-ai-agent.az": 107,
   "intake-forms.az": 44,
   "intake-forms.en": 46,
   "intake-forms.ru": 48,
