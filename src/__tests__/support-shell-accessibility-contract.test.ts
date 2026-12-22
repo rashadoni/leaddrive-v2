@@ -14,8 +14,9 @@ describe("Support shell accessibility and entitlement contract", () => {
   })
 
   it("names the sidebar collapse control", () => {
-    expect(sidebar).toContain('aria-label={collapsed ? t("expand") : t("collapse")}')
-    expect(sidebar).toContain('title={collapsed ? t("expand") : t("collapse")}')
+    // Folded menu: the «Menyu» button that opens it; open menu: the button that folds it.
+    expect(sidebar).toMatch(/data-testid="sidebar-expand"[\s\S]{0,200}aria-label=\{t\("expand"\)\}\s+title=\{t\("expand"\)\}/)
+    expect(sidebar).toMatch(/data-testid="sidebar-collapse"[\s\S]{0,200}aria-label=\{t\("collapse"\)\}\s+title=\{t\("collapse"\)\}/)
   })
 
   it("does not poll disabled module APIs from every dashboard page", () => {

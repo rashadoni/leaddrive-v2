@@ -1,10 +1,12 @@
 "use client"
+import type { BillFormField, BillReadGap, BillReadValues } from "@/lib/finance/bill-read"
 import { fundRuleBody } from "@/lib/finance/fund-rule-request"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useSession } from "next-auth/react"
 import { checkPermission, type Role } from "@/lib/permissions"
 import type { AnswerInput } from "./vat/store"
 import type { VatView } from "./vat/types"
+import type { FinancePanel } from "./panel-types"
 import { isOwnOrderToApprove } from "./payment-order-approval"
 import type {
   FinanceDashboardData,
@@ -204,6 +206,24 @@ export function useAddBillFile() {
       return apiFetch<BillFile>(`/api/finance/payables/${billId}/files`, orgId, { method: "POST", body })
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["finance", "payables", orgId] }),
+  })
+}
+
+/** What a supplier's bill file says (src/lib/finance/bill-read.ts). Nothing is saved by the reading. */
+export interface BillFileRead {
+  values: BillReadValues
+  gaps: Partial<Record<BillFormField, BillReadGap>>
+  vendor: { id: string; name: string } | null
+}
+
+export function useReadBillFile() {
+  const orgId = useOrgId()
+  return useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData()
+      body.append("file", file)
+      return apiFetch<BillFileRead>("/api/finance/payables/read-file", orgId, { method: "POST", body })
+    },
   })
 }
 
@@ -809,6 +829,36 @@ export function useVatAction() {
   return useMutation({
     mutationFn: (action: VatAction) =>
       apiFetch<unknown>(`/api/finance/vat/${action.path}`, orgId, { method: action.method, ...("body" in action ? { body: JSON.stringify(action.body) } : {}) }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["finance", "vat"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["finance"] }),
+  })
+}
+
+type VatTie = Extract<VatAction, { path: "payments"; method: "POST" }>["body"]
+
+/** Several payments tied to their invoices at one press: one after another, the figures read once at the end. */
+export function useVatTieMany() {
+  const orgId = useOrgId()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (ties: VatTie[]) => {
+      let done = 0
+      for (const body of ties) {
+        try { await apiFetch<unknown>("/api/finance/vat/payments", orgId, { method: "POST", body: JSON.stringify(body) }); done += 1 } catch { /* counted below */ }
+      }
+      return { done, failed: ties.length - done }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["finance"] }),
+  })
+}
+
+// ─── The panel ───────────────────────────────────────────────────────────────
+
+export function useFinancePanel(currency: string | null) {
+  const orgId = useOrgId()
+  return useQuery({
+    queryKey: ["finance", "panel", orgId, currency],
+    queryFn: () => apiFetch<FinancePanel>(`/api/finance/panel${currency ? `?currency=${currency}` : ""}`, orgId),
+    enabled: !!orgId,
+    placeholderData: (previous) => previous,
   })
 }

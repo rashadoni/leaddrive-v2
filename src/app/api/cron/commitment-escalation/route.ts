@@ -10,9 +10,11 @@ import { readersLanguages } from "@/lib/notifications/notify-in-language"
 import { COMMITMENT_CALL_FIELD } from "@/lib/commitments/record-call-commitment"
 import { nextEscalationStep } from "@/lib/commitments/escalation"
 import { runTaskReminders } from "@/lib/tasks/task-reminders"
+import { runUnansweredAlerts } from "@/lib/inbox/unanswered-alert-run"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
+import { runTrialUpkeep } from "@/lib/trial/owner-trials"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 
@@ -64,6 +66,13 @@ export async function POST(req: NextRequest) {
           const now = new Date()
           const escalation = await runEscalationTick(now)
           const reminders = await runTaskReminders(now)
+          // «Клиент без ответа N минут» (lib/inbox/unanswered-alert-run) rides the same minute, for the
+          // organizations that switched it on: a customer who has waited ten minutes is told about in the
+          // eleventh. Its failure costs the tick nothing — what it did not claim, the next minute finds.
+          const unanswered = await runUnansweredAlerts(now).catch((error) => {
+            console.error("[commitment-escalation] unanswered alerts failed", error instanceof Error ? error.name : typeof error)
+            return null
+          })
           // «The customer has been silent for three days» (lib/cpq/client-link) rides the same tick for
           // the same reason, once in ten minutes: a day's precision is all it needs. Its failure costs
           // the tick nothing.
@@ -86,7 +95,20 @@ export async function POST(req: NextRequest) {
               console.error("[commitment-escalation] request outcomes failed", error instanceof Error ? error.name : typeof error)
             })
           }
-          return { ...escalation, reminders, ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}) }
+          // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
+          // sells and the mark for deletion thirty days after a trial's end.
+          const trials = now.getUTCMinutes() === 17
+            ? await runTrialUpkeep(now).catch((error) => {
+                console.error("[commitment-escalation] trial upkeep failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
+          return {
+            ...escalation, reminders,
+            ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}),
+            ...(unanswered && unanswered.organizations > 0 ? { unanswered } : {}),
+            ...(trials ? { trials } : {}),
+          }
         },
       )
       if (run.status === "skipped") {

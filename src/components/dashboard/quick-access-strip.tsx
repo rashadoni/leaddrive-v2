@@ -11,8 +11,9 @@ import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { LayoutGrid } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { accessibleNavItems, groupLauncherStyle, type NavItem } from "@/lib/nav-items"
+import { accessibleNavItems, type NavItem } from "@/lib/nav-items"
+import { navItemModuleId } from "@/lib/module-wall"
+import { ModuleTile } from "@/components/module-tile"
 import { useNavOrgContext } from "@/hooks/use-mtm-org-settings"
 import { useLauncherPrefs } from "@/contexts/launcher-prefs-context"
 import { openAppLauncher } from "@/components/app-launcher"
@@ -55,22 +56,18 @@ export function QuickAccessStrip() {
 
   return (
     <div className="dashboard-bento-app-strip flex items-center gap-2 overflow-x-auto pb-1">
-      {items.map((it) => {
-        const Icon = it.icon
-        const style = groupLauncherStyle(it.group)
-        return (
-          <button
-            key={it.href}
-            onClick={() => go(it.href)}
-            className="dashboard-bento-app-chip flex shrink-0 items-center gap-2 rounded-full border border-border/60 bg-card/60 py-1 pl-1 pr-3.5 text-xs font-medium text-foreground transition-colors hover:border-border hover:bg-accent"
-          >
-            <span className={cn("flex h-6 w-6 items-center justify-center rounded-full", style.chip)}>
-              <Icon className={cn("h-3.5 w-3.5", style.icon)} />
-            </span>
-            {it.href === "/ai-command-center" ? t("aiAdvisor") : t(it.tKey)}
-          </button>
-        )
-      })}
+      {items.map((it) => (
+        // the module's own picture, as the sidebar and «Все модули» draw it (owner 2026-12-20)
+        <button
+          key={it.href}
+          onClick={() => go(it.href)}
+          data-testid="quick-access-chip"
+          className="dashboard-bento-app-chip flex shrink-0 items-center gap-2 rounded-full border border-border/60 bg-card/60 py-1 pl-1 pr-3.5 text-xs font-medium text-foreground transition-colors hover:border-border hover:bg-accent"
+        >
+          <ModuleTile moduleId={navItemModuleId(it)} size={24} round className="ring-1 ring-border/60" />
+          {it.href === "/ai-command-center" ? t("aiAdvisor") : t(it.tKey)}
+        </button>
+      ))}
       <button
         onClick={openAppLauncher}
         className="dashboard-bento-app-chip flex shrink-0 items-center gap-2 rounded-full border border-dashed border-border/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-foreground"

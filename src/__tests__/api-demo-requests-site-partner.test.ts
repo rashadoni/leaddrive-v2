@@ -117,6 +117,19 @@ describe("demo request from a partner site", () => {
     expect(mocks.autoIssue).toHaveBeenCalledTimes(1)
   })
 
+  it("remembers the partner's site as the request's source — it names whose demo this is", async () => {
+    await post("https://www.biznesdoktoru.az", payload({ source: "website" }))
+    expect(mocks.create.mock.calls[0][0].data.source).toBe("biznesdoktoru.az")
+    expect(mocks.create.mock.calls[0][0].select.source).toBe(true)
+
+    // From LeadDrive's own site, or from anywhere else, the form cannot name itself a partner's.
+    for (const origin of ["https://leaddrivecrm.org", "https://attacker.example", null]) {
+      mocks.create.mockClear()
+      await post(origin, payload({ source: "biznesdoktoru.az" }))
+      expect(mocks.create.mock.calls[0][0].data).not.toHaveProperty("source")
+    }
+  })
+
   it("tells the partner how to reach the person, not what else he wrote", async () => {
     mocks.create.mockResolvedValue({ ...created, phone: null })
     await post("https://biznesdoktoru.az")

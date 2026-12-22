@@ -5,32 +5,40 @@ import { useTranslations } from "next-intl"
 
 /** A refusal of the books' API: the code, and the fields it names. */
 export class ErpError extends Error {
-  constructor(readonly code: string, readonly status: number, readonly problems: Record<string, string> = {}) {
+  constructor(readonly code: string, readonly status: number, readonly problems: Record<string, string> = {}, readonly more: Record<string, unknown> = {}) {
     super(code)
     this.name = "ErpError"
   }
 }
 
-export async function erpRequest<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+async function call<T>(url: string, init?: { method?: string; body?: unknown; form?: FormData }): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`/api/v1/accounting${path}`, {
-      method: init?.method ?? "GET",
+    res = await fetch(url, {
+      method: init?.method ?? (init?.form ? "POST" : "GET"),
+      ...(init?.form ? { body: init.form } : {}),
       ...(init?.body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }),
     })
   } catch {
     throw new ErpError("OFFLINE", 0)
   }
   const body = await res.json().catch(() => null)
-  if (!res.ok || !body?.success) throw new ErpError(body?.code ?? (res.status === 403 ? "FORBIDDEN" : "FAILED"), res.status, body?.problems)
+  if (!res.ok || !body?.success) throw new ErpError(body?.code ?? (res.status === 403 ? "FORBIDDEN" : "FAILED"), res.status, body?.problems, body ?? {})
   return body.data as T
 }
+
+/** A request to the books' API of «Бухгалтерия». */
+export const erpRequest = <T>(path: string, init?: { method?: string; body?: unknown }) => call<T>(`/api/v1/accounting${path}`, init)
+/** A request to the API of «Склад»; a form goes as it is (a file). */
+export const warehouseRequest = <T>(path: string, init?: { method?: string; body?: unknown; form?: FormData }) => call<T>(`/api/v1/warehouse${path}`, init)
 
 /** The refusal in the reader's language. */
 export function useErpProblem() {
   const t = useTranslations("accountingSettings.errors")
+  const store = useTranslations("erpNomenclature.errors")
   return useCallback((error: unknown) => {
     const code = error instanceof ErpError ? error.code : "FAILED"
+    if (store.has(code as never)) return store(code as never)
     return t.has(code as never) ? t(code as never) : t("FAILED")
-  }, [t])
+  }, [t, store])
 }

@@ -14,6 +14,8 @@ import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { TourReplayButton } from "@/components/tour/tour-replay-button"
 import { HelpButton } from "@/components/help/help-button"
+import { PageJobsLauncher } from "@/components/ai/page-jobs-launcher"
+import { TrialChip } from "@/components/trial/trial-chip"
 import {
   Popover,
   PopoverContent,
@@ -103,6 +105,13 @@ export function Header({ orgName, userName, userAvatar, onOpenLauncher, sessionL
           <LayoutGrid className="h-4 w-4" />
           <span className="hidden sm:inline">{tNav("allApps")}</span>
         </button>
+
+        {/* What Da Vinci can do on this page: the section's jobs with a file and a question to ask. Renders nothing
+            for someone it has nothing to offer. */}
+        <PageJobsLauncher />
+
+        {/* A company on a trial it registered for itself: how many days are left (lib/trial). */}
+        <TrialChip />
 
         {/* Help and the tour replay for the dashboard, right after "All apps".
             They used to sit at the end of the dashboard's shortcut row, which

@@ -147,3 +147,27 @@ describe("the wall of modules", () => {
     expect(foldWallText("INBOX")).toBe("inbox")
   })
 })
+
+describe("the module pictures of the sidebar and the quick access (2026-12-20)", () => {
+  it("every group of the menu has a picture of its own module, and the file is there", async () => {
+    const { existsSync } = await import("node:fs")
+    const { navItems } = await import("@/lib/nav-items")
+    const { navGroupModuleId, moduleIconFor } = await import("@/lib/module-wall")
+    const groups = [...new Set(navItems.map((item) => item.group))]
+    // a group without a module of its own would carry the common picture: name it in WALL_MODULES
+    expect(groups.filter((group) => navGroupModuleId(group) === null)).toEqual([])
+    for (const group of groups) expect(existsSync(`public${moduleIconFor(navGroupModuleId(group))}`)).toBe(true)
+    expect(navGroupModuleId("Settings")).toBe("settings")
+    expect(moduleIconFor(null)).toBe("/icons/modules/module.svg")
+  })
+
+  it("an entry takes its module as «Все модули» files it: by its address first, then by its group", async () => {
+    const { navItemModuleId } = await import("@/lib/module-wall")
+    expect(navItemModuleId({ href: "/deals", group: "Sales" })).toBe("sales")
+    expect(navItemModuleId({ href: "/projects", group: "CRM" })).toBe("projects")
+    expect(navItemModuleId({ href: "/ai/actions", group: "Analytics" })).toBe("advisor")
+    expect(navItemModuleId({ href: "/settings/voip", group: "Settings" })).toBe("calls")
+    expect(navItemModuleId({ href: "/settings/users", group: "Settings" })).toBe("settings")
+    expect(navItemModuleId({ href: "/x", group: "Nowhere" })).toBeNull()
+  })
+})

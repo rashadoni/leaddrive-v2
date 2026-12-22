@@ -9,6 +9,7 @@ import { DEMO_MODULE_CATALOG } from "@/lib/demo-center/catalog"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { isSuperAdminSession } from "@/lib/superadmin-guard"
+import { demoBrandOf } from "@/lib/demo-center/brand"
 import { demoCallAgentReady } from "@/lib/demo-center/demo-call"
 import { demoSocialMetaApp } from "@/lib/demo-center/demo-social-oauth"
 import { normalizeDemoPhone } from "@/lib/demo-center/phone-verification"
@@ -159,6 +160,7 @@ export default async function DemoRequestDetailPage({ params }: { params: Promis
           liveCallAvailable={liveCallAvailable}
           liveSocialAvailable={liveSocialAvailable}
           requestPhoneCallable={requestPhoneCallable}
+          partnerName={demoBrandOf(request.source)?.company ?? null}
           requestedModuleIds={request.requestedModules}
           modules={moduleOptions}
           grants={request.grants.map((grant) => ({

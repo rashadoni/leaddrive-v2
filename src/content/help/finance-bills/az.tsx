@@ -25,6 +25,22 @@ export default function FinanceBillsHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="Hesabı fayldan necə doldurmalı">
+        <HelpStep n={1}>
+          <p><HelpKey>Yeni hesab</HelpKey> düyməsini basın və pəncərənin yuxarısında <HelpKey>Fayl seçin</HelpKey> ilə təchizatçının hesabını seçin: PDF və ya şəkil (JPG, PNG, WEBP). Eyni pəncərə yuxarı paneldəki <HelpKey>Da Vinci</HelpKey> düyməsindən də açılır — «Təchizatçı hesabını fayldan oxu».</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Yarım dəqiqəyə qədər «oxunur» yazısı, sonra dolu xanalar: təchizatçı, nömrə, məbləğ, valyuta, tarix. Fayl xanaların yanında durur — tutuşdurmaq üçün.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={2}>
+          <p>Hər xananın yanındakı işarəyə baxın: <HelpKey>fayldan</HelpKey> — dəyər fayldan götürülüb; <HelpKey>faylda yoxdur</HelpKey> — faylda belə məlumat yoxdur, xana boşdur; <HelpKey>oxunmadı</HelpKey> — faylda var, amma oxumaq alınmadı. Boş xanaları özünüz doldurun, səhvi düzəldin.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Xananı dəyişən kimi işarə itir: bu artıq sizin yazdığınızdır.</HelpCallout>
+        </HelpStep>
+        <HelpStep n={3}>
+          <p><HelpKey>Qaralama kimi saxla</HelpKey> düyməsini basın. Hər şey düzdürsə, siyahıda həmin sətirdə <HelpKey>İşə sal</HelpKey> basın.</p>
+          <HelpCallout kind="see" label="Nə görəcəksiniz">Hesab «Qaralama» statusu ilə siyahıda, oxunan fayl isə ona əlavə olunub. Qaralama borc sayılmır və gecikmiş olmur — yalnız «İşə sal»dan sonra.</HelpCallout>
+        </HelpStep>
+        <HelpCallout kind="security">Da Vinci özü heç nə saxlamır və ödəmir, faylda olmayan dəyəri də uydurmur. Oxunuş şirkətin süni intellekt limitindən ödənilir («Ayarlar → Sİ və xərclər»).</HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Hesabı necə düzəltməli">
         <HelpStep n={1}>
           <p>Hesabın sətrində <HelpKey>Dəyiş</HelpKey> düyməsini və ya hesabın nömrəsini basın.</p>

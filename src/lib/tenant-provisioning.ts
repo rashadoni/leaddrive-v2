@@ -64,6 +64,20 @@ export interface TenantInput {
   channels?: string[]
   /** Commercial entitlement only. Provisioning never dispatches a paid provider run. */
   providers?: TenantProviderInput[]
+  /**
+   * A company that registers itself for a trial (src/lib/trial): the person's own password instead
+   * of a temporary one, the trial's limits and add-ons instead of the plan's, and what its settings
+   * start with — the trial itself is one of them (`settings.trial`).
+   */
+  selfSignup?: {
+    passwordHash: string
+    adminPhone?: string
+    adminLanguage?: string
+    maxUsers: number
+    maxContacts: number
+    addons: string[]
+    settings?: Record<string, unknown>
+  }
 }
 
 /**
@@ -278,8 +292,11 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     requestedFeatures: input.features || planDefaults.features,
     channels: input.channels,
   })
-  const tempPassword = generateTempPassword()
-  const passwordHash = await bcrypt.hash(tempPassword, 12)
+  const self = input.selfSignup
+  // A person who registered themselves set the password; nobody is sent a temporary one.
+  const tempPassword = self ? "" : generateTempPassword()
+  const passwordHash = self ? self.passwordHash : await bcrypt.hash(tempPassword, 12)
+  const addons = self ? self.addons : planDefaults.addons
 
   // Create everything in a transaction (Prisma P2002 = unique constraint = slug or email taken)
   let result
@@ -291,12 +308,12 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
         name: input.companyName,
         slug: input.slug,
         plan: input.plan,
-        maxUsers: planDefaults.maxUsers,
-        maxContacts: planDefaults.maxContacts,
+        maxUsers: self ? self.maxUsers : planDefaults.maxUsers,
+        maxContacts: self ? self.maxContacts : planDefaults.maxContacts,
         features: effectiveFeatures,
         // addons come from the plan tier (NOT the features array — that was a
         // copy-paste bug that polluted the addons column with feature strings).
-        addons: planDefaults.addons,
+        addons,
         logo: input.branding?.logo || null,
         branding: JSON.stringify(input.branding || {}),
         isActive: true,
@@ -306,7 +323,8 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
         // Клиенты — в Баку. Без пояса сервер считает время по UTC, на 4 часа
         // позади: голосовые отчёты брали «сегодня» с 4 утра. 2026-11-09 пояс
         // не был задан ни у одной организации; владелец: «Да, пояс Баку».
-        settings: { timezone: DEFAULT_ORGANIZATION_TIMEZONE },
+        // The zone is written last: whatever else a self-registered company's settings start with, it is Baku.
+        settings: { ...(self?.settings ?? {}), timezone: DEFAULT_ORGANIZATION_TIMEZONE },
       },
     })
 
@@ -318,6 +336,8 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
         name: input.adminName,
         passwordHash,
         role: "admin",
+        ...(self?.adminPhone ? { phone: self.adminPhone } : {}),
+        ...(self?.adminLanguage ? { preferredLanguage: self.adminLanguage } : {}),
       },
     })
 
@@ -360,7 +380,7 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
 
     // 6. Create MTM agent if the effective module set includes MTM (features ∪ addon→module).
     // Keyed off effective modules, NOT the plan name, so custom plans with an mtm addon work.
-    if (effectiveModulesEnableMtm(effectiveFeatures, planDefaults.addons)) {
+    if (effectiveModulesEnableMtm(effectiveFeatures, addons)) {
       await tx.mtmAgent.create({
         data: {
           organizationId: organization.id,
@@ -396,7 +416,7 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     provisioning: {
       companyName: input.companyName,
       features: effectiveFeatures,
-      addons: planDefaults.addons,
+      addons,
       primaryBrand: input.primaryBrand,
       channels: input.channels,
       providers: input.providers,
@@ -414,8 +434,10 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     runId: provisioningRun.id,
   })
 
-  // Update registry.json (best-effort)
-  updateRegistry(input.slug, result.organization.name, input.plan, baseDomain)
+  // Update registry.json (best-effort). The registry is the operator's list of clients with a server
+  // and an address of their own; a company that registered itself has neither, and strangers must
+  // not be able to grow a file on the server by signing up.
+  if (!self) updateRegistry(input.slug, result.organization.name, input.plan, baseDomain)
 
   return {
     organization: {
@@ -753,7 +775,7 @@ export async function hardDeleteTenant(
  * books are kept for (scripts/erp/README.md). A demo reset must never erase them:
  * the change that creates such a table names it here, in the same pull request.
  */
-export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers"]
+export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates"]
 
 /**
  * Tables a content purge must SURVIVE. The `organizations` row itself is

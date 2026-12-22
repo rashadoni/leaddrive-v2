@@ -169,7 +169,7 @@ describe("a button the server would refuse is not drawn", () => {
     await withContract("manager")
     await openMenu()
     expect(q("contract-menu-editor")).not.toBeNull()
-    expect(q("contract-menu-edit")).not.toBeNull()
+    expect(q("contract-edit-open")).not.toBeNull()
     expect(q("contract-cancel-open")).not.toBeNull()
     expect(q("contract-menu-delete")).toBeNull()
     expect(q("contract-delete-locked")).toBeNull()
@@ -190,7 +190,7 @@ describe("a button the server would refuse is not drawn", () => {
     const signed = { status: "active", signedAt: "2026-12-02T10:00:00.000Z" }
     await withContract("manager", signed)
     await openMenu()
-    expect(q("contract-menu-edit")).not.toBeNull()
+    expect(q("contract-edit-open")).not.toBeNull()
     expect(q("contract-menu-amend")).toBeNull()
     expect(q("contract-terminate-open")).not.toBeNull()
 

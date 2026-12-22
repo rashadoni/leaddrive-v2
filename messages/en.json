@@ -1,5 +1,7 @@
 {
   "recordActions": {
+    "renameHint": "Press to change the name",
+    "nameEmpty": "Write a name",
     "nextStep": "Do this now",
     "more": "More",
     "newMark": "New",
@@ -301,6 +303,7 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "setupHelper": "Company details, VAT, bank account and channels in a few short steps",
     "vatDeclaration": "How much VAT to pay each month, by the lines of the declaration",
     "requests": "Leave, expenses, purchases and other requests",
     "salesFields": "Your own fields of deals and leads",
@@ -321,11 +324,19 @@
     "manufacturingSpecs": "The materials and stages a product is made of",
     "manufacturingReports": "What was on time, planned and actual time, profit",
     "warehousePanel": "The way into stock: balances, receipts, sales",
+    "warehouseNomenclature": "Goods and services of the company: the same list as the CRM product catalog",
+    "warehouseNomenclatureGroups": "Groups that split sales revenue",
+    "warehouseUnits": "The classifier of units an item is counted in",
+    "warehouseFileLoad": "Load items, groups and units from an Excel table",
     "accountingPanel": "The way into the books: accounts, documents, reports",
     "accountingSettings": "Preparing the books: organizations, policy, taxes",
     "accountingOrganizations": "Organizations the books are kept for, VÖEN, signatures",
     "accountingFunctionality": "Which parts of the books work",
     "accountingParameters": "Parameters shared by every organization",
+    "accountingPolicy": "The organization’s accounting rules: inventory valuation, cost account, VAT separation",
+    "accountingTaxes": "The organization’s tax system and VAT with a history by month",
+    "accountingChart": "Accounts of the books, their analytics and your own subaccounts",
+    "accountingChartSetup": "What stock, VAT and money are analysed by",
     "bookingWhatsApp": "The agent books the client itself",
     "bookingTeam": "Working days and whose meetings you see",
     "skillRouting": "Sharing out by skill",
@@ -583,7 +594,138 @@
     "loadFailed": "Couldn't load agents",
     "retry": "Retry"
   },
+  "setupHelper": {
+    "names": {
+      "finance": "Finance",
+      "contracts": "Contracts",
+      "channels": "Channels",
+      "and": " and "
+    },
+    "invite": {
+      "title": "{names}: ready in {count, plural, one {# short step} other {# short steps}}",
+      "text": "About {minutes} min. Any step can be skipped or continued later — the CRM works meanwhile, nothing is closed.",
+      "start": "Start the setup",
+      "continue": "Continue",
+      "later": "Later",
+      "hide": "Do not show again",
+      "minute": "~1 minute",
+      "waiting": "The setup helper is waiting",
+      "progress": "{done} / {count}",
+      "always": "The helper is always here: Settings → Setup helper.",
+      "without": "You can do without it — everything is set up by hand in Settings."
+    },
+    "steps": {
+      "company": {
+        "title": "Company details",
+        "why": "Enter the VÖEN — we take the name, address and director from the tax register."
+      },
+      "tax": {
+        "title": "Tax regime",
+        "why": "Choose how VAT stands in an invoice."
+      },
+      "bank": {
+        "title": "Bank account",
+        "why": "Printed in invoices and contracts."
+      },
+      "channels": {
+        "title": "Channels",
+        "why": "Where your clients write to you."
+      }
+    },
+    "page": {
+      "title": "Setup helper",
+      "subtitle": "A few short steps. Each writes to its own place in Settings — nothing has to be filled in twice.",
+      "progress": "{done} / {count}",
+      "progressWord": "steps done",
+      "close": "Close — I will continue later",
+      "summary": "Already set up",
+      "notYet": "not set up yet",
+      "skipped": "skipped — later",
+      "saved": "Saved",
+      "saveFailed": "Could not save. Try again.",
+      "loading": "Loading…",
+      "loadFailed": "Could not open the helper. Reload the page.",
+      "nothing": "Nothing to set up — the helper is not offered",
+      "nothingText": "Leads, deals and contacts work right away.",
+      "adminOnly": "The setup is done by an administrator",
+      "adminOnlyText": "These steps change the company's settings — an administrator fills them in.",
+      "next": "Next step",
+      "back": "Go back"
+    },
+    "company": {
+      "voen": "VÖEN",
+      "find": "Find in the tax register",
+      "finding": "Searching…",
+      "again": "Find again",
+      "address": "Address",
+      "director": "Director",
+      "fromRegister": "The tax register's data",
+      "current": "In settings now",
+      "confirm": "Correct, confirm",
+      "manual": "Not right — I will type it",
+      "noVoen": "No VÖEN — skip this step",
+      "needVoen": "A VÖEN is 10 digits.",
+      "notFound": "This VÖEN is not in the tax register. Check the digits.",
+      "unavailable": "The tax register does not answer now. Try a little later or type the details yourself.",
+      "busy": "Too many lookups — try again in a minute.",
+      "inactive": "The tax register says this company's activity is suspended.",
+      "vatPayer": "A VAT payer, by the tax register."
+    },
+    "tax": {
+      "simplified": "Simplified tax",
+      "simplifiedText": "No VAT line.",
+      "vat": "Profit tax · VAT payer",
+      "vatText": "18% VAT on its own line.",
+      "no_vat": "Profit tax · no VAT",
+      "no_vatText": "The price as it is.",
+      "service": "Service",
+      "vatLine": "VAT 18%",
+      "total": "Total",
+      "confirm": "Confirm",
+      "skip": "I do not know — I will ask the accountant",
+      "choose": "Choose a regime.",
+      "registerSays": "The tax register says the company is a VAT payer, so the second option is chosen.",
+      "rate": "VAT {rate}%",
+      "rateNone": "no VAT"
+    },
+    "bank": {
+      "bank": "Bank",
+      "bankPlaceholder": "For example: Nümunə Bank",
+      "account": "Account number (IBAN)",
+      "add": "Add the account",
+      "skip": "I will fill it in later",
+      "needBank": "Write the bank's name.",
+      "needAccount": "Write the account number.",
+      "badAccount": "The account number is wrong: its check digits do not match. Copy it as the statement has it.",
+      "others": "Finance already has {count, plural, one {# bank account} other {# bank accounts}}.",
+      "more": "The other requisites (bank code, SWIFT, correspondent account) are in «Our requisites»."
+    },
+    "channels": {
+      "whatsapp": "WhatsApp",
+      "whatsappText": "The company's number — all conversations in one inbox.",
+      "connectWhatsapp": "Connect a number",
+      "whatsappOn": "{count, plural, one {# number connected} other {# numbers connected}}",
+      "mail": "Company mail",
+      "mailText": "Letters go from your own domain.",
+      "connectMail": "Connect mail",
+      "mailOn": "{domain} connected",
+      "mailPending": "{domain}: waiting for the DNS records",
+      "mailFailed": "{domain}: not working — check the records",
+      "openMail": "Open mail",
+      "skip": "I will connect later",
+      "done": "A channel is connected",
+      "open": "Open channels"
+    },
+    "done": {
+      "title": "Done!",
+      "text": "Steps set up: {done} of {count}.",
+      "textSkipped": "Steps set up: {done} of {count}; put off: {skipped}.",
+      "go": "Go to «{name}»",
+      "review": "Back to the steps"
+    }
+  },
   "nav": {
+    "setupHelper": "Setup helper",
     "vatDeclaration": "VAT declaration",
     "pharmacyPhoneOrdersFormer": "Phone orders",
     "requestsBadge": "Waiting for your decision: {count}",
@@ -618,11 +760,19 @@
     "manufacturingSpecs": "Compositions",
     "manufacturingReports": "Production report",
     "warehousePanel": "Panel",
+    "warehouseNomenclature": "Nomenclature",
+    "warehouseNomenclatureGroups": "Item groups",
+    "warehouseUnits": "Units of measure",
+    "warehouseFileLoad": "Load from a file",
     "accountingPanel": "Panel",
     "accountingSettings": "Settings",
     "accountingOrganizations": "Organizations",
     "accountingFunctionality": "Functionality",
     "accountingParameters": "Accounting parameters",
+    "accountingPolicy": "Accounting policy",
+    "accountingTaxes": "Taxes and reports",
+    "accountingChart": "Chart of accounts",
+    "accountingChartSetup": "Chart of accounts setup",
     "bookingWhatsApp": "WhatsApp",
     "bookingTeam": "Team",
     "skillRouting": "Who takes which request",
@@ -631,6 +781,7 @@
     "escalationRulesFormer": "Escalation Rules",
     "expand": "Expand navigation",
     "collapse": "Collapse navigation",
+    "openMenu": "Menu",
     "searchPlaceholder": "Search menu… ({shortcut})",
     "searchClear": "Clear search",
     "searchNoResults": "No menu items match",
@@ -881,6 +1032,37 @@
       "Energy & Utilities": "Energy & Utilities",
       "HRM": "HRM"
     },
+    "groupsShort": {
+      "CRM": "Core",
+      "Boards": "Boards",
+      "Booking": "Meetings",
+      "Procurement": "Supply",
+      "Manufacturing": "Factory",
+      "Warehouse": "Warehouse",
+      "Accounting": "Accounts",
+      "Signatures & Requests": "Sign",
+      "Sales": "Sales",
+      "Contracts Control": "Contracts",
+      "Marketing": "Marketing",
+      "Loyalty Program": "Loyalty",
+      "Communication": "Omni",
+      "Social Monitoring": "Social",
+      "VoIP": "VoIP",
+      "Support": "Support",
+      "Finance": "Finance",
+      "Analytics": "Analytics",
+      "ERP": "ERP",
+      "Route & Field": "Field",
+      "Personnel": "Personnel",
+      "Workforce": "Timesheet",
+      "Settings": "Settings",
+      "Health Cloud": "Health",
+      "Insurance Cloud": "Insurance",
+      "Public Sector": "Public",
+      "Media Cloud": "Media",
+      "Energy & Utilities": "Energy",
+      "HRM": "HRM"
+    },
     "supportSections": {
       "work": "Work",
       "team": "Team",
@@ -954,6 +1136,7 @@
     "hidePassword": "Hide password",
     "capsLockOn": "Caps Lock is on",
     "rememberMe": "Remember me",
+    "startTrial": "No account? Try it free for 14 days",
     "forgotPassword": "Forgot password?",
     "createAccount": "Create account",
     "register": "Register",
@@ -1856,7 +2039,7 @@
   },
   "companyPicker": {
     "createHint": "Not in the list? Type the name — we will create the company right here.",
-    "create": "Create company “{name}”",
+    "create": "Create company {quoted, select, yes {{name}} other {“{name}”}}",
     "creating": "Creating…",
     "createFailed": "Could not create the company.",
     "createForbidden": "You may not create companies.",
@@ -1868,7 +2051,7 @@
     "noCompanies": "No companies yet",
     "change": "Choose another",
     "notLinked": "Not linked to a company card — pick it from the list if it already exists.",
-    "sameNameExists": "“{name}” already exists — pick it from the list to link it."
+    "sameNameExists": "{quoted, select, yes {{name}} other {“{name}”}} already exists — pick it from the list to link it."
   },
   "leadCompany": {
     "link": "Link",
@@ -1877,7 +2060,7 @@
     "title": "Lead's company",
     "explain": "Choose a company from the CRM — the lead shows on its page, and on conversion the deal and the contact get exactly this company.",
     "pick": "Company",
-    "create": "Create company “{name}”",
+    "create": "Create company {quoted, select, yes {{name}} other {“{name}”}}",
     "cancel": "Cancel",
     "save": "Link",
     "failed": "Could not save. Please try again.",
@@ -1885,7 +2068,7 @@
     "companyGone": "This company was not found — it may have been deleted. Choose another.",
     "forbidden": "You may not change the lead's company or create companies.",
     "dealCompany": "Deal's company",
-    "willCreate": "Company “{name}” will be created (or taken, if one with this name exists).",
+    "willCreate": "Company {quoted, select, yes {{name}} other {“{name}”}} will be created (or taken, if one with this name exists).",
     "withoutCompany": "No company",
     "tab": "Leads",
     "companyLeads": "Leads ({count})",
@@ -7736,12 +7919,12 @@
       "listDesc": "Red rows = overdue. Click to send reminders or record payments. AI auto-enrolls overdue invoices in payment reminder journeys."
     },
     "finance": {
-      "tabsTitle": "Your Financial Hub",
-      "tabsDesc": "Five modules in one place. Start with Overview for the big picture, then drill into specifics.",
-      "overviewTitle": "The Big Picture",
-      "overviewDesc": "Received, paid out and the difference by month, what customers owe you and what you owe. Anything late stands at the top.",
-      "arTitle": "Chase Your Money",
-      "arDesc": "Aging report: current, 30d, 60d, 90+ days overdue. Focus on 90+ first — those are at risk of write-off."
+      "figuresTitle": "Three figures",
+      "figuresDesc": "How much is on the accounts, how much is owed to you and how much you owe.",
+      "attentionTitle": "What waits for you",
+      "attentionDesc": "The most urgent comes first. The rest is gathered by kind; the whole list is in its section.",
+      "wallTitle": "Sections",
+      "wallDesc": "Each tile is a section: what it is for and what is in it now. Press to open."
     },
     "profitability": {
       "kpiTitle": "Are You Making Money?",
@@ -10629,8 +10812,388 @@
     "roiNoCost": "no budget entered",
     "roiCurrencyMismatch": "revenue in {revenue}, budget in {cost} — no exchange rates to compare"
   },
+  "trial": {
+    "start": {
+      "language": "Language",
+      "headline": "{days} days <em>free.</em> No card needed.",
+      "lead": "Your own CRM in two minutes — no manager, no call.",
+      "promises": {
+        "now": "Works at once",
+        "nowText": "The CRM is open right after sign-up, with examples in the lists.",
+        "only": "Only the sections you need",
+        "onlyText": "What you pick is what the menu shows. The rest can be added later.",
+        "kept": "Nothing is deleted after {days} days",
+        "keptText": "Your data is kept {days} more days — choose a plan and carry on."
+      },
+      "stepsLabel": "Sign-up steps",
+      "steps": {
+        "company": "Company",
+        "code": "Code",
+        "password": "Password"
+      },
+      "company": {
+        "title": "Tell us your company",
+        "text": "Three fields — and a code arrives in WhatsApp.",
+        "name": "Company name",
+        "namePlaceholder": "Sample Trade LLC",
+        "person": "Your name",
+        "personPlaceholder": "First and last name",
+        "phone": "Your WhatsApp number",
+        "wants": "What will you work with? The menu will show only what you pick.",
+        "send": "Send the code",
+        "fine": "No card is asked for. Nothing is charged by itself after {days} days."
+      },
+      "wants": {
+        "sales": "Sales and customers",
+        "chat": "Messages: WhatsApp, Instagram",
+        "docs": "Contracts",
+        "fin": "Invoices and finance",
+        "meet": "Meetings and booking",
+        "tasks": "Tasks"
+      },
+      "code": {
+        "title": "Enter the code",
+        "text": "We sent 6 digits in WhatsApp to {phone}.",
+        "label": "Code from WhatsApp",
+        "confirm": "Confirm",
+        "change": "Change the number",
+        "resend": "Send the code again",
+        "resendIn": "You can send it again in {seconds} s"
+      },
+      "password": {
+        "title": "E-mail and password to sign in",
+        "text": "You will sign in to the CRM with this e-mail and password.",
+        "email": "E-mail",
+        "emailHint": "This is your login. We send no confirmation letter.",
+        "password": "Password",
+        "rule": "At least 10 characters, with a letter and a digit.",
+        "show": "Show",
+        "hide": "Hide",
+        "finish": "Open the CRM"
+      },
+      "ready": {
+        "title": "Preparing your CRM",
+        "text": "A few seconds — and you are in.",
+        "company": "The company is created",
+        "menu": "The menu is built from the sections you picked",
+        "examples": "Examples are placed in the lists"
+      },
+      "sending": "Sending…",
+      "making": "Creating…",
+      "haveAccount": "Already have an account? <a>Sign in</a>",
+      "said": {
+        "full": {
+          "title": "No room for new trials today",
+          "text": "Send a request — a manager will contact you tomorrow and open the account."
+        },
+        "unavailable": {
+          "title": "We cannot send the code right now",
+          "text": "The WhatsApp service is not answering for the moment. Try again shortly or send a request."
+        },
+        "used": {
+          "title": "This number already has a trial",
+          "text": "One number — one trial. Sign in to your account; if you forgot the password, restore it on the sign-in page."
+        },
+        "signIn": {
+          "title": "Your account is ready",
+          "text": "Signing in automatically did not work. Sign in with the e-mail and password you have just set."
+        },
+        "toSignIn": "Sign in",
+        "toRequest": "Send a request"
+      },
+      "errors": {
+        "company": "Write the company name (at least 2 letters).",
+        "name": "Write your name.",
+        "phone": "Write the whole number: +994 50 000 00 00.",
+        "noWhatsApp": "This number has no WhatsApp. Give a number that has it.",
+        "notSent": "The code was not sent. Check the number and try again.",
+        "tooSoon": "A code has just been sent. You can send another in {seconds} s.",
+        "tooMany": "Too many codes were sent to this number. Try again in {minutes} min.",
+        "slowDown": "Too many attempts. Try again in {minutes} min.",
+        "checkAgain": "Reload the page and try again.",
+        "codeWrong": "The code does not match. Enter the 6 digits as in WhatsApp.",
+        "codeWrongLeft": "The code does not match. Attempts left: {count}.",
+        "codeExpired": "The code has expired. Send a new one.",
+        "codeLocked": "Too many wrong attempts. Send a new code.",
+        "ticketOver": "Time is up. Confirm the number again.",
+        "email": "Write the whole e-mail: name@company.com.",
+        "emailTaken": "An account with this e-mail already exists. Use another one or sign in.",
+        "passwordShort": "The password is short: at least 10 characters.",
+        "passwordLong": "The password is too long: at most 72 characters.",
+        "passwordWeak": "The password needs both a letter and a digit.",
+        "busy": "The company is already being created. Wait a few seconds.",
+        "network": "No internet connection. Try again.",
+        "other": "It did not work. Try again shortly."
+      }
+    },
+    "chip": {
+      "title": "Trial period: opens the choice of a plan",
+      "label": "Trial · {count, plural, one {# day left} other {# days left}}",
+      "short": "{count, plural, one {# day} other {# days}}"
+    },
+    "strip": {
+      "title": "{count, plural, one {The trial ends in # day.} other {The trial ends in # days.}}",
+      "text": "Choosing a plan changes nothing — all your data stays in place.",
+      "choose": "Choose a plan",
+      "later": "Later"
+    },
+    "plans": {
+      "title": "Choose a plan",
+      "back": "Back to the CRM",
+      "signOut": "Sign out",
+      "left": "Trial · {count, plural, one {# day left} other {# days left}}",
+      "ended": "The trial is over",
+      "failed": "The data could not be read.",
+      "again": "Try again",
+      "none": "Your company is not on a trial — its plan is already in force.",
+      "intro": "Prices follow the table on the site. A manager confirms the request — no card is asked for here.",
+      "yours": "what you used in the trial",
+      "limits": "{users} users · {contacts} contacts",
+      "unlimited": "Unlimited",
+      "features": {
+        "starter": {
+          "1": "Sales and customers",
+          "2": "Tasks and boards",
+          "3": "Your own fields and lists"
+        },
+        "professional": {
+          "1": "Messages and contracts",
+          "2": "Finance and marketing",
+          "3": "The Da Vinci assistant"
+        },
+        "enterprise": {
+          "1": "Calls and the field team",
+          "2": "Social monitoring",
+          "3": "Custom solutions and integrations"
+        }
+      },
+      "want": "I want this plan",
+      "asking": "Sending…",
+      "askedThis": "Request sent",
+      "adminOnly": "The plan is chosen by the company's administrator.",
+      "notSent": "The request was not sent. Try again.",
+      "asked": {
+        "title": "Request sent: {plan}",
+        "text": "A manager will contact you. The CRM stays open while you wait.",
+        "extended": "A manager will contact you. So that you can wait for the answer, the CRM is open {days} more days."
+      },
+      "export": "Download the data as Excel",
+      "runningNote": "The trial lasts {days} days. Choose a plan and all your data stays in place.",
+      "keptNote": "The data is kept until {day}.",
+      "whatsappText": "Hello! “{company}” — the trial is over, I would like to talk about a plan.",
+      "over": {
+        "title": "The trial period is over",
+        "text": "The CRM is closed, but nothing has been deleted. Choose a plan — everything stays in place.",
+        "choose": "Choose a plan",
+        "whatsapp": "Write in WhatsApp",
+        "mail": "Write to us"
+      },
+      "kept": {
+        "contacts": "Customers",
+        "deals": "Deals",
+        "leads": "Leads",
+        "until": "Kept",
+        "untilDay": "until {day}"
+      }
+    }
+  },
+  "pageJobs": {
+    "button": "Da Vinci",
+    "count": "{count, plural, one {# job} other {# jobs}}",
+    "open": "What Da Vinci can do on this page",
+    "title": "Da Vinci on this page",
+    "close": "Close",
+    "jobsNone": "No file jobs on this page — you can ask a question.",
+    "askLabel": "Ask Da Vinci",
+    "askPlaceholder": "Type your question",
+    "ask": "Ask",
+    "example": "For example:",
+    "readsOnly": "Da Vinci changes nothing by itself: a job opens on its own screen, and you save with your own button.",
+    "jobs": {
+      "bill-file": {
+        "title": "Read a supplier's bill from a file",
+        "text": "A PDF or a photo → a draft for you to check."
+      },
+      "bank-statement": {
+        "title": "Upload a bank statement",
+        "text": "Matches payments to invoices and bills; you confirm."
+      },
+      "requisites-file": {
+        "title": "Take our requisites from a file",
+        "text": "A PDF, Word file or photo → the company's requisites."
+      },
+      "template-word": {
+        "title": "Make a template from a Word contract",
+        "text": "Finds the blanks itself and turns them into fields."
+      },
+      "price-list": {
+        "title": "Paste a price list",
+        "text": "Lays the text out as packages — the AI agent learns prices here."
+      }
+    },
+    "questions": {
+      "stuckDeals": "Which deals are stuck?",
+      "leadSources": "Where did this month's leads come from?",
+      "newContacts": "Which contacts were added this week?",
+      "overdueTasks": "Who has overdue tasks?",
+      "openTickets": "How do open requests split by priority?",
+      "silentQuotes": "Which quotes still have no answer?",
+      "overdueInvoices": "Which invoices are past their due date?",
+      "weekDeals": "Which deals should close this week?"
+    }
+  },
   "finance": {
+    "panel": {
+      "loading": "Loading…",
+      "loadFailed": "The panel could not be read. Refresh the page.",
+      "back": "Finance panel",
+      "cash": "On the accounts",
+      "cashOn": "by the statement of {day}",
+      "cashNone": "No bank statement yet",
+      "cashUnknown": "{count} accounts without a statement",
+      "owedToUs": "Owed to us",
+      "owedLate": "{sum} of it overdue",
+      "owedFine": "nothing overdue",
+      "weOwe": "We owe",
+      "weOweLate": "{sum} of it overdue",
+      "weOweVat": "plus VAT {sum}",
+      "weOweFine": "nothing overdue",
+      "attTitle": "Needs attention: {count}",
+      "attTop": "The most urgent. The rest is gathered by kind.",
+      "attKinds": "The most urgent of each kind. The whole list is in its own section.",
+      "attMore": "{count} more — show by kind",
+      "attLess": "Collapse",
+      "attRest": "The other {count} — in the section",
+      "calmTitle": "Nothing is waiting for you today",
+      "calmText": "When something comes up, it will be here.",
+      "all": "All",
+      "kind": {
+        "late": "Overdue invoices",
+        "pay": "Bills to pay",
+        "vat": "VAT questions",
+        "bank": "Bank lines"
+      },
+      "row": {
+        "lateSub": "{sum} · {count} days overdue",
+        "latePill": "Overdue",
+        "payTitle": "{name} · bill {number}",
+        "paySub": "you owe {sum}",
+        "daysLeft": "{count} days left",
+        "today": "Today",
+        "daysLate": "{count} days late",
+        "vatSub": "For the {month} declaration",
+        "bankSure": "Found by the CRM: document and sum match",
+        "bankAsk": "Say what it is",
+        "noName": "Unnamed"
+      },
+      "open": "Open",
+      "answer": "Answer",
+      "look": "Look",
+      "bulkBank": "Confirm the {count} the CRM is sure of",
+      "bulkBankDone": "{count} lines confirmed, payments recorded",
+      "bulkFailed": "It did not work. Check in the Bank section.",
+      "bulkVat": "Settle {count} at once",
+      "block": {
+        "money": "Where the money is",
+        "tax": "Taxes",
+        "in": "Owed to us",
+        "out": "We owe",
+        "whole": "The whole picture"
+      },
+      "tile": {
+        "bank": {
+          "name": "Bank",
+          "what": "Upload a statement and the CRM finds the payments"
+        },
+        "payments": {
+          "name": "Payments",
+          "what": "The register of all money in and out"
+        },
+        "funds": {
+          "name": "Funds",
+          "what": "Money set aside for taxes, salaries, reserve"
+        },
+        "eqaime": {
+          "name": "E-invoices",
+          "what": "Electronic invoices read from e-Taxes"
+        },
+        "vat": {
+          "name": "VAT",
+          "what": "How much VAT to pay for the month"
+        },
+        "receivables": {
+          "name": "Receivables",
+          "what": "Customers' unpaid invoices and delays"
+        },
+        "recurring": {
+          "name": "Recurring invoices",
+          "what": "Invoices that make themselves every month"
+        },
+        "payables": {
+          "name": "Payables",
+          "what": "Suppliers' bills and when to pay"
+        },
+        "orders": {
+          "name": "Payment orders",
+          "what": "Who allowed what to be paid"
+        },
+        "overview": {
+          "name": "Overview and charts",
+          "what": "Money by month, where it went, Excel"
+        }
+      },
+      "new": "New",
+      "fig": {
+        "bankWaiting": "{count} lines waiting",
+        "bankDone": "All sorted",
+        "bankNone": "Add an account",
+        "payments": "{count} payments this month",
+        "funds": "{count} funds",
+        "eqaime": "{count} invoices",
+        "eqaimeRead": "read {day}",
+        "eqaimeNone": "Not brought in yet",
+        "vatStart": "Open to start",
+        "vatQuestions": "{count} questions · {days} days",
+        "vatReady": "Ready to send",
+        "vatSent": "Sent",
+        "vatRunning": "Month in progress",
+        "vatCheck": "Needs checking",
+        "lateCount": "{count} invoices overdue",
+        "noLate": "Nothing overdue",
+        "dueSoon": "{count} bills this week",
+        "noDue": "Nothing to pay this week",
+        "orders": "{count} waiting for approval",
+        "noOrders": "None waiting",
+        "recurring": "{count} schedules"
+      }
+    },
     "vat": {
+      "sure": {
+        "title": "The CRM found the invoices of {count} payments itself",
+        "text": "The invoice number is in the payment's purpose. Look and tie them all at once.",
+        "open": "See the list",
+        "close": "Collapse",
+        "go": "Tie all {count}",
+        "done": "{count} payments tied to their invoices",
+        "part": "{done} tied, {failed} failed"
+      },
+      "one": {
+        "progress": "Question {done} of {total}",
+        "skip": "I don't know, later",
+        "skipped": "All right, we will come back to it",
+        "listTitle": "All questions: {count} left",
+        "listOpen": "Show as a list",
+        "listClose": "Collapse",
+        "pick": "Answer this one",
+        "answeredTitle": "What you have answered"
+      },
+      "step": {
+        "answer": "Answer the questions: {count}",
+        "answered": "Questions done",
+        "check": "Check the figures",
+        "send": "Send on e-Taxes",
+        "sent": "Sent"
+      },
       "months": {
         "1": "January",
         "2": "February",
@@ -11421,6 +11984,32 @@
       "expenseOther": "Other"
     },
     "ap": {
+      "readTitle": "Fill the bill in from a file",
+      "readText": "Choose a PDF or a photo — Da Vinci fills the fields in, you check and save.",
+      "readChoose": "Choose a file",
+      "readAnother": "Another file",
+      "readAgain": "Try again",
+      "readReading": "Reading {name}…",
+      "readWait": "Usually up to half a minute.",
+      "readDone": "Fields filled in from the file: {count}. Check and save.",
+      "readAttached": "The file is added below, to the bill's files — remove it there if you do not need it.",
+      "readNote": "Da Vinci saves and pays nothing by itself. What the file does not say stays empty — it is never made up.",
+      "readType": "Only a PDF or a photo (JPG, PNG, WEBP) can be read.",
+      "readImageTooBig": "The photo is larger than 5 MB.",
+      "readBusy": "Too many files in a row — try again in a minute.",
+      "readNothing": "No bill was found in this file. Choose another file or fill the fields in by hand.",
+      "readFailed": "The file could not be read. Try again or fill the fields in by hand.",
+      "readVat": "including VAT {sum}",
+      "markFile": "from the file",
+      "markAbsent": "not in the file",
+      "markUnreadable": "not readable",
+      "saveDraft": "Save as a draft",
+      "draftSaved": "The draft is saved. Nothing is paid — it becomes a debt once you press «Activate».",
+      "previewTitle": "The bill's file",
+      "previewPages": "page 1 of {count}",
+      "previewShow": "Show the file",
+      "previewHide": "Hide the file",
+      "previewFailed": "The file could not be shown here — check the fields against the file itself.",
       "totalPayables": "Total Payables",
       "overdueTotal": "Overdue",
       "overdueCount": "Overdue Bills",
@@ -12970,6 +13559,9 @@
         "operatorAnalysis": "Calls made and taken in the CRM's browser are recorded in two tracks and analysed."
       },
       "n": {
+        "connection": {
+          "incomingOnly": "Incoming calls work without these details: the station reaches the CRM by itself. For the CRM to place calls — the green handset, «Brauzerdən zəng et», «AI özü zəng edir» — fill in the ARI address, the user name and the password."
+        },
         "active": {
           "on": "Calls from and into the CRM work.",
           "off": "Telephony is off: no calls can be made from the CRM."
@@ -13010,6 +13602,7 @@
         "off": "Off",
         "connectionFilled": "Filled in",
         "connectionEmpty": "Not filled in",
+        "connectionIncomingOnly": "Incoming calls work · fill in to call from the CRM",
         "numbers": "Numbers and where calls go",
         "hours": "Days and hours",
         "working": "Working",
@@ -17844,6 +18437,7 @@
       "liveCallOn": "Live AI call allowed",
       "liveSocialTitle": "The prospect's own Facebook Page",
       "liveSocialBody": "In the inbox chapters the prospect can connect one Facebook Page of his own for today. Only the person who writes to that Page with the demo's code is shown and answered by LeadDrive's demo AI agent; nobody else's messages are stored. The Page is unsubscribed from our app at 23:59 Baku time at the latest, or earlier when he presses «Ayır», finishes the demo or the session ends.",
+      "partnerDemo": "This request came from {partner}'s site: the letter and the demo carry that name and do not mention LeadDrive. The live call, WhatsApp and the Facebook connection are off here, because they run on LeadDrive's own number and app.",
       "liveSocialUnavailable": "Not configured on this server: DEMO_SOCIAL_META_APP_CONFIG_ID must name LeadDrive Inc.'s staged Facebook app row.",
       "liveSocialOn": "Own Facebook Page allowed",
       "leadLink": "Lead in CRM",
@@ -18184,6 +18778,31 @@
           "desc": "Works out which lead matters more."
         }
       }
+    },
+    "trials": {
+      "title": "Trials: {count}",
+      "subtitle": "Companies that registered themselves: which day it is, what they did, what they ask for.",
+      "day": "day {day} of {of}",
+      "state": {
+        "asked": "request",
+        "over": "over",
+        "new": "new",
+        "quiet": "quiet",
+        "active": "active"
+      },
+      "said": {
+        "asked": "asks for a plan: {plan}",
+        "over": "the trial is over, the CRM is closed",
+        "leaving": "in the deletion queue",
+        "new": "has just registered",
+        "quiet": "{count, plural, one {last sign-in # day ago} other {last sign-in # days ago}}",
+        "active": "leads: {leads} · deals: {deals}"
+      },
+      "extended": "extended",
+      "extend": "+7 days",
+      "toPlan": "Move to a plan",
+      "cancel": "Cancel",
+      "failed": "It did not work. Try again."
     },
     "tenants": {
       "title": "Tenants",
@@ -28091,6 +28710,77 @@
       "goodTitle": "Done well ({name})",
       "confidence": "Confidence",
       "transcriptTitle": "The conversation",
+      "explainOpen": "What is this?",
+      "explainClose": "Close",
+      "explainWhat": "What it is:",
+      "explainFrom": "Where it comes from:",
+      "explainCan": "What you can do:",
+      "explain": {
+        "course": {
+          "what": "The customer's mood through the conversation, by the words of each of their turns. Up is pleased, down is dissatisfied.",
+          "from": "The AI read and rated every turn of the customer. A numbered point is where the mood changed sharply; under the line, what the operator said just before.",
+          "can": "Press a point or «turn N» — that place in the conversation opens and lights up."
+        },
+        "measured": {
+          "what": "Numbers the computer counted: who talked how much, how many words and turns. Not an opinion — a fact.",
+          "from": "Counted from the text of the conversation. Talk time, silence and interruptions are measured only when the customer and the operator are recorded apart.",
+          "can": "If the operator did most of the talking, the customer may have felt unheard. Where a time is shown, press it — the recording plays from that moment."
+        },
+        "said": {
+          "what": "Important words said in the conversation: the customer says they will complain, asks for a supervisor, a rude word, the problem pushed onto someone else, and so on.",
+          "from": "The AI found them, and the CRM looked up every quote in the text of the call: a quote that is not there is thrown away with its signal. So the words here were really said.",
+          "can": "«Show in the conversation» takes you to the place. «Right / A mistake» checks the AI: «A mistake» takes the signal out of every count."
+        },
+        "judged": {
+          "what": "The AI's opinion: the mood the customer started and ended with, how the call ended, what the operator did well.",
+          "from": "Drawn from the customer's words. «Confidence» is how sure the AI is of it. It is an opinion, not a fact.",
+          "can": "Disagree — press «A mistake» under the signal. Keep a good call as an example for the team — the button is at the top of the card."
+        },
+        "checklist": {
+          "what": "Your company's questions for every call: did they greet? did they name the next step? The number beside it is how many of the answered questions got «Yes».",
+          "from": "The AI answers. «Yes» only by the operator's own words, with a quote. «No occasion» and «No answer» do not count.",
+          "can": "A supervisor changes an answer with «Change» and at the end presses «I have checked the list»; an operator who disagrees writes «I disagree». It goes into the mark on the «Operators» tab; the questions are changed on the «Quality checklist» tab."
+        },
+        "transcript": {
+          "what": "The call itself, turn by turn: the customer on the left, the operator on the right.",
+          "from": "Above a turn: the customer's mood, a turning point and a signal. Yellow is the words of a signal, green is what was done well.",
+          "can": "Press a signal above a turn — its card above opens. Where there is a time, press it — the recording plays from that place."
+        }
+      },
+      "cardGuide": {
+        "title": "How this page was made",
+        "step1Title": "The call ended",
+        "step1": "The conversation was kept as text — turn by turn, who said what.",
+        "step2Title": "The AI read it once",
+        "step2": "It found the important words, the customer's mood in every turn and the answers to your checklist.",
+        "step3Title": "The CRM checked it",
+        "step3": "It looked up every quote in the text of the call. A quote that is not there was thrown away.",
+        "step4Title": "You decide",
+        "step4": "«Right / A mistake», change an answer, keep the call as an example.",
+        "explainAll": "Explain every block",
+        "explainNone": "Hide the explanations",
+        "explainHint": "Every block has «What is this?» at the top — what the block is and what you can do with it.",
+        "hide": "Hide",
+        "show": "How was this page made?"
+      },
+      "sectionsLabel": "In this call",
+      "sections": {
+        "course": "How it went",
+        "measured": "Measured",
+        "said": "Said",
+        "judged": "AI's judgement",
+        "checklist": "Checklist",
+        "transcript": "Conversation"
+      },
+      "showInConversation": "Show in the conversation",
+      "showSignal": "Go to the signal",
+      "moodAtStart": "at the start",
+      "moodAtWorst": "at the worst",
+      "moodAtEnd": "at the end",
+      "legendCustomer": "Customer (left)",
+      "legendOperator": "{name} (right)",
+      "legendSignal": "words of a signal",
+      "legendGood": "done well",
       "kinds": {
         "complaint_intent": "The customer said they would complain",
         "left_upset": "The customer ended the call dissatisfied",
@@ -28188,6 +28878,7 @@
         "title": "Quality checklist",
         "sub": "Your company's questions · answered by the AI, a supervisor may change an answer",
         "score": "{yes} of {all}",
+        "scoreSays": "«Yes» on {yes} of {all} answered",
         "answers": {
           "yes": "Yes",
           "no": "No",
@@ -29869,6 +30560,15 @@
     }
   },
   "productOffer": {
+    "picker": {
+      "all": "All",
+      "optionalShort": "Optional",
+      "inTotal": "in the total",
+      "blocks": "Blocks",
+      "below": "{count, plural, one {# more product} other {# more products}} below",
+      "rest": "{count, plural, one {# more product} other {# more products}} — type the name to find it.",
+      "blockEmpty": "No matching products in this block."
+    },
     "quickCreate": {
       "create": "Create a new product",
       "createNamed": "Create product “{name}”",
@@ -30034,7 +30734,7 @@
     "createForbidden": "You do not have the right to create customers.",
     "createFailed": "Could not create. Try again.",
     "create": {
-      "company": "Create company “{name}”",
+      "company": "Create company {quoted, select, yes {{name}} other {“{name}”}}",
       "person": "Create person “{name}”"
     },
     "placeholder": "Find a company, a person or a deal…",
@@ -32465,6 +33165,7 @@
       "payment_order_executed": "Payment order executed",
       "complaint_created": "New complaint",
       "inbox_message": "New inbox message",
+      "inbox_unanswered": "A customer has waited too long for an answer",
       "order_created": "Order created",
       "order_shipped": "Order shipped",
       "order_returned": "Order returned",
@@ -40510,7 +41211,8 @@
       "title": "Warehouse",
       "subtitle": "Balances, receipts, sales and stocktaking",
       "emptyTitle": "The section is open, its screens are being built",
-      "emptyText": "Products and warehouses come first, then receipts, sales and balances. They will appear here as they are ready."
+      "emptyText": "Products and warehouses come first, then receipts, sales and balances. They will appear here as they are ready.",
+      "openNomenclature": "Open nomenclature"
     },
     "accounting": {
       "title": "Accounting",
@@ -40518,6 +41220,200 @@
       "emptyTitle": "The settings are ready",
       "emptyText": "Start with your organization and who signs its documents. The chart of accounts, taxes and documents will open here as they are ready.",
       "openSettings": "Open the settings"
+    }
+  },
+  "erpSettings": {
+    "month": "Month",
+    "year": "Year",
+    "appliesFrom": "Applies from",
+    "history": "History of changes",
+    "historyOf": "History of changes: {title}",
+    "applyFrom": "Apply from:",
+    "ok": "OK",
+    "cancel": "Cancel",
+    "create": "Create",
+    "save": "Save",
+    "close": "Close",
+    "retry": "Try again",
+    "loading": "Loading",
+    "written": "Saved: applies from {month}",
+    "laterRecord": "After that the record “{month}” applies: this change does not touch it.",
+    "notYet": "not available in the first version",
+    "readOnly": "An administrator can change this setting.",
+    "policy": {
+      "title": "Accounting policy",
+      "text": "The accounting rules of the organization. Earlier rules stay in the history: a document takes the record of its month.",
+      "note": "The accounting policy sets the rules of bookkeeping. Taxes are set up separately:",
+      "valuation": "Inventory valuation method",
+      "valuations": {
+        "average": "Average",
+        "fifo": "FIFO"
+      },
+      "costAccount": "Main cost account",
+      "vatFromIncome": "VAT separated from the organization’s income",
+      "wholesale": "Wholesale",
+      "retail": "Retail",
+      "retailAlone": "This switch alone is not saved. It is saved together with another change.",
+      "vatAccount": "VAT account for separate calculation",
+      "empty": "Not chosen",
+      "findAccount": "Account code or name",
+      "noAccount": "No such account"
+    },
+    "repost": {
+      "title": "The accounting policy has changed",
+      "text": "The accounting policy has changed. The documents of “{organization}” for this period have to be posted again: {from} – {to}",
+      "note": "The program posts nothing again by itself."
+    },
+    "taxes": {
+      "title": "Taxes and reports",
+      "text": "The tax system and VAT of the organization. Each page keeps its own history by month.",
+      "tax_system": {
+        "name": "Tax system",
+        "heading": "Tax system",
+        "historyTitle": "Tax system",
+        "general": "General",
+        "simplified": "Simplified"
+      },
+      "vat": {
+        "name": "VAT",
+        "heading": "Value added tax (VAT)",
+        "exempt": "The organization is exempt from VAT",
+        "advance": "How invoices for an advance are registered",
+        "always": "Always register invoices when an advance is received"
+      }
+    }
+  },
+  "erpChart": {
+    "title": "Chart of accounts",
+    "text": "One chart for every organization. Supplied accounts are not deleted; you can add a subaccount of your own to any account. Press an account to open its description.",
+    "print": "Print",
+    "create": "Create",
+    "printBlocked": "The browser did not open the print window. Allow pop-ups and try again",
+    "links": {
+      "setup": "Chart of accounts setup",
+      "items": "Accounts of items",
+      "counterparties": "Accounts of settlements with counterparties",
+      "inDocuments": "Accounts in documents:",
+      "show": "Shown"
+    },
+    "retry": "Try again",
+    "loading": "Loading",
+    "search": "Code or name of an account",
+    "sections": "Sections of the chart",
+    "offBalanceTab": "Auxiliary and off-balance",
+    "nothing": "There is no such account",
+    "code": "Account code",
+    "name": "Account name",
+    "kind": "Kind",
+    "quantityShort": "Qty",
+    "offBalanceShort": "Off-b.",
+    "currencyShort": "Cur.",
+    "analytics": "Analytics",
+    "kindShort": {
+      "A": "A",
+      "P": "P",
+      "AP": "AP"
+    },
+    "kindFull": {
+      "A": "Active",
+      "P": "Passive",
+      "AP": "Active-passive"
+    },
+    "turnoverOnly": "{name} (turnover)",
+    "own": "Your own",
+    "keeps": "Kept",
+    "flags": {
+      "quantity": "by quantity",
+      "currency": "in currency",
+      "offBalance": "off balance"
+    },
+    "noAnalytics": "No analytics",
+    "parent": "Group account",
+    "under": "Subaccounts",
+    "createUnder": "Create a subaccount",
+    "remove": "Delete",
+    "description": "Account description",
+    "newTitle": "New subaccount",
+    "newText": "It takes the kind, the flags and the analytics from its account.",
+    "parentHint": "Code of the account you add it to",
+    "suffix": "Subaccount code",
+    "willBe": "It will be {code}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "added": "Account {code} added",
+    "removed": "Account {code} deleted",
+    "removeTitle": "Delete your own subaccount?",
+    "removeText": "{account}. You can only bring it back by creating it again.",
+    "problems": {
+      "parent": "Enter the code of an account from the chart",
+      "parentNotAllowed": "A subaccount cannot stand here: choose a supplied three-digit account or its subaccount",
+      "suffix": "Letters or digits, up to six",
+      "taken": "Account {code} already exists",
+      "name": "Enter the name"
+    },
+    "setup": {
+      "title": "Chart of accounts setup",
+      "text": "What the accounts are analysed by. The first version does not change these settings.",
+      "vat": {
+        "name": "VAT on acquired assets",
+        "value": "By counterparties and received invoices"
+      },
+      "stock": {
+        "name": "Stock accounting",
+        "value": "By items and batches",
+        "items": "By items — always",
+        "batches": "By batches (receipt documents)",
+        "warehouses": "By warehouses (storage places)",
+        "byQuantity": "By quantity",
+        "byQuantityAndAmount": "By quantity and amount"
+      },
+      "money": {
+        "name": "Cash flow accounting",
+        "value": "By settlement accounts and cash flow items"
+      }
+    },
+    "subkonto": {
+      "fixedAssets": "Fixed assets",
+      "counterparties": "Counterparties",
+      "assetKinds": "Kinds of assets and liabilities",
+      "securities": "Securities",
+      "estimatedLiabilities": "Estimated liabilities and reserves",
+      "profitUse": "Uses of profit",
+      "contracts": "Contracts",
+      "itemGroups": "Item groups",
+      "otherIncomeExpenses": "Other income and expenses",
+      "costItems": "Cost items",
+      "profitLoss": "Profit and loss",
+      "items": "Items",
+      "batches": "Batches",
+      "strictForms": "Controlled forms",
+      "warehouses": "Warehouses",
+      "intangibles": "Intangible assets",
+      "research": "Research and development expenses",
+      "constructionObjects": "Construction objects",
+      "constructionMethods": "Construction methods",
+      "divisions": "Separate divisions",
+      "employees": "Employees",
+      "settlementDocuments": "Settlement documents",
+      "deferredExpenses": "Deferred expenses",
+      "inUseBatches": "Batches of materials in use",
+      "issuedInvoices": "Issued invoices",
+      "cashFlowItems": "Cash flow items",
+      "bankAccounts": "Bank accounts",
+      "cashDocuments": "Cash documents",
+      "receivedInvoices": "Received invoices",
+      "salesDocuments": "Sales documents",
+      "founders": "Founders",
+      "deferredIncome": "Deferred income",
+      "targetFunds": "Purpose of target funds",
+      "targetFundMoves": "Movements of target funds",
+      "budgetPaymentKinds": "Kinds of payments to the budget (funds)",
+      "budgetLevels": "Budget levels",
+      "vatRates": "VAT rates",
+      "soldAssets": "Assets being sold",
+      "customsDeclarations": "Customs declaration numbers",
+      "countries": "Countries of origin",
+      "depreciationDocuments": "Depreciation bonus documents"
     }
   },
   "accountingSettings": {
@@ -40716,9 +41612,20 @@
     "filter": {
       "label": "Organization:",
       "all": "All organizations",
+      "none": "Add an organization first:",
       "unknown": "Organization not found"
     },
     "errors": {
+      "SETTINGS_STALE": "Someone else changed the setting while the form was open. The new one is shown.",
+      "MONTH_TAKEN": "There is already a record from this month. Choose another month",
+      "MONTH_CLOSED": "This month is closed. Choose a later month",
+      "MONTH_HAS_DOCUMENTS": "This month already has posted documents. Choose a later month",
+      "NOT_IN_FIRST_VERSION": "This is not available in the first version",
+      "ACCOUNT_IN_USE": "The accounting policy names this account",
+      "ACCOUNT_NOT_FOUND": "There is no such account any more",
+      "PARENT_NOT_ALLOWED": "A subaccount cannot stand under this account",
+      "CODE_TAKEN": "An account with this code already exists",
+      "SUPPLIED_ACCOUNT": "A supplied account is not deleted",
       "FAILED": "That did not work. Try again",
       "OFFLINE": "No connection to the server",
       "FORBIDDEN": "You do not have access to this",
@@ -40741,6 +41648,8 @@
     "note": "Note"
   },
   "dealPage": {
+    "nameSaved": "Name changed",
+    "nameByRuleHint": "The name is assembled by the company's rule. Press to change its parts and its note",
     "docFilesHint": "Layouts, PDFs, a photo of the customer's order: opens in the «History» section",
     "docContractsHint": "The deal's contracts: the list opens in the «Sale» section",
     "docInvoicesHint": "Invoices and payments: the list opens in the «Money» section",
@@ -43761,5 +44670,389 @@
       "hideMine": "Hide",
       "showMine": "Show"
     }
+  },
+  "firstLook": {
+    "sample": "Example",
+    "hide": "Hide the examples",
+    "show": "Show the examples",
+    "note": "The examples are on this screen only: reports, search and counters do not include them.",
+    "contactsCount": "{count} contacts",
+    "deals": {
+      "title": "Your deals will be here",
+      "text": "Each deal is a card: the customer, the amount, the stage and the closing day. Below are examples — they go away with your first deal.",
+      "add": "Add the first deal",
+      "r1": {
+        "name": "Example Trade LLC",
+        "about": "CRM and the sales module"
+      },
+      "r2": {
+        "name": "Example Clinic",
+        "about": "Meetings module"
+      },
+      "r3": {
+        "name": "Example Market",
+        "about": "Loyalty program"
+      }
+    },
+    "leads": {
+      "title": "Your leads will be here",
+      "text": "A lead is someone who showed interest and is not a customer yet: they come from the site, WhatsApp or a call. Below are examples — they go away with your first lead.",
+      "add": "Add the first lead",
+      "r1": {
+        "name": "Aysel Example",
+        "about": "Example Clinic · from the site"
+      },
+      "r2": {
+        "name": "Tural Example",
+        "about": "Example Market · from WhatsApp"
+      },
+      "r3": {
+        "name": "Leyla Example",
+        "about": "Example Trade LLC · from a call"
+      }
+    },
+    "contacts": {
+      "title": "Your contacts will be here",
+      "text": "A contact is a person you work with: their name, phone, e-mail and company. Below are examples — they go away with your first contact.",
+      "add": "Add the first contact",
+      "import": "Import from Excel",
+      "r1": {
+        "name": "Aysel Example",
+        "about": "Example Clinic · head doctor"
+      },
+      "r2": {
+        "name": "Tural Example",
+        "about": "Example Market · purchasing"
+      },
+      "r3": {
+        "name": "Leyla Example",
+        "about": "Example Trade LLC · director"
+      }
+    },
+    "companies": {
+      "title": "Your companies will be here",
+      "text": "A company is your customer or partner: its contacts, deals and contracts are gathered on one card. Below are examples — they go away with your first company.",
+      "add": "Add the first company",
+      "r1": {
+        "name": "Example Trade LLC",
+        "about": "Trade · Baku"
+      },
+      "r2": {
+        "name": "Example Clinic",
+        "about": "Healthcare · Baku"
+      },
+      "r3": {
+        "name": "Example Market",
+        "about": "Retail · Ganja"
+      }
+    }
+  },
+  "erpNomenclature": {
+    "title": "Nomenclature",
+    "subtitle": "Goods and services the company buys and sells. It is the same list as the CRM product catalog: an item made here is in the catalog, and a price changed there is the price here.",
+    "backToPanel": "Warehouse",
+    "create": "Create",
+    "createFolder": "Create group",
+    "loadButton": "Load from a file",
+    "tabMain": "Main",
+    "tabKinds": "Item kinds",
+    "groupsLink": "Item groups",
+    "unitsLink": "Units of measure",
+    "kindsText": "The kind of an item decides which accounts it goes to; the rules for the accounts come later. The first version works with goods and services.",
+    "kinds": {
+      "goods": "Goods",
+      "materials": "Materials",
+      "services": "Services"
+    },
+    "kindUsed": "Used",
+    "kindNotUsed": "not used in the first version",
+    "searchPlaceholder": "Name or article",
+    "find": "Find",
+    "clearSearch": "Clear",
+    "path": "Where you are",
+    "loading": "Loading",
+    "columns": {
+      "name": "Name",
+      "sku": "Article",
+      "unit": "Unit",
+      "vat": "VAT %"
+    },
+    "actions": "Actions",
+    "renameFolder": "Rename the group {name}",
+    "removeFolder": "Remove the group {name}",
+    "inactive": "Not in use",
+    "rates": {
+      "18": "18%",
+      "0": "0%",
+      "none": "Without VAT"
+    },
+    "rateNotSaid": "not set",
+    "nothingFound": "Nothing found",
+    "empty": "No items here yet",
+    "emptyText": "Create an item or load your list from an Excel file.",
+    "more": "The first 1,000 are shown — narrow the search.",
+    "renameFolderTitle": "Rename the group",
+    "folderName": "Group name",
+    "folderInside": "The group will be inside «{name}».",
+    "cancel": "Cancel",
+    "save": "Save",
+    "removeFolderTitle": "Remove the group?",
+    "removeFolderText": "Only an empty group is removed.",
+    "remove": "Remove",
+    "newTitle": "Nomenclature (new)",
+    "cardSubtitle": "«VAT code» is not required; without it an invoice is not sent to e-qaimə.",
+    "saveAndClose": "Save and close",
+    "saveOnly": "Save",
+    "fromCrm": "This product came from the CRM catalog: its kind and VAT rate are not set yet. Check them and save.",
+    "fields": {
+      "erpKind": "Item kind",
+      "name": "Name",
+      "fullName": "Full name",
+      "sku": "Article",
+      "folder": "Belongs to group",
+      "unit": "Unit",
+      "vatCode": "VAT code",
+      "vatRate": "VAT %",
+      "group": "Item group",
+      "comment": "Comment"
+    },
+    "noFolder": "— none —",
+    "noGroup": "— none —",
+    "vatCodeHint": "The code of the item in the tax service's classifier. Needed to send an invoice to e-qaimə.",
+    "history": "History",
+    "prices": {
+      "title": "Default prices",
+      "purchase": "Purchase",
+      "purchaseHidden": "Seen by those who see purchase prices.",
+      "sale": "Sale",
+      "byOffer": "The price depends on the quantity or is given on request: it is changed in the CRM catalog.",
+      "saleIsCatalog": "The same price as in the CRM product catalog.",
+      "intoDocuments": "A new line of a document takes the price from here; in the line it can be changed."
+    },
+    "problems": {
+      "required": "Fill this in",
+      "tooLong": "Too long",
+      "kindNotUsed": "Not used in the first version",
+      "unknownUnit": "Choose a unit from the classifier",
+      "money": "A number not below zero"
+    },
+    "saved": "Saved",
+    "historyTitle": "VAT % of «{name}»",
+    "historyEmpty": "No records yet: the item has the default rate.",
+    "fromStart": "From the beginning",
+    "rateFrom": "From the day",
+    "historyCreate": "Create",
+    "close": "Close",
+    "rename": "Rename {name}",
+    "removeNamed": "Remove {name}",
+    "groups": {
+      "title": "Item groups",
+      "subtitle": "Sales revenue is split by these groups in the reports.",
+      "name": "Name",
+      "empty": "No groups yet",
+      "removeTitle": "Remove the item group?"
+    },
+    "units": {
+      "title": "Units of measure",
+      "subtitle": "The classifier of units. The units that came with the program stay; your own can be added and removed.",
+      "code": "Code",
+      "name": "Short name",
+      "fullName": "Full name",
+      "codeHint": "The code is three digits, or leave it empty.",
+      "removeTitle": "Remove the unit?"
+    },
+    "load": {
+      "title": "Load data from a file",
+      "subtitle": "Directories are loaded from a table: items, item groups, units of measure.",
+      "steps": "Steps",
+      "step1": "Choose the directory",
+      "step2": "Blank and table",
+      "step3": "Check and load",
+      "fillTable": "To check and load the data, fill in the table.",
+      "chooseText": "What will the table fill in?",
+      "catalogs": {
+        "nomenclature": "Nomenclature",
+        "nomenclatureGroups": "Item groups",
+        "units": "Units of measure",
+        "warehouses": "Warehouses",
+        "bankAccounts": "Bank accounts"
+      },
+      "later": "Comes later",
+      "onlyDirectories": "Only directories are loaded. Counterparties are not loaded from a file.",
+      "next": "Next",
+      "blankTitle": "Blank of «{name}»",
+      "blankText": "Save the blank, fill it in Excel and load it back. The columns in bold are required.",
+      "saveBlank": "Save the blank",
+      "columnsTitle": "Columns of the blank ({count})",
+      "textUpTo": "text, up to {max} characters",
+      "notRead": "not read in the first version",
+      "tableTitle": "The filled table",
+      "tableText": "Load the table: nothing is written until you press «Load».",
+      "pickFile": "Choose a file",
+      "formats": ".xlsx or .csv; .xls, .ods — save as one of these first",
+      "done": "{count, plural, one {# element loaded} other {# elements loaded}}",
+      "doneLeft": "{count, plural, one {# row was not loaded} other {# rows were not loaded}} — see below.",
+      "openList": "Open the list",
+      "willMake": "{count, plural, one {# new element will be made} other {# new elements will be made}}",
+      "onlyNew": "Each good row becomes a new element; rows with mistakes are not loaded.",
+      "newFolders": "New groups of the list will be made: {names}",
+      "newGroups": "New item groups will be made: {names}",
+      "ignored": "Columns not read: {names}",
+      "apply": "{count, plural, one {Load # row} other {Load # rows}}",
+      "otherFile": "Another file",
+      "badRows": "{count, plural, one {# row will not be loaded} other {# rows will not be loaded}}",
+      "row": "Row",
+      "column": "Column",
+      "what": "What is wrong",
+      "problems": {
+        "required": "Empty",
+        "tooLong": "Too long",
+        "unknownKind": "Unknown item kind",
+        "kindNotUsed": "Materials are not used in the first version",
+        "unknownUnit": "No such unit in the classifier",
+        "unknownRate": "Unknown VAT rate",
+        "badCode": "The code is three digits",
+        "exists": "Already in the directory",
+        "duplicate": "Twice in the file",
+        "ambiguous": "Several groups have this name"
+      },
+      "missingColumns": "The table has no required columns: {columns}"
+    },
+    "errors": {
+      "ITEM_NOT_FOUND": "The item was not found.",
+      "ITEM_STALE": "Someone changed the item while you were editing. Open it again.",
+      "ITEM_INVALID": "Check the marked fields.",
+      "PRICE_BY_OFFER": "This price is changed in the CRM catalog.",
+      "COSTS_HIDDEN": "You do not see purchase prices.",
+      "FOLDER_NOT_FOUND": "The group was not found.",
+      "FOLDER_NOT_EMPTY": "The group is not empty: move or remove what is inside first.",
+      "FOLDER_INSIDE_ITSELF": "A group cannot be put inside itself.",
+      "NAME_TAKEN": "This name is already taken.",
+      "GROUP_NOT_FOUND": "The item group was not found.",
+      "GROUP_IN_USE": "Items name this group; it is not removed.",
+      "UNIT_NOT_FOUND": "The unit was not found.",
+      "UNIT_TAKEN": "Such a unit is already in the classifier.",
+      "SUPPLIED_UNIT": "A unit that came with the program is not removed.",
+      "UNIT_IN_USE": "Items are counted in this unit; it is not removed.",
+      "RATE_DAY_TAKEN": "There is already a record for this day.",
+      "RATE_NOT_FOUND": "The record was not found.",
+      "BASE_RATE": "The first record stays.",
+      "SETTINGS_RIGHT": "Loading from a file needs the right to change the settings.",
+      "FILE_TYPE": "Load an .xlsx or .csv file.",
+      "FILE_EMPTY": "The table has no rows.",
+      "FILE_TOO_BIG": "The file is too big: up to 5,000 rows and 5 MB.",
+      "FILE_UNREADABLE": "The file could not be read.",
+      "FILE_NO_COLUMNS": "The table has no required columns."
+    }
+  },
+  "inboxUnansweredAlert": {
+    "back": "Inbox analytics",
+    "title": "Unanswered customer alert",
+    "masterTitle": "Tell us when a customer is left without an answer",
+    "on": "On",
+    "off": "Off",
+    "summaryLead": "When a customer waits {n} min, we tell:",
+    "summaryOff": "Off — nobody is told.",
+    "whoDefault": "managers and administrators",
+    "whoMore": "{names} and {n} more",
+    "whenWork": "in business hours",
+    "whenAlways": "around the clock",
+    "minutesTitle": "How many minutes to wait",
+    "minutesHint": "A customer wrote and nobody answered — after this long the manager knows.",
+    "minutesUnit": "minutes",
+    "minutesLess": "One minute less",
+    "minutesMore": "One minute more",
+    "minutesQuick": "{n} min",
+    "stat": "In the last 7 days, conversations answered later than {n} minutes: {p}%. Median first reply — {m}.",
+    "statMinutes": "{n} min",
+    "statHours": "{n} h",
+    "whoTitle": "Who is told",
+    "whoHint": "The list shows employees who can open Omni-Channel. Each is told only about the pages they can see.",
+    "nobodyChosen": "Nobody is chosen — the notice goes to every manager and administrator ({n}).",
+    "role_admin": "Administrator",
+    "role_manager": "Manager",
+    "role_sales": "Sales",
+    "role_support": "Support",
+    "role_other": "Employee",
+    "telegramLinked": "Telegram linked",
+    "howTitle": "How it is delivered",
+    "wayBell": "Notice in the CRM",
+    "wayAlways": "always",
+    "wayPush": "Phone push and Telegram",
+    "howHint": "Whoever linked Telegram gets the notice in the bot with a «Götür» button — one tap takes the conversation.",
+    "secondTitle": "If there is still no answer",
+    "secondHint": "A second notice goes once — to another person.",
+    "secondSwitch": "Second step",
+    "secondAfter": "After",
+    "secondMinutes": "minutes from the first notice",
+    "secondPerson": "To whom",
+    "secondChoose": "Choose an employee",
+    "whenTitle": "When to tell",
+    "hoursWork": "Only in business hours",
+    "hoursWorkHint": "Whoever wrote outside business hours arrives as one notice when work begins.",
+    "hoursAlways": "Always, at night too",
+    "hoursAlwaysHint": "For a team with a night shift.",
+    "hoursNotSet": "No business hours are set — every hour counts as a business hour.",
+    "hoursSet": "Set business hours",
+    "hoursOpen": "Open business hours",
+    "aiTitle": "What counts as an answer",
+    "aiYes": "The AI's reply is an answer too",
+    "aiYesHint": "If the AI stayed silent or said «I'm passing you to a manager», the clock keeps running.",
+    "aiNo": "Only an employee's reply",
+    "aiNoHint": "Even when the AI answered, the clock runs until an employee writes.",
+    "alwaysNote": "A canned auto-reply, a «thank you» and 👍 are not an answer — they neither stop nor start the clock.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "unsaved": "There are unsaved changes",
+    "noChanges": "No changes",
+    "loading": "Loading…",
+    "errorLoad": "The settings did not load.",
+    "errorLoadForbidden": "Only an administrator sees and changes this setting.",
+    "retry": "Try again",
+    "errorSave": "It was not saved. Try again.",
+    "errorForbidden": "Only an administrator can change this setting.",
+    "errorPerson": "One of the chosen employees can no longer open the inbox. Remove them from the list.",
+    "errorSecond": "Choose an employee for the second step.",
+    "errorSecondRange": "The second step is between {min} and {max} minutes.",
+    "errorMinutes": "Minutes are between {min} and {max}.",
+    "leaveQuestion": "There are unsaved changes.",
+    "exampleTitle": "Live example",
+    "exampleNote": "Invented customers. 1 second = 1 minute.",
+    "exampleClock": "Elapsed in the example: {n} min",
+    "day": "Day",
+    "night": "Night",
+    "play": "Play",
+    "pause": "Pause",
+    "again": "Again",
+    "phone": "The manager's phone",
+    "waitingList": "Awaiting reply",
+    "min": "{n} min",
+    "owner": "Assigned to {n}",
+    "nobody": "Assigned to nobody",
+    "answer": "Answer",
+    "answered": "answered",
+    "told": "told",
+    "told2": "told a second time",
+    "aiDone": "the AI answered",
+    "handedOver": "the AI handed over — the clock runs",
+    "thanks": "a thank-you — not counted",
+    "burst": "Try it: 12 customers write at once",
+    "more": "+ {n} more conversations waiting",
+    "now": "now",
+    "minutesAgo": "{n} min ago",
+    "take": "Götür",
+    "you": "You",
+    "takenByYou": "You took the conversation",
+    "takeHint": "a button in Telegram",
+    "empty": "No notices yet. One appears here when the counter reaches the threshold.",
+    "exampleOff": "The alert is off — nothing comes to the phone.",
+    "nightHold": "Night: nothing is sent. The {k} customers past the threshold arrive as one notice when work begins.",
+    "nightNone": "Night: nothing is sent. Nobody is past the threshold yet.",
+    "analyticsOff": "Shall we tell you when a customer is left without an answer?",
+    "analyticsOffHint": "After how many minutes and to whom — you choose.",
+    "analyticsSet": "Set up the alert",
+    "analyticsOn": "The unanswered customer alert is on: {n} minutes",
+    "analyticsChange": "Change"
   }
 }

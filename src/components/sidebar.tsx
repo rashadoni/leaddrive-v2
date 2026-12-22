@@ -3,11 +3,9 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react"
+import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react"
 import {
-  NAV_GROUP_LABEL,
   NAV_ACTIVE_ICON,
-  NAV_ACTIVE_BAR,
   RAW_LOCATION_CHANGE_EVENT,
   SUPPORT_NAV_SECTION_ORDER,
   accessibleNavItems,
@@ -32,6 +30,9 @@ import { REQUESTS_CHANGED } from "@/lib/requests/requests-changed"
 import { SEQUENCE_TOUCHES_CHANGED } from "@/lib/client/sequence-touch-events"
 import { PLANOGRAM_QUEUE_CHANGED, planogramRequest } from "@/components/mtm/planogram/planogram-client"
 import { SidebarBoardTree } from "@/components/sidebar-board-tree"
+import { WALL_SETTINGS_GROUP, navGroupModuleId, sidebarGroupOrder } from "@/lib/module-wall"
+import { moduleLineIcon } from "@/lib/module-line-icons"
+import { createPortal } from "react-dom"
 
 // Hoisted out of their own group and shown directly under /dashboard. Both are
 // AI surfaces a director opens first thing, and both lived in Analytics — which
@@ -40,6 +41,17 @@ import { SidebarBoardTree } from "@/components/sidebar-board-tree"
 const SIDEBAR_TOP_PINNED_HREFS = new Set(["/ai/actions", "/ai/voice"])
 const SIDEBAR_TOP_PIN_TARGET_HREF = "/dashboard"
 const SIDEBAR_TOP_PIN_GROUP = "CRM"
+
+// From this many modules on, the menu names the wall's blocks above them: a short menu reads without captions.
+const SIDEBAR_CAPTIONS_FROM = 10
+
+// The attribute an entry's number carries, for the tests and tours that look for it.
+const BADGE_MARKS: Readonly<Record<string, string>> = {
+  "/signatures": "data-signatures-badge",
+  "/requests": "data-requests-badge",
+  "/sequences": "data-sequence-touch-badge",
+  "/mtm/planograms": "data-planogram-badge",
+}
 
 // NavItem type, the `navItems` array, and the GROUP_* colour maps now live in
 // `@/lib/nav-items` (imported above) so every navigation surface — sidebar,
@@ -114,6 +126,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [isNarrowViewport, setIsNarrowViewport] = useState(false)
   const t = useTranslations("nav")
+  const tw = useTranslations("moduleWall")
   const { newTicketCount } = useTicketBadge()
   // A page inside another entry (`partOf`) is that entry's tab, not a menu line.
   const allAccessibleItems = useMemo(
@@ -353,10 +366,20 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   // sees every item; everyone else is subject to `hasModule` + feature flags.
   //
   // Memoized — prevents re-filtering ~113 items on every badge-polling re-render (30s/60s)
-  const groups = useMemo(
-    () => [...new Set(accessibleItems.map((item) => item.group))],
+  //
+  // The groups stand in the wall's order — block after block as «Все модули» lays them out, the settings last
+  // (owner 2026-12-21, mock «Меню, помощник настройки…»): a module is found in the same place on both screens.
+  const groupOrder = useMemo(
+    () => sidebarGroupOrder([...new Set(accessibleItems.map((item) => item.group))]),
     [accessibleItems]
   )
+  const groups = useMemo(
+    () => [...groupOrder.blocks.flatMap((block) => block.groups), ...(groupOrder.settings ? [WALL_SETTINGS_GROUP] : [])],
+    [groupOrder]
+  )
+  const captions = groups.length - (groupOrder.settings ? 1 : 0) >= SIDEBAR_CAPTIONS_FROM
+  // Under an icon of the folded menu there is room for one short word; a group without one keeps its full name.
+  const shortGroupName = (group: string) => (t.has(`groupsShort.${group}`) ? t(`groupsShort.${group}`) : t(`groups.${group}`))
 
   // Какой ОДИН пункт выбран текущим URL — правило целиком в nav-items.ts
   // (`activeNavBase`), чтобы подсветка и открытая группа не разъезжались и
@@ -523,7 +546,75 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
       return next
     })
   }
-  const effectiveCollapsed = collapsed || isNarrowViewport
+  // A narrow screen keeps the folded column; «Menyu» opens the whole menu over the page (a drawer) and it closes again
+  // on the next page, on Esc and on a press beside it (owner 2026-12-20: the «D» on top never opened the panel).
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawer = isNarrowViewport && drawerOpen
+  const effectiveCollapsed = isNarrowViewport ? !drawerOpen : collapsed
+  const expandMenu = () => (isNarrowViewport ? setDrawerOpen(true) : setCollapsed(false))
+  const foldMenu = () => (isNarrowViewport ? setDrawerOpen(false) : setCollapsed(true))
+  useEffect(() => setDrawerOpen(false), [pathname, isNarrowViewport])
+  useEffect(() => {
+    if (!drawer) return
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false) }
+    document.addEventListener("keydown", escape)
+    return () => document.removeEventListener("keydown", escape)
+  }, [drawer])
+
+  // What a menu entry's own badge counts — the same numbers the entries show; the folded sidebar and a closed group
+  // carry a dot when any entry under them has one (mock «Панель с иконками модулей», owner 2026-12-20).
+  const itemBadge = (href: string): number => {
+    switch (href) {
+      case "/tickets": return newTicketCount
+      case "/inbox/web-chat": return webChatUnread
+      case "/inbox": return inboxNotifCount
+      case "/signatures": return mySignatures
+      case "/requests": return myRequests
+      case "/sequences": return sequenceTouches.due
+      case "/mtm/planograms": return planogramPhotos
+      default: return 0
+    }
+  }
+  const groupHasBadge = (group: string) => (sidebarItemsByGroup.get(group) ?? []).some((item) => itemBadge(item.href) > 0)
+
+  // Folded, the sidebar is a column of module tiles; a tile opens its group's entries beside it (a flyout), so on a
+  // narrow screen, where the sidebar is always folded, every entry is still a tap away.
+  const [flyout, setFlyout] = useState<{ group: string; top: number; left: number } | null>(null)
+  const flyoutRef = useRef<HTMLDivElement>(null)
+  const flyoutTile = useRef<HTMLElement | null>(null)
+  const openFlyout = (group: string, tile: HTMLElement) => {
+    if (flyout?.group === group) return setFlyout(null)
+    flyoutTile.current = tile
+    const rect = tile.getBoundingClientRect()
+    const asideRight = tile.closest("aside")?.getBoundingClientRect().right ?? rect.right
+    setFlyout({ group, top: Math.max(8, Math.min(rect.top, window.innerHeight - 260)), left: asideRight + 6 })
+  }
+  useEffect(() => setFlyout(null), [pathname, effectiveCollapsed])
+  useEffect(() => {
+    if (!flyout) return
+    // the first entry takes the keyboard, so Tab and Enter work at once
+    requestAnimationFrame(() => flyoutRef.current?.querySelector<HTMLElement>("a")?.focus({ preventScroll: true }))
+    const away = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (flyoutRef.current?.contains(target)) return
+      if ((target as Element).closest?.("[data-testid='sidebar-module-tile']")) return
+      setFlyout(null)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      setFlyout(null)
+      flyoutTile.current?.focus()
+    }
+    document.addEventListener("pointerdown", away)
+    document.addEventListener("keydown", escape)
+    return () => {
+      document.removeEventListener("pointerdown", away)
+      document.removeEventListener("keydown", escape)
+    }
+  }, [flyout])
+
+  const FlyoutIcon = moduleLineIcon(flyout ? navGroupModuleId(flyout.group) : null)
+
   const toggleSupportSection = (section: SupportNavSection) => {
     setOpenSupportSections((previous) => {
       const next = new Set(previous)
@@ -535,9 +626,31 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
   // With the folders listed under it, «all boards» is lit only on the list
   // itself; on a board the board's own row carries the mark.
   const boardTreeShown = !effectiveCollapsed && openGroups.has("Boards")
-  const renderSidebarItem = (item: NavItem) => {
+  // An entry's own number, at the end of its line: red where a customer is waiting or something is late.
+  const renderBadge = (href: string) => {
+    const count = itemBadge(href)
+    if (count <= 0) return null
+    const red = href === "/tickets" || href === "/inbox" || (href === "/sequences" && sequenceTouches.overdue > 0)
+    const mark = BADGE_MARKS[href]
+    const title =
+      href === "/signatures" ? t("signaturesBadge", { count })
+      : href === "/requests" ? t("requestsBadge", { count })
+      : href === "/sequences" ? t("sequenceTouchesBadge", { count, overdue: sequenceTouches.overdue })
+      : href === "/mtm/planograms" ? t("planogramsBadge", { count })
+      : undefined
+    return (
+      <span
+        {...(mark ? { [mark]: "" } : {})}
+        title={title}
+        className={cn("ml-auto flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white", red ? "bg-red-500" : "bg-primary")}
+      >
+        {count > 99 ? "99+" : count}
+      </span>
+    )
+  }
+  // An entry is its name alone, hung on the line that runs down from its module; the page you are on carries the dot.
+  const renderSidebarItem = (item: NavItem, inFlyout = false) => {
     const isActive = item.href === "/boards" && boardTreeShown ? pathname === "/boards" : isItemActive(item)
-    const Icon = item.icon
     return (
       <Link
         key={item.href}
@@ -549,99 +662,164 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         aria-current={isActive ? "page" : undefined}
         onClick={(event) => navigateRawHref(event, item.href)}
         className={cn(
-          "relative flex min-h-9 items-center gap-3 rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 motion-reduce:transition-none",
-          isActive
-            ? cn("font-medium text-white bg-white/[0.12] before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-5 before:w-[3px] before:rounded-r", NAV_ACTIVE_BAR)
-            : "text-white/60 hover:bg-white/[0.06] hover:text-white/90"
+          "relative flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13.5px] leading-tight transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+          isActive ? "bg-white/[0.09] font-semibold text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white",
+          isActive && !inFlyout && "before:absolute before:-left-[16.5px] before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rounded-full before:bg-[#FF9A5C]",
         )}
-        title={effectiveCollapsed ? t(item.tKey) : undefined}
       >
-        <div className={cn(
-          "relative flex h-6 w-6 items-center justify-center rounded-md shrink-0 transition-colors motion-reduce:transition-none",
-          isActive ? NAV_ACTIVE_ICON : "text-white/40"
-        )}>
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-          {item.href === "/tickets" && newTicketCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center font-bold px-1">
-              {newTicketCount > 99 ? "99+" : newTicketCount}
-            </span>
-          )}
-          {item.href === "/inbox/web-chat" && webChatUnread > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
-              {webChatUnread > 99 ? "99+" : webChatUnread}
-            </span>
-          )}
-          {item.href === "/inbox" && inboxNotifCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center font-bold px-1">
-              {inboxNotifCount > 99 ? "99+" : inboxNotifCount}
-            </span>
-          )}
-          {item.href === "/signatures" && mySignatures > 0 && (
-            <span
-              data-signatures-badge=""
-              title={t("signaturesBadge", { count: mySignatures })}
-              className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1"
-            >
-              {mySignatures > 99 ? "99+" : mySignatures}
-            </span>
-          )}
-          {item.href === "/requests" && myRequests > 0 && (
-            <span
-              data-requests-badge=""
-              title={t("requestsBadge", { count: myRequests })}
-              className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1"
-            >
-              {myRequests > 99 ? "99+" : myRequests}
-            </span>
-          )}
-          {item.href === "/sequences" && sequenceTouches.due > 0 && (
-            <span
-              data-sequence-touch-badge=""
-              title={t("sequenceTouchesBadge", { count: sequenceTouches.due, overdue: sequenceTouches.overdue })}
-              className={cn("absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full text-white text-[10px] flex items-center justify-center font-bold px-1", sequenceTouches.overdue > 0 ? "bg-red-500" : "bg-primary")}
-            >
-              {sequenceTouches.due > 99 ? "99+" : sequenceTouches.due}
-            </span>
-          )}
-          {item.href === "/mtm/planograms" && planogramPhotos > 0 && (
-            <span data-planogram-badge="" title={t("planogramsBadge", { count: planogramPhotos })} className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
-              {planogramPhotos > 99 ? "99+" : planogramPhotos}
-            </span>
-          )}
-        </div>
-        {!effectiveCollapsed && <span>{t(item.tKey)}</span>}
+        <span className="min-w-0 flex-1">{t(item.tKey)}</span>
+        {renderBadge(item.href)}
       </Link>
+    )
+  }
+  const renderGroup = (group: string) => {
+    const isOpen = openGroups.has(group)
+    const isActiveGroup = group === activeGroup
+    const moduleId = navGroupModuleId(group)
+    const GroupIcon = moduleLineIcon(moduleId)
+    return (
+      <div key={group} className="mt-0.5">
+        {/* Group header: the module's line icon and its name; the module of the page you are on is the lit one */}
+        <button
+          type="button"
+          data-testid="sidebar-group-toggle"
+          data-group={group}
+          data-active={isActiveGroup ? "true" : undefined}
+          aria-expanded={isOpen}
+          onClick={() => toggleGroup(group)}
+          className={cn(
+            "flex min-h-10 w-full select-none items-center gap-3 rounded-[11px] px-3 text-left text-sm transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+            isActiveGroup
+              ? "bg-gradient-to-r from-[#FF7A2F]/25 to-[#FF7A2F]/[0.07] font-bold text-white ring-1 ring-inset ring-[#FF9A5C]/35"
+              : cn("font-medium text-white/80 hover:bg-white/[0.06] hover:text-white", isOpen && "bg-white/[0.05] text-white"),
+          )}
+        >
+          <GroupIcon
+            data-module-icon={moduleId ?? "module"}
+            className={cn("h-5 w-5 shrink-0 transition-colors motion-reduce:transition-none", isActiveGroup ? "text-[#FF9A5C]" : "text-white/55")}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1 truncate">{t(`groups.${group}`)}</span>
+          {!isOpen && groupHasBadge(group) && (
+            <span data-testid="sidebar-group-badge" className="h-2 w-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
+          )}
+        </button>
+
+        {/* Items — smooth CSS grid height animation */}
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows] duration-200 ease-in-out motion-reduce:transition-none",
+            isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+          )}
+        >
+          <div className="overflow-hidden">
+            <div className="mb-2 ml-[21px] mt-1 space-y-px border-l border-white/[0.14] pl-3">
+              {group === "Support" ? (
+                <div data-testid="support-navigation-sections" className="space-y-1">
+                  {SUPPORT_NAV_SECTION_ORDER.map((section) => {
+                    const sectionItems = (sidebarItemsByGroup.get(group) ?? []).filter((item) => item.supportSection === section)
+                    if (sectionItems.length === 0) return null
+                    const sectionOpen = openSupportSections.has(section) || activeSupportSection === section
+                    return (
+                      <section key={section} data-testid="support-navigation-section" data-section={section}>
+                        <button
+                          type="button"
+                          data-testid="support-navigation-section-toggle"
+                          data-section={section}
+                          aria-expanded={sectionOpen}
+                          onClick={() => toggleSupportSection(section)}
+                          className="flex min-h-11 w-full items-center justify-between rounded-md px-2.5 py-1 text-[11px] font-medium text-white/55 outline-none transition-colors hover:bg-white/[0.05] hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
+                        >
+                          <span>{t(`supportSections.${section}`)}</span>
+                          <ChevronRight className={cn("h-3 w-3 transition-transform motion-reduce:transition-none", sectionOpen && "rotate-90")} aria-hidden="true" />
+                        </button>
+                        <div className={cn("grid transition-[grid-template-rows] duration-150 motion-reduce:transition-none", sectionOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+                          <div className="space-y-px overflow-hidden">{sectionItems.map((item) => renderSidebarItem(item))}</div>
+                        </div>
+                      </section>
+                    )
+                  })}
+                </div>
+              ) : (sidebarItemsByGroup.get(group) ?? []).map((item, index, items) => (
+                // Route & Field is the module's only menu: a thin line
+                // between the parts of the working day, not a nested level.
+                index > 0 && item.mtmSection && item.mtmSection !== items[index - 1].mtmSection ? (
+                  <Fragment key={item.href}>
+                    <hr data-testid="sidebar-section-divider" className="mx-2.5 my-1.5 border-white/[0.08]" />
+                    {renderSidebarItem(item)}
+                  </Fragment>
+                ) : item.href === "/boards" ? (
+                  <Fragment key={item.href}>
+                    {renderSidebarItem(item)}
+                    <SidebarBoardTree pathname={pathname} visible={boardTreeShown} />
+                  </Fragment>
+                // «Vaxtım» stands in the list under «all boards», beside «Mənim işlərim»;
+                // folded to icons there is no such list, and it is an entry of its own.
+                ) : item.href === "/boards/my-time" && boardTreeShown ? null : renderSidebarItem(item)
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
     )
   }
   // ─────────────────────────────────────────────────────────────────────────
 
   return (
+    <>
+    {drawer && (
+      <>
+        {/* the page keeps its place under the open menu */}
+        <div aria-hidden="true" className="w-16 shrink-0" />
+        <div aria-hidden="true" data-testid="sidebar-drawer-scrim" className="fixed inset-0 z-[60] bg-black/45" onClick={() => setDrawerOpen(false)} />
+      </>
+    )}
     <aside
       data-testid="sidebar"
+      data-drawer={drawer ? "open" : undefined}
       className={cn(
         "flex flex-col overflow-hidden bg-sidebar-bg backdrop-blur-xl transition-[width,padding] duration-200 motion-reduce:transition-none",
-        effectiveCollapsed ? "w-16" : "w-16 lg:w-64"
+        // folded on a computer there is room for a name under each icon; a phone keeps the narrow column
+        effectiveCollapsed ? "w-16 lg:w-[84px]" : drawer ? "w-64" : "w-16 lg:w-64",
+        drawer && "fixed inset-y-0 left-0 z-[61] shadow-2xl",
       )}
     >
-      {/* Logo header */}
-      <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
-        {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
-            CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
-        <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
-          <Logo collapsed={effectiveCollapsed} size="sm" sidebar />
-        </Link>
-        {!isNarrowViewport && (
+      {/* Header. Folded, it is one button that opens the menu — the «D» logo there led to the home page, and the arrow
+          beside it did not fit the column, so pressing the top of the folded menu never opened it (owner 2026-12-20). */}
+      {effectiveCollapsed ? (
+        <div className="flex h-14 items-center justify-center border-b border-white/10">
           <button
             type="button"
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? t("expand") : t("collapse")}
-            title={collapsed ? t("expand") : t("collapse")}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
+            data-testid="sidebar-expand"
+            onClick={expandMenu}
+            aria-label={t("expand")}
+            title={t("expand")}
+            className="flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
           >
-            <ChevronLeft className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", collapsed && "rotate-180")} />
+            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+            <span className="text-[10px] font-medium leading-none">{t("openMenu")}</span>
           </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
+          {/* «/» — the proxy sends it to this organization's own start page (lib/tenant-landing.ts): «/dashboard» is the
+              CRM's, and an organization without the CRM (Contracts alone) got «module off» from its own logo (2026-12-03) */}
+          <Link href="/" aria-label="LeadDrive" className="flex items-center gap-2 transition-opacity hover:opacity-80 motion-reduce:transition-none">
+            <Logo size="sm" sidebar />
+          </Link>
+          <button
+            type="button"
+            data-testid="sidebar-collapse"
+            onClick={foldMenu}
+            aria-label={t("collapse")}
+            title={t("collapse")}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
+          >
+            <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Menu search — hidden when sidebar is collapsed (no room for input) */}
       {!effectiveCollapsed && (
@@ -662,7 +840,7 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
               }}
               placeholder={t("searchPlaceholder", { shortcut: shortcutLabel })}
               aria-label={t("searchPlaceholder", { shortcut: shortcutLabel })}
-              className="h-11 w-full rounded-md border border-white/[0.08] bg-white/[0.06] pl-8 pr-12 text-xs text-white/90 transition-colors placeholder:text-white/35 focus:border-white/20 focus:bg-white/[0.09] focus:outline-none motion-reduce:transition-none"
+              className="h-11 w-full rounded-[10px] border border-white/[0.08] bg-white/[0.06] pl-8 pr-12 text-xs text-white/90 transition-colors placeholder:text-white/35 focus:border-white/20 focus:bg-white/[0.09] focus:outline-none motion-reduce:transition-none"
             />
             {searchQuery && (
               <button
@@ -681,9 +859,8 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
         </div>
       )}
 
-      {/* Navigation — search mode shows flat results; otherwise the normal
-          grouped accordion. Both modes share the same item-row markup. */}
-      <nav className="flex-1 overflow-y-auto p-2 sidebar-scroll">
+      {/* Navigation — search mode shows flat results; otherwise the modules, each opening its entries. */}
+      <nav className={cn("flex-1 overflow-y-auto sidebar-scroll", effectiveCollapsed ? "px-0.5 py-2 lg:px-1.5" : "p-2")}>
         {!sessionLoaded ? (
           <div className="space-y-2 px-1 pt-1" aria-busy="true">
             {Array.from({ length: 10 }).map((_, i) => (
@@ -700,8 +877,6 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
               {searchResults.map((item) => {
                 const isActive = isItemActive(item)
                 const Icon = item.icon
-                const iconColor = NAV_ACTIVE_ICON
-                const activeBar = NAV_ACTIVE_BAR
                 return (
                   <Link
                     key={item.href}
@@ -716,160 +891,105 @@ export function Sidebar({ org, sessionLoaded = true }: SidebarProps) {
                       navigateRawHref(event, item.href)
                     }}
                     className={cn(
-                      "relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm transition-all duration-150 motion-reduce:transition-none",
-                      isActive
-                        ? cn(
-                            "font-medium text-white bg-white/[0.12] before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:h-5 before:w-[3px] before:rounded-r",
-                            activeBar,
-                          )
-                        : "text-white/60 hover:bg-white/[0.06] hover:text-white/90",
+                      "relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] transition-colors duration-150 motion-reduce:transition-none",
+                      isActive ? "bg-white/[0.09] font-semibold text-white" : "text-white/65 hover:bg-white/[0.06] hover:text-white",
                     )}
                   >
-                    <div className={cn(
-                      "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all motion-reduce:transition-none",
-                      isActive ? iconColor : "text-white/40",
-                    )}>
-                      <Icon className="h-3.5 w-3.5" />
-                      {/* Badge parity with accordion view — searching for
-                          "tickets" must still surface unread counts. */}
-                      {item.href === "/tickets" && newTicketCount > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center font-bold px-1">
-                          {newTicketCount > 99 ? "99+" : newTicketCount}
-                        </span>
-                      )}
-                      {item.href === "/inbox/web-chat" && webChatUnread > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
-                          {webChatUnread > 99 ? "99+" : webChatUnread}
-                        </span>
-                      )}
-                      {item.href === "/inbox" && inboxNotifCount > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center font-bold px-1">
-                          {inboxNotifCount > 99 ? "99+" : inboxNotifCount}
-                        </span>
-                      )}
-                      {item.href === "/signatures" && mySignatures > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
-                          {mySignatures > 99 ? "99+" : mySignatures}
-                        </span>
-                      )}
-                      {item.href === "/requests" && myRequests > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full bg-primary text-white text-[10px] flex items-center justify-center font-bold px-1">
-                          {myRequests > 99 ? "99+" : myRequests}
-                        </span>
-                      )}
-                      {item.href === "/sequences" && sequenceTouches.due > 0 && (
-                        <span className={cn("absolute -top-1.5 -right-1.5 h-4 min-w-[16px] rounded-full text-white text-[10px] flex items-center justify-center font-bold px-1", sequenceTouches.overdue > 0 ? "bg-red-500" : "bg-primary")}>
-                          {sequenceTouches.due > 99 ? "99+" : sequenceTouches.due}
-                        </span>
-                      )}
-                    </div>
-                    <span className="flex-1 truncate">{t(item.tKey)}</span>
-                    <span className={cn(
-                      "text-[10px] uppercase tracking-wider opacity-50 shrink-0",
-                      NAV_GROUP_LABEL,
-                    )}>
-                      {t(`groups.${item.group}`)}
+                    <Icon className={cn("h-4 w-4 shrink-0", isActive ? NAV_ACTIVE_ICON : "text-white/45")} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{t(item.tKey)}</span>
+                    {/* Badge parity with the menu itself — searching for "tickets" must still surface unread counts. */}
+                    {renderBadge(item.href)}
+                    {/* the module the page belongs to, by its short name: the page's own name needs the room */}
+                    <span className="max-w-[40%] shrink-0 truncate text-[11px] text-white/40" title={t(`groups.${item.group}`)} data-testid="sidebar-search-result-module">
+                      {shortGroupName(item.group)}
                     </span>
                   </Link>
                 )
               })}
             </div>
           )
-        ) : (
-        groups.map((group, groupIndex) => {
-          const isOpen = effectiveCollapsed || openGroups.has(group)
-          return (
-            <div
-              key={group}
-              className={cn(
-                groupIndex > 0 && "border-t border-white/[0.06] pt-3 mt-3"
-              )}
-            >
-              {/* Group header — clickable toggle in expanded mode */}
-              {!effectiveCollapsed ? (
-                <button
-                  type="button"
-                  data-testid="sidebar-group-toggle"
-                  data-group={group}
-                  aria-expanded={openGroups.has(group)}
-                  onClick={() => toggleGroup(group)}
-                  className={cn(
-                    "mb-1.5 flex min-h-11 w-full items-center justify-between rounded-md px-3 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-                    "text-[11px] font-semibold uppercase tracking-wider select-none",
-                    "transition-colors hover:bg-white/[0.05] motion-reduce:transition-none",
-                    NAV_GROUP_LABEL
-                  )}
-                >
-                  <span>{t(`groups.${group}`)}</span>
-                  <ChevronRight
+        ) : effectiveCollapsed ? (
+          // Folded: one line icon per module with its short name under it; the module the page is in is the lit one.
+          // An icon opens its entries beside it.
+          <div className="flex flex-col items-stretch gap-0.5" data-testid="sidebar-module-rail">
+            {groups.map((group) => {
+              const name = t(`groups.${group}`)
+              const isActiveGroup = group === activeGroup
+              const moduleId = navGroupModuleId(group)
+              const RailIcon = moduleLineIcon(moduleId)
+              return (
+                <Fragment key={group}>
+                  {group === WALL_SETTINGS_GROUP && groups.length > 1 && <hr className="mx-2 my-1 border-white/10" />}
+                  <button
+                    type="button"
+                    data-testid="sidebar-module-tile"
+                    data-group={group}
+                    data-active={isActiveGroup ? "true" : undefined}
+                    aria-label={name}
+                    title={name}
+                    aria-haspopup="true"
+                    aria-expanded={flyout?.group === group}
+                    onClick={(event) => openFlyout(group, event.currentTarget)}
                     className={cn(
-                      "h-3 w-3 shrink-0 opacity-60 transition-transform duration-200 motion-reduce:transition-none",
-                      openGroups.has(group) && "rotate-90"
+                      "relative flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none lg:text-[11px]",
+                      isActiveGroup
+                        ? "bg-gradient-to-b from-[#FF7A2F]/25 to-[#FF7A2F]/[0.08] text-white ring-1 ring-inset ring-[#FF9A5C]/35"
+                        : cn("text-white/65 hover:bg-white/[0.06] hover:text-white", flyout?.group === group && "bg-white/[0.08] text-white"),
                     )}
-                  />
-                </button>
-              ) : (
-                groupIndex > 0 && <hr className="border-white/[0.06] mx-3 my-1" />
-              )}
-
-              {/* Items — smooth CSS grid height animation */}
-              <div
-                className={cn(
-                  "grid transition-[grid-template-rows] duration-200 ease-in-out motion-reduce:transition-none",
-                  isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                  >
+                    <RailIcon
+                      data-module-icon={moduleId ?? "module"}
+                      className={cn("h-[21px] w-[21px] shrink-0", isActiveGroup ? "text-[#FF9A5C]" : "text-white/60")}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span data-testid="sidebar-module-name" className="max-w-full truncate">{shortGroupName(group)}</span>
+                    {groupHasBadge(group) && (
+                      <span data-testid="sidebar-module-badge" className="absolute right-3 top-1 h-2 w-2 rounded-full bg-red-500 lg:right-5" />
+                    )}
+                  </button>
+                </Fragment>
+              )
+            })}
+          </div>
+        ) : (
+          <>
+            {groupOrder.blocks.map(({ block, groups: blockGroups }) => (
+              <Fragment key={block ?? "unnamed"}>
+                {/* a company with many modules reads the menu by the wall's blocks */}
+                {captions && block && (
+                  <div data-testid="sidebar-block-caption" className="px-3 pb-1 pt-4 text-[11px] font-semibold tracking-wide text-white/40 first:pt-1">
+                    {tw(`blocks.${block}`)}
+                  </div>
                 )}
-              >
-                <div className="overflow-hidden">
-                  {group === "Support" && !effectiveCollapsed ? (
-                    <div data-testid="support-navigation-sections" className="space-y-1">
-                      {SUPPORT_NAV_SECTION_ORDER.map((section) => {
-                        const sectionItems = (sidebarItemsByGroup.get(group) ?? []).filter((item) => item.supportSection === section)
-                        if (sectionItems.length === 0) return null
-                        const sectionOpen = openSupportSections.has(section) || activeSupportSection === section
-                        return (
-                          <section key={section} data-testid="support-navigation-section" data-section={section}>
-                            <button
-                              type="button"
-                              data-testid="support-navigation-section-toggle"
-                              data-section={section}
-                              aria-expanded={sectionOpen}
-                              onClick={() => toggleSupportSection(section)}
-                              className="flex min-h-11 w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-medium text-white/55 outline-none transition-colors hover:bg-white/[0.05] hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/60 motion-reduce:transition-none"
-                            >
-                              <span>{t(`supportSections.${section}`)}</span>
-                              <ChevronRight className={cn("h-3 w-3 transition-transform motion-reduce:transition-none", sectionOpen && "rotate-90")} aria-hidden="true" />
-                            </button>
-                            <div className={cn("grid transition-[grid-template-rows] duration-150 motion-reduce:transition-none", sectionOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-                              <div className="overflow-hidden pl-1">{sectionItems.map(renderSidebarItem)}</div>
-                            </div>
-                          </section>
-                        )
-                      })}
-                    </div>
-                  ) : (sidebarItemsByGroup.get(group) ?? []).map((item, index, items) => (
-                    // Route & Field is the module's only menu: a thin line
-                    // between the parts of the working day, not a nested level.
-                    index > 0 && item.mtmSection && item.mtmSection !== items[index - 1].mtmSection ? (
-                      <Fragment key={item.href}>
-                        <hr data-testid="sidebar-section-divider" className="mx-3 my-1.5 border-white/[0.08]" />
-                        {renderSidebarItem(item)}
-                      </Fragment>
-                    ) : item.href === "/boards" ? (
-                      <Fragment key={item.href}>
-                        {renderSidebarItem(item)}
-                        <SidebarBoardTree pathname={pathname} visible={boardTreeShown} />
-                      </Fragment>
-                    // «Vaxtım» stands in the list under «all boards», beside «Mənim işlərim»;
-                    // folded to icons there is no such list, and it is an entry of its own.
-                    ) : item.href === "/boards/my-time" && boardTreeShown ? null : renderSidebarItem(item)
-                  ))}
-                </div>
-              </div>
-            </div>
-          )
-        })
+                {blockGroups.map(renderGroup)}
+              </Fragment>
+            ))}
+            {groupOrder.settings && (
+              <div className={cn(groupOrder.blocks.length > 0 && "mt-3 border-t border-white/10 pt-2")}>{renderGroup(WALL_SETTINGS_GROUP)}</div>
+            )}
+          </>
         )}
       </nav>
+      {flyout && effectiveCollapsed && typeof document !== "undefined" && createPortal(
+        <div
+          ref={flyoutRef}
+          role="menu"
+          aria-label={t(`groups.${flyout.group}`)}
+          data-testid="sidebar-module-flyout"
+          data-group={flyout.group}
+          className="bg-sidebar-bg fixed z-[70] w-64 overflow-y-auto rounded-xl border border-white/10 p-2 shadow-2xl"
+          style={{ top: flyout.top, left: flyout.left, maxHeight: `calc(100vh - ${flyout.top + 8}px)` }}
+        >
+          <div className="mb-1 flex items-center gap-2.5 border-b border-white/[0.08] px-2.5 pb-2 pt-1.5">
+            <FlyoutIcon className={cn("h-5 w-5 shrink-0", flyout.group === activeGroup ? "text-[#FF9A5C]" : "text-white/60")} strokeWidth={1.75} aria-hidden="true" />
+            <b className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{t(`groups.${flyout.group}`)}</b>
+          </div>
+          <div className="space-y-px">{(sidebarItemsByGroup.get(flyout.group) ?? []).map((item) => renderSidebarItem(item, true))}</div>
+        </div>,
+        document.body,
+      )}
     </aside>
+    </>
   )
 }

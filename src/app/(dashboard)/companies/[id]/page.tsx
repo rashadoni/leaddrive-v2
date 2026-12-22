@@ -13,11 +13,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CardSignatures } from "@/components/signatures/card-signatures"
 import { CompanyContracts, useCompanyContracts } from "@/components/contracts/company-contracts"
 import {
-  ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users, Pencil,
+  ArrowLeft, Building2, Globe, Mail, Phone, MapPin, Users,
   DollarSign, Loader2, ChevronDown, ChevronRight, Clock, Briefcase,
   TicketCheck, TrendingUp, Activity, Handshake, MessageSquare, Plus, FileText
 } from "lucide-react"
-import { ActionTile, MoreActions, RecordActionBar, RecordDocTiles, type DocTile } from "@/components/record-actions/record-actions"
+import { ActionTile, RecordActionBar, RecordDocTiles, type DocTile } from "@/components/record-actions/record-actions"
+import { RecordEditButton } from "@/components/record-actions/record-title"
 import { ColorStatCard } from "@/components/color-stat-card"
 import { InfoHint } from "@/components/info-hint"
 import { CompanyForm } from "@/components/company-form"
@@ -278,11 +279,11 @@ export default function CompanyDetailPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => router.push("/companies")}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1 basis-[240px]">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg flex-shrink-0">
               {company.name.charAt(0)}
@@ -301,11 +302,12 @@ export default function CompanyDetailPage() {
             </div>
           </div>
         </div>
+        {mayWrite && <RecordEditButton label={tc("edit")} hint={t("actions.editSub")} onClick={() => setEditOpen(true)} testId="company-edit-open" />}
       </div>
 
-      {/* ── Under the title: the frequent action as a tile, the rare ones under «Daha çox», the company's
+      {/* ── Under the title: the frequent actions as tiles («Redaktə et» stands by the title), the company's
           documents as tiles that open their tab (owner 2026-12-15, src/components/record-actions). ── */}
-      {(mayDeals || mayWrite) && (
+      {(mayDeals || mayContracts) && (
         <RecordActionBar tourId="company-actions">
           {mayDeals && (
             <ActionTile testId="company-action-deal" icon={<Handshake />} tint="orange" title={t("newDeal")} sub={t("actions.newDealSub")} onClick={() => setDealOpen(true)} />
@@ -313,7 +315,6 @@ export default function CompanyDetailPage() {
           {mayContracts && (
             <ActionTile testId="company-action-contract" icon={<FileText />} tint="blue" title={t("actions.newContract")} sub={t("actions.newContractSub")} onClick={() => router.push(`/contracts/new?company=${encodeURIComponent(company.id)}`)} />
           )}
-          <MoreActions testId="company-more" items={mayWrite ? [{ id: "edit", label: tc("edit"), sub: t("actions.editSub"), icon: <Pencil />, onClick: () => setEditOpen(true), testId: "company-edit-open" }] : []} />
         </RecordActionBar>
       )}
 

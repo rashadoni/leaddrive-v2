@@ -92,6 +92,29 @@ describe("a product the catalog does not have (owner 2026-12-14)", () => {
   })
 })
 
+describe("the product list inside a deal (2026-12-22)", () => {
+  it("stands in the section's own flow — its frame cuts whatever lies over it — and has no block of options", async () => {
+    // On a live deal the list, lying over the section, showed three rows of nineteen: the section is `overflow-hidden`.
+    const catalog = [
+      { id: "p-crm", name: "CRM", sku: null, productType: "subscription", price: 45, currency: "AZN", billingPeriod: "month", unit: "пользователь", priceMode: "fixed", isActive: true },
+      { id: "p-ai", name: "ИИ-ответы", sku: null, productType: "subscription", price: 90, currency: "AZN", billingPeriod: "month", unit: "пакет", priceMode: "fixed", optionalInQuote: true, isActive: true },
+    ]
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify({ success: true, data: String(url).startsWith("/api/v1/products") ? catalog : SAVED }), { status: 200 })))
+    const add = [...container.querySelectorAll("button")].find((b) => tidy(b.textContent) === d.addProduct)!
+    await act(async () => { add.click() })
+    const search = container.querySelector<HTMLInputElement>(`input[placeholder="${d.searchProduct}"]`)!
+    await act(async () => search.focus())
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+
+    const list = byTestId("product-picker")!
+    expect(list.className).not.toMatch(/(^|\s)absolute(\s|$)/)
+    // In a deal an option is a line like any other: it stands with what is paid the same way.
+    expect(byTestId("product-block-optional")).toBeNull()
+    expect(byTestId("product-group-optional")).toBeNull()
+    expect(list.querySelectorAll("[data-product-option]")).toHaveLength(2)
+  })
+})
+
 describe("a deal's product lines paid every month", () => {
   it("the monthly line says so, and the amount is the subscription over twelve months plus the one-time part", () => {
     expect(tidy(byTestId("deal-line-period")?.textContent)).toBe(`${d.paidMonthly} · ${d.priceByQuantity}`)

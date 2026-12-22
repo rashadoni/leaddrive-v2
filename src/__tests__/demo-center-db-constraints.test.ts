@@ -45,7 +45,7 @@ const scratch = vi.hoisted(() => {
 })
 
 const mail = vi.hoisted(() => ({
-  sendDemoAccessEmail: vi.fn<(input: { to: string; token: string }) => Promise<{ success: boolean; messageId: string }>>(
+  sendDemoAccessEmail: vi.fn<(input: { to: string; token: string; brand?: unknown }) => Promise<{ success: boolean; messageId: string }>>(
     async () => ({ success: true, messageId: "ci-message" }),
   ),
   sendDemoRequestNotification: vi.fn<(input: { requestId: string }) => Promise<{ success: boolean; messageId: string }>>(
@@ -112,7 +112,7 @@ pgDescribe("demo tables on a real Postgres", () => {
     if (scratch) execute(adminUrl!, ["--stdin"], `DROP DATABASE IF EXISTS "${scratch.name}" WITH (FORCE);`)
   }, 60_000)
 
-  async function storedRequest(email: string) {
+  async function storedRequest(email: string, source?: string) {
     return bypass(() =>
       prisma.demoRequest.create({
         data: {
@@ -123,8 +123,9 @@ pgDescribe("demo tables on a real Postgres", () => {
           emailDomain: email.split("@")[1],
           locale: "az",
           consentAt: new Date(),
+          ...(source ? { source } : {}),
         },
-        select: { id: true, name: true, company: true, email: true, emailNormalized: true, locale: true },
+        select: { id: true, name: true, company: true, email: true, emailNormalized: true, locale: true, source: true },
       }),
     )
   }
@@ -260,6 +261,31 @@ pgDescribe("demo tables on a real Postgres", () => {
         linkExpiresAt: new Date(Date.now() + 86_400_000), createdBy: "user-admin", moduleIds: ["crm"], liveSocialEnabled: true,
       },
     }))).rejects.toThrow(/demo_grants_live_social_scenario_check/)
+  })
+
+  it("keeps LeadDrive's own number and Meta app out of a partner's demo, whoever issues it", async () => {
+    const { autoIssueDemoGrant } = await import("@/lib/demo-center/auto-issue")
+    const { issueDemoGrant } = await import("@/lib/demo-center/issue-grant")
+    const { PROSPECT_TO_CLOSED_WON } = await import("@/lib/demo-center/journey")
+    const live = { liveCallEnabled: true, liveWhatsAppEnabled: true, liveSocialEnabled: true }
+    const off = { liveCallEnabled: false, liveWhatsAppEnabled: false, liveSocialEnabled: false }
+
+    const request = await storedRequest("partner@example.az", "biznesdoktoru.az")
+    expect(await autoIssueDemoGrant({ request })).toBe("issued")
+    expect(await bypass(() => prisma.demoGrant.findFirstOrThrow({ where: { requestId: request.id } }))).toMatchObject({ ...off, status: "SENT" })
+    expect(mail.sendDemoAccessEmail).toHaveBeenLastCalledWith(expect.objectContaining({ brand: expect.objectContaining({ company: "Biznes Doktoru" }) }))
+
+    const options = { moduleIds: [], scenarioId: PROSPECT_TO_CLOSED_WON.scenarioId, linkValidDays: 7, sessionDurationMinutes: 120, inactivityMinutes: 30, locale: "az", liveCallEnabled: true, liveSocialEnabled: true }
+    const grantOf = async (from: typeof request) => {
+      const issued = await issueDemoGrant({ request: from, options, actorUserId: "user-admin" })
+      if (!issued.ok) throw new Error(`issue failed: ${JSON.stringify(issued)}`)
+      return bypass(() => prisma.demoGrant.findUniqueOrThrow({ where: { id: issued.grantId }, include: { events: { where: { eventType: "ISSUED" } } } }))
+    }
+    const partners = await grantOf(request)
+    expect(partners).toMatchObject(off)
+    expect(partners.events[0].metadata).toMatchObject({ brand: "biznesdoktoru.az", liveCallEnabled: false, liveSocialEnabled: false })
+    // The same ticks on LeadDrive's own request are kept.
+    expect(await grantOf(await storedRequest("own@example.az"))).toMatchObject(live)
   })
 
   it("stores every event type the demo code writes", async () => {

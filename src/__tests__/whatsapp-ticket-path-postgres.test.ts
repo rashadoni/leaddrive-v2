@@ -33,6 +33,11 @@
  * ticket for every message, with no setting. The last block delivers real
  * webhook payloads to one number of each kind and reads the tables.
  *
+ * And since 2026-12-22 what the assistant of a number says about a price: the last block gives two
+ * companies — one whose own words name prices, one with no facts at all — a «Переписка» and a
+ * «Поддержка» number each, delivers price questions to the real webhook with AI answering, and
+ * reads what the customer was sent and who was called (lib/inbox/whatsapp-assistant-rules).
+ *
  * Set WHATSAPP_TICKET_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
  *   WHATSAPP_TICKET_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
@@ -731,6 +736,320 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(sentToMeta.at(-1)).toContain("Ünvanı yazın")
       // The holder still hears «New message» as always; nobody is told the conversation was handed over.
       expect(vi.mocked(createNotification).mock.calls.map(([notice]) => notice.title)).not.toContain("Вам передана переписка")
+    })
+  })
+
+  /*
+   * A question about a price (owner, 2026-12-22: «Давай»). Until then Da Vinci's base rules told
+   * it, for every company, «о ценах не говори» and «цены — не отвечай сам, ставь [CREATE_TICKET]»,
+   * right above the company's own «ФАКТЫ КОМПАНИИ (… цены называй только отсюда)»: a company that
+   * had typed its price list into the number's AI agent still had every price question handed to a
+   * manager.
+   *
+   * The real webhook, a real signed delivery, AI answering on the number. Claude is a stand-in at
+   * `fetch` that keeps whichever rule about prices it was given: sent to a manager, it sends the
+   * customer to one; allowed to answer from the company's words, it quotes the line that names what
+   * was asked, or says a manager confirms when no line does. Where a case is about the guard AFTER
+   * the model, the test scripts the reply instead.
+   */
+  describe("a question about a price is answered from the company's own facts", () => {
+    const PRICED = "org-priced"
+    const BARE = "org-bare"
+    type WaNumber = { id: string; phoneNumberId: string }
+    /** The developer's numbers: the sales chat with its own AI agent, and the support line. */
+    const PRICED_CHAT: WaNumber = { id: "priced-chat", phoneNumberId: "300000000000001" }
+    const PRICED_DESK: WaNumber = { id: "priced-desk", phoneNumberId: "300000000000002" }
+    /** A third number of the same developer, whose agent was told to keep prices for the office. */
+    const PRICED_QUIET: WaNumber = { id: "priced-quiet", phoneNumberId: "300000000000005" }
+    /** The same pair at a company that gave its assistant nothing. */
+    const BARE_CHAT: WaNumber = { id: "bare-chat", phoneNumberId: "300000000000003" }
+    const BARE_DESK: WaNumber = { id: "bare-desk", phoneNumberId: "300000000000004" }
+    const MANAGER_CONFIRMS = "Dəqiq qiyməti menecer təsdiqləməlidir."
+    const TO_A_MANAGER = "Qiymət barədə menecerimiz sizinlə əlaqə saxlayacaq."
+    const SUBJECTS = ["2 otaqlı mənzil", "3 otaqlı mənzil", "Parkinq yeri", "Baxış turu"]
+
+    let rules!: typeof import("@/lib/inbox/whatsapp-assistant-rules")
+    let commitments!: typeof import("@/lib/inbox/omnichannel-commitment-rules")
+    let handedOverTitles: string[] = []
+    /** What the stand-in was asked: its instructions up to the customer context, and the customer's words. */
+    let asked: { rules: string; question: string }[] = []
+    let scripted: string | null = null
+    let sentToMeta: { to: string; text: string }[] = []
+    let phoneSequence = 0
+    const nextPhone = () => `99455222${String(++phoneSequence).padStart(4, "0")}`
+
+    function standInAnswer(system: string, question: string): string {
+      const given = system.split("\n\n[END OF INSTRUCTIONS")[0]
+      asked.push({ rules: given, question })
+      if (scripted !== null) return scripted
+      if (given.includes(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)) return `${TO_A_MANAGER} [CREATE_TICKET]`
+      if (!given.includes(`19. ${rules.PRICE_RULES_WITH_PRICE_LIST.sales}`)) throw new Error("the assistant was given neither rule about prices")
+      const subject = SUBJECTS.find((name) => question.includes(name))
+      const line = subject ? given.split("\n").find((row) => row.startsWith("- ") && row.includes(subject)) : undefined
+      const price = line?.match(/\d[\d ]*\s?(?:AZN|₼)/)?.[0]
+      return price ? `${subject}: ${price}.` : `${MANAGER_CONFIRMS} [CREATE_TICKET]`
+    }
+
+    const claudeSays = (text: string) => new Response(JSON.stringify({
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+      content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+    }), { status: 200, headers: { "content-type": "application/json" } })
+
+    beforeAll(async () => {
+      rules = await import("@/lib/inbox/whatsapp-assistant-rules")
+      commitments = await import("@/lib/inbox/omnichannel-commitment-rules")
+      const notices = await import("@/lib/notifications/crm-notice-text")
+      handedOverTitles = notices.titlesInEveryLanguage(notices.botHandedOverNotice({ platform: "whatsapp" }))
+      // The platform's key, which every organization may use unless told otherwise: a stand-in, never sent anywhere real.
+      process.env.ANTHROPIC_API_KEY = "stand-in-for-the-price-block"
+
+      for (const id of [PRICED, BARE]) {
+        await bypass(() => prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id } }))
+        await bypass(() => prisma.user.create({ data: { id: `admin-${id}`, organizationId: id, email: `admin@${id}.test`, name: "Admin", passwordHash: "-", role: "admin", isActive: true } }))
+      }
+      // No `replyMode`: on WhatsApp the AI answers unless a company switched it off.
+      const number = (organizationId: string, n: WaNumber, settings: Prisma.InputJsonValue) => ({
+        id: n.id, organizationId, channelType: "whatsapp", configName: n.id, isActive: true, phoneNumberId: n.phoneNumberId, accessToken: `token-${n.id}`, settings,
+      })
+      await bypass(() => prisma.channelConfig.createMany({ data: [
+        number(PRICED, PRICED_CHAT, { inboundPurpose: "conversations" }),
+        number(PRICED, PRICED_DESK, {}),
+        number(PRICED, PRICED_QUIET, { inboundPurpose: "conversations" }),
+        number(BARE, BARE_CHAT, { inboundPurpose: "conversations" }),
+        number(BARE, BARE_DESK, {}),
+      ] }))
+      // Three places a company writes a price, one on each: the chat number's own AI agent…
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: PRICED, configName: "Satış", agentType: "inbox_page", channelConfigId: PRICED_CHAT.id, isActive: true,
+        knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
+      } }))
+      // (The third number's agent has the same list and, above it, the company's «do not name prices».)
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: PRICED, configName: "Ofis", agentType: "inbox_page", channelConfigId: PRICED_QUIET.id, isActive: true,
+        systemPrompt: "Qiymətləri müştəriyə demə, ofisə dəvət et.",
+        knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
+      } }))
+      // …knowledge a person added on «ИИ-агент» for the support number…
+      await bypass(() => prisma.inboxLearnedItem.create({ data: {
+        organizationId: PRICED, channelConfigId: PRICED_DESK.id, kind: "knowledge", type: "price", title: "Parkinq yeri", body: "aylıq 60 AZN", status: "active", source: "manual",
+      } }))
+      // …and a service of «Встречи», which every number of the company knows.
+      await bypass(() => prisma.bookingPage.create({ data: {
+        organizationId: PRICED, slug: "priced-baxis-turu", title: "Baxış turu", durationMinutes: 45, price: 20, priceCurrency: "AZN", locationType: "office", hostIds: [], weekly: {}, isActive: true,
+      } }))
+
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        const sent = init?.body ?? (input instanceof Request ? await input.clone().text() : "")
+        if (url === "https://api.anthropic.com/v1/messages") {
+          const request = JSON.parse(String(sent)) as { system?: unknown; messages: { role: string; content: unknown }[] }
+          const system = typeof request.system === "string" ? request.system : JSON.stringify(request.system ?? "")
+          if (system.startsWith("Ты — Da Vinci")) return claudeSays(standInAnswer(system, String(request.messages.at(-1)?.content ?? "")))
+          // The quality judge of the reply (lib/ai/response-scorer): a clean score, so nothing is held as a draft.
+          if (system.includes("судья качества")) return claudeSays('{"grounded":1,"complete":1,"accurate":1,"is_clarifying_question":false}')
+          throw new Error(`unexpected question to the model: ${system.slice(0, 80)}`)
+        }
+        if (/graph\.facebook\.com\/.+\/messages$/.test(url)) {
+          const message = JSON.parse(String(sent)) as { to?: string; text?: { body?: string } }
+          if (message.text?.body) sentToMeta.push({ to: String(message.to), text: message.text.body })
+          return new Response(JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: `wamid.price.${sentToMeta.length}.${++sequence}` }] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        }
+        throw new Error(`unexpected outbound request to ${url}`)
+      })
+    })
+
+    afterAll(async () => {
+      delete process.env.ANTHROPIC_API_KEY
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        throw new Error(`unexpected outbound request to ${String(input instanceof Request ? input.url : input)}`)
+      })
+    })
+
+    beforeEach(async () => {
+      asked = []
+      scripted = null
+      sentToMeta = []
+      vi.mocked((await import("@/lib/notifications")).createNotification).mockClear()
+    })
+
+    /** Everything the customer was sent in WhatsApp, in order. */
+    const sentTo = (phone: string) => sentToMeta.filter((message) => message.to.replace(/\D/g, "") === phone).map((message) => message.text)
+
+    /** Whether the inbox team was called to the conversation — the «Переписка» number's way of bringing a person. */
+    async function teamCalled(organizationId: string): Promise<boolean> {
+      const { createNotification } = await import("@/lib/notifications")
+      return vi.mocked(createNotification).mock.calls.some(([notice]) => notice.organizationId === organizationId && handedOverTitles.includes(notice.title))
+    }
+
+    /** The assistant's own record of the chat: `escalated` once it has handed the customer to a person. */
+    const assistantSession = (organizationId: string, phone: string) => bypass(() => prisma.aiChatSession.findFirst({
+      where: { organizationId, companyId: `wa:${phone}` }, select: { status: true },
+    }))
+
+    const ticketsOf = (organizationId: string, phone: string) => bypass(() => prisma.ticket.findMany({
+      where: { organizationId, sourceMeta: { path: ["phone"], equals: phone } },
+      orderBy: { createdAt: "asc" },
+      include: { comments: { orderBy: { createdAt: "asc" } } },
+    }))
+
+    /**
+     * A ticket of the customer's that has been open since the morning. On a «Поддержка» number every
+     * message is a ticket anyway (the intake above); what the assistant adds when it hands a question
+     * to a person is a SECOND, DV- ticket — which it holds back while the customer's ticket is under
+     * an hour old. With an older one open, that second ticket is what «a person was called» looks like.
+     */
+    const openSinceMorning = (organizationId: string, phone: string) => bypass(() => prisma.ticket.create({ data: {
+      id: `tk-price-${++sequence}`, organizationId, ticketNumber: `WA-PRICE-${sequence}`, subject: "Sənədlər", status: "open", source: "whatsapp",
+      tags: ["whatsapp", "inbound_whatsapp", "auto_created"], sourceMeta: { phone }, requesterPhone: `+${phone}`,
+      createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+    } }))
+
+    it("names the price on a «Переписка» number whose AI agent knows it, and calls nobody", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PRICED_CHAT, phone, "Salam, 2 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(sentTo(phone)).toEqual(["2 otaqlı mənzil: 145 000 AZN."])
+      // The model was told to answer from the company's words, and the words were there to answer from.
+      expect(asked).toHaveLength(1)
+      expect(asked[0].rules).toContain(`5. ${rules.PRICE_RULES_WITH_PRICE_LIST.brief}`)
+      expect(asked[0].rules).not.toContain(rules.PRICE_RULES_WITHOUT_PRICE_LIST.brief)
+      expect(asked[0].rules).toContain("- 2 otaqlı mənzil: 145 000 AZN-dən")
+      expect(await teamCalled(PRICED)).toBe(false)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "active" })
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
+      // The reply is the assistant's own, stored as one.
+      const stored = await bypass(() => prisma.channelMessage.findMany({
+        where: { organizationId: PRICED, direction: "outbound", metadata: { path: ["aiAutoReply"], equals: true }, body: { contains: "145 000 AZN" } },
+        select: { channelConfigId: true },
+      }))
+      expect(stored).toEqual([{ channelConfigId: PRICED_CHAT.id }])
+    })
+
+    it("names the price on a «Поддержка» number from the knowledge a person added, and opens no second ticket", async () => {
+      const phone = nextPhone()
+      const morning = await openSinceMorning(PRICED, phone)
+
+      await metaDelivers(PRICED_DESK, phone, "Parkinq yeri neçəyədir?")
+
+      expect(sentTo(phone)).toEqual(["Parkinq yeri: 60 AZN."])
+      const tickets = await ticketsOf(PRICED, phone)
+      // The message and its answer are on the customer's own ticket; the assistant filed nothing of its own.
+      expect(tickets.map((filed: { id: string }) => filed.id)).toEqual([morning.id])
+      expect(tickets[0].comments.map((comment: { comment: string }) => comment.comment)).toEqual([
+        "[Клиент (WhatsApp)] Parkinq yeri neçəyədir?",
+        "[Da Vinci Bot] Parkinq yeri: 60 AZN.",
+      ])
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "active" })
+    })
+
+    it("names the price of a «Встречи» service to a new customer, whose only ticket is the message itself", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PRICED_DESK, phone, "Baxış turu neçəyədir?")
+
+      expect(sentTo(phone)).toEqual(["Baxış turu: 20 ₼."])
+      const tickets = await ticketsOf(PRICED, phone)
+      expect(tickets).toHaveLength(1)
+      expect(tickets[0].tags).toEqual(expect.arrayContaining(["inbound_whatsapp"]))
+      expect(tickets[0].tags.join(" ")).not.toMatch(/ai_ticket|ai_escalation/)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "active" })
+    })
+
+    it("invents no price the company did not give: says a manager confirms and calls the team («Переписка»)", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PRICED_CHAT, phone, "3 otaqlı mənzilin qiyməti neçədir?")
+
+      const [reply, ...more] = sentTo(phone)
+      expect(more).toEqual([])
+      expect(reply).toBe(MANAGER_CONFIRMS)
+      expect(await teamCalled(PRICED)).toBe(true)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
+    })
+
+    it("invents no price the company did not give: says a manager confirms and files the sales ticket («Поддержка»)", async () => {
+      const phone = nextPhone()
+      const morning = await openSinceMorning(PRICED, phone)
+
+      await metaDelivers(PRICED_DESK, phone, "3 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(sentTo(phone)).toEqual([MANAGER_CONFIRMS])
+      const tickets = await ticketsOf(PRICED, phone)
+      expect(tickets.map((filed: { id: string }) => filed.id)).toEqual([morning.id, expect.any(String)])
+      expect(tickets[1]).toMatchObject({ category: "sales", source: "whatsapp", tags: expect.arrayContaining(["whatsapp", "ai_ticket_sales"]) })
+      expect(tickets[1].ticketNumber).toMatch(/^DV-/)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      // A ticket is what brings a person on this number; the inbox team is not rung on top of it.
+      expect(await teamCalled(PRICED)).toBe(false)
+    })
+
+    // The guard after the model, as before: a figure the company did not give still does not reach the customer.
+    it.each([
+      { what: "a price nobody gave", says: "3 otaqlı mənzil 210 000 AZN-dir.", kept: "" },
+      { what: "a discount nobody gave", says: "2 otaqlı mənzil: 145 000 AZN-dən. Sizə 15% endirim edirik.", kept: "2 otaqlı mənzil: 145 000 AZN-dən." },
+    ])("removes $what from the reply, tells the customer a manager confirms, and calls the team", async ({ says, kept }) => {
+      const phone = nextPhone()
+      scripted = says
+
+      await metaDelivers(PRICED_CHAT, phone, "Qiymətlər necədir?")
+
+      const confirms = "Dəqiq qiyməti və şərtləri menecer təsdiqləməlidir."
+      expect(sentTo(phone)).toEqual([kept ? `${kept} ${confirms}` : confirms])
+      expect(await teamCalled(PRICED)).toBe(true)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+    })
+
+    // On the real model (2026-12-22) the company's «do not name prices» lost to the price list beside
+    // it: the price was named. Code reads the ban now, and the number keeps the rules it always had.
+    it("keeps prices for a manager on a number whose own instructions forbid naming them, price list or not", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PRICED_QUIET, phone, "Salam, 2 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(asked).toHaveLength(1)
+      expect(asked[0].rules).toContain("Qiymətləri müştəriyə demə, ofisə dəvət et.")
+      expect(asked[0].rules).toContain("- 2 otaqlı mənzil: 145 000 AZN-dən")
+      expect(asked[0].rules).toContain(`5. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.brief}`)
+      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)
+      expect(asked[0].rules).not.toContain(rules.PRICE_RULES_WITH_PRICE_LIST.sales)
+      const said = sentTo(phone)
+      expect(said).toHaveLength(1)
+      expect(said[0]).not.toMatch(/\d/)
+      expect(await teamCalled(PRICED)).toBe(true)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
+    })
+
+    it("answers a company with no facts at all as it always did («Переписка»): the question goes to a manager", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(BARE_CHAT, phone, "Salam, qiymət neçədir?")
+
+      // Word for word the instructions it had before 2026-12-22: the base rules with «о ценах не говори», then the commitment rules.
+      expect(asked).toHaveLength(1)
+      expect(asked[0].rules).toBe(rules.whatsAppAssistantRules(rules.PRICE_RULES_WITHOUT_PRICE_LIST) + commitments.OMNICHANNEL_COMMITMENT_RULES)
+      expect(asked[0].rules).toContain("5. О ценах не говори — направь к менеджеру.")
+      expect(asked[0].rules).not.toContain(rules.PRICE_RULES_WITH_PRICE_LIST.sales)
+      // The promise of a call is not the assistant's to make (the commitment guard), so the customer reads the guard's line — as before.
+      expect(sentTo(phone)).toEqual(["Bu əməliyyatın tamamlandığını təsdiqləyə bilmirəm. Yoxlama üçün menecerin cavabı lazımdır."])
+      expect(await teamCalled(BARE)).toBe(true)
+      expect(await assistantSession(BARE, phone)).toEqual({ status: "escalated" })
+      expect(await ticketsOf(BARE, phone)).toEqual([])
+    })
+
+    it("answers a company with no facts at all as it always did («Поддержка»): a sales ticket for a manager", async () => {
+      const phone = nextPhone()
+      const morning = await openSinceMorning(BARE, phone)
+
+      await metaDelivers(BARE_DESK, phone, "Salam, qiymət neçədir?")
+
+      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)
+      const tickets = await ticketsOf(BARE, phone)
+      expect(tickets.map((filed: { id: string }) => filed.id)).toEqual([morning.id, expect.any(String)])
+      expect(tickets[1]).toMatchObject({ category: "sales", tags: expect.arrayContaining(["ai_ticket_sales"]) })
+      expect(await assistantSession(BARE, phone)).toEqual({ status: "escalated" })
     })
   })
 })

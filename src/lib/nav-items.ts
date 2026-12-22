@@ -22,7 +22,7 @@ import {
   CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Receipt, Calculator, Brain,
-  Ticket, BookOpen, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
+  Ticket, BookOpen, Percent, BarChart3, Mail, MessageSquare, MessageCircle, Zap,
   Settings, DollarSign, Target, Send, Clock,
   TrendingUp, Filter, Workflow, Server, Bell, CalendarDays, Headphones, Package, RefreshCw,
   FolderKanban, Wallet, MapPin, Route, Camera, AlertTriangle,
@@ -35,7 +35,7 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
-  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks,
+  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -442,11 +442,20 @@ export const navItems: NavItem[] = [
   // the sections behind it come with the next cards. The forms of «Настройки» open from
   // its page (src/lib/erp/settings-menu.ts): out of the sidebar, in the search.
   { module: "warehouse", href: "/warehouse", icon: Warehouse, tKey: "warehousePanel", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
+  // The directories of «Номенклатура» and the file loading open from its page.
+  { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
+  { module: "warehouse", href: "/warehouse/units", icon: Ruler, tKey: "warehouseUnits", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
+  { module: "warehouse", href: "/warehouse/file-load", icon: FileUp, tKey: "warehouseFileLoad", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/functionality", icon: ToggleRight, tKey: "accountingFunctionality", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "accounting", href: "/accounting/settings/parameters", icon: ListChecks, tKey: "accountingParameters", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/policy", icon: BookOpen, tKey: "accountingPolicy", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/taxes", icon: Percent, tKey: "accountingTaxes", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/chart", icon: ClipboardList, tKey: "accountingChart", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
+  { module: "accounting", href: "/accounting/settings/parameters/chart", icon: SlidersHorizontal, tKey: "accountingChartSetup", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
   { module: "analytics", href: "/reports", icon: BarChart3, tKey: "reports", group: "Analytics" },
   { module: "analytics", href: "/reports/builder", icon: FileSpreadsheet, tKey: "reportBuilder", group: "Analytics" },
   { module: "analytics", href: "/ai/actions", icon: Inbox, tKey: "aiActions", group: "Analytics", addon: "ai" },
@@ -598,6 +607,9 @@ export const navItems: NavItem[] = [
   //   - nothing     — /settings/notifications is the person's OWN preferences.
   // The dashboard layout refuses the same pages by URL (isNavPathRoleBlocked).
   { module: "settings", href: "/settings/organization", icon: Building2, tKey: "organizationSettings", group: "Settings", permissionScope: "settings" },
+  // «Помощник настройки» (src/lib/setup-helper.ts): its steps write the company's settings, so it is the
+  // administrators' — the page says so to anyone else who opens its address.
+  { module: "settings", href: "/settings/setup-helper", icon: SlidersHorizontal, tKey: "setupHelper", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/billing", icon: CreditCard, tKey: "billingSettings", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/roles", icon: UserCog, tKey: "rolesSettings", group: "Settings", allowedRoles: ADMIN_ROLES },
   { module: "settings", href: "/settings/security", icon: Lock, tKey: "securitySettings", group: "Settings", allowedRoles: ADMIN_ROLES },

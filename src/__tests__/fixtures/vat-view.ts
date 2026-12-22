@@ -51,7 +51,7 @@ export function vatView(): VatView {
     month: {
       month: "2026-10", state: "questions", due: "2026-11-20", ready: false, earlierOpen: null, lines: october.lines, declared: null,
       questions: [
-        { kind: "payment", id: "bank:b-1", day: "2026-10-22", vat: 54000, name: "«Memar Dizayn» MMC", label: "ƏDV", likely: { id: "p-link", serial: "MT261010000260", name: "«Memar Dizayn» MMC" } },
+        { kind: "payment", id: "bank:b-1", day: "2026-10-22", vat: 54000, name: "«Memar Dizayn» MMC", label: "ƏDV", likely: { id: "p-link", serial: "MT261010000260", name: "«Memar Dizayn» MMC", sure: false } },
         { kind: "awaiting", id: "p-approve", serial: "MT261010000288", name: "«Təmiz Ofis» MMC", vat: 18000 },
         { kind: "receipt", id: "bank:b-2", day: "2026-10-26", name: "«Şəfəq Market» MMC", amount: 236000, mode: "gross", label: "Avans", source: "bank" },
         { kind: "special", id: "2026-10" },

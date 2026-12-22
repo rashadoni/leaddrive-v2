@@ -33,6 +33,7 @@ export function DemoRequestEditor({
   liveCallAvailable,
   liveSocialAvailable,
   requestPhoneCallable,
+  partnerName = null,
   requestStatus,
   requestedModuleIds,
   modules,
@@ -45,6 +46,8 @@ export function DemoRequestEditor({
   liveSocialAvailable: boolean
   /** The request carries an Azerbaijani mobile: the only number the live call may ring. */
   requestPhoneCallable: boolean
+  /** The partner whose site the request came from (src/lib/demo-center/brand.ts): the demo carries that name and nothing in it is live. */
+  partnerName?: string | null
   requestStatus: string
   requestedModuleIds: string[]
   modules: ModuleOption[]
@@ -111,8 +114,8 @@ export function DemoRequestEditor({
           ...(journey
             ? {
               scenarioId: PROSPECT_TO_CLOSED_WON.scenarioId,
-              liveCallEnabled: liveCall && liveCallAvailable && requestPhoneCallable,
-              liveSocialEnabled: liveSocial && liveSocialAvailable,
+              liveCallEnabled: !partnerName && liveCall && liveCallAvailable && requestPhoneCallable,
+              liveSocialEnabled: !partnerName && liveSocial && liveSocialAvailable,
             }
             : { moduleIds: selected }),
           linkValidDays,
@@ -263,7 +266,12 @@ export function DemoRequestEditor({
           <Setting label={t("sessionLimit")} suffix={t("minutes")} value={sessionMinutes} onChange={setSessionMinutes} min={15} max={240} />
           <Setting label={t("idleTimeout")} suffix={t("minutes")} value={inactivityMinutes} onChange={setInactivityMinutes} min={5} max={60} />
         </div>
-        {mode === "journey" ? (
+        {partnerName ? (
+          <p data-testid="demo-issue-partner" className="mt-4 rounded-xl border border-zinc-200 p-4 text-sm leading-6 text-zinc-700 dark:border-zinc-800 dark:text-zinc-300">
+            {t("partnerDemo", { partner: partnerName })}
+          </p>
+        ) : null}
+        {mode === "journey" && !partnerName ? (
           <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
             <input
               type="checkbox"
@@ -283,7 +291,7 @@ export function DemoRequestEditor({
             </span>
           </label>
         ) : null}
-        {mode === "journey" ? (
+        {mode === "journey" && !partnerName ? (
           <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
             <input
               type="checkbox"

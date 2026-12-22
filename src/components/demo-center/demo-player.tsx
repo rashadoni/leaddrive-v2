@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { LucideIcon } from "lucide-react"
-import Image from "next/image"
+import { DemoLogo } from "@/components/demo-center/demo-brand"
 import {
   ArrowLeft,
   ArrowRight,
@@ -530,7 +530,7 @@ export function DemoPlayer({ token, company, watermark, modules, serverNow, sess
       <header className="relative z-30 border-b border-[#dfe8eb] bg-white">
         <div className="mx-auto flex max-w-[1480px] flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Image src="/logo.svg" alt="LeadDrive CRM" width={132} height={32} priority className="h-8 w-auto shrink-0" />
+            <DemoLogo width={132} height={32} className="h-8 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-orange-800">

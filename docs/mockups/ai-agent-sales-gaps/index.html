@@ -1,0 +1,1154 @@
+<!doctype html>
+<html lang="az" data-lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeadDrive — susan müştəri və cavabsız müştəri (maket)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F4F4F4; --card: #FFFFFF; --ink: #171717; --soft: #555555; --faint: #6B6B6B;
+    --line: #E4E4E4; --line-strong: #CFCFCF; --muted: #F0F0F0; --side: #121212;
+    --brand: #EA580C; --brand-ink: #B4430A; --brand-soft: #FFF1E8; --brand-line: #F6C6A5;
+    --ok: #15803D; --ok-soft: #EAF7EE; --bad: #B42318; --bad-soft: #FDECEA;
+    --warn: #8A5A00; --warn-soft: #FFF4D6;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 24px -12px rgba(0,0,0,.12);
+    --ease: cubic-bezier(.16,1,.3,1);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; caret-color: var(--brand); }
+  ::selection { background: #FFD9BF; color: var(--ink); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+  .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* the strip that says this is a mock-up */
+  .mock { background: #0A0A0A; color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 20px; }
+  .mock .what { margin-right: auto; min-width: 0; }
+  .mock .what b { display: block; font-size: 14px; font-weight: 600; }
+  .mock .what span { font-size: 12.5px; color: #CFCFCF; }
+  .seg { display: inline-flex; background: #232323; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: none; color: #D6D6D6; height: 32px; padding: 0 14px; border-radius: 8px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .seg button:hover { color: #fff; }
+  .seg button[aria-pressed="true"] { background: #fff; color: #171717; }
+
+  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+  .side { background: var(--side); color: #D0D0D0; padding: 18px 12px; }
+  .logo { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 16px; padding: 4px 10px 18px; }
+  .logo i { width: 26px; height: 26px; border-radius: 8px; background: var(--brand); display: grid; place-items: center; color: #fff; }
+  .logo i .ic { width: 15px; height: 15px; stroke-width: 2.2; }
+  .side h2 { margin: 0; padding: 6px 10px; font-size: 12px; font-weight: 600; color: #9A9A9A; }
+  .nav { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .nav button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: #D0D0D0; text-align: left; padding: 9px 10px; border-radius: 9px; font-weight: 500; }
+  .nav button:hover { background: #1F1F1F; color: #fff; }
+  .nav button[aria-current="page"] { background: var(--brand); color: #fff; font-weight: 600; }
+  .side-note { margin: 14px 4px 0; padding: 10px 12px; border-radius: 10px; background: #1F1F1F; color: #E6E6E6; font-size: 12.5px; display: none; }
+  .side-note.on { display: block; }
+
+  main { min-width: 0; padding: 26px 28px 0; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .screen[hidden] { display: none; }
+  .back { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--soft); font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+  .back:hover { color: var(--ink); }
+  h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 16px 0 20px; }
+  .tabs button { border: 0; background: none; padding: 0 0 11px; font-weight: 600; color: var(--soft); border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 8px; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
+  .new { font-size: 11px; font-weight: 700; color: var(--brand-ink); background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: 999px; padding: 0 7px; line-height: 18px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .master { display: flex; align-items: center; gap: 18px; padding: 18px 20px; margin-bottom: 20px; }
+  .master .txt { min-width: 0; flex: 1; }
+  .master h2 { margin: 0 0 2px; font-size: 17px; font-weight: 700; }
+  .master p { margin: 0; color: var(--soft); }
+  .master p b { color: var(--ink); font-weight: 600; }
+  .master p.off { color: var(--bad); font-weight: 600; }
+  .rail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin-top: 12px; }
+  .rail:empty { display: none; }
+  .rail .st { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border-radius: 9px; background: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .rail .st .ic { width: 15px; height: 15px; }
+  .rail .st.paid { background: var(--warn-soft); color: var(--warn); }
+  .rail .st.task { background: #fff; border: 1px dashed var(--line-strong); color: var(--soft); }
+  .rail .st i { font-style: normal; font-weight: 500; opacity: .8; }
+  .rail .go { color: #9E9E9E; display: grid; place-items: center; }
+  .rail .go .ic { width: 16px; height: 16px; }
+  .sw { display: inline-flex; align-items: center; gap: 10px; border: 0; background: none; padding: 4px; font-weight: 600; white-space: nowrap; }
+  .sw i { width: 44px; height: 26px; border-radius: 999px; background: #BDBDBD; position: relative; transition: background .2s var(--ease); flex: none; }
+  .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s var(--ease); }
+  .sw[aria-checked="true"] i { background: var(--brand); }
+  .sw[aria-checked="true"] i::after { transform: translateX(18px); }
+  .sw.small i { width: 36px; height: 22px; }
+  .sw.small i::after { width: 16px; height: 16px; }
+  .sw.small[aria-checked="true"] i::after { transform: translateX(14px); }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; align-items: start; }
+  .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .block { padding: 18px 20px 20px; }
+  .block h3, .block .h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+  .block .sub { margin: 0 0 14px; color: var(--soft); font-size: 13px; max-width: 68ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; font-weight: 600; font-size: 13px; color: var(--soft); }
+  .chip:hover { border-color: #9E9E9E; color: var(--ink); }
+  .chip[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+  .chip .ic { width: 15px; height: 15px; }
+  .chip .box { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid #9E9E9E; display: grid; place-items: center; flex: none; }
+  .chip[aria-pressed="true"] .box { border-color: var(--brand); background: var(--brand); color: #fff; }
+  .chip .box .ic { width: 11px; height: 11px; stroke-width: 3; visibility: hidden; }
+  .chip[aria-pressed="true"] .box .ic { visibility: visible; }
+  .note { display: flex; gap: 9px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--muted); color: var(--soft); font-size: 13px; }
+  .note .ic { margin-top: 1px; width: 16px; height: 16px; }
+  .note.warn { background: var(--warn-soft); color: var(--warn); }
+  .note.bad { background: var(--bad-soft); color: var(--bad); }
+
+  /* steps */
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 14px; position: relative; padding-bottom: 20px; }
+  .step::before { content: ""; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--line); }
+  .step:last-child { padding-bottom: 6px; }
+  .step:last-child::before { display: none; }
+  .dot { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 30px; font-weight: 600; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; overflow: hidden; }
+  .stepper button { border: 0; background: none; width: 30px; height: 30px; display: grid; place-items: center; color: var(--soft); }
+  .stepper button:hover { background: var(--muted); color: var(--ink); }
+  .stepper output { min-width: 30px; text-align: center; font-weight: 700; }
+  .unit { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; background: #fff; }
+  .unit button { border: 0; background: none; height: 30px; padding: 0 11px; font-weight: 600; font-size: 13px; color: var(--soft); }
+  .unit button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .kind { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-strong); background: #fff; font-weight: 600; font-size: 13px; color: var(--soft); }
+  .kind:hover { color: var(--ink); border-color: #9E9E9E; }
+  .kind[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .kind .ic { width: 15px; height: 15px; }
+  textarea { width: 100%; min-height: 66px; resize: vertical; border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px; background: #fff; line-height: 1.45; }
+  textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(234,88,12,.16); }
+  .fixed { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 10px 12px; background: #FAFAFA; }
+  .fixed .cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; color: var(--faint); margin-bottom: 4px; }
+  .fixed .cap code { font: 600 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); background: var(--muted); padding: 1px 6px; border-radius: 5px; }
+  .fits { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .fit { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--muted); color: var(--soft); }
+  .fit.free { background: var(--ok-soft); color: var(--ok); }
+  .fit.paid { background: var(--warn-soft); color: var(--warn); }
+  .fit.bad { background: var(--bad-soft); color: var(--bad); }
+  .fit .ic { width: 13px; height: 13px; stroke-width: 2.2; }
+  .row-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; }
+  .btn:hover { border-color: #9E9E9E; background: #FAFAFA; }
+  .btn.quiet { border-color: transparent; background: none; color: var(--soft); padding: 0 8px; }
+  .btn.quiet:hover { color: var(--bad); background: var(--bad-soft); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; height: 40px; padding: 0 18px; font-size: 14px; }
+  .btn.primary:hover { background: #D34E09; border-color: #D34E09; }
+  .btn.fix { border-color: var(--bad); color: var(--bad); }
+  .add { margin: 4px 0 0 44px; }
+
+  .conds { list-style: none; margin: 0; padding: 0; }
+  .conds li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+  .conds li:first-child { border-top: 0; padding-top: 2px; }
+  .conds .t { flex: 1; min-width: 0; }
+  .conds .t b { display: block; font-weight: 600; }
+  .conds .t span { color: var(--soft); font-size: 13px; }
+  .always { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--soft); background: var(--muted); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  .always .ic { width: 13px; height: 13px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+  .field label, .field .lab { display: block; font-weight: 600; margin-bottom: 6px; }
+  .field .hint { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
+  .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  select { height: 36px; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; padding: 0 10px; font-weight: 600; }
+
+  .save { position: sticky; bottom: 0; z-index: 3; margin: 20px -28px 0; padding: 12px 28px; background: rgba(255,255,255,.96); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 14px; }
+  .save .state { margin-right: auto; color: var(--soft); font-weight: 500; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+  .save .state.ok { color: var(--ok); font-weight: 600; }
+
+  /* the right panel */
+  .panel { position: sticky; top: 16px; padding: 18px 18px 20px; }
+  .panel h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+  .panel h4 { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--soft); }
+  .ptabs { display: inline-flex; background: var(--muted); border-radius: 10px; padding: 3px; gap: 2px; }
+  .ptabs button { border: 0; background: none; height: 30px; padding: 0 12px; border-radius: 8px; font-weight: 600; font-size: 13px; color: var(--soft); }
+  .ptabs button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .phone { margin: 14px auto 0; max-width: 372px; border: 1px solid var(--line-strong); border-radius: 26px; background: #fff; padding: 8px; box-shadow: 0 18px 40px -24px rgba(0,0,0,.35); }
+  .chat { border-radius: 19px; background: #EDEDED; overflow: hidden; }
+  .chat header { display: flex; align-items: center; gap: 10px; background: #fff; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  span.ava { width: 32px; height: 32px; border-radius: 50%; background: #2B2B2B; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; }
+  .chat header b { display: block; font-size: 13.5px; line-height: 1.2; }
+  .chat header div span { font-size: 12px; color: var(--faint); }
+  .msgs { padding: 12px 10px 14px; display: grid; gap: 8px; }
+  .bub { max-width: 86%; padding: 8px 11px; border-radius: 14px; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+  .bub.in { background: #fff; justify-self: start; border-bottom-left-radius: 4px; }
+  .bub.out { background: #D8F5CF; justify-self: end; border-bottom-right-radius: 4px; }
+  .chat.ig .bub.out { background: #242424; color: #fff; }
+  .bub .tag { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11.5px; font-weight: 700; margin-bottom: 3px; color: #116B33; }
+  .bub .tag.paid { color: var(--warn); }
+  .chat.ig .bub.out .tag { color: #A8E6B4; }
+  .gap { justify-self: center; display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; font-size: 12px; font-weight: 600; color: var(--soft); background: rgba(255,255,255,.75); border-radius: 999px; padding: 3px 11px; text-align: center; }
+  .gap .ic { width: 13px; height: 13px; }
+  .sys { justify-self: stretch; display: flex; gap: 9px; align-items: flex-start; background: #fff; border: 1px dashed #BDBDBD; border-radius: 12px; padding: 9px 11px; font-size: 13px; }
+  .sys .ic { width: 16px; height: 16px; margin-top: 1px; color: var(--soft); }
+  .sys b { display: block; font-weight: 600; }
+  .sys span { color: var(--soft); }
+  .sys.stop { border-style: solid; border-color: var(--line-strong); }
+  .gone { justify-self: stretch; display: flex; gap: 8px; align-items: center; color: var(--faint); font-size: 12.5px; padding: 2px 4px; }
+  .gone s { text-decoration-thickness: 1px; }
+  .gone .ic { width: 14px; height: 14px; }
+  .enter { animation: enter .42s var(--ease) both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+
+  .cost { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .cost .big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .cost .big b { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .cost .big span { color: var(--soft); }
+  .cost label { display: block; margin: 10px 0 4px; font-weight: 600; font-size: 13px; }
+  input[type="range"] { width: 100%; accent-color: var(--brand); height: 24px; margin: 0; }
+  .cost small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 6px; }
+
+  /* screen B */
+  .mins { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+  .mins .stepper button { width: 40px; height: 44px; }
+  .mins .stepper output { min-width: 62px; font-size: 26px; letter-spacing: -0.01em; }
+  .mins .u { font-weight: 600; color: var(--soft); }
+  .people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .person { display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; padding: 9px 11px; min-width: 0; }
+  .person:hover { border-color: #9E9E9E; }
+  .person[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+  .person .who { min-width: 0; flex: 1; }
+  .person b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .person .who span { font-size: 12.5px; color: var(--soft); }
+  .person .box { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid #9E9E9E; display: grid; place-items: center; flex: none; }
+  .person[aria-pressed="true"] .box { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .person .box .ic { width: 12px; height: 12px; stroke-width: 3; visibility: hidden; }
+  .person[aria-pressed="true"] .box .ic { visibility: visible; }
+  .opts { display: grid; gap: 8px; }
+  .opt { display: flex; gap: 11px; align-items: flex-start; text-align: left; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; padding: 11px 13px; }
+  .opt:hover { border-color: #9E9E9E; }
+  .opt[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); }
+  .opt .r { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #9E9E9E; flex: none; margin-top: 2px; display: grid; place-items: center; }
+  .opt[aria-checked="true"] .r { border-color: var(--brand); }
+  .opt[aria-checked="true"] .r::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); }
+  .opt b { display: block; font-weight: 600; color: var(--ink); }
+  .opt span { color: var(--soft); font-size: 13px; }
+  .second { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; font-weight: 600; }
+
+  .livebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .wait { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .wait li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 0 10px; align-items: start; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .wait span.ava { width: 34px; height: 34px; margin-top: 1px; }
+  .wait .who { min-width: 0; }
+  .wait .who b { font-weight: 600; }
+  .wait .who .meta { color: var(--faint); font-size: 12.5px; }
+  .wait .said { display: block; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+  .wait .extra { display: block; margin-top: 2px; }
+  .wait .end { display: grid; justify-items: end; gap: 5px; }
+  .wait .end .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+  .tm { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--muted); color: var(--soft); white-space: nowrap; transition: background .25s var(--ease), color .25s var(--ease); }
+  .tm .ic { width: 13px; height: 13px; stroke-width: 2.2; }
+  .tm.near { background: var(--warn-soft); color: var(--warn); }
+  .tm.over { background: var(--bad-soft); color: var(--bad); }
+  .tm.done { background: var(--ok-soft); color: var(--ok); }
+  .told { font-size: 12.5px; font-weight: 600; color: var(--bad); display: inline-flex; align-items: center; gap: 5px; }
+  .told .ic { width: 13px; height: 13px; }
+  .skip { font-size: 12.5px; color: var(--faint); }
+  .lock { margin-top: 4px; border-radius: 18px; background: #161616; color: #fff; padding: 14px 12px 12px; min-height: 236px; }
+  .lock .top { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 10px; }
+  .lock .top b { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .lock .top span { font-size: 12.5px; color: #BEBEBE; display: inline-flex; align-items: center; gap: 6px; }
+  .lock .top span .ic { width: 14px; height: 14px; }
+  .notice { background: #2A2A2A; border-radius: 13px; padding: 10px 12px; margin-top: 8px; }
+  .notice .from { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #CFCFCF; margin-bottom: 3px; }
+  .notice .from i { width: 16px; height: 16px; border-radius: 5px; background: var(--brand); display: grid; place-items: center; }
+  .notice .from i .ic { width: 10px; height: 10px; stroke-width: 2.6; }
+  .notice .from em { font-style: normal; margin-left: auto; }
+  .notice b { display: block; font-weight: 600; font-size: 13.5px; }
+  .notice p { margin: 1px 0 0; font-size: 13px; color: #DADADA; }
+  .notice .take { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .notice .take button { border: 0; border-radius: 8px; height: 30px; padding: 0 12px; background: #fff; color: #171717; font-weight: 700; font-size: 13px; }
+  .notice .take span { font-size: 12px; color: #BEBEBE; }
+  .quietline { margin: 8px 0 0; padding: 10px 12px; border-radius: 13px; border: 1px dashed #5A5A5A; color: #E0E0E0; font-size: 13px; }
+  .empty { margin: 8px 0 0; padding: 12px; border-radius: 13px; border: 1px dashed #4A4A4A; color: #BEBEBE; font-size: 13px; text-align: center; }
+
+  @media (max-width: 1040px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .side { display: none; }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .panel { position: static; }
+  }
+  @media (max-width: 640px) {
+    .mock { padding: 10px 14px; }
+    .seg button { padding: 0 11px; }
+    main { padding: 18px 14px 0; }
+    h1 { font-size: 21px; }
+    .master { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; }
+    .block { padding: 16px 14px 18px; }
+    .panel { padding: 16px 12px 18px; }
+    .pair, .people { grid-template-columns: minmax(0, 1fr); }
+    .tabs { gap: 16px; }
+    .save { margin: 18px -14px 0; padding: 10px 14px; }
+    .step { grid-template-columns: 26px minmax(0, 1fr); gap: 0 10px; }
+    .dot { width: 26px; height: 26px; font-size: 12px; }
+    .step::before { left: 12px; top: 26px; }
+    .add { margin-left: 36px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13V6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5V13"/><path d="M4 13h4.5l1.2 2.4h4.6l1.2-2.4H20v4.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4.5 20l1.2-4A7.5 7.5 0 1 1 20 12z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M10 8 5 12.5 10 17"/><path d="M5 12.5h8.5A5.5 5.5 0 0 1 19 18"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 4.5 13.8 10l5.7 2-5.7 2L12 19.5 10.2 14 4.5 12l5.7-2z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 4h7l4 4v12H7z"/><path d="M14 4v4h4M10 13h5M10 16.5h5"/></symbol>
+  <symbol id="i-task" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="15" rx="2"/><path d="M9 4h6v3H9zM9 13l2 2 4-4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m7 7 10 10"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5L19 18H5z"/><path d="M10 20.5h4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
+  <symbol id="i-again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M5 5v4h4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14 6 8 12l6 6"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h13M13 7l5 5-5 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 6.2a3 3 0 0 1 0 5.6M17 14.2a5 5 0 0 1 3.5 4.8"/></symbol>
+</svg>
+
+<div class="mock">
+  <div class="what"><b data-t="mock.title"></b><span data-t="mock.note"></span></div>
+  <div class="seg" role="group" data-t-label="mock.screens">
+    <button type="button" data-screen="a" data-t="tab.a"></button>
+    <button type="button" data-screen="b" data-t="tab.b"></button>
+  </div>
+  <div class="seg" role="group" aria-label="Dil / Язык">
+    <button type="button" data-lang-set="az">AZ</button>
+    <button type="button" data-lang-set="ru">RU</button>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="logo"><i><svg class="ic"><use href="#i-bolt"/></svg></i>LeadDrive</div>
+    <h2>Omni-Channel</h2>
+    <ul class="nav">
+      <li><button type="button" data-nav="x"><svg class="ic"><use href="#i-inbox"/></svg><span data-t="nav.inbox"></span></button></li>
+      <li><button type="button" data-nav="x"><svg class="ic"><use href="#i-comment"/></svg><span data-t="nav.comments"></span></button></li>
+      <li><button type="button" data-nav="b"><svg class="ic"><use href="#i-chart"/></svg><span data-t="nav.analytics"></span></button></li>
+      <li><button type="button" data-nav="a"><svg class="ic"><use href="#i-reply"/></svg><span data-t="nav.auto"></span></button></li>
+      <li><button type="button" data-nav="x"><svg class="ic"><use href="#i-clock"/></svg><span data-t="nav.hours"></span></button></li>
+      <li><button type="button" data-nav="x"><svg class="ic"><use href="#i-spark"/></svg><span data-t="nav.agent"></span></button></li>
+    </ul>
+    <p class="side-note" id="side-note" role="status" data-t="nav.only"></p>
+  </aside>
+
+  <main>
+    <div class="wrap">
+
+      <!-- ═════════ A: the follow-up rule ═════════ -->
+      <section class="screen" id="screen-a">
+        <h1 data-t="a.h1"></h1>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" id="a-tab-rules" data-act="tab" data-v="rules" data-t="a.tabRules"></button>
+          <button type="button" role="tab" id="a-tab-silent" data-act="tab" data-v="silent"><span data-t="a.tabSilent"></span><span class="new" data-t="new"></span></button>
+        </div>
+
+        <div id="a-rules" hidden>
+          <div class="card block">
+            <h2 class="h3" data-t="a.rulesH"></h2>
+            <p class="sub" data-t="a.rulesP"></p>
+            <button type="button" class="btn" data-act="tab" data-v="silent"><svg class="ic"><use href="#i-back"/></svg><span data-t="a.rulesBack"></span></button>
+          </div>
+        </div>
+
+        <div id="a-silent">
+          <div class="card master">
+            <div class="txt">
+              <h2 data-t="a.masterH"></h2>
+              <p id="a-summary"></p>
+              <div class="rail" id="a-rail"></div>
+            </div>
+            <button type="button" class="sw" role="switch" id="a-on" data-act="on"><i></i><span id="a-on-label"></span></button>
+          </div>
+
+          <div class="cols">
+            <div class="stack">
+              <section class="card block">
+                <h3 data-t="a.chH"></h3>
+                <p class="sub" data-t="a.chP"></p>
+                <div class="chips" id="a-channels"></div>
+                <div id="a-channel-note"></div>
+              </section>
+
+              <section class="card block">
+                <h3 data-t="a.stH"></h3>
+                <p class="sub" data-t="a.stP"></p>
+                <ol class="steps" id="a-steps"></ol>
+                <div id="a-add"></div>
+              </section>
+
+              <section class="card block">
+                <h3 data-t="a.spH"></h3>
+                <p class="sub" data-t="a.spP"></p>
+                <ul class="conds" id="a-stops"></ul>
+              </section>
+
+              <section class="card block">
+                <h3 data-t="a.hrH"></h3>
+                <div class="pair" id="a-hours"></div>
+                <p class="note"><svg class="ic"><use href="#i-info"/></svg><span data-t="a.onlyNew"></span></p>
+              </section>
+            </div>
+
+            <aside class="card panel" id="a-preview"></aside>
+          </div>
+
+          <div class="save">
+            <span class="state" id="a-state"></span>
+            <button type="button" class="btn primary" data-act="save" data-t="save"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════ B: the unanswered alert ═════════ -->
+      <section class="screen" id="screen-b" hidden>
+        <button type="button" class="back" data-act="noop"><svg class="ic"><use href="#i-back"/></svg><span data-t="nav.analytics"></span></button>
+        <h1 data-t="b.h1"></h1>
+        <div style="height:18px"></div>
+
+        <div class="card master">
+          <div class="txt">
+            <h2 data-t="b.masterH"></h2>
+            <p id="b-summary"></p>
+          </div>
+          <button type="button" class="sw" role="switch" id="b-on" data-act="on"><i></i><span id="b-on-label"></span></button>
+        </div>
+
+        <div class="cols">
+          <div class="stack">
+            <section class="card block">
+              <h3 data-t="b.minH"></h3>
+              <p class="sub" data-t="b.minP"></p>
+              <div class="mins" id="b-mins"></div>
+              <p class="note"><svg class="ic"><use href="#i-chart"/></svg><span id="b-stat"></span></p>
+            </section>
+
+            <section class="card block">
+              <h3 data-t="b.whoH"></h3>
+              <p class="sub" data-t="b.whoP"></p>
+              <div class="people" id="b-people"></div>
+              <h3 style="margin-top:18px" data-t="b.howH"></h3>
+              <div class="chips" id="b-ways" style="margin-top:8px"></div>
+              <div id="b-who-note"></div>
+            </section>
+
+            <section class="card block">
+              <h3 data-t="b.secH"></h3>
+              <p class="sub" data-t="b.secP"></p>
+              <div id="b-second"></div>
+            </section>
+
+            <section class="card block">
+              <h3 data-t="b.whenH"></h3>
+              <div class="opts" id="b-hours" role="radiogroup" style="margin-top:10px"></div>
+            </section>
+
+            <section class="card block">
+              <h3 data-t="b.aiH"></h3>
+              <div class="opts" id="b-ai" role="radiogroup" style="margin-top:10px"></div>
+            </section>
+          </div>
+
+          <aside class="card panel" id="b-live"></aside>
+        </div>
+
+        <div class="save">
+          <span class="state" id="b-state"></span>
+          <button type="button" class="btn primary" data-act="save" data-t="save"></button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  /* ── words: [az, ru] ── */
+  const T = {
+    "mock.title": ["Maket: AI agent satış üçün — iki ekran", "Макет: ИИ-агент для продаж — два экрана"],
+    "mock.note": ["Məlumat nümunədir. Hər şeyi basmaq olar.", "Данные выдуманы. Всё нажимается."],
+    "mock.screens": ["Ekranlar", "Экраны"],
+    "tab.a": ["Susan müştərilər", "Молчащие клиенты"],
+    "tab.b": ["Cavabsız müştəri", "Клиент без ответа"],
+    "nav.inbox": ["Gələn qutusu", "Входящие"],
+    "nav.comments": ["Şərhlər", "Комментарии"],
+    "nav.analytics": ["Gələnlər analitikası", "Аналитика переписки"],
+    "nav.auto": ["Avtomatik cavablar", "Автоответы"],
+    "nav.hours": ["İş saatları", "Рабочие часы"],
+    "nav.agent": ["AI agent", "ИИ-агент"],
+    "nav.only": ["Bu maketdə iki ekran var: «Avtomatik cavablar» və «Gələnlər analitikası».", "В этом макете два экрана: «Автоответы» и «Аналитика переписки»."],
+    "new": ["Yeni", "Новое"],
+    "save": ["Yadda saxla", "Сохранить"],
+    "saved": ["Yadda saxlandı", "Сохранено"],
+    "dirty": ["Dəyişikliklər yadda saxlanmayıb", "Есть несохранённые изменения"],
+    "clean": ["Hər şey yadda saxlanıb", "Всё сохранено"],
+    "on": ["Qoşulub", "Включено"], "off": ["Söndürülüb", "Выключено"],
+    "h": ["saat", "ч"], "d": ["gün", "дн."],
+    "h.full": ["saat", "часа"], "d.full": ["gün", "дня"],
+
+    "a.h1": ["Avtomatik cavablar", "Автоответы"],
+    "a.tabRules": ["Açar söz qaydaları", "Правила по словам"],
+    "a.tabSilent": ["Susan müştərilər", "Молчащие клиенты"],
+    "a.rulesH": ["Bu, indiki ekrandır", "Это нынешний экран"],
+    "a.rulesP": ["Açar söz qaydaları olduğu kimi qalır. Yeni olan — yanındakı «Susan müştərilər» bölməsidir.", "Правила по словам остаются как есть. Новое — вкладка «Молчащие клиенты» рядом."],
+    "a.rulesBack": ["«Susan müştərilər»ə qayıt", "Вернуться к «Молчащим клиентам»"],
+    "a.masterH": ["Susan müştəriyə xatırlatma", "Напоминание молчащему клиенту"],
+    "a.sumOn": ["İndi: <b>{n} addım</b> · {ch} · {from}–{to}", "Сейчас: <b>{n} шага</b> · {ch} · {from}–{to}"],
+    "a.sumOff": ["Söndürülüb — heç kimə heç nə göndərilmir.", "Выключено — никому ничего не отправляется."],
+    "a.sumNoCh": ["Kanal seçilməyib — heç nə göndərilməyəcək.", "Канал не выбран — ничего не уйдёт."],
+    "a.chH": ["Hansı kanallarda", "В каких каналах"],
+    "a.chP": ["Biz cavab yazmışıq, müştəri isə susur — xatırlatma bu kanallarda gedir.", "Мы ответили, а клиент молчит — напоминание идёт в этих каналах."],
+    "a.metaNote": ["Instagram və Messenger 24 saatdan sonra avtomatik mesaj qəbul etmir. Belə addım həmin kanalda menecerə tapşırığa çevrilir. Bu, Meta-nın qaydasıdır.", "Instagram и Messenger через 24 часа не принимают автоматические сообщения. Такой шаг в этих каналах становится задачей менеджеру. Это правило Meta."],
+    "a.stH": ["Nə vaxt, nə göndərilsin", "Когда и что отправить"],
+    "a.stP": ["Vaxt bizim son mesajımızdan sayılır. Müştəri yazan kimi sayğac sıfırlanır.", "Время считается от нашего последнего сообщения. Как только клиент напишет, счёт начинается заново."],
+    "a.ifNo": ["Cavab gəlməsə,", "Если ответа нет, через"],
+    "a.after": ["sonra", ""],
+    "a.kText": ["Mətn", "Текст"], "a.kTpl": ["WhatsApp şablonu", "Шаблон WhatsApp"], "a.kTask": ["Menecerə tapşırıq", "Задача менеджеру"],
+    "a.tplCap": ["Meta-nın təsdiqlədiyi şablon", "Шаблон, одобренный Meta"],
+    "a.tplEdit": ["Mətni dəyiş", "Изменить текст"],
+    "a.tplEditNote": ["Mətn «Yeni şablon» pəncərəsində yazılır və Meta-nın təsdiqini gözləyir — adətən bir neçə dəqiqə.", "Текст пишется в окне «Новый шаблон» и ждёт одобрения Meta — обычно несколько минут."],
+    "a.taskCap": ["Müştəriyə heç nə getmir. Məsul əməkdaş tapşırıq alır:", "Клиенту ничего не уходит. Ответственный получает задачу:"],
+    "a.taskText": ["Müştəri {x} susur — zəng edin", "Клиент молчит {x} — позвоните"],
+    "a.remove": ["Addımı sil", "Удалить шаг"],
+    "a.addStep": ["Addım əlavə et", "Добавить шаг"],
+    "a.maxSteps": ["Ən çox 4 addım: daha çox xatırlatma müştərini bezdirir.", "Не больше 4 шагов: больше напоминаний раздражают клиента."],
+    "a.toTpl": ["Şablona çevir", "Сделать шаблоном"],
+    "f.free": ["pulsuz", "бесплатно"],
+    "f.paid": ["şablon · ≈ 0,09 $", "шаблон · ≈ 0,09 $"],
+    "f.blocked": ["24 saat keçib — mətn getməyəcək", "прошло 24 часа — текст не уйдёт"],
+    "f.task": ["mesaj getmir → tapşırıq", "сообщение не уйдёт → задача"],
+    "f.asText": ["mətn kimi · pulsuz", "текстом · бесплатно"],
+    "f.none": ["müştəriyə mesaj getmir", "клиенту ничего не уходит"],
+    "f.noneAll": ["Bütün kanallarda: müştəriyə mesaj getmir, tapşırıq yaranır", "Во всех каналах: клиенту ничего не уходит, создаётся задача"],
+    "r.text": ["mətn", "текст"], "r.tpl": ["şablon · ≈ 0,09 $", "шаблон · ≈ 0,09 $"], "r.task": ["tapşırıq", "задача"],
+    "a.spH": ["Nə vaxt dayansın", "Когда остановиться"],
+    "a.spP": ["Xatırlatma göndərilməzdən əvvəl hər dəfə yoxlanılır.", "Проверяется перед каждой отправкой."],
+    "a.always": ["həmişə", "всегда"],
+    "s.reply": ["Müştəri cavab yazdı", "Клиент ответил"],
+    "s.replyD": ["Qalan addımlar ləğv olunur, söhbəti AI və ya əməkdaş davam etdirir.", "Остальные шаги отменяются, разговор продолжает ИИ или сотрудник."],
+    "s.stopw": ["«Yazmayın», STOP və ya «maraqlı deyil» yazdı", "Написал «не пишите», STOP или «не интересно»"],
+    "s.stopwD": ["Xatırlatmalar bu müştəri üçün dayanır.", "Напоминания этому клиенту прекращаются."],
+    "s.other": ["Başqa kanalda yazdı və ya zəng etdi", "Написал в другом канале или позвонил"],
+    "s.otherD": ["Eyni müştərinin WhatsApp, Instagram və zəngləri birlikdə sayılır.", "WhatsApp, Instagram и звонки одного клиента считаются вместе."],
+    "s.staff": ["Əməkdaş söhbəti götürdü", "Переписку взял сотрудник"],
+    "s.staffD": ["Müştəriyə mesaj əvəzinə həmin əməkdaşa tapşırıq gedir.", "Вместо сообщения клиенту — задача этому сотруднику."],
+    "s.deal": ["Sövdələşmə bağlandı", "Сделка закрыта"],
+    "s.dealD": ["Udulmuş və ya uduzulmuş sövdələşmədən sonra xatırlatma getmir.", "После выигранной или проигранной сделки напоминания не идут."],
+    "a.hrH": ["Saat və hədd", "Часы и предел"],
+    "a.hrLab": ["Mesajlar bu saatlarda gedir", "Сообщения уходят в эти часы"],
+    "a.hrHint": ["Gecəyə düşən xatırlatma səhəri gözləyir.", "Напоминание, выпавшее на ночь, ждёт утра."],
+    "a.capLab": ["Bir müştəriyə 30 gündə ödənişli şablon", "Платных шаблонов одному клиенту за 30 дней"],
+    "a.capHint": ["Çox şablon göndərilsə, Meta nömrənin keyfiyyətini aşağı salır.", "Если шаблонов слишком много, Meta снижает качество номера."],
+    "a.capUnit": ["ən çox", "не больше"],
+    "a.onlyNew": ["Qoşulandan sonra susan söhbətlərə işləyir. Köhnə yazışmalara heç nə getmir.", "Действует на переписки, замолчавшие после включения. В старые ничего не уходит."],
+
+    "p.h": ["Müştəri bunu görəcək", "Клиент увидит это"],
+    "p.try": ["Sınayın: müştəri nə edir?", "Проверьте: что делает клиент?"],
+    "sc.silent": ["Susur", "Молчит"],
+    "sc.reply": ["Cavab yazır", "Отвечает"],
+    "sc.no": ["«Maraqlı deyil» yazır", "Пишет «не интересно»"],
+    "sc.staff": ["Əməkdaş götürür", "Берёт сотрудник"],
+    "c.name": ["Leyla Məmmədova", "Лейла Мамедова"],
+    "c.first": ["Leyla xanım", "Лейла"],
+    "c.in": ["Salam. 2 otaqlı mənzil neçəyədir?", "Здравствуйте. Сколько стоит двухкомнатная?"],
+    "c.out": ["Salam, Leyla xanım! 2 otaqlı mənzillərimiz var, 62–74 m². Planlarını göndərim?", "Здравствуйте, Лейла! Двухкомнатные есть, 62–74 м². Прислать планировки?"],
+    "c.ai": ["AI cavabı", "ответ ИИ"],
+    "c.gap": ["{x} cavab yoxdur", "{x} нет ответа"],
+    "c.night": ["gecəyə düşür — {t}-da gedəcək", "выпадает на ночь — уйдёт в {t}"],
+    "c.nudge": ["xatırlatma {i}", "напоминание {i}"],
+    "c.reply": ["Bəli, göndərin.", "Да, пришлите."],
+    "c.aiBack": ["Əla! Söhbətimizə qayıdaq: 2 otaqlı, 62–74 m² variantlara baxırdıq.", "Отлично! Вернёмся к разговору: смотрели двухкомнатные, 62–74 м²."],
+    "c.aiBackTag": ["AI söhbəti xatırlayır", "ИИ помнит разговор"],
+    "c.no": ["Maraqlı deyil, sağ olun.", "Не интересно, спасибо."],
+    "c.stopped": ["Xatırlatmalar dayandı", "Напоминания остановлены"],
+    "c.stoppedD": ["Söhbətə «maraqlı deyil» qeydi qoyuldu.", "В переписке отметка «не интересно»."],
+    "c.cancel": ["{i}-ci addım ləğv edildi — müştəri cavab yazdı", "Шаг {i} отменён — клиент ответил"],
+    "c.cancelNo": ["{i}-ci addım ləğv edildi", "Шаг {i} отменён"],
+    "c.took": ["Aynur söhbəti götürdü", "Айнур взяла переписку"],
+    "c.tookD": ["Bundan sonra müştəriyə avtomatik mesaj getmir.", "Дальше автоматические сообщения клиенту не идут."],
+    "c.tookKeep": ["«Əməkdaş götürdü» dayandırma şərti söndürülüb — xatırlatmalar davam edir.", "Условие «взял сотрудник» выключено — напоминания продолжаются."],
+    "c.taskFor": ["Aynura tapşırıq", "Задача Айнур"],
+    "c.taskOwner": ["Məsul əməkdaşa tapşırıq", "Задача ответственному"],
+    "c.igTask": ["Instagram 24 saatdan sonra qəbul etmir", "Instagram через 24 часа не принимает"],
+    "c.blocked": ["Getməyəcək: 24 saat keçib", "Не уйдёт: прошло 24 часа"],
+    "c.blockedD": ["WhatsApp bu vaxt yalnız şablon qəbul edir.", "В это время WhatsApp берёт только шаблон."],
+    "c.offAll": ["Xatırlatma söndürülüb. Müştəri susursa, heç nə getmir.", "Напоминания выключены. Если клиент молчит, ничего не уходит."],
+    "c.noCh": ["Bu kanal seçilməyib — burada xatırlatma getmir.", "Этот канал не выбран — здесь напоминания не идут."],
+    "tpl.text": ["Salam, {ad}! Seçdiyiniz mənzillərlə bağlı təklifimiz qüvvədədir. Davam edək? Yazmamağımız üçün STOP yazın.", "Здравствуйте, {ad}! Предложение по выбранным квартирам в силе. Продолжим? Чтобы мы не писали, ответьте STOP."],
+    "k.h": ["Ödənişli addımların xərci", "Стоимость платных шагов"],
+    "k.per": ["bir susan müştəriyə", "на одного молчащего клиента"],
+    "k.none": ["Ödənişli addım yoxdur — hamısı pulsuzdur.", "Платных шагов нет — всё бесплатно."],
+    "k.range": ["Ayda neçə müştəri sona qədər susur: {n}", "Сколько клиентов в месяц молчат до конца: {n}"],
+    "k.month": ["ayda təxminən", "в месяц примерно"],
+    "k.small": ["Hesab: reklam şablonu ≈ 0,086 $ (Azərbaycan). Xidməti şablon ≈ 0,021 $. Kateqoriyanı Meta özü təyin edir.", "Расчёт: рекламный шаблон ≈ 0,086 $ (Азербайджан). Служебный ≈ 0,021 $. Категорию определяет сама Meta."],
+
+    "b.h1": ["Cavabsız müştəri xəbərdarlığı", "Оповещение о клиенте без ответа"],
+    "b.masterH": ["Müştəri cavabsız qalanda xəbər ver", "Сообщать, когда клиент остался без ответа"],
+    "b.sum": ["Müştəri <b>{n} dəqiqə</b> cavabsız qalsa, xəbər gedir: <b>{who}</b> · {when}", "Если клиент <b>{n} мин</b> без ответа, сообщаем: <b>{who}</b> · {when}"],
+    "b.sumOff": ["Söndürülüb — heç kimə xəbər getmir.", "Выключено — никому не сообщается."],
+    "b.sumNobody": ["Heç kim seçilməyib — xəbər getməyəcək.", "Никто не выбран — оповещение не уйдёт."],
+    "b.sumNoWay": ["Çatdırma üsulu seçilməyib — xəbər getməyəcək.", "Не выбран способ — оповещение не уйдёт."],
+    "b.wWork": ["iş saatlarında", "в рабочие часы"], "b.wAlways": ["gecə-gündüz", "круглосуточно"],
+    "b.minH": ["Neçə dəqiqə gözləsin", "Сколько минут ждать"],
+    "b.minP": ["Müştəri yazıb, cavab yoxdur — bu qədər vaxtdan sonra rəhbər bilir.", "Клиент написал, ответа нет — через это время узнаёт руководитель."],
+    "b.min": ["dəqiqə", "минут"],
+    "b.stat": ["Keçən həftə {n} dəqiqədən gec cavab alan söhbətlər: <b>{p}%</b>. Orta ilk cavab — 14 dəq. (nümunə rəqəmlər)", "На прошлой неделе переписок с ответом позже {n} минут: <b>{p}%</b>. Средний первый ответ — 14 мин. (цифры выдуманы)"],
+    "b.whoH": ["Kimə xəbər getsin", "Кому сообщать"],
+    "b.whoP": ["Yalnız bu kanalı görən əməkdaşlar siyahıdadır.", "В списке только те, кому открыт этот канал."],
+    "b.howH": ["Necə çatdırılsın", "Как доставить"],
+    "w.bell": ["CRM-də bildiriş", "Уведомление в CRM"], "w.push": ["Telefona push", "Пуш на телефон"], "w.tg": ["Telegram", "Telegram"],
+    "b.secH": ["Hələ də cavab yoxdursa", "Если ответа всё ещё нет"],
+    "b.secP": ["İkinci xəbər bir dəfə gedir — başqa adama.", "Второе оповещение уходит один раз — другому человеку."],
+    "b.secOn": ["İkinci pillə", "Вторая ступень"],
+    "b.secMore": ["Daha", "Ещё через"], "b.secMin": ["dəqiqə sonra →", "минут →"],
+    "b.whenH": ["Nə vaxt xəbər getsin", "Когда сообщать"],
+    "b.hWork": ["Yalnız iş saatlarında (09:00–18:00)", "Только в рабочие часы (09:00–18:00)"],
+    "b.hWorkD": ["Gecə yazanlar səhər 09:00-da bir bildirişlə gəlir.", "Написавшие ночью приходят одним уведомлением в 09:00."],
+    "b.hAlways": ["Həmişə, gecə də", "Всегда, и ночью"],
+    "b.hAlwaysD": ["Gecə növbəsi olan komanda üçün.", "Для команды с ночной сменой."],
+    "b.aiH": ["Nə cavab sayılır", "Что считается ответом"],
+    "b.aiYes": ["AI cavabı da cavabdır", "Ответ ИИ — тоже ответ"],
+    "b.aiYesD": ["AI susubsa və ya «menecerə ötürürəm» deyibsə, saat işləməyə davam edir.", "Если ИИ промолчал или сказал «передаю менеджеру», часы идут дальше."],
+    "b.aiNo": ["Yalnız əməkdaşın cavabı", "Только ответ сотрудника"],
+    "b.aiNoD": ["AI cavablasa da, əməkdaş yazana qədər saat işləyir.", "Даже если ответил ИИ, часы идут, пока не напишет сотрудник."],
+    "l.h": ["Canlı nümunə", "Живой пример"],
+    "l.day": ["Gündüz", "День"], "l.night": ["Gecə", "Ночь"],
+    "l.play": ["Davam et", "Пуск"], "l.pause": ["Dayandır", "Пауза"], "l.again": ["Yenidən", "Заново"],
+    "l.speed": ["1 saniyə = 1 dəqiqə", "1 секунда = 1 минута"],
+    "l.wait": ["Cavab gözləyir", "Ждут ответа"],
+    "l.min": ["dəq", "мин"],
+    "l.owner": ["Məsul: {n}", "Ответственный: {n}"], "l.nobody": ["Məsul yoxdur", "Никому не назначена"],
+    "l.answer": ["Cavabla", "Ответить"], "l.done": ["cavablandı", "отвечено"],
+    "l.told": ["xəbər getdi", "сообщили"], "l.told2": ["ikinci xəbər getdi", "сообщили второй раз"],
+    "l.morning": ["səhər 09:00-da", "в 09:00 утра"],
+    "l.aiDone": ["AI cavabladı — sayılmır", "ответил ИИ — не считается"],
+    "l.thanks": ["təşəkkür mesajı — sayılmır", "«спасибо» — не считается"],
+    "l.burst": ["Sınayın: 12 müştəri birdən yazır", "Проверьте: пишут 12 клиентов сразу"],
+    "l.more": ["+ daha 8 söhbət gözləyir", "+ ещё 8 переписок ждут"],
+    "l.phone": ["Rəhbərin telefonu", "Телефон руководителя"],
+    "l.now": ["indi", "сейчас"],
+    "n.one": ["Müştəri {n} dəq cavabsızdır", "Клиент {n} мин без ответа"],
+    "n.many": ["{k} müştəri {n} dəqiqədən çox gözləyir", "{k} клиентов ждут дольше {n} минут"],
+    "n.manyD": ["«Cavab gözləyir» siyahısını aç", "Открыть список «Ждут ответа»"],
+    "n.second": ["Hələ də cavab yoxdur: {n} dəq", "Ответа всё ещё нет: {n} мин"],
+    "n.take": ["Götür", "Взять"], "n.takeHint": ["Telegram-da düymə", "кнопка в Telegram"],
+    "n.taken": ["Nigar götürdü", "Взяла Нигяр"],
+    "n.empty": ["Hələ xəbərdarlıq yoxdur. Sayğac həddə çatanda burada görünəcək.", "Оповещений пока нет. Появится здесь, когда счётчик дойдёт до порога."],
+    "n.off": ["Xəbərdarlıq söndürülüb.", "Оповещение выключено."],
+    "n.nightHold": ["Gecədir: xəbər getmir. Səhər 09:00-da bir bildiriş: «Gecə {k} müştəri yazıb, cavab gözləyir».", "Ночь: оповещения не идут. В 09:00 одно уведомление: «За ночь написали {k}, ждут ответа»."],
+    "n.nightNone": ["Gecədir: xəbər getmir. Hələ həddi keçən yoxdur.", "Ночь: оповещения не идут. Порог пока никто не перешёл."]
+  };
+  const PEOPLE = {
+    nigar: { az: ["Nigar Əliyeva", "Satış rəhbəri"], ru: ["Нигяр Алиева", "Руководитель продаж"], ini: "NƏ" },
+    elchin: { az: ["Elçin Quliyev", "Direktor"], ru: ["Эльчин Гулиев", "Директор"], ini: "EQ" },
+    aynur: { az: ["Aynur Həsənova", "Menecer"], ru: ["Айнур Гасанова", "Менеджер"], ini: "AH" },
+    kamran: { az: ["Kamran Səfərov", "Menecer"], ru: ["Кямран Сафаров", "Менеджер"], ini: "KS" }
+  };
+  const CH = { wa: "WhatsApp", ig: "Instagram", fb: "Messenger", tg: "Telegram" };
+  const ROWS = () => [
+    { id: 1, az: ["Orxan Həsənov", "3 otaqlı variant varmı?"], ru: ["Орхан Гасанов", "Есть трёхкомнатные варианты?"], ini: "OH", ch: "wa", owner: "aynur", wait: 4, kind: "normal" },
+    { id: 2, az: ["Səbinə Quliyeva", "Qiyməti yaza bilərsiniz?"], ru: ["Сабина Гулиева", "Можете написать цену?"], ini: "SQ", ch: "ig", owner: null, wait: 7, kind: "normal" },
+    { id: 3, az: ["Tural Əliyev", "İpoteka ilə almaq olar?"], ru: ["Турал Алиев", "Можно в ипотеку?"], ini: "TƏ", ch: "wa", owner: "kamran", wait: 9, kind: "normal" },
+    { id: 4, az: ["Günel Rzayeva", "Sabah baxışa gələ bilərəm?"], ru: ["Гюнель Рзаева", "Можно завтра на просмотр?"], ini: "GR", ch: "tg", owner: null, wait: 2, kind: "ai" },
+    { id: 5, az: ["Fərid Nəbiyev", "Çox sağ olun!"], ru: ["Фарид Набиев", "Большое спасибо!"], ini: "FN", ch: "wa", owner: "aynur", wait: 12, kind: "thanks" }
+  ];
+
+  const S = {
+    lang: "az", screen: "a",
+    a: {
+      tab: "silent", on: true, channels: { wa: true, ig: true, fb: false, tg: true },
+      steps: [
+        { n: 3, u: "h", kind: "text", text: { az: "{ad}, sualınız qaldısa, buradayam. Planları göndərim?", ru: "{ad}, если остались вопросы — я на связи. Прислать планировки?" } },
+        { n: 1, u: "d", kind: "tpl", text: { az: "", ru: "" } },
+        { n: 3, u: "d", kind: "task", text: { az: "", ru: "" } }
+      ],
+      stops: { other: true, staff: true, deal: true }, from: "09:00", to: "21:00", cap: 2,
+      pv: "wa", scenario: "silent", monthly: 200, dirty: false, saved: false, tplNote: -1
+    },
+    b: {
+      on: true, minutes: 10, people: { nigar: true, elchin: false, aynur: false, kamran: false },
+      ways: { bell: true, push: true, tg: true }, second: true, secondAfter: 20, secondWho: "elchin",
+      hours: "work", ai: "counts", night: false, playing: true, rows: ROWS(), log: [], burst: false,
+      dirty: false, saved: false, fresh: 0
+    }
+  };
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const li = () => (S.lang === "az" ? 0 : 1);
+  const t = (k, v) => {
+    let s = (T[k] || [k, k])[li()];
+    if (v) for (const [a, b] of Object.entries(v)) s = s.split("{" + a + "}").join(b);
+    return s;
+  };
+  const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const person = (id) => PEOPLE[id][S.lang];
+  const money = (x) => (x < 10 ? x.toFixed(2) : Math.round(x).toString()).replace(".", ",") + " $";
+  const span = (n, u) => `${n} ${t(u)}`;
+
+  /* ── screen A ── */
+  const hoursOf = (st) => st.n * (st.u === "h" ? 1 : 24);
+  function fitOf(st, ch) {
+    const late = hoursOf(st) >= 24;
+    if (st.kind === "task") return { k: "none", label: t("f.none") };
+    if (st.kind === "tpl") {
+      if (ch === "wa") return { k: "paid", label: t("f.paid") };
+      if (ch === "tg") return { k: "free", label: t("f.asText") };
+      return late ? { k: "task", label: t("f.task") } : { k: "free", label: t("f.asText") };
+    }
+    if (ch === "tg") return { k: "free", label: t("f.free") };
+    if (ch === "wa") return late ? { k: "bad", label: t("f.blocked") } : { k: "free", label: t("f.free") };
+    return late ? { k: "task", label: t("f.task") } : { k: "free", label: t("f.free") };
+  }
+  const chosen = () => Object.keys(CH).filter((c) => S.a.channels[c]);
+  const stepText = (st) => (st.kind === "tpl" ? t("tpl.text") : st.text[S.lang] || "").split("{ad}").join(t("c.first"));
+
+  function renderA() {
+    const a = S.a;
+    $("#a-tab-rules").setAttribute("aria-selected", a.tab === "rules");
+    $("#a-tab-silent").setAttribute("aria-selected", a.tab === "silent");
+    $("#a-rules").hidden = a.tab !== "rules";
+    $("#a-silent").hidden = a.tab !== "silent";
+    $("#a-on").setAttribute("aria-checked", a.on);
+    $("#a-on-label").textContent = t(a.on ? "on" : "off");
+    const sum = $("#a-summary");
+    const chs = chosen();
+    sum.className = !a.on || !chs.length ? "off" : "";
+    sum.innerHTML = !a.on ? t("a.sumOff") : !chs.length ? t("a.sumNoCh")
+      : t("a.sumOn", { n: a.steps.length, ch: chs.map((c) => CH[c]).join(", "), from: a.from, to: a.to });
+
+    $("#a-rail").innerHTML = a.on && chs.length ? a.steps.map((st) =>
+      `<span class="st ${st.kind === "tpl" ? "paid" : st.kind === "task" ? "task" : ""}">${ic(st.kind === "tpl" ? "doc" : st.kind === "task" ? "task" : "text")}${span(st.n, st.u)} <i>· ${t("r." + st.kind)}</i></span>`)
+      .join(`<span class="go">${ic("go")}</span>`) : "";
+
+    $("#a-channels").innerHTML = Object.keys(CH).map((c) =>
+      `<button type="button" class="chip" aria-pressed="${a.channels[c]}" data-act="ch" data-v="${c}"><span class="box">${ic("check")}</span>${CH[c]}</button>`).join("");
+    $("#a-channel-note").innerHTML = (a.channels.ig || a.channels.fb)
+      ? `<p class="note">${ic("info")}<span>${t("a.metaNote")}</span></p>` : "";
+
+    $("#a-steps").innerHTML = a.steps.map((st, i) => {
+      const fits = st.kind === "task" ? `<span class="fit">${ic("task")}${t("f.noneAll")}</span>` : chs.map((c) => {
+        const f = fitOf(st, c);
+        const cls = f.k === "free" ? "free" : f.k === "paid" ? "paid" : f.k === "bad" ? "bad" : "";
+        const icon = f.k === "free" ? "check" : f.k === "bad" ? "stop" : f.k === "paid" ? "doc" : "task";
+        return `<span class="fit ${cls}">${ic(icon)}${CH[c]} — ${f.label}</span>`;
+      }).join("");
+      const blocked = st.kind === "text" && a.channels.wa && hoursOf(st) >= 24;
+      let body = "";
+      if (st.kind === "text") {
+        body = `<textarea data-i="${i}" aria-label="${t("a.kText")}">${esc(st.text[S.lang])}</textarea>`;
+      } else if (st.kind === "tpl") {
+        body = `<div class="fixed"><div class="cap">${ic("doc")}<span>${t("a.tplCap")}</span><code>xatirlatma_${i + 1}</code></div>${esc(t("tpl.text"))}</div>
+          ${a.tplNote === i ? `<p class="note">${ic("info")}<span>${t("a.tplEditNote")}</span></p>` : ""}`;
+      } else {
+        body = `<div class="fixed"><div class="cap">${ic("task")}<span>${t("a.taskCap")}</span></div><b>${t("a.taskText", { x: span(st.n, st.u + ".full") })}</b></div>`;
+      }
+      return `<li class="step">
+        <span class="dot num">${i + 1}</span>
+        <div>
+          <div class="when">
+            <span>${t("a.ifNo")}</span>
+            <span class="stepper"><button type="button" data-act="dec" data-i="${i}" aria-label="−">${ic("minus")}</button><output class="num">${st.n}</output><button type="button" data-act="inc" data-i="${i}" aria-label="+">${ic("plus")}</button></span>
+            <span class="unit"><button type="button" aria-pressed="${st.u === "h"}" data-act="unit" data-i="${i}" data-v="h">${t("h")}</button><button type="button" aria-pressed="${st.u === "d"}" data-act="unit" data-i="${i}" data-v="d">${t("d")}</button></span>
+            <span>${t("a.after")}</span>
+          </div>
+          <div class="kinds">
+            ${[["text", "text", "a.kText"], ["tpl", "doc", "a.kTpl"], ["task", "task", "a.kTask"]].map(([k, icon, key]) =>
+              `<button type="button" class="kind" aria-pressed="${st.kind === k}" data-act="kind" data-i="${i}" data-v="${k}">${ic(icon)}${t(key)}</button>`).join("")}
+          </div>
+          ${body}
+          <div class="fits">${fits}</div>
+          <div class="row-acts">
+            ${blocked ? `<button type="button" class="btn fix" data-act="kind" data-i="${i}" data-v="tpl">${ic("doc")}${t("a.toTpl")}</button>` : ""}
+            ${st.kind === "tpl" ? `<button type="button" class="btn" data-act="tplnote" data-i="${i}">${t("a.tplEdit")}</button>` : ""}
+            ${a.steps.length > 1 ? `<button type="button" class="btn quiet" data-act="del" data-i="${i}">${ic("trash")}${t("a.remove")}</button>` : ""}
+          </div>
+        </div>
+      </li>`;
+    }).join("");
+    $("#a-add").innerHTML = a.steps.length < 4
+      ? `<button type="button" class="btn add" data-act="add">${ic("plus")}${t("a.addStep")}</button>`
+      : `<p class="note" style="margin-left:44px">${ic("info")}<span>${t("a.maxSteps")}</span></p>`;
+
+    $("#a-stops").innerHTML =
+      [["reply", null], ["stopw", null], ["other", "other"], ["staff", "staff"], ["deal", "deal"]].map(([k, key]) =>
+        `<li><div class="t"><b>${t("s." + k)}</b><span>${t("s." + k + "D")}</span></div>${
+          key ? `<button type="button" class="sw small" role="switch" aria-checked="${a.stops[key]}" data-act="stop" data-v="${key}" aria-label="${esc(t("s." + k))}"><i></i></button>`
+              : `<span class="always">${ic("lock")}${t("a.always")}</span>`}</li>`).join("");
+
+    const times = ["07:00", "08:00", "09:00", "10:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"];
+    const sel = (id, val, from) => `<select data-sel="${id}" aria-label="${id}">${times.filter((x) => (from ? x < "12:00" : x > "12:00"))
+      .map((x) => `<option ${x === val ? "selected" : ""}>${x}</option>`).join("")}</select>`;
+    $("#a-hours").innerHTML = `
+      <div class="field"><span class="lab">${t("a.hrLab")}</span>
+        <div class="inline">${sel("from", a.from, true)}<span>–</span>${sel("to", a.to, false)}</div>
+        <p class="hint">${t("a.hrHint")}</p></div>
+      <div class="field"><span class="lab">${t("a.capLab")}</span>
+        <div class="inline"><span>${t("a.capUnit")}</span><span class="stepper"><button type="button" data-act="capdec" aria-label="−">${ic("minus")}</button><output class="num">${a.cap}</output><button type="button" data-act="capinc" aria-label="+">${ic("plus")}</button></span></div>
+        <p class="hint">${t("a.capHint")}</p></div>`;
+    renderPreview();
+    renderSave("a");
+  }
+
+  function renderPreview() {
+    const a = S.a, ch = a.pv, items = [];
+    const push = (h) => items.push(h);
+    const clock = (h) => { const m = (10 * 60 + 3 + h * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+    push(`<div class="bub in">${esc(t("c.in"))}</div>`);
+    push(`<div class="bub out"><span class="tag">${t("c.ai")}</span>${esc(t("c.out"))}</div>`);
+
+    if (!a.on) push(`<div class="sys">${ic("info")}<div><span>${t("c.offAll")}</span></div></div>`);
+    else if (!a.channels[ch]) push(`<div class="sys">${ic("info")}<div><span>${t("c.noCh")}</span></div></div>`);
+    else {
+      let taken = false, stopped = null;
+      a.steps.forEach((st, i) => {
+        if (stopped) {
+          push(`<div class="gone">${ic("stop")}<s>${t(stopped === "reply" ? "c.cancel" : "c.cancelNo", { i: i + 1 })}</s></div>`);
+          return;
+        }
+        const tm = clock(hoursOf(st));
+        const night = st.kind !== "task" && (tm < a.from || tm >= a.to);
+        push(`<div class="gap">${ic("clock")}${t("c.gap", { x: span(st.n, st.u + ".full") })}${night ? ` · ${t("c.night", { t: a.from })}` : ""}</div>`);
+        const f = fitOf(st, ch);
+        if (taken && a.stops.staff) {
+          push(`<div class="sys">${ic("task")}<div><b>${t("c.taskFor")}</b><span>${t("a.taskText", { x: span(st.n, st.u + ".full") })}</span></div></div>`);
+        } else if (st.kind === "task") {
+          push(`<div class="sys">${ic("task")}<div><b>${t("c.taskOwner")}</b><span>${t("a.taskText", { x: span(st.n, st.u + ".full") })}</span></div></div>`);
+        } else if (f.k === "task") {
+          push(`<div class="sys">${ic("task")}<div><b>${t("c.igTask")}</b><span>${t("c.taskOwner")}: ${t("a.taskText", { x: span(st.n, st.u + ".full") })}</span></div></div>`);
+        } else if (f.k === "bad") {
+          push(`<div class="sys stop">${ic("stop")}<div><b>${t("c.blocked")}</b><span>${t("c.blockedD")}</span></div></div>`);
+        } else {
+          const paid = f.k === "paid";
+          push(`<div class="bub out"><span class="tag ${paid ? "paid" : ""}">${t("c.nudge", { i: i + 1 })} · ${paid ? "≈ 0,09 $" : t("f.free")}</span>${esc(stepText(st))}</div>`);
+        }
+        if (i === 0 && a.scenario === "reply") {
+          push(`<div class="bub in">${esc(t("c.reply"))}</div>`);
+          push(`<div class="bub out"><span class="tag">${t("c.aiBackTag")}</span>${esc(t("c.aiBack"))}</div>`);
+          stopped = "reply";
+        }
+        if (i === 0 && a.scenario === "no") {
+          push(`<div class="bub in">${esc(t("c.no"))}</div>`);
+          push(`<div class="sys stop">${ic("stop")}<div><b>${t("c.stopped")}</b><span>${t("c.stoppedD")}</span></div></div>`);
+          stopped = "no";
+        }
+        if (i === 0 && a.scenario === "staff") {
+          taken = true;
+          push(`<div class="sys stop">${ic("users")}<div><b>${t("c.took")}</b><span>${t(a.stops.staff ? "c.tookD" : "c.tookKeep")}</span></div></div>`);
+        }
+      });
+    }
+
+    const paidSteps = a.on && a.channels.wa ? a.steps.filter((st) => st.kind === "tpl").length : 0;
+    const per = paidSteps * 0.086;
+    const cost = paidSteps
+      ? `<h4>${t("k.h")}</h4>
+         <div class="big"><b class="num">≈ ${money(per)}</b><span>${t("k.per")}</span></div>
+         <label for="a-monthly">${t("k.range", { n: a.monthly })}</label>
+         <input type="range" id="a-monthly" min="50" max="1000" step="50" value="${a.monthly}">
+         <div class="big"><span>${t("k.month")}</span><b class="num" id="a-month-total">≈ ${money(per * a.monthly)}</b></div>
+         <small>${t("k.small")}</small>`
+      : `<h4>${t("k.h")}</h4><p class="note" style="margin-top:0">${ic("check")}<span>${t("k.none")}</span></p>`;
+
+    $("#a-preview").innerHTML = `
+      <h3>${t("p.h")}</h3>
+      <div class="ptabs" role="group">
+        ${["wa", "ig"].map((c) => `<button type="button" aria-pressed="${ch === c}" data-act="pv" data-v="${c}">${CH[c]}</button>`).join("")}
+      </div>
+      <h4>${t("p.try")}</h4>
+      <div class="chips">
+        ${["silent", "reply", "no", "staff"].map((s) => `<button type="button" class="chip" aria-pressed="${a.scenario === s}" data-act="sc" data-v="${s}">${t("sc." + s)}</button>`).join("")}
+      </div>
+      <div class="phone"><div class="chat ${ch === "ig" ? "ig" : ""}">
+        <header><span class="ava">LM</span><div><b>${t("c.name")}</b><span>${CH[ch]}</span></div></header>
+        <div class="msgs">${items.join("")}</div>
+      </div></div>
+      <div class="cost">${cost}</div>`;
+  }
+
+  /* ── screen B ── */
+  const chosenPeople = () => Object.keys(PEOPLE).filter((p) => S.b.people[p]);
+  const chosenWays = () => Object.keys(S.b.ways).filter((w) => S.b.ways[w]);
+  const countable = (r) => !r.answered && r.kind !== "thanks" && !(r.kind === "ai" && S.b.ai === "counts");
+  const canTell = () => S.b.on && chosenPeople().length > 0 && chosenWays().length > 0;
+  const held = () => S.b.night && S.b.hours === "work";
+
+  function evaluate() {
+    const b = S.b;
+    if (!canTell() || held()) return;
+    const first = b.rows.filter((r) => countable(r) && r.wait >= b.minutes && !r.told);
+    if (first.length > 3) {
+      first.forEach((r) => (r.told = 1));
+      b.log.unshift({ type: "many", k: first.length, n: b.minutes, id: ++b.fresh });
+    } else {
+      first.forEach((r) => { r.told = 1; b.log.unshift({ type: "one", row: r.id, n: r.wait, id: ++b.fresh }); });
+    }
+    if (b.second) {
+      b.rows.filter((r) => countable(r) && r.wait >= b.minutes + b.secondAfter && r.told === 1).forEach((r) => {
+        r.told = 2; b.log.unshift({ type: "second", row: r.id, n: r.wait, id: ++b.fresh });
+      });
+    }
+    b.log = b.log.slice(0, 2);
+  }
+
+  function renderB() {
+    const b = S.b;
+    $("#b-on").setAttribute("aria-checked", b.on);
+    $("#b-on-label").textContent = t(b.on ? "on" : "off");
+    const people = chosenPeople(), ways = chosenWays();
+    const sum = $("#b-summary");
+    const bad = !b.on || !people.length || !ways.length;
+    sum.className = bad ? "off" : "";
+    sum.innerHTML = !b.on ? t("b.sumOff") : !people.length ? t("b.sumNobody") : !ways.length ? t("b.sumNoWay")
+      : t("b.sum", { n: b.minutes, who: people.map((p) => person(p)[0]).join(", "), when: t(b.hours === "work" ? "b.wWork" : "b.wAlways") });
+
+    $("#b-mins").innerHTML = `
+      <span class="stepper"><button type="button" data-act="mdec" aria-label="−">${ic("minus")}</button><output class="num">${b.minutes}</output><button type="button" data-act="minc" aria-label="+">${ic("plus")}</button></span>
+      <span class="u">${t("b.min")}</span>
+      <span class="chips">${[5, 10, 15, 30].map((m) => `<button type="button" class="chip num" aria-pressed="${b.minutes === m}" data-act="mset" data-v="${m}">${m}</button>`).join("")}</span>`;
+    const share = Math.max(6, Math.min(74, Math.round(62 - b.minutes * 2.4)));
+    $("#b-stat").innerHTML = t("b.stat", { n: b.minutes, p: share });
+
+    $("#b-people").innerHTML = Object.keys(PEOPLE).map((p) =>
+      `<button type="button" class="person" aria-pressed="${b.people[p]}" data-act="person" data-v="${p}"><span class="ava">${PEOPLE[p].ini}</span><span class="who"><b>${person(p)[0]}</b><span>${person(p)[1]}</span></span><span class="box">${ic("check")}</span></button>`).join("");
+    $("#b-ways").innerHTML = [["bell", "bell"], ["push", "bolt"], ["tg", "comment"]].map(([w]) =>
+      `<button type="button" class="chip" aria-pressed="${b.ways[w]}" data-act="way" data-v="${w}"><span class="box">${ic("check")}</span>${t("w." + w)}</button>`).join("");
+    $("#b-who-note").innerHTML = !people.length ? `<p class="note bad">${ic("stop")}<span>${t("b.sumNobody")}</span></p>`
+      : !ways.length ? `<p class="note bad">${ic("stop")}<span>${t("b.sumNoWay")}</span></p>` : "";
+
+    $("#b-second").innerHTML = `
+      <button type="button" class="sw" role="switch" aria-checked="${b.second}" data-act="second"><i></i><span>${t("b.secOn")}</span></button>
+      ${b.second ? `<div class="second"><span>${t("b.secMore")}</span>
+        <span class="stepper"><button type="button" data-act="sdec" aria-label="−">${ic("minus")}</button><output class="num">${b.secondAfter}</output><button type="button" data-act="sinc" aria-label="+">${ic("plus")}</button></span>
+        <span>${t("b.secMin")}</span>
+        <select data-sel="secondWho" aria-label="${esc(t("b.secOn"))}">${Object.keys(PEOPLE).map((p) => `<option value="${p}" ${b.secondWho === p ? "selected" : ""}>${person(p)[0]} — ${person(p)[1]}</option>`).join("")}</select></div>` : ""}`;
+
+    const opt = (group, val, cur, key) => `<button type="button" class="opt" role="radio" aria-checked="${cur === val}" data-act="${group}" data-v="${val}"><span class="r"></span><span><b>${t(key)}</b><span>${t(key + "D")}</span></span></button>`;
+    $("#b-hours").innerHTML = opt("hours", "work", b.hours, "b.hWork") + opt("hours", "always", b.hours, "b.hAlways");
+    $("#b-ai").innerHTML = opt("ai", "counts", b.ai, "b.aiYes") + opt("ai", "staff", b.ai, "b.aiNo");
+    renderLive();
+    renderSave("b");
+  }
+
+  function renderLive() {
+    const b = S.b;
+    const rowName = (id) => b.rows.find((r) => r.id === id);
+    const rows = b.rows.map((r) => {
+      const c = countable(r);
+      let cls = "", extra = "";
+      if (r.answered) { cls = "done"; }
+      else if (!c) { extra = `<span class="skip">${t(r.kind === "ai" ? "l.aiDone" : "l.thanks")}</span>`; }
+      else if (r.wait >= b.minutes) {
+        cls = "over";
+        if (r.told) extra = `<span class="told">${ic("bell")}${t(r.told === 2 ? "l.told2" : "l.told")}</span>`;
+        else if (held() && canTell()) extra = `<span class="skip">${t("l.morning")}</span>`;
+      } else if (r.wait >= b.minutes * 0.7) cls = "near";
+      const owner = r.taken ? t("n.taken") : r.owner ? t("l.owner", { n: person(r.owner)[0].split(" ")[0] }) : t("l.nobody");
+      return `<li>
+        <span class="ava">${r.ini}</span>
+        <span class="who"><b>${r[S.lang][0]}</b> <span class="meta">· ${CH[r.ch]} · ${owner}</span>
+          <span class="said">«${esc(r[S.lang][1])}»</span>${extra ? `<span class="extra">${extra}</span>` : ""}</span>
+        <span class="end"><span class="tm num ${cls}">${r.answered ? ic("check") + t("l.done") : ic("clock") + r.wait + " " + t("l.min")}</span>
+          ${r.answered ? "" : `<button type="button" class="btn" data-act="answer" data-v="${r.id}">${t("l.answer")}</button>`}</span>
+      </li>`;
+    }).join("");
+
+    let notices = "";
+    if (!b.on) notices = `<p class="empty">${t("n.off")}</p>`;
+    else if (!canTell()) notices = `<p class="empty">${t(chosenPeople().length ? "b.sumNoWay" : "b.sumNobody")}</p>`;
+    else {
+      if (held()) {
+        const k = b.rows.filter((r) => countable(r) && r.wait >= b.minutes).length + (b.burst ? 8 : 0);
+        notices += `<p class="quietline">${k ? t("n.nightHold", { k }) : t("n.nightNone")}</p>`;
+      }
+      notices += b.log.map((n, i) => {
+        const fresh = i === 0 && n.id === b.fresh && !n.seen;
+        n.seen = true;
+        const r = n.row ? rowName(n.row) : null;
+        const title = n.type === "many" ? t("n.many", { k: n.k, n: n.n }) : n.type === "second" ? t("n.second", { n: n.n }) : t("n.one", { n: n.n });
+        const who = n.type === "second" ? person(b.secondWho)[0] : chosenPeople().map((p) => person(p)[0].split(" ")[0]).join(", ");
+        const body = n.type === "many" ? t("n.manyD")
+          : `${r[S.lang][0]} · ${CH[r.ch]} · ${r.owner ? t("l.owner", { n: person(r.owner)[0].split(" ")[0] }) : t("l.nobody")}`;
+        const take = n.type !== "many" && b.ways.tg && r && !r.answered && !r.taken
+          ? `<div class="take"><button type="button" data-act="take" data-v="${r.id}">${t("n.take")}</button><span>${t("n.takeHint")}</span></div>` : "";
+        return `<div class="notice ${fresh ? "enter" : ""}"><div class="from"><i>${ic("bolt")}</i>LeadDrive → ${who}<em>${t("l.now")}</em></div><b>${title}</b><p>${body}</p>${take}</div>`;
+      }).join("");
+      if (!notices) notices = `<p class="empty">${t("n.empty")}</p>`;
+    }
+
+    $("#b-live").innerHTML = `
+      <h3>${t("l.h")}</h3>
+      <div class="livebar">
+        <div class="ptabs" role="group">
+          <button type="button" aria-pressed="${!b.night}" data-act="night" data-v="0">${t("l.day")}</button>
+          <button type="button" aria-pressed="${b.night}" data-act="night" data-v="1">${t("l.night")}</button>
+        </div>
+        <button type="button" class="btn" data-act="play">${ic(b.playing ? "pause" : "play")}${t(b.playing ? "l.pause" : "l.play")}</button>
+        <button type="button" class="btn" data-act="again">${ic("again")}${t("l.again")}</button>
+      </div>
+      <div class="lock">
+        <div class="top"><b class="num">${b.night ? "23:40" : "14:20"}</b><span>${ic(b.night ? "moon" : "sun")}${t("l.phone")}</span></div>
+        ${notices}
+      </div>
+      <h4>${t("l.wait")} · ${t("l.speed")}</h4>
+      <ul class="wait">${rows}${b.burst ? `<li><span class="ava">+8</span><span class="who"><b>${t("l.more")}</b></span><span class="end"><span class="tm over num">${ic("clock")}${b.minutes}+ ${t("l.min")}</span></span></li>` : ""}</ul>
+      <div class="row-acts"><button type="button" class="btn" data-act="burst">${ic("users")}${t("l.burst")}</button></div>`;
+  }
+
+  function renderSave(k) {
+    const st = S[k], el = $("#" + k + "-state");
+    el.className = "state" + (st.saved && !st.dirty ? " ok" : "");
+    el.innerHTML = st.dirty ? t("dirty") : st.saved ? ic("check") + t("saved") : t("clean");
+  }
+
+  /* ── frame ── */
+  function applyStatic() {
+    document.documentElement.lang = S.lang;
+    document.documentElement.dataset.lang = S.lang;
+    document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+    document.querySelectorAll("[data-t-label]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.tLabel)));
+    document.querySelectorAll("[data-lang-set]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.langSet === S.lang));
+    document.querySelectorAll("[data-screen]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.screen === S.screen));
+    document.querySelectorAll("[data-nav]").forEach((b) => { if (b.dataset.nav === S.screen) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    $("#screen-a").hidden = S.screen !== "a";
+    $("#screen-b").hidden = S.screen !== "b";
+  }
+  function stick() {
+    document.querySelectorAll(".panel").forEach((p) => {
+      if (!p.offsetHeight) return;
+      p.style.top = Math.min(16, window.innerHeight - p.offsetHeight - 80) + "px";
+    });
+  }
+  window.addEventListener("resize", stick);
+  function render() { applyStatic(); renderA(); evaluate(); renderB(); stick(); }
+  const touch = (k) => { S[k].dirty = true; S[k].saved = false; };
+
+  document.addEventListener("click", (e) => {
+    const lang = e.target.closest("[data-lang-set]");
+    if (lang) { S.lang = lang.dataset.langSet; render(); return; }
+    const scr = e.target.closest("[data-screen]");
+    if (scr) { S.screen = scr.dataset.screen; $("#side-note").classList.remove("on"); render(); window.scrollTo(0, 0); return; }
+    const nav = e.target.closest("[data-nav]");
+    if (nav) {
+      if (nav.dataset.nav === "x") { $("#side-note").classList.add("on"); return; }
+      S.screen = nav.dataset.nav; $("#side-note").classList.remove("on"); render(); window.scrollTo(0, 0); return;
+    }
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const act = el.dataset.act, v = el.dataset.v, i = Number(el.dataset.i);
+    if (el.closest("#screen-a")) {
+      const a = S.a, st = a.steps[i];
+      if (act === "tab") { a.tab = v; }
+      else if (act === "on") { a.on = !a.on; touch("a"); }
+      else if (act === "ch") { a.channels[v] = !a.channels[v]; touch("a"); }
+      else if (act === "inc") { st.n = Math.min(st.u === "h" ? 23 : 30, st.n + 1); touch("a"); }
+      else if (act === "dec") { st.n = Math.max(1, st.n - 1); touch("a"); }
+      else if (act === "unit") { st.u = v; if (v === "h") st.n = Math.min(23, st.n); touch("a"); }
+      else if (act === "kind") {
+        st.kind = v;
+        if (v === "text" && !st.text.az) st.text = { az: "{ad}, hələ də maraqlanırsınız? Yazın, davam edək.", ru: "{ad}, вам ещё интересно? Напишите — продолжим." };
+        a.tplNote = -1; touch("a");
+      }
+      else if (act === "tplnote") { a.tplNote = a.tplNote === i ? -1 : i; }
+      else if (act === "del") { a.steps.splice(i, 1); a.tplNote = -1; touch("a"); }
+      else if (act === "add") {
+        const last = a.steps[a.steps.length - 1];
+        a.steps.push({ n: last.u === "d" ? Math.min(30, last.n + 4) : 1, u: "d", kind: "task", text: { az: "", ru: "" } });
+        touch("a");
+      }
+      else if (act === "stop") { a.stops[v] = !a.stops[v]; touch("a"); }
+      else if (act === "capinc") { a.cap = Math.min(4, a.cap + 1); touch("a"); }
+      else if (act === "capdec") { a.cap = Math.max(1, a.cap - 1); touch("a"); }
+      else if (act === "pv") { a.pv = v; }
+      else if (act === "sc") { a.scenario = v; }
+      else if (act === "save") { a.dirty = false; a.saved = true; }
+      renderA(); applyStatic(); stick();
+      return;
+    }
+    const b = S.b;
+    if (act === "on") { b.on = !b.on; touch("b"); }
+    else if (act === "minc") { b.minutes = Math.min(60, b.minutes + 1); touch("b"); }
+    else if (act === "mdec") { b.minutes = Math.max(2, b.minutes - 1); touch("b"); }
+    else if (act === "mset") { b.minutes = Number(v); touch("b"); }
+    else if (act === "person") { b.people[v] = !b.people[v]; touch("b"); }
+    else if (act === "way") { b.ways[v] = !b.ways[v]; touch("b"); }
+    else if (act === "second") { b.second = !b.second; touch("b"); }
+    else if (act === "sinc") { b.secondAfter = Math.min(120, b.secondAfter + 5); touch("b"); }
+    else if (act === "sdec") { b.secondAfter = Math.max(5, b.secondAfter - 5); touch("b"); }
+    else if (act === "hours") { b.hours = v; touch("b"); }
+    else if (act === "ai") { b.ai = v; touch("b"); }
+    else if (act === "night") { b.night = v === "1"; }
+    else if (act === "play") { b.playing = !b.playing; }
+    else if (act === "again") { b.rows = ROWS(); b.log = []; b.burst = false; b.playing = true; }
+    else if (act === "answer") { const r = b.rows.find((x) => x.id === Number(v)); r.answered = true; }
+    else if (act === "take") { const r = b.rows.find((x) => x.id === Number(v)); r.taken = true; }
+    else if (act === "burst") {
+      if (!b.burst) {
+        b.burst = true;
+        if (canTell() && !held()) { b.log.unshift({ type: "many", k: 12, n: b.minutes, id: ++b.fresh }); b.log = b.log.slice(0, 2); }
+      }
+    }
+    else if (act === "save") { b.dirty = false; b.saved = true; }
+    evaluate(); renderB(); stick();
+  });
+
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (el.matches("#a-steps textarea")) { S.a.steps[Number(el.dataset.i)].text[S.lang] = el.value; touch("a"); renderPreview(); renderSave("a"); }
+    else if (el.id === "a-monthly") {
+      S.a.monthly = Number(el.value);
+      const paid = S.a.steps.filter((st) => st.kind === "tpl").length * 0.086;
+      el.previousElementSibling.textContent = t("k.range", { n: S.a.monthly });
+      $("#a-month-total").textContent = "≈ " + money(paid * S.a.monthly);
+    }
+  });
+  document.addEventListener("change", (e) => {
+    const el = e.target.closest("[data-sel]");
+    if (!el) return;
+    if (el.dataset.sel === "from") { S.a.from = el.value; touch("a"); renderA(); }
+    else if (el.dataset.sel === "to") { S.a.to = el.value; touch("a"); renderA(); }
+    else if (el.dataset.sel === "secondWho") { S.b.secondWho = el.value; touch("b"); renderB(); }
+  });
+
+  setInterval(() => {
+    const b = S.b;
+    if (S.screen !== "b" || !b.playing || document.hidden) return;
+    if (document.activeElement && document.activeElement.matches("#screen-b select")) return;
+    b.rows.forEach((r) => { if (!r.answered && r.wait < 99) r.wait += 1; });
+    evaluate(); renderLive();
+  }, 1000);
+
+  const q = new URLSearchParams(location.search);
+  if (q.get("lang") === "ru" || location.hash.includes("ru")) S.lang = "ru";
+  if (q.get("screen") === "b" || location.hash.includes("b-")) S.screen = "b";
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) S.b.playing = false;
+  render();
+})();
+</script>
+</body>
+</html>

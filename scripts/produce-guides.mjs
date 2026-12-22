@@ -13,6 +13,10 @@
  * for the rest.) `tts()` looks up `ENGINE[lang]` and calls the matching engine.
  * Overrides:
  *   TTS_ENGINE=gemini   force ALL languages onto one engine (or =azure).
+ *   TTS_ENGINE=rehearsal  no voice at all: each scene gets silence as long as its
+ *              narration would roughly take, so a scenario's selectors and pacing can
+ *              be checked before any voice quota is spent. Its files go to
+ *              video/.tmp-guides/rehearsal and never to video/player.
  *   ENGINE_AZ=azure / ENGINE_RU=gemini / ENGINE_EN=gemini  per-language override.
  * There is NO local TTS and NO local fallback — AGENTS.md forbids it, so an
  * exhausted engine skips the section rather than degrading to a local voice.
@@ -46,6 +50,7 @@
  *              viewport emulation): the screencast only ever delivers CSS-pixel
  *              frames under emulated deviceScaleFactor, and Playwright pads rather
  *              than upscales them.
+ *   GUIDE_CHROMIUM_PATH  a Chromium to record with instead of Playwright's own
  *   GUIDE_TIMEZONE / GUIDE_BROWSER_LOCALE  browser clock + number/time format,
  *              e.g. Asia/Baku + az-AZ so on-screen times read like a Baku user's
  *   GUIDE_TIGHT=1  cut the silent page-load gaps between scenes (every route
@@ -79,9 +84,15 @@ const repoRoot = resolve(__dirname, "..");
 const scenarioPath = resolve(repoRoot, "video/scenarios/browser-guided.json");
 const navItemsPath = resolve(repoRoot, "src/lib/nav-items.ts");
 const tourDefinitionsPath = resolve(repoRoot, "src/lib/tour-definitions.ts");
-const outDir = resolve(repoRoot, process.env.GUIDE_OUT_DIR || "video/player");
+// A rehearsal has no voice: its videos must never be mistaken for a help film.
+const REHEARSAL = process.env.TTS_ENGINE === "rehearsal";
+const outDir = resolve(repoRoot, process.env.GUIDE_OUT_DIR || (REHEARSAL ? "video/.tmp-guides/rehearsal" : "video/player"));
+if (REHEARSAL && outDir === resolve(repoRoot, "video/player")) {
+  throw new Error("TTS_ENGINE=rehearsal writes silent videos; point GUIDE_OUT_DIR anywhere but video/player");
+}
 const tmpRoot = resolve(repoRoot, "video/.tmp-guides");
-const audioRoot = resolve(tmpRoot, "audio");
+// Kept apart, or a later voiced run would reuse the rehearsal's silent scenes as its narration.
+const audioRoot = resolve(tmpRoot, REHEARSAL ? "audio-rehearsal" : "audio");
 
 loadProjectEnv();
 
@@ -155,6 +166,7 @@ const viewport = { width: Math.round(videoSize.width / deviceScale), height: Mat
 const GUIDE_CSS = [
   "[data-help-video-widget],aside[class*='fixed'][class*='bottom-'],[class*='fixed'][class*='bottom-'][class*='right-']{display:none!important}",
   '[class~="z-[10000]"],.z-\\[10000\\]{display:none!important}', // product-tour overlay (spotlight + card)
+  "nextjs-portal{display:none!important}", // a dev stand's «N Issues» badge
   "#ld-pilot-cursor{position:fixed;z-index:2147483647;width:28px;height:28px;left:0;top:0;pointer-events:none;transform:translate(-100px,-100px);transition:transform .12s linear;filter:drop-shadow(0 10px 14px rgba(15,23,42,.25));}",
   "#ld-pilot-cursor:before{content:'';position:absolute;left:7px;top:1px;width:0;height:0;border-right:18px solid transparent;border-bottom:25px solid #fff;transform:rotate(-24deg);}",
   "#ld-pilot-cursor:after{content:'';position:absolute;left:8px;top:3px;width:0;height:0;border-right:13px solid transparent;border-bottom:19px solid #111827;transform:rotate(-24deg);}",
@@ -245,6 +257,11 @@ mkdirSync(outDir, { recursive: true });
 mkdirSync(audioRoot, { recursive: true });
 
 // ── Preflight: fail loud if an engine we need has no credentials ────────────
+// Rehearsal is decided before .env is read (it picks the output folder): one named there, or for a single
+// language, would write silent narration where the films live.
+if (Object.values(ENGINE).includes("rehearsal") && !(REHEARSAL && Object.values(ENGINE).every((engine) => engine === "rehearsal"))) {
+  throw new Error("A rehearsal is all-or-nothing: set TTS_ENGINE=rehearsal in the shell, not in .env or ENGINE_<lang>");
+}
 const neededEngines = new Set(langs.map((l) => ENGINE[l]));
 if (neededEngines.has("gemini") && !geminiKey) {
   throw new Error("GEMINI_API_KEY is required for Gemini voices (az/ru). Set it in .env — do not commit it.");
@@ -334,6 +351,8 @@ async function produceLanguage(lang) {
   const userId = await loginWithRetry(api);
   const browser = await chromium.launch({
     headless: true,
+    // A machine whose Chromium is not the one this Playwright downloads (a cloud container) names its own.
+    ...(process.env.GUIDE_CHROMIUM_PATH ? { executablePath: process.env.GUIDE_CHROMIUM_PATH } : {}),
     args: deviceScale > 1
       ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"]
       : [],
@@ -446,6 +465,9 @@ async function recordSection(context, slug, lang, audio, out, poster) {
         if (isDo) await unit.do?.(page, lang, helpers);
         else await performAction(page, unit);
       } catch (e) { log(`      · scene ${i + 1} action skipped: ${e.message}`); }
+      // A film that opens another screen in its first scene (a call's card, from the queue) is known by
+      // that screen, not by the one it starts on: its scenario names the scene the poster is taken after.
+      if (scenario.posterAfterScene === i + 1) await cleanPoster(page, poster);
 
       // Hold the scene for exactly its narration length (+ tail).
       const targetEnd = offsets[i] + durMs + TAIL_MS;
@@ -686,9 +708,19 @@ async function ensureSceneAudio(slug, lang) {
 
 async function tts(text, lang, outMp3) {
   const engine = ENGINE[lang];
+  if (engine === "rehearsal") return rehearsalSilence(text, outMp3);
   if (engine === "gemini") return geminiTTS(text, outMp3);
   if (engine === "azure") return azureTTS(text, lang, outMp3);
   throw new Error(`No TTS engine mapped for lang "${lang}" (ENGINE=${JSON.stringify(ENGINE)})`);
+}
+
+// Silence as long as the narration would roughly take (about 2.2 words a second,
+// which is Gemini's pace in Azerbaijani): the scene holds as it would with a voice.
+function rehearsalSilence(text, outMp3) {
+  const words = String(text).split(/\s+/u).filter(Boolean).length;
+  const seconds = Math.max(2, words / 2.2 + 0.4).toFixed(2);
+  execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono",
+    "-t", seconds, "-q:a", "9", outMp3], { stdio: "inherit" });
 }
 
 // Gemini native TTS → base64 L16 PCM 24k mono → mp3. Honors the fixed ~60s
@@ -891,7 +923,9 @@ async function applyGuideStyles(page) {
 // this runs after each navigation; a fresh page is always expanded, so the
 // single toggle click is idempotent. Best-effort — a miss just leaves it open.
 async function collapseSidebar(page) {
-  await page.locator("button:has(svg.lucide-chevron-left)").first()
+  // The button was a chevron until the menu was redrawn on 2026-12-21; since then it carries a test id,
+  // and with the chevron alone every film was recorded with the menu open.
+  await page.locator("[data-testid='sidebar-collapse'], button:has(svg.lucide-chevron-left)").first()
     .click({ timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(250);
 }
@@ -913,6 +947,18 @@ async function dismissTours(page) {
     if (!clicked) return;
     await page.waitForTimeout(350);
   }
+}
+
+// The poster is a still of the page itself: the drawn cursor and its click pulse leave for the shot.
+async function cleanPoster(page, poster) {
+  const cursor = (visibility) => page.evaluate((v) => {
+    const el = document.getElementById("ld-pilot-cursor");
+    if (el) el.style.visibility = v;
+    if (v) for (const pulse of document.querySelectorAll(".ld-pilot-pulse")) pulse.remove();
+  }, visibility).catch(() => {});
+  await cursor("hidden");
+  await page.screenshot({ path: poster, type: "jpeg", quality: 90 }).catch(() => {});
+  await cursor("");
 }
 
 async function injectCursor(page) {

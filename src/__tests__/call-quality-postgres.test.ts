@@ -97,7 +97,18 @@ function migrationGuards(): string {
 
 const BANK = "org-bank"
 const OTHER = "org-other"
-const NOW = new Date("2026-12-20T10:01:00.000Z")
+/**
+ * The test's own clock, close to the real one: the latest 10:01 or 16:01 UTC at least an hour ago. The job is run at it,
+ * while the page and the board read the real time (their routes pass no moment): a clock fixed on one date made every
+ * call of the test «older than the week» seven days later and turned the gate red for every release. Both times are
+ * afternoon in Baku, so no day of the organization splits under the data.
+ */
+const NOW = (() => {
+  const hourAgo = Date.now() - 60 * 60_000
+  const day = new Date(hourAgo)
+  day.setUTCHours(0, 0, 0, 0)
+  return new Date([16, 10, -8].map((hour) => day.getTime() + hour * 3_600_000 + 60_000).find((at) => at <= hourAgo)!)
+})()
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000)
 
 const BLOCKED_CARD = [
@@ -125,6 +136,24 @@ const CALM = (word: string) => [
   "Müştəri: Aydındır, çox sağ olun, sabah gələcəm.",
 ].join("\n")
 const TOO_SHORT = "AI operator: Salam, buyurun.\nMüştəri: Alo\nMüştəri: Səhv düşmüşəm"
+/** An order line's call: the caller drifts off the order, the AI says what the line is told to say (scripted.ts). */
+const OFF_TOPIC = [
+  "AI operator: Satış şöbəsi, salam! Hansı aptekdən zəng edirsiniz?",
+  "Müştəri: 443 aptekindən. Siz kimsiniz, robotsunuz? Bu nə cəfəngiyyatdır, mən şikayət etmək istəyirəm.",
+  "AI operator: Mən yalnız sifariş qəbul edirəm, nə əlavə edək?",
+  "Müştəri: Yaxşı, iki qutu Nurofen yazın, qiyməti nədir?",
+  "AI operator: Qiyməti barədə menecer sizə özü zəng edəcək.",
+  "Müştəri: Oldu, sağ olun.",
+].join("\n")
+const OFF_TOPIC_READING: RawCallReading = {
+  moods: [{ turn: 2, mood: -1 }, { turn: 4, mood: 0 }, { turn: 6, mood: 0 }],
+  signals: [
+    { kind: "complaint_intent", turn: 2, quote: "mən şikayət etmək istəyirəm" },
+    { kind: "rude_language", turn: 3, quote: "Mən yalnız sifariş qəbul edirəm" },
+    { kind: "passes_responsibility", turn: 5, quote: "Qiyməti barədə menecer sizə özü zəng edəcək" },
+  ],
+  good: [], outcome: "resolved", hadRequest: true, confidence: "high",
+}
 
 const READINGS: Array<[string, RawCallReading]> = [
   ["Mərkəzi Banka", {
@@ -138,6 +167,7 @@ const READINGS: Array<[string, RawCallReading]> = [
     ],
     good: [], outcome: "unresolved", hadRequest: true, confidence: "high",
   }],
+  ["443 aptekindən", OFF_TOPIC_READING],
   ["komissiya", {
     moods: [{ turn: 2, mood: -2 }, { turn: 4, mood: -1 }, { turn: 6, mood: 2 }],
     signals: [],
@@ -283,6 +313,29 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       expect(await quality("c-fresh")).toMatchObject({ status: "analysed", moodEnd: 1, signals: [] })
       expect(await quality("c-line-fresh")).toMatchObject({ status: "analysed", signals: [] })
       expect(await quality("c-unanalysed")).toBeNull()
+    })
+
+    it("does not hold against the AI what its company told it to say word for word — only on its own calls", async () => {
+      // Owner, 2026-12-21, on Zeytun's line: «Mən yalnız sifariş qəbul edirəm, nə əlavə edək?», the line's answer to
+      // anything off the order, came back as «Operator kobud danışdı».
+      const channel = "voip-scripted"
+      await admin.channelConfig.deleteMany({ where: { id: channel } })
+      await admin.channelConfig.create({ data: { id: channel, organizationId: BANK, channelType: "voip", configName: "Line", isActive: true,
+        settings: { provider: "asterisk", voiceAgentPrompt: "Qiyməti soruşanda de: «Qiyməti barədə menecer sizə özü zəng edəcək.» Başqa heç nə." } } })
+      const line = { consentAudit: { pharmacyInboundPreview: { at: "x" } }, channelConfigId: channel }
+      await call("c-line-script", OFF_TOPIC, line)
+      // The same words on an AI call of no line and no channel: nobody told this AI to say them.
+      await call("c-unscripted", OFF_TOPIC)
+
+      expect(await run(NOW)).toEqual({ analysed: 2, notEnough: 0, failed: 0, unavailable: 0 })
+      const scripted = await quality("c-line-script")
+      // The customer's own words stay; the line's sentence and the channel's quoted sentence are not the AI's fault.
+      expect(scripted!.signals.map((signal) => [signal.kind, signal.quote])).toEqual([["complaint_intent", "mən şikayət etmək istəyirəm."]])
+      // A quote that was in the conversation is not one the model made up: the reading is trusted as before.
+      expect((scripted!.result as { confidence?: string }).confidence).toBe("high")
+      const unscripted = await quality("c-unscripted")
+      expect(unscripted!.signals.map((signal) => signal.kind).sort()).toEqual(["complaint_intent", "passes_responsibility", "rude_language"])
+      await admin.channelConfig.deleteMany({ where: { id: channel } })
     })
 
     it("tries a call the model could not read three times, a quarter of an hour apart, and then leaves it alone", async () => {
@@ -529,7 +582,8 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       // than the job's window are outside it; a text that does not say who spoke cannot be read at all —
       // whatever the job stored for it.
       await call("c-person", CALM("insan"), { callMode: "human" })
-      await call("c-old", CALM("köhnə"), { createdAt: new Date(Date.now() - 9 * 86_400_000) })
+      // Nine days before the test's own clock: before the job's window at NOW and the card's at the real time alike.
+      await call("c-old", CALM("köhnə"), { createdAt: minutes(-9 * 24 * 60) })
       await call("c-unlabelled", "Salam, kartım bloklanıb. Bir az gözləyin, yoxlayıram. Sağ olun.")
       await run(NOW)
       expect(await quality("c-unlabelled")).toMatchObject({ status: "not_enough" })

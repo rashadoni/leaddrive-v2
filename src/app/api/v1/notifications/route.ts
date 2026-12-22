@@ -24,6 +24,7 @@ import {
   MTM_CUSTOMER_CREATE_REQUEST_NOTIFICATION_URL,
 } from "@/lib/mtm/client-request-notification"
 import { BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY, bookingReplyLimitNotificationUrl } from "@/lib/booking/whatsapp-reply-limit-notification"
+import { INBOX_UNANSWERED_NOTIFICATION_ENTITY, inboxUnansweredNotificationUrl } from "@/lib/inbox/unanswered-alert-notification"
 import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } from "@/lib/booking/whatsapp-request-notification"
 import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
@@ -102,6 +103,7 @@ const notificationListUrls: Record<string, string> = {
 function getNotificationUrl(notification: NotificationTarget) {
   if (!notification.entityType) return null
   if (notification.entityType === BOOKING_REPLY_LIMIT_NOTIFICATION_ENTITY) return bookingReplyLimitNotificationUrl(notification.entityId)
+  if (notification.entityType === INBOX_UNANSWERED_NOTIFICATION_ENTITY) return inboxUnansweredNotificationUrl(notification.entityId)
   if (notification.entityType === BOOKING_REQUEST_NOTIFICATION_ENTITY) return bookingRequestNotificationUrl()
   if (notification.entityType === BOOKING_BIRTHDAY_NOTIFICATION_ENTITY) return bookingBirthdayNotificationUrl()
   if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import Link from "next/link"
 import { TenantFilters } from "./tenant-filters"
+import { TrialsCard } from "./trials-card"
+import { readOwnerTrials } from "@/lib/trial/owner-trials"
 import { getTranslations } from "next-intl/server"
 
 type TenantRow = Prisma.OrganizationGetPayload<{
@@ -60,6 +62,10 @@ export default async function TenantsListPage({
   )
 
   const totalCount = await runWithRlsBypass(() => prisma.organization.count())
+  // Companies on a trial they registered for themselves (src/lib/trial) stand above the list: they are
+  // the ones something is to be done about today. A read that fails costs the card, not the page.
+  const renderedAt = new Date()
+  const trials = await readOwnerTrials(renderedAt).catch(() => [])
   const t = await getTranslations("admin")
 
   return (
@@ -80,6 +86,8 @@ export default async function TenantsListPage({
           </Button>
         </Link>
       </div>
+
+      <TrialsCard rows={trials} now={renderedAt.getTime()} />
 
       <TenantFilters currentPlan={planFilter} currentStatus={statusFilter} />
 

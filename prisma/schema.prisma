@@ -5376,6 +5376,18 @@ model Product {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  // «Номенклатура» of the books (ERP card 012, src/lib/erp/nomenclature.ts): the same product, with the
+  // book's fields. The sale price is `price`, the article `sku`, the unit `unit` — no copies.
+  /// "goods" | "materials" | "services"; NULL — nobody has said yet.
+  erpKind             String?
+  fullName            String?
+  /// The folder of the list it stands in (erp_item_folders).
+  folderId            String?
+  /// The item's code in the tax service's classifier, needed for e-qaimə.
+  vatCode             String?
+  nomenclatureGroupId String?
+  comment             String?
+
   // M4 back-relation — PerformanceObligation.productId is optional;
   // ON DELETE SET NULL preserves the PO row if the product is removed.
   performanceObligations PerformanceObligation[]
@@ -5392,6 +5404,7 @@ model Product {
   cost ProductCost?
 
   @@index([organizationId])
+  @@unique([organizationId, id], map: "products_organizationId_id_key")
   contractDocumentLines ContractDocumentLine[]
 
   @@map("products")
@@ -5987,6 +6000,13 @@ model SocialConversation {
   /// decides, as before. Read through src/lib/inbox/conversation-auto-reply.ts only.
   autoReplyOffAt             DateTime?
   autoReplyOffBy             String?
+  /// «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert): the customer message the head of
+  /// sales was already told about, on which rung (1 — the first notice, 2 — the second person) and
+  /// when. One waiting episode is announced once per rung however many passes overlap: the pass
+  /// claims the episode by compare-and-set on these three before it writes a notice.
+  unansweredAlertMessageId   String?
+  unansweredAlertLevel       Int?
+  unansweredAlertAt          DateTime?
   /// Which advertisement brought this conversation — Meta's `referral` on the
   /// first Click-to-WhatsApp message, kept first-touch so a later tap cannot
   /// rewrite last month's report. The rest of the payload (body, creative,
@@ -25090,6 +25110,52 @@ model VoiceMonthlyUsage {
 // Private Demo Center control-plane records. These rows do not belong to a
 // customer tenant: only explicit RLS-bypass operations and superadmins may
 // access them. Prospects never receive a tenant session or tenant API access.
+/// A person registering a company for a trial without a manager (src/lib/trial/signup-store.ts).
+/// One row per phone number; it belongs to no company until the company is made, and is seen
+/// only under the RLS bypass, like `demo_requests`.
+model TrialSignup {
+  id                  String    @id @default(cuid())
+  /// HMAC of the number: what the row is found by.
+  phoneKey            String    @unique(map: "trial_signups_phone_key")
+  /// The number itself: it is the lead the owner calls.
+  phone               String
+  companyName         String
+  personName          String
+  wants               String[]  @default([])
+  locale              String    @default("az")
+  /// The solved bot check that let this number in; one check, one number.
+  formChallengeSalt   String?   @unique(map: "trial_signups_form_challenge_salt_key")
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  codeAttempts        Int       @default(0)
+  codeSendCount       Int       @default(0)
+  codeWindowStartedAt DateTime?
+  verifiedAt          DateTime?
+  /// The lease of the one request that is making the company right now.
+  finishingAt         DateTime?
+  /// The company this number made. A control-plane reference: no foreign key, so the number
+  /// stays used after the company is gone.
+  madeOrganizationId  String?
+  finishedAt          DateTime?
+  /// The lead this registration became in LeadDrive's own CRM: how the owner hears of it.
+  /// Another control-plane reference, never returned by a public route.
+  ownerLeadId         String?
+  /// Whoever sells was told «day 3: this is what they did» — once.
+  day3ToldAt          DateTime?
+  /// The end of the trial whoever sells was told «two days left» about; an extended trial is told again.
+  endToldFor          DateTime?
+  /// The upkeep has finished with this registration: its company was marked for deletion thirty
+  /// days after the trial's end, or is on no trial any more.
+  markedAt            DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([finishedAt], map: "trial_signups_finished_idx")
+  @@index([madeOrganizationId], map: "trial_signups_made_idx")
+  @@map("trial_signups")
+}
+
 model DemoRequest {
   id               String    @id @default(cuid())
   name             String
@@ -27477,4 +27543,139 @@ model ErpLegalEntitySigner {
   @@id([organizationId, id])
   @@unique([organizationId, legalEntityId, role, validFrom], map: "erp_legal_entity_signers_day_key")
   @@map("erp_legal_entity_signers")
+}
+
+/// An account of the books' chart, one chart per tenant (ERP card 009, src/lib/erp/chart.ts).
+model ErpAccount {
+  organizationId String
+  id             String   @default(cuid())
+  code           String
+  name           String
+  /// The account it stands under; empty for a section and for the off-balance ones.
+  parentCode     String   @default("")
+  /// "A" active, "P" passive, "AP" both.
+  kind           String
+  /// Which part of the books keeps it; internal, never on a screen.
+  area           String   @default("")
+  currency       Boolean  @default(false)
+  quantity       Boolean  @default(false)
+  offBalance     Boolean  @default(false)
+  /// Analytics keys; a leading "~" — by turnover only.
+  subkonto1      String   @default("")
+  subkonto2      String   @default("")
+  subkonto3      String   @default("")
+  /// Came with the program: not deleted, its code and kind do not change.
+  supplied       Boolean  @default(false)
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@unique([organizationId, code])
+  @@map("erp_accounts")
+}
+
+/// A page of «Налоги и отчёты» of an organization of the books, from a month (ERP card 010, src/lib/erp/settings-store.ts).
+model ErpTaxSetting {
+  organizationId  String
+  id              String   @default(cuid())
+  legalEntityId   String
+  /// "tax_system" | "vat": each page keeps a history of its own and its own values, the others are null.
+  page            String
+  /// The first day of the month it applies from.
+  validFrom       DateTime @db.Date
+  /// "general" | "simplified"
+  taxSystem       String?
+  vatExempt       Boolean?
+  /// "always"
+  advanceInvoices String?
+  createdById     String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, legalEntityId, page, validFrom], map: "erp_tax_settings_month_key")
+  @@map("erp_tax_settings")
+}
+
+/// «Учётная политика» of an organization of the books, from a month (ERP card 010, src/lib/erp/settings-store.ts).
+model ErpAccountingPolicy {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  /// The first day of the month it applies from.
+  validFrom      DateTime @db.Date
+  /// "average" | "fifo"
+  stockValuation String   @default("average")
+  /// Codes of the chart of accounts.
+  costAccount    String
+  vatWholesale   Boolean  @default(false)
+  vatRetail      Boolean  @default(false)
+  vatAccount     String?
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, legalEntityId, validFrom], map: "erp_accounting_policies_month_key")
+  @@map("erp_accounting_policies")
+}
+
+/// A folder of the «Номенклатура» list (ERP card 012, src/lib/erp/nomenclature-store.ts).
+model ErpItemFolder {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  parentId       String?
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  /// A product names its folder by the id alone (the deploy's tenant cascade check, migration 20270306090000).
+  @@unique([id], map: "erp_item_folders_id_key")
+  @@map("erp_item_folders")
+}
+
+/// «Номенклатурные группы»: what revenue on 601 is split by (ERP card 012).
+model ErpNomenclatureGroup {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@unique([id], map: "erp_nomenclature_groups_id_key")
+  @@map("erp_nomenclature_groups")
+}
+
+/// «Классификатор единиц измерения» (ERP card 012). A product names its unit by `name`.
+model ErpUnit {
+  organizationId String
+  id             String   @default(cuid())
+  /// The international code (796 for a piece); empty for one of a person's own.
+  code           String   @default("")
+  name           String
+  fullName       String   @default("")
+  /// Came with the program.
+  supplied       Boolean  @default(false)
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_units")
+}
+
+/// «% НДС» of an item from a day (ERP card 012); `validFrom` NULL — from the beginning.
+model ErpItemVatRate {
+  organizationId String
+  id             String    @default(cuid())
+  productId      String
+  validFrom      DateTime? @db.Date
+  /// "18" | "0" | "none"
+  rate           String
+  createdById    String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_item_vat_rates")
 }

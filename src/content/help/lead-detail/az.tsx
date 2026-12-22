@@ -37,7 +37,7 @@ export default function LeadDetailHelpAz() {
           ibarət dəyirmi nişan, sonra lidin adı, status və prioritet nişanları durur.
           Ad varsa, altında şirkət adı və e-poçt göstərilir. Başlığın altında əməllər zolağı:{" "}
           dolu <HelpKey>Sövdələşməyə çevir</HelpKey> düyməsi (lid çevrilənə qədər; sonra — sövdələşməni açır),{" "}
-          ssenari plitəsi, <HelpKey>Redaktə et</HelpKey> və <HelpKey>Sil</HelpKey> isə <HelpKey>Daha çox</HelpKey> altında.
+          ssenari plitəsi, <HelpKey>Sil</HelpKey> isə <HelpKey>Daha çox</HelpKey> altında. <HelpKey>Redaktə et</HelpKey> adın sağındadır.
         </p>
         <p>
           Altda <strong>status zolağı</strong> (pipeline) var — beş mərhələ:{" "}
@@ -287,7 +287,7 @@ export default function LeadDetailHelpAz() {
         </HelpStep>
         <HelpStep n={2}>
           <p>
-            Bütün sahələri dəyişmək üçün <HelpKey>Daha çox</HelpKey> → <HelpKey>Redaktə et</HelpKey> basın.
+            Bütün sahələri dəyişmək üçün adın sağındakı <HelpKey>Redaktə et</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Mövcud dəyərlərlə əvvəlcədən doldurulmuş lid forması açılır. Saxladıqdan sonra

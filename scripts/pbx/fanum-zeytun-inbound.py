@@ -213,6 +213,14 @@ def zeytun_number_words(number):
     return " ".join(words + below_thousand(rest))
 
 
+ZEYTUN_MODEL_MARKUP = re.compile(r"<[^<>]{0,40}>|<[^<>]{0,40}$|\{[^{}]{0,40}\}|\[[^\[\]]{0,40}\]")
+
+
+def zeytun_has_words(text):
+    """Something to say once the model's markup is gone: "<no speech>", "{pause}" and "..." are not."""
+    return any(c.isalpha() for c in ZEYTUN_MODEL_MARKUP.sub(" ", text))
+
+
 def zeytun_speakable_text(text):
     """What the TTS reads: "1.33 manatdır" as "1 manat 33 qəpikdir".
 
@@ -228,6 +236,10 @@ def zeytun_speakable_text(text):
         if cents == "00":
             return whole + " manat" + suffix
         return whole + " manat " + str(int(cents)) + " qəpik" + ("dir" if suffix else "")
+    # Pharmacy 443's call 2026-12-22 (5a000669, TS-1026): the model wrote "<no speech>{pause}" after its answer, and the
+    # TTS, which voices angle-bracket events, made of it a sound the pharmacist heard as the agent laughing. Markup the
+    # model writes is never read; the station adds its own events below.
+    text = re.sub(r"\s{2,}", " ", ZEYTUN_MODEL_MARKUP.sub(" ", text)).strip()
     text = re.sub(r"\b(\d+)[.,](\d{1,2})\s*(?:manat|AZN)(\w*)", money, text)
     # Owner's call 2026-11-03: «переходит на английский». "Ketonal geli 10
     # qutu." has no Azerbaijani letter, and the TTS voiced it as English ("ten").
@@ -1375,6 +1387,14 @@ class ZeytunSpeechRelay:
             if piece is self.FALLBACK:
                 self._fallback(turn, "tts_wait_timeout")
                 return
+            if not zeytun_has_words(piece):
+                # Nothing but markup or dots: no sound at all (2026-12-22, TS-1026). Counted as said, as an English one is.
+                with self.lock:
+                    turn["spoken"] = True
+                self.log("markup_dropped", chars=len(piece))
+                if turn["final_taken"]:
+                    break
+                continue
             if zeytun_is_english(piece):
                 with self.lock:
                     # Counted as said: the model's own English audio must not

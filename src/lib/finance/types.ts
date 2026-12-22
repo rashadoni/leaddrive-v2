@@ -131,9 +131,11 @@ export interface BillInput {
   dueDate: string | null
   category: string | null
   notes: string | null
+  /** A bill read from a file is kept as a draft until the person takes it into work. */
+  status?: "draft" | "pending"
 }
 
-export interface UpdateBillInput extends Partial<BillInput> {
+export interface UpdateBillInput extends Partial<Omit<BillInput, "status">> {
   status?: string
 }
 

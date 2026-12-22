@@ -1,5 +1,6 @@
 "use client"
 
+import { SetupHelperInvite } from "@/components/setup-helper/setup-helper-invite"
 import { useEffect, useRef, useState, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -1101,6 +1102,8 @@ export default function ContractsPage() {
           </>
         }
       />
+      {/* «Помощник настройки»: the company's own details and bank account, which every contract prints. An offer, not a gate. */}
+      <SetupHelperInvite home="contracts" quiet />
 
       {/* On a phone the contracts themselves come first: the page's explanations stay for wider screens. */}
       <div className="hidden md:block">

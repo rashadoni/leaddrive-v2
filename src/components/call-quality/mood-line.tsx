@@ -20,11 +20,13 @@ const DOT: Record<Mood, string> = {
 /** Top of the chart is «very pleased», the bottom «very upset». Percent of the chart's height. */
 const moodTop = (mood: number) => 50 - mood * 20
 
-export function MoodLine({ turns, moods, turningPoints, labels }: {
+export function MoodLine({ turns, moods, turningPoints, labels, onPick }: {
   turns: CallTurn[]
   moods: MoodPoint[]
   turningPoints: TurningPoint[]
   labels: { pleased: string; neutral: string; upset: string; customer: string; operator: string; point: (turn: number) => string }
+  /** Takes the reader to the turn and lights it up; without it the point is a plain link to the turn. */
+  onPick?: (turn: number) => void
 }) {
   const widths = turns.map((turn) => Math.max(wordsOf(turn.text), 1))
   const total = widths.reduce((sum, width) => sum + width, 0) || 1
@@ -60,11 +62,15 @@ export function MoodLine({ turns, moods, turningPoints, labels }: {
             <a
               key={point.turn}
               href={`#turn-${point.turn}`}
+              onClick={onPick ? (event) => {
+                event.preventDefault()
+                onPick(point.turn)
+              } : undefined}
               title={labels.point(point.turn)}
               aria-label={labels.point(point.turn)}
               data-crm-color-role="status"
               data-testid={number ? `mood-turning-${number}` : `mood-point-${point.turn}`}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card flex items-center justify-center text-[10px] font-bold text-white ${DOT[point.mood]} ${number ? "w-5 h-5 z-10" : "w-2.5 h-2.5"}`}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card flex items-center justify-center text-[10px] font-bold text-white transition-transform hover:scale-150 ${DOT[point.mood]} ${number ? "w-5 h-5 z-10 hover:scale-125" : "w-2.5 h-2.5"}`}
               style={{ left: `${point.left}%`, top: `${point.top}%` }}
             >
               {number ?? ""}

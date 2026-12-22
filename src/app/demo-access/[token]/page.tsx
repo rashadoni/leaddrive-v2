@@ -1,14 +1,26 @@
 import type { Metadata } from "next"
 import { DemoAccessShell } from "@/components/demo-center/demo-access-shell"
+import { demoLinkBrand } from "@/lib/demo-center/link-brand"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
 
-export const metadata: Metadata = {
-  title: "Şəxsi demo | LeadDrive",
-  description: "LeadDrive üçün qorunan, birdəfəlik məhsul demosu.",
-  robots: { index: false, follow: false, nocache: true },
-  referrer: "no-referrer",
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const brand = await demoLinkBrand((await params).token)
+  return {
+    title: `Şəxsi demo | ${brand?.company ?? "LeadDrive"}`,
+    description: `${brand?.product ?? "LeadDrive"} üçün qorunan, birdəfəlik məhsul demosu.`,
+    robots: { index: false, follow: false, nocache: true },
+    referrer: "no-referrer",
+    ...(brand
+      ? {
+          icons: { icon: brand.logo, apple: brand.logo },
+          // The root layout's: LeadDrive's name on a phone's home screen.
+          manifest: null,
+          appleWebApp: { capable: false, title: brand.company },
+        }
+      : {}),
+  }
 }
 
 /*
@@ -19,5 +31,5 @@ export const metadata: Metadata = {
  */
 export default async function DemoAccessPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  return <DemoAccessShell token={token} />
+  return <DemoAccessShell token={token} brandId={(await demoLinkBrand(token))?.id ?? null} />
 }

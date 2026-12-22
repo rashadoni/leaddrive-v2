@@ -1,3 +1,4 @@
+import { readTrialState } from "@/lib/trial/trial"
 import { logOperationalFailure } from "./telemetry/operational-failure"
 import { rememberRoleAccess } from "./role-access-server"
 import type { RoleAccessMap } from "./role-access"
@@ -510,6 +511,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.organizationName = dbUser.organization?.name || ""
         token.plan = dbUser.organization?.plan || "starter"
         token.addons = dbUser.organization?.addons || []
+        // A company on a trial it registered for itself (lib/trial): the proxy closes the CRM after this moment.
+        token.trialEndsAt = readTrialState(dbUser.organization?.settings)?.endsAt
         // Convert features array to modules Record for hasModule() compatibility.
         // ALWAYS set token.modules — even from an empty array — so the new
         // authoritative-modules branch in `hasModule` can distinguish
@@ -607,6 +610,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (freshUser.organizationId) token.organizationId = freshUser.organizationId
           if (freshUser.organization?.slug) token.organizationSlug = freshUser.organization.slug
           if (freshUser.organization?.plan) token.plan = freshUser.organization.plan
+          // Re-read like the plan: «+7 days» and a move to a plan take effect on the next request.
+          token.trialEndsAt = readTrialState(freshUser.organization?.settings)?.endsAt
           if (freshUser.organization?.addons) token.addons = freshUser.organization.addons
           // Re-materialise modules from features array — same logic as initial
           // sign-in. Always set (even when empty) so Clear All survives a
@@ -707,6 +712,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           landingPath: (token.landingPath as string | undefined) || undefined,
           roleAccess: (token.roleAccess as RoleAccessMap | undefined) || {},
           reviewerAccessUntil: (token.reviewerAccessUntil as string | undefined) || undefined,
+          trialEndsAt: (token.trialEndsAt as string | undefined) || undefined,
           platformVisit: token.platformVisitId && token.platformVisitUntil
             ? { id: token.platformVisitId, until: token.platformVisitUntil } : undefined,
           needs2fa: token.needs2fa as boolean | undefined,

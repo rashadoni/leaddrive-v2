@@ -1,9 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react"
-import Image from "next/image"
 import { Clock3 } from "lucide-react"
 import { toast } from "sonner"
+import { DemoLogo } from "@/components/demo-center/demo-brand"
 import { CrmAppearanceProvider } from "@/components/ui/crm-appearance"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Progress } from "@/components/ui/progress"
@@ -491,7 +491,7 @@ export function DemoJourneyPlayer({
         <header className="relative z-30 shrink-0 border-b border-border bg-card">
           <div className="flex flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <Image src="/logo.svg" alt="LeadDrive CRM" width={132} height={32} priority className="h-8 w-auto shrink-0" />
+              <DemoLogo width={132} height={32} className="h-8 shrink-0" />
               <div className="min-w-0">
                 <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-orange-800">
                   {variant === "preview" ? S.badgePreview : variant === "open" ? S.badgeOpen : S.badgePrivate}

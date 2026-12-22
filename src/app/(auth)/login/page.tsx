@@ -222,6 +222,15 @@ export default function LoginPage() {
               {t("forgotPassword")}
             </Link>
           </div>
+          {/* A company registers itself for a trial on /start (lib/trial) — offered on the main
+              address only: a client's own sign-in page is for that client's people. */}
+          {!tenantBranding && (
+            <div className="flex justify-center text-sm w-full">
+              <Link href="/start" className="text-muted-foreground hover:text-primary" data-testid="login-start-trial">
+                {t("startTrial")}
+              </Link>
+            </div>
+          )}
         </CardFooter>
       </form>
     </Card>

@@ -20,6 +20,8 @@ export const newBillSchema = z.object({
   dueDate: blankable(50),
   category: blankable(100),
   notes: blankable(2000),
+  /** A bill read from a file is kept as a draft: it is no debt until the person takes it into work. */
+  status: z.enum(["draft", "pending"]).optional(),
 })
 
 export const billChangesSchema = newBillSchema.partial().extend({ status: z.enum(BILL_STATUS_WORDS).optional() })

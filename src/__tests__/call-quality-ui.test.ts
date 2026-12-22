@@ -99,6 +99,8 @@ describe("«Söhbət analitikası»", () => {
   const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve() })
   const byTest = (id: string) => container.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
   const words = (id: string) => (byTest(id)?.textContent ?? "").replace(/[\u00a0\u202f]/g, " ")
+  /** A row of the measured table: its label, the operator's number, the customer's. */
+  const cells = (id: string) => [...(byTest(id)?.querySelectorAll("th, td") ?? [])].map((cell) => cell.textContent?.trim())
   const button = (name: string, within: ParentNode = container) =>
     [...within.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === name) as HTMLButtonElement | undefined
   const click = (element: Element | undefined | null) => act(async () => { element!.dispatchEvent(new MouseEvent("click", { bubbles: true })) })
@@ -542,8 +544,11 @@ describe("«Söhbət analitikası»", () => {
       serve(() => ({ body: { success: true, data: CARD } }))
       await render(createElement(CallCard, { callId: "c-complaint" }))
       const measured = words("shelf-measured")
-      expect(measured).toContain("Danışıq payıAI operator 55% · müştəri 45%")
-      expect(measured).toContain("AI operator: ən uzun replika10 söz")
+      // The share of the conversation as a bar, with each side's share under it.
+      expect(words("card-talk-share")).toBe("Danışıq payıAI operator 55%Müştəri 45%")
+      expect(cells("measured-words")).toEqual(["Söz sayı", "35", "29"])
+      expect(cells("measured-turns")).toEqual(["Replika sayı", "4", "4"])
+      expect(words("measured-longest-turn")).toBe("AI operator: ən uzun replika10 söz")
       // A call with no tracks shows no silence and no interruptions — and says why, instead of a zero.
       expect(measured).toContain("Bu zəngdə sükut və söz kəsmələr ölçülməyib")
       expect(document.querySelector('[data-testid="card-timed"]')).toBeNull()
@@ -555,10 +560,12 @@ describe("«Söhbət analitikası»", () => {
 
       const judged = byTest("shelf-judged")!
       expect([...judged.querySelectorAll("[data-testid^='card-signal-']")].map((node) => node.getAttribute("data-testid"))).toEqual(["card-signal-left_upset", "card-signal-no_solution"])
-      expect(judged.textContent).toContain("Müştərinin əhvalı, sözlərinə görənarazı → çox narazı")
-      expect(judged.textContent).toContain("Necə bitdiHəll olunmadı")
+      // The customer's mood at the start and at the end, as faces with their words; the worst is not lower than both here.
+      expect(words("card-mood-journey")).toBe("Müştərinin əhvalı, sözlərinə görənarazıəvvəldəçox narazısonda")
+      expect(words("card-judged-outcome")).toBe("Necə bitdiHəll olunmadı")
       expect(judged.textContent).toContain("Konkret növbəti addım dedi")
-      expect(judged.textContent).toContain("Əminlik: orta")
+      expect(words("card-good-next_step")).toContain("Söhbətdə göstər · replika 7")
+      expect(words("card-confidence")).toBe("Əminlik:orta")
     })
 
     it("marks the quoted words in the conversation itself", async () => {
@@ -611,6 +618,124 @@ describe("«Söhbət analitikası»", () => {
       expect(container.querySelector("#turn-0")!.textContent).toContain("Operator")
     })
 
+    describe("made easy to read (owner 2026-12-21: «эти пункты я не понял… сделай более интуитивно»)", () => {
+      const BLOCKS = ["course", "measured", "said", "judged", "transcript"]
+      /** jsdom does not scroll: where the card asked to be taken is kept here. */
+      function scrolled() {
+        const to: string[] = []
+        Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+          to.push(this.id)
+        }
+        return to
+      }
+      afterEach(() => {
+        delete (Element.prototype as Partial<Element>).scrollIntoView
+        window.localStorage.clear()
+      })
+
+      it("every block says what it is, where it comes from and what one can do — one at a time, or all at once", async () => {
+        serve(() => ({ body: { success: true, data: CARD } }))
+        await render(createElement(CallCard, { callId: "c-complaint" }))
+        for (const block of BLOCKS) {
+          expect(byTest(`explain-${block}-toggle`)?.textContent).toBe("Bu nədir?")
+          expect(byTest(`explain-${block}`)).toBeNull()
+        }
+
+        await click(byTest("explain-said-toggle"))
+        const said = words("explain-said")
+        expect(said).toContain("Nədir? Söhbətdə deyilmiş vacib sözlər")
+        expect(said).toContain("Haradan gəlir? AI tapıb, CRM isə hər sitatı zəngin mətnində axtarıb")
+        expect(said).toContain("Nə edə bilərsiniz? «Söhbətdə göstər»")
+        expect(byTest("explain-said-toggle")?.getAttribute("aria-expanded")).toBe("true")
+        expect(byTest("explain-measured")).toBeNull()
+        await click(byTest("explain-said")!.querySelector("button"))
+        expect(byTest("explain-said")).toBeNull()
+
+        // «Hər bloku izah et» opens every block this call has; pressed again it closes them.
+        await click(byTest("card-explain-all"))
+        for (const block of BLOCKS) expect(byTest(`explain-${block}`)).not.toBeNull()
+        expect(words("card-explain-all").trim()).toBe("İzahları gizlət")
+        await click(byTest("card-explain-all"))
+        for (const block of BLOCKS) expect(byTest(`explain-${block}`)).toBeNull()
+      })
+
+      it("every block's three lines are written in every language", () => {
+        for (const block of [...BLOCKS, "checklist"]) {
+          for (const part of ["what", "from", "can"]) {
+            expect((az.slice2.callQuality.explain as Record<string, Record<string, string>>)[block][part]).toMatch(/\S/)
+          }
+        }
+      })
+
+      it("says how the page was made in four steps, and remembers that it was hidden", async () => {
+        serve(() => ({ body: { success: true, data: CARD } }))
+        await render(createElement(CallCard, { callId: "c-complaint" }))
+        expect(words("card-guide")).toContain("Bu səhifə necə yaranıb?")
+        expect([1, 2, 3, 4].map((n) => byTest(`card-guide-step-${n}`)!.querySelector("p")?.textContent)).toEqual([
+          "Zəng bitdi", "AI bir dəfə oxudu", "CRM yoxladı", "Qərar sizindir",
+        ])
+        expect(words("card-guide-step-3")).toContain("Mətndə olmayan sitat atıldı.")
+
+        await click(byTest("card-guide-hide"))
+        expect(byTest("card-guide")).toBeNull()
+        expect(words("card-guide-folded")).toContain("Bu səhifə necə yaranıb?")
+        expect(window.localStorage.getItem("ld.callCard.guideHidden")).toBe("1")
+
+        // Opened again, the card keeps it folded — and gives it back on a press.
+        await act(async () => root.unmount())
+        root = createRoot(container)
+        await render(createElement(CallCard, { callId: "c-complaint" }))
+        expect(byTest("card-guide")).toBeNull()
+        await click(byTest("card-guide-show"))
+        expect(byTest("card-guide")).not.toBeNull()
+        expect(window.localStorage.getItem("ld.callCard.guideHidden")).toBeNull()
+      })
+
+      it("«Bu zəngdə» names every block with what is in it and takes the reader there", async () => {
+        const to = scrolled()
+        serve(() => ({ body: { success: true, data: CARD } }))
+        await render(createElement(CallCard, { callId: "c-complaint" }))
+        expect([...byTest("card-sections")!.querySelectorAll("a")].map((pill) => pill.textContent)).toEqual([
+          "Gediş", "Ölçülüb", "Deyilib2", "AI-nin qiyməti", "Söhbət8",
+        ])
+        await click(byTest("card-section-judged"))
+        expect(to).toEqual(["section-judged"])
+        expect(byTest("shelf-judged")!.className).toContain("ring-primary")
+      })
+
+      it("«replika N» takes the reader to the turn and lights it up; a signal's mark in the conversation goes back to the signal", async () => {
+        const to = scrolled()
+        serve(() => ({ body: { success: true, data: CARD } }))
+        await render(createElement(CallCard, { callId: "c-complaint" }))
+
+        const show = [...byTest("card-signal-complaint_intent")!.querySelectorAll("a")].find((link) => link.textContent === "Söhbətdə göstər · replika 6")!
+        expect(show.getAttribute("href")).toBe("#turn-5")
+        await click(show)
+        expect(to).toEqual(["turn-5"])
+        expect(container.querySelector("#turn-5 p:last-child")!.className).toContain("ring-primary")
+
+        // A point of the line, and a turning point, do the same.
+        await click(byTest("mood-turning-1"))
+        expect(to.at(-1)).toBe("turn-3")
+        expect(container.querySelector("#turn-3 p:last-child")!.className).toContain("ring-primary")
+        expect(container.querySelector("#turn-5 p:last-child")!.className).not.toContain("ring-primary")
+
+        await click(button("Şikayət niyyəti", container.querySelector("#turn-5")!))
+        expect(to.at(-1)).toBe("signal-s-complaint")
+        expect(byTest("card-signal-complaint_intent")!.className).toContain("ring-primary")
+
+        // Why the call is here — each reason goes to its signal.
+        await click(button("Operator müştərinin problemini başqasının üstünə atdı", byTest("card-why")!))
+        expect(to.at(-1)).toBe("signal-s-passes")
+      })
+
+      it("the legend of the conversation says which side is whose and what the colours are", async () => {
+        serve(() => ({ body: { success: true, data: CARD } }))
+        await render(createElement(CallCard, { callId: "c-complaint" }))
+        expect(words("card-transcript-legend")).toBe("Müştəri (solda)AI operator (sağda)siqnalın sitatıyaxşı edilən")
+      })
+    })
+
     describe("a person's call that was recorded as two tracks", () => {
       const interrupts = signal("s-interrupts", "operator_interrupts", { area: "operator", speaker: null, turnIndex: 2, measure: { value: 4, atMs: 13_500 } })
       const silence = signal("s-silence", "long_silence", { area: "operator", severity: "info", speaker: null, turnIndex: 6, measure: { value: 28, atMs: 42_000 } })
@@ -640,14 +765,15 @@ describe("«Söhbət analitikası»", () => {
       it("shows what was measured from the recording, and the measured signals as a number with its place — never a quote", async () => {
         serve(() => ({ body: { success: true, data: TRACKED } }))
         await render(createElement(CallCard, { callId: "c-tracked" }))
-        const timed = words("card-timed")
-        expect(timed).toContain("Danışıq vaxtıAysel Həsənova 0:26 · müştəri 0:23")
-        expect(timed).toContain("Qarşı tərəf danışarkən sözə başlayıb, dəfəAysel Həsənova 4 · müştəri 1")
-        expect(timed).toContain("Ən uzun sükut28 saniyə · 0:42")
-        expect(timed).toContain("Aysel Həsənova: cavaba bu qədər sonra başlayır1,8 san")
+        expect([...byTest("card-measured-table")!.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["Ölçülüb", "Aysel Həsənova", "Müştəri"])
+        expect(cells("measured-talk-time")).toEqual(["Danışıq vaxtı", "0:26", "0:23"])
+        expect(cells("measured-interruptions")).toEqual(["Qarşı tərəf danışarkən sözə başlayıb, dəfə", "4", "1"])
+        expect(byTest("card-timed")!.contains(byTest("measured-talk-time"))).toBe(true)
+        expect(words("measured-silence")).toBe("Ən uzun sükut28 saniyə · 0:42")
+        expect(words("measured-answers-after")).toBe("Aysel Həsənova: cavaba bu qədər sonra başlayır1,8 san")
         const measured = words("shelf-measured")
         // With two tracks the share of the conversation is of the time each spoke (26 s to 23 s), not of the words.
-        expect(measured).toContain("Danışıq payıAysel Həsənova 53% · müştəri 47%")
+        expect(words("card-talk-share")).toBe("Danışıq payıAysel Həsənova 53%Müştəri 47%")
         expect(measured).toContain("müştəri ilə operatorun ayrı-ayrı cığırlara yazıldığı yazıdan ölçülüb")
         expect(measured).not.toContain("ölçülməyib")
 

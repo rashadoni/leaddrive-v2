@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { nameQuoted } from "@/lib/name-in-quotes"
 
 interface LeadCompanyLinkProps {
   leadId: string
@@ -156,7 +157,7 @@ export function LeadCompanyLink({ leadId, orgId, companyName, company, editable,
             </div>
             {!chosen && text.trim() && (
               <Button type="button" variant="outline" size="sm" className="gap-1" onClick={createAndLink} disabled={busy} data-testid="lead-company-create">
-                <Plus className="h-3.5 w-3.5" /> {t("create", { name: text.trim() })}
+                <Plus className="h-3.5 w-3.5" /> {t("create", { name: text.trim(), quoted: nameQuoted(text.trim()) })}
               </Button>
             )}
             {error && <p className="text-sm text-red-600" role="alert">{error}</p>}

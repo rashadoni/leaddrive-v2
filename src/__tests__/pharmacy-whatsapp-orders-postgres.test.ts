@@ -201,6 +201,7 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     return message
   }
   const quietly = async () => { clock += 5_000; return agent.runChatOrders(deps()) }
+  const aMinuteLater = async () => { clock += agent.CHAT_ORDER_RETRY_MS + 1_000; return agent.runChatOrders(deps()) }
 
   beforeAll(async () => {
     sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
@@ -428,8 +429,12 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
   // the pharmacy heard nothing.
   it("is not silent when the model gives no answer: the pharmacy is told a person will answer, once, and the team is called", async () => {
     await pharmacyWrites(conversation, "nospa 10 qutu")
+    // The first failure is only tried again: nothing is said, nobody is called.
     rounds = [() => call("search_products", { query: "nospa" }), () => null]
-    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "no_answer" }])
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "retrying" }])
+    expect([replies, people]).toEqual([[], []])
+    rounds = [() => call("search_products", { query: "nospa" }), () => null]
+    expect((await aMinuteLater()).turns).toEqual([{ conversationId: conversation, status: "no_answer" }])
     expect(replies).toEqual([{ to: WA_ID, body: NO_ANSWER_TEXT.az }])
     expect(people).toEqual([conversation])
     expect((await admin.pharmacyChatSession.findFirstOrThrow()).lastTurn).toMatchObject({ status: "no_answer", model: "no_answer", rounds: 2, saved: false })
@@ -437,16 +442,56 @@ describe.skipIf(!scratch)("orders written in WhatsApp on a real Postgres under r
     expect(await quietly()).toMatchObject({ turns: [], waiting: 0 })
     // Still no answer on the next message: the team is called again, the pharmacy is not told twice.
     await pharmacyWrites(conversation, "?")
-    rounds = [() => null]
-    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "no_answer" }])
+    rounds = [() => null, () => null]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "retrying" }])
+    expect((await aMinuteLater()).turns).toEqual([{ conversationId: conversation, status: "no_answer" }])
     expect(replies).toHaveLength(1)
     expect(people).toEqual([conversation, conversation])
   })
 
-  it("says it in Russian to a pharmacy that writes in Russian", async () => {
-    await pharmacyWrites(conversation, "но-шпа 10 коробок")
+  // Owner, 2026-12-21 («Да, добавь»): a failure that passes in a minute is not an apology and a call for a manager.
+  it("answers a minute later when the model comes back, with what the pharmacy wrote meanwhile and the order as it was saved", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
+    const [search, save] = draftRounds()
+    rounds = [search, save, () => null]
+    expect(await quietly()).toMatchObject({ turns: [{ conversationId: conversation, status: "retrying" }], waiting: 0 })
+    expect((await admin.pharmacyChatSession.findFirstOrThrow()).handledAt).toBeNull()
+    // The chat is held for the minute: another message does not start a second try beside it.
+    await pharmacyWrites(conversation, "ketonal 2 qutu da")
+    expect((await quietly()).turns).toEqual([])
+    rounds = [(request) => {
+      expect(request.system).toContain("TS-1001")
+      const words = JSON.stringify(request.contents)
+      expect(words).toContain("nospa 10 qutu")
+      expect(words).toContain("ketonal 2 qutu da")
+      return said("Ketonal — hansı forma: ampula, yoxsa gel?")
+    }]
+    expect(await aMinuteLater()).toMatchObject({ turns: [{ conversationId: conversation, status: "answered" }], waiting: 0 })
+    expect(replies).toEqual([{ to: WA_ID, body: "Ketonal — hansı forma: ampula, yoxsa gel?" }])
+    expect(people).toEqual([])
+    expect(await admin.pharmacyPhoneOrder.count()).toBe(1)
+    expect(await aMinuteLater()).toMatchObject({ turns: [], waiting: 0 })
+    // A later failure has its own second try.
+    await pharmacyWrites(conversation, "gel")
+    rounds = [() => null]
+    expect((await quietly()).turns).toEqual([{ conversationId: conversation, status: "retrying" }])
+  })
+
+  it("does not answer after a minute what a manager has answered by then", async () => {
+    await pharmacyWrites(conversation, "nospa 10 qutu")
     rounds = [() => null]
     await quietly()
+    await admin.channelMessage.create({ data: { organizationId: ZEYTUN, channelConfigId: NUMBER, direction: "outbound", channelType: "whatsapp",
+      from: "zeytun", to: WA_ID, body: "Salam, indi baxıram", status: "sent", conversationId: conversation, createdAt: new Date(clock + 1_000) } })
+    expect((await aMinuteLater()).turns).toEqual([{ conversationId: conversation, status: "person" }])
+    expect([replies, people]).toEqual([[], []])
+  })
+
+  it("says it in Russian to a pharmacy that writes in Russian", async () => {
+    await pharmacyWrites(conversation, "но-шпа 10 коробок")
+    rounds = [() => null, () => null]
+    await quietly()
+    await aMinuteLater()
     expect(replies).toEqual([{ to: WA_ID, body: NO_ANSWER_TEXT.ru }])
   })
 

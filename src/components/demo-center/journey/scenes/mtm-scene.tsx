@@ -907,7 +907,7 @@ function LiveScreen({ snapshot, step, reviewMode, dispatch, hint }: DemoScenePro
             formatVisitOpened={(value) => format.clock(value)}
             isEarlierDay={() => false}
             formatDistance={formatMeters}
-            exportFileName={() => "leaddrive-demo-xerite"}
+            exportFileName={() => "demo-xerite"}
             printTitle={() => `${tNav("mtmMap")} · ${MTM_DEMO_CLOCK}`}
           />
         </div>

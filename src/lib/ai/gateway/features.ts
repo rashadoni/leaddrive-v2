@@ -31,6 +31,7 @@ export const AI_FEATURES = {
   "reports": { ru: "Отчёты и аналитика", az: "Hesabatlar və analitika", en: "Reports and analytics" },
   "lead-scoring": { ru: "Оценка лидов", az: "Lidlərin qiymətləndirilməsi", en: "Lead scoring" },
   "email-analysis": { ru: "Анализ писем", az: "Məktubların təhlili", en: "Email analysis" },
+  "finance-bills": { ru: "Финансы — счёт поставщика из файла", az: "Maliyyə — təchizatçı hesabının fayldan oxunması", en: "Finance — a supplier's bill from a file" },
   "cost-model": { ru: "Модель затрат", az: "Xərc modeli", en: "Cost model" },
   "products": { ru: "Товары — заполнение", az: "Məhsullar — doldurma", en: "Products — autofill" },
   "booking-pages": { ru: "Встречи — описание страницы", az: "Görüşlər — səhifə təsviri", en: "Bookings — page description" },

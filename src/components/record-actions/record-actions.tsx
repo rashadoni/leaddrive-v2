@@ -7,7 +7,7 @@
  *
  * - `NextStepAction` — the one filled button, «Növbəti addım», saying what the record waits for and why;
  * - `ActionTile` — the few frequent actions as big tiles, each saying in a line what it is;
- * - `MoreActions` — the rare ones («Daha çox»: a note, edit, copy, delete), each with a line of what it does;
+ * - `MoreActions` — the rare ones («Daha çox»: a note, copy, delete), each with a line of what it does; editing stands by the title (record-title.tsx);
  * - `RecordDocTiles` — the record's documents as tiles with their number, opened in place, made by «+».
  *
  * A new card puts these four in the same order (`RecordActionBar` holds the first three in one row).

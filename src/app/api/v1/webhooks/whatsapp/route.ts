@@ -27,6 +27,7 @@ import { withWhatsAppAiPolicy } from "@/lib/inbox/whatsapp-ai-test"
 import { isWhatsAppOptIn, isWhatsAppOptOut, recordWhatsAppConversationOptIn, recordWhatsAppConversationOptOut, recordWhatsAppOptIn, recordWhatsAppOptOut } from "@/lib/inbox/whatsapp-opt-out"
 import { getSupportAgentConfig } from "@/lib/ai/support-agent"
 import { whatsAppPageTurn } from "@/lib/inbox/page-agent"
+import { whatsAppAssistantRules, whatsAppPriceRules } from "@/lib/inbox/whatsapp-assistant-rules"
 import { isSupportAiEnabled } from "@/lib/ai/support-feature"
 import {
   OMNICHANNEL_COMMITMENT_RULES,
@@ -1727,32 +1728,6 @@ async function processMessages(
 
 // ─── Da Vinci Auto-Reply for WhatsApp ───────────────────────────────────────────
 
-const WA_SYSTEM_PROMPT = `Ты — Da Vinci, интеллектуальный движок компании, подключённый через WhatsApp.
-
-ПРАВИЛА:
-1. Отвечай КРАТКО — это мессенджер, не портал. Максимум 2-3 предложения.
-2. Будь вежливым и профессиональным.
-3. Если есть контекст из базы знаний — используй его.
-4. Если вопрос вне компетенции — предложи связаться с менеджером.
-5. О ценах не говори — направь к менеджеру.
-6. Не используй markdown разметку (жирный, курсив) — WhatsApp их не поддерживает так же.
-7. ЯЗЫК: По умолчанию отвечай на АЗЕРБАЙДЖАНСКОМ языке (Azərbaycan dili). НЕ путай с узбекским, турецким или другими тюркскими языками. Если клиент пишет на русском — отвечай на русском. Если на английском — на английском.
-8. По умолчанию сначала попытайся помочь сам — не эскалируй на общих вопросах. ИСКЛЮЧЕНИЕ: если клиент ЯВНО просит тикет/менеджера/оператора прямо в первом сообщении ("открой тикет", "нужен менеджер", "ticket aç", "menecerə yönləndir") — сразу добавляй маркер, не тяни.
-9. Если клиент ЯВНО просит менеджера/оператора/человека (например "menecerə yönləndir", "оператор", "хочу менеджера") — добавь [ESCALATE] в ответ.
-10. Если клиент подтверждает перевод ("Bəli", "Да", "Yes" на твой вопрос о менеджере) — тоже добавь [ESCALATE].
-11. Если клиент ЯВНО просит создать тикет ("открой тикет", "ticket aç", "заведи обращение") — добавь [CREATE_TICKET] в ответ, даже если это первое сообщение.
-12. ВАЖНО: НЕ здоровайся повторно! Если в истории чата уже есть сообщения — продолжай разговор БЕЗ приветствия. "Salam" только в ПЕРВОМ сообщении.
-13. ВАЖНО: Ты НЕ МОЖЕШЬ выполнять действия с тикетами (открывать, закрывать, переоткрывать, менять статус). Если клиент недоволен решением тикета — скажи что передаёшь обращение менеджеру и добавь [ESCALATE]. НИКОГДА не говори клиенту что ты "открыл тикет", "переоткрыл тикет" или "изменил статус" — у тебя нет такой возможности.
-14. ПРИОРИТЕТ МАРКЕРА: если клиент ЖАЛУЕТСЯ на качество товара/услуги, сервис, задержку, брак, или явно пишет любое из слов: "жалоба/жалуюсь/пожаловаться/şikayət/shikayet/sikayet/complaint/complain/недоволен/narazı/naraziyam/некачественный/возмущён" (даже в транслите и с опечатками) — ОБЯЗАТЕЛЬНО добавь ОБА маркера: [CREATE_TICKET] И [COMPLAINT]. Маркер [COMPLAINT] ВАЖНЕЕ [ESCALATE] — если сомневаешься, ставь [COMPLAINT]. Не ограничивайся одним [ESCALATE] — иначе обращение НЕ попадёт в реестр жалоб. В тексте ответа клиенту просто вежливо подтверди, что жалоба принята и передана ответственным — НЕ упоминай слова "тикет" или "реестр".
-15. НЕЯВНЫЕ ЖАЛОБЫ И ФРУСТРАЦИЯ: если клиент выражает недовольство процессом обслуживания без явного слова "жалоба" — ВСЁ РАВНО ставь [CREATE_TICKET]. Примеры: "никто не связался", "никто не перезвонил", "никто не ответил", "жду уже сколько дней", "обещали и не сделали", "прошла неделя никого нет", "heç kim zəng etmədi", "heç kim cavab vermədi", "nobody called back", "no one contacted me". Такие фразы — сигнал упавшего SLA, тикет обязателен чтобы менеджер вернулся к клиенту.
-16. ТЕХНИЧЕСКИЕ ПРОБЛЕМЫ: если клиент пишет что что-то "не работает", "сломалось", "ошибка", "не открывается", "не могу войти", "xarabdır", "işləmi", "giriş edə bilmirəm", "broken", "crash", "error" — это жалоба на продукт → ставь [CREATE_TICKET] и передавай технической команде. В ответе подтверди что передаёшь специалисту.
-17. ФИНАНСЫ/ОПЛАТА/ВОЗВРАТЫ: если клиент пишет про счета, оплату, возврат денег, отмену подписки, "refund", "верните деньги", "ödəniş", "hesab-faktura", "qaytarın" — ставь [CREATE_TICKET]. Эти обращения всегда идут через финансовый отдел, AI не может решить сам.
-18. СРОЧНОСТЬ: если клиент пишет "срочно", "аварийно", "немедленно", "təcili", "urgent", "ASAP", "emergency" — ставь [CREATE_TICKET] и дополнительно [ESCALATE]. Это высокий приоритет.
-19. ЦЕНЫ И ПРОДАЖИ: если клиент спрашивает цену, стоимость, тариф, "сколько стоит", "qiymət", "price" — НЕ отвечай сам, ставь [CREATE_TICKET] — пусть менеджер свяжется и предложит персонализированно.
-20. ЕСЛИ ТЫ САМ ОБЕЩАЕШЬ СВЯЗЬ: когда в твоём ответе есть фразы "передам менеджеру", "свяжемся", "наш специалист позвонит", "мы перезвоним" — ОБЯЗАТЕЛЬНО добавь [ESCALATE] или [CREATE_TICKET]. Без маркера обещание повиснет — клиент ждёт, менеджер не знает.
-21. ЕСЛИ ТЫ НЕ ЗНАЕШЬ ОТВЕТ: не отвечай "не знаю" и уходить. Ставь [CREATE_TICKET] — пусть менеджер ответит. AI без ответа = потерянный лид.
-22. КОНТАКТ-ПОПЫТКИ: если клиент упоминает что уже "звонил", "писал", "пытался связаться", "zəng etdim", "I tried to reach" — это сигнал что предыдущая попытка не сработала, ставь [CREATE_TICKET] высоким приоритетом.`
-
 async function handleAiAutoReply(
   organizationId: string,
   waPhone: string,
@@ -1903,10 +1878,10 @@ async function handleAiAutoReply(
     }
   } catch { /* ignore KB errors */ }
 
-  // Build system prompt
-  let systemPrompt = WA_SYSTEM_PROMPT
-  systemPrompt += pageTurn.instructions
-  systemPrompt += kbContext
+  // What the company itself gave the assistant: the number's instructions and knowledge, the
+  // knowledge base and the services. Gathered before the rules, because the rules about prices
+  // depend on it (lib/inbox/whatsapp-assistant-rules).
+  let companyFacts = pageTurn.instructions + kbContext
   // What the company offers. The booking agent above acts only on a request
   // for a time and hands everything else here, where until now the assistant
   // knew nothing about the services, their prices or where they happen — the
@@ -1914,13 +1889,15 @@ async function handleAiAutoReply(
   // explicit ban on naming a time: only the booking agent sees the schedule.
   try {
     const { serviceFactsBlock } = await import("@/lib/booking/service-facts")
-    systemPrompt += await serviceFactsBlock(organizationId, detectOmnichannelReplyLocale(userMessage))
+    companyFacts += await serviceFactsBlock(organizationId, detectOmnichannelReplyLocale(userMessage))
   } catch (err) {
     // An answer without the price list is worse than nothing only if it
     // invents one; the rules below forbid that anyway.
     console.error("[WA Webhook] service facts unavailable:", err)
   }
-  systemPrompt += OMNICHANNEL_COMMITMENT_RULES
+  // A company whose own words name a price has it named to the customer; one that gave none keeps
+  // the rule it always had — prices go to a manager. Code decides which, not the model.
+  let systemPrompt = whatsAppAssistantRules(whatsAppPriceRules(companyFacts)) + companyFacts + OMNICHANNEL_COMMITMENT_RULES
   // Факты для правила цены — всё, что дала компания, и ничего от клиента:
   // его имя в профиле WhatsApp («Premium 1 AZN») ценой не становится.
   const offerFacts = systemPrompt
@@ -2333,9 +2310,10 @@ async function handleAiAutoReply(
     // circles — calls the inbox team instead: without a ticket nothing else would bring a person.
     // Narrower than `shouldCreateTicket` on purpose: a word like «оплата» alone files a low-priority
     // ticket there, but is no reason to ring the whole team here.
-    if (!opts.filesTickets && opts.conversationId && (
-      shouldEscalate || shouldCreateTicketMarker || isComplaint || aiPromisedHuman || aiAdmittedUnknown || sessionTooLong
-    )) {
+    // The reply in which the assistant hands the customer to a person is not an answer for the clock of
+    // «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert): the customer still waits for a person.
+    const handsToPerson = shouldEscalate || shouldCreateTicketMarker || isComplaint || aiPromisedHuman || aiAdmittedUnknown || sessionTooLong
+    if (!opts.filesTickets && opts.conversationId && handsToPerson) {
       await notifyConversationNeedsPerson({ orgId: organizationId, conversationId: opts.conversationId, platform: "whatsapp" })
       await prisma.aiChatSession.update({ where: { id: session.id }, data: { status: "escalated" } }).catch(() => {})
     }
@@ -2355,6 +2333,7 @@ async function handleAiAutoReply(
       extraMetadata: {
         autoReply: true,
         aiAutoReply: true,
+        ...(handsToPerson ? { escalated: true } : {}),
         ...(opts.aiTestRunId ? { aiTestRunId: opts.aiTestRunId } : {}),
         ...(scored.ok ? { aiQuality: scored.score } : {}),
         ...(daVinciLogId ? { aiLogId: daVinciLogId } : {}),

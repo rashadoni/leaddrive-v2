@@ -19,6 +19,12 @@ const due = { number: "B-1", party: "Nur", amount: 900, currency: "AZN", dueDate
 /** One of each — and what must be read in it in every language. A notice with several wordings stands here once per wording. */
 const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   newLeadNotice: [[notices.newLeadNotice({ name: "Kamran", company: "Nur", source: "tiktok" }), ["Kamran", "Nur", "tiktok"]]],
+  trialPlanAskedNotice: [[notices.trialPlanAskedNotice({ company: "Nur", plan: "Professional" }), ["Nur", "Professional"]]],
+  trialNudgeNotice: [
+    [notices.trialNudgeNotice({ company: "Nur", day: 3, leads: 9, deals: 4, daysLeft: 11, quietDays: null }), ["Nur", "9", "4", "11"]],
+    [notices.trialNudgeNotice({ company: "Nur", day: 12, leads: 0, deals: 0, daysLeft: 2, quietDays: 8 }), ["Nur", "8", "2"]],
+  ],
+  trialFullNotice: [[notices.trialFullNotice({ count: 20 }), ["20"]]],
   leadAssignedNotice: [[notices.leadAssignedNotice({ name: "Kamran" }), ["Kamran"]], [notices.leadAssignedNotice({ name: "Kamran", about: "AC-12" }), ["Kamran: AC-12"]]],
   inboxLeadAssignedNotice: ["price", "size", "difference", "credit", "characteristics", "special_question"].map((category) => [notices.inboxLeadAssignedNotice({ name: "Kamran", summary: null, category }), ["Kamran: "]]),
   leadConvertedNotice: [[notices.leadConvertedNotice({ lead: "Kamran", deal: "D-5" }), ["Kamran", "D-5"]]],
@@ -43,6 +49,12 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   escalationKeywordNotice: [[notices.escalationKeywordNotice({ contact: "Kamran", keyword: "AC-12", platform: "whatsapp" }), ["Kamran", "AC-12"]]],
   conversationHandedToYouNotice: [[notices.conversationHandedToYouNotice({ rule: "R-1", channel: "whatsapp" }), ["R-1"]]],
   aiDraftReadyNotice: [[notices.aiDraftReadyNotice({ channel: "whatsapp" }), ["whatsapp"]]],
+  customerUnansweredNotice: [
+    [notices.customerUnansweredNotice({ minutes: 12, customer: "Kamran", channel: "whatsapp", owner: "Nur", again: false }), ["12", "Kamran", "WhatsApp", "Nur"]],
+    [notices.customerUnansweredNotice({ minutes: 34, customer: "Kamran", channel: "instagram", owner: null, again: true }), ["34", "Kamran", "Instagram"]],
+  ],
+  customersUnansweredNotice: [[notices.customersUnansweredNotice({ count: 7, minutes: 10 }), ["7", "10"]]],
+  customersWroteOffHoursNotice: [[notices.customersWroteOffHoursNotice({ count: 7 }), ["7"]]],
   deliveryBreakdownNotice: [[notices.deliveryBreakdownNotice({ platform: "tiktok", failures: 3, contact: "Kamran", providerError: "40002" }), ["3", "Kamran", "40002"]]],
   coverageBreakageNotice: [[notices.coverageBreakageNotice({ sources: 4, sample: "tiktok" }), ["4", "tiktok"]]],
   visitChangeNotice: (["assigned", "unassigned", "cancelled"] as const).map((change) => [notices.visitChangeNotice(change), []]),

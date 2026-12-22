@@ -2,9 +2,12 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
 import { withConversationChannelAccess } from "@/lib/inbox/channel-access"
-import { checkPermission } from "@/lib/permissions"
+import { moduleAccessDenial } from "@/lib/api-auth"
 import { WHATSAPP_SESSION_WINDOW_HOURS } from "@/lib/whatsapp"
 import { templateValueCount } from "@/lib/whatsapp-template-text"
+
+/** The route that submits a template to Meta — what the Settings grant is checked against. */
+const TEMPLATES_API_PATH = "/api/v1/whatsapp/templates"
 
 /**
  * The approved templates this conversation's own number may send, and whether free words still go.
@@ -34,9 +37,11 @@ export const GET = withRlsAuth("inbox", "read", withConversationChannelAccess(as
   if (channel !== "whatsapp" || !conversation.channelConfigId) {
     return NextResponse.json({ success: true, data: { templates: [], windowOpen: null, hoursSince: null, channelConfigId: null, mayCreate: false } })
   }
-  // Writing a template submits it to Meta under the company's own account: the same permission the
-  // channel settings need, so the inbox does not offer a button the server would refuse.
-  const mayCreate = checkPermission(auth.role, "settings", "write")
+  // Writing a template submits it to Meta under the company's own account, so the button is offered
+  // to exactly whom the create route accepts — asked by the route's own rule, which also counts the
+  // organization's own level for the role and a Settings section an admin ticked for this person
+  // (lib/settings-sections, «channels»). A bare role check would hide it from both.
+  const mayCreate = !moduleAccessDenial(auth, null, "settings", "write", undefined, TEMPLATES_API_PATH)
 
   const [templates, lastInbound] = await Promise.all([
     prisma.whatsAppTemplate.findMany({

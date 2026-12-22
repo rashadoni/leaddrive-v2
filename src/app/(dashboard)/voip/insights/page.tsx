@@ -69,7 +69,7 @@ export default function ConversationInsightsPage() {
           {/* The checklist is the company's list, not a period's numbers. */}
           <div className={`flex gap-2 flex-wrap ${view === "checklist" ? "invisible" : ""}`} aria-hidden={view === "checklist"}>
             {periods.map((period) => (
-              <Button key={period.key} size="sm" variant={days === period.key ? "selected" : "outline"} data-crm-filter="" aria-pressed={days === period.key} onClick={() => choose({ days: period.key })}>
+              <Button key={period.key} size="sm" variant={days === period.key ? "selected" : "outline"} data-crm-filter="" data-testid={`insights-period-${period.key}`} aria-pressed={days === period.key} onClick={() => choose({ days: period.key })}>
                 {period.label}
               </Button>
             ))}
