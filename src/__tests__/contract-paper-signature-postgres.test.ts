@@ -171,7 +171,10 @@ CREATE POLICY tenant_isolation ON "${table}"
       }
       await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@paper.test", name: "Admin Adminov", passwordHash: "x", role: "admin" } })
       await prisma.user.create({ data: { id: MANAGER, organizationId: ORG, email: "manager@paper.test", name: "Menecer Məmmədov", passwordHash: "x", role: "manager" } })
-      const end = new Date("2027-12-31T00:00:00Z")
+      // The last day of next year, whenever this runs: the renewal reminders are scheduled by the real clock, and
+      // one whose day has come is not scheduled. With 31 December 2027 written here the case that counts all five
+      // would have gone red on 2 October 2027, ninety days before it.
+      const end = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 11, 31))
       await prisma.contract.create({ data: { id: APPROVED, organizationId: ORG, contractNumber: "P-1", title: "Avadanlıq tədarükü", status: "approved", endDate: end } })
       await prisma.contract.create({ data: { id: DRAFT, organizationId: ORG, contractNumber: "P-2", title: "2024-cü il müqaviləsi", status: "draft", endDate: end } })
       await prisma.contract.create({ data: { id: IN_APPROVAL, organizationId: ORG, contractNumber: "P-3", title: "Razılaşmada", status: "pending_approval" } })

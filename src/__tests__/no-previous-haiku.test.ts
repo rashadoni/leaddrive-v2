@@ -13,11 +13,21 @@ describe("the previous Haiku", () => {
   it("is named nowhere in the code, the scripts and the documents", () => {
     const files = execFileSync("git", ["ls-files", "src", "scripts", "services", "docs", "deliverables", "messages", "CLAUDE.md"], { encoding: "utf8", maxBuffer: 1 << 26 })
       .split("\n")
-      .filter((file) => /\.(tsx?|mjs|js|py|json|md|sh)$/.test(file))
+      .filter((file) => /\.(tsx?|mjs|cjs|js|py|json|md|sh)$/.test(file))
     expect(files.length).toBeGreaterThan(1000)
     const left = files.filter((file) => {
       try { return PREVIOUS.test(readFileSync(file, "utf8")) } catch { return false }
     })
     expect(left).toEqual([])
+  })
+
+  // 2026-12-22: a second request added beside a converted one sent `temperature: 0` with the agent's
+  // model; Haiku 5.5 answers that with a 400, and the customer's reply would have been lost.
+  it("a file that calls the agent's model builds every request with modelRequest", () => {
+    const files = execFileSync("git", ["grep", "-l", "modelRequest(", "--", "src/app", "src/lib"], { encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file && file !== "src/lib/ai/agent-model.ts")
+    expect(files.length).toBeGreaterThan(8)
+    expect(files.filter((file) => /^(?!\s*(\/\/|\*)).*\bmax_tokens:/m.test(readFileSync(file, "utf8")))).toEqual([])
   })
 })

@@ -10,21 +10,21 @@ export default function LoyaltyCampaignsHelpEn() {
         Section: <HelpKey>Loyalty</HelpKey> → <HelpKey>Campaigns</HelpKey>. A shopper opens the QR in the store, confirms a number, sends a photo of the receipt and learns at once whether they won.
       </HelpScenario>
 
-      <HelpSection title="Set a campaign up">
+      <HelpSection title="Making a campaign">
         <HelpStep n={1}>
-          <strong>New campaign.</strong> Press <HelpKey>New campaign</HelpKey>, enter the name, the dates and how many products one receipt needs.
+          <strong>Name & dates.</strong> Press <HelpKey>New campaign</HelpKey>. There are five steps, and beside them what comes out: here, the shopper’s phone. Write the name, choose how long.
         </HelpStep>
         <HelpStep n={2}>
-          <strong>Products.</strong> Enter the product and how it is printed on receipts. The system recognises it by those words.
+          <strong>Products.</strong> How many products a receipt needs and which ones count. Add what the receipt prints as well; on the receipt beside the form, try whether the system knows a line.
         </HelpStep>
         <HelpStep n={3}>
-          <strong>Prizes.</strong> Count, chance and daily limit. A prize that ran out or reached its daily limit is not drawn.
+          <strong>Prizes.</strong> How many, the chance and the daily limit of each. A hundred boxes beside the form show how many hold a prize. A prize that ran out or reached its limit is not drawn.
         </HelpStep>
         <HelpStep n={4}>
-          <strong>Stores.</strong> Optional. Each store gets its own QR.
+          <strong>Stores.</strong> One QR code for all or each store its own. Here you also say where a winner collects the prize.
         </HelpStep>
         <HelpStep n={5}>
-          <strong>Start.</strong> After <HelpKey>Start</HelpKey> the QR works. Download it in <HelpKey>Overview</HelpKey> and print it.
+          <strong>Check & start.</strong> Look it over and press <HelpKey>Start the campaign</HelpKey>. Not ready? <HelpKey>Save as a draft</HelpKey>. Then download the QR code from <HelpKey>Overview</HelpKey> and print it.
         </HelpStep>
       </HelpSection>
 

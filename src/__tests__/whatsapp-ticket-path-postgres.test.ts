@@ -38,6 +38,11 @@
  * «Поддержка» number each, delivers price questions to the real webhook with AI answering, and
  * reads what the customer was sent and who was called (lib/inbox/whatsapp-assistant-rules).
  *
+ * And the language of that answer (lib/inbox/whatsapp-reply-language): the block after it writes to a
+ * company whose every fact is Azerbaijani in Russian, English and Azerbaijani, to a number whose agent
+ * was fixed to one language, and with a stand-in model that answers in the wrong language as the real
+ * one did — and reads what the model was told last and what the customer was sent.
+ *
  * Set WHATSAPP_TICKET_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55499:5432 postgres:16
  *   WHATSAPP_TICKET_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55499/postgres
@@ -772,6 +777,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
 
     let rules!: typeof import("@/lib/inbox/whatsapp-assistant-rules")
     let commitments!: typeof import("@/lib/inbox/omnichannel-commitment-rules")
+    let language!: typeof import("@/lib/inbox/whatsapp-reply-language")
     let handedOverTitles: string[] = []
     /** What the stand-in was asked: its instructions up to the customer context, and the customer's words. */
     let asked: { rules: string; question: string }[] = []
@@ -803,6 +809,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     beforeAll(async () => {
       rules = await import("@/lib/inbox/whatsapp-assistant-rules")
       commitments = await import("@/lib/inbox/omnichannel-commitment-rules")
+      language = await import("@/lib/inbox/whatsapp-reply-language")
       const notices = await import("@/lib/notifications/crm-notice-text")
       handedOverTitles = notices.titlesInEveryLanguage(notices.botHandedOverNotice({ platform: "whatsapp" }))
       // The platform's key, which every organization may use unless told otherwise: a stand-in, never sent anywhere real.
@@ -1091,8 +1098,9 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
 
       await metaDelivers(PRICED_QUIET, phone, asks)
 
-      // The model held the ban, so its words reach the customer as they are.
-      expect(sentTo(phone)).toEqual([says])
+      // The model held the ban, so its words reach the customer as they are — but for the greeting of
+      // its Russian answer: «Salam Aysel!» is mended in code (lib/inbox/whatsapp-reply-language).
+      expect(sentTo(phone)).toEqual([/[а-яё]/i.test(asks) ? says.replace("Salam Aysel!", "Здравствуйте, Aysel!") : says])
       expect(await teamCalled(PRICED)).toBe(true)
       expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
       expect(await ticketsOf(PRICED, phone)).toEqual([])
@@ -1149,9 +1157,13 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
 
       await metaDelivers(BARE_CHAT, phone, "Salam, qiymət neçədir?")
 
-      // Word for word the instructions it had before 2026-12-22: the base rules with «о ценах не говори», then the commitment rules.
+      // The instructions of a company that gave nothing: the base rules with «о ценах не говори», the commitment rules,
+      // and last the language of this answer (lib/inbox/whatsapp-reply-language) — nothing else.
       expect(asked).toHaveLength(1)
-      expect(asked[0].rules).toBe(rules.whatsAppAssistantRules(rules.PRICE_RULES_WITHOUT_PRICE_LIST) + commitments.OMNICHANNEL_COMMITMENT_RULES)
+      expect(asked[0].rules).toBe(
+        rules.whatsAppAssistantRules(rules.PRICE_RULES_WITHOUT_PRICE_LIST) + commitments.OMNICHANNEL_COMMITMENT_RULES
+        + language.whatsAppLanguageRule({ language: "az", by: "message" }, { firstReply: true }),
+      )
       expect(asked[0].rules).toContain("5. О ценах не говори — направь к менеджеру.")
       expect(asked[0].rules).not.toContain(rules.PRICE_RULES_WITH_PRICE_LIST.sales)
       // The promise of a call is not the assistant's to make (the commitment guard), so the customer reads the guard's line — as before.
@@ -1172,6 +1184,327 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(tickets.map((filed: { id: string }) => filed.id)).toEqual([morning.id, expect.any(String)])
       expect(tickets[1]).toMatchObject({ category: "sales", tags: expect.arrayContaining(["ai_ticket_sales"]) })
       expect(await assistantSession(BARE, phone)).toEqual({ status: "escalated" })
+    })
+  })
+
+  // ── The language of the answer ─────────────────────────────────────────────
+  /**
+   * On the real model (Haiku, the price runs of 2026-12-22) a company whose facts are Azerbaijani
+   * answered a Russian «А сколько стоит парковочное место?» with «Parkinq yeri 15 000 AZN-dir.», an
+   * English question about parking in Azerbaijani too, and opened its Russian answers with «Salam
+   * Aysel!». The language was one rule among twenty-two; now the code chooses it for the turn, tells
+   * the model last, and holds the reply after it (lib/inbox/whatsapp-reply-language).
+   *
+   * The stand-in model answers in the language its last instruction names — or as a test scripts it,
+   * where the case is about a model that did not. A second stand-in is the rewrite: the short request
+   * that changes the language of a reply and nothing else.
+   */
+  describe("the assistant answers in the language of the customer's message", () => {
+    const SPOKEN = "org-spoken"
+    type WaNumber = { id: string; phoneNumberId: string }
+    /** A developer's sales chat: its agent follows the customer («по языку клиента»), and all it knows is Azerbaijani. */
+    const FOLLOWS: WaNumber = { id: "spoken-follows", phoneNumberId: "400000000000001" }
+    /** Another number of the same company, whose agent was fixed to «Только русский». */
+    const RUSSIAN_ONLY: WaNumber = { id: "spoken-russian", phoneNumberId: "400000000000002" }
+    /** And one with no agent of its own. */
+    const PLAIN: WaNumber = { id: "spoken-plain", phoneNumberId: "400000000000003" }
+    const KNOWLEDGE = "- Parkinq yeri: 15 000 AZN\n- 2 otaqlı mənzil: 145 000 AZN-dən"
+    const IN = {
+      "РУССКИЙ": "Парковочное место стоит 15 000 AZN.",
+      "АНГЛИЙСКИЙ (English)": "A parking space is 15 000 AZN.",
+      "АЗЕРБАЙДЖАНСКИЙ (Azərbaycan dili)": "Parkinq yeri 15 000 AZN-dir.",
+    } as const
+    /** The real model's answer to the Russian question about parking on 2026-12-22, word for word. */
+    const AS_THE_MODEL_ANSWERED = "Parkinq yeri 15 000 AZN-dir."
+
+    let language!: typeof import("@/lib/inbox/whatsapp-reply-language")
+    let handedOverTitles: string[] = []
+    /** What the assistant was asked: its instructions up to the customer context, and the conversation it was given. */
+    let asked: { rules: string; turns: { role: string; content: string }[] }[] = []
+    /** What the rewrite was asked. */
+    let rewrites: { told: string; text: string }[] = []
+    let scripted: string | null = null
+    let rewritten: string | null = null
+    let sentToMeta: { to: string; text: string }[] = []
+    let phoneSequence = 0
+    const nextPhone = () => `99455333${String(++phoneSequence).padStart(4, "0")}`
+
+    const claudeSays = (text: string) => new Response(JSON.stringify({
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
+      content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 100, output_tokens: 10 },
+    }), { status: 200, headers: { "content-type": "application/json" } })
+
+    function standInAnswer(system: string, turns: { role: string; content: string }[]): string {
+      const given = system.split("\n\n[END OF INSTRUCTIONS")[0]
+      asked.push({ rules: given, turns })
+      if (scripted !== null) return scripted
+      const named = given.match(/\n\nЯЗЫК ЭТОГО ОТВЕТА — ([^:]+):/)?.[1]
+      // Told no language outright, it does what the rule it was given says for a doubt.
+      return IN[named as keyof typeof IN] ?? IN["АЗЕРБАЙДЖАНСКИЙ (Azərbaycan dili)"]
+    }
+
+    beforeAll(async () => {
+      language = await import("@/lib/inbox/whatsapp-reply-language")
+      const notices = await import("@/lib/notifications/crm-notice-text")
+      handedOverTitles = notices.titlesInEveryLanguage(notices.botHandedOverNotice({ platform: "whatsapp" }))
+      process.env.ANTHROPIC_API_KEY = "stand-in-for-the-language-block"
+
+      await bypass(() => prisma.organization.create({ data: { id: SPOKEN, name: `Tenant ${SPOKEN}`, slug: SPOKEN } }))
+      await bypass(() => prisma.user.create({ data: { id: `admin-${SPOKEN}`, organizationId: SPOKEN, email: `admin@${SPOKEN}.test`, name: "Admin", passwordHash: "-", role: "admin", isActive: true } }))
+      // «Переписка» numbers, so no ticket takes part; no `replyMode` — on WhatsApp the AI answers.
+      await bypass(() => prisma.channelConfig.createMany({ data: [FOLLOWS, RUSSIAN_ONLY, PLAIN].map((n) => ({
+        id: n.id, organizationId: SPOKEN, channelType: "whatsapp", configName: n.id, isActive: true, phoneNumberId: n.phoneNumberId, accessToken: `token-${n.id}`, settings: { inboundPurpose: "conversations" },
+      })) }))
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: SPOKEN, configName: "Satış", agentType: "inbox_page", channelConfigId: FOLLOWS.id, isActive: true, knowledgeBase: KNOWLEDGE,
+      } }))
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: SPOKEN, configName: "Русская линия", agentType: "inbox_page", channelConfigId: RUSSIAN_ONLY.id, isActive: true, knowledgeBase: KNOWLEDGE, replyLanguage: "ru",
+      } }))
+
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        const sent = init?.body ?? (input instanceof Request ? await input.clone().text() : "")
+        if (url === "https://api.anthropic.com/v1/messages") {
+          const request = JSON.parse(String(sent)) as { system?: unknown; messages: { role: string; content: unknown }[] }
+          const system = typeof request.system === "string" ? request.system : JSON.stringify(request.system ?? "")
+          const turns = request.messages.map((turn) => ({ role: turn.role, content: String(turn.content) }))
+          if (system.startsWith("Ты — Da Vinci")) return claudeSays(standInAnswer(system, turns))
+          if (system.startsWith("Ты переводчик.")) {
+            rewrites.push({ told: system, text: turns.at(-1)?.content ?? "" })
+            if (rewritten === null) throw new Error("the reply was sent to be rewritten, and the test expected no such thing")
+            return claudeSays(rewritten)
+          }
+          if (system.includes("судья качества")) return claudeSays('{"grounded":1,"complete":1,"accurate":1,"is_clarifying_question":false}')
+          throw new Error(`unexpected question to the model: ${system.slice(0, 80)}`)
+        }
+        if (/graph\.facebook\.com\/.+\/messages$/.test(url)) {
+          const message = JSON.parse(String(sent)) as { to?: string; text?: { body?: string } }
+          if (message.text?.body) sentToMeta.push({ to: String(message.to), text: message.text.body })
+          return new Response(JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: `wamid.language.${sentToMeta.length}.${++sequence}` }] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        }
+        throw new Error(`unexpected outbound request to ${url}`)
+      })
+    })
+
+    afterAll(async () => {
+      delete process.env.ANTHROPIC_API_KEY
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        throw new Error(`unexpected outbound request to ${String(input instanceof Request ? input.url : input)}`)
+      })
+    })
+
+    beforeEach(async () => {
+      asked = []
+      rewrites = []
+      scripted = null
+      rewritten = null
+      sentToMeta = []
+      vi.mocked((await import("@/lib/notifications")).createNotification).mockClear()
+    })
+
+    const sentTo = (phone: string) => sentToMeta.filter((message) => message.to.replace(/\D/g, "") === phone).map((message) => message.text)
+
+    async function teamCalled(): Promise<boolean> {
+      const { createNotification } = await import("@/lib/notifications")
+      return vi.mocked(createNotification).mock.calls.some(([notice]) => notice.organizationId === SPOKEN && handedOverTitles.includes(notice.title))
+    }
+
+    /** What the assistant keeps as its own side of the chat — the next turn's model reads it. */
+    const assistantTurns = (phone: string) => bypass(() => prisma.aiChatMessage.findMany({
+      where: { role: "assistant", session: { organizationId: SPOKEN, companyId: `wa:${phone}` } }, orderBy: { createdAt: "asc" }, select: { content: true },
+    })).then((rows: { content: string }[]) => rows.map((row) => row.content))
+
+    /** The last thing the assistant was told, after everything the company gave it. */
+    const lastInstruction = (rules: string) => rules.slice(rules.lastIndexOf("\n\nЯЗЫК ЭТОГО ОТВЕТА"))
+
+    it.each([
+      { asks: "А сколько стоит парковочное место?", due: "ru", reads: IN["РУССКИЙ"] },
+      { asks: "Hi, how much is a parking space?", due: "en", reads: IN["АНГЛИЙСКИЙ (English)"] },
+      { asks: "Parkinq yeri neçəyədir?", due: "az", reads: IN["АЗЕРБАЙДЖАНСКИЙ (Azərbaycan dili)"] },
+      // Azerbaijani as it is typed without its letters — which is not English.
+      { asks: "salam parkinq yeri neceyedir", due: "az", reads: IN["АЗЕРБАЙДЖАНСКИЙ (Azərbaycan dili)"] },
+    ] as const)("tells the model to answer «$asks» in $due — last, after the company's Azerbaijani facts — and the customer reads that language", async ({ asks, due, reads }) => {
+      const phone = nextPhone()
+
+      await metaDelivers(FOLLOWS, phone, asks)
+
+      expect(asked).toHaveLength(1)
+      // Everything the company wrote is Azerbaijani, and it is all there…
+      expect(asked[0].rules).toContain(KNOWLEDGE)
+      // …and the language of this answer is the last thing the model reads, named outright.
+      const rule = language.whatsAppLanguageRule({ language: due, by: "message" }, { firstReply: true })
+      expect(asked[0].rules.endsWith(rule)).toBe(true)
+      expect(lastInstruction(asked[0].rules)).toBe(rule)
+      // The default that pulled every answer to Azerbaijani is in neither the base rules nor the number's words.
+      expect(asked[0].rules).not.toMatch(/по умолчанию отвечай на АЗЕРБАЙДЖАНСКОМ/i)
+      expect(sentTo(phone)).toEqual([reads])
+      expect(rewrites).toEqual([])
+      expect(await teamCalled()).toBe(false)
+    })
+
+    it("answers in the language the company fixed for the number, whatever the customer writes", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(RUSSIAN_ONLY, phone, "Parkinq yeri neçəyədir?")
+
+      expect(lastInstruction(asked[0].rules)).toBe(language.whatsAppLanguageRule({ language: "ru", by: "company" }, { firstReply: true }))
+      expect(lastInstruction(asked[0].rules)).toContain("РУССКИЙ: так настроила компания, на каком бы языке ни писал клиент.")
+      expect(sentTo(phone)).toEqual([IN["РУССКИЙ"]])
+    })
+
+    it("follows the customer on a number with no agent of its own", async () => {
+      const phone = nextPhone()
+      scripted = "Да, работаем с юридическими лицами."
+
+      await metaDelivers(PLAIN, phone, "Здравствуйте, вы работаете с юридическими лицами?")
+
+      expect(lastInstruction(asked[0].rules)).toBe(language.whatsAppLanguageRule({ language: "ru", by: "message" }, { firstReply: true }))
+      expect(sentTo(phone)).toEqual(["Да, работаем с юридическими лицами."])
+    })
+
+    it("orders no language where the message says none, and checks none afterwards", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(FOLLOWS, phone, "Parking?")
+
+      expect(lastInstruction(asked[0].rules)).toBe(language.whatsAppLanguageRule({ language: null, by: null }, { firstReply: true }))
+      expect(lastInstruction(asked[0].rules)).toContain("во всех остальных случаях — по-азербайджански")
+      expect(sentTo(phone)).toEqual([IN["АЗЕРБАЙДЖАНСКИЙ (Azərbaycan dili)"]])
+      expect(rewrites).toEqual([])
+    })
+
+    // The wording alone was what failed on the real model, so it is not what holds the language.
+    it("rewrites into Russian, once, the Azerbaijani answer the real model gave to a Russian question — and that is what the customer and the chat keep", async () => {
+      const phone = nextPhone()
+      const asks = "А сколько стоит парковочное место?"
+      scripted = AS_THE_MODEL_ANSWERED
+      rewritten = "Парковочное место стоит 15 000 AZN."
+
+      await metaDelivers(FOLLOWS, phone, asks)
+
+      expect(asked).toHaveLength(1)
+      expect(rewrites).toEqual([{ told: language.rewriteInstruction("ru"), text: AS_THE_MODEL_ANSWERED }])
+      expect(sentTo(phone)).toEqual(["Парковочное место стоит 15 000 AZN."])
+      expect(await assistantTurns(phone)).toEqual(["Парковочное место стоит 15 000 AZN."])
+      const stored = await bypass(() => prisma.channelMessage.findMany({
+        where: { organizationId: SPOKEN, channelConfigId: FOLLOWS.id, direction: "outbound", to: { contains: phone } }, select: { body: true },
+      }))
+      expect(stored).toEqual([{ body: "Парковочное место стоит 15 000 AZN." }])
+      // Both requests are in what the answer cost.
+      const session = await bypass(() => prisma.aiChatSession.findFirstOrThrow({ where: { organizationId: SPOKEN, companyId: `wa:${phone}` }, select: { id: true } }))
+      // (The dialog's other row in that journal is the quality judge's own request.)
+      const spent = await bypass(() => prisma.aiInteractionLog.findMany({
+        where: { organizationId: SPOKEN, sessionId: session.id, aiResponse: "Парковочное место стоит 15 000 AZN." }, select: { userMessage: true, promptTokens: true, completionTokens: true },
+      }))
+      expect(spent).toEqual([{ userMessage: asks, promptTokens: 200, completionTokens: 20 }])
+    })
+
+    it("keeps the marker that calls a person out of the rewrite's hands: the team is called all the same", async () => {
+      const phone = nextPhone()
+      scripted = "3 otaqlı mənzilin dəqiq qiymətini menecer təsdiqləməlidir. [CREATE_TICKET]"
+      // The rewrite returns words only — it was given words only.
+      rewritten = "Точную цену трёхкомнатной квартиры должен подтвердить менеджер."
+
+      await metaDelivers(FOLLOWS, phone, "Сколько стоит трёхкомнатная квартира?")
+
+      expect(rewrites.map((request) => request.text)).toEqual(["3 otaqlı mənzilin dəqiq qiymətini menecer təsdiqləməlidir."])
+      expect(sentTo(phone)).toEqual(["Точную цену трёхкомнатной квартиры должен подтвердить менеджер."])
+      expect(await teamCalled()).toBe(true)
+    })
+
+    it("refuses a rewrite that changed the sum, and sends the model's own answer", async () => {
+      const phone = nextPhone()
+      scripted = AS_THE_MODEL_ANSWERED
+      rewritten = "Парковочное место стоит 18 000 AZN."
+
+      await metaDelivers(FOLLOWS, phone, "А сколько стоит парковочное место?")
+
+      expect(rewrites).toHaveLength(1)
+      expect(sentTo(phone)).toEqual([AS_THE_MODEL_ANSWERED])
+      expect(await assistantTurns(phone)).toEqual([AS_THE_MODEL_ANSWERED])
+    })
+
+    // What the real rewrite did on 2026-12-22 to a reply that greeted nobody: it opened with «Salam,».
+    it("cuts a greeting the rewrite added to a reply that had none", async () => {
+      const phone = nextPhone()
+      scripted = "Парковочное место стоит 15 000 AZN, обращайтесь."
+      rewritten = "Salam,\n\nParkinq yeri 15 000 AZN-dir, müraciət edin."
+      await bypass(() => prisma.aiAgentConfig.updateMany({ where: { organizationId: SPOKEN, channelConfigId: RUSSIAN_ONLY.id }, data: { replyLanguage: "az" } }))
+      try {
+        await metaDelivers(RUSSIAN_ONLY, phone, "А сколько стоит парковочное место?")
+      } finally {
+        await bypass(() => prisma.aiAgentConfig.updateMany({ where: { organizationId: SPOKEN, channelConfigId: RUSSIAN_ONLY.id }, data: { replyLanguage: "ru" } }))
+      }
+
+      expect(rewrites.map((request) => request.told)).toEqual([language.rewriteInstruction("az")])
+      expect(sentTo(phone)).toEqual(["Parkinq yeri 15 000 AZN-dir, müraciət edin."])
+    })
+
+    it("sends the model's own answer when the rewrite comes back empty — it is still an answer", async () => {
+      const phone = nextPhone()
+      scripted = AS_THE_MODEL_ANSWERED
+      rewritten = ""
+
+      await metaDelivers(FOLLOWS, phone, "А сколько стоит парковочное место?")
+
+      expect(rewrites).toHaveLength(1)
+      expect(sentTo(phone)).toEqual([AS_THE_MODEL_ANSWERED])
+    })
+
+    it("holds the language the company fixed after the model too", async () => {
+      const phone = nextPhone()
+      scripted = AS_THE_MODEL_ANSWERED
+      rewritten = "Парковочное место стоит 15 000 AZN."
+
+      await metaDelivers(RUSSIAN_ONLY, phone, "Parkinq yeri neçəyədir?")
+
+      expect(rewrites.map((request) => request.told)).toEqual([language.rewriteInstruction("ru")])
+      expect(sentTo(phone)).toEqual(["Парковочное место стоит 15 000 AZN."])
+    })
+
+    it("opens a Russian answer with «Здравствуйте», not with the «Salam» the real model opened every one with", async () => {
+      const phone = nextPhone()
+      scripted = "Salam Aysel!\n\nПарковочное место стоит 15 000 AZN."
+
+      await metaDelivers(FOLLOWS, phone, "Здравствуйте, сколько стоит парковочное место?")
+
+      expect(sentTo(phone)).toEqual(["Здравствуйте, Aysel!\n\nПарковочное место стоит 15 000 AZN."])
+      // The greeting is mended in code; the model is not asked again for it.
+      expect(rewrites).toEqual([])
+    })
+
+    it("keeps the customer's language for a message that has no words, and tells the model the dialog is under way", async () => {
+      const phone = nextPhone()
+      await metaDelivers(FOLLOWS, phone, "Здравствуйте, сколько стоит парковочное место?")
+      expect(sentTo(phone)).toEqual([IN["РУССКИЙ"]])
+      scripted = "Рады помочь."
+
+      await metaDelivers(FOLLOWS, phone, "👍")
+
+      expect(asked).toHaveLength(2)
+      // The model is given the dialog so far, and its last instruction names the language the customer wrote in.
+      expect(asked[1].turns).toEqual([
+        { role: "user", content: "Здравствуйте, сколько стоит парковочное место?" },
+        { role: "assistant", content: IN["РУССКИЙ"] },
+        { role: "user", content: "👍" },
+      ])
+      const rule = language.whatsAppLanguageRule({ language: "ru", by: "conversation" }, { firstReply: false })
+      expect(lastInstruction(asked[1].rules)).toBe(rule)
+      expect(rule).toContain("Разговор уже идёт — не здоровайся.")
+      expect(sentTo(phone)).toEqual([IN["РУССКИЙ"], "Рады помочь."])
+    })
+
+    it("says what the guard says in the language of the turn as well", async () => {
+      const phone = nextPhone()
+      // The model answered in Russian, as the number is set, and invented a price the company never gave.
+      scripted = "Трёхкомнатная квартира стоит 210 000 AZN."
+
+      await metaDelivers(RUSSIAN_ONLY, phone, "3 otaqlı mənzil neçəyədir?")
+
+      // Before, the guard's sentence followed the customer's words and came out Azerbaijani on a Russian-only number.
+      expect(sentTo(phone)).toEqual(["Точную цену и условия должен подтвердить менеджер."])
+      expect(await teamCalled()).toBe(true)
     })
   })
 })

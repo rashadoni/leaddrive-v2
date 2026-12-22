@@ -30,8 +30,10 @@ export const SETTINGS_GROUPS: readonly { id: "settings" | "start" | "administrat
 export const SETUP_ORDER = ["functionality", "parameters", "policy", "taxes", "directories", "opening"] as const
 
 /** «Параметры учёта»: one for the whole tenant, no history. */
-export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms" | "supplierTerms"; href?: string }[] = [
+export const ACCOUNTING_PARAMETERS: readonly { id: "chartSetup" | "customerTerms" | "supplierTerms" | "vat"; href?: string }[] = [
   { id: "chartSetup", href: `${HOME}/parameters/chart` }, { id: "customerTerms" }, { id: "supplierTerms" },
+  // «НДС → Способ расчёта НДС» (card 014, rule N-09a).
+  { id: "vat", href: `${HOME}/parameters/vat` },
 ]
 
 export const settingsHref = (id: string): string | undefined =>

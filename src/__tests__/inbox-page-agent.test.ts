@@ -286,20 +286,34 @@ describe("a WhatsApp number's turn", () => {
     expect(result.instructions).toContain("Минимальный заказ: 50 AZN")
     expect(result.instructions).toContain("Zeytun topdan")
     expect(result.instructions).not.toContain("служба поддержки аптечной сети")
-    // The reply language the page chose reaches the model as a rule of its own.
-    expect(result.instructions.split("\n\n").length).toBeGreaterThanOrEqual(4)
+    // The reply language the page chose is not a sentence among those words any more: the webhook
+    // makes it the last instruction of the turn (lib/inbox/whatsapp-reply-language), so it is handed over as it is.
+    expect(result.replyLanguage).toBe("az")
+    expect(result.instructions).not.toMatch(/ЯЗЫК ОТВЕТА|по умолчанию отвечай/i)
+  })
+
+  it.each([
+    [null, null],
+    ["", null],
+    ["ru", "ru"],
+    ["en", "en"],
+    ["tr", null],
+  ])("hands over the language the page fixed, and none for «по языку клиента» (%s)", async (stored, handed) => {
+    db.agents.find((agent) => agent.id === "agent_wa")!.replyLanguage = stored
+
+    expect((await turn()).replyLanguage).toBe(handed)
   })
 
   it("without a page agent: exactly what the number got before", async () => {
     const result = await turn({}, "cfg_wa_other")
 
-    expect(result).toEqual({ allowed: true, pageAgent: false, instructions: `\n\nДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${SUPPORT}` })
+    expect(result).toEqual({ allowed: true, pageAgent: false, replyLanguage: null, instructions: `\n\nДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${SUPPORT}` })
   })
 
   it("without a page agent and without support instructions: nothing is added", async () => {
     const result = await whatsAppPageTurn({ organizationId: ORG, channelConfigId: "cfg_wa_other", channelSettings: {} })
 
-    expect(result).toEqual({ allowed: true, pageAgent: false, instructions: "" })
+    expect(result).toEqual({ allowed: true, pageAgent: false, replyLanguage: null, instructions: "" })
   })
 
   it("another number of the same company does not get this number's agent", async () => {
