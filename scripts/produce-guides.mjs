@@ -355,7 +355,8 @@ async function produceLanguage(lang) {
     ...(process.env.GUIDE_CHROMIUM_PATH ? { executablePath: process.env.GUIDE_CHROMIUM_PATH } : {}),
     args: deviceScale > 1
       ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"]
-      : [],
+      // Without these headless Chromium snaps letters to whole pixels, and Azerbaijani words run together in the frame.
+      : ["--font-render-hinting=none", "--enable-font-subpixel-positioning"],
   });
   globalThis.__guideViewport = viewport; // scenarios read it: viewportSize() is null without emulation
   const context = await browser.newContext({
@@ -927,7 +928,9 @@ async function collapseSidebar(page) {
   // and with the chevron alone every film was recorded with the menu open.
   await page.locator("[data-testid='sidebar-collapse'], button:has(svg.lucide-chevron-left)").first()
     .click({ timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout(250);
+  // Longer than the menu's own closing plus the lead-in kept before a scene: with GUIDE_TIGHT the cut would
+  // otherwise land while the menu is still open, and it flashes in the frame on every change of screen.
+  await page.waitForTimeout(1000);
 }
 
 async function dismissTours(page) {
@@ -1035,6 +1038,23 @@ function makeHelpers(page, scene) {
       await loc?.click({ timeout: 6000 }).catch(() => {});
       await loc?.selectText().catch(() => {});
       await loc?.pressSequentially(String(text), { delay: 26, timeout: 20000 }).catch(() => {});
+    },
+    // A longer text, replaced and typed so that it ends at `until` (0…1) of the scene's narration.
+    async typeIn(sel, text, until = 0.9) {
+      const { loc } = await point(sel);
+      await loc?.click({ timeout: 6000 }).catch(() => {});
+      await loc?.fill("").catch(() => {});
+      const left = scene?.durMs ? scene.startMs + until * scene.durMs - (Date.now() - scene.t0) : 4000;
+      const typed = Array.from(String(text));
+      const steps = Math.min(typed.length, Math.max(8, Math.round(Math.max(left, 800) / 60)));
+      const began = Date.now();
+      for (let i = 1, at = 0; i <= steps; i += 1) {
+        const to = Math.round((typed.length * i) / steps);
+        // Inserted, not filled: fill() selects the whole field first, and the frame flashes blue.
+        await page.keyboard.insertText(typed.slice(at, to).join("")).catch(() => {});
+        at = to;
+        await sleep(Math.max(0, began + (left * i) / steps - Date.now()));
+      }
     },
     // Full-screen card over the live page (hook / end frame). `dim` 0…1 is how
     // dark the page behind gets; `logo` shows /logo.svg; `chips` a row of tags.

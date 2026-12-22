@@ -224,6 +224,16 @@ describe("a screen's films (2026-12-07: the contract card is short films; «Müz
     }
   })
 
+  it("«AI agent»: the page plays its own film in az, and nothing in a language it is not recorded in", () => {
+    // Filmed on 2026-12-22. /inbox/ai-training redirects to the page, so it needs no route of its own.
+    expect(getHelpVideoForPath("/inbox/ai-agent", "az")?.slug).toBe("inbox-ai-agent")
+    expect(getHelpVideoForPath("/inbox/ai-agent", "ru")).toBeNull()
+    expect(getHelpVideoForPath("/inbox/ai-agent", "en")).toBeNull()
+    expect(formatHelpVideoTitle("inbox-ai-agent", "az")).toBe("AI agent: qiymət sualları")
+    expect(formatHelpVideoTitle("inbox-ai-agent", "ru")).toBe("AI agent: вопросы о цене")
+    expect(getHelpVideoDurationSeconds(getHelpVideoForSlug("inbox-ai-agent", "az")!, "az")).toBeGreaterThan(60)
+  })
+
   it("a film of a list has no address of its own: the card's route plays the card's film", () => {
     for (const slug of ["contract-signing", "contract-documents", "contract-changes", "contract-ending", "contract-new-person", "contract-from-word", "contract-template-word"]) {
       expect(getHelpVideoForSlug(slug, "az")?.routes).toEqual([])
@@ -287,10 +297,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20261222-call-quality",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20261222-ai-agent",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20261222-call-quality",
+      "/api/help-videos/deals.ru.poster.jpg?v=20261222-ai-agent",
     )
   })
 
