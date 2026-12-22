@@ -28411,6 +28411,7 @@
         "left": "{count, plural, one {# day left} other {# days left}}",
         "last": "Last day"
       },
+      "editHint": "Change the products, prizes, dates and stores",
       "moreActions": "More",
       "finishText": "No new receipts will be accepted. This cannot be undone.",
       "tabSays": {
@@ -28418,7 +28419,7 @@
         "receipts": "{count, plural, one {# receipt waits for you} other {# receipts wait for you}}",
         "receiptsNone": "All checked",
         "prizes": "{won} won, {handed} handed over",
-        "setup": "until {to}"
+        "setup": "Products, prizes, dates"
       },
       "accepted": "Accepted",
       "look": {
