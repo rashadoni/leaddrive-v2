@@ -30341,6 +30341,15 @@
     }
   },
   "productOffer": {
+    "picker": {
+      "all": "All",
+      "optionalShort": "Optional",
+      "inTotal": "in the total",
+      "blocks": "Blocks",
+      "below": "{count, plural, one {# more product} other {# more products}} below",
+      "rest": "{count, plural, one {# more product} other {# more products}} — type the name to find it.",
+      "blockEmpty": "No matching products in this block."
+    },
     "quickCreate": {
       "create": "Create a new product",
       "createNamed": "Create product “{name}”",

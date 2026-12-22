@@ -14,19 +14,29 @@ export interface PriceWords {
   perYear: string
 }
 
+/** The price in two parts — the sum, and what it is for and how often («/ kamera ayda»). «By agreement» has no sum. */
+export function productPriceParts(
+  product: { price: number | string; currency: string; billingPeriod?: unknown; priceMode?: unknown; priceTiers?: unknown; optionalInQuote?: unknown; unit?: unknown },
+  words: PriceWords,
+  locale: string,
+): { amount: string; per: string } {
+  const offer = catalogOfferOf(product)
+  if (offer.priceMode === "on_request") return { amount: "", per: words.onRequest }
+  const money = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 2 })
+  const per = `${offer.unit ? `/ ${offer.unit}` : ""}${offer.billingPeriod === "month" ? ` ${words.perMonth}` : offer.billingPeriod === "year" ? ` ${words.perYear}` : ""}`.trim()
+  if (offer.priceMode === "tiered" && offer.priceTiers) {
+    const span = tierPriceSpan(offer.priceTiers)
+    return { amount: `${span.min === span.max ? money(span.min) : `${money(span.min)}–${money(span.max)}`} ${product.currency}`, per }
+  }
+  const price = Number(product.price)
+  return { amount: `${money(Number.isFinite(price) ? price : 0)} ${product.currency}`, per }
+}
+
 export function productPriceText(
   product: { price: number | string; currency: string; billingPeriod?: unknown; priceMode?: unknown; priceTiers?: unknown; optionalInQuote?: unknown; unit?: unknown },
   words: PriceWords,
   locale: string,
 ): string {
-  const offer = catalogOfferOf(product)
-  if (offer.priceMode === "on_request") return words.onRequest
-  const money = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 2 })
-  const per = `${offer.unit ? ` / ${offer.unit}` : ""}${offer.billingPeriod === "month" ? ` ${words.perMonth}` : offer.billingPeriod === "year" ? ` ${words.perYear}` : ""}`
-  if (offer.priceMode === "tiered" && offer.priceTiers) {
-    const span = tierPriceSpan(offer.priceTiers)
-    return `${span.min === span.max ? money(span.min) : `${money(span.min)}–${money(span.max)}`} ${product.currency}${per}`
-  }
-  const price = Number(product.price)
-  return `${money(Number.isFinite(price) ? price : 0)} ${product.currency}${per}`
+  const { amount, per } = productPriceParts(product, words, locale)
+  return [amount, per].filter(Boolean).join(" ")
 }
