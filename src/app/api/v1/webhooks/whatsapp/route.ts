@@ -2011,6 +2011,10 @@ async function handleAiAutoReply(
     const keywordUrgent        = urgencyRe.test(userMessage)
     const keywordFrustration   = frustrationRe.test(userMessage)
     const keywordContactTried  = contactAttemptRe.test(userMessage)
+    // A company that forbade naming prices keeps a price question for a person: the assistant may
+    // not answer it. On the real model it wrote the marker that calls one in five such answers of
+    // eight (2026-12-22), so the call does not wait for the model.
+    const priceQuestionForPerson = priceRules.forbidden && keywordPricing
 
     // 3. AI-reply meta-trigger — if the bot already said "I'll forward to a
     // manager / someone will contact you" then the client expects a human
@@ -2066,6 +2070,7 @@ async function handleAiAutoReply(
     const shouldCreateTicket =
       shouldCreateTicketMarker ||
       commitmentGuard.forceHandoff ||
+      priceQuestionForPerson ||
       isComplaint ||
       keywordFrustration ||
       keywordRefund ||
@@ -2217,6 +2222,7 @@ async function handleAiAutoReply(
         if (keywordTechnical)          reasons.push("keyword:technical")
         if (keywordBilling)            reasons.push("keyword:billing")
         if (keywordPricing)            reasons.push("keyword:pricing")
+        if (priceQuestionForPerson)    reasons.push("price question, the company keeps prices for a person")
         if (keywordUrgent)             reasons.push("keyword:urgent")
         if (keywordContactTried)       reasons.push("keyword:contact-attempt")
         if (aiPromisedHuman)           reasons.push("AI promised human follow-up")
@@ -2316,7 +2322,7 @@ async function handleAiAutoReply(
     // ticket there, but is no reason to ring the whole team here.
     // The reply in which the assistant hands the customer to a person is not an answer for the clock of
     // «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert): the customer still waits for a person.
-    const handsToPerson = shouldEscalate || shouldCreateTicketMarker || isComplaint || aiPromisedHuman || aiAdmittedUnknown || sessionTooLong
+    const handsToPerson = shouldEscalate || shouldCreateTicketMarker || priceQuestionForPerson || isComplaint || aiPromisedHuman || aiAdmittedUnknown || sessionTooLong
     if (!opts.filesTickets && opts.conversationId && handsToPerson) {
       await notifyConversationNeedsPerson({ orgId: organizationId, conversationId: opts.conversationId, platform: "whatsapp" })
       await prisma.aiChatSession.update({ where: { id: session.id }, data: { status: "escalated" } }).catch(() => {})

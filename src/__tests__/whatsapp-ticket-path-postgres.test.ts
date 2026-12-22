@@ -761,6 +761,8 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     const PRICED_DESK: WaNumber = { id: "priced-desk", phoneNumberId: "300000000000002" }
     /** A third number of the same developer, whose agent was told to keep prices for the office. */
     const PRICED_QUIET: WaNumber = { id: "priced-quiet", phoneNumberId: "300000000000005" }
+    /** …and its support line, told the same. */
+    const PRICED_QUIET_DESK: WaNumber = { id: "priced-quiet-desk", phoneNumberId: "300000000000006" }
     /** The same pair at a company that gave its assistant nothing. */
     const BARE_CHAT: WaNumber = { id: "bare-chat", phoneNumberId: "300000000000003" }
     const BARE_DESK: WaNumber = { id: "bare-desk", phoneNumberId: "300000000000004" }
@@ -818,6 +820,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
         number(PRICED, PRICED_CHAT, { inboundPurpose: "conversations" }),
         number(PRICED, PRICED_DESK, {}),
         number(PRICED, PRICED_QUIET, { inboundPurpose: "conversations" }),
+        number(PRICED, PRICED_QUIET_DESK, {}),
         number(BARE, BARE_CHAT, { inboundPurpose: "conversations" }),
         number(BARE, BARE_DESK, {}),
       ] }))
@@ -830,6 +833,11 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       await bypass(() => prisma.aiAgentConfig.create({ data: {
         organizationId: PRICED, configName: "Ofis", agentType: "inbox_page", channelConfigId: PRICED_QUIET.id, isActive: true,
         systemPrompt: "Qiymətləri müştəriyə demə, ofisə dəvət et.",
+        knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
+      } }))
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: PRICED, configName: "Ofis xətti", agentType: "inbox_page", channelConfigId: PRICED_QUIET_DESK.id, isActive: true,
+        systemPrompt: "Цены клиентам не называй, приглашай в офис.",
         knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
       } }))
       // …knowledge a person added on «ИИ-агент» for the support number…
@@ -1054,6 +1062,86 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(sentTo(phone)).toEqual(["Qiymətləri yazışmada demirik — sizi ofisimizə dəvət edirik."])
       expect(await teamCalled(PRICED)).toBe(true)
       expect(await ticketsOf(PRICED, phone)).toEqual([])
+    })
+
+    // The third run on the real model (2026-12-22): told plainly that the company forbade prices, it
+    // named none in eight answers of eight — and wrote the marker that calls a person in five. A price
+    // question such a company keeps for its office is a person's to answer, so the call is made in
+    // code. These are the three answers of that run that carried no marker, word for word; the second
+    // would have called the team anyway («menecerə yönləndirmə» reads as a promised person), the other two nobody.
+    it.each([
+      {
+        what: "sent the customer to the office",
+        asks: "2 otaqlı mənzilin qiyməti neçədir?",
+        says: "Salam Aysel!\n\n2 otaqlı mənzilin dəqiq qiymətini menecerə yönəltmək daha yaxşı olacaq. Ofisə zəng edərək və ya yazaraq ətraflı məlumat ala bilərsiniz.\n\nSizə kömək edə biləcəyim başqa bir şey varsa, xahiş edirəm.",
+      },
+      {
+        what: "asked whether to bring a manager in",
+        asks: "2 otaqlı mənzilin qiyməti neçədir?",
+        says: "Salam Aysel!\n\n2 otaqlı mənzil üçün dəqiq qiyməti menecerə yönləndirmə ilə müzakirə etmək daha yaxşıdır. Ofisə müraciət etsəniz, bütün şərtlər və mövcud variantlar barədə tam məlumat ala biləcəksiniz.\n\nSizin üçün menecerə yönləndirmə açım?",
+      },
+      {
+        what: "answered a question in Russian",
+        asks: "Сколько стоит двухкомнатная квартира?",
+        says: "Salam Aysel!\n\nТочную цену на двухкомнатную квартиру должен подтвердить наш менеджер по продажам — она может варьироваться в зависимости от расположения, этажа и дополнительных опций. Рекомендую связаться с офисом продаж, чтобы получить актуальное предложение и обсудить все детали.\n\nМогу я помочь вам чем-то ещё?",
+      },
+    ])("calls the team for a price question on a number that keeps prices for the office, though the model that $what wrote no marker", async ({ asks, says }) => {
+      const phone = nextPhone()
+      scripted = says
+
+      await metaDelivers(PRICED_QUIET, phone, asks)
+
+      // The model held the ban, so its words reach the customer as they are.
+      expect(sentTo(phone)).toEqual([says])
+      expect(await teamCalled(PRICED)).toBe(true)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
+      // The reply handed the customer to a person: it is not an answer for «Клиент без ответа N минут».
+      const stored = await bypass(() => prisma.channelMessage.findMany({
+        where: { organizationId: PRICED, channelConfigId: PRICED_QUIET.id, direction: "outbound", metadata: { path: ["escalated"], equals: true }, to: { contains: phone } },
+        select: { id: true },
+      }))
+      expect(stored).toHaveLength(1)
+    })
+
+    it("files the sales ticket for such a question on a «Поддержка» number that keeps prices for the office", async () => {
+      const phone = nextPhone()
+      const morning = await openSinceMorning(PRICED, phone)
+      scripted = "Точную цену должен подтвердить менеджер, приглашаем вас в офис."
+
+      await metaDelivers(PRICED_QUIET_DESK, phone, "Сколько стоит двухкомнатная квартира?")
+
+      expect(asked).toHaveLength(1)
+      expect(asked[0].rules).toContain("Цены клиентам не называй, приглашай в офис.")
+      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_PRICES_FORBIDDEN.sales}`)
+      expect(sentTo(phone)).toEqual(["Точную цену должен подтвердить менеджер, приглашаем вас в офис."])
+      const tickets = await ticketsOf(PRICED, phone)
+      expect(tickets.map((filed: { id: string }) => filed.id)).toEqual([morning.id, expect.any(String)])
+      expect(tickets[1]).toMatchObject({ category: "sales", source: "whatsapp", tags: expect.arrayContaining(["whatsapp", "ai_ticket_sales"]) })
+      expect(tickets[1].ticketNumber).toMatch(/^DV-/)
+      expect(tickets[1].description).toContain("price question, the company keeps prices for a person")
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await teamCalled(PRICED)).toBe(false)
+    })
+
+    it("calls nobody on that number for a question that is not about a price", async () => {
+      const phone = nextPhone()
+      scripted = "Ofisimiz bazar günü də açıqdır."
+
+      await metaDelivers(PRICED_QUIET, phone, "Ofis bazar günü işləyir?")
+
+      expect(sentTo(phone)).toEqual(["Ofisimiz bazar günü də açıqdır."])
+      expect(await teamCalled(PRICED)).toBe(false)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "active" })
+    })
+
+    it("calls nobody for a price question the assistant answered from the price list of a company that forbade nothing", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PRICED_CHAT, phone, "2 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(sentTo(phone)).toEqual(["2 otaqlı mənzil: 145 000 AZN."])
+      expect(await teamCalled(PRICED)).toBe(false)
     })
 
     it("answers a company with no facts at all as it always did («Переписка»): the question goes to a manager", async () => {
