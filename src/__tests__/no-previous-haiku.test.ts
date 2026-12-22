@@ -11,9 +11,9 @@ const PREVIOUS = new RegExp(["haiku[- ]4", "[-.]5"].join(""), "i")
 
 describe("the previous Haiku", () => {
   it("is named nowhere in the code, the scripts and the documents", () => {
-    const files = execFileSync("git", ["ls-files", "src", "scripts", "services", "docs", "deliverables", "messages", "CLAUDE.md"], { encoding: "utf8", maxBuffer: 1 << 26 })
+    const files = execFileSync("git", ["ls-files", "src", "scripts", "services", "docs", "deliverables", "messages", "CLAUDE.md", "prisma/schema.prisma"], { encoding: "utf8", maxBuffer: 1 << 26 })
       .split("\n")
-      .filter((file) => /\.(tsx?|mjs|js|py|json|md|sh)$/.test(file))
+      .filter((file) => /\.(tsx?|mjs|js|py|json|md|sh|prisma)$/.test(file))
     expect(files.length).toBeGreaterThan(1000)
     const left = files.filter((file) => {
       try { return PREVIOUS.test(readFileSync(file, "utf8")) } catch { return false }
