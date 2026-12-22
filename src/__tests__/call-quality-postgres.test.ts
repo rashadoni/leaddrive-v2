@@ -74,7 +74,7 @@ vi.mock("@/lib/call-quality/read", async (importOriginal) => ({
 }))
 
 /** What left the building: the weekly report's letters and pushes. */
-const outbox = vi.hoisted(() => ({ letters: [] as Array<{ to: string; subject: string; html: string; organizationId?: string }>, pushes: [] as string[], refuse: false }))
+const outbox = vi.hoisted(() => ({ letters: [] as Array<{ to: string; subject: string; html: string; organizationId?: string }>, pushes: [] as string[], paths: [] as string[], refuse: false }))
 vi.mock("@/lib/email", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/email")>()),
   sendEmail: async (letter: { to: string; subject: string; html: string; organizationId?: string }) => {
@@ -84,7 +84,7 @@ vi.mock("@/lib/email", async (importOriginal) => ({
 }))
 vi.mock("@/lib/push-send", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/push-send")>()),
-  sendPushToUser: async (_organizationId: string, userId: string) => { outbox.pushes.push(userId) },
+  sendPushToUser: async (_organizationId: string, userId: string, payload?: { url?: string }) => { outbox.pushes.push(userId); outbox.paths.push(payload?.url ?? "") },
 }))
 
 const ROOT = process.cwd()
@@ -664,6 +664,58 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
     })
   })
 
+  /** Owner 2026-12-23: a customer who says they will complain is not left waiting for somebody to open the section. */
+  describe("the customer said they will complain", () => {
+    let bell!: typeof import("@/app/api/v1/notifications/route")
+    const people = ["n-admin", "n-hidden", "n-gone", "n-human"]
+    beforeAll(async () => {
+      bell = await import("@/app/api/v1/notifications/route")
+      await admin.user.createMany({ data: [
+        { id: "n-admin", organizationId: BANK, email: "n-admin@example.test", name: "Admin", passwordHash: "x", role: "admin", preferredLanguage: "ru" },
+        { id: "n-hidden", organizationId: BANK, email: "n-hidden@example.test", name: "Telefonsuz", passwordHash: "x", role: "manager", hiddenModules: ["voip"] },
+        { id: "n-gone", organizationId: BANK, email: "n-gone@example.test", name: "Getmiş", passwordHash: "x", role: "manager", isActive: false },
+      ] })
+    })
+    beforeEach(async () => { await admin.notification.deleteMany({}); outbox.pushes.length = 0; outbox.paths.length = 0 })
+    afterAll(async () => {
+      await admin.notification.deleteMany({})
+      outbox.pushes.length = 0
+      await admin.user.deleteMany({ where: { id: { in: people } } })
+    })
+    const told = () => admin.notification.findMany({ where: { entityType: "call_quality_complaint" }, orderBy: { userId: "asc" } })
+
+    it("tells the people who lead, once, each in their language, without the customer's words or number", async () => {
+      await call("n-complaint", BLOCKED_CARD, { fromNumber: "+994501112233" })
+      await call("n-calm", CALM("kredit"))
+      await run(NOW)
+      await run(minutes(20))
+      const rows = await told()
+      expect(rows.map((row) => [row.userId, row.entityId, row.organizationId])).toEqual([["n-admin", "n-complaint", BANK], ["u-manager", "n-complaint", BANK]])
+      expect(rows[0].title).toBe("Клиент хочет пожаловаться")
+      expect(rows[0].message).toContain("с ИИ-оператором")
+      expect([...outbox.pushes].sort()).toEqual(["n-admin", "u-manager"])
+      for (const row of rows) for (const secret of ["Mərkəzi Bank", "1112233"]) expect(`${row.title} ${row.message}`).not.toContain(secret)
+      // They find it in the bell, and it opens the call's card; an employee and another organization see nothing.
+      as("u-manager")
+      const seen = (await (await bell.GET(get("/api/v1/notifications"), undefined as never)).json()).data.notifications
+      expect(seen.filter((row: { entityType: string }) => row.entityType === "call_quality_complaint")).toHaveLength(1)
+      expect(outbox.paths).toEqual(["/voip/insights/n-complaint", "/voip/insights/n-complaint"])
+      for (const who of ["u-sales", "u-other"] as const) {
+        as(who)
+        expect(JSON.stringify(await (await bell.GET(get("/api/v1/notifications"), undefined as never)).json())).not.toContain("call_quality_complaint")
+      }
+    })
+
+    it("does not tell of a call the job only caught up on, or of a demo", async () => {
+      await call("n-old", BLOCKED_CARD, { createdAt: minutes(-25 * 60), insightsAt: minutes(-24 * 60) })
+      await call("n-demo", BLOCKED_CARD, { consentAudit: { via: "demo_center" } })
+      await run(NOW)
+      expect((await quality("n-old"))?.signals.map((signal) => signal.kind)).toContain("complaint_intent")
+      expect(await told()).toEqual([])
+      expect(outbox.pushes).toEqual([])
+    })
+  })
+
   /**
    * Owner 2026-12-22: the report comes to the people who lead by itself. Proven here: whose week is counted and that
    * it is counted as the screen counts, that a person gets one letter whatever the number of passes, and who may see
@@ -714,6 +766,9 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
         await job.runCallQuality(monday, reader.readCallWithModel)
         await job.runCallQuality(monday, reader.readCallWithModel)
       })
+      // Those calls were told of as complaints; what follows counts the report's own notices.
+      await admin.notification.deleteMany({})
+      outbox.pushes.length = 0
     })
 
     it("counts the organization's own week the way the screen does", async () => {
