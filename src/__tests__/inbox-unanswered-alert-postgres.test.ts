@@ -1,8 +1,9 @@
 /**
  * «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert, unanswered-alert-run) on a real
  * Postgres, connected as an application role without BYPASSRLS, the tables under the standard tenant
- * policy. The real settings route, the real pass, the real bell route and the real minute tick; only
- * the browser session and the push transport are stood in.
+ * policy. The real settings route, the real pass, the real bell route, the real minute tick and the real
+ * webhook of the employees' bot; only the browser session, the push transport and Telegram's HTTP are
+ * stood in.
  *
  * Owner 2026-12-22 (plan docs/module-plans/ai-agent-sales-gaps.md, step 1 — «Давай так»): a customer
  * wrote, nobody answered for N minutes — the head of sales is told. What is held here:
@@ -17,7 +18,10 @@
  *    never somebody who cannot open the inbox, never about a page hidden from him;
  *  - the second person once, M minutes after the first notice, and not when somebody answered;
  *  - more than three at once are one line; what waited through closed hours is one line at opening;
- *  - the bell row is always written, the push follows the person's and the organization's switch.
+ *  - the bell row is always written, the push follows the person's and the organization's switch;
+ *  - in the employees' bot the notice about one customer is a card with «Götür»: only its owner's press
+ *    counts, and only while the page is open to them and the conversation is open; one press takes the
+ *    conversation, the colleagues' cards say who took it.
  *
  * The pass is run on a named clock (a Tuesday in January 2027, 06:00 UTC), never on the runner's.
  *
@@ -73,6 +77,24 @@ vi.mock("@/lib/push-send", async (importOriginal) => ({
     return { sent: 1, removed: 0 }
   }),
 }))
+
+/** Telegram, stood in: what the employees' bot was asked to send. Any other address is refused. */
+const BOT_TOKEN = "888000333:AAH-the-employees-bot-of-the-alert-test"
+const telegram = vi.hoisted(() => ({ calls: [] as Array<{ method: string; body: Record<string, unknown> }>, secret: "" }))
+async function fakeNetwork(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url)
+  if (url.hostname !== "api.telegram.org") throw new Error(`unexpected outbound request to ${url.href}`)
+  const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
+  const method = url.pathname.split("/")[2]
+  telegram.calls.push({ method, body })
+  const ok = (result: unknown) => new Response(JSON.stringify({ ok: true, result }), { status: 200 })
+  if (method === "getMe") return ok({ id: 888000333, is_bot: true, username: "alert_test_staff_bot" })
+  if (method === "setWebhook") {
+    telegram.secret = String(body.secret_token)
+    return ok(true)
+  }
+  return ok(method === "sendMessage" ? { message_id: 1000 + telegram.calls.length } : true)
+}
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -219,7 +241,11 @@ type Run = import("@/lib/inbox/unanswered-alert-run").UnansweredAlertRun
     sql(scratch!.adminDb, checks.join("\n"))
     sql(scratch!.adminDb, RLS_TABLES.map(tenantPolicy).join("\n"))
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "${scratch!.role}"`)
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => { throw new Error(`unexpected outbound request to ${String(input)}`) })
+    // The CHECKs of the employees' bot cards: the statuses of a card's life, and the kinds — this alert's among them.
+    const cardChecks = ["20261227090000_telegram_staff_ai_draft_cards", "20270307090000_telegram_staff_unanswered_card"]
+      .map((name) => readFileSync(path.join(ROOT, `prisma/migrations/${name}/migration.sql`), "utf8").replace(/--[^\n]*\n/g, "\n").split(/\n\s*\n/).filter((part) => /telegram_staff_actions_(kind|status)_check/.test(part)).join(";\n"))
+    sql(scratch!.adminDb, `${cardChecks.join(";\n")};`)
+    vi.stubGlobal("fetch", vi.fn(fakeNetwork))
 
     prisma = (await import("@/lib/prisma")).prisma
     rls = await import("@/lib/rls-context")
@@ -584,6 +610,113 @@ type Run = import("@/lib/inbox/unanswered-alert-run").UnansweredAlertRun
     expect(about(await bellOf(DIRECTOR), "c-ua-bell-only")).toHaveLength(1)
     expect(pushes.sent).toEqual([])
     await operator("c-ua-bell-only", 831)
+  })
+
+  it("in the employees' bot the notice is a card with «Götür» — one press takes the conversation", async () => {
+    const { connectStaffBot } = await import("@/lib/telegram-staff/bot-config")
+    const { POST: webhook } = await import("@/app/api/v1/webhooks/telegram-staff/[botId]/route")
+    expect(await rls.runWithTenant(ORG, () => connectStaffBot(ORG, ADMIN, BOT_TOKEN))).toEqual({ ok: true })
+    const bot: { id: string } = await bypass(() => prisma.telegramStaffBot.findFirstOrThrow({ where: { organizationId: ORG }, select: { id: true } }))
+    const CHAT: Record<string, number> = { [HEAD]: 6001, [DIRECTOR]: 6002, [NO_IG]: 6003 }
+    await bypass(() => prisma.telegramStaffLink.createMany({
+      data: Object.entries(CHAT).map(([userId, chat]) => ({ organizationId: ORG, botId: bot.id, userId, telegramUserId: String(chat), chatId: String(chat) })),
+    }))
+
+    type Sent = { chat_id: string; text: string; reply_markup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> } }
+    const sent = () => telegram.calls.filter((call) => call.method === "sendMessage").map((call) => call.body as unknown as Sent)
+    const cardOf = (userId: string, conversationId: string) =>
+      sent().find((message) => message.chat_id === String(CHAT[userId]) && JSON.stringify(message.reply_markup ?? "").includes(`conversation=${conversationId}`))
+    const takeData = (userId: string, conversationId: string) => cardOf(userId, conversationId)!.reply_markup!.inline_keyboard[0][0].callback_data!
+    const edits = (userId: string) => telegram.calls.filter((call) => call.method === "editMessageText" && call.body.chat_id === String(CHAT[userId])).map((call) => String(call.body.text))
+    const toasts = () => telegram.calls.filter((call) => call.method === "answerCallbackQuery").map((call) => String(call.body.text ?? ""))
+    let updateId = 100
+    const press = async (userId: string, data: string) => {
+      const res = await webhook(
+        new NextRequest(`http://localhost:3000/api/v1/webhooks/telegram-staff/${bot.id}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": telegram.secret },
+          body: JSON.stringify({ update_id: ++updateId, callback_query: { id: `cb-${updateId}`, data, from: { id: CHAT[userId] }, message: { message_id: 77, chat: { id: CHAT[userId], type: "private" } } } }),
+        }),
+        { params: Promise.resolve({ botId: bot.id }) },
+      )
+      expect(res.status).toBe(200)
+    }
+    const ownerOf = async (conversationId: string): Promise<string | null> =>
+      (await bypass<{ assignedTo: string | null }>(() => prisma.socialConversation.findUniqueOrThrow({ where: { id: conversationId }, select: { assignedTo: true } }))).assignedTo
+
+    // The head of sales switched this kind off for himself (the test before): no push, so no card either.
+    await saved({ people: [HEAD, DIRECTOR, NO_IG], push: true })
+    telegram.calls.length = 0
+    await conversation("c-ua-tg", { name: "Murad", assignedTo: AYNUR })
+    await writes("c-ua-tg", 840)
+    expect(await tick(850)).toMatchObject({ told: 1 })
+    // The card leaves after the push, on its own: wait for both.
+    await vi.waitFor(() => expect(sent()).toHaveLength(2), { timeout: 10_000 })
+    expect(cardOf(HEAD, "c-ua-tg")).toBeUndefined()
+    const directorCard = cardOf(DIRECTOR, "c-ua-tg")!
+    expect(directorCard.text).toBe("Клиент 10 мин без ответа\nMurad · WhatsApp · Ответственный: Aynur Həsənova")
+    expect(directorCard.reply_markup!.inline_keyboard.map((row) => row.map((one) => one.text))).toEqual([["Götür"], ["CRM-də aç"]])
+    expect(directorCard.reply_markup!.inline_keyboard[1][0].url).toMatch(/\/inbox\?conversation=c-ua-tg$/)
+    expect(cardOf(NO_IG, "c-ua-tg")!.text).toBe("A customer has waited 10 min\nMurad · WhatsApp · Assigned to Aynur Həsənova")
+
+    // A colleague's card is not mine to press.
+    await press(NO_IG, takeData(DIRECTOR, "c-ua-tg"))
+    expect(toasts().at(-1)).toBe("Bu sizin kartınız deyil.")
+    expect(await ownerOf("c-ua-tg")).toBe(AYNUR)
+
+    // The page is hidden from him now: the card he already holds does not open it.
+    await bypass(() => prisma.user.update({ where: { id: NO_IG }, data: { hiddenChannelConfigIds: [IG, WA] } }))
+    await press(NO_IG, takeData(NO_IG, "c-ua-tg"))
+    expect(toasts().at(-1)).toBe("Bu yazışmanı götürmək hüququnuz yoxdur.")
+    expect(await ownerOf("c-ua-tg")).toBe(AYNUR)
+    await bypass(() => prisma.user.update({ where: { id: NO_IG }, data: { hiddenChannelConfigIds: [IG] } }))
+
+    // The director takes it: the conversation is his, his card says so, the colleague's card says who took it.
+    await press(DIRECTOR, takeData(DIRECTOR, "c-ua-tg"))
+    expect(toasts().at(-1)).toBe("Götürdünüz")
+    expect(await ownerOf("c-ua-tg")).toBe(DIRECTOR)
+    expect(edits(DIRECTOR).at(-1)).toBe(`${directorCard.text}\n\n✅ Yazışmanı götürdünüz.`)
+    expect(edits(NO_IG).at(-1)).toBe("A customer has waited 10 min\nMurad · WhatsApp · Assigned to Aynur Həsənova\n\n— Direktor götürdü.")
+    // Their buttons are gone with it, and a late press changes nothing.
+    await press(NO_IG, takeData(NO_IG, "c-ua-tg"))
+    expect(toasts().at(-1)).toBe("Bu artıq aktual deyil.")
+    await press(DIRECTOR, takeData(DIRECTOR, "c-ua-tg"))
+    expect(toasts().at(-1)).toBe("Bu artıq aktual deyil.")
+    expect(await ownerOf("c-ua-tg")).toBe(DIRECTOR)
+    // Taking is not answering: the customer still waits, and is not announced a second time for it.
+    expect(await stampOf("c-ua-tg")).toMatchObject({ level: 1 })
+    expect(await tick(851)).toMatchObject({ told: 0 })
+    await operator("c-ua-tg", 852)
+
+    // A conversation closed meanwhile is not taken.
+    telegram.calls.length = 0
+    await conversation("c-ua-tg-closed", { name: "Rəna" })
+    await writes("c-ua-tg-closed", 860)
+    expect(await tick(870)).toMatchObject({ told: 1 })
+    await vi.waitFor(() => expect(sent()).toHaveLength(2), { timeout: 10_000 })
+    await bypass(() => prisma.socialConversation.update({ where: { id: "c-ua-tg-closed" }, data: { status: "resolved", closedAt: at(871) } }))
+    await press(DIRECTOR, takeData(DIRECTOR, "c-ua-tg-closed"))
+    expect(toasts().at(-1)).toBe("Bu yazışma artıq bağlanıb.")
+    expect(await ownerOf("c-ua-tg-closed")).toBeNull()
+
+    // Several customers at once: a line with a link, no «Götür».
+    telegram.calls.length = 0
+    for (const id of ["c-ua-tg-1", "c-ua-tg-2", "c-ua-tg-3", "c-ua-tg-4"]) {
+      await conversation(id)
+      await writes(id, 880)
+    }
+    expect(await tick(890)).toMatchObject({ told: 4 })
+    await vi.waitFor(() => expect(sent()).toHaveLength(2), { timeout: 10_000 })
+    const line = sent().find((message) => message.chat_id === String(CHAT[DIRECTOR]))!
+    expect(line.text).toBe("Клиентов без ответа дольше 10 мин: 4\nОткройте «Ждут ответа» во входящих")
+    expect(JSON.stringify(line.reply_markup)).not.toContain("callback_data")
+    expect(line.reply_markup!.inline_keyboard[0][0].url).toMatch(/\/inbox$/)
+    for (const id of ["c-ua-tg-1", "c-ua-tg-2", "c-ua-tg-3", "c-ua-tg-4"]) await operator(id, 891)
+
+    // The database knows this kind of card, and no other new one.
+    const kinds: Array<{ kind: string }> = await bypass(() => prisma.telegramStaffAction.findMany({ where: { organizationId: ORG }, select: { kind: true }, distinct: ["kind"] }))
+    expect(kinds).toEqual([{ kind: "inbox_unanswered" }])
+    await expect(bypass(() => prisma.$executeRaw`UPDATE telegram_staff_actions SET kind = 'something_else' WHERE "organizationId" = ${ORG}`)).rejects.toThrow()
   })
 
   it("the stamp is whole or absent — the database refuses half of one", async () => {

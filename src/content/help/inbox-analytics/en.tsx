@@ -58,6 +58,23 @@ export default function inboxanalyticsHelpEn() {
         </dl>
       </HelpSection>
 
+      <HelpSection title="Unanswered customer alert">
+        <p>
+          Under the KPI cards an administrator sees the <HelpKey>Set up the alert</HelpKey> button. It opens the setting that tells the chosen employees when a customer wrote and nobody answered within a set number of minutes. The alert arrives <strong>switched off</strong> — you switch it on yourself, and nobody who was already waiting before that is announced.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="How many minutes to wait">From 2 to 120 minutes. The line under the field shows what share of conversations in the last 7 days was answered later than that.</HelpDef>
+          <HelpDef term="Who is told">Employees who can open Omni-Channel. If nobody is chosen, the notice goes to every manager and administrator. Each is told only about the pages they can see.</HelpDef>
+          <HelpDef term="How it is delivered">The notice in the CRM is always written; phone push and Telegram are switched off together. Whoever linked Telegram gets the notice with a «Götür» button — one tap takes the conversation.</HelpDef>
+          <HelpDef term="If there is still no answer">A second notice goes once, to another person, the chosen number of minutes after the first.</HelpDef>
+          <HelpDef term="When to tell">With «Only in business hours», whoever wrote outside business hours arrives as one notice when work begins.</HelpDef>
+          <HelpDef term="What counts as an answer">An employee&apos;s reply — always; the AI&apos;s reply — unless you choose otherwise. The AI&apos;s «I&apos;m passing you to a manager», a canned auto-reply and a «thank you» are not an answer.</HelpDef>
+        </dl>
+        <HelpCallout kind="tip" label="Good to know">
+          When more than three customers pass the threshold at once, one notice comes for all of them. Nothing is sent to the customer. The «Live example» on the right shows, with invented customers, what will appear on the manager&apos;s phone — it changes with the setting. The website chat is not part of this alert.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Step by step: pick a period and filters">
         <HelpStep n={1}>
           <p>

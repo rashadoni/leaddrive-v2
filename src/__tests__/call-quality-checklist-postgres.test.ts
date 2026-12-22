@@ -111,12 +111,17 @@ function migrationGuards(migration: string, from: string): string {
 const SHOP = "org-shop"
 const OTHER = "org-other"
 /**
- * The suite's clock starts at the moment it is run, as in call-quality-postgres.test.ts: the job is handed
- * NOW, the routes read the real clock, and the calls are dated from NOW. With a date written here (it was
- * 21.12.2026) the operators' table and the board stop holding the calls a week after it, and three cases go
- * red for good. Everything below is an offset from NOW: the day the suite is run on decides nothing.
+ * The test's own clock, close to the real one: the latest 10:01 or 16:01 UTC at least an hour ago. The job is run at it,
+ * while the page and the board read the real time (their routes pass no moment): a clock fixed on one date made every
+ * call of the test «older than the week» seven days later and turned the gate red for every release. Both times are
+ * afternoon in Baku, so no day of the organization splits under the data.
  */
-const NOW = new Date()
+const NOW = (() => {
+  const hourAgo = Date.now() - 60 * 60_000
+  const day = new Date(hourAgo)
+  day.setUTCHours(0, 0, 0, 0)
+  return new Date([16, 10, -8].map((hour) => day.getTime() + hour * 3_600_000 + 60_000).find((at) => at <= hourAgo)!)
+})()
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000)
 
 /** A person's call as the transcription of two tracks writes it. `name` tells the calls apart for the model. */

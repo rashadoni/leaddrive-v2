@@ -27,6 +27,7 @@ import {
   type SlaDistribution, type BacklogAging, type PlatformStat,
 } from "@/lib/inbox-analytics"
 import { buildAnalyticsCsv } from "@/lib/inbox-analytics-csv"
+import { UnansweredAlertCallout } from "@/components/inbox/unanswered-alert/alert-callout"
 
 type CustomerSegmentKey = "interested" | "potential" | "marketing_contacted" | "sales_contacted" | "unable_to_contact" | "sold" | "not_sold" | "no_result" | "unclassified"
 type SalesHandoffStage = Exclude<CustomerSegmentKey, "marketing_contacted" | "unclassified">
@@ -408,10 +409,13 @@ export default function InboxAnalyticsPage() {
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
       ) : !data || data.total === 0 ? (
-        <div className="text-center py-20 text-muted-foreground text-sm">
-          <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-30" />
-          {t("noMessages")}
-        </div>
+        <>
+          <div className="text-center py-20 text-muted-foreground text-sm">
+            <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-30" />
+            {t("noMessages")}
+          </div>
+          <UnansweredAlertCallout />
+        </>
       ) : (
         <>
           {/* ── KPI row ── */}
@@ -429,6 +433,9 @@ export default function InboxAnalyticsPage() {
               <StatCard label={t("openBacklog")} value={frt.aging.total} icon={<Inbox className="h-4 w-4 text-amber-600" />} sub={frt.aging.oldestHours != null ? t("oldestN", { v: formatHours(frt.aging.oldestHours) }) : undefined} />
             )}
           </div>
+
+          {/* «Tell me when a customer is left unanswered» — beside the first-reply figures (admins only). */}
+          <UnansweredAlertCallout />
 
           {data.messageStatuses && data.messageStatuses.length > 0 && (
             <Card title={t("messageStatuses")} icon={<MessageSquare className="h-4 w-4" />} hint={t("messageStatusesHint")}>

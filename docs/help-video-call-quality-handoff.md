@@ -5,6 +5,24 @@
 репетицией без голоса. Записать с голосом и выложить может только машина, где есть ключ Gemini и ключи хранилища
 роликов, то есть dev-бокс.
 
+## Состояние на 2026-12-22
+
+**Азербайджанские ролики записаны и выложены** (владелец: «Давай»): версия набора `20261222-call-quality`, три ролика —
+2:20, 2:26 и 1:54. Осталось: **ru и en** (шаг 8), по слову владельца.
+
+Что выяснилось на записи — учти, когда будешь снимать ru и en:
+
+- **Адрес стенда — `http://localhost:<порт>`, не `127.0.0.1`.** Сборка для прода ставит куку сессии с `Secure`, и
+  рекордер отдаёт её по http только на `localhost`: с `127.0.0.1` вход кончается «login succeeded but no session user».
+- **Меню в кадре свёрнуто.** Рекордер сворачивает его сам (`collapseSidebar`); кнопку меню 21.12 переделали, и до
+  правки от 22.12 он её не находил — ролики выходили с открытым меню.
+- **Обложка ролика о карточке — сама карточка**: у сценария `voip-insights-call` стоит `posterAfterScene: 1`, обложка
+  снимается после первой сцены (она открывает карточку из очереди). Без этого обложки двух роликов были одинаковыми.
+- **Пересъёмка картинки с тем же голосом бесплатна**: удали mp4 из `video/player` и запусти запись без `FORCE=1` —
+  готовые фразы берутся из `video/.tmp-guides/audio`.
+- **На стенде из `main` с этими роликами окно «первый раз здесь» встанет поверх `/voip/insights`** — у экрана теперь
+  есть ролик. Перед записью ru и en отметь ролики просмотренными или сними на сборке до их публикации.
+
 ## Что уже готово
 
 - **Пример компании** — `scripts/help-video/call-quality-film-seed.ts`. Это выдуманный мебельный магазин «Nümunə
@@ -53,7 +71,7 @@
    ```bash
    TTS_ENGINE=rehearsal HELP_VIDEO_EMAIL=rehber@numune-mebel.example HELP_VIDEO_PASSWORD='<тот же пароль>' \
      HELP_VIDEO_ORG_SLUG=numune-mebel GUIDE_TIMEZONE=Asia/Baku GUIDE_BROWSER_LOCALE=az-AZ FORCE=1 \
-     node scripts/produce-guides.mjs http://127.0.0.1:<порт> az voip-insights voip-insights-call voip-insights-people
+     node scripts/produce-guides.mjs http://localhost:<порт> az voip-insights voip-insights-call voip-insights-people
    ```
 
 4. **Запись с голосом** — та же команда без `TTS_ENGINE=rehearsal`. Голос az — Gemini (`GEMINI_API_KEY` в `.env`).
