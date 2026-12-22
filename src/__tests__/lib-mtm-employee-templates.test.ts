@@ -145,7 +145,7 @@ describe("what the panels may send", () => {
   it("a sending's line: how many people, how many signed, still out — waits while anybody's link is open", () => {
     const copy = (status: "waiting" | "signed" | "declined" | "recalled" | "expired", sentAt = "2026-12-15T09:00:00Z") => ({ title: "Daxili qaydalar", status, sentAt })
     expect(employeeDocumentBatch("b1", [copy("signed"), copy("waiting"), copy("declined"), copy("recalled", "2026-12-14T09:00:00Z")]))
-      .toEqual({ id: "b1", title: "Daxili qaydalar", sentAt: "2026-12-14T09:00:00Z", total: 4, signed: 1, waiting: 1, declined: 1, ended: 1, status: "waiting" })
+      .toEqual({ id: "b1", title: "Daxili qaydalar", sentAt: "2026-12-14T09:00:00Z", total: 4, signed: 1, waiting: 1, declined: 1, ended: 1, status: "waiting", undelivered: 0, signedAt: null, people: [] })
     expect(employeeDocumentBatch("b1", [copy("signed"), copy("signed")]).status).toBe("signed")
     expect(employeeDocumentBatch("b1", [copy("signed"), copy("expired")]).status).toBe("expired")
   })

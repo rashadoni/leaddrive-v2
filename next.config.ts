@@ -43,6 +43,13 @@ const nextConfig: NextConfig = {
   // with this flag therefore runs scripts/ci/patch-next-build-worker-trace.mjs
   // first, which stops the worker from sending those trace events back.
   experimental: {
+    // `next dev` saves its compile cache to .next after two idle seconds. In Next 16.2 that save and a
+    // request take the same two locks in opposite order and can wait for each other for ever: the server
+    // stays up and never answers again (read from the thread stacks of a reproduced hang, 2026-12-22). The
+    // attendance check stood like that for over an hour on 2026-12-13 and 2026-12-22, both times as its first
+    // page began to ask for data. A CI runner starts from an empty checkout and throws .next away, so the
+    // cache is worth nothing there. Fixed in Next 16.3.0 (vercel/next.js#91790, turbo-tasks/src/state.rs).
+    turbopackFileSystemCacheForDev: process.env.CI !== "true",
     // Next.js 16 by default loads every route's module in the background the
     // moment the server starts (`unstable_preloadEntries`): here 1 765 of them,
     // 175 MB of code, on the one thread that also answers requests. After the

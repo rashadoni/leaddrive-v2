@@ -29,6 +29,7 @@
 import { prisma } from "@/lib/prisma"
 import { generateChannelAiReply } from "@/lib/social/ai-autoreply"
 import { storedInstagramComment } from "@/lib/social/instagram-comments"
+import { messageForModel } from "@/lib/inbox/message-for-model"
 import type { UnverifiedReply } from "@/lib/inbox/ai-suggest-warning"
 
 /** Platforms whose conversations the live AI reply engine answers. Others keep the plain helper. */
@@ -37,7 +38,8 @@ export const SUGGEST_REPLY_CHANNELS: ReadonlySet<string> = new Set([
 ])
 
 const HISTORY_ROWS = 20
-const CAPTION_CHARS = 300
+
+export { messageForModel }
 
 /** Where the operator's answer to a comment goes — the composer's «Direct-ə yaz» / «Şərhə cavab». */
 export type CommentReplyMode = "direct" | "public"
@@ -66,18 +68,6 @@ type Turn = { role: "user" | "assistant"; content: string }
 export type SuggestReplyOutcome =
   | { ok: true; suggestion: string; unverifiedOffer: boolean; unverified: UnverifiedReply | null }
   | { ok: false; error: "not_found" | "no_customer_message" | "budget" | "prompt_attack" | "ai_failed" }
-
-/** What the model reads for one stored message: a comment says it is a comment, and under which post. */
-export function messageForModel(body: string, metadata: unknown): string {
-  const text = String(body ?? "").trim()
-  const comment = storedInstagramComment(metadata)
-  if (!comment) return text
-  const caption = comment.caption?.replace(/\s+/g, " ").trim()
-  const post = caption
-    ? ` (текст поста: «${caption.length > CAPTION_CHARS ? `${caption.slice(0, CAPTION_CHARS)}…` : caption}»)`
-    : ""
-  return `[Комментарий клиента под постом Instagram${post}]\n${text}`
-}
 
 /**
  * The conversation as model turns, oldest first, ending at the customer's latest message: consecutive
