@@ -14,6 +14,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1", role: "manager" } }, status: "authenticated" }) }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }))
 
 import ConversationInsightsPage from "@/app/(dashboard)/voip/insights/page"
@@ -649,7 +650,7 @@ describe("«Söhbət analitikası», step 2", () => {
       serve((url) => (url.includes("/people") ? { body: { success: true, data: PEOPLE } } : { body: { success: true, data: LIST } }))
       await render(createElement(ConversationInsightsPage))
       expect(requests[0].url).toBe("/api/v1/conversation-insights/people?days=30")
-      expect([...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim())).toEqual(["Diqqət tələb edənlər", "Operatorlar", "Bütün zənglər", "Keyfiyyət siyahısı"])
+      expect([...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.replace(/Yeni$/, "").trim())).toEqual(["Diqqət tələb edənlər", "Operatorlar", "Bütün zənglər", "Keyfiyyət siyahısı", "Həftəlik hesabat"])
       expect(byTest("insights-tab-people")!.getAttribute("aria-selected")).toBe("true")
 
       await click(byTest("insights-tab-checklist"))

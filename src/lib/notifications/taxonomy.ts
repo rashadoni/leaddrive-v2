@@ -140,6 +140,7 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // An employee disagreed with an answer of a call's quality checklist (src/lib/call-quality/dispute-notice.ts):
   // «Söhbət analitikası», read with the telephony right. The id is the call's.
   call_quality_dispute: "voip",
+  call_quality_report: "voip",
   survey:         "campaigns",   // Survey response — gated by campaigns module (Marketing group)
   loyalty:        "loyalty",     // Loyalty tier/redeem — gated by loyalty module (Loyalty Program group)
   // Phase 2d — Industry Cloud emitters (one notable gated kind per vertical)
@@ -344,6 +345,8 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "request.answer",    entityType: "approval_request" },
     // «Söhbət analitikası»: an employee pressed «Razı deyiləm» and waits for a supervisor's decision.
     { kind: "call_quality.dispute", entityType: "call_quality_dispute" },
+    // The weekly report on calls has gone to the person's mail and stands in the section.
+    { kind: "call_quality.weekly_report", entityType: "call_quality_report" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)

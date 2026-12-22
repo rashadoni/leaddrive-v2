@@ -26748,3 +26748,68 @@ model ErpPostingSettings {
 
   @@map("erp_posting_settings")
 }
+
+/// «Параметры учёта» that are one for the whole tenant (ERP card 014): «Способ расчёта НДС».
+model ErpAccountingParameters {
+  organizationId String   @id
+  /// "on_top" — «НДС сверху» («Əlavə ƏDV»), "in_sum" — «НДС в сумме» («ƏDV cəmi»).
+  vatCalculation String   @default("on_top")
+  updatedById    String   @default("")
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@map("erp_accounting_parameters")
+}
+
+/// The counter of document numbers: one a year for each organization and kind (ERP card 014).
+model ErpDocumentCounter {
+  organizationId String
+  legalEntityId  String
+  kind           String
+  year           Int
+  last           Int    @default(0)
+
+  @@id([organizationId, legalEntityId, kind, year])
+  @@map("erp_document_counters")
+}
+
+/// The head every document of the books shares (ERP card 014).
+model ErpDocument {
+  organizationId String
+  id             String   @default(cuid())
+  legalEntityId  String
+  kind           String
+  /// LD00-000001: the organization's prefix, «00-», six digits.
+  number         String
+  numberYear     Int
+  /// The organization's wall clock, to the second.
+  date           DateTime @db.Timestamp(0)
+  /// "draft" — not posted, "posted", "marked" — marked for deletion.
+  state          String   @default("draft")
+  priceMode      String
+  comment        String   @default("")
+  authorId       String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, legalEntityId, kind, numberYear, number], map: "erp_documents_number_key")
+  @@index([organizationId, kind, date(sort: Desc)], map: "erp_documents_list_idx")
+  @@map("erp_documents")
+}
+
+/// A line of a document: item, quantity, price, «% НДС», «НДС», «Всего» (ERP card 014).
+model ErpDocumentLine {
+  organizationId String
+  documentId     String
+  lineNo         Int
+  itemId         String
+  quantity       Decimal @db.Decimal(15, 3)
+  price          Decimal @db.Decimal(18, 6)
+  amount         Decimal @db.Decimal(15, 2)
+  vatRate        String
+  vat            Decimal @db.Decimal(17, 4)
+  total          Decimal @db.Decimal(15, 2)
+
+  @@id([organizationId, documentId, lineNo])
+  @@map("erp_document_lines")
+}

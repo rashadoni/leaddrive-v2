@@ -360,7 +360,8 @@ async function produceLanguage(lang) {
     ...(process.env.GUIDE_CHROMIUM_PATH ? { executablePath: process.env.GUIDE_CHROMIUM_PATH } : {}),
     args: deviceScale > 1
       ? [`--force-device-scale-factor=${deviceScale}`, `--window-size=${viewport.width},${viewport.height}`, "--hide-scrollbars"]
-      : [],
+      // Without these headless Chromium snaps letters to whole pixels, and Azerbaijani words run together in the frame.
+      : ["--font-render-hinting=none", "--enable-font-subpixel-positioning"],
   });
   globalThis.__guideViewport = viewport; // scenarios read it: viewportSize() is null without emulation
   const context = await browser.newContext({
@@ -372,6 +373,12 @@ async function produceLanguage(lang) {
   });
   await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseUrl }]);
   await installInitScripts(context, lang, userId);
+  // A film taken anew already has its «first time in this section» window, and it would stand over the whole take:
+  // the section counts as offered to the person who films (their own preference, kept on the server).
+  if (!READONLY) {
+    const offered = await api.put("/api/v1/users/me/preferences", { data: { helpVideoSeen: sections.slice(0, 50) } }).catch(() => null);
+    if (!offered?.ok()) console.warn("  ⚠ the first-visit window could not be marked as shown");
+  }
 
   try {
     for (const slug of sections) {
@@ -458,8 +465,9 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       // voice waits for it, so a page that fetches after mount (analytics
       // KPIs) is not caught mid-spinner.
       if (unit.ready) {
-        const loc = await firstLocator(page, unit.ready);
-        await loc?.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+        // Waited for by its selector: an element that is not there yet has no locator to be found by firstLocator.
+        const anyOf = [].concat(unit.ready).map((sel) => page.locator(sel)).reduce((one, other) => one.or(other));
+        await anyOf.first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
       }
 
       offsets[i] = Date.now() - t0;           // when scene i's voice begins
@@ -936,7 +944,9 @@ async function collapseSidebar(page) {
   // and with the chevron alone every film was recorded with the menu open.
   await page.locator("[data-testid='sidebar-collapse'], button:has(svg.lucide-chevron-left)").first()
     .click({ timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout(250);
+  // Longer than the menu's own closing plus the lead-in kept before a scene: with GUIDE_TIGHT the cut would
+  // otherwise land while the menu is still open, and it flashes in the frame on every change of screen.
+  await page.waitForTimeout(1000);
 }
 
 async function dismissTours(page) {
@@ -1044,6 +1054,23 @@ function makeHelpers(page, scene) {
       await loc?.click({ timeout: 6000 }).catch(() => {});
       await loc?.selectText().catch(() => {});
       await loc?.pressSequentially(String(text), { delay: 26, timeout: 20000 }).catch(() => {});
+    },
+    // A longer text, replaced and typed so that it ends at `until` (0…1) of the scene's narration.
+    async typeIn(sel, text, until = 0.9) {
+      const { loc } = await point(sel);
+      await loc?.click({ timeout: 6000 }).catch(() => {});
+      await loc?.fill("").catch(() => {});
+      const left = scene?.durMs ? scene.startMs + until * scene.durMs - (Date.now() - scene.t0) : 4000;
+      const typed = Array.from(String(text));
+      const steps = Math.min(typed.length, Math.max(8, Math.round(Math.max(left, 800) / 60)));
+      const began = Date.now();
+      for (let i = 1, at = 0; i <= steps; i += 1) {
+        const to = Math.round((typed.length * i) / steps);
+        // Inserted, not filled: fill() selects the whole field first, and the frame flashes blue.
+        await page.keyboard.insertText(typed.slice(at, to).join("")).catch(() => {});
+        at = to;
+        await sleep(Math.max(0, began + (left * i) / steps - Date.now()));
+      }
     },
     // Full-screen card over the live page (hook / end frame). `dim` 0…1 is how
     // dark the page behind gets; `logo` shows /logo.svg; `chips` a row of tags.

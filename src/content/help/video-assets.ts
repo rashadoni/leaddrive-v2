@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261222-call-quality-ru-en"
+const HELP_VIDEO_ASSET_VERSION = "20261222-ai-agent-common"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -151,6 +151,18 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "loyalty-earn-rules", routes: ["/loyalty/earn-rules"] },
   { slug: "loyalty-promo-codes", routes: ["/loyalty/promo-codes"] },
   { slug: "loyalty-pos", routes: ["/loyalty/pos"], more: ["loyalty-card"] },
+  // «Kampaniyalar» (filmed 2026-12-22 on a made-up tea brand, owner: «сделать видеогайды с реальными примерами создавая
+  // кейсы… на азербайджанском особенно»): one screen with one address, so one list of five — a campaign made and started,
+  // the shopper's phone, the receipts left to a person, a prize handed over, the figures and a change through a second person.
+  {
+    slug: "loyalty-campaigns",
+    routes: ["/loyalty/campaigns"],
+    more: ["loyalty-campaigns-shopper", "loyalty-campaigns-receipts", "loyalty-campaigns-prizes", "loyalty-campaigns-rules"],
+  },
+  { slug: "loyalty-campaigns-shopper", routes: [] },
+  { slug: "loyalty-campaigns-receipts", routes: [] },
+  { slug: "loyalty-campaigns-prizes", routes: [] },
+  { slug: "loyalty-campaigns-rules", routes: [] },
   { slug: "email-templates", routes: ["/email-templates"] },
   { slug: "email-log", routes: ["/email-log"] },
   { slug: "attribution-models", routes: ["/attribution/models"] },
@@ -167,6 +179,9 @@ const HELP_VIDEO_ENTRIES_RAW = [
     routes: ["/inbox/automation"],
     helpSlugs: ["inbox-automation"],
   },
+  // «AI agent» (filmed 2026-12-22 on a made-up developer): a price from the company's own list, a price the list does not
+  // have, and a number whose rules keep prices for the office. Before it the page had only its written help.
+  { slug: "inbox-ai-agent", routes: ["/inbox/ai-agent"], helpSlugs: ["inbox-ai-agent"] },
   { slug: "escalation", routes: ["/settings/escalation"], helpSlugs: ["escalation"] },
   { slug: "complaints", routes: ["/complaints"] },
   { slug: "agent-desktop", routes: ["/support/agent-desktop"] },
@@ -341,9 +356,15 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "forecast-velocity": "Forecast Velocity",
   "forecast-waterfall": "Forecast Waterfall",
   "invoice-settings": "Invoice Settings",
+  "inbox-ai-agent": "AI Agent: Price Questions",
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
   "loyalty-builder": "Loyalty Builder",
+  "loyalty-campaigns": "Set a Campaign Up",
+  "loyalty-campaigns-prizes": "Hand a Prize Over",
+  "loyalty-campaigns-receipts": "Receipts Left to You",
+  "loyalty-campaigns-rules": "Results & Changing the Rules",
+  "loyalty-campaigns-shopper": "How a Shopper Sends a Receipt",
   "loyalty-card": "How a Customer Gets the Card",
   "loyalty-dashboard": "Loyalty Dashboard",
   "loyalty-earn-rules": "Loyalty Earn Rules",
@@ -558,6 +579,11 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "contract-counterparties": { az: "Qarşı tərəflər", ru: "Контрагенты" },
   "contract-requisites": { az: "Bizim rekvizitlər", ru: "Наши реквизиты" },
   "contract-new-person": { az: "Fiziki şəxslə müqavilə", ru: "Договор с физлицом" },
+  "loyalty-campaigns": { az: "Kampaniya qurmaq", ru: "Создать кампанию" },
+  "loyalty-campaigns-shopper": { az: "Alıcı qəbzi necə göndərir", ru: "Как покупатель отправляет чек" },
+  "loyalty-campaigns-receipts": { az: "Mübahisəli qəbzlər", ru: "Спорные чеки" },
+  "loyalty-campaigns-prizes": { az: "Hədiyyəni təhvil vermək", ru: "Выдача приза" },
+  "loyalty-campaigns-rules": { az: "Nəticələr və qaydaların dəyişməsi", ru: "Результаты и изменение правил" },
   "loyalty-card": { az: "Müştəri kartı necə alır", ru: "Как клиент получает карту" },
   "contract-from-word": { az: "Hazır müqavilə Word faylından", ru: "Свой договор из Word" },
   "contract-signing": { az: "İmza", ru: "Подпись" },
@@ -581,6 +607,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   davinci: { az: "Da Vinci", ru: "Da Vinci" },
   "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
   "voip-insights": { az: "Söhbət analitikası", ru: "AI-аналитика звонков" },
+  "inbox-ai-agent": { az: "AI agent: qiymət sualları", ru: "AI agent: вопросы о цене" },
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },

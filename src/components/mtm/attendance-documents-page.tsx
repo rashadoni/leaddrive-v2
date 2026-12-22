@@ -1,98 +1,52 @@
 "use client"
 
 /**
- * Personnel → «Sənədlər»: every document sent to employees for signature, four numbers above it, and
- * «Sənəd göndər» — pick the person, then the same send panel the card has (attendance-employee-documents.tsx);
- * «Hamıya göndər» — one PDF, a copy of its own to each person chosen; the company's own templates below
- * (attendance-documents-batch.tsx).
+ * Personnel → «Sənədlər» (owner 2026-12-22: «интуитивно понятно с виджетами, иконками»; mock
+ * docs/mockups/personnel-documents — «Давай»): one question, «Nə göndərək?», as a wall of tiles; the paper picked opens
+ * in its place as three short steps (attendance-document-send.tsx); below, everything sent (attendance-document-list.tsx).
  */
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Files, Send } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { EmployeeDocumentList, EmployeeDocumentSend, documentProblemKey } from "@/components/mtm/attendance-employee-documents"
-import { DocumentBatchList, DocumentBatchSend, SavedTemplatesCard } from "@/components/mtm/attendance-documents-batch"
-import type { EmployeeDocumentBatch, EmployeeDocumentCounts, EmployeeDocumentRow } from "@/lib/mtm/employee-documents"
+import { X } from "lucide-react"
+import { DocumentSend, DocumentTemplateAdd, DocumentWall, type SendOrder, type SendPerson, type SendStart } from "@/components/mtm/attendance-document-send"
+import { SentDocuments } from "@/components/mtm/attendance-document-list"
+import { DOCUMENTS_API as BASE, Notice, Picture, documentProblemKey, type SavedTemplate } from "@/components/mtm/attendance-document-parts"
+import type { DocumentShelf, EmployeeDocumentBatch, EmployeeDocumentRow } from "@/lib/mtm/employee-documents"
 
-const BASE = "/api/v1/mtm/attendance"
-type Person = { id: string; name: string; position: string | null; status: string }
+type Sent = { documents: EmployeeDocumentRow[]; batches: EmployeeDocumentBatch[]; readyOrders: SendOrder[]; more: boolean }
+type Choices = { people: SendPerson[]; savedTemplates: SavedTemplate[] }
 
 export function MtmAttendanceDocumentsPage() {
   const t = useTranslations("personnelDocuments")
-  const [data, setData] = useState<{ documents: EmployeeDocumentRow[]; batches: EmployeeDocumentBatch[]; counts: EmployeeDocumentCounts; more: boolean } | null>(null)
-  const [toAll, setToAll] = useState(false), [templatesVersion, setTemplatesVersion] = useState(0)
-  const [error, setError] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null)
-  const [picking, setPicking] = useState(false), [people, setPeople] = useState<Person[] | null>(null), [query, setQuery] = useState("")
-  const [person, setPerson] = useState<Person | null>(null)
-  const [choices, setChoices] = useState<Parameters<typeof EmployeeDocumentSend>[0]["choices"] | null>(null)
+  const [sent, setSent] = useState<Sent | null>(null), [choices, setChoices] = useState<Choices | null>(null)
+  const [error, setError] = useState<string | null>(null), [done, setDone] = useState<string | null>(null)
+  const [open, setOpen] = useState<{ start: SendStart; key: number } | "template" | null>(null), [shelf, setShelf] = useState<{ name: DocumentShelf; at: number } | null>(null)
+  const top = useRef<HTMLDivElement>(null)
   const load = useCallback(async () => {
     try {
-      const response = await fetch(`${BASE}/documents`, { cache: "no-store" })
-      const body = await response.json().catch(() => null)
-      if (!response.ok || body?.success !== true) { setError(response.status === 403 ? t("managersOnly") : t(documentProblemKey(body?.code))); return }
-      setData(body.data); setError(null)
+      const [list, offer] = await Promise.all([`${BASE}/documents`, `${BASE}/documents/batch`].map(async url => { const response = await fetch(url, { cache: "no-store" }); return { status: response.status, body: await response.json().catch(() => null) } }))
+      const refused = [list, offer].find(one => one.status >= 400 || one.body?.success !== true)
+      if (refused) { setError(refused.status === 403 ? t("managersOnly") : t(documentProblemKey(refused.body?.code))); return }
+      setSent(list.body.data); setChoices(offer.body.data); setError(null)
     } catch { setError(t("errors.failed")) }
   }, [t])
   useEffect(() => { void load() }, [load])
+  const toTop = () => window.setTimeout(() => top.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 40)
+  const start = (next: SendStart) => { setDone(null); setOpen({ start: next, key: Date.now() }); toTop() }
 
-  const startPicking = async () => {
-    setPicking(true); setToAll(false); setNotice(null)
-    if (people) return
-    const response = await fetch(`${BASE}/employees`, { cache: "no-store" }).catch(() => null)
-    const body = await response?.json().catch(() => null)
-    setPeople(Array.isArray(body?.data?.employees) ? (body.data.employees as Person[]).filter(one => one.status === "ACTIVE") : [])
-  }
-  const choose = async (one: Person) => {
-    setPerson(one); setChoices(null)
-    const response = await fetch(`${BASE}/employees/${encodeURIComponent(one.id)}/documents`, { cache: "no-store" }).catch(() => null)
-    const body = await response?.json().catch(() => null)
-    if (!response?.ok || body?.success !== true) { setError(t(documentProblemKey(body?.code))); setPerson(null); return }
-    setChoices(body.data)
-  }
-  const found = useMemo(() => {
-    const words = query.trim().toLocaleLowerCase()
-    return (people ?? []).filter(one => !words || one.name.toLocaleLowerCase().includes(words)).slice(0, 12)
-  }, [people, query])
-  const close = () => { setPicking(false); setPerson(null); setChoices(null); setQuery("") }
-
-  return <div className="space-y-6" data-testid="documents-page">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-2xl font-semibold">{t("pageTitle")}</h1><p className="text-sm text-muted-foreground">{t("pageSubtitle")}</p></div>
-      {data && !picking && !toAll ? <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className="min-h-11 rounded-full px-5" data-testid="documents-batch-open" onClick={() => { setToAll(true); setNotice(null) }}><Files className="mr-2 h-4 w-4" aria-hidden="true" />{t("batchButton")}</Button>
-        <Button type="button" className="min-h-11 rounded-full px-6" data-testid="documents-send-open" onClick={() => void startPicking()}><Send className="mr-2 h-4 w-4" aria-hidden="true" />{t("sendButton")}</Button>
-      </div> : null}
-    </div>
-    {error ? <p role="alert" className="rounded-md border border-l-4 border-l-destructive bg-card px-3 py-2 text-sm" data-testid="documents-page-error">{error}</p> : null}
-    {notice ? <p role="status" className="rounded-md border border-l-4 border-l-emerald-500 bg-card px-3 py-2 text-sm" data-testid="documents-page-notice">{notice}</p> : null}
-    {data ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="documents-counts">
-      {([["waiting", "text-amber-700 dark:text-amber-300"], ["signedThisMonth", ""], ["declined", "text-rose-700 dark:text-rose-300"], ["silent", ""]] as const).map(([key, tone]) =>
-        <div key={key} className="rounded-xl border bg-card p-4" data-testid={`documents-count-${key}`}>
-          <p className={`text-2xl font-semibold tabular-nums ${data.counts[key] > 0 ? tone : ""}`}>{data.counts[key]}</p>
-          <p className="text-sm text-muted-foreground">{t(`counts.${key}`)}</p>
-        </div>)}
-    </div> : null}
-    {toAll ? <DocumentBatchSend onClose={() => setToAll(false)} onSent={text => { setToAll(false); setNotice(text); void load() }} /> : null}
-    {picking ? <section className="space-y-4 rounded-xl border bg-card p-5" data-testid="documents-pick">
-      {!person ? <>
-        <label className="block space-y-1.5 text-sm"><span className="font-semibold">{t("pickEmployee")}</span>
-          <Input className="min-h-11" autoFocus placeholder={t("searchEmployee")} value={query} onChange={event => setQuery(event.target.value)} data-testid="documents-pick-search" /></label>
-        {people === null ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : <ul className="divide-y">
-          {found.map(one => <li key={one.id}><button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left hover:text-primary" data-testid="documents-pick-person" onClick={() => void choose(one)}>
-            <span className="font-medium">{one.name}</span><span className="text-sm text-muted-foreground">{one.position ?? ""}</span></button></li>)}
-          {found.length === 0 ? <li className="py-2 text-sm text-muted-foreground">{t("noPeople")}</li> : null}
-        </ul>}
-        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={close}>{t("cancel")}</Button>
-      </> : !choices ? <p className="text-sm text-muted-foreground">{t("loading")}</p>
-        : !choices.manageable ? <><p className="text-sm">{t("errors.ownCard")}</p><Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={close}>{t("cancel")}</Button></>
-        : <EmployeeDocumentSend agentId={person.id} name={person.name} choices={choices} onClose={close} onSent={text => { close(); setNotice(text); setTemplatesVersion(version => version + 1); void load() }} />}
-    </section> : null}
-    {data ? <section className="space-y-2 rounded-xl border bg-card p-5">
-      <DocumentBatchList batches={data.batches ?? []} onChanged={() => void load()} />
-      {data.documents.length || !data.batches?.length ? <EmployeeDocumentList rows={data.documents} showEmployee onChanged={() => void load()} /> : null}
-      {data.more ? <p className="mt-3 text-sm text-muted-foreground">{t("more")}</p> : null}
-    </section> : !error ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : null}
-    {data ? <SavedTemplatesCard key={templatesVersion} /> : null}
+  return <div className="space-y-5" data-testid="documents-page" ref={top}>
+    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("pageTitle")}</h1>
+    {error ? <Notice tone="error" testId="documents-page-error">{error}</Notice> : null}
+    {done ? <div role="status" className="flex items-center gap-4 rounded-3xl border bg-card p-4" data-testid="documents-page-notice"><Picture name="signed" /><p className="min-w-0 flex-1 font-semibold leading-snug">{done}</p>
+      <button type="button" aria-label={t("closeNotice")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted" onClick={() => setDone(null)}><X className="h-5 w-5" aria-hidden="true" /></button></div> : null}
+    {!sent || !choices ? (error ? null : <p className="text-sm text-muted-foreground">{t("loading")}</p>) : <>
+      {open === "template" ? <DocumentTemplateAdd onClose={() => setOpen(null)} onAdded={() => { setOpen(null); setDone(t("templateAdded")); void load() }} />
+        : open ? <DocumentSend key={open.key} start={open.start} people={choices.people} orders={sent.readyOrders} savedTemplates={choices.savedTemplates} onClose={() => setOpen(null)}
+          onTemplateRemoved={() => { setOpen(null); void load() }} onSent={text => { setOpen(null); setDone(text); setShelf({ name: "waiting", at: Date.now() }); void load(); toTop() }} />
+        : <section className="rounded-3xl border bg-card p-4 sm:p-6"><h2 className="mb-4 text-xl font-bold">{t("whatTitle")}</h2>
+          <DocumentWall orders={sent.readyOrders} savedTemplates={choices.savedTemplates} onPick={doc => start({ doc })} onAdd={() => { setDone(null); setOpen("template") }} /></section>}
+      <section className="rounded-3xl border bg-card p-4 sm:p-6"><h2 className="mb-4 text-xl font-bold">{t("sentTitle")}</h2>
+        <SentDocuments documents={sent.documents} batches={sent.batches} savedTemplates={choices.savedTemplates} shelf={shelf} onChanged={() => void load()} onResend={start} onNotice={text => { setDone(text); toTop() }} />
+        {sent.more ? <p className="mt-3 text-sm text-muted-foreground">{t("more")}</p> : null}</section></>}
   </div>
 }

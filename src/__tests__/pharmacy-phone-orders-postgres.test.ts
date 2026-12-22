@@ -692,13 +692,19 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     const grant = { id: "grant-line", organizationId: ZEYTUN, channelConfigId: channel.id, orderOrganizationId: ZEYTUN }
     const dials: { toNumber: string; correlationId: string }[] = []
     const dial = async (input: { toNumber: string; correlationId: string }) => { dials.push(input); return { success: true } }
-    const now = new Date("2026-11-03T08:00:00.000Z") // Tuesday 12:00 in Baku
-    await save(db, { organizationId: ZEYTUN, providerCallId: callId(95), callStartedAt: "2026-11-01T07:00:00.000Z", callerPhoneE164: PHONE,
+    // The latest working day's noon in Baku that has already come. The waiting list keeps a request for 90 days by
+    // the REAL clock, whatever moment the callback is handed: with 3 November 2026 written here, this case and the
+    // next one would have gone red for good on 30 January 2027.
+    const now = new Date()
+    now.setUTCHours(8, 0, 0, 0)
+    while (now.getTime() > Date.now() || now.getUTCDay() === 0 || now.getUTCDay() === 6) now.setTime(now.getTime() - 86_400_000)
+    const before = (hours: number) => new Date(now.getTime() - hours * 3_600_000)
+    await save(db, { organizationId: ZEYTUN, providerCallId: callId(95), callStartedAt: before(49).toISOString(), callerPhoneE164: PHONE,
       catalog: CATALOG, lines: [{ quantity: 5, unit: "qutu", spoken: "Adefa beş qutu" }], identification: "phone_unique",
       pharmacyName: "92 Yasamal", pharmacyGuid: YASAMAL })
     await waitlist.recordCallWaitlist(db, { organizationId: ZEYTUN, providerCallId: callId(95), catalogScopeKey: CATALOG.scopeKey,
       lines: [{ externalId: SOLD, itemCode: "00000001111", productName: "Adefa № 30", spokenText: "Adefa beş qutu", quantity: 5, unit: "qutu" }] })
-    await admin.pharmacyWaitlistItem.updateMany({ where: { externalId: SOLD }, data: { arrivedAt: new Date("2026-11-03T06:00:00.000Z") } })
+    await admin.pharmacyWaitlistItem.updateMany({ where: { externalId: SOLD }, data: { arrivedAt: before(2) } })
     // Off by default; then outside voice hours (none configured is closed).
     expect(await placeWaitlistCallback({ db, grant, dial, now })).toEqual({ status: "off" })
     await admin.organization.update({ where: { id: ZEYTUN }, data: { settings: { pharmacyPhoneOrders: { waitlistCallback: { enabled: true } } } } })
@@ -738,11 +744,17 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
       save(db, { organizationId, providerCallId: callId(n), callStartedAt: at, callerPhoneE164: PHONE, catalog, lines,
         identification: "phone_unique", pharmacyName: "92 Yasamal", pharmacyGuid: YASAMAL })
     const soldLine = { externalId: SOLD, itemCode: "00000001111", productName: "Адефа № 30", spokenText: "Adefa beş qutu", quantity: 5, unit: "qutu" }
-    // No-şpa confirmed long ago: the pharmacy orders it.
-    await order(90, "2026-10-28T07:00:00.000Z", [LIST[0]])
-    await admin.pharmacyPhoneOrder.updateMany({ where: { providerCallId: callId(90) }, data: { status: "confirmed", confirmedAt: new Date("2026-10-29T09:00:00.000Z") } })
-    // On 1 November Adefa was sold out: the order keeps the words, the waiting list its 1C id.
-    const saved = await order(91, "2026-11-01T07:00:00.000Z", [{ externalId: SOLD, quantity: 5, unit: "qutu", spoken: "Adefa beş qutu" }])
+    // The days of this story, counted from the day Adefa was sold out — ten days ago by the real clock: the list
+    // this case reads (and the CRM route at its end) keeps a request for 90 days of the real clock.
+    const soldOut = new Date()
+    soldOut.setUTCHours(0, 0, 0, 0)
+    soldOut.setTime(soldOut.getTime() - 10 * 86_400_000)
+    const day = (days: number, hour: number) => new Date(soldOut.getTime() + days * 86_400_000 + hour * 3_600_000).toISOString()
+    // No-şpa confirmed days before that: the pharmacy orders it.
+    await order(90, day(-4, 7), [LIST[0]])
+    await admin.pharmacyPhoneOrder.updateMany({ where: { providerCallId: callId(90) }, data: { status: "confirmed", confirmedAt: new Date(day(-3, 9)) } })
+    // That day Adefa was sold out: the order keeps the words, the waiting list its 1C id.
+    const saved = await order(91, day(0, 7), [{ externalId: SOLD, quantity: 5, unit: "qutu", spoken: "Adefa beş qutu" }])
     expect(saved).toMatchObject({ status: "saved", notFound: ["Adefa beş qutu"] })
     await waitlist.recordCallWaitlist(db, { organizationId: ZEYTUN, providerCallId: callId(91), catalogScopeKey: CATALOG.scopeKey, lines: [soldLine] })
     await waitlist.recordCallWaitlist(db, { organizationId: OTHER, providerCallId: callId(91), catalogScopeKey: CATALOG.scopeKey, lines: [soldLine] })
@@ -761,17 +773,17 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
 
     // The refresh finds it in 1C again.
     expect(await waitlist.markWaitlistArrivals(db, { organizationId: ZEYTUN, catalogScopeKey: CATALOG.scopeKey, inStock: id => id === SOLD,
-      now: new Date("2026-11-05T08:00:00.000Z") })).toBe(1)
+      now: new Date(day(4, 8)) })).toBe(1)
     expect(await waitlist.markWaitlistArrivals(db, { organizationId: ZEYTUN, catalogScopeKey: CATALOG.scopeKey, inStock: () => true })).toBe(0)
-    expect((await waitlist.listWaitlist(db, ZEYTUN))[0]).toMatchObject({ state: "arrived", arrivedAt: "2026-11-05T08:00:00.000Z" })
+    expect((await waitlist.listWaitlist(db, ZEYTUN))[0]).toMatchObject({ state: "arrived", arrivedAt: day(4, 8) })
 
-    // The pharmacy calls on 6 November: what it waited for first, then No-şpa, back since its last call.
+    // The pharmacy calls the next day: what it waited for first, then No-şpa, back since its last call.
     const names: Record<string, string> = { [SOLD]: "Adefa № 30", [NOSPA]: "No-şpa 2ml 40 mq № 25" }
     const offers = (providerCallId: string, numberPharmacyGuid: string | null, organizationId = ZEYTUN) => waitlist.pharmacyArrivals(db, {
-      organizationId, providerCallId, callStartedAt: "2026-11-06T09:00:00.000Z", numberPharmacyGuid, catalogScopeKey: CATALOG.scopeKey,
-      arrived: [{ externalId: NOSPA, arrivedAt: "2026-11-05T08:00:00.000Z", goneAt: "2026-11-02T08:00:00.000Z" },
-        { externalId: KETONAL, arrivedAt: "2026-11-05T08:00:00.000Z", goneAt: null }],
-      inStock: id => names[id] ? { name: names[id] } : null, now: Date.parse("2026-11-06T09:00:00.000Z") })
+      organizationId, providerCallId, callStartedAt: day(5, 9), numberPharmacyGuid, catalogScopeKey: CATALOG.scopeKey,
+      arrived: [{ externalId: NOSPA, arrivedAt: day(4, 8), goneAt: day(1, 8) },
+        { externalId: KETONAL, arrivedAt: day(4, 8), goneAt: null }],
+      inStock: id => names[id] ? { name: names[id] } : null, now: Date.parse(day(5, 9)) })
     expect(await offers(callId(92), YASAMAL)).toEqual([{ externalId: SOLD, name: "Adefa № 30", waited: true },
       { externalId: NOSPA, name: "No-şpa 2ml 40 mq № 25", waited: false }])
     // No pharmacy for the number: nothing. Another organization never sees this one's list (its own row names no pharmacy).
@@ -779,11 +791,11 @@ describe.skipIf(!scratch)("phone orders on a real Postgres under row-level secur
     expect(await offers(callId(92), YASAMAL, OTHER)).toEqual([])
 
     // It ordered Adefa on that call: the list says so, and the next call is not offered it again.
-    await order(92, "2026-11-06T09:00:00.000Z", [{ externalId: SOLD, quantity: 5, unit: "qutu", spoken: "Adefa beş qutu" }], withSold)
+    await order(92, day(5, 9), [{ externalId: SOLD, quantity: 5, unit: "qutu", spoken: "Adefa beş qutu" }], withSold)
     expect((await waitlist.listWaitlist(db, ZEYTUN))[0]).toMatchObject({ state: "ordered" })
-    expect((await waitlist.pharmacyArrivals(db, { organizationId: ZEYTUN, providerCallId: callId(93), callStartedAt: "2026-11-07T09:00:00.000Z",
+    expect((await waitlist.pharmacyArrivals(db, { organizationId: ZEYTUN, providerCallId: callId(93), callStartedAt: day(6, 9),
       numberPharmacyGuid: YASAMAL, catalogScopeKey: CATALOG.scopeKey, arrived: [], inStock: id => names[id] ? { name: names[id] } : null,
-      now: Date.parse("2026-11-07T09:00:00.000Z") })).map(offer => offer.externalId)).toEqual([])
+      now: Date.parse(day(6, 9)) })).map(offer => offer.externalId)).toEqual([])
 
     // A manager takes a row off the list through the API; another organization's row is not found.
     const row = await admin.pharmacyWaitlistItem.findFirstOrThrow({ where: { organizationId: ZEYTUN } })

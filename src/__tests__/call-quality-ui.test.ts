@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 // The page reads its choice from the address; here the address is jsdom's own.
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "u1", role: "manager" } }, status: "authenticated" }) }))
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }))
 
 import ConversationInsightsPage from "@/app/(dashboard)/voip/insights/page"

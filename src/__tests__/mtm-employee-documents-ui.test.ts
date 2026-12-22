@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Personnel → documents on the screen (owner 2026-12-20, mock «Панель, карточка сотрудника, SİMA» — «Давай»): the
- * card's «Sənədlər» tab and the page «Sənədlər», the real components in jsdom, in Azerbaijani, the server behind
+ * Personnel → documents on the screen (owner 2026-12-22: «интуитивно понятно с виджетами, иконками», mock
+ * docs/mockups/personnel-documents — «Давай»): the wall of tiles, the three steps with the paper beside them, the list
+ * by shelves — on the page «Sənədlər» and on the employee's card, the real components in jsdom, in Azerbaijani, the server behind
  * `fetch`. What the screen sends is what the routes read (employeeDocumentSendInput); a refusal is said in words.
  * People and numbers are invented.
  */
@@ -14,6 +15,7 @@ import { EmployeeDocumentsPanel } from "@/components/mtm/attendance-employee-doc
 import { MtmAttendanceDocumentsPage } from "@/components/mtm/attendance-documents-page"
 import { employeeDocumentBatchInput, employeeDocumentSendInput, type EmployeeDocumentBatch, type EmployeeDocumentRow } from "@/lib/mtm/employee-documents"
 import { readTemplateFields, templateStart } from "@/lib/mtm/employee-templates"
+import { leaveOrderText } from "@/lib/mtm/leave-order-text"
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const az = JSON.parse(readFileSync("messages/az.json", "utf8"))
@@ -23,6 +25,7 @@ const answer = (data: unknown, status = 200, extra: Record<string, unknown> = {}
 let root: Root, container: HTMLDivElement
 let calls: Array<{ method: string; url: string; body: unknown }>
 let manageable: boolean, sendRefusal: { code: string; problem?: string } | null, fileRefusal: { code: string; problem?: string } | null
+let director: string | null, readyOrders: unknown[], documents: EmployeeDocumentRow[], batches: EmployeeDocumentBatch[]
 let batchRefusal: { code: string; problem?: string; detail?: unknown } | null
 
 const signer = (id: string, fullName: string, state: EmployeeDocumentRow["signers"][number]["state"], employee: boolean, openedAt: string | null = null) =>
@@ -36,7 +39,11 @@ const signedRules: EmployeeDocumentRow = { ...waitingOrder, id: "doc-rules", tit
 const TODAY = "2026-12-20"
 const templates = templateStart({ today: TODAY, nextNumbers: { hire: "31-K", trip: "9-E" }, position: "Mühasib", department: "Mühasibatlıq", hireDate: "2027-01-05", contract: { number: "ƏM-2027/001", signedOn: "2026-12-28", probationMonths: 3 } })
 const savedTemplates = [{ id: "tpl-rules", title: "Daxili intizam qaydaları", pages: 4, fileName: "qaydalar.pdf", fileSize: 4000, createdAt: "2026-12-01T09:00:00Z", createdBy: "Günel Həsənova" }]
-const batch: EmployeeDocumentBatch = { id: "batch-1", title: "Daxili qaydaların yeni redaksiyası", sentAt: "2026-12-15T09:00:00Z", total: 3, signed: 1, waiting: 2, declined: 0, ended: 0, status: "waiting" }
+const batch: EmployeeDocumentBatch = { id: "batch-1", title: "Daxili qaydaların yeni redaksiyası", sentAt: "2026-12-15T09:00:00Z", total: 3, signed: 1, waiting: 2, declined: 0, ended: 0, status: "waiting", undelivered: 0, signedAt: null,
+  people: [{ id: "aynur", name: "Aynur Məmmədova", state: "waiting" }, { id: "samir", name: "Samir Kərimov", state: "waiting" }, { id: "rauf", name: "Rauf Əliyev", state: "signed" }] }
+const orderPaper = (number: string) => leaveOrderText({ number, issuedOn: TODAY, from: "2027-03-01", to: "2027-03-14", returnDate: "2027-03-15", days: 14, workYear: { from: "2026-01-05", to: "2027-01-04" },
+  facts: { company: "Nümunə MMC", director: "Elçin Quliyev", directorTitle: "Direktor", employee: "Aynur Məmmədova", position: "Mühasib", department: "Mühasibatlıq" } })
+const ready = { id: "order-2", number: "52-M", from: "2027-03-01", to: "2027-03-14", days: 14, employee: { id: "aynur", name: "Aynur Məmmədova" } }
 const people = [
   { id: "aynur", name: "Aynur Məmmədova", position: "Mühasib", team: "Mühasibatlıq", reachable: true, own: false },
   { id: "rauf", name: "Rauf Əliyev", position: "Sürücü", team: "Logistika", reachable: true, own: false },
@@ -48,8 +55,8 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   const url = String(input), method = init?.method ?? "GET"
   const body = init?.body instanceof FormData ? init.body : typeof init?.body === "string" ? JSON.parse(init.body) : null
   calls.push({ method, url, body })
-  if (url === `${CARD}/documents` && method === "GET") return answer({ documents: [waitingOrder, signedRules], leaveOrders: [{ id: "order-2", number: "52-M", from: "2027-03-01", to: "2027-03-14", days: 14, sent: false }, { id: "order-1", number: "47-M", from: "2027-01-11", to: "2027-01-24", days: 14, sent: true }],
-    templates, savedTemplates, companySigners: [{ id: "u-director", name: "Elçin Quliyev" }], reachable: { phone: true, email: false }, manageable })
+  if (url === `${CARD}/documents` && method === "GET") return answer({ documents, leaveOrders: [{ id: "order-2", number: "52-M", from: "2027-03-01", to: "2027-03-14", days: 14, sent: false, paper: orderPaper("52-M") }, { id: "order-1", number: "47-M", from: "2027-01-11", to: "2027-01-24", days: 14, sent: true, paper: orderPaper("47-M") }],
+    company: { company: "Nümunə MMC", director, directorTitle: "Direktor" }, templates, savedTemplates, companySigners: [{ id: "u-director", name: "Elçin Quliyev" }], reachable: { phone: true, email: false }, manageable })
   if (url === `${CARD}/files` && method === "GET") return answer({ manageable, files: [{ id: "f-1", title: "Şəxsiyyət vəsiqəsinin surəti", fileName: "vesiqe.png", mimeType: "image/png", fileSize: 120, createdAt: "2025-03-03T09:00:00Z", uploadedBy: "Günel Həsənova" }] })
   if (url === `${CARD}/files` && method === "POST") return fileRefusal ? answer(null, 400, fileRefusal) : answer({ id: "f-2" }, 201)
   if (url === `${CARD}/documents` && method === "POST") {
@@ -65,7 +72,7 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   }
   if (url.endsWith("/remind") && !url.includes("/batch/") && method === "POST") return answer({ ok: true })
   if (url === `${CARD}/documents/preview` && method === "POST") return new Response("%PDF-1.7", { status: 200, headers: { "content-type": "application/pdf" } })
-  if (url === "/api/v1/mtm/attendance/documents" && method === "GET") return answer({ documents: [waitingOrder, signedRules], batches: [batch], counts: { waiting: 3, signedThisMonth: 2, declined: 0, silent: 0 }, more: false })
+  if (url === "/api/v1/mtm/attendance/documents" && method === "GET") return answer({ documents, batches, readyOrders, more: false })
   if (url === "/api/v1/mtm/attendance/documents/batch" && method === "GET") return answer({ people, savedTemplates })
   if (url === "/api/v1/mtm/attendance/documents/batch" && method === "POST") {
     const input = body instanceof FormData ? JSON.parse(String(body.get("input"))) : body
@@ -80,7 +87,7 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   if (url === "/api/v1/mtm/attendance/documents/batch/batch-1/remind" && method === "POST") return answer({ reminded: 2, recently: 0 })
   if (url === "/api/v1/mtm/attendance/document-templates" && method === "GET") return answer({ templates: savedTemplates })
   if (url === "/api/v1/mtm/attendance/document-templates" && method === "POST") return answer({ id: "tpl-new" }, 201)
-  if (url === "/api/v1/mtm/attendance/employees" && method === "GET") return answer({ teams: [], employees: [{ id: "aynur", name: "Aynur Məmmədova", position: "Mühasib", status: "ACTIVE" }, { id: "rauf", name: "Rauf Əliyev", position: null, status: "ACTIVE" }] })
+  if (url.endsWith("/documents/doc-order/recall") && method === "POST") return answer({ id: "doc-order" })
   return answer(null, 404)
 }
 
@@ -103,71 +110,234 @@ async function type(input: HTMLInputElement | null, value: string) {
   await act(async () => { setter.call(input!, value); input!.dispatchEvent(new Event("input", { bubbles: true })) }); await settle()
 }
 
+const say = () => allByTest("document-say").map(one => one.textContent)
+const posted = (url: string) => calls.filter(call => call.method === "POST" && call.url === url).at(-1)?.body
+const person = (id: string) => container.querySelector<HTMLElement>(`[data-testid="send-person"][data-person="${id}"]`)
+const openPage = () => render(createElement(MtmAttendanceDocumentsPage))
+const openCard = (props: { sendNow?: boolean } = {}) => render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova", ...props }))
+
 beforeEach(() => {
-  calls = []; manageable = true; sendRefusal = null; fileRefusal = null; batchRefusal = null
+  calls = []; manageable = true; director = "Elçin Quliyev"; readyOrders = [ready]; documents = [waitingOrder, signedRules]; batches = [batch]; sendRefusal = null; fileRefusal = null; batchRefusal = null
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => server(input, init)))
   vi.spyOn(window, "confirm").mockReturnValue(true)
   container = document.createElement("div"); document.body.appendChild(container); root = createRoot(container)
 })
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-describe("the card's «Sənədlər» tab", () => {
-  it("lists what was sent and the files kept, and reminds the person whose turn it is", async () => {
-    await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova" }))
-    const rows = allByTest("document-row")
-    expect(rows.map(row => row.querySelector("p")!.textContent)).toEqual(["Məzuniyyət əmri № 47-M", "Daxili intizam qaydaları ilə tanışlıq"])
-    expect(rows[0].textContent).toContain(t("status.waiting")); expect(rows[1].textContent).toContain(t("status.signed"))
-    expect(rows[0].textContent).toContain("Aynur Məmmədova açıb")
-    // Only the waiting one can be reminded or taken back; every one has its PDF.
-    expect(rows[1].querySelector('[data-testid="document-remind"]')).toBeNull()
-    expect(allByTest("document-pdf").map(link => link.getAttribute("href"))).toEqual(["/api/v1/mtm/attendance/documents/doc-order/file", "/api/v1/mtm/attendance/documents/doc-rules/file"])
-    expect(allByTest("file-row")[0].textContent).toContain("Şəxsiyyət vəsiqəsinin surəti")
-    await click(rows[0].querySelector<HTMLElement>('[data-testid="document-remind"]'))
-    expect(calls.find(call => call.url.endsWith("/remind"))).toMatchObject({ method: "POST", url: "/api/v1/mtm/attendance/documents/doc-order/remind", body: { signerId: "s-aynur" } })
-    expect(byTest("documents-notice")!.textContent).toBe(t("reminded"))
-  })
-
-  it("sends an issued leave order with the company's signer first, as the route reads it", async () => {
-    await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova" }))
-    await click(byTest("document-send-open"))
-    // The order not sent yet is chosen; the one already out cannot be.
-    expect(byTest<HTMLInputElement>("send-what-order-order-2")!.checked).toBe(true)
-    expect(byTest<HTMLInputElement>("send-what-order-order-1")!.disabled).toBe(true)
-    expect(byTest("document-send")!.textContent).toContain(t("simaSoon"))
-    await choose(byTest<HTMLSelectElement>("send-company-signer"), "u-director")
-    await click(byTest("send-submit"))
-    expect(calls.find(call => call.method === "POST" && call.url === `${CARD}/documents`)!.body).toEqual({ source: "leave_order", leaveOrderId: "order-2", companySignerId: "u-director", expiresInDays: 7 })
-    expect(byTest("documents-sent")!.textContent).toBe(t("sentOk", { name: "Elçin Quliyev" }))
+describe("«Nə göndərək?» on the page", () => {
+  it("asks one question with tiles: a leave order already issued says whom it is ready for, the company's own templates stand beside", async () => {
+    await openPage()
+    expect(byTest("document-tile-leave")!.textContent).toContain(t("tiles.leaveReadyFor", { name: "Aynur" }))
+    expect(["template-hire", "template-trip", "template-acquaintance", "saved-tpl-rules", "pdf", "add"].every(key => byTest(`document-tile-${key}`))).toBe(true)
+    // Nothing is asked before a paper is chosen.
     expect(byTest("document-send")).toBeNull()
   })
 
-  it("sends a PDF as a form, and says a refusal in words", async () => {
-    await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova" }))
-    await click(byTest("document-send-open"))
-    await click(byTest("send-what-file"))
+  it("a ready leave order: opened checked, with its paper beside it and the director first, and sent in two presses", async () => {
+    await openPage()
+    await click(byTest("document-tile-leave"))
+    expect(byTest("send-step-check")!.getAttribute("aria-current")).toBe("step")
+    expect(byTest("document-paper")!.textContent).toContain("ƏMR № 52-M")
+    await click(byTest("send-next"))
+    expect(byTest("send-signers")!.textContent).toContain("Elçin Quliyev")
+    expect(byTest("send-submit")!.textContent).toBe(t("sendTo", { names: "Aynur" }))
     await click(byTest("send-submit"))
-    expect(byTest("send-error")!.textContent).toBe(t("errors.fileMissing"))
-    // The field speaks the screen's language, not the browser's, and names the file picked.
-    expect(byTest("send-file-name")!.textContent).toBe(t("noFilePicked"))
-    await pick(byTest<HTMLInputElement>("send-file"), new File(["%PDF-1.7"], "qaydalar.pdf", { type: "application/pdf" }))
-    expect(byTest("send-file-name")!.textContent).toBe("qaydalar.pdf")
-    await type(byTest<HTMLInputElement>("send-title"), "Daxili qaydalar")
-    sendRefusal = { code: "MTM_ATTENDANCE_DOCUMENT_FILE", problem: "PASSWORD" }
-    await click(byTest("send-submit"))
-    const sent = calls.filter(call => call.method === "POST" && call.url === `${CARD}/documents`).at(-1)!.body as FormData
-    expect(sent.get("file")).toBeInstanceOf(File)
-    expect(JSON.parse(String(sent.get("input")))).toEqual({ source: "file", title: "Daxili qaydalar", companySignerId: null, expiresInDays: 7 })
-    expect(byTest("send-error")!.textContent).toBe(t("errors.pdfPassword"))
+    expect(posted(`${CARD}/documents`)).toEqual({ source: "leave_order", leaveOrderId: "order-2", companySignerId: "u-director", expiresInDays: 7 })
+    expect(byTest("documents-page-notice")!.textContent).toContain(t("sentOk", { name: "Elçin Quliyev" }))
+    // Back at the tiles, the list on «İmza gözləyir».
+    expect(byTest("document-wall")).toBeTruthy()
+    expect(byTest("documents-shelf-waiting")!.getAttribute("aria-pressed")).toBe("true")
   })
 
-  it("adds a file as a form and says why one is refused", async () => {
-    await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova" }))
+  it("no order issued yet: says where one is issued instead of an empty form", async () => {
+    readyOrders = []
+    await openPage()
+    expect(byTest("document-tile-leave")!.textContent).toContain(t("tiles.leaveNone"))
+    await click(byTest("document-tile-leave"))
+    expect(byTest("send-open-leave")!.getAttribute("href")).toBe("/mtm/attendance/leave")
+    expect(byTest("send-submit")).toBeNull()
+  })
+
+  it("a trip order asks only what nothing fills in, says a wrong field at the field, and writes the paper as it is typed", async () => {
+    await openPage()
+    await click(byTest("document-tile-template-trip"))
+    await type(byTest<HTMLInputElement>("send-search"), "eynur")
+    expect(allByTest("send-person").map(one => one.dataset.person)).toEqual([])
+    await type(byTest<HTMLInputElement>("send-search"), "AYN")
+    await click(person("aynur"))
+    expect(byTest("template-fact-number")!.textContent).toContain("9-E")
+    await click(byTest("send-next"))
+    expect(byTest("template-problem-destination")!.textContent).toBe(t("fieldProblem.required"))
+    for (const [field, value] of [["destination", "Gəncə"], ["from", "2027-01-12"], ["to", "2027-01-14"], ["purpose", "Filialın yoxlanması"]]) await type(byTest<HTMLInputElement>(`template-${field}`), value)
+    expect(byTest("template-problem-destination")).toBeNull()
+    expect(byTest("document-paper")!.textContent).toContain("Gəncə"); expect(byTest("document-paper")!.textContent).toContain("3 təqvim günü")
+    await click(byTest("send-next"))
+    // The number was given to another order since: said at the number, back on the step that shows it.
+    sendRefusal = { code: "MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN", problem: "number:taken" }
+    await click(byTest("send-submit"))
+    expect(byTest("template-problem-number")!.textContent).toBe(t("fieldProblem.taken"))
+    sendRefusal = null
+    await type(byTest<HTMLInputElement>("template-number"), "10-E")
+    await click(byTest("send-next")); await click(byTest("send-submit"))
+    expect(posted(`${CARD}/documents`)).toMatchObject({ source: "template", templateKey: "trip", companySignerId: "u-director", fields: { number: "10-E", destination: "Gəncə" } })
+  })
+
+  it("a kept template goes to everybody ticked — nobody without a number, not HR's own card — and marks whom the server could not reach", async () => {
+    await openPage()
+    await click(byTest("document-tile-saved-tpl-rules"))
+    expect(person("samir")!.dataset.shut).toBe("true"); expect(person("samir")!.querySelector("a")!.getAttribute("href")).toBe("/mtm/attendance/people/samir?tab=main")
+    expect(person("gunel")!.textContent).toContain(t("ownCardShort"))
+    expect(byTest<HTMLButtonElement>("send-next")!.disabled).toBe(true)
+    await choose(byTest<HTMLSelectElement>("send-team"), "Logistika")
+    expect(allByTest("send-person").map(one => one.dataset.person)).toEqual(["rauf", "samir"])
+    await choose(byTest<HTMLSelectElement>("send-team"), "")
+    await click(byTest("send-all"))
+    expect(byTest("send-next")!.textContent).toBe(t("nextWith", { names: "Aynur, Rauf" }))
+    await click(byTest("send-next"))
+    expect(byTest("send-company-signer")).toBeNull(); expect(byTest("send-signer-add")).toBeNull()
+    batchRefusal = { code: "MTM_ATTENDANCE_DOCUMENT_NO_CONTACT", problem: "PEOPLE", detail: { agentIds: ["rauf"] } }
+    await click(byTest("send-submit"))
+    expect(byTest("send-error")!.textContent).toBe(t("errors.someUnreachable"))
+    expect(person("rauf")!.textContent).toContain(t("noContactShort"))
+    batchRefusal = null
+    await click(byTest("send-next")); await click(byTest("send-submit"))
+    expect(posted("/api/v1/mtm/attendance/documents/batch")).toEqual({ agentIds: ["aynur", "rauf"], savedTemplateId: "tpl-rules", expiresInDays: 7 })
+    expect(byTest("documents-page-notice")!.textContent).toContain(t("batchSent", { total: 2 }))
+  })
+
+  it("the same template to one person is an ordinary sending, where the company may sign too", async () => {
+    await openPage()
+    await click(byTest("document-tile-saved-tpl-rules")); await click(person("aynur")); await click(byTest("send-next"))
+    await click(byTest("send-signer-add")); await choose(byTest<HTMLSelectElement>("send-company-signer"), "u-director")
+    await click(byTest("send-submit"))
+    expect(posted(`${CARD}/documents`)).toEqual({ source: "file", savedTemplateId: "tpl-rules", companySignerId: "u-director", expiresInDays: 7 })
+  })
+
+  it("an own PDF kept as a template for several people is kept first and goes by its id", async () => {
+    await openPage()
+    await click(byTest("document-tile-pdf")); await click(byTest("send-all")); await click(byTest("send-next"))
+    await click(byTest("send-next"))
+    expect(byTest("send-error")!.textContent).toBe(t("errors.fileMissing"))
+    await pick(byTest<HTMLInputElement>("send-file"), new File(["%PDF-1.7"], "qrafik.pdf", { type: "application/pdf" }))
+    await type(byTest<HTMLInputElement>("send-title"), "Yeni qrafik")
+    await click(byTest("send-keep-template")); await click(byTest("send-next")); await click(byTest("send-submit"))
+    expect((posted("/api/v1/mtm/attendance/document-templates") as FormData).get("title")).toBe("Yeni qrafik")
+    expect(posted("/api/v1/mtm/attendance/documents/batch")).toEqual({ agentIds: ["aynur", "rauf"], savedTemplateId: "tpl-new", title: "Yeni qrafik", expiresInDays: 7 })
+  })
+
+  it("«Şablon əlavə et» keeps a PDF as a tile", async () => {
+    await openPage()
+    await click(byTest("document-tile-add"))
+    await pick(byTest<HTMLInputElement>("template-file"), new File(["%PDF-1.7"], "telimat.pdf", { type: "application/pdf" }))
+    await type(byTest<HTMLInputElement>("template-name"), "Təhlükəsizlik təlimatı")
+    await click(byTest("template-add"))
+    const form = posted("/api/v1/mtm/attendance/document-templates") as FormData
+    expect(form.get("title")).toBe("Təhlükəsizlik təlimatı"); expect(form.get("file")).toBeInstanceOf(File)
+    expect(byTest("documents-page-notice")!.textContent).toContain(t("templateAdded"))
+  })
+})
+
+describe("«Göndərilənlər»", () => {
+  const shelf = (name: string) => byTest(`documents-shelf-${name}`)!
+  it("keeps each paper on its shelf: waiting, needing help, signed, archive — and a link that reached nobody asks for help", async () => {
+    const lost = { ...waitingOrder, id: "doc-lost", sentAt: "2026-12-19T05:15:00Z", employee: { id: "rauf", name: "Rauf Əliyev" }, signers: [{ ...signer("s-rauf", "Rauf Əliyev", "turn", true), notDelivered: true }] }
+    const taken = { ...waitingOrder, id: "doc-taken", status: "recalled" as const, sentAt: "2026-12-10T05:15:00Z" }
+    documents = [waitingOrder, lost, signedRules, taken]
+    await openPage()
+    expect(["waiting", "help", "signed", "archive"].map(name => shelf(name).querySelector("span span")!.textContent)).toEqual(["2", "1", "1", "1"])
+    await click(shelf("help"))
+    expect(say()).toEqual([t("say.notDelivered", { name: "Rauf Əliyev" })])
+    // Its number is corrected on the card; the link then goes to the new one.
+    expect(byTest("document-fix-contact")!.getAttribute("href")).toBe("/mtm/attendance/people/rauf?tab=main")
+    expect(byTest("document-remind")!.textContent).toBe(t("sendLinkAgain"))
+    await click(shelf("signed"))
+    expect(byTest("document-pdf")!.getAttribute("href")).toBe("/api/v1/mtm/attendance/documents/doc-rules/file")
+  })
+
+  it("says who the paper is with, reminds them, and takes it back from «Daha çox»", async () => {
+    await openPage()
+    const row = allByTest("document-row")[0]
+    expect(row.textContent).toContain("Aynur Məmmədova"); expect(say()[0]).toBe(t("say.opened", { name: "Aynur" }))
+    expect([...row.querySelectorAll<HTMLElement>("[data-state]")].map(face => face.dataset.state)).toEqual(["signed", "waiting"])
+    await click(byTest("document-remind"))
+    expect(posted("/api/v1/mtm/attendance/documents/doc-order/remind")).toEqual({ signerId: "s-aynur" })
+    expect(byTest("document-tell")!.textContent).toBe(t("reminded"))
+    await click(byTest("document-recall"))
+    expect(calls.some(call => call.url.endsWith("/documents/doc-order/recall"))).toBe(true)
+    expect(byTest("documents-page-notice")!.textContent).toContain(t("recalled"))
+  })
+
+  it("a sending to many is one line: how many signed, who is left, a reminder to them, the people inside", async () => {
+    await openPage()
+    const row = byTest("batch-row")!
+    expect(row.textContent).toContain(t("say.batchWaiting", { signed: 1, total: 3, names: "Aynur, Samir" }))
+    await click(byTest("batch-open"))
+    expect(byTest("batch-copies")!.querySelectorAll('[data-testid="document-row"]')).toHaveLength(2)
+    await click(byTest("batch-remind"))
+    expect(calls.some(call => call.url.endsWith("/documents/batch/batch-1/remind") && call.method === "POST")).toBe(true)
+    expect(byTest("document-tell")!.textContent).toBe(t("batchReminded", { count: 2 }))
+  })
+
+  it("a declined paper is sent again by one press: the same paper, the same person", async () => {
+    documents = [{ ...signedRules, id: "doc-no", status: "declined", signedAt: null, sentAt: new Date(Date.now() - 86_400_000).toISOString(), signers: [{ ...signer("s-no", "Aynur Məmmədova", "declined", true), declineReason: "Tarix səhvdir" }], title: "Daxili intizam qaydaları" }]
+    batches = []
+    await openPage()
+    // Nothing waits, something needs help: that shelf is the one open.
+    expect(shelf("help").getAttribute("aria-pressed")).toBe("true")
+    expect(say()).toEqual([t("say.declinedWhy", { name: "Aynur Məmmədova", reason: "Tarix səhvdir" })])
+    await click(byTest("document-resend"))
+    expect(byTest("document-send")!.textContent).toContain("Daxili intizam qaydaları")
+    expect(person("aynur")!.getAttribute("aria-pressed")).toBe("true")
+  })
+})
+
+describe("the employee's card", () => {
+  it("opens the same tiles for this person: nobody is asked «to whom»", async () => {
+    await openCard({ sendNow: true })
+    expect(container.textContent).toContain(t("whatTitleFor", { name: "Aynur Məmmədova" }))
+    expect(byTest("document-tile-add")).toBeNull()
+    await click(byTest("document-tile-template-hire"))
+    expect(byTest("send-step-who")).toBeNull()
+    expect(byTest("template-fact-position")!.textContent).toContain("Mühasib")
+    // «Dəyiş» turns the fact into a field; emptied, it is asked for at the field.
+    await click(byTest("template-change-position")); await type(byTest<HTMLInputElement>("template-position"), "")
+    await click(byTest("send-next"))
+    expect(byTest("template-problem-position")!.textContent).toBe(t("fieldProblem.required"))
+    await type(byTest<HTMLInputElement>("template-position"), "Baş mühasib")
+    await click(byTest("send-next")); await click(byTest("send-submit"))
+    expect(posted(`${CARD}/documents`)).toMatchObject({ source: "template", templateKey: "hire", companySignerId: "u-director", fields: { ...templates.hire, position: "Baş mühasib" } })
+    expect(byTest("documents-sent")!.textContent).toBe(t("sentOk", { name: "Elçin Quliyev" }))
+  })
+
+  it("an acquaintance sheet is the employee's alone; a PDF goes as a form and a refusal comes back to the file", async () => {
+    await openCard()
+    await click(byTest("document-send-open")); await click(byTest("document-tile-template-acquaintance"))
+    await type(byTest<HTMLInputElement>("template-document"), "Daxili intizam qaydaları")
+    await click(byTest("send-next"))
+    expect(byTest("send-signer-add")).toBeNull(); expect(byTest("send-signer-remove")).toBeNull()
+    await click(byTest("send-submit"))
+    expect(posted(`${CARD}/documents`)).toMatchObject({ templateKey: "acquaintance", companySignerId: null, fields: { document: "Daxili intizam qaydaları", issuedOn: TODAY } })
+    await click(byTest("document-send-open")); await click(byTest("document-tile-pdf"))
+    await pick(byTest<HTMLInputElement>("send-file"), new File(["%PDF-1.7"], "qaydalar.pdf", { type: "application/pdf" }))
+    expect(byTest("send-file-name")!.textContent).toBe("qaydalar.pdf")
+    await click(byTest("send-next"))
+    sendRefusal = { code: "MTM_ATTENDANCE_DOCUMENT_FILE", problem: "PASSWORD" }
+    await click(byTest("send-submit"))
+    expect(byTest("send-step-check")!.getAttribute("aria-current")).toBe("step")
+    expect(byTest("send-error")!.textContent).toBe(t("errors.pdfPassword"))
+    expect(JSON.parse(String((posted(`${CARD}/documents`) as FormData).get("input")))).toEqual({ source: "file", companySignerId: null, expiresInDays: 7 })
+  })
+
+  it("lists what was sent and the files kept; adds a file and says why one is refused", async () => {
+    await openCard()
+    expect(allByTest("document-row").map(row => row.querySelector("p")!.textContent)).toEqual(["Məzuniyyət əmri № 47-M", "Daxili intizam qaydaları ilə tanışlıq"])
+    expect(byTest("documents-shelf-waiting")).toBeNull()
+    expect(allByTest("file-row")[0].textContent).toContain("Şəxsiyyət vəsiqəsinin surəti")
     fileRefusal = { code: "MTM_ATTENDANCE_FILE_INVALID", problem: "TYPE" }
     await pick(byTest<HTMLInputElement>("file-input"), new File(["not a picture"], "x.exe"))
     await type(byTest<HTMLInputElement>("file-title"), "Diplom")
     await click(byTest("file-add"))
-    const sent = calls.find(call => call.method === "POST" && call.url === `${CARD}/files`)!.body as FormData
-    expect(sent.get("title")).toBe("Diplom"); expect(sent.get("file")).toBeInstanceOf(File)
+    expect((posted(`${CARD}/files`) as FormData).get("title")).toBe("Diplom")
     expect(byTest("file-error")!.textContent).toBe(t("errors.fileType"))
   })
 
@@ -176,126 +346,5 @@ describe("the card's «Sənədlər» tab", () => {
     await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Günel Həsənova" }))
     expect(byTest("documents-own")!.textContent).toBe(t("errors.ownCard"))
     expect(byTest("document-send-open")).toBeNull(); expect(byTest("file-add")).toBeNull(); expect(byTest("file-remove")).toBeNull()
-  })
-})
-
-describe("the page «Sənədlər»", () => {
-  it("shows the four numbers and the list, and sends to the person picked", async () => {
-    await render(createElement(MtmAttendanceDocumentsPage))
-    expect(byTest("documents-count-waiting")!.textContent).toBe(`3${t("counts.waiting")}`)
-    expect(byTest("documents-count-signedThisMonth")!.textContent).toBe(`2${t("counts.signedThisMonth")}`)
-    expect(allByTest("document-row")[0].textContent).toContain("Aynur Məmmədova · ")
-    await click(byTest("documents-send-open"))
-    await type(byTest<HTMLInputElement>("documents-pick-search"), "rauf")
-    expect(allByTest("documents-pick-person").map(one => one.textContent)).toEqual(["Rauf Əliyev"])
-    await type(byTest<HTMLInputElement>("documents-pick-search"), "")
-    await click(allByTest("documents-pick-person")[0])
-    expect(byTest("document-send")!.textContent).toContain(t("sendFor", { name: "Aynur Məmmədova" }))
-    await click(byTest("send-submit"))
-    expect(byTest("documents-page-notice")!.textContent).toBe(t("sentOk", { name: "Aynur Məmmədova" }))
-  })
-})
-
-describe("step 2b: ready templates in the send panel", () => {
-  it("starts a hire order from the card and the personal file, says a wrong field at the field, and sends what the server reads", async () => {
-    await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova" }))
-    await click(byTest("document-send-open"))
-    await click(byTest("send-what-template-hire"))
-    expect(byTest<HTMLInputElement>("template-number")!.value).toBe("31-K")
-    expect(byTest<HTMLInputElement>("template-startDate")!.value).toBe("2027-01-05")
-    expect(byTest<HTMLSelectElement>("template-probationMonths")!.value).toBe("3")
-    expect(byTest("document-send")!.textContent).toContain(t("templateSample"))
-    await type(byTest<HTMLInputElement>("template-position"), "")
-    await click(byTest("send-submit"))
-    expect(byTest("template-problem-position")!.textContent).toBe(t("fieldProblem.required"))
-    expect(byTest("send-error")!.textContent).toBe(t("errors.fieldsWrong"))
-    await type(byTest<HTMLInputElement>("template-position"), "Baş mühasib")
-    expect(byTest("template-problem-position")).toBeNull()
-    await choose(byTest<HTMLSelectElement>("send-company-signer"), "u-director")
-    await click(byTest("send-submit"))
-    const sent = calls.filter(call => call.method === "POST" && call.url === `${CARD}/documents`).at(-1)!.body as { source: string; templateKey: string; fields: Record<string, unknown>; companySignerId: string }
-    expect(sent).toMatchObject({ source: "template", templateKey: "hire", companySignerId: "u-director", fields: { ...templates.hire, position: "Baş mühasib" } })
-    expect(byTest("documents-sent")!.textContent).toBe(t("sentOk", { name: "Elçin Quliyev" }))
-  })
-
-  it("an acquaintance sheet is the employee's alone; a number given this year is said at the number", async () => {
-    await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova" }))
-    await click(byTest("document-send-open"))
-    await choose(byTest<HTMLSelectElement>("send-company-signer"), "u-director")
-    await click(byTest("send-what-template-acquaintance"))
-    expect(byTest("send-company-signer")).toBeNull()
-    expect(byTest("send-employee-only")!.textContent).toBe(t("employeeOnly"))
-    await type(byTest<HTMLInputElement>("template-document"), "Daxili intizam qaydaları")
-    await click(byTest("send-submit"))
-    expect(calls.filter(call => call.method === "POST" && call.url === `${CARD}/documents`).at(-1)!.body).toMatchObject({ source: "template", templateKey: "acquaintance", companySignerId: null, fields: { document: "Daxili intizam qaydaları", issuedOn: TODAY } })
-    // A trip order whose number was given this year.
-    await click(byTest("document-send-open"))
-    await click(byTest("send-what-template-trip"))
-    for (const [field, value] of [["destination", "Gəncə"], ["from", "2027-01-12"], ["to", "2027-01-14"], ["purpose", "Filialın yoxlanması"]]) await type(byTest<HTMLInputElement>(`template-${field}`), value)
-    sendRefusal = { code: "MTM_ATTENDANCE_DOCUMENT_NUMBER_TAKEN", problem: "number:taken" }
-    await click(byTest("send-submit"))
-    expect(byTest("template-problem-number")!.textContent).toBe(t("fieldProblem.taken"))
-  })
-
-  it("offers the company's own templates, and a file sent may be kept as one", async () => {
-    await render(createElement(EmployeeDocumentsPanel, { agentId: "aynur", name: "Aynur Məmmədova" }))
-    await click(byTest("document-send-open"))
-    await click(byTest("send-what-saved-tpl-rules"))
-    await click(byTest("send-submit"))
-    expect(calls.filter(call => call.method === "POST" && call.url === `${CARD}/documents`).at(-1)!.body).toEqual({ source: "file", savedTemplateId: "tpl-rules", companySignerId: null, expiresInDays: 7 })
-    await click(byTest("document-send-open"))
-    await click(byTest("send-what-file"))
-    await pick(byTest<HTMLInputElement>("send-file"), new File(["%PDF-1.7"], "qaydalar.pdf", { type: "application/pdf" }))
-    await click(byTest("send-keep-template"))
-    await click(byTest("send-submit"))
-    const form = calls.filter(call => call.method === "POST" && call.url === `${CARD}/documents`).at(-1)!.body as FormData
-    expect(JSON.parse(String(form.get("input")))).toMatchObject({ source: "file", saveAsTemplate: true })
-  })
-})
-
-describe("step 2b: «Hamıya göndər» on the page", () => {
-  it("lists a sending as one line — how many signed, a reminder to the rest, the people inside", async () => {
-    await render(createElement(MtmAttendanceDocumentsPage))
-    const row = byTest("batch-row")!
-    expect(row.textContent).toContain("Daxili qaydaların yeni redaksiyası")
-    expect(row.textContent).toContain(t("eachCopy"))
-    expect(byTest("batch-progress")!.textContent).toBe("1 / 3")
-    expect(byTest("batch-remind")!.textContent).toBe(t("batchRemind", { count: 2 }))
-    await click(byTest("batch-open"))
-    expect(allByTest("batch-copies")[0].querySelectorAll('[data-testid="document-row"]')).toHaveLength(2)
-    await click(byTest("batch-remind"))
-    expect(calls.some(call => call.url.endsWith("/documents/batch/batch-1/remind") && call.method === "POST")).toBe(true)
-    expect(byTest("batch-notice")!.textContent).toBe(t("batchReminded", { count: 2 }))
-  })
-
-  it("sends a template to everybody chosen — nobody without a number, not HR's own card — and marks who the server could not reach", async () => {
-    await render(createElement(MtmAttendanceDocumentsPage))
-    await click(byTest("documents-batch-open"))
-    expect(byTest<HTMLInputElement>("batch-what-saved-tpl-rules")!.checked).toBe(true)
-    expect(byTest<HTMLInputElement>("batch-person-samir")!.disabled).toBe(true)
-    expect(byTest<HTMLInputElement>("batch-person-gunel")!.disabled).toBe(true)
-    await choose(byTest<HTMLSelectElement>("batch-team"), "Logistika")
-    expect(allByTest("batch-person").map(one => one.textContent)).toEqual([expect.stringContaining("Rauf Əliyev"), expect.stringContaining("Samir Kərimov")])
-    await choose(byTest<HTMLSelectElement>("batch-team"), "")
-    await click(byTest("batch-all"))
-    expect(byTest("batch-count")!.textContent).toBe(t("chosenCount", { count: 2 }))
-    batchRefusal = { code: "MTM_ATTENDANCE_DOCUMENT_NO_CONTACT", problem: "PEOPLE", detail: { agentIds: ["rauf"] } }
-    await click(byTest("batch-submit"))
-    expect(byTest("batch-error")!.textContent).toBe(t("errors.someUnreachable"))
-    expect(allByTest("batch-person").find(one => one.textContent!.includes("Rauf"))!.textContent).toContain(t("noContactShort"))
-    batchRefusal = null
-    await click(byTest("batch-submit"))
-    expect(calls.filter(call => call.method === "POST" && call.url.endsWith("/documents/batch")).at(-1)!.body).toEqual({ agentIds: ["aynur", "rauf"], savedTemplateId: "tpl-rules", expiresInDays: 7 })
-    expect(byTest("documents-page-notice")!.textContent).toBe(t("batchSent", { total: 2 }))
-  })
-
-  it("keeps the company's templates: adds one as a form, lists them", async () => {
-    await render(createElement(MtmAttendanceDocumentsPage))
-    expect(allByTest("template-row")[0].textContent).toContain("Daxili intizam qaydaları")
-    await pick(byTest<HTMLInputElement>("template-file"), new File(["%PDF-1.7"], "telimat.pdf", { type: "application/pdf" }))
-    await type(byTest<HTMLInputElement>("template-name"), "Təhlükəsizlik təlimatı")
-    await click(byTest("template-add"))
-    const form = calls.find(call => call.method === "POST" && call.url.endsWith("/document-templates"))!.body as FormData
-    expect(form.get("title")).toBe("Təhlükəsizlik təlimatı"); expect(form.get("file")).toBeInstanceOf(File)
   })
 })
