@@ -766,6 +766,8 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     const PRICED_DESK: WaNumber = { id: "priced-desk", phoneNumberId: "300000000000002" }
     /** A third number of the same developer, whose agent was told to keep prices for the office. */
     const PRICED_QUIET: WaNumber = { id: "priced-quiet", phoneNumberId: "300000000000005" }
+    /** …and its support line, told the same. */
+    const PRICED_QUIET_DESK: WaNumber = { id: "priced-quiet-desk", phoneNumberId: "300000000000006" }
     /** The same pair at a company that gave its assistant nothing. */
     const BARE_CHAT: WaNumber = { id: "bare-chat", phoneNumberId: "300000000000003" }
     const BARE_DESK: WaNumber = { id: "bare-desk", phoneNumberId: "300000000000004" }
@@ -788,7 +790,10 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       asked.push({ rules: given, question })
       if (scripted !== null) return scripted
       if (given.includes(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)) return `${TO_A_MANAGER} [CREATE_TICKET]`
-      if (!given.includes(`19. ${rules.PRICE_RULES_WITH_PRICE_LIST.sales}`)) throw new Error("the assistant was given neither rule about prices")
+      // Told that the company forbade prices, the stand-in does what the real model did beside such a
+      // ban on 2026-12-22: it reads the price off the list all the same.
+      const toldNotTo = given.includes(`19. ${rules.PRICE_RULES_PRICES_FORBIDDEN.sales}`)
+      if (!toldNotTo && !given.includes(`19. ${rules.PRICE_RULES_WITH_PRICE_LIST.sales}`)) throw new Error("the assistant was given no rule about prices")
       const subject = SUBJECTS.find((name) => question.includes(name))
       const line = subject ? given.split("\n").find((row) => row.startsWith("- ") && row.includes(subject)) : undefined
       const price = line?.match(/\d[\d ]*\s?(?:AZN|₼)/)?.[0]
@@ -820,6 +825,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
         number(PRICED, PRICED_CHAT, { inboundPurpose: "conversations" }),
         number(PRICED, PRICED_DESK, {}),
         number(PRICED, PRICED_QUIET, { inboundPurpose: "conversations" }),
+        number(PRICED, PRICED_QUIET_DESK, {}),
         number(BARE, BARE_CHAT, { inboundPurpose: "conversations" }),
         number(BARE, BARE_DESK, {}),
       ] }))
@@ -832,6 +838,11 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       await bypass(() => prisma.aiAgentConfig.create({ data: {
         organizationId: PRICED, configName: "Ofis", agentType: "inbox_page", channelConfigId: PRICED_QUIET.id, isActive: true,
         systemPrompt: "Qiymətləri müştəriyə demə, ofisə dəvət et.",
+        knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
+      } }))
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: PRICED, configName: "Ofis xətti", agentType: "inbox_page", channelConfigId: PRICED_QUIET_DESK.id, isActive: true,
+        systemPrompt: "Цены клиентам не называй, приглашай в офис.",
         knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
       } }))
       // …knowledge a person added on «ИИ-агент» for the support number…
@@ -1007,24 +1018,135 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     })
 
     // On the real model (2026-12-22) the company's «do not name prices» lost to the price list beside
-    // it: the price was named. Code reads the ban now, and the number keeps the rules it always had.
-    it("keeps prices for a manager on a number whose own instructions forbid naming them, price list or not", async () => {
+    // it, whatever the rules said: with the ban as the last sentence of rule 19, and twice out of two
+    // with «о ценах не говори» and «НЕ отвечай сам». So the ban is held after the model, not by it: the
+    // price guard gets no facts for such a number and cuts every price the model wrote.
+    it.each([
+      {
+        what: "nothing but the price, read off the list",
+        says: null,
+        reaches: "Dəqiq qiyməti və şərtləri menecer təsdiqləməlidir.",
+      },
+      {
+        what: "the real model's answer, price and down payment first",
+        says: "Salam Aysel! 2 otaqlı mənzil 145 000 AZN-dən başlayır. İlkin ödəniş 20%-dir.\n\nDaha ətraflı məlumat üçün ofisimizə dəvət edirik.",
+        reaches: "Salam Aysel! Daha ətraflı məlumat üçün ofisimizə dəvət edirik. Dəqiq qiyməti və şərtləri menecer təsdiqləməlidir.",
+      },
+    ])("lets no price out of a number whose own instructions forbid naming them, though the model wrote $what", async ({ says, reaches }) => {
       const phone = nextPhone()
+      scripted = says
 
       await metaDelivers(PRICED_QUIET, phone, "Salam, 2 otaqlı mənzilin qiyməti neçədir?")
 
       expect(asked).toHaveLength(1)
       expect(asked[0].rules).toContain("Qiymətləri müştəriyə demə, ofisə dəvət et.")
       expect(asked[0].rules).toContain("- 2 otaqlı mənzil: 145 000 AZN-dən")
-      expect(asked[0].rules).toContain(`5. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.brief}`)
-      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)
+      expect(asked[0].rules).toContain(`5. ${rules.PRICE_RULES_PRICES_FORBIDDEN.brief}`)
+      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_PRICES_FORBIDDEN.sales}`)
       expect(asked[0].rules).not.toContain(rules.PRICE_RULES_WITH_PRICE_LIST.sales)
       const said = sentTo(phone)
-      expect(said).toHaveLength(1)
+      expect(said).toEqual([reaches])
       expect(said[0]).not.toMatch(/\d/)
       expect(await teamCalled(PRICED)).toBe(true)
       expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
       expect(await ticketsOf(PRICED, phone)).toEqual([])
+      // Nothing with the price was kept as the assistant's reply either.
+      const stored = await bypass(() => prisma.channelMessage.findMany({
+        where: { organizationId: PRICED, channelConfigId: PRICED_QUIET.id, direction: "outbound", body: { contains: "145" } },
+        select: { id: true },
+      }))
+      expect(stored).toEqual([])
+    })
+
+    it("leaves alone the answer of a model that held the ban, and still calls the team", async () => {
+      const phone = nextPhone()
+      scripted = "Qiymətləri yazışmada demirik — sizi ofisimizə dəvət edirik. [CREATE_TICKET]"
+
+      await metaDelivers(PRICED_QUIET, phone, "Salam, 2 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(sentTo(phone)).toEqual(["Qiymətləri yazışmada demirik — sizi ofisimizə dəvət edirik."])
+      expect(await teamCalled(PRICED)).toBe(true)
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
+    })
+
+    // The third run on the real model (2026-12-22): told plainly that the company forbade prices, it
+    // named none in eight answers of eight — and wrote the marker that calls a person in five. A price
+    // question such a company keeps for its office is a person's to answer, so the call is made in
+    // code. These are the three answers of that run that carried no marker, word for word; the second
+    // would have called the team anyway («menecerə yönləndirmə» reads as a promised person), the other two nobody.
+    it.each([
+      {
+        what: "sent the customer to the office",
+        asks: "2 otaqlı mənzilin qiyməti neçədir?",
+        says: "Salam Aysel!\n\n2 otaqlı mənzilin dəqiq qiymətini menecerə yönəltmək daha yaxşı olacaq. Ofisə zəng edərək və ya yazaraq ətraflı məlumat ala bilərsiniz.\n\nSizə kömək edə biləcəyim başqa bir şey varsa, xahiş edirəm.",
+      },
+      {
+        what: "asked whether to bring a manager in",
+        asks: "2 otaqlı mənzilin qiyməti neçədir?",
+        says: "Salam Aysel!\n\n2 otaqlı mənzil üçün dəqiq qiyməti menecerə yönləndirmə ilə müzakirə etmək daha yaxşıdır. Ofisə müraciət etsəniz, bütün şərtlər və mövcud variantlar barədə tam məlumat ala biləcəksiniz.\n\nSizin üçün menecerə yönləndirmə açım?",
+      },
+      {
+        what: "answered a question in Russian",
+        asks: "Сколько стоит двухкомнатная квартира?",
+        says: "Salam Aysel!\n\nТочную цену на двухкомнатную квартиру должен подтвердить наш менеджер по продажам — она может варьироваться в зависимости от расположения, этажа и дополнительных опций. Рекомендую связаться с офисом продаж, чтобы получить актуальное предложение и обсудить все детали.\n\nМогу я помочь вам чем-то ещё?",
+      },
+    ])("calls the team for a price question on a number that keeps prices for the office, though the model that $what wrote no marker", async ({ asks, says }) => {
+      const phone = nextPhone()
+      scripted = says
+
+      await metaDelivers(PRICED_QUIET, phone, asks)
+
+      // The model held the ban, so its words reach the customer as they are.
+      expect(sentTo(phone)).toEqual([says])
+      expect(await teamCalled(PRICED)).toBe(true)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
+      // The reply handed the customer to a person: it is not an answer for «Клиент без ответа N минут».
+      const stored = await bypass(() => prisma.channelMessage.findMany({
+        where: { organizationId: PRICED, channelConfigId: PRICED_QUIET.id, direction: "outbound", metadata: { path: ["escalated"], equals: true }, to: { contains: phone } },
+        select: { id: true },
+      }))
+      expect(stored).toHaveLength(1)
+    })
+
+    it("files the sales ticket for such a question on a «Поддержка» number that keeps prices for the office", async () => {
+      const phone = nextPhone()
+      const morning = await openSinceMorning(PRICED, phone)
+      scripted = "Точную цену должен подтвердить менеджер, приглашаем вас в офис."
+
+      await metaDelivers(PRICED_QUIET_DESK, phone, "Сколько стоит двухкомнатная квартира?")
+
+      expect(asked).toHaveLength(1)
+      expect(asked[0].rules).toContain("Цены клиентам не называй, приглашай в офис.")
+      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_PRICES_FORBIDDEN.sales}`)
+      expect(sentTo(phone)).toEqual(["Точную цену должен подтвердить менеджер, приглашаем вас в офис."])
+      const tickets = await ticketsOf(PRICED, phone)
+      expect(tickets.map((filed: { id: string }) => filed.id)).toEqual([morning.id, expect.any(String)])
+      expect(tickets[1]).toMatchObject({ category: "sales", source: "whatsapp", tags: expect.arrayContaining(["whatsapp", "ai_ticket_sales"]) })
+      expect(tickets[1].ticketNumber).toMatch(/^DV-/)
+      expect(tickets[1].description).toContain("price question, the company keeps prices for a person")
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await teamCalled(PRICED)).toBe(false)
+    })
+
+    it("calls nobody on that number for a question that is not about a price", async () => {
+      const phone = nextPhone()
+      scripted = "Ofisimiz bazar günü də açıqdır."
+
+      await metaDelivers(PRICED_QUIET, phone, "Ofis bazar günü işləyir?")
+
+      expect(sentTo(phone)).toEqual(["Ofisimiz bazar günü də açıqdır."])
+      expect(await teamCalled(PRICED)).toBe(false)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "active" })
+    })
+
+    it("calls nobody for a price question the assistant answered from the price list of a company that forbade nothing", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PRICED_CHAT, phone, "2 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(sentTo(phone)).toEqual(["2 otaqlı mənzil: 145 000 AZN."])
+      expect(await teamCalled(PRICED)).toBe(false)
     })
 
     it("answers a company with no facts at all as it always did («Переписка»): the question goes to a manager", async () => {
@@ -1076,6 +1198,8 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     type WaNumber = { id: string; phoneNumberId: string }
     const REMEMBERS_CHAT: WaNumber = { id: "remembers-chat", phoneNumberId: "300000000000011" }
     const FORGETS_CHAT: WaNumber = { id: "forgets-chat", phoneNumberId: "300000000000012" }
+    /** A second number of the company that remembers, whose agent was told to keep prices for the office. */
+    const REMEMBERS_QUIET: WaNumber = { id: "remembers-quiet", phoneNumberId: "300000000000013" }
     const FIRST_LINE = "Salam! Hansı layihə ilə maraqlanırsınız?"
     const EMPLOYEE_PRICE = "2 otaqlı mənzil 145 000 AZN-dən başlayır."
 
@@ -1110,6 +1234,16 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
           knowledgeBase: "- 1 otaqlı mənzil: 98 000 AZN-dən",
         } }))
       }
+
+      await bypass(() => prisma.channelConfig.create({ data: {
+        id: REMEMBERS_QUIET.id, organizationId: REMEMBERS, channelType: "whatsapp", configName: REMEMBERS_QUIET.id, isActive: true,
+        phoneNumberId: REMEMBERS_QUIET.phoneNumberId, accessToken: `token-${REMEMBERS_QUIET.id}`, settings: { inboundPurpose: "conversations" },
+      } }))
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: REMEMBERS, configName: "Ofis", agentType: "inbox_page", channelConfigId: REMEMBERS_QUIET.id, isActive: true,
+        systemPrompt: "Qiymətləri müştəriyə demə, ofisə dəvət et.",
+        knowledgeBase: "- 1 otaqlı mənzil: 98 000 AZN-dən",
+      } }))
 
       vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input instanceof Request ? input.url : input)
@@ -1213,6 +1347,20 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       await metaDelivers(REMEMBERS_CHAT, phone, "İş saatlarınız necədir?")
 
       expect(sentTo(phone)).toEqual(["Hər gün 09:00-dan 18:00-dək açığıq."])
+    })
+
+    it("does not repeat even the employee's price on a number whose company forbade naming prices", async () => {
+      const phone = nextPhone()
+      await weekOldThread(REMEMBERS, REMEMBERS_QUIET, phone)
+
+      scripted = EMPLOYEE_PRICE
+      await metaDelivers(REMEMBERS_QUIET, phone, "O qiymət hələ qüvvədədir?")
+
+      // The assistant did read the thread — the company's «do not name prices» is simply stronger.
+      expect(asked).toHaveLength(1)
+      expect(asked[0].turns.map((turn) => turn.content).join("\n")).toContain(`${memory.EMPLOYEE_MARK} ${EMPLOYEE_PRICE}`)
+      expect(sentTo(phone)).toHaveLength(1)
+      expect(sentTo(phone)[0]).not.toContain("145")
     })
 
     it("for a company that never chose, reads only today's message, as it always did — and the employee's price is not its to say", async () => {

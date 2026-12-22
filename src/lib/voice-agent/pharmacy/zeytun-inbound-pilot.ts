@@ -23,7 +23,7 @@ import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type Ca
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
-import { dosesAsCounts, productsAsSaid, productsNamedOver, uncountedLines } from "./zeytun-said-product"
+import { dosesAsCounts, productsAsSaid, productsNamedOver, unaskedLines, uncountedLines } from "./zeytun-said-product"
 import { withoutRepeats } from "./zeytun-line-repeats"
 import { markOtherForms } from "./zeytun-other-form"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
@@ -1235,8 +1235,9 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           }
           // A product the assistant asked «neçə qutu?» about and the caller answered with another one (TS-1024): the
           // manager sees it as words to check, the pharmacy's list does not have it (confirmedOnCall).
-          const uncounted = input.final ? uncountedLines(lines, talk.transcript.split("\n").map((turn) => ({
-            agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), talk.lookups) : []
+          // The same for a product nobody named (TS-1026): «Lüqana yoxdur», and then «Carbocon № 20 qeyd etdim».
+          const spoken = talk.transcript.split("\n").map((turn) => ({ agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) }))
+          const uncounted = input.final ? [...new Set([...uncountedLines(lines, spoken, talk.lookups), ...unaskedLines(lines, spoken, talk.lookups)])] : []
           // A strength taken for a count (TS-1026: Vasiriva 15 mg, 15 boxes): the count the caller said instead, or the manager's.
           const doses = input.final ? dosesAsCounts(lines, talk.transcript.split("\n").map((turn) => ({
             agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), (id) => orderCatalog.find(id)?.name ?? null) : []
