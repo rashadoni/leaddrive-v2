@@ -166,23 +166,31 @@ async function readyLeaveBalances() {
 }
 /** One leave balance as the server counts it now. */
 const leavePerson = async (id, who = 'admin') => (await api(who, `/leave?from=${date(0)}&to=${date(30)}`)).people.find(person => person.id === id)
+/**
+ * The answer to a request the action itself starts. Waiting for «any response with this path» also took
+ * the page's own read of the same path, still on its way: the action aborts that read, and reading its
+ * body failed with a bare Error (2026-12-22, the HR search). A request sent earlier is not seen here.
+ */
+async function answerTo(action, path, method, query = {}) {
+  const starting = page.waitForRequest(request => {
+    const url = new URL(request.url())
+    return url.pathname === path && request.method() === method && Object.entries(query).every(([key, value]) => url.searchParams.get(key) === value)
+  }, { timeout: 120000 })
+  void starting.catch(() => {}) // A failed action must not leave an unhandled listener rejection.
+  await action()
+  const request = await starting
+  const fail = reason => { const error = new Error(reason); error.safeDiagnostic = `${method} ${path}: ${reason}`; throw error }
+  const response = await Promise.race([request.response(), delay(120000, undefined, { ref: false }).then(() => fail('no answer in 120 s'))])
+  return response ?? fail('the page dropped this request before its answer')
+}
 /** Filters apply themselves (2026-10-16): wait for the read whose query carries the final values. */
 async function filterResponse(action, path, expected) {
-  const waiting = page.waitForResponse(response => {
-    const url = new URL(response.url())
-    return url.pathname === path && response.request().method() === 'GET' && Object.entries(expected).every(([key, value]) => url.searchParams.get(key) === value)
-  }, { timeout: 120000 })
-  void waiting.catch(() => {})
-  await action()
-  const response = await waiting
+  const response = await answerTo(action, path, 'GET', expected)
   assert.equal(response.status(), 200, 'Filtered read succeeds')
   return response
 }
 async function clickResponse(locator, path, method = 'POST', status = 200, parseBody = true) {
-  const waiting = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === method, { timeout: 120000 })
-  void waiting.catch(() => {}) // A failed click must not leave an unhandled listener rejection.
-  await locator.click()
-  const response = await waiting
+  const response = await answerTo(() => locator.click(), path, method)
   if (response.status() !== status) {
     const error = new Error('Unexpected browser HTTP status')
     error.safeDiagnostic = `${method} ${path}: expected ${status}, received ${response.status()}`
@@ -850,8 +858,9 @@ try {
   })
   await run('browser-settings-hr-catalogue-quotas', 'browser-action+database-backed-http', async () => {
     await readyPage('request-limits')
+    // Both editors are open with the page since 2026-10-16. The first button used to be «Open» and is now
+    // the form's own: «Save» here and «Search» below, a write and a read nobody meant to make.
     const limits = page.getByTestId('attendance-request-limits')
-    await limits.getByRole('button').first().click()
     await page.locator('#attendance-limits-hours').fill('12')
     await page.locator('#attendance-limits-count').fill('5')
     await clickResponse(button('limitsSave', limits), `${apiRoot}/request-limits`, 'PUT')
@@ -871,9 +880,8 @@ try {
     assert.equal((await api('admin', '/day-kinds')).items.find(item => item.key === 'REMOTE_WORK').names.en, 'Fixture browser remote')
     await readyPage('hr-access')
     const hr = page.getByTestId('attendance-hr-access')
-    await hr.getByRole('button').first().click()
     await page.locator('#attendance-hr-search').fill('Fixture hr')
-    await clickResponse(button('hrSearch', hr), `${apiRoot}/access`, 'GET')
+    await filterResponse(() => button('hrSearch', hr).click(), `${apiRoot}/access`, { search: 'Fixture hr' })
     const hrRow = page.getByTestId('attendance-hr-user').filter({ hasText: 'Fixture hr' })
     await hrRow.getByRole('button', { name: t('hrRevokeNamed', { name: 'Fixture hr' }) }).click()
     await button('hrCancel', hrRow).click()
@@ -958,7 +966,7 @@ try {
     assert.equal((await api('admin', '/location-policy')).policy.enabled, false)
     await readyPage('branches/report')
     await page.locator('#attendance-branch-from').fill(today); await page.locator('#attendance-branch-to').fill(today)
-    await clickResponse(button('reportApply'), `${apiRoot}/report`, 'GET')
+    await filterResponse(() => button('reportApply').click(), `${apiRoot}/report`, { from: today, to: today })
     await page.locator('#attendance-branch-team').selectOption(fixture.team.id)
     await page.locator('#attendance-branch-employee').selectOption(fixture.agents.employee.id)
     const download = page.waitForEvent('download', { timeout: 120000 })
@@ -1046,7 +1054,7 @@ try {
     await readyPage('hr-access')
     const section = page.getByTestId('attendance-hr-access')
     await page.locator('#attendance-hr-search').fill('Fixture hr')
-    await clickResponse(button('hrSearch', section), `${apiRoot}/access`, 'GET')
+    await filterResponse(() => button('hrSearch', section).click(), `${apiRoot}/access`, { search: 'Fixture hr' })
     const row = page.getByTestId('attendance-hr-user').filter({ hasText: 'Fixture hr' })
     await row.getByRole('button', { name: t('hrRevokeNamed', { name: 'Fixture hr' }) }).click()
     await clickResponse(button('hrConfirmRevoke', row), `${apiRoot}/access/${fixture.users.hr.id}`, 'PATCH')
@@ -1108,7 +1116,7 @@ try {
     await readyPage('branches'); await button('branchesAssignments').click()
     // Field agents stay in MTM: the HR branch list does not offer them (#796).
     await page.locator('#branch-employee-search').fill('Fixture field')
-    await clickResponse(button('branchesFind'), `${apiRoot}/branches/assignments`, 'GET')
+    await filterResponse(() => button('branchesFind').click(), `${apiRoot}/branches/assignments`, { search: 'Fixture field' })
     // The response lands before React draws it, and the card is blank meanwhile:
     // an instant zero proved nothing. Wait for the drawn empty result first.
     await page.getByTestId('branches-assignments').getByText(t('branchesNoEmployees'), { exact: true }).waitFor()
@@ -1116,7 +1124,7 @@ try {
     // An office employee no other case touches (00–02 belong to other cases).
     const office = await rosterCard('Fixture roster 07')
     await page.locator('#branch-employee-search').fill('Fixture roster 07')
-    await clickResponse(button('branchesFind'), `${apiRoot}/branches/assignments`, 'GET')
+    await filterResponse(() => button('branchesFind').click(), `${apiRoot}/branches/assignments`, { search: 'Fixture roster 07' })
     const row = page.getByTestId('branch-employee').filter({ hasText: 'Fixture roster 07' })
     await row.getByRole('combobox').selectOption(state.branch.id)
     await clickResponse(row.getByRole('button', { name: t('branchesAssignNamed', { name: 'Fixture roster 07' }) }), `${apiRoot}/branches/assignments`)
