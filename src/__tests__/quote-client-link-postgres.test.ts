@@ -46,7 +46,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 const adminUrl = process.env.QUOTE_CLIENT_LINK_TEST_DATABASE_URL
 if (!adminUrl && process.env.QUOTE_CLIENT_LINK_DB_GATE === "required") {
@@ -399,7 +399,16 @@ function migrationChecks(): string[] {
     expect(mail.sent[0].html).toContain(`?lang=ru`)
   })
 
+  // A case that holds the clock (below) gives it back here, whatever became of the case.
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("the customer's page tells the offer and nothing of the CRM's own; the first opening tells the sender once", async () => {
+    // The page counts the days left on its own clock, and the quote's last day was set a moment earlier, «14 days
+    // from now»: with midnight UTC between the two, 14 days were 13. The clock is held for this case — the JS clock
+    // only; the database keeps its own.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date() })
     const made = await sentQuote("KP-LINK-3")
 
     as(null)
