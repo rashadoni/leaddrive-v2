@@ -31,7 +31,7 @@ export function CampaignForm({ state, onSaved }: { state: CampaignState | null; 
   const locale = useLocale()
   const started = state !== null && state.status !== "draft"
   const readOnly = state !== null && (!state.mayManage || state.status === "finished")
-  const steps = started ? STEPS.filter((step) => step !== "go") : STEPS
+  const steps: readonly StepKey[] = started ? STEPS.filter((step) => step !== "go") : STEPS
   const [draft, setDraft] = useState<Draft>(() => draftOf(state))
   const [step, setStep] = useState<StepKey>(state?.status === "draft" ? "go" : "days")
   const [touched, setTouched] = useState(false)
