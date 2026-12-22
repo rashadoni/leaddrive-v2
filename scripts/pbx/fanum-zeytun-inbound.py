@@ -216,8 +216,14 @@ def zeytun_number_words(number):
 ZEYTUN_MODEL_MARKUP = re.compile(r"<[^<>]{0,40}>|<[^<>]{0,40}$|\{[^{}]{0,40}\}|\[[^\[\]]{0,40}\]")
 
 
+# The model describing itself, a whole piece in brackets: "(Susuram və gözləyirəm.)" (line stand 2026-12-22).
+ZEYTUN_ASIDE = re.compile(r"\s*\([^()]*\)?\W*")
+
+
 def zeytun_has_words(text):
     """Something to say once the model's markup is gone: "<no speech>", "{pause}" and "..." are not."""
+    if ZEYTUN_ASIDE.fullmatch(text):
+        return False
     return any(c.isalpha() for c in ZEYTUN_MODEL_MARKUP.sub(" ", text))
 
 
@@ -913,13 +919,17 @@ class ZeytunSpeechRelay:
     # agent has said no word for AWAY_SECONDS while the line heard at least AWAY_PHRASES phrases, it is asked once
     # whether the order goes on; with still no one answering it AWAY_CLOSE_SECONDS later it says goodbye, and the
     # station hangs up AWAY_HANGUP_SECONDS after that whatever it said. An answer in words to a phrase heard after
-    # either note means the pharmacy is back: the count starts again. The order stays as it was saved: an order not
+    # either note means the pharmacy is back: the count starts again. What the agent says TO that talk does not
+    # (AWAY_REPLIES): on the line stand (2026-12-22, three calls) it began «Mən yalnız sifariş qəbul edirəm…» or the
+    # question itself at nearly every phrase, was cut off, and the count never ended. A lookup is work on the order:
+    # it starts the count again too. The order stays as it was saved: an order not
     # finished on the call goes to the managers as such.
     AWAY_SECONDS = 45.0
     AWAY_PHRASES = 4
     AWAY_CLOSE_SECONDS = 30.0
     AWAY_CLOSE_PHRASES = 3
     AWAY_HANGUP_SECONDS = 15.0
+    AWAY_REPLIES = re.compile(r"yalnız sifariş|davam ed(?:irik|ək)|^\W*(?:(?:daha|başqa|yenə) )?nə əlavə ed", re.IGNORECASE)
     AWAY_ASK = ("Station note, never read it aloud: for some time the line has heard only talk that is not meant for "
                 "you. Ask once, briefly, in Azerbaijani: «Sifarişə davam edirik?»")
     AWAY_CLOSE = ("Station note, never read it aloud: the caller is not talking to you. Say only this, now: "
@@ -1026,9 +1036,24 @@ class ZeytunSpeechRelay:
             self.log("turn_filler")
         return played
 
-    def worded(self):
-        """The agent's voice says words now: a reply to a phrase heard after a note means the pharmacy is back."""
+    def working(self):
+        """The model looks a product up: the talk is an order, whatever the agent has managed to say."""
         with self.lock:
+            self.away_stage, self.away_at, self.away_note_owed = 0, None, False
+            self.phrases_since = 0
+            self.worded_at = self.clock()
+
+    def worded(self, piece="", turn=None):
+        """The agent's voice says words now: a reply to a phrase heard after a note means the pharmacy is back.
+
+        The first words of a reply decide for all of it: "…, nə əlavə edək?" is still the same answer to bystanders.
+        """
+        with self.lock:
+            if turn is not None:
+                if "away" not in turn:
+                    turn["away"] = not self.away_note_owed and bool(self.AWAY_REPLIES.search(piece))
+                if turn["away"]:
+                    return
             if self.away_note_owed:
                 # Its answer to the station's note, whatever was heard in between: not the pharmacy coming back.
                 self.away_note_owed = False
@@ -1474,7 +1499,7 @@ class ZeytunSpeechRelay:
                     break
                 continue
             if not zeytun_is_english(piece):
-                self.worded()
+                self.worded(piece, turn)
             if zeytun_is_english(piece):
                 with self.lock:
                     # Counted as said: the model's own English audio must not
@@ -3881,6 +3906,8 @@ class ZeytunInboundBridge:
                 if current():
                     send({"toolResponse": {"functionResponses": [{"id": key, "name": name, "response": body}]}})
                 continue
+            if name == self.NAME and self.relay is not None:
+                self.relay.working()
             saving = name == self.SAVE_NAME
             transferring = name == self.TRANSFER_NAME
             cancelling = name == self.CANCEL_NAME

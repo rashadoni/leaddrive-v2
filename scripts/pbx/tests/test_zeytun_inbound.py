@@ -2255,6 +2255,34 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertEqual(len(state["asked"]), 2)
         self.assertIn("Sağ olun", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
 
+    def test_what_the_agent_says_to_the_talk_near_the_phone_does_not_start_the_count_again(self):
+        # Line stand 2026-12-22, three calls: at nearly every phrase the agent began one of these and was cut off.
+        relay, state = self.away_relay()
+        def answered(until, *pieces):
+            while state["now"] + 6.0 <= until:
+                self.talk(relay, state, state["now"] + 6.0)
+                turn = {}
+                for piece in pieces:
+                    relay.worded(piece, turn)
+        answered(48.0, "Mən yalnız sifariş qəbul edirəm,", "nə əlavə edək?")
+        self.assertEqual(len(state["asked"]), 1)
+        answered(84.0, "Sifarişə davam edirik?")
+        self.assertEqual(len(state["asked"]), 2)
+        answered(108.0, "Sifarişi davam edirik?")
+        self.assertEqual(len(state["hung"]), 1)
+        # The same words after an order line are the order going on; so are an answer of another kind and a lookup.
+        for spoken in (["Ketonal, 2 qutu.", "Daha nə əlavə edək?"], ["Eşidirəm, buyurun."]):
+            relay, state = self.away_relay()
+            answered(300.0, *spoken)
+            self.assertEqual([state["asked"], state["hung"]], [[], []])
+        relay, state = self.away_relay()
+        for moment in range(6, 300, 6):
+            self.talk(relay, state, float(moment))
+            relay.worded("Mən yalnız sifariş qəbul edirəm,", {})
+            if moment % 30 == 0:
+                relay.working()
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+
     def test_an_ordinary_order_or_a_closing_call_is_never_counted(self):
         relay, state = self.away_relay()
         for moment in range(6, 300, 6):
@@ -3150,7 +3178,8 @@ class SpeechRelayTests(unittest.TestCase):
         speak = bridge_module.zeytun_speakable_text
         self.assertEqual(speak("[laughs] Bəli, qeyd etdim."), "Bəli, qeyd etdim.")
         self.assertEqual(speak("Salam! Nə sifariş edək?"), "Salam! <breath> Nə sifariş edək?")
-        for empty in ("<no speech>", "<no ", "{pause}", "...", "…"):
+        self.assertTrue(bridge_module.zeytun_has_words("Ketonal (gel), 2 qutu."))
+        for empty in ("<no speech>", "<no ", "{pause}", "...", "…", "(Susuram və gözləyirəm.)", "(Susuram və gözləyirəm.", "(Susuram)"):
             self.assertFalse(bridge_module.zeytun_has_words(empty), empty)
 
     def test_english_is_told_from_azerbaijani_with_latin_names(self):
