@@ -916,7 +916,7 @@ class ZeytunSpeechRelay:
 
     # Owner 2026-12-22 («Линия с недосказанным»): an order not finished and people talking near the phone, not to
     # the agent, kept the line open to its 15-minute limit (stand 2026-12-21, after an unheard product). When the
-    # agent has said no word for AWAY_SECONDS while the line heard at least AWAY_PHRASES phrases, it is asked once
+    # agent has said no word for AWAY_SECONDS while the line heard at least AWAY_PHRASES phrases, it asks
     # whether the order goes on; with still no one answering it AWAY_CLOSE_SECONDS later it says goodbye, and the
     # station hangs up AWAY_HANGUP_SECONDS after that whatever it said. An answer in words to a phrase heard after
     # either note means the pharmacy is back: the count starts again. What the agent says TO that talk does not
@@ -924,9 +924,13 @@ class ZeytunSpeechRelay:
     # question itself at nearly every phrase, was cut off, and the count never ended. A lookup is work on the order:
     # it starts the count again too. The order stays as it was saved: an order not
     # finished on the call goes to the managers as such.
-    AWAY_SECONDS = 45.0
+    # 30 and 15 s since the same day (owner: «уменьши 45 на 30, и если не ответят через 15, пусть прощается»; were
+    # 45 and 30). At 30 s a list dictated in one go looks the same: in calls 1b4f877b and bc4985f9 the agent listened
+    # 30-40 s without a word. So a counted product in the caller's words is the order going on (bridge note_content,
+    # COUNT_UNIT_WORDS), and the goodbye never comes without the question just before it.
+    AWAY_SECONDS = 30.0
     AWAY_PHRASES = 4
-    AWAY_CLOSE_SECONDS = 30.0
+    AWAY_CLOSE_SECONDS = 15.0
     AWAY_CLOSE_PHRASES = 3
     AWAY_HANGUP_SECONDS = 15.0
     # Asked to repeat a name it did not catch, the talk answers with more talk (second stand run, one call of two):
@@ -951,7 +955,6 @@ class ZeytunSpeechRelay:
         self.phrases_since = 0
         self.away_stage = 0
         self.away_at = None
-        self.away_asks = 0
         self.away_note_owed = False
         # Set by the core: True while it waits for a rebuilt session's first audio, and hangs up without it.
         self.rebuilt = rebuilt or (lambda: False)
@@ -1042,7 +1045,7 @@ class ZeytunSpeechRelay:
         return played
 
     def working(self):
-        """The model looks a product up: the talk is an order, whatever the agent has managed to say."""
+        """A product looked up, or named by the caller with a count: an order, whatever the agent managed to say."""
         with self.lock:
             self.away_stage, self.away_at, self.away_note_owed = 0, None, False
             self.phrases_since = 0
@@ -1084,7 +1087,7 @@ class ZeytunSpeechRelay:
             elif self.away_stage == 0:
                 if now - self.worded_at < self.AWAY_SECONDS or self.phrases_since < self.AWAY_PHRASES:
                     return False
-                action = "ask" if self.away_asks == 0 else "close"
+                action = "ask"
             elif self.away_stage == 1:
                 if now - max(self.away_at, self.worded_at) < self.AWAY_CLOSE_SECONDS or self.phrases_since < self.AWAY_CLOSE_PHRASES:
                     return False
@@ -1092,7 +1095,7 @@ class ZeytunSpeechRelay:
             else:
                 return False
             if action == "ask":
-                self.away_stage, self.away_asks = 1, self.away_asks + 1
+                self.away_stage = 1
             elif action == "close":
                 self.away_stage = 2
             self.away_at, self.phrases_since = now, 0
@@ -3510,6 +3513,10 @@ class ZeytunInboundBridge:
             if content.get("turnComplete") is True or content.get("interrupted") is True:
                 self.model_turn_text = ""
                 self.cancel_asked_this_turn = False
+        # "…nömrə 28, 1 ədəd": the pharmacy dictates, and the agent listens. Not talk near the phone (away_tick).
+        if (self.relay is not None and not synthetic and isinstance(heard, dict) and isinstance(heard.get("text"), str)
+                and set(re.findall(r"\w+", heard["text"].lower())) & self.COUNT_UNIT_WORDS):
+            self.relay.working()
         # An answer done: the conversation so far to the CRM's second reader, behind the call.
         if content.get("turnComplete") is True and not synthetic:
             self.listen()

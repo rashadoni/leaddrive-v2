@@ -2220,40 +2220,64 @@ class SpeechRelayTests(unittest.TestCase):
     def test_an_unfinished_order_with_nobody_talking_to_the_agent_asks_then_says_goodbye_and_hangs_up(self):
         # Owner 2026-12-22, «Линия с недосказанным»: the line stayed open to its limit (stand 2026-12-21).
         relay, state = self.away_relay()
-        self.talk(relay, state, 42.0)
+        self.talk(relay, state, 24.0)
         self.assertEqual(state["asked"], [])
-        self.talk(relay, state, 48.0)
+        self.talk(relay, state, 30.0)
         self.assertEqual(len(state["asked"]), 1)
         self.assertIn("Sifarişə davam edirik?", state["asked"][0]["clientContent"]["turns"][0]["parts"][0]["text"])
         # The agent asks it (its words do not count as the pharmacy being back), and the talk goes on.
         relay.worded()
-        self.talk(relay, state, 76.0)
+        self.talk(relay, state, 42.0)
         self.assertEqual(len(state["asked"]), 1)
-        self.talk(relay, state, 84.0)
+        self.talk(relay, state, 48.0)
         self.assertEqual(len(state["asked"]), 2)
         self.assertIn("Sağ olun, xoş günlər!", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
-        # The goodbye, asked at 78 s, voiced after a phrase heard in between: still the agent's own answer.
+        # The goodbye, asked at 48 s, voiced after a phrase heard in between: still the agent's own answer.
         relay.worded()
-        self.talk(relay, state, 90.0)
+        self.talk(relay, state, 60.0)
         self.assertEqual(state["hung"], [])
-        self.talk(relay, state, 96.0)
-        self.assertEqual(state["hung"], [96.0])
+        self.talk(relay, state, 66.0)
+        self.assertEqual(state["hung"], [66.0])
         self.talk(relay, state, 200.0)
         self.assertEqual(len(state["hung"]), 1)
 
     def test_the_pharmacy_answering_after_the_question_starts_the_count_again(self):
         relay, state = self.away_relay()
-        self.talk(relay, state, 48.0)
+        self.talk(relay, state, 30.0)
         relay.worded()  # «Sifarişə davam edirik?»
-        self.talk(relay, state, 54.0)  # «Bəli, Ketonal iki qutu»
-        relay.worded()  # «Ketonal, 2 qutu. Daha?»
-        self.talk(relay, state, 95.0)
+        self.talk(relay, state, 36.0)  # «Bəli, davam edək»
+        relay.worded()  # «Buyurun.»
+        self.talk(relay, state, 60.0)
         self.assertEqual(len(state["asked"]), 1)
         self.assertEqual(state["hung"], [])
-        # Away again later: no second question, the goodbye.
-        self.talk(relay, state, 102.0)
+        # Away again later: the question again, never a goodbye out of nowhere.
+        self.talk(relay, state, 66.0)
         self.assertEqual(len(state["asked"]), 2)
-        self.assertIn("Sağ olun", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
+        self.assertIn("davam edirik?", state["asked"][1]["clientContent"]["turns"][0]["parts"][0]["text"])
+        self.talk(relay, state, 84.0)
+        self.assertIn("Sağ olun", state["asked"][2]["clientContent"]["turns"][0]["parts"][0]["text"])
+
+    def test_a_list_dictated_in_one_go_is_an_order_and_not_talk_near_the_phone(self):
+        # Calls 1b4f877b and bc4985f9: 30-40 s of products with the agent listening. The words are the calls' own kind.
+        bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL, lambda body: {})
+        bridge.relay, state = self.away_relay()
+        dictated = ["Klimaksan nömrə 40", "1 qutu.", "Delavir", "nömrə 25, bir ədəd."]
+        for number in range(40):
+            self.talk(bridge.relay, state, state["now"] + 6.0)
+            bridge.note_content({"inputTranscription": {"text": dictated[number % 4]}})
+        self.assertEqual([state["asked"], state["hung"]], [[], []])
+        # The goodbye is already asked for, and the pharmacy is back with a product: the call goes on.
+        self.talk(bridge.relay, state, state["now"] + 48.0)
+        self.assertEqual(len(state["asked"]), 2)
+        bridge.note_content({"inputTranscription": {"text": "Ketonal, 2 qutu."}})
+        self.talk(bridge.relay, state, state["now"] + 24.0)
+        self.assertEqual([len(state["asked"]), state["hung"]], [2, []])
+        # Talk that moves boxes about names no count of them (line stand 2026-12-22).
+        bridge.relay, state = self.away_relay()
+        for _ in range(12):
+            self.talk(bridge.relay, state, state["now"] + 6.0)
+            bridge.note_content({"inputTranscription": {"text": "Bu qutuları anbara apar."}})
+        self.assertEqual([len(state["asked"]), len(state["hung"])], [2, 1])
 
     def test_what_the_agent_says_to_the_talk_near_the_phone_does_not_start_the_count_again(self):
         # Line stand 2026-12-22, three calls: at nearly every phrase the agent began one of these and was cut off.
@@ -2264,11 +2288,11 @@ class SpeechRelayTests(unittest.TestCase):
                 turn = {}
                 for piece in pieces:
                     relay.worded(piece, turn)
-        answered(48.0, "Mən yalnız sifariş qəbul edirəm,", "nə əlavə edək?")
+        answered(30.0, "Mən yalnız sifariş qəbul edirəm,", "nə əlavə edək?")
         self.assertEqual(len(state["asked"]), 1)
-        answered(84.0, "Sifarişə davam edirik?")
+        answered(48.0, "Sifarişə davam edirik?")
         self.assertEqual(len(state["asked"]), 2)
-        answered(108.0, "Sifarişi davam edirik?")
+        answered(72.0, "Sifarişi davam edirik?")
         self.assertEqual(len(state["hung"]), 1)
         # Second run: the product was not caught, and the agent kept asking the talk to repeat it.
         relay, state = self.away_relay()
@@ -2286,7 +2310,7 @@ class SpeechRelayTests(unittest.TestCase):
         for moment in range(6, 300, 6):
             self.talk(relay, state, float(moment))
             relay.worded("Mən yalnız sifariş qəbul edirəm,", {})
-            if moment % 30 == 0:
+            if moment % 24 == 0:
                 relay.working()
         self.assertEqual([state["asked"], state["hung"]], [[], []])
 
