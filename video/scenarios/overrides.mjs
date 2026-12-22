@@ -4152,10 +4152,10 @@ export default {
         do: async (p, l, h) => {
           await h.click("[data-testid='receipts-list'] > li:nth-child(2) [data-testid='receipt-row']");
           await waitFor(p, ["[data-testid='receipt-detail'] img"]);
-          await h.holdUntil(0.6);
+          await h.holdUntil(0.55);
           await h.click(LC("receipt-reject"));
           await waitFor(p, LC("reject-fake"));
-          await h.holdUntil(0.8);
+          await h.holdUntil(0.7);
           await h.click(LC("reject-fake"));
           await waitFor(p, LC("receipt-note"));
           await h.moveTo(LC("receipt-note"));
