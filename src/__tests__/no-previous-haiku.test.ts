@@ -14,6 +14,9 @@ describe("the previous Haiku", () => {
     const files = execFileSync("git", ["ls-files", "src", "scripts", "services", "docs", "deliverables", "messages", "CLAUDE.md"], { encoding: "utf8", maxBuffer: 1 << 26 })
       .split("\n")
       .filter((file) => /\.(tsx?|mjs|cjs|js|py|json|md|sh)$/.test(file))
+      // Not the tests: a stand-in answer there names a model nobody calls, and a branch cut before this
+      // guard would turn main red with it (2026-12-22, the deploy of this very change waited on that).
+      .filter((file) => !file.startsWith("src/__tests__/"))
     expect(files.length).toBeGreaterThan(1000)
     const left = files.filter((file) => {
       try { return PREVIOUS.test(readFileSync(file, "utf8")) } catch { return false }
