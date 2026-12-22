@@ -759,6 +759,8 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     /** The developer's numbers: the sales chat with its own AI agent, and the support line. */
     const PRICED_CHAT: WaNumber = { id: "priced-chat", phoneNumberId: "300000000000001" }
     const PRICED_DESK: WaNumber = { id: "priced-desk", phoneNumberId: "300000000000002" }
+    /** A third number of the same developer, whose agent was told to keep prices for the office. */
+    const PRICED_QUIET: WaNumber = { id: "priced-quiet", phoneNumberId: "300000000000005" }
     /** The same pair at a company that gave its assistant nothing. */
     const BARE_CHAT: WaNumber = { id: "bare-chat", phoneNumberId: "300000000000003" }
     const BARE_DESK: WaNumber = { id: "bare-desk", phoneNumberId: "300000000000004" }
@@ -812,12 +814,19 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       await bypass(() => prisma.channelConfig.createMany({ data: [
         number(PRICED, PRICED_CHAT, { inboundPurpose: "conversations" }),
         number(PRICED, PRICED_DESK, {}),
+        number(PRICED, PRICED_QUIET, { inboundPurpose: "conversations" }),
         number(BARE, BARE_CHAT, { inboundPurpose: "conversations" }),
         number(BARE, BARE_DESK, {}),
       ] }))
       // Three places a company writes a price, one on each: the chat number's own AI agent…
       await bypass(() => prisma.aiAgentConfig.create({ data: {
         organizationId: PRICED, configName: "Satış", agentType: "inbox_page", channelConfigId: PRICED_CHAT.id, isActive: true,
+        knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
+      } }))
+      // (The third number's agent has the same list and, above it, the company's «do not name prices».)
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: PRICED, configName: "Ofis", agentType: "inbox_page", channelConfigId: PRICED_QUIET.id, isActive: true,
+        systemPrompt: "Qiymətləri müştəriyə demə, ofisə dəvət et.",
         knowledgeBase: "- 2 otaqlı mənzil: 145 000 AZN-dən\n- 1 otaqlı mənzil: 98 000 AZN-dən",
       } }))
       // …knowledge a person added on «ИИ-агент» for the support number…
@@ -990,6 +999,27 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(sentTo(phone)).toEqual([kept ? `${kept} ${confirms}` : confirms])
       expect(await teamCalled(PRICED)).toBe(true)
       expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+    })
+
+    // On the real model (2026-12-22) the company's «do not name prices» lost to the price list beside
+    // it: the price was named. Code reads the ban now, and the number keeps the rules it always had.
+    it("keeps prices for a manager on a number whose own instructions forbid naming them, price list or not", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PRICED_QUIET, phone, "Salam, 2 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(asked).toHaveLength(1)
+      expect(asked[0].rules).toContain("Qiymətləri müştəriyə demə, ofisə dəvət et.")
+      expect(asked[0].rules).toContain("- 2 otaqlı mənzil: 145 000 AZN-dən")
+      expect(asked[0].rules).toContain(`5. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.brief}`)
+      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)
+      expect(asked[0].rules).not.toContain(rules.PRICE_RULES_WITH_PRICE_LIST.sales)
+      const said = sentTo(phone)
+      expect(said).toHaveLength(1)
+      expect(said[0]).not.toMatch(/\d/)
+      expect(await teamCalled(PRICED)).toBe(true)
+      expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
     })
 
     it("answers a company with no facts at all as it always did («Переписка»): the question goes to a manager", async () => {
