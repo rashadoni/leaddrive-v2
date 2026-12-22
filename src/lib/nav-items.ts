@@ -35,7 +35,8 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
-  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp,
+  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
+  ScanBarcode, Gift,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -338,6 +339,7 @@ export const navItems: NavItem[] = [
   { module: "loyalty", href: "/loyalty/builder", icon: Sparkles, tKey: "loyaltyBuilder", searchKeys: ["loyaltyBuilderFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/dashboard", icon: Award, tKey: "loyaltyProgram", searchKeys: ["loyaltyProgramFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/pos", icon: ScanLine, tKey: "loyaltyPos", searchKeys: ["loyaltyPosFormer"], group: "Loyalty Program" },
+  { module: "loyalty", href: "/loyalty/campaigns", icon: Gift, tKey: "loyaltyCampaigns", group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/tiers", icon: Trophy, tKey: "loyaltyTiers", searchKeys: ["loyaltyTiersFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/earn-rules", icon: Zap, tKey: "loyaltyEarnRules", searchKeys: ["loyaltyEarnRulesFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/promo-codes", icon: Ticket, tKey: "loyaltyPromoCodes", group: "Loyalty Program" },
@@ -447,6 +449,18 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
   { module: "warehouse", href: "/warehouse/units", icon: Ruler, tKey: "warehouseUnits", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
   { module: "warehouse", href: "/warehouse/file-load", icon: FileUp, tKey: "warehouseFileLoad", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
+  { module: "warehouse", href: "/warehouse/warehouses", icon: Boxes, tKey: "warehouseWarehouses", group: "Warehouse", permissionScope: "warehouse" },
+  // «Контрагенты» are the CRM's companies: their page asks the companies' right as well (ERP card 013).
+  { module: "warehouse", href: "/warehouse/counterparties", icon: Handshake, tKey: "warehouseCounterparties", group: "Warehouse", permissionScope: "warehouse" },
+  // The two lists of items and the form «Проведение документов» open from the panel and from «Настройки» of the books.
+  { module: "warehouse", href: "/warehouse/other-income-expenses", icon: Coins, tKey: "warehouseOtherIncomeExpenses", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse" },
+  { module: "warehouse", href: "/warehouse/cost-items", icon: ListOrdered, tKey: "warehouseCostItems", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse" },
+  { module: "warehouse", href: "/warehouse/posting", icon: SlidersHorizontal, tKey: "warehousePosting", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse" },
+  // ── Cash desk ────────────────────────────────────────────────────────────
+  // «Kassa» (docs/module-plans/trial-and-pos.md): selling at the till, and the shift with its
+  // receipts. Off unless a tenant is given it; given to a person like Təchizat.
+  { module: "pos", href: "/pos", icon: ScanBarcode, tKey: "posTill", group: "POS", permissionScope: "pos" },
+  { module: "pos", href: "/pos/shift", icon: Receipt, tKey: "posShift", group: "POS", permissionScope: "pos" },
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
@@ -691,6 +705,7 @@ export const GROUP_LAUNCHER_STYLE: Record<string, { chip: string; icon: string; 
   Manufacturing:        { chip: "bg-stone-500/15",   icon: "text-stone-600",   dot: "bg-stone-500" },
   Warehouse:            { chip: "bg-sky-500/15",     icon: "text-sky-600",     dot: "bg-sky-500" },
   Accounting:           { chip: "bg-green-500/15",   icon: "text-green-600",   dot: "bg-green-500" },
+  POS:                  { chip: "bg-orange-500/15",  icon: "text-orange-600",  dot: "bg-orange-500" },
   "Signatures & Requests": { chip: "bg-indigo-500/15", icon: "text-indigo-500", dot: "bg-indigo-500" },
   Analytics:            { chip: "bg-purple-500/15",  icon: "text-purple-500",  dot: "bg-purple-500" },
   ERP:                  { chip: "bg-indigo-500/15",  icon: "text-indigo-500",  dot: "bg-indigo-500" },

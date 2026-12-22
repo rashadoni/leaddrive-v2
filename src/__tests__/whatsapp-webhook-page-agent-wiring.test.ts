@@ -25,7 +25,12 @@ describe("the WhatsApp webhook uses the number's page agent", () => {
   it("appends the page's words, and no longer the support prompt on its own", () => {
     // The page's words open the company's own facts, which follow the base rules in the prompt.
     expect(source).toContain("let companyFacts = pageTurn.instructions + kbContext")
-    expect(source).toMatch(/let systemPrompt = whatsAppAssistantRules\(whatsAppPriceRules\(companyFacts\)\) \+ companyFacts \+ OMNICHANNEL_COMMITMENT_RULES/)
+    expect(source).toContain("const priceRules = whatsAppPriceRules(companyFacts)")
+    expect(source).toContain("let systemPrompt = whatsAppAssistantRules(priceRules) + companyFacts + OMNICHANNEL_COMMITMENT_RULES")
+    // The price guard's facts: the prompt before the customer context — or nothing, when the company
+    // forbade naming prices (lib/inbox/whatsapp-assistant-rules). Behaviour: whatsapp-ticket-path-postgres.
+    expect(source).toContain("const offerFacts = whatsAppOfferFacts(priceRules, systemPrompt)")
+    expect(source).toContain("facts: offerFacts,")
     expect(source).not.toMatch(/systemPrompt \+= "\\n\\nДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\\n" \+ agentConfig\.systemPrompt/)
   })
 })

@@ -9,8 +9,9 @@ export const metadata: Metadata = {
 }
 
 /**
- * /start — a company registers itself for a 14-day trial (src/lib/trial). Public: the site's «try
- * it» buttons lead here. The page reads nothing itself; the view asks /api/v1/public/trial/*.
+ * /start — a company registers itself for a 14-day trial (src/lib/trial). Public: the link under the
+ * sign-in form and the demo page's «14 günlük pulsuz sınaq» block lead here. The page reads nothing
+ * itself; the view asks /api/v1/public/trial/*.
  */
 export default function StartPage() {
   return <StartView />

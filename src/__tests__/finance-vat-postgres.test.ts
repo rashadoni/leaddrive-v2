@@ -20,6 +20,7 @@ import path from "node:path"
 import ExcelJS from "exceljs"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const adminUrl = process.env.E_QAIME_TEST_DATABASE_URL
 if (!adminUrl && process.env.E_QAIME_DB_GATE === "required") throw new Error("E_QAIME_TEST_DATABASE_URL is required by the e-qaimə database gate")
@@ -104,6 +105,7 @@ describe.skipIf(!scratch)("«ƏDV» on a real Postgres under row-level security"
     sql(control, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
     sql(control, `CREATE DATABASE "${scratch!.name}"`)
     prismaCli(["db", "push", "--schema", schemaWithoutEmbeddings(), "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminScratch })
+    sql(scratch!.adminScratch, organizationForeignKeys())
     prismaCli(["db", "execute", "--url", scratch!.adminScratch, "--file", path.join(ROOT, "prisma/migrations/20260825170000_tenant_isolation_from_migrations/migration.sql")], process.env)
     sql(scratch!.adminScratch, migration())
     sql(control, `DROP ROLE IF EXISTS "${scratch!.role}"`)

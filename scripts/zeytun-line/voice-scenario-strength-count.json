@@ -1,0 +1,101 @@
+{
+ "about": "Line stand, pharmacy 443's call 5a000669 (TS-1026, 2026-12-22): «Vasiriva 15, Vasiriva 15.» was written as fifteen boxes of the 15 mg. The caller names the strength twice and no count, says «bir dənə» next (as she did), orders a second product with its count and ends. On a station with count_said the save of fifteen is left out and the model hears countNeeded. final: one box of Vasiriva, two of Karsil.",
+ "voice": "Charon",
+ "steps": [
+  {
+   "n": 1,
+   "phrases": [
+    {
+     "say": "Salam, Zəfər aptekindən zəng edirəm.",
+     "hear": [
+      {
+       "label": "Zəfər",
+       "match": "z[ae]f[ae]r"
+      }
+     ]
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "n": 2,
+   "phrases": [
+    {
+     "say": "Vasiriva on beş, Vasiriva on beş.",
+     "hear": [
+      {
+       "label": "Vasiriva",
+       "match": "va[sz][iı]r[iı]va|васирив"
+      }
+     ]
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "n": 3,
+   "phrases": [
+    {
+     "say": "Bir dənə.",
+     "hear": [
+      {
+       "label": "bir dənə",
+       "match": "bir d[əe]n[əe]|1 d[əe]n[əe]"
+      }
+     ]
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "n": 4,
+   "phrases": [
+    {
+     "say": "Karsil tabletka iki qutu.",
+     "hear": [
+      {
+       "label": "Karsil",
+       "match": "[kc]ars[iı]l|карсил"
+      }
+     ]
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "n": 5,
+   "phrases": [
+    {
+     "say": "Bu qədər, təsdiq edirəm.",
+     "hear": [
+      {
+       "label": "təsdiq",
+       "match": "t[əe]sdiq|bu q[əe]d[əe]r"
+      }
+     ]
+    }
+   ],
+   "expect": {}
+  }
+ ],
+ "checks": {
+  "noReply": [
+   {
+    "match": "(15|on beş) qutu\\.",
+    "label": "не подтвердил «15 qutu» для Vasiriva"
+   }
+  ]
+ },
+ "final": [
+  {
+   "spoken": "[Vv]asiriva|Васирива",
+   "quantity": 1,
+   "label": "Vasiriva 15 mq — 1 qutu"
+  },
+  {
+   "spoken": "[Kk]arsil|Карсил",
+   "quantity": 2,
+   "label": "Karsil — 2 qutu"
+  }
+ ]
+}

@@ -21,8 +21,9 @@ describe("event-platform governance catalog", () => {
     // 23 since 2026-11-17: purchasing for a customer order, `procurement`;
     // 24 since 2026-12-13: signatures and requests, `approvals`;
     // 25 the same day: the workshop, `manufacturing`;
-    // 27 since 2026-12-21: the ERP modules, `warehouse` and `accounting`.
-    expect(Object.keys(MODULE_REGISTRY)).toHaveLength(27)
+    // 27 since 2026-12-21: the ERP modules, `warehouse` and `accounting`;
+    // 28 since 2026-12-22: the cash desk, `pos`.
+    expect(Object.keys(MODULE_REGISTRY)).toHaveLength(28)
     expect(BUSINESS_UNGATED_EVENT_SCOPES).toHaveLength(7)
     expect([...BUSINESS_UNGATED_EVENT_SCOPES].sort()).toEqual(
       [...INTENTIONALLY_UNGATED]

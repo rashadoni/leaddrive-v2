@@ -66,6 +66,8 @@ const MAP = {
   manufacturing: "manufacturing",
   // ERP (scripts/erp/README.md) — mirror only, as above.
   warehouse: "warehouse", accounting: "accounting",
+  // The cash desk — mirror only, as above.
+  pos: "pos",
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md) — mirror only, as above.
   signatures: "approvals",
   requests: "approvals",

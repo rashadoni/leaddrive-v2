@@ -44,6 +44,7 @@ export const WALL_MODULES: readonly WallModuleDef[] = [
   { id: "manufacturing", block: "money", groups: ["Manufacturing"] },
   { id: "warehouse", block: "money", groups: ["Warehouse"] },
   { id: "accounting", block: "money", groups: ["Accounting"] },
+  { id: "pos", block: "money", groups: ["POS"] },
 
   { id: "boards", block: "team", groups: ["Boards"] },
   { id: "projects", block: "team", hrefs: ["/projects"] },
@@ -112,7 +113,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "tools", work: ["socialMonitoringReports", "socialMonitoringAgent", "socialMonitoringMedia"] },
   ],
   loyalty: [
-    { id: "daily", work: ["loyaltyProgram", "loyaltyPos"] },
+    { id: "daily", work: ["loyaltyProgram", "loyaltyPos", "loyaltyCampaigns"] },
     { id: "rules", work: ["loyaltyBuilder", "loyaltyEarnRules", "loyaltyTiers", "loyaltyPromoCodes"] },
   ],
   finance: [

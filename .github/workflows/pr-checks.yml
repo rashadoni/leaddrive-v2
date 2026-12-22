@@ -476,6 +476,15 @@ jobs:
           LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_WHATSAPP_DB_GATE: required
 
+      - name: Loyalty campaign database gate
+        # Receipt campaigns with instant prizes: a receipt is accepted once (the same photo, another photo of it, two
+        # phones at one moment), the server never draws more prizes than there are, a code hands its prize over once,
+        # and the rules of a started campaign change only through a second person — also for a direct write.
+        run: npx vitest run src/__tests__/loyalty-campaign-postgres.test.ts
+        env:
+          LOYALTY_CAMPAIGN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_CAMPAIGN_DB_GATE: required
+
       - name: Loyalty till database gate
         # The till and the card's protection on a real Postgres: the server
         # works the points out from what the customer paid and keeps the
@@ -518,6 +527,19 @@ jobs:
         env:
           TRIAL_SIGNUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           TRIAL_SIGNUP_DB_GATE: required
+
+      - name: Cash desk database gate
+        # «Kassa» (src/lib/pos), on a real Postgres: the module and the person's card
+        # decide who is let in, a cashier has one open shift, the receipt's money is
+        # counted by the server from the catalog (VAT inside, change, a split), a
+        # repeat of the press is the same receipt, a receipt is never rewritten, a
+        # return is never more than is left and goes back the way the money came,
+        # the close writes the count beside what the drawer should hold, the sale
+        # earns points by the loyalty till's rules, and another company sees none of it.
+        run: npx vitest run src/__tests__/pos-postgres.test.ts
+        env:
+          POS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          POS_DB_GATE: required
 
       - name: Loyalty wallet database gate
         # The member's card in Apple Wallet and Google Wallet, on a real
@@ -1413,6 +1435,20 @@ jobs:
           INBOX_UNANSWERED_ALERT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           INBOX_UNANSWERED_ALERT_DB_GATE: required
 
+      - name: WhatsApp key watch database gate
+        # The hourly look at the WhatsApp numbers (src/lib/whatsapp-key-watch,
+        # src/lib/esign/signing-template-upkeep): a key Meta stops accepting is told to
+        # that organization's working administrators, each in his own bell and language,
+        # once, with a reminder a day; a minute Meta does not answer in changes nothing;
+        # a key pasted into the number's form is the key the number uses; the missing
+        # signing templates are submitted and Meta's decision is told once; the dev-box
+        # watch's own statement reads the same state. Real watch, bell route and channel
+        # save route; FORCE RLS, no BYPASSRLS; Meta, push and mail are stood in.
+        run: npx vitest run src/__tests__/whatsapp-key-watch-postgres.test.ts
+        env:
+          WHATSAPP_KEY_WATCH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          WHATSAPP_KEY_WATCH_DB_GATE: required
+
       - name: Inbox comments board database gate
         # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
         # src/lib/inbox/comment-keyword-rules): a comment one organization received is
@@ -1566,6 +1602,18 @@ jobs:
         env:
           PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci --include=dev
+
+      - name: Prisma schema headroom (BLOCKING)
+        # `prisma generate` gets the description of the whole schema as one
+        # string, and V8 has a longest one. On 2026-12-22 the schema stood at
+        # 99.8 % of it: eight more tables, and every pull request and every
+        # deploy would have stopped at «Generate Prisma client». Prints the
+        # number on every pull request, whether or not the client comes from the
+        # cache, and stops the one that leaves less than a tenth. Before the
+        # generate, so the number is there even when the generate is what fails.
+        # deploy.yml only prints it: two pull requests that were each fine must
+        # not hold up a release together.
+        run: node scripts/ci/measure-prisma-dmmf.mjs --min-free 10
 
       - name: Cache generated Prisma client
         # The key static-checks-db and deploy.yml use: schema + pinned Prisma.

@@ -15,7 +15,8 @@
  *     ends with the signing token;
  *   • the copy      — `contract_signed_copy` (utility): a document header (the
  *     PDF) and body {{1}} document.
- * The owner creates the two utility templates in WhatsApp Manager; until Meta
+ * The CRM submits the two utility templates itself, once an hour, for as long
+ * as the sender's account lacks them (lib/esign/signing-templates); until Meta
  * approves them a send answers «unavailable» and the invitation goes by e-mail
  * as before.
  *

@@ -8,6 +8,7 @@ import fs from "fs"
 import path from "path"
 import { deleteDnsRecord, isCloudflareConfigured } from "@/lib/cloudflare-dns"
 import { removeAllBillFiles } from "@/lib/finance/bill-files"
+import { removeAllReceiptPhotos } from "@/lib/loyalty/campaign/photos"
 import { removeAllStatementFiles } from "@/lib/finance/bank-statement/files"
 import { ADDON_MODULES, withRequiredModules } from "@/lib/modules"
 import { WORKFORCE_DEFAULT_PROFILE_VERSION } from "@/lib/workforce/default-profile"
@@ -763,6 +764,7 @@ export async function hardDeleteTenant(
   // Supplier bills stand in a private directory of the organization's own: it goes whole.
   await removeAllBillFiles(orgId).catch((error) => console.error(`[TENANT] bill files of ${orgId}:`, error))
   await removeAllStatementFiles(orgId).catch((error) => console.error(`[TENANT] bank statements of ${orgId}:`, error))
+  await removeAllReceiptPhotos(orgId).catch((error) => console.error(`[TENANT] receipt photos of ${orgId}:`, error))
 
   // Remove from registry
   removeFromRegistry(org.slug)
@@ -775,7 +777,7 @@ export async function hardDeleteTenant(
  * books are kept for (scripts/erp/README.md). A demo reset must never erase them:
  * the change that creates such a table names it here, in the same pull request.
  */
-export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates"]
+export const ERP_LEDGER_TABLES: readonly string[] = ["erp_legal_entities", "erp_legal_entity_signers", "erp_accounts", "erp_tax_settings", "erp_accounting_policies", "erp_item_folders", "erp_nomenclature_groups", "erp_units", "erp_item_vat_rates", "erp_warehouses", "erp_warehouse_responsibles", "erp_counterparty_folders", "erp_other_income_expenses", "erp_cost_items", "erp_posting_settings"]
 
 /**
  * Tables a content purge must SURVIVE. The `organizations` row itself is
@@ -813,6 +815,10 @@ const CONTENT_PURGE_PRESERVE = new Set<string>([
   // reset must never erase money history or make the event stream disagree
   // with the compatibility projection.
   "funds", "fund_rules", "fund_transactions", "fund_balance_projections",
+  // The cash desk's receipts and shifts (src/lib/pos): money that was really taken at a till. A
+  // receipt is never deleted — its table refuses it — so a reset that tried would stop half way.
+  // The products' barcodes are content and go with the products.
+  "pos_shifts", "pos_sales",
   // Canonical event platform. These rows are the recovery source of truth,
   // idempotency evidence and external-effect evidence; only hardDeleteTenant's
   // explicit whole-tenant cascade may remove them.

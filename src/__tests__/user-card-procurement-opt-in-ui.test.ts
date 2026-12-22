@@ -99,7 +99,7 @@ describe("Təchizat on the user card", () => {
     const created = posted.find((request) => request.url === "/api/v1/users")
     expect(created?.method).toBe("POST")
     // «İstehsal», «Anbar» and «Mühasibat uçotu» are given the same way, also where the company has not bought them yet.
-    expect(created?.body.hiddenModules).toEqual(["procurement", "manufacturing", "warehouse", "accounting"])
+    expect(created?.body.hiddenModules).toEqual(["procurement", "manufacturing", "warehouse", "accounting", "pos"])
   })
 
   it("a tick gives it", async () => {
@@ -110,7 +110,7 @@ describe("Təchizat on the user card", () => {
 
     await act(async () => { type("name", "Alıcı"); type("email", "alici@example.invalid"); type("password", "Str0ng!Passw0rd#2026") })
     await submit()
-    expect(posted.find((request) => request.url === "/api/v1/users")?.body.hiddenModules).toEqual(["manufacturing", "warehouse", "accounting"])
+    expect(posted.find((request) => request.url === "/api/v1/users")?.body.hiddenModules).toEqual(["manufacturing", "warehouse", "accounting", "pos"])
   })
 
   it("an existing card shows what the person has", async () => {
