@@ -519,6 +519,19 @@ jobs:
           TRIAL_SIGNUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           TRIAL_SIGNUP_DB_GATE: required
 
+      - name: Cash desk database gate
+        # «Kassa» (src/lib/pos), on a real Postgres: the module and the person's card
+        # decide who is let in, a cashier has one open shift, the receipt's money is
+        # counted by the server from the catalog (VAT inside, change, a split), a
+        # repeat of the press is the same receipt, a receipt is never rewritten, a
+        # return is never more than is left and goes back the way the money came,
+        # the close writes the count beside what the drawer should hold, the sale
+        # earns points by the loyalty till's rules, and another company sees none of it.
+        run: npx vitest run src/__tests__/pos-postgres.test.ts
+        env:
+          POS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          POS_DB_GATE: required
+
       - name: Loyalty wallet database gate
         # The member's card in Apple Wallet and Google Wallet, on a real
         # Postgres: a forged card token gets nothing, Google's class and card

@@ -195,6 +195,16 @@ export const EVENT_DOMAIN_CATALOG = [
     implementation: planned,
   },
   {
+    domainId: "pos",
+    title: "Cash desk",
+    // The shop's till: receipts, shifts, returns — a tenant module of its own since
+    // 2026-12-22 (docs/module-plans/trial-and-pos.md); off unless given.
+    scopes: ["pos"],
+    profiles: ["B"],
+    migrationWave: 3,
+    implementation: planned,
+  },
+  {
     domainId: "approvals",
     title: "Signatures and requests",
     // Documents sent for signature, a tenant module of its own since

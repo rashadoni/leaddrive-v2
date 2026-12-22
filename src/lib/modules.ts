@@ -1,7 +1,7 @@
 export const GROUP_MODULE_IDS = [
   "crm", "boards", "booking", "sales", "contracts", "marketing", "loyalty", "omnichannel", "social",
   "voip", "support", "finance", "approvals", "procurement", "manufacturing",
-  "warehouse", "accounting",
+  "warehouse", "accounting", "pos",
   "analytics", "mtm", "health", "insurance", "public-sector", "media",
   "energy", "settings",
 ] as const
@@ -108,6 +108,12 @@ export const MODULE_REGISTRY: Record<ModuleId, ModuleDefinition> = {
   // 20270301090000_erp_modules_off writes that down — and in no plan.
   warehouse:        { name: "Warehouse",           requires: [] },
   accounting:       { name: "Accounting",          requires: [] },
+  // «Kassa» — the shop's cash desk (docs/module-plans/trial-and-pos.md, owner
+  // 2026-12-22): goods by search or barcode, the receipt, cash and card, the
+  // cashier's shift. Off for every tenant until it is given them (migration
+  // 20270307090000_pos_module_off) and in no plan. Its receipt is not fiscal
+  // until an e-kassa device is connected — the screen says so.
+  pos:              { name: "Cash desk",           requires: [] },
   // «İmza və sorğular» (docs/module-plans/sign-approvals.md, owner 2026-12-13): any
   // PDF sent for signature, and requests somebody decides.
   // Off unless a tenant is given it; contracts keep signing under their own module.
@@ -166,6 +172,8 @@ export const LEGACY_MODULE_MAP: Record<string, GroupModuleId> = {
   manufacturing: "manufacturing",
   // ERP (scripts/erp/README.md): each module answers for its own API and nothing else.
   warehouse: "warehouse", accounting: "accounting",
+  // «Kassa»: the cash desk answers for its own API and nothing else.
+  pos: "pos",
   // «İmzalar»: documents sent for signature (docs/module-plans/sign-approvals.md).
   signatures: "approvals",
   // «Sorğular»: leave, expenses, purchases — asked by one person, decided by another.
