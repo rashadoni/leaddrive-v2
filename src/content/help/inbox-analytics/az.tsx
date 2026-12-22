@@ -59,6 +59,23 @@ export default function inboxanalyticsHelpAz() {
         </dl>
       </HelpSection>
 
+      <HelpSection title="Cavabsız müştəri xəbərdarlığı">
+        <p>
+          KPI kartlarının altında administrator <HelpKey>Xəbərdarlıq qur</HelpKey> düyməsini görür. O, müştəri yazıb, heç kim müəyyən dəqiqə ərzində cavab verməyəndə seçilmiş əməkdaşlara xəbər göndərən ayarı açır. Xəbərdarlıq <strong>söndürülmüş</strong> gəlir — onu özünüz yandırırsınız, və yandırmazdan əvvəl gözləyən müştərilər haqqında xəbər gəlmir.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Neçə dəqiqə gözləsin">2-dən 120 dəqiqəyə qədər. Altındakı sətir son 7 gündə neçə faiz söhbətin bundan gec cavab aldığını göstərir.</HelpDef>
+          <HelpDef term="Kimə xəbər getsin">Omni-Channel açıq olan əməkdaşlar. Heç kim seçilməyibsə, xəbər bütün menecer və administratorlara gedir. Hər kəs yalnız ona görünən səhifələr haqqında xəbər alır.</HelpDef>
+          <HelpDef term="Necə çatdırılsın">CRM-dəki bildiriş həmişə yazılır; telefona push və Telegram birlikdə söndürülə bilər. Telegram-ı bağlamış əməkdaşa xəbər «Götür» düyməsi ilə gəlir — bir toxunuşla yazışmanı öz üzərinə götürür.</HelpDef>
+          <HelpDef term="Hələ də cavab yoxdursa">İkinci xəbər bir dəfə, ilk xəbərdən seçdiyiniz dəqiqə sonra başqa adama gedir.</HelpDef>
+          <HelpDef term="Nə vaxt xəbər getsin">«Yalnız iş saatlarında» seçilibsə, iş vaxtından kənar yazanlar iş başlayanda bir bildirişlə gəlir.</HelpDef>
+          <HelpDef term="Nə cavab sayılır">Əməkdaşın cavabı — həmişə; AI cavabı — siz başqa cür seçməyibsinizsə. AI-ın «menecerə ötürürəm» cavabı, hazır avtocavab və «təşəkkür» cavab sayılmır.</HelpDef>
+        </dl>
+        <HelpCallout kind="tip" label="Bilməyiniz yaxşıdır">
+          Üçdən çox müştəri eyni vaxtda həddi keçəndə bir ümumi bildiriş gəlir. Müştəriyə heç nə göndərilmir. Sağdakı «Canlı nümunə» uydurma müştərilərlə rəhbərin telefonunda nə görünəcəyini göstərir — ayarı dəyişdikcə o da dəyişir. Sayt çatı bu xəbərdarlığa daxil deyil.
+        </HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Addım-addım: dövrü və filtrləri seç">
         <HelpStep n={1}>
           <p>
