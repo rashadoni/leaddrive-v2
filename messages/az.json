@@ -327,6 +327,7 @@
     "posTill": "Mal seçin, ödəniş alın, çek çıxarın",
     "posShift": "Növbənin pulu, çeklər və qaytarmalar",
     "warehousePanel": "Anbara giriş: qalıqlar, mədaxil, satış",
+    "warehouseReceipts": "Təchizatçıdan anbara gələn mal",
     "warehouseNomenclature": "Şirkətin malları və xidmətləri: CRM məhsul kataloqu ilə eyni siyahı",
     "warehouseNomenclatureGroups": "Satış gəlirinin bölündüyü qruplar",
     "warehouseUnits": "Malın hesablandığı ölçü vahidlərinin klassifikatoru",
@@ -772,6 +773,7 @@
     "posTill": "Satış ekranı",
     "posShift": "Növbə və çeklər",
     "warehousePanel": "Panel",
+    "warehouseReceipts": "Daxil olma (aktlar, qaimələr)",
     "warehouseNomenclature": "Nomenklatura",
     "warehouseNomenclatureGroups": "Nomenklatura qrupları",
     "warehouseUnits": "Ölçü vahidləri",
@@ -42094,6 +42096,7 @@
       "emptyTitle": "Bölmə açıqdır, ekranlar hazırlanır",
       "emptyText": "Əvvəlcə məhsullar və anbarlar, sonra mədaxil, satış və qalıqlar əlavə olunacaq. Hazır olan hər şey burada açılacaq.",
       "openNomenclature": "Nomenklaturanı aç",
+      "openReceipts": "Daxil olma",
       "openWarehouses": "Anbarlar",
       "openCounterparties": "Kontragentlər",
       "openOtherIncomeExpenses": "Digər gəlirlər və xərclər",
@@ -45864,6 +45867,12 @@
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },
     "errors": {
+      "NEGATIVE_STOCK": "Anbarda bu qədər mal yoxdur: qalıq sıfırdan aşağı düşərdi.",
+      "DOCUMENT_MARKED": "Sənəd silinmə üçün işarələnib: əvvəlcə işarəni götürün.",
+      "DOCUMENT_KIND_NOT_POSTED": "Bu sənəd hələ keçirilmir: keçirilmə öz bölməsi ilə gələcək.",
+      "REQUIRED": "Sənədi keçirmək üçün sahəni doldurun.",
+      "INCOMING_NUMBER": "Qaimə nömrəsi «MT» və on iki rəqəmdir.",
+      "BASED_ON_UNKNOWN": "Bu sənəd əsasında belə sənəd yaradılmır.",
       "DOCUMENT_NOT_FOUND": "Sənəd tapılmadı",
       "DOCUMENT_STALE": "Siz açandan sonra sənədi başqası yazıb. Onu yenidən açın.",
       "DOCUMENT_POSTED": "Sənəd keçirilib. Onu «Keçirməni ləğv et»-dən sonra dəyişirlər.",
@@ -45895,6 +45904,7 @@
       "FILE_TOO_BIG": "Fayl çox böyükdür: 5000 sətrə və 5 MB-a qədər.",
       "FILE_UNREADABLE": "Faylı oxumaq mümkün olmadı.",
       "FILE_NO_COLUMNS": "Cədvəldə məcburi sütunlar yoxdur.",
+      "WAREHOUSE_IN_USE": "Bu anbar sənədlərdə göstərilib: onu silmək olmaz.",
       "WAREHOUSE_NOT_FOUND": "Anbar tapılmadı.",
       "WAREHOUSE_STALE": "Siz düzəliş edərkən anbarı başqası dəyişdi. Onu yenidən açın.",
       "RESPONSIBLE_BY_HISTORY": "Məsul şəxs sahəni boşaltmaqla yox, «Dəyişikliklərin tarixçəsi»ndə silinir.",
@@ -45916,14 +45926,48 @@
     "loading": "Yüklənir",
     "numberOfDate": "{number}, {date}",
     "written": "Yazıldı: {number}",
+    "posted": "Keçirildi: {number}",
+    "postedHint": "Sənəd keçirilib: mal anbardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbardan çıxarır.",
+    "panel": "Panel",
     "markedHint": "Sənəd silinmə üçün işarələnib. O siyahıda qalır; «İşarəni götür» onu keçirilməmiş qaytarır.",
     "commands": {
+      "post": "Keçir",
+      "postAndClose": "Keçir və bağla",
+      "unpost": "Keçirilməni ləğv et",
+      "basedOn": "Əsasında yaratmaq",
       "create": "Yarat",
       "write": "Yaz",
       "mark": "Silinmə üçün işarələ",
       "unmark": "İşarəni götür"
     },
+    "kinds": {
+      "receipt": "Daxil olma (aktlar, qaimələr)",
+      "sale": "Satış (akt, qaimə)",
+      "transfer": "Malların yerdəyişməsi"
+    },
+    "operations": {
+      "goods": "Mallar (qaimə)"
+    },
+    "pick": {
+      "open": "Seçmə",
+      "title": "Seçmə",
+      "close": "Bağla",
+      "hint": "{date} tarixinə anbarda nə var. Malın yanında miqdarı yazın və sənədə köçürün.",
+      "search": "Adı və ya artikulu ilə tapın",
+      "stock": "Anbarda",
+      "take": "Sənədə köçür ({count})",
+      "needsWarehouse": "Əvvəlcə təşkilatı və anbarı seçin"
+    },
     "head": {
+      "operation": "Əməliyyat növü",
+      "incomingNumber": "Qaimə N:",
+      "incomingDate": "Tarix:",
+      "counterparty": "Kontragent",
+      "pickCounterparty": "Adı və ya VÖEN ilə tapın",
+      "contract": "Müqavilə",
+      "noContract": "Hələ müqaviləsiz",
+      "warehouse": "Anbar",
+      "chooseWarehouse": "Anbarı seçin",
       "number": "Nömrə",
       "numberLater": "Yazılanda veriləcək",
       "date": "Tarix",
@@ -45940,6 +45984,8 @@
       }
     },
     "lines": {
+      "account": "Uçot hesabı",
+      "vatAccount": "ƏDV hesabı",
       "no": "N",
       "item": "Nomenklatura",
       "pickItem": "Nomenklaturanı tapın",
@@ -45960,7 +46006,7 @@
       "none": "ƏDV-siz"
     },
     "totals": {
-      "vat": "ƏDV",
+      "vat": "ƏDV (o cümlədən)",
       "total": "Cəmi"
     },
     "states": {
@@ -45969,6 +46015,9 @@
       "marked": "Silinmə üçün işarələnib"
     },
     "problems": {
+      "incomingNumber": "«MT» və on iki rəqəm, ya da boş saxlayın",
+      "counterpartyId": "Kontragenti seçin",
+      "warehouseId": "Anbarı seçin",
       "legalEntityId": "Təşkilatı seçin",
       "itemId": "Nomenklaturanı seçin",
       "quantity": "Miqdarı yazın: sıfırdan az olmayan rəqəm",
@@ -45976,6 +46025,14 @@
       "tooBig": "Məbləğ çox böyükdür"
     },
     "list": {
+      "counterparty": "Kontragent",
+      "vat": "ƏDV məbləği",
+      "net": "ƏDV-siz məbləğ",
+      "warehouse": "Anbar",
+      "operation": "Əməliyyat növü",
+      "incomingDate": "Məd.tarixi",
+      "incomingNumber": "Məd. nömrə",
+      "missing": "Yoxdur",
       "state": "Vəziyyət",
       "date": "Tarix",
       "number": "Nömrə",

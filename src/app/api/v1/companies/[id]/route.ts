@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
@@ -160,6 +161,10 @@ export const DELETE = withRlsAuth("companies", "delete", async (_req, { orgId },
     logAudit(orgId, "delete", "company", id, existing?.name || "")
     return NextResponse.json({ success: true, data: { deleted: id } })
   } catch (e) {
+    // A company named in a document of the books («Склад», «Бухгалтерия») stays: its key refuses the delete.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") {
+      return NextResponse.json({ error: "The company is named in documents of the books", code: "COMPANY_IN_DOCUMENTS" }, { status: 409 })
+    }
     console.error(e)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

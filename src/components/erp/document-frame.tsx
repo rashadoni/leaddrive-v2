@@ -1,16 +1,18 @@
 "use client"
 
 /**
- * The frame every document of the books shares (ERP card 014): the form — organization, number, date with the time,
- * «Цены и валюта» with «НДС сверху» / «НДС в сумме», the lines with «% НДС», «НДС», «Всего», the comment — and the
- * list. Commands come as the cards bring them; here «Записать» and «Пометить на удаление / Снять пометку». No field
- * «Статус»: a marked document is struck through, as in the program. Each document (card 015 on) puts it on its page.
+ * The frame every document of the books shares: the form — organization, number, date with the time, «Цены и валюта»
+ * with «НДС сверху» / «НДС в сумме», the lines with «% НДС», «НДС», «Всего», the comment — and the list (card 014).
+ * A document names the fields of its own head (`fields`): the supplier's «Накладная №» and «от», «Контрагент»,
+ * «Договор», «Склад» (card 015). Commands come as the cards bring them: «Записать», «Провести», «Провести и закрыть»,
+ * «Отменить проведение», «Создать на основании», «Пометить на удаление / Снять пометку». No field «Статус»: a marked
+ * document is struck through, as in the program.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { Check, CircleDashed, Loader2, Plus, Save, Trash2, Undo2, X } from "lucide-react"
+import { Check, CheckCheck, ChevronDown, CircleDashed, ListPlus, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { SettingsPage } from "@/components/erp/settings-page"
@@ -20,16 +22,28 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  documentTotals, formatFigure, lineFigures, PRICE_MODES, SCALE, VAT_RATES,
+  documentTotals, formatFigure, fromUnits, lineFigures, PRICE_MODES, SCALE, toUnits, VAT_RATES,
   type LineFigures, type PriceMode, type VatRate,
 } from "@/lib/erp/document-math"
-import { DOCUMENT_LIMITS, documentDateText, type DocumentCommand, type DocumentKind } from "@/lib/erp/documents"
+import {
+  DOCUMENT_LIMITS, DOCUMENT_PAGES, documentDateText, incomingNumberOf,
+  type DocumentCommand, type DocumentKind, type Operation,
+} from "@/lib/erp/documents"
 import type { DocumentCard, DocumentHead } from "@/lib/erp/documents-store"
 import { cn } from "@/lib/utils"
 
 interface Entity { id: string; name: string }
 interface FormLine { key: string; itemId: string; itemName: string; unit: string; quantity: string; price: string; vatRate: VatRate }
-interface Form { legalEntityId: string; date: string; priceMode: PriceMode; comment: string; lines: FormLine[] }
+interface Form {
+  legalEntityId: string; date: string; priceMode: PriceMode; comment: string; lines: FormLine[]
+  operation: Operation | null; counterpartyId: string; counterpartyName: string; warehouseId: string
+  incomingNumber: string; incomingDate: string
+}
+/** The fields of a document's own head, in the order the program shows them. */
+export type HeadField = "operation" | "incoming" | "counterparty" | "contract" | "warehouse"
+/** The fields a document must have to be posted: said at their place before anything is sent. */
+const POSTING_NEEDS: readonly HeadField[] = ["counterparty", "warehouse"]
+const pressKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `press-${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
 let keys = 0
 const nextKey = () => `line-${++keys}`
@@ -38,6 +52,8 @@ const shown = (decimal: string, scale: number) => formatFigure(decimal, scale)
 
 const toForm = (card: DocumentCard): Form => ({
   legalEntityId: card.legalEntityId, date: card.date, priceMode: card.priceMode, comment: card.comment,
+  operation: card.operation ?? null, counterpartyId: card.counterpartyId ?? "", counterpartyName: card.counterpartyName ?? "",
+  warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
     quantity: shown(line.quantity, SCALE.quantity), price: shown(line.price, SCALE.price), vatRate: line.vatRate,
@@ -85,18 +101,140 @@ function ItemPicker({ line, disabled, invalid, onPick }: { line: FormLine; disab
   )
 }
 
+/** «Контрагент»: a search through the companies, as «Контрагенты» finds them — by name or VÖEN. */
+function CounterpartyPicker({ form, disabled, invalid, onPick }: { form: Form; disabled: boolean; invalid: boolean; onPick: (party: { id: string; name: string }) => void }) {
+  const t = useTranslations("erpDocuments")
+  const problemText = useErpProblem()
+  const [query, setQuery] = useState(form.counterpartyName)
+  const [found, setFound] = useState<{ id: string; name: string; voen: string }[] | null>(null)
+  const [failed, setFailed] = useState("")
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => { setQuery(form.counterpartyName) }, [form.counterpartyName])
+  const search = (text: string) => {
+    setQuery(text)
+    if (timer.current) clearTimeout(timer.current)
+    if (!text.trim()) { setFound(null); return }
+    timer.current = setTimeout(async () => {
+      try {
+        const answer = await warehouseRequest<{ counterparties: { id: string; name: string; voen: string }[] }>(`/counterparties?search=${encodeURIComponent(text.trim())}`)
+        setFound(answer.counterparties.slice(0, 20))
+        setFailed("")
+      } catch (error) {
+        setFound(null)
+        setFailed(problemText(error))
+      }
+    }, 250)
+  }
+  return (
+    <div className="relative mt-1.5">
+      <Input id="document-counterparty" value={query} disabled={disabled} onChange={(event) => search(event.target.value)} placeholder={t("head.pickCounterparty")}
+        className={cn(invalid && PROBLEM_FIELD)} data-testid="document-counterparty" autoComplete="off" />
+      {found && (
+        <ul className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border bg-popover p-1 shadow-md" data-testid="counterparty-results">
+          {found.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{t("lines.nothingFound")}</li>}
+          {found.map((party) => (
+            <li key={party.id}>
+              <button type="button" className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+                onClick={() => { onPick(party); setQuery(party.name); setFound(null) }}>
+                {party.name}{party.voen ? <span className="ml-1 text-muted-foreground tabular-nums">· {party.voen}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {failed && <p className="mt-1 text-xs text-destructive">{failed}</p>}
+    </div>
+  )
+}
+
+interface Pickable { id: string; name: string; unit: string; vatRate: VatRate | null; stock: string }
+
+/**
+ * «Подбор» («Seçmə», rule B-306): the goods with what is on the document's warehouse at its date; a quantity typed next
+ * to an item, «Sənədə köçür» adds the lines.
+ */
+function PickWindow({ kind, form, onClose, onTake }: { kind: DocumentKind; form: Form; onClose: () => void; onTake: (lines: { item: Pickable; quantity: string }[]) => void }) {
+  const t = useTranslations("erpDocuments")
+  const problemText = useErpProblem()
+  const [search, setSearch] = useState("")
+  const [items, setItems] = useState<Pickable[] | null>(null)
+  const [failed, setFailed] = useState("")
+  const [chosen, setChosen] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let live = true
+    const timer = setTimeout(() => {
+      const query = new URLSearchParams({ organization: form.legalEntityId, warehouse: form.warehouseId, at: form.date, search: search.trim() })
+      warehouseRequest<{ items: Pickable[] }>(`/documents/${kind}/pick?${query.toString()}`)
+        .then((answer) => { if (live) { setItems(answer.items); setFailed("") } })
+        .catch((error) => { if (live) setFailed(problemText(error)) })
+    }, 200)
+    return () => { live = false; clearTimeout(timer) }
+  }, [form.date, form.legalEntityId, form.warehouseId, kind, problemText, search])
+  /** An item is taken with a quantity above zero. */
+  const taken = (items ?? []).filter((item) => {
+    const counted = chosen[item.id] ? lineFigures({ quantity: chosen[item.id], price: "0", vatRate: "none" }, "on_top") : null
+    return counted !== null && !("problem" in counted) && toUnits(counted.quantity, SCALE.quantity) > 0n
+  })
+  return (
+    <div className="space-y-3 rounded-xl border bg-card p-4 md:p-5" role="dialog" aria-label={t("pick.title")} data-testid="pick-window">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">{t("pick.title")}</h2>
+        <Button variant="ghost" size="sm" onClick={onClose} data-testid="pick-close"><X className="size-4" aria-hidden /> {t("pick.close")}</Button>
+      </div>
+      <p className="text-sm text-muted-foreground">{t("pick.hint", { date: documentDateText(form.date) })}</p>
+      <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("pick.search")} aria-label={t("pick.search")} data-testid="pick-search" autoComplete="off" />
+      {failed && <p className="text-sm text-destructive" role="alert">{failed}</p>}
+      {!items ? <div className="flex justify-center py-6"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t("loading")} /></div> : (
+        <div className="max-h-80 overflow-auto rounded-lg border">
+          <table className="w-full text-sm" data-testid="pick-items">
+            <thead>
+              <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <th className="px-3 py-2">{t("lines.item")}</th>
+                <th className="px-3 py-2 text-right">{t("pick.stock")}</th>
+                <th className="px-3 py-2 text-right">{t("lines.quantity")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.length === 0 && <tr><td colSpan={3} className="px-3 py-4 text-center text-muted-foreground">{t("lines.nothingFound")}</td></tr>}
+              {items.map((item) => (
+                <tr key={item.id} className="border-b last:border-b-0" data-pick={item.id}>
+                  <td className="px-3 py-1.5">{item.name}{item.unit ? <span className="ml-1 text-muted-foreground">· {item.unit}</span> : null}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" data-testid={`pick-stock-${item.id}`}>{shown(item.stock, SCALE.quantity)}</td>
+                  <td className="px-3 py-1">
+                    <Input value={chosen[item.id] ?? ""} inputMode="decimal" onChange={(event) => setChosen((before) => ({ ...before, [item.id]: event.target.value }))}
+                      aria-label={`${t("lines.quantity")}: ${item.name}`} className="ml-auto h-8 w-28 text-right tabular-nums" data-testid={`pick-quantity-${item.id}`} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex justify-end">
+        <Button onClick={() => onTake(taken.map((item) => ({ item, quantity: chosen[item.id] })))} disabled={!taken.length} data-testid="pick-take">
+          <ListPlus className="size-4" aria-hidden /> {t("pick.take", { count: taken.length })}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 /**
  * A document's form. `id` null — a new one: it gets its number when it is first written. `pathOf` gives the address of
  * a written document, so the page moves to it.
  */
-export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
+export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = [], accountColumns = false }: {
   kind: DocumentKind
   id: string | null
   title: ReactNode
   back: { href: string; label: string }
   pathOf?: (id: string) => string
-  /** The document's own fields (card 015 on), under the head. */
+  /** More of the document's own, under the head. */
   extra?: ReactNode
+  /** The fields of the document's own head (card 015 on). */
+  fields?: readonly HeadField[]
+  /** «Счет учета» and «Счет НДС» of a line (rule B-403): empty until the accounts come (cards 023–026). */
+  accountColumns?: boolean
 }) {
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
@@ -106,10 +244,15 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
   const [commands, setCommands] = useState<DocumentCommand[]>([])
   const [form, setForm] = useState<Form | null>(null)
   const [tried, setTried] = useState(false)
+  const [triedPosting, setTriedPosting] = useState(false)
   const [failed, setFailed] = useState("")
   const [lineProblem, setLineProblem] = useState<{ line: number; field: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const [basedOpen, setBasedOpen] = useState(false)
+  const [warehouses, setWarehouses] = useState<Entity[]>([])
   const base = `/documents/${kind}`
+  const has = (field: HeadField) => fields.includes(field)
 
   const take = useCallback((next: DocumentCard) => {
     setCard(next)
@@ -119,10 +262,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
   const load = useCallback(async () => {
     try {
       if (!id) {
-        const answer = await warehouseRequest<{ document: { legalEntityId: string | null; date: string; priceMode: PriceMode; commands: DocumentCommand[] }; legalEntities: Entity[] }>(`${base}/new`)
+        const answer = await warehouseRequest<{ document: { legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[] }; legalEntities: Entity[] }>(`${base}/new`)
         setEntities(answer.legalEntities)
         setCommands(answer.document.commands)
-        setForm({ legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: [] })
+        setForm({
+          legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: [],
+          operation: answer.document.operation ?? null, counterpartyId: "", counterpartyName: "", warehouseId: answer.document.warehouseId ?? "", incomingNumber: "", incomingDate: "",
+        })
       } else {
         const answer = await warehouseRequest<{ document: DocumentCard; legalEntities: Entity[] }>(`${base}/${id}`)
         setEntities(answer.legalEntities)
@@ -134,64 +280,94 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
     }
   }, [base, id, problemText, take])
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (!has("warehouse")) return
+    let live = true
+    warehouseRequest<{ warehouses: Entity[] }>("/warehouses")
+      .then((answer) => { if (live) setWarehouses(answer.warehouses.map(({ id: one, name }) => ({ id: one, name }))) })
+      .catch(() => { if (live) setWarehouses([]) })
+    return () => { live = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
+  }, [])
 
   const figures = useMemo(() => (form ? form.lines.map((line) => lineFigures({ quantity: line.quantity, price: line.price, vatRate: line.vatRate }, form.priceMode)) : []), [form])
   const totals = useMemo(() => documentTotals(figures.filter((one): one is LineFigures => !("problem" in one))), [figures])
   const editable = commands.includes("write")
   const marked = card?.state === "marked"
+  const posted = card?.state === "posted"
 
   const change = (patch: Partial<Form>) => setForm((before) => (before ? { ...before, ...patch } : before))
   const changeLine = (key: string, patch: Partial<FormLine>) => setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.key === key ? { ...line, ...patch } : line)) }))
   const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", price: "", vatRate: "18" }] }))
   const removeLine = (key: string) => setForm((before) => before && ({ ...before, lines: before.lines.filter((line) => line.key !== key) }))
 
-  /** The first thing that keeps «Записать» from going: said at its own field. */
-  const problem = (() => {
+  /** The first thing that keeps «Записать» — or «Провести» — from going: said at its own field. */
+  const problemFor = (posting: boolean) => {
     if (!form) return null
     if (!form.legalEntityId) return { field: "legalEntityId", line: 0 }
+    if (has("incoming") && incomingNumberOf(form.incomingNumber) === null) return { field: "incomingNumber", line: 0 }
+    if (posting) {
+      for (const field of POSTING_NEEDS) {
+        if (has(field) && !(field === "counterparty" ? form.counterpartyId : form.warehouseId)) return { field: `${field}Id`, line: 0 }
+      }
+    }
     for (const [index, line] of form.lines.entries()) {
       if (!line.itemId) return { field: "itemId", line: index + 1 }
       const one = figures[index]
       if (one && "problem" in one) return { field: one.problem === "tooBig" ? "price" : one.problem, line: index + 1 }
     }
     return null
-  })()
+  }
+  const problem = problemFor(triedPosting)
   const shownProblem = tried ? (problem ?? lineProblem) : lineProblem
   const isProblem = (field: string, line = 0) => shownProblem?.field === field && shownProblem.line === line
 
-  const write = async () => {
+  /** «Записать», «Провести», «Провести и закрыть»: the form as it is on the screen, posted when asked. */
+  const write = async (how: "write" | "post" | "postAndClose" = "write") => {
     if (!form) return
+    const posting = how !== "write"
     setTried(true)
-    if (problem) return
+    setTriedPosting(posting)
+    if (problemFor(posting)) return
     setBusy(true)
     setLineProblem(null)
     try {
       const body = {
         legalEntityId: form.legalEntityId, date: form.date, priceMode: form.priceMode, comment: form.comment,
         lines: form.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity, price: line.price, vatRate: line.vatRate })),
+        ...(has("operation") && form.operation ? { operation: form.operation } : {}),
+        ...(has("counterparty") ? { counterpartyId: form.counterpartyId || null } : {}),
+        ...(has("warehouse") ? { warehouseId: form.warehouseId || null } : {}),
+        ...(has("incoming") ? { incomingNumber: form.incomingNumber, incomingDate: form.incomingDate || null } : {}),
+        ...(posting ? { post: true, key: pressKey() } : {}),
       }
       const answer = card
         ? await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}`, { method: "PATCH", body: { ...body, updatedAt: card.updatedAt } })
         : await warehouseRequest<{ document: DocumentCard }>(base, { method: "POST", body })
       take(answer.document)
       setTried(false)
+      setTriedPosting(false)
       setFailed("")
-      toast.success(t("written", { number: answer.document.number }))
-      if (!card && pathOf) router.replace(pathOf(answer.document.id))
+      toast.success(t(posting ? "posted" : "written", { number: answer.document.number }))
+      if (how === "postAndClose") router.push(back.href)
+      else if (!card && pathOf) router.replace(pathOf(answer.document.id))
     } catch (error) {
       if (error instanceof ErpError && error.code === "LINE_PROBLEM") {
         setLineProblem({ line: Number(error.more.line) || 0, field: String(error.more.field ?? "") })
+      } else if (error instanceof ErpError && error.code === "REQUIRED" && typeof error.more.field === "string") {
+        setLineProblem({ line: 0, field: error.more.field })
       }
       setFailed(problemText(error))
     } finally {
       setBusy(false)
     }
   }
-  const setMark = async (mark: boolean) => {
+  /** «Отменить проведение», «Пометить на удаление», «Снять пометку»: a press on the document as it is written. */
+  const pressOn = async (action: "unpost" | "mark" | "unmark") => {
     if (!card) return
     setBusy(true)
     try {
-      take((await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}/${mark ? "mark" : "unmark"}`, { method: "POST" })).document)
+      take((await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}/${action}`, { method: "POST", body: action === "unmark" ? {} : { key: pressKey() } })).document)
       setFailed("")
     } catch (error) {
       setFailed(problemText(error))
@@ -199,25 +375,86 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
       setBusy(false)
     }
   }
+  /** «Создать на основании»: the new document opens, not posted. */
+  const basedOn = async (target: DocumentKind) => {
+    if (!card) return
+    setBusy(true)
+    setBasedOpen(false)
+    try {
+      const made = (await warehouseRequest<{ document: DocumentCard }>(`${base}/${card.id}/based-on`, { method: "POST", body: { kind: target } })).document
+      router.push(`${DOCUMENT_PAGES[target]}/${made.id}`)
+    } catch (error) {
+      setFailed(problemText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** «Подбор» hands its lines over: a line for each item taken, the price to be typed. */
+  const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
+    setForm((before) => {
+      if (!before) return before
+      const lines = [...before.lines]
+      for (const { item, quantity } of picked) {
+        lines.push({ key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: "", vatRate: item.vatRate ?? "18" })
+      }
+      return { ...before, lines }
+    })
+    setPicking(false)
+  }
 
   const problemLine = (field: string, line = 0) => (isProblem(field, line) ? <FieldProblem text={t(`problems.${field}` as never)} testId={`problem-${field}-${line}`} /> : null)
+  const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
+  const canPick = editable && Boolean(form?.legalEntityId && form?.warehouseId)
 
   return (
     <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card ? ` ${t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}` : ""}</span>} back={back}
       actions={(
         <div className="flex flex-wrap gap-2" data-testid="document-commands">
-          {commands.includes("write") && (
-            <Button onClick={() => void write()} disabled={busy || !form} data-testid="command-write">
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} {t("commands.write")}
+          {commands.includes("postAndClose") && (
+            <Button onClick={() => void write("postAndClose")} disabled={busy || !form} data-testid="command-postAndClose">
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CheckCheck className="size-4" aria-hidden />} {t("commands.postAndClose")}
             </Button>
           )}
+          {commands.includes("write") && (
+            <Button variant={primaryIs === "write" ? "default" : "outline"} onClick={() => void write("write")} disabled={busy || !form} data-testid="command-write">
+              {busy && primaryIs === "write" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />} {t("commands.write")}
+            </Button>
+          )}
+          {commands.includes("post") && (
+            <Button variant="outline" onClick={() => void write("post")} disabled={busy || !form} data-testid="command-post">
+              <Stamp className="size-4" aria-hidden /> {t("commands.post")}
+            </Button>
+          )}
+          {commands.includes("unpost") && (
+            <Button variant="outline" onClick={() => void pressOn("unpost")} disabled={busy} data-testid="command-unpost">
+              <Undo2 className="size-4" aria-hidden /> {t("commands.unpost")}
+            </Button>
+          )}
+          {commands.includes("basedOn") && card && (
+            <div className="relative">
+              <Button variant="outline" onClick={() => setBasedOpen((open) => !open)} disabled={busy} aria-expanded={basedOpen} data-testid="command-basedOn">
+                {t("commands.basedOn")} <ChevronDown className="size-4" aria-hidden />
+              </Button>
+              {basedOpen && (
+                <ul className="absolute right-0 z-30 mt-1 min-w-56 rounded-lg border bg-popover p-1 shadow-md" data-testid="based-on-menu">
+                  {card.basedOn.map((target) => (
+                    <li key={target}>
+                      <button type="button" className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-accent" onClick={() => void basedOn(target)} data-testid={`based-on-${target}`}>
+                        {t(`kinds.${target}`)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {commands.includes("mark") && (
-            <Button variant="outline" onClick={() => void setMark(true)} disabled={busy} data-testid="command-mark">
+            <Button variant="outline" onClick={() => void pressOn("mark")} disabled={busy} data-testid="command-mark">
               <Trash2 className="size-4" aria-hidden /> {t("commands.mark")}
             </Button>
           )}
           {commands.includes("unmark") && (
-            <Button variant="outline" onClick={() => void setMark(false)} disabled={busy} data-testid="command-unmark">
+            <Button variant="outline" onClick={() => void pressOn("unmark")} disabled={busy} data-testid="command-unmark">
               <Undo2 className="size-4" aria-hidden /> {t("commands.unmark")}
             </Button>
           )}
@@ -225,9 +462,33 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
       )}>
       {failed && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert" data-testid="document-failed">{failed}</p>}
       {marked && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" data-testid="document-marked">{t("markedHint")}</p>}
+      {posted && <p className="flex items-center gap-2 rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300" data-testid="document-posted"><Check className="size-4" aria-hidden /> {t("postedHint")}</p>}
       {!form ? <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div> : (
         <div className="space-y-5">
           <div className="grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-3 md:p-5" data-testid="document-head">
+            {has("operation") && form.operation && (
+              <div className="md:col-span-3">
+                <span className="text-sm font-medium">{t("head.operation")}</span>
+                <p className="mt-1 text-sm" data-testid="document-operation">{t(`operations.${form.operation}`)}</p>
+              </div>
+            )}
+            {has("incoming") && (
+              <>
+                <div>
+                  <Label htmlFor="document-incoming-number">{t("head.incomingNumber")}</Label>
+                  <Input id="document-incoming-number" value={form.incomingNumber} disabled={!editable} maxLength={40} onChange={(event) => change({ incomingNumber: event.target.value })}
+                    onBlur={() => { const kept = incomingNumberOf(form.incomingNumber); if (kept !== null) change({ incomingNumber: kept }) }}
+                    placeholder="MT000000000000" className={cn("mt-1.5 tabular-nums", isProblem("incomingNumber") && PROBLEM_FIELD)} data-testid="document-incoming-number" autoComplete="off" />
+                  {problemLine("incomingNumber")}
+                </div>
+                <div>
+                  <Label htmlFor="document-incoming-date">{t("head.incomingDate")}</Label>
+                  <Input id="document-incoming-date" type="date" value={form.incomingDate} disabled={!editable} onChange={(event) => change({ incomingDate: event.target.value })}
+                    className="mt-1.5 tabular-nums" data-testid="document-incoming-date" />
+                </div>
+                <div className="max-md:hidden" />
+              </>
+            )}
             <div>
               <Label htmlFor="document-number">{t("head.number")}</Label>
               <Input id="document-number" value={card?.number ?? ""} readOnly placeholder={t("head.numberLater")} className="mt-1.5 bg-muted/40 tabular-nums" data-testid="document-number" />
@@ -247,6 +508,31 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
               </select>
               {problemLine("legalEntityId")}
             </div>
+            {has("counterparty") && (
+              <div>
+                <Label htmlFor="document-counterparty">{t("head.counterparty")}</Label>
+                <CounterpartyPicker form={form} disabled={!editable} invalid={isProblem("counterpartyId")} onPick={(party) => change({ counterpartyId: party.id, counterpartyName: party.name })} />
+                {problemLine("counterpartyId")}
+              </div>
+            )}
+            {has("contract") && (
+              <div>
+                <Label htmlFor="document-contract">{t("head.contract")}</Label>
+                <Input id="document-contract" value="" readOnly placeholder={t("head.noContract")} className="mt-1.5 bg-muted/40" data-testid="document-contract" />
+              </div>
+            )}
+            {has("warehouse") && (
+              <div>
+                <Label htmlFor="document-warehouse">{t("head.warehouse")}</Label>
+                <select id="document-warehouse" value={form.warehouseId} disabled={!editable} onChange={(event) => change({ warehouseId: event.target.value })}
+                  className={cn("mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm", isProblem("warehouseId") && PROBLEM_FIELD)} data-testid="document-warehouse">
+                  <option value="">{t("head.chooseWarehouse")}</option>
+                  {warehouses.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
+                  {form.warehouseId && !warehouses.some((one) => one.id === form.warehouseId) && card?.warehouseName && <option value={form.warehouseId}>{card.warehouseName}</option>}
+                </select>
+                {problemLine("warehouseId")}
+              </div>
+            )}
             {extra}
           </div>
 
@@ -275,12 +561,14 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
                     <th className="px-3 py-2.5">{t("lines.vatRate")}</th>
                     <th className="px-3 py-2.5 text-right">{t("lines.vat")}</th>
                     <th className="px-3 py-2.5 text-right">{t("lines.total")}</th>
+                    {accountColumns && <th className="px-3 py-2.5">{t("lines.account")}</th>}
+                    {accountColumns && <th className="px-3 py-2.5">{t("lines.vatAccount")}</th>}
                     <th className="w-10 px-2 py-2.5"><span className="sr-only">{t("lines.remove")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {form.lines.length === 0 && (
-                    <tr><td colSpan={9} className="px-3 py-6 text-center text-muted-foreground" data-testid="lines-empty">{t("lines.empty")}</td></tr>
+                    <tr><td colSpan={accountColumns ? 11 : 9} className="px-3 py-6 text-center text-muted-foreground" data-testid="lines-empty">{t("lines.empty")}</td></tr>
                   )}
                   {form.lines.map((line, index) => {
                     const one = figures[index]
@@ -315,6 +603,9 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-vat-${no}`}>{ok ? shown(ok.vat, SCALE.lineVat) : "—"}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
+                        {/* The accounts come with the slice of value (cards 023–026): empty, not made up. */}
+                        {accountColumns && <td className="px-3 py-2 text-muted-foreground" data-testid={`line-account-${no}`} />}
+                        {accountColumns && <td className="px-3 py-2 text-muted-foreground" data-testid={`line-vat-account-${no}`} />}
                         <td className="px-2 py-1.5 text-right">
                           {editable && (
                             <Button size="icon" variant="ghost" className="size-8" onClick={() => removeLine(line.key)} title={t("lines.remove")} data-testid={`line-remove-${no}`}>
@@ -329,13 +620,25 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
               </table>
             </div>
             <div className="flex flex-wrap items-start justify-between gap-4 border-t p-3 md:p-4">
-              {editable ? <Button variant="outline" size="sm" onClick={addLine} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button> : <span />}
+              {editable ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={addLine} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button>
+                  {has("warehouse") && (
+                    <Button variant="outline" size="sm" onClick={() => setPicking(true)} disabled={!canPick} title={canPick ? undefined : t("pick.needsWarehouse")} data-testid="line-pick">
+                      <ListPlus className="size-4" aria-hidden /> {t("pick.open")}
+                    </Button>
+                  )}
+                  {has("warehouse") && !canPick && <span className="text-xs text-muted-foreground">{t("pick.needsWarehouse")}</span>}
+                </div>
+              ) : <span />}
               <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm" data-testid="document-totals">
                 <dt className="text-muted-foreground">{t("totals.vat")}</dt><dd className="text-right tabular-nums" data-testid="total-vat">{shown(totals.vat, SCALE.money)}</dd>
                 <dt className="font-semibold">{t("totals.total")}</dt><dd className="text-right font-semibold tabular-nums" data-testid="total-total">{shown(totals.total, SCALE.money)}</dd>
               </dl>
             </div>
           </div>
+
+          {picking && <PickWindow kind={kind} form={form} onClose={() => setPicking(false)} onTake={takePicked} />}
 
           <div className="rounded-xl border bg-card p-4 md:p-5">
             <Label htmlFor="document-comment">{t("head.comment")}</Label>
@@ -349,8 +652,21 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
 
 const STATE_ICON = { draft: CircleDashed, posted: Check, marked: Trash2 } as const
 
+/** The columns of a list. The frame's own (card 014) and «Поступление»'s (rules B-401, E-02). */
+export type ListColumn = "date" | "number" | "counterparty" | "total" | "vat" | "net" | "warehouse" | "operation" | "organization" | "incomingDate" | "incomingNumber" | "author" | "comment"
+const FRAME_COLUMNS: readonly ListColumn[] = ["date", "number", "organization", "total", "author", "comment"]
+const RIGHT: readonly ListColumn[] = ["total", "vat", "net"]
+const NARROW_HIDDEN: Partial<Record<ListColumn, string>> = {
+  organization: "max-md:hidden", author: "max-lg:hidden", comment: "max-lg:hidden", vat: "max-lg:hidden", net: "max-lg:hidden",
+  warehouse: "max-md:hidden", operation: "max-xl:hidden", incomingDate: "max-lg:hidden", incomingNumber: "max-lg:hidden",
+}
+/** «Сумма без НДС»: what is left of «Сумма» without the VAT. */
+const netOf = (totals: DocumentHead["totals"]) => fromUnits(toUnits(totals.total, SCALE.money) - toUnits(totals.vat, SCALE.money), SCALE.money)
+
 /** A kind's list of documents: the newest first; a marked one struck through. */
-export function DocumentList({ kind, title, back, pathOf }: { kind: DocumentKind; title: ReactNode; back: { href: string; label: string }; pathOf: (id: string) => string }) {
+export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMNS }: {
+  kind: DocumentKind; title: ReactNode; back: { href: string; label: string }; pathOf: (id: string) => string; columns?: readonly ListColumn[]
+}) {
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
   const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean } | null>(null)
@@ -362,6 +678,24 @@ export function DocumentList({ kind, title, back, pathOf }: { kind: DocumentKind
       .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
   }, [kind, problemText])
+  const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
+    switch (column) {
+      case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>
+      case "number": return <Link href={pathOf(row.id)} className="font-medium hover:underline">{row.number}</Link>
+      case "counterparty": return row.counterpartyName
+      case "total": return shown(row.totals.total, SCALE.money)
+      case "vat": return shown(row.totals.vat, SCALE.money)
+      case "net": return shown(netOf(row.totals), SCALE.money)
+      case "warehouse": return row.warehouseName
+      case "operation": return row.operation ? t(`operations.${row.operation}`) : ""
+      case "organization": return row.legalEntityName
+      case "incomingDate": return row.incomingDate ? row.incomingDate.split("-").reverse().join(".") : ""
+      // An empty number says «Отсутствует» (rule E-02).
+      case "incomingNumber": return row.incomingNumber || <span className="text-muted-foreground">{t("list.missing")}</span>
+      case "author": return row.authorName
+      case "comment": return <span className="line-clamp-1">{row.comment}</span>
+    }
+  }
   return (
     <SettingsPage title={title} back={back}
       actions={data?.mayWrite ? <Button asChild data-testid="document-create"><Link href={pathOf("new")}><Plus className="size-4" aria-hidden /> {t("commands.create")}</Link></Button> : undefined}>
@@ -372,28 +706,23 @@ export function DocumentList({ kind, title, back, pathOf }: { kind: DocumentKind
             <thead>
               <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <th className="w-10 px-3 py-2.5"><span className="sr-only">{t("list.state")}</span></th>
-                <th className="px-3 py-2.5">{t("list.date")}</th>
-                <th className="px-3 py-2.5">{t("list.number")}</th>
-                <th className="px-3 py-2.5 max-md:hidden">{t("list.organization")}</th>
-                <th className="px-3 py-2.5 text-right">{t("list.total")}</th>
-                <th className="px-3 py-2.5 max-lg:hidden">{t("list.author")}</th>
-                <th className="px-3 py-2.5 max-lg:hidden">{t("list.comment")}</th>
+                {columns.map((column) => (
+                  <th key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "text-right", NARROW_HIDDEN[column])} data-column={column}>{t(`list.${column}`)}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {data.documents.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
+              {data.documents.length === 0 && <tr><td colSpan={columns.length + 1} className="px-3 py-8 text-center text-muted-foreground" data-testid="documents-empty">{t("list.empty")}</td></tr>}
               {data.documents.map((row) => {
                 const Icon = STATE_ICON[row.state]
                 const marked = row.state === "marked"
                 return (
                   <tr key={row.id} className={cn("border-b last:border-b-0", marked && "text-muted-foreground line-through")} data-document={row.number} data-state={row.state}>
                     <td className="px-3 py-2.5"><Icon className={cn("size-4", row.state === "posted" ? "text-emerald-600" : "text-muted-foreground")} aria-label={t(`states.${row.state}`)} /></td>
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums"><Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link></td>
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums"><Link href={pathOf(row.id)} className="font-medium hover:underline">{row.number}</Link></td>
-                    <td className="px-3 py-2.5 max-md:hidden">{row.legalEntityName}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{shown(row.totals.total, SCALE.money)}</td>
-                    <td className="px-3 py-2.5 max-lg:hidden">{row.authorName}</td>
-                    <td className="px-3 py-2.5 max-lg:hidden"><span className="line-clamp-1">{row.comment}</span></td>
+                    {columns.map((column) => (
+                      <td key={column} className={cn("px-3 py-2.5", RIGHT.includes(column) && "whitespace-nowrap text-right tabular-nums", (column === "date" || column === "number" || column === "incomingDate") && "whitespace-nowrap tabular-nums", NARROW_HIDDEN[column])}
+                        data-cell={column}>{cell(row, column)}</td>
+                    ))}
                   </tr>
                 )
               })}

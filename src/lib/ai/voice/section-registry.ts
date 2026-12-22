@@ -350,6 +350,7 @@ export const NO_DATA_SECTIONS: Record<string, "surface" | "config" | "bespoke" |
   manufacturing_reports: "surface",
   // The ERP sections open empty: there is nothing to read until their cards bring the data.
   warehouse: "surface",
+  warehouse_receipts: "surface",
   warehouse_nomenclature: "surface",
   "warehouse_nomenclature-groups": "surface",
   warehouse_units: "surface",
