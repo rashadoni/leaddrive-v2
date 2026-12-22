@@ -34,6 +34,7 @@ import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } fr
 import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
+import { WHATSAPP_NUMBER_NOTIFICATION_ENTITY, WHATSAPP_NUMBER_NOTIFICATION_URL } from "@/lib/whatsapp-number-notice"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
 import { discussionNoticeUrl } from "@/lib/discussions/model"
 import { FINANCE_NOTICE_PATHS } from "@/lib/finance/notice-paths"
@@ -62,6 +63,8 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     case AI_BUDGET_NOTIFICATION_ENTITY: return AI_BUDGET_NOTIFICATION_URL
     // The company mail got connected, stopped working or was given up: «Настройки → Почта компании».
     case COMPANY_MAIL_NOTIFICATION_ENTITY: return COMPANY_MAIL_NOTIFICATION_URL
+    // A WhatsApp number's key or a signing template: the key is replaced in «Настройки → Каналы».
+    case WHATSAPP_NUMBER_NOTIFICATION_ENTITY: return WHATSAPP_NUMBER_NOTIFICATION_URL
     case SEQUENCE_DIGEST_ENTITY: return SEQUENCE_DIGEST_URL
     case "task":    return `/tasks/${entityId}`
     // A link that lands on the notifications page when the notification is

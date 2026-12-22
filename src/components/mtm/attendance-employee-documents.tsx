@@ -318,10 +318,10 @@ export function LinkAndMessage({ days, message, disabled, onDays, onMessage }: {
 type FileRow = { id: string; title: string; fileName: string; mimeType: string; fileSize: number; createdAt: string; uploadedBy: string | null }
 
 /** The card's «Sənədlər» tab. */
-export function EmployeeDocumentsPanel({ agentId, name }: { agentId: string; name: string }) {
+export function EmployeeDocumentsPanel({ agentId, name, sendNow = false }: { agentId: string; name: string; /** Opens on the send form: the card's «Sənəd göndər». */ sendNow?: boolean }) {
   const t = useTranslations("personnelDocuments"), when = useDay()
   const [choices, setChoices] = useState<DocumentChoices | null>(null), [files, setFiles] = useState<{ files: FileRow[]; manageable: boolean } | null>(null)
-  const [error, setError] = useState<string | null>(null), [sending, setSending] = useState(false), [notice, setNotice] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null), [sending, setSending] = useState(sendNow), [notice, setNotice] = useState<string | null>(null)
   const [upload, setUpload] = useState<File | null>(null), [uploadTitle, setUploadTitle] = useState(""), [uploading, setUploading] = useState(false), [fileError, setFileError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
   const load = useCallback(async () => {

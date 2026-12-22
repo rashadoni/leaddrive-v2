@@ -386,7 +386,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "personnel-leave": "Personnel · Leave",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
-  "voip-insights": "VoIP Insights",
+  "voip-insights": "Conversation Intelligence",
   "voip-insights-call": "A Call's Card",
   "voip-insights-people": "Operators & the Quality Checklist",
   "web-to-lead": "Web to Lead",

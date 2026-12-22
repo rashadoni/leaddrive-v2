@@ -1435,6 +1435,20 @@ jobs:
           INBOX_UNANSWERED_ALERT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           INBOX_UNANSWERED_ALERT_DB_GATE: required
 
+      - name: WhatsApp key watch database gate
+        # The hourly look at the WhatsApp numbers (src/lib/whatsapp-key-watch,
+        # src/lib/esign/signing-template-upkeep): a key Meta stops accepting is told to
+        # that organization's working administrators, each in his own bell and language,
+        # once, with a reminder a day; a minute Meta does not answer in changes nothing;
+        # a key pasted into the number's form is the key the number uses; the missing
+        # signing templates are submitted and Meta's decision is told once; the dev-box
+        # watch's own statement reads the same state. Real watch, bell route and channel
+        # save route; FORCE RLS, no BYPASSRLS; Meta, push and mail are stood in.
+        run: npx vitest run src/__tests__/whatsapp-key-watch-postgres.test.ts
+        env:
+          WHATSAPP_KEY_WATCH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          WHATSAPP_KEY_WATCH_DB_GATE: required
+
       - name: Inbox comments board database gate
         # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
         # src/lib/inbox/comment-keyword-rules): a comment one organization received is
@@ -1588,6 +1602,18 @@ jobs:
         env:
           PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci --include=dev
+
+      - name: Prisma schema headroom (BLOCKING)
+        # `prisma generate` gets the description of the whole schema as one
+        # string, and V8 has a longest one. On 2026-12-22 the schema stood at
+        # 99.8 % of it: eight more tables, and every pull request and every
+        # deploy would have stopped at «Generate Prisma client». Prints the
+        # number on every pull request, whether or not the client comes from the
+        # cache, and stops the one that leaves less than a tenth. Before the
+        # generate, so the number is there even when the generate is what fails.
+        # deploy.yml only prints it: two pull requests that were each fine must
+        # not hold up a release together.
+        run: node scripts/ci/measure-prisma-dmmf.mjs --min-free 10
 
       - name: Cache generated Prisma client
         # The key static-checks-db and deploy.yml use: schema + pinned Prisma.

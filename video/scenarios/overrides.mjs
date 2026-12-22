@@ -3950,11 +3950,15 @@ export default {
   // «Söhbət analitikası», 1 of 3: where to look. Route /voip/insights.
   "voip-insights": {
     route: "/voip/insights",
-    title: { az: "Söhbət analitikası" },
+    title: { az: "Söhbət analitikası", en: "Conversation Intelligence", ru: "AI-аналитика звонков" },
     scenes: [
       {
         ready: CQ_GREETING,
-        voice: { az: "Bu, «Söhbət analitikası»dır. Hər gün onlarla zəng olur və hamısını dinləməyə heç kimin vaxtı yoxdur. Burada AI hər bitmiş zəngi bir dəfə oxuyur və sizə yalnız baxmağa dəyən zəngləri göstərir. Yuxarıdakı salam bu həftənin xülasəsidir: neçə zəng təhlil edildi, neçəsinə baxmaq yaxşı olar və hansılar yaxşı bitdi." },
+        voice: {
+          az: "Bu, «Söhbət analitikası»dır. Hər gün onlarla zəng olur və hamısını dinləməyə heç kimin vaxtı yoxdur. Burada AI hər bitmiş zəngi bir dəfə oxuyur və sizə yalnız baxmağa dəyən zəngləri göstərir. Yuxarıdakı salam bu həftənin xülasəsidir: neçə zəng təhlil edildi, neçəsinə baxmaq yaxşı olar və hansılar yaxşı bitdi.",
+          en: "This is Conversation Intelligence. There are dozens of calls every day, and nobody has time to listen to them all. Here the AI reads every finished call once and shows you only the calls worth a look. The lines at the top sum up the week: how many calls were analysed, how many are worth a look, and how many ended well.",
+          ru: "Это «AI-аналитика звонков». Звонков каждый день десятки, и слушать их все некому. Здесь искусственный интеллект один раз читает каждый законченный звонок и показывает только те, на которые стоит посмотреть. Строки вверху — итог недели: сколько звонков разобрано, сколько стоит посмотреть и сколько закончились хорошо.",
+        },
         do: async (p, l, h) => {
           await h.moveTo(CQ_GREETING);
           await h.holdUntil(0.55);
@@ -3962,7 +3966,11 @@ export default {
         },
       },
       {
-        voice: { az: "Altındakı kartlar eyni şeyi rəqəmlə deyir: diqqət tələb edən zənglər, narazı ayrılan müştərilər, xilas edilən zənglər, şikayət niyyəti və operatorun davranışı. Hər kart həm də düymədir — basanda siyahıda yalnız o zənglər qalır." },
+        voice: {
+          az: "Altındakı kartlar eyni şeyi rəqəmlə deyir: diqqət tələb edən zənglər, narazı ayrılan müştərilər, xilas edilən zənglər, şikayət niyyəti və operatorun davranışı. Hər kart həm də düymədir — basanda siyahıda yalnız o zənglər qalır.",
+          en: "The tiles below say the same in numbers: calls that need attention, customers who left dissatisfied, saved calls, complaint intent and the operator's conduct. Every tile is also a button: press it, and only those calls stay in the list.",
+          ru: "Плитки ниже говорят то же цифрами: звонки, которые требуют внимания, клиенты, ушедшие недовольными, спасённые звонки, намерение жаловаться и поведение оператора. Каждая плитка — ещё и кнопка: нажмите, и в списке останутся только эти звонки.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_TILES);
           await h.holdUntil(0.3);
@@ -3972,7 +3980,11 @@ export default {
         },
       },
       {
-        voice: { az: "Məsələn, «Müştəri narazı ayrıldı» kartını basaq. Siyahıda yalnız söhbəti narazı bitən zənglər qaldı — günün sonunda kimə geri zəng etmək lazım olduğunu buradan görürsünüz." },
+        voice: {
+          az: "Məsələn, «Müştəri narazı ayrıldı» kartını basaq. Siyahıda yalnız söhbəti narazı bitən zənglər qaldı — günün sonunda kimə geri zəng etmək lazım olduğunu buradan görürsünüz.",
+          en: "Let's press «Customer left dissatisfied», for example. Only the calls that ended with an unhappy customer stay in the list — this is where you see who to call back before the day ends.",
+          ru: "Нажмём, например, «Клиент ушёл недовольным». В списке остались только звонки, которые клиент закончил недовольным, — отсюда видно, кому стоит перезвонить до конца дня.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TILE_UPSET);
           await waitFor(p, CQ_FIRST_QUOTE);
@@ -3981,7 +3993,11 @@ export default {
         },
       },
       {
-        voice: { az: "Hər sətirdə kimin zəng etdiyi, nə vaxt olduğu, hansı siqnal tapıldığı və ən vacibi — sözlərin özü, sitat kimi görünür. AI uydurmur: sitat zəngin mətnində tapılmasa, siqnal sizə göstərilmir." },
+        voice: {
+          az: "Hər sətirdə kimin zəng etdiyi, nə vaxt olduğu, hansı siqnal tapıldığı və ən vacibi — sözlərin özü, sitat kimi görünür. AI uydurmur: sitat zəngin mətnində tapılmasa, siqnal sizə göstərilmir.",
+          en: "Every row shows who called, when, which signal was found and, most important, the words themselves, as a quote. The AI does not make things up: if the quote is not in the text of the call, the signal is not shown to you.",
+          ru: "В каждой строке — кто звонил, когда, какой сигнал найден и, главное, сами слова, цитатой. Искусственный интеллект не выдумывает: если цитаты нет в тексте звонка, сигнал вам не покажут.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_FIRST_QUOTE);
           await h.holdUntil(0.7);
@@ -3989,7 +4005,11 @@ export default {
         },
       },
       {
-        voice: { az: "Düymələrlə siyahını bölürsünüz. «Müştəri haqqında» — şikayət edəcəyini deyən, getmək istəyən, ikinci dəfə zəng edən müştərilər. «Operator haqqında» — kobud söz, problemi başqasının üstünə atmaq, müştərinin sözünü kəsmək." },
+        voice: {
+          az: "Düymələrlə siyahını bölürsünüz. «Müştəri haqqında» — şikayət edəcəyini deyən, getmək istəyən, ikinci dəfə zəng edən müştərilər. «Operator haqqında» — kobud söz, problemi başqasının üstünə atmaq, müştərinin sözünü kəsmək.",
+          en: "The buttons split the list. «About the customer» — customers who say they will complain, want to leave, or are calling a second time. «About the operator» — rude words, passing the problem to someone else, speaking over the customer.",
+          ru: "Кнопки делят список. «О клиенте» — клиенты, которые обещают жаловаться, хотят уйти или звонят второй раз. «Об операторе» — грубые слова, перекладывание проблемы на других, перебивание клиента.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_FILTER_CUSTOMER);
           await h.holdUntil(0.5);
@@ -3997,7 +4017,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Yaxşı nümunələr» isə əksinədir: narazı başlayıb razı bitən zənglər. Komandaya nəyin işlədiyini göstərmək üçün ən yaxşı material budur." },
+        voice: {
+          az: "«Yaxşı nümunələr» isə əksinədir: narazı başlayıb razı bitən zənglər. Komandaya nəyin işlədiyini göstərmək üçün ən yaxşı material budur.",
+          en: "«Good examples» are the opposite: calls that began with an unhappy customer and ended well. This is the best material to show the team what works.",
+          ru: "«Хорошие примеры» — наоборот: звонки, которые начались с недовольства, а закончились хорошо. Это лучший материал, чтобы показать команде, что работает.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_FILTER_GOOD);
           await waitFor(p, CQ_FIRST_QUOTE);
@@ -4006,7 +4030,11 @@ export default {
         },
       },
       {
-        voice: { az: "Sağdakı kart AI-nin nə qədər düz tapdığını göstərir. Siz siqnallara «Düzdür» və ya «Səhvdir» dedikcə, hər növ üzrə dəqiqlik burada görünür. Beləcə nəyə güvənmək, nəyi yoxlamaq lazım olduğunu rəqəmlə bilirsiniz." },
+        voice: {
+          az: "Sağdakı kart AI-nin nə qədər düz tapdığını göstərir. Siz siqnallara «Düzdür» və ya «Səhvdir» dedikcə, hər növ üzrə dəqiqlik burada görünür. Beləcə nəyə güvənmək, nəyi yoxlamaq lazım olduğunu rəqəmlə bilirsiniz.",
+          en: "The card on the right shows how often the AI is right. As you mark signals «Right» or «A mistake», the accuracy of every kind of signal appears here. So you know in numbers what to trust and what to check.",
+          ru: "Карточка справа показывает, насколько искусственный интеллект прав. Вы отмечаете сигналы «Верно» или «Ошибка», и здесь видна точность по каждому виду сигнала. Так вы в цифрах знаете, чему можно верить, а что стоит перепроверять.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_FILTER_ATTENTION);
           await h.holdUntil(0.15);
@@ -4014,7 +4042,11 @@ export default {
         },
       },
       {
-        voice: { az: "Dövrü yuxarıdan seçirsiniz: bu gün, son yeddi, otuz və ya doxsan gün. Seçdiyiniz dövr, vərəq və süzgəc ünvanda qalır — linki həmkarınıza göndərsəniz, o da eyni siyahını görəcək." },
+        voice: {
+          az: "Dövrü yuxarıdan seçirsiniz: bu gün, son yeddi, otuz və ya doxsan gün. Seçdiyiniz dövr, vərəq və süzgəc ünvanda qalır — linki həmkarınıza göndərsəniz, o da eyni siyahını görəcək.",
+          en: "You choose the period at the top: today, the last seven, thirty or ninety days. The period, the tab and the filter stay in the address: send the link to a colleague, and they will see the same list.",
+          ru: "Период выбирается вверху: сегодня, последние семь, тридцать или девяносто дней. Период, вкладка и фильтр остаются в адресе: отправьте ссылку коллеге, и он увидит тот же список.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_PERIOD_30);
           await h.holdUntil(0.6);
@@ -4022,7 +4054,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Bütün zənglər» vərəqində təhlil edilmiş hər zəng var, siqnalı olmayanlar da: qısa məzmunu, mövzuları və müştərinin əhvalı." },
+        voice: {
+          az: "«Bütün zənglər» vərəqində təhlil edilmiş hər zəng var, siqnalı olmayanlar da: qısa məzmunu, mövzuları və müştərinin əhvalı.",
+          en: "The «All calls» tab holds every analysed call, including those with no signal: a short summary, the topics and the customer's mood.",
+          ru: "На вкладке «Все звонки» — каждый разобранный звонок, в том числе без сигналов: краткое содержание, темы и настроение клиента.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_CALLS);
           await waitFor(p, CQ_ALL_CALLS);
@@ -4031,7 +4067,11 @@ export default {
         },
       },
       {
-        voice: { az: "Hər hansı zəngi açanda onun kartı açılır: nə ölçüldü, nə deyildi, AI nə düşünür və söhbətin özü. Bu barədə növbəti videoda danışırıq." },
+        voice: {
+          az: "Hər hansı zəngi açanda onun kartı açılır: nə ölçüldü, nə deyildi, AI nə düşünür və söhbətin özü. Bu barədə növbəti videoda danışırıq.",
+          en: "Opening any call shows its card: what was measured, what was said, what the AI thinks, and the conversation itself. That is the next video.",
+          ru: "Любой звонок открывает свою карточку: что измерено, что сказано, как звонок оценил искусственный интеллект и сам разговор. О ней — в следующем ролике.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_ATTENTION);
           await waitFor(p, CQ_ROW_RAUF);
@@ -4046,13 +4086,17 @@ export default {
   // «Növbəti zəng» is there. Route /voip/insights/* in video-assets.
   "voip-insights-call": {
     route: "/voip/insights",
-    title: { az: "Zəngin kartı" },
+    title: { az: "Zəngin kartı", en: "A Call's Card", ru: "Карточка звонка" },
     // The film starts on the queue and is shown on a call's page: its poster is the card, not the queue.
     posterAfterScene: 1,
     scenes: [
       {
         ready: CQ_ROW_RAUF,
-        voice: { az: "Siyahıdan bir zəngi açaq — Rauf Qasımovun müştəri ilə söhbəti. Kartın yuxarısında «Bu səhifə necə yaranıb?» var: zəng bitdi, AI onu bir dəfə oxudu, CRM hər sitatı zəngin mətnində yoxladı, qərar isə sizindir." },
+        voice: {
+          az: "Siyahıdan bir zəngi açaq — Rauf Qasımovun müştəri ilə söhbəti. Kartın yuxarısında «Bu səhifə necə yaranıb?» var: zəng bitdi, AI onu bir dəfə oxudu, CRM hər sitatı zəngin mətnində yoxladı, qərar isə sizindir.",
+          en: "Let's open a call from the list — Rauf Gasimov's conversation with a customer. At the top of the card is «How this page was made»: the call ended, the AI read it once, the CRM checked every quote against the text of the call, and you decide.",
+          ru: "Откроем звонок из списка — разговор Рауфа Гасымова с клиентом. Вверху карточки — «Как сделана эта страница»: звонок закончился, искусственный интеллект прочитал его один раз, CRM проверила каждую цитату по тексту звонка, а решаете вы.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_OPEN_RAUF);
           await waitFor(p, CQ_GUIDE, 30000);
@@ -4061,7 +4105,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Niyə bu zəng?» bloku qısa cavab verir: müştəri ikinci dəfə zəng etdiyini deyib, operator onun sözünü tez-tez kəsib, söhbətdə uzun sükut olub. Səbəbi basanda səhifə həmin siqnala gedir." },
+        voice: {
+          az: "«Niyə bu zəng?» bloku qısa cavab verir: müştəri ikinci dəfə zəng etdiyini deyib, operator onun sözünü tez-tez kəsib, söhbətdə uzun sükut olub. Səbəbi basanda səhifə həmin siqnala gedir.",
+          en: "The «Why it is here» block answers briefly: this is not the customer's first contact about the matter, the customer ended the call dissatisfied, and the operator often spoke over him. Press a reason, and the page goes to that signal.",
+          ru: "Блок «Почему он здесь» отвечает коротко: клиент обращается по этому вопросу не в первый раз, закончил разговор недовольным, а оператор часто говорил поверх него. Нажмите на причину — страница перейдёт к этому сигналу.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_WHY);
           await h.holdUntil(0.75);
@@ -4069,7 +4117,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Bu zəngdə» zolağı kartın bölmələridir. «Ölçülüb»ü basaq və «Bu nədir?» düyməsinə baxaq: hər blok özünü üç sətirlə izah edir — nədir, haradan gəlir və siz nə edə bilərsiniz." },
+        voice: {
+          az: "«Bu zəngdə» zolağı kartın bölmələridir. «Ölçülüb»ü basaq və «Bu nədir?» düyməsinə baxaq: hər blok özünü üç sətirlə izah edir — nədir, haradan gəlir və siz nə edə bilərsiniz.",
+          en: "The «In this call» strip is the card's sections. Let's press «Measured» and open «What is this?»: every block explains itself in three lines — what it is, where it comes from, and what you can do.",
+          ru: "Полоса «В этом звонке» — разделы карточки. Нажмём «Измерено» и откроем «Что это?»: каждый блок объясняет себя тремя строками — что это, откуда взялось и что вы можете сделать.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("measured"));
           await h.holdUntil(0.45);
@@ -4080,7 +4132,11 @@ export default {
         },
       },
       {
-        voice: { az: "Bu blokda rəy yoxdur, yalnız ölçü var. Operatorun və müştərinin səsi ayrıca yazılıb, ona görə CRM kimin nə qədər danışdığını, operatorun müştərinin sözünü neçə dəfə kəsdiyini və ən uzun sükutun nə qədər çəkdiyini saniyəsinə qədər bilir." },
+        voice: {
+          az: "Bu blokda rəy yoxdur, yalnız ölçü var. Operatorun və müştərinin səsi ayrıca yazılıb, ona görə CRM kimin nə qədər danışdığını, operatorun müştərinin sözünü neçə dəfə kəsdiyini və ən uzun sükutun nə qədər çəkdiyini saniyəsinə qədər bilir.",
+          en: "This block holds no opinions, only measurements. The operator and the customer are recorded on separate tracks, so the CRM knows to the second who spoke for how long, how many times the operator spoke over the customer, and how long the longest silence lasted.",
+          ru: "В этом блоке нет мнений, только измерения. Голоса оператора и клиента записаны отдельно, поэтому CRM до секунды знает, кто сколько говорил, сколько раз оператор перебил клиента и сколько длилась самая долгая тишина.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_EXPLAIN("measured"));
           await h.hover(CQ_TALK_SHARE);
@@ -4089,7 +4145,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Deyilib» blokunda zəngdə həqiqətən səslənən sözlər var. Hər siqnalın altında sitat və «Söhbətdə göstər» düyməsi durur — basanda səhifə söhbətin həmin yerinə enir və replika işıqlanır." },
+        voice: {
+          az: "«Deyilib» blokunda zəngdə həqiqətən səslənən sözlər var. Hər siqnalın altında sitat və «Söhbətdə göstər» düyməsi durur — basanda səhifə söhbətin həmin yerinə enir və replika işıqlanır.",
+          en: "The «Said» block holds words that were really spoken. Under every signal there is a quote and the «Show in the conversation» button: press it, and the page moves down to that place in the conversation and the turn lights up.",
+          ru: "В блоке «Сказано» — слова, которые действительно прозвучали. Под каждым сигналом — цитата и кнопка «Показать в разговоре»: нажмите, и страница опустится к этому месту разговора, а реплика подсветится.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("said"));
           await h.holdUntil(0.3);
@@ -4099,7 +4159,11 @@ export default {
         },
       },
       {
-        voice: { az: "Siqnalla razısınızsa «Düzdür», AI səhv edibsə «Səhvdir» basın. Səhv siqnal bütün hesablamalardan çıxır, düz olanlar isə AI-yə nə qədər güvənmək olacağını göstərir." },
+        voice: {
+          az: "Siqnalla razısınızsa «Düzdür», AI səhv edibsə «Səhvdir» basın. Səhv siqnal bütün hesablamalardan çıxır, düz olanlar isə AI-yə nə qədər güvənmək olacağını göstərir.",
+          en: "If you agree with a signal, press «Right»; if the AI got it wrong, press «A mistake». A mistaken signal leaves every count, and the right ones show how far the AI can be trusted.",
+          ru: "Если вы согласны с сигналом, нажмите «Верно», если нет — «Ошибка». Ошибочный сигнал уходит из всех подсчётов, а верные показывают, насколько искусственному интеллекту можно доверять.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("said"));
           await h.holdUntil(0.25);
@@ -4107,7 +4171,11 @@ export default {
         },
       },
       {
-        voice: { az: "«AI-nin qiyməti» isə rəydir, ona görə ayrıca rəfdə durur: müştərinin əhvalı əvvəldə, ən pis anda və sonda, söhbətin necə bitdiyi və AI-nin nə qədər əmin olduğu." },
+        voice: {
+          az: "«AI-nin qiyməti» isə rəydir, ona görə ayrıca rəfdə durur: müştərinin əhvalı əvvəldə, ən pis anda və sonda, söhbətin necə bitdiyi və AI-nin nə qədər əmin olduğu.",
+          en: "«AI's judgement» is an opinion, so it stands on a shelf of its own: the customer's mood at the start, at the worst moment and at the end, how the call ended, and how sure the AI is.",
+          ru: "«Оценка искусственного интеллекта» — это уже мнение, поэтому она стоит на отдельной полке: настроение клиента в начале, в худший момент и в конце, чем закончился разговор и насколько эта оценка уверенная.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("judged"));
           await h.holdUntil(0.35);
@@ -4115,7 +4183,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Keyfiyyət siyahısı» şirkətinizin suallarıdır: operator salamlaşdımı, müştərini başa düşdüyünü yoxladımı, gözlətməzdən əvvəl xəbərdarlıq etdimi, növbəti addımı dedimi. «Bəli» yalnız operatorun öz sözü ilə yazılır." },
+        voice: {
+          az: "«Keyfiyyət siyahısı» şirkətinizin suallarıdır: operator salamlaşdımı, müştərini başa düşdüyünü yoxladımı, gözlətməzdən əvvəl xəbərdarlıq etdimi, növbəti addımı dedimi. «Bəli» yalnız operatorun öz sözü ilə yazılır.",
+          en: "The «Quality checklist» is your company's questions: did the operator greet the customer, make sure he understood the matter, warn before making the customer wait, name the next step. A «yes» is written only on the operator's own words.",
+          ru: "«Чек-лист качества» — вопросы вашей компании: поздоровался ли оператор, уточнил ли вопрос клиента, предупредил ли, прежде чем попросить подождать, назвал ли следующий шаг. «Да» ставится только на словах самого оператора.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("checklist"));
           await h.holdUntil(0.3);
@@ -4123,7 +4195,11 @@ export default {
         },
       },
       {
-        voice: { az: "Operator cavabla razı deyilsə, «Razı deyiləm» yazır. Burada Rauf gözlətməzdən əvvəl xəbərdarlıq etdiyini deyir. Qərarı rəhbər verir — qəbul edir və ya rədd edir, hər ikisi jurnalda qalır." },
+        voice: {
+          az: "Operator cavabla razı deyilsə, «Razı deyiləm» yazır. Burada Rauf gözlətməzdən əvvəl xəbərdarlıq etdiyini deyir. Qərarı rəhbər verir — qəbul edir və ya rədd edir, hər ikisi jurnalda qalır.",
+          en: "An operator who does not agree with an answer presses «I disagree» and writes why. Here Rauf says he did warn the customer before making him wait. The supervisor decides — accepts or rejects — and both decisions stay in the journal.",
+          ru: "Если оператор не согласен с ответом, он нажимает «Не согласен» и пишет почему. Здесь Рауф говорит, что предупредил клиента, прежде чем попросить подождать. Решает руководитель: принимает или отклоняет, и оба решения остаются в журнале.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_ANSWER_HOLD);
           await h.holdUntil(0.7);
@@ -4131,7 +4207,11 @@ export default {
         },
       },
       {
-        voice: { az: "Ən aşağıda söhbətin özüdür: solda müştəri, sağda operator, hər replikanın vaxtı ilə. Siqnal olan replikalar işarələnib — işarəni basanda yuxarıda həmin siqnala qayıdırsınız." },
+        voice: {
+          az: "Ən aşağıda söhbətin özüdür: solda müştəri, sağda operator, hər replikanın vaxtı ilə. Siqnal olan replikalar işarələnib — işarəni basanda yuxarıda həmin siqnala qayıdırsınız.",
+          en: "At the very bottom is the conversation itself: the customer on the left, the operator on the right, every turn with its time. Turns that carry a signal are marked: press the mark, and you return to that signal above.",
+          ru: "В самом низу — сам разговор: слева клиент, справа оператор, у каждой реплики своё время. Реплики с сигналом отмечены: нажмите на метку, и вернётесь наверх, к этому сигналу.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_SECTION("transcript"));
           await h.holdUntil(0.3);
@@ -4141,7 +4221,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Növbəti zəng» sizi siyahıdakı növbəti zəngə aparır. Beləcə növbəni siyahıya qayıtmadan, bir-bir keçirsiniz." },
+        voice: {
+          az: "«Növbəti zəng» sizi siyahıdakı növbəti zəngə aparır. Beləcə növbəni siyahıya qayıtmadan, bir-bir keçirsiniz.",
+          en: "«Next call» takes you to the next call in the list. So you go through the queue one call after another, without returning to the list.",
+          ru: "«Следующий звонок» ведёт к следующему звонку списка. Так вы проходите очередь звонок за звонком, не возвращаясь в список.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_WALK);
           await h.holdUntil(0.7);
@@ -4154,11 +4238,15 @@ export default {
   // «Söhbət analitikası», 3 of 3: the operators and the company's checklist.
   "voip-insights-people": {
     route: "/voip/insights?view=people",
-    title: { az: "Operatorlar və keyfiyyət siyahısı" },
+    title: { az: "Operatorlar və keyfiyyət siyahısı", en: "Operators & the Quality Checklist", ru: "Операторы и чек-лист" },
     scenes: [
       {
         ready: CQ_PEOPLE_TABLE,
-        voice: { az: "«Operatorlar» vərəqi hər operatorun işini komandası ilə müqayisə edir. Yuxarıda qərarınızı gözləyən etirazlar var: operator cavabla razı deyil, siz zəngi açıb qərar verirsiniz." },
+        voice: {
+          az: "«Operatorlar» vərəqi hər operatorun işini komandası ilə müqayisə edir. Yuxarıda qərarınızı gözləyən etirazlar var: operator cavabla razı deyil, siz zəngi açıb qərar verirsiniz.",
+          en: "The «Operators» tab compares every operator's work with their team. At the top are the disagreements waiting for your decision: an operator disagrees with an answer, you open the call and decide.",
+          ru: "Вкладка «Операторы» сравнивает работу каждого оператора с его командой. Вверху — несогласия, которые ждут вашего решения: оператор не согласен с ответом, вы открываете звонок и решаете.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_DISPUTES);
           await h.holdUntil(0.7);
@@ -4166,7 +4254,11 @@ export default {
         },
       },
       {
-        voice: { az: "Cədvəldə hər operatorun zəngləri, keyfiyyət siyahısının faizi, çətin zənglərin, narazı ayrılanların və xilas edilən zənglərin payı, bir də söz kəsmə var. Faizin yanındakı rəqəm komandadan fərqdir." },
+        voice: {
+          az: "Cədvəldə hər operatorun zəngləri, keyfiyyət siyahısının faizi, çətin zənglərin, narazı ayrılanların və xilas edilən zənglərin payı, bir də söz kəsmə var. Faizin yanındakı rəqəm komandadan fərqdir.",
+          en: "For every operator the table shows the calls, the checklist percentage, the share of difficult calls and of customers who left dissatisfied, the saved calls and the interruptions. The number next to the percentage is the difference from the team.",
+          ru: "В таблице у каждого оператора — число звонков, процент чек-листа, доля трудных звонков и клиентов, ушедших недовольными, спасённые звонки и перебивания. Число рядом с процентом — разница с командой.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_TABLE);
           await h.holdUntil(0.6);
@@ -4174,7 +4266,11 @@ export default {
         },
       },
       {
-        voice: { az: "Operatoru seçin — sağda onun kartı açılır: nəyi yaxşı edir, nə üzərində işləmək lazımdır və hansı zəngləri dinləməyə dəyər. Nigar hər zəngdə salamlaşır, müştərini başa düşdüyünü yoxlayır və növbəti addımı dəqiq deyir." },
+        voice: {
+          az: "Operatoru seçin — sağda onun kartı açılır: nəyi yaxşı edir, nə üzərində işləmək lazımdır və hansı zəngləri dinləməyə dəyər. Nigar hər zəngdə salamlaşır, müştərini başa düşdüyünü yoxlayır və növbəti addımı dəqiq deyir.",
+          en: "Choose an operator, and their card opens on the right: what goes well, what to work on and which calls are worth hearing. In every call Ms Safarova makes sure she understood the customer's matter, names the next step and says goodbye.",
+          ru: "Выберите оператора — справа откроется его карточка: что получается, над чем работать и какие звонки стоит послушать. Нигяр в каждом звонке уточняет вопрос клиента, называет следующий шаг и прощается.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_PEOPLE_NIGAR);
           await waitFor(p, CQ_PEOPLE_CARD);
@@ -4183,7 +4279,11 @@ export default {
         },
       },
       {
-        voice: { az: "Yaxşı nümunə kimi saxlanan zənglər bütün komandaya açıqdır. Yeni işçi onları dinləyib necə danışmaq lazım olduğunu öyrənir." },
+        voice: {
+          az: "Yaxşı nümunə kimi saxlanan zənglər bütün komandaya açıqdır. Yeni işçi onları dinləyib necə danışmaq lazım olduğunu öyrənir.",
+          en: "Calls kept as an example are open to the whole team. A new employee listens to them and learns how to talk to customers.",
+          ru: "Звонки, сохранённые как образец, открыты всей команде. Новый сотрудник слушает их и учится, как нужно разговаривать с клиентами.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_EXAMPLE);
           await h.holdUntil(0.7);
@@ -4191,7 +4291,11 @@ export default {
         },
       },
       {
-        voice: { az: "Ədalət üçün iki qayda var: müştərinin operatoru təhqir etdiyi zənglər qiymətə daxil edilmir, beşdən az zəngi olan operatorun faizi isə göstərilmir — təsadüf qiymət sayılmasın." },
+        voice: {
+          az: "Ədalət üçün iki qayda var: müştərinin operatoru təhqir etdiyi zənglər qiymətə daxil edilmir, beşdən az zəngi olan operatorun faizi isə göstərilmir — təsadüf qiymət sayılmasın.",
+          en: "Two rules keep the comparison fair: a call in which the customer insulted the operator does not touch the mark, and an operator with fewer than five checked calls gets no percentage — chance should not count as a mark.",
+          ru: "Чтобы сравнение было честным, есть два правила: звонок, в котором клиент оскорблял оператора, оценку не меняет, а оператору, у которого меньше пяти проверенных звонков, процент не ставится — случайность не должна стать оценкой.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_PEOPLE_FAIR);
           await h.holdUntil(0.7);
@@ -4199,7 +4303,11 @@ export default {
         },
       },
       {
-        voice: { az: "«Keyfiyyət siyahısı» vərəqində sualları şirkətiniz özü müəyyən edir. Hazır suallar var: salamlaşma, müştərini başa düşmək, söz kəsməmək, empatiya, gözlətməzdən əvvəl xəbərdarlıq, növbəti addım və sağollaşma." },
+        voice: {
+          az: "«Keyfiyyət siyahısı» vərəqində sualları şirkətiniz özü müəyyən edir. Hazır suallar var: salamlaşma, müştərini başa düşmək, söz kəsməmək, empatiya, gözlətməzdən əvvəl xəbərdarlıq, növbəti addım və sağollaşma.",
+          en: "On the «Quality checklist» tab your company sets the questions itself. There are ready ones: the greeting, understanding the customer's matter, not speaking over the customer, empathy, a warning before a wait, the next step and the goodbye.",
+          ru: "На вкладке «Чек-лист качества» вопросы задаёт сама компания. Есть готовые: приветствие, уточнение вопроса клиента, не перебивать, понимание, предупреждение перед ожиданием, следующий шаг и прощание.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_CHECKLIST);
           await waitFor(p, CQ_CHECKLIST_SETTINGS);
@@ -4208,7 +4316,11 @@ export default {
         },
       },
       {
-        voice: { az: "Öz sualınızı da yazırsınız. Bu mağaza, məsələn, operatorun sifarişin tarixini və ya nömrəsini müştəriyə dəqiq deyib-demədiyini yoxlayır. Yeni sual növbəti zənglərdən başlayaraq soruşulur, köhnə zənglər dəyişmir." },
+        voice: {
+          az: "Öz sualınızı da yazırsınız. Bu mağaza, məsələn, operatorun sifarişin tarixini və ya nömrəsini müştəriyə dəqiq deyib-demədiyini yoxlayır. Yeni sual növbəti zənglərdən başlayaraq soruşulur, köhnə zənglər dəyişmir.",
+          en: "You can add your own question too. This shop, for example, checks whether the operator told the customer the exact date or number of the order. A new question is asked from the next calls on; calls already analysed do not change.",
+          ru: "Свой вопрос тоже можно добавить. Этот магазин, например, проверяет, назвал ли оператор клиенту точную дату или номер заказа. Новый вопрос задаётся со следующих звонков, уже разобранные не меняются.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_CHECKLIST_OWN);
           await h.holdUntil(0.7);
@@ -4216,7 +4328,11 @@ export default {
         },
       },
       {
-        voice: { az: "Bu rəqəm AI ilə rəhbərin nə qədər razılaşdığını göstərir: siyahısına baxdığınız zənglərdə AI-nin cavablarından neçəsini dəyişmədiyiniz. Rəqəm yüksəkdirsə, siyahıya güvənmək olar." },
+        voice: {
+          az: "Bu rəqəm AI ilə rəhbərin nə qədər razılaşdığını göstərir: siyahısına baxdığınız zənglərdə AI-nin cavablarından neçəsini dəyişmədiyiniz. Rəqəm yüksəkdirsə, siyahıya güvənmək olar.",
+          en: "This number shows how often the AI's answers stand: the share of its answers that supervisors left unchanged in the calls they checked. The higher it is, the more the checklist can be trusted.",
+          ru: "Это число показывает, как часто ответы искусственного интеллекта верны: какую долю его ответов руководители оставили без изменений в проверенных звонках. Чем оно выше, тем больше можно доверять чек-листу.",
+        },
         do: async (p, l, h) => {
           await h.hover(CQ_CHECKLIST_AGREEMENT);
           await h.holdUntil(0.7);
@@ -4224,7 +4340,11 @@ export default {
         },
       },
       {
-        voice: { az: "Beləliklə, «Söhbət analitikası» hər zəngi dinləmədən vacib olanı göstərir, sitatla sübut edir və qərarı sizə buraxır." },
+        voice: {
+          az: "Beləliklə, «Söhbət analitikası» hər zəngi dinləmədən vacib olanı göstərir, sitatla sübut edir və qərarı sizə buraxır.",
+          en: "So Conversation Intelligence shows what matters without listening to every call, proves it with a quote and leaves the decision to you.",
+          ru: "Итак, «AI-аналитика звонков» показывает важное, не заставляя слушать каждый звонок, подтверждает это цитатой и оставляет решение вам.",
+        },
         do: async (p, l, h) => {
           await h.click(CQ_TAB_PEOPLE);
           await waitFor(p, CQ_PEOPLE_TABLE);

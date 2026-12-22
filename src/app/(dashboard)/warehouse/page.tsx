@@ -6,12 +6,24 @@ import { Warehouse } from "lucide-react"
 import { SectionInProgress } from "@/components/erp/section-in-progress"
 import { Button } from "@/components/ui/button"
 
-/** What is there so far is «Номенклатура» (ERP card 012): the panel leads to it. */
+/** What is there so far are the directories (ERP cards 012, 013): the panel leads to them. */
+const DIRECTORIES = [
+  { href: "/warehouse/warehouses", key: "openWarehouses" },
+  { href: "/warehouse/counterparties", key: "openCounterparties" },
+  { href: "/warehouse/other-income-expenses", key: "openOtherIncomeExpenses" },
+  { href: "/warehouse/cost-items", key: "openCostItems" },
+] as const
+
 export default function WarehousePage() {
   const t = useTranslations("erpSections.warehouse")
   return (
     <SectionInProgress
       section="warehouse" icon={Warehouse}
-      action={<Button asChild><Link href="/warehouse/nomenclature">{t("openNomenclature")}</Link></Button>} />
+      action={(
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild><Link href="/warehouse/nomenclature">{t("openNomenclature")}</Link></Button>
+          {DIRECTORIES.map((one) => <Button key={one.href} asChild variant="outline"><Link href={one.href}>{t(one.key)}</Link></Button>)}
+        </div>
+      )} />
   )
 }

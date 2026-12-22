@@ -662,6 +662,9 @@ try {
     await poll(async () => new URL(page.url()).searchParams.get('q') === 'Fixture roster 00', 'Search kept in the address')
     await row.getByRole('link', { name: pt('employeeEditNamed').replace('{name}', 'Fixture roster 00'), exact: true }).click()
     await page.getByTestId('attendance-employee-page').waitFor()
+    // The card is a wall of tiles since 2026-12-22: tracking and preparation are under «Daha çox».
+    await page.getByTestId('employee-more').click()
+    await page.getByTestId('employee-more-setup').click()
     await page.getByTestId('employee-preparation').waitFor()
     assert.ok((await page.getByTestId('employee-preparation').innerText()).includes(pt('preparation.noFakeMark')))
     assert.equal(await page.getByTestId('employee-preparation-phone').count(), 1)
@@ -1082,8 +1085,9 @@ try {
     await page.locator('#employee-search').fill('Fixture roster 01')
     const card = await rosterCard('Fixture roster 01')
     await page.getByTestId('employee-row').filter({ hasText: 'Fixture roster 01' }).getByRole('link', { name: pt('employeeEditNamed').replace('{name}', 'Fixture roster 01'), exact: true }).click()
-    // The card is in tabs since 2026-12-20: the history has its own, the working card is the first.
-    await page.getByTestId('employee-tab-history').click()
+    // The card is a wall of tiles since 2026-12-22: the history is under «Daha çox», the job has its tile.
+    await page.getByTestId('employee-more').click()
+    await page.getByTestId('employee-more-history').click()
     const history = page.getByTestId('employees-history')
     await history.waitFor()
     await page.locator('#employment-kind').selectOption('HIRE')
@@ -1092,7 +1096,8 @@ try {
     await clickResponse(button('employeesSaveChange', history), `${apiRoot}/employees/history`)
     await history.getByTestId('employment-event').waitFor()
     // The job title is saved from the same page.
-    await page.getByTestId('employee-tab-main').click()
+    await page.getByTestId('employee-tile-main').click()
+    await page.getByTestId('employee-edit').click()
     await page.locator('#employee-position').fill('Fixture clerk')
     await clickResponse(page.locator('form').filter({ has: page.locator('#employee-position') }).getByRole('button', { name: pt('employeeSave'), exact: true }), `${apiRoot}/employees/${card.id}`)
     const saved = await rosterCard('Fixture roster 01')

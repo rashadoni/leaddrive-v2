@@ -12,6 +12,7 @@ import { DEMO, DEMO_AGENTS, prepareDemo, readOnlyDemo, verifyParity } from "../.
 
 import { prepareRequestDemo, readRequestDemo, readSurfaceDemo, REQUEST_DEMO } from "../../scripts/mtm-attendance-request-demo-verification"
 import { PHONE, PHONE_USERS, preparePhone, readPhone } from "../../scripts/mtm-attendance-phone-fixture"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const adminUrl = process.env.MTM_DEMO_TEST_DATABASE_URL
 if (!adminUrl && process.env.MTM_DEMO_DB_GATE === "required") throw new Error("MTM_DEMO_TEST_DATABASE_URL is required")
@@ -57,6 +58,7 @@ suite("attendance demo fixture with real PostgreSQL guards", () => {
     const previous = process.env.DATABASE_URL
     try { process.env.DATABASE_URL = database!.toString(); cli(["db", "push", "--schema", file, "--skip-generate"]) }
     finally { process.env.DATABASE_URL = previous }
+    sql(database!.toString(), organizationForeignKeys())
     for (const name of ["20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization"]) {
       sql(database!.toString(), migration(name))
     }

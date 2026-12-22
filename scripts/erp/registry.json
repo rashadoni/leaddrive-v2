@@ -666,7 +666,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "013": {
+     "hash": "2be420d2bcd105927b1cade33ad85588f1e44b272dcb75ccdc2870d0da1024e3",
+     "date": "2026-12-22",
+     "card": "013",
+     "branch": "erp/013-warehouses-counterparties-settings",
+     "tests": [
+      "«Склады» and «Контрагенты» on a real Postgres u1-A-25a#013: a company keeps several warehouses — the place the quantities of goods will be kept by"
+     ],
+     "run_id": "51091838372",
+     "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+    }
+   }
   },
   {
    "id": "А-26",
@@ -744,7 +757,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "97dd4d0eb1e9b4a7c3d2a3c75dd1460f3969937fe9457a53cdfe0344e72859af",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "97dd4d0eb1e9b4a7c3d2a3c75dd1460f3969937fe9457a53cdfe0344e72859af",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u1-A-29: stock is not written off below what is there, and nothing switches that on yet",
+     "«Проведение документов» u1-A-29: the switch is off and closed, with the reason"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "А-30",
@@ -755,7 +781,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "550b1b2890465be7c195918e4d2729621d8528b0ebe7c6296ad95a8ae121d6f7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "550b1b2890465be7c195918e4d2729621d8528b0ebe7c6296ad95a8ae121d6f7",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Проведение документов» u1-A-30: the form's two other switches are not shown"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "А-31",
@@ -1172,7 +1210,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bb817cededa1d5b81274d22b7aad23435c75be6e99826134eef6ac0569964614",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "bb817cededa1d5b81274d22b7aad23435c75be6e99826134eef6ac0569964614",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u1-A-57: «Контрагенты» are the CRM's companies, with the program's card",
+     "«Контрагенты» u1-A-57: the list in its folders, and the card with the program's fields in its order",
+     "«Контрагенты» u1-A-57: a field the person may not change stays read-only and is not sent"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "А-58",
@@ -1283,6 +1335,17 @@
      ],
      "run_id": "51011511019",
      "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+    },
+    "013": {
+     "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+     "date": "2026-12-22",
+     "card": "013",
+     "branch": "erp/013-warehouses-counterparties-settings",
+     "tests": [
+      "«Склады» and «Контрагенты» on a real Postgres u1-A-64#013: «Склады» are loaded from a file — every good row a new warehouse with the next code"
+     ],
+     "run_id": "51091838372",
+     "sha": "61dff76d10136a967f332371af5d710a3a918f87"
     }
    }
   },
@@ -1608,7 +1671,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f8b324e3055734b9a8c9b0415db8a1a903c21f0cf31c827995774f96aea39e2b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "f8b324e3055734b9a8c9b0415db8a1a903c21f0cf31c827995774f96aea39e2b",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-208: «Склады» is a list of the company's warehouses, each with a code given in order",
+     "«Склады» u2-B-208: the list of the company's warehouses opens each card"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-208а",
@@ -1630,7 +1706,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0d0aaa3acb48d065dd880dc8709ac797767f9a8207f8b43491b60fd75046e975",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "0d0aaa3acb48d065dd880dc8709ac797767f9a8207f8b43491b60fd75046e975",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-209: the name, the wholesale kind, the person in charge with the history of changes, the comment",
+     "«Склады» u2-B-209: the card has the name, the wholesale kind, the person in charge with its history and the comment — no address"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-210",
@@ -1641,7 +1730,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "765b763a80023c76f26fe8355b1ceb72488528d97447786dfae47ae54bb973db",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "765b763a80023c76f26fe8355b1ceb72488528d97447786dfae47ae54bb973db",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-210: the list's columns, «Əsas olaraq istifadə et» for each person, three kinds and no address in the card",
+     "«Склады» u2-B-210: the program's columns and «Əsas olaraq istifadə et» marks the person's own main warehouse"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-212",
@@ -1652,7 +1754,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9705ce725741756b7e46af602bc049286d438dd8c5e1bbb96a2f1e92dd586688",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "9705ce725741756b7e46af602bc049286d438dd8c5e1bbb96a2f1e92dd586688",
+    "date": "2026-12-22",
+    "card": "013",
+    "branch": "erp/013-warehouses-counterparties-settings",
+    "kind": "tests",
+    "tests": [
+     "«Склады» and «Контрагенты» on a real Postgres u2-B-212: «Прочие доходы и расходы» and «Статьи затрат» — two lists of the company",
+     "«Прочие доходы и расходы», «Статьи затрат» u2-B-212: two lists, each says where its items are chosen"
+    ],
+    "run_id": "51091838372",
+    "sha": "61dff76d10136a967f332371af5d710a3a918f87"
+   }
   },
   {
    "id": "B-302",

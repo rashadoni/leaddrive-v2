@@ -349,12 +349,13 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   it("u1-A-64#012: the file loads directories only — items, item groups, units — and only for who changes the settings", async () => {
     const { LOADABLE, LOADABLE_NOW } = await import("@/lib/erp/nomenclature")
     expect([...LOADABLE]).toEqual(["nomenclature", "nomenclatureGroups", "units", "warehouses", "bankAccounts"])
-    expect([...LOADABLE_NOW]).toEqual(["nomenclature", "nomenclatureGroups", "units"])
+    // Warehouses came with card 013, bank accounts come with card 031.
+    expect([...LOADABLE_NOW]).toEqual(["nomenclature", "nomenclatureGroups", "units", "warehouses"])
     expect(LOADABLE as readonly string[]).not.toContain("counterparties")
     as("admin")
     const groupsFile = Buffer.from("Adı\nPlitələr\nBoyalar\nPlitələr\n", "utf8")
     expect((await send("counterparties", "k.csv", groupsFile)).status).toBe(400)
-    expect((await send("warehouses", "k.csv", groupsFile)).status).toBe(400)
+    expect((await send("bankAccounts", "k.csv", groupsFile)).status).toBe(400)
     const done = await send("nomenclatureGroups", "qruplar.csv", groupsFile, true)
     expect(done.status).toBe(200)
     expect(done.body.data.created).toBe(2)
