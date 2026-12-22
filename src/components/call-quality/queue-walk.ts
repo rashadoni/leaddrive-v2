@@ -13,7 +13,7 @@ export const INSIGHTS_PATH = "/voip/insights"
 export const PERIODS = [1, 7, 30, 90] as const
 export const DEFAULT_PERIOD = 7
 /** The section's tabs. «people» and «checklist» came with step 2: the operators' table and the company's questions. */
-export const INSIGHTS_VIEWS = ["attention", "people", "calls", "checklist"] as const
+export const INSIGHTS_VIEWS = ["attention", "people", "calls", "checklist", "report"] as const
 export type InsightsView = (typeof INSIGHTS_VIEWS)[number]
 const isView = (value: unknown): value is InsightsView => typeof value === "string" && (INSIGHTS_VIEWS as readonly string[]).includes(value)
 

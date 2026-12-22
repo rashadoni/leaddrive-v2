@@ -347,52 +347,32 @@ interface DisputeRow {
 
 const operatorOf = (call: { userId: string | null; callMode: string }) => (call.callMode === "ai" ? AI_OPERATOR : call.userId ?? UNKNOWN_OPERATOR)
 
-export async function readPeople(input: Reader & { days: number; now?: Date }): Promise<PeoplePage> {
-  const now = input.now ?? new Date()
-  const days = Math.min(Math.max(Math.trunc(input.days) || BOARD_DEFAULT_DAYS, 1), BOARD_MAX_DAYS)
-  const whole = mayManageChecklist(input.role)
-  const inPeriod: Prisma.CallLogWhereInput = { organizationId: input.organizationId, createdAt: { gte: new Date(now.getTime() - days * 86_400_000) }, AND: [notDemoCall] }
-  // The team's line is counted from everybody's calls for every reader; whose LINES they see is decided below.
+/**
+ * The analysed calls of a period as the operators' table needs them, everybody's. One reader for the screen and for
+ * the weekly report: the two can never count differently.
+ */
+export async function readPersonCalls(organizationId: string, inPeriod: Prisma.CallLogWhereInput): Promise<{ calls: PersonCall[]; capped: boolean }> {
   const qualities: QualityRow[] = await prisma.callQuality.findMany({
-    where: { organizationId: input.organizationId, status: "analysed", call: inPeriod },
+    where: { organizationId, status: "analysed", call: inPeriod },
     select: { callLogId: true, moodStart: true, operatorInterruptions: true, call: { select: { userId: true, callMode: true, createdAt: true } } },
     orderBy: { analysedAt: "desc" },
     take: PEOPLE_CALLS_CAP + 1,
   })
   // Signals and answers of the calls that are counted, and of no others: the cap on calls is the cap on these too.
   const counted = qualities.slice(0, PEOPLE_CALLS_CAP).map((row) => row.callLogId)
-  const ownDisputes: Prisma.CallQualityAnswerWhereInput = { organizationId: input.organizationId, disputeStatus: { not: null }, disputedById: input.userId || "__no_user__" }
-  const openDisputes: Prisma.CallQualityAnswerWhereInput = { organizationId: input.organizationId, disputeStatus: "open" }
-  const [signalRows, answerRows, exampleRows, disputeRows, disputesOpen]: [
+  const [signalRows, answerRows]: [
     Array<{ callLogId: string; kind: string }>,
     Array<{ callLogId: string; questionId: string; readyKey: string | null; text: string; answer: string; disputeStatus: string | null }>,
-    Array<{ callLogId: string; call: { userId: string | null; callMode: string; createdAt: Date } }>,
-    DisputeRow[],
-    number,
   ] = await Promise.all([
     counted.length === 0 ? [] : prisma.callQualitySignal.findMany({
-      where: { organizationId: input.organizationId, status: { not: "dismissed" }, callLogId: { in: counted } },
+      where: { organizationId, status: { not: "dismissed" }, callLogId: { in: counted } },
       select: { callLogId: true, kind: true },
     }),
     counted.length === 0 ? [] : prisma.callQualityAnswer.findMany({
-      where: { organizationId: input.organizationId, callLogId: { in: counted } },
+      where: { organizationId, callLogId: { in: counted } },
       select: { callLogId: true, questionId: true, readyKey: true, text: true, answer: true, disputeStatus: true },
     }),
-    prisma.callQuality.findMany({
-      where: { organizationId: input.organizationId, exampleAt: { not: null } },
-      select: { callLogId: true, call: { select: { userId: true, callMode: true, createdAt: true } } },
-      orderBy: { exampleAt: "desc" },
-      take: EXAMPLES_READ,
-    }),
-    prisma.callQualityAnswer.findMany({
-      where: whole ? openDisputes : ownDisputes,
-      select: { id: true, callLogId: true, readyKey: true, text: true, disputeNote: true, disputeStatus: true, disputeReply: true, disputedAt: true, call: { select: { userId: true } } },
-      orderBy: { disputedAt: whole ? "asc" : "desc" },
-      take: DISPUTES_SHOWN,
-    }),
-    whole ? prisma.callQualityAnswer.count({ where: openDisputes }) : 0,
   ])
-
   const capped = qualities.length > PEOPLE_CALLS_CAP
   const read = qualities.slice(0, PEOPLE_CALLS_CAP)
   const signalsOf = new Map<string, SignalKind[]>()
@@ -422,6 +402,38 @@ export async function readPeople(input: Reader & { days: number; now?: Date }): 
       disputes: { open: count("open"), accepted: count("accepted"), declined: count("declined") },
     }
   })
+  return { calls, capped }
+}
+
+export async function readPeople(input: Reader & { days: number; now?: Date }): Promise<PeoplePage> {
+  const now = input.now ?? new Date()
+  const days = Math.min(Math.max(Math.trunc(input.days) || BOARD_DEFAULT_DAYS, 1), BOARD_MAX_DAYS)
+  const whole = mayManageChecklist(input.role)
+  const inPeriod: Prisma.CallLogWhereInput = { organizationId: input.organizationId, createdAt: { gte: new Date(now.getTime() - days * 86_400_000) }, AND: [notDemoCall] }
+  // The team's line is counted from everybody's calls for every reader; whose LINES they see is decided below.
+  const { calls, capped } = await readPersonCalls(input.organizationId, inPeriod)
+  const ownDisputes: Prisma.CallQualityAnswerWhereInput = { organizationId: input.organizationId, disputeStatus: { not: null }, disputedById: input.userId || "__no_user__" }
+  const openDisputes: Prisma.CallQualityAnswerWhereInput = { organizationId: input.organizationId, disputeStatus: "open" }
+  const [exampleRows, disputeRows, disputesOpen]: [
+    Array<{ callLogId: string; call: { userId: string | null; callMode: string; createdAt: Date } }>,
+    DisputeRow[],
+    number,
+  ] = await Promise.all([
+    prisma.callQuality.findMany({
+      where: { organizationId: input.organizationId, exampleAt: { not: null } },
+      select: { callLogId: true, call: { select: { userId: true, callMode: true, createdAt: true } } },
+      orderBy: { exampleAt: "desc" },
+      take: EXAMPLES_READ,
+    }),
+    prisma.callQualityAnswer.findMany({
+      where: whole ? openDisputes : ownDisputes,
+      select: { id: true, callLogId: true, readyKey: true, text: true, disputeNote: true, disputeStatus: true, disputeReply: true, disputedAt: true, call: { select: { userId: true } } },
+      orderBy: { disputedAt: whole ? "asc" : "desc" },
+      take: DISPUTES_SHOWN,
+    }),
+    whole ? prisma.callQualityAnswer.count({ where: openDisputes }) : 0,
+  ])
+
   const examples: ExampleCall[] = exampleRows.map((row) => ({ callId: row.callLogId, operator: operatorOf(row.call), at: row.call.createdAt.getTime() }))
   const table = peopleTable(calls, examples)
 
