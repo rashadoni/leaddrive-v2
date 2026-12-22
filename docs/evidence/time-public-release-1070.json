@@ -1,0 +1,26 @@
+{
+  "sourceSha": "ab6373809deed9c043219280b4c1ccea13254789",
+  "sourceBranch": "main",
+  "packageName": "com.leaddrive.attendance",
+  "versionName": "1.0.0",
+  "versionCode": 1070,
+  "apkSha256": "a478ed471327b7e88d350be06b6619ac9cd0bb8930bb9c927bf462fae8e7cad8",
+  "apkBytes": 46554331,
+  "signingCertificateSha256": "d6e9a6a76bb7c12e0ed81e2094f56e356e6f0d12b07ba35a2ed6598a88cecf2b",
+  "buildRun": 50796109154,
+  "hostedTests": {
+    "suitesPassed": 331,
+    "testsPassed": 3047,
+    "testsTodo": 1
+  },
+  "hostedApksignerAaptPackageCertificatePermissions": "PASS (FieldPushService and POST_NOTIFICATIONS required, background tracking forbidden; permissions identical to public 1063)",
+  "previousPublicVersionCode": 1063,
+  "physicalMaestro": "NOT_RUN",
+  "physicalInPlaceUpgrade": "NOT_RUN_NO_DEVICE: built and checked in a cloud session with no phone attached; same package and signing key as 1063 verified with apksigner",
+  "googlePlay": "1070 (the .aab of the same run, sha256 ede519b025531edcd135fb568cd22d600553c10746e3287a9bb0b445ec278800) sent to Google Play production review on 2026-12-21",
+  "publicationAuthorization": "Owner on 2026-12-21: «сборку также ты отправь потом на плеймаркет»; «давай» after being told that the in-place update was not checked on a phone and that the manifest merge waits for his word; on 2026-12-22 he had the release published with «проверка на телефоне — NOT_RUN»",
+  "tag": "time-v1.0.0-1070",
+  "apkUrl": "https://github.com/rashadoni/leaddrive-mtm/releases/download/time-v1.0.0-1070/leaddrive-time-1.0.0-1070.apk",
+  "publishedAt": "2026-12-22T12:38:55Z",
+  "publicRedownloadHashVerified": true
+}
