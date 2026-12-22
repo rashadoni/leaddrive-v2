@@ -40,6 +40,8 @@ declare module "next-auth" {
       sectionTenantModules?: Record<string, boolean>
       /** End of an outside reviewer's grant (ISO); absent for everyone else. */
       reviewerAccessUntil?: string
+      /** End of the trial of a company that registered itself (ISO, lib/trial); absent for every other company. */
+      trialEndsAt?: string
       /** The platform's administrator in a client's CRM: which visit and until when; absent for everyone else. */
       platformVisit?: { id: string; until: string }
     }
@@ -59,6 +61,8 @@ declare module "next-auth/jwt" {
     identityCrm?: import("../lib/identity/crm-session").IdentityCrmClaims
     /** End of an outside reviewer's grant (ISO); absent for everyone else. */
     reviewerAccessUntil?: string
+    /** End of the trial of a company that registered itself (ISO); absent for every other company. */
+    trialEndsAt?: string
     platformVisitId?: string
     platformVisitUntil?: string
     /** "Remember me" was ticked at sign-in: 30 days instead of 8 idle hours. */
