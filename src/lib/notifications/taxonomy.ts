@@ -95,6 +95,9 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // Phase 2b — Support + Communication emitters
   complaint:      "tickets",     // Complaint register — gated by tickets module (Support group)
   inbox_message:  "omnichannel", // Inbound inbox message — gated by omnichannel module (Communication group)
+  // «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert): the id is the conversation, or «list» for several.
+  // The literal is INBOX_UNANSWERED_NOTIFICATION_ENTITY (src/lib/inbox/unanswered-alert-notification.ts).
+  inbox_unanswered: "omnichannel",
   // Phase 2c — Route & Field + Marketing/Loyalty emitters
   order:          "mtm",         // MTM field order — gated by mtm module (Route & Field group)
   // «Клиент здесь»: an agent asks for a customer's pin to be moved — for whoever may decide it.
@@ -284,6 +287,9 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     // Phase 2b — Communication: inbound inbox message with assigned agent (Communication section)
     { kind: "inbox.message",       entityType: "inbox_message" },
     { kind: "inbox.note",          entityType: "inbox_message" }, // internal collaborator note — same omnichannel gate + Inbox badge as a message
+    // A customer has waited N minutes for an answer (src/lib/inbox/unanswered-alert). On unless the person
+    // switches this very kind off — see KINDS_ON_UNLESS_SWITCHED_OFF in prefs.ts.
+    { kind: "inbox.unanswered",    entityType: "inbox_unanswered" },
     // Phase 2c — Route & Field: MTM field order lifecycle (gated by mtm module)
     { kind: "order.created",       entityType: "order" },
     { kind: "order.shipped",       entityType: "order" },

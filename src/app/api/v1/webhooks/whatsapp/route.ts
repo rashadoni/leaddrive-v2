@@ -2310,9 +2310,10 @@ async function handleAiAutoReply(
     // circles — calls the inbox team instead: without a ticket nothing else would bring a person.
     // Narrower than `shouldCreateTicket` on purpose: a word like «оплата» alone files a low-priority
     // ticket there, but is no reason to ring the whole team here.
-    if (!opts.filesTickets && opts.conversationId && (
-      shouldEscalate || shouldCreateTicketMarker || isComplaint || aiPromisedHuman || aiAdmittedUnknown || sessionTooLong
-    )) {
+    // The reply in which the assistant hands the customer to a person is not an answer for the clock of
+    // «Клиент без ответа N минут» (src/lib/inbox/unanswered-alert): the customer still waits for a person.
+    const handsToPerson = shouldEscalate || shouldCreateTicketMarker || isComplaint || aiPromisedHuman || aiAdmittedUnknown || sessionTooLong
+    if (!opts.filesTickets && opts.conversationId && handsToPerson) {
       await notifyConversationNeedsPerson({ orgId: organizationId, conversationId: opts.conversationId, platform: "whatsapp" })
       await prisma.aiChatSession.update({ where: { id: session.id }, data: { status: "escalated" } }).catch(() => {})
     }
@@ -2332,6 +2333,7 @@ async function handleAiAutoReply(
       extraMetadata: {
         autoReply: true,
         aiAutoReply: true,
+        ...(handsToPerson ? { escalated: true } : {}),
         ...(opts.aiTestRunId ? { aiTestRunId: opts.aiTestRunId } : {}),
         ...(scored.ok ? { aiQuality: scored.score } : {}),
         ...(daVinciLogId ? { aiLogId: daVinciLogId } : {}),
