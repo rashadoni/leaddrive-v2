@@ -46,6 +46,8 @@ import { whatsappTicketSubject } from "@/lib/ticketing/customer-ticket-text"
 import { ensureComplaintRegistered, notifyComplaintRegistered } from "@/lib/inbox/complaint-register"
 import { whatsappTicketUrgency } from "@/lib/inbox/whatsapp-ticket-urgency"
 import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
+import { AI_MEMORY_RULE, withoutMemoryMarks, withoutMemoryMarksInTurns } from "@/lib/inbox/ai-memory"
+import { loadConversationMemory } from "@/lib/inbox/ai-memory-store"
 import { notifyConversationRecipients } from "@/lib/social/notify-recipients"
 import { newMessageNotice } from "@/lib/notifications/crm-notice-text"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
@@ -1850,19 +1852,25 @@ async function handleAiAutoReply(
     },
   })
 
-  // Get chat history for context
-  const history = await prisma.aiChatMessage.findMany({
+  // «AI müştərini xatırlayır» (lib/inbox/ai-memory): the history is the conversation itself — with what
+  // the company's people wrote, however long ago — not the last hour of the assistant's own session.
+  // The session above stays the technical record it was (a ticket's transcript reads it). Off, unread
+  // or empty: the session's last twenty lines, as before.
+  const memory = await loadConversationMemory({ organizationId, conversationId: opts.conversationId, current: userMessage })
+  const history = memory ? [] : await prisma.aiChatMessage.findMany({
     where: { sessionId: session.id },
     orderBy: { createdAt: "desc" },
     take: 20,
     select: { role: true, content: true },
   })
 
-  const cleanMessages = whatsappAiHistory(history, userMessage)
+  const cleanMessages = memory ? memory.turns : whatsappAiHistory(history, userMessage)
   // The language of this answer — the one the company fixed for the number, else the language of the
   // customer's message, else of the conversation — is decided here, not by the model
   // (lib/inbox/whatsapp-reply-language). Null: the code cannot tell, and the model follows the customer.
-  const turnLanguage = whatsAppTurnLanguage({ fixed: pageTurn.replyLanguage, message: userMessage, earlier: cleanMessages.slice(0, -1) })
+  // The marks of the remembered conversation are Russian words of ours, not the customer's: the
+  // conversation's language is read without them.
+  const turnLanguage = whatsAppTurnLanguage({ fixed: pageTurn.replyLanguage, message: userMessage, earlier: withoutMemoryMarksInTurns(cleanMessages.slice(0, -1)) })
   // The language of everything the code itself writes for this turn: the services' block, the guard's sentences.
   const replyLocale = turnLanguage.language ?? detectOmnichannelReplyLocale(userMessage)
 
@@ -1914,9 +1922,16 @@ async function handleAiAutoReply(
   // его имя в профиле WhatsApp («Premium 1 AZN») ценой не становится.
   // Компания, запретившая называть цены, фактов не получает вовсе: на настоящей модели запрет не
   // держался (цена называлась из прайса рядом с ним), поэтому любая цена в ответе вырезается.
+  // С памятью (lib/inbox/ai-memory) фактом становится ещё и то, что в этой переписке написал клиенту
+  // человек из компании (владелец 2026-12-22: «Да, фактом»); сказанное самим ассистентом или
+  // клиентом — нет. Запрет компании главнее: её ассистент не называет и цену сотрудника.
   const offerFacts = whatsAppOfferFacts(priceRules, systemPrompt)
-  // Часы и сроки компании («çatdırılma 3-5 iş günü») от запрета на цены не зависят.
-  const termFacts = systemPrompt
+    + (memory?.employeeWords && !priceRules.forbidden ? `\n${memory.employeeWords}` : "")
+  // Часы и сроки компании («çatdırılma 3-5 iş günü») — и названные её сотрудником — от запрета на цены
+  // не зависят.
+  const termFacts = systemPrompt + (memory?.employeeWords ? `\n${memory.employeeWords}` : "")
+  // The rule of memory joins the behaviour rules AFTER the facts were taken: it is no company fact.
+  if (memory) systemPrompt += AI_MEMORY_RULE
   // The last instruction: the language of this answer and whether it greets. After the guard's facts
   // were taken, so it adds nothing to them.
   systemPrompt += whatsAppLanguageRule(turnLanguage, { firstReply: !cleanMessages.some((message) => message.role === "assistant") })
@@ -1950,12 +1965,15 @@ async function handleAiAutoReply(
       messages: maskedMessages,
     })
 
+    const modelReply = response.content.filter(block => block.type === "text").map(block => block.text).join("")
     const spent = { input: response.usage?.input_tokens || 0, output: response.usage?.output_tokens || 0 }
     // No wording is trusted alone with the language: a reply that is plainly not in the language of
     // the turn is rewritten into it once, by a short second request that changes nothing else, and a
     // Russian or English reply does not open with «Salam» (lib/inbox/whatsapp-reply-language).
     const inLanguage = await replyInLanguage({
-      reply: response.content.filter(block => block.type === "text").map(block => block.text).join(""),
+      // The marks of the remembered conversation are the model's reading aid, never the customer's —
+      // and they are Russian words: a copied one is taken off before the reply's language is judged.
+      reply: memory ? withoutMemoryMarks(modelReply) : modelReply,
       language: turnLanguage.language,
       rewrite: async ({ system, text }) => {
         const again = await client.messages.create({ ...modelRequest(model, maxTokens, 0), system, messages: [{ role: "user", content: text }] })

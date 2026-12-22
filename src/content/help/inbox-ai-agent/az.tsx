@@ -46,6 +46,18 @@ export default function InboxaiagentHelpAz() {
         </HelpStep>
       </HelpSection>
 
+      <HelpSection title="AI müştərini xatırlayır">
+        <p>Səhifənin aşağısında, «Bütün kanallar üçün qaydalar»-dan əvvəl bir açar var: <HelpKey>AI müştərini xatırlayır</HelpKey>. O, bütün kanallar üçün birdir və basılan kimi yadda saxlanır. Yanındakı kiçik nümunə açarın hər vəziyyətində AI-ın yazışmanın hansı mesajlarını gördüyünü göstərir.</p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Söndürülüb">AI yalnız son bir saatın söhbətini və yalnız öz cavablarını görür. Bir saat sükutdan sonra hər şeyi sıfırdan başlayır, əməkdaşın həmin yazışmada nə yazdığını isə heç vaxt bilmir.</HelpDef>
+          <HelpDef term="Yandırılıb">AI cavab yazanda bu müştəri ilə yazışmanın özünü oxuyur — son 30 mesajı, nə qədər əvvəl yazılsa da. Hər sətrin kimin yazdığını bilir: müştəri, özü, əməkdaş və ya avtomatik mesaj; aradan neçə gün keçdiyini də görür.</HelpDef>
+          <HelpDef term="Əməkdaşın yazdığı qiymət">Əməkdaşın bu yazışmada müştəriyə yazdığı qiyməti AI təkrarlaya bilər — bu, şirkətin sözüdür. AI-ın yazdığı, əməkdaşın isə təsdiqləyib göndərdiyi qaralama da əməkdaşın sözü sayılır.</HelpDef>
+          <HelpDef term="Yaddaşdan gələn qiymət">AI-ın özünün əvvəl dediyi və ya müştərinin «mənə belə demişdilər» dediyi qiymət fakt deyil. Belə cümlə müştəriyə getmir: AI qiyməti menecerin təsdiqləməli olduğunu deyir və əməkdaş çağırılır — açar söndürüləndə olduğu kimi.</HelpDef>
+        </dl>
+        <HelpCallout kind="tip"><p>Açarı yandırmaq müştərilərə heç nə göndərmir və köhnə yazışmalara toxunmur: dəyişən yalnız AI-ın növbəti cavabdan əvvəl nə oxuduğudur. AI daha çox mətn oxuduğu üçün hər cavab bir qədər baha başa gəlir — xərc <HelpKey>Parametrlər › AI və xərclər</HelpKey>-də görünür.</p></HelpCallout>
+        <HelpCallout kind="warning"><p>Yaddaş yalnız AI-ın avtomatik cavablarına aiddir. «AI cavab təklifi» düyməsi və öyrənmədəki sınaq cavabları yazışmanı əvvəlki kimi oxuyur. Müştəridən gəlmiş və hücum kimi tanınmış köhnə mesaj AI-a göstərilmir.</p></HelpCallout>
+      </HelpSection>
+
       <HelpSection title="Aşağıdakı bükülü bloklar">
         <dl className="rounded-md border p-3">
           <HelpDef term="Bu kanalın əlavə ayarları">AI nə vaxt cavab verir (həmişə, yalnız iş vaxtı və ya yalnız ondan kənar), kanalın iş saatları, cavab dili, salam və Telegram-da qaralamalar.</HelpDef>

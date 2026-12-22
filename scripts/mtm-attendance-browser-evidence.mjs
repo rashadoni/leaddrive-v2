@@ -77,6 +77,23 @@ const today = dateKey(new Date())
 const date = delta => new Date(Date.parse(`${today}T12:00:00Z`) + delta * 86400000).toISOString().slice(0, 10)
 const configuration = (from = today, to = from) => ({ version: 1, mode: 'DAY', columns: ['employee', 'date', 'status', 'worked'], showTotals: true, filters: { from, to, form: 'ALL' } })
 async function persist() { await writeFile(`${output}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n') }
+/**
+ * Whether the application still answers, asked after a failed case. On 2026-12-13 and 2026-12-22 the dev
+ * server fell silent on the first page (next.config.ts, `turbopackFileSystemCacheForDev`), every following
+ * case waited out its two minutes, and the job ran for over an hour without a word about why. Null while it answers, otherwise what is wrong.
+ */
+async function serverSilence() {
+  let last = ''
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // Any answer, an error too, is a live server: the cases below then fail by themselves and at once.
+    try { await fetch(new URL('/api/v1/ping', origin), { signal: AbortSignal.timeout(20000) }); return null }
+    catch (error) { last = error?.name === 'TimeoutError' ? 'no answer in 20 s' : 'connection refused' }
+  }
+  let alive = 'unknown'
+  const pid = Number(process.env.MTM_E2E_APP_PID)
+  if (Number.isInteger(pid) && pid > 1) { try { process.kill(pid, 0); alive = 'running' } catch { alive = 'gone' } }
+  return `the application stopped answering: /api/v1/ping twice, ${last}; its process is ${alive}`
+}
 async function run(name, transport, action) {
   const startedAt = new Date().toISOString()
   try {
@@ -90,6 +107,13 @@ async function run(name, transport, action) {
     manifest.cases.push({ name, transport, status: 'FAIL', startedAt, completedAt: new Date().toISOString(), diagnostic, ...(code ? { code } : {}), sourceLine: error?.stack?.match(/mtm-attendance-browser-evidence\.mjs:(\d+):/)?.[1] ?? null })
     console.log(`FAIL ${name}: ${diagnostic}`)
     if (page && !page.isClosed()) await page.screenshot({ path: `${output}/failure-${name.replace(/[^a-z0-9-]/gi, '-')}.png`, fullPage: false }).catch(() => {})
+    const silence = await serverSilence()
+    if (silence) {
+      const stop = new Error('Application silent')
+      stop.safeDiagnostic = `After «${name}» ${silence}. The cases below were not run`
+      console.log(`::error::Attendance check stopped. ${stop.safeDiagnostic}`)
+      throw stop
+    }
   }
   await persist()
 }
@@ -166,23 +190,31 @@ async function readyLeaveBalances() {
 }
 /** One leave balance as the server counts it now. */
 const leavePerson = async (id, who = 'admin') => (await api(who, `/leave?from=${date(0)}&to=${date(30)}`)).people.find(person => person.id === id)
+/**
+ * The answer to a request the action itself starts. Waiting for «any response with this path» also took
+ * the page's own read of the same path, still on its way: the action aborts that read, and reading its
+ * body failed with a bare Error (2026-12-22, the HR search). A request sent earlier is not seen here.
+ */
+async function answerTo(action, path, method, query = {}) {
+  const starting = page.waitForRequest(request => {
+    const url = new URL(request.url())
+    return url.pathname === path && request.method() === method && Object.entries(query).every(([key, value]) => url.searchParams.get(key) === value)
+  }, { timeout: 120000 })
+  void starting.catch(() => {}) // A failed action must not leave an unhandled listener rejection.
+  await action()
+  const request = await starting
+  const fail = reason => { const error = new Error(reason); error.safeDiagnostic = `${method} ${path}: ${reason}`; throw error }
+  const response = await Promise.race([request.response(), delay(120000, undefined, { ref: false }).then(() => fail('no answer in 120 s'))])
+  return response ?? fail('the page dropped this request before its answer')
+}
 /** Filters apply themselves (2026-10-16): wait for the read whose query carries the final values. */
 async function filterResponse(action, path, expected) {
-  const waiting = page.waitForResponse(response => {
-    const url = new URL(response.url())
-    return url.pathname === path && response.request().method() === 'GET' && Object.entries(expected).every(([key, value]) => url.searchParams.get(key) === value)
-  }, { timeout: 120000 })
-  void waiting.catch(() => {})
-  await action()
-  const response = await waiting
+  const response = await answerTo(action, path, 'GET', expected)
   assert.equal(response.status(), 200, 'Filtered read succeeds')
   return response
 }
 async function clickResponse(locator, path, method = 'POST', status = 200, parseBody = true) {
-  const waiting = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === method, { timeout: 120000 })
-  void waiting.catch(() => {}) // A failed click must not leave an unhandled listener rejection.
-  await locator.click()
-  const response = await waiting
+  const response = await answerTo(() => locator.click(), path, method)
   if (response.status() !== status) {
     const error = new Error('Unexpected browser HTTP status')
     error.safeDiagnostic = `${method} ${path}: expected ${status}, received ${response.status()}`
@@ -850,8 +882,9 @@ try {
   })
   await run('browser-settings-hr-catalogue-quotas', 'browser-action+database-backed-http', async () => {
     await readyPage('request-limits')
+    // Both editors are open with the page since 2026-10-16. The first button used to be «Open» and is now
+    // the form's own: «Save» here and «Search» below, a write and a read nobody meant to make.
     const limits = page.getByTestId('attendance-request-limits')
-    await limits.getByRole('button').first().click()
     await page.locator('#attendance-limits-hours').fill('12')
     await page.locator('#attendance-limits-count').fill('5')
     await clickResponse(button('limitsSave', limits), `${apiRoot}/request-limits`, 'PUT')
@@ -871,9 +904,8 @@ try {
     assert.equal((await api('admin', '/day-kinds')).items.find(item => item.key === 'REMOTE_WORK').names.en, 'Fixture browser remote')
     await readyPage('hr-access')
     const hr = page.getByTestId('attendance-hr-access')
-    await hr.getByRole('button').first().click()
     await page.locator('#attendance-hr-search').fill('Fixture hr')
-    await clickResponse(button('hrSearch', hr), `${apiRoot}/access`, 'GET')
+    await filterResponse(() => button('hrSearch', hr).click(), `${apiRoot}/access`, { search: 'Fixture hr' })
     const hrRow = page.getByTestId('attendance-hr-user').filter({ hasText: 'Fixture hr' })
     await hrRow.getByRole('button', { name: t('hrRevokeNamed', { name: 'Fixture hr' }) }).click()
     await button('hrCancel', hrRow).click()
@@ -958,7 +990,7 @@ try {
     assert.equal((await api('admin', '/location-policy')).policy.enabled, false)
     await readyPage('branches/report')
     await page.locator('#attendance-branch-from').fill(today); await page.locator('#attendance-branch-to').fill(today)
-    await clickResponse(button('reportApply'), `${apiRoot}/report`, 'GET')
+    await filterResponse(() => button('reportApply').click(), `${apiRoot}/report`, { from: today, to: today })
     await page.locator('#attendance-branch-team').selectOption(fixture.team.id)
     await page.locator('#attendance-branch-employee').selectOption(fixture.agents.employee.id)
     const download = page.waitForEvent('download', { timeout: 120000 })
@@ -1046,7 +1078,7 @@ try {
     await readyPage('hr-access')
     const section = page.getByTestId('attendance-hr-access')
     await page.locator('#attendance-hr-search').fill('Fixture hr')
-    await clickResponse(button('hrSearch', section), `${apiRoot}/access`, 'GET')
+    await filterResponse(() => button('hrSearch', section).click(), `${apiRoot}/access`, { search: 'Fixture hr' })
     const row = page.getByTestId('attendance-hr-user').filter({ hasText: 'Fixture hr' })
     await row.getByRole('button', { name: t('hrRevokeNamed', { name: 'Fixture hr' }) }).click()
     await clickResponse(button('hrConfirmRevoke', row), `${apiRoot}/access/${fixture.users.hr.id}`, 'PATCH')
@@ -1108,7 +1140,7 @@ try {
     await readyPage('branches'); await button('branchesAssignments').click()
     // Field agents stay in MTM: the HR branch list does not offer them (#796).
     await page.locator('#branch-employee-search').fill('Fixture field')
-    await clickResponse(button('branchesFind'), `${apiRoot}/branches/assignments`, 'GET')
+    await filterResponse(() => button('branchesFind').click(), `${apiRoot}/branches/assignments`, { search: 'Fixture field' })
     // The response lands before React draws it, and the card is blank meanwhile:
     // an instant zero proved nothing. Wait for the drawn empty result first.
     await page.getByTestId('branches-assignments').getByText(t('branchesNoEmployees'), { exact: true }).waitFor()
@@ -1116,7 +1148,7 @@ try {
     // An office employee no other case touches (00–02 belong to other cases).
     const office = await rosterCard('Fixture roster 07')
     await page.locator('#branch-employee-search').fill('Fixture roster 07')
-    await clickResponse(button('branchesFind'), `${apiRoot}/branches/assignments`, 'GET')
+    await filterResponse(() => button('branchesFind').click(), `${apiRoot}/branches/assignments`, { search: 'Fixture roster 07' })
     const row = page.getByTestId('branch-employee').filter({ hasText: 'Fixture roster 07' })
     await row.getByRole('combobox').selectOption(state.branch.id)
     await clickResponse(row.getByRole('button', { name: t('branchesAssignNamed', { name: 'Fixture roster 07' }) }), `${apiRoot}/branches/assignments`)
@@ -1426,7 +1458,7 @@ try {
 } catch (error) {
   manifest.cases.push({ name: 'harness', status: 'FAIL', diagnostic: error?.safeDiagnostic || error?.name || 'Harness error' })
 } finally {
-  for (const name of caseNames) if (!manifest.cases.some(item => item.name === name)) manifest.cases.push({ name, status: 'NOT_RUN', reason: 'Earlier setup did not complete' })
+  for (const name of caseNames) if (!manifest.cases.some(item => item.name === name)) manifest.cases.push({ name, status: 'NOT_RUN', reason: 'The run stopped before this case' })
   for (const [name, reason] of [
     ['physical-apk-os-permissions', 'Separate S23 device run; this workflow has no USB phone'],
     ['external-email-delivery', 'No recipients/providers; schedules are disabled and no cron is invoked'],

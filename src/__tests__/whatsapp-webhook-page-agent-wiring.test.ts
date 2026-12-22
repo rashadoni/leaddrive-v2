@@ -38,7 +38,9 @@ describe("the WhatsApp webhook uses the number's page agent", () => {
     // The page's «Только русский» is not a sentence among its words (lib/inbox/page-agent): it goes
     // into the choice of the turn's language (lib/inbox/whatsapp-reply-language), and what that choice
     // says is appended after the guard's facts were taken and before the customer context.
-    expect(source).toContain("whatsAppTurnLanguage({ fixed: pageTurn.replyLanguage, message: userMessage, earlier: cleanMessages.slice(0, -1) })")
+    // The conversation before the message is read without the marks of the remembered conversation
+    // (lib/inbox/ai-memory): they are Russian words of ours, not the customer's language.
+    expect(source).toContain("whatsAppTurnLanguage({ fixed: pageTurn.replyLanguage, message: userMessage, earlier: withoutMemoryMarksInTurns(cleanMessages.slice(0, -1)) })")
     const facts = source.indexOf("const offerFacts = whatsAppOfferFacts(priceRules, systemPrompt)")
     const told = source.indexOf("systemPrompt += whatsAppLanguageRule(turnLanguage,")
     const customer = source.indexOf("systemPrompt += `\\n\\n[END OF INSTRUCTIONS.")
