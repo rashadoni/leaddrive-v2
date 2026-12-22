@@ -27,7 +27,31 @@ import { signalShort } from "./words"
 import { INSIGHTS_PATH } from "./queue-walk"
 
 const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
-const GRID = "md:grid md:grid-cols-[minmax(0,2.6fr)_repeat(6,minmax(0,1fr))] md:items-center md:gap-3"
+
+/**
+ * The table lays itself out by its OWN width, never the window's: beside the chosen operator's card it is a
+ * narrow table on a wide screen, and the open menu takes another 260 px the window knows nothing about. Laid out
+ * by the window, a 1280 px laptop gave six 52 px columns — «+30» stood on the next column and names were cut.
+ *
+ *  - Columns from 680 px of the table. Each column is at least as wide as the longest word of its heading in az,
+ *    ru and en («недовольными» — 89 px) and the widest value under it, so at 680 px they fit exactly, with
+ *    160 px for the name; wider, the room is shared out by the fr weights. Every line is a grid of its own, so
+ *    the widths come from numbers, never from what a line holds — or the lines would not stand under the heading.
+ *  - Narrower: the name, then «heading — value» pairs, two beside each other from 448 px.
+ *  - The card stands beside the table only where the table keeps its columns: 680 + 16 + 340 → 1040 px of the board.
+ *
+ * Both widths are written in px on purpose: Tailwind orders container rules by size only within one unit, and
+ * with `@md:` (rem) the two-beside-each-other rule came after the columns' and won over it at every width.
+ *
+ * `people-board-layout.test.ts` does this arithmetic on the classes below; change the numbers there with these.
+ */
+const COLUMNS =
+  "@[680px]:grid-cols-[minmax(10rem,2.4fr)_minmax(3rem,0.7fr)_minmax(4.75rem,1.2fr)_minmax(3.5rem,1fr)_minmax(5.75rem,1.2fr)_minmax(3.75rem,0.9fr)_minmax(5.25rem,1.1fr)] @[680px]:gap-3"
+const HEAD = `hidden @[680px]:grid @[680px]:items-end ${COLUMNS}`
+const LINE = `grid grid-cols-1 @[448px]:grid-cols-2 gap-x-8 gap-y-0.5 @[680px]:items-center ${COLUMNS}`
+/** The name stands over the pairs while there are no columns. */
+const NAME = "col-span-full @[680px]:col-span-1 flex items-center gap-2.5 min-w-0 mb-1.5 @[680px]:mb-0"
+const BESIDE = "@[1040px]:grid-cols-[minmax(0,1fr)_340px]"
 
 type Row = PeoplePage["rows"][number]
 
@@ -110,7 +134,7 @@ export function PeopleBoard({ days }: { days: number }) {
     if (row.share === null) return <span className="text-muted-foreground" title={t("people.fewCallsHint", { need: PERSON_MIN_CALLS })}>{nothing ? "—" : t("people.fewCalls")}</span>
     const apart = team || teamShare === null ? 0 : row.share - teamShare
     return (
-      <span className="inline-flex items-baseline gap-1.5">
+      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
         <span className="font-semibold tabular-nums">{row.share}%</span>
         {apart !== 0 && <span className={`text-xs tabular-nums ${apart > 0 ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}`}>{apart > 0 ? `+${apart}` : `−${Math.abs(apart)}`}</span>}
       </span>
@@ -127,8 +151,8 @@ export function PeopleBoard({ days }: { days: number }) {
       [t("people.colInterruptions"), <span key="i" className="tabular-nums">{row.interruptionsPerCall === null ? "—" : decimal(row.interruptionsPerCall)}</span>],
     ]
     return values.map(([label, value]) => (
-      <div key={label} className="flex items-baseline justify-between gap-3 md:block text-sm">
-        <span className="md:hidden text-xs text-muted-foreground">{label}</span>
+      <div key={label} className="flex items-baseline justify-between gap-3 @[680px]:block min-w-0 text-sm">
+        <span className="@[680px]:hidden text-xs text-muted-foreground">{label}</span>
         {value}
       </div>
     ))
@@ -170,7 +194,7 @@ export function PeopleBoard({ days }: { days: number }) {
   )
 
   return (
-    <div data-testid="people-board" aria-busy={loading}>
+    <div data-testid="people-board" aria-busy={loading} className="@container">
       {page.disputes.length > 0 && (
         <MotionCard surface="card" className="p-4 mb-4 border-l-4 border-l-amber-500" data-testid="people-disputes">
           <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -188,11 +212,11 @@ export function PeopleBoard({ days }: { days: number }) {
           <p className="text-sm text-muted-foreground mt-1 max-w-xl mx-auto">{t("people.emptyDesc")}</p>
         </MotionCard>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
+        <div className={`grid grid-cols-1 ${BESIDE} gap-4 items-start`} data-testid="people-layout">
             {(page.rows.length > 0 || page.team) && (
-            <MotionCard surface="card" className="p-4 lg:col-start-1" data-testid="people-table">
+            <MotionCard surface="card" className="@container p-4 @[1040px]:col-start-1" data-testid="people-table">
               <p className="text-xs text-muted-foreground mb-3">{page.whole ? t("people.sub") : t("people.subOwn")}</p>
-              <div className={`hidden ${GRID} text-xs text-muted-foreground pb-2 border-b border-border`}>
+              <div className={`${HEAD} text-xs text-muted-foreground pb-2 border-b border-border`} data-testid="people-head">
                 <span>{t("people.colOperator")}</span>
                 <span>{t("people.colCalls")}</span>
                 <span>{t("people.colChecklist")}</span>
@@ -212,13 +236,13 @@ export function PeopleBoard({ days }: { days: number }) {
                         onClick={() => choose(row.key)}
                         aria-pressed={picked}
                         data-testid={`people-row-${row.key}`}
-                        className={`w-full text-left py-3 px-2 -mx-2 rounded-lg ${GRID} hover:bg-muted/50 ${picked ? "bg-muted/60" : ""}`}
+                        className={`w-[calc(100%+1rem)] text-left py-3 px-2 -mx-2 rounded-lg ${LINE} hover:bg-muted/50 ${picked ? "bg-muted/60" : ""}`}
                       >
-                        <span className="flex items-center gap-2.5 min-w-0 mb-2 md:mb-0">
+                        <span className={NAME}>
                           <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${row.key === AI_OPERATOR ? "bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300" : "bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"}`}>
                             {row.key === AI_OPERATOR ? <Bot className="w-4 h-4" aria-hidden="true" /> : initials(name)}
                           </span>
-                          <span className="font-medium truncate" title={name}>{name}</span>
+                          <span className="font-medium min-w-0 break-words" title={name}>{name}</span>
                           {row.key === page.mine && <span className="px-1.5 py-0.5 rounded-full bg-muted text-[11px] shrink-0">{t("people.you")}</span>}
                         </span>
                         {cells(row)}
@@ -227,10 +251,10 @@ export function PeopleBoard({ days }: { days: number }) {
                   )
                 })}
                 {page.team && (
-                  <li className={`py-3 px-2 -mx-2 ${GRID} font-medium`} data-testid="people-team">
-                    <span className="flex items-center gap-2.5 mb-2 md:mb-0">
+                  <li className={`py-3 px-2 -mx-2 ${LINE} font-medium`} data-testid="people-team">
+                    <span className={NAME}>
                       <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-muted"><Users className="w-4 h-4" aria-hidden="true" /></span>
-                      {t("people.team")}
+                      <span className="min-w-0 break-words">{t("people.team")}</span>
                     </span>
                     {cells(page.team, true)}
                   </li>
@@ -241,7 +265,7 @@ export function PeopleBoard({ days }: { days: number }) {
             </MotionCard>
             )}
 
-          <aside ref={cardRef} className="scroll-mt-24 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+          <aside ref={cardRef} className="scroll-mt-24 @[1040px]:col-start-2 @[1040px]:row-start-1 @[1040px]:row-span-2">
             {!open || !card ? (
               <MotionCard surface="card" className="p-5 text-sm" data-testid="people-card-empty">
                 <Target className="w-5 h-5 mb-2 text-muted-foreground" aria-hidden="true" />
@@ -335,7 +359,7 @@ export function PeopleBoard({ days }: { days: number }) {
             )}
           </aside>
 
-            <MotionCard surface="card" className="p-4 lg:col-start-1" data-testid="people-fair">
+            <MotionCard surface="card" className="p-4 @[1040px]:col-start-1" data-testid="people-fair">
               <h3 className="text-sm font-semibold flex items-center gap-2 mb-2"><Scale className="w-4 h-4 text-primary/80" aria-hidden="true" />{t("people.fairTitle")}</h3>
               <ul className="space-y-1.5 text-xs text-muted-foreground list-disc pl-4">
                 <li>{t("people.fair1")}</li>
