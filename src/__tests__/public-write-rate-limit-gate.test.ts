@@ -24,6 +24,10 @@ const MUST_LIMIT: Array<[string, string]> = [
   ["src/app/api/v1/public/events/[id]/register/route.ts", "takes an event seat and can send mail to an address the caller names"],
   ["src/app/api/v1/public/surveys/[slug]/route.ts", "writes a survey response"],
   ["src/app/api/v1/public/web-chat/session/route.ts", "opens a chat session and can create a contact"],
+  // A company registering itself for a trial (src/lib/trial): a paid code, then a company.
+  ["src/app/api/v1/public/trial/code/route.ts", "sends a paid WhatsApp code to a number the caller names"],
+  ["src/app/api/v1/public/trial/verify/route.ts", "checks a code and spends its tries"],
+  ["src/app/api/v1/public/trial/finish/route.ts", "runs bcrypt and creates a company"],
   // A read that writes: each opening of a «ссылка на местоположение» is counted on the link's row.
   ["src/app/api/v1/public/location-share/[token]/route.ts", "reads an employee's position and stamps the link's view counter"],
 ]

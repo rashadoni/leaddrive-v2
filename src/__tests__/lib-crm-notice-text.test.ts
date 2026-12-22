@@ -19,6 +19,12 @@ const due = { number: "B-1", party: "Nur", amount: 900, currency: "AZN", dueDate
 /** One of each — and what must be read in it in every language. A notice with several wordings stands here once per wording. */
 const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   newLeadNotice: [[notices.newLeadNotice({ name: "Kamran", company: "Nur", source: "tiktok" }), ["Kamran", "Nur", "tiktok"]]],
+  trialPlanAskedNotice: [[notices.trialPlanAskedNotice({ company: "Nur", plan: "Professional" }), ["Nur", "Professional"]]],
+  trialNudgeNotice: [
+    [notices.trialNudgeNotice({ company: "Nur", day: 3, leads: 9, deals: 4, daysLeft: 11, quietDays: null }), ["Nur", "9", "4", "11"]],
+    [notices.trialNudgeNotice({ company: "Nur", day: 12, leads: 0, deals: 0, daysLeft: 2, quietDays: 8 }), ["Nur", "8", "2"]],
+  ],
+  trialFullNotice: [[notices.trialFullNotice({ count: 20 }), ["20"]]],
   leadAssignedNotice: [[notices.leadAssignedNotice({ name: "Kamran" }), ["Kamran"]], [notices.leadAssignedNotice({ name: "Kamran", about: "AC-12" }), ["Kamran: AC-12"]]],
   inboxLeadAssignedNotice: ["price", "size", "difference", "credit", "characteristics", "special_question"].map((category) => [notices.inboxLeadAssignedNotice({ name: "Kamran", summary: null, category }), ["Kamran: "]]),
   leadConvertedNotice: [[notices.leadConvertedNotice({ lead: "Kamran", deal: "D-5" }), ["Kamran", "D-5"]]],

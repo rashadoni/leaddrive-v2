@@ -25110,6 +25110,52 @@ model VoiceMonthlyUsage {
 // Private Demo Center control-plane records. These rows do not belong to a
 // customer tenant: only explicit RLS-bypass operations and superadmins may
 // access them. Prospects never receive a tenant session or tenant API access.
+/// A person registering a company for a trial without a manager (src/lib/trial/signup-store.ts).
+/// One row per phone number; it belongs to no company until the company is made, and is seen
+/// only under the RLS bypass, like `demo_requests`.
+model TrialSignup {
+  id                  String    @id @default(cuid())
+  /// HMAC of the number: what the row is found by.
+  phoneKey            String    @unique(map: "trial_signups_phone_key")
+  /// The number itself: it is the lead the owner calls.
+  phone               String
+  companyName         String
+  personName          String
+  wants               String[]  @default([])
+  locale              String    @default("az")
+  /// The solved bot check that let this number in; one check, one number.
+  formChallengeSalt   String?   @unique(map: "trial_signups_form_challenge_salt_key")
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  codeAttempts        Int       @default(0)
+  codeSendCount       Int       @default(0)
+  codeWindowStartedAt DateTime?
+  verifiedAt          DateTime?
+  /// The lease of the one request that is making the company right now.
+  finishingAt         DateTime?
+  /// The company this number made. A control-plane reference: no foreign key, so the number
+  /// stays used after the company is gone.
+  madeOrganizationId  String?
+  finishedAt          DateTime?
+  /// The lead this registration became in LeadDrive's own CRM: how the owner hears of it.
+  /// Another control-plane reference, never returned by a public route.
+  ownerLeadId         String?
+  /// Whoever sells was told «day 3: this is what they did» — once.
+  day3ToldAt          DateTime?
+  /// The end of the trial whoever sells was told «two days left» about; an extended trial is told again.
+  endToldFor          DateTime?
+  /// The upkeep has finished with this registration: its company was marked for deletion thirty
+  /// days after the trial's end, or is on no trial any more.
+  markedAt            DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([finishedAt], map: "trial_signups_finished_idx")
+  @@index([madeOrganizationId], map: "trial_signups_made_idx")
+  @@map("trial_signups")
+}
+
 model DemoRequest {
   id               String    @id @default(cuid())
   name             String

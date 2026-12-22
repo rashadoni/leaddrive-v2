@@ -1136,6 +1136,7 @@
     "hidePassword": "Şifrəni gizlət",
     "capsLockOn": "Caps Lock aktivdir",
     "rememberMe": "Məni xatırla",
+    "startTrial": "Hesabınız yoxdur? 14 gün pulsuz sınayın",
     "forgotPassword": "Şifrəni unutdunuz?",
     "createAccount": "Hesab yarat",
     "register": "Qeydiyyat",
@@ -10807,6 +10808,191 @@
     "roiNoCost": "büdcə daxil edilməyib",
     "roiCurrencyMismatch": "gəlir {revenue}, büdcə {cost} ilə — müqayisə üçün məzənnə yoxdur"
   },
+  "trial": {
+    "start": {
+      "language": "Dil",
+      "headline": "{days} gün <em>pulsuz.</em> Kart lazım deyil.",
+      "lead": "İki dəqiqəyə öz CRM-iniz açılır — menecer gözləmədən, zəngsiz.",
+      "promises": {
+        "now": "Dərhal işləyir",
+        "nowText": "Qeydiyyatdan sonra CRM açıqdır, siyahılarda nümunələr var.",
+        "only": "Yalnız sizə lazım olan bölmələr",
+        "onlyText": "Nəyi seçsəniz, menyuda o olacaq. Qalanını sonra əlavə etmək olar.",
+        "kept": "{days} gündən sonra heç nə silinmir",
+        "keptText": "Məlumatlar daha {days} gün saxlanılır — tarif seçib davam edirsiniz."
+      },
+      "stepsLabel": "Qeydiyyatın addımları",
+      "steps": {
+        "company": "Şirkət",
+        "code": "Kod",
+        "password": "Parol"
+      },
+      "company": {
+        "title": "Şirkətinizi yazın",
+        "text": "Üç sahə — və kod WhatsApp-a gələcək.",
+        "name": "Şirkətin adı",
+        "namePlaceholder": "«Nümunə Ticarət» MMC",
+        "person": "Adınız",
+        "personPlaceholder": "Ad və soyad",
+        "phone": "WhatsApp nömrəniz",
+        "wants": "Nə ilə işləyəcəksiniz? Menyuda yalnız seçdikləriniz olacaq.",
+        "send": "Kodu göndər",
+        "fine": "Kart soruşulmur. {days} gündən sonra heç nə avtomatik ödənilmir."
+      },
+      "wants": {
+        "sales": "Satış və müştərilər",
+        "chat": "Yazışmalar: WhatsApp, Instagram",
+        "docs": "Müqavilələr",
+        "fin": "Hesablar və maliyyə",
+        "meet": "Görüşlər və yazılış",
+        "tasks": "Tapşırıqlar"
+      },
+      "code": {
+        "title": "Kodu yazın",
+        "text": "{phone} nömrəsinə WhatsApp-da 6 rəqəmli kod göndərdik.",
+        "label": "WhatsApp-dakı kod",
+        "confirm": "Təsdiqlə",
+        "change": "Nömrəni dəyiş",
+        "resend": "Kodu yenidən göndər",
+        "resendIn": "Kodu yenidən göndərmək olar: {seconds} san."
+      },
+      "password": {
+        "title": "Giriş üçün e-poçt və parol",
+        "text": "CRM-ə bu e-poçt və parolla daxil olacaqsınız.",
+        "email": "E-poçt",
+        "emailHint": "Giriş adınız olacaq. Təsdiq məktubu göndərmirik.",
+        "password": "Parol",
+        "rule": "Ən azı 10 işarə, içində hərf və rəqəm.",
+        "show": "Göstər",
+        "hide": "Gizlət",
+        "finish": "CRM-ə keç"
+      },
+      "ready": {
+        "title": "CRM-iniz hazırlanır",
+        "text": "Bir neçə saniyə — və içəridəsiniz.",
+        "company": "Şirkət yaradıldı",
+        "menu": "Menyu seçdiyiniz bölmələrlə quruldu",
+        "examples": "Siyahılara nümunələr qoyuldu"
+      },
+      "sending": "Göndərilir…",
+      "making": "Yaradılır…",
+      "haveAccount": "Artıq hesabınız var? <a>Daxil olun</a>",
+      "said": {
+        "full": {
+          "title": "Bu gün yeni sınaqlar üçün yer qalmayıb",
+          "text": "Sorğu göndərin — menecer sabah sizinlə əlaqə saxlayacaq və hesabı özü açacaq."
+        },
+        "unavailable": {
+          "title": "Kodu indi göndərə bilmirik",
+          "text": "WhatsApp xidməti müvəqqəti cavab vermir. Bir azdan yenə cəhd edin və ya sorğu göndərin."
+        },
+        "used": {
+          "title": "Bu nömrə ilə artıq sınaq açılıb",
+          "text": "Bir nömrə — bir sınaq. Hesabınıza daxil olun; parolu unutmusunuzsa, giriş səhifəsində bərpa edin."
+        },
+        "signIn": {
+          "title": "Hesabınız hazırdır",
+          "text": "Avtomatik giriş alınmadı. Yazdığınız e-poçt və parolla daxil olun."
+        },
+        "toSignIn": "Daxil ol",
+        "toRequest": "Sorğu göndər"
+      },
+      "errors": {
+        "company": "Şirkətin adını yazın (ən azı 2 hərf).",
+        "name": "Adınızı yazın.",
+        "phone": "Nömrəni tam yazın: +994 50 000 00 00.",
+        "noWhatsApp": "Bu nömrədə WhatsApp yoxdur. WhatsApp olan nömrəni yazın.",
+        "notSent": "Kod göndərilmədi. Nömrəni yoxlayıb yenidən cəhd edin.",
+        "tooSoon": "Kod indicə göndərilib. {seconds} saniyədən sonra yenidən göndərmək olar.",
+        "tooMany": "Bu nömrəyə çox kod göndərilib. {minutes} dəqiqədən sonra cəhd edin.",
+        "slowDown": "Çox cəhd oldu. {minutes} dəqiqədən sonra yenidən cəhd edin.",
+        "checkAgain": "Səhifəni yeniləyib yenidən cəhd edin.",
+        "codeWrong": "Kod düz deyil. 6 rəqəmi WhatsApp-dakı kimi yazın.",
+        "codeWrongLeft": "Kod düz deyil. Qalan cəhd: {count}.",
+        "codeExpired": "Kodun vaxtı bitib. Yenisini göndərin.",
+        "codeLocked": "Çox səhv cəhd oldu. Yeni kod göndərin.",
+        "ticketOver": "Vaxt keçib. Nömrəni yenidən təsdiqləyin.",
+        "email": "E-poçtu tam yazın: ad@sirket.az.",
+        "emailTaken": "Bu e-poçtla artıq hesab var. Başqa e-poçt yazın və ya daxil olun.",
+        "passwordShort": "Parol qısadır: ən azı 10 işarə.",
+        "passwordLong": "Parol çox uzundur: ən çoxu 72 işarə.",
+        "passwordWeak": "Parolda həm hərf, həm rəqəm olmalıdır.",
+        "busy": "Şirkət artıq yaradılır. Bir neçə saniyə gözləyin.",
+        "network": "İnternet bağlantısı yoxdur. Yenidən cəhd edin.",
+        "other": "Alınmadı. Bir azdan yenidən cəhd edin."
+      }
+    },
+    "chip": {
+      "title": "Sınaq müddəti: tarif seçimini açır",
+      "label": "Sınaq · {count} gün qalıb",
+      "short": "{count} gün"
+    },
+    "strip": {
+      "title": "Sınağın bitməsinə {count} gün qalıb.",
+      "text": "Tarif seçsəniz, heç nə dəyişməyəcək — bütün məlumatlar yerində qalır.",
+      "choose": "Tarif seç",
+      "later": "Sonra"
+    },
+    "plans": {
+      "title": "Tarif seçimi",
+      "back": "CRM-ə qayıt",
+      "signOut": "Çıxış",
+      "left": "Sınaq · {count} gün qalıb",
+      "ended": "Sınaq bitib",
+      "failed": "Məlumat oxunmadı.",
+      "again": "Yenidən cəhd et",
+      "none": "Şirkətiniz sınaq müddətində deyil — tarifiniz artıq qüvvədədir.",
+      "intro": "Qiymətlər saytdakı cədvəl üzrədir. Sorğunu menecer təsdiqləyir — kart burada soruşulmur.",
+      "yours": "sınaqda işlətdikləriniz",
+      "limits": "{users} istifadəçi · {contacts} kontakt",
+      "unlimited": "Limitsiz",
+      "features": {
+        "starter": {
+          "1": "Satış və müştərilər",
+          "2": "Tapşırıqlar və lövhələr",
+          "3": "Öz sahələriniz və siyahılar"
+        },
+        "professional": {
+          "1": "Yazışmalar və müqavilələr",
+          "2": "Maliyyə və marketinq",
+          "3": "Da Vinci köməkçisi"
+        },
+        "enterprise": {
+          "1": "Zənglər və sahə komandası",
+          "2": "Sosial monitorinq",
+          "3": "Fərdi həllər və inteqrasiyalar"
+        }
+      },
+      "want": "Bu tarifi istəyirəm",
+      "asking": "Göndərilir…",
+      "askedThis": "Sorğu göndərilib",
+      "adminOnly": "Tarifi şirkətin administratoru seçir.",
+      "notSent": "Sorğu göndərilmədi. Yenidən cəhd edin.",
+      "asked": {
+        "title": "Sorğu göndərildi: {plan}",
+        "text": "Menecer sizinlə əlaqə saxlayacaq. Cavab gələnə qədər CRM açıqdır.",
+        "extended": "Menecer sizinlə əlaqə saxlayacaq. Cavabı gözləyəsiniz deyə CRM daha {days} gün açıqdır."
+      },
+      "export": "Məlumatları Excel-ə yüklə",
+      "runningNote": "Sınaq {days} gündür. Tarif seçsəniz, bütün məlumatlar yerində qalır.",
+      "keptNote": "Məlumatlar {day} tarixinədək saxlanılır.",
+      "whatsappText": "Salam! «{company}» — sınaq müddəti bitib, tarif barədə danışmaq istəyirəm.",
+      "over": {
+        "title": "Sınaq müddəti bitdi",
+        "text": "CRM bağlıdır, amma heç nə silinməyib. Tarif seçin — hər şey yerində qalacaq.",
+        "choose": "Tarif seç",
+        "whatsapp": "WhatsApp-da yazın",
+        "mail": "Bizə yazın"
+      },
+      "kept": {
+        "contacts": "Müştərilər",
+        "deals": "Sövdələşmələr",
+        "leads": "Lidlər",
+        "until": "Saxlanılır",
+        "untilDay": "{day}-dək"
+      }
+    }
+  },
   "pageJobs": {
     "button": "Da Vinci",
     "count": "{count} iş",
@@ -18588,6 +18774,31 @@
           "desc": "Hansı lidin daha vacib olduğunu hesablayır."
         }
       }
+    },
+    "trials": {
+      "title": "Sınaqlar: {count}",
+      "subtitle": "Özü qeydiyyatdan keçən şirkətlər: neçənci gündür, nə edib, nə istəyir.",
+      "day": "gün {day} / {of}",
+      "state": {
+        "asked": "sorğu",
+        "over": "bitib",
+        "new": "yeni",
+        "quiet": "susur",
+        "active": "aktiv"
+      },
+      "said": {
+        "asked": "tarif istəyir: {plan}",
+        "over": "sınaq bitib, CRM bağlıdır",
+        "leaving": "silinmə növbəsindədir",
+        "new": "indi qeydiyyatdan keçdi",
+        "quiet": "son giriş {count} gün əvvəl",
+        "active": "{leads} lid · {deals} sövdələşmə"
+      },
+      "extended": "uzadılıb",
+      "extend": "+7 gün",
+      "toPlan": "Tarifə keçir",
+      "cancel": "Ləğv et",
+      "failed": "Alınmadı. Yenidən cəhd edin."
     },
     "tenants": {
       "title": "Kirayəçilər",

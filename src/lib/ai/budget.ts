@@ -1,3 +1,4 @@
+import { trialAiLimit } from "@/lib/trial/trial"
 import { prisma } from "@/lib/prisma"
 import {
   latestMonitoringResetBudgetCarryForward,
@@ -163,7 +164,8 @@ export async function checkAiBudget(orgId: string, now: Date = new Date()): Prom
     where: { id: orgId },
     select: { settings: true },
   })
-  const limit = readMonthlyAiLimit(org?.settings)
+  // A company on a trial it registered for itself spends no more than the trial's month (lib/trial).
+  const limit = trialAiLimit(org?.settings, readMonthlyAiLimit(org?.settings))
   const allowed = limit === null || spent < limit
   if (limit !== null && !allowed) {
     // A month's limit does not come back tomorrow: whoever can raise it is told, once per month
