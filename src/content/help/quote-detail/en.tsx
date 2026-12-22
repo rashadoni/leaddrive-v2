@@ -95,8 +95,10 @@ export default function quotedetailHelpEn() {
       <HelpSection title="Step by step: build the lines and save">
         <HelpStep n={1}>
           <p>
-            In the <strong>Add a line</strong> field start typing a name and pick a product from
-            the catalog.
+            Click the <strong>Add a line</strong> field: the catalog opens in the same blocks as
+            the quote — «Every month», «Once», «Optional for the customer». The buttons above keep one
+            block; start typing a name and the list narrows. Packages of one product stand in one
+            row as buttons — pick the one you need.
           </p>
           <HelpCallout kind="see" label="What you'll see">
             The product goes to its own block by itself: a subscription to «Every month», a setup

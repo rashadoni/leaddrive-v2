@@ -91,8 +91,10 @@ export default function quotedetailHelpAz() {
       <HelpSection title="Addım-addım: sətirləri yığ və yadda saxla">
         <HelpStep n={1}>
           <p>
-            <strong>Sətir əlavə et</strong> sahəsində adı yazmağa başlayın və kataloqdan məhsul
-            seçin.
+            <strong>Sətir əlavə et</strong> sahəsinə klikləyin: kataloq təklifin öz blokları ilə
+            açılır — «Hər ay», «Bir dəfə», «Müştərinin istəyi ilə». Yuxarıdakı düymələr bir bloku
+            saxlayır; adı yazmağa başlasanız siyahı daralır («suni» yazsanız «Süni» tapılır). Bir
+            məhsulun paketləri bir sətirdə düymələrlə durur — lazım olanı seçin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
             Məhsul öz blokuna özü düşür: abunə — «Hər ay», quraşdırma — «Bir dəfə», seçim və
