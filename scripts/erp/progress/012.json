@@ -1,0 +1,160 @@
+{
+ "key": "012",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/012-nomenclature",
+  "taken_at": "2026-12-22",
+  "history": [
+   {
+    "date": "2026-12-22",
+    "what": "take",
+    "branch": "erp/012-nomenclature"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 1
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 6
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-22",
+    "what": "part",
+    "rule": "u1-A-45"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-51"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-52"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-53"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-54"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-55"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u2-B-205"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u2-B-206"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "part",
+    "rule": "u1-A-64"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-65"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-22",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "close",
+    "branch": "erp/012-nomenclature"
+   }
+  ],
+  "steps_done": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-22",
+   "branch": "erp/012-nomenclature",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u1-A-45",
+    "u1-A-51",
+    "u1-A-52",
+    "u1-A-53",
+    "u1-A-54",
+    "u1-A-55",
+    "u2-B-205",
+    "u2-B-206",
+    "u1-A-64",
+    "u1-A-65"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-22",
+   "branch": "erp/012-nomenclature"
+  }
+ }
+}

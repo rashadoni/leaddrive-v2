@@ -35,7 +35,7 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
-  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks,
+  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -442,6 +442,11 @@ export const navItems: NavItem[] = [
   // the sections behind it come with the next cards. The forms of «Настройки» open from
   // its page (src/lib/erp/settings-menu.ts): out of the sidebar, in the search.
   { module: "warehouse", href: "/warehouse", icon: Warehouse, tKey: "warehousePanel", group: "Warehouse", permissionScope: "warehouse" },
+  { module: "warehouse", href: "/warehouse/nomenclature", icon: Package, tKey: "warehouseNomenclature", group: "Warehouse", permissionScope: "warehouse" },
+  // The directories of «Номенклатура» and the file loading open from its page.
+  { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
+  { module: "warehouse", href: "/warehouse/units", icon: Ruler, tKey: "warehouseUnits", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
+  { module: "warehouse", href: "/warehouse/file-load", icon: FileUp, tKey: "warehouseFileLoad", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },

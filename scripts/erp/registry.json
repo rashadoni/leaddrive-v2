@@ -985,7 +985,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "012": {
+     "hash": "6b385c9189c37db02c704991b2fc4b4d61d381b5ff5e21ec6ec639c89dee7493",
+     "date": "2026-12-22",
+     "card": "012",
+     "branch": "erp/012-nomenclature",
+     "tests": [
+      "«Номенклатура» on a real Postgres u1-A-45#012: an item names its kind — goods or services; materials are shown and not taken",
+      "«Номенклатура» u1-A-45#012: «Виды номенклатуры» are goods, materials and services, and materials are not used yet"
+     ],
+     "run_id": "51011511019",
+     "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+    }
+   }
   },
   {
    "id": "А-46",
@@ -1040,7 +1054,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "218866024ea99416d90eee506deb3debcfb6787f95bee97c974f1401e48c0c96",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "218866024ea99416d90eee506deb3debcfb6787f95bee97c974f1401e48c0c96",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-51: the list has its groups and the four columns; the card has the program's fields and no accounts",
+     "«Номенклатура» u1-A-51: the list shows its groups first and the four columns of the program"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-52",
@@ -1051,7 +1078,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "cc60a8a1d838f801813853d561552c07b0a4d006f0eaa03e6914d5425e790a39",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "cc60a8a1d838f801813853d561552c07b0a4d006f0eaa03e6914d5425e790a39",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-52: the card keeps the item's VAT code",
+     "the card of an item u1-A-52: the card writes the VAT code it is given and an empty one too"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-53",
@@ -1062,7 +1102,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "47c8b34f994b17f69a27ef06d038c8f1317c4b7b8172b75fb8aa010b4e738bb7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "47c8b34f994b17f69a27ef06d038c8f1317c4b7b8172b75fb8aa010b4e738bb7",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-53: an item with an empty VAT code and no item group is written, and nothing is put in their place",
+     "the card of an item u1-A-53: «Код НДС» stands seventh — after «Единица», before «% НДС» — and is not marked required"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-54",
@@ -1073,7 +1126,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "06e3cb8a2bd4521bcda56a91abe1b29c4875a3415447be87aaa299a406096dc8",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "06e3cb8a2bd4521bcda56a91abe1b29c4875a3415447be87aaa299a406096dc8",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-54: «Номенклатурные группы» are added, renamed, named by an item and kept while it names them"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-55",
@@ -1084,7 +1149,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "18f59711e0b8d77e71d90ee9ba1e4aaa956a505d79990625d73e7a3a3ab4b7ab",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "18f59711e0b8d77e71d90ee9ba1e4aaa956a505d79990625d73e7a3a3ab4b7ab",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-55: the unit comes from the classifier, the rates are 18%, 0% and without VAT"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-57",
@@ -1194,7 +1271,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "012": {
+     "hash": "a6147394959a6626950ca628ec42e916795f7b3831d22c8ddfdeafe413feeca1",
+     "date": "2026-12-22",
+     "card": "012",
+     "branch": "erp/012-nomenclature",
+     "tests": [
+      "«Номенклатура» on a real Postgres u1-A-64#012: the file loads directories only — items, item groups, units — and only for who changes the settings"
+     ],
+     "run_id": "51011511019",
+     "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+    }
+   }
   },
   {
    "id": "А-65",
@@ -1205,7 +1295,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "2e670a13d03f0511f1eb15822d150296d110c29de8a4bc8d4d034fdb668a4ee2",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "2e670a13d03f0511f1eb15822d150296d110c29de8a4bc8d4d034fdb668a4ee2",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u1-A-65: the blank, the table read row by row, and only the good rows loaded with the bad ones named",
+     "«Загрузка данных из файла» u1-A-65: step 3 does not open without a table, the blank names its required columns, and bad rows are named by number"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "А-65а",
@@ -1458,7 +1561,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3aa40baa72ddab60cdfe4fc29f585178acf8edd60363b9b89017ff6cd62e446b",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "3aa40baa72ddab60cdfe4fc29f585178acf8edd60363b9b89017ff6cd62e446b",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u2-B-205: «Цены по умолчанию» are the purchase and the sale price, and a new document line takes them",
+     "the card of an item u2-B-205: «Цены по умолчанию» show the purchase and the sale price, the sale is the catalog's"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "B-206",
@@ -1469,7 +1585,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4dbc3f8c388f177ab063ede66d997559c37083f17ed77edcd7a2f8158165d1d7",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4dbc3f8c388f177ab063ede66d997559c37083f17ed77edcd7a2f8158165d1d7",
+    "date": "2026-12-22",
+    "card": "012",
+    "branch": "erp/012-nomenclature",
+    "kind": "tests",
+    "tests": [
+     "«Номенклатура» on a real Postgres u2-B-206: «Номенклатура» and the CRM catalog are one list, and «Продажа» is the CRM product's price"
+    ],
+    "run_id": "51011511019",
+    "sha": "8cc61a14408dbe05f51fb12a74b43e786ff3c33e"
+   }
   },
   {
    "id": "B-208",
