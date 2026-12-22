@@ -153,6 +153,21 @@ describe("a product nobody named is not ordered", () => {
     expect(unaskedLines(fixed, talk, CALL_LOOKUPS)).toEqual([])
   })
 
+  it("named is as loose as the search is: a second word, a misheard brand, two words said as one", () => {
+    // The control call on the stand, 2026-12-22: «Probiotik Kids 10 qutu», found and confirmed as «Probiocsin kids, 10 qutu.»
+    // — and taken out of the order. The brand alone, at 0.2, called 14 right lines of 667 recorded ones unnamed.
+    const said = (query: string, item: { externalId: string; name: string; nameAz?: string }, caller: string, agent: string) =>
+      unaskedLines([line(item.externalId, 10)], turnsOf(`C: ${caller}`, `A: ${agent}`), [{ query, candidates: [item] }])
+    const probiocsin = { externalId: "p1", name: "Пробиоксин кидс № 15 (Саше) (Gricar Chemical S.r.l.) (Италия)", nameAz: "Probiocsin kids № 15 (Saşe) (Novator Pharma) (Böyük Britaniya)" }
+    expect(said("Probiotik Kids", probiocsin, "Enterol 10 paket 10 qutu. Probiotik Kids 10 qutu.", "Probiocsin kids, 10 qutu. Daha?")).toEqual([])
+    expect(said("Vasilyeva 20", VASIRIVA_20, "Vasilyeva 20", "Vasiriva 20 mq, 2 qutu. Daha?")).toEqual([])
+    const mezim = { externalId: "z1", name: "Мезим форте 3 500 ЕД № 20 (Таблетки) (Berlin-Chemie) (Германия)", nameAz: "Mezim forte 3 500 TV № 20 (PANCREATIN)" }
+    expect(said("Mezinforte 3500", mezim, "Mezinforte 3500 beş qutu", "Mezim forte 3 500, 5 qutu. Daha?")).toEqual([])
+    // A form word is not a name: «kapsul tabletka» does not name Carbocon tablets, and the maker's name does not either.
+    expect(said("Lugana", CARBOCON, "kapsul tabletka", "Carbocon № 20 qeyd etdim. Başqa nə əlavə edək?")).toEqual([0])
+    expect(said("Luigi", CARBOCON, "Luigi tabletka", "Carbocon № 20 qeyd etdim. Başqa nə əlavə edək?")).toEqual([0])
+  })
+
   it("keeps a product the caller named, the lookup named, or the assistant asked about", () => {
     // Venodiol: neither her words nor the lookup's name it — the assistant asked, and she said yes.
     expect(unaskedLines([line("n1", 1)], talk, CALL_LOOKUPS)).toEqual([])

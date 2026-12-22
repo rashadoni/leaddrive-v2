@@ -235,20 +235,41 @@ export function dosesAsCounts(lines: readonly (SaidLine & { spoken: string })[],
 
 /** A lookup of a mode of its own (the caller's usual order, promotions, new goods): its products are offered, not looked up by name. */
 const MODE_QUERY = /^\s*[\p{L} ]{3,20}:/u
+/**
+ * Whether words name a product at all, as loosely as the search finds one: «Probiotik Kids» is Probiocsin kids by its
+ * second word, «Vasilyeva» is Васирива (0.22 apart), «Mezinforte» is Mezim forte said in one word. Every word of the
+ * name before its first bracket counts, a form word aside; «Lugana» and Carbocon are 0.81 apart.
+ */
+const NAMED_LOOSELY = 0.3
+const nameWordsOf = (item: ReaderCandidate) => [item.nameAz, item.name].flatMap((name) => wordsOf((name ?? "").split("(")[0]))
+  .filter((word) => !spokenFormOf(word))
+function saysName(text: string, item: ReaderCandidate): boolean {
+  const names = nameWordsOf(item)
+  return wordsOf(text).some((word) => names.some((name) => {
+    if (apart(word, name) <= NAMED_LOOSELY) return true
+    const stem = word.replace(ENDING, "")
+    if (stem !== word && Array.from(stem).length >= 3 && apart(stem, name) <= NAMED_LOOSELY) return true
+    // Two words said as one: the word begins with the name.
+    const letters = Array.from(low(word)), length = Array.from(low(name)).length
+    return length >= 4 && letters.length >= length + 2 && apart(letters.slice(0, length).join(""), name) <= NAMED_LOOSELY
+  }))
+}
 
 /**
  * The lines for a product nobody named (the same call, TS-1026): no word of the caller's, no lookup's own words, and
  * the assistant never asked about it — it only said it was written. «Bir dənə» was heard as «Lüqana», looked up
- * («Lugana»), called not found, and the first candidate of that lookup written: «Carbocon № 20 qeyd etdim». A product
- * the assistant read back in a question («Venadiol ultra gel nəzərdə tutursunuz?») was offered and answered; one of a
- * lookup with a mode of its own was offered as well; neither is judged.
+ * («Lugana»), called not found, and the first candidate of that lookup written: «Carbocon № 20 qeyd etdim» (the lookup
+ * found it by its maker, «Via Luigi Razza»). A product the assistant read back in a question («Venadiol ultra gel
+ * nəzərdə tutursunuz?») was offered and answered; one of a lookup with a mode of its own was offered as well; neither
+ * is judged. Named is as loose as the search is (saysName): over 156 recorded stand calls and their 667 written lines
+ * the brand alone, at the strictness of the checks above, called 14 right lines unnamed — this calls none.
  */
 export function unaskedLines(lines: readonly SaidLine[], turns: readonly CallTurn[], lookups: readonly ReaderLookup[]): number[] {
   return lines.flatMap((line, index) => {
     const from = line.externalId ? lookups.filter((lookup) => lookup.candidates.some((item) => item.externalId === line.externalId)) : []
     const item = from[0]?.candidates.find((candidate) => candidate.externalId === line.externalId)
-    if (!item || from.some((lookup) => MODE_QUERY.test(lookup.query) || namesItem(lookup.query, item))) return []
-    if (turns.some((turn) => !turn.agent && namesItem(turn.text, item))) return []
+    if (!item || from.some((lookup) => MODE_QUERY.test(lookup.query) || saysName(lookup.query, item))) return []
+    if (turns.some((turn) => !turn.agent && saysName(turn.text, item))) return []
     const told = turns.filter((turn) => turn.agent).flatMap((turn) => turn.text.split(/(?<=[.!?])\s+/u)).filter((sentence) => namesItem(sentence, item))
     // Never said aloud at all: the line was written before its confirmation — the next save judges it.
     return told.length && told.every((sentence) => !sentence.trimEnd().endsWith("?")) ? [index] : []
