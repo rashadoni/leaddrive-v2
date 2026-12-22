@@ -2030,7 +2030,7 @@
   },
   "companyPicker": {
     "createHint": "Not in the list? Type the name — we will create the company right here.",
-    "create": "Create company “{name}”",
+    "create": "Create company {quoted, select, yes {{name}} other {“{name}”}}",
     "creating": "Creating…",
     "createFailed": "Could not create the company.",
     "createForbidden": "You may not create companies.",
@@ -2042,7 +2042,7 @@
     "noCompanies": "No companies yet",
     "change": "Choose another",
     "notLinked": "Not linked to a company card — pick it from the list if it already exists.",
-    "sameNameExists": "“{name}” already exists — pick it from the list to link it."
+    "sameNameExists": "{quoted, select, yes {{name}} other {“{name}”}} already exists — pick it from the list to link it."
   },
   "leadCompany": {
     "link": "Link",
@@ -2051,7 +2051,7 @@
     "title": "Lead's company",
     "explain": "Choose a company from the CRM — the lead shows on its page, and on conversion the deal and the contact get exactly this company.",
     "pick": "Company",
-    "create": "Create company “{name}”",
+    "create": "Create company {quoted, select, yes {{name}} other {“{name}”}}",
     "cancel": "Cancel",
     "save": "Link",
     "failed": "Could not save. Please try again.",
@@ -2059,7 +2059,7 @@
     "companyGone": "This company was not found — it may have been deleted. Choose another.",
     "forbidden": "You may not change the lead's company or create companies.",
     "dealCompany": "Deal's company",
-    "willCreate": "Company “{name}” will be created (or taken, if one with this name exists).",
+    "willCreate": "Company {quoted, select, yes {{name}} other {“{name}”}} will be created (or taken, if one with this name exists).",
     "withoutCompany": "No company",
     "tab": "Leads",
     "companyLeads": "Leads ({count})",
@@ -30506,7 +30506,7 @@
     "createForbidden": "You do not have the right to create customers.",
     "createFailed": "Could not create. Try again.",
     "create": {
-      "company": "Create company “{name}”",
+      "company": "Create company {quoted, select, yes {{name}} other {“{name}”}}",
       "person": "Create person “{name}”"
     },
     "placeholder": "Find a company, a person or a deal…",

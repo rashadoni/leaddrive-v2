@@ -2030,7 +2030,7 @@
   },
   "companyPicker": {
     "createHint": "Siyahıda yoxdur? Adını yazın — şirkəti elə burada yaradacağıq.",
-    "create": "«{name}» şirkətini yarat",
+    "create": "{quoted, select, yes {{name}} other {«{name}»}} şirkətini yarat",
     "creating": "Yaradılır…",
     "createFailed": "Şirkəti yaratmaq alınmadı.",
     "createForbidden": "Şirkət yaratmaq hüququnuz yoxdur.",
@@ -2042,7 +2042,7 @@
     "noCompanies": "Hələ şirkət yoxdur",
     "change": "Başqasını seç",
     "notLinked": "Şirkət kartı ilə bağlı deyil — artıq varsa, siyahıdan seçin.",
-    "sameNameExists": "«{name}» şirkəti artıq var — bağlamaq üçün siyahıdan seçin."
+    "sameNameExists": "{quoted, select, yes {{name}} other {«{name}»}} şirkəti artıq var — bağlamaq üçün siyahıdan seçin."
   },
   "leadCompany": {
     "link": "Bağla",
@@ -2051,7 +2051,7 @@
     "title": "Lidin şirkəti",
     "explain": "CRM-dən şirkət seçin — lid onun səhifəsində görünəcək, konvertasiyada isə sövdələşmə və kontakt məhz bu şirkəti alacaq.",
     "pick": "Şirkət",
-    "create": "«{name}» şirkətini yarat",
+    "create": "{quoted, select, yes {{name}} other {«{name}»}} şirkətini yarat",
     "cancel": "Ləğv et",
     "save": "Bağla",
     "failed": "Yadda saxlamaq alınmadı. Yenidən cəhd edin.",
@@ -2059,7 +2059,7 @@
     "companyGone": "Bu şirkət tapılmadı — bəlkə silinib. Başqasını seçin.",
     "forbidden": "Lidin şirkətini dəyişmək və ya şirkət yaratmaq hüququnuz yoxdur.",
     "dealCompany": "Sövdələşmənin şirkəti",
-    "willCreate": "«{name}» şirkəti yaradılacaq (belə adda şirkət varsa, o götürüləcək).",
+    "willCreate": "{quoted, select, yes {{name}} other {«{name}»}} şirkəti yaradılacaq (belə adda şirkət varsa, o götürüləcək).",
     "withoutCompany": "Şirkətsiz",
     "tab": "Lidlər",
     "companyLeads": "Lidlər ({count})",
@@ -30502,7 +30502,7 @@
     "createForbidden": "Müştəri yaratmaq hüququnuz yoxdur.",
     "createFailed": "Yaratmaq alınmadı. Yenidən cəhd edin.",
     "create": {
-      "company": "«{name}» şirkətini yarat",
+      "company": "{quoted, select, yes {{name}} other {«{name}»}} şirkətini yarat",
       "person": "«{name}» şəxsini yarat"
     },
     "placeholder": "Şirkət, şəxs və ya sövdələşmə axtarın…",
