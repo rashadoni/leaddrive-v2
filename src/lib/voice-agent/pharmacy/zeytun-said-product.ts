@@ -133,3 +133,95 @@ export function uncountedLines(lines: readonly SaidLine[], turns: readonly CallT
     return [index]
   })
 }
+
+/**
+ * The product the line's own words name, when the saved one is another (call 5a000669, TS-1026, 2026-12-22): asked
+ * which form of Blemaren, the pharmacy said «kapsul tabletka», the model wrote Carbocon; the pharmacy said «Karsil,
+ * Karsil», the assistant answered «Karsil 22.5 mq № 80 … Karsil, 1 qutu» — and the save kept Carbocon's id under the
+ * words «Karsil tabletka». The line becomes the product its words and the assistant's last word about it name: only
+ * when the assistant last spoke of that product, not the saved one, and exactly one candidate of the call's lookups
+ * is that product as the assistant described it.
+ */
+export function productsNamedOver(lines: readonly (SaidLine & { spoken: string })[], agentTurns: readonly string[],
+  lookups: readonly ReaderLookup[]): SaidCorrection[] {
+  const shown = new Map<string, ReaderCandidate>()
+  for (const lookup of lookups) for (const item of lookup.candidates) if (!shown.has(item.externalId)) shown.set(item.externalId, item)
+  const corrections: SaidCorrection[] = []
+  lines.forEach((line, index) => {
+    const item = line.externalId ? shown.get(line.externalId) : undefined
+    const saved = item ? brandOf(item) : null
+    if (!item || !saved) return
+    const words = (line.spoken.match(/[\p{L}\p{M}]{4,}/gu) ?? []).filter((word) => !spokenFormOf(word))
+    if (!words.length || words.some((word) => namesBrand(word, saved))) return
+    const word = words[0]
+    const named = [...shown.values()].filter((other) => { const brand = brandOf(other); return Boolean(brand && namesBrand(word, brand)) })
+    const spokenBrand = named.length ? brandOf(named[0]) : null
+    if (!spokenBrand) return
+    // The assistant's last word about either product is about the one the line names.
+    const last = [...agentTurns].reverse().find((turn) => (turn.match(/[\p{L}\p{M}]+/gu) ?? [])
+      .some((w) => namesBrand(w, saved) || namesBrand(w, spokenBrand)))
+    if (!last || (last.match(/[\p{L}\p{M}]+/gu) ?? []).some((w) => namesBrand(w, saved))) return
+    // As it described it: the latest of its words about that product with a form or numbers.
+    // (Each turn alone and as answered: its question counts — the call went on after it.)
+    const described = [...agentTurns].reverse().map((turn) => saidAbout(spokenBrand, [turn, ""])).find(Boolean) ?? null
+    const fitting = described ? named.filter((other) => fits(other, described)) : named
+    if (fitting.length === 1 && !lines.some((other) => other.externalId === fitting[0].externalId)) {
+      corrections.push({ index, from: item.externalId, to: fitting[0].externalId })
+    }
+  })
+  return corrections
+}
+
+const NUMBER_WORDS: Record<string, number> = { bir: 1, iki: 2, "üç": 3, "dörd": 4, "beş": 5, "altı": 6, yeddi: 7, "səkkiz": 8, doqquz: 9,
+  on: 10, iyirmi: 20, otuz: 30, "qırx": 40, "əlli": 50, "yüz": 100, "один": 1, "одну": 1, "два": 2, "две": 2, "три": 3, "четыре": 4, "пять": 5 }
+/** «bir dənə», «2 qutu», «iki», «on beş»: a count said alone; null for anything else. */
+function bareCount(text: string): number | null {
+  const words = text.toLowerCase().replace(/[.,!?…]/gu, " ").split(/\s+/u).filter(Boolean)
+  if (!words.length || words.length > 4) return null
+  let total = 0, any = false
+  for (const word of words) {
+    if (new RegExp(`^${UNIT}$`, "iu").test(word)) continue
+    if (/^\d{1,4}$/u.test(word)) { total += Number(word); any = true; continue }
+    if (word in NUMBER_WORDS) { total += NUMBER_WORDS[word]; any = true; continue }
+    return null
+  }
+  return any && total > 0 ? total : null
+}
+const countWord = (n: number) => Object.entries(NUMBER_WORDS).filter(([, value]) => value === n).map(([word]) => word)
+
+export type DoseCount = { index: number; quantity: number | null }
+
+/**
+ * A strength taken for a count (call 5a000669, TS-1026): «Vasiriva 15, Vasiriva 15» was written as Vasiriva 15 mg,
+ * 15 boxes (391 AZN); the pharmacy said «bir dənə», the assistant «Anlamadım». A line whose quantity is a number of
+ * its own product's strength, which the caller never said as a count, is not that many: the count the caller said
+ * right after the assistant stated it (quantity), else unknown (null — the manager checks it).
+ */
+export function dosesAsCounts(lines: readonly (SaidLine & { spoken: string })[], turns: readonly CallTurn[],
+  labelOf: (externalId: string) => string | null): DoseCount[] {
+  const names = (text: string, brand: string) => (text.match(/[\p{L}\p{M}]+/gu) ?? []).some((word) => namesBrand(word, brand))
+  return lines.flatMap((line, index): DoseCount[] => {
+    const label = line.externalId ? labelOf(line.externalId) : null
+    const quantity = line.quantity
+    if (!label || quantity < 2 || !numbersOf(label).includes(quantity)) return []
+    const brand = (label.match(/[\p{L}\p{M}]{3,}/u)?.[0]) ?? null
+    const spokenBrand = (line.spoken.match(/[\p{L}\p{M}]{3,}/u)?.[0]) ?? null
+    const about = (text: string) => Boolean((brand && names(text, brand)) || (spokenBrand && names(text, spokenBrand)))
+    const said = new RegExp(`(?:(?<!\\d)${quantity}(?!\\d)|(?<!\\p{L})(?:${countWord(quantity).join("|") || "\\b\\B"})(?!\\p{L}))\\s*${UNIT}`, "iu")
+    const caller = turns.filter((turn) => !turn.agent)
+    if (caller.some((turn) => said.test(turn.text))) return []
+    // An answer to «neçə qutu?» about it with that number is a count too.
+    for (const [at, turn] of turns.entries()) {
+      if (!turn.agent || !about(turn.text) || !ASKS_COUNT.test(turn.text)) continue
+      const answer = turns.slice(at + 1).find((next) => !next.agent)
+      if (answer && bareCount(answer.text) === quantity) return []
+    }
+    // The caller's count right after the assistant stated the wrong one.
+    const statesIt = new RegExp(`(?<!\\d)${quantity}\\s*${UNIT}`, "iu")
+    let stated = -1
+    turns.forEach((turn, at) => { if (turn.agent && about(turn.text) && statesIt.test(turn.text)) stated = at })
+    const answer = stated >= 0 ? turns.slice(stated + 1).find((next) => !next.agent) : undefined
+    const corrected = answer ? bareCount(answer.text) : null
+    return [{ index, quantity: corrected !== null && corrected !== quantity ? corrected : null }]
+  })
+}

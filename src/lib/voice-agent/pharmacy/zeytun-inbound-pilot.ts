@@ -23,7 +23,7 @@ import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type Ca
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
-import { productsAsSaid, uncountedLines } from "./zeytun-said-product"
+import { dosesAsCounts, productsAsSaid, productsNamedOver, uncountedLines } from "./zeytun-said-product"
 import { withoutRepeats } from "./zeytun-line-repeats"
 import { markOtherForms } from "./zeytun-other-form"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
@@ -1215,6 +1215,15 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const talk = isLineGrant(config) ? dependencies.liveReader?.said(input.callId) ?? null : null
         if (talk) {
           const agent = talk.transcript.split("\n").filter((turn) => turn.startsWith(AGENT_TURN)).map((turn) => turn.slice(AGENT_TURN.length))
+          // And the product the line's words name, when the save kept another's id (TS-1026: «Karsil» stayed Carbocon).
+          const named = productsNamedOver(lines, agent, talk.lookups).filter((fix) => orderCatalog.find(fix.to))
+          if (named.length) {
+            lines = lines.map((entry, index) => {
+              const fix = named.find((found) => found.index === index)
+              return fix ? { ...entry, externalId: fix.to } : entry
+            })
+            console.log("[zeytun-line] named product", JSON.stringify({ call: input.callId, corrected: named.length }))
+          }
           const fixes = productsAsSaid(lines, agent, talk.lookups).filter((fix) => orderCatalog.find(fix.to))
           if (fixes.length) {
             lines = lines.map((entry, index) => {
@@ -1228,6 +1237,19 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           // manager sees it as words to check, the pharmacy's list does not have it (confirmedOnCall).
           const uncounted = input.final ? uncountedLines(lines, talk.transcript.split("\n").map((turn) => ({
             agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), talk.lookups) : []
+          // A strength taken for a count (TS-1026: Vasiriva 15 mg, 15 boxes): the count the caller said instead, or the manager's.
+          const doses = input.final ? dosesAsCounts(lines, talk.transcript.split("\n").map((turn) => ({
+            agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), (id) => orderCatalog.find(id)?.name ?? null) : []
+          if (doses.length) {
+            lines = lines.map((entry, index) => {
+              const dose = doses.find((found) => found.index === index)
+              if (!dose || entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)) return entry
+              return dose.quantity !== null ? { ...entry, quantity: dose.quantity }
+                : { ...entry, externalId: undefined, spoken: `${entry.spoken.slice(0, 140)}${TRANSCRIPT_LINE_MARK}` }
+            })
+            console.log("[zeytun-line] dose counts", JSON.stringify({ call: input.callId, corrected: doses.filter((dose) => dose.quantity !== null).length,
+              left: doses.filter((dose) => dose.quantity === null).length }))
+          }
           if (uncounted.length) {
             lines = lines.map((entry, index) => (uncounted.includes(index) && !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)
               ? { ...entry, externalId: undefined, spoken: `${entry.spoken.slice(0, 140)}${TRANSCRIPT_LINE_MARK}` } : entry))
