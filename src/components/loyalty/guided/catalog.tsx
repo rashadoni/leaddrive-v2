@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2, Pencil, Trash2, type LucideIcon } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
 import { Button } from "@/components/ui/button"
+import type { HelpSlug } from "@/content/help/registry"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Chip, IconTile, Labeled, type Tint } from "./guided"
@@ -59,7 +60,7 @@ export function useCatalog<T extends { id: string }>(url: string, key: string) {
   return { rows, failed, busy, load, send }
 }
 
-export function CatalogHead({ icon, tint, title, text, help, embedded, children }: { icon: LucideIcon; tint: Tint; title: string; text: string; help: string; embedded: boolean; children?: React.ReactNode }) {
+export function CatalogHead({ icon, tint, title, text, help, embedded, children }: { icon: LucideIcon; tint: Tint; title: string; text: string; help: HelpSlug; embedded: boolean; children?: React.ReactNode }) {
   return (
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="flex min-w-0 items-start gap-4">
