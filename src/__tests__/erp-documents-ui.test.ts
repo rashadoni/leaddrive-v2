@@ -123,7 +123,8 @@ describe("the form of a document", () => {
     expect(buttons()).toEqual(["Yaz"])
     for (const missing of ["Keçirt", "Çap", "ДтКт", "Əsasında yaratmaq"]) expect(container.textContent).not.toContain(missing)
     expect(at<HTMLInputElement>('[data-testid="document-number"]').placeholder).toBe("Yazılanda veriləcək")
-    expect(at<HTMLInputElement>('[data-testid="document-date"]').value).toBe("2026-12-22T10:15:30")
+    // A browser shows the seconds; jsdom adds the milliseconds to the value.
+    expect(at<HTMLInputElement>('[data-testid="document-date"]').value.slice(0, 19)).toBe("2026-12-22T10:15:30")
     await press(at('[data-testid="command-write"]'))
     expect(calls.find((one) => one.method === "POST")).toMatchObject({ url: "/api/v1/warehouse/documents/receipt", body: { legalEntityId: "ld", date: "2026-12-22T10:15:30", priceMode: "on_top", lines: [] } })
     expect(nav.replaced).toEqual(["/warehouse/receipts/d1"])

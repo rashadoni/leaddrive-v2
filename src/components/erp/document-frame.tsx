@@ -235,7 +235,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra }: {
             <div>
               <Label htmlFor="document-date">{t("head.date")}</Label>
               <Input id="document-date" type="datetime-local" step={1} value={form.date} disabled={!editable}
-                onChange={(event) => event.target.value && change({ date: event.target.value.length === 16 ? `${event.target.value}:00` : event.target.value })}
+                onChange={(event) => event.target.value && change({ date: event.target.value.length === 16 ? `${event.target.value}:00` : event.target.value.slice(0, 19) })}
                 className="mt-1.5 tabular-nums" data-testid="document-date" />
             </div>
             <div>
