@@ -7,8 +7,8 @@ import {
   type CustomerStage,
 } from "@/lib/inbox/customer-stage"
 import { featureFlagsToArray } from "@/lib/modules"
+import { answerText, smallTask } from "@/lib/ai/small-task"
 
-const MODEL = "claude-haiku-4-5-20251001"
 const FEATURE_FLAG = "inbox-customer-segmentation"
 
 type StageDecision = {
@@ -43,9 +43,7 @@ async function classify(orgId: string, text: string, hasPhone: boolean): Promise
     // No key or no budget for this organization throws here: no decision.
     const client = await anthropicFor(orgId, "inbox-customer-stage")
     const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 220,
-      temperature: 0,
+      ...smallTask(220),
       system: `Classify the latest inbound CRM conversation into exactly one stage:
 - interested: asks a real question about a product/service, price, size, difference, credit, availability or characteristics, but has not supplied a phone number;
 - potential: genuine commercial interest AND a usable phone number is present;
@@ -59,8 +57,7 @@ Return JSON only: {"stage":"interested|potential|no_result|unclassified","confid
         content: `HAS_PHONE=${hasPhone ? "true" : "false"}\nMESSAGES:\n${masked.slice(0, 6000)}`,
       }],
     })
-    const content = response.content[0]
-    return content?.type === "text" ? parseDecision(content.text) : null
+    return parseDecision(answerText(response.content))
   } catch (error) {
     console.error("[inbox customer stage] classification failed:", error)
     return null

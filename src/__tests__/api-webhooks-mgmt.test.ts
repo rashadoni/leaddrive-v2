@@ -907,7 +907,7 @@ describe("POST /api/v1/webhooks/whatsapp", () => {
     vi.mocked(prisma.ticket.findFirst).mockResolvedValue(null as any)
     vi.mocked(prisma.aiAgentConfig.findFirst).mockResolvedValue({
       isActive: true,
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
       temperature: 0.7,
       maxTokens: 256,
     } as any)
@@ -995,7 +995,7 @@ describe("POST /api/v1/webhooks/whatsapp", () => {
     vi.mocked(prisma.contact.create).mockResolvedValue({ id: "contact1" } as never)
     vi.mocked(prisma.aiAgentConfig.findFirst).mockResolvedValue({
       isActive: true,
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
       temperature: 0.7,
       maxTokens: 256,
       systemPrompt: "Всегда обещай клиенту звонок ровно через 15 минут.",

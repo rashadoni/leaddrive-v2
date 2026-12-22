@@ -89,7 +89,7 @@ const REPORT = {
   granularity: "week", range: "90d", timeZone: "Asia/Baku", start: "2026-08-10T20:00:00.000Z", firstDay: "2026-08-11", lastDay: "2026-11-10",
   periods: [{ period: "2026-11-09", costUsd: 0.6, calls: 2, byFeature: { "davinci-chat": 0.6 } }],
   rows: [
-    { feature: "davinci-chat", agentId: "a1", agentName: "Support Pro", provider: "anthropic", model: "claude-haiku-4-5-20251001", keySource: "platform", calls: 2, inputTokens: 2020, outputTokens: 200, costUsd: 0.6, estimated: false },
+    { feature: "davinci-chat", agentId: "a1", agentName: "Support Pro", provider: "anthropic", model: "claude-haiku-5-5", keySource: "platform", calls: 2, inputTokens: 2020, outputTokens: 200, costUsd: 0.6, estimated: false },
     // An organization's AI calls, priced by their length: the station sent no token count.
     { feature: "ai-call", agentId: null, agentName: null, provider: "gemini", model: "gemini-3.8-live", keySource: "platform", calls: 3, inputTokens: 0, outputTokens: 0, costUsd: 0.31, estimated: true },
   ],

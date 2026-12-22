@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { withRlsAuth } from "@/lib/with-rls"
 import { aiUnavailableText, anthropicOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
+import { smallTask } from "@/lib/ai/small-task"
 
 /**
  * AI summary of a segmentation aggregate. Caller posts the aggregated data
@@ -30,8 +31,7 @@ export const POST = withRlsAuth("contacts", "read", async (req, auth) => {
 
   try {
     const res = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 700,
+      ...smallTask(700),
       system: [
         {
           type: "text",

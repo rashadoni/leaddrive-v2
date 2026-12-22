@@ -51,7 +51,7 @@ export default function InboxaiagentHelpEn() {
           <HelpDef term="More settings for this channel">When the AI answers (always, only in working hours or only outside them), the channel’s opening hours, reply language, greeting and drafts in Telegram.</HelpDef>
           <HelpDef term="Rules for every channel">Handing a conversation to a person, leads and tasks from conversations, old unanswered conversations, a follow-up after 24 hours of silence, words the AI does not answer, and the knowledge base.</HelpDef>
         </dl>
-        <HelpCallout kind="warning"><p>The model, «temperature», share of conversations and «caution» are no longer shown: their earlier values keep working. If a channel still has an old share of conversations or caution, «More settings for this channel» shows a yellow line and a «Let it answer everything» button.</p></HelpCallout>
+        <HelpCallout kind="warning"><p>The model, «temperature», share of conversations and «caution» are no longer shown: their earlier values keep working (Haiku 5.5 has no temperature, so for it that number changes nothing). If a channel still has an old share of conversations or caution, «More settings for this channel» shows a yellow line and a «Let it answer everything» button.</p></HelpCallout>
       </HelpSection>
     </div>
   )

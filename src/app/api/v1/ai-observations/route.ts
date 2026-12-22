@@ -3,6 +3,7 @@ import { withRls } from "@/lib/with-rls"
 import { prisma } from "@/lib/prisma"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { anthropicOrRefusal, isAiUnavailable } from "@/lib/ai/gateway"
+import { smallTask } from "@/lib/ai/small-task"
 
 export const POST = withRls(async (req, { orgId }) => {
   const { tab } = await req.json()
@@ -84,9 +85,7 @@ export const POST = withRls(async (req, { orgId }) => {
     const piiMasker = new PiiMasker()
     const maskedDataContext = piiMasker.mask(dataContext)
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1500,
-      temperature: 0.4,
+      ...smallTask(1500),
       system: `Ты — Da Vinci, аналитик IT-аутсорсинговой компании. Анализируй финансовые данные и давай практичные наблюдения. Отвечай ТОЛЬКО валидным JSON без markdown.`,
       messages: [{
         role: "user",
@@ -95,7 +94,7 @@ export const POST = withRls(async (req, { orgId }) => {
     })
 
     const rawText = response.content.filter(b => b.type === "text").map(b => b.text).join("")
-    const observations = JSON.parse(piiMasker.unmask(rawText))
+    const observations = JSON.parse(piiMasker.unmask(rawText).replace(/```(?:json)?/g, "").trim())
 
     return NextResponse.json({ success: true, data: { observations } })
   } catch (error) {

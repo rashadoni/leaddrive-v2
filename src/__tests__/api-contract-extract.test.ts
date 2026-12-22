@@ -165,7 +165,7 @@ const CANNED_AI_RESPONSE = {
 const CANNED_EXTRACTION_ROW = {
   id:                   "ext-1",
   status:               "completed",
-  model:                "claude-haiku-4-5-20251001",
+  model:                "claude-haiku-5-5",
   extractedClauses:     CANNED_AI_RESPONSE.content[0].input.clauses,
   extractedObligations: CANNED_AI_RESPONSE.content[0].input.obligations,
   contractVersionId:    null,
@@ -257,7 +257,7 @@ describe("POST /api/v1/contracts/[id]/extract", () => {
     expect(json.data.extractedClauses[0].title).toBe("Payment Terms")
     expect(json.data.extractedObligations).toHaveLength(1)
     expect(json.data.extractedObligations[0].label).toBe("Submit invoice")
-    expect(json.data.model).toBe("claude-haiku-4-5-20251001")
+    expect(json.data.model).toBe("claude-haiku-5-5")
 
     // FIX 3: $transaction was called (atomic — both writes in one transaction)
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
@@ -275,7 +275,7 @@ describe("POST /api/v1/contracts/[id]/extract", () => {
           organizationId: ORG_ID,
           contractId:     CONTRACT_ID,
           status:         "completed",
-          model:          "claude-haiku-4-5-20251001",
+          model:          "claude-haiku-5-5",
         }),
       }),
     )
@@ -283,7 +283,7 @@ describe("POST /api/v1/contracts/[id]/extract", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           organizationId: ORG_ID,
-          model:          "claude-haiku-4-5-20251001",
+          model:          "claude-haiku-5-5",
         }),
       }),
     )

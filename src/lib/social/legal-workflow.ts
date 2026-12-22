@@ -6,10 +6,10 @@ import { checkAiBudget, calculateAiCost } from "@/lib/ai/budget"
 import { getSubjectSocialAgentPersona } from "@/lib/ai/social-agent"
 import { SOCIAL_LEGAL_CATEGORIES, suggestLegalCategory, type SocialLegalCategory } from "@/lib/social/legal-categories"
 import { isOwnedSocialContent } from "@/lib/social/reply-brand-integrity"
+import { agentModel, modelRequest, modelTakesTemperature } from "@/lib/ai/agent-model"
 
 const CLASSIFIER_VERSION = "social-legal-candidate-v3"
 const AUTOMATED_CLASSIFIER_PREFIX = "social-legal-candidate-"
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 
 type CandidateDecision = {
   category: SocialLegalCategory | null
@@ -392,7 +392,7 @@ async function classifyCandidate(input: {
   const budget = await checkAiBudget(input.mention.organizationId)
   if (!budget.allowed) return { ...fallback, snapshot: { ...fallback.snapshot, aiSkipped: "budget_exceeded" } }
   const persona = await getSubjectSocialAgentPersona(input.mention.organizationId, input.subject?.assignedAgentId)
-  const model = persona?.model ?? DEFAULT_MODEL
+  const model = agentModel(persona?.model)
   const prompt = `Classify quoted social content as a LEGAL-RISK CANDIDATE, not a legal conclusion.
 Subject: ${input.subject?.name ?? "unknown monitored subject"} (${input.subject?.type ?? "unknown"})
 Platform: ${input.mention.platform}
@@ -404,9 +404,7 @@ Use null and low confidence when context is insufficient. Never claim that a law
   const start = Date.now()
   try {
     const response = await (await anthropicFor(input.mention.organizationId, "social")).messages.create({
-      model,
-      max_tokens: 500,
-      temperature: 0,
+      ...modelRequest(model, 500, 0),
       messages: [{ role: "user", content: prompt }],
     }) as { content?: Array<{ type?: string; text?: string }>; usage?: { input_tokens?: number; output_tokens?: number } }
     const raw = response.content?.find(item => item.type === "text")?.text ?? "{}"
@@ -442,7 +440,7 @@ Use null and low confidence when context is insufficient. Never claim that a law
         source: "ai",
         classifierVersion: CLASSIFIER_VERSION,
         model,
-        temperature: 0,
+        temperature: modelTakesTemperature(model) ? 0 : null,
         promptSha256: sha256(prompt),
         agentId: persona?.id ?? null,
         agentVersion: persona?.version ?? null,

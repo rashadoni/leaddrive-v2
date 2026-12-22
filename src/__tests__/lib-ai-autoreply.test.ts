@@ -1162,9 +1162,10 @@ describe("generateChannelAiReply", () => {
   it("PERSONA: falls back to built-in default when no agent is configured", async () => {
     await generateChannelAiReply({ orgId: "o1", channel: "tiktok", externalId: "u1", userMessage: "salam", senderName: "Aysel" })
     const arg = anthropicCreate.mock.calls[0][0]
-    expect(arg.model).toBe("claude-haiku-4-5-20251001")
-    expect(arg.max_tokens).toBe(512)
-    expect(arg.temperature).toBe(0.7)
+    expect(arg.model).toBe("claude-haiku-5-5")
+    // 512 for the answer and 3000 to think; this model refuses a temperature.
+    expect(arg.max_tokens).toBe(3512)
+    expect(arg).not.toHaveProperty("temperature")
     expect(arg.system).toContain("ИИ-ассистент компании") // built-in SYSTEM_PROMPT
     expect(arg.system).toContain("ОБЯЗАТЕЛЬНЫЕ ОГРАНИЧЕНИЯ")
   })

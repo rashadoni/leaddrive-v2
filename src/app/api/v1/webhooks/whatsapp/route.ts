@@ -21,7 +21,7 @@ import { createHash, createHmac, timingSafeEqual } from "crypto"
 import { normalizeTicketPriority } from "@/lib/sla-resolver"
 import { createTicketWithAssignment } from "@/lib/ticket-factory"
 import { matchInboundLeadId } from "@/lib/inbound-lead-match"
-import { calculateAiCost, checkConversationAiLimits, resolveAiModel } from "@/lib/ai/budget"
+import { calculateAiCost, checkConversationAiLimits } from "@/lib/ai/budget"
 import { whatsappAiHistory } from "@/lib/inbox/whatsapp-ai-reply-guard"
 import { withWhatsAppAiPolicy } from "@/lib/inbox/whatsapp-ai-test"
 import { isWhatsAppOptIn, isWhatsAppOptOut, recordWhatsAppConversationOptIn, recordWhatsAppConversationOptOut, recordWhatsAppOptIn, recordWhatsAppOptOut } from "@/lib/inbox/whatsapp-opt-out"
@@ -58,6 +58,7 @@ import {
 } from "@/lib/whatsapp-call-audit"
 import { recordWhatsAppCallPermissionReply } from "@/lib/whatsapp-call-permissions"
 import { sendGuardedWhatsAppReopenNotification } from "@/lib/inbox/whatsapp-reopen-notification"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
 /**
  * WhatsApp Cloud API Webhook
@@ -1920,7 +1921,7 @@ async function handleAiAutoReply(
 
   try {
     const client = await anthropicFor(organizationId, "whatsapp-reply", { agentId: agentConfig?.id })
-    const model = resolveAiModel(agentConfig?.model, "claude-haiku-4-5-20251001")
+    const model = agentModel(agentConfig?.model)
     const maxTokens = Math.min(agentConfig?.maxTokens || 512, 1024, capVerdict.limits.maxOutputTokens) // Keep short for WhatsApp; A6 org clamp
 
     // PII masking for WhatsApp messages
@@ -1933,9 +1934,7 @@ async function handleAiAutoReply(
     if (!(await opts.stillOwned())) return
     const startTime = Date.now()
     const response = await client.messages.create({
-      model,
-      max_tokens: maxTokens,
-      temperature: agentConfig?.temperature ?? 0.7,
+      ...modelRequest(model, maxTokens, agentConfig?.temperature ?? 0.7),
       system: systemPrompt,
       messages: maskedMessages,
     })

@@ -28,7 +28,7 @@ The application is deployed on a single Hetzner VDS (`[REDACTED]`) behind Nginx 
 - **Database:** PostgreSQL 16 (via Prisma), Redis 7 (referenced but in-memory rate limiter used)
 - **Compute Sidecar:** Python 3.12 + FastAPI + uvicorn (`--reload` in production)
 - **Auth:** NextAuth v5.0.0-beta.30 (credentials-only, no OAuth/OIDC), TOTP 2FA via otplib
-- **AI:** Anthropic Claude SDK (claude-haiku-4-5 / claude-sonnet-4)
+- **AI:** Anthropic Claude SDK (claude-haiku-5-5 / claude-sonnet-4)
 - **i18n:** next-intl, three locales (az, ru, en)
 
 **Critical intelligence for downstream analysts:**

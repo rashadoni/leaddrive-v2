@@ -5,7 +5,8 @@ import {
   monitoringResetAiCostCarrySince,
 } from "@/lib/social/paid-provider-run-scope"
 import { featureFlagsToArray } from "@/lib/modules"
-import { aiCallCostUsd, MODEL_PRICING } from "@/lib/ai/gateway/pricing"
+import { aiCallCostUsd } from "@/lib/ai/gateway/pricing"
+import { agentModel } from "@/lib/ai/agent-model"
 
 /**
  * How many days a number stored as "per day" stands for once it is read as a
@@ -50,58 +51,14 @@ export function aiBudgetMonth(at: Date): { start: Date; end: Date } {
 // One price table for every metered AI call: src/lib/ai/gateway/pricing.ts.
 export { MODEL_PRICING, CACHE_READ_PRICE_FACTOR, CACHE_WRITE_5M_PRICE_FACTOR } from "@/lib/ai/gateway/pricing"
 
-/**
- * Model IDs Anthropic no longer serves. Kept priced, because historical
- * interaction logs reference them and their cost must still add up, but never
- * offered for new configuration and never sent to the API.
- *
- * A retired ID is not a soft failure: the API answers 404 and the whole assistant
- * turn dies. On 2026-08-20 two stored agent configs and this repository's own
- * chat default still pointed at `claude-sonnet-4-20250514`, retired months
- * earlier — verified dead against the live account the same day, along with
- * `claude-sonnet-4-5-20250514` and `claude-sonnet-4-6-20250514`, two IDs that
- * never existed at all.
- */
-const RETIRED_AI_MODELS = new Set([
-  "claude-sonnet-4-20250514",
-  "claude-sonnet-4-5-20250514",
-  "claude-sonnet-4-6-20250514",
-])
-
-/**
- * Priced and served, but not for an agent: the agents' calls send a temperature and count their
- * answer's tokens without any thinking, and Haiku 5.5 refuses the first with a 400 and spends the
- * second on thinking. It is called only through `src/lib/ai/small-task.ts`.
- */
-const NOT_AN_AGENT_MODEL = new Set(["claude-haiku-5-5"])
-
 /** What an un-configured caller gets, and what a retired ID falls back to. */
 export const DEFAULT_AI_MODEL = "claude-sonnet-4-6"
 
-/**
- * Allowlist of configurable agent model IDs — a model is valid iff we price it
- * and Anthropic still serves it. Tying the allowlist to MODEL_PRICING keys means
- * an un-priced (typo'd or rogue) model can never be stored, so it can't break
- * the AI call or be metered at the wrong rate. Used by the ai-configs validators.
- */
-export const KNOWN_AI_MODELS = Object.keys(MODEL_PRICING)
-  // Agents talk through the Claude client; the price table also prices the
-  // gateway's other providers, which an agent cannot be configured to.
-  .filter((model) => model.startsWith("claude-") && !RETIRED_AI_MODELS.has(model) && !NOT_AN_AGENT_MODEL.has(model))
+export { KNOWN_AI_MODELS } from "@/lib/ai/agent-model"
 
-/**
- * The model to actually call, given whatever a tenant's config happens to hold.
- *
- * Configs outlive model generations. Rather than let a stored ID that Anthropic
- * has since retired take the assistant down, substitute the current default and
- * say so in the log — the tenant keeps a working assistant, and the stale row is
- * visible to whoever cleans it up.
- */
+/** `agentModel` for a caller whose own default is `DEFAULT_AI_MODEL`. */
 export function resolveAiModel(stored?: string | null, fallback: string = DEFAULT_AI_MODEL): string {
-  if (!stored) return fallback
-  if (!RETIRED_AI_MODELS.has(stored)) return stored
-  console.warn(`[ai] configured model ${stored} is retired; using ${fallback}`)
-  return fallback
+  return agentModel(stored, fallback)
 }
 
 /**

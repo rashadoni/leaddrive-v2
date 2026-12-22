@@ -18,8 +18,8 @@ import { prisma } from "@/lib/prisma"
 import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
 import { calculateAiCost } from "@/lib/ai/budget"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
-const SCORER_MODEL = "claude-haiku-4-5-20251001"
 /** Scoring adds a serial hop before the customer gets the reply — bound it tightly
  *  (15s, no retries) instead of the client default 45s×2. */
 const SCORER_TIMEOUT_MS = 15_000
@@ -111,7 +111,7 @@ export async function scoreAiResponse(opts: {
   if (!opts.organizationId || !question || !response) return fail("missing_input")
   if (!(await anthropicAvailable(opts.organizationId))) return fail("no_api_key")
 
-  const model = opts.model || SCORER_MODEL
+  const model = agentModel(opts.model)
   const pii = new PiiMasker()
   const userContent =
     `СООБЩЕНИЕ КЛИЕНТА:\n${pii.mask(question.slice(0, 2000))}\n\n` +
@@ -122,9 +122,7 @@ export async function scoreAiResponse(opts: {
     const client = await anthropicFor(opts.organizationId, "inbox-reply-score", { timeout: SCORER_TIMEOUT_MS, maxRetries: 0 })
     const startTime = Date.now()
     const res = await client.messages.create({
-      model,
-      max_tokens: SCORER_MAX_TOKENS,
-      temperature: 0,
+      ...modelRequest(model, SCORER_MAX_TOKENS, 0),
       system: JUDGE_SYSTEM_PROMPT,
       messages: [{ role: "user", content: userContent }],
     })

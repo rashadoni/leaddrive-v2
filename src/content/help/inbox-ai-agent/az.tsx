@@ -51,7 +51,7 @@ export default function InboxaiagentHelpAz() {
           <HelpDef term="Bu kanalın əlavə ayarları">AI nə vaxt cavab verir (həmişə, yalnız iş vaxtı və ya yalnız ondan kənar), kanalın iş saatları, cavab dili, salam və Telegram-da qaralamalar.</HelpDef>
           <HelpDef term="Bütün kanallar üçün qaydalar">Yazışmanın əməkdaşa ötürülməsi, yazışmadan lid və tapşırıqlar, cavabsız qalmış köhnə yazışmalar, 24 saat susqunluqdan sonra xatırlatma, AI-ın cavab vermədiyi sözlər və bilik bazası.</HelpDef>
         </dl>
-        <HelpCallout kind="warning"><p>Model, «temperatur», yazışma payı və «ehtiyatlılıq» artıq göstərilmir: onların əvvəlki dəyərləri işləməyə davam edir. Kanalda köhnə yazışma payı və ya ehtiyatlılıq qalıbsa, «Bu kanalın əlavə ayarları»-nda sarı sətir və «Hamısına cavab versin» düyməsi olacaq.</p></HelpCallout>
+        <HelpCallout kind="warning"><p>Model, «temperatur», yazışma payı və «ehtiyatlılıq» artıq göstərilmir: onların əvvəlki dəyərləri işləməyə davam edir (Haiku 5.5-də temperatur yoxdur, onun üçün bu rəqəm heç nəyi dəyişmir). Kanalda köhnə yazışma payı və ya ehtiyatlılıq qalıbsa, «Bu kanalın əlavə ayarları»-nda sarı sətir və «Hamısına cavab versin» düyməsi olacaq.</p></HelpCallout>
       </HelpSection>
     </div>
   )

@@ -19,7 +19,7 @@
  *   Severity is DERIVED server-side from changeType signal — never trusted from AI.
  *   ContractRedline + AiInteractionLog stored atomically in ONE $transaction.
  *   Graceful: AI failure → status="failed" row stored, no crash.
- *   Reuses getAnthropicClient + existing model id claude-haiku-4-5-20251001.
+ *   Reuses getAnthropicClient; the model is the Contract Agent's, else src/lib/ai/small-task.
  *
  * GET /api/v1/contracts/[id]/redline
  *   Returns the latest redline for the contract (org-scoped, requireAuth read).
@@ -36,9 +36,9 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { checkAiBudget, isAiFeatureEnabled, calculateAiCost } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
 import { getContractAgentConfig } from "@/lib/ai/contract-agent"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
 // Default model — overridden per-org via AiAgentConfig(agentType="contract").
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 
 // Preflight limits (mirrored from 6a/6b)
 const MAX_REDLINE_CHARS = 200_000     // 413 if combined body length exceeds this
@@ -99,7 +99,7 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
 
   // Resolve per-org Contract Agent config (model override)
   const contractAgent = await getContractAgentConfig(orgId)
-  const MODEL = contractAgent?.model || DEFAULT_MODEL
+  const MODEL = agentModel(contractAgent?.model)
 
   // ── Guard 1: Rate limit (AI bucket) — identical to 6a/6b ──────────────────
   const rateLimitKey = `ai:${orgId}`
@@ -287,9 +287,7 @@ Focus on semantic / meaning-level changes (material clause additions, deletions,
     // The cost preflight above already checked the budget.
     const client = await anthropicFor(orgId, "contracts", { skipBudget: true, agentId: contractAgent?.id })
     const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      temperature: 0.1,
+      ...modelRequest(MODEL, MAX_OUTPUT_TOKENS, 0.1),
       system: systemPrompt,
       tools: [
         {

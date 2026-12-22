@@ -13,6 +13,8 @@ import {
   AlertTriangle, HeartHandshake, DollarSign, Repeat, Bug, Clock,
   StickyNote, Activity, CheckSquare, ArrowUpRight, Handshake, Mail, UserCog,
 } from "lucide-react"
+import { agentModel, modelTakesTemperature } from "@/lib/ai/agent-model"
+import { SMALL_TASK_MODEL } from "@/lib/ai/small-task"
 
 interface AiConfigFormData {
   configName: string
@@ -61,10 +63,10 @@ interface AiConfigFormProps {
 
 const MODEL_OPTIONS = [
   {
-    id: "claude-haiku-4-5-20251001",
+    id: SMALL_TASK_MODEL,
     name: "Da Vinci Lite",
     descKey: "modelHaikuDesc",
-    price: "$0.8 / $4 per 1M tokens",
+    price: "$0.1 / $0.5 per 1M tokens",
     icon: Zap,
     color: "from-emerald-400 to-teal-500",
     bgSelected: "border-emerald-400 bg-emerald-50/50",
@@ -237,7 +239,7 @@ export function AiConfigForm({ open, onOpenChange, onSaved, initialData, orgId }
 
   const [form, setForm] = useState<AiConfigFormData>({
     configName: initialData?.configName || "",
-    model: initialData?.model || "claude-haiku-4-5-20251001",
+    model: agentModel(initialData?.model),
     maxTokens: Number(initialData?.maxTokens) || 2048,
     temperature: Number(initialData?.temperature) || 0.7,
     systemPrompt: initialData?.systemPrompt || "",
@@ -264,7 +266,7 @@ export function AiConfigForm({ open, onOpenChange, onSaved, initialData, orgId }
     if (open) {
       setForm({
         configName: initialData?.configName || "",
-        model: initialData?.model || "claude-haiku-4-5-20251001",
+        model: agentModel(initialData?.model),
         maxTokens: Number(initialData?.maxTokens) || 2048,
         temperature: Number(initialData?.temperature) || 0.7,
         systemPrompt: initialData?.systemPrompt || "",
@@ -472,8 +474,8 @@ export function AiConfigForm({ open, onOpenChange, onSaved, initialData, orgId }
                   <span>{t("short")}</span><span>{t("detailed")}</span>
                 </div>
               </div>
-              {/* Temperature */}
-              <div>
+              {/* Temperature — only for a model that takes one */}
+              {modelTakesTemperature(form.model) && <div>
                 <div className="flex justify-between mb-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t("creativity")}</span>
                   <span className="text-sm font-bold text-blue-600">{form.temperature}</span>
@@ -487,7 +489,7 @@ export function AiConfigForm({ open, onOpenChange, onSaved, initialData, orgId }
                 <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
                   <span>{t("precise")}</span><span>{t("creative")}</span>
                 </div>
-              </div>
+              </div>}
               {/* KB Articles */}
               <div>
                 <div className="flex justify-between mb-1.5">

@@ -614,7 +614,7 @@ describe("GET /api/v1/ai-configs/[id]", () => {
     vi.mocked(prisma.aiAgentConfig.findFirst).mockResolvedValue({
       id: "cfg1",
       configName: "Support Agent",
-      model: "claude-haiku-4-5-20251001",
+      model: "claude-haiku-5-5",
     } as any)
     const res = await GET_AI_CONFIG(makeReq("http://localhost:3000/api/v1/ai-configs/cfg1"), makeParams("cfg1"))
     expect(res.status).toBe(200)

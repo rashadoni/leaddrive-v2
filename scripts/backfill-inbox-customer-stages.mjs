@@ -23,7 +23,7 @@ const execute = args.includes("--execute")
 const confirm = valueArg("confirm")
 const limit = Math.min(Math.max(Number(valueArg("limit")) || 2000, 1), 10000)
 const useAi = !args.includes("--no-ai")
-const MODEL = "claude-haiku-4-5-20251001"
+const MODEL = "claude-haiku-5-5"
 const STAGES = new Set(["interested", "potential", "marketing_contacted", "sales_contacted", "unable_to_contact", "sold", "not_sold", "no_result"])
 const AI_STAGES = new Set(["interested", "potential", "no_result", "unclassified"])
 const TASK_LABELS = {
@@ -99,8 +99,9 @@ async function classifyWithAi(context, hasPhone) {
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 220,
-      temperature: 0,
+      // 220 for the answer, the rest to think: the model takes no temperature (src/lib/ai/small-task.ts).
+      max_tokens: 3220,
+      output_config: { effort: "medium" },
       system: `Classify a CRM conversation:
 interested = real product/service/price/size/difference/credit/availability/characteristics question without phone;
 potential = genuine commercial interest and a usable phone;
