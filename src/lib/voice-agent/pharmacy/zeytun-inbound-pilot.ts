@@ -23,7 +23,7 @@ import { CALLBACK_MARKER, callbackMarker, callbackNote, callbackOpening, type Ca
 import type { LiveOrderReader } from "./zeytun-live-reader"
 import type { ReaderGenerate } from "./zeytun-order-reader"
 import { lineProducts } from "./zeytun-line-products"
-import { productsAsSaid, uncountedLines } from "./zeytun-said-product"
+import { productsAsSaid, productsAsWorded, strengthCountedLines, unaskedLines, uncountedLines } from "./zeytun-said-product"
 import { withoutRepeats } from "./zeytun-line-repeats"
 import { markOtherForms } from "./zeytun-other-form"
 import { recoveredOrderLines, TRANSCRIPT_LINE_MARK } from "./zeytun-transcript-recovery"
@@ -1215,7 +1215,12 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const talk = isLineGrant(config) ? dependencies.liveReader?.said(input.callId) ?? null : null
         if (talk) {
           const agent = talk.transcript.split("\n").filter((turn) => turn.startsWith(AGENT_TURN)).map((turn) => turn.slice(AGENT_TURN.length))
-          const fixes = productsAsSaid(lines, agent, talk.lookups).filter((fix) => orderCatalog.find(fix.to))
+          const own = (entry: (typeof lines)[number]) => !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)
+          // …and the product its own words and the assistant name, when the id is another's (call 5a000669, TS-1026:
+          // «Karsil, 1 qutu» said, the line saved under Carbocon's id). The reader's lines are not the model's.
+          const fixes = [...productsAsSaid(lines, agent, talk.lookups),
+            ...productsAsWorded(lines.map((entry) => (own(entry) ? entry : { ...entry, externalId: undefined })), agent, talk.lookups)]
+            .filter((fix, at, all) => orderCatalog.find(fix.to) && all.findIndex((other) => other.index === fix.index) === at)
           if (fixes.length) {
             lines = lines.map((entry, index) => {
               const fix = fixes.find((found) => found.index === index)
@@ -1226,8 +1231,11 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           }
           // A product the assistant asked «neçə qutu?» about and the caller answered with another one (TS-1024): the
           // manager sees it as words to check, the pharmacy's list does not have it (confirmedOnCall).
-          const uncounted = input.final ? uncountedLines(lines, talk.transcript.split("\n").map((turn) => ({
-            agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) })), talk.lookups) : []
+          // The same call: a strength written as the count («Vasiriva 15» as fifteen boxes) and a product nobody
+          // named («Carbocon № 20 qeyd etdim» after a lookup of «Lüqana») are the manager's to check as well.
+          const turns = talk.transcript.split("\n").map((turn) => ({ agent: turn.startsWith(AGENT_TURN), text: turn.slice(turn.indexOf(": ") + 2) }))
+          const uncounted = input.final ? [...new Set([...uncountedLines(lines, turns, talk.lookups),
+            ...strengthCountedLines(lines, turns, talk.lookups), ...unaskedLines(lines, turns, talk.lookups)])] : []
           if (uncounted.length) {
             lines = lines.map((entry, index) => (uncounted.includes(index) && !entry.spoken.endsWith(TRANSCRIPT_LINE_MARK)
               ? { ...entry, externalId: undefined, spoken: `${entry.spoken.slice(0, 140)}${TRANSCRIPT_LINE_MARK}` } : entry))

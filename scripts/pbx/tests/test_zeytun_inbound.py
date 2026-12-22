@@ -1181,6 +1181,99 @@ class TransportTests(unittest.TestCase):
         self.assertIs(sent[-1]["final"], True)
         self.assertEqual(sent[-1]["lines"], first + second + third + [line("Metilurasil şam", 5, 9)])
 
+    VASIRIVA, ADEFA = "00000000-0000-4000-8000-%012d" % 15, "00000000-0000-4000-8000-%012d" % 5
+
+    def counting_bridge(self):
+        """A bridge whose lookups have shown two products: one with a strength on its label, one without."""
+        bridge, sent = self.held_bridge()
+        for key, name, az in ((self.VASIRIVA, "Васирива 15 мг № 30 (Таблетки) (HETERO LABS LTD) (Индия)", None),
+                              (self.ADEFA, "Адефа № 20 (Таблетки) (<>) (Турция)", "Adefa № 20 (Həb)")):
+            self.assertIsNotNone(bridge.candidate({"externalId": key, "itemCode": "A-1", "name": name, "nameAz": az,
+                                                   "identityVerified": False}))
+        return bridge, sent
+
+    def test_a_strength_the_caller_named_is_not_written_as_the_count(self):
+        # Pharmacy 443, call 5a000669 (TS-1026, 2026-12-22): «Vasiriva 15, Vasiriva 15.» — «Vasiriva 15 mq, 15 qutu.
+        # Daha?»; fifteen boxes, 391 AZN, of a product she wanted one of.
+        bridge, sent = self.counting_bridge()
+        line = self.held_line
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15, Vasiriva 15."}})
+        self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}),
+                         {"status": "recorded", "countNeeded": ["Vasiriva 15"]})
+        self.assertEqual(sent, [])
+        # The model sends its whole list with every save: the line stays out until its count is said.
+        bridge.note_content({"inputTranscription": {"text": "Adefa beş qutu"}})
+        self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15), line("Adefa", 5, 5)]}),
+                         {"status": "recorded", "notFound": [], "unpriced": [], "countNeeded": ["Vasiriva 15"]})
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 5, 5)])
+        # Asked, she says how many: that is written.
+        bridge.note_content({"outputTranscription": {"text": "Vasiriva 15 mq-dan neçə qutu?"}})
+        bridge.note_content({"inputTranscription": {"text": "Bir dənə."}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Vasiriva 15", 1, 15), line("Adefa", 5, 5)]}))
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 5, 5), line("Vasiriva 15", 1, 15)])
+
+    def test_a_count_the_caller_said_is_written_whatever_the_strength(self):
+        line = self.held_line
+        for said in ("Vasiriva 15, 15 qutu", "Vasiriva 15 milliqram 15 dənə", "Vasiriva on beş milliqram, on beş qutu",
+                     "Vasiriva 15, 15", "Vasiriva tabletka 15 mq, 15 ədəd", "Васирива 15, 15 упаковок", "15"):
+            with self.subTest(said=said):
+                bridge, sent = self.counting_bridge()
+                bridge.note_content({"inputTranscription": {"text": said}})
+                self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]})["status"], "recorded")
+                self.assertEqual(sent[-1]["lines"], [line("Vasiriva 15", 15, 15)])
+        # Her strength, each time as a strength: asked.
+        for said in ("Vasiriva 15", "Vasiriva 15 milliqram tabletka", "Vasiriva tabletka 15", "Vasiriva 15-ci", "Vasiriva on beş"):
+            with self.subTest(said=said):
+                bridge, sent = self.counting_bridge()
+                bridge.note_content({"inputTranscription": {"text": said}})
+                self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}).get("countNeeded"), ["Vasiriva 15"])
+                self.assertEqual(sent, [])
+        # A name Live wrote as another word is not this product's: its number is taken as said (not judged a strength).
+        bridge, sent = self.counting_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Bazirova on beş"}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}))
+
+    def test_only_a_strength_on_the_products_own_label_is_judged(self):
+        line = self.held_line
+        bridge, sent = self.counting_bridge()
+        # «Adefa 5»: its label carries no 5, so five is how many. One box is never asked back.
+        bridge.note_content({"inputTranscription": {"text": "Adefa 5, Vasiriva 15 bir"}})
+        self.assertEqual(bridge.save_order({"lines": [line("Adefa 5", 5, 5), line("Vasiriva 15", 1, 15)]})["status"], "recorded")
+        self.assertEqual(len(sent[-1]["lines"]), 2)
+        # A count said before the previous save, or one Live gave no words for: not judged.
+        bridge, sent = self.counting_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15 mq on beş qutu, Adefa iki qutu"}})
+        bridge.save_order({"lines": [line("Adefa", 2, 5)]})
+        self.assertEqual(bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)]})["status"], "recorded")
+        self.assertEqual(len(sent[-1]["lines"]), 2)
+        # A product whose label the station was never shown: as before.
+        bridge, sent = self.held_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Trentilin 400"}})
+        self.assertEqual(bridge.save_order({"lines": [line("Trentilin 400", 400, 7)]})["status"], "recorded")
+        self.assertEqual(len(sent[-1]["lines"]), 1)
+
+    def test_a_line_left_to_count_keeps_the_order_open_and_a_yes_to_its_count_writes_it(self):
+        line = self.held_line
+        bridge, sent = self.counting_bridge()
+        bridge.note_content({"inputTranscription": {"text": "Adefa iki qutu"}})
+        bridge.save_order({"lines": [line("Adefa", 2, 5)]})
+        # The caller ends the order, and the final save carries a count nobody said: the order is not finished.
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15"}})
+        bridge.note_content({"modelTurn": {"parts": [{"text": "Başqa nə əlavə edək?"}]}, "turnComplete": True})
+        bridge.note_content({"inputTranscription": {"text": "Bu qədər, təsdiq edirəm"}})
+        result = bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)], "final": True})
+        self.assertEqual((result["status"], result["countNeeded"]), ("not_finished", ["Vasiriva 15"]))
+        self.assertNotIn("final", sent[-1])
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 2, 5)])
+        # «15 qutu, düzdür?» — «Bəli»: the count is hers now.
+        bridge.note_content({"outputTranscription": {"text": "Vasiriva 15 mq, 15 qutu, düzdür?"}})
+        bridge.note_content({"inputTranscription": {"text": "Bəli"}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)]}))
+        self.assertEqual(sent[-1]["lines"], [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)])
+        # Held with that count, it is not asked about again.
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15"}})
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Adefa", 2, 5), line("Vasiriva 15", 15, 15)]}))
+
     def test_a_held_line_changes_with_its_product_and_leaves_only_by_the_callers_words(self):
         bridge, sent = self.held_bridge()
         line = self.held_line
@@ -3057,6 +3150,62 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 2))
         self.assertEqual(" ".join(tts.texts), "Ketonal geli on qutu. Daha nə əlavə edək?")
         self.assertEqual(len(asked), 1)
+
+    def test_a_reply_with_no_word_in_it_is_not_voiced_by_either_voice(self):
+        # Pharmacy 443, call 5a000669 (TS-1026, 2026-12-22): the model's reply was "..." and the caller heard
+        # «anlaşılmaz bir şeylər… gülməyə başladı» — the TTS's own sound for a text with nothing to read.
+        for wordless in ("...", "… ", "<no speech>{pause}", "—", "?!"):
+            with self.subTest(reply=wordless):
+                tts, logs = FakeTts(), []
+                relay = self.relay(tts)
+                relay.log = lambda status, **fields: logs.append((status, fields))
+                relay.SILENCE_LIMIT_SECONDS = 0.05
+                with self.lock:
+                    self.injected.clear()
+                relay.filter(self.content(wordless, audio=True))
+                relay.filter(self.content(turnComplete=True))
+                self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+                time.sleep(0.1)
+                # Not the TTS, and not the model's own audio of that turn after the wait for a voice.
+                self.assertEqual(tts.texts, [])
+                self.assertFalse([e for e in self.injected if "modelTurn" in e.get("serverContent", {})])
+                self.assertFalse([e for e in self.injected if "outputTranscription" in e.get("serverContent", {})])
+                self.assertEqual([status for status, _ in logs if status == "wordless_dropped"], ["wordless_dropped"])
+                self.assertFalse([status for status, _ in logs if status == "tts_fallback"])
+
+    def test_the_models_stage_marks_are_not_read_aloud(self):
+        # The same call: «Ursobil 250 mq № 20, 2 qutu. Başqa nə əlavə edək?<no speech>{pause}» went to the TTS whole.
+        tts = FakeTts()
+        relay = self.relay(tts)
+        relay.filter(self.content("Ursobil, iki qutu. Başqa nə əlavə edək?<no speech>{pause} ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        said = "".join(e["serverContent"]["outputTranscription"]["text"] for e in self.injected
+                       if "outputTranscription" in e.get("serverContent", {}))
+        self.assertNotIn("<", said)
+        self.assertNotIn("{", said)
+        # The station's own events for the TTS are written after this, and stay.
+        self.assertEqual(bridge_module.zeytun_speakable_text(bridge_module.zeytun_plain_piece("Hmm, bir saniyə.")),
+                         "Hmm... <short pause> bir saniyə.")
+
+    def test_a_reply_with_no_word_in_it_leaves_the_question_before_it_waiting(self):
+        # «Ambroksol şərbət var, neçə flakon əlavə edək?», then the "..." turn: the question was still the last
+        # thing the caller heard, and the silence after it is the silence the nudge is for.
+        relay = self.relay(FakeTts())
+        relay.filter(self.content("Ambroksol şərbət var, neçə flakon əlavə edək? ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.until(lambda: relay.question_pending))
+        relay.filter(self.content("...", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 2))
+        self.assertTrue(self.until(lambda: relay.question_pending))
+        # A reply that says something and asks nothing ends the wait, as before.
+        relay.filter(self.content("Qeyd etdim. ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 3))
+        time.sleep(0.1)
+        self.assertFalse(relay.question_pending)
 
     def test_english_is_told_from_azerbaijani_with_latin_names(self):
         english = bridge_module.zeytun_is_english
