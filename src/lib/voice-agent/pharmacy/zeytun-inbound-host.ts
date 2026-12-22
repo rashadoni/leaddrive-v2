@@ -1,3 +1,4 @@
+import { shownProductName } from "./shown-product-name"
 import { keepCallerPhrase } from "@/lib/calls/station-caller-phrases"
 import { constants } from "node:fs"
 import { open } from "node:fs/promises"
@@ -595,7 +596,7 @@ export function createInboundPilotHost(options: {
           callStartedAt: call.startedAt, numberPharmacyGuid, catalogScopeKey: catalog.scopeKey, arrived: catalog.arrived ?? [],
           inStock: (externalId) => {
             const item = catalog.search({ externalId }).candidates.find(candidate => candidate.externalId === externalId)
-            return item ? { name: item.nameAz?.trim() || item.name } : null
+            return item ? { name: shownProductName(item) } : null
           } })
       },
     } satisfies Pick<InboundPilotDependencies, "pharmacyArrivals"> : {}),
