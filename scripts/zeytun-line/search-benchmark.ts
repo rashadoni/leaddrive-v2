@@ -13,6 +13,7 @@
  *   node --import tsx scripts/zeytun-line/search-benchmark.ts <snapshot> [--misses]
  *   node --import tsx scripts/zeytun-line/search-benchmark.ts <snapshot> --forms [--misses]
  *   node --import tsx scripts/zeytun-line/search-benchmark.ts <snapshot> --typed [--misses]   (written, not said)
+ *   node --import tsx scripts/zeytun-line/search-benchmark.ts <snapshot> --latin-x [--misses] (a brand's "x" for «кс»)
  *
  * The snapshot is the line's own file on prod (/var/lib/leaddrive-v2/…/*.snapshot,
  * a JSON header line, then 1C's AvailableBalances response). It is the
@@ -387,10 +388,38 @@ function typedRun(feed: ZeytunAvailableBalances, org: string, names: Map<string,
   }
 }
 
+/**
+ * `--latin-x`: the two readings of a Latin "x" (name-search.ts, xAsKs). 1C writes a brand's "x" as «кс» — Nosmax
+ * is «Носмакс» — while the line's model and a pharmacy typing an order often keep the brand's own spelling (call
+ * 5a000669, 2026-12-22: "Nosmax sprey" found nothing). Names with «кс» written with "x" are the gain; the same
+ * names with "ks" and the names with «х» written the Azerbaijani way ("Bronxo") must stay where they were.
+ */
+function latinXRun(feed: ZeytunAvailableBalances, org: string, names: Map<string, string>, misses: boolean) {
+  const sets: [string, [string, string][]][] = [
+    ["«кс» written x", [...names.keys()].filter((word) => word.includes("кс")).map((word) => [word, latin(word.replace(/кс/gu, "\u0000")).replace(/\u0000/gu, "x")])],
+    ["«кс» written ks", [...names].filter(([word]) => word.includes("кс"))],
+    ["«х» written x (az)", [...names].filter(([word]) => /[а-яё]х/u.test(word))],
+  ]
+  for (const typed of [false, true]) {
+    for (const [kind, list] of sets) {
+      let first = 0, five = 0
+      const missed: string[] = []
+      for (const [word, query] of list) {
+        const got = feed.search(org, { text: query }, undefined, { typed }).candidates.map((candidate) => nameWord(candidate.name))
+        if (got[0] === word) first++
+        if (got.includes(word)) five++
+        else if (missed.length < 15) missed.push(`${query} (${word}) -> ${got.slice(0, 3).join(", ")}`)
+      }
+      console.log(`${typed ? "typed " : "said  "} ${kind.padEnd(20)} first ${(100 * first / list.length).toFixed(1).padStart(5)}%  in five ${(100 * five / list.length).toFixed(1).padStart(5)}%  (${list.length})`)
+      if (misses) for (const miss of missed) console.log(`    ${miss}`)
+    }
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2)
   const [path, flag] = args
-  if (!path) throw new Error("usage: search-benchmark.ts <snapshot> [--misses | --forms [--misses] | --typed [--misses] | --assortment [size] | --calls <labels.jsonl> <ordered-by-call.txt>]")
+  if (!path) throw new Error("usage: search-benchmark.ts <snapshot> [--misses | --forms [--misses] | --typed [--misses] | --latin-x [--misses] | --assortment [size] | --calls <labels.jsonl> <ordered-by-call.txt>]")
   const raw = readFileSync(path), newline = raw.indexOf(10)
   const goods = (JSON.parse(raw.subarray(newline + 1).toString()) as
     { data: { goods: { Номенклатура: { Наименование: string; Guid: string; ВидНоменклатуры: { Наименование: string } } }[] } }).data.goods
@@ -404,6 +433,7 @@ async function main() {
   if (flag === "--calls") return callsRun(feed, org, args[2], args[3])
   if (flag === "--forms") return formsRun(feed, org, goods, args[2] === "--misses")
   if (flag === "--typed") return typedRun(feed, org, names, goods, args[2] === "--misses")
+  if (flag === "--latin-x") return latinXRun(feed, org, names, args[2] === "--misses")
   if (flag === "--assortment") {
     const itemsByWord = new Map<string, string[]>(), allIds: string[] = []
     for (const item of feed.labels(org)) {
