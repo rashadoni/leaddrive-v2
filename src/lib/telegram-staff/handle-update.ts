@@ -14,6 +14,7 @@ import { actionPreview, decideAction } from "./actions"
 import { runStaffAgent, trimTurns, type Turn } from "./agent"
 import { pressDraftCard, takeDraftCorrection } from "@/lib/inbox/ai-draft-telegram"
 import { pressRequestCard, takeRequestText } from "@/lib/requests/telegram"
+import { pressUnansweredCard } from "@/lib/inbox/unanswered-alert-telegram"
 
 /**
  * The bot's own phrases. Azerbaijani always (owner 2026-10-25: «пусть говорит
@@ -83,6 +84,19 @@ export async function handleStaffUpdate(bot: StaffBotRow, update: TelegramUpdate
         return
       }
       const result = await pressRequestCard({ link, actionId: requestPress[1], choice: requestPress[2] as "ok" | "no" | "q", now })
+      await answerCallbackQuery(token, query.id, result.toast).catch(() => undefined)
+      if (result.card) await editMessageText(token, String(query.message.chat.id), query.message.message_id, result.card.text, result.card.buttons).catch(() => undefined)
+      return
+    }
+    const takePress = /^u:([A-Za-z0-9_-]{1,40}):t$/.exec(query.data ?? "")
+    if (takePress) {
+      // «A customer has waited N minutes» (lib/inbox/unanswered-alert-telegram): «Götür» — I take this conversation.
+      const link = await prisma.telegramStaffLink.findFirst({ where: { organizationId: orgId, botId: bot.id, telegramUserId: String(query.from.id) } })
+      if (!link || query.message?.chat.type !== "private") {
+        await answerCallbackQuery(token, query.id, link ? T.gone : T.notLinked)
+        return
+      }
+      const result = await pressUnansweredCard({ link, actionId: takePress[1], now })
       await answerCallbackQuery(token, query.id, result.toast).catch(() => undefined)
       if (result.card) await editMessageText(token, String(query.message.chat.id), query.message.message_id, result.card.text, result.card.buttons).catch(() => undefined)
       return
