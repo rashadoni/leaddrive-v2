@@ -118,6 +118,19 @@ function foldSpelling(word: string): string[] {
     .replace(/ö/gu, "o").replace(/ü/gu, "u").replace(/ə/gu, "e"))
 }
 
+// A Latin "x" is two different sounds. In Azerbaijani it is «х» (Xolosas, Bronxo-munal); in a brand's own
+// spelling it is «кс», and 1C writes those names in Cyrillic: Nosmax is «Носмакс», Plavix «Плавикс». The line's
+// model and a pharmacy typing an order write both ways, so a word with such an "x" is also read with "ks", and the
+// closer reading counts. At the start of a word only before a vowel (stand call 2026-12-10: Ksinokard heard as
+// "Xenocard"); «Xlorofillipt» has one reading. Inside a word and at its end since 2026-12-22 (call 5a000669:
+// "Nosmax sprey" found nothing, "Nosmaks sprey" came first; of the feed's 635 names with «кс», written with "x"
+// 141 were not among the five).
+const X_AS_KS = /^x(?=[aeiouyıəöü])|(?<=\p{L})x/gu
+function xAsKs(word: string): string | null {
+  const read = word.replace(X_AS_KS, "ks")
+  return read === word ? null : read
+}
+
 // Sounds a phone line and a recognizer swap for each other, in Azerbaijani and
 // Russian: voiced and voiceless pairs, k/g, f/x/h, l/r, m/n and the vowels.
 // Owner's calls: "Adexa" for Adefa, "Azirak" for Azirag, "Aceticold" for
@@ -369,9 +382,10 @@ export class PharmacyNameSearch {
       words++
       const matches = this.matchSpoken(word, options.typed === true)
       if (!matches.size) continue
-      const said = foldSpelling(word).join("")
+      const said = foldSpelling(word).join(""), read = xAsKs(word), saidAsKs = read === null ? said : foldSpelling(read).join("")
       for (const label of matches.keys()) {
-        if (this.wordList[this.words.get(label)!].foldedKey !== said) continue
+        const key = this.wordList[this.words.get(label)!].foldedKey
+        if (key !== said && key !== saidAsKs) continue
         for (const item of this.termIds[this.terms.get(label)!]) exact.set(item, (exact.get(item) ?? 0) + 1)
       }
       // The word's weight comes from its closest spelling, so a rarer but
@@ -470,16 +484,16 @@ export class PharmacyNameSearch {
   }
 
   /**
-   * matchWord, and for a Latin word that begins with "x" and a vowel, the same word read with "ks" as well, the
-   * closer of the two per catalog word. Recognizers write Ксинокард, Ксарелто, Ксизал as Xenokart, Xarelto, Xyzal —
-   * a stand call of 2026-12-10 heard Ksinokard as "Xenocard" and found nothing; Azerbaijani "x" (Xolosas for
-   * Холосас) is still matched as it is written.
+   * matchWord, and for a Latin word whose "x" may be «кс» (xAsKs), the same word read with "ks" as well, the closer
+   * of the two per catalog word. Recognizers write Ксинокард, Ксарелто, Носмакс as Xenokart, Xarelto, Nosmax;
+   * Azerbaijani "x" (Xolosas for Холосас, Bronxo for Бронхо) is still matched as it is written.
    */
   private matchSpoken(word: string, typed: boolean): Map<string, number> {
     const matches = this.matchWord(word, typed)
-    if (!/^x[aeiouyıəöü]/u.test(word)) return matches
+    const read = xAsKs(word)
+    if (read === null) return matches
     const merged = new Map(matches)
-    for (const [label, score] of this.matchWord(`ks${word.slice(1)}`, typed)) {
+    for (const [label, score] of this.matchWord(read, typed)) {
       if (score > (merged.get(label) ?? -Infinity)) merged.set(label, score)
     }
     // matchWord's order (the words' added order) settles ties: keep it.
@@ -686,10 +700,17 @@ export function soundPartApart(spoken: Int32Array, word: Int32Array, within: num
  * recognizer's word for the same product (zeytun-chirp.ts).
  */
 export function spokenWordsApart(left: string, right: string): number {
-  const a = letterCodes(foldSpelling(left)), b = letterCodes(foldSpelling(right))
-  const limit = 2 * Math.max(a.length, b.length)
-  if (!limit) return 1
-  return Math.min(editDistance(a, b, limit), limit) / limit
+  const apart = (one: string, other: string) => {
+    const a = letterCodes(foldSpelling(one)), b = letterCodes(foldSpelling(other))
+    const limit = 2 * Math.max(a.length, b.length)
+    return limit ? Math.min(editDistance(a, b, limit), limit) / limit : 1
+  }
+  // "Nosmax" and «Носмакс» are one word: either side's "x" may be «кс» (xAsKs), the closer reading counts.
+  const leftAsKs = xAsKs(left), rightAsKs = xAsKs(right)
+  let best = apart(left, right)
+  if (best && leftAsKs !== null) best = Math.min(best, apart(leftAsKs, right))
+  if (best && rightAsKs !== null) best = Math.min(best, apart(left, rightAsKs))
+  return best
 }
 
 /**
