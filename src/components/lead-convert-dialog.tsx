@@ -10,6 +10,7 @@ import { ArrowRight } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useStageLabel } from "@/lib/status-labels"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
+import { nameQuoted } from "@/lib/name-in-quotes"
 
 interface PipelineStage {
   name: string
@@ -207,7 +208,7 @@ export function LeadConvertDialog({ open, onOpenChange, onConverted, lead, orgId
                     onSelect={setCompany}
                     text={companyText}
                     onTextChange={setCompanyText}
-                    unlinkedHint={tl("willCreate", { name: companyText.trim() })}
+                    unlinkedHint={tl("willCreate", { name: companyText.trim(), quoted: nameQuoted(companyText.trim()) })}
                   />
                 )}
                 <label className="flex items-center gap-2 cursor-pointer text-sm text-muted-foreground">
