@@ -110,7 +110,13 @@ function migrationGuards(migration: string, from: string): string {
 
 const SHOP = "org-shop"
 const OTHER = "org-other"
-const NOW = new Date("2026-12-21T10:01:00.000Z")
+/**
+ * The suite's clock starts at the moment it is run, as in call-quality-postgres.test.ts: the job is handed
+ * NOW, the routes read the real clock, and the calls are dated from NOW. With a date written here (it was
+ * 21.12.2026) the operators' table and the board stop holding the calls a week after it, and three cases go
+ * red for good. Everything below is an offset from NOW: the day the suite is run on decides nothing.
+ */
+const NOW = new Date()
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000)
 
 /** A person's call as the transcription of two tracks writes it. `name` tells the calls apart for the model. */

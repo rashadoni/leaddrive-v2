@@ -97,7 +97,15 @@ function migrationGuards(): string {
 
 const BANK = "org-bank"
 const OTHER = "org-other"
-const NOW = new Date("2026-12-20T10:01:00.000Z")
+/**
+ * The suite's clock starts at the moment it is run. Two clocks meet in it: the job is handed a moment
+ * (`run(NOW)`), the routes are handed none and read the real one — and every call is dated from NOW. A date
+ * written here lets the two drift apart a day at a time, until the board's week and the card's week no longer
+ * hold the calls (with 20.12.2026 here, five cases of the page went red for good on the 27th, at every pull
+ * request and every deploy). With NOW taken from the real clock they are one clock, and everything below is an
+ * offset from it: the day the suite is run on decides nothing.
+ */
+const NOW = new Date()
 const minutes = (count: number) => new Date(NOW.getTime() + count * 60_000)
 
 const BLOCKED_CARD = [
@@ -571,7 +579,7 @@ describe.skipIf(!scratch)("conversation analysis of calls on a real Postgres", (
       // than the job's window are outside it; a text that does not say who spoke cannot be read at all —
       // whatever the job stored for it.
       await call("c-person", CALM("insan"), { callMode: "human" })
-      // Nine days before the test's own clock: before the job's window at NOW and the card's at the real time alike.
+      // Nine days before the suite's clock: outside the job's week at NOW, and the card's a moment later.
       await call("c-old", CALM("köhnə"), { createdAt: minutes(-9 * 24 * 60) })
       await call("c-unlabelled", "Salam, kartım bloklanıb. Bir az gözləyin, yoxlayıram. Sağ olun.")
       await run(NOW)
