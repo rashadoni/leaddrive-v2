@@ -9,11 +9,29 @@ import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ShopperEntry, ShopperOffer } from "@/lib/loyalty/campaign/store"
-import type { StaffEntry } from "@/lib/loyalty/campaign/admin"
+import type { CampaignState, StaffEntry } from "@/lib/loyalty/campaign/admin"
 import { CampaignForm } from "@/components/loyalty/campaign/campaign-form"
 import { CampaignReceipts } from "@/components/loyalty/campaign/campaign-receipts"
+import { CampaignsPage } from "@/components/loyalty/campaign/campaigns-page"
 import { WinView } from "@/components/loyalty/campaign/win-view"
 import az from "../../messages/az.json"
+
+// The page keeps its tab in the address: the stand-in follows `history.pushState`, as Next does.
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react")
+  const heard = new Set<() => void>()
+  const push = window.history.pushState.bind(window.history)
+  window.history.pushState = (...step) => {
+    push(...step)
+    heard.forEach((tell) => tell())
+  }
+  const search = () => window.location.search
+  return {
+    usePathname: () => "/loyalty/campaigns",
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore((tell) => { heard.add(tell); return () => heard.delete(tell) }, search, search)),
+  }
+})
 
 const OFFER: ShopperOffer = {
   company: "Nümunə Brend", campaign: "Al və Qazan", locale: "az", phase: "open", startsOn: "2027-01-15", endsOn: "2027-02-28", collectUntil: "2027-03-15",
@@ -328,5 +346,56 @@ describe("a new campaign, step by step", () => {
     expect(at("prize-lasts")?.textContent).toContain("500 qəbzə çatır")
     await click(at("prize-even"))
     expect((at("prize-daily") as HTMLInputElement).value).toBe("4")
+  })
+})
+
+describe("a running campaign is changed from its title", () => {
+  const RUNNING: CampaignState = {
+    id: "c1", name: "Al və Qazan", status: "active", phase: "open", today: "2027-01-20",
+    rules: {
+      startsOn: "2027-01-15", endsOn: "2027-02-28", collectUntil: "2027-03-15", minItems: 2, dailyReceipts: 3,
+      products: [{ id: "t1", name: "Brend çay", printed: ["CAY BREND"] }],
+      prizes: [{ id: "p1", name: "Termos", total: 10, chance: 2_000, daily: 2 }],
+    },
+    stores: [], url: null, qr: null, collectNote: "", pending: null, log: [], mayManage: true, mayHand: true,
+    figures: { scans: 0, players: 0, senders: 0, accepted: 0, winners: 0, receipts: { all: 0, approved: 0, rejected: 0, review: 0 }, reasons: [], won: 0, handed: 0, days: [], prizes: [] },
+  }
+  const openPage = async (over: Partial<CampaignState> = {}) => {
+    window.history.replaceState(null, "", "/loyalty/campaigns?id=c1")
+    await show(createElement(CampaignsPage), (url) => (url.endsWith("/api/v1/loyalty-campaigns/c1") ? [200, { success: true, data: { ...RUNNING, ...over } }] : [404, {}]))
+    // The page asks for the campaign on its own timer.
+    await vi.waitFor(async () => {
+      await settle()
+      expect(text()).toContain("Al və Qazan")
+    })
+  }
+
+  it("«Redaktə et» opens the steps and brings them to the eye; a product is added there and sent", async () => {
+    await openPage()
+    expect(at("campaign-form"), "the overview comes first").toBeNull()
+    await click(at("campaign-edit"))
+    expect(window.location.search).toBe("?id=c1&tab=setup")
+    const form = at("campaign-form")
+    expect(form?.closest("[hidden]")).toBeNull()
+    expect((Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>).mock.contexts.some((node) => (node as Element).contains(form))).toBe(true)
+
+    await click(at("step-products"))
+    await click(at("product-add"))
+    const names = container.querySelectorAll<HTMLElement>('[data-testid="product-name"]')
+    expect(names).toHaveLength(2)
+    await type(names[1], "Brend qəhvə")
+    await click(at("campaign-save"))
+    const sent = asked.filter((call) => call.body).at(-1)?.body as { products: Array<{ id?: string; name: string }> }
+    expect(sent.products.map((row) => row.name)).toEqual(["Brend çay", "Brend qəhvə"])
+    expect(sent.products[0].id).toBe("t1")
+  })
+
+  it("who only reads the module, and a finished campaign, are offered no change", async () => {
+    await openPage({ mayManage: false })
+    expect(at("campaign-edit")).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await openPage({ status: "finished", phase: "over" })
+    expect(at("campaign-edit")).toBeNull()
   })
 })

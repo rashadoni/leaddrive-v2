@@ -83,6 +83,7 @@ const entityUrls: Record<string, string> = {
   production_order: "/manufacturing/orders",
   call_quality_dispute: "/voip/insights",
   call_quality_report: "/voip/insights",
+  call_quality_complaint: "/voip/insights",
 }
 
 function getEntityUrl(type?: string, id?: string) {

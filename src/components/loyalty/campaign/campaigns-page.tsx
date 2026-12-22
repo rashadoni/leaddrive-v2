@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, Camera, ChevronDown, Download, Flag, Gift, LayoutDashboard, ListChecks, Loader2, Pause, Play, Plus, QrCode, ReceiptText, Trash2, type LucideIcon } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
 import { IconTile, type Tint } from "@/components/loyalty/guided/guided"
+import { RecordEditButton } from "@/components/record-actions/record-title"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { startVisibleInterval } from "@/lib/client/visible-interval"
@@ -153,6 +154,7 @@ const TAB_LOOK: Record<Tab, { icon: LucideIcon; tint: Tint }> = {
 
 function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Greeting }) {
   const t = useTranslations("slice2.loyaltyCampaigns")
+  const tc = useTranslations("common")
   const [state, setState] = useState<CampaignState | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -164,6 +166,20 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
   useEffect(() => {
     if (tab === "setup") setFormSeen(true)
   }, [tab])
+  // «Redaktə et» leads to the form itself: on a laptop it begins under the edge of the window.
+  const setup = useRef<HTMLDivElement>(null)
+  const toForm = useRef(false)
+  const showForm = () => setup.current?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  useEffect(() => {
+    if (tab !== "setup" || !formSeen || !toForm.current) return
+    toForm.current = false
+    showForm()
+  }, [tab, formSeen])
+  function edit() {
+    if (tab === "setup") return showForm()
+    toForm.current = true
+    openAddress(id, "setup")
+  }
 
   // Only the newest read counts: one the 20-second check began before «Başlat» must not bring the draft back after it.
   const reads = useRef(0)
@@ -205,7 +221,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
     overview: t("tabSays.overview", { count: figures.receipts.all }),
     receipts: figures.receipts.review > 0 ? t("tabSays.receipts", { count: figures.receipts.review }) : t("tabSays.receiptsNone"),
     prizes: t("tabSays.prizes", { won: figures.won, handed: figures.handed }),
-    setup: t("tabSays.setup", { to: dayText(state.rules.endsOn) }),
+    setup: t("tabSays.setup"),
   }
   const saved = (_: string, start: "started" | "saved" | { failed: string }) => {
     if (start === "started") setNote({ ok: true, text: t("done.start") })
@@ -219,7 +235,10 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
         <div className="flex min-w-0 items-start gap-4">
           <IconTile icon={Gift} tint={state.phase === "open" ? "orange" : "stone"} size="lg" />
           <div className="min-w-0">
-            <h1 className="break-words text-3xl font-bold leading-tight tracking-tight">{state.name}</h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <h1 className="min-w-0 break-words text-3xl font-bold leading-tight tracking-tight">{state.name}</h1>
+              {state.mayManage && !draft && state.status !== "finished" && <RecordEditButton label={tc("edit")} hint={t("editHint")} onClick={edit} testId="campaign-edit" />}
+            </div>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground"><CampaignMark status={state.status} phase={state.phase} /> {dayText(state.rules.startsOn)} – {dayText(state.rules.endsOn)}</p>
           </div>
         </div>
@@ -270,7 +289,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
           {tab === "receipts" && <CampaignReceipts id={id} mayManage={state.mayManage} waiting={figures.receipts.review} counts={{ ...figures.receipts, winners: figures.won }} onChanged={() => void load()} />}
           {tab === "prizes" && <CampaignPrizes state={state} onChanged={() => void load()} />}
           {formSeen && (
-            <div hidden={tab !== "setup"} className="space-y-5">
+            <div ref={setup} hidden={tab !== "setup"} className="scroll-mt-4 space-y-5">
               <CampaignForm state={state} onSaved={saved} />
               <CampaignLog log={state.log} />
             </div>
