@@ -1754,10 +1754,12 @@ async function handleAiAutoReply(
   // The SUPPORT agent's prompt customizes Da Vinci. Must filter by agentType="support" — a bare
   // newest-active findFirst would grab the omnichannel **inbox** persona (e.g. "Gobustone" + its
   // menu) once that's created, bleeding it into WhatsApp tech-support. See getSupportAgentConfig.
+  // The words of the «ИИ-агент» screen reach a number one way only: whatsAppPageTurn below.
   const agentConfig = await getSupportAgentConfig(organizationId)
   // This number's own «ИИ-агент» settings (lib/inbox/page-agent): when the AI answers here, and
-  // — if the number has a page agent — its rules, knowledge, greeting and language in place of
-  // the support agent's organisation-wide extra instructions. Da Vinci itself stays.
+  // the words that screen shows for it — its own, else the organisation's common ones: rules,
+  // knowledge, greeting and language — in place of the support agent's organisation-wide extra
+  // instructions. Da Vinci itself stays.
   const pageTurn = await whatsAppPageTurn({
     organizationId,
     channelConfigId: opts.channelConfigId,

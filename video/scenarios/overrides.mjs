@@ -4904,9 +4904,9 @@ export default {
         },
       },
       {
-        // WhatsApp answers from the number's own text only: a text marked «bütün kanallar» does not reach it
-        // (lib/inbox/page-agent `whatsAppPageTurn`), so the prices need this step first.
-        voice: { az: "«Biliklər»ə keçin. «Şirkət haqqında mətn»in yanında «bütün kanallar» yazılıbsa, əvvəlcə «Bu kanal üçün ayrıca yaz» basın: WhatsApp nömrəsi yalnız öz mətnini oxuyur." },
+        // The common text answers on every channel without its own, WhatsApp included (lib/inbox/page-agent
+        // `whatsAppPageTurn`); this company sells flats on one number only, so its prices go to that number.
+        voice: { az: "«Biliklər»ə keçin. «Şirkət haqqında mətn» bütün kanallar üçündür. Qiymətlər yalnız bu nömrəyə aiddirsə, «Bu kanal üçün ayrıca yaz» basın: digər kanallar dəyişməz qalacaq." },
         do: async (p, l, h) => {
           await h.click(AG_TAB_BUTTON(l, "knowledge"));
           await h.sleep(500);
