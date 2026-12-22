@@ -174,6 +174,9 @@ const nextConfig: NextConfig = {
       // Phone orders are a SaaS module for any tenant, not a pharmacy page (owner, 2026-11-27):
       // the screen lives at /orders; links and bookmarks to the old address still land there.
       { source: "/pharmacy-orders", destination: "/orders", permanent: true },
+      // The presentation of the AI call center lives on the site (leaddrive-site, public/callcenterai): one copy,
+      // the same address here (owner, 2026-12-22).
+      { source: "/callcenterai", destination: "https://leaddrivecrm.org/callcenterai/", permanent: false },
       { source: "/pharmacy-orders/:path*", destination: "/orders/:path*", permanent: true },
     ]
   },
