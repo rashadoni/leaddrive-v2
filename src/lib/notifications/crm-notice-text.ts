@@ -43,6 +43,52 @@ export function newLeadNotice(lead: { name: string; company?: string | null; sou
   })
 }
 
+/** A company on a trial it registered for itself asked for a plan (src/lib/trial/owner-notice.ts). */
+export function trialPlanAskedNotice(ask: { company: string; plan: string }): NoticeText {
+  return say({
+    az: { title: "Sınaq: tarif istəyir", message: `${ask.company} «${ask.plan}» tarifini istəyir` },
+    ru: { title: "Проба: просит тариф", message: `${ask.company} просит тариф «${ask.plan}»` },
+    en: { title: "Trial: asks for a plan", message: `${ask.company} asks for the “${ask.plan}” plan` },
+  })
+}
+
+/**
+ * A trial on its third day, or two days before its end: what the company has done, so whoever sells
+ * knows whether to call. `quietDays` — nobody of the company has signed in for that many days.
+ */
+export function trialNudgeNotice(trial: { company: string; day: number; leads: number; deals: number; daysLeft: number; quietDays: number | null }): NoticeText {
+  const quiet = trial.quietDays !== null
+  return say({
+    az: {
+      title: `Sınaq, ${trial.day}-ci gün · ${trial.company}`,
+      message: quiet
+        ? `${daysIn.az(trial.quietDays ?? 0)} girmir. Sınağın bitməsinə ${daysIn.az(trial.daysLeft)} qalıb.`
+        : `Lidlər: ${trial.leads}, sövdələşmələr: ${trial.deals}. Sınağın bitməsinə ${daysIn.az(trial.daysLeft)} qalıb — zəng etməyin vaxtıdır.`,
+    },
+    ru: {
+      title: `Проба, день ${trial.day} · ${trial.company}`,
+      message: quiet
+        ? `Не заходят ${daysIn.ru(trial.quietDays ?? 0)}. До конца пробы — ${daysIn.ru(trial.daysLeft)}.`
+        : `Лидов: ${trial.leads}, сделок: ${trial.deals}. До конца пробы — ${daysIn.ru(trial.daysLeft)}: самое время позвонить.`,
+    },
+    en: {
+      title: `Trial, day ${trial.day} · ${trial.company}`,
+      message: quiet
+        ? `Nobody has signed in for ${daysIn.en(trial.quietDays ?? 0)}. The trial ends in ${daysIn.en(trial.daysLeft)}.`
+        : `Leads: ${trial.leads}, deals: ${trial.deals}. The trial ends in ${daysIn.en(trial.daysLeft)} — a good time to call.`,
+    },
+  })
+}
+
+/** The day's cap of new trials was reached: the sign-up page now sends people to the request form. */
+export function trialFullNotice(cap: { count: number }): NoticeText {
+  return say({
+    az: { title: "Sınaq: günlük hədd doldu", message: `Bu gün ${cap.count} yeni şirkət qeydiyyatdan keçib. Qalanlar sorğu formasını görür.` },
+    ru: { title: "Проба: дневной предел исчерпан", message: `Сегодня зарегистрировалось новых компаний: ${cap.count}. Остальные видят форму заявки.` },
+    en: { title: "Trial: the day's cap is reached", message: `${cap.count} new companies registered today. The rest see the request form.` },
+  })
+}
+
 /** `about` — what the customer wants, when a conversation or a call became the lead. */
 export function leadAssignedNotice(lead: { name: string; company?: string | null; about?: string | null }): NoticeText {
   const message = lead.about ? `${lead.name}: ${lead.about}`.slice(0, 300) : `«${lead.name}»${inBrackets(lead.company)}`

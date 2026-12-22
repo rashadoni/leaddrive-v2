@@ -127,6 +127,7 @@ ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sq
 ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270305090000_erp_nomenclature/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/migration.sql", "utf8")}
 ${policy("products")}
 ${policy("product_costs")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
@@ -165,6 +166,19 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
   it("the checks below run as a role the policies hold", async () => {
     const [who] = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`)) as { rolsuper: boolean; rolbypassrls: boolean }[]
     expect(who).toEqual({ rolsuper: false, rolbypassrls: false })
+  })
+
+  it("a product keeps the one key on organizationId the deploy's tenant cascade check allows", async () => {
+    // prisma/verification/tenant-delete-cascade-artifact-state.sql: any other foreign key of a checked table that
+    // names "organizationId" stops the release.
+    const keys = await rls.runWithRlsBypass(() => prisma.$queryRawUnsafe(`
+      SELECT c.conname::text AS name FROM pg_constraint c JOIN pg_class r ON r.oid = c.conrelid
+       WHERE r.relname = 'products' AND c.contype = 'f'
+         AND (SELECT attnum FROM pg_attribute WHERE attrelid = r.oid AND attname = 'organizationId') = ANY (c.conkey)`)) as { name: string }[]
+    expect(keys.map((key) => key.name).filter((name) => name.startsWith("products_erp"))).toEqual([])
+    // The product's folder and group are still held by the database.
+    as("admin")
+    await expect(rls.runWithTenant(ORG, () => prisma.product.create({ data: { organizationId: ORG, name: "Yoxdur", folderId: "no-such-folder" } }))).rejects.toThrow()
   })
 
   it("u1-A-45#012: an item names its kind — goods or services; materials are shown and not taken", async () => {

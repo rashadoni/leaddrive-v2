@@ -2,6 +2,7 @@ import { logOperationalFailure } from "./telemetry/operational-failure"
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "./auth"
 import { prisma } from "./prisma"
+import { readTrialState, trialEnded } from "@/lib/trial/trial"
 import { runWithRlsBypass, enterTenantContext } from "./rls-context"
 import { preloadTenantDataKeys } from "./crypto/tenant-data-keys"
 import { isMtmApiPath } from "./mtm/mobile-api-path"
@@ -384,12 +385,14 @@ async function getApiKeyAuth(req: NextRequest): Promise<ApiKeyAuthResult | null>
       where: { keyHash, isActive: true },
       include: {
         organization: {
-          select: { isActive: true, plan: true, addons: true, features: true, modules: true },
+          select: { isActive: true, plan: true, addons: true, features: true, modules: true, settings: true },
         },
       },
     }))
     if (!apiKey) return null
     if (apiKey.organization?.isActive !== true) return null
+    // A key has no session for the proxy to stop: a company whose trial is over (lib/trial) is closed here.
+    if (trialEnded(readTrialState(apiKey.organization?.settings)?.endsAt)) return null
     if (apiKey.expiresAt && apiKey.expiresAt < new Date()) return null
 
     // Update lastUsedAt (non-blocking)
