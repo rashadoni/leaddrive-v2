@@ -94,7 +94,8 @@ describe("«Номенклатура»", () => {
     expect([...at("[data-testid=items-table] thead tr").querySelectorAll("th")].slice(0, 4).map((th) => th.textContent)).toEqual([az.columns.name, az.columns.sku, az.columns.unit, az.columns.vat])
     const rows = [...at("[data-testid=items-table] tbody").querySelectorAll("tr")]
     expect(rows[0].getAttribute("data-folder")).toBe("Metal")
-    expect([...rows[1].querySelectorAll("td")].slice(0, 4).map((td) => td.textContent)).toEqual(["Beton blok", "BB-390", "ədəd", "18%"])
+    expect([...rows[1].querySelectorAll("td")].slice(1, 4).map((td) => td.textContent)).toEqual(["BB-390", "ədəd", "18%"])
+    expect(rows[1].querySelector("a")?.textContent).toBe("Beton blok")
     // A product the CRM made and the books have not described yet says so, not a made-up rate.
     expect(rows[2].querySelectorAll("td")[3].textContent).toBe(az.rateNotSaid)
     expect(at("a[href='/warehouse/nomenclature/p1']")).toBeTruthy()

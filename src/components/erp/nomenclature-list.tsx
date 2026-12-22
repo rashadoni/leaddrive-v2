@@ -129,7 +129,7 @@ export function NomenclatureList() {
             {asked && <Button type="button" variant="ghost" onClick={() => { setSearch(""); setAsked("") }}>{t("clearSearch")}</Button>}
           </form>
 
-          {!asked && (
+          {!asked && folderId && (
             <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("path")}>
               <button type="button" className={cn("rounded px-1.5 py-0.5 hover:bg-muted", !folderId && "font-semibold")} onClick={() => open({ folder: null })}>{t("title")}</button>
               {path.map((one) => (
@@ -145,28 +145,30 @@ export function NomenclatureList() {
             <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
           ) : level && (
             <div className="overflow-x-auto rounded-xl border bg-card">
-              <table className="w-full min-w-[36rem] text-sm" data-testid="items-table">
+              <table className="w-full text-sm" data-testid="items-table">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     <th className="px-4 py-2.5">{t("columns.name")}</th>
-                    <th className="px-4 py-2.5">{t("columns.sku")}</th>
-                    <th className="px-4 py-2.5">{t("columns.unit")}</th>
-                    <th className="px-4 py-2.5">{t("columns.vat")}</th>
-                    {level.mayWrite && <th className="w-24 px-4 py-2.5"><span className="sr-only">{t("actions")}</span></th>}
+                    <th className="px-4 py-2.5 max-sm:hidden">{t("columns.sku")}</th>
+                    <th className="px-4 py-2.5 max-sm:hidden">{t("columns.unit")}</th>
+                    <th className="px-4 py-2.5 max-sm:hidden">{t("columns.vat")}</th>
+                    {level.mayWrite && <th className="px-4 py-2.5"><span className="sr-only">{t("actions")}</span></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {level.folders.map((folder) => (
                     <tr key={folder.id} className="border-b last:border-b-0 hover:bg-muted/30" data-folder={folder.name}>
-                      <td className="px-4 py-2.5" colSpan={4}>
+                      <td className="px-4 py-2" colSpan={4}>
                         <button type="button" className="flex items-center gap-2 font-medium" onClick={() => open({ folder: folder.id })}>
                           <Folder className="size-4 text-amber-600" aria-hidden /> {folder.name}
                         </button>
                       </td>
                       {level.mayWrite && (
-                        <td className="px-4 py-2.5 text-right">
-                          <Button size="icon" variant="ghost" aria-label={t("renameFolder", { name: folder.name })} onClick={() => setFolderForm({ id: folder.id, name: folder.name })}><Pencil className="size-4" aria-hidden /></Button>
-                          <Button size="icon" variant="ghost" aria-label={t("removeFolder", { name: folder.name })} onClick={() => setRemoving(folder)}><Trash2 className="size-4" aria-hidden /></Button>
+                        <td className="px-2 py-1">
+                          <div className="flex justify-end gap-1">
+                            <Button size="icon" variant="ghost" aria-label={t("renameFolder", { name: folder.name })} onClick={() => setFolderForm({ id: folder.id, name: folder.name })}><Pencil className="size-4" aria-hidden /></Button>
+                            <Button size="icon" variant="ghost" aria-label={t("removeFolder", { name: folder.name })} onClick={() => setRemoving(folder)}><Trash2 className="size-4" aria-hidden /></Button>
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -179,10 +181,14 @@ export function NomenclatureList() {
                           <span className="min-w-0 break-words">{item.name}</span>
                           {!item.active && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal">{t("inactive")}</span>}
                         </Link>
+                        {/* On a phone the other three columns stand under the name. */}
+                        <p className="mt-0.5 pl-6 text-xs text-muted-foreground sm:hidden">
+                          {[item.sku, item.unit, item.vatRate ? t(`rates.${item.vatRate}`) : t("rateNotSaid")].filter(Boolean).join(" · ")}
+                        </p>
                       </td>
-                      <td className="px-4 py-2.5">{item.sku}</td>
-                      <td className="px-4 py-2.5">{item.unit}</td>
-                      <td className="px-4 py-2.5">{item.vatRate ? t(`rates.${item.vatRate}`) : <span className="text-muted-foreground">{t("rateNotSaid")}</span>}</td>
+                      <td className="px-4 py-2.5 max-sm:hidden">{item.sku}</td>
+                      <td className="px-4 py-2.5 max-sm:hidden">{item.unit}</td>
+                      <td className="px-4 py-2.5 max-sm:hidden">{item.vatRate ? t(`rates.${item.vatRate}`) : <span className="text-muted-foreground">{t("rateNotSaid")}</span>}</td>
                       {level.mayWrite && <td />}
                     </tr>
                   ))}

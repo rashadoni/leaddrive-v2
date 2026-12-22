@@ -165,7 +165,7 @@ export function NomenclatureCard({ id }: { id: string | null }) {
   if (!lists || !may || (id && !item)) return <div className="flex justify-center py-24"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
 
   const folderOptions = [{ value: "", label: t("noFolder") }, ...lists.folders.map((folder) => ({ value: folder.id, label: folderPath(lists.folders, folder.id) }))]
-  const unitOptions = lists.units.map((unit) => ({ value: unit.name, label: unit.fullName && unit.fullName !== unit.name ? `${unit.name} — ${unit.fullName}` : unit.name }))
+  const unitOptions = lists.units.map((unit) => ({ value: unit.name, label: unit.fullName && unit.fullName.toLocaleLowerCase("az") !== unit.name.toLocaleLowerCase("az") ? `${unit.name} — ${unit.fullName}` : unit.name }))
   const groupOptions = [{ value: "", label: t("noGroup") }, ...lists.groups.map((group) => ({ value: group.id, label: group.name }))]
   const unitKnown = !form.unit || unitNames.some((name) => name.toLocaleLowerCase("az") === form.unit.trim().toLocaleLowerCase("az"))
 
