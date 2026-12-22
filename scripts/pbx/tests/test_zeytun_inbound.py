@@ -1212,6 +1212,21 @@ class TransportTests(unittest.TestCase):
         self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Vasiriva 15", 1, 15), line("Adefa", 5, 5)]}))
         self.assertEqual(sent[-1]["lines"], [line("Adefa", 5, 5), line("Vasiriva 15", 1, 15)])
 
+    def test_a_model_that_never_asks_does_not_hold_the_order_open(self):
+        # Two saves are answered countNeeded; the third writes the line as the model has it, and the CRM's own
+        # check of the finished order gives it to the manager.
+        bridge, sent = self.counting_bridge()
+        line, logs = self.held_line, []
+        bridge.log = lambda status, **fields: logs.append(status)
+        bridge.note_content({"inputTranscription": {"text": "Vasiriva 15"}})
+        for _ in range(2):
+            self.assertEqual(bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}).get("countNeeded"), ["Vasiriva 15"])
+        self.assertEqual(sent, [])
+        self.assertNotIn("countNeeded", bridge.save_order({"lines": [line("Vasiriva 15", 15, 15)]}))
+        self.assertEqual(sent[-1]["lines"], [line("Vasiriva 15", 15, 15)])
+        self.assertEqual(logs.count("count_unsaid"), 2)
+        self.assertEqual(logs.count("count_given_up"), 1)
+
     def test_a_count_the_caller_said_is_written_whatever_the_strength(self):
         line = self.held_line
         for said in ("Vasiriva 15, 15 qutu", "Vasiriva 15 milliqram 15 dənə", "Vasiriva on beş milliqram, on beş qutu",

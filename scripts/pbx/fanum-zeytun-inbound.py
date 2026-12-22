@@ -3062,6 +3062,9 @@ class ZeytunInboundBridge:
     # A product whose label the station does not hold, a number the label does not carry («Adefa 5»), a quantity
     # the caller did not say at all since the last save (said earlier, or not transcribed) — none of these is
     # judged. A line left out stays out until its count is said: the model sends its whole list with every save.
+    # Twice at most (COUNT_ASKS): a model that does not ask must not hold the order open for ever — the third save
+    # writes the line as it stands, and the CRM's own check gives it to the manager (strengthCountedLines).
+    COUNT_ASKS = 2
     STRENGTH_ON_LABEL = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:мг|мкг|мл|гр|г|ме|ед|mg|mq|mkq|mcg|ml|qr|g|me|iu|%)(?![^\W\d_])", re.IGNORECASE)
     STRENGTH_UNITS = ("mq", "mg", "mkq", "mcg", "milliqram", "mikroqram", "ml", "millilitr", "qram", "qr", "faiz",
                       "мг", "мкг", "мл", "миллиграмм", "грамм", "гр", "процент")
@@ -3160,15 +3163,21 @@ class ZeytunInboundBridge:
             if not key or held.get(key) == line.get("quantity"):
                 continue
             verdict = self.count_said(line, labels.get(key), said)
-            if verdict is False or (verdict is None and asked.get(key) == line.get("quantity")):
-                unsaid.append(line)
+            quantity, times = asked.get(key, (None, 0))
+            if verdict is True or (verdict is None and quantity != line.get("quantity")):
+                continue
+            if quantity == line.get("quantity") and times >= self.COUNT_ASKS:
+                self.log("count_given_up")
+                continue
+            unsaid.append(line)
         with self.lock:
             for line in lines:
                 key = line.get("externalId")
                 if not key:
                     continue
                 if any(line is left for left in unsaid):
-                    self.count_asked[key] = line.get("quantity")
+                    quantity, times = self.count_asked.get(key, (None, 0))
+                    self.count_asked[key] = (line.get("quantity"), times + 1 if quantity == line.get("quantity") else 1)
                 else:
                     self.count_asked.pop(key, None)
         return unsaid
