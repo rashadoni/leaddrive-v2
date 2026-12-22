@@ -11,6 +11,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const FOLDER = "prisma/migrations/20261010150000_mtm_location_share_links"
 const TABLE = "mtm_location_share_links"
@@ -106,9 +107,9 @@ describe("MTM location share links migration", () => {
 
   it("is the model the application reads: mapped to the table, with its organization, its employee and every column", () => {
     expect(model).toContain(`@@map("${TABLE}")`)
-    expect(model).toMatch(/organization\s+Organization\s+@relation\(fields: \[organizationId\], references: \[id\], onDelete: Cascade\)/)
+    // The key to its organization is the migration's; the schema declares only the relations code reads.
+    expect(organizationForeignKeys()).toContain("'mtm_location_share_links'")
     expect(model).toMatch(/agent\s+MtmAgent\s+@relation\(fields: \[organizationId, agentId\], references: \[organizationId, id\], onDelete: Cascade\)/)
-    expect(schema).toMatch(/\n\s+mtmLocationShareLinks\s+MtmLocationShareLink\[\]\n/)
     expect(schema).toMatch(/\n\s+locationShareLinks\s+MtmLocationShareLink\[\]\n/)
     // Views are counted on the row itself; an `updatedAt` would move with every one of them.
     expect(model).not.toMatch(/@updatedAt/)

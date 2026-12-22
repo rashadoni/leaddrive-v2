@@ -10,6 +10,7 @@ import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { organizationForeignKeys } from "./helpers/organization-foreign-keys"
 
 const databaseUrl = process.env.ERP_TEST_DATABASE_URL
 
@@ -104,6 +105,7 @@ describe.skipIf(!databaseUrl)("the organizations of the books on a real Postgres
     const schema = path.join(schemaFolder, "schema.prisma")
     writeFileSync(schema, readFileSync("prisma/schema.prisma", "utf8").split("\n").filter((line) => !/Unsupported\("vector/.test(line)).join("\n"))
     cli(["db", "push", "--schema", schema, "--skip-generate", "--accept-data-loss"], { ...process.env, DATABASE_URL: scratch!.adminDb, DIRECT_URL: scratch!.adminDb })
+    sql(scratch!.adminDb, organizationForeignKeys())
     // Our tables as the migration makes them, with its checks, keys, guard and policies.
     sql(scratch!.adminDb, `DROP TABLE "erp_tax_settings", "erp_accounting_policies", "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts";
 ${readFileSync("prisma/migrations/20270302090000_erp_legal_entities/migration.sql", "utf8")}
