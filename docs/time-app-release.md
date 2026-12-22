@@ -186,6 +186,16 @@ published as `time-v1.0.0-1062`, public redownload hash verified. On the owner's
 kept the session; «Profil» shows the desk card. Pairing a desk and a break from it end to end wait for the
 server's desk screen and the company's switches. Evidence: `docs/evidence/time-public-release-1062.json`.
 
+## Release 1070 — 2026-12-22
+
+1063 plus the employee's «Kabinetim» inside Time (step 4 of the personnel plan: panel, documents to sign, my data,
+timesheet, colleagues, team calendar, today's team and approvals for managers, on the same stores as the browser
+kabinet) and HR's announcements and colleagues' birthdays (step 6). Main `ab63738` built as 1070 (hosted Jest 331
+suites, 3047 tests), apksigner/aapt: package, versionCode 1070, the same signing certificate, permissions identical to
+1063. Published as `time-v1.0.0-1070`, public redownload hash verified. In-place update on a phone NOT run: no device was attached
+to the session that built and checked it; the owner was told so before he said «давай». The .aab of the same run went to
+Google Play production review on 2026-12-21. Evidence: `docs/evidence/time-public-release-1070.json`.
+
 ## Release 1063 — 2026-11-04
 
 1062 plus the owner's hint in the desk card: «Profil → İş yeri kompüterdə» shows the screen link of the
