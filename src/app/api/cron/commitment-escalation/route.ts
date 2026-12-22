@@ -13,6 +13,7 @@ import { runTaskReminders } from "@/lib/tasks/task-reminders"
 import { runQuoteSilenceReminders } from "@/lib/cpq/client-link"
 import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
+import { runTrialUpkeep } from "@/lib/trial/owner-trials"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 
@@ -86,7 +87,15 @@ export async function POST(req: NextRequest) {
               console.error("[commitment-escalation] request outcomes failed", error instanceof Error ? error.name : typeof error)
             })
           }
-          return { ...escalation, reminders, ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}) }
+          // Trials companies registered for themselves (lib/trial): once an hour, the nudges to whoever
+          // sells and the mark for deletion thirty days after a trial's end.
+          const trials = now.getUTCMinutes() === 17
+            ? await runTrialUpkeep(now).catch((error) => {
+                console.error("[commitment-escalation] trial upkeep failed", error instanceof Error ? error.name : typeof error)
+                return null
+              })
+            : null
+          return { ...escalation, reminders, ...(quotes ? { quotes } : {}), ...(requests ? { requests } : {}), ...(trials ? { trials } : {}) }
         },
       )
       if (run.status === "skipped") {

@@ -1136,6 +1136,7 @@
     "hidePassword": "Hide password",
     "capsLockOn": "Caps Lock is on",
     "rememberMe": "Remember me",
+    "startTrial": "No account? Try it free for 14 days",
     "forgotPassword": "Forgot password?",
     "createAccount": "Create account",
     "register": "Register",
@@ -10811,6 +10812,191 @@
     "roiNoCost": "no budget entered",
     "roiCurrencyMismatch": "revenue in {revenue}, budget in {cost} — no exchange rates to compare"
   },
+  "trial": {
+    "start": {
+      "language": "Language",
+      "headline": "{days} days <em>free.</em> No card needed.",
+      "lead": "Your own CRM in two minutes — no manager, no call.",
+      "promises": {
+        "now": "Works at once",
+        "nowText": "The CRM is open right after sign-up, with examples in the lists.",
+        "only": "Only the sections you need",
+        "onlyText": "What you pick is what the menu shows. The rest can be added later.",
+        "kept": "Nothing is deleted after {days} days",
+        "keptText": "Your data is kept {days} more days — choose a plan and carry on."
+      },
+      "stepsLabel": "Sign-up steps",
+      "steps": {
+        "company": "Company",
+        "code": "Code",
+        "password": "Password"
+      },
+      "company": {
+        "title": "Tell us your company",
+        "text": "Three fields — and a code arrives in WhatsApp.",
+        "name": "Company name",
+        "namePlaceholder": "Sample Trade LLC",
+        "person": "Your name",
+        "personPlaceholder": "First and last name",
+        "phone": "Your WhatsApp number",
+        "wants": "What will you work with? The menu will show only what you pick.",
+        "send": "Send the code",
+        "fine": "No card is asked for. Nothing is charged by itself after {days} days."
+      },
+      "wants": {
+        "sales": "Sales and customers",
+        "chat": "Messages: WhatsApp, Instagram",
+        "docs": "Contracts",
+        "fin": "Invoices and finance",
+        "meet": "Meetings and booking",
+        "tasks": "Tasks"
+      },
+      "code": {
+        "title": "Enter the code",
+        "text": "We sent 6 digits in WhatsApp to {phone}.",
+        "label": "Code from WhatsApp",
+        "confirm": "Confirm",
+        "change": "Change the number",
+        "resend": "Send the code again",
+        "resendIn": "You can send it again in {seconds} s"
+      },
+      "password": {
+        "title": "E-mail and password to sign in",
+        "text": "You will sign in to the CRM with this e-mail and password.",
+        "email": "E-mail",
+        "emailHint": "This is your login. We send no confirmation letter.",
+        "password": "Password",
+        "rule": "At least 10 characters, with a letter and a digit.",
+        "show": "Show",
+        "hide": "Hide",
+        "finish": "Open the CRM"
+      },
+      "ready": {
+        "title": "Preparing your CRM",
+        "text": "A few seconds — and you are in.",
+        "company": "The company is created",
+        "menu": "The menu is built from the sections you picked",
+        "examples": "Examples are placed in the lists"
+      },
+      "sending": "Sending…",
+      "making": "Creating…",
+      "haveAccount": "Already have an account? <a>Sign in</a>",
+      "said": {
+        "full": {
+          "title": "No room for new trials today",
+          "text": "Send a request — a manager will contact you tomorrow and open the account."
+        },
+        "unavailable": {
+          "title": "We cannot send the code right now",
+          "text": "The WhatsApp service is not answering for the moment. Try again shortly or send a request."
+        },
+        "used": {
+          "title": "This number already has a trial",
+          "text": "One number — one trial. Sign in to your account; if you forgot the password, restore it on the sign-in page."
+        },
+        "signIn": {
+          "title": "Your account is ready",
+          "text": "Signing in automatically did not work. Sign in with the e-mail and password you have just set."
+        },
+        "toSignIn": "Sign in",
+        "toRequest": "Send a request"
+      },
+      "errors": {
+        "company": "Write the company name (at least 2 letters).",
+        "name": "Write your name.",
+        "phone": "Write the whole number: +994 50 000 00 00.",
+        "noWhatsApp": "This number has no WhatsApp. Give a number that has it.",
+        "notSent": "The code was not sent. Check the number and try again.",
+        "tooSoon": "A code has just been sent. You can send another in {seconds} s.",
+        "tooMany": "Too many codes were sent to this number. Try again in {minutes} min.",
+        "slowDown": "Too many attempts. Try again in {minutes} min.",
+        "checkAgain": "Reload the page and try again.",
+        "codeWrong": "The code does not match. Enter the 6 digits as in WhatsApp.",
+        "codeWrongLeft": "The code does not match. Attempts left: {count}.",
+        "codeExpired": "The code has expired. Send a new one.",
+        "codeLocked": "Too many wrong attempts. Send a new code.",
+        "ticketOver": "Time is up. Confirm the number again.",
+        "email": "Write the whole e-mail: name@company.com.",
+        "emailTaken": "An account with this e-mail already exists. Use another one or sign in.",
+        "passwordShort": "The password is short: at least 10 characters.",
+        "passwordLong": "The password is too long: at most 72 characters.",
+        "passwordWeak": "The password needs both a letter and a digit.",
+        "busy": "The company is already being created. Wait a few seconds.",
+        "network": "No internet connection. Try again.",
+        "other": "It did not work. Try again shortly."
+      }
+    },
+    "chip": {
+      "title": "Trial period: opens the choice of a plan",
+      "label": "Trial · {count, plural, one {# day left} other {# days left}}",
+      "short": "{count, plural, one {# day} other {# days}}"
+    },
+    "strip": {
+      "title": "{count, plural, one {The trial ends in # day.} other {The trial ends in # days.}}",
+      "text": "Choosing a plan changes nothing — all your data stays in place.",
+      "choose": "Choose a plan",
+      "later": "Later"
+    },
+    "plans": {
+      "title": "Choose a plan",
+      "back": "Back to the CRM",
+      "signOut": "Sign out",
+      "left": "Trial · {count, plural, one {# day left} other {# days left}}",
+      "ended": "The trial is over",
+      "failed": "The data could not be read.",
+      "again": "Try again",
+      "none": "Your company is not on a trial — its plan is already in force.",
+      "intro": "Prices follow the table on the site. A manager confirms the request — no card is asked for here.",
+      "yours": "what you used in the trial",
+      "limits": "{users} users · {contacts} contacts",
+      "unlimited": "Unlimited",
+      "features": {
+        "starter": {
+          "1": "Sales and customers",
+          "2": "Tasks and boards",
+          "3": "Your own fields and lists"
+        },
+        "professional": {
+          "1": "Messages and contracts",
+          "2": "Finance and marketing",
+          "3": "The Da Vinci assistant"
+        },
+        "enterprise": {
+          "1": "Calls and the field team",
+          "2": "Social monitoring",
+          "3": "Custom solutions and integrations"
+        }
+      },
+      "want": "I want this plan",
+      "asking": "Sending…",
+      "askedThis": "Request sent",
+      "adminOnly": "The plan is chosen by the company's administrator.",
+      "notSent": "The request was not sent. Try again.",
+      "asked": {
+        "title": "Request sent: {plan}",
+        "text": "A manager will contact you. The CRM stays open while you wait.",
+        "extended": "A manager will contact you. So that you can wait for the answer, the CRM is open {days} more days."
+      },
+      "export": "Download the data as Excel",
+      "runningNote": "The trial lasts {days} days. Choose a plan and all your data stays in place.",
+      "keptNote": "The data is kept until {day}.",
+      "whatsappText": "Hello! “{company}” — the trial is over, I would like to talk about a plan.",
+      "over": {
+        "title": "The trial period is over",
+        "text": "The CRM is closed, but nothing has been deleted. Choose a plan — everything stays in place.",
+        "choose": "Choose a plan",
+        "whatsapp": "Write in WhatsApp",
+        "mail": "Write to us"
+      },
+      "kept": {
+        "contacts": "Customers",
+        "deals": "Deals",
+        "leads": "Leads",
+        "until": "Kept",
+        "untilDay": "until {day}"
+      }
+    }
+  },
   "pageJobs": {
     "button": "Da Vinci",
     "count": "{count, plural, one {# job} other {# jobs}}",
@@ -18592,6 +18778,31 @@
           "desc": "Works out which lead matters more."
         }
       }
+    },
+    "trials": {
+      "title": "Trials: {count}",
+      "subtitle": "Companies that registered themselves: which day it is, what they did, what they ask for.",
+      "day": "day {day} of {of}",
+      "state": {
+        "asked": "request",
+        "over": "over",
+        "new": "new",
+        "quiet": "quiet",
+        "active": "active"
+      },
+      "said": {
+        "asked": "asks for a plan: {plan}",
+        "over": "the trial is over, the CRM is closed",
+        "leaving": "in the deletion queue",
+        "new": "has just registered",
+        "quiet": "{count, plural, one {last sign-in # day ago} other {last sign-in # days ago}}",
+        "active": "leads: {leads} · deals: {deals}"
+      },
+      "extended": "extended",
+      "extend": "+7 days",
+      "toPlan": "Move to a plan",
+      "cancel": "Cancel",
+      "failed": "It did not work. Try again."
     },
     "tenants": {
       "title": "Tenants",

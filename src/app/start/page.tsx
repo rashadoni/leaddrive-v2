@@ -1,0 +1,17 @@
+import type { Metadata } from "next"
+import { StartView } from "@/components/trial/start-view"
+
+export const dynamic = "force-dynamic"
+
+export const metadata: Metadata = {
+  title: "LeadDrive — 14 gün pulsuz",
+  description: "CRM-i 14 gün pulsuz sınayın: kart lazım deyil, menecer gözləmədən.",
+}
+
+/**
+ * /start — a company registers itself for a 14-day trial (src/lib/trial). Public: the site's «try
+ * it» buttons lead here. The page reads nothing itself; the view asks /api/v1/public/trial/*.
+ */
+export default function StartPage() {
+  return <StartView />
+}
