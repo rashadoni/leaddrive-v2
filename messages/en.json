@@ -323,6 +323,8 @@
     "manufacturingMyWork": "The stages given to you: started, done, problem",
     "manufacturingSpecs": "The materials and stages a product is made of",
     "manufacturingReports": "What was on time, planned and actual time, profit",
+    "posTill": "Pick goods, take payment, issue a receipt",
+    "posShift": "The shift's money, receipts and returns",
     "warehousePanel": "The way into stock: balances, receipts, sales",
     "warehouseNomenclature": "Goods and services of the company: the same list as the CRM product catalog",
     "warehouseNomenclatureGroups": "Groups that split sales revenue",
@@ -764,6 +766,8 @@
     "manufacturingMyWork": "My work",
     "manufacturingSpecs": "Compositions",
     "manufacturingReports": "Production report",
+    "posTill": "Till",
+    "posShift": "Shift and receipts",
     "warehousePanel": "Panel",
     "warehouseNomenclature": "Nomenclature",
     "warehouseNomenclatureGroups": "Item groups",
@@ -1017,6 +1021,7 @@
       "Booking": "Meetings",
       "Procurement": "Procurement",
       "Manufacturing": "Manufacturing",
+      "POS": "Cash desk",
       "Warehouse": "Warehouse",
       "Accounting": "Accounting",
       "Signatures & Requests": "Signatures & Requests",
@@ -1048,6 +1053,7 @@
       "Booking": "Meetings",
       "Procurement": "Supply",
       "Manufacturing": "Factory",
+      "POS": "Till",
       "Warehouse": "Warehouse",
       "Accounting": "Accounts",
       "Signatures & Requests": "Sign",
@@ -10821,6 +10827,210 @@
     "roiNotLaunched": "not sent — the budget is not a cost yet",
     "roiNoCost": "no budget entered",
     "roiCurrencyMismatch": "revenue in {revenue}, budget in {cost} — no exchange rates to compare"
+  },
+  "pos": {
+    "title": "Cash desk",
+    "goods": "Goods",
+    "shiftChip": "Shift {number} · {name}",
+    "loading": "Loading…",
+    "loadFailed": "The cash desk did not open. Reload the page.",
+    "viewOnly": "You may only look at the cash desk — a cashier sells.",
+    "open": {
+      "title": "Open the shift",
+      "text": "To start selling, count the money in the drawer and type it in.",
+      "cashLabel": "Money in the drawer (at the start)",
+      "button": "Open the shift",
+      "badAmount": "Type the amount in digits, for example 200 or 200.50."
+    },
+    "search": "Name, code or barcode",
+    "scan": "Scan a barcode",
+    "scanStop": "Close the camera",
+    "scannerHint": "A scanner works like a keyboard — wherever the cursor is. A phone's camera reads too.",
+    "cameraNone": "This browser does not read barcodes with a camera — use a scanner or type the code.",
+    "cameraDenied": "The camera is not allowed.",
+    "more": "{count} more goods — start typing a name.",
+    "nothingFound": "Nothing found for “{q}”.",
+    "empty": {
+      "title": "Nothing to sell at the cash desk",
+      "text": "The cash desk sells from the “Products and services” catalog: goods on sale, with one price, paid once, appear here.",
+      "button": "Add a product"
+    },
+    "barcode": {
+      "unknown": "Barcode {code} belongs to no product.",
+      "bind": "Give this barcode to a product",
+      "bindHint": "Now press a product — barcode {code} will be given to it.",
+      "cancel": "Cancel",
+      "bound": "The barcode now belongs to “{name}”.",
+      "taken": "This barcode already belongs to “{name}”.",
+      "failed": "The barcode was not saved. Try again."
+    },
+    "cart": {
+      "title": "Receipt",
+      "count": "Items: {count}",
+      "clear": "Clear",
+      "empty": "Press a product or scan a barcode — it lands on the receipt.",
+      "less": "Less",
+      "more": "More",
+      "each": "{price} × {quantity}"
+    },
+    "customer": {
+      "add": "Add a customer",
+      "placeholder": "Phone, card number or QR",
+      "find": "Find",
+      "notFound": "No such customer.",
+      "points": "Points: {points}",
+      "without": "Sell without a customer",
+      "hint": "With a customer this purchase earns points."
+    },
+    "vat": "of which VAT {pct}%",
+    "total": "Total",
+    "pay": "Take payment · {amount}",
+    "payment": {
+      "how": "How do they pay?",
+      "cash": "Cash",
+      "card": "Card",
+      "split": "Split",
+      "given": "How much did the customer give?",
+      "exact": "Exact amount",
+      "other": "Another amount",
+      "cardPart": "The card's part",
+      "cashPart": "In cash: {amount}",
+      "change": "Change to give",
+      "issue": "Issue the receipt",
+      "back": "Back"
+    },
+    "problem": {
+      "cashShort": "That is less than the total.",
+      "badAmount": "Type the amount in digits.",
+      "splitWhole": "The card's part must be above zero and below the total.",
+      "noShift": "The shift is closed — open a shift first.",
+      "productGone": "One of the goods is no longer on sale — the receipt was refreshed, check it.",
+      "failed": "The sale was not recorded. Try again.",
+      "customer": "No such customer — sell without one or search again."
+    },
+    "done": {
+      "title": "Receipt № {number}",
+      "sold": "The sale is recorded",
+      "returned": "The return is recorded",
+      "line": "{amount} · {method}",
+      "notFiscalTitle": "This receipt is not fiscal",
+      "notFiscalText": "No e-kassa is connected. In retail this amount must also be rung up on the cash register.",
+      "pointsTitle": "{name}: {points} points added",
+      "pointsBalance": "Balance: {balance}.",
+      "pointsRefused": "The points were not added — the sale stands.",
+      "pointsLimit": "This card has earned many times today — an administrator adds the points.",
+      "newSale": "New sale",
+      "print": "Print",
+      "whatsapp": "Send to WhatsApp",
+      "refund": "Return this receipt"
+    },
+    "paper": {
+      "sale": "Sale receipt",
+      "refund": "Return receipt",
+      "shift": "Shift",
+      "total": "TOTAL",
+      "vat": "of which VAT",
+      "cash": "Cash",
+      "card": "Card",
+      "change": "Change",
+      "cashier": "Cashier",
+      "notFiscal": "NOT FISCAL",
+      "refundOf": "for receipt № {number}",
+      "reason": "Reason"
+    },
+    "refund": {
+      "title": "Return by receipt № {number}",
+      "text": "A return is a receipt of its own. The money goes back the way it came: cash first, then the card.",
+      "lines": "What is returned",
+      "left": "left: {count}",
+      "reason": "Reason",
+      "reasonPlaceholder": "For example: the item is faulty",
+      "confirm": "Return · {amount}",
+      "cancel": "Cancel",
+      "reasonRequired": "Type the reason.",
+      "notYours": "This receipt is from another shift — a manager takes the return.",
+      "moreThanSold": "That many were not sold, or were already returned.",
+      "nothing": "Choose what is returned.",
+      "noShift": "Your own shift must be open for a return — the money leaves your drawer.",
+      "failed": "The return was not recorded. Try again.",
+      "allReturned": "This receipt is returned in full.",
+      "pointsBack": "The points of this purchase were taken back.",
+      "pointsKept": "The points were not taken back — check in the loyalty section."
+    },
+    "shift": {
+      "title": "Shift and receipts",
+      "current": "Shift № {number}",
+      "openSince": "open · since {time} · {name}",
+      "closedAt": "closed · {day} {time}",
+      "none": {
+        "title": "You have no open shift",
+        "text": "A shift is opened at the cash desk: you count the money in the drawer, type it in and start selling.",
+        "toTill": "Go to the cash desk"
+      },
+      "tiles": {
+        "receipts": "Receipts",
+        "returns": "Returns: {count}",
+        "sales": "Sales",
+        "inShift": "in this shift",
+        "cash": "Cash",
+        "card": "Card",
+        "count": "Receipts: {count}"
+      },
+      "drawer": {
+        "opening": "In the drawer at the start",
+        "cashSales": "Sold for cash",
+        "cashReturns": "Returned in cash",
+        "expected": "The drawer should hold"
+      },
+      "count": {
+        "label": "Count the money in the drawer",
+        "noDiff": "no difference",
+        "short": "short by {amount}",
+        "over": "over by {amount}",
+        "note": "Note (the reason, if there is a difference)",
+        "close": "Close the shift",
+        "closing": "Closing…",
+        "badAmount": "Type the counted amount in digits.",
+        "failed": "The shift was not closed. Try again."
+      },
+      "closed": {
+        "title": "Shift № {number} is closed",
+        "text": "Counted: {counted}. Should have been: {expected}.",
+        "toTill": "Go to the cash desk"
+      },
+      "ekassa": {
+        "title": "No e-kassa is connected yet",
+        "text": "The receipts are not fiscal. A real fiscal receipt needs three things from outside:",
+        "n1": "A contract with an operator",
+        "n1d": "The device is bound to the shop's tax number and its point of sale.",
+        "n2": "The operator's integration document",
+        "n2d": "It is not public — only the operator gives it.",
+        "n3": "A test device",
+        "n3d": "A real receipt can only be checked on one."
+      },
+      "receipts": {
+        "title": "This shift's receipts",
+        "none": "No receipts yet.",
+        "sale": "Sale",
+        "refund": "Return",
+        "returned": "returned: {amount}",
+        "open": "Open",
+        "refundAction": "Return",
+        "close": "Close"
+      },
+      "history": {
+        "title": "The last shifts",
+        "none": "No shifts yet.",
+        "number": "№",
+        "cashier": "Cashier",
+        "opened": "Opened",
+        "closed": "Closed",
+        "sales": "Sales",
+        "difference": "Difference",
+        "stillOpen": "open",
+        "show": "Show"
+      }
+    }
   },
   "trial": {
     "start": {
@@ -31303,6 +31513,15 @@
           "The worker’s phone, due dates and cost"
         ]
       },
+      "pos": {
+        "name": "Cash desk",
+        "summary": "Selling in a shop: goods, payment, the receipt and the cashier's shift.",
+        "benefits": [
+          "Goods land on the receipt by search or barcode",
+          "Cash, card and split payment, change",
+          "A shift is closed by counting the drawer"
+        ]
+      },
       "warehouse": {
         "name": "Warehouse",
         "summary": "Stock by warehouse, with the documents that change it.",
@@ -43959,6 +44178,10 @@
         "name": "Manufacturing",
         "desc": "Orders, stages, cost"
       },
+      "pos": {
+        "name": "Cash desk",
+        "desc": "Sale, receipt, shift, return"
+      },
       "warehouse": {
         "name": "Warehouse",
         "desc": "Balances, receipts, sales, stocktaking"
@@ -44229,7 +44452,7 @@
   },
   "personnelAnnouncements": {
     "pageTitle": "Announcements",
-    "pageHint": "An announcement goes to the whole company or to one department; employees read it in «My page» and in the Time app. Pin what matters — it stays on top.",
+    "pageHint": "An announcement goes to the whole company or to one department; employees read it in «My kabinet» and in the Time app. Pin what matters — it stays on top.",
     "managersOnly": "Announcements are written by HR and an administrator.",
     "loading": "Loading…",
     "new": "New announcement",
@@ -44295,7 +44518,7 @@
     "birthdays": {
       "title": "Coming birthdays",
       "switch": "Show birthdays to employees",
-      "switchHint": "«My page» and Time show the day and the month only, never the year.",
+      "switchHint": "«My kabinet» and Time show the day and the month only, never the year.",
       "none": "No birthdays in the coming month.",
       "today": "Today",
       "where": "The birth date comes from the employee's personal file. An employee can hide their own birthday from colleagues."

@@ -46,7 +46,7 @@ export const EDITABLE_SCOPES: ReadonlySet<string> = new Set([
   "campaigns", "journeys", "segments", "events", "loyalty", "inbox", "social", "voip",
   "tickets", "kb", "invoices", "finance", "budgeting", "profitability", "pricing", "reports",
   "procurement", "purchase-requests", "procurement-costs", "manufacturing", "signatures", "requests",
-  "warehouse", "accounting",
+  "warehouse", "accounting", "pos",
   "health", "insurance", "public-sector", "media", "energy-utilities", "ai",
 ])
 

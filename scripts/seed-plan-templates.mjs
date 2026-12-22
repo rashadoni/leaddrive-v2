@@ -13,6 +13,7 @@ const prisma = await makeScriptPrisma()
 // scripts/migrate-plan-templates-group-modules.mjs. Operators can edit later
 // in /admin/plans.
 // warehouse and accounting (ERP) are in no plan, as in src/lib/tenant-plans.ts.
+// pos (the cash desk) is in no plan either.
 const LEGACY = [
   { key: "starter", name: "Starter", features: ["crm", "boards", "sales", "settings"], addons: [], maxUsers: 3, maxContacts: 500, sortOrder: 0 },
   { key: "professional", name: "Professional", features: ["crm", "boards", "sales", "contracts", "marketing", "loyalty", "omnichannel", "support", "finance", "analytics", "settings", "whatsapp", "complaints_register"], addons: ["ai", "channels"], maxUsers: 25, maxContacts: 10000, sortOrder: 1 },

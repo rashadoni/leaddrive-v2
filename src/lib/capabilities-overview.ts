@@ -37,6 +37,7 @@ export const CAPABILITIES_OVERVIEW_CATALOG: readonly OverviewDefinition[] = [
   { id: "manufacturing", module: "manufacturing", goal: "operations", openPath: "/manufacturing/orders" },
   { id: "warehouse", module: "warehouse", goal: "operations", openPath: "/warehouse", ownersOnly: true },
   { id: "accounting", module: "accounting", goal: "operations", openPath: "/accounting", ownersOnly: true },
+  { id: "pos", module: "pos", goal: "operations", openPath: "/pos", ownersOnly: true },
   { id: "approvals", module: "approvals", goal: "operations", openPath: "/requests" },
   { id: "analytics", module: "analytics", goal: "operations" },
   { id: "social", module: "social", goal: "operations", capabilityId: "brand-monitoring", openPath: "/social-monitoring" },

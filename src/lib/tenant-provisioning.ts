@@ -813,6 +813,10 @@ const CONTENT_PURGE_PRESERVE = new Set<string>([
   // reset must never erase money history or make the event stream disagree
   // with the compatibility projection.
   "funds", "fund_rules", "fund_transactions", "fund_balance_projections",
+  // The cash desk's receipts and shifts (src/lib/pos): money that was really taken at a till. A
+  // receipt is never deleted — its table refuses it — so a reset that tried would stop half way.
+  // The products' barcodes are content and go with the products.
+  "pos_shifts", "pos_sales",
   // Canonical event platform. These rows are the recovery source of truth,
   // idempotency evidence and external-effect evidence; only hardDeleteTenant's
   // explicit whole-tenant cascade may remove them.
