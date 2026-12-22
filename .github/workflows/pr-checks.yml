@@ -1589,6 +1589,18 @@ jobs:
           PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         run: npm ci --include=dev
 
+      - name: Prisma schema headroom (BLOCKING)
+        # `prisma generate` gets the description of the whole schema as one
+        # string, and V8 has a longest one. On 2026-12-22 the schema stood at
+        # 99.8 % of it: eight more tables, and every pull request and every
+        # deploy would have stopped at «Generate Prisma client». Prints the
+        # number on every pull request, whether or not the client comes from the
+        # cache, and stops the one that leaves less than a tenth. Before the
+        # generate, so the number is there even when the generate is what fails.
+        # deploy.yml only prints it: two pull requests that were each fine must
+        # not hold up a release together.
+        run: node scripts/ci/measure-prisma-dmmf.mjs --min-free 10
+
       - name: Cache generated Prisma client
         # The key static-checks-db and deploy.yml use: schema + pinned Prisma.
         uses: actions/cache@v5

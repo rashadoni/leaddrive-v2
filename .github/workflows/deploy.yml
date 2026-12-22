@@ -404,6 +404,7 @@ jobs:
         # A checkout without the script (an older recovery target) generates
         # as before.
         run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate
 
@@ -1535,6 +1536,7 @@ jobs:
       - name: Generate Prisma client
         if: steps.cache-prisma-client.outputs.cache-hit != 'true'
         run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate
 
@@ -1830,6 +1832,7 @@ jobs:
 
       - name: Generate Prisma client
         run: |
+          test ! -f scripts/ci/measure-prisma-dmmf.mjs || node scripts/ci/measure-prisma-dmmf.mjs
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate
 
