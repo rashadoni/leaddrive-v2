@@ -38,8 +38,10 @@ import { readEmployeeDossierFile } from "@/lib/mtm/employee-dossier-store"
 import { listSavedTemplatesIn, openSavedTemplate, addSavedTemplate, type SavedTemplateRow } from "@/lib/mtm/employee-doc-templates-store"
 import {
   isNumberedTemplate, nextTemplateNumber, readTemplateFields, templateDocumentTitle, templateOrderYear, templatePaperText, templateStart,
-  templateTakesCompanySigner, type AnyTemplateFields, type EmployeeTemplateKey, type NumberedTemplateKey, type TemplateStart,
+  templateTakesCompanySigner, type AnyTemplateFields, type EmployeeTemplateKey, type NumberedTemplateKey, type PersonnelPaperText, type TemplateCompany, type TemplateStart,
 } from "@/lib/mtm/employee-templates"
+import { leaveOrderText } from "@/lib/mtm/leave-order-text"
+import type { LeaveOrderFacts } from "@/lib/mtm/leave-contract"
 import { buildSignaturePage } from "@/lib/mtm/employee-document-pdf"
 import {
   EMPLOYEE_DOCUMENT_DEFAULT_DAYS, EMPLOYEE_FILE_MAX_BYTES, EMPLOYEE_FILE_TYPES, EMPLOYEE_FILES_PER_CARD, employeeDocumentCounts,
@@ -228,7 +230,7 @@ const BATCHES_SHOWN = 50
  * On the page a sending «Hamıya göndər» is one line (`batches`), its copies are counted one by one; on a card the
  * person's copy is a document like any other.
  */
-export async function readEmployeeDocuments(actor: AttendanceReviewer, options: { agentId?: string } = {}, now = new Date()): Promise<{ documents: EmployeeDocumentRow[]; batches: EmployeeDocumentBatch[]; counts: EmployeeDocumentCounts; more: boolean }> {
+export async function readEmployeeDocuments(actor: AttendanceReviewer, options: { agentId?: string } = {}, now = new Date()): Promise<{ documents: EmployeeDocumentRow[]; batches: EmployeeDocumentBatch[]; counts: EmployeeDocumentCounts; readyOrders: ReadyLeaveOrder[]; more: boolean }> {
   return prisma.$transaction(async (tx: Tx) => {
     const access = await attendanceEmployeeManager(tx, actor), organizationId = actor.organizationId
     const monthOf = (at: Date) => currentDateKey(at, access.timezone).slice(0, 7)
@@ -236,7 +238,7 @@ export async function readEmployeeDocuments(actor: AttendanceReviewer, options: 
       await cardOf(tx, organizationId, options.agentId)
       const links = await tx.mtmEmployeeSignDocument.findMany({ where: { organizationId, agentId: options.agentId }, orderBy: [{ createdAt: "desc" }, { signDocumentId: "desc" }], take: 501, select: LINK_SELECT })
       const documents = (links as LinkRow[]).slice(0, 500).map((link) => toRow(link, access, actor, now))
-      return { documents, batches: [], counts: employeeDocumentCounts(documents, now, monthOf), more: links.length > 500 }
+      return { documents, batches: [], counts: employeeDocumentCounts(documents, now, monthOf), readyOrders: [], more: links.length > 500 }
     }
     const singles = await tx.mtmEmployeeSignDocument.findMany({ where: { organizationId, signDocument: { batchId: null } }, orderBy: [{ createdAt: "desc" }, { signDocumentId: "desc" }], take: 501, select: LINK_SELECT })
     const recent = await tx.$queryRaw<Array<{ batchId: string; at: Date }>>`
@@ -249,12 +251,34 @@ export async function readEmployeeDocuments(actor: AttendanceReviewer, options: 
     const documents = (singles as LinkRow[]).slice(0, 500).map((link) => toRow(link, access, actor, now))
     const copyRows = copies.map((link) => toRow(link, access, actor, now))
     const batches = recent.map(({ batchId }) => employeeDocumentBatch(batchId, copyRows.filter((row) => row.batchId === batchId)))
-    return { documents, batches, counts: employeeDocumentCounts([...documents, ...copyRows], now, monthOf), more: singles.length > 500 }
+    return { documents, batches, counts: employeeDocumentCounts([...documents, ...copyRows], now, monthOf), readyOrders: await readyLeaveOrders(tx, access, actor, now), more: singles.length > 500 }
   })
 }
 
+/** An issued leave order nobody was asked to sign yet: the page offers it before anything is typed. */
+export interface ReadyLeaveOrder { id: string; number: string; from: string; to: string; days: number; employee: { id: string; name: string } }
+
+/** Whether an order's paper is with somebody now or signed: only then it may not go again. */
+const orderIsOut = (links: ReadonlyArray<{ signDocument: { envelopes: ReadonlyArray<{ status: string; expiresAt: Date | null }> } }>, now: Date) =>
+  links.some((link) => link.signDocument.envelopes.some((envelope) => envelope.status === "completed" || !envelope.expiresAt || envelope.expiresAt > now))
+
+/** The company's orders still to be signed, the newest first; those of a leave that has ended two months ago are left out. */
+async function readyLeaveOrders(tx: Tx, access: { isAdmin: boolean }, actor: AttendanceReviewer, now: Date): Promise<ReadyLeaveOrder[]> {
+  const orders = await tx.mtmLeaveOrder.findMany({
+    where: { organizationId: actor.organizationId, voidedAt: null, leaveRequest: { status: { not: "CANCELLED" } }, endDate: { gte: new Date(now.getTime() - 60 * 86_400_000) }, agent: { is: ATTENDANCE_TRACKED_CARD_WHERE } },
+    orderBy: [{ issuedOn: "desc" }, { id: "desc" }], take: 200,
+    select: { id: true, number: true, startDate: true, endDate: true, days: true, agent: { select: { id: true, name: true, userId: true } }, signDocuments: { select: { signDocument: { select: { envelopes: { where: LIVE_SIGNATURE, select: { status: true, expiresAt: true } } } } } } },
+  })
+  const day = (value: Date) => value.toISOString().slice(0, 10)
+  return orders.filter((order) => !orderIsOut(order.signDocuments, now) && !ownCard(access, order.agent, actor))
+    .map((order) => ({ id: order.id, number: order.number, from: day(order.startDate), to: day(order.endDate), days: Number(order.days), employee: { id: order.agent.id, name: order.agent.name } }))
+}
+
 export interface EmployeeDocumentChoices {
-  leaveOrders: Array<{ id: string; number: string; from: string; to: string; days: number; sent: boolean }>
+  /** `paper` — what the order says, for the sheet on the screen. */
+  leaveOrders: Array<{ id: string; number: string; from: string; to: string; days: number; sent: boolean; paper: PersonnelPaperText }>
+  /** The company's side of the ready templates, for the same sheet. */
+  company: TemplateCompany
   /** The ready templates as the panel starts them for this person: from the card, the personal file, the hire date. */
   templates: TemplateStart
   /** The company's own templates. */
@@ -278,7 +302,7 @@ export async function readEmployeeDocumentChoices(actor: AttendanceReviewer, age
       tx.mtmLeaveOrder.findMany({
         where: { organizationId, agentId, voidedAt: null, leaveRequest: { status: { not: "CANCELLED" } } },
         orderBy: [{ issuedOn: "desc" }, { id: "desc" }], take: 20,
-        select: { id: true, number: true, startDate: true, endDate: true, days: true, signDocuments: { select: { signDocument: { select: { envelopes: { where: LIVE_SIGNATURE, select: { status: true, expiresAt: true } } } } } } },
+        select: { id: true, number: true, issuedOn: true, startDate: true, endDate: true, returnDate: true, days: true, workYearStart: true, workYearEnd: true, snapshot: true, signDocuments: { select: { signDocument: { select: { envelopes: { where: LIVE_SIGNATURE, select: { status: true, expiresAt: true } } } } } } },
       }),
       tx.user.findMany({ where: { organizationId, isActive: true, anonymizedAt: null, platformSupport: false, role: { in: ["admin", "manager"] } }, orderBy: { name: "asc" }, take: 100, select: { id: true, name: true, email: true } }),
     ])
@@ -286,8 +310,11 @@ export async function readEmployeeDocumentChoices(actor: AttendanceReviewer, age
     return {
       leaveOrders: orders.map((order) => ({
         id: order.id, number: order.number, from: day(order.startDate), to: day(order.endDate), days: Number(order.days),
-        sent: order.signDocuments.some((link) => link.signDocument.envelopes.some((envelope) => envelope.status === "completed" || !envelope.expiresAt || envelope.expiresAt > now)),
+        sent: orderIsOut(order.signDocuments, now),
+        paper: leaveOrderText({ number: order.number, issuedOn: day(order.issuedOn), from: day(order.startDate), to: day(order.endDate), returnDate: day(order.returnDate), days: Number(order.days),
+          workYear: { from: day(order.workYearStart), to: day(order.workYearEnd) }, facts: order.snapshot as unknown as LeaveOrderFacts }),
       })),
+      company: await companyFacts(tx, organizationId),
       templates,
       savedTemplates,
       companySigners: users.filter((user) => user.email).map((user) => ({ id: user.id, name: user.name ?? user.email ?? "" })),
@@ -514,6 +541,25 @@ export async function employeeDocumentForAction(actor: AttendanceReviewer, docum
     const row = toRow(link as LinkRow, access, actor, now)
     if (!row.manageable) fail("MTM_ATTENDANCE_DOCUMENTS_OWN", 403)
     return row
+  })
+}
+
+/**
+ * Where the employee's link goes now, when the card says something else than the envelope: the number was wrong, HR
+ * corrected it on the card and pressed «Xatırlat» — the new link must go to the new number. Null — nothing changed,
+ * the card has nowhere to send to, or it is the company's person's turn (their address is their sign-in).
+ */
+export async function correctedEmployeeContact(actor: AttendanceReviewer, row: EmployeeDocumentRow, signerId: string): Promise<{ phone: string | null; email: string | null } | null> {
+  if (!row.signers.some((signer) => signer.id === signerId && signer.employee)) return null
+  return prisma.$transaction(async (tx: Tx) => {
+    const [card, signer, organization] = await Promise.all([
+      cardOf(tx, actor.organizationId, row.employee.id),
+      tx.esignSigner.findFirst({ where: { organizationId: actor.organizationId, id: signerId }, select: { phone: true, email: true } }),
+      tx.organization.findUnique({ where: { id: actor.organizationId }, select: { settings: true } }),
+    ])
+    const contact = readSignerContact({ phone: card.phone ?? "", email: card.email ?? "" }, signerCountryCode(organizationTimezone(organization?.settings)))
+    if (!signer || !contact.ok || (contact.phone === signer.phone && contact.email === signer.email)) return null
+    return { phone: contact.phone, email: contact.email }
   })
 }
 

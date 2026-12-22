@@ -373,6 +373,12 @@ async function produceLanguage(lang) {
   });
   await context.addCookies([{ name: "NEXT_LOCALE", value: lang, url: baseUrl }]);
   await installInitScripts(context, lang, userId);
+  // A film taken anew already has its «first time in this section» window, and it would stand over the whole take:
+  // the section counts as offered to the person who films (their own preference, kept on the server).
+  if (!READONLY) {
+    const offered = await api.put("/api/v1/users/me/preferences", { data: { helpVideoSeen: sections.slice(0, 50) } }).catch(() => null);
+    if (!offered?.ok()) console.warn("  ⚠ the first-visit window could not be marked as shown");
+  }
 
   try {
     for (const slug of sections) {
@@ -459,8 +465,9 @@ async function recordSection(context, slug, lang, audio, out, poster) {
       // voice waits for it, so a page that fetches after mount (analytics
       // KPIs) is not caught mid-spinner.
       if (unit.ready) {
-        const loc = await firstLocator(page, unit.ready);
-        await loc?.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+        // Waited for by its selector: an element that is not there yet has no locator to be found by firstLocator.
+        const anyOf = [].concat(unit.ready).map((sel) => page.locator(sel)).reduce((one, other) => one.or(other));
+        await anyOf.first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
       }
 
       offsets[i] = Date.now() - t0;           // when scene i's voice begins

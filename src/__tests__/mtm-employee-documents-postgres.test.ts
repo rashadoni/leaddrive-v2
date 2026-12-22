@@ -212,6 +212,10 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     const offered = await choices("docs-aynur")
     expect(offered, JSON.stringify(offered.body)).toMatchObject({ status: 200, body: { data: { documents: [], manageable: true, reachable: { phone: true, email: true },
       leaveOrders: [{ id: "docs-order", number: "47-M", from: "2027-01-11", to: "2027-01-24", days: 14, sent: false }] } } })
+    // The sheet on the screen says what the order's PDF says, and the page offers the order before anybody asks.
+    expect(offered.body.data.leaveOrders[0].paper).toMatchObject({ title: "ƏMR № 47-M", rows: expect.arrayContaining([["Başlayır – bitir", "11.01.2027 – 24.01.2027"]]) })
+    expect(offered.body.data.company).toMatchObject({ company: expect.any(String) })
+    expect((await page()).body.data.readyOrders).toEqual([{ id: "docs-order", number: "47-M", from: "2027-01-11", to: "2027-01-24", days: 14, employee: { id: "docs-aynur", name: "Aynur Məmmədova" } }])
     expect(offered.body.data.companySigners.map((one: { id: string }) => one.id)).toEqual(expect.arrayContaining(["docs-admin", "docs-hr"]))
     mail.sent = []
     const sent = await sendJson("docs-aynur", { source: "leave_order", leaveOrderId: "docs-order", companySignerId: "docs-admin", expiresInDays: 7 })
@@ -238,6 +242,7 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     // Out once: the same order is not sent again, and the panel says it went.
     expect(await sendJson("docs-aynur", { source: "leave_order", leaveOrderId: "docs-order" })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT" } })
     expect((await choices("docs-aynur")).body.data.leaveOrders[0]).toMatchObject({ sent: true })
+    expect((await page()).body.data.readyOrders).toEqual([])
     expect(await journal("MTM_ATTENDANCE_DOCUMENT_SENT")).toHaveLength(1)
   })
 
@@ -257,6 +262,18 @@ pgDescribe("Personnel → an employee's documents on real PostgreSQL", () => {
     expect(await sendPdf("docs-silent", bytes, { source: "file" })).toMatchObject({ status: 409, body: { code: "MTM_ATTENDANCE_DOCUMENT_NO_CONTACT" } })
     expect(await sendPdf("docs-hr-card", bytes, { source: "file" })).toMatchObject({ status: 403, body: { code: "MTM_ATTENDANCE_DOCUMENTS_OWN" } })
     expect(await bypass(() => prisma.mtmEmployeeSignDocument.count())).toBe(2)
+  })
+
+  it("a number corrected on the card is where «Xatırlat» sends the new link", async () => {
+    hr()
+    const contact = () => bypass(() => prisma.esignSigner.findFirstOrThrow({ where: { envelope: { signDocumentId: pdfDocument } }, select: { phone: true, email: true } }))
+    expect(await contact()).toEqual({ phone: "+994501234567", email: "aynur@example.test" })
+    await bypass(() => prisma.mtmAgent.update({ where: { id: "docs-aynur" }, data: { phone: "+994507654321", email: "aynur.new@example.test" } }))
+    mail.sent = []
+    expect(await json(await remind.POST(new NextRequest(`${BASE}/documents/${pdfDocument}/remind`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), doc(pdfDocument)))).toMatchObject({ status: 200 })
+    expect(await contact()).toEqual({ phone: "+994507654321", email: "aynur.new@example.test" })
+    expect(mail.sent.map(one => one.to)).toEqual(["aynur.new@example.test"])
+    await bypass(() => prisma.mtmAgent.update({ where: { id: "docs-aynur" }, data: { phone: "+994501234567", email: "aynur@example.test" } }))
   })
 
   it("counts on the page what it lists, takes a document back, and does not remind a document that stopped", async () => {

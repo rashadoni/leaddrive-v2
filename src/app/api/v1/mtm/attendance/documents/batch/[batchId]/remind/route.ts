@@ -8,7 +8,7 @@ import { attendanceRequestResponse, attendancePrivateHeaders } from "@/lib/mtm/a
 import { resendSigningLink } from "@/lib/esign/signer-resend"
 import { inTurns } from "@/lib/sign-docs/batch"
 import { currentSigner } from "@/lib/mtm/employee-documents"
-import { recordEmployeeDocumentReminder } from "@/lib/mtm/employee-documents-store"
+import { correctedEmployeeContact, recordEmployeeDocumentReminder } from "@/lib/mtm/employee-documents-store"
 import { readEmployeeBatch } from "@/lib/mtm/employee-document-batch-store"
 import { documentsFailure, documentsReviewer, paramOf } from "@/lib/mtm/employee-documents-http"
 
@@ -21,7 +21,7 @@ export const POST = withMtmAttendanceAuth("write", async (req, auth, context) =>
       return turn ? [{ copy, turn }] : []
     })
     const answers = await inTurns(waiting, async ({ copy, turn }) => {
-      const response = await resendSigningLink(req, { orgId: auth.orgId, userId: auth.userId }, { signDocumentId: copy.id, envelopeId: copy.envelopeId!, signerId: turn.id }, null)
+      const response = await resendSigningLink(req, { orgId: auth.orgId, userId: auth.userId }, { signDocumentId: copy.id, envelopeId: copy.envelopeId!, signerId: turn.id }, await correctedEmployeeContact(reviewer, copy, turn.id))
       if (response.ok) await recordEmployeeDocumentReminder(reviewer, copy, turn.id)
       return response.status
     })

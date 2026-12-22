@@ -142,6 +142,7 @@ jobs:
         run: |
           node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port "$MTM_E2E_PORT" > "$MTM_E2E_LOG" 2>&1 &
           MTM_APP_PID=$!
+          export MTM_E2E_APP_PID="$MTM_APP_PID"
           cleanup() { kill "$MTM_APP_PID" 2>/dev/null || true; wait "$MTM_APP_PID" 2>/dev/null || true; }
           trap cleanup EXIT
           for attempt in $(seq 1 90); do

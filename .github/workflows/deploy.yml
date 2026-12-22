@@ -1288,6 +1288,17 @@ jobs:
           USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           USER_HANDOVER_INBOX_DB_GATE: required
 
+      - name: Inbox AI memory database gate
+        # Same gate as in pr-checks: with «AI müştərini xatırlayır» on, the inbox AI reads
+        # the conversation itself (an employee's answer marked as a person's), may repeat
+        # a price an employee wrote and no other from memory, is not shown an old attack,
+        # and never reads another organization's thread; off, it answers as before. Real
+        # setting route and reply engine; FORCE RLS, no BYPASSRLS.
+        run: npx vitest run src/__tests__/inbox-ai-memory-postgres.test.ts
+        env:
+          INBOX_AI_MEMORY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_AI_MEMORY_DB_GATE: required
+
       - name: Inbox unread badge database gate
         # Same gate as in pr-checks: the menu's inbox number counts unread conversations
         # that are this person's, they take part in, or nobody's — within the list's

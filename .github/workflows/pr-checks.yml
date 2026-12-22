@@ -1411,6 +1411,20 @@ jobs:
           USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           USER_HANDOVER_INBOX_DB_GATE: required
 
+      - name: Inbox AI memory database gate
+        # «AI müştərini xatırlayır» (src/lib/inbox/ai-memory, ai-memory-store): off until an
+        # administrator switches it on; then the reply engine reads the conversation itself —
+        # an employee's answer marked as a person's, the days that passed — a week later as
+        # well as a minute later. A price an employee wrote may be repeated; one only the
+        # customer or the AI itself named is still stopped; an old attack is hidden from the
+        # model; another organization's thread is never read. Real setting route and reply
+        # engine under the tenant's own context; FORCE RLS, no BYPASSRLS; only Claude is
+        # stood in. The WhatsApp assistant's side is in the WhatsApp ticket path gate.
+        run: npx vitest run src/__tests__/inbox-ai-memory-postgres.test.ts
+        env:
+          INBOX_AI_MEMORY_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_AI_MEMORY_DB_GATE: required
+
       - name: Inbox unread badge database gate
         # The number on «Gələn qutusu» in the menu (src/lib/inbox/unread-conversations):
         # conversations with an unread customer message that are this person's, they take
