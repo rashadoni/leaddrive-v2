@@ -1,3 +1,4 @@
+import { shownProductName } from "./shown-product-name"
 import { Prisma, type PrismaClient } from "@prisma/client"
 import { z } from "zod"
 
@@ -97,7 +98,7 @@ export function resolvePhoneOrderLines(catalog: PhoneOrderCatalog, lines: PhoneO
     }
     const price = item.listPrice ? new Prisma.Decimal(item.listPrice.amount) : null
     return { position: index + 1, status: "resolved", externalId: item.externalId, itemCode: item.itemCode,
-      productName: item.nameAz?.trim() || item.name, sourceName: item.name, spokenText: line.spoken, quantity: line.quantity, unit,
+      productName: shownProductName(item), sourceName: item.name, spokenText: line.spoken, quantity: line.quantity, unit,
       unitPrice: price, lineTotal: price ? price.mul(line.quantity).toDecimalPlaces(2) : null }
   })
 }
