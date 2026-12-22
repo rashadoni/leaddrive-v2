@@ -213,6 +213,19 @@ def zeytun_number_words(number):
     return " ".join(words + below_thousand(rest))
 
 
+ZEYTUN_MODEL_MARKUP = re.compile(r"<[^<>]{0,40}>|<[^<>]{0,40}$|\{[^{}]{0,40}\}|\[[^\[\]]{0,40}\]")
+
+
+def zeytun_plain_piece(text):
+    """A piece of a reply without the markup the model writes for itself: "Daha?<no speech>{pause}" is "Daha?"."""
+    return " ".join(ZEYTUN_MODEL_MARKUP.sub(" ", text).split())
+
+
+def zeytun_has_words(text):
+    """Something to say once the model's markup is gone: "<no speech>", "{pause}", "..." and "—" are not."""
+    return any(c.isalnum() for c in zeytun_plain_piece(text))
+
+
 def zeytun_speakable_text(text):
     """What the TTS reads: "1.33 manatdır" as "1 manat 33 qəpikdir".
 
@@ -228,6 +241,10 @@ def zeytun_speakable_text(text):
         if cents == "00":
             return whole + " manat" + suffix
         return whole + " manat " + str(int(cents)) + " qəpik" + ("dir" if suffix else "")
+    # Pharmacy 443's call 2026-12-22 (5a000669, TS-1026): the model wrote "<no speech>{pause}" after its answer, and the
+    # TTS, which voices angle-bracket events, made of it a sound the pharmacist heard as the agent laughing. Markup the
+    # model writes is never read; the station adds its own events below.
+    text = zeytun_plain_piece(text)
     text = re.sub(r"\b(\d+)[.,](\d{1,2})\s*(?:manat|AZN)(\w*)", money, text)
     # Owner's call 2026-11-03: «переходит на английский». "Ketonal geli 10
     # qutu." has no Azerbaijani letter, and the TTS voiced it as English ("ten").
@@ -1346,7 +1363,7 @@ class ZeytunSpeechRelay:
                 # A spoken reply that ends on a question waits for an answer (SILENCE_NUDGE).
                 if (not turn["cancelled"] and not turn["prefill"] and not self.turns
                         and (turn["said"].strip().endswith("?")
-                             or (turn["asked_before"] and not zeytun_has_words(zeytun_plain_piece(turn["said"]))))):
+                             or (turn["asked_before"] and not zeytun_has_words(turn["said"])))):
                     self.question_pending = True
                     self.quiet_since = None
 
@@ -1362,7 +1379,7 @@ class ZeytunSpeechRelay:
             # holds no word ("...", call 5a000669): that audio is a hum or a laugh, and it played for the whole turn.
             if (not turn["spoken"] and turn["original"]
                     and time.monotonic() - turn["created"] >= self.SILENCE_LIMIT_SECONDS
-                    and (not turn["said"].strip() or zeytun_has_words(zeytun_plain_piece(turn["said"])))):
+                    and (not turn["said"].strip() or zeytun_has_words(turn["said"]))):
                 return self.FALLBACK
             if turn["pieces"]:
                 return turn["pieces"].pop(0)
@@ -1381,13 +1398,14 @@ class ZeytunSpeechRelay:
             if piece is self.FALLBACK:
                 self._fallback(turn, "tts_wait_timeout")
                 return
+            # The transcript the core keeps says what was voiced: without the model's markup.
             said, piece = piece, zeytun_plain_piece(piece)
             if not zeytun_has_words(piece):
+                # Nothing but markup or dots: no sound at all (2026-12-22, TS-1026). Counted as said, as an English one
+                # is: the model's own audio of a reply with no word in it (a hum, a laugh) must not be heard either.
                 with self.lock:
-                    # Counted as said, as English below: the model's own audio of a reply with no word in it
-                    # (a hum, a laugh) is what must not be heard.
                     turn["spoken"] = True
-                self.log("wordless_dropped", chars=len(said))
+                self.log("markup_dropped", chars=len(said))
                 if turn["final_taken"]:
                     break
                 continue
@@ -1612,22 +1630,6 @@ ZEYTUN_ENGLISH_WORDS = frozenset((
 ))
 
 
-# Pharmacy 443, call 5a000669 (TS-1026, 2026-12-22): «öz-özünə anlaşılmaz bir şeylər dedi, gülməyə başladı».
-# The model's reply there was "..." — no word in it — and the relay voiced it like any other: the TTS makes a
-# sound of its own out of a text with nothing to read, and when it makes none, the model's own audio of that
-# turn is played instead. The same call ended a reply with "<no speech>{pause}". A piece is what it says once
-# the model's stage marks are out; with no letter and no digit left it is not voiced, by either voice.
-ZEYTUN_STAGE_MARK = re.compile(r"<[^<>\n]{0,40}>|\{[^{}\n]{0,40}\}")
-
-
-def zeytun_plain_piece(text):
-    """A piece of a reply without the marks the model writes for itself: "Daha?<no speech>{pause}" is "Daha?"."""
-    return " ".join(ZEYTUN_STAGE_MARK.sub(" ", text).split())
-
-
-def zeytun_has_words(text):
-    """Whether there is anything to read aloud: a letter or a digit. "..." and "—" have none."""
-    return any(c.isalnum() for c in text)
 
 
 def zeytun_is_english(text):

@@ -3185,8 +3185,29 @@ class SpeechRelayTests(unittest.TestCase):
                 self.assertEqual(tts.texts, [])
                 self.assertFalse([e for e in self.injected if "modelTurn" in e.get("serverContent", {})])
                 self.assertFalse([e for e in self.injected if "outputTranscription" in e.get("serverContent", {})])
-                self.assertEqual([status for status, _ in logs if status == "wordless_dropped"], ["wordless_dropped"])
+                self.assertEqual([status for status, _ in logs if status == "markup_dropped"], ["markup_dropped"])
                 self.assertFalse([status for status, _ in logs if status == "tts_fallback"])
+
+    def test_a_wordless_reply_that_goes_on_past_the_wait_is_still_not_the_models_voice(self):
+        # The model hummed for longer than the relay waits for a voice (SILENCE_LIMIT_SECONDS): its text «...» had come,
+        # the turn had not ended — and the wait's fallback played the model's own audio of it.
+        tts, logs = FakeTts(), []
+        relay = self.relay(tts)
+        relay.log = lambda status, **fields: logs.append((status, fields))
+        relay.SILENCE_LIMIT_SECONDS = 0.3
+        with self.lock:
+            self.injected.clear()
+        relay.filter(self.content("...", audio=True))
+        time.sleep(0.8)
+        self.assertFalse([e for e in self.injected if "modelTurn" in e.get("serverContent", {})])
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        self.assertFalse([e for e in self.injected if "modelTurn" in e.get("serverContent", {})])
+        self.assertEqual(tts.texts, [])
+        self.assertFalse([status for status, _ in logs if status == "tts_fallback"])
+        # A turn whose text never comes is still the model's own voice after the wait, as before.
+        relay.filter(self.content(None, audio=True))
+        self.assertTrue(self.until(lambda: any(status == "tts_fallback" for status, _ in logs), 3))
 
     def test_the_models_stage_marks_are_not_read_aloud(self):
         # The same call: «Ursobil 250 mq № 20, 2 qutu. Başqa nə əlavə edək?<no speech>{pause}» went to the TTS whole.
@@ -3221,6 +3242,31 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 3))
         time.sleep(0.1)
         self.assertFalse(relay.question_pending)
+
+    def test_markup_the_model_writes_is_never_voiced(self):
+        # Pharmacy 443's call 2026-12-22 (TS-1026): "<no speech>{pause}" after an answer was voiced, and the pharmacist
+        # heard the agent laugh. The answer is voiced without it; a turn of nothing but markup or dots is not voiced.
+        tts, logs = FakeTts(), []
+        relay = self.relay(tts)
+        relay.log = lambda status, **fields: logs.append((status, fields))
+        relay.SILENCE_LIMIT_SECONDS = 0.05
+        relay.filter(self.content("Ursobil, 2 qutu. Başqa nə əlavə edək?<no speech>{pause} ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: any(e["serverContent"].get("turnComplete") for e in events)))
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        # (A whole turn of it is read at its end: the model's own audio is not waited for that long.)
+        relay.SILENCE_LIMIT_SECONDS = 2.0
+        relay.filter(self.content("<no speech> ", audio=True))
+        relay.filter(self.content(turnComplete=True))
+        self.assertTrue(self.wait_for(lambda events: sum(1 for e in events if e["serverContent"].get("turnComplete")) >= 2))
+        time.sleep(0.1)
+        self.assertEqual(" ".join(tts.texts), "Ursobil, iki qutu. Başqa nə əlavə edək?")
+        self.assertIn("markup_dropped", [status for status, _ in logs])
+        speak = bridge_module.zeytun_speakable_text
+        self.assertEqual(speak("[laughs] Bəli, qeyd etdim."), "Bəli, qeyd etdim.")
+        self.assertEqual(speak("Salam! Nə sifariş edək?"), "Salam! <breath> Nə sifariş edək?")
+        for empty in ("<no speech>", "<no ", "{pause}", "...", "…"):
+            self.assertFalse(bridge_module.zeytun_has_words(empty), empty)
 
     def test_english_is_told_from_azerbaijani_with_latin_names(self):
         english = bridge_module.zeytun_is_english
