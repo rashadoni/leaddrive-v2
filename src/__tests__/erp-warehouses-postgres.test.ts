@@ -139,7 +139,7 @@ ${readFileSync("prisma/migrations/20270303090000_erp_accounts/migration.sql", "u
 ${readFileSync("prisma/migrations/20270304090000_erp_accounting_settings/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270305090000_erp_nomenclature/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/migration.sql", "utf8")}
-${readFileSync("prisma/migrations/20270307090000_erp_warehouses_counterparties/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270308090000_erp_warehouses_counterparties/migration.sql", "utf8")}
 ${policy("companies")}
 ${policy("contacts")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
