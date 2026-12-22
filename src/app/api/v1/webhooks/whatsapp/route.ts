@@ -21,7 +21,7 @@ import { createHash, createHmac, timingSafeEqual } from "crypto"
 import { normalizeTicketPriority } from "@/lib/sla-resolver"
 import { createTicketWithAssignment } from "@/lib/ticket-factory"
 import { matchInboundLeadId } from "@/lib/inbound-lead-match"
-import { calculateAiCost, checkConversationAiLimits, resolveAiModel } from "@/lib/ai/budget"
+import { calculateAiCost, checkConversationAiLimits } from "@/lib/ai/budget"
 import { whatsappAiHistory } from "@/lib/inbox/whatsapp-ai-reply-guard"
 import { withWhatsAppAiPolicy } from "@/lib/inbox/whatsapp-ai-test"
 import { isWhatsAppOptIn, isWhatsAppOptOut, recordWhatsAppConversationOptIn, recordWhatsAppConversationOptOut, recordWhatsAppOptIn, recordWhatsAppOptOut } from "@/lib/inbox/whatsapp-opt-out"
@@ -61,6 +61,7 @@ import {
 } from "@/lib/whatsapp-call-audit"
 import { recordWhatsAppCallPermissionReply } from "@/lib/whatsapp-call-permissions"
 import { sendGuardedWhatsAppReopenNotification } from "@/lib/inbox/whatsapp-reopen-notification"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
 /**
  * WhatsApp Cloud API Webhook
@@ -1928,6 +1929,9 @@ async function handleAiAutoReply(
   // клиентом — нет. Запрет компании главнее: её ассистент не называет и цену сотрудника.
   const offerFacts = whatsAppOfferFacts(priceRules, systemPrompt)
     + (memory?.employeeWords && !priceRules.forbidden ? `\n${memory.employeeWords}` : "")
+  // Часы и сроки компании («çatdırılma 3-5 iş günü») — и названные её сотрудником — от запрета на цены
+  // не зависят.
+  const termFacts = systemPrompt + (memory?.employeeWords ? `\n${memory.employeeWords}` : "")
   // The rule of memory joins the behaviour rules AFTER the facts were taken: it is no company fact.
   if (memory) systemPrompt += AI_MEMORY_RULE
   // The last instruction: the language of this answer and whether it greets. After the guard's facts
@@ -1945,7 +1949,7 @@ async function handleAiAutoReply(
 
   try {
     const client = await anthropicFor(organizationId, "whatsapp-reply", { agentId: agentConfig?.id })
-    const model = resolveAiModel(agentConfig?.model, "claude-haiku-4-5-20251001")
+    const model = agentModel(agentConfig?.model)
     const maxTokens = Math.min(agentConfig?.maxTokens || 512, 1024, capVerdict.limits.maxOutputTokens) // Keep short for WhatsApp; A6 org clamp
 
     // PII masking for WhatsApp messages
@@ -1958,9 +1962,7 @@ async function handleAiAutoReply(
     if (!(await opts.stillOwned())) return
     const startTime = Date.now()
     const response = await client.messages.create({
-      model,
-      max_tokens: maxTokens,
-      temperature: agentConfig?.temperature ?? 0.7,
+      ...modelRequest(model, maxTokens, agentConfig?.temperature ?? 0.7),
       system: systemPrompt,
       messages: maskedMessages,
     })
@@ -1976,7 +1978,7 @@ async function handleAiAutoReply(
       reply: memory ? withoutMemoryMarks(modelReply) : modelReply,
       language: turnLanguage.language,
       rewrite: async ({ system, text }) => {
-        const again = await client.messages.create({ model, max_tokens: maxTokens, temperature: 0, system, messages: [{ role: "user", content: text }] })
+        const again = await client.messages.create({ ...modelRequest(model, maxTokens, 0), system, messages: [{ role: "user", content: text }] })
         spent.input += again.usage?.input_tokens || 0
         spent.output += again.usage?.output_tokens || 0
         return again.content.filter(block => block.type === "text").map(block => block.text).join("")
@@ -2028,6 +2030,7 @@ async function handleAiAutoReply(
       customerText: userMessage,
       locale: replyLocale,
       facts: offerFacts,
+      termFacts,
     })
     // A post-generation policy violation is itself a deterministic request for
     // human review. This does not trust the model to include [ESCALATE].

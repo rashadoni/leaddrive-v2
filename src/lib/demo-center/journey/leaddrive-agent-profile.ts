@@ -37,7 +37,7 @@ export interface LeadDriveAgentArticle {
 export const LEADDRIVE_AGENT_PROFILE = {
   configName: "LeadDrive CRM satış köməkçisi",
   /** What the demo's agent answers with, and what the demo's screen shows. */
-  model: "claude-haiku-4-5-20251001",
+  model: "claude-haiku-5-5",
   /** Low: a sales agent repeats facts, it does not invent them. */
   temperature: 0.5,
   greeting: "Salam! Bu, LeadDrive CRM-in AI köməkçisidir. Məhsul, modullar və ya işə necə başlamaq barədə sualınızı yaza bilərsiniz.",

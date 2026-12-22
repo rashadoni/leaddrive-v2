@@ -80,7 +80,7 @@ Deal <---- Pricing Profile <---- Transaction Log
 |---|---------|-----|-------|-------------|
 | 1 | Tickets (Service Desk) | — | ★★★★☆ | Tickets with statuses, priorities, assignments |
 | 2 | Ticket Comments (threading) | — | ★★★☆☆ | Team discussion within a ticket |
-| 3 | Da Vinci Ticket Agent | Haiku 4.5 | ★★★★★ | Auto-reply + summary + troubleshooting from KB |
+| 3 | Da Vinci Ticket Agent | Haiku 5.5 | ★★★★★ | Auto-reply + summary + troubleshooting from KB |
 | 4 | Agent Desktop | — | ★★★★☆ | Unified agent screen: ticket + client context + chat |
 | 5 | Agent Calendar | — | ★★★☆☆ | Shift scheduling, availability |
 | 6 | SLA Policies | — | ★★★★☆ | Response time, resolution time, escalation on breach |
@@ -176,10 +176,10 @@ Deal <---- Pricing Profile <---- Transaction Log
 | 1 | Da Vinci Command Center | Infra | ★★★★★ | Agent management, models, prompts, guardrails |
 | 2 | Da Vinci Chat Assistant | Sonnet 4.6 | ★★★★★ | CRM-aware chatbot on dashboard |
 | 3 | Da Vinci Lead Scoring | Sonnet 4.6 | ★★★★★ | Lead scoring A-F with reasoning |
-| 4 | Da Vinci Sentiment Analysis | Haiku 4.5 | ★★★★★ | Positive/Neutral/Negative + trend + risk |
-| 5 | Da Vinci Smart Tasks | Haiku 4.5 | ★★★★★ | Auto-generate 4 tasks for manager |
-| 6 | Da Vinci Text Generation | Haiku 4.5 | ★★★★☆ | Email/SMS with tone in 3 languages |
-| 7 | Da Vinci Support Agent | Haiku 4.5 | ★★★★★ | Auto-replies + summary + KB lookup |
+| 4 | Da Vinci Sentiment Analysis | Haiku 5.5 | ★★★★★ | Positive/Neutral/Negative + trend + risk |
+| 5 | Da Vinci Smart Tasks | Haiku 5.5 | ★★★★★ | Auto-generate 4 tasks for manager |
+| 6 | Da Vinci Text Generation | Haiku 5.5 | ★★★★☆ | Email/SMS with tone in 3 languages |
+| 7 | Da Vinci Support Agent | Haiku 5.5 | ★★★★★ | Auto-replies + summary + KB lookup |
 | 8 | Da Vinci Portal Support | Sonnet 4.6 | ★★★★★ | 24/7 chat with escalation |
 | 9 | Da Vinci Interaction Logs | Infra | ★★★★☆ | Tokens, cost, latency tracking |
 | 10 | Da Vinci Guardrails | Infra | ★★★★☆ | Content safety rules |
@@ -229,7 +229,7 @@ Deal <---- Pricing Profile <---- Transaction Log
 | 28 | Overhead Allocation | — | ★★★★☆ | Rent, licenses, utilities -> per client/project |
 | 29 | Profitability Parameters | — | ★★★★☆ | Cost rates, billable rates per employee |
 | 30 | Profitability Snapshots | — | ★★★★☆ | Compare: January vs February vs March |
-| 31 | Da Vinci Profitability Insights | Haiku 4.5 | ★★★★★ | "Client X became unprofitable due to 23% overhead growth" |
+| 31 | Da Vinci Profitability Insights | Haiku 5.5 | ★★★★★ | "Client X became unprofitable due to 23% overhead growth" |
 | 32 | Cost-to-Service Sync | — | ★★★★☆ | Cost model -> auto-update pricing |
 
 ### Reports

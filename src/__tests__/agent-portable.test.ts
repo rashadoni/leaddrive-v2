@@ -35,7 +35,7 @@ const req = (body?: unknown) =>
 const STORED = {
   id: "cfg-1", organizationId: "org-1", createdAt: new Date(), updatedAt: new Date(),
   isActive: true, version: 5, handoffTargets: ["cfg-9"],
-  configName: "Sales Bot", model: "claude-haiku-4-5-20251001", maxTokens: 2048, temperature: 0.6,
+  configName: "Sales Bot", model: "claude-haiku-5-5", maxTokens: 2048, temperature: 0.6,
   systemPrompt: "Be helpful", toolsEnabled: ["add_note"], escalationEnabled: true, escalationRules: [],
   kbEnabled: true, kbMaxArticles: 3, agentType: "sales", department: "Sales", priority: 2,
   intents: ["sales_inquiry"], greeting: "Hi", maxToolRounds: 4, notes: "n",

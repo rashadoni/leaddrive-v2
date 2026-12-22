@@ -807,7 +807,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     }
 
     const claudeSays = (text: string) => new Response(JSON.stringify({
-      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
       content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
     }), { status: 200, headers: { "content-type": "application/json" } })
 
@@ -1235,7 +1235,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     const nextPhone = () => `99455333${String(++phoneSequence).padStart(4, "0")}`
 
     const claudeSays = (text: string) => new Response(JSON.stringify({
-      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
       content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 100, output_tokens: 10 },
     }), { status: 200, headers: { "content-type": "application/json" } })
 
@@ -1544,7 +1544,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     const nextPhone = () => `99455333${String(++phoneSequence).padStart(4, "0")}`
 
     const claudeSays = (text: string) => new Response(JSON.stringify({
-      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
       content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
     }), { status: 200, headers: { "content-type": "application/json" } })
 

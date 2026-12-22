@@ -52,8 +52,8 @@ import {
   guardOmnichannelCommitments,
 } from "@/lib/inbox/omnichannel-commitment-rules"
 import type { UnverifiedReply } from "@/lib/inbox/ai-suggest-warning"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
-const MODEL = "claude-haiku-4-5-20251001"
 // Loop guards — NOT a conversation rate-limit (5 min was far too aggressive: a menu-flow
 // customer picks an option within seconds and the bot must answer, so a long window
 // silently swallowed real replies). Two per-conversation layers:
@@ -660,7 +660,7 @@ export async function generateChannelAiReply(opts: {
         .filter((part) => part && part.trim())
         .join("\n\n"),
     }) + greetingRule
-  const model = agent?.model || MODEL
+  const model = agentModel(agent?.model)
   const configuredTemperature = typeof agent?.temperature === "number" ? agent.temperature : 0.7
   // A channel with approved answers is told to give them as written; at the usual temperature the
   // model rewords them anyway, so it goes down — never up past what the agent was set to.
@@ -792,9 +792,7 @@ export async function generateChannelAiReply(opts: {
     const masked = clean.map((m: { role: "user" | "assistant"; content: string }) => ({ ...m, content: pii.mask(m.content) }))
     const startTime = Date.now()
     const res = await client.messages.create({
-      model,
-      max_tokens: maxTokens,
-      temperature,
+      ...modelRequest(model, maxTokens, temperature),
       system: maskedSystemPrompt,
       messages: masked,
     })

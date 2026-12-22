@@ -250,7 +250,7 @@ function schemaWithoutEmbeddings(): string {
 
   it("falls back to the platform key, and refuses where the superadmin switched it off", async () => {
     const client = await gateway.anthropicFor(ORG, "inbox-reply")
-    await client.messages.create({ model: "claude-haiku-4-5-20251001", max_tokens: 10, messages: [{ role: "user", content: "hi" }] })
+    await client.messages.create({ model: "claude-haiku-5-5", max_tokens: 10, messages: [{ role: "user", content: "hi" }] })
     await journaled(ORG, 1)
     expect(built.keys).toEqual([process.env.ANTHROPIC_API_KEY])
     expect((await usageRows(ORG))[0]).toMatchObject({ keySource: "platform", feature: "inbox-reply" })
@@ -409,10 +409,10 @@ function schemaWithoutEmbeddings(): string {
     const bakuToday = localDay(now, "Asia/Baku")
     const bakuMidnight = new Date(`${bakuToday}T00:00:30+04:00`)
     const rows = [
-      { at: now, feature: "davinci-chat", agentId: agent.id, keySource: "platform", costUsd: 0.5, model: "claude-haiku-4-5-20251001" },
-      { at: bakuMidnight, feature: "davinci-chat", agentId: agent.id, keySource: "platform", costUsd: 0.1, model: "claude-haiku-4-5-20251001" },
+      { at: now, feature: "davinci-chat", agentId: agent.id, keySource: "platform", costUsd: 0.5, model: "claude-haiku-5-5" },
+      { at: bakuMidnight, feature: "davinci-chat", agentId: agent.id, keySource: "platform", costUsd: 0.1, model: "claude-haiku-5-5" },
       { at: new Date(now.getTime() - 3 * 86_400_000), feature: "social", agentId: null, keySource: "platform", costUsd: 1.25, model: "claude-sonnet-4-6" },
-      { at: now, feature: "inbox-reply", agentId: null, keySource: "tenant", costUsd: 0.25, model: "claude-haiku-4-5-20251001" },
+      { at: now, feature: "inbox-reply", agentId: null, keySource: "tenant", costUsd: 0.25, model: "claude-haiku-5-5" },
       { at: new Date(now.getTime() - 20 * 86_400_000), feature: "social", agentId: null, keySource: "platform", costUsd: 7, model: "claude-sonnet-4-6" },
     ]
     // Written before the journal knew an estimate from a count: the column's default, never null.
@@ -446,8 +446,8 @@ function schemaWithoutEmbeddings(): string {
     const report = await gateway.aiSpendReport(ORG, { granularity: "day", range: "7d", timeZone: "Asia/Baku" })
     expect(report.rows).toEqual([
       { feature: "social", agentId: null, agentName: null, provider: "anthropic", model: "claude-sonnet-4-6", keySource: "platform", calls: 1, inputTokens: 1010, outputTokens: 100, costUsd: 1.25, estimated: false },
-      { feature: "davinci-chat", agentId: agent.id, agentName: "Support Pro", provider: "anthropic", model: "claude-haiku-4-5-20251001", keySource: "platform", calls: 2, inputTokens: 2020, outputTokens: 200, costUsd: 0.6, estimated: false },
-      { feature: "inbox-reply", agentId: null, agentName: null, provider: "anthropic", model: "claude-haiku-4-5-20251001", keySource: "tenant", calls: 1, inputTokens: 1010, outputTokens: 100, costUsd: 0.25, estimated: false },
+      { feature: "davinci-chat", agentId: agent.id, agentName: "Support Pro", provider: "anthropic", model: "claude-haiku-5-5", keySource: "platform", calls: 2, inputTokens: 2020, outputTokens: 200, costUsd: 0.6, estimated: false },
+      { feature: "inbox-reply", agentId: null, agentName: null, provider: "anthropic", model: "claude-haiku-5-5", keySource: "tenant", calls: 1, inputTokens: 1010, outputTokens: 100, costUsd: 0.25, estimated: false },
     ])
     // The limit counts the platform key only, by the UTC calendar month — whichever of these rows
     // fall in it on the day the suite runs (on the 2nd, «three days ago» is last month).

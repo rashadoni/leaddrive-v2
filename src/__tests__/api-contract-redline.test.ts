@@ -182,7 +182,7 @@ const CANNED_AI_RESPONSE = {
 const CANNED_REDLINE_ROW = {
   id:                "redline-1",
   status:            "completed",
-  model:             "claude-haiku-4-5-20251001",
+  model:             "claude-haiku-5-5",
   deltas:            CANNED_AI_RESPONSE.content[0].input.deltas,
   overallAssessment: CANNED_AI_RESPONSE.content[0].input.overallAssessment,
   fromVersionId:     FROM_VERSION_ID,
@@ -291,7 +291,7 @@ describe("POST /api/v1/contracts/[id]/redline", () => {
     expect(json.data.deltas[0].clauseTitle).toBe("Payment Terms")
     expect(json.data.deltas[1].clauseTitle).toBe("Liability Cap")
     expect(json.data.overallAssessment).toContain("material changes")
-    expect(json.data.model).toBe("claude-haiku-4-5-20251001")
+    expect(json.data.model).toBe("claude-haiku-5-5")
     expect(json.data.fromVersionId).toBe(FROM_VERSION_ID)
     expect(json.data.toVersionId).toBe(TO_VERSION_ID)
 
@@ -309,7 +309,7 @@ describe("POST /api/v1/contracts/[id]/redline", () => {
           fromVersionId:  FROM_VERSION_ID,
           toVersionId:    TO_VERSION_ID,
           status:         "completed",
-          model:          "claude-haiku-4-5-20251001",
+          model:          "claude-haiku-5-5",
         }),
       }),
     )
@@ -317,7 +317,7 @@ describe("POST /api/v1/contracts/[id]/redline", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           organizationId: ORG_ID,
-          model:          "claude-haiku-4-5-20251001",
+          model:          "claude-haiku-5-5",
         }),
       }),
     )

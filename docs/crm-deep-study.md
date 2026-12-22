@@ -558,10 +558,10 @@ general, technical, billing, faq, onboarding, api, security, uncategorized
 **Files:** `src/app/api/v1/ai-configs/route.ts`, `src/components/ai-config-form.tsx`
 
 ### AiAgentConfig Model
-`configName, model (default: claude-haiku-4-5-20251001), maxTokens (1024), temperature (1.0), systemPrompt, toolsEnabled[], escalationEnabled, escalationRules[], kbEnabled, kbMaxArticles (3), isActive, version`
+`configName, model (default: claude-haiku-5-5), maxTokens (1024), temperature (1.0), systemPrompt, toolsEnabled[], escalationEnabled, escalationRules[], kbEnabled, kbMaxArticles (3), isActive, version`
 
 ### Models Supported
-- claude-haiku-4-5-20251001 (tickets, scoring, financial analysis)
+- claude-haiku-5-5 (tickets, scoring, financial analysis)
 - claude-sonnet-4-20250514 (general chat)
 
 ### Token Pricing (Haiku)

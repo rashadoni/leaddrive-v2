@@ -22,7 +22,7 @@ vi.mock("@/lib/with-rls", () => ({
   withRlsAuth: (_m: string, _a: string, h: any) => (req: any, ctx: any) => h(req, { orgId: "org_1" }, ctx),
 }))
 vi.mock("@/lib/ai/budget", () => ({
-  KNOWN_AI_MODELS: ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"],
+  KNOWN_AI_MODELS: ["claude-haiku-5-5", "claude-sonnet-4-6", "claude-opus-4-8"],
 }))
 
 function postReq(body: any) {

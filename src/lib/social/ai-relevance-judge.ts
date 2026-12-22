@@ -1,5 +1,6 @@
 import { anthropicFor, isAiUnavailable } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
+import { smallTask } from "@/lib/ai/small-task"
 
 /**
  * ИИ-судья релевантности (#646).
@@ -127,13 +128,6 @@ export function buildRelevanceJudgePrompt(input: AiRelevanceJudgeInput): string 
 }
 
 /**
- * Ответ, начатый за модель: продолжение после «verdict:» практически не
- * оставляет ей места на вступление. Без пробела на конце — иначе API отвергнет
- * сообщение.
- */
-const JUDGE_ANSWER_PREFILL = "verdict:"
-
-/**
  * Вердикт из ответа модели.
  *
  * Строгое равенство не годится: даже с запретом на рассуждение ответ приходит то
@@ -198,15 +192,9 @@ export async function judgeSubjectRelevance(
     const client = await anthropicFor(orgId, "social", { timeout: timeoutMs, maxRetries: 0 })
     const masker = new PiiMasker()
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      // 16 вместо 8: вердикт длиной в три токена плюс возможные кавычки или
-      // точка. Дешевле, чем повторный вызов из-за обрезанного ответа.
-      max_tokens: 16,
+      ...smallTask(16),
       system: buildRelevanceJudgePrompt(input),
-      messages: [
-        { role: "user", content: buildJudgeMessage(input, masker) },
-        { role: "assistant", content: JUDGE_ANSWER_PREFILL },
-      ],
+      messages: [{ role: "user", content: buildJudgeMessage(input, masker) }],
     }, { signal: abortController.signal })
     const answer = response.content
       .map(block => {
