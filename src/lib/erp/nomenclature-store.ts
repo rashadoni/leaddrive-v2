@@ -15,6 +15,8 @@ import {
   type ItemFields, type ItemKind, type ReadRow, type VatRate,
 } from "@/lib/erp/nomenclature"
 import type { FileCatalog } from "@/lib/erp/nomenclature-file"
+import { createWarehousesIn, ensureWarehouse } from "@/lib/erp/warehouses-store"
+import type { WarehouseKind } from "@/lib/erp/warehouses"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -363,6 +365,8 @@ export interface LoadPlan {
  * row makes a new element; a group or a unit whose name is taken is named as a problem, not matched.
  */
 export async function planLoad(orgId: string, catalog: FileCatalog, raw: { row: number; values: Record<string, string> }[]): Promise<LoadPlan> {
+  // A company loading its warehouses first keeps the one the program made for it (rule B-208a, before it is seen).
+  if (catalog === "warehouses") await ensureWarehouse(orgId)
   const units = await readUnits(orgId)
   const names = units.map((unit) => unit.name)
   const rows = raw.map((one) => readRow(catalog, one.row, one.values, names))
@@ -381,7 +385,9 @@ export async function planLoad(orgId: string, catalog: FileCatalog, raw: { row: 
       if (group && !groups.some((one) => fold(one.name) === fold(group)) && row.problems.length === 0) newGroups.add(group)
     }
   } else {
-    const kept = catalog === "units" ? units.map((unit) => ({ name: unit.name, code: unit.code })) : (await readGroups(orgId)).map((group) => ({ name: group.name, code: "" }))
+    const kept = catalog === "units" ? units.map((unit) => ({ name: unit.name, code: unit.code }))
+      : catalog === "warehouses" ? (await prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { name: true } }) as { name: string }[]).map((row) => ({ name: row.name, code: "" }))
+      : (await readGroups(orgId)).map((group) => ({ name: group.name, code: "" }))
     const seen = new Set<string>()
     const seenCodes = new Set<string>()
     for (const row of rows) {
@@ -406,6 +412,10 @@ export async function applyLoad(orgId: string, userId: string, catalog: FileCata
   await prisma.$transaction(async (tx: Tx) => {
     if (catalog === "units") {
       await tx.erpUnit.createMany({ data: good.map((row) => ({ organizationId: orgId, code: row.values.code ?? "", name: row.values.name, fullName: row.values.fullName ?? "", createdById: userId })) })
+      return
+    }
+    if (catalog === "warehouses") {
+      await createWarehousesIn(tx, orgId, userId, good.map((row) => ({ name: row.values.name, comment: row.values.comment ?? "", kind: row.values.kind as WarehouseKind })))
       return
     }
     if (catalog === "nomenclatureGroups") {

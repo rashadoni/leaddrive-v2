@@ -612,6 +612,13 @@ describe("the «Organization» filter", () => {
       "warehouse/nomenclature-groups": "one for the whole company",
       "warehouse/units": "one classifier for the whole company",
       "warehouse/file-load": "loads the directories shared by the whole company",
+      "warehouse/warehouses": "warehouses are one list for the whole company, as in the program",
+      "warehouse/warehouses/[id]": "a warehouse, one for the whole company",
+      "warehouse/counterparties": "the CRM's companies, one list for the whole company",
+      "warehouse/counterparties/[id]": "a company of the CRM",
+      "warehouse/other-income-expenses": "one list for the whole company",
+      "warehouse/cost-items": "one list for the whole company",
+      "warehouse/posting": "one for the whole company",
     }
     const app = path.join(process.cwd(), "src/app/(dashboard)")
     const pages = (folder: string): string[] => readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) =>

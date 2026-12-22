@@ -9,7 +9,15 @@
     "date": "2026-12-22",
     "what": "take",
     "branch": "erp/013-warehouses-counterparties-settings"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 1
    }
+  ],
+  "steps_done": [
+   1
   ]
  }
 }

@@ -35,7 +35,7 @@ import {
   HeartPulse, Umbrella, Landmark, Tv2, Flame,
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
-  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp,
+  MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -447,6 +447,13 @@ export const navItems: NavItem[] = [
   { module: "warehouse", href: "/warehouse/nomenclature-groups", icon: Tags, tKey: "warehouseNomenclatureGroups", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
   { module: "warehouse", href: "/warehouse/units", icon: Ruler, tKey: "warehouseUnits", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
   { module: "warehouse", href: "/warehouse/file-load", icon: FileUp, tKey: "warehouseFileLoad", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse/nomenclature" },
+  { module: "warehouse", href: "/warehouse/warehouses", icon: Boxes, tKey: "warehouseWarehouses", group: "Warehouse", permissionScope: "warehouse" },
+  // «Контрагенты» are the CRM's companies: their page asks the companies' right as well (ERP card 013).
+  { module: "warehouse", href: "/warehouse/counterparties", icon: Handshake, tKey: "warehouseCounterparties", group: "Warehouse", permissionScope: "warehouse" },
+  // The two lists of items and the form «Проведение документов» open from the panel and from «Настройки» of the books.
+  { module: "warehouse", href: "/warehouse/other-income-expenses", icon: Coins, tKey: "warehouseOtherIncomeExpenses", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse" },
+  { module: "warehouse", href: "/warehouse/cost-items", icon: ListOrdered, tKey: "warehouseCostItems", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse" },
+  { module: "warehouse", href: "/warehouse/posting", icon: SlidersHorizontal, tKey: "warehousePosting", group: "Warehouse", permissionScope: "warehouse", partOf: "/warehouse" },
   { module: "accounting", href: "/accounting", icon: NotebookText, tKey: "accountingPanel", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings", icon: SlidersHorizontal, tKey: "accountingSettings", group: "Accounting", permissionScope: "accounting" },
   { module: "accounting", href: "/accounting/settings/organizations", icon: Building2, tKey: "accountingOrganizations", group: "Accounting", permissionScope: "accounting", partOf: "/accounting/settings" },
