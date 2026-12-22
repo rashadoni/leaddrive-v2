@@ -98,6 +98,11 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 const DAY = 86_400_000
 const todayUtc = () => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())) }
 const iso = (d: Date) => d.toISOString().slice(0, 10)
+// Every contract here ends on the last day of next year, whenever this runs. The rules these cases meet read the
+// real clock: a termination may not be dated past the day after the end, and a renewal reminder whose day has come
+// is not scheduled. With 31 December 2027 written here the suite would have gone red on 2 October 2027 (four
+// reminders left to stop, not five), and from 2 January 2028 no contract in it could have been terminated at all.
+const END = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 11, 31))
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -187,7 +192,7 @@ CREATE POLICY tenant_isolation ON "${table}"
     uploadsDir = (await import("@/lib/runtime-paths")).runtimePublicUploadDirectory("contracts")
     const { upsertRenewalAlerts } = await import("@/lib/contract-lifecycle/upsert-renewal-alerts")
 
-    const end = new Date("2027-12-31T00:00:00Z")
+    const end = END
     await bypass(async () => {
       for (const id of [ORG, OTHER]) await prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id, modules: { crm: true, contracts: true } } })
       await prisma.user.create({ data: { id: ADMIN, organizationId: ORG, email: "admin@close.test", name: "Admin Adminov", passwordHash: "x", role: "admin" } })
@@ -265,7 +270,7 @@ CREATE POLICY tenant_isolation ON "${table}"
 
   it("a termination from a later day keeps the contract in force, and can be withdrawn", async () => {
     as(MANAGER, "manager")
-    expect(await postTermination(LATER, { terminationDate: "2028-01-02", reason: "other" })).toMatchObject({ status: 400, body: { code: "AFTER_END_DATE" } })
+    expect(await postTermination(LATER, { terminationDate: iso(new Date(END.getTime() + 2 * DAY)), reason: "other" })).toMatchObject({ status: 400, body: { code: "AFTER_END_DATE" } })
     expect(await postTermination(LATER, { terminationDate: iso(later), reason: "why-not" })).toMatchObject({ status: 400, body: { code: "REASON_REQUIRED" } })
     const res = await postTermination(LATER, { terminationDate: iso(later), reason: "mutual_agreement" })
     expect(res).toMatchObject({ status: 200, body: { data: { status: "active", scheduled: true } } })
