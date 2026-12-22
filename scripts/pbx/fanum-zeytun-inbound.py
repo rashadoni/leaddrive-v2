@@ -220,11 +220,16 @@ ZEYTUN_MODEL_MARKUP = re.compile(r"<[^<>]{0,40}>|<[^<>]{0,40}$|\{[^{}]{0,40}\}|\
 ZEYTUN_ASIDE = re.compile(r"\s*\([^()]*\)?\W*")
 
 
+def zeytun_plain_piece(text):
+    """A piece of a reply without the markup the model writes for itself: "Daha?<no speech>{pause}" is "Daha?"."""
+    return " ".join(ZEYTUN_MODEL_MARKUP.sub(" ", text).split())
+
+
 def zeytun_has_words(text):
-    """Something to say once the model's markup is gone: "<no speech>", "{pause}" and "..." are not."""
+    """Something to say once the model's markup is gone: "<no speech>", "{pause}", "..." and "—" are not."""
     if ZEYTUN_ASIDE.fullmatch(text):
         return False
-    return any(c.isalpha() for c in ZEYTUN_MODEL_MARKUP.sub(" ", text))
+    return any(c.isalnum() for c in zeytun_plain_piece(text))
 
 
 def zeytun_speakable_text(text):
@@ -245,7 +250,7 @@ def zeytun_speakable_text(text):
     # Pharmacy 443's call 2026-12-22 (5a000669, TS-1026): the model wrote "<no speech>{pause}" after its answer, and the
     # TTS, which voices angle-bracket events, made of it a sound the pharmacist heard as the agent laughing. Markup the
     # model writes is never read; the station adds its own events below.
-    text = re.sub(r"\s{2,}", " ", ZEYTUN_MODEL_MARKUP.sub(" ", text)).strip()
+    text = zeytun_plain_piece(text)
     text = re.sub(r"\b(\d+)[.,](\d{1,2})\s*(?:manat|AZN)(\w*)", money, text)
     # Owner's call 2026-11-03: «переходит на английский». "Ketonal geli 10
     # qutu." has no Azerbaijani letter, and the TTS voiced it as English ("ten").
@@ -1185,7 +1190,7 @@ class ZeytunSpeechRelay:
     def _new_turn():
         return {"buffer": "", "pieces": [], "original": [], "held": [], "done_at": None, "created": time.monotonic(),
                 "final_taken": False, "finished": False, "cancelled": False, "made": 0,
-                "passthrough": False, "spoken": False, "prefill": False, "said": ""}
+                "passthrough": False, "spoken": False, "prefill": False, "said": "", "asked_before": False}
 
     def prefill(self, text, epoch=None):
         """Voice the call's fixed opening now, as the greeting generation's turn.
@@ -1382,6 +1387,8 @@ class ZeytunSpeechRelay:
                 turn = turn if late else None
             if turn is None and (audio or text.strip()):
                 turn = self._new_turn()
+                # A reply with no word in it answers nothing: the question before it still waits (_run).
+                turn["asked_before"] = self.question_pending
                 self.turns.append(turn)
                 self.question_pending = False
                 self.quiet_since = None
@@ -1463,7 +1470,8 @@ class ZeytunSpeechRelay:
                     self.turns.pop(0)
                 # A spoken reply that ends on a question waits for an answer (SILENCE_NUDGE).
                 if (not turn["cancelled"] and not turn["prefill"] and not self.turns
-                        and turn["said"].strip().endswith("?")):
+                        and (turn["said"].strip().endswith("?")
+                             or (turn["asked_before"] and not zeytun_has_words(turn["said"])))):
                     self.question_pending = True
                     self.quiet_since = None
 
@@ -1475,8 +1483,11 @@ class ZeytunSpeechRelay:
                 self._cancel_all_locked()
             if turn["cancelled"] or turn["passthrough"]:
                 return None
+            # The model's own voice stands in for a transcript that does not come — not for one that came and
+            # holds no word ("...", call 5a000669): that audio is a hum or a laugh, and it played for the whole turn.
             if (not turn["spoken"] and turn["original"]
-                    and time.monotonic() - turn["created"] >= self.SILENCE_LIMIT_SECONDS):
+                    and time.monotonic() - turn["created"] >= self.SILENCE_LIMIT_SECONDS
+                    and (not turn["said"].strip() or zeytun_has_words(turn["said"]))):
                 return self.FALLBACK
             if turn["pieces"]:
                 return turn["pieces"].pop(0)
@@ -1495,11 +1506,14 @@ class ZeytunSpeechRelay:
             if piece is self.FALLBACK:
                 self._fallback(turn, "tts_wait_timeout")
                 return
+            # The transcript the core keeps says what was voiced: without the model's markup.
+            said, piece = piece, zeytun_plain_piece(piece)
             if not zeytun_has_words(piece):
-                # Nothing but markup or dots: no sound at all (2026-12-22, TS-1026). Counted as said, as an English one is.
+                # Nothing but markup or dots: no sound at all (2026-12-22, TS-1026). Counted as said, as an English one
+                # is: the model's own audio of a reply with no word in it (a hum, a laugh) must not be heard either.
                 with self.lock:
                     turn["spoken"] = True
-                self.log("markup_dropped", chars=len(piece))
+                self.log("markup_dropped", chars=len(said))
                 if turn["final_taken"]:
                     break
                 continue
@@ -1724,6 +1738,8 @@ ZEYTUN_ENGLISH_WORDS = frozenset((
     "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "fifteen",
     "twenty", "thirty", "forty", "fifty", "hundred", "thousand", "manats",
 ))
+
+
 
 
 def zeytun_is_english(text):
@@ -2185,6 +2201,9 @@ class ZeytunInboundBridge:
         self.expires = 0
         self.active = False
         self.prices = {}
+        # Each candidate's name as the lookups gave it, and the lines left out for a count nobody said (count_said).
+        self.labels = {}
+        self.count_asked = {}
         self.closing = None
         self.voice = None
         self.pin_language = True
@@ -2617,7 +2636,7 @@ class ZeytunInboundBridge:
                                 "unit": {"type": "STRING"}},
                  "required": ["externalId", "quantity", "unit"]}}}, "required": ["lines"]}},
             {"name": self.SAVE_NAME,
-             "description": "Save the whole list so far, resolved or not: after every line that is settled, and once more with final true when the caller has nothing to add. An ordinary save returns recorded: say nothing. Only the final save returns saved with orderNumber, or queued. not_finished: the caller has not said the order is complete (a dropped product is not written): ask what else to add.",
+             "description": "Save the whole list so far, resolved or not: after every line that is settled, and once more with final true when the caller has nothing to add. An ordinary save returns recorded: say nothing. Only the final save returns saved with orderNumber, or queued. not_finished: the caller has not said the order is complete (a dropped product is not written): ask what else to add. countNeeded: lines NOT written, the caller said their strength and not how many: ask how many of each now.",
              "parameters": {"type": "OBJECT", "properties": {"lines": {"type": "ARRAY", "items": {"type": "OBJECT",
                  "properties": {"externalId": {"type": "STRING", "description": "Omit if unresolved."},
                                 "quantity": {"type": "INTEGER", "description": "In the caller's unit."},
@@ -2885,6 +2904,9 @@ class ZeytunInboundBridge:
             with self.lock:
                 if len(self.prices) < 256:
                     self.prices[projected["externalId"]] = (Decimal(price["amount"]), price["per"])
+        with self.lock:
+            if len(self.labels) < 512:
+                self.labels[projected["externalId"].lower()] = (projected["name"], projected.get("nameAz", ""))
         stock = self.stock(item.get("stock"))
         if stock is not None:
             projected["stock"] = stock
@@ -3112,10 +3134,21 @@ class ZeytunInboundBridge:
         two products in. Only the final save (after «təsdiq») is "saved" with
         the number now; any other is "recorded", with what was not found.
         """
-        held = args.get("final") is True and not self.caller_ends_order(
-            self.caller_after_turn(wait=self.DROP_WORDS_WAIT_SECONDS), self.last_agent_turn)
+        unsaid = self.unsaid_counts(args.get("lines"))
+        if unsaid:
+            # How many, never which: the journal carries no product.
+            self.log("count_unsaid", lines=len(unsaid))
+            left = {self.line_key(line) for line in unsaid}
+            args = {**args, "lines": [line for line in args["lines"] if self.line_key(line) not in left]}
+        ask = {"countNeeded": [line["spoken"][:80] for line in unsaid]} if unsaid else {}
+        # An order with a line still to count is not complete, whatever the caller said about the rest.
+        held = args.get("final") is True and (bool(unsaid) or not self.caller_ends_order(
+            self.caller_after_turn(wait=self.DROP_WORDS_WAIT_SECONDS), self.last_agent_turn))
         if held:
             args = {key: value for key, value in args.items() if key != "final"}
+        if unsaid and not args["lines"]:
+            # Nothing else in this save: the order the station holds is as the last save left it.
+            return {"status": "not_finished" if held else "recorded", **ask}
         result = self._save_order(args)
         if args.get("final") is True or result.get("status") not in ("saved", "queued"):
             return result
@@ -3127,7 +3160,140 @@ class ZeytunInboundBridge:
             pharmacy = args.get("pharmacy")
             if isinstance(pharmacy, str) and pharmacy.strip():
                 self.last_pharmacy = pharmacy.strip()[:120]
-        return {"status": "not_finished" if held else "recorded", **{key: result[key] for key in ("notFound", "unpriced") if key in result}}
+        return {"status": "not_finished" if held else "recorded", **{key: result[key] for key in ("notFound", "unpriced") if key in result}, **ask}
+
+    # The dose is not the count (pharmacy 443, call 5a000669, TS-1026, 2026-12-22). «Vasiriva 15, Vasiriva 15.» was
+    # answered «Vasiriva 15 mq, 15 qutu. Daha?»: the strength she named twice became fifteen boxes, 391 AZN of a
+    # product she wanted one of, and her «bir dənə» after it was not understood. The rules already say a count
+    # nobody said is asked, never written; the voice model did not hold to it, so the station decides, as it does
+    # who ends the order. A line is left out of the save, and the model hears countNeeded, when all of this holds:
+    #   - its quantity is a strength on its product's own label (15 of «Васирива 15 мг»), two or more;
+    #   - since the previous save the caller said that number, and every time as the product's strength: right
+    #     after its name («Vasiriva 15») or with a strength's unit («15 milliqram», «500-cü»);
+    #   - and never as a count: with a unit of count («15 qutu»), on its own («Vasiriva 15 — 15»), or by a yes to
+    #     the agent's «15 qutu?».
+    # A product whose label the station does not hold, a number the label does not carry («Adefa 5»), a quantity
+    # the caller did not say at all since the last save (said earlier, or not transcribed) — none of these is
+    # judged. A line left out stays out until its count is said: the model sends its whole list with every save.
+    # Twice at most (COUNT_ASKS): a model that does not ask must not hold the order open for ever — the third save
+    # writes the line as it stands, and the CRM's own check gives it to the manager (strengthCountedLines).
+    COUNT_ASKS = 2
+    STRENGTH_ON_LABEL = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:мг|мкг|мл|гр|г|ме|ед|mg|mq|mkq|mcg|ml|qr|g|me|iu|%)(?![^\W\d_])", re.IGNORECASE)
+    STRENGTH_UNITS = ("mq", "mg", "mkq", "mcg", "milliqram", "mikroqram", "ml", "millilitr", "qram", "qr", "faiz",
+                      "мг", "мкг", "мл", "миллиграмм", "грамм", "гр", "процент")
+    COUNT_UNITS = ("qutu", "eded", "dene", "paket", "packa", "pecke", "flakon", "ampul", "tub", "suse", "kise", "cut",
+                   "штук", "упаков", "короб", "пач", "флакон", "ампул")
+    NUMBER_WORDS = {"bir": 1, "iki": 2, "üç": 3, "dörd": 4, "beş": 5, "altı": 6, "yeddi": 7, "səkkiz": 8, "doqquz": 9,
+                    "on": 10, "iyirmi": 20, "otuz": 30, "qırx": 40, "əlli": 50, "altmış": 60, "yetmiş": 70,
+                    "səksən": 80, "doxsan": 90, "yüz": 100, "min": 1000}
+    AGREES = re.compile(r"(?<!\w)(bəli|hə|düzdür|doğrudur|elədir|да|верно)(?!\w)")
+    CYRILLIC = str.maketrans({"а": "a", "б": "b", "в": "v", "г": "q", "д": "d", "е": "e", "ё": "yo", "ж": "j", "з": "z",
+                              "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r",
+                              "с": "s", "т": "t", "у": "u", "ф": "f", "х": "x", "ц": "ts", "ч": "c", "ш": "s", "щ": "s",
+                              "ъ": "", "ы": "i", "ь": "", "э": "e", "ю": "yu", "я": "ya"})
+
+    @classmethod
+    def label_strengths(cls, label):
+        """The strengths a product's names carry, as numbers: «Васирива 15 мг № 30» is {15}, the pack is not one."""
+        return {float(found.group(1).replace(",", ".")) for name in label or () for found in cls.STRENGTH_ON_LABEL.finditer(name)}
+
+    @classmethod
+    def said_numbers(cls, tokens):
+        """The numbers in a caller's words: [(first token, last token, value)], «on beş» and «15» alike."""
+        numbers, at = [], 0
+        while at < len(tokens):
+            word = tokens[at]
+            if word[0].isdigit():
+                numbers.append((at, at, float(word.replace(",", "."))))
+                at += 1
+                continue
+            if word not in cls.NUMBER_WORDS:
+                at += 1
+                continue
+            first, total, part = at, 0, 0
+            while at < len(tokens) and tokens[at] in cls.NUMBER_WORDS:
+                value = cls.NUMBER_WORDS[tokens[at]]
+                if value == 100:
+                    part = (part or 1) * 100
+                elif value == 1000:
+                    total, part = total + (part or 1) * 1000, 0
+                else:
+                    part += value
+                at += 1
+            numbers.append((first, at - 1, float(total + part)))
+        return numbers
+
+    @classmethod
+    def count_said(cls, line, label, said):
+        """Whether the caller said how many of this line: True, False (its strength only), None when not judged.
+        label — the product's names from the lookups, (1C's, Azerbaijani) or None."""
+        quantity = line.get("quantity")
+        if type(quantity) is not int or quantity < 2 or float(quantity) not in cls.label_strengths(label):
+            return True
+        # The product as the model wrote it and as 1C names it, in Latin: «Васирива» is «vasiriva».
+        names = {word for word in (cls.product_word(line.get("spoken")),
+                                   *(cls.product_word(name.lower().translate(cls.CYRILLIC)) for name in label or ())) if word}
+        counted = strength = False
+        agent = ""
+        for who, text in said:
+            if who != "caller":
+                agent = cls.folded(text)
+                continue
+            low = cls.lowered(text)
+            if cls.AGREES.search(low) and re.search(r"(?<!\d)%d\s*(?:%s)" % (quantity, "|".join(cls.COUNT_UNITS)), agent):
+                counted = True
+            tokens = re.findall(r"\d+(?:[.,]\d+)?|[^\W\d_]+", low)
+            for first, last, value in cls.said_numbers(tokens):
+                if value != quantity:
+                    continue
+                after = cls.folded(tokens[last + 1]) if last + 1 < len(tokens) else ""
+                # Right after the product's name, or after its form («Vasiriva tabletka 15»); a number after a
+                # number is the second one («Vasiriva 15, 15»).
+                named = lambda at: at >= 0 and any(cls.same_product_word(name, cls.folded(tokens[at])) for name in names)
+                worded = first >= 1 and not tokens[first - 1][0].isdigit() and tokens[first - 1] not in cls.NUMBER_WORDS
+                if after.startswith(cls.COUNT_UNITS):
+                    counted = True
+                elif after.startswith(cls.STRENGTH_UNITS) or re.fullmatch(r"n?c[iu]", after):
+                    strength = True
+                elif named(first - 1) or (worded and named(first - 2)):
+                    strength = True
+                else:
+                    counted = True
+        return True if counted else False if strength else None
+
+    def unsaid_counts(self, lines):
+        """The lines of a save whose count nobody said (count_said); a line left out before stays out until it is."""
+        if not isinstance(lines, list):
+            return []
+        with self.lock:
+            held = {self.line_key(line): line.get("quantity") for line in self.last_lines}
+            said = [tuple(entry) for entry in self.said_since_save]
+            labels, asked = dict(self.labels), dict(self.count_asked)
+        unsaid = []
+        for line in lines:
+            key = line.get("externalId")
+            # A line the order already holds with this count was accepted with it.
+            if not key or held.get(key) == line.get("quantity"):
+                continue
+            verdict = self.count_said(line, labels.get(key), said)
+            quantity, times = asked.get(key, (None, 0))
+            if verdict is True or (verdict is None and quantity != line.get("quantity")):
+                continue
+            if quantity == line.get("quantity") and times >= self.COUNT_ASKS:
+                self.log("count_given_up")
+                continue
+            unsaid.append(line)
+        with self.lock:
+            for line in lines:
+                key = line.get("externalId")
+                if not key:
+                    continue
+                if any(line is left for left in unsaid):
+                    quantity, times = self.count_asked.get(key, (None, 0))
+                    self.count_asked[key] = (line.get("quantity"), times + 1 if quantity == line.get("quantity") else 1)
+                else:
+                    self.count_asked.pop(key, None)
+        return unsaid
 
     # Who ends the order (owner 2026-12-10, «давай по твоей рекомендации»: decisions from the model into code).
     # Call 5b431f53 (TS-1010, 2026-12-09, Pharmastore 443): «Qoy qalsın, qeyd eləməyin» about one product, and the
