@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sənədlər — kadr sənədlərinin imzaya göndərilməsi</title>
+<meta name="claude:search" content="Clickable mock-up of the Documents section of an HR module. A wall of icon tiles asks what to send; three short questions follow with a live sheet of paper beside them; below, sent documents show as a chain of faces with who has signed and who is awaited. Azerbaijani and Russian, invented data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#161412);--card:light-dark(#fff,#211e1b);--row:light-dark(#f6f5f3,#2b2723);--ink:light-dark(#1d1a17,#f5f2ee);--mut:light-dark(#66605a,#b5ada5);--line:light-dark(#e4e0db,#3b3630);--acc:#ea580c;--acct:light-dark(#b8420a,#ff9b63);--soft:light-dark(#fff1e8,#3a2415);--ok:light-dark(#157347,#6fd39f);--okb:light-dark(#e6f5ec,#17322a);--btn:light-dark(#1d1a17,#f5f2ee);--btnt:light-dark(#fff,#1d1a17);--bad:light-dark(#c42121,#ff8d85);--badb:light-dark(#fdecec,#3b1c1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}::selection{background:#fbd9c4;color:#1d1a17}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;accent-color:var(--acc);caret-color:var(--acc)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:16px 20px 72px;display:grid;gap:18px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;color:var(--mut);font-size:14px}
+.lang button{border:1px solid var(--line);background:none;min-height:36px;padding:0 14px;border-radius:10px}.lang [aria-pressed=true]{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+.block{background:var(--card);border-radius:22px;padding:22px;box-shadow:0 1px 2px rgb(40 25 10/.06),0 14px 30px -22px rgb(40 25 10/.35)}
+h1{margin:0;font-size:clamp(25px,3.4vw,34px);line-height:1.1;font-weight:800}h2{margin:0 0 14px;font-size:20px;font-weight:800;text-wrap:balance}
+.b{min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px}.b:hover{border-color:var(--acc)}
+.b.main{background:var(--btn);color:var(--btnt);border-color:var(--btn)}.b.txt{border:0;background:none;color:var(--acct);padding:0 8px}.b:disabled{opacity:.45;cursor:default}
+.i{flex:none;width:50px;height:50px;padding:7px;border-radius:15px;background:#fff;box-shadow:0 4px 12px -6px rgb(40 25 10/.45)}
+/* what to send */
+.wall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.t{display:flex;gap:13px;align-items:center;text-align:left;min-height:92px;padding:12px;border-radius:18px;border:2px solid transparent;background:var(--row);transition:background .18s,border-color .18s,transform .18s}
+.t:hover{background:var(--card);border-color:var(--line);transform:translateY(-2px)}
+.t b{display:block;font-size:16px;line-height:1.25}.t small{display:block;font-size:14px;line-height:1.35;color:var(--mut);margin-top:3px}.t .hot{color:var(--acct);font-weight:700}
+.t.add{background:none;border:2px dashed var(--line)}
+/* send */
+.send{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);gap:26px;align-items:start}
+.sh{display:flex;gap:14px;align-items:center;margin-bottom:18px}.sh h2{margin:0;flex:1}
+.steps{display:flex;gap:8px;margin:0 0 20px;padding:0;list-style:none}.steps button{width:100%;min-height:44px;border:0;border-radius:12px;background:var(--row);color:var(--mut);font-weight:700;font-size:15px;display:flex;gap:8px;align-items:center;justify-content:center}.steps li{flex:1}
+.steps [aria-current]{background:var(--soft);color:var(--acct)}.steps .ok{background:var(--okb);color:var(--ok)}.steps svg{width:18px;height:18px}
+.q{font-size:22px;font-weight:800;line-height:1.25;margin:0 0 14px;text-wrap:balance}
+input,select{width:100%;min-height:50px;padding:0 14px;border-radius:13px;border:1.5px solid var(--line);background:var(--card)}input:focus,select:focus{border-color:var(--acc);outline:3px solid light-dark(#fbd9c4,#5a3014)}input::placeholder{color:var(--mut)}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:8px;margin-top:12px}
+.p{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border-radius:16px;border:2px solid transparent;background:var(--row)}.p:hover{border-color:var(--line)}.p[aria-pressed=true]{border-color:var(--acc);background:var(--soft)}
+.p b{display:block;font-size:15px;line-height:1.25}.p small{color:var(--mut);font-size:13.5px}.p .tick{margin-left:auto;flex:none;width:22px;height:22px;opacity:0;color:var(--acct)}.p[aria-pressed=true] .tick{opacity:1}
+.a{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#1d1a17}
+.facts{margin:0;display:grid;gap:2px}.facts div{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.facts dt{flex:0 0 150px;color:var(--mut);font-size:15px}.facts dd{margin:0;flex:1;font-weight:600;overflow-wrap:anywhere}
+.f{display:block;margin-top:14px}.f span{display:block;font-weight:700;margin-bottom:6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.who{display:grid;gap:0}.who>div{display:flex;gap:14px;align-items:center;padding:8px 0;position:relative}.who>div+div::before{content:"";position:absolute;left:20px;top:-9px;height:18px;width:3px;border-radius:3px;background:var(--line)}.who.each>div+div::before{display:none}.who b{display:block}.who small{color:var(--mut);font-size:14px}.who .b{margin-left:auto}
+.how{margin-top:16px;display:flex;gap:13px;align-items:center;background:var(--okb);border-radius:16px;padding:12px 14px;font-size:15px}
+/* the sheet */
+.paper{background:#fff;color:#26221e;border-radius:6px;box-shadow:0 2px 4px rgb(40 25 10/.1),0 24px 44px -26px rgb(40 25 10/.6);padding:30px 28px;font-size:12.5px;line-height:1.65;aspect-ratio:1/1.32;display:flex;flex-direction:column}
+.paper h3{margin:16px 0 12px;text-align:center;font-size:15px}.paper p{margin:0 0 9px}.paper mark{background:#ffe9d9;color:inherit;border-radius:4px;padding:1px 4px;font-weight:700}.paper mark.e{outline:1.5px dashed #ea580c;color:#b8420a}
+.sig{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:20px}.sig div{border-top:1.5px solid #26221e;padding-top:5px;position:relative;font-size:11.5px}.sig i{position:absolute;top:-27px;left:0;background:#ffe9d9;color:#b8420a;border-radius:7px;font-style:normal;font-weight:800;font-size:11px;padding:2px 8px}
+.cap{color:var(--mut);font-size:14px;text-align:center;margin:12px 0 0}
+/* sent */
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.tab{display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:18px;border:2px solid transparent;background:var(--row)}.tab:hover{border-color:var(--line)}.tab[aria-pressed=true]{background:var(--card);border-color:var(--acc)}
+.tab b{font-size:24px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums;display:block}.tab small{font-size:14px;color:var(--mut);line-height:1.3;display:block}
+.d{display:grid;grid-template-columns:50px minmax(0,1.15fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.d:first-child{border-top:0}
+.d b{display:block;line-height:1.3}.d small{color:var(--mut);font-size:14px}.d .say{font-size:14px;font-weight:700;margin-top:5px}.say.w{color:var(--acct)}.say.o{color:var(--ok)}.say.x{color:var(--bad)}
+.chain{display:flex;align-items:center}.chain .a{position:relative}.chain .ln{width:26px;height:3px;background:var(--line);flex:none}.chain .ln.o{background:var(--ok)}
+.st{position:absolute;right:-5px;bottom:-4px;width:21px;height:21px;border-radius:50%;background:var(--card);padding:1px}.stack .a{margin-left:6px}.stack .a:first-child{margin-left:0}
+.da{display:flex;gap:8px;justify-content:flex-end;position:relative}.menu{position:absolute;right:0;top:50px;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;width:230px;box-shadow:0 18px 40px -18px rgb(40 25 10/.5)}.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:11px;font-weight:600}.menu button:hover{background:var(--row)}
+.none{padding:26px 0;color:var(--mut);text-align:center}
+.done{display:flex;gap:16px;align-items:center;background:var(--okb);border-radius:18px;padding:16px 18px}.done b{display:block;font-size:18px}.done .b{margin-left:auto}
+.in{animation:in .28s cubic-bezier(.2,.8,.2,1)}@keyframes in{from{opacity:.2;transform:translateY(-8px)}}
+@media(max-width:1080px){.wall{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.wall,.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.send{grid-template-columns:1fr}.paper{aspect-ratio:auto;min-height:380px}.sig{margin-top:44px}.d{grid-template-columns:50px 1fr}.d .cw,.da{grid-column:2}.da{justify-content:flex-start}.menu{right:auto;left:0}}
+@media(max-width:560px){main{padding:12px 12px 60px}.block{padding:16px}.wall{grid-template-columns:1fr}.t{min-height:74px}.tab{flex-direction:column;align-items:flex-start;gap:8px}.facts div{flex-wrap:wrap;gap:0 12px}.facts dt{flex-basis:100%}.done{flex-wrap:wrap}.done .b{margin-left:0}.two{grid-template-columns:1fr}.steps button{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const S=(b)=>`<svg class="i" viewBox="0 0 48 48" aria-hidden="true">${b}</svg>`;
+const page=(c)=>`<rect x="8" y="4" width="28" height="38" rx="5" fill="${c}"/><rect x="14" y="11" width="16" height="3" rx="1.5" fill="#fff"/><rect x="14" y="17.5" width="11" height="3" rx="1.5" fill="#fff" opacity=".7"/>`;
+const I={
+leave:S(`<circle cx="33" cy="14" r="8" fill="#FFB020"/><path d="M4 40c6-6 12-8 20-8s14 2 20 8z" fill="#6FD6C4"/><path d="M17 33V15" stroke="#12355B" stroke-width="3" stroke-linecap="round"/><path d="M6 17c1.5-6 6.5-9 11-9s9.5 3 11 9c-3.5-2.4-7.2-3.4-11-3.4S9.5 14.6 6 17z" fill="#F26B1D"/>`),
+hire:S(`<circle cx="19" cy="15" r="9" fill="#12355B"/><path d="M4 42c0-10 6.5-15 15-15s15 5 15 15z" fill="#56B4F5"/><circle cx="36" cy="33" r="9" fill="#17A673"/><path d="M36 28.5v9M31.5 33h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`),
+trip:S(`<path d="M17 14v-3a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v3" fill="none" stroke="#12355B" stroke-width="3.4"/><rect x="5" y="13" width="38" height="28" rx="6" fill="#F26B1D"/><path d="M14 13v28M34 13v28" stroke="#FFB020" stroke-width="4"/>`),
+ack:S(page("#8B5CF6")+`<path d="M18 34c4-6 9.500-8 13-8s9 2 13 8c-4 6-9.500 8-13 8s-9-2-13-8z" fill="#fff"/><path d="M19.500 34c3.500-5 8-7 11.500-7s8 2 11.500 7c-3.500 5-8 7-11.500 7s-8-2-11.500-7z" fill="#FFB020"/><circle cx="31" cy="34" r="4" fill="#12355B"/>`),
+pdf:S(page("#E5484D")+`<circle cx="35" cy="34" r="9" fill="#12355B"/><path d="M35 38.500v-9M31 33l4-4 4 4" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>`),
+rules:S(`<path d="M8 9a4 4 0 0 1 4-4h26v32H12a4 4 0 0 0-4 4z" fill="#17A673"/><path d="M8 41a4 4 0 0 1 4-4h26v6H12a4 4 0 0 1-4-2z" fill="#12355B"/><rect x="16" y="13" width="15" height="3" rx="1.500" fill="#fff"/><rect x="16" y="19.500" width="10" height="3" rx="1.500" fill="#fff" opacity=".7"/>`),
+safety:S(`<path d="M24 4l17 6v13c0 10-7 17-17 21C14 40 7 33 7 23V10z" fill="#2F6FED"/><path d="M16 24l6 6 11-12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`),
+plus:S(`<path d="M24 11v26M11 24h26" stroke="#b8420a" stroke-width="4.500" stroke-linecap="round"/>`),
+wait:S(`<path d="M12 5h24v7c0 6-8 8-8 12s8 6 8 12v7H12v-7c0-6 8-8 8-12s-8-6-8-12z" fill="#FFE2B0"/><path d="M15 38c2-5 5-6 9-8 4 2 7 3 9 8v3H15z" fill="#FFB020"/><path d="M10 5h28M10 43h28" stroke="#12355B" stroke-width="4" stroke-linecap="round"/>`),
+signed:S(`<rect x="6" y="5" width="27" height="36" rx="5" fill="#2F6FED"/><rect x="11.500" y="12" width="16" height="3" rx="1.500" fill="#fff"/><path d="M11.500 31c2.400-5.600 4.600-5.600 4.400-1.600-.1 3 2.400 2 4.100-.4 1.200-1.700 2.300-.6 3.500.6" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/><circle cx="35" cy="34" r="9.500" fill="#17A673"/><path d="M30.500 34l3.300 3.300 5.900-6.300" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+alert:S(`<path d="M24 5l21 37H3z" fill="#E5484D" stroke="#E5484D" stroke-width="3" stroke-linejoin="round"/><path d="M24 18v11" stroke="#fff" stroke-width="4.500" stroke-linecap="round"/><circle cx="24" cy="35.500" r="2.700" fill="#fff"/>`),
+arch:S(`<rect x="5" y="8" width="38" height="11" rx="3" fill="#12355B"/><path d="M8 19h32v18a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z" fill="#A9B4C2"/><rect x="18" y="25" width="12" height="4" rx="2" fill="#fff"/>`),
+wa:S(`<path d="M24 5a19 19 0 0 0-16.300 28.700L5 43l9.600-2.500A19 19 0 1 0 24 5z" fill="#17A673"/><path d="M17 15.500c-2.500 3.500.3 9 4.600 12.600 4.200 3.500 8.700 4.800 11.200 2.200 1-1.100.5-2-.6-2.600l-3.300-1.700c-.9-.5-1.500 0-2.300 1-2.600-1-5-3.300-6.200-5.900.9-.8 1.400-1.400 1-2.400l-1.600-3.200c-.6-1.100-1.900-1.200-2.800 0z" fill="#fff"/>`)};
+const ck=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7"/></svg>`;
+const st={o:`<svg class="st" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#17A673"/><path d="M6 10.300l2.700 2.700L14 7.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`,w:`<svg class="st" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#FFB020"/><path d="M10 5.500V10l3 2" fill="none" stroke="#12355B" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`,x:`<svg class="st" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#E5484D"/><path d="M7 7l6 6M13 7l-6 6" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></svg>`,n:""};
+const P={nm:["Nərgiz Məmmədova",["Direktor","Директор"],"#FFD4A8"],am:["Aynur Məmmədova",["Marketinq mütəxəssisi","Специалист по маркетингу"],"#BFE8DF"],kh:["Kamran Hüseynov",["Marketinq rəhbəri","Руководитель маркетинга"],"#D5C9FB"],re:["Rauf Əliyev",["Satış meneceri","Менеджер по продажам"],"#BFDDFA"],gh:["Günel Həsənova",["Satış meneceri","Менеджер по продажам"],"#FBCFD4"],eb:["Elçin Babayev",["Mühasib","Бухгалтер"],"#CDE9B8"],zn:["Zaur Nəbiyev",["Anbardar","Кладовщик"],"#FFE2A0"]};
+const short=(k)=>P[k][0].split(" ")[0],ini=(k)=>P[k][0].split(" ").map(x=>x[0]).join("");
+const av=(k,s="n")=>`<span class="a" style="background:${P[k][2]}" title="${P[k][0]}">${ini(k)}${st[s]}</span>`;
+const L={az:0,ru:1};let l="az";const T=(a,r)=>[a,r][L[l]];
+const DOC={
+leave:{i:"leave",n:["Məzuniyyət əmri","Приказ об отпуске"],s:["Aynur üçün hazırdır","Готов для Айнур"],hot:1,who:["am"],fix:1},
+hire:{i:"hire",n:["İşə qəbul əmri","Приказ о приёме"],s:["Kartdan özü dolur","Заполнится из карточки"]},
+trip:{i:"trip",n:["Ezamiyyət əmri","Приказ о командировке"],s:["Hara, nə vaxt, nə üçün","Куда, когда, зачем"]},
+ack:{i:"ack",n:["Tanışlıq vərəqəsi","Лист ознакомления"],s:["«Oxudum, tanış oldum»","«Прочитал, ознакомлен»"]},
+pdf:{i:"pdf",n:["Öz PDF faylım","Свой PDF-файл"],s:["Bir nəfərə və ya hamıya","Одному или сразу всем"],many:1},
+rules:{i:"rules",n:["Daxili qaydalar","Внутренние правила"],s:["Sizin şablon, PDF","Ваш шаблон, PDF"],many:1},
+safety:{i:"safety",n:["Əməyin mühafizəsi","Охрана труда"],s:["Sizin şablon, PDF","Ваш шаблон, PDF"],many:1}};
+let sent=[
+{d:"leave",t:["Məzuniyyət əmri № 3-M","Приказ об отпуске № 3-M"],c:[["nm","o"],["re","w"]],k:"wait",say:["Raufda gözləyir, 2 gündür","Ждём Рауфа, второй день"],w:["20 dekabr","20 декабря"]},
+{d:"rules",t:["Daxili qaydalar","Внутренние правила"],c:[["am","o"],["kh","o"],["re","w"],["gh","o"],["eb","w"]],many:1,k:"wait",say:["5 nəfərdən 3-ü imzalayıb. Qalır: Rauf, Elçin","Подписали 3 из 5. Остались: Рауф, Эльчин"],w:["19 dekabr","19 декабря"]},
+{d:"trip",t:["Ezamiyyət əmri № 4-E","Приказ о командировке № 4-E"],c:[["nm","o"],["zn","x"]],k:"bad",say:["Keçid Zaura çatmayıb: nömrəsi səhvdir","Ссылка не дошла до Заура: неверный номер"],w:["21 dekabr","21 декабря"],act:["Nömrəni düzəlt","Исправить номер"]},
+{d:"hire",t:["İşə qəbul əmri № 12-K","Приказ о приёме № 12-K"],c:[["nm","o"],["gh","o"]],k:"ok",say:["Hər ikisi imzalayıb, 18 dekabr","Подписали оба, 18 декабря"],w:["17 dekabr","17 декабря"]},
+{d:"safety",t:["Əməyin mühafizəsi","Охрана труда"],c:[["zn","o"],["eb","o"]],many:1,k:"ok",say:["Hamı imzalayıb, 12 dekabr","Подписали все, 12 декабря"],w:["10 dekabr","10 декабря"]},
+{d:"leave",t:["Məzuniyyət əmri № 2-M","Приказ об отпуске № 2-M"],c:[["nm","n"],["re","n"]],k:"arch",say:["Geri götürülüb","Отозван"],w:["9 dekabr","9 декабря"]},
+{d:"rules",t:["Daxili qaydalar (köhnə)","Внутренние правила (старые)"],c:[["am","n"],["kh","n"]],many:1,k:"arch",say:["Geri götürülüb","Отозваны"],w:["3 dekabr","3 декабря"]}];
+let doc=null,step=0,who=[],q="",tab="wait",menu=-1,ok="",boss=true,edit="",F={place:"",from:"",to:"",why:"",name:"",file:""};
+const $=(s)=>document.querySelector(s),esc=(s)=>s.replace(/[<>&"]/g,c=>`&#${c.charCodeAt()};`);
+const names=()=>who.length>2?T(`${who.length} nəfər`,`${who.length} чел.`):who.map(short).join(", ");
+const need=()=>doc==="trip"?["place","from","to","why"]:doc==="ack"?["name"]:doc==="pdf"?["file"]:[];
+const full=()=>need().every(k=>F[k]);
+function paper(){const D=DOC[doc],m=(v,h)=>v?`<mark>${esc(v)}</mark>`:`<mark class="e">${h}</mark>`,n=m(who.length===1?P[who[0]][0]:who.length?names():"",T("əməkdaş","сотрудник"));
+ const pos=who.length===1?P[who[0]][1][0]:"";let b="";
+ if(doc==="leave")b=`<p>${n} (${pos}) 11 yanvar 2027-ci ildən 15 yanvar 2027-ci ilədək 5 təqvim günü əmək məzuniyyətinə buraxılsın.</p>`;
+ if(doc==="hire")b=`<p>${n} ${m(pos,"vəzifə")} vəzifəsinə ${m(who.length?"4 yanvar 2027":"","tarix")} tarixindən işə qəbul edilsin.</p><p>Sınaq müddəti: 3 ay.</p>`;
+ if(doc==="trip")b=`<p>${n} ${m(F.from,"nə vaxtdan")} – ${m(F.to,"nə vaxtadək")} ${m(F.place,"hara")} şəhərinə ezam edilsin.</p><p>Məqsəd: ${m(F.why,"nə üçün")}.</p>`;
+ if(doc==="ack")b=`<p>Mən, ${n}, ${m(F.name,"sənədin adı")} ilə tanış oldum. Tələblər mənə aydındır.</p>`;
+ if(D.many)b=`<p>${T("Fayla heç nə yazılmır. Sonuna imza səhifəsi əlavə olunur.","В сам файл ничего не пишется. В конец добавится страница подписи.")}</p><p>${m(doc==="pdf"?F.file:D.n[0]+".pdf",T("fayl","файл"))}</p><p>${n}</p>`;
+ const two=!D.many&&doc!=="ack"&&boss;
+ return `<div class="paper"><p>«LeadDrive Demo» MMC<br>Bakı, 22 dekabr 2026</p><h3>${doc==="leave"?"Məzuniyyət əmri № 4-M":D.n[0]}</h3>${b}<div class="sig">${two?`<div><i>1</i>N. Məmmədova<br>Direktor</div>`:"<span></span>"}<div><i>${two?2:1}</i>${who.length===1?P[who[0]][0]:T("Əməkdaş","Сотрудник")}<br>tanış oldum</div></div></div><p class="cap">${T("Belə görünəcək. Narıncı: CRM-in yazdığı və imza yerləri.","Так он будет выглядеть. Оранжевое: что вписала CRM и места подписи.")}</p>`}
+function sendBlock(){const D=DOC[doc],names3=[T("Kimə","Кому"),T("Yoxla","Проверить"),T("Göndər","Отправить")];
+ const steps=`<ol class="steps">${names3.map((n,i)=>`<li><button data-step="${i}" ${i===step?'aria-current="step"':""} class="${i<step?"ok":""}" ${i>step?"disabled":""}>${i<step?ck:""}${n}</button></li>`).join("")}</ol>`;let c="";
+ if(step===0)c=`<p class="q">${D.many?T("Kim imzalamalıdır? Bir neçə nəfər seçmək olar.","Кто должен подписать? Можно выбрать нескольких."):T("Kimə göndəririk?","Кому отправляем?")}</p><input id="q" type="search" value="${esc(q)}" placeholder="${T("Adını yazın","Напишите имя")}" aria-label="${T("Əməkdaş axtar","Поиск сотрудника")}"><div class="people">${Object.keys(P).filter(k=>k!=="nm"&&P[k][0].toLowerCase().includes(q.toLowerCase())).map(k=>`<button class="p" data-p="${k}" aria-pressed="${who.includes(k)}">${av(k)}<span><b>${P[k][0]}</b><small>${P[k][1][L[l]]}</small></span><span class="tick">${ck}</span></button>`).join("")||`<p class="none">${T("Belə əməkdaş yoxdur","Такого сотрудника нет")}</p>`}</div><div class="row">${D.many?`<button class="b" data-all>${T("Hamısını seç","Выбрать всех")}</button><button class="b main" data-next ${who.length?"":"disabled"}>${who.length?T(`Davam et: ${names()}`,`Дальше: ${names()}`):T("Davam et","Дальше")}</button>`:""}<button class="b txt" data-close>${T("Ləğv et","Отмена")}</button></div>`;
+ if(step===1){const facts=doc==="leave"?[[["Kim","Кто"],P.am[0]],[["Məzuniyyət","Отпуск"],T("11–15 yanvar, 5 gün","11–15 января, 5 дней")],[["Əmrin nömrəsi","Номер приказа"],"4-M"]]:doc==="hire"?[[["Kim","Кто"],P[who[0]][0]],[["Vəzifə","Должность"],P[who[0]][1][L[l]]],[["İlk iş günü","Первый рабочий день"],T("4 yanvar 2027","4 января 2027")],[["Sınaq müddəti","Испытательный срок"],T("3 ay","3 месяца")],[["Əmrin nömrəsi","Номер приказа"],"13-K"]]:[[["Kim","Кто"],who.map(k=>P[k][0]).join(", ")]];
+  const inp=(k,a,r,ph="",ty="text")=>`<label class="f"><span>${T(a,r)}</span><input data-f="${k}" type="${ty}" value="${esc(F[k])}" placeholder="${ph}"></label>`;
+  const ask=doc==="trip"?`<p class="q">${T("Hara, nə vaxt və nə üçün?","Куда, когда и зачем?")}</p>${inp("place","Hara","Куда",T("Məsələn, Gəncə","Например, Гянджа"))}<div class="two">${inp("from","Nə vaxtdan","С какого дня","10.01.2027")}${inp("to","Nə vaxtadək","По какой день","12.01.2027")}</div>${inp("why","Nə üçün","Зачем",T("Məsələn, müştəri ilə görüş","Например, встреча с клиентом"))}`:doc==="ack"?`<p class="q">${T("Hansı sənədlə tanış olur?","С каким документом знакомится?")}</p>${inp("name","Sənədin adı","Название документа",T("Məsələn, Yanğın təhlükəsizliyi","Например, Пожарная безопасность"))}`:doc==="pdf"?`<p class="q">${T("Hansı fayl?","Какой файл?")}</p><button class="t" data-file style="width:100%">${I.pdf}<span><b>${F.file||T("PDF fayl seçin","Выберите PDF-файл")}</b><small>${T("və ya buraya atın, 10 MB-a qədər","или перетащите сюда, до 10 МБ")}</small></span></button>`:`<p class="q">${T("Hər şey doğrudur?","Всё верно?")}</p>`;
+  c=`${ask}${ask.includes("Hər şey")||ask.includes("Всё верно")?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k[L[l]]}</dt><dd>${v}</dd><button class="b txt" data-fix>${T("Dəyiş","Изменить")}</button></div>`).join("")}</dl>`:""}<div class="row"><button class="b main" data-next ${full()?"":"disabled"}>${T("Bəli, davam et","Да, дальше")}</button><button class="b txt" data-close>${T("Ləğv et","Отмена")}</button></div>`}
+ if(step===2){const two=!D.many&&doc!=="ack";c=`<p class="q">${who.length>1?T("Hər kəs öz nüsxəsini alacaq","Каждый получит свою копию"):two&&boss?T("Əvvəl direktor, sonra əməkdaş","Сначала директор, потом сотрудник"):T("Kim imzalayacaq","Кто подпишет")}</p><div class="who${who.length>1?" each":""}">${two?(boss?`<div>${av("nm")}<span><b>${P.nm[0]}</b><small>${T("şirkət adından","от компании")}</small></span><button class="b txt" data-boss>${T("Çıxar","Убрать")}</button></div>`:`<div><button class="b" data-boss>${T("Şirkət adından imza əlavə et","Добавить подпись от компании")}</button></div>`):""}${who.map(k=>`<div>${av(k)}<span><b>${P[k][0]}</b><small>${P[k][1][L[l]]}</small></span></div>`).join("")}</div><div class="how">${I.wa}<span>${T("Keçid WhatsApp-a gedir, imza kodla təsdiqlənir. 7 gün işləyir.","Ссылка придёт в WhatsApp, подпись подтверждается кодом. Работает 7 дней.")}</span></div><div class="row"><button class="b main" data-send>${T(`Göndər: ${names()}`,`Отправить: ${names()}`)}</button><button class="b txt" data-close>${T("Ləğv et","Отмена")}</button></div>`}
+ return `<section class="block in" id="send" aria-label="${D.n[L[l]]}"><div class="send"><div><div class="sh">${I[D.i]}<h2>${D.n[L[l]]}</h2></div>${steps}${c}</div><div>${paper()}</div></div></section>`}
+function list(){const n=(k)=>sent.filter(x=>x.k===k).length,tb=[["wait","wait",["İmza gözləyir","Ждут подписи"]],["bad","alert",["Sizin köməyiniz lazımdır","Нужна ваша помощь"]],["ok","signed",["İmzalanıb","Подписаны"]],["arch","arch",["Arxiv","Архив"]]];
+ const rows=sent.map((x,i)=>[x,i]).filter(([x])=>x.k===tab).map(([x,i])=>`<div class="d">${I[DOC[x.d].i]}<div><b>${x.t[L[l]]}</b><small>${x.many?T(`${x.c.length} nəfər`,`${x.c.length} чел.`):P[x.c.at(-1)[0]][0]} · ${x.w[L[l]]}</small></div><div class="cw"><div class="chain ${x.many?"stack":""}">${x.c.map(([k,s],j)=>`${j&&!x.many?`<span class="ln ${x.c[j-1][1]==="o"?"o":""}"></span>`:""}${av(k,s)}`).join("")}</div><div class="say ${{wait:"w",ok:"o",bad:"x"}[x.k]||""}">${x.say[L[l]]}</div></div><div class="da">${x.k==="wait"?`<button class="b" data-rem="${i}">${x.rem?T("Xatırladıldı","Напомнили"):T("Xatırlat","Напомнить")}</button>`:x.act?`<button class="b main">${x.act[L[l]]}</button>`:`<button class="b">${T("Aç","Открыть")}</button>`}<button class="b" data-menu="${i}" aria-expanded="${menu===i}">${T("Daha çox","Ещё")}</button>${menu===i?`<div class="menu"><button data-x>${T("PDF-ə bax","Посмотреть PDF")}</button>${x.k==="wait"?`<button data-recall="${i}">${T("Geri götür","Отозвать")}</button>`:""}<button data-x>${T("Yenidən göndər","Отправить ещё раз")}</button></div>`:""}</div></div>`).join("");
+ return `<section class="block"><h2>${T("Göndərilənlər","Отправленные")}</h2><div class="tabs">${tb.map(([k,i,n2])=>`<button class="tab" data-tab="${k}" aria-pressed="${tab===k}">${I[i]}<span><b>${n(k)}</b><small>${n2[L[l]]}</small></span></button>`).join("")}</div><div>${rows||`<p class="none">${T("Burada hələ heç nə yoxdur","Здесь пока ничего нет")}</p>`}</div></section>`}
+function draw(focus){const tile=(k)=>{const D=DOC[k];return `<button class="t" data-doc="${k}">${I[D.i]}<span><b>${D.n[L[l]]}</b><small class="${D.hot?"hot":""}">${D.s[L[l]]}</small></span></button>`};
+ $("#app").innerHTML=`<div class="top"><span>${T("Kadr uçotu","Kadr uçotu")}</span><span class="lang"><button data-l="az" aria-pressed="${l==="az"}">AZ</button> <button data-l="ru" aria-pressed="${l==="ru"}">RU</button></span></div><h1>${T("Sənədlər","Документы")}</h1>${ok?`<div class="done in" role="status">${I.signed}<span><b>${ok}</b>${T("İmzalanan kimi sizə bildiriş gələcək.","Как только подпишут, придёт уведомление.")}</span><button class="b" data-ok>${T("Bağla","Закрыть")}</button></div>`:""}${doc?sendBlock():`<section class="block"><h2>${T("Nə göndərək?","Что отправим?")}</h2><div class="wall">${["leave","hire","trip","ack","rules","safety","pdf"].map(tile).join("")}<button class="t add">${I.plus}<span><b>${T("Şablon əlavə et","Добавить шаблон")}</b><small>${T("Tez-tez göndərdiyiniz PDF","PDF, который отправляете часто")}</small></span></button></div></section>`}${list()}`;
+ document.documentElement.lang=l;if(focus){const e=$(focus);if(e){e.focus();if(e.setSelectionRange&&e.type!=="date")e.setSelectionRange(e.value.length,e.value.length)}}}
+document.addEventListener("click",(e)=>{const b=e.target.closest("button");if(!b){if(menu>=0){menu=-1;draw()}return}const d=b.dataset;
+ if(d.l){l=d.l;draw()}else if(d.doc){doc=d.doc;who=DOC[doc].who?[...DOC[doc].who]:[];step=DOC[doc].fix?1:0;q="";ok="";boss=true;F={place:"",from:"",to:"",why:"",name:"",file:""};draw();$("#send").scrollIntoView({block:"nearest"})}
+ else if(d.p){if(DOC[doc].many)who=who.includes(d.p)?who.filter(x=>x!==d.p):[...who,d.p];else{who=[d.p];step=1}draw()}
+ else if("all"in d){who=Object.keys(P).filter(k=>k!=="nm");draw()}else if("next"in d){step=step===0&&doc!=="pdf"&&DOC[doc].many?2:step+1;draw()}else if(d.step){step=+d.step;draw()}
+ else if("fix"in d){step=0;draw()}else if("file"in d){F.file=T("Yeni qrafik 2027.pdf","Новый график 2027.pdf");draw()}else if("boss"in d){boss=!boss;draw()}else if("close"in d){doc=null;draw()}
+ else if("send"in d){const D=DOC[doc],two=!D.many&&doc!=="ack"&&boss;sent.unshift({d:doc,t:doc==="leave"?["Məzuniyyət əmri № 4-M","Приказ об отпуске № 4-M"]:doc==="pdf"?[F.file,F.file]:D.n,c:[...(two?[["nm","w"]]:[]),...who.map(k=>[k,two?"n":"w"])],many:who.length>1,k:"wait",say:two?["Əvvəl Nərgiz imzalayır","Сначала подписывает Наргиз"]:[`Gözləyirik: ${who.length>1?who.length+" nəfər":short(who[0])}`,`Ждём: ${who.length>1?who.length+" чел.":short(who[0])}`],w:["indi","сейчас"]});ok=T(`Göndərildi: ${names()}`,`Отправлено: ${names()}`);doc=null;tab="wait";draw();scrollTo({top:0,behavior:"smooth"})}
+ else if("ok"in d){ok="";draw()}else if(d.tab){tab=d.tab;menu=-1;draw()}else if(d.menu){menu=menu===+d.menu?-1:+d.menu;draw()}else if(d.rem){sent[+d.rem].rem=1;draw()}else if(d.recall){const x=sent[+d.recall];x.k="arch";x.say=["Geri götürülüb","Отозван"];menu=-1;draw()}else if("x"in d){menu=-1;draw()}});
+document.addEventListener("input",(e)=>{const t=e.target;if(t.id==="q"){q=t.value;draw("#q")}else if(t.dataset.f){F[t.dataset.f]=t.value;draw(`[data-f="${t.dataset.f}"]`)}});
+draw();
+</script>
+</body>
+</html>

@@ -271,7 +271,8 @@ export function MtmAttendanceToday() {
               {/* Only someone who can still be asked gets a box: an already asked one showed a box that would not tick (owner, 2026-11-20). */}
               {explainId && data?.explanations && !explanation ? <input type="checkbox" className="h-4 w-4 shrink-0" aria-label={t("explainSelect", { name: item.employeeName })}
                 checked={selected.has(explainId)} onChange={event => setSelected(current => { const next = new Set(current); if (event.target.checked) next.add(explainId); else next.delete(explainId); return next })} /> : null}
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.employeeName}</p>
+              {/* The name keeps its width: a long label («Попросить объяснительную») sends the buttons to the next line instead. */}
+              <div className="min-w-32 flex-1"><p className="truncate text-sm font-semibold">{item.employeeName}</p>
                 {item.type === "explanation" ? null : <p className="text-sm text-muted-foreground">{item.type === "absent" ? t("absentNoReason")
                   : item.type === "late" ? t("lateBy", { duration: item.lateSeconds < 3600 ? t("minutes", { count: Math.round(item.lateSeconds / 60) }) : formatAttendanceDuration(item.lateSeconds), time: formatTime(item.startedAt, locale, { hour: "2-digit", minute: "2-digit", timeZone: item.timezone }) })
                   : t("missingFinishOn", { date: dateLabel(item.date) })}</p>}
@@ -281,9 +282,10 @@ export function MtmAttendanceToday() {
                 : explanation.status === "ANSWERED" ? <button type="button" className="font-semibold text-primary hover:underline" aria-expanded={reading === explanation.id} onClick={() => setReading(reading === explanation.id ? null : explanation.id)}>{t("explainAnswered")}</button>
                 : <span className={explanation.status === "ACCEPTED" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-300"}>{t(explanation.status === "ACCEPTED" ? "explainAccepted" : "explainRejected")}</span>}</span> : null}
               {/* One person, one press — next to the name, no ticking (owner, 2026-11-20). */}
+              <span className="flex max-w-full flex-wrap gap-2" data-testid="attendance-attention-actions">
               {explainId && data?.explanations && !explanation ? <Button size="sm" variant="outline" className="min-h-9 shrink-0" disabled={busyId !== null} data-testid="attendance-explain-ask-one"
                 onClick={() => void askExplanations([explainId])}><MessageCircleQuestionMark className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("drawerAsk")}</Button> : null}
-              <Button asChild size="sm" variant="outline" className="min-h-9 shrink-0"><Link prefetch={false} href={item.type === "absent" ? recordHref(item.employeeId, item.date) : dayHref(item.employeeId, item.date)}>{item.type === "absent" ? t("addReason") : t("openDay")}</Link></Button>
+              <Button asChild size="sm" variant="outline" className="min-h-9 shrink-0"><Link prefetch={false} href={item.type === "absent" ? recordHref(item.employeeId, item.date) : dayHref(item.employeeId, item.date)}>{item.type === "absent" ? t("addReason") : t("openDay")}</Link></Button></span>
               </div>
               {explanation && reading === explanation.id ? <div className="mt-2 rounded-lg bg-muted/60 px-3 py-2 text-sm" data-testid="attendance-explain-answer">
                 <span className="text-muted-foreground">{t("explainAnswerOf", { name: item.employeeName })}</span> «{explanation.answer}»
