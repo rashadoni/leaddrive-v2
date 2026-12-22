@@ -584,6 +584,13 @@ jobs:
           LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           LOYALTY_WHATSAPP_DB_GATE: required
 
+      - name: Loyalty campaign database gate
+        # Same gate as in pr-checks: receipt campaigns of the loyalty module (see the test's header).
+        run: npx vitest run src/__tests__/loyalty-campaign-postgres.test.ts
+        env:
+          LOYALTY_CAMPAIGN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          LOYALTY_CAMPAIGN_DB_GATE: required
+
       - name: Loyalty till database gate
         # Same gate as in pr-checks: the till works the points out from the
         # purchase, a reward is handed over with the customer's WhatsApp code,

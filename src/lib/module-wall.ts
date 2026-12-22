@@ -113,7 +113,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "tools", work: ["socialMonitoringReports", "socialMonitoringAgent", "socialMonitoringMedia"] },
   ],
   loyalty: [
-    { id: "daily", work: ["loyaltyProgram", "loyaltyPos"] },
+    { id: "daily", work: ["loyaltyProgram", "loyaltyPos", "loyaltyCampaigns"] },
     { id: "rules", work: ["loyaltyBuilder", "loyaltyEarnRules", "loyaltyTiers", "loyaltyPromoCodes"] },
   ],
   finance: [

@@ -898,6 +898,7 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   // resolve via prefix-match against this entry. Sub-route gating is
   // therefore inherited automatically.
   "/api/v1/loyalty-accounts": "loyalty",
+  "/api/v1/loyalty-campaigns": "loyalty",
   // D8 Loyalty dashboard — read-only aggregator (tier distribution + top
   // accounts + 30d earn/redeem totals + recent transactions).
   "/api/v1/loyalty-overview": "loyalty",

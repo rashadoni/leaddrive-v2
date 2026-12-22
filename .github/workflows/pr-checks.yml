@@ -476,6 +476,15 @@ jobs:
           LOYALTY_WHATSAPP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LOYALTY_WHATSAPP_DB_GATE: required
 
+      - name: Loyalty campaign database gate
+        # Receipt campaigns with instant prizes: a receipt is accepted once (the same photo, another photo of it, two
+        # phones at one moment), the server never draws more prizes than there are, a code hands its prize over once,
+        # and the rules of a started campaign change only through a second person — also for a direct write.
+        run: npx vitest run src/__tests__/loyalty-campaign-postgres.test.ts
+        env:
+          LOYALTY_CAMPAIGN_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          LOYALTY_CAMPAIGN_DB_GATE: required
+
       - name: Loyalty till database gate
         # The till and the card's protection on a real Postgres: the server
         # works the points out from what the customer paid and keeps the
