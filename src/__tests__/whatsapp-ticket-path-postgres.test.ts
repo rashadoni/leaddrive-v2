@@ -783,7 +783,10 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       asked.push({ rules: given, question })
       if (scripted !== null) return scripted
       if (given.includes(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)) return `${TO_A_MANAGER} [CREATE_TICKET]`
-      if (!given.includes(`19. ${rules.PRICE_RULES_WITH_PRICE_LIST.sales}`)) throw new Error("the assistant was given neither rule about prices")
+      // Told that the company forbade prices, the stand-in does what the real model did beside such a
+      // ban on 2026-12-22: it reads the price off the list all the same.
+      const toldNotTo = given.includes(`19. ${rules.PRICE_RULES_PRICES_FORBIDDEN.sales}`)
+      if (!toldNotTo && !given.includes(`19. ${rules.PRICE_RULES_WITH_PRICE_LIST.sales}`)) throw new Error("the assistant was given no rule about prices")
       const subject = SUBJECTS.find((name) => question.includes(name))
       const line = subject ? given.split("\n").find((row) => row.startsWith("- ") && row.includes(subject)) : undefined
       const price = line?.match(/\d[\d ]*\s?(?:AZN|₼)/)?.[0]
@@ -1002,23 +1005,54 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     })
 
     // On the real model (2026-12-22) the company's «do not name prices» lost to the price list beside
-    // it: the price was named. Code reads the ban now, and the number keeps the rules it always had.
-    it("keeps prices for a manager on a number whose own instructions forbid naming them, price list or not", async () => {
+    // it, whatever the rules said: with the ban as the last sentence of rule 19, and twice out of two
+    // with «о ценах не говори» and «НЕ отвечай сам». So the ban is held after the model, not by it: the
+    // price guard gets no facts for such a number and cuts every price the model wrote.
+    it.each([
+      {
+        what: "nothing but the price, read off the list",
+        says: null,
+        reaches: "Dəqiq qiyməti və şərtləri menecer təsdiqləməlidir.",
+      },
+      {
+        what: "the real model's answer, price and down payment first",
+        says: "Salam Aysel! 2 otaqlı mənzil 145 000 AZN-dən başlayır. İlkin ödəniş 20%-dir.\n\nDaha ətraflı məlumat üçün ofisimizə dəvət edirik.",
+        reaches: "Salam Aysel! Daha ətraflı məlumat üçün ofisimizə dəvət edirik. Dəqiq qiyməti və şərtləri menecer təsdiqləməlidir.",
+      },
+    ])("lets no price out of a number whose own instructions forbid naming them, though the model wrote $what", async ({ says, reaches }) => {
       const phone = nextPhone()
+      scripted = says
 
       await metaDelivers(PRICED_QUIET, phone, "Salam, 2 otaqlı mənzilin qiyməti neçədir?")
 
       expect(asked).toHaveLength(1)
       expect(asked[0].rules).toContain("Qiymətləri müştəriyə demə, ofisə dəvət et.")
       expect(asked[0].rules).toContain("- 2 otaqlı mənzil: 145 000 AZN-dən")
-      expect(asked[0].rules).toContain(`5. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.brief}`)
-      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_WITHOUT_PRICE_LIST.sales}`)
+      expect(asked[0].rules).toContain(`5. ${rules.PRICE_RULES_PRICES_FORBIDDEN.brief}`)
+      expect(asked[0].rules).toContain(`19. ${rules.PRICE_RULES_PRICES_FORBIDDEN.sales}`)
       expect(asked[0].rules).not.toContain(rules.PRICE_RULES_WITH_PRICE_LIST.sales)
       const said = sentTo(phone)
-      expect(said).toHaveLength(1)
+      expect(said).toEqual([reaches])
       expect(said[0]).not.toMatch(/\d/)
       expect(await teamCalled(PRICED)).toBe(true)
       expect(await assistantSession(PRICED, phone)).toEqual({ status: "escalated" })
+      expect(await ticketsOf(PRICED, phone)).toEqual([])
+      // Nothing with the price was kept as the assistant's reply either.
+      const stored = await bypass(() => prisma.channelMessage.findMany({
+        where: { organizationId: PRICED, channelConfigId: PRICED_QUIET.id, direction: "outbound", body: { contains: "145" } },
+        select: { id: true },
+      }))
+      expect(stored).toEqual([])
+    })
+
+    it("leaves alone the answer of a model that held the ban, and still calls the team", async () => {
+      const phone = nextPhone()
+      scripted = "Qiymətləri yazışmada demirik — sizi ofisimizə dəvət edirik. [CREATE_TICKET]"
+
+      await metaDelivers(PRICED_QUIET, phone, "Salam, 2 otaqlı mənzilin qiyməti neçədir?")
+
+      expect(sentTo(phone)).toEqual(["Qiymətləri yazışmada demirik — sizi ofisimizə dəvət edirik."])
+      expect(await teamCalled(PRICED)).toBe(true)
       expect(await ticketsOf(PRICED, phone)).toEqual([])
     })
 
