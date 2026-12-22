@@ -4,6 +4,7 @@
  * The stock documents on their pages (ERP card 015): «Поступление (акты, накладные)» with the head and the columns of
  * the program; «Реализация» and «Перемещение товаров» made «на основании» — written now, posted by their own cards.
  */
+import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { DocumentForm, DocumentList, type HeadField, type ListColumn } from "@/components/erp/document-frame"
 import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
@@ -29,7 +30,7 @@ export function StockDocumentPage({ kind, id }: { kind: DocumentKind; id: string
   )
 }
 
-export function ReceiptList() {
+export function ReceiptList({ filter }: { filter?: ReactNode }) {
   const t = useTranslations("erpDocuments")
-  return <DocumentList kind="receipt" title={t("kinds.receipt")} back={{ href: "/warehouse", label: t("panel") }} pathOf={(one) => `${DOCUMENT_PAGES.receipt}/${one}`} columns={RECEIPT_COLUMNS} />
+  return <DocumentList kind="receipt" title={t("kinds.receipt")} back={{ href: "/warehouse", label: t("panel") }} pathOf={(one) => `${DOCUMENT_PAGES.receipt}/${one}`} columns={RECEIPT_COLUMNS} filter={filter} />
 }

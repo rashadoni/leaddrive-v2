@@ -17,6 +17,7 @@ import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
+import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -30,6 +31,7 @@ import {
   type DocumentCommand, type DocumentKind, type Operation,
 } from "@/lib/erp/documents"
 import type { DocumentCard, DocumentHead } from "@/lib/erp/documents-store"
+import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { cn } from "@/lib/utils"
 
 interface Entity { id: string; name: string }
@@ -664,20 +666,23 @@ const NARROW_HIDDEN: Partial<Record<ListColumn, string>> = {
 const netOf = (totals: DocumentHead["totals"]) => fromUnits(toUnits(totals.total, SCALE.money) - toUnits(totals.vat, SCALE.money), SCALE.money)
 
 /** A kind's list of documents: the newest first; a marked one struck through. */
-export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMNS }: {
+export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMNS, filter }: {
   kind: DocumentKind; title: ReactNode; back: { href: string; label: string }; pathOf: (id: string) => string; columns?: readonly ListColumn[]
+  /** «Организация:» over the list (rule A-04): the page puts `LegalEntityFilter` here; the list reads what it chose. */
+  filter?: ReactNode
 }) {
   const t = useTranslations("erpDocuments")
   const problemText = useErpProblem()
+  const [chosen] = useLegalEntityFilter()
   const [data, setData] = useState<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean } | null>(null)
   const [failed, setFailed] = useState("")
   useEffect(() => {
     let live = true
-    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean }>(`/documents/${kind}`)
+    warehouseRequest<{ documents: DocumentHead[]; more: boolean; mayWrite: boolean }>(`/documents/${kind}${chosen ? `?${ORGANIZATION_PARAM}=${encodeURIComponent(chosen)}` : ""}`)
       .then((answer) => { if (live) setData(answer) })
       .catch((error) => { if (live) setFailed(problemText(error)) })
     return () => { live = false }
-  }, [kind, problemText])
+  }, [chosen, kind, problemText])
   const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
     switch (column) {
       case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>
@@ -699,6 +704,7 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
   return (
     <SettingsPage title={title} back={back}
       actions={data?.mayWrite ? <Button asChild data-testid="document-create"><Link href={pathOf("new")}><Plus className="size-4" aria-hidden /> {t("commands.create")}</Link></Button> : undefined}>
+      {filter && <div className="flex flex-wrap items-center gap-3" data-testid="documents-filter">{filter}</div>}
       {failed && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{failed}</p>}
       {!data ? <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div> : (
         <div className="overflow-x-auto rounded-xl border bg-card">
