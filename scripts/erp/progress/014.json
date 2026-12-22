@@ -14,10 +14,40 @@
     "date": "2026-12-22",
     "what": "step",
     "step": 1
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 2
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 3
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 4
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 5
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 6
    }
   ],
   "steps_done": [
-   1
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
   ]
  }
 }
