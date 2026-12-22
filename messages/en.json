@@ -24549,7 +24549,8 @@
     "ctaTitle1": "Ready?",
     "ctaTitle2": "Let's go.",
     "ctaDescription": "14-day free trial. No credit card required.",
-    "viewPricing": "View pricing"
+    "viewPricing": "View pricing",
+    "startTrial": "Start free trial"
   },
   "privacy": {
     "title": "Privacy Policy",
