@@ -345,6 +345,7 @@
     "accountingTaxes": "Təşkilatın vergi sistemi və ƏDV, aylar üzrə tarixçə ilə",
     "accountingChart": "Uçot hesabları, onların analitikası və öz subhesablarınız",
     "accountingChartSetup": "Ehtiyatların, ƏDV-nin və pulun uçotu nəyə görə aparılır",
+    "accountingVatCalculation": "Əlavə və ya cəmdə: yeni sənəd ƏDV-ni necə hesablayır",
     "bookingWhatsApp": "Süni intellekt müştərini özü yazır",
     "bookingTeam": "İşçilərin iş günləri və kimin görüşlərini görürsünüz",
     "skillRouting": "Bacarığa görə bölüşdürmə",
@@ -789,6 +790,7 @@
     "accountingTaxes": "Vergilər və hesabatlar",
     "accountingChart": "Hesablar planı",
     "accountingChartSetup": "Hesablar planının tənzimlənməsi",
+    "accountingVatCalculation": "ƏDV hesablanma üsulu",
     "bookingWhatsApp": "WhatsApp",
     "bookingTeam": "Komanda",
     "skillRouting": "Kim hansı müraciətə baxır",
@@ -42083,6 +42085,10 @@
       "supplierTerms": {
         "name": "Təchizatçılara ödəniş etmə müddəti",
         "text": "Təchizatçıya borcumuz hansı müddətdən sonra gecikmiş sayılır"
+      },
+      "vat": {
+        "name": "ƏDV",
+        "text": "Yeni sənəd ƏDV-ni necə hesablayır: əlavə və ya cəmdə"
       }
     },
     "organizations": {
@@ -45474,6 +45480,13 @@
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },
     "errors": {
+      "DOCUMENT_NOT_FOUND": "Sənəd tapılmadı",
+      "DOCUMENT_STALE": "Siz açandan sonra sənədi başqası yazıb. Onu yenidən açın.",
+      "DOCUMENT_POSTED": "Sənəd keçirilib. Onu «Keçirməni ləğv et»-dən sonra dəyişirlər.",
+      "DOCUMENT_KIND_UNKNOWN": "Belə sənəd növü yoxdur",
+      "LEGAL_ENTITY_NOT_FOUND": "Təşkilat tapılmadı",
+      "LINE_PROBLEM": "Sənədin sətri düzgün doldurulmayıb",
+      "NUMBERS_RUN_OUT": "Bu sənəd növünün il üzrə nömrələri bitib",
       "ITEM_NOT_FOUND": "Mal tapılmadı.",
       "ITEM_STALE": "Siz redaktə edərkən malı başqası dəyişdi. Yenidən açın.",
       "ITEM_INVALID": "Qeyd olunmuş sahələri yoxlayın.",
@@ -45513,6 +45526,89 @@
       "FIELD_LOCKED": "Bəzi sahələr sizə bağlıdır — onlar qeyd olunub.",
       "SOURCE_MANAGED": "Bu şirkətin adı, ünvanı və telefonu 1C-dən gəlir və orada dəyişir.",
       "INVALID_VOEN": "VÖEN on rəqəmdir."
+    }
+  },
+  "erpDocuments": {
+    "loading": "Yüklənir",
+    "numberOfDate": "{number}, {date}",
+    "written": "Yazıldı: {number}",
+    "markedHint": "Sənəd silinmə üçün işarələnib. O siyahıda qalır; «İşarəni götür» onu keçirilməmiş qaytarır.",
+    "commands": {
+      "create": "Yarat",
+      "write": "Yaz",
+      "mark": "Silinmə üçün işarələ",
+      "unmark": "İşarəni götür"
+    },
+    "head": {
+      "number": "Nömrə",
+      "numberLater": "Yazılanda veriləcək",
+      "date": "Tarix",
+      "organization": "Təşkilat",
+      "chooseOrganization": "Təşkilatı seçin",
+      "comment": "Şərh"
+    },
+    "prices": {
+      "title": "Qiymətlər və valyuta",
+      "mode": "ƏDV necə hesablanır",
+      "modes": {
+        "on_top": "Əlavə ƏDV",
+        "in_sum": "ƏDV cəmi"
+      }
+    },
+    "lines": {
+      "no": "N",
+      "item": "Nomenklatura",
+      "pickItem": "Nomenklaturanı tapın",
+      "nothingFound": "Heç nə tapılmadı",
+      "quantity": "Miqdar",
+      "price": "Qiymət",
+      "amount": "Məbləğ",
+      "vatRate": "ƏDV %",
+      "vat": "ƏDV",
+      "total": "Cəmi",
+      "add": "Sətir əlavə et",
+      "remove": "Sətri sil",
+      "empty": "Hələ sətir yoxdur. Birincisini əlavə edin."
+    },
+    "rates": {
+      "18": "18%",
+      "0": "0%",
+      "none": "ƏDV-siz"
+    },
+    "totals": {
+      "vat": "ƏDV",
+      "total": "Cəmi"
+    },
+    "states": {
+      "draft": "Keçirilməyib",
+      "posted": "Keçirilib",
+      "marked": "Silinmə üçün işarələnib"
+    },
+    "problems": {
+      "legalEntityId": "Təşkilatı seçin",
+      "itemId": "Nomenklaturanı seçin",
+      "quantity": "Miqdarı yazın: sıfırdan az olmayan rəqəm",
+      "price": "Qiyməti yazın: sıfırdan az olmayan rəqəm",
+      "tooBig": "Məbləğ çox böyükdür"
+    },
+    "list": {
+      "state": "Vəziyyət",
+      "date": "Tarix",
+      "number": "Nömrə",
+      "organization": "Təşkilat",
+      "total": "Məbləğ",
+      "author": "Müəllif",
+      "comment": "Şərh",
+      "empty": "Hələ sənəd yoxdur",
+      "more": "Son 500 sənəd göstərilir."
+    },
+    "vatSetting": {
+      "title": "ƏDV",
+      "text": "Yeni sənəd ƏDV-ni necə hesablayır. Yazılmış sənəd öz rejimini saxlayır; onu sənədin özündə dəyişirlər.",
+      "name": "ƏDV hesablanma üsulu",
+      "saved": "Saxlanıldı",
+      "save": "Yadda saxla",
+      "readOnly": "Yalnız ayarları dəyişmək hüququ olan mühasib dəyişə bilər."
     }
   },
   "erpWarehouse": {

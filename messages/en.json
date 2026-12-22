@@ -345,6 +345,7 @@
     "accountingTaxes": "The organization’s tax system and VAT with a history by month",
     "accountingChart": "Accounts of the books, their analytics and your own subaccounts",
     "accountingChartSetup": "What stock, VAT and money are analysed by",
+    "accountingVatCalculation": "On top or in the amount: how a new document counts VAT",
     "bookingWhatsApp": "The agent books the client itself",
     "bookingTeam": "Working days and whose meetings you see",
     "skillRouting": "Sharing out by skill",
@@ -789,6 +790,7 @@
     "accountingTaxes": "Taxes and reports",
     "accountingChart": "Chart of accounts",
     "accountingChartSetup": "Chart of accounts setup",
+    "accountingVatCalculation": "VAT calculation method",
     "bookingWhatsApp": "WhatsApp",
     "bookingTeam": "Team",
     "skillRouting": "Who takes which request",
@@ -42087,6 +42089,10 @@
       "supplierTerms": {
         "name": "Supplier payment term",
         "text": "After how long our debt to a supplier is overdue"
+      },
+      "vat": {
+        "name": "VAT",
+        "text": "How a new document counts VAT: on top or in the amount"
       }
     },
     "organizations": {
@@ -45478,6 +45484,13 @@
       "missingColumns": "The table has no required columns: {columns}"
     },
     "errors": {
+      "DOCUMENT_NOT_FOUND": "The document was not found",
+      "DOCUMENT_STALE": "Someone else has written this document since you opened it. Open it again.",
+      "DOCUMENT_POSTED": "The document is posted. It is changed after «Undo posting».",
+      "DOCUMENT_KIND_UNKNOWN": "There is no such kind of document",
+      "LEGAL_ENTITY_NOT_FOUND": "The organization was not found",
+      "LINE_PROBLEM": "A line of the document is not filled in correctly",
+      "NUMBERS_RUN_OUT": "The numbers of this kind of document have run out for the year",
       "ITEM_NOT_FOUND": "The item was not found.",
       "ITEM_STALE": "Someone changed the item while you were editing. Open it again.",
       "ITEM_INVALID": "Check the marked fields.",
@@ -45517,6 +45530,89 @@
       "FIELD_LOCKED": "Some fields are closed to you: they are marked.",
       "SOURCE_MANAGED": "The name, address and phone of this company come from 1C and are changed there.",
       "INVALID_VOEN": "VÖEN is ten digits."
+    }
+  },
+  "erpDocuments": {
+    "loading": "Loading",
+    "numberOfDate": "{number} of {date}",
+    "written": "Written: {number}",
+    "markedHint": "The document is marked for deletion. It stays in the list; «Unmark» brings it back, not posted.",
+    "commands": {
+      "create": "Create",
+      "write": "Write",
+      "mark": "Mark for deletion",
+      "unmark": "Unmark"
+    },
+    "head": {
+      "number": "Number",
+      "numberLater": "Given when written",
+      "date": "Date",
+      "organization": "Organization",
+      "chooseOrganization": "Choose an organization",
+      "comment": "Comment"
+    },
+    "prices": {
+      "title": "Prices and currency (Qiymətlər və valyuta)",
+      "mode": "How VAT is counted",
+      "modes": {
+        "on_top": "VAT on top (Əlavə ƏDV)",
+        "in_sum": "VAT in the amount (ƏDV cəmi)"
+      }
+    },
+    "lines": {
+      "no": "N",
+      "item": "Item",
+      "pickItem": "Find an item",
+      "nothingFound": "Nothing found",
+      "quantity": "Quantity",
+      "price": "Price (Qiymət)",
+      "amount": "Amount",
+      "vatRate": "% VAT",
+      "vat": "VAT",
+      "total": "Total (Cəmi)",
+      "add": "Add a line",
+      "remove": "Remove the line",
+      "empty": "No lines yet. Add the first one."
+    },
+    "rates": {
+      "18": "18%",
+      "0": "0%",
+      "none": "Without VAT"
+    },
+    "totals": {
+      "vat": "VAT",
+      "total": "Total"
+    },
+    "states": {
+      "draft": "Not posted",
+      "posted": "Posted",
+      "marked": "Marked for deletion"
+    },
+    "problems": {
+      "legalEntityId": "Choose the organization",
+      "itemId": "Choose the item",
+      "quantity": "Enter the quantity: a number not below zero",
+      "price": "Enter the price: a number not below zero",
+      "tooBig": "The amount is too large"
+    },
+    "list": {
+      "state": "State",
+      "date": "Date",
+      "number": "Number",
+      "organization": "Organization",
+      "total": "Amount",
+      "author": "Author",
+      "comment": "Comment",
+      "empty": "No documents yet",
+      "more": "The newest 500 documents are shown."
+    },
+    "vatSetting": {
+      "title": "VAT",
+      "text": "How a new document counts VAT. A written document keeps its own mode; it is changed in the document.",
+      "name": "VAT calculation method (ƏDV hesablanma üsulu)",
+      "saved": "Saved",
+      "save": "Save",
+      "readOnly": "Only an accountant with the right to change the settings can change it."
     }
   },
   "erpWarehouse": {
