@@ -89,6 +89,13 @@ const HR = "http://localhost/api/v1/mtm/attendance"
 const TIME = "http://localhost/api/v2/mtm/mobile/route-field/attendance"
 const PASSWORD = "Fictional-Kabinet-2026!"
 const json = async (response: Response) => ({ status: response.status, body: await response.json() })
+/**
+ * A day counted from today in Baku, «YYYY-MM-DD» — the server's own today for these companies. The requests below
+ * are dated by it and not by the calendar: an employee may not ask for days that touch a request of theirs already
+ * waiting or approved, and Kamran's leave (today … +4) and his sick days (+30, +31) are counted from today. A request
+ * on written days (5–6 April 2027) met them on 5–7 March and on 1–6 April 2027 and was refused, with no code changed.
+ */
+const fromToday = (days: number) => new Date(Date.now() + 4 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)
 const pdfOf = async () => { const made = await PDFDocument.create(); made.addPage([595.28, 841.89]); return Buffer.from(await made.save()) }
 
 pgDescribe("«Kabinetim» on real PostgreSQL", () => {
@@ -300,9 +307,10 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect(marked.body.data.days[0]).toMatchObject({ date: drawn.body.data.today.date, status: "STARTED", completedAt: null })
     expect(marked.body.data.days[0].workedSeconds).toBeGreaterThan(7000)
 
+    const sickFrom = fromToday(41), sickTo = fromToday(42)
     const sent = await json(await requests.POST(kab("/requests", { method: "POST", cookie: cookie.value, body: {
-      clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: "2027-02-01", endDate: "2027-02-02", reason: "Həkim tövsiyəsi", attachmentIds: [] } })))
-    expect(sent, JSON.stringify(sent.body)).toMatchObject({ status: 201, body: { data: { request: { status: "PENDING", startDate: "2027-02-01" } } } })
+      clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: sickFrom, endDate: sickTo, reason: "Həkim tövsiyəsi", attachmentIds: [] } })))
+    expect(sent, JSON.stringify(sent.body)).toMatchObject({ status: 201, body: { data: { request: { status: "PENDING", startDate: sickFrom } } } })
     const listed = await json(await requests.GET(kab("/requests", { cookie: cookie.value })))
     expect(listed.body.data.items.map((item: { id: string }) => item.id)).toContain(sent.body.data.request.id)
     expect((await json(await panel.GET(kab("/panel", { cookie: cookie.value })))).body.data.requests.pending).toBe(1)
@@ -314,7 +322,7 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect(withdrawn).toMatchObject({ status: 200, body: { data: { request: { status: "CANCELLED" } } } })
     // A write from another site, with the cookie the browser would send, writes nothing.
     expect((await requests.POST(kab("/requests", { method: "POST", cookie: cookie.value, origin: "https://evil.example", body: {
-      clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: "2027-03-01", endDate: "2027-03-01", reason: "Başqa sayt", attachmentIds: [] } }))).status).toBe(403)
+      clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: fromToday(69), endDate: fromToday(69), reason: "Başqa sayt", attachmentIds: [] } }))).status).toBe(403)
   })
 
   it("opens the person's own turn to sign with a fresh link, and the signed copy after", async () => {
@@ -468,8 +476,10 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect(await json(await approvals.GET(kab("/team/approvals", { cookie: aynur.cookie.value })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
     expect(await json(await teamToday.GET(kab("/team/today", { cookie: aynur.cookie.value })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
 
+    // Far enough from today to touch nobody's earlier request: Kamran's leave and sick days stand from the case above.
+    const askedFrom = fromToday(104), askedTo = fromToday(105)
     const askAs = async (cookie: string | null, reason: string) => {
-      const sent = await json(await requests.POST(kab("/requests", { method: "POST", cookie, body: { clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: "2027-04-05", endDate: "2027-04-06", reason, attachmentIds: [] } })))
+      const sent = await json(await requests.POST(kab("/requests", { method: "POST", cookie, body: { clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: askedFrom, endDate: askedTo, reason, attachmentIds: [] } })))
       expect(sent.status, JSON.stringify(sent.body)).toBe(201)
       return sent.body.data.request.id as string
     }
@@ -554,7 +564,7 @@ pgDescribe("«Kabinetim» on real PostgreSQL", () => {
     expect(board.body.data.people.map((person: { name: string }) => person.name)).toEqual(["Aynur Məmmədova"])
     // «Təsdiq gözləyənlər» from the phone: the kabinet's queue, decided by the same rule.
     expect(await json(await tApprovals.GET(time("/team-approvals", { token })))).toMatchObject({ status: 403, body: { code: "KABINET_NOT_A_LEAD" } })
-    const asked = await json(await requests.POST(kab("/requests", { method: "POST", cookie: token, body: { clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: "2027-05-10", endDate: "2027-05-11", reason: "Telefondan baxılan müraciət", attachmentIds: [] } })))
+    const asked = await json(await requests.POST(kab("/requests", { method: "POST", cookie: token, body: { clientRequestId: randomUUID(), kind: "SICK_LEAVE", unit: "DAYS", startDate: fromToday(139), endDate: fromToday(140), reason: "Telefondan baxılan müraciət", attachmentIds: [] } })))
     expect(asked.status, JSON.stringify(asked.body)).toBe(201)
     const askedId = asked.body.data.request.id as string
     const queue = await json(await tApprovals.GET(time("/team-approvals", { token: kamran.cookie.value })))
