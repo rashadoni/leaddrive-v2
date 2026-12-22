@@ -1,3 +1,4 @@
+import { shownProductName } from "@/lib/voice-agent/pharmacy/shown-product-name"
 import { Prisma } from "@prisma/client"
 
 import { readOrgChosenCurrency } from "@/lib/org-default-currency"
@@ -68,7 +69,7 @@ async function feedCatalog(source: string, scopeKey: string): Promise<OrderCatal
   const { version, observedAt, feed } = await readSnapshot(source, scopeKey)
   const row = (item: FeedItem): CatalogRow => {
     const stock = catalogStock(item)
-    return { externalId: item.externalId, itemCode: item.itemCode, name: item.nameAz?.trim() || item.name, sourceName: item.name,
+    return { externalId: item.externalId, itemCode: item.itemCode, name: shownProductName(item), sourceName: item.name,
       price: orderPrice(item, observedAt), stock: stock ? { quantity: stock.quantity, orMore: "orMore" in stock } : null }
   }
   return {

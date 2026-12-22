@@ -29,6 +29,7 @@ import { BOOKING_REQUEST_NOTIFICATION_ENTITY, bookingRequestNotificationUrl } fr
 import { BOOKING_BIRTHDAY_NOTIFICATION_ENTITY, bookingBirthdayNotificationUrl } from "@/lib/booking/birthday-notification"
 import { AI_BUDGET_NOTIFICATION_ENTITY, AI_BUDGET_NOTIFICATION_URL } from "@/lib/ai/budget-exhausted-notification"
 import { COMPANY_MAIL_NOTIFICATION_ENTITY, COMPANY_MAIL_NOTIFICATION_URL } from "@/lib/company-mail/notification"
+import { WHATSAPP_NUMBER_NOTIFICATION_ENTITY, WHATSAPP_NUMBER_NOTIFICATION_URL } from "@/lib/whatsapp-number-notice"
 import { readAttendanceFeature } from "@/lib/mtm/attendance-feature"
 import { SEQUENCE_DIGEST_ENTITY, SEQUENCE_DIGEST_URL } from "@/lib/sequence-digest-contract"
 import { discussionNoticeUrl } from "@/lib/discussions/model"
@@ -108,6 +109,7 @@ function getNotificationUrl(notification: NotificationTarget) {
   if (notification.entityType === BOOKING_BIRTHDAY_NOTIFICATION_ENTITY) return bookingBirthdayNotificationUrl()
   if (notification.entityType === AI_BUDGET_NOTIFICATION_ENTITY) return AI_BUDGET_NOTIFICATION_URL
   if (notification.entityType === COMPANY_MAIL_NOTIFICATION_ENTITY) return COMPANY_MAIL_NOTIFICATION_URL
+  if (notification.entityType === WHATSAPP_NUMBER_NOTIFICATION_ENTITY) return WHATSAPP_NUMBER_NOTIFICATION_URL
   const discussion = discussionNoticeUrl(notification.entityType, notification.entityId)
   if (discussion) return discussion
   const list = notificationListUrls[notification.entityType]

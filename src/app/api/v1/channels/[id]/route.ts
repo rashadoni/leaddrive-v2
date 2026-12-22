@@ -141,9 +141,16 @@ export async function PUT(
         ? { settings: channelSettingsForUpdate(row.channelType, d.settings, row.settings) }
         : {}
 
+      // The form knows a WhatsApp key only as `apiKey`, and a send reads `accessToken` first
+      // (lib/whatsapp, resolveWhatsAppConfig). A number connected by Meta's button keeps its key in
+      // `accessToken`, so a new key pasted into the form was stored beside the old one and never used:
+      // the number went on failing with the key that had expired. A new key, in either name, is the
+      // number's key.
+      const newWhatsAppKey = d.accessToken ?? d.apiKey
       const data = isWa
         ? {
             ...d,
+            ...(newWhatsAppKey !== undefined ? { accessToken: newWhatsAppKey } : {}),
             apiKey:      d.accessToken       ?? d.apiKey,
             phoneNumber: d.phoneNumberId     ?? d.phoneNumber,
             webhookUrl:  d.businessAccountId ?? d.webhookUrl,

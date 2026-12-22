@@ -62,6 +62,10 @@ export const ENTITY_TO_MODULE: Record<string, string> = {
   // The company mail got connected, stopped working or was given up (COMPANY_MAIL_NOTIFICATION_ENTITY,
   // src/lib/company-mail/notification.ts) — for the administrators, under the always-on module, as above.
   mail_domain: "settings",
+  // A WhatsApp number's key stopped working, works again or runs out soon; Meta decided on a signing template
+  // (WHATSAPP_NUMBER_NOTIFICATION_ENTITY, src/lib/whatsapp-number-notice.ts) — for the administrators, under the
+  // always-on module, as above: a key that died stops codes for an organization with any set of modules.
+  whatsapp_number: "settings",
   // The 9 o'clock «touches today» line of a sales sequence (SEQUENCE_DIGEST_ENTITY,
   // src/lib/sequence-touch-digest.ts) — Sales, where the touch queue lives.
   sequence_touches: "deals",

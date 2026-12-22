@@ -17,6 +17,7 @@ import { runPendingOutcomes } from "@/lib/requests/outcome"
 import { runTrialUpkeep } from "@/lib/trial/owner-trials"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
+import { isWhatsAppUpkeepMinute, whatsAppUpkeepTick } from "@/lib/whatsapp-upkeep-tick"
 
 /**
  * Missed-promise escalation.
@@ -130,7 +131,10 @@ export async function POST(req: NextRequest) {
 function analyseCallsAfterTheAnswer(now: Date) {
   // Two minutes of every five, each with its own lease: a recorded call of a person is first made readable
   // (lib/calls/track-transcription), and the analysis takes it on its next minute.
-  const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick : null
+  // Once an hour, on a minute of its own: does Meta still accept every WhatsApp number's key, and does the
+  // number LeadDrive writes from hold its signing templates (lib/whatsapp-upkeep-tick).
+  const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick
+    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : null
   if (!tick) return
   try {
     after(() => runWithRlsBypass(() => tick(now)))

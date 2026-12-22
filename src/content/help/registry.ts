@@ -65,6 +65,7 @@ export type HelpSlug =
   | "loyalty-tiers"
   | "loyalty-earn-rules"
   | "loyalty-promo-codes"
+  | "loyalty-campaigns"
   | "loyalty-pos"
   | "cdp-insights"
   | "cdp-merge-queue"
@@ -996,6 +997,19 @@ export const HELP_REGISTRY: Record<HelpSlug, ArticleEntry> = {
       en: lazy(() => import("./loyalty-earn-rules/en")),
       ru: lazy(() => import("./loyalty-earn-rules/ru")),
       az: lazy(() => import("./loyalty-earn-rules/az")),
+    },
+  },
+  "loyalty-campaigns": {
+    title: { en: "Campaigns", ru: "Кампании", az: "Kampaniyalar" },
+    subtitle: {
+      en: "Receipt campaigns with instant prizes: set one up, review receipts, hand prizes over.",
+      ru: "Акции по чекам с мгновенными призами: создать, проверить чеки, выдать призы.",
+      az: "Qəbzlə uduşlu kampaniyalar: qurmaq, qəbzləri yoxlamaq, hədiyyələri vermək.",
+    },
+    content: {
+      en: lazy(() => import("./loyalty-campaigns/en")),
+      ru: lazy(() => import("./loyalty-campaigns/ru")),
+      az: lazy(() => import("./loyalty-campaigns/az")),
     },
   },
   "loyalty-promo-codes": {

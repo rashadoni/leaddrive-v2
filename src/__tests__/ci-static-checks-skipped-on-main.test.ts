@@ -147,12 +147,18 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     // Postgres is a plain postgres:16 (a deploy gate that asked for `vector`
     // stopped every deploy until #522). It runs on every pull request that
     // reaches main, which is the only way its code can.
+    //
+    // The schema headroom is stopped on the pull request that would use it up.
+    // The deploy prints the same number inside «Generate Prisma client» and
+    // does not judge it: two pull requests that were each fine must not hold up
+    // a release together (ci-measure-prisma-dmmf.test.ts holds both places).
     expect(uncovered).toEqual([
       "Contract search database gate",
       "PII column-wrap lint guard",
       "ERP rule tests",
       "ERP marks vs test report",
       "Upload ERP test report",
+      "Prisma schema headroom (BLOCKING)",
     ])
     expect(deploy).toContain("npm run lint:pii-columns")
     // Since 2026-12-07 the deploy's gates run in two halves as well; the full
