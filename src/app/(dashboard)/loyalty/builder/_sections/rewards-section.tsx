@@ -1,32 +1,22 @@
 "use client"
 
 /**
- * D8 Loyalty Builder — "Rewards" tab (redeem catalog admin, Phase 2).
- *
- * CRUD over /api/v1/loyalty-rewards: the tenant defines what members can spend
- * their points on (name, description, pointsCost, optional stockLimit). Members
- * redeem these from the portal (Phase 3). Same shape as the Tiers/Earning/Promos
- * sections; takes the `embedded` prop so the Builder renders it tab-style.
+ * What customers spend their points on: the list and one form of three questions — what the gift is, how many points it
+ * costs, how many there are — with the card a customer sees beside it, and what the cost means in purchases when the
+ * program has a rule that gives points by the amount.
  */
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { MotionCard } from "@/components/ui/motion"
-import { HelpButton } from "@/components/help/help-button"
-import { InfoHint } from "@/components/info-hint"
-import { LoyaltyFormActions } from "@/components/loyalty/loyalty-form-actions"
+import { Coffee, Coins, Gift, Infinity as Endless, Package, PackageCheck, Percent, Plus, Save, ShoppingBag, Sparkles, Truck, type LucideIcon } from "lucide-react"
+import { CatalogHead, CatalogRow, FirstLook, FormHead, Loading, OnOff, Refused, useCatalog } from "@/components/loyalty/guided/catalog"
+import { ChoiceTile, Chip, GuidedLayout, IconTile, Labeled, PreviewFrame, Question, StepCard, StepNav, SwitchLine, Unit } from "@/components/loyalty/guided/guided"
 import { LoyaltyConfirmDialog } from "@/components/loyalty/loyalty-confirm-dialog"
-import {
-  Gift,
-  Plus,
-  RefreshCw,
-  X,
-  AlertCircle,
-  Pencil,
-  Trash2,
-} from "lucide-react"
 import { loyaltyNumber } from "@/components/loyalty/loyalty-number"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { getCurrencySymbol } from "@/lib/currency"
 
-interface LoyaltyRewardRow {
+interface RewardRow {
   id: string
   name: string
   description: string | null
@@ -34,369 +24,166 @@ interface LoyaltyRewardRow {
   stockLimit: number | null
   isActive: boolean
 }
+type Gap = "name" | "cost" | "stock"
 
-interface FormState {
-  name: string
-  description: string
-  pointsCost: string
-  stockLimit: string
-  isActive: boolean
-}
-
-const EMPTY_FORM: FormState = {
-  name: "",
-  description: "",
-  pointsCost: "",
-  stockLimit: "",
-  isActive: true,
-}
-
-const REWARD_EXAMPLES = [
-  { key: "freeCoffee", name: "Free coffee", pointsCost: "100" },
-  { key: "discount10", name: "10% discount", pointsCost: "250" },
-  { key: "giftItem", name: "Gift item", pointsCost: "500" },
-  { key: "freeDelivery", name: "Free delivery", pointsCost: "150" },
-] as const
+const IDEAS: Array<{ key: "freeCoffee" | "discount10" | "giftItem" | "freeDelivery"; icon: LucideIcon; cost: string }> = [
+  { key: "freeCoffee", icon: Coffee, cost: "100" },
+  { key: "discount10", icon: Percent, cost: "250" },
+  { key: "giftItem", icon: Gift, cost: "500" },
+  { key: "freeDelivery", icon: Truck, cost: "150" },
+]
+const digits = (value: string) => value.replace(/\D/g, "")
 
 export function RewardsSection({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("slice2.loyaltyRewards")
-  const locale = useLocale()
+  const g = useTranslations("slice2.loyaltyGuide.reward")
   const tc = useTranslations("slice2.common")
+  const locale = useLocale()
+  const { rows, failed, busy, load, send } = useCatalog<RewardRow>("/api/v1/loyalty-rewards", "rewards")
+  const [open, setOpen] = useState<RewardRow | "new" | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+  const [going, setGoing] = useState<RewardRow | null>(null)
 
-  const [rewards, setRewards] = useState<LoyaltyRewardRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  if (open) return <RewardForm row={open === "new" ? null : open} busy={busy} send={send} onDone={() => setOpen(null)} />
 
-  const [showForm, setShowForm] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormState>(EMPTY_FORM)
-  const [deleteTarget, setDeleteTarget] = useState<LoyaltyRewardRow | null>(null)
-
-  async function load() {
-    setLoading(true)
-    setError(null)
-    try {
-      const r = await fetch("/api/v1/loyalty-rewards")
-      if (!r.ok) throw new Error("fetch failed")
-      const j = await r.json()
-      setRewards(j.rewards ?? [])
-    } catch {
-      setError(tc("errorFetchFailed"))
-    } finally {
-      setLoading(false)
-    }
+  async function change(row: RewardRow, isActive: boolean) {
+    const answer = await send("PATCH", `/${row.id}`, { isActive })
+    setRefused(answer.ok ? null : tc("errorGeneric"))
   }
-
-  useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  function openCreate() {
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setShowForm(true)
+  async function remove(row: RewardRow) {
+    const answer = await send("DELETE", `/${row.id}`)
+    setGoing(null)
+    setRefused(answer.ok ? null : tc("errorDeleteFailed"))
   }
-
-  function openEdit(row: LoyaltyRewardRow) {
-    setEditingId(row.id)
-    setForm({
-      name: row.name,
-      description: row.description ?? "",
-      pointsCost: String(row.pointsCost),
-      stockLimit: row.stockLimit === null ? "" : String(row.stockLimit),
-      isActive: row.isActive,
-    })
-    setShowForm(true)
-  }
-
-  function closeForm() {
-    setShowForm(false)
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-  }
-
-  function applyExample(example: (typeof REWARD_EXAMPLES)[number]) {
-    setForm({
-      ...form,
-      name: t(`examples.${example.key}`),
-      description: t(`exampleDescriptions.${example.key}`),
-      pointsCost: example.pointsCost,
-      isActive: true,
-    })
-  }
-
-  async function submit() {
-    setBusy(true)
-    setError(null)
-    try {
-      const pointsCost = Number(form.pointsCost)
-      if (!Number.isInteger(pointsCost) || pointsCost <= 0) {
-        throw new Error(t("errorPointsCost"))
-      }
-      if (!form.name.trim()) throw new Error(t("errorNameRequired"))
-      const stockLimit = form.stockLimit.trim() === "" ? null : Number(form.stockLimit)
-      if (stockLimit !== null && (!Number.isInteger(stockLimit) || stockLimit < 0)) {
-        throw new Error(t("errorStockLimit"))
-      }
-      const body = {
-        name: form.name.trim(),
-        description: form.description.trim() || null,
-        pointsCost,
-        stockLimit,
-        isActive: form.isActive,
-      }
-      const r = await fetch(
-        editingId ? `/api/v1/loyalty-rewards/${editingId}` : "/api/v1/loyalty-rewards",
-        {
-          method: editingId ? "PATCH" : "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        },
-      )
-      if (!r.ok) {
-        const j = await r.json().catch(() => ({}))
-        throw new Error(j.error || tc("errorGeneric"))
-      }
-      closeForm()
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorGeneric"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function remove(row: LoyaltyRewardRow) {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const r = await fetch(`/api/v1/loyalty-rewards/${row.id}`, { method: "DELETE" })
-      if (!r.ok) throw new Error(tc("errorDeleteFailed"))
-      setDeleteTarget(null)
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tc("errorDeleteFailed"))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const make = <Button size="lg" className="px-6" onClick={() => { setRefused(null); setOpen("new") }} data-testid="catalog-new"><Plus /> {t("newReward")}</Button>
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <header className={`mb-6 flex items-start gap-4 flex-wrap ${embedded ? "justify-end" : "justify-between"}`}>
-        {!embedded && (
-          <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <Gift className="w-8 h-8 text-primary" />
-              {t("title")}
-              {/* loyalty-rewards has no Help article yet (the help-content area is
-                  owned by a parallel session); reuse the registered Builder slug.
-                  This header only renders when NOT embedded — the Builder always
-                  embeds it, so it's effectively unused in the live path. */}
-              <HelpButton slug="loyalty-builder" variant="label" />
-            </h1>
-            <p className="text-muted-foreground mt-2 max-w-2xl">{t("subtitle")}</p>
-          </div>
-        )}
-        <div className="flex gap-2">
-          <button
-            onClick={openCreate}
-            disabled={busy}
-            className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted disabled:opacity-50"
-          >
-            <Plus className="w-4 h-4" />
-            {t("newReward")}
-          </button>
-          <button
-            onClick={load}
-            disabled={loading || busy}
-            className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted disabled:opacity-50"
-            aria-label={tc("refresh")}
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-      </header>
-
-      {error && (
-        <MotionCard className="mb-4 p-4 border border-destructive bg-destructive/10 rounded-lg flex items-start gap-2">
-          <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-          <p className="text-sm">{error}</p>
-        </MotionCard>
-      )}
-
-      {showForm && (
-        <MotionCard className="mb-6 p-4 border border-border rounded-lg">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-semibold">
-              {editingId ? t("editReward") : t("createReward")}
-            </h2>
-            <button onClick={closeForm} className="p-1 rounded hover:bg-muted" aria-label={tc("close")}>
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <LoyaltyFormActions
-            busy={busy}
-            cancelLabel={tc("cancel")}
-            submitLabel={tc("save")}
-            helperText={tc("liveFormHint")}
-            onCancel={closeForm}
-            onSubmit={submit}
-          />
-          <div className="mb-4">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">{t("examplesTitle")}</p>
-            <div className="flex flex-wrap gap-2">
-              {REWARD_EXAMPLES.map((example) => (
-                <button
-                  key={example.key}
-                  type="button"
-                  onClick={() => applyExample(example)}
-                  className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted"
-                >
-                  {t(`examples.${example.key}`)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="mb-4 rounded-lg border bg-muted/60 p-3 text-sm">
-            <p className="font-medium">{t("portalPreviewTitle")}</p>
-            <p className="mt-1 text-muted-foreground">
-              {t("portalPreviewBody", {
-                name: form.name || t("fieldName"),
-                points: loyaltyNumber(Number(form.pointsCost || 0), locale),
-              })}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="md:col-span-2">
-              <label className="block text-xs font-medium mb-1">{t("fieldName")}</label>
-              <input
-                type="text"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={t("phName")}
-                className="w-full px-3 py-2 border border-input rounded-md text-sm"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-xs font-medium mb-1">{t("fieldDescription")}</label>
-              <input
-                type="text"
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                className="w-full px-3 py-2 border border-input rounded-md text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                {t("fieldPointsCost")} <InfoHint text={t("hintPointsCost")} />
-              </label>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={form.pointsCost}
-                onChange={(e) => setForm({ ...form, pointsCost: e.target.value })}
-                className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                {t("fieldStockLimit")} <InfoHint text={t("hintStockLimit")} />
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={form.stockLimit}
-                onChange={(e) => setForm({ ...form, stockLimit: e.target.value })}
-                placeholder={t("phUnlimited")}
-                className="w-full px-3 py-2 border border-input rounded-md text-sm font-mono"
-              />
-            </div>
-            <div className="flex items-center gap-2 md:col-span-2">
-              <input
-                id="reward-active"
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-              />
-              <label htmlFor="reward-active" className="text-sm cursor-pointer select-none">
-                {t("fieldActive")}
-              </label>
-            </div>
-          </div>
-        </MotionCard>
-      )}
-
-      {loading ? (
-        <p className="text-sm text-muted-foreground py-8 text-center">{tc("loading")}</p>
-      ) : rewards.length === 0 ? (
-        <MotionCard className="p-8 text-center border border-dashed border-border rounded-lg">
-          <Gift className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-          <p className="text-sm font-medium">{t("emptyTitle")}</p>
-          <p className="text-xs text-muted-foreground mt-1">{t("emptyDesc")}</p>
-        </MotionCard>
-      ) : (
-        <div className="space-y-2">
-          {rewards.map((r) => (
-            <MotionCard
-              key={r.id}
-              className="p-4 border border-border rounded-lg flex items-center justify-between gap-4"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium truncate">{r.name}</span>
-                  {!r.isActive && (
-                    <span className="text-[10px] uppercase tracking-wide rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
-                      {t("statusInactive")}
-                    </span>
-                  )}
-                </div>
-                {r.description && <p className="text-xs text-muted-foreground truncate">{r.description}</p>}
+    <div className="mx-auto max-w-6xl">
+      <CatalogHead icon={Gift} tint="orange" title={t("title")} text={t("subtitle")} help="loyalty-builder" embedded={embedded}>{rows && rows.length > 0 && make}</CatalogHead>
+      {refused && <Refused text={refused} />}
+      {failed && !rows && <Refused text={tc("errorFetchFailed")} onRetry={() => void load()} />}
+      {!rows && !failed && <Loading />}
+      {rows?.length === 0 && <FirstLook icon={Gift} tint="orange" title={t("emptyTitle")} text={t("emptyDesc")}>{make}</FirstLook>}
+      {rows && rows.length > 0 && (
+        <OnOff rows={rows}>
+          {(shown) => shown.map((row) => (
+            <CatalogRow key={row.id} active={row.isActive} busy={busy} onActive={(next) => void change(row, next)} onEdit={() => { setRefused(null); setOpen(row) }} onDelete={() => setGoing(row)} picture={<IconTile icon={Gift} tint="orange" />} title={row.name} text={row.description}>
+              <div className="@[720px]:w-36 @[720px]:text-right">
+                <p className="text-base font-semibold tabular-nums">{g("points", { count: loyaltyNumber(row.pointsCost, locale) })}</p>
+                <p className="text-sm text-muted-foreground">{row.stockLimit === null ? t("unlimited") : t("inStock", { n: loyaltyNumber(row.stockLimit, locale) })}</p>
               </div>
-              <div className="flex items-center gap-4 shrink-0">
-                <div className="text-right">
-                  <p className="font-mono text-sm font-semibold">
-                    {loyaltyNumber(r.pointsCost, locale)} <span className="text-xs font-normal text-muted-foreground">{t("pts")}</span>
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {r.stockLimit === null ? t("unlimited") : t("inStock", { n: r.stockLimit })}
-                  </p>
-                </div>
-                <button onClick={() => openEdit(r)} className="p-1.5 rounded hover:bg-muted" aria-label={tc("edit")}>
-                  <Pencil className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => setDeleteTarget(r)}
-                  disabled={busy}
-                  className="p-1.5 rounded text-destructive hover:bg-destructive/10 disabled:opacity-50"
-                  aria-label={tc("delete")}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </MotionCard>
+            </CatalogRow>
           ))}
-        </div>
+        </OnOff>
       )}
       <LoyaltyConfirmDialog
-        open={!!deleteTarget}
-        title={deleteTarget ? t("deleteDialogTitle", { name: deleteTarget.name }) : ""}
-        description={deleteTarget ? t("confirmDelete", { name: deleteTarget.name }) : ""}
-        confirmLabel={tc("delete")}
-        cancelLabel={tc("cancel")}
-        busy={busy}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null)
-        }}
-        onConfirm={() => {
-          if (deleteTarget) void remove(deleteTarget)
-        }}
+        open={Boolean(going)} busy={busy} confirmLabel={tc("delete")} cancelLabel={tc("cancel")}
+        title={going ? t("deleteDialogTitle", { name: going.name }) : ""} description={g("deleteText")}
+        onOpenChange={(next) => { if (!next) setGoing(null) }} onConfirm={() => { if (going) void remove(going) }}
       />
+    </div>
+  )
+}
+
+/** Points per unit of money by the program's own purchase rule; null when it has none that counts by the amount. */
+function usePurchaseRate(): number | null {
+  const [rate, setRate] = useState<number | null>(null)
+  useEffect(() => {
+    let gone = false
+    fetch("/api/v1/loyalty-earn-rules")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((json: { rules?: Array<{ trigger: string; pointsRate: number | null; isActive: boolean }> } | null) => {
+        const rule = json?.rules?.find((one) => one.trigger === "purchase" && one.isActive && (one.pointsRate ?? 0) > 0)
+        if (!gone) setRate(rule?.pointsRate ?? null)
+      })
+      .catch(() => {})
+    return () => { gone = true }
+  }, [])
+  return rate
+}
+
+function RewardForm({ row, busy, send, onDone }: { row: RewardRow | null; busy: boolean; send: ReturnType<typeof useCatalog<RewardRow>>["send"]; onDone: () => void }) {
+  const t = useTranslations("slice2.loyaltyRewards")
+  const g = useTranslations("slice2.loyaltyGuide.reward")
+  const c = useTranslations("slice2.loyaltyGuide.common")
+  const tc = useTranslations("slice2.common")
+  const locale = useLocale()
+  const symbol = getCurrencySymbol()
+  const rate = usePurchaseRate()
+  const [draft, setDraft] = useState({ name: row?.name ?? "", note: row?.description ?? "", cost: row ? String(row.pointsCost) : "", limited: row?.stockLimit != null, stock: row?.stockLimit != null ? String(row.stockLimit) : "", isActive: row?.isActive ?? true })
+  const [gap, setGap] = useState<Gap | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const change = (part: Partial<typeof draft>) => { setDraft((now) => ({ ...now, ...part })); setGap(null); setRefused(null) }
+  const said = (one: Gap) => (gap === one ? g(`gaps.${one}`) : null)
+  const cost = Number(draft.cost) || 0
+
+  useEffect(() => {
+    if (gap) top.current?.querySelector<HTMLElement>("[data-problem] input")?.focus()
+  }, [gap])
+
+  async function save() {
+    if (!draft.name.trim()) return setGap("name")
+    if (cost <= 0) return setGap("cost")
+    if (draft.limited && draft.stock === "") return setGap("stock")
+    const answer = await send(row ? "PATCH" : "POST", row ? `/${row.id}` : "", { name: draft.name.trim(), description: draft.note.trim() || null, pointsCost: cost, stockLimit: draft.limited ? Number(draft.stock) : null, isActive: draft.isActive })
+    if (answer.ok) return onDone()
+    setRefused(tc("errorGeneric"))
+  }
+
+  const has = Math.round(cost * 0.6)
+  return (
+    <div ref={top} className="mx-auto max-w-6xl" data-testid="reward-form">
+      <FormHead title={row ? row.name : t("newReward")} back={g("back")} onBack={onDone} />
+      {refused && <Refused text={refused} />}
+      <GuidedLayout preview={
+        <PreviewFrame title={g("preview.title")} text={g("preview.text")} testId="preview-reward">
+          <div className="rounded-2xl bg-card p-5 text-center" aria-hidden>
+            <IconTile icon={IDEAS.find((idea) => t(`examples.${idea.key}`) === draft.name)?.icon ?? Gift} tint="orange" size="lg" className="mx-auto" />
+            <p className="mt-3 break-words text-lg font-bold leading-snug">{draft.name.trim() || g("unnamed")}</p>
+            {draft.note.trim() && <p className="mt-0.5 break-words text-sm leading-5 text-muted-foreground">{draft.note.trim()}</p>}
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3.5 py-1.5 text-sm font-bold text-orange-900 dark:bg-orange-950/60 dark:text-orange-100"><Coins className="h-4 w-4" /> {g("points", { count: loyaltyNumber(cost, locale) })}</p>
+            {cost > 1 && (
+              <div className="mt-5 text-left">
+                <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full w-3/5 rounded-full bg-primary" /></div>
+                <p className="mt-1.5 text-sm text-muted-foreground">{g("preview.left", { has: loyaltyNumber(has, locale), left: loyaltyNumber(cost - has, locale) })}</p>
+              </div>
+            )}
+          </div>
+          {cost > 0 && rate !== null && <p className="mt-4 flex items-start gap-2.5 text-sm leading-6" data-testid="reward-means"><ShoppingBag className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />{g("preview.means", { amount: `${loyaltyNumber(Math.ceil(cost / rate), locale)} ${symbol}` })}</p>}
+        </PreviewFrame>
+      }>
+        <StepCard title={g("title")} text={g("text")} footer={
+          <StepNav back={onDone} backLabel={tc("cancel")}><Button type="button" size="lg" className="max-sm:order-first max-sm:w-full" aria-disabled={busy} onClick={() => void save()} data-testid="form-save"><Save /> {tc("save")}</Button></StepNav>
+        }>
+          <Question icon={Gift} tint="orange" title={g("name.title")} hint={g("name.hint")}>
+            {!row && !draft.name && (
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">{c("ideas")}</span>
+                {IDEAS.map((idea) => <Chip key={idea.key} testId={`idea-${idea.key}`} onClick={() => change({ name: t(`examples.${idea.key}`), note: g(`ideas.${idea.key}`), cost: draft.cost || idea.cost })}><idea.icon aria-hidden /> {t(`examples.${idea.key}`)}</Chip>)}
+              </div>
+            )}
+            <div className="grid gap-4">
+              <Labeled label={t("fieldName")} problem={said("name")}>{(props) => <Input {...props} value={draft.name} maxLength={100} placeholder={t("phName")} className="h-12 text-lg font-semibold md:text-lg" onChange={(event) => change({ name: event.target.value })} data-testid="reward-name" />}</Labeled>
+              <Labeled label={g("name.note")}>{(props) => <Input {...props} value={draft.note} maxLength={500} placeholder={g("name.noteExample")} className="h-11" onChange={(event) => change({ note: event.target.value })} data-testid="reward-note" />}</Labeled>
+            </div>
+          </Question>
+          <Question icon={Coins} tint="amber" title={g("cost.title")} hint={g("cost.hint")}>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              <Labeled label={g("cost.label")} problem={said("cost")} className="w-44">{(props) => <Unit unit={t("pts")}><Input {...props} inputMode="numeric" value={draft.cost} maxLength={9} className="h-12 pr-14 text-xl font-bold tabular-nums md:text-xl" onChange={(event) => change({ cost: digits(event.target.value) })} data-testid="reward-cost" /></Unit>}</Labeled>
+              <div className="flex flex-wrap gap-2 pb-1.5">{["100", "250", "500", "1000"].map((ready) => <Chip key={ready} selected={draft.cost === ready} onClick={() => change({ cost: ready })}>{loyaltyNumber(Number(ready), locale)}</Chip>)}</div>
+            </div>
+          </Question>
+          <Question icon={PackageCheck} tint="teal" title={g("stock.title")}>
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={g("stock.title")}>
+              <ChoiceTile selected={!draft.limited} icon={Endless} tint="teal" title={g("stock.endless")} text={g("stock.endlessText")} onClick={() => change({ limited: false })} testId="stock-endless" />
+              <ChoiceTile selected={draft.limited} icon={Package} tint="teal" title={g("stock.limited")} text={g("stock.limitedText")} onClick={() => change({ limited: true })} testId="stock-limited" />
+            </div>
+            {draft.limited && <Labeled label={g("stock.label")} problem={said("stock")} className="mt-4 w-44">{(props) => <Unit unit={g("stock.unit")}><Input {...props} inputMode="numeric" value={draft.stock} maxLength={7} className="h-11 pr-14 font-semibold tabular-nums" onChange={(event) => change({ stock: digits(event.target.value) })} data-testid="reward-stock" /></Unit>}</Labeled>}
+          </Question>
+          <SwitchLine checked={draft.isActive} onChange={(isActive) => change({ isActive })} icon={Sparkles} title={draft.isActive ? g("active.on") : g("active.off")} text={draft.isActive ? undefined : g("active.offText")} testId="form-active" />
+        </StepCard>
+      </GuidedLayout>
     </div>
   )
 }
