@@ -1,0 +1,15 @@
+{
+ "key": "015",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/015-receipt-quantity-posting",
+  "taken_at": "2026-12-22",
+  "history": [
+   {
+    "date": "2026-12-22",
+    "what": "take",
+    "branch": "erp/015-receipt-quantity-posting"
+   }
+  ]
+ }
+}
