@@ -716,6 +716,16 @@ const authMiddleware = auth(async (req) => {
           nonce,
         )
       }
+    // Shoppers of one store share its address; the campaign's routes limit each number themselves.
+    } else if (pathname.startsWith("/api/v1/public/loyalty-win/")) {
+      const key = `loyalty-win:${ip}`
+      if (!checkRateLimit(key, RATE_LIMIT_CONFIG.loyaltyCampaign)) {
+        log429("loyalty-win", key, "/api/v1/public/loyalty-win/[token]")
+        return withCspHeaders(
+          NextResponse.json({ success: false, code: "SLOW_DOWN" }, { status: 429 }),
+          nonce,
+        )
+      }
     // Stricter limit for AI chat (expensive)
     } else if (pathname.includes("/portal-chat")) {
       const key = `chat:${ip}`

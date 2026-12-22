@@ -15812,6 +15812,106 @@ model LoyaltyTillPurchase {
   @@map("loyalty_till_purchases")
 }
 
+/// A receipt campaign: the shopper scans the QR in the store, confirms the number, photographs the
+/// receipt, and an accepted receipt opens a box with an instant prize (src/lib/loyalty/campaign).
+/// The three tables name their organization by id with the cascade in SQL and no relation here:
+/// a relation to Organization costs the schema's generator room it no longer has (CLAUDE.md).
+model LoyaltyCampaign {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String
+  /// draft | active | paused | finished (DB CHECK).
+  status         String    @default("draft")
+  /// Days of the organization, YYYY-MM-DD.
+  startsOn       String
+  endsOn         String
+  /// Last day a prize is handed over.
+  collectUntil   String
+  /// Campaign products one receipt must hold.
+  minItems       Int       @default(1)
+  /// Receipts one number may send in a day.
+  dailyReceipts  Int       @default(3)
+  /// [{ id, name, printed: string[] }] — how each product is printed on receipts.
+  products       Json      @default("[]")
+  /// [{ id, name, total, chance (hundredths of a percent), daily }]
+  prizes         Json      @default("[]")
+  /// [{ id, name }] — each store has its own QR.
+  stores         Json      @default("[]")
+  collectNote    String?
+  /// A change of the rules of a started campaign, waiting for a second person.
+  pending        Json?
+  scans          Int       @default(0)
+  createdBy      String?
+  /// Set once, when the campaign first starts: from then on the rules are locked (DB trigger).
+  startedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([organizationId, createdAt], map: "loyalty_campaigns_org_created_idx")
+  @@map("loyalty_campaigns")
+}
+
+/// One number in one campaign, and the code that confirms it. The number is sealed; `phoneKey` is its HMAC.
+model LoyaltyCampaignPlayer {
+  id                  String    @id @default(cuid())
+  organizationId      String
+  campaignId          String
+  phoneKey            String
+  phone               String
+  /// The browser it was confirmed from: several numbers from one browser are looked at by a person.
+  deviceKey           String?
+  storeId             String?
+  verifiedAt          DateTime?
+  codeHash            String?
+  codeExpiresAt       DateTime?
+  codeSentAt          DateTime?
+  codeAttempts        Int       @default(0)
+  codeSendCount       Int       @default(0)
+  codeWindowStartedAt DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([campaignId, phoneKey], map: "loyalty_campaign_players_phone_uniq")
+  @@index([organizationId, codeWindowStartedAt], map: "loyalty_campaign_players_codes_idx")
+  @@map("loyalty_campaign_players")
+}
+
+/// One receipt sent by a player: what was read, who decided, and what the box held.
+model LoyaltyCampaignEntry {
+  id             String    @id @default(cuid())
+  organizationId String
+  campaignId     String
+  playerId       String
+  storeId        String?
+  /// review | approved | rejected (DB CHECK). A receipt starts in review, so one the reader died on waits for a person.
+  status         String    @default("review")
+  reason         String?
+  /// The photo's name in the private directory, sealed with the organization's key.
+  photo          String?
+  photoHash      String
+  /// The receipt itself: its fiscal number, or store, day, number and total.
+  fingerprint    String?
+  read           Json?
+  checks         Json?
+  readAt         DateTime?
+  reviewedBy     String?
+  reviewedAt     DateTime?
+  /// won | lost (DB CHECK); null until the box is opened. Never changes after that (DB trigger).
+  result         String?
+  prizeId        String?
+  prizeCode      String?
+  drawnOn        String?
+  handedAt       DateTime?
+  handedBy       String?
+  /// The organization's day the receipt was sent, YYYY-MM-DD.
+  sentOn         String
+  createdAt      DateTime  @default(now())
+
+  @@index([campaignId, status, createdAt], map: "loyalty_campaign_entries_queue_idx")
+  @@index([campaignId, playerId, createdAt], map: "loyalty_campaign_entries_player_idx")
+  @@map("loyalty_campaign_entries")
+}
+
 // G1: Unified Customer Profile (Phase 6 Block B slice 1).
 // Salesforce Data Cloud Customer 360 analogue. Aggregates identity
 // across Contact / Lead / MtmCustomer / PortalUser / WebChatSession

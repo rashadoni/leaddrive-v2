@@ -36,7 +36,7 @@ import {
   ClipboardPlus, FileBadge, FileCheck, Radio, PackageOpen,
   KeyRound, Truck, PackageCheck, ShieldCheck, Factory, Hammer, Layers3, FileSignature,
   MessageSquareText, Warehouse, NotebookText, SlidersHorizontal, ToggleRight, ListChecks, Tags, Ruler, FileUp, Boxes, Coins, ListOrdered,
-  ScanBarcode,
+  ScanBarcode, Gift,
 } from "lucide-react"
 
 export type MtmNavSection = "daily" | "reference" | "control" | "results" | "administration"
@@ -339,6 +339,7 @@ export const navItems: NavItem[] = [
   { module: "loyalty", href: "/loyalty/builder", icon: Sparkles, tKey: "loyaltyBuilder", searchKeys: ["loyaltyBuilderFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/dashboard", icon: Award, tKey: "loyaltyProgram", searchKeys: ["loyaltyProgramFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/pos", icon: ScanLine, tKey: "loyaltyPos", searchKeys: ["loyaltyPosFormer"], group: "Loyalty Program" },
+  { module: "loyalty", href: "/loyalty/campaigns", icon: Gift, tKey: "loyaltyCampaigns", group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/tiers", icon: Trophy, tKey: "loyaltyTiers", searchKeys: ["loyaltyTiersFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/earn-rules", icon: Zap, tKey: "loyaltyEarnRules", searchKeys: ["loyaltyEarnRulesFormer"], group: "Loyalty Program" },
   { module: "loyalty", href: "/loyalty/promo-codes", icon: Ticket, tKey: "loyaltyPromoCodes", group: "Loyalty Program" },
