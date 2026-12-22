@@ -378,6 +378,9 @@ async function solvedCheck() {
     expect(Date.parse(state.endsAt) - Date.parse(state.startedAt)).toBe(14 * DAY)
     expect(Math.abs(Date.parse(state.startedAt) - Date.now())).toBeLessThan(120_000)
     expect(organization.settings).toMatchObject({ language: "az", timezone: "Asia/Baku" })
+    // A company created from today on starts with «AI müştərini xatırlayır» on (lib/inbox/ai-memory);
+    // the ones that existed before keep it off until their administrator switches it.
+    expect(organization.settings).toMatchObject({ inboxAiMemory: { enabled: true } })
     // While it is on the trial, the platform's AI key gives it the trial's month whatever its own limit says.
     expect(trial.trialAiLimit(organization.settings, null)).toBe(trial.TRIAL_AI_MONTHLY_USD)
     expect(trial.trialAiLimit({ ...organization.settings, aiMonthlyBudgetUsd: 500 }, 500)).toBe(trial.TRIAL_AI_MONTHLY_USD)

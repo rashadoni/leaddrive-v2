@@ -19,6 +19,7 @@ import {
   type TenantProviderInput,
 } from "@/lib/tenant-provisioning-v2"
 import { generateStrongTemporaryPassword } from "@/lib/password-policy"
+import { AI_MEMORY_FOR_NEW_ORGANIZATION, AI_MEMORY_SETTINGS_KEY } from "@/lib/inbox/ai-memory"
 
 const RESERVED_SLUGS = new Set([
   "app", "admin", "api", "www", "mail", "ftp", "static", "cdn", "assets",
@@ -324,7 +325,9 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
         // позади: голосовые отчёты брали «сегодня» с 4 утра. 2026-11-09 пояс
         // не был задан ни у одной организации; владелец: «Да, пояс Баку».
         // The zone is written last: whatever else a self-registered company's settings start with, it is Baku.
-        settings: { ...(self?.settings ?? {}), timezone: DEFAULT_ORGANIZATION_TIMEZONE },
+        // A new company's inbox AI remembers its customers from the first day (lib/inbox/ai-memory);
+        // companies that existed before 2026-12-22 keep it off until an administrator switches it on.
+        settings: { [AI_MEMORY_SETTINGS_KEY]: AI_MEMORY_FOR_NEW_ORGANIZATION, ...(self?.settings ?? {}), timezone: DEFAULT_ORGANIZATION_TIMEZONE },
       },
     })
 
