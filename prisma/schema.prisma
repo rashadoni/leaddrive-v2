@@ -1035,6 +1035,16 @@ model Company {
   externalSyncedAt  DateTime?
   /// Set when the company left the register's list; cleared when it returns.
   externalRemovedAt DateTime?
+  /// «Контрагенты» of the books (ERP card 013, src/lib/erp/counterparties.ts): the same company, with the book's
+  /// fields. The name in the program is `name`; VÖEN, bank, address and phone are the columns above.
+  /// "legal" | "individual"; NULL — nobody has said yet.
+  erpKind           String?
+  /// «Наименование для документов».
+  fullName          String?
+  /// The folder of «Контрагенты» (erp_counterparty_folders), by its id alone.
+  folderId          String?
+  /// «Контактное лицо»: one of this company's contacts (contacts.id; the key is in SQL only).
+  erpContactPersonId String?
   /// Values of the organisation's own fields (CustomField, entityType "company"):
   /// { fieldName: string | number | boolean }. Written only through
   /// src/lib/custom-fields/own-fields.ts, as on a deal — on a company from 1C too.
@@ -1073,6 +1083,7 @@ model Company {
   @@unique([organizationId, externalSource, externalId])
   @@index([organizationId])
   @@index([organizationId, voen])
+  @@unique([organizationId, id], map: "companies_organizationId_id_key")
   @@map("companies")
 }
 
@@ -26655,4 +26666,85 @@ model ErpItemVatRate {
 
   @@id([organizationId, id])
   @@map("erp_item_vat_rates")
+}
+
+/// «Склады» (ERP card 013, src/lib/erp/warehouses-store.ts): one for the whole company.
+model ErpWarehouse {
+  organizationId String
+  id             String   @default(cuid())
+  /// «Kod»: 00-000001, given in order.
+  code           String
+  name           String
+  /// "wholesale" | "retail" | "unautomated"; the first version takes the first.
+  kind           String   @default("wholesale")
+  comment        String   @default("")
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  @@id([organizationId, id])
+  @@unique([organizationId, code], map: "erp_warehouses_code_key")
+  @@map("erp_warehouses")
+}
+
+/// «Məsul şəxs» of a warehouse from a day (ERP card 013); `validFrom` NULL — from the beginning.
+model ErpWarehouseResponsible {
+  organizationId String
+  id             String    @default(cuid())
+  warehouseId    String
+  validFrom      DateTime? @db.Date
+  fullName       String
+  createdById    String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_warehouse_responsibles")
+}
+
+/// A folder of «Контрагенты» (ERP card 013).
+model ErpCounterpartyFolder {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  parentId       String?
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@unique([id], map: "erp_counterparty_folders_id_key")
+  @@map("erp_counterparty_folders")
+}
+
+/// «Прочие доходы и расходы» (ERP card 013).
+model ErpOtherIncomeExpense {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_other_income_expenses")
+}
+
+/// «Статьи затрат» (ERP card 013).
+model ErpCostItem {
+  organizationId String
+  id             String   @default(cuid())
+  name           String
+  createdById    String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@map("erp_cost_items")
+}
+
+/// «Проведение документов» (ERP card 013): one row a company; no row — the program's defaults.
+model ErpPostingSettings {
+  organizationId     String   @id
+  allowNegativeStock Boolean  @default(false)
+  updatedById        String   @default("")
+  updatedAt          DateTime @default(now()) @updatedAt
+
+  @@map("erp_posting_settings")
 }
