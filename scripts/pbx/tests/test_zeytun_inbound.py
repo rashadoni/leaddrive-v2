@@ -2270,6 +2270,13 @@ class SpeechRelayTests(unittest.TestCase):
         self.assertEqual(len(state["asked"]), 2)
         answered(108.0, "Sifarişi davam edirik?")
         self.assertEqual(len(state["hung"]), 1)
+        # Second run: the product was not caught, and the agent kept asking the talk to repeat it.
+        relay, state = self.away_relay()
+        for spoken in ["Zəhmət olmasa, dərman adını təkrar edin.", "Həmin dərman hazırda yoxdur, nə əlavə edək?",
+                       "Zəhmət olmasa, dərman adını yenidən deyin."] * 6:
+            self.talk(relay, state, state["now"] + 6.0)
+            relay.worded(spoken, {})
+        self.assertEqual([len(state["asked"]), len(state["hung"])], [2, 1])
         # The same words after an order line are the order going on; so are an answer of another kind and a lookup.
         for spoken in (["Ketonal, 2 qutu.", "Daha nə əlavə edək?"], ["Eşidirəm, buyurun."]):
             relay, state = self.away_relay()

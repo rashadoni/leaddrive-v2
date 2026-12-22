@@ -929,7 +929,12 @@ class ZeytunSpeechRelay:
     AWAY_CLOSE_SECONDS = 30.0
     AWAY_CLOSE_PHRASES = 3
     AWAY_HANGUP_SECONDS = 15.0
-    AWAY_REPLIES = re.compile(r"yalnız sifariş|davam ed(?:irik|ək)|^\W*(?:(?:daha|başqa|yenə) )?nə əlavə ed", re.IGNORECASE)
+    # Asked to repeat a name it did not catch, the talk answers with more talk (second stand run, one call of two):
+    # those words do not start it again either. A pharmacy that repeats the name gets a lookup, and that does. On the
+    # 35 real calls of 26.11-22.12 this closes none but the one with four minutes of talk near the phone (832c46fa).
+    AWAY_REPLIES = re.compile(r"yalnız sifariş|davam ed(?:irik|ək)|^\W*(?:(?:daha|başqa|yenə) )?nə əlavə ed"
+                              r"|təkrar (?:ed|dey)|yenidən (?:ed|dey)|bir də de|adını (?:de|tək|yen)|eşitmədim"
+                              r"|eşidə bilmədim|yoxdur, (?:başqa |daha )?nə əlavə", re.IGNORECASE)
     AWAY_ASK = ("Station note, never read it aloud: for some time the line has heard only talk that is not meant for "
                 "you. Ask once, briefly, in Azerbaijani: «Sifarişə davam edirik?»")
     AWAY_CLOSE = ("Station note, never read it aloud: the caller is not talking to you. Say only this, now: "
