@@ -191,7 +191,10 @@ def build(source, bridge):
             playing=lambda: bool(self.playback_active or self.hangup_started or self.closed),
             # Owner's call 2026-11-30: a rebuilt session that says nothing is asked over by the station itself,
             # before the core's five seconds for its first audio run out (ZeytunSpeechRelay.recovery_tick).
-            rebuilt=lambda: bool(self.fresh_recovery_waiting_for_audio and not (self.closed or self.hangup_started)))
+            rebuilt=lambda: bool(self.fresh_recovery_waiting_for_audio and not (self.closed or self.hangup_started)),
+            # Owner 2026-12-22: nobody talks to the agent on a call not finished (ZeytunSpeechRelay.away_tick).
+            hang_up=lambda: self._end_call_at_deadline("away"),
+            closing=lambda: bool(self.wrapup_sent or self.closing_response_seq is not None))
 
     def _pharmacy_wait_filler(self):
         # The relay logs it (zeytun_tts status=wait_filler) when it plays.
