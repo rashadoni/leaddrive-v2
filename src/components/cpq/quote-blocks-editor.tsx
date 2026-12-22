@@ -352,6 +352,7 @@ export function QuoteBlocksEditor({ lines, onLinesChange, terms, onTermsChange, 
                 onNameChange={setDraftName}
                 onSelect={addFromCatalog}
                 currency={currency}
+                optionalApart
               />
               <Button type="button" variant="outline" disabled={!draftName.trim()} onClick={addCustom}>
                 <Plus className="h-4 w-4" aria-hidden="true" /> {t("addCustom")}
