@@ -32950,6 +32950,7 @@
       "payment_order_executed": "Ödəniş tapşırığı icra olundu",
       "complaint_created": "Yeni şikayət",
       "inbox_message": "Yeni inbox mesajı",
+      "inbox_unanswered": "Müştəri uzun müddət cavabsız qalıb",
       "order_created": "Sifariş yaradıldı",
       "order_shipped": "Sifariş göndərildi",
       "order_returned": "Sifarişə qaytarma",

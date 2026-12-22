@@ -32954,6 +32954,7 @@
       "payment_order_executed": "Payment order executed",
       "complaint_created": "New complaint",
       "inbox_message": "New inbox message",
+      "inbox_unanswered": "A customer has waited too long for an answer",
       "order_created": "Order created",
       "order_shipped": "Order shipped",
       "order_returned": "Order returned",
