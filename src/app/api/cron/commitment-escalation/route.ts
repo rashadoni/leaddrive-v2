@@ -16,6 +16,7 @@ import { runRequestReminders } from "@/lib/requests/reminders"
 import { runPendingOutcomes } from "@/lib/requests/outcome"
 import { runTrialUpkeep } from "@/lib/trial/owner-trials"
 import { callQualityTick, isCallQualityMinute } from "@/lib/call-quality/tick"
+import { isWeeklyReportMinute, weeklyReportTick } from "@/lib/call-quality/weekly-report-run"
 import { callTracksTick, isCallTracksMinute } from "@/lib/calls/track-transcription-tick"
 import { isWhatsAppUpkeepMinute, whatsAppUpkeepTick } from "@/lib/whatsapp-upkeep-tick"
 
@@ -134,7 +135,8 @@ function analyseCallsAfterTheAnswer(now: Date) {
   // Once an hour, on a minute of its own: does Meta still accept every WhatsApp number's key, and does the
   // number LeadDrive writes from hold its signing templates (lib/whatsapp-upkeep-tick).
   const tick = isCallQualityMinute(now) ? callQualityTick : isCallTracksMinute(now) ? callTracksTick
-    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : null
+    // Monday morning: the weekly report on calls to the people who lead (lib/call-quality/weekly-report-run).
+    : isWhatsAppUpkeepMinute(now) ? whatsAppUpkeepTick : isWeeklyReportMinute(now) ? weeklyReportTick : null
   if (!tick) return
   try {
     after(() => runWithRlsBypass(() => tick(now)))

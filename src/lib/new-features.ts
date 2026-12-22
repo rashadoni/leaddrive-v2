@@ -10,6 +10,7 @@ export const NEW_FEATURES = {
   "contract.discussion": "2026-12-13",
   "davinci.page": "2026-12-21",
   "bill.from-file": "2026-12-21",
+  "calls.weekly-report": "2026-12-22",
 } as const satisfies Record<string, string>
 
 export type NewFeature = keyof typeof NEW_FEATURES

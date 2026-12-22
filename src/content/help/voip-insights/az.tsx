@@ -220,6 +220,18 @@ export default function voipinsightsHelpAz() {
         </p>
       </HelpCallout>
 
+      <HelpSection title="Həftəlik hesabat rəhbərlərə özü gedir">
+        <p>
+          <HelpKey>Həftəlik hesabat</HelpKey> bölməsində rəhbər və ya administrator hesabatı bir düymə ilə yandırır. Bundan sonra hər bazar ertəsi saat 9:00-da (şirkətin vaxtı ilə) keçən həftənin hesabatı rəhbərlərin e-poçtuna gəlir. Standart olaraq hesabat söndürülüb.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Məktubda nə var">Neçə zəng təhlil edilib, müştərilər söhbəti necə bitirib, neçəsi narazı ayrılıb, hansı zənglərə baxmaq lazımdır (hər birinin linki ilə), hər operatorun nəticəsi, komandada yaxşı alınan və üzərində işləmək lazım olan. Rəqəmlər bu bölmənin ekranındakı kimi sayılır, yanında əvvəlki həftə göstərilir.</HelpDef>
+          <HelpDef term="Kimə gedir">Telefoniya bölməsi açıq olan bütün menecer və administratorlara, ya da yalnız seçdiklərinizə. Digər əməkdaşlara göndərmək olmur: hesabatda hamının nəticəsi var.</HelpDef>
+          <HelpDef term="Məktub necə görünür">Sağda keçən həftənin məktubu olduğu kimi göstərilir. <HelpKey>İndi mənə göndər</HelpKey> onu yalnız sizin öz ünvanınıza göndərir.</HelpDef>
+          <HelpDef term="Nə yoxdur">Məktubda müştərinin adı, nömrəsi və sözləri yoxdur: məktubu başqasına yönləndirmək asandır. Onları zəngin kartında görürsünüz. Zəng olmayan həftə üçün məktub göndərilmir.</HelpDef>
+        </dl>
+      </HelpSection>
+
       <HelpCallout kind="security">
         <p>
           Menecer və administrator komandanın bütün zənglərini, digər əməkdaşlar yalnız öz zənglərini və rəhbərin <strong>nümunə</strong> kimi saxladığı zəngləri görür. «Operatorlar» cədvəlində əməkdaş yalnız öz sətrini və (komandada ondan başqa ən azı iki operator olanda) komandanın ümumi sətrini görür. Siqnala «Düzdür / Səhvdir» qərarını, keyfiyyət siyahısının suallarını və cavabların dəyişdirilməsini yalnız rəhbər edir; kimin qərar verdiyi saxlanılır. Hər şey yalnız sizin təşkilatınızın zəngləri üçündür.

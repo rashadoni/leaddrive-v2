@@ -971,6 +971,16 @@ export function checklistDisputeNotice(dispute: { operator: string | null }): No
   })
 }
 
+/** Monday's report on calls. The letter with the numbers is in the mail; the notice opens it in the section. */
+export function callsWeeklyReportNotice(report: { period: string; analysed: number; attention: number }): NoticeText {
+  const { period, analysed, attention } = report
+  return say({
+    az: { title: "Zənglərin həftəlik hesabatı", message: `${period}. Təhlil edilib: ${analysed}. Baxılmalı zənglər: ${attention}.` },
+    ru: { title: "Недельный отчёт по звонкам", message: `${period}. Разобрано звонков: ${analysed}. Стоит посмотреть: ${attention}.` },
+    en: { title: "Weekly report on calls", message: `${period}. Calls analysed: ${analysed}. Worth a look: ${attention}.` },
+  })
+}
+
 // ── Tasks, territories, contract requests ──────────────────────────────────
 
 /** `words` — the message itself, as the colleague wrote it. */
