@@ -607,6 +607,11 @@ describe("the «Organization» filter", () => {
       "accounting/settings/organizations": "the organizations themselves",
       "accounting/settings/organizations/[id]": "the organization itself",
       "warehouse": "the way in, no data",
+      "warehouse/nomenclature": "goods and services are one list for the whole company (the CRM catalog)",
+      "warehouse/nomenclature/[id]": "an item, one for the whole company",
+      "warehouse/nomenclature-groups": "one for the whole company",
+      "warehouse/units": "one classifier for the whole company",
+      "warehouse/file-load": "loads the directories shared by the whole company",
     }
     const app = path.join(process.cwd(), "src/app/(dashboard)")
     const pages = (folder: string): string[] => readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) =>
