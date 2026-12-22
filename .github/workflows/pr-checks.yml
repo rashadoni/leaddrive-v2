@@ -1435,6 +1435,20 @@ jobs:
           INBOX_UNANSWERED_ALERT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           INBOX_UNANSWERED_ALERT_DB_GATE: required
 
+      - name: WhatsApp key watch database gate
+        # The hourly look at the WhatsApp numbers (src/lib/whatsapp-key-watch,
+        # src/lib/esign/signing-template-upkeep): a key Meta stops accepting is told to
+        # that organization's working administrators, each in his own bell and language,
+        # once, with a reminder a day; a minute Meta does not answer in changes nothing;
+        # a key pasted into the number's form is the key the number uses; the missing
+        # signing templates are submitted and Meta's decision is told once; the dev-box
+        # watch's own statement reads the same state. Real watch, bell route and channel
+        # save route; FORCE RLS, no BYPASSRLS; Meta, push and mail are stood in.
+        run: npx vitest run src/__tests__/whatsapp-key-watch-postgres.test.ts
+        env:
+          WHATSAPP_KEY_WATCH_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          WHATSAPP_KEY_WATCH_DB_GATE: required
+
       - name: Inbox comments board database gate
         # «Комментарии» of Omni-Channel (src/lib/inbox/comments-board,
         # src/lib/inbox/comment-keyword-rules): a comment one organization received is
