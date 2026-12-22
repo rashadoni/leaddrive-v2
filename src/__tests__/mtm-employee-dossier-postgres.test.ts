@@ -52,12 +52,17 @@ const json = async (response: Response) => ({ status: response.status, body: awa
 const pgDescribe = adminUrl ? describe : describe.skip
 
 const FIN = "5JK2P7Q", NUMBER = "AA 1234567", SSN = "1234567890123", NAME = "Məmmədova Aynur Rauf qızı"
+/**
+ * The child was born seven years before this year: «children under 14» is counted against today, and a year written
+ * here (1 September 2019) made that count 0 from 1 September 2033 on, with no code changed.
+ */
+const CHILD_BORN = `${new Date().getUTCFullYear() - 7}-01-15`
 /** The file as the screen holds it: everything but the three numbers, which are typed. */
 function aynur(): EmployeeDossier {
   const file = emptyDossier()
   file.person = { ...file.person, legalName: NAME, birthDate: "1992-04-11", gender: "female", citizenship: "Azərbaycan", docKind: "id_card", docIssuedOn: "2021-06-02", docIssuedBy: "ASAN xidmət",
     registeredAddress: "Bakı şəh., Nümunə küç. 12, m. 45", emergencyName: "Rauf Məmmədov", emergencyRelation: "ata", emergencyPhone: "+994 50 123 45 67" }
-  file.family = { maritalStatus: "married", members: [{ relation: "child", name: "Leyla Quliyeva", birthDate: "2019-09-01" }] }
+  file.family = { maritalStatus: "married", members: [{ relation: "child", name: "Leyla Quliyeva", birthDate: CHILD_BORN }] }
   file.education = [{ level: "bachelor", institution: "Nümunə Universiteti", speciality: "Mühasibat uçotu", graduatedYear: 2014 }]
   file.contract = { ...file.contract, number: "ƏM-2023/014", signedOn: "2023-02-01", term: "indefinite", probationMonths: 3, regime: "full", workplace: "main" }
   return file
