@@ -174,7 +174,7 @@ export default function voipinsightsHelpAz() {
 
       <HelpSection title="Siqnallar nə deməkdir">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Müştəri şikayət edəcəyini dedi">Təcili. Müştəri tənzimləyiciyə, məhkəməyə, rəhbərliyə və ya sosial şəbəkədə şikayət edəcəyini deyib.</HelpDef>
+          <HelpDef term="Müştəri şikayət edəcəyini dedi">Təcili. Müştəri tənzimləyiciyə, məhkəməyə, rəhbərliyə və ya sosial şəbəkədə şikayət edəcəyini deyib. Zəngdən bir neçə dəqiqə sonra telefoniyası açıq olan menecerlərə və administratorlara bildiriş gəlir.</HelpDef>
           <HelpDef term="Müştəri söhbəti narazı bitirdi">Söhbətin sonunda müştərinin əhvalı mənfidir; çox narazıdırsa — təcili.</HelpDef>
           <HelpDef term="Müştəri rəhbəri və ya başqa əməkdaşı istədi">Müştəri danışdığı şəxsin əvəzinə başqasını tələb edib.</HelpDef>
           <HelpDef term="Müştəri getmək istədiyini dedi">Sifarişdən və ya xidmətdən imtina, rəqibə keçmək, hesabı bağlamaq.</HelpDef>

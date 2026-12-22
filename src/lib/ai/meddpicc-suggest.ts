@@ -16,8 +16,9 @@ import { prisma } from "@/lib/prisma"
 import { calculateAiCost } from "@/lib/ai/budget"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { MEDDPICC_BLOCKS, parseMeddpicc, type MeddpiccData } from "@/lib/meddpicc"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 
-const SUGGEST_MODEL = "claude-haiku-4-5-20251001"
+const SUGGEST_MODEL = SMALL_TASK_MODEL
 
 /** How much evidence to feed the model (bounded like meeting-recap's transcript). */
 const MAX_ACTIVITIES = 40
@@ -162,8 +163,7 @@ Write "note" and "next" in the same language as the evidence. Keep each under 16
   let response: { content?: Array<{ type?: string; text?: string }>; usage?: { input_tokens?: number; output_tokens?: number } }
   try {
     response = (await anthropic.messages.create({
-      model: SUGGEST_MODEL,
-      max_tokens: 1200,
+      ...smallTask(1200),
       messages: [{ role: "user", content: maskedPrompt }],
     })) as typeof response
   } catch (e) {

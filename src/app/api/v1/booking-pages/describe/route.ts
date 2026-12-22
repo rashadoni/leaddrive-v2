@@ -15,8 +15,9 @@ import { bookingAccess } from "@/lib/booking/access"
 import { calculateAiCost, checkAiBudget } from "@/lib/ai/budget"
 import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
 import { cleanServiceDescription, serviceDescriptionPrompt } from "@/lib/booking/service-description"
+import { SMALL_TASK_MODEL, answerText, smallTask } from "@/lib/ai/small-task"
 
-const MODEL = "claude-haiku-4-5-20251001"
+const MODEL = SMALL_TASK_MODEL
 
 const bodySchema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -47,8 +48,7 @@ export const POST = withRlsAuth("bookings", "write", async (req: NextRequest, au
 
   try {
     const response = await (await anthropicFor(auth.orgId, "booking-pages", { skipBudget: true })).messages.create({
-      model: MODEL,
-      max_tokens: 400,
+      ...smallTask(400),
       messages: [{
         role: "user",
         content: serviceDescriptionPrompt({
@@ -63,7 +63,7 @@ export const POST = withRlsAuth("bookings", "write", async (req: NextRequest, au
         }),
       }],
     })
-    const text = response.content[0]?.type === "text" ? response.content[0].text : ""
+    const text = answerText(response.content)
     const description = cleanServiceDescription(text)
     if (!description) return NextResponse.json({ code: "AI_EMPTY" }, { status: 502 })
 

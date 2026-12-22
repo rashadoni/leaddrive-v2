@@ -80,7 +80,7 @@ Sovdelesme <-- Qiymet profili <-- Emeliyyat jurnali
 |---|------------|-----|-------|--------|
 | 1 | Tiketler (Service Desk) | — | ★★★★☆ | Statuslar, prioritetler, teyinatlar ile tiketler |
 | 2 | Tiket serhleri (threading) | — | ★★★☆☆ | Komanda ici tiket musakiresi |
-| 3 | Da Vinci tiket agenti | Haiku 4.5 | ★★★★★ | Avto-cavab + xulase + KB-den problem helli |
+| 3 | Da Vinci tiket agenti | Haiku 5.5 | ★★★★★ | Avto-cavab + xulase + KB-den problem helli |
 | 4 | Agent masaustu | — | ★★★★☆ | Vahid ekran: tiket + musteri konteksti + chat |
 | 5 | Agent teqvimi | — | ★★★☆☆ | Novbe planlamasi, mvcudluq |
 | 6 | SLA siyasetleri | — | ★★★★☆ | Cavab vaxti, hell vaxti, pozulma eskalasiyasi |
@@ -176,10 +176,10 @@ Sovdelesme <-- Qiymet profili <-- Emeliyyat jurnali
 | 1 | Da Vinci Idare Merkezi | Infra | ★★★★★ | Agent idaresi, modeller, promptlar, mehdudiyyetler |
 | 2 | Da Vinci Chat Komekcisi | Sonnet 4.6 | ★★★★★ | CRM-xeberdar chatbot panelde |
 | 3 | Da Vinci Lid Skorinqi | Sonnet 4.6 | ★★★★★ | Lid qiymetlendirmesi A-F izahla |
-| 4 | Da Vinci Tonallik Analizi | Haiku 4.5 | ★★★★★ | Positive/Neutral/Negative + trend + risk |
-| 5 | Da Vinci Agilli Tapsiriglar | Haiku 4.5 | ★★★★★ | Menecer ucun 4 tapsirig avto-generasiya |
-| 6 | Da Vinci Metn Generasiyasi | Haiku 4.5 | ★★★★☆ | 3 dilde ton ile Email/SMS |
-| 7 | Da Vinci Destek Agenti | Haiku 4.5 | ★★★★★ | Avto-cavablar + xulase + KB axtarisi |
+| 4 | Da Vinci Tonallik Analizi | Haiku 5.5 | ★★★★★ | Positive/Neutral/Negative + trend + risk |
+| 5 | Da Vinci Agilli Tapsiriglar | Haiku 5.5 | ★★★★★ | Menecer ucun 4 tapsirig avto-generasiya |
+| 6 | Da Vinci Metn Generasiyasi | Haiku 5.5 | ★★★★☆ | 3 dilde ton ile Email/SMS |
+| 7 | Da Vinci Destek Agenti | Haiku 5.5 | ★★★★★ | Avto-cavablar + xulase + KB axtarisi |
 | 8 | Da Vinci Portal Destevi | Sonnet 4.6 | ★★★★★ | Eskalasiya ile 24/7 chat |
 | 9 | Da Vinci Qarsiliqli Elaqe Loqlari | Infra | ★★★★☆ | Tokenler, xerc, gecikmeni izleme |
 | 10 | Da Vinci Mehdudiyyetler | Infra | ★★★★☆ | Mezmun tehlukesizlik qaydalari |
@@ -229,7 +229,7 @@ Sovdelesme <-- Qiymet profili <-- Emeliyyat jurnali
 | 28 | Ustelik xerc bolusdurulmesi | — | ★★★★☆ | Kira, lisenziyalar -> musteri/layihe uzre |
 | 29 | Rentabellik parametrleri | — | ★★★★☆ | Xerc stavkalari, billinq stavkalari |
 | 30 | Rentabellik snapshotlari | — | ★★★★☆ | Muqayise: yanvar vs fevral vs mart |
-| 31 | Da Vinci rentabellik insaytlari | Haiku 4.5 | ★★★★★ | "Musteri X overhead 23% artimi sebebile ziyanli oldu" |
+| 31 | Da Vinci rentabellik insaytlari | Haiku 5.5 | ★★★★★ | "Musteri X overhead 23% artimi sebebile ziyanli oldu" |
 | 32 | Xerc-servis sinxronizasiyasi | — | ★★★★☆ | Xerc modeli -> qiymetlerin avto-yenilenmesi |
 
 ### Hesabatlar

@@ -971,6 +971,17 @@ export function checklistDisputeNotice(dispute: { operator: string | null }): No
   })
 }
 
+/** The customer said on a call that they will complain. When and with whom; their words stand in the call's card. */
+export function complaintOnCallNotice(call: { at: string; ai: boolean; operator: string | null }): NoticeText {
+  const { at, ai } = call
+  const who = call.operator?.trim() || null
+  return say({
+    az: { title: "Müştəri şikayət etmək istəyir", message: `Zəng ${at}${ai ? ", AI operatorla" : who ? `, əməkdaş: ${who}` : ""}. Müştərinin sözləri zəngin kartındadır.` },
+    ru: { title: "Клиент хочет пожаловаться", message: `Звонок ${at}${ai ? ", с ИИ-оператором" : who ? `, сотрудник: ${who}` : ""}. Слова клиента — в карточке звонка.` },
+    en: { title: "A customer wants to complain", message: `Call on ${at}${ai ? ", with the AI operator" : who ? `, employee: ${who}` : ""}. The customer's words are in the call's card.` },
+  })
+}
+
 /** Monday's report on calls. The letter with the numbers is in the mail; the notice opens it in the section. */
 export function callsWeeklyReportNotice(report: { period: string; analysed: number; attention: number }): NoticeText {
   const { period, analysed, attention } = report

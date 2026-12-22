@@ -20,10 +20,10 @@ describe("retired models", () => {
   })
 
   it("leaves a live configured model alone and honours a caller's own fallback", () => {
-    expect(resolveAiModel("claude-haiku-4-5-20251001")).toBe("claude-haiku-4-5-20251001")
-    expect(resolveAiModel(null, "claude-haiku-4-5-20251001")).toBe("claude-haiku-4-5-20251001")
-    expect(resolveAiModel("claude-sonnet-4-20250514", "claude-haiku-4-5-20251001"))
-      .toBe("claude-haiku-4-5-20251001")
+    expect(resolveAiModel("claude-haiku-5-5")).toBe("claude-haiku-5-5")
+    expect(resolveAiModel(null, "claude-haiku-5-5")).toBe("claude-haiku-5-5")
+    expect(resolveAiModel("claude-sonnet-4-20250514", "claude-haiku-5-5"))
+      .toBe("claude-haiku-5-5")
   })
 
   it("stops offering retired IDs for new configuration, but keeps pricing them", () => {

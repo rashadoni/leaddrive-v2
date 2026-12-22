@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Bot, Loader2, Check } from "lucide-react"
+import { agentModel, modelTakesTemperature } from "@/lib/ai/agent-model"
+import { SMALL_TASK_MODEL } from "@/lib/ai/small-task"
 
 /**
  * Social Monitoring AI agent persona editor — writes AiAgentConfig(agentType="social")
@@ -16,7 +18,7 @@ import { Bot, Loader2, Check } from "lucide-react"
  * works without the AI Command Center / ai add-on. The persona feeds draftSocialReply.
  */
 const MODELS = [
-  { value: "claude-haiku-4-5-20251001", labelKey: "modelHaiku" },
+  { value: SMALL_TASK_MODEL, labelKey: "modelHaiku" },
   { value: "claude-sonnet-4-6", labelKey: "modelSonnet" },
   { value: "claude-opus-4-8", labelKey: "modelOpus" },
 ]
@@ -30,7 +32,7 @@ interface SocialAgent {
 
 const DEFAULTS: SocialAgent = {
   systemPrompt: "",
-  model: "claude-haiku-4-5-20251001",
+  model: SMALL_TASK_MODEL,
   temperature: 0.7,
   greeting: "",
 }
@@ -56,7 +58,7 @@ export function SocialAgentEditor() {
         if (j?.data) {
           setAgent({
             systemPrompt: j.data.systemPrompt ?? "",
-            model: j.data.model ?? DEFAULTS.model,
+            model: agentModel(j.data.model),
             temperature: typeof j.data.temperature === "number" ? j.data.temperature : DEFAULTS.temperature,
             greeting: j.data.greeting ?? "",
           })
@@ -83,7 +85,7 @@ export function SocialAgentEditor() {
       if (j?.data) {
         setAgent({
           systemPrompt: j.data.systemPrompt ?? "",
-          model: j.data.model ?? DEFAULTS.model,
+          model: agentModel(j.data.model),
           temperature: typeof j.data.temperature === "number"
             ? j.data.temperature
             : DEFAULTS.temperature,
@@ -137,7 +139,7 @@ export function SocialAgentEditor() {
                   ))}
                 </Select>
               </div>
-              <div>
+              {modelTakesTemperature(agent.model) && <div>
                 <Label>{t("agentEditor.temperature")} — {agent.temperature.toFixed(1)}</Label>
                 <input
                   type="range"
@@ -148,7 +150,7 @@ export function SocialAgentEditor() {
                   onChange={(e) => setAgent((a) => ({ ...a, temperature: parseFloat(e.target.value) }))}
                   className="mt-3 w-full accent-violet-500"
                 />
-              </div>
+              </div>}
             </div>
 
             <div className="flex items-center justify-end">

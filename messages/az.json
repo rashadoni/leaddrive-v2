@@ -34001,6 +34001,7 @@
     },
     "kinds": {
       "call_quality_weekly_report": "Zənglərin həftəlik hesabatı hazırdır",
+      "call_quality_complaint": "Müştəri zəngdə şikayət etmək istədiyini dedi",
       "call_quality_dispute": "Əməkdaş zəngin qiymətləndirilməsindəki cavabla razı deyil",
       "phone_order_from_agent": "Agentdən yeni sifariş",
       "request_answer": "Sualınıza cavab verildi",

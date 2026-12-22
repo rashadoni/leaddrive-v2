@@ -25,6 +25,7 @@ import {
   guardOmnichannelCommitments,
 } from "@/lib/inbox/omnichannel-commitment-rules"
 import type Anthropic from "@anthropic-ai/sdk"
+import { SMALL_TASK_MODEL, smallTask } from "@/lib/ai/small-task"
 
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: await buildWidgetCorsHeaders(req, req.headers.get("origin")) })
@@ -328,14 +329,13 @@ async function generateAiReply(
 
   try {
     const client = await anthropicFor(orgId, "web-chat")
-    const model = "claude-haiku-4-5-20251001"
+    const model = SMALL_TASK_MODEL
     const startTime = Date.now()
     // Чату сайта модель не получает ни базы знаний, ни прайса: любая цена или
     // скидка в его ответе — выдумка, и правило цены (offer-grounding) уберёт её.
     const systemPrompt = (SYSTEM_PROMPTS[lang] || SYSTEM_PROMPTS.en) + OMNICHANNEL_COMMITMENT_RULES
     const res = await client.messages.create({
-      model,
-      max_tokens: Math.min(400, maxOutputTokens),
+      ...smallTask(Math.min(400, maxOutputTokens)),
       system: systemPrompt,
       messages: maskedMessages,
     })

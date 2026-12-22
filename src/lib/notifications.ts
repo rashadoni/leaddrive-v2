@@ -84,6 +84,7 @@ function deriveNotificationUrl(entityType?: string, entityId?: string): string {
     // A disagreement with an answer of the quality checklist: the call's card, where it is decided.
     // The weekly report on calls: the tab that shows that very letter.
     case "call_quality_report": return `/voip/insights?view=report`
+    case "call_quality_complaint":
     case "call_quality_dispute": return `/voip/insights/${encodeURIComponent(entityId)}`
     // Procurement — the order or request card itself.
     case "phone_order":      return `/orders/${entityId}`

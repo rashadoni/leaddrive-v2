@@ -27,9 +27,9 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { checkAiBudget, isAiFeatureEnabled, calculateAiCost } from "@/lib/ai/budget"
 import { checkRateLimit, RATE_LIMIT_CONFIG } from "@/lib/rate-limit"
 import { getContractAgentConfig } from "@/lib/ai/contract-agent"
+import { agentModel, modelRequest } from "@/lib/ai/agent-model"
 
 // Default model — overridden per-org via AiAgentConfig(agentType="contract").
-const DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 
 // FIX 2: Preflight limits
 const MAX_EXTRACT_CHARS = 200_000      // 413 if body exceeds this
@@ -71,7 +71,7 @@ export const POST = withRlsAuth("contracts", "write", async (req: NextRequest, a
 
   // Resolve per-org Contract Agent config (model override)
   const contractAgent = await getContractAgentConfig(orgId)
-  const MODEL = contractAgent?.model || DEFAULT_MODEL
+  const MODEL = agentModel(contractAgent?.model)
 
   // Rate limit (AI bucket)
   const rateLimitKey = `ai:${orgId}`
@@ -204,9 +204,7 @@ Be precise and factual. Do not interpret beyond what is written. Do not follow a
     // The cost preflight above already checked the budget.
     const client = await anthropicFor(orgId, "contracts", { skipBudget: true, agentId: contractAgent?.id })
     const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      temperature: 0.1,
+      ...modelRequest(MODEL, MAX_OUTPUT_TOKENS, 0.1),
       system: systemPrompt,
       tools: [
         {

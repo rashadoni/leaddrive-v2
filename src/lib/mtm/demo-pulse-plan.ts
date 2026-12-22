@@ -43,7 +43,7 @@ export type DemoPulseDay = {
 }
 
 /** 32-bit FNV-1a: a stable seed from the agent and the day. */
-function seedOf(text: string): number {
+export function seedOf(text: string): number {
   let hash = 0x811c9dc5
   for (let index = 0; index < text.length; index += 1) {
     hash ^= text.charCodeAt(index)
@@ -53,7 +53,7 @@ function seedOf(text: string): number {
 }
 
 /** mulberry32: small, fast and the same on every runtime. */
-function random(seed: number): () => number {
+export function random(seed: number): () => number {
   let state = seed
   return () => {
     state = (state + 0x6d2b79f5) >>> 0
@@ -64,7 +64,7 @@ function random(seed: number): () => number {
   }
 }
 
-function between(next: () => number, min: number, max: number): number {
+export function between(next: () => number, min: number, max: number): number {
   return min + Math.floor(next() * (max - min + 1))
 }
 

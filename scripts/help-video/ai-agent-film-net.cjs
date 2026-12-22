@@ -18,7 +18,7 @@ const ANSWERS = [
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
 const says = (text) => json({
-  id: "msg_film", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+  id: "msg_film", type: "message", role: "assistant", model: "claude-haiku-5-5",
   content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
 })
 

@@ -807,7 +807,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     }
 
     const claudeSays = (text: string) => new Response(JSON.stringify({
-      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
       content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
     }), { status: 200, headers: { "content-type": "application/json" } })
 
@@ -1235,7 +1235,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     const nextPhone = () => `99455333${String(++phoneSequence).padStart(4, "0")}`
 
     const claudeSays = (text: string) => new Response(JSON.stringify({
-      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
       content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 100, output_tokens: 10 },
     }), { status: 200, headers: { "content-type": "application/json" } })
 
@@ -1544,7 +1544,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     const nextPhone = () => `99455333${String(++phoneSequence).padStart(4, "0")}`
 
     const claudeSays = (text: string) => new Response(JSON.stringify({
-      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+      id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
       content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
     }), { status: 200, headers: { "content-type": "application/json" } })
 
@@ -1708,6 +1708,227 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(asked[0].rules).not.toContain("ПАМЯТЬ О ПЕРЕПИСКЕ")
       expect(sentTo(phone)).toHaveLength(1)
       expect(sentTo(phone)[0]).not.toContain("145")
+    })
+  })
+
+  /**
+   * Owner 2026-12-22, told that the «ИИ-агент» text marked «все каналы» never reached WhatsApp:
+   * «Да, делай». A number with no text of its own answers from the common one, like every other
+   * channel; and the release that brings this in changes no number whose AI is answering that day.
+   */
+  describe("the common «ИИ-агент» text answers on a WhatsApp number that has none of its own", () => {
+    const SHARED = "org-shared-text"
+    const QUIET = "org-shared-quiet"
+    /** A company whose common text was written for ANOTHER company's pages — the case the migration is for. */
+    const LENT = "org-lent-text"
+    const EMPTY = "org-empty-common"
+    type WaNumber = { id: string; phoneNumberId: string }
+    const PLAIN: WaNumber = { id: "shared-plain", phoneNumberId: "500000000000001" }
+    const OWN: WaNumber = { id: "shared-own", phoneNumberId: "500000000000002" }
+    const OFFICE: WaNumber = { id: "quiet-plain", phoneNumberId: "500000000000003" }
+    const LIVE: WaNumber = { id: "lent-live", phoneNumberId: "500000000000004" }
+    const COMMON_RULES = "Qısa və mehriban yaz."
+    const COMMON_TEXT = "- Parkinq yeri: 15 000 AZN"
+    const LENT_RULES = "Sən Blok Sənaye şirkətinin rəsmi məsləhətçisisən."
+    const LENT_TEXT = "- Blok 60x25x10: 1.55 AZN"
+    const SUPPORT_RULES = "You are a support specialist."
+    const MIGRATION = path.join(ROOT, "prisma/migrations/20270311090000_whatsapp_numbers_keep_their_words/migration.sql")
+
+    let handedOverTitles: string[] = []
+    /** What the assistant was told before the customer context, one entry per question. */
+    let asked: string[] = []
+    let modelSays = ""
+    let sentToMeta: { to: string; text: string }[] = []
+    let phoneSequence = 0
+    const nextPhone = () => `99455444${String(++phoneSequence).padStart(4, "0")}`
+
+    beforeAll(async () => {
+      const notices = await import("@/lib/notifications/crm-notice-text")
+      handedOverTitles = notices.titlesInEveryLanguage(notices.botHandedOverNotice({ platform: "whatsapp" }))
+      process.env.ANTHROPIC_API_KEY = "stand-in-for-the-common-text-block"
+      for (const id of [SHARED, QUIET, LENT, EMPTY]) {
+        await bypass(() => prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id } }))
+        await bypass(() => prisma.user.create({ data: { id: `admin-${id}`, organizationId: id, email: `admin@${id}.test`, name: "Admin", passwordHash: "-", role: "admin", isActive: true } }))
+      }
+      const channel = (organizationId: string, id: string, settings: Prisma.InputJsonValue, phoneNumberId: string | null = null, channelType = "whatsapp") => ({
+        id, organizationId, channelType, configName: `Nömrə ${id}`, isActive: true, phoneNumberId, accessToken: `token-${id}`, settings,
+      })
+      // «Переписка» numbers, so no ticket takes part; no `replyMode` — on WhatsApp the AI answers.
+      const chat = { inboundPurpose: "conversations" }
+      await bypass(() => prisma.channelConfig.createMany({ data: [
+        channel(SHARED, PLAIN.id, chat, PLAIN.phoneNumberId),
+        channel(SHARED, OWN.id, chat, OWN.phoneNumberId),
+        channel(QUIET, OFFICE.id, chat, OFFICE.phoneNumberId),
+        channel(LENT, LIVE.id, chat, LIVE.phoneNumberId),
+        channel(LENT, "lent-off", { replyMode: "agent" }),
+        channel(LENT, "lent-training", { replyMode: "learning" }),
+        channel(LENT, "lent-own", {}),
+        channel(LENT, "lent-instagram", { replyMode: "ai" }, null, "instagram"),
+        channel(EMPTY, "empty-live", {}),
+      ] }))
+      const agent = (data: Partial<Prisma.AiAgentConfigUncheckedCreateInput> & { organizationId: string; agentType: string }) =>
+        bypass(() => prisma.aiAgentConfig.create({ data: { configName: "Inbox AI Agent", isActive: true, ...data } }))
+      await agent({ organizationId: SHARED, agentType: "inbox", systemPrompt: COMMON_RULES, knowledgeBase: COMMON_TEXT })
+      await agent({ organizationId: SHARED, agentType: "support", systemPrompt: SUPPORT_RULES })
+      await agent({ organizationId: SHARED, agentType: "inbox_page", channelConfigId: OWN.id, knowledgeBase: "- Parkinq yeri: 18 000 AZN" })
+      await agent({ organizationId: QUIET, agentType: "inbox", systemPrompt: "Qiymətləri müştəriyə demə, ofisə dəvət et.", knowledgeBase: COMMON_TEXT })
+      await agent({ organizationId: LENT, agentType: "inbox", systemPrompt: LENT_RULES, knowledgeBase: LENT_TEXT, replyLanguage: "az", temperature: 0.3, maxTokens: 700 })
+      await agent({ organizationId: LENT, agentType: "support", systemPrompt: SUPPORT_RULES })
+      await agent({ organizationId: LENT, agentType: "inbox_page", channelConfigId: "lent-own", systemPrompt: "Öz qaydam." })
+      // A common agent that only holds switches: it has no words, so there is nothing to keep a number from.
+      await agent({ organizationId: EMPTY, agentType: "inbox", systemPrompt: "  ", autonomousBacklogEnabled: true })
+
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        const sent = init?.body ?? (input instanceof Request ? await input.clone().text() : "")
+        if (url === "https://api.anthropic.com/v1/messages") {
+          const request = JSON.parse(String(sent)) as { system?: unknown }
+          const system = typeof request.system === "string" ? request.system : JSON.stringify(request.system ?? "")
+          const says = (text: string) => new Response(JSON.stringify({
+            id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+            content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+          }), { status: 200, headers: { "content-type": "application/json" } })
+          if (system.startsWith("Ты — Da Vinci")) {
+            asked.push(system.split("\n\n[END OF INSTRUCTIONS")[0])
+            return says(modelSays)
+          }
+          if (system.includes("судья качества")) return says('{"grounded":1,"complete":1,"accurate":1,"is_clarifying_question":false}')
+          throw new Error(`unexpected question to the model: ${system.slice(0, 80)}`)
+        }
+        if (/graph\.facebook\.com\/.+\/messages$/.test(url)) {
+          const message = JSON.parse(String(sent)) as { to?: string; text?: { body?: string } }
+          if (message.text?.body) sentToMeta.push({ to: String(message.to), text: message.text.body })
+          return new Response(JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: `wamid.common.${++sequence}` }] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        }
+        throw new Error(`unexpected outbound request to ${url}`)
+      })
+    })
+
+    afterAll(() => {
+      delete process.env.ANTHROPIC_API_KEY
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        throw new Error(`unexpected outbound request to ${String(input instanceof Request ? input.url : input)}`)
+      })
+    })
+
+    beforeEach(async () => {
+      asked = []
+      sentToMeta = []
+      modelSays = "Parkinq yeri 15 000 AZN-dir."
+      vi.mocked((await import("@/lib/notifications")).createNotification).mockClear()
+    })
+
+    const sentTo = (phone: string) => sentToMeta.filter((message) => message.to.replace(/\D/g, "") === phone).map((message) => message.text)
+    async function teamCalled(organizationId: string): Promise<boolean> {
+      const { createNotification } = await import("@/lib/notifications")
+      return vi.mocked(createNotification).mock.calls.some(([notice]) => notice.organizationId === organizationId && handedOverTitles.includes(notice.title))
+    }
+
+    it("names the price written there, by the rules written there, and calls nobody", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(PLAIN, phone, "Parkinq yeri neçəyədir?")
+
+      expect(asked).toHaveLength(1)
+      expect(asked[0]).toContain(`ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${COMMON_RULES}`)
+      expect(asked[0]).toContain(COMMON_TEXT)
+      // The rules a company wrote stand in place of the support agent's, as with a number's own.
+      expect(asked[0]).not.toContain(SUPPORT_RULES)
+      expect(sentTo(phone)).toEqual(["Parkinq yeri 15 000 AZN-dir."])
+      expect(await teamCalled(SHARED)).toBe(false)
+    })
+
+    it("reads the number's own text alone where it has one", async () => {
+      const phone = nextPhone()
+      modelSays = "Parkinq yeri 18 000 AZN-dir."
+
+      await metaDelivers(OWN, phone, "Parkinq yeri neçəyədir?")
+
+      expect(asked[0]).toContain("18 000 AZN")
+      expect(asked[0]).not.toContain(COMMON_TEXT)
+      expect(asked[0]).not.toContain(COMMON_RULES)
+      expect(sentTo(phone)).toEqual(["Parkinq yeri 18 000 AZN-dir."])
+    })
+
+    it("holds a ban on prices written there, whatever the model answers, and calls the team", async () => {
+      const phone = nextPhone()
+
+      await metaDelivers(OFFICE, phone, "Parkinq yeri neçəyədir?")
+
+      expect(sentTo(phone).join(" ")).not.toMatch(/15 000/)
+      expect(sentTo(phone)).toHaveLength(1)
+      expect(await teamCalled(QUIET)).toBe(true)
+    })
+
+    describe("the release changes no number whose AI is answering that day (the migration)", () => {
+      type Flags = { relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }
+      const rowSecurity = () => bypass(() => prisma.$queryRawUnsafe(
+        `SELECT relname::text, relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid IN ('channel_configs'::regclass, 'ai_agent_configs'::regclass) ORDER BY 1`,
+      )) as Promise<Flags[]>
+      const pageAgents = (organizationId: string) => bypass(() => prisma.aiAgentConfig.findMany({
+        where: { organizationId, agentType: "inbox_page" }, orderBy: { channelConfigId: "asc" },
+        select: { channelConfigId: true, configName: true, isActive: true, systemPrompt: true, knowledgeBase: true, greeting: true, replyLanguage: true, model: true, temperature: true, maxTokens: true, toolsEnabled: true },
+      }))
+
+      it("without it the live number would answer from the other company's text", async () => {
+        const phone = nextPhone()
+        modelSays = "Buyurun."
+
+        await metaDelivers(LIVE, phone, "Salam, bu hansı şirkətdir?")
+
+        expect(asked[0]).toContain(LENT_RULES)
+      })
+
+      it("gives that number the words it had, and touches no other", async () => {
+        const before = await rowSecurity()
+        expect(before.map((row) => [row.relrowsecurity, row.relforcerowsecurity])).toEqual([[true, true], [true, true]])
+        const others = { shared: await pageAgents(SHARED), quiet: await pageAgents(QUIET), empty: await pageAgents(EMPTY) }
+
+        // Run twice: a second run finds nothing left to do.
+        const migration = readFileSync(MIGRATION, "utf8")
+        sql(scratch!.adminDbUrl, migration)
+        sql(scratch!.adminDbUrl, migration)
+
+        expect(await rowSecurity()).toEqual(before)
+        const lent = await pageAgents(LENT)
+        // The live number, and the one that had its own. Not the number people answer, not the one in
+        // training, not Instagram: those have never been answered by the common text's reader here.
+        expect(lent.map((row: { channelConfigId: string | null }) => row.channelConfigId)).toEqual(["lent-live", "lent-own"])
+        expect(lent[0]).toMatchObject({
+          configName: `Page: Nömrə ${LIVE.id}`, isActive: true, systemPrompt: SUPPORT_RULES, knowledgeBase: null, greeting: null, replyLanguage: null,
+          temperature: 0.3, maxTokens: 700, toolsEnabled: [],
+        })
+        expect(lent[1].systemPrompt).toBe("Öz qaydam.")
+        expect(await pageAgents(EMPTY)).toEqual(others.empty)
+        // SHARED and QUIET stand for companies as they are on the day: their live numbers are kept too.
+        expect(await pageAgents(SHARED)).toHaveLength(others.shared.length + 1)
+        expect(await pageAgents(QUIET)).toHaveLength(others.quiet.length + 1)
+      })
+
+      it("…so the customer is answered exactly as the day before", async () => {
+        const phone = nextPhone()
+        modelSays = "Buyurun."
+
+        await metaDelivers(LIVE, phone, "Здравствуйте, что это за компания?")
+
+        expect(asked[0]).toContain(`ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${SUPPORT_RULES}`)
+        expect(asked[0]).not.toContain(LENT_RULES)
+        expect(asked[0]).not.toContain(LENT_TEXT)
+        // …and in the customer's language, not in the one fixed for the other company's pages.
+        expect(asked[0]).toMatch(/ЯЗЫК ЭТОГО ОТВЕТА — РУССКИЙ/)
+      })
+
+      it("«Вернуть общий текст» puts the common text in its place", async () => {
+        const { updatePageAgent } = await import("@/lib/inbox/page-agent-settings")
+        await tenant(LENT, () => updatePageAgent({ organizationId: LENT, channelConfigId: LIVE.id, userId: `admin-${LENT}`, update: { agent: null } }))
+        const phone = nextPhone()
+        modelSays = "Buyurun."
+
+        await metaDelivers(LIVE, phone, "Salam, bu hansı şirkətdir?")
+
+        expect(asked[0]).toContain(LENT_RULES)
+        expect(asked[0]).toContain(LENT_TEXT)
+      })
     })
   })
 })

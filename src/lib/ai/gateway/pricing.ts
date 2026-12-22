@@ -9,14 +9,12 @@ type TokenPrice = { input: number; output: number }
 export const MODEL_PRICING: Record<string, TokenPrice & { long?: TokenPrice & { overPromptTokens: number } }> = {
   // Anthropic price list, read 2026-12-13.
   "claude-haiku-5-5": { input: 0.1, output: 0.5, long: { overPromptTokens: 100_000, input: 0.5, output: 2.5 } },
-  "claude-haiku-4-5-20251001": { input: 1.0, output: 5.0 },
   "claude-sonnet-4-5-20250929": { input: 3.0, output: 15.0 },
   "claude-sonnet-4-20250514": { input: 3.0, output: 15.0 },
   // Opus 4.6 and 4.8 cost $5 / $25 (Anthropic price list, checked 2026-11-09);
   // $15 / $75 was Opus 4 / 4.1.
   "claude-opus-4-6": { input: 5.0, output: 25.0 },
-  // Current Anthropic aliases (sonnet/opus aliases carry no date suffix).
-  "claude-haiku-4-5": { input: 1.0, output: 5.0 },
+  // Current Anthropic IDs carry no date suffix.
   "claude-sonnet-4-6": { input: 3.0, output: 15.0 },
   "claude-opus-4-8": { input: 5.0, output: 25.0 },
   // Other providers, list prices as published by third-party price trackers
@@ -223,8 +221,8 @@ export function perMinuteCostUsd(pricePerMinute: number, seconds: number): numbe
   return Math.max(0, seconds) / 60 * pricePerMinute
 }
 
-/** A model nobody priced is counted at the Haiku price, as it always was. */
-const UNPRICED = MODEL_PRICING["claude-haiku-4-5-20251001"]
+/** A model nobody priced: $1 / $5 per million tokens, as it always was. */
+const UNPRICED: TokenPrice & { long?: TokenPrice & { overPromptTokens: number } } = { input: 1, output: 5 }
 
 /**
  * The price of a model id as the provider answers it: exact, or the longest
