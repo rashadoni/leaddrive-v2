@@ -189,9 +189,18 @@ pgDescribe("the overview and the A/R and A/P tabs count the same debt, on a real
     const monthOf = (figures: Figures, month: number) => figures.trend.find((row) => row.month === month)!
     /** Today in Baku, the organization's day, as a due date is kept. */
     const bakuToday = () => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baku" }).format(new Date())}T00:00:00.000Z`)
-    const thisMonth = new Date().getUTCMonth() + 1
+    // «Carried out today» and «due today» are the routes' own clock, and the cases read it again a while later. With the
+    // month taken when the file was loaded and the day when the fixture was written, a run that midnight in Baku — or the
+    // first of a month — fell into was red: the bill due «today» was a day late, the orders stood in a month the case did
+    // not ask for. So the clock the routes read is held at one moment for this group, and the cases ask for its month.
+    // The JS clock only: the database keeps its own, and nothing here compares the two.
+    const held = { year: 0, month: 0 }
 
     beforeAll(async () => {
+      const moment = new Date()
+      vi.useFakeTimers({ toFake: ["Date"], now: moment })
+      held.year = moment.getUTCFullYear()
+      held.month = moment.getUTCMonth() + 1
       const payInvoice = (await import("@/app/api/v1/invoices/[id]/payments/route")).POST
       const payBill = (await import("@/app/api/finance/payables/[id]/payments/route")).POST
       const execute = (await import("@/app/api/finance/payment-orders/[id]/execute/route")).POST
@@ -246,6 +255,10 @@ pgDescribe("the overview and the A/R and A/P tabs count the same debt, on a real
       await ok(await deleteBill(new NextRequest("http://localhost:3000/api/finance/payables/M-DELETED", { method: "DELETE" }), params("M-DELETED")))
     }, 120_000)
 
+    afterAll(() => {
+      vi.useRealTimers()
+    })
+
     beforeEach(() => {
       session.current = { user: { id: "user-manager", organizationId: MONEY, role: "manager", email: "m@example.com", name: "Manager" } }
     })
@@ -275,8 +288,8 @@ pgDescribe("the overview and the A/R and A/P tabs count the same debt, on a real
       expect(past.kpis.net.fact).toBe(1550 - 200)
 
       // 70 of tax without a bill; 40 through an order for a bill; 55 for a bill deleted since.
-      const now = await overviewOf("", thisYear)
-      expect([now.kpis.paid.fact, monthOf(now, thisMonth).paid]).toEqual([70 + 40 + 55, 70 + 40 + 55])
+      const now = await overviewOf("", held.year)
+      expect([now.kpis.paid.fact, monthOf(now, held.month).paid]).toEqual([70 + 40 + 55, 70 + 40 + 55])
       expect(Object.fromEntries(now.expenseBreakdown.map((row) => [row.category, row.amount]))).toEqual({ rent: 40, "Tax office": 125 })
     })
 
