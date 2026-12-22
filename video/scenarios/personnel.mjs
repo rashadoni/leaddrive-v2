@@ -124,14 +124,16 @@ const TO_SIGN = tid("kabinet-to-sign");
 const SIGN_BUTTON = `${TO_SIGN} [data-testid^='kabinet-sign-']`;
 // Signs in as this person whoever the kabinet holds now: its cookie outlives a film within one language's
 // browser (the kabinet film ends as the manager), so a panel already open is signed out of first.
+// Long texts and the sign-in are put in at once: typed letter by letter they outlast the ru and en voices by seconds.
+const put = async (p, h, selector, text) => { await h.click([selector]); await p.locator(selector).first().fill(String(text), { timeout: 6000 }).catch(() => {}); };
 const signIn = async (p, h, phone, password) => {
   await hidePrivate(p);
   await waitFor(p, `${SIGN_IN}, ${PANEL}`);
   if (await visible(p, PANEL)) await clickIf(p, h, tid("kabinet-sign-out"));
   await waitFor(p, SIGN_IN);
   await hidePrivate(p); // signing out may have reloaded the page
-  await h.fill([tid("kabinet-phone")], phone);
-  await h.fill([tid("kabinet-password")], password);
+  await put(p, h, tid("kabinet-phone"), phone);
+  await put(p, h, tid("kabinet-password"), password);
   await h.click([tid("kabinet-sign-in-submit")]);
   await waitFor(p, PANEL);
 };
@@ -632,7 +634,7 @@ export default {
           await h.click([tid("announcement-new")]);
           await waitFor(p, tid("announcement-form"));
           await h.fill([tid("announcement-title")], words.title);
-          await h.fill([tid("announcement-body")], words.body);
+          await put(p, h, tid("announcement-body"), words.body);
           await h.holdUntil(0.6);
           await h.click([tid("announcement-pinned")]);
           await h.holdUntil(0.8);
@@ -658,7 +660,7 @@ export default {
           await h.click([tid("announcement-new")]);
           await waitFor(p, tid("announcement-form"));
           await h.fill([tid("announcement-title")], words.sales);
-          await h.fill([tid("announcement-body")], words.salesBody);
+          await put(p, h, tid("announcement-body"), words.salesBody);
           await choose(p, h, tid("announcement-department"), { label: "Satış" });
           await setValue(p, h, tid("announcement-until"), SALES_UNTIL);
           await h.holdUntil(0.8);
