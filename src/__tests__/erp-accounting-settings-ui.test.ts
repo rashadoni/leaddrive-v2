@@ -144,10 +144,10 @@ describe("«Настройки» of the books", () => {
     expect(calls).toEqual([])
   })
 
-  it("u1-A-23: «Параметры учёта» are three links, shared by the whole company, without a history", async () => {
+  it("u1-A-23: «Параметры учёта» are links shared by the whole company, without a history", async () => {
     await show(createElement(ParametersPage))
     expect([...container.querySelectorAll('[data-testid^="erp-parameter-"]')].map((li) => li.querySelector(".font-semibold")!.textContent)).toEqual([
-      "Hesablar planının tənzimlənməsi", "Alıcılar tərəfindən ödəniş müddətləri", "Təchizatçılara ödəniş etmə müddəti",
+      "Hesablar planının tənzimlənməsi", "Alıcılar tərəfindən ödəniş müddətləri", "Təchizatçılara ödəniş etmə müddəti", "ƏDV",
     ])
     // Shared by all: the page neither asks for an organization nor offers a history.
     expect(container.querySelector("select")).toBeNull()
@@ -601,6 +601,7 @@ describe("the «Organization» filter", () => {
       "accounting/settings/functionality": "one for the whole company",
       "accounting/settings/parameters": "one for the whole company",
       "accounting/settings/parameters/chart": "one for the whole company",
+      "accounting/settings/parameters/vat": "one for the whole company",
       "accounting/settings/chart": "one chart for every organization",
       "accounting/settings/policy": "a form of one organization, chosen over it (OneLegalEntity)",
       "accounting/settings/taxes": "a form of one organization, chosen over it (OneLegalEntity)",
