@@ -47,6 +47,15 @@ describe("zeytun transcript recovery", () => {
     ])
   })
 
+  // Call 38331a33 (TS-1027, 2026-12-22): «Vona 20 milliqram tabletka, Vonabı», two boxes, on the order as Vonab.
+  it("does not add a held product again under its misheard name in the same number", () => {
+    const held = [{ spokenText: "Vonab 20 mq № 28", productName: "Вонаб 20 мг № 28 (Таблетки)", externalId: MEZIM, quantity: 2, unit: "qutu" }]
+    expect(recoveredOrderLines(held, [{ name: "Vona 20 milliqram tabletka", quantity: 2, unit: "dənə" }], () => null)).toBeNull()
+    // Another number, or a name that sounds different, is a line for the manager as before.
+    expect(recoveredOrderLines(held, [{ name: "Vona", quantity: 5, unit: "qutu" }], () => null)).toHaveLength(2)
+    expect(recoveredOrderLines(held, [{ name: "Venodiol", quantity: 2, unit: "qutu" }], () => null)).toHaveLength(2)
+  })
+
   it("has nothing to add when the order already holds every line, and builds one for a call without an order", () => {
     const held = [{ spokenText: "Mezim forte on min, 3 qutu", productName: null, externalId: null, quantity: 3, unit: "qutu" }]
     expect(recoveredOrderLines(held, [{ name: "Mezim forte", quantity: 3, unit: "qutu" }], () => null)).toBeNull()

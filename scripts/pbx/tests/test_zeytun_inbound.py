@@ -2387,6 +2387,68 @@ class SpeechRelayTests(unittest.TestCase):
             bridge.note_content({"inputTranscription": {"text": "Bu qutuları anbara apar."}})
         self.assertEqual([len(state["asked"]), len(state["hung"])], [2, 1])
 
+    def voiced(self, *said):
+        """A conversation through a relay: the caller's words heard, each reply of the agent voiced; what was voiced."""
+        tts, asks = FakeTts(), []
+        heard, out = [], []
+        relay = bridge_module.ZeytunSpeechRelay(tts, lambda event: None, lambda: self.speak, lambda: self.live,
+                                                log=lambda status, **fields: heard.append(status))
+        for who, text in said:
+            if who == "c":
+                relay.heard(text)
+                continue
+            piece = relay.without_misheard(text)
+            out.append(piece)
+            about = relay.count_question(piece)
+            if about:
+                relay.count_about, relay.count_answer = about, ""
+        return out, heard
+
+    def test_a_name_corrected_away_is_not_asked_about_again(self):
+        # Call 38331a33 (TS-1027, 2026-12-22) and call 5a000669 (TS-1026) the same day, their own words.
+        out, logged = self.voiced(("a", "Deploram S 15 ml damcı, neçə qutu?"), ("c", "Denoravit tamge, Denoravit tamge."),
+                                  ("a", "Denoravit Forte damcı, neçə flakon?"), ("c", "bir flakon"),
+                                  ("a", "Deploram S 15 ml damcı, neçə qutu?"))
+        self.assertEqual(out[-1], "Daha nə əlavə edək?")
+        self.assertEqual(logged, ["misheard_dropped", "misheard_not_asked"])
+        out, _ = self.voiced(("a", "Prestans 10 mq/10 mq № 30 variantından neçə qutu istəyirsiniz?"),
+                             ("c", "Deprestin, Deprestin, Deprestin."),
+                             ("a", "Deprestin plus № 30 kapsuldan neçə qutu istəyirsiniz?"), ("c", "iki qutu"),
+                             ("a", "Deprestin plus, 2 qutu. Prestans 10/10 mq N30-dan neçə qutu istəyirsiniz?"))
+        self.assertEqual(out[-1], "Deprestin plus, 2 qutu. Daha nə əlavə edək?")
+        # The caller naming it after all brings it back; dropping it once more does not.
+        for words, last in (("Deploram da yazın", "Deploram damcı, neçə qutu?"), ("Deploram istəmədim", "Daha nə əlavə edək?")):
+            out, _ = self.voiced(("a", "Deploram damcı, neçə qutu?"), ("c", "Denoravit, Denoravit"), ("c", words),
+                                 ("a", "Deploram damcı, neçə qutu?"))
+            self.assertEqual(out[-1], last)
+
+    def test_the_next_product_said_instead_of_a_count_leaves_the_question_standing(self):
+        for answer in ("Mezim forte", "Ulkus sirop Ulkus", "Ketorol 2 qutu", "Ketonal, Ketonal", "beş qutu", "Sroku necədir?"):
+            out, logged = self.voiced(("a", "Ketonal geli, neçə qutu?"), ("c", answer), ("a", "Ketonal geli, neçə qutu?"))
+            self.assertEqual(out[-1], "Ketonal geli, neçə qutu?", answer)
+            self.assertEqual(logged, [], answer)
+        # A question that names no product keeps none; other words about a corrected name are voiced as they are.
+        out, _ = self.voiced(("a", "Neçə qutu istəyirsiniz?"), ("c", "İstəyirəm, istəyirəm"), ("a", "Neçə qutu istəyirsiniz?"))
+        self.assertEqual(out[-1], "Neçə qutu istəyirsiniz?")
+        out, _ = self.voiced(("a", "Deploram damcı, neçə qutu?"), ("c", "Denoravit, Denoravit"), ("a", "Deploram yazılmadı."))
+        self.assertEqual(out[-1], "Deploram yazılmadı.")
+
+    def test_the_corrected_name_is_not_voiced_before_its_sentence_is_whole(self):
+        # The first clause goes out alone from 24 characters on: "Deploram S 15 ml damcı," must wait for "neçə qutu?".
+        relay, _ = self.away_relay()
+        turn = relay._new_turn()
+        turn["buffer"] = "Deploram S 15 ml damcı, neçə"
+        relay._split_locked(turn)
+        self.assertEqual(turn["pieces"], ["Deploram S 15 ml damcı,"] if len("Deploram S 15 ml damcı, ") >= relay.CLAUSE_MIN_CHARS else [])
+        relay.misheard = ["deploram"]
+        turn = relay._new_turn()
+        turn["buffer"] = "Deploram S 15 ml damcı, neçə"
+        relay._split_locked(turn)
+        self.assertEqual(turn["pieces"], [])
+        turn["buffer"] += " qutu? "
+        relay._split_locked(turn)
+        self.assertEqual(turn["pieces"], ["Deploram S 15 ml damcı, neçə qutu?"])
+
     def test_what_the_agent_says_to_the_talk_near_the_phone_does_not_start_the_count_again(self):
         # Line stand 2026-12-22, three calls: at nearly every phrase the agent began one of these and was cut off.
         relay, state = self.away_relay()
