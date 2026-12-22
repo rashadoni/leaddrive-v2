@@ -344,7 +344,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "e33df08d98ee6887d6e53e52ddff72123f5552ee129f559688291a0dc51e1792",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "e33df08d98ee6887d6e53e52ddff72123f5552ee129f559688291a0dc51e1792",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-14: a line keeps «% НДС», «НДС» and «Всего»; a rate not given is the item's own",
+     "the form of a document u1-A-14: the lines have «ƏDV %», «ƏDV» and «Cəmi»; the head has no field «Status»"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-15",
@@ -1393,7 +1406,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "f7375d3e0ff93b259ff10c374c8a05af3053a9db45948c2a6c91c5a7eef2aaa1",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "f7375d3e0ff93b259ff10c374c8a05af3053a9db45948c2a6c91c5a7eef2aaa1",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-66: each kind of document counts its own numbers, two at once get two, a new year starts from 1"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-67",
@@ -1415,7 +1440,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "48de6d4272b4efe63af41ca4756b418a23c9ca4c039a3500a747e516a0bacb70",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u1-A-68#014: the number is the organization's prefix, «00-» and six digits, counted for each organization",
+      "the numbers of a document u1-A-68#014: the prefix, «00-» and six digits; without a prefix the places are zeros"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    }
+   }
   },
   {
    "id": "А-69",
@@ -1426,7 +1465,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b214478f58ff65d134141f751aa1c7e5c3d76a04dda346bcec014fbd6b2586f1",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b214478f58ff65d134141f751aa1c7e5c3d76a04dda346bcec014fbd6b2586f1",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-69: quantity keeps three places and money two, whatever way the number is typed",
+     "the numbers of a document u1-A-69: three places for a quantity, two for money, a space between the thousands, a comma before the fraction",
+     "the form of a document u1-A-69: a quantity typed «1200,5» is shown «1 200,500», a sum with a space between the thousands"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-70",
@@ -1437,7 +1490,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "9a387ca42c4b0376e136df14f1e9adb24dbf010345c028cc6253921ac4dfd1ff",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "9a387ca42c4b0376e136df14f1e9adb24dbf010345c028cc6253921ac4dfd1ff",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u1-A-70: the price keeps two places — 15,254237 becomes 15,25 — VAT four, «Cəmi» two: 15,25 + 2,7450 = 18,00",
+     "the numbers of a document u1-A-70: 15,254237 becomes 15,25; VAT 2,7450 has four places, «Cəmi» 18,00 two — half a kopeck up",
+     "the form of a document u1-A-70: a price typed with six places is shown with two, and the line counts from it"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "А-76",
@@ -1778,7 +1845,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "7b3fb5784b8b963b693a0ac0fced30b4c51b617675ca6c32dd1f17e3def39a15",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u2-B-302#014: a written document is not posted, a marked one is marked — and there is no field «Статус»",
+      "the form of a document u2-B-302#014: the list shows a document not posted and one marked struck through — no column «Status»"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    }
+   }
   },
   {
    "id": "B-304",
@@ -1789,7 +1870,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "308f7afc6bfce022a424ada9f91c00a0d4c6f38a2b910062a5c5e4f8580983f9",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "308f7afc6bfce022a424ada9f91c00a0d4c6f38a2b910062a5c5e4f8580983f9",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u2-B-304: the date is a date with the time, kept to the second; a new document opens with the clock now",
+     "the form of a document u2-B-304: the date is shown with the time, «20.09.2024 12:00:00»"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "B-306",
@@ -2521,7 +2615,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "13c1ed9fc994833da476c880947c41a752048e161d0bbcb1d5793fdf811cdd65",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "13c1ed9fc994833da476c880947c41a752048e161d0bbcb1d5793fdf811cdd65",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u3-N-09: «НДС сверху» adds VAT to the amount, «НДС в сумме» finds it inside",
+     "the numbers of a document u3-N-09: «НДС в сумме» finds the VAT inside the amount; «Без НДС» carries none",
+     "the form of a document u3-N-09: «Qiymətlər və valyuta» switches «Əlavə ƏDV» and «ƏDV cəmi», and the lines count again"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "Н-09а",
@@ -2532,7 +2640,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7f19b5860a40fcbd2483e43e1b07e9bf73a628c7aa7f82f16564b1310de651ec",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "7f19b5860a40fcbd2483e43e1b07e9bf73a628c7aa7f82f16564b1310de651ec",
+    "date": "2026-12-22",
+    "card": "014",
+    "branch": "erp/014-document-frame",
+    "kind": "tests",
+    "tests": [
+     "the frame of a document on a real Postgres u3-N-09a: the general setting «Способ расчёта НДС» is «НДС сверху» until changed, and a new document opens with it",
+     "«Способ расчёта НДС» u3-N-09a: «Əlavə ƏDV» until changed; the choice is saved for the whole company",
+     "«Способ расчёта НДС» u3-N-09a: a reader sees the setting and cannot change it"
+    ],
+    "run_id": "51131983001",
+    "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+   }
   },
   {
    "id": "Н-10",
@@ -3789,7 +3911,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "427f5a33b49158e1219735d2c23de1a574c9cc7d2e93b3ab26a944faac7aeaa6",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u3-K-01#014: amount = quantity × price to the kopeck, VAT = amount × rate: 850 × 199,99 = 169 991,50, 18 % = 30 598,47",
+      "the numbers of a document u3-K-01#014: 850 × 199,99 = 169 991,50 and 18 % of it = 30 598,47, in an entry to the kopeck"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    }
+   }
   },
   {
    "id": "К-02",
@@ -4130,7 +4266,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u4-D-1.1#014: a new document offers «Записать», a written one also the mark — and a reader none",
+      "the form of a document u4-D-1.1#014: a new document offers only «Yaz»; the number comes when it is written"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    }
+   }
   },
   {
    "id": "D-1.2",
@@ -4174,7 +4324,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "014": {
+     "hash": "73919aaa3e310f45d4f513f735798bae052e197dd814b1d2db2c6be26d13c701",
+     "date": "2026-12-22",
+     "card": "014",
+     "branch": "erp/014-document-frame",
+     "tests": [
+      "the frame of a document on a real Postgres u4-D-1.5#014: «Пометить на удаление» keeps the document in the list, «Снять пометку» brings it back not posted",
+      "the form of a document u4-D-1.5#014: «Silinmə üçün işarələ» strikes the document through, «İşarəni götür» brings it back"
+     ],
+     "run_id": "51131983001",
+     "sha": "bb0dbea34a75bca5468a66d5e3632efda362ba06"
+    }
+   }
   },
   {
    "id": "D-1.6",

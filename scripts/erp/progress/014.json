@@ -39,6 +39,85 @@
     "date": "2026-12-22",
     "what": "step",
     "step": 6
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-66"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "part",
+    "rule": "u1-A-68"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-69"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-70"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u1-A-14"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u3-N-09"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u3-N-09a"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "part",
+    "rule": "u3-K-01"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "part",
+    "rule": "u2-B-302"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "done",
+    "rule": "u2-B-304"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "part",
+    "rule": "u4-D-1.1"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "part",
+    "rule": "u4-D-1.5"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-22",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-22",
+    "what": "close",
+    "branch": "erp/014-document-frame"
    }
   ],
   "steps_done": [
@@ -47,7 +126,47 @@
    3,
    4,
    5,
-   6
-  ]
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-22",
+   "branch": "erp/014-document-frame",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u1-A-66",
+    "u1-A-68",
+    "u1-A-69",
+    "u1-A-70",
+    "u1-A-14",
+    "u3-N-09",
+    "u3-N-09a",
+    "u3-K-01",
+    "u2-B-302",
+    "u2-B-304",
+    "u4-D-1.1",
+    "u4-D-1.5"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-22",
+   "branch": "erp/014-document-frame"
+  }
  }
 }
