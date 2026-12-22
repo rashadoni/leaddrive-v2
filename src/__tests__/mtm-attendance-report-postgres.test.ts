@@ -284,6 +284,10 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
     const article = readFileSync("src/__tests__/fixtures/report-az-calendar-2026.html", "utf8").replaceAll("2026", String(year)).replaceAll("2025", String(year - 1))
     const pages: Record<string, string> = { [`https://report.az/sosial-mudafie/${year}-ci-il-ucun-is-vaxti-normasi-ve-istehsalat-teqvimi-tesdiq-edilib`]: article }
     const now = new Date(Date.UTC(year - 1, 11, 5, 6))
+    // By December THIS year's calendar was read long ago. The watch asks for any year with neither a decision in
+    // code nor a reading, and the code carries a decision for 2026 only: without this row the watch here also goes
+    // for this year from 1 January 2027 (Baku time) on, and the case would have been red for every run after that night.
+    await bypass(() => prisma.publicCalendarFinding.create({ data: { country: "AZ", year: year - 1, state: "PARSED", checkedAt: new Date(Date.UTC(year - 2, 11, 5, 6)) } }))
     const first = await bypass(() => watch.executeAzCalendarWatch(now, async (url) => pages[url] ?? null))
     expect(first).toMatchObject({ years: [year], found: 1 })
     const row = await bypass(() => prisma.publicCalendarFinding.findUnique({ where: { country_year: { country: "AZ", year } } }))
