@@ -33165,6 +33165,7 @@
       "payment_order_executed": "Платёжное поручение исполнено",
       "complaint_created": "Новая жалоба",
       "inbox_message": "Новое сообщение в inbox",
+      "inbox_unanswered": "Клиент долго без ответа",
       "order_created": "Заказ создан",
       "order_shipped": "Заказ отправлен",
       "order_returned": "Возврат по заказу",

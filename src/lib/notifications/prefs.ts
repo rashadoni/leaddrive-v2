@@ -111,6 +111,9 @@ export const KINDS_ON_UNLESS_SWITCHED_OFF: ReadonlySet<string> = new Set([
   // An employee disagreed with an answer about their call and waits for a supervisor (owner 2026-12-21:
   // «Колокольчик и пуш»); the VoIP section is off by default (src/lib/call-quality/dispute-notice.ts).
   "call_quality.dispute",
+  // «Клиент без ответа N минут»: the organization named this very person to be told (owner 2026-12-22);
+  // the Communication section is off by default and would have swallowed it (src/lib/inbox/unanswered-alert).
+  "inbox.unanswered",
 ])
 
 // ---------------------------------------------------------------------------

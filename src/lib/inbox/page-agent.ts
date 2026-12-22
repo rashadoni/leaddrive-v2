@@ -128,6 +128,9 @@ export async function pageAiScheduleAllowsNow(params: {
  *
  * `instructions` is appended to Da Vinci's base prompt BEFORE the customer context, so the
  * page's knowledge counts as the company's own facts for the price rule (lib/ai/offer-grounding).
+ * It is also what decides whether Da Vinci names prices at all: a price among these words (or among
+ * the knowledge base and the booking services the webhook adds) gives the turn the rules that answer
+ * from them; with none, prices go to a manager as they always did (lib/inbox/whatsapp-assistant-rules).
  */
 export async function whatsAppPageTurn(params: {
   organizationId: string
