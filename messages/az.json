@@ -29609,6 +29609,7 @@
       }
     },
     "conversationInsights": {
+      "presentation": "AI zəng mərkəzi: təqdimat",
       "title": "Söhbət analitikası",
       "subtitle": "Hansı zənglər diqqətinizi tələb edir və niyə: müştəri və operator nə dedi, müştərinin əhvalı necə dəyişdi, söhbət necə bitdi. Hər siqnalın sitatı var.",
       "kpiCallsAnalysed": "Təhlil edilmiş zənglər",

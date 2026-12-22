@@ -18,7 +18,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
-import { Brain } from "lucide-react"
+import { Brain, Presentation } from "lucide-react"
 import { MotionPage } from "@/components/ui/motion"
 import { Button } from "@/components/ui/button"
 import { HelpButton } from "@/components/help/help-button"
@@ -77,6 +77,10 @@ export default function ConversationInsightsPage() {
               <HelpButton slug="voip-insights" variant="label" />
             </h1>
             <p className="text-muted-foreground mt-2 max-w-2xl">{t("subtitle")}</p>
+            {/* What the AI on the phone can do, to show to a manager or a customer: the site's own presentation. */}
+            <Button asChild variant="outline" size="sm" className="mt-3">
+              <a href="/callcenterai" target="_blank" rel="noopener" data-testid="insights-presentation"><Presentation aria-hidden="true" /> {t("presentation")}</a>
+            </Button>
           </div>
           {/* The checklist is the company's list, not a period's numbers; the report has a week of its own. */}
           <div className={`flex gap-2 flex-wrap ${ownPeriod ? "invisible" : ""}`} aria-hidden={ownPeriod}>

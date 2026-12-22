@@ -29613,6 +29613,7 @@
       }
     },
     "conversationInsights": {
+      "presentation": "AI call center: presentation",
       "title": "Conversation Intelligence",
       "subtitle": "Which calls need your attention and why: what the customer and the operator said, how the customer's mood moved, how the call ended. Every signal carries a quote.",
       "kpiCallsAnalysed": "Calls analysed",
