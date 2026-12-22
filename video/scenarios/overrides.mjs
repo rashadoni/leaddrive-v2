@@ -1051,6 +1051,28 @@ const CQ_CHECKLIST_OWN = ["[data-testid='checklist-question-7']"];
 const CQ_CHECKLIST_AGREEMENT = ["[data-testid='checklist-agreement']"];
 
 
+// ── «AI agent»: the page and the two WhatsApp numbers of scripts/help-video/ai-agent-film-seed.ts ──
+const AG_TILE = (name) => [`button[aria-pressed]:has(span.truncate:text-is('${name}'))`];
+const AG_MODE_AI = ["[data-mode='ai']"];
+const AG_MODE_NOW = ["[data-testid='mode-now']"];
+const AG_TAB = { az: { knowledge: "Biliklər", character: "Xarakter" }, ru: { knowledge: "Знания", character: "Характер" }, en: { knowledge: "Knowledge", character: "Character" } };
+const AG_TAB_BUTTON = (lang, tab) => [`[data-testid='learning-section-bar'] button:has-text('${AG_TAB[lang][tab]}')`];
+const AG_KNOWLEDGE = ["[data-testid='agent-words-knowledge']"];
+const AG_KNOWLEDGE_OWN = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-copy)"];
+const AG_KNOWLEDGE_IS_OWN = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-undo-2)"];
+const AG_KNOWLEDGE_EDIT = ["[data-testid='agent-words-knowledge'] button:has(svg.lucide-pencil)"];
+const AG_KNOWLEDGE_TEXT = ["#agent-words-knowledge-text"];
+const AG_KNOWLEDGE_SAVE = ["[data-testid='agent-words-knowledge'] button:not(:has(svg))"];
+const AG_PRICE_LIST = ["[data-testid='price-list-open']"];
+const AG_RULES = ["[data-testid='agent-words-rules']"];
+const AG_CONVERSATION = (name) => [`[data-testid='inbox-conversation-list'] [role='button']:has-text('${name}')`];
+const AG_THREAD = ["[data-testid='inbox-thread-messages']"];
+const AG_LAST_MESSAGE = ["[data-testid='inbox-message-row'] >> nth=-1", "[data-testid='inbox-thread-messages']"];
+const AG_FIRST_REPLY = ["[data-testid='inbox-message-row'] >> nth=1", "[data-testid='inbox-thread-messages']"];
+const AG_BELL = ["[data-testid='global-header-actions'] button:has(svg.lucide-bell)", "header button:has(svg.lucide-bell)", "button:has(svg.lucide-bell)"];
+// The text typed on camera; the seed's customers wrote while the same text was in force.
+const AG_PRICES = "Nümunə Ev — Bakıda yeni tikilidə mənzillər.\nOfis: Nizami küçəsi 100, hər gün 10:00–19:00.\nQiymətlər:\n1 otaqlı mənzil — 98 000 AZN-dən\n2 otaqlı mənzil — 145 000 AZN-dən\nİlkin ödəniş — 20%\nParkinq yeri — 15 000 AZN";
+
 export default {
   ...personnel,
   ...personnelSections,
@@ -4333,6 +4355,123 @@ export default {
           await waitFor(p, CQ_PEOPLE_TABLE);
           await h.holdUntil(0.5);
           await h.moveTo(CQ_PEOPLE_TABLE);
+        },
+      },
+    ],
+  },
+
+  // «AI agent»: the AI names a price from the company's own list, hands the rest to a person, and keeps
+  // silent about prices where the company said so. Company, customers and stand: scripts/help-video/ai-agent-film-seed.ts.
+  "inbox-ai-agent": {
+    route: "/inbox/ai-agent",
+    title: { az: "AI agent: qiymət sualları", en: "AI Agent: Price Questions", ru: "AI agent: вопросы о цене" },
+    // The page itself opens on «Yüklənir…»: the poster is the conversation where the AI names the price.
+    posterAfterScene: 6,
+    scenes: [
+      {
+        ready: AG_MODE_NOW,
+        voice: { az: "Müştəri ən çox qiymət soruşur, və AI bu suala özü cavab verə bilər. «AI agent» səhifəsini açın və WhatsApp nömrənizi seçin." },
+        do: async (p, l, h) => {
+          await h.holdUntil(0.45);
+          await h.click(AG_TILE("Satış"));
+          await waitFor(p, AG_MODE_NOW);
+        },
+      },
+      {
+        voice: { az: "Bu nömrədə «AI cavab verir» seçilib: müştəriyə dərhal AI yazır. Nəyi bildiyini isə siz müəyyən edirsiniz." },
+        do: async (p, l, h) => {
+          await h.hover(AG_MODE_AI);
+          await h.holdUntil(0.55);
+          await h.moveTo(AG_MODE_NOW);
+        },
+      },
+      {
+        // WhatsApp answers from the number's own text only: a text marked «bütün kanallar» does not reach it
+        // (lib/inbox/page-agent `whatsAppPageTurn`), so the prices need this step first.
+        voice: { az: "«Biliklər»ə keçin. «Şirkət haqqında mətn»in yanında «bütün kanallar» yazılıbsa, əvvəlcə «Bu kanal üçün ayrıca yaz» basın: WhatsApp nömrəsi yalnız öz mətnini oxuyur." },
+        do: async (p, l, h) => {
+          await h.click(AG_TAB_BUTTON(l, "knowledge"));
+          await h.sleep(500);
+          await h.moveTo(AG_KNOWLEDGE);
+          await h.holdUntil(0.6);
+          await h.click(AG_KNOWLEDGE_OWN);
+          await waitFor(p, AG_KNOWLEDGE_IS_OWN);
+        },
+      },
+      {
+        voice: { az: "Sonra «Dəyiş» basın və qiymətlərinizi yazın: hər sətirdə bir məhsul və onun qiyməti." },
+        do: async (p, l, h) => {
+          await h.click(AG_KNOWLEDGE_EDIT);
+          await waitFor(p, AG_KNOWLEDGE_TEXT);
+          await h.typeIn(AG_KNOWLEDGE_TEXT, AG_PRICES, 0.95);
+        },
+      },
+      {
+        voice: { az: "«Yadda saxla» basın — növbəti müştəriyə AI artıq bu siyahıdan cavab verəcək. Siyahı uzundursa, «Qiymət siyahısını yapışdır» var: AI onu hissələrə bölür, siz yoxlayırsınız." },
+        do: async (p, l, h) => {
+          await h.click(AG_KNOWLEDGE_SAVE);
+          await h.holdUntil(0.5);
+          await h.hover(AG_PRICE_LIST);
+        },
+      },
+      {
+        route: "/inbox",
+        ready: AG_CONVERSATION("Aysel Quliyeva"),
+        voice: { az: "İndi söhbətə baxaq. Aysel iki otaqlı mənzilin qiymətini soruşub. AI qiyməti və ilkin ödənişi siyahıdan götürüb deyib, parkinq sualını da cavablandırıb. Meneceri gözləmək lazım olmayıb." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Aysel Quliyeva"));
+          await waitFor(p, AG_THREAD);
+          await h.holdUntil(0.45);
+          await h.moveTo(AG_FIRST_REPLY);
+          await h.holdUntil(0.72);
+          await h.moveTo(AG_LAST_MESSAGE);
+        },
+      },
+      {
+        voice: { az: "Kamran üç otaqlı mənzili soruşur, siyahıda isə belə qiymət yoxdur. AI qiymət uydurmur: yazır ki, dəqiq qiyməti menecer təsdiqləməlidir." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Kamran Nəcəfov"));
+          await h.holdUntil(0.6);
+          await h.moveTo(AG_LAST_MESSAGE);
+        },
+      },
+      {
+        voice: { az: "Elə həmin anda komandaya bildiriş gəlir: insanın cavabı lazımdır. Söhbəti açın və müştəriyə özünüz yazın." },
+        do: async (p, l, h) => {
+          await h.click(AG_BELL);
+          await h.holdUntil(0.75);
+          await h.click(AG_BELL);
+        },
+      },
+      {
+        route: "/inbox/ai-agent",
+        ready: AG_MODE_NOW,
+        voice: { az: "Qiymətin yazışmada deyilməsini istəmirsiniz? Nömrəni seçin və «Xarakter»də, «Sizin qaydalarınız»da açıq yazın: qiymətləri müştəriyə demə, ofisə dəvət et." },
+        do: async (p, l, h) => {
+          await h.click(AG_TILE("Premium evlər"));
+          await waitFor(p, AG_MODE_NOW);
+          await h.holdUntil(0.35);
+          await h.click(AG_TAB_BUTTON(l, "character"));
+          await h.sleep(500);
+          await h.moveTo(AG_RULES);
+        },
+      },
+      {
+        route: "/inbox",
+        ready: AG_CONVERSATION("Leyla Rzayeva"),
+        voice: { az: "Leyla bu nömrəyə yazıb. Penthausun qiyməti siyahıda var, amma ona deyilmir: AI ofisə dəvət edir, komandaya isə yenə bildiriş gedir." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Leyla Rzayeva"));
+          await h.holdUntil(0.6);
+          await h.moveTo(AG_LAST_MESSAGE);
+        },
+      },
+      {
+        voice: { az: "Qiymət dəyişəndə yalnız mətni yeniləyin: AI növbəti mesajdan yenisini deyəcək." },
+        do: async (p, l, h) => {
+          await h.click(AG_CONVERSATION("Aysel Quliyeva"));
+          await h.holdUntil(0.6);
+          await h.moveTo(AG_FIRST_REPLY);
         },
       },
     ],

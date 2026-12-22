@@ -220,6 +220,18 @@ export default function voipinsightsHelpEn() {
         </p>
       </HelpCallout>
 
+      <HelpSection title="The weekly report goes to the people who lead by itself">
+        <p>
+          On the <HelpKey>Weekly report</HelpKey> tab a manager or an administrator turns the report on with one button. From then on, every Monday at 9:00 (the company&apos;s time) last week&apos;s report arrives in their mail. The report is off by default.
+        </p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="What the letter holds">How many calls were analysed, how customers ended the conversation, how many left dissatisfied, which calls are worth a look (each with a link), every operator&apos;s result, what the team does well and what to work on. The numbers are counted the way this section&apos;s screen counts them, with the week before next to them.</HelpDef>
+          <HelpDef term="Who gets it">Every manager and administrator who has telephony open, or only the people you choose. It cannot be sent to other employees: it shows everybody&apos;s results.</HelpDef>
+          <HelpDef term="What it looks like">Last week&apos;s letter stands on the right exactly as it will arrive. <HelpKey>Send it to me now</HelpKey> sends it to your own address only.</HelpDef>
+          <HelpDef term="What it leaves out">The letter holds no customer&apos;s name, number or words: a letter is easily forwarded. You see them in the call&apos;s card. No letter is sent for a week without calls.</HelpDef>
+        </dl>
+      </HelpSection>
+
       <HelpCallout kind="security">
         <p>
           A manager and an administrator see the calls of the whole team; everyone else sees only their own and those a supervisor kept as an <strong>example</strong>. In the «Operators» table a member of staff sees only their own line and (when the team has at least two other operators) the team&apos;s line. Only a supervisor decides «Right / A mistake», writes the checklist&apos;s questions and changes answers; who decided is kept. Everything concerns the calls of your organization only.

@@ -16,6 +16,7 @@
  * «Qepatrombin 100»; asked «Gepatrombin G məlhəm, neçə qutu edək?», the pharmacy answered «Dufalak, Dufalak…», the
  * assistant went on with Düfalak and never named Gepatrombin again — and saved one box of it: uncountedLines.
  */
+import { shownProductName } from "./shown-product-name"
 import { labelFormOf, spokenFormOf, spokenWordsApart } from "./name-search"
 import { formScore } from "./spoken-forms"
 import type { ReaderCandidate, ReaderLookup } from "./zeytun-order-reader"
@@ -37,7 +38,7 @@ const SAME_BRAND = 0.2
 
 const numbersOf = (text: string) => [...text.matchAll(/\d+(?:[.,]\d+)?/gu)].map((match) => Number(match[0].replace(",", "."))).filter((n) => Number.isFinite(n) && n > 0)
 const labelOf = (item: ReaderCandidate) => `${item.nameAz ?? ""} ${item.name}`
-const brandOf = (item: ReaderCandidate) => (item.nameAz?.trim() || item.name).match(/[\p{L}\p{M}]{3,}/u)?.[0] ?? null
+const brandOf = (item: ReaderCandidate) => shownProductName(item).match(/[\p{L}\p{M}]{3,}/u)?.[0] ?? null
 /** The sound measure takes words in lower case: «Karbakon» and «Карбокон» are 0.25 apart as written, 0.125 as said. */
 const low = (word: string) => word.toLowerCase().replaceAll("\u0307", "")
 const apart = (left: string, right: string) => spokenWordsApart(low(left), low(right))

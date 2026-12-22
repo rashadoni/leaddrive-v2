@@ -1,3 +1,4 @@
+import { ownNameAz, shownProductName } from "./shown-product-name"
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import { z } from "zod"
 import { readJsonRequestWithinLimit } from "../../request-body-limit"
@@ -304,7 +305,7 @@ export function activePromotion(item: { promotionAsReported?: unknown; baseUnitA
 }
 /** The first word of a product's name, folded: what tells one brand's variants from another brand. */
 function brandWord(item: { name: string; nameAz?: string | null }) {
-  return (item.nameAz ?? item.name).toLocaleLowerCase("az").split(/[^\p{L}\p{N}-]+/u).find(word => word.length >= 3) ?? ""
+  return shownProductName(item).toLocaleLowerCase("az").split(/[^\p{L}\p{N}-]+/u).find(word => word.length >= 3) ?? ""
 }
 /**
  * Task 11 (2026-11-06): among the returned candidates, the only variant of its name the calling
@@ -1178,7 +1179,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const waiting = isLineGrant(config) && byId ? asked.flatMap((line): WaitlistLine[] => {
           if (!line.externalId || orderCatalog.find(line.externalId)) return []
           const gone = byId(line.externalId)
-          return gone ? [{ externalId: gone.externalId, itemCode: gone.itemCode, productName: gone.nameAz?.trim() || gone.name,
+          return gone ? [{ externalId: gone.externalId, itemCode: gone.itemCode, productName: shownProductName(gone),
             spokenText: line.spoken, quantity: line.quantity, unit: line.unit.trim().toLowerCase() }] : []
         }) : undefined
         // Plan task 17: the final save takes what the second reader read and the voice model's list lacks.
@@ -1317,7 +1318,8 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         const promotion = isLineGrant(config) ? activePromotion(item, clock()) : null
         // A core that does not know the field drops it (fanum-zeytun-inbound.py candidate()), so it may go before that core.
         const expiry = isLineGrant(config) ? catalogExpiry(item) : null
-        return { externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: item.nameAz,
+        // Told the substance («Ketiapin» for Кетилепт), the agent says it to a pharmacy that ordered Ketilept.
+        return { externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: ownNameAz(item),
           identityVerified: false, ...(price ? { listPrice: price } : {}), ...(stock ? { stock } : {}), ...(promotion ? { promotion } : {}),
           ...(expiry ? { expiry } : {}) }
       }
@@ -1425,7 +1427,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
         && !catalog.search({ externalId: item.externalId }).candidates.length).flatMap(item => {
         const stock = catalogStock({ quantityAsReported: "0", baseUnitAsReported: item.baseUnitAsReported, nameAz: item.nameAz })
         // Without a unit to say, stock 0 would not reach the agent: then the item is not offered at all.
-        return stock ? [{ externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: item.nameAz,
+        return stock ? [{ externalId: item.externalId, itemCode: item.itemCode, name: item.name, nameAz: ownNameAz(item),
           identityVerified: false as const, stock }] : []
       })
       if (soldOut.length) console.log("[zeytun-line] sold out", JSON.stringify({ call: input.callId, found: soldOut.length }))

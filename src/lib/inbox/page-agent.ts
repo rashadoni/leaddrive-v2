@@ -17,7 +17,7 @@
  */
 import { prisma } from "@/lib/prisma"
 import { getBusinessHoursDecision } from "@/lib/inbox/business-hours"
-import { languageRuleFor } from "@/lib/inbox/agent-instruction"
+import { normalizeReplyLanguage, type AgentReplyLanguage } from "@/lib/inbox/agent-instruction"
 import { learnedPromptBlocks } from "@/lib/inbox/learning/prompt-blocks"
 
 export const INBOX_AGENT_TYPE = "inbox"
@@ -131,6 +131,12 @@ export async function pageAiScheduleAllowsNow(params: {
  * It is also what decides whether Da Vinci names prices at all: a price among these words (or among
  * the knowledge base and the booking services the webhook adds) gives the turn the rules that answer
  * from them; with none, prices go to a manager as they always did (lib/inbox/whatsapp-assistant-rules).
+ *
+ * The page's reply language is NOT among those words: it is returned as `replyLanguage` («az», «ru»,
+ * «en», or null for «по языку клиента»), and the webhook turns it — or, without one, the language of
+ * the customer's message — into the last instruction of the turn (lib/inbox/whatsapp-reply-language).
+ * Until 2026-12-22 it was a sentence here that, for «по языку клиента», began «по умолчанию отвечай на
+ * АЗЕРБАЙДЖАНСКОМ» — the second of two such defaults in one prompt.
  */
 export async function whatsAppPageTurn(params: {
   organizationId: string
@@ -139,7 +145,7 @@ export async function whatsAppPageTurn(params: {
   /** The support agent's own extra instructions — used when the number has no page agent. */
   supportPrompt?: string | null
   now?: Date
-}): Promise<{ allowed: boolean; instructions: string; pageAgent: boolean }> {
+}): Promise<{ allowed: boolean; instructions: string; pageAgent: boolean; replyLanguage: AgentReplyLanguage | null }> {
   const allowed = await pageAiScheduleAllowsNow({
     organizationId: params.organizationId,
     channelType: "whatsapp",
@@ -161,7 +167,7 @@ export async function whatsAppPageTurn(params: {
   if (!page) {
     const support = params.supportPrompt?.trim()
     const parts = [support ? `ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${support}` : "", learned.character.trim(), learnedFacts].filter(Boolean)
-    return { allowed, pageAgent: false, instructions: parts.length ? `\n\n${parts.join("\n\n")}` : "" }
+    return { allowed, pageAgent: false, replyLanguage: null, instructions: parts.length ? `\n\n${parts.join("\n\n")}` : "" }
   }
   const parts: string[] = []
   if (page.systemPrompt?.trim()) parts.push(`ДОПОЛНИТЕЛЬНЫЕ ИНСТРУКЦИИ:\n${page.systemPrompt.trim()}`)
@@ -169,7 +175,5 @@ export async function whatsAppPageTurn(params: {
   if (page.knowledgeBase?.trim()) parts.push(`ФАКТЫ КОМПАНИИ (утверждены компанией; цены и условия называй только отсюда):\n${page.knowledgeBase.trim()}`)
   if (learnedFacts) parts.push(learnedFacts)
   if (page.greeting?.trim()) parts.push(`ПРИВЕТСТВИЕ (используй ТОЛЬКО в самом первом ответе нового диалога): ${page.greeting.trim()}`)
-  const language = languageRuleFor(page.replyLanguage).trim()
-  if (language) parts.push(language)
-  return { allowed, pageAgent: true, instructions: parts.length ? `\n\n${parts.join("\n\n")}` : "" }
+  return { allowed, pageAgent: true, replyLanguage: normalizeReplyLanguage(page.replyLanguage), instructions: parts.length ? `\n\n${parts.join("\n\n")}` : "" }
 }

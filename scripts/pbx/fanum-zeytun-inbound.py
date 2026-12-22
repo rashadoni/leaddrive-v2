@@ -949,6 +949,20 @@ class ZeytunSpeechRelay:
     AWAY_CLOSE = ("Station note, never read it aloud: the caller is not talking to you. Say only this, now: "
                   "«Sifarişinizi menecerimiz yoxlayacaq. Sağ olun, xoş günlər!»")
 
+    # A name misheard and corrected is not asked about again (Vüsalə, 2026-12-22: «səhvini düzəldirəm… yenidən öz səhv
+    # başa düşdüyü dərmanı soruşur»). Call 38331a33: «Deploram S, neçə qutu?» — «Denoravit, Denoravit» — «Denoravit, 1
+    # flakon» — and «Deploram S, neçə qutu?» again; call 5a000669 the same with Prestans and Deprestin. The prompt says
+    # "drop the earlier guess", and the model did not. So the station keeps the product its last "how many?" was about:
+    # answered with another name that sounds like it, or less like it but said twice, and with no count, that product
+    # is dropped, and a later "how many?" about it is voiced as MISHEARD_INSTEAD. The caller naming it brings it back.
+    # A name that sounds nothing like it is the next product, and the question stands: the order still needs the count.
+    ASKS_COUNT = re.compile(r"neçə|miqdar", re.IGNORECASE)
+    NOT_A_PRODUCT = frozenset("nece zehmet olmasa bes daha hansi yaxsi beli hemin onda indi qeyd siz sizin bagislayin ondan bundan "
+                              "qutu flakon eded sifaris sifarise dediyiniz".split())
+    MISHEARD_ALIKE = 0.6
+    MISHEARD_SAID_TWICE = 0.45
+    MISHEARD_INSTEAD = "Daha nə əlavə edək?"
+
     def __init__(self, tts, inject, speakable, alive, room=None, log=None, clock=time.monotonic,
                  progress=None, recovering=None, ask=None, quiet=None, playing=None, rebuilt=None,
                  hang_up=None, closing=None):
@@ -961,6 +975,8 @@ class ZeytunSpeechRelay:
         self.away_stage = 0
         self.away_at = None
         self.away_note_owed = False
+        # The product the last "how many?" was about, the caller's words since, the names corrected away (folded).
+        self.count_about, self.count_answer, self.misheard = "", "", []
         # Set by the core: True while it waits for a rebuilt session's first audio, and hangs up without it.
         self.rebuilt = rebuilt or (lambda: False)
         self.rebuilt_since = None
@@ -1055,6 +1071,67 @@ class ZeytunSpeechRelay:
             self.away_stage, self.away_at, self.away_note_owed = 0, None, False
             self.phrases_since = 0
             self.worded_at = self.clock()
+
+    @classmethod
+    def count_question(cls, piece):
+        """The product a piece asks the count of, folded: "Deploram S 15 ml damcı, neçə qutu?" -> "deploram"."""
+        for sentence in reversed(re.split(r"(?<=[.!?…])\s+", piece)):
+            asks = cls.ASKS_COUNT.search(sentence)
+            if asks:
+                # The name stands before the question word; "Neçə qutu istəyirsiniz?" names nothing.
+                return next((word for word in re.findall(r"[^\W\d_]+", ZeytunInboundBridge.folded(sentence[:asks.start()]))
+                             if len(word) >= 4 and word not in cls.NOT_A_PRODUCT), "")
+        return ""
+
+    def heard(self, text):
+        """The caller's words, as Live gives them: a correction of the product just asked about, or that product itself."""
+        folded = ZeytunInboundBridge.folded(text or "")
+        words = [word for word in re.findall(r"[^\W\d_]+", folded) if len(word) >= 4]
+        same = ZeytunInboundBridge.same_product_word
+        with self.lock:
+            if self.misheard and not ZeytunInboundBridge.LEAVES_WORDS.search(ZeytunInboundBridge.lowered(text or "")) \
+                    and "istemedim" not in folded:
+                self.misheard = [name for name in self.misheard if not any(same(name, word) for word in words)]
+            about = self.count_about
+            if not about:
+                return
+            self.count_answer = (self.count_answer + " " + folded)[-300:]
+            said = [word for word in re.findall(r"[^\W\d_]+", self.count_answer)
+                    if len(word) >= 4 and word not in self.NOT_A_PRODUCT]
+            counted = bool(re.search(r"\d", folded)) or bool(
+                set(re.findall(r"\w+", ZeytunInboundBridge.lowered(text or ""))) & ZeytunInboundBridge.COUNT_UNIT_WORDS)
+            if counted or any(same(about, word) for word in said):
+                self.count_about = ""
+                return
+            for word in said:
+                alike = difflib.SequenceMatcher(None, about, word).ratio()
+                twice = sum(1 for other in said if same(word, other)) >= 2
+                if alike >= self.MISHEARD_ALIKE or (twice and alike >= self.MISHEARD_SAID_TWICE):
+                    self.misheard = (self.misheard + [about])[-20:]
+                    self.count_about = ""
+                    self.log("misheard_dropped")
+                    return
+
+    def names_misheard(self, text):
+        same = ZeytunInboundBridge.same_product_word
+        words = [word for word in re.findall(r"[^\W\d_]+", ZeytunInboundBridge.folded(text)) if len(word) >= 4]
+        return any(same(name, word) for name in self.misheard for word in words)
+
+    def without_misheard(self, piece):
+        """The piece as it is voiced: no "how many?" about a product the caller has corrected away."""
+        if not self.misheard or not self.ASKS_COUNT.search(piece):
+            return piece
+        kept, dropped = [], False
+        for sentence in re.split(r"(?<=[.!?…])\s+", piece):
+            if self.ASKS_COUNT.search(sentence) and self.names_misheard(sentence):
+                dropped = True
+            elif zeytun_has_words(sentence):
+                kept.append(sentence)
+        if not dropped:
+            return piece
+        self.log("misheard_not_asked")
+        text = " ".join(kept).strip()
+        return text if text.endswith("?") else (text + " " + self.MISHEARD_INSTEAD).strip()
 
     def worded(self, piece="", turn=None):
         """The agent's voice says words now: a reply to a phrase heard after a note means the pharmacy is back.
@@ -1310,6 +1387,9 @@ class ZeytunSpeechRelay:
                 # A comma needs a space after it: "1,33 manat" is one number.
                 for match in re.finditer(r"[,;:—–]\s", text):
                     if match.end() >= self.CLAUSE_MIN_CHARS:
+                        # A product corrected away: the whole sentence says whether it is asked about (without_misheard).
+                        if self.misheard and self.names_misheard(text[:match.end()]):
+                            break
                         cut = match.end()
                         break
             if cut is None:
@@ -1510,7 +1590,11 @@ class ZeytunSpeechRelay:
                 self._fallback(turn, "tts_wait_timeout")
                 return
             # The transcript the core keeps says what was voiced: without the model's markup.
-            said, piece = piece, zeytun_plain_piece(piece)
+            said, piece = piece, self.without_misheard(zeytun_plain_piece(piece))
+            about = "" if turn["prefill"] else self.count_question(piece)
+            if about:
+                with self.lock:
+                    self.count_about, self.count_answer = about, ""
             if not zeytun_has_words(piece):
                 # Nothing but markup or dots: no sound at all (2026-12-22, TS-1026). Counted as said, as an English one
                 # is: the model's own audio of a reply with no word in it (a hum, a laugh) must not be heard either.
@@ -3679,6 +3763,8 @@ class ZeytunInboundBridge:
             if content.get("turnComplete") is True or content.get("interrupted") is True:
                 self.model_turn_text = ""
                 self.cancel_asked_this_turn = False
+        if self.relay is not None and not synthetic and isinstance(heard, dict) and isinstance(heard.get("text"), str):
+            self.relay.heard(heard["text"])
         # "…nömrə 28, 1 ədəd": the pharmacy dictates, and the agent listens. Not talk near the phone (away_tick).
         if (self.relay is not None and not synthetic and isinstance(heard, dict) and isinstance(heard.get("text"), str)
                 and set(re.findall(r"\w+", heard["text"].lower())) & self.COUNT_UNIT_WORDS):
