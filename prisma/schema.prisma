@@ -25107,6 +25107,83 @@ model VoiceMonthlyUsage {
   @@map("voice_monthly_usage")
 }
 
+/// «Kassa» (src/lib/pos, docs/module-plans/trial-and-pos.md): a cashier's shift — the money the drawer
+/// started with, what it should hold at the close and what was counted. No relation to Organization on
+/// purpose (the schema's description is at V8's string limit, CLAUDE.md); the cascade is in the migration.
+model PosShift {
+  id             String    @id @default(cuid())
+  organizationId String
+  number         Int
+  currency       String
+  openedById     String
+  openedByName   String
+  openedAt       DateTime  @default(now())
+  openingCash    Decimal   @db.Decimal(12, 2)
+  closedById     String?
+  closedByName   String?
+  closedAt       DateTime?
+  expectedCash   Decimal?  @db.Decimal(12, 2)
+  countedCash    Decimal?  @db.Decimal(12, 2)
+  closeNote      String?
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([organizationId, number], map: "pos_shifts_number_key")
+  @@index([organizationId, openedById, closedAt], map: "pos_shifts_cashier_idx")
+  @@map("pos_shifts")
+}
+
+/// A receipt of the cash desk: a sale, or a return by a receipt (`kind`, `refundOfId`). The lines are
+/// what was sold as it stood at the till — name, price, quantity — so a later price change or a deleted
+/// product leaves the receipt as printed. NOT a fiscal document until an e-kassa device is connected.
+model PosSale {
+  id                String   @id @default(cuid())
+  organizationId    String
+  shiftId           String
+  /// The receipt's number, in order within the organization; a return has a number of its own.
+  number            Int
+  kind              String
+  refundOfId        String?
+  /// [{ productId, name, unit, price, quantity, total }] — money as numbers with two decimals.
+  lines             Json
+  currency          String
+  total             Decimal  @db.Decimal(12, 2)
+  vatPct            Decimal  @db.Decimal(5, 2)
+  vatAmount         Decimal  @db.Decimal(12, 2)
+  cashAmount        Decimal  @db.Decimal(12, 2)
+  cardAmount        Decimal  @db.Decimal(12, 2)
+  cashGiven         Decimal? @db.Decimal(12, 2)
+  contactId         String?
+  customerName      String?
+  loyaltyPurchaseId String?
+  pointsEarned      Int?
+  reason            String?
+  cashierId         String
+  cashierName       String
+  /// The screen names each sale once: a repeat of the press answers with the same receipt.
+  requestKey        String
+  createdAt         DateTime @default(now())
+
+  @@unique([organizationId, number], map: "pos_sales_number_key")
+  @@unique([organizationId, requestKey], map: "pos_sales_request_key")
+  @@index([organizationId, shiftId], map: "pos_sales_shift_idx")
+  @@index([organizationId, refundOfId], map: "pos_sales_refund_idx")
+  @@map("pos_sales")
+}
+
+/// A product's barcode at the cash desk: one code — one product of the organization, a product may have
+/// several. The product is named by id alone, with no foreign key: `products` carries the deploy's tenant
+/// cascade check, which allows it exactly one key with organizationId.
+model PosBarcode {
+  organizationId String
+  code           String
+  productId      String
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, code])
+  @@index([organizationId, productId], map: "pos_barcodes_product_idx")
+  @@map("pos_barcodes")
+}
+
 // Private Demo Center control-plane records. These rows do not belong to a
 // customer tenant: only explicit RLS-bypass operations and superadmins may
 // access them. Prospects never receive a tenant session or tenant API access.

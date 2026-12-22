@@ -20,16 +20,17 @@ function parse(text) {
 }
 
 // 107 topics / 1626 partitions since 2026-12-21: the ERP domains, `warehouse` and `accounting`.
+// 110 topics / 1656 partitions since 2026-12-22: the cash desk, `pos`.
 // 101 topics / 1566 partitions since 2026-12-13: the `manufacturing` domain, the workshop.
 // 98 topics / 1536 partitions since 2026-12-13: the `approvals` domain joined the map.
 // 95 topics / 1506 partitions since 2026-11-17: the `procurement` domain joined the map.
 // 92 topics / 1476 partitions since 2026-11-10: the `booking` domain joined the
 // map when meetings became a tenant module of their own.
-test('catalog expands to the 107 governed topics with effective safety configs', () => {
+test('catalog expands to the 110 governed topics with effective safety configs', () => {
   const topics = expandCatalog(catalog, 'prod')
-  assert.equal(topics.length, 107)
-  assert.equal(new Set(topics.map((t) => t.name)).size, 107)
-  assert.equal(topics.reduce((sum, t) => sum + t.partitions, 0), 1626)
+  assert.equal(topics.length, 110)
+  assert.equal(new Set(topics.map((t) => t.name)).size, 110)
+  assert.equal(topics.reduce((sum, t) => sum + t.partitions, 0), 1656)
   for (const topic of topics) {
     assert.match(topic.name, /^ld\.prod\./)
     assert.equal(topic.replicationFactor, 3)

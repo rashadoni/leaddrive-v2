@@ -40,7 +40,7 @@ import {
   Users,
   Wallet,
   Zap,
-  type LucideIcon,
+  type LucideIcon, ScanBarcode,
 } from "lucide-react"
 
 export const MODULE_LINE_ICONS: Readonly<Record<string, LucideIcon>> = {
@@ -59,6 +59,7 @@ export const MODULE_LINE_ICONS: Readonly<Record<string, LucideIcon>> = {
   manufacturing: Factory,
   warehouse: Package,
   accounting: Calculator,
+  pos: ScanBarcode,
   boards: SquareKanban,
   projects: FolderKanban,
   field: MapPin,

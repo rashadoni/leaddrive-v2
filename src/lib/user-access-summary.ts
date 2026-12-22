@@ -62,6 +62,7 @@ export const HIDEABLE_MODULE_SCOPES: Record<UserHideableId, readonly string[]> =
   manufacturing: ["manufacturing"],
   warehouse: ["warehouse"],
   accounting: ["accounting"],
+  pos: ["pos"],
   approvals: ["signatures", "requests"],
   analytics: ["reports"],
   mtm: ["mtm"],

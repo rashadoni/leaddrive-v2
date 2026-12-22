@@ -609,6 +609,14 @@ jobs:
           TRIAL_SIGNUP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           TRIAL_SIGNUP_DB_GATE: required
 
+      - name: Cash desk database gate
+        # Same gate as in pr-checks: the cash desk — shifts, receipts, returns and
+        # tenant isolation on a real Postgres (see the test's header).
+        run: npx vitest run src/__tests__/pos-postgres.test.ts
+        env:
+          POS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          POS_DB_GATE: required
+
       - name: Loyalty wallet database gate
         # Same gate as in pr-checks: the card in Apple Wallet and Google Wallet,
         # the phone's registration and the balance that follows (see the test's header).
