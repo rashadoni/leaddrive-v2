@@ -21,6 +21,7 @@ import {
   type CounterpartyField, type CounterpartyFields, type CounterpartyKind, type PostingSettings, type StatementItemKind,
 } from "@/lib/erp/warehouses"
 import type { Folder, NamedRow } from "@/lib/erp/nomenclature-store"
+import { fold } from "@/lib/erp/nomenclature"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
 type Tx = any
@@ -82,12 +83,16 @@ export async function readCounterpartyFolders(orgId: string): Promise<Folder[]> 
 
 export async function saveCounterpartyFolder(orgId: string, userId: string, input: { name: string; parentId?: string | null }, id?: string): Promise<Folder> {
   const parentId = input.parentId ?? null
+  const folders = await readCounterpartyFolders(orgId)
   if (parentId) {
-    const folders = await readCounterpartyFolders(orgId)
     if (!folders.some((folder) => folder.id === parentId)) throw new ErpRefusal("FOLDER_NOT_FOUND", 404)
     for (let at: string | null = parentId; at; at = folders.find((folder) => folder.id === at)?.parentId ?? null) {
       if (at === id) throw new ErpRefusal("FOLDER_INSIDE_ITSELF", 409)
     }
+  }
+  // Two groups side by side under one name: the database's lower() knows no Azerbaijani case, so the language's way too.
+  if (folders.some((folder) => folder.id !== id && (folder.parentId ?? null) === parentId && fold(folder.name) === fold(input.name))) {
+    throw new ErpRefusal("NAME_TAKEN", 409)
   }
   try {
     if (!id) {
@@ -261,6 +266,8 @@ export async function readStatementItems(orgId: string, kind: StatementItemKind)
 
 export async function saveStatementItem(orgId: string, userId: string, kind: StatementItemKind, name: string, id?: string): Promise<NamedRow> {
   const audit = ITEM_TABLE[kind].audit
+  // The database's lower() knows no Azerbaijani case (I and ı, İ and i): the name is compared the language's way too.
+  if ((await readStatementItems(orgId, kind)).some((row) => row.id !== id && fold(row.name) === fold(name))) throw new ErpRefusal("NAME_TAKEN", 409)
   try {
     if (!id) {
       const row: NamedRow = await delegate(kind).create({ data: { organizationId: orgId, name, createdById: userId }, select: { id: true, name: true } })
