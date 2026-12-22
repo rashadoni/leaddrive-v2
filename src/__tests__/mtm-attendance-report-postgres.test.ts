@@ -284,6 +284,10 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
     const article = readFileSync("src/__tests__/fixtures/report-az-calendar-2026.html", "utf8").replaceAll("2026", String(year)).replaceAll("2025", String(year - 1))
     const pages: Record<string, string> = { [`https://report.az/sosial-mudafie/${year}-ci-il-ucun-is-vaxti-normasi-ve-istehsalat-teqvimi-tesdiq-edilib`]: article }
     const now = new Date(Date.UTC(year - 1, 11, 5, 6))
+    // By December THIS year's calendar was read long ago. The watch asks for any year with neither a decision in
+    // code nor a reading, and the code carries a decision for 2026 only: without this row the watch here also goes
+    // for this year from 1 January 2027 (Baku time) on, and the case would have been red for every run after that night.
+    await bypass(() => prisma.publicCalendarFinding.create({ data: { country: "AZ", year: year - 1, state: "PARSED", checkedAt: new Date(Date.UTC(year - 2, 11, 5, 6)) } }))
     const first = await bypass(() => watch.executeAzCalendarWatch(now, async (url) => pages[url] ?? null))
     expect(first).toMatchObject({ years: [year], found: 1 })
     const row = await bypass(() => prisma.publicCalendarFinding.findUnique({ where: { country_year: { country: "AZ", year } } }))
@@ -747,8 +751,12 @@ pgDescribe("MTM report reads the real saved workday and journal", () => {
     await tenant(ORG, () => prisma.mtmSetting.updateMany({ where: { organizationId: ORG, key: "attendanceEnabled" }, data: { value: true } }))
   })
 
+  // The first of the month three months ahead: at least 59 days from today, further than any day the cases above
+  // leave in the company's calendar (the latest is the moved rest day, `monday + 23` — 37 days at most). With "two
+  // months ahead" the roster's first day met that rest day whenever the 1st was a Wednesday a month out, and the
+  // night shift that starts on it was gone: the case would have been red on 26–31 July 2027, and again in October.
   function shiftPeriod() {
-    const date = new Date(), from = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 2, 1)).toISOString().slice(0, 10)
+    const date = new Date(), from = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 3, 1)).toISOString().slice(0, 10)
     return { from, to: addDateKeyDays(from, 27) }
   }
   const shiftReviewer = { organizationId: ORG, userId: "fixture-admin", principalType: "session" as const }

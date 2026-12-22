@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { Coins, Loader2 } from "lucide-react"
-import { MotionCard } from "@/components/ui/motion"
+import { SettingCard } from "@/components/loyalty/guided/setting-card"
 import { Button } from "@/components/ui/button"
 import { getCurrencySymbol } from "@/lib/currency"
 import { tillMoney, tillRate } from "@/components/loyalty/till-money"
@@ -79,19 +79,14 @@ export function TillRateCard() {
   const example = state?.pointValue ? tillMoney(Number(state.pointValue) * 500, state.currency, locale) : null
 
   return (
-    <MotionCard className="rounded-xl border border-border bg-card p-4" data-testid="till-rate-card">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <Coins className="h-4 w-4 text-primary" /> {t("title")}
-      </h2>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("hint")}</p>
-
+    <SettingCard icon={Coins} tint="amber" title={t("title")} text={t("hint")} testId="till-rate-card">
       {!state && !loadFailed && (
-        <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
         </div>
       )}
       {loadFailed && !state && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-red-700 dark:text-red-300">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-red-700 dark:text-red-300">
           {t("loadFailed")}
           <Button size="sm" variant="outline" onClick={() => void load()}>
             {t("retry")}
@@ -134,16 +129,16 @@ export function TillRateCard() {
       )}
 
       {state && (
-        <p className="mt-2 text-xs leading-5 text-muted-foreground" data-testid="till-rate-state">
+        <p className="mt-2 text-sm leading-6 text-muted-foreground" data-testid="till-rate-state">
           {example ? t("example", { money: example }) : t("off")}
         </p>
       )}
-      {state && !state.mayChangeRate && <p className="mt-1 text-xs text-muted-foreground">{t("readOnly")}</p>}
+      {state && !state.mayChangeRate && <p className="mt-1 text-sm text-muted-foreground">{t("readOnly")}</p>}
       {note && (
-        <p className={`mt-2 text-xs ${note.ok ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300"}`} role={note.ok ? "status" : "alert"}>
+        <p className={`mt-2 text-sm ${note.ok ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300"}`} role={note.ok ? "status" : "alert"}>
           {note.text}
         </p>
       )}
-    </MotionCard>
+    </SettingCard>
   )
 }
