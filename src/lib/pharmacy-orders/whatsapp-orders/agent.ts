@@ -1,3 +1,4 @@
+import { shownProductName } from "@/lib/voice-agent/pharmacy/shown-product-name"
 import { Prisma, type PrismaClient } from "@prisma/client"
 import { z } from "zod"
 
@@ -278,7 +279,7 @@ async function answerConversation(deps: ChatOrderAgentDeps, config: InboundPilot
         codes.set(code, item.externalId)
         const price = listPrice(item, catalog.observedAt), stock = catalogStock(item), promotion = activePromotion(item, (deps.now ?? Date.now)())
         const expiry = catalogExpiry(item)
-        return { code, name: item.nameAz ?? item.name, ...(price ? { price: `${price.amount} AZN per ${price.per}` } : {}),
+        return { code, name: shownProductName(item), ...(price ? { price: `${price.amount} AZN per ${price.per}` } : {}),
           ...(stock ? { stock: stock.quantity === 0 ? "none" : `${stock.quantity}${"orMore" in stock ? "+" : ""} ${stock.per}` } : {}),
           ...(promotion ? { promotion: `buy ${promotion.buy}, get ${promotion.get} free` } : {}),
           ...(expiry ? { expiry } : {}) }
