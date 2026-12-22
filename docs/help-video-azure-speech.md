@@ -1,6 +1,6 @@
 # Help Video Azure Speech Setup
 
-This project allows Microsoft Azure Speech only as an explicitly approved external voice provider. Local TTS remains prohibited.
+This project allows Microsoft Azure Speech only as an explicitly approved external voice provider. Which voice narrates which language is the owner's decision and is written in `AGENTS.md` («Help videos and voiceover»): since 2026-11-21 Russian and English help videos use the free Microsoft neural voices, Azerbaijani the paid Gemini voice; Azure is used only when the owner asks for it. Offline synthesizers remain prohibited, and a failed voice is never replaced by another one on the fly.
 
 ## Required Azure Values
 
