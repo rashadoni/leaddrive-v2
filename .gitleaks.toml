@@ -142,3 +142,17 @@ condition = "AND"
 paths = ['''^src/__tests__/fund-rules-recurring-postgres\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^spend-150-xyz$''']
+
+[[allowlists]]
+description = "A made-up person's made-up password and a synthetic signing key, used only by the self-service trial tests"
+condition = "AND"
+paths = [
+  '''^src/__tests__/lib-trial\.test\.ts$''',
+  '''^src/__tests__/trial-screens-ui\.test\.ts$''',
+  '''^src/__tests__/trial-signup-postgres\.test\.ts$''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^numune-parol-2027$''',
+  '''^trial-test-secret-0123456789$''',
+]
