@@ -110,7 +110,7 @@ const BLANK = "______"
 export function PaperSheet({ text, signers, caption }: { text: PersonnelPaperText; /** The order each signs in; 0 — signs on paper, not here. */ signers: { company: number; employee: number }; caption: string }) {
   const mark = (value: string) => value.includes(BLANK) || !value ? <mark className="rounded px-1 font-semibold text-orange-700 outline-dashed outline-[1.5px] outline-orange-600" style={{ background: "#fff4ec" }}>{value.replaceAll(BLANK, "…") || "…"}</mark>
     : <mark className="rounded px-1 font-semibold text-inherit" style={{ background: "#ffe9d9" }}>{value}</mark>
-  const place = (order: number) => order ? <span className="absolute -top-7 left-0 rounded-md px-2 text-[11px] font-bold leading-5 text-orange-800" style={{ background: "#ffe9d9" }}>{order}</span> : null
+  const place = (order: number) => order ? <span className="absolute -top-7 left-0 rounded-md px-2 text-xs font-bold leading-5 text-orange-800" style={{ background: "#ffe9d9" }}>{order}</span> : null
   return <figure className="m-0" data-testid="document-paper">
     <div className="flex min-h-[25rem] flex-col rounded-md bg-white p-6 text-[12.5px] leading-relaxed text-zinc-800 shadow-md ring-1 ring-black/5 sm:p-7" lang="az">
       <p>{text.company}<br />{text.date}</p>
@@ -118,7 +118,7 @@ export function PaperSheet({ text, signers, caption }: { text: PersonnelPaperTex
       <p className="mb-3">{text.basis}</p>
       <dl className="space-y-1.5">{text.rows.map(([name, value]) => <div key={name} className="flex flex-wrap gap-x-2"><dt className="text-zinc-500">{name}:</dt><dd className="m-0">{mark(value)}</dd></div>)}</dl>
       {text.payment ? <p className="mt-3">{text.payment}</p> : null}
-      <div className="mt-auto grid grid-cols-2 gap-6 pt-14 text-[11.5px]">
+      <div className="mt-auto grid grid-cols-2 gap-6 pt-14 text-xs">
         {text.director !== null ? <span className="relative border-t border-zinc-700 pt-1.5">{place(signers.company)}{text.director}</span> : <span />}
         <span className="relative border-t border-zinc-700 pt-1.5">{place(signers.employee)}{text.acquainted}</span></div>
     </div>
