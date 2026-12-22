@@ -168,6 +168,19 @@ describe("the staff", () => {
     expect(container.querySelectorAll("[data-testid='receipt-row']")).toHaveLength(1)
   })
 
+  it("a late answer of the list left behind does not land under the new filter", async () => {
+    await show(createElement(CampaignReceipts, { id: "c1", mayManage: true, waiting: 1, onChanged: vi.fn() }), () => [200, { success: true, data: { entries: [], more: false } }])
+    const answer = (entries: unknown[]) => ({ ok: true, status: 200, json: async () => ({ success: true, data: { entries, more: false } }) }) as unknown as Response
+    let late: (value: Response) => void = () => {}
+    vi.stubGlobal("fetch", vi.fn((url: string) => (String(url).includes("filter=review") ? new Promise<Response>((resolve) => { late = resolve }) : Promise.resolve(answer([{ ...RECEIPT, id: "no", status: "rejected", reason: "day_out" }])))))
+    await click(at("receipts-review"))
+    await click(at("receipts-rejected"))
+    expect(at("receipt-row")?.textContent).toContain("Rədd edilib")
+    await act(async () => { late(answer([RECEIPT])) })
+    expect(container.querySelectorAll("[data-testid='receipt-row']")).toHaveLength(1)
+    expect(at("receipt-row")?.textContent).toContain("Rədd edilib")
+  })
+
   it("who only reads the module is offered no decision", async () => {
     await show(createElement(CampaignReceipts, { id: "c1", mayManage: false, waiting: 1, onChanged: vi.fn() }), () => [200, { success: true, data: { entries: [RECEIPT], more: false } }])
     await click(at("receipt-row"))

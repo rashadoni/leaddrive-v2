@@ -5,7 +5,7 @@
  * One address for the list and for a campaign (`?id=`, `?tab=`), so a link to
  * the receipts waiting for a person can be sent to a colleague.
  */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, Camera, Download, Gift, Loader2, Pause, Play, Plus, QrCode, ReceiptText, Square, Trash2 } from "lucide-react"
@@ -127,8 +127,12 @@ function OneCampaign({ id, tab }: { id: string; tab: Tab }) {
     if (tab === "setup") setFormSeen(true)
   }, [tab])
 
+  // Only the newest read counts: one the 20-second check began before «Başlat» must not bring the draft back after it.
+  const reads = useRef(0)
   const load = useCallback(async () => {
+    const read = ++reads.current
     const answer = await ask<CampaignState>(`/${encodeURIComponent(id)}`)
+    if (read !== reads.current) return
     setFailed(answer.ok ? null : answer.code)
     if (answer.ok) setState(answer.data)
   }, [id])

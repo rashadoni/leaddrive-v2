@@ -4094,13 +4094,19 @@ export default {
         },
       },
       {
-        voice: { az: "Bəs qəbzdə məhsul azdırsa? Başqa qəbz göndəririk. Səhifə səbəbi açıq deyir: hansı məhsul sayıldı, hansı sayılmadı. Eyni qəbzi ikinci dəfə göndərmək də mümkün deyil." },
+        // The answer is waited for at the end of this scene: the recorder cuts a wait only between scenes.
+        voice: { az: "Bəs qəbzdə məhsul azdırsa? Başqa qəbz göndəririk: burada kampaniya məhsulundan yalnız biri var." },
         do: async (p, l, h) => {
           await h.click(LC("win-another"));
           await waitFor(p, LC("win-shoot"));
           lcReading("few");
           await lcSend(p, "receipt-few.jpg");
-          await waitFor(p, LC("win-entry-rejected"));
+          await waitFor(p, LC("win-entry-rejected"), 40000);
+        },
+      },
+      {
+        voice: { az: "Səhifə səbəbi açıq deyir: hansı məhsul sayıldı, hansı sayılmadı. Eyni qəbzi ikinci dəfə göndərmək də mümkün deyil." },
+        do: async (p, l, h) => {
           await h.hover(".lw-found");
         },
       },

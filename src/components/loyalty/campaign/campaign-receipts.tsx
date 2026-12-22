@@ -22,9 +22,13 @@ export function CampaignReceipts({ id, mayManage, waiting, onChanged }: { id: st
   // A receipt decided here stays where it was, with its answer, until another list is opened: the queue is asked for
   // again right after the decision, and the row would leave from under the person's eyes.
   const decided = useRef(new Set<string>())
+  // Only the newest read is shown: an answer that comes after another list was chosen belongs to the list left behind.
+  const reads = useRef(0)
 
   const load = useCallback(async (page: number) => {
+    const read = ++reads.current
     const answer = await ask<{ entries: StaffEntry[]; more: boolean }>(`/${encodeURIComponent(id)}/entries?filter=${filter}&page=${page}`)
+    if (read !== reads.current) return
     setFailed(!answer.ok)
     if (!answer.ok) return
     setMore(answer.data.more)
