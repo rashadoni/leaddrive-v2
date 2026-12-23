@@ -28001,6 +28001,63 @@
       }
     },
     "loyaltyCampaigns": {
+      "prices": {
+        "product": "Your product",
+        "legend": "Colours",
+        "store": "Where it is sold",
+        "table": "Show as a table",
+        "empty": {
+          "title": "What does your product cost in each pharmacy and shop?",
+          "text": "As shoppers send receipts you will see here your price in every place, the competitor’s price beside it, and what else was in the same basket."
+        },
+        "noPrices": "No prices were read from these receipts. Prices are collected from receipts sent after 23 December 2026.",
+        "says": {
+          "cheaper": "“{store}”: the competitor is {gap} cheaper",
+          "never": "The competitor is nowhere cheaper than you",
+          "notMet": "Your product and the competitor have not met in one place yet",
+          "own": "{product}: {range}",
+          "nowhere": "No price for “{product}” yet"
+        },
+        "facts": {
+          "range": "Your product sells for {range}.",
+          "cheaper": "The competitor is cheaper in {count} of {all} places.",
+          "choose": "To compare, mark the competitor in the list below."
+        },
+        "gap": {
+          "cheaper": "competitor −{gap}",
+          "dearer": "competitor +{gap}",
+          "same": "same price"
+        },
+        "noRivalHere": "no competitor",
+        "noOwnHere": "not your product",
+        "allStores": "All places ({count})",
+        "lastSeen": "Each place shows the price from its latest receipt.",
+        "seen": "{count, plural, one {# receipt} other {# receipts}}",
+        "mark": "A competitor",
+        "unmark": "Not a competitor",
+        "marked": "“{name}” is marked as a competitor.",
+        "unmarked": "“{name}” is no longer a competitor.",
+        "ask": {
+          "against": "Which of your products does it compete with?",
+          "same": "Or is it another spelling of the same competitor?"
+        },
+        "others": {
+          "title": "What else was bought on these receipts",
+          "hint": "See a competitor’s product? Press “A competitor”: its price joins the comparison above.",
+          "hintRead": "From the receipts sent to the campaign.",
+          "none": "There is nothing else on these receipts.",
+          "share": "{count, plural, one {# receipt} other {# receipts}}, {share}%",
+          "all": "Show all ({count})"
+        },
+        "cut": "The latest {count} receipts are counted.",
+        "problems": {
+          "ours": "This is your own product.",
+          "full": "The list is full. Take something off first.",
+          "against": "This product has left the campaign. Refresh the page.",
+          "same": "This competitor has already been removed. Refresh the page.",
+          "text": "This line cannot be marked as a competitor."
+        }
+      },
       "title": "Campaigns",
       "subtitle": "A shopper opens the QR in the store, sends a photo of the receipt and learns at once whether they won.",
       "new": "New campaign",
@@ -28062,6 +28119,7 @@
         "create": "The draft is saved. When you are ready, press “Start the campaign”."
       },
       "tabs": {
+        "prices": "Prices",
         "overview": "Overview",
         "receipts": "Receipts",
         "prizes": "Prizes",
@@ -28170,6 +28228,7 @@
         "onPage": "The answer is on the shopper's page."
       },
       "detail": {
+        "address": "Address",
         "photo": "Photo of the receipt",
         "big": "Open full size",
         "noPhoto": "No photo.",
@@ -28264,6 +28323,8 @@
         "prize_name": "Prize name: {name} → {to}"
       },
       "log": {
+        "mark_rival": "Marked a competitor’s product",
+        "unmark_rival": "Took a product off the competitors",
         "title": "Change log",
         "hint": "Who did what and when. It is never erased.",
         "system": "System",
@@ -28466,6 +28527,7 @@
       "moreActions": "More",
       "finishText": "No new receipts will be accepted. This cannot be undone.",
       "tabSays": {
+        "prices": "What the competitor sells for",
         "overview": "{count, plural, one {# receipt} other {# receipts}}",
         "receipts": "{count, plural, one {# receipt waits for you} other {# receipts wait for you}}",
         "receiptsNone": "All checked",

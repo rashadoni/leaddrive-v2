@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { ArrowLeft, ArrowRight, Camera, ChevronDown, Download, Flag, Gift, LayoutDashboard, ListChecks, Loader2, Pause, Play, Plus, QrCode, ReceiptText, Trash2, type LucideIcon } from "lucide-react"
+import { ArrowLeft, ArrowRight, Camera, ChevronDown, Download, Flag, Gift, LayoutDashboard, ListChecks, Loader2, Pause, Play, Plus, QrCode, ReceiptText, Tags, Trash2, type LucideIcon } from "lucide-react"
 import { HelpButton } from "@/components/help/help-button"
 import { IconTile, type Tint } from "@/components/loyalty/guided/guided"
 import { RecordEditButton } from "@/components/record-actions/record-title"
@@ -21,11 +21,12 @@ import { CampaignForm } from "./campaign-form"
 import { CampaignLog } from "./campaign-log"
 import { CampaignOverview } from "./campaign-overview"
 import { CampaignPending } from "./campaign-pending"
+import { CampaignPrices } from "./campaign-prices"
 import { CampaignPrizes } from "./campaign-prizes"
 import { CampaignReceipts } from "./campaign-receipts"
 import { CampaignMark, Notice, ask, dayText } from "./campaign-parts"
 
-const TABS = ["overview", "receipts", "prizes", "setup"] as const
+const TABS = ["overview", "receipts", "prices", "prizes", "setup"] as const
 type Tab = (typeof TABS)[number]
 /** What the page says on opening a campaign just made: it started, or why it could not. */
 type Greeting = { id: string; ok: boolean; code: string } | null
@@ -149,6 +150,7 @@ function NewCampaign({ onMade }: { onMade: (made: NonNullable<Greeting>) => void
 const TAB_LOOK: Record<Tab, { icon: LucideIcon; tint: Tint }> = {
   overview: { icon: LayoutDashboard, tint: "stone" },
   receipts: { icon: ReceiptText, tint: "green" },
+  prices: { icon: Tags, tint: "teal" },
   prizes: { icon: Gift, tint: "orange" },
   setup: { icon: ListChecks, tint: "amber" },
 }
@@ -231,6 +233,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
   const inTab: Record<Tab, string> = {
     overview: t("tabSays.overview", { count: figures.receipts.all }),
     receipts: figures.receipts.review > 0 ? t("tabSays.receipts", { count: figures.receipts.review }) : t("tabSays.receiptsNone"),
+    prices: t("tabSays.prices"),
     prizes: t("tabSays.prizes", { won: figures.won, handed: figures.handed }),
     setup: t("tabSays.setup"),
   }
@@ -285,14 +288,14 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
         <>
           {state.pending && state.status !== "finished" && <div ref={banner} className="scroll-mt-4"><CampaignPending state={state} busy={busy} onAct={(action) => void act(action)} /></div>}
           {state.phase === "open" && <div className="mb-5 rounded-2xl border border-border bg-card px-5 py-4 sm:px-6"><Progress from={state.rules.startsOn} to={state.rules.endsOn} today={state.today} /></div>}
-          <div role="tablist" aria-label={state.name} className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div role="tablist" aria-label={state.name} className="mb-5 flex flex-wrap gap-2 *:grow *:basis-[calc(50%-4px)] sm:*:basis-[200px]">
             {TABS.map((key) => (
               <button key={key} type="button" role="tab" aria-selected={tab === key} data-testid={`campaign-tab-${key}`} onClick={() => openAddress(id, key)}
                 className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${tab === key ? "border-primary bg-orange-50 dark:bg-orange-950/30" : "border-border bg-card hover:border-primary/50"}`}>
                 <IconTile icon={TAB_LOOK[key].icon} tint={TAB_LOOK[key].tint} className="hidden sm:grid" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold leading-snug">{t(`tabs.${key}`)}</span>
-                  <span className={`mt-0.5 block text-xs leading-4 sm:truncate sm:text-sm sm:leading-5 ${key === "receipts" && figures.receipts.review > 0 ? "font-semibold text-amber-800 dark:text-amber-200" : "text-muted-foreground"}`}>{inTab[key]}</span>
+                  <span className={`mt-0.5 block text-xs leading-4 sm:line-clamp-2 sm:text-sm sm:leading-5 ${key === "receipts" && figures.receipts.review > 0 ? "font-semibold text-amber-800 dark:text-amber-200" : "text-muted-foreground"}`}>{inTab[key]}</span>
                 </span>
               </button>
             ))}
@@ -300,6 +303,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
 
           {tab === "overview" && <CampaignOverview state={state} onTab={(next) => openAddress(id, next)} />}
           {tab === "receipts" && <CampaignReceipts id={id} mayManage={state.mayManage} waiting={figures.receipts.review} counts={{ ...figures.receipts, winners: figures.won }} onChanged={() => void load()} />}
+          {tab === "prices" && <CampaignPrices id={id} receipts={figures.receipts.all - figures.receipts.review} />}
           {tab === "prizes" && <CampaignPrizes state={state} onChanged={() => void load()} />}
           {formSeen && (
             <div ref={setup} hidden={tab !== "setup"} className="scroll-mt-4 space-y-5">

@@ -14,6 +14,8 @@ import { isSmsConfigured, sendSms } from "@/lib/sms"
 import type { JoinLocale } from "@/lib/loyalty/self-join"
 import { receiptFingerprint, type RejectReason } from "./check"
 import { readPrizeCode } from "./draw"
+import { whoseLine } from "./prices"
+import { receiptLines } from "./prices-store"
 import {
   belowWon,
   dayInZone,
@@ -340,7 +342,7 @@ export interface StaffEntry {
   status: EntryRow["status"]
   reason: string | null
   hasPhoto: boolean
-  read: { day: string | null; time: string | null; number: string | null; fiscalId: string | null; total: string | null; store: string | null; items: Array<{ text: string; quantity: number; product: string | null; doubtful: boolean }> } | null
+  read: { day: string | null; time: string | null; number: string | null; fiscalId: string | null; total: string | null; store: string | null; address: string | null; items: Array<{ text: string; quantity: number; price: string | null; product: string | null; doubtful: boolean }> } | null
   checks: EntryRow["checks"]
   reviewedBy: string | null
   reviewedAt: string | null
@@ -375,9 +377,10 @@ async function staffEntries(orgId: string, campaign: CampaignRow, rows: EntryRow
             fiscalId: row.read.fiscalId,
             total: row.read.total,
             store: row.read.store,
+            address: row.read.address ?? null,
             items: row.read.items.slice(0, 60).map((item) => {
               const id = productOfLine(item.text, campaign.products)
-              return { text: item.text, quantity: item.quantity, product: campaign.products.find((product) => product.id === id)?.name ?? null, doubtful: !id && item.guess > 0 && item.guess <= campaign.products.length }
+              return { text: item.text, quantity: item.quantity, price: item.price ?? null, product: campaign.products.find((product) => product.id === id)?.name ?? null, doubtful: !id && item.guess > 0 && item.guess <= campaign.products.length }
             }),
           }
         : null,
@@ -500,9 +503,11 @@ export interface ExportWords {
   receipts: string
   winners: string
   participants: string
-  columns: { at: string; phone: string; store: string; status: string; reason: string; day: string; total: string; fiscalId: string; found: string; result: string; prize: string; code: string; handedAt: string; handedBy: string; reviewedBy: string; sent: string; accepted: string; won: string }
+  lines: string
+  columns: { at: string; phone: string; store: string; status: string; reason: string; day: string; total: string; fiscalId: string; found: string; result: string; prize: string; code: string; handedAt: string; handedBy: string; reviewedBy: string; sent: string; accepted: string; won: string; address: string; line: string; quantity: string; price: string; whose: string }
   status: Record<EntryRow["status"], string>
   result: Record<"won" | "lost", string>
+  whose: Record<"own" | "rival" | "other", string>
   reason: (code: string) => string
 }
 
@@ -516,6 +521,7 @@ export async function campaignSheets(orgId: string, id: string, words: ExportWor
   const entries = await staffEntries(orgId, campaign, rows, true)
   const at = (iso: string | null) => (iso ? new Intl.DateTimeFormat("ru-RU", { timeZone, dateStyle: "short", timeStyle: "short" }).format(new Date(iso)) : "")
   const c = words.columns
+  const { lines } = await receiptLines(orgId, id)
   const people = new Map<string, { sent: number; accepted: number; won: number }>()
   for (const entry of entries) {
     const person = people.get(entry.phone) ?? { sent: 0, accepted: 0, won: 0 }
@@ -536,6 +542,12 @@ export async function campaignSheets(orgId: string, id: string, words: ExportWor
         name: words.winners,
         headers: [c.at, c.phone, c.store, c.prize, c.code, c.handedAt, c.handedBy],
         rows: entries.filter((entry) => entry.result === "won").map((entry) => [at(entry.at), entry.phone, entry.store ?? "", entry.prize ?? "", entry.code ?? "", at(entry.handedAt), entry.handedBy ?? ""]),
+      },
+      {
+        // Every line of the receipts whose prices the «Qiymətlər» tab is made of, for whoever counts in Excel.
+        name: words.lines,
+        headers: [c.day, c.store, c.address, c.line, c.quantity, c.price, c.whose],
+        rows: lines.map((line) => [line.day ?? "", line.store ?? "", line.address ?? "", line.text, line.quantity, line.price ? Number(line.price) : "", words.whose[whoseLine(line.text, campaign.products, campaign.rivals)?.of ?? "other"]]),
       },
       { name: words.participants, headers: [c.phone, c.sent, c.accepted, c.won], rows: [...people].map(([phone, person]) => [phone, person.sent, person.accepted, person.won]) },
     ],

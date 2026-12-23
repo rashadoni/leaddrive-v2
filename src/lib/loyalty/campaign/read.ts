@@ -21,6 +21,7 @@ const TOOL: Anthropic.Tool = {
       readable: { type: "boolean", description: "True only when the product lines can really be read. A blurred, cut or dark photo, or a photo of something else, is false." },
       handwritten: { type: "boolean", description: "True when the products or the total are written by hand." },
       store: { type: "string", description: "The store's name as printed." },
+      address: { type: "string", description: "The address of the store as printed (Obyektin ünvanı)." },
       date: { type: "string", description: "The purchase date as YYYY-MM-DD. Receipts in Azerbaijan print DD.MM.YYYY." },
       time: { type: "string", description: "The purchase time as HH:MM." },
       number: { type: "string", description: "The receipt number (Çek №)." },
@@ -34,6 +35,9 @@ const TOOL: Anthropic.Tool = {
           properties: {
             text: { type: "string", description: "The product's name exactly as printed, abbreviations included." },
             quantity: { type: "number", description: "How many pieces were bought. 1 for goods sold by weight." },
+            weighed: { type: "boolean", description: "True only for goods sold by weight." },
+            price: { type: "string", description: "The price of one piece as printed, digits and a point." },
+            sum: { type: "string", description: "The sum of this line as printed, digits and a point." },
             product: { type: "integer", description: "The number of the campaign product this line is, or 0 when it is none of them." },
           },
           required: ["text", "quantity", "product"],
@@ -62,10 +66,11 @@ export async function readReceipt(
   products: readonly CampaignProduct[],
   today: string,
 ): Promise<ReceiptRead> {
-  const claude = await anthropicFor(orgId, "loyalty-receipts", { timeout: 40_000, maxRetries: 1 })
+  const claude = await anthropicFor(orgId, "loyalty-receipts", { timeout: 45_000, maxRetries: 1 })
   const response = await claude.messages.create({
     model: RECEIPT_READ_MODEL,
-    max_tokens: 4_000,
+    // A price and a sum on every line: a long basket must not be cut off, or a person would have to read it.
+    max_tokens: 8_000,
     temperature: 0,
     system: systemPrompt(products, today),
     tools: [TOOL],
