@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { DocumentSheet } from "@/components/erp/document-frame"
 import { useDocument, type DocumentSource } from "@/components/erp/document-state"
-import { DocumentSteps } from "@/components/erp/document-steps"
+import { DocumentSteps, type Step } from "@/components/erp/document-steps"
 import { DocumentText } from "@/components/erp/document-text"
 import { LookSwitch, useLook } from "@/components/erp/work-parts"
 
@@ -24,6 +24,7 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
   const work = useDocument({ ...source, onPosted: keepPosted })
   const [look, setLook] = useLook()
   const [editing, setEditing] = useState(false)
+  const [step, setStep] = useState<Step | null>(null)
   const [fresh, setFresh] = useState(() => source.id !== null && postedNow === source.id)
   useEffect(() => { postedNow = null }, [])
   const { card, form, failed, editable, marked, posted } = work
@@ -52,7 +53,7 @@ export function DocumentPage({ title, ...source }: DocumentSource & { title: Rea
         ? failed
           ? <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert" data-testid="document-failed">{failed}</p>
           : <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={t("loading")} /></div>
-        : steps ? <DocumentSteps work={stepped} /> : <DocumentText work={work} fresh={fresh && posted} onEdit={() => { setFresh(false); setEditing(true) }} />}
+        : steps ? <DocumentSteps work={stepped} at={step} onStep={setStep} /> : <DocumentText work={work} fresh={fresh && posted} onEdit={() => { setFresh(false); setStep(null); setEditing(true) }} />}
     </div>
   )
 }

@@ -60,7 +60,7 @@ async function glances(orgId: string, rows: readonly GlanceRow[]): Promise<Docum
 }
 
 /** What stands on a shelf; for one warehouse a transfer is a leaving or an arrival there. */
-function shelfWhere(orgId: string, shelf: Shelf, warehouseId: string | null, day: string | null) {
+function shelfWhere(orgId: string, shelf: Shelf, warehouseId: string | null, day: string | null, legalEntityId?: string) {
   const here = warehouseId ? { OR: [{ warehouseId }, { toWarehouseId: warehouseId }] } : {}
   const going = (way: "in" | "out") => ({
     state: "posted",
@@ -74,16 +74,16 @@ function shelfWhere(orgId: string, shelf: Shelf, warehouseId: string | null, day
     eqaime: { AND: [here, { state: "posted", kind: { in: WITH_EQAIME }, incomingNumber: "" }] },
     draft: { AND: [here, { state: "draft" }] },
   }[shelf]
-  return { AND: [{ organizationId: orgId }, own, ...(day ? [{ state: "posted", date: { gte: startOf(day), lte: endOf(day) } }] : [])] }
+  return { AND: [{ organizationId: orgId, ...(legalEntityId ? { legalEntityId } : {}) }, own, ...(day ? [{ state: "posted", date: { gte: startOf(day), lte: endOf(day) } }] : [])] }
 }
 
 /** So many documents a shelf gives at a time. */
 export const SHELF_PAGE = 30
 
-export async function readShelf(orgId: string, shelf: Shelf, { warehouseId = null, day = null, skip = 0 }: { warehouseId?: string | null; day?: string | null; skip?: number }): Promise<{ documents: DocumentGlance[]; counts: Record<Shelf, number>; more: boolean }> {
-  const count = (one: Shelf) => prisma.erpDocument.count({ where: shelfWhere(orgId, one, warehouseId, null) }) as Promise<number>
+export async function readShelf(orgId: string, shelf: Shelf, { warehouseId = null, day = null, skip = 0, legalEntityId }: { warehouseId?: string | null; day?: string | null; skip?: number; /** «Организация:» over the feed (rule A-04). */ legalEntityId?: string }): Promise<{ documents: DocumentGlance[]; counts: Record<Shelf, number>; more: boolean }> {
+  const count = (one: Shelf) => prisma.erpDocument.count({ where: shelfWhere(orgId, one, warehouseId, null, legalEntityId) }) as Promise<number>
   const [rows, all, came, went, eqaime, draft] = await Promise.all([
-    prisma.erpDocument.findMany({ where: shelfWhere(orgId, shelf, warehouseId, day), orderBy: [{ date: "desc" }, { number: "desc" }], skip, take: SHELF_PAGE + 1, select: GLANCE }) as Promise<GlanceRow[]>,
+    prisma.erpDocument.findMany({ where: shelfWhere(orgId, shelf, warehouseId, day, legalEntityId), orderBy: [{ date: "desc" }, { number: "desc" }], skip, take: SHELF_PAGE + 1, select: GLANCE }) as Promise<GlanceRow[]>,
     count("all"), count("in"), count("out"), count("eqaime"), count("draft"),
   ])
   return { documents: await glances(orgId, rows.slice(0, SHELF_PAGE)), counts: { all, in: came, out: went, eqaime, draft }, more: rows.length > SHELF_PAGE }

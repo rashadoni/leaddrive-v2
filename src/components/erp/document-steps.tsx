@@ -28,7 +28,7 @@ import { DOCUMENT_LIMITS, incomingNumberOf, STOCK_DIRECTION, type DocumentKind }
 import { afterLine, plainQuantity, type StepItem, type StepItems, type UsualParty } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
-type Step = "who" | "goods" | "check"
+export type Step = "who" | "goods" | "check"
 const STEPS: readonly Step[] = ["who", "goods", "check"]
 /** The kinds the steps are drawn for so far. */
 export const STEP_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
@@ -75,7 +75,7 @@ function useStepItems(work: DocumentWork, search: string, all: boolean, first: s
   return { data, failed, held }
 }
 
-export function DocumentSteps({ work }: { work: DocumentWork }) {
+export function DocumentSteps({ work, at = null, onStep }: { work: DocumentWork; /** The step left for the accountant's sheet: the way back leads to it. */ at?: Step | null; onStep: (step: Step) => void }) {
   const t = useTranslations("erpWork.steps")
   const kindWords = useTranslations(`erpWork.kinds.${work.kind}`)
   const words = useTranslations("erpDocuments")
@@ -87,8 +87,9 @@ export function DocumentSteps({ work }: { work: DocumentWork }) {
     return !problem || stepOf(problem) !== step
   }
   // A document that is already filled opens where something is missing, or on the last step.
-  const [step, setStep] = useState<Step>(() => (!complete("who") ? "who" : !complete("goods") ? "goods" : "check"))
-  const [reached, setReached] = useState(() => STEPS.indexOf(step))
+  const [first] = useState<Step>(() => (!complete("who") ? "who" : !complete("goods") ? "goods" : "check"))
+  const step = at ?? first
+  const [reached, setReached] = useState(() => Math.max(STEPS.indexOf(first), STEPS.indexOf(step)))
   /** The step whose questions were left unanswered: said at their places after the first press, not before. */
   const [asked, setAsked] = useState<Step | null>(null)
   const [search, setSearch] = useState("")
@@ -114,7 +115,7 @@ export function DocumentSteps({ work }: { work: DocumentWork }) {
   }
   const short = form.lines.some((line) => missingOf(line) > 0n)
   const go = (next: Step) => {
-    setStep(next)
+    onStep(next)
     setAsked(null)
     setReached((before) => Math.max(before, STEPS.indexOf(next)))
     if ((top.current?.getBoundingClientRect().top ?? 0) < 0) top.current?.scrollIntoView({ block: "start" })

@@ -1,16 +1,18 @@
 "use client"
 
 /** Documents of every kind in one feed: what happened, in a sentence, with its goods (docs/mockups/erp-ux). */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { ArrowLeft, Loader2, X } from "lucide-react"
+import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Block, KIND_PICTURE, Picture, Pill, Tag, Tile, useDays, useDocumentSaying } from "@/components/erp/work-parts"
 import { Button } from "@/components/ui/button"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
 import { DOCUMENT_PAGES } from "@/lib/erp/documents"
+import { ORGANIZATION_PARAM } from "@/lib/erp/legal-entity"
 import { isShelf, SHELVES, type DocumentGlance, type Shelf } from "@/lib/erp/warehouse-work"
 import { cn } from "@/lib/utils"
 
@@ -39,7 +41,7 @@ const SHELF_PICTURE: Record<Shelf, string> = { all: "documents", in: "receive", 
 interface Answer { documents: DocumentGlance[]; counts: Record<Shelf, number>; more: boolean; mayWrite: boolean }
 
 /** «Bütün sənədlər»: the shelves over the feed; a day of the panel's week narrows it. */
-export function DocumentsPage() {
+export function DocumentsPage({ filter }: { /** «Организация:» over the feed (rule A-04): the page puts `LegalEntityFilter` here; the feed reads what it chose. */ filter?: ReactNode }) {
   const t = useTranslations("erpWork.feed")
   const words = useTranslations("erpDocuments")
   const problemText = useErpProblem()
@@ -49,13 +51,14 @@ export function DocumentsPage() {
   const asked = params.get("shelf") ?? "all"
   const shelf: Shelf = isShelf(asked) ? asked : "all"
   const day = params.get("day") ?? ""
+  const [organization] = useLegalEntityFilter()
   const [data, setData] = useState<Answer | null>(null)
   const [failed, setFailed] = useState("")
   const [loading, setLoading] = useState(false)
   const read = useCallback((skip: number) => {
-    const query = new URLSearchParams({ shelf, ...(day ? { day } : {}), ...(skip ? { skip: String(skip) } : {}) })
+    const query = new URLSearchParams({ shelf, ...(day ? { day } : {}), ...(organization ? { [ORGANIZATION_PARAM]: organization } : {}), ...(skip ? { skip: String(skip) } : {}) })
     return warehouseRequest<Answer>(`/documents?${query.toString()}`)
-  }, [day, shelf])
+  }, [day, organization, shelf])
   useEffect(() => {
     let live = true
     read(0).then((answer) => { if (live) { setData(answer); setFailed("") } }).catch((error) => { if (live) setFailed(problemText(error)) })
@@ -74,7 +77,8 @@ export function DocumentsPage() {
     }
   }
   const go = (next: { shelf?: Shelf; day?: string }) => {
-    const query = new URLSearchParams({ shelf: next.shelf ?? shelf, ...((next.day ?? day) ? { day: next.day ?? day } : {}) })
+    const at = next.day ?? day
+    const query = new URLSearchParams({ shelf: next.shelf ?? shelf, ...(at ? { day: at } : {}), ...(organization ? { [ORGANIZATION_PARAM]: organization } : {}) })
     router.replace(`/warehouse/documents?${query.toString()}`, { scroll: false })
   }
   return (
@@ -89,13 +93,14 @@ export function DocumentsPage() {
           </div>
         )}
       </div>
+      {filter}
       {failed && <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive" role="alert">{failed}</p>}
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={words("loading")} /></div> : (
         <Block className="@container">
           <div className="mb-3 grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-5" data-testid="document-shelves">
             {SHELVES.map((one) => <div key={one} className={cn(one === "all" && "@max-[56rem]:col-span-2")}><Tile picture={SHELF_PICTURE[one]} name={<span className="text-2xl font-extrabold tabular-nums leading-none">{data.counts[one]}</span>} text={t(`shelves.${one}`)} on={shelf === one} onPress={() => go({ shelf: one })} testId={`shelf-${one}`} small /></div>)}
           </div>
-          {day && <div className="mb-2"><Pill on onPress={() => router.replace(`/warehouse/documents?shelf=${shelf}`, { scroll: false })} testId="feed-day">{dayText(day)} <X className="ml-1 inline size-4" aria-hidden /></Pill></div>}
+          {day && <div className="mb-2"><Pill on onPress={() => go({ day: "" })} testId="feed-day">{dayText(day)} <X className="ml-1 inline size-4" aria-hidden /></Pill></div>}
           <div data-testid="documents-feed">
             {data.documents.map((one) => <DocumentRow key={one.id} one={one} />)}
             {!data.documents.length && <p className="py-8 text-center text-muted-foreground" data-testid="feed-empty">{t(`empty.${shelf}`)}</p>}

@@ -205,6 +205,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     expect(await ids("shelf=eqaime")).toEqual([written.sold.id])
     expect(await ids("shelf=in&warehouse=shop")).toEqual([written.moved.id])
     expect(await ids("shelf=out&warehouse=shop")).toEqual([])
+    // «Организация:» over the feed narrows the documents and the numbers of the shelves (rule A-04).
+    expect((await shelf("organization=ld")).counts).toEqual(all.counts)
+    expect(await shelf("organization=another")).toMatchObject({ documents: [], counts: { all: 0, in: 0, out: 0, eqaime: 0, draft: 0 } })
     expect(await ids(`day=${day(3)}`)).toEqual([written.came.id])
     // Of a day — what is posted: the draft and the marked one of today are not there.
     expect(await ids(`day=${day(0)}`)).toEqual([written.today.id])

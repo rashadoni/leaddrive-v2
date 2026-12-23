@@ -191,7 +191,9 @@ describe("a receipt in three steps", () => {
     expect(at<HTMLInputElement>("line-quantity-1").value).toBe("1")
     expect(find("command-postAndClose")).toBeTruthy()
     expect(window.localStorage.getItem("ld-erp-look")).toBe("sheet")
+    // Back — to the step that was left, with what was pressed there.
     await press("look-simple")
+    expect(at("step-goods").getAttribute("aria-current")).toBe("step")
     expect(at("goods-bean").getAttribute("aria-pressed")).toBe("true")
   })
 })
@@ -378,6 +380,17 @@ describe("all documents", () => {
     expect(text("documents-feed")).toContain("e-qaimə yoxdur")
     await press("shelf-in")
     expect(nav.replaced).toEqual(["/warehouse/documents?shelf=in&day=2026-12-22"])
+  })
+
+  it("of one organization, when the filter over them has named it; the shelves and the day keep it", async () => {
+    nav.query = "shelf=eqaime&day=2026-12-22&organization=ld"
+    respond = (call) => (call.url.startsWith(`${API}/documents?`) ? ok({ documents: [GLANCE], counts: { all: 1, in: 0, out: 1, eqaime: 1, draft: 0 }, more: false, mayWrite: false }) : null)
+    await show(createElement(DocumentsPage, { filter: createElement("i", { "data-testid": "the-filter" }) }))
+    expect(find("the-filter")).toBeTruthy()
+    expect(calls[0].url).toBe(`${API}/documents?shelf=eqaime&day=2026-12-22&organization=ld`)
+    await press("shelf-all")
+    await press("feed-day")
+    expect(nav.replaced).toEqual(["/warehouse/documents?shelf=all&day=2026-12-22&organization=ld", "/warehouse/documents?shelf=eqaime&organization=ld"])
   })
 })
 
