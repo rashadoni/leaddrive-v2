@@ -21054,10 +21054,35 @@ model Survey {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  responses SurveyResponse[]
+  responses   SurveyResponse[]
+  invitations SurveyInvitation[]
 
   @@index([organizationId, status])
   @@map("surveys")
+}
+
+// Who was asked, when and by which event (src/lib/surveys/invitations.ts). Its signed id is the link.
+model SurveyInvitation {
+  id             String    @id @default(cuid())
+  organizationId String
+  surveyId       String
+  survey         Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  contactId      String?
+  ticketId       String?
+  email          String?
+  phone          String?
+  reason         String // manual | ticket | deal | lead | invoice
+  batchId        String? // one press of «send»: its parts never write to the same person twice
+  channel        String // email | sms | whatsapp | web_chat
+  status         String    @default("sending") // sending | sent | failed
+  createdAt      DateTime  @default(now())
+  sentAt         DateTime?
+
+  @@index([surveyId, createdAt], map: "survey_invitations_recent_idx")
+  @@index([organizationId, createdAt], map: "survey_invitations_org_idx")
+  @@index([contactId], map: "survey_invitations_contact_idx")
+  @@index([ticketId], map: "survey_invitations_ticket_idx")
+  @@map("survey_invitations")
 }
 
 model SurveyResponse {
@@ -21078,6 +21103,8 @@ model SurveyResponse {
   channel          String? // email | sms | link | portal
   completedAt      DateTime     @default(now())
   ipAddress        String?
+  // The invitation this answer came by; one invitation — one answer.
+  invitationId     String?      @unique
 
   @@index([organizationId, surveyId])
   @@index([organizationId, completedAt])

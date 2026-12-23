@@ -1,5 +1,5 @@
 /**
- * Event card — help article (Russian). The names of buttons and fields are the screen's own words (messages, namespace `events`).
+ * Event card — help article (Russian). The names of buttons and fields are the screen's own words (messages, the module's namespace).
  */
 import { HelpCallout, HelpKey, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
 

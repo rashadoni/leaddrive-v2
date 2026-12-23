@@ -562,8 +562,8 @@ jobs:
 
       - name: Marketing events and surveys database gate
         # Same gate as in pr-checks: who gets an event's letter, who takes a
-        # seat, whom the CRM remembers (see the test's header).
-        run: npx vitest run src/__tests__/marketing-events-postgres.test.ts
+        # seat, whom a survey asks and whose the answer is (see the tests' headers).
+        run: npx vitest run src/__tests__/marketing-events-postgres.test.ts src/__tests__/marketing-surveys-postgres.test.ts
         env:
           MARKETING_EVENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           MARKETING_EVENTS_DB_GATE: required

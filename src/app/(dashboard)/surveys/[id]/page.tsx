@@ -3,15 +3,26 @@
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeft, Download, TrendingUp, ThumbsUp, ThumbsDown, Minus, Users, Save, Ticket as TicketIcon, User, ExternalLink, MessageSquare, Mail, Phone } from "lucide-react"
+import { ArrowLeft, Download, Save, Ticket as TicketIcon, User, ExternalLink, MessageSquare, Mail, Phone } from "lucide-react"
 import { QuestionBuilder, type Question } from "@/components/surveys/question-builder"
 import { SurveyAnalyticsDashboard } from "@/components/surveys/analytics-dashboard"
 import { SurveyUnsubscribesPanel } from "@/components/surveys/unsubscribes-panel"
 import { SurveyTriggersPanel } from "@/components/surveys/triggers-panel"
 import { HelpButton } from "@/components/help/help-button"
+import { formatDate, formatDateTime, formatTime } from "@/lib/format-date"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { shownQuestion } from "@/lib/surveys/survey-texts"
+import type { Locale } from "@/i18n/routing"
+
+const STATUS_KEYS: Record<string, string> = { draft: "statusDraft", active: "statusActive", paused: "statusPaused", archived: "statusClosed" }
+const CATEGORY_KEYS: Record<string, string> = {
+  promoter: "categoryPromoter", passive: "categoryPassive", detractor: "categoryDetractor", satisfied: "categorySatisfied",
+  neutral: "categoryNeutral", dissatisfied: "categoryDissatisfied", easy: "categoryEasy", difficult: "categoryDifficult",
+}
+const CHANNEL_KEYS: Record<string, string> = { email: "channelEmail", sms: "channelSms", whatsapp: "channelWhatsapp", web_chat: "channelWebChat", link: "channelLink", portal: "channelPortal" }
 
 interface Survey {
   id: string
@@ -52,10 +63,13 @@ interface Stats {
 
 export default function SurveyDetailPage() {
   const t = useTranslations("surveys")
+  const locale = useLocale()
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const { data: session } = useSession()
   const orgId = session?.user?.organizationId
+  const role = session?.user?.role as Role | undefined
+  const canWrite = Boolean(role && checkPermission(role, "campaigns", "write"))
   const headers: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
 
   const [survey, setSurvey] = useState<Survey | null>(null)
@@ -75,7 +89,7 @@ export default function SurveyDetailPage() {
           setSurvey(d.data.survey)
           setResponses(d.data.responses)
           setStats(d.data.stats)
-          setQuestions(Array.isArray(d.data.survey?.questions) ? d.data.survey.questions : [])
+          setQuestions(Array.isArray(d.data.survey?.questions) ? (d.data.survey.questions as Question[]).map((q) => ({ ...q, label: shownQuestion(q.label ?? "", locale as Locale) })) : [])
         }
         setLoading(false)
       })
@@ -110,7 +124,7 @@ export default function SurveyDetailPage() {
     return <div className="p-6"><div className="animate-pulse h-40 bg-muted rounded-lg" /></div>
   }
   if (!survey) {
-    return <div className="p-6 text-muted-foreground">Survey not found</div>
+    return <div className="p-6 text-muted-foreground">{t("notFound")}</div>
   }
 
   // Score distribution for NPS (0-10) or rating
@@ -130,7 +144,7 @@ export default function SurveyDetailPage() {
         <div className="flex-1">
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 min-w-0"><span className="truncate">{survey.name}</span> <HelpButton slug="survey-detail" variant="label" className="shrink-0" /></h1>
           <div className="flex items-center gap-2 mt-1">
-            <Badge variant={survey.status === "active" ? "default" : "secondary"}>{survey.status}</Badge>
+            <Badge variant={survey.status === "active" ? "default" : "secondary"}>{STATUS_KEYS[survey.status] ? t(STATUS_KEYS[survey.status]) : survey.status}</Badge>
             <Badge variant="outline" className="uppercase text-[10px]">{survey.type}</Badge>
           </div>
         </div>
@@ -139,9 +153,9 @@ export default function SurveyDetailPage() {
         </Button>
       </div>
 
-      <SurveyAnalyticsDashboard surveyId={survey.id} orgId={orgId} />
-      <SurveyTriggersPanel surveyId={survey.id} orgId={orgId} initialTriggers={survey.triggers || {}} />
-      <SurveyUnsubscribesPanel surveyId={survey.id} orgId={orgId} />
+      <SurveyAnalyticsDashboard surveyId={survey.id} orgId={orgId} surveyType={survey.type} />
+      {canWrite && <SurveyTriggersPanel surveyId={survey.id} orgId={orgId} initialTriggers={survey.triggers || {}} />}
+      {canWrite && <SurveyUnsubscribesPanel surveyId={survey.id} orgId={orgId} />}
 
       {stats && stats.nps != null && (
         <div className="rounded-lg border border-border bg-card p-5">
@@ -171,18 +185,20 @@ export default function SurveyDetailPage() {
       <NpsTrendChart responses={responses} type={survey.type} />
 
 
-      <div className="rounded-lg border border-border bg-card p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">{t("distribution")}</h2>
-          <div className="flex items-center gap-2">
-            {savedFlash && <span className="text-xs text-green-600">{t("savedAt", { time: new Date().toLocaleTimeString() })}</span>}
-            <Button size="sm" variant="outline" onClick={saveQuestions} disabled={savingQuestions} className="gap-1.5">
-              <Save className="h-3.5 w-3.5" /> {savingQuestions ? t("saving") : t("saveTriggers")}
-            </Button>
+      {canWrite && (
+        <div className="rounded-lg border border-border bg-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">{t("questionsTitle")}</h2>
+            <div className="flex items-center gap-2">
+              {savedFlash && <span className="text-xs text-green-600">{t("savedAt", { time: formatTime(new Date(), locale) })}</span>}
+              <Button size="sm" variant="outline" onClick={saveQuestions} disabled={savingQuestions} className="gap-1.5">
+                <Save className="h-3.5 w-3.5" /> {savingQuestions ? t("saving") : t("saveQuestions")}
+              </Button>
+            </div>
           </div>
+          <QuestionBuilder value={questions} onChange={setQuestions} />
         </div>
-        <QuestionBuilder value={questions} onChange={setQuestions} />
-      </div>
+      )}
 
       <div className="rounded-lg border border-border bg-card">
         <div className="p-4 border-b">
@@ -196,21 +212,18 @@ export default function SurveyDetailPage() {
               <div key={r.id} className="p-4 space-y-2.5">
                 <div className="flex items-start gap-3 flex-wrap">
                   <div className={`h-10 w-10 rounded-full flex items-center justify-center font-bold text-base shrink-0 ${
-                    r.category === "promoter" ? "bg-green-100 text-green-700" :
-                    r.category === "detractor" ? "bg-red-100 text-red-700" :
-                    r.category === "passive" ? "bg-amber-100 text-amber-700" :
+                    ["promoter", "satisfied", "easy"].includes(r.category ?? "") ? "bg-green-100 text-green-700" :
+                    ["detractor", "dissatisfied", "difficult"].includes(r.category ?? "") ? "bg-red-100 text-red-700" :
+                    ["passive", "neutral"].includes(r.category ?? "") ? "bg-amber-100 text-amber-700" :
                     "bg-muted text-muted-foreground"
                   }`}>
                     {r.score ?? "—"}
                   </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      {r.category && <Badge variant="outline" className="text-[10px] uppercase">{r.category}</Badge>}
-                      {r.channel && <Badge variant="secondary" className="text-[10px]">{r.channel}</Badge>}
-                      {r.ticket?.source && r.ticket.source !== r.channel && (
-                        <Badge variant="outline" className="text-[10px]">source: {r.ticket.source}</Badge>
-                      )}
-                      <span className="text-xs text-muted-foreground ml-auto">{new Date(r.completedAt).toLocaleString()}</span>
+                      {r.category && <Badge variant="outline" className="text-[10px]">{CATEGORY_KEYS[r.category] ? t(CATEGORY_KEYS[r.category]) : r.category}</Badge>}
+                      {r.channel && <Badge variant="secondary" className="text-[10px]">{CHANNEL_KEYS[r.channel] ? t(CHANNEL_KEYS[r.channel]) : r.channel}</Badge>}
+                      <span className="text-xs text-muted-foreground ml-auto">{formatDateTime(r.completedAt, locale)}</span>
                     </div>
                     <div className="flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
                       {r.contact ? (
@@ -239,12 +252,12 @@ export default function SurveyDetailPage() {
                     <div className="flex-1 min-w-0 text-sm">
                       <p>{r.comment}</p>
                       {r.commentSentiment && (
-                        <span className={`inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wide ${
+                        <span className={`inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded ${
                           r.commentSentiment === "positive" ? "bg-emerald-100 text-emerald-700" :
                           r.commentSentiment === "negative" ? "bg-red-100 text-red-700" :
                           "bg-muted text-muted-foreground"
                         }`}>
-                          AI: {r.commentSentiment}
+                          {t("sentimentAi", { mood: ["positive", "neutral", "negative"].includes(r.commentSentiment) ? t(r.commentSentiment) : r.commentSentiment })}
                         </span>
                       )}
                     </div>
@@ -253,14 +266,14 @@ export default function SurveyDetailPage() {
                 {r.answers && Object.keys(r.answers).length > 0 && (
                   <details className="text-xs">
                     <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                      Show {Object.keys(r.answers).length} answer(s)
+                      {t("showAnswers", { count: Object.keys(r.answers).length })}
                     </summary>
                     <div className="mt-2 space-y-1 rounded-md bg-muted/30 p-2">
                       {Object.entries(r.answers).map(([qid, val]) => (
                         <div key={qid} className="flex gap-2">
-                          <span className="text-muted-foreground font-mono">{qid}:</span>
+                          <span className="text-muted-foreground">{questions.find((q) => q.id === qid)?.label || t("removedQuestion")}:</span>
                           <span className="flex-1 break-words">
-                            {typeof val === "object" ? JSON.stringify(val) : String(val)}
+                            {val === "yes" ? t("questions.yes") : val === "no" ? t("questions.no") : typeof val === "object" ? JSON.stringify(val) : String(val)}
                           </span>
                         </div>
                       ))}
@@ -277,6 +290,8 @@ export default function SurveyDetailPage() {
 }
 
 function NpsTrendChart({ responses, type }: { responses: Response[]; type: string }) {
+  const t = useTranslations("surveys")
+  const locale = useLocale()
   // Bucket responses by week over the last 12 weeks
   const weeks: Array<{ label: string; start: Date; scores: number[]; categories: string[] }> = []
   const now = new Date()
@@ -284,7 +299,7 @@ function NpsTrendChart({ responses, type }: { responses: Response[]; type: strin
     const start = new Date(now)
     start.setDate(start.getDate() - i * 7)
     start.setHours(0, 0, 0, 0)
-    weeks.push({ label: `${start.getMonth() + 1}/${start.getDate()}`, start, scores: [], categories: [] })
+    weeks.push({ label: formatDate(start, locale, { day: "numeric", month: "short" }), start, scores: [], categories: [] })
   }
   for (const r of responses) {
     const ts = new Date(r.completedAt).getTime()
@@ -312,7 +327,7 @@ function NpsTrendChart({ responses, type }: { responses: Response[]; type: strin
 
   return (
     <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-card p-5">
-      <h2 className="text-sm font-semibold mb-3">NPS trend (last 12 weeks)</h2>
+      <h2 className="text-sm font-semibold mb-3">{t("npsWeeks")}</h2>
       <div className="flex items-end gap-1 h-32">
         {weeks.map((w, i) => {
           const nps = weeklyNps[i]
@@ -329,20 +344,6 @@ function NpsTrendChart({ responses, type }: { responses: Response[]; type: strin
             </div>
           )
         })}
-      </div>
-    </div>
-  )
-}
-
-function StatTile({ icon: Icon, label, value, color }: { icon: any; label: string; value: number; color?: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-3 flex items-center gap-3">
-      <div className="p-2 rounded-lg bg-muted">
-        <Icon className={`h-4 w-4 ${color || ""}`} />
-      </div>
-      <div>
-        <p className={`text-lg font-bold leading-none ${color || ""}`}>{value.toLocaleString()}</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5">{label}</p>
       </div>
     </div>
   )

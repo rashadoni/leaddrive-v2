@@ -21,6 +21,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { getRlsContext, type RlsContext } from "@/lib/rls-context"
 
+process.env.NEXTAUTH_SECRET ||= "public-pages-test-secret"
+
 /** ctx snapshots keyed by "<model>.<op>", captured when the mock query executes. */
 const seen: Array<{ call: string; ctx: RlsContext | undefined }> = []
 const cap = (call: string) => seen.push({ call, ctx: getRlsContext() })
@@ -41,12 +43,15 @@ vi.mock("@/lib/prisma", () => ({
           type: "nps",
           questions: [],
           thankYouText: null,
-          organization: { id: "org1", name: "Org", branding: {}, logo: null },
+          organization: { id: "org1", name: "Org", branding: {}, logo: null, settings: {} },
         }
       }),
     },
+    surveyInvitation: {
+      findFirst: vi.fn(async () => { cap("surveyInvitation.findFirst"); return { id: "inv1", contactId: null, ticketId: null, email: null, phone: null, channel: "email" } }),
+    },
     surveyResponse: {
-      findFirst: vi.fn(async () => { cap("surveyResponse.findFirst"); return null }),
+      findUnique: vi.fn(async () => { cap("surveyResponse.findUnique"); return null }),
     },
     surveyUnsubscribe: {
       findFirst: vi.fn(async () => { cap("surveyUnsubscribe.findFirst"); return null }),
@@ -132,6 +137,7 @@ vi.mock("next/headers", () => ({
 }))
 vi.mock("next-intl/server", () => ({
   getTranslations: vi.fn(async () => (key: string) => key),
+  getLocale: vi.fn(async () => "az"),
 }))
 
 // Pure helpers / verification — stubbed so the happy path is deterministic.
@@ -153,12 +159,20 @@ beforeEach(() => {
 describe("/s/[slug] — survey page two-phase", () => {
   it("publicSlug resolution runs bypass; prior-response lookup runs tenant-scoped", async () => {
     const { default: Page } = await import("@/app/s/[slug]/page")
+    const { invitationToken } = await import("@/lib/surveys/invitations")
     await Page({
       params: Promise.resolve({ slug: "sl" }),
-      searchParams: Promise.resolve({ e: "a@b.c" }),
+      searchParams: Promise.resolve({ i: invitationToken("inv1") }),
     })
     expect(ctxOf("survey.findUnique")).toEqual([{ bypass: true }])               // phase 1
-    expect(ctxOf("surveyResponse.findFirst")).toEqual([{ orgId: "org1" }])       // phase 2
+    expect(ctxOf("surveyInvitation.findFirst")).toEqual([{ orgId: "org1" }])     // phase 2
+    expect(ctxOf("surveyResponse.findUnique")).toEqual([{ orgId: "org1" }])      // phase 2
+  })
+
+  it("an address in the link opens nobody's answer", async () => {
+    const { default: Page } = await import("@/app/s/[slug]/page")
+    await Page({ params: Promise.resolve({ slug: "sl" }), searchParams: Promise.resolve({ e: "a@b.c" }) })
+    expect(ctxOf("surveyResponse.findUnique")).toEqual([])
   })
 })
 

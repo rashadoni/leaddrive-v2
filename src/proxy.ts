@@ -837,6 +837,8 @@ const authMiddleware = auth(async (req) => {
       || pathname.startsWith("/ticket-closure/")
       || pathname.startsWith("/portal/invoice/")
       || pathname.startsWith("/book/")
+      // A survey's link speaks the language its client was written to in.
+      || pathname.startsWith("/s/")
       // The WhatsApp signup window on the app host speaks the language of the tenant tab that opened it.
       || matchesPublicPath(pathname, "/connect/whatsapp")
       || appDownloadPage

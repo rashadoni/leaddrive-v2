@@ -445,8 +445,10 @@ jobs:
         # «Мероприятия» on a real Postgres under the tenant policy: an invitation
         # leaves only from the company's own mail and nobody is marked invited
         # without one, two presses write once, an invited guest takes no seat,
-        # the last seat goes to one person, a stranger becomes a lead.
-        run: npx vitest run src/__tests__/marketing-events-postgres.test.ts
+        # the last seat goes to one person, a stranger becomes a lead. «Опросы»:
+        # a segment is the segment, one person once in 90 days, a paid invoice
+        # asks, an answer knows its client and nobody else opens it.
+        run: npx vitest run src/__tests__/marketing-events-postgres.test.ts src/__tests__/marketing-surveys-postgres.test.ts
         env:
           MARKETING_EVENTS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           MARKETING_EVENTS_DB_GATE: required

@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma"
 import { notFound } from "next/navigation"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
+import { getLocale } from "next-intl/server"
+import type { Locale } from "@/i18n/routing"
+import { answerOf, openInvitation } from "@/lib/surveys/survey-page"
+import { shownQuestions, shownThanks } from "@/lib/surveys/survey-texts"
 import { SurveyForm } from "./survey-form"
 
 export const dynamic = "force-dynamic"
@@ -23,30 +27,18 @@ export default async function PublicSurveyPage({
   )
   if (!survey || survey.status !== "active") notFound()
 
-  // If the link includes ?e=email or ?p=phone, look up a prior response so
-  // we can pre-fill the form instead of showing a "already submitted" wall.
-  const lookupEmail = sp.e?.toLowerCase().trim() || null
-  const lookupPhone = sp.p || null
-  const lookupTicketId = (typeof sp.t === "string" ? sp.t : null) || null // ?t=ticketId → link the response back to the ticket
-  let priorResponse: { score: number | null; comment: string | null } | null = null
-  if (lookupEmail || lookupPhone) {
-    const or: any[] = []
-    if (lookupEmail) or.push({ email: lookupEmail })
-    if (lookupPhone) or.push({ phone: lookupPhone })
-    // RLS: org resolved — prior-response lookup runs tenant-scoped.
-    priorResponse = await runWithTenant(survey.organizationId, () =>
-      prisma.surveyResponse.findFirst({
-        where: { surveyId: survey.id, OR: or },
-        orderBy: { completedAt: "desc" },
-        select: { score: true, comment: true },
-      })
-    )
-  }
+  // A personal link (`?i=`) names the invitation; what the client answered before is shown by it alone.
+  // RLS: org resolved — the invitation and its answer are read tenant-scoped.
+  const { invitation, prior } = await runWithTenant(survey.organizationId, async () => {
+    const opened = await openInvitation(survey.id, sp.i)
+    return { invitation: opened, prior: opened ? await answerOf(opened.id) : null }
+  })
+  const locale = (await getLocale()) as Locale
 
-  const branding = (survey.organization.branding as any) || {}
-  const primaryColor: string = branding.primaryColor || "#EA580C"
-  const companyName: string = branding.companyName || survey.organization.name
-  const logo: string | null = survey.organization.logo || branding.logo || null
+  const branding = (survey.organization.branding ?? {}) as { primaryColor?: string; companyName?: string; logo?: string }
+  const primaryColor = branding.primaryColor || "#EA580C"
+  const companyName = branding.companyName || survey.organization.name
+  const logo = survey.organization.logo || branding.logo || null
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 flex items-center justify-center p-4">
@@ -64,15 +56,16 @@ export default async function PublicSurveyPage({
         </div>
         <SurveyForm
           slug={slug}
-          type={survey.type}
-          questions={(survey.questions as any[]) || []}
-          thankYouText={survey.thankYouText}
+          questions={shownQuestions(survey.type, survey.questions, locale)}
+          thankYouText={shownThanks(survey.thankYouText, locale)}
           primaryColor={primaryColor}
-          initialScore={priorResponse?.score ?? null}
-          initialComment={priorResponse?.comment ?? null}
-          initialEmail={lookupEmail}
-          initialPhone={lookupPhone}
-          initialTicketId={lookupTicketId}
+          initialScore={prior?.score ?? null}
+          initialComment={prior?.comment ?? null}
+          invitation={invitation ? sp.i : null}
+          // Links sent before 2026-12-23 carry the address and the ticket themselves.
+          initialEmail={invitation ? null : sp.e?.trim() || null}
+          initialPhone={invitation ? null : sp.p || null}
+          initialTicketId={invitation ? null : sp.t || null}
         />
       </div>
     </div>

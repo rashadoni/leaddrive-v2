@@ -8,6 +8,7 @@ import { sendEmail } from "@/lib/email"
 import { executeWorkflows } from "@/lib/workflow-engine"
 import { fireWebhooks } from "@/lib/webhooks"
 import { triggerSurveysOnTicketResolved } from "@/lib/survey-triggers"
+import { claimTicketInvitation, settleInvitation, surveyLink } from "@/lib/surveys/invitations"
 import { LEGACY_TICKET_CATEGORY_SLUGS } from "@/lib/ticketing/categories"
 import {
   buildTicketRequesterSnapshot,
@@ -61,6 +62,7 @@ type ChannelMessageMetadata = {
 }
 type SurveyTriggerSettings = {
   afterTicketResolve?: boolean
+  smsBackup?: boolean
 }
 
 export const updateTicketCommandSchema = z.object({
@@ -390,6 +392,36 @@ async function sendTicketClosureEmail(params: {
 // by default (positional). Tenants can also configure named parameters
 // in Meta and the library will bind them by name.
 
+/**
+ * The survey the closing notice carries: the first active one asked after a ticket. The ticket's invitation is
+ * taken here, so the survey sender that runs next finds this ticket asked. Null — nothing to ask, or it failed:
+ * the notice of the closing matters more than the survey in it.
+ */
+async function surveyInNotice(orgId: string, ticket: { id: string; contactId: string | null }, phone: string): Promise<{ id: string; name: string; invitationId: string; link: string } | null> {
+  try {
+    const active: Array<{ id: string; name: string; publicSlug: string; triggers: unknown }> = await prisma.survey.findMany({
+      where: { organizationId: orgId, status: "active" },
+      select: { id: true, name: true, publicSlug: true, triggers: true },
+      orderBy: { createdAt: "asc" },
+    })
+    const asks = active.find((one) => {
+      const triggers = one.triggers as SurveyTriggerSettings | null | undefined
+      // «Дублировать в SMS» is the survey sender's: it carries one invitation by both channels.
+      return triggers?.afterTicketResolve && !triggers.smsBackup
+    })
+    if (!asks) return null
+    const invitationId = await claimTicketInvitation({ orgId, surveyId: asks.id, ticketId: ticket.id, person: { contactId: ticket.contactId, phone }, channel: "whatsapp" })
+    if (!invitationId) return null
+    const { locale } = await loadCustomerLanguage({ organizationId: orgId, contactId: ticket.contactId })
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || ""
+    return { id: asks.id, name: asks.name, invitationId, link: surveyLink({ appUrl, slug: asks.publicSlug, invitationId, locale }) }
+  } catch (error) {
+    console.error("[survey] the ticket's notice goes without its survey:", error)
+    return null
+  }
+}
+
+
 async function sendWhatsAppStatusNotification(
   orgId: string,
   ticket: { id: string; ticketNumber: string | null; description: string | null; contactId: string | null; tags: string[]; sourceMeta?: unknown },
@@ -448,28 +480,13 @@ async function sendWhatsAppStatusNotification(
   // pings arriving seconds apart. triggerSurveysOnTicketResolved sees
   // the "handledChannels" flag we return and skips the whatsapp path
   // for this ticket to avoid duplicates.
-  let surveyAppendix = ""
-  let surveyHandled = false
   // Only legacy session-text notifications can embed a survey. A status
   // template has no survey link; configured survey templates (or explicit
   // off) belong to the standalone survey sender and must not be bypassed.
-  if (newStatus === "resolved" && !templateName && !Object.hasOwn(settings || {}, "whatsappSurveyTemplate")) {
-    const activeSurvey = await prisma.survey.findFirst({
-      where: { organizationId: orgId, status: "active" },
-      select: { id: true, name: true, publicSlug: true, triggers: true },
-    })
-    const triggers = (activeSurvey?.triggers as SurveyTriggerSettings | null | undefined) || {}
-    if (activeSurvey && triggers.afterTicketResolve) {
-      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "").replace(/\/$/, "")
-      // Carry the ticketId so the response links back to it (reflects onto ticket.satisfactionRating).
-      // This is the OTHER survey-link builder (the resolve-notification embed); the sendSurveyInvite
-      // path was fixed separately — both must append ?t= or the rating shows as "not rated".
-      const qs = new URLSearchParams({ p: waPhone, t: ticket.id }).toString()
-      const link = `${appUrl}/s/${activeSurvey.publicSlug}?${qs}`
-      surveyAppendix = `\n\n${activeSurvey.name}\n${link}`
-      surveyHandled = true
-    }
-  }
+  const survey = newStatus === "resolved" && !templateName && !Object.hasOwn(settings || {}, "whatsappSurveyTemplate")
+    ? await surveyInNotice(orgId, ticket, waPhone)
+    : null
+  const surveyAppendix = survey ? `\n\n${survey.name}\n${survey.link}` : ""
 
   // Plain-text fallback message. Used only when no template is configured
   // AND the customer messaged us within the 23h session window (the
@@ -505,7 +522,9 @@ async function sendWhatsAppStatusNotification(
       })
     : { success: false, error: "no-template-no-fallback" }
 
-  console.log(`[Ticket WA] Status "${newStatus}" notification to ${waPhone}: ${result.success ? "OK" : result.error}${templateName ? " (template)" : " (fallback-text)"}${surveyHandled ? " +survey" : ""}`)
+  console.log(`[Ticket WA] Status "${newStatus}" notification to ${waPhone}: ${result.success ? "OK" : result.error}${templateName ? " (template)" : " (fallback-text)"}${survey ? " +survey" : ""}`)
+  // Not delivered — the invitation is given back, and the survey sender asks another way.
+  if (survey) await settleInvitation({ orgId, surveyId: survey.id, invitationId: survey.invitationId, sent: Boolean(result.success) }).catch((error: unknown) => console.error("[survey] the invitation was not settled:", error))
 
-  return { surveyHandled: surveyHandled && result.success }
+  return { surveyHandled: Boolean(survey) && Boolean(result.success) }
 }

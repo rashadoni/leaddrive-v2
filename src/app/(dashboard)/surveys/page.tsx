@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -10,10 +10,13 @@ import { Select } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogHeader, DialogTitle, DialogContent, DialogFooter } from "@/components/ui/dialog"
-import { Plus, Copy, Link as LinkIcon, TrendingUp, TrendingDown, Users, Star, Mail, Send } from "lucide-react"
+import { Plus, Copy, Link as LinkIcon, TrendingUp, Users, Star, Mail } from "lucide-react"
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog"
 import { HelpButton } from "@/components/help/help-button"
 import { PageHeader } from "@/components/page-header"
+import { SurveySendDialog } from "@/components/surveys/send-dialog"
+import { checkPermission, type Role } from "@/lib/permissions"
+import { scoreRange } from "@/lib/surveys/survey-texts"
 
 interface Survey {
   id: string
@@ -50,6 +53,7 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
 
 export default function SurveysPage() {
   const t = useTranslations("surveys")
+  const locale = useLocale()
   const { data: session } = useSession()
   const orgId = session?.user?.organizationId
   const headers: Record<string, string> = orgId ? { "x-organization-id": String(orgId) } : {}
@@ -64,17 +68,16 @@ export default function SurveysPage() {
   const [description, setDescription] = useState("")
   const [type, setType] = useState<"nps" | "csat" | "ces" | "custom">("nps")
   const [triggerTicketResolve, setTriggerTicketResolve] = useState(false)
-  const [emailChannel, setEmailChannel] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [formFailed, setFormFailed] = useState(false)
 
-  const [sendDialogId, setSendDialogId] = useState<string | null>(null)
-  const [sendEmailsText, setSendEmailsText] = useState("")
-  const [sendPhonesText, setSendPhonesText] = useState("")
-  const [sendChannel, setSendChannel] = useState<"email" | "sms">("email")
-  const [sendAllContacts, setSendAllContacts] = useState(false)
-  const [sendResult, setSendResult] = useState<string | null>(null)
-  const [sendError, setSendError] = useState(false)
-  const [sending, setSending] = useState(false)
+  const [sendTo, setSendTo] = useState<Survey | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [failed, setFailed] = useState("")
+  const role = session?.user?.role as Role | undefined
+  // The page does not draw a button the server would refuse.
+  const canWrite = Boolean(role && checkPermission(role, "campaigns", "write"))
+  const canDelete = Boolean(role && checkPermission(role, "campaigns", "delete"))
 
   const load = async () => {
     try {
@@ -102,18 +105,18 @@ export default function SurveysPage() {
           name,
           description,
           type,
-          channels: emailChannel ? ["email"] : [],
+          channels: ["email"],
           triggers: triggerTicketResolve ? { afterTicketResolve: true } : {},
         }),
       })
-      const json = await res.json()
-      if (json.success) {
+      const json = await res.json().catch(() => null)
+      setFormFailed(!json?.success)
+      if (json?.success) {
         setShowForm(false)
         setName("")
         setDescription("")
         setType("nps")
         setTriggerTicketResolve(false)
-        setEmailChannel(true)
         load()
       }
     } finally {
@@ -123,17 +126,19 @@ export default function SurveysPage() {
 
   const remove = async () => {
     if (!deleteId) return
-    await fetch(`/api/v1/surveys/${deleteId}`, { method: "DELETE", headers })
+    const res = await fetch(`/api/v1/surveys/${deleteId}`, { method: "DELETE", headers })
+    if (!res.ok) throw new Error(t("saveFailed"))
     load()
   }
 
   const toggleStatus = async (s: Survey) => {
     const next = s.status === "active" ? "paused" : "active"
-    await fetch(`/api/v1/surveys/${s.id}`, {
+    const res = await fetch(`/api/v1/surveys/${s.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ status: next }),
-    })
+    }).catch(() => null)
+    setFailed(res?.ok ? "" : t("saveFailed"))
     load()
   }
 
@@ -142,48 +147,8 @@ export default function SurveysPage() {
 
   const copyLink = (slug: string) => {
     navigator.clipboard.writeText(publicUrl(slug))
-  }
-
-  const sendInvites = async () => {
-    if (!sendDialogId) return
-    setSending(true)
-    setSendResult(null)
-    setSendError(false)
-    try {
-      const split = (v: string) => v.split(/[,\n\s]+/).map(s => s.trim()).filter(Boolean)
-      const emails = split(sendEmailsText)
-      const phones = split(sendPhonesText)
-      const res = await fetch(`/api/v1/surveys/${sendDialogId}/send`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({
-          channel: sendChannel,
-          emails: sendChannel === "email" && emails.length ? emails : undefined,
-          phones: sendChannel === "sms" && phones.length ? phones : undefined,
-          allActiveContacts: sendAllContacts,
-        }),
-      })
-      const data = await res.json()
-      if (!data.success) {
-        setSendError(true)
-        setSendResult(t("sendError", { message: data.error || t("sendFailedFallback") }))
-      } else {
-        setSendResult(
-          t("sendResultOk", {
-            sent: data.data.sent,
-            total: data.data.total,
-            failed: data.data.failed,
-            skipped: data.data.skipped ?? 0,
-          }),
-        )
-        load()
-      }
-    } catch (e: any) {
-      setSendError(true)
-      setSendResult(t("sendError", { message: e?.message || t("sendFailedFallback") }))
-    } finally {
-      setSending(false)
-    }
+    setCopied(slug)
+    setTimeout(() => setCopied((now) => (now === slug ? null : now)), 2000)
   }
 
   return (
@@ -196,12 +161,13 @@ export default function SurveysPage() {
           </>
         }
         description={<p className="text-sm text-muted-foreground">{t("pageSubtitle")}</p>}
-        actions={
+        actions={canWrite ? (
           <Button onClick={() => setShowForm(true)} className="gap-1.5">
             <Plus className="h-4 w-4" /> {t("newSurvey")}
           </Button>
-        }
+        ) : undefined}
       />
+      {failed && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{failed}</p>}
 
       {loading ? (
         <div className="animate-pulse space-y-3">
@@ -212,9 +178,11 @@ export default function SurveysPage() {
           <Star className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
           <p className="text-muted-foreground font-medium">{t("noSurveysTitle")}</p>
           <p className="text-sm text-muted-foreground mt-1">{t("noSurveysHint")}</p>
-          <Button className="mt-4 gap-1.5" onClick={() => setShowForm(true)}>
-            <Plus className="h-4 w-4" /> {t("newSurvey")}
-          </Button>
+          {canWrite && (
+            <Button className="mt-4 gap-1.5" onClick={() => setShowForm(true)}>
+              <Plus className="h-4 w-4" /> {t("newSurvey")}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -239,43 +207,58 @@ export default function SurveysPage() {
 
                 <div className="grid grid-cols-3 gap-3 py-2 border-y">
                   <Stat icon={Users} label={t("responses")} value={s.stats?.total ?? 0} />
-                  <Stat icon={TrendingUp} label={t("promoters")} value={s.stats?.promoters ?? 0} valueClass="text-green-600" />
-                  <div>
-                    <p className="text-[10px] uppercase text-muted-foreground tracking-wide">{t("nps")}</p>
-                    <p className={`text-lg font-bold ${npsColor}`}>{nps == null ? "—" : nps}</p>
-                  </div>
+                  {s.type === "nps" ? (
+                    <>
+                      <Stat icon={TrendingUp} label={t("promoters")} value={s.stats?.promoters ?? 0} valueClass="text-green-600" />
+                      <div>
+                        <p className="text-[10px] uppercase text-muted-foreground tracking-wide">{t("nps")}</p>
+                        <p className={`text-lg font-bold ${npsColor}`}>{nps == null ? "—" : nps}</p>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="col-span-2">
+                      <p className="text-[10px] uppercase text-muted-foreground tracking-wide">{t("avgScore")}</p>
+                      <p className="text-lg font-bold">
+                        {s.stats?.avgScore == null ? "—" : t("scoreOf", { score: s.stats.avgScore.toLocaleString(locale === "az" ? "ru" : locale), max: scoreRange(s.type).max })}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={() => copyLink(s.publicSlug)} className="gap-1.5">
-                    <Copy className="h-3.5 w-3.5" /> {t("copyLink")}
+                    <Copy className="h-3.5 w-3.5" /> {copied === s.publicSlug ? t("copiedLink") : t("copyLink")}
                   </Button>
                   <Button variant="outline" size="sm" asChild>
                     <a href={publicUrl(s.publicSlug)} target="_blank" rel="noreferrer" className="gap-1.5 inline-flex items-center">
                       <LinkIcon className="h-3.5 w-3.5" /> {t("open")}
                     </a>
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => toggleStatus(s)}>
-                    {s.status === "active" ? t("statusPaused") : t("statusActive")}
-                  </Button>
-                  {s.status === "active" && (
+                  {canWrite && (
+                    <Button variant="outline" size="sm" onClick={() => toggleStatus(s)}>
+                      {s.status === "active" ? t("pause") : t("activate")}
+                    </Button>
+                  )}
+                  {canWrite && s.status === "active" && (
                     <Button
                       variant="outline"
                       size="sm"
                       className="gap-1.5"
-                      onClick={() => { setSendDialogId(s.id); setSendEmailsText(""); setSendAllContacts(false); setSendResult(null); setSendError(false) }}
+                      onClick={() => setSendTo(s)}
                     >
                       <Mail className="h-3.5 w-3.5" /> {t("sendInvites")}
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-red-500 ml-auto"
-                    onClick={() => { setDeleteId(s.id); setDeleteName(s.name) }}
-                  >
-                    {t("delete")}
-                  </Button>
+                  {canDelete && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-500 ml-auto"
+                      onClick={() => { setDeleteId(s.id); setDeleteName(s.name) }}
+                    >
+                      {t("delete")}
+                    </Button>
+                  )}
                 </div>
               </div>
             )
@@ -308,14 +291,12 @@ export default function SurveysPage() {
             </div>
             <div className="space-y-2 pt-2 border-t">
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={emailChannel} onChange={e => setEmailChannel(e.target.checked)} />
-                {t("formEmailChannel")}
-              </label>
-              <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={triggerTicketResolve} onChange={e => setTriggerTicketResolve(e.target.checked)} />
                 {t("formTriggerAfterTicket")}
               </label>
+              <p className="text-xs text-muted-foreground">{t("formTriggerMore")}</p>
             </div>
+            {formFailed && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{t("saveFailed")}</p>}
           </div>
         </DialogContent>
         <DialogFooter>
@@ -332,64 +313,16 @@ export default function SurveysPage() {
         itemName={deleteName}
       />
 
-      <Dialog open={!!sendDialogId} onOpenChange={open => { if (!open) setSendDialogId(null) }}>
-        <DialogHeader>
-          <DialogTitle>{t("sendDialogTitle")}</DialogTitle>
-        </DialogHeader>
-        <DialogContent>
-          <div className="space-y-4">
-            <div className="flex gap-2 p-1 bg-muted rounded-lg w-fit">
-              <button
-                onClick={() => setSendChannel("email")}
-                className={`px-3 py-1 text-sm rounded-md ${sendChannel === "email" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-              >{t("sendChannelEmail")}</button>
-              <button
-                onClick={() => setSendChannel("sms")}
-                className={`px-3 py-1 text-sm rounded-md ${sendChannel === "sms" ? "bg-background shadow-sm" : "text-muted-foreground"}`}
-              >{t("sendChannelSms")}</button>
-            </div>
-            {sendChannel === "email" ? (
-              <div className="space-y-1">
-                <Label>{t("sendEmailsLabel")}</Label>
-                <Textarea
-                  value={sendEmailsText}
-                  onChange={e => setSendEmailsText(e.target.value)}
-                  rows={5}
-                  placeholder="user1@example.com, user2@example.com"
-                />
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <Label>{t("sendPhonesLabel")}</Label>
-                <Textarea
-                  value={sendPhonesText}
-                  onChange={e => setSendPhonesText(e.target.value)}
-                  rows={5}
-                  placeholder="+994501234567, +48600000000"
-                />
-              </div>
-            )}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={sendAllContacts} onChange={e => setSendAllContacts(e.target.checked)} />
-              {t("sendAllContactsLabel")}
-            </label>
-            <p className="text-[11px] text-muted-foreground">
-              {t("sendSkipNotice")}
-            </p>
-            {sendResult && (
-              <div className={`text-xs rounded-md p-2 ${sendError ? "bg-red-50 text-red-600 dark:bg-red-900/20" : "bg-green-50 text-green-700 dark:bg-green-900/20"}`}>
-                {sendResult}
-              </div>
-            )}
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setSendDialogId(null)}>{t("cancel")}</Button>
-          <Button onClick={sendInvites} disabled={sending || (!((sendChannel === "email" ? sendEmailsText : sendPhonesText).trim()) && !sendAllContacts)} className="gap-1.5">
-            <Send className="h-4 w-4" /> {sending ? t("publicFormSubmitting") : t("sendButton")}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      {sendTo && (
+        <SurveySendDialog
+          surveyId={sendTo.id}
+          surveyName={sendTo.name}
+          open
+          onOpenChange={(open) => { if (!open) setSendTo(null) }}
+          canConnectMail={Boolean(role && checkPermission(role, "settings", "write"))}
+          onSent={load}
+        />
+      )}
     </div>
   )
 }
