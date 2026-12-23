@@ -46260,7 +46260,7 @@
       "inventory": "Stocktaking",
       "noInventory": "Without a stocktaking",
       "priceKind": "Price kind",
-      "noPriceKind": "<none>",
+      "noPriceKind": "'<none>'",
       "costAccounts": "Cost accounts on the «Materials» tab",
       "basis": "Basis",
       "invoice": "Invoice for payment",

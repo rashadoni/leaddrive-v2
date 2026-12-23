@@ -216,7 +216,7 @@ describe("the stock documents without a counterparty", () => {
     await type(at<HTMLInputElement>('[data-testid="line-cost-1"]'), "70,5")
     expect(text('[data-testid="total-total"]')).toBe("70,50")
     await press(at('[data-testid="command-write"]'))
-    expect(lastBody().lines).toEqual([{ itemId: "item-a", quantity: "1,000", warehouseId: "second", cost: "70,50" }])
+    expect(lastBody().lines).toEqual([{ itemId: "item-a", quantity: "1", warehouseId: "second", cost: "70,50" }])
     respond = () => ok({ documents: [card("opening", { warehouseId: null, warehouseName: "" })], more: false, mayWrite: true })
     await show(createElement(OpeningList))
     expect(listHeaders()).not.toContain("Anbar")

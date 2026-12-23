@@ -46260,7 +46260,7 @@
       "inventory": "Инвентаризация",
       "noInventory": "Без инвентаризации",
       "priceKind": "Тип цен",
-      "noPriceKind": "<нет>",
+      "noPriceKind": "'<нет>'",
       "costAccounts": "Счета затрат на закладке «Материалы»",
       "basis": "Основание",
       "invoice": "Счет на оплату",

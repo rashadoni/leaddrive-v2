@@ -46256,7 +46256,7 @@
       "inventory": "İnventarlaşdırma",
       "noInventory": "İnventarlaşdırma yoxdur",
       "priceKind": "Qiymətlərin növü",
-      "noPriceKind": "<yoxdur>",
+      "noPriceKind": "'<yoxdur>'",
       "costAccounts": "«Materiallar» əlfəcinində xərclərin hesabları",
       "basis": "Əsas",
       "invoice": "Hesab-faktura",
