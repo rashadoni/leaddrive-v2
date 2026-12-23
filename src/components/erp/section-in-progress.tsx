@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/page-header"
  * what is coming and invents no figures. A card that brings the module's first screen
  * takes this off the page.
  */
-export function SectionInProgress({ section, icon: Icon, action, above }: { section: "warehouse" | "accounting"; icon: LucideIcon; action?: ReactNode; above?: ReactNode }) {
+export function SectionInProgress({ section, icon: Icon, action, above }: { section: "accounting"; icon: LucideIcon; action?: ReactNode; above?: ReactNode }) {
   const t = useTranslations(`erpSections.${section}`)
   return (
     <div className="flex-1 space-y-6 p-4 md:p-6">

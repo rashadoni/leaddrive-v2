@@ -562,7 +562,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
 
   return (
-    <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card ? ` ${t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}` : ""}</span>} back={back}
+    <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card && <> <span className="sm:whitespace-nowrap">{t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}</span></>}</span>} back={back}
       actions={(
         <div className="flex flex-wrap gap-2" data-testid="document-commands">
           {commands.includes("postAndClose") && (
@@ -815,8 +815,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                     const no = index + 1
                     return (
                       <tr key={line.key} className="border-b align-top last:border-b-0" data-line={no}>
-                        <td className="px-3 py-2 tabular-nums text-muted-foreground">{no}</td>
-                        {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 py-2 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
+                        <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
+                        {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-3 py-1.5">
                           <ItemPicker line={line} disabled={!editable} invalid={isProblem("itemId", no)}
                             onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", accounted: "" })} />
@@ -836,13 +836,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                         <td className="px-3 py-1.5">
                           <Input value={line.quantity} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { quantity: event.target.value })}
                             onBlur={() => ok && changeLine(line.key, { quantity: shown(ok.quantity, SCALE.quantity) })}
-                            aria-label={t("lines.quantity")} className={cn("h-8 w-28 text-right tabular-nums", isProblem("quantity", no) && PROBLEM_FIELD)} data-testid={`line-quantity-${no}`} />
+                            aria-label={t("lines.quantity")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", isProblem("quantity", no) && PROBLEM_FIELD)} data-testid={`line-quantity-${no}`} />
                           {problemLine("quantity", no)}
                         </td>
                         {counting && (
                           <>
-                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-accounted-${no}`}>{line.accounted ? shown(line.accounted, SCALE.quantity) : "—"}</td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums" data-testid={`line-deviation-${no}`}>{ok && line.accounted ? shown(deviationOf(ok.quantity, line.accounted), SCALE.quantity) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-accounted-${no}`}>{line.accounted ? shown(line.accounted, SCALE.quantity) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right font-medium tabular-nums" data-testid={`line-deviation-${no}`}>{ok && line.accounted ? shown(deviationOf(ok.quantity, line.accounted), SCALE.quantity) : "—"}</td>
                           </>
                         )}
                         {(lineForm === "vat" || lineForm === "price") && (
@@ -850,10 +850,10 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                             <td className="px-3 py-1.5">
                               <Input value={line.price} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })}
                                 onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-                                aria-label={t("lines.price")} className={cn("h-8 w-28 text-right tabular-nums", isProblem("price", no) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
+                                aria-label={t("lines.price")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", isProblem("price", no) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
                               {problemLine("price", no)}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-amount-${no}`}>{ok ? shown(ok.amount, SCALE.money) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-amount-${no}`}>{ok ? shown(ok.amount, SCALE.money) : "—"}</td>
                           </>
                         )}
                         {lineForm === "vat" && (
@@ -864,8 +864,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                                 {VAT_RATES.map((rate) => <option key={rate} value={rate}>{t(`rates.${rate}`)}</option>)}
                               </select>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-vat-${no}`}>{ok ? shown(ok.vat, SCALE.lineVat) : "—"}</td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-vat-${no}`}>{ok ? shown(ok.vat, SCALE.lineVat) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
                           </>
                         )}
                         {byWarehouse && (
@@ -877,7 +877,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                           </td>
                         )}
                         {/* The accounts come with the slice of value (cards 023–026): empty, not made up. */}
-                        {!byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 py-2 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
+                        {!byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-2 py-1.5 text-right">
                           {editable && (
                             <Button size="icon" variant="ghost" className="size-8" onClick={() => removeLine(line.key)} title={t("lines.remove")} data-testid={`line-remove-${no}`}>

@@ -42323,26 +42323,23 @@
   },
   "erpSections": {
     "warehouse": {
-      "openStockReport": "Malların qalıqları",
-      "openTurnoverReport": "Mallar üzrə cədvəl",
-      "openNegativeReport": "Mənfi qalıqlar",
-      "openTransfers": "Malların yerdəyişməsi",
-      "openStocktakings": "Malların inventarizasiyası",
-      "openSurpluses": "Malların mədaxilə yazılması",
-      "openWriteoffs": "Malların silinməsi",
-      "openRequisitions": "Tələbnamə qaiməsi",
-      "openOpeningStock": "Qalıqların daxil edilməsi",
-      "openSales": "Realizasiya",
       "title": "Anbar",
-      "subtitle": "Qalıqlar, mədaxil, satış və sayım",
-      "emptyTitle": "Bölmə açıqdır, ekranlar hazırlanır",
-      "emptyText": "Əvvəlcə məhsullar və anbarlar, sonra mədaxil, satış və qalıqlar əlavə olunacaq. Hazır olan hər şey burada açılacaq.",
-      "openNomenclature": "Nomenklaturanı aç",
-      "openReceipts": "Daxil olma",
-      "openWarehouses": "Anbarlar",
-      "openCounterparties": "Kontragentlər",
-      "openOtherIncomeExpenses": "Digər gəlirlər və xərclər",
-      "openCostItems": "Xərc maddələri"
+      "hint": "Bu gün anbarda nə edək? Plitə seçin: hər plitə bir işdir.",
+      "directories": "Məlumat kitabçaları və tənzimləmələr",
+      "blocks": {"in": "Mal gəldi", "out": "Mal gedir", "here": "Anbarda nə var", "control": "Hesabat və nəzarət"},
+      "tiles": {
+        "receive": {"name": "Malı qəbul et", "text": "Təchizatçının gətirdiyi mal: «Daxil olma»"},
+        "surplus": {"name": "Artıq çıxan mal", "text": "Sayımda artıq çıxanı anbara yazın: «Malların mədaxilə yazılması»"},
+        "opening": {"name": "İlk qalıqlar", "text": "Uçota başlayanda anbarda olan mal: «Qalıqların daxil edilməsi»"},
+        "sale": {"name": "Satış", "text": "Müştəriyə buraxılan mal: «Realizasiya»"},
+        "own": {"name": "Öz ehtiyacımıza", "text": "Şirkətin özünə verilən mal: «Tələbnamə qaiməsi»"},
+        "writeoff": {"name": "Silinmə", "text": "Zədə, itki, müddəti bitən mal: «Malların silinməsi»"},
+        "stock": {"name": "Qalıqlar", "text": "Hansı anbarda nə qədər mal var"},
+        "transfer": {"name": "Yerdəyişmə", "text": "Anbardan mağazaya, anbardan anbara"},
+        "count": {"name": "Sayım", "text": "Sayılan malı uçotla tutuşdurun: «Malların inventarizasiyası»"},
+        "turnover": {"name": "Malın hərəkəti", "text": "Nə gəlib, nə gedib, nə qalıb: «Mallar üzrə cədvəl»"},
+        "negative": {"name": "Mənfi qalıqlar", "text": "Harada mal sıfırdan aşağı düşüb"}
+      }
     },
     "accounting": {
       "openEqaime": "E-qaimələrin mövcudluğu",

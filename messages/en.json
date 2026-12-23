@@ -42327,26 +42327,23 @@
   },
   "erpSections": {
     "warehouse": {
-      "openStockReport": "Stock on hand",
-      "openTurnoverReport": "Stock movement",
-      "openNegativeReport": "Negative stock",
-      "openTransfers": "Goods transfers",
-      "openStocktakings": "Stocktakings",
-      "openSurpluses": "Goods surplus",
-      "openWriteoffs": "Goods write-off",
-      "openRequisitions": "Requisition notes",
-      "openOpeningStock": "Opening stock",
-      "openSales": "Sales",
       "title": "Warehouse",
-      "subtitle": "Balances, receipts, sales and stocktaking",
-      "emptyTitle": "The section is open, its screens are being built",
-      "emptyText": "Products and warehouses come first, then receipts, sales and balances. They will appear here as they are ready.",
-      "openNomenclature": "Open nomenclature",
-      "openReceipts": "Receipts",
-      "openWarehouses": "Warehouses",
-      "openCounterparties": "Counterparties",
-      "openOtherIncomeExpenses": "Other income and expenses",
-      "openCostItems": "Cost items"
+      "hint": "What are we doing in the warehouse today? Pick a tile: each tile is one job.",
+      "directories": "Directories and settings",
+      "blocks": {"in": "Goods in", "out": "Goods out", "here": "What is in stock", "control": "Reports and control"},
+      "tiles": {
+        "receive": {"name": "Receive goods", "text": "What a supplier has brought: «Receipts»"},
+        "surplus": {"name": "Extra goods", "text": "Put what was found over the books into stock: «Goods surplus»"},
+        "opening": {"name": "First balances", "text": "What was in stock when the books began: «Opening stock»"},
+        "sale": {"name": "Sale", "text": "Goods handed to a customer: «Sales»"},
+        "own": {"name": "For our own needs", "text": "Goods given to the company itself: «Requisition notes»"},
+        "writeoff": {"name": "Write-off", "text": "Damaged, lost or expired goods: «Goods write-off»"},
+        "stock": {"name": "Stock on hand", "text": "How much of each item every warehouse has"},
+        "transfer": {"name": "Transfer", "text": "From a warehouse to the shop, from one warehouse to another"},
+        "count": {"name": "Stocktaking", "text": "Compare the count with the books: «Stocktakings»"},
+        "turnover": {"name": "Stock movement", "text": "What came in, what left and what remains"},
+        "negative": {"name": "Negative stock", "text": "Where an item has gone below zero"}
+      }
     },
     "accounting": {
       "openEqaime": "Missing e-qaimə",
