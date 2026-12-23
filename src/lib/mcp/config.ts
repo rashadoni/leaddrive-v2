@@ -27,12 +27,12 @@ export function mcpTurnedOn(settings: unknown): boolean {
   return !!own && typeof own === "object" && (own as { enabled?: unknown }).enabled === true
 }
 
-/** The company's second switch, off by itself: assistants may also create tasks, notes and leads. */
+/** The company's second switch, off by itself: assistants may also create and change records (write-tools.ts). */
 export function mcpWritesOn(settings: unknown): boolean {
   return mcpTurnedOn(settings) && ((settings as Record<string, unknown>)[MCP_SETTING] as { write?: unknown }).write === true
 }
 
-/** How long a preview waits for the person's «yes», and how much one person's assistants may create in a day. */
+/** How long a preview waits for the person's «yes», and how much one person's assistants may write in a day. */
 export const CONFIRM_LIFETIME_MS = 15 * 60_000
 export const WRITES_PER_DAY = 100
 
