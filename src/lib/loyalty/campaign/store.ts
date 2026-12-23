@@ -18,6 +18,7 @@ import { organizationLocale, organizationTimezone } from "@/lib/ticketing/custom
 import { JOIN_CODE_TTL_MS, checkJoinCode, joinCodeSendDecision, joinSecret, newJoinCode, type JoinLocale } from "@/lib/loyalty/self-join"
 import { NUMBERS_PER_DEVICE, judgeReceipt, receiptFingerprint, sameReceipt, type ReceiptChecks, type ReceiptRead } from "./check"
 import { newPrizeCode, newRoll, prizeOfRoll } from "./draw"
+import type { CampaignRival } from "./prices"
 import { removeReceiptPhoto, storeReceiptPhoto, type ReceiptPhotoType } from "./photos"
 import { readReceipt } from "./read"
 import { dayInZone, productOfLine, type CampaignPrize, type CampaignProduct, type CampaignStatus, type CampaignStore } from "./rules"
@@ -44,6 +45,7 @@ export interface CampaignRow {
   products: CampaignProduct[]
   prizes: CampaignPrize[]
   stores: CampaignStore[]
+  rivals: CampaignRival[]
   collectNote: string | null
   pending: unknown
   scans: number

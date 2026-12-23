@@ -14950,6 +14950,9 @@ model LoyaltyCampaign {
   prizes         Json      @default("[]")
   /// [{ id, name }] — each store has its own QR.
   stores         Json      @default("[]")
+  /// [{ id, name, printed: string[], against: product id }] — competitors' products on the same receipts.
+  /// Not a rule: it decides nothing about a receipt or a prize and may change at any moment.
+  rivals         Json      @default("[]")
   collectNote    String?
   /// A change of the rules of a started campaign, waiting for a second person.
   pending        Json?

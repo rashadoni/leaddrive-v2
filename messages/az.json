@@ -27996,6 +27996,63 @@
       }
     },
     "loyaltyCampaigns": {
+      "prices": {
+        "product": "Məhsulunuz",
+        "legend": "Rənglər",
+        "store": "Satış yeri",
+        "table": "Cədvəl kimi göstər",
+        "empty": {
+          "title": "Malınız hansı aptekdə, hansı mağazada neçəyədir?",
+          "text": "Alıcılar qəbz göndərdikcə burada görünəcək: hər satış yerində sizin qiymətiniz, yanında rəqibin qiyməti və həmin səbətdə başqa nə alınıb."
+        },
+        "noPrices": "Bu qəbzlərdən qiymət oxunmayıb. Qiymətlər 23 dekabr 2026-dan sonra göndərilən qəbzlərdən toplanır.",
+        "says": {
+          "cheaper": "«{store}»: rəqib sizdən {gap} ucuzdur",
+          "never": "Rəqib heç yerdə sizdən ucuz deyil",
+          "notMet": "Sizin məhsul və rəqib hələ eyni satış yerində görünməyib",
+          "own": "{product}: {range}",
+          "nowhere": "{product} üçün hələ qiymət yoxdur"
+        },
+        "facts": {
+          "range": "Sizin məhsul {range} satılır.",
+          "cheaper": "{all} satış yerindən {count, plural, =0 {heç birində} other {#-də}} rəqib ucuzdur.",
+          "choose": "Müqayisə üçün aşağıdakı siyahıda rəqibi göstərin."
+        },
+        "gap": {
+          "cheaper": "rəqib −{gap}",
+          "dearer": "rəqib +{gap}",
+          "same": "eyni qiymət"
+        },
+        "noRivalHere": "rəqib yoxdur",
+        "noOwnHere": "sizin məhsul yoxdur",
+        "allStores": "Bütün satış yerləri ({count})",
+        "lastSeen": "Hər yerdə son qəbzdəki qiymət göstərilir.",
+        "seen": "{count} qəbz",
+        "mark": "Rəqibdir",
+        "unmark": "Rəqib deyil",
+        "marked": "«{name}» rəqib kimi qeyd edildi.",
+        "unmarked": "«{name}» rəqib siyahısından çıxarıldı.",
+        "ask": {
+          "against": "Hansı məhsulunuzun rəqibidir?",
+          "same": "Yoxsa bu rəqibin başqa cür yazılmış adıdır?"
+        },
+        "others": {
+          "title": "Həmin qəbzlərdə başqa nə alınıb",
+          "hint": "Rəqibin məhsulunu görürsünüzsə, «Rəqibdir» basın: qiyməti yuxarıda müqayisəyə düşəcək.",
+          "hintRead": "Kampaniyaya göndərilən qəbzlərdən.",
+          "none": "Bu qəbzlərdə başqa məhsul yoxdur.",
+          "share": "{count} qəbz, {share}%",
+          "all": "Hamısını göstər ({count})"
+        },
+        "cut": "Son {count} qəbz sayılıb.",
+        "problems": {
+          "ours": "Bu sizin öz məhsulunuzdur.",
+          "full": "Siyahı doludur. Əvvəlcə artıq olanı çıxarın.",
+          "against": "Bu məhsul kampaniyadan çıxarılıb. Səhifəni yeniləyin.",
+          "same": "Bu rəqib siyahıdan çıxarılıb. Səhifəni yeniləyin.",
+          "text": "Bu sətri rəqib kimi qeyd etmək olmur."
+        }
+      },
       "title": "Kampaniyalar",
       "subtitle": "Alıcı mağazadakı QR kodu açır, qəbzin şəklini göndərir və hədiyyə qazanıb-qazanmadığını dərhal öyrənir.",
       "new": "Yeni kampaniya",
@@ -28057,6 +28114,7 @@
         "create": "Qaralama yadda saxlanıldı. Hazır olanda «Kampaniyanı başlat» düyməsini basın."
       },
       "tabs": {
+        "prices": "Qiymətlər",
         "overview": "İcmal",
         "receipts": "Qəbzlər",
         "prizes": "Hədiyyələr",
@@ -28165,6 +28223,7 @@
         "onPage": "Cavab alıcının səhifəsində görünür."
       },
       "detail": {
+        "address": "Ünvan",
         "photo": "Qəbzin şəkli",
         "big": "Böyük aç",
         "noPhoto": "Şəkil yoxdur.",
@@ -28259,6 +28318,8 @@
         "prize_name": "Hədiyyənin adı: {name} → {to}"
       },
       "log": {
+        "mark_rival": "Rəqib məhsulu qeyd etdi",
+        "unmark_rival": "Rəqib siyahısından çıxardı",
         "title": "Dəyişikliklər jurnalı",
         "hint": "Kim, nə vaxt, nə edib. Silinmir.",
         "system": "Sistem",
@@ -28461,6 +28522,7 @@
       "moreActions": "Daha çox",
       "finishText": "Yeni qəbz qəbul edilməyəcək. Geri qaytarmaq olmur.",
       "tabSays": {
+        "prices": "Rəqib neçəyə satılır",
         "overview": "{count} qəbz gəlib",
         "receipts": "{count} qəbz sizi gözləyir",
         "receiptsNone": "Hamısı yoxlanılıb",

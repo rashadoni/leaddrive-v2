@@ -10,12 +10,16 @@ export interface ReceiptItem {
   quantity: number
   /** The campaign product the reader thinks the line is, 1-based; 0 — none. A hint, never proof. */
   guess: number
+  /** The price of one piece, «4.90». Missing on receipts read before 2026-12-23, null when the paper does not give it. */
+  price?: string | null
 }
 
 export interface ReceiptRead {
   readable: boolean
   handwritten: boolean
   store: string | null
+  /** Where the till stands: a chain prints one name in every branch. Missing on receipts read before 2026-12-23. */
+  address?: string | null
   /** YYYY-MM-DD */
   day: string | null
   time: string | null
@@ -139,6 +143,25 @@ const clean = (value: unknown, max: number): string | null => {
   return text && text.length <= max ? text : null
 }
 
+const money = (value: unknown): number | null => {
+  const text = clean(value, 20)?.replace(/[^\d.,]/g, "").replace(",", ".")
+  const sum = text && /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : 0
+  return sum > 0 && sum < 100_000 ? sum : null
+}
+
+/**
+ * What one piece costs in this store: the printed price, else the line's sum shared among the pieces. Goods sold by
+ * weight have none — a price of a kilo beside a price of a packet would say nothing.
+ */
+function piecePrice(item: Record<string, unknown>, quantity: number): string | null {
+  if (item.weighed === true) return null
+  const price = money(item.price)
+  const sum = money(item.sum)
+  // Several pieces and one figure for both: the receipt printed only the sum.
+  const one = price !== null && !(quantity > 1 && price === sum) ? price : sum !== null ? sum / quantity : price
+  return one === null ? null : one.toFixed(2)
+}
+
 /** The reader's answer as a reading: anything of the wrong shape is «not on the receipt», never a guess. */
 export function normaliseRead(raw: Record<string, unknown>): ReceiptRead {
   const day = clean(raw.date, 10)
@@ -152,12 +175,14 @@ export function normaliseRead(raw: Record<string, unknown>): ReceiptRead {
       if (!text) return []
       const quantity = Math.floor(Number(item.quantity))
       const guess = Number(item.product)
-      return [{ text, quantity: quantity >= 1 && quantity <= 999 ? quantity : 1, guess: Number.isInteger(guess) && guess > 0 ? guess : 0 }]
+      const pieces = quantity >= 1 && quantity <= 999 ? quantity : 1
+      return [{ text, quantity: pieces, guess: Number.isInteger(guess) && guess > 0 ? guess : 0, price: piecePrice(item, pieces) }]
     })
   return {
     readable: raw.readable === true && items.length > 0,
     handwritten: raw.handwritten === true,
     store: clean(raw.store, 160),
+    address: clean(raw.address, 200),
     day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : null,
     time: time ? `${time[1].padStart(2, "0")}:${time[2]}` : null,
     number: clean(raw.number, 40),

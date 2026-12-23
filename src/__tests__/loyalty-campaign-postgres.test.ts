@@ -17,6 +17,8 @@
  *     more than the day allows, and a code hands its prize over once;
  *   - the rules of a started campaign change only through a second person —
  *     also for whoever writes to the table directly;
+ *   - the prices of the receipts say who sells at what price, each receipt once,
+ *     and a competitor is marked by those who run the campaign, also while it runs;
  *   - another company, a company without the module and a role without the right
  *     get nothing.
  *
@@ -63,6 +65,7 @@ vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).m
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = "20270309090000_loyalty_receipt_campaigns"
+const RIVALS_MIGRATION = "20270316100000_loyalty_campaign_rivals"
 const RLS_TABLES = ["users", "channel_configs", "audit_logs", "ai_usage", "tenant_data_keys"]
 const ORG = "org-market"
 const OTHER = "org-other"
@@ -89,7 +92,10 @@ function migrationRules(): string {
   const text = readFileSync(path.join(ROOT, "prisma/migrations", MIGRATION, "migration.sql"), "utf8")
   const rules = text.slice(text.indexOf("-- What the rows may say, whoever writes them"))
   if ((rules.match(/CREATE POLICY tenant_isolation/g) ?? []).length !== 3 || (rules.match(/CREATE TRIGGER/g) ?? []).length !== 2) throw new Error("the migration's rules have changed shape")
-  return rules
+  // The column is in the schema; its rule is only in the migration.
+  const rivals = readFileSync(path.join(ROOT, "prisma/migrations", RIVALS_MIGRATION, "migration.sql"), "utf8").split("\n").filter((line) => line.includes("ADD CONSTRAINT"))
+  if (rivals.length !== 1) throw new Error("the rivals migration has changed shape")
+  return `${rules}\n${rivals[0]}`
 }
 
 /* ---------- the outside: Meta and Claude ---------- */
@@ -143,6 +149,7 @@ const reading = (over: Record<string, unknown> = {}) => ({
     prize: () => import("@/app/api/v1/loyalty-campaigns/[id]/prize/route"),
     qr: () => import("@/app/api/v1/loyalty-campaigns/[id]/qr/route"),
     export: () => import("@/app/api/v1/loyalty-campaigns/[id]/export/route"),
+    prices: () => import("@/app/api/v1/loyalty-campaigns/[id]/prices/route"),
     view: () => import("@/app/api/v1/public/loyalty-win/[token]/route"),
     code: () => import("@/app/api/v1/public/loyalty-win/[token]/code/route"),
     confirm: () => import("@/app/api/v1/public/loyalty-win/[token]/confirm/route"),
@@ -453,6 +460,67 @@ const reading = (over: Record<string, unknown> = {}) => ({
     expect((await phone.view()).body.data).toMatchObject({ phase: "over", me: { entries: [{ state: "won" }] } })
   })
 
+  it("the receipts say who sells at what price, and a competitor is marked while the campaign runs", async () => {
+    const { id, token } = await campaign({ minItems: 1 })
+    const prices = async (person = "rauf", body?: Record<string, unknown>, orgId = ORG) => {
+      as(person, orgId)
+      const route = await load.prices()
+      return read(await (body ? route.POST : route.GET)(staff(`/${id}/prices`, body), ctx({ id })))
+    }
+    const basket = (store: string, own: string, rival: string, over: Record<string, unknown> = {}) => reading({
+      store, address: "Bakı ş., Nizami küç. 12",
+      items: [{ text: "CAY BREND 100Q", quantity: 2, price: own, sum: String(Number(own) * 2), product: 1 }, { text: "ROYAL CAY 100Q", quantity: 1, sum: rival }, { text: "PENDIR", quantity: 1, weighed: true, price: "14.00", sum: "5.20" }], ...over,
+    })
+    expect((await prices()).body.data).toMatchObject({ receipts: 0, priced: 0 })
+
+    const nur = basket("Nur market", "5.60", "4.40")
+    const phone = await shopper(token)
+    expect((await send(phone, "price-1", nur)).body.entry.state).toBe("box")
+    // Another photo of the same receipt is no second price; a receipt without our product still says what a shelf asks.
+    expect((await send(phone, "price-1-again", nur)).body.entry.reason).toBe("duplicate")
+    const other = await shopper(token)
+    expect((await send(other, "price-2", basket("Günay market", "4.90", "5.10"))).body.entry.state).toBe("box")
+    expect((await send(other, "price-3", reading({ store: "Günay market", address: "Bakı ş., Nizami küç. 12", items: [{ text: "ROYAL CAY 100Q", quantity: 1, price: "5.10" }] }))).body.entry.reason).toBe("too_few")
+    // What waits for a person is not a price yet.
+    expect((await send(other, "price-4", basket("Nur market", "9.99", "0.10", { handwritten: true }))).body.entry.state).toBe("review")
+
+    const before = (await prices("nigar")).body.data
+    expect(before).toMatchObject({ receipts: 3, priced: 3, cut: false, mayManage: false })
+    expect(before.products[0]).toMatchObject({ low: 4.9, high: 5.6, compared: 0, rivals: [] })
+    expect(before.others).toEqual([
+      { key: "royal cay 100 q", text: "ROYAL CAY 100Q", receipts: 3, share: 100, low: 4.4, high: 5.1 },
+      { key: "pendir", text: "PENDIR", receipts: 2, share: 67, low: null, high: null },
+    ])
+
+    const [{ id: product }] = before.products
+    expect((await prices("leyla", { text: "ROYAL CAY 100Q", against: product })).status).toBe(403)
+    expect((await prices("admin", { text: "ROYAL CAY 100Q", against: product }, OTHER)).status).toBe(404)
+    expect((await prices("admin", undefined, OTHER)).status).toBe(404)
+    expect((await prices("rauf", { text: "CAY BREND 100Q", against: product })).body).toMatchObject({ code: "RIVAL", problem: "ours" })
+    // Two people mark at one moment: neither mark is lost.
+    const both = await Promise.all([prices("rauf", { text: "ROYAL CAY 100Q", against: product }), prices("rauf", { text: "PENDIR", against: product })])
+    expect(both.map((said) => said.status)).toEqual([200, 200])
+    const marked = (await prices()).body.data.products[0]
+    expect(marked.rivals.map((rival: { name: string }) => rival.name).sort()).toEqual(["PENDIR", "ROYAL CAY 100Q"])
+    expect(marked.stores.map((store: { name: string; gap: number }) => [store.name, store.gap])).toEqual([["Nur market", 1.2], ["Günay market", -0.2]])
+    expect(marked).toMatchObject({ compared: 2, cheaper: 1 })
+
+    // The Excel lines are the lines the tab is made of.
+    as("rauf")
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.load(await (await (await load.export()).GET(staff(`/${id}/export`), ctx({ id }))).arrayBuffer())
+    const rows = (book.getWorksheet("Qəbzin sətirləri")!.getSheetValues() as unknown[][]).filter(Boolean).slice(1).map((row) => row.slice(1))
+    expect(rows).toHaveLength(7)
+    expect(rows).toContainEqual([YESTERDAY, "Nur market", "Bakı ş., Nizami küç. 12", "ROYAL CAY 100Q", 1, 4.4, "Rəqib"])
+    expect(rows).toContainEqual([YESTERDAY, "Nur market", "Bakı ş., Nizami küç. 12", "CAY BREND 100Q", 2, 5.6, "Bizim"])
+
+    const cheese = marked.rivals.find((rival: { name: string }) => rival.name === "PENDIR").id
+    expect((await prices("rauf", { remove: cheese })).body.data.products[0].rivals).toHaveLength(1)
+    expect((await prices("rauf", { remove: cheese })).status).toBe(404)
+    expect((await stateOf(id)).log.filter((row: { action: string }) => /rival/.test(row.action)).map((row: { action: string; detail: { rival: string } }) => [row.action, row.detail.rival])).toContainEqual(["unmark_rival", "PENDIR"])
+    await expect(bypass(() => prisma.$executeRawUnsafe(`UPDATE "loyalty_campaigns" SET "rivals" = '{}' WHERE "id" = '${id}'`))).rejects.toThrow(/rivals_check/)
+  })
+
   it("another company sees nothing, and the file holds whole numbers only for those who run the campaign", async () => {
     const { id, token } = await campaign()
     const phone = await shopper(token)
@@ -470,7 +538,7 @@ const reading = (over: Record<string, unknown> = {}) => ({
     const file = await (await load.export()).GET(staff(`/${id}/export`), ctx({ id }))
     const book = new ExcelJS.Workbook()
     await book.xlsx.load(await file.arrayBuffer())
-    expect(book.worksheets.map((sheet) => sheet.name)).toEqual(["Qəbzlər", "Qaliblər", "İştirakçılar"])
+    expect(book.worksheets.map((sheet) => sheet.name)).toEqual(["Qəbzlər", "Qaliblər", "Qəbzin sətirləri", "İştirakçılar"])
     const winner = book.getWorksheet("Qaliblər")!.getRow(2).values as unknown[]
     expect(winner).toContain(code)
     expect(winner.map(String).some((value) => value.replace(/\D/g, "").endsWith(phone.number.slice(1)))).toBe(true)
