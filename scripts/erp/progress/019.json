@@ -39,6 +39,70 @@
     "date": "2026-12-23",
     "what": "step",
     "step": 6
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u3-E-03"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u3-E-04"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u3-E-06"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u3-E-08"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-801"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u2-B-802"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-803"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-805"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u2-B-806"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-23",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-23",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "close",
+    "branch": "erp/019-warehouse-reports-and-eqaime"
    }
   ],
   "steps_done": [
@@ -47,7 +111,47 @@
    3,
    4,
    5,
-   6
-  ]
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-23",
+   "branch": "erp/019-warehouse-reports-and-eqaime",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u3-E-03",
+    "u3-E-04",
+    "u3-E-06",
+    "u3-E-08",
+    "u2-B-801",
+    "u2-B-802",
+    "u2-B-803",
+    "u2-B-805",
+    "u2-B-806"
+   ],
+   "rules_open": [],
+   "rules_waiting": [
+    "u2-B-902",
+    "u2-B-903"
+   ],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-23",
+   "branch": "erp/019-warehouse-reports-and-eqaime"
+  }
  }
 }

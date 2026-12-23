@@ -2880,7 +2880,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "8772bbfa621182f8c6e17e15dd655a90fa874a5c1e33f41b6bfc29bcc3717f71",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "8772bbfa621182f8c6e17e15dd655a90fa874a5c1e33f41b6bfc29bcc3717f71",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u2-B-801: every report asks a period or a date and an organization, opens with the period the program opens it with, and names what was chosen",
+     "«Anbar → Hesabatlar» u2-B-801: the date or the period, «Formalaşdırmaq», «Tənzimləmələri göstər», «Çap»; nothing is formed until asked, and a changed choice says so"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "B-802",
@@ -2891,7 +2904,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "019": {
+     "hash": "693022992f39c313af468fffb58617781ed13dc8174638c25b2d53fa54bf4308",
+     "date": "2026-12-23",
+     "card": "019",
+     "branch": "erp/019-warehouse-reports-and-eqaime",
+     "tests": [
+      "the reports of the warehouse on a real Postgres u2-B-802#019: «Остатки товаров» on a date — each warehouse with its items, the unit and the quantity; the day is counted whole; a corrected document cou",
+      "«Anbar → Hesabatlar» u2-B-802#019: «Malların qalıqları» — warehouse and item, the unit, the quantity; no sum yet; below zero in red"
+     ],
+     "run_id": "51330825627",
+     "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    }
+   }
   },
   {
    "id": "B-803",
@@ -2902,7 +2929,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "20e596becf82133e8ca7a852078d6697de06dfdd5748e47c9a0899ab468ba63b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "20e596becf82133e8ca7a852078d6697de06dfdd5748e47c9a0899ab468ba63b",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u2-B-803: «Ведомость по товарам на складах» — warehouse, item, document; before the period, in, out, after; a document's row holds the stock before and ",
+     "«Anbar → Hesabatlar» u2-B-803: «Anbarlarda mallar üzrə cədvəl» — a row of a document opens it and holds the stock before and after; the tick takes the documents away"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "B-804",
@@ -2924,7 +2964,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8ccc1a15b446c0ce7ddf451506a78dcf45b7a138bb1379130538bacd8bf47b4",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b8ccc1a15b446c0ce7ddf451506a78dcf45b7a138bb1379130538bacd8bf47b4",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "«Anbar → Hesabatlar» u2-B-805: «Mənfi qalıqların nəzarəti» stands in «Hesabatlar» of the warehouse, beside the other two"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "B-806",
@@ -2935,7 +2987,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "019": {
+     "hash": "634abeca7b895f17c23705ab425e4380645d6dbec1f5158eb4531411b6878ac5",
+     "date": "2026-12-23",
+     "card": "019",
+     "branch": "erp/019-warehouse-reports-and-eqaime",
+     "tests": [
+      "the reports of the warehouse on a real Postgres u2-B-806#019: «Контроль отрицательных остатков» — the item below zero with its opening stock, what left and what is there after; a plus on another wareh",
+      "«Anbar → Hesabatlar» u2-B-806#019: «Mənfi qalıqların nəzarəti» — the item, the opening stock, what left, the closing stock; no column of a warehouse or a date; the sheet is titled as the program title"
+     ],
+     "run_id": "51330825627",
+     "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    }
+   }
   },
   {
    "id": "B-807",
@@ -4419,7 +4485,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4cb8d0745ae96fcc550187aa47cb15f7bbd016f99788014ace4e488c4c9f6df9",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "4cb8d0745ae96fcc550187aa47cb15f7bbd016f99788014ace4e488c4c9f6df9",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u3-E-03: «Наличие e-qaimə» — the posted receipts and sales without a number; a document given its number leaves the list",
+     "«E-qaimələrin mövcudluğu» u3-E-03: the documents without a number, formed at once; each opens; the period narrows it"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "Э-04",
@@ -4430,7 +4509,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "019": {
+     "hash": "69deb0a36f94df8b6c42d50c5aa574a67680696d21339866ce2da5716f1e6b19",
+     "date": "2026-12-23",
+     "card": "019",
+     "branch": "erp/019-warehouse-reports-and-eqaime",
+     "tests": [
+      "the reports of the warehouse on a real Postgres u3-E-04#019: the term — goods the day they leave, services within five days; what is past it is counted late, on its last day it is not",
+      "«E-qaimələrin mövcudluğu» u3-E-04#019: the term of each document and the count of the late ones, on the report and on the accountant's panel"
+     ],
+     "run_id": "51330825627",
+     "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+    }
+   }
   },
   {
    "id": "Э-06",
@@ -4441,7 +4534,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b8b493bd098a83d576da1835c94a16cb6f9d1355eeef2446a4a8db9190ef43e3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b8b493bd098a83d576da1835c94a16cb6f9d1355eeef2446a4a8db9190ef43e3",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u3-E-06: the number of the e-qaimə is given to a posted document in the document itself: its author and time are kept, the books get no new row",
+     "«E-qaimələrin mövcudluğu» u3-E-06: a posted document takes «Qaimə N:» and «Tarix:» and is posted again; who gave the number, and when, stands under it"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "Э-07",
@@ -4463,7 +4569,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "090cd15e8eba2db5230cc8d2f26f24ad96fcf5525da2e755d5e8fa94203706a3",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "090cd15e8eba2db5230cc8d2f26f24ad96fcf5525da2e755d5e8fa94203706a3",
+    "date": "2026-12-23",
+    "card": "019",
+    "branch": "erp/019-warehouse-reports-and-eqaime",
+    "kind": "tests",
+    "tests": [
+     "the reports of the warehouse on a real Postgres u3-E-08: «Подписан» of a sale and «Оригинал получен» of a receipt are kept with the document and touch no book; the other documents have neither",
+     "«E-qaimələrin mövcudluğu» u3-E-08: «İmzalanmışdır» on a sale, «Əsli alınıb» on a receipt, sent with the document; the others have neither"
+    ],
+    "run_id": "51330825627",
+    "sha": "d5bc908e3434cf514b754c4ea724af7dbe3598a8"
+   }
   },
   {
    "id": "Э-09",
