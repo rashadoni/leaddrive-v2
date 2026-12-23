@@ -21,16 +21,23 @@ import {
   followUpText,
   followUpTextProblem,
   isOurAnswer,
+  lateAction,
+  lateOnFor,
   mergeFollowUpInput,
   minutesOfTime,
   readFollowUpRule,
   saysNotInterested,
   silenceHorizonMs,
+  stepCannotGo,
+  stepUsesText,
   windowOpen,
   withinSendHours,
+  type FollowUpLate,
   type FollowUpRule,
   type FollowUpStep,
 } from "@/lib/inbox/follow-ups"
+import { languageOfTemplate, pickTemplateLanguage, templateGoesByItself, templateReminderText, templateValues, type StoredTemplate } from "@/lib/inbox/follow-ups-template"
+import { templatePriceUsd, usdText } from "@/lib/whatsapp-price"
 
 const T = new Date("2027-01-12T06:00:00.000Z") // a Tuesday; 10:00 in Baku
 const at = (minutes: number) => new Date(T.getTime() + minutes * 60_000)
@@ -58,6 +65,7 @@ describe("the organization's rule", () => {
       enabled: false, channels: {}, steps: [],
       stops: { otherChannel: true, staff: true, deal: true },
       hours: { from: "09:00", to: "21:00" },
+      taskPeople: [], lateSince: null,
     })
     expect(readFollowUpRule(null)).toEqual(OFF)
     expect(readFollowUpRule({ [FOLLOW_UPS_SETTINGS_KEY]: "on" })).toEqual(OFF)
@@ -139,6 +147,133 @@ describe("the organization's rule", () => {
     expect(followUpTextProblem("{{contact.first_name}}, sualınız qaldı?")).toBeNull()
     expect(followUpTextProblem("")).toBeNull() // an optional language left empty
     expect(followUpTextProblem("{{ contact.name }} 👋")).toBe("no_words")
+  })
+})
+
+describe("a step past Meta's window", () => {
+  const late = (afterMinutes: number, ticks: Partial<FollowUpLate>, az = ""): FollowUpStep =>
+    ({ afterMinutes, kind: "text", text: text(az), late: { template: null, task: false, ...ticks } })
+  const PAID = { template: "operator_reply" }
+
+  it("does on each channel only what was ticked for it", () => {
+    const both = late(2 * DAY, { ...PAID, task: true }, "Salam")
+    expect(["whatsapp", "instagram", "facebook", "telegram", "tiktok"].map((channel) => lateAction(both, channel))).toEqual(["template", "task", "task", null, null])
+    expect(lateAction(late(2 * DAY, PAID), "instagram")).toBeNull()
+    expect(lateAction(late(2 * DAY, { task: true }), "whatsapp")).toBe("task")
+    expect(lateAction(step(2 * DAY), "whatsapp")).toBeNull()
+    // Inside the window the step's own words go, whatever else is stored on it.
+    expect(lateAction(late(22 * HOUR, { ...PAID, task: true }), "whatsapp")).toBeNull()
+  })
+
+  it("is asked for words only where words can go", () => {
+    expect(stepUsesText(2 * DAY, ["whatsapp", "instagram"])).toBe(false)
+    expect(stepUsesText(2 * DAY, ["whatsapp", "telegram"])).toBe(true)
+    expect(stepUsesText(22 * HOUR, ["whatsapp"])).toBe(true)
+
+    const rule = merged(OFF, { enabled: true, channels: ["whatsapp"], steps: [step(3 * HOUR), late(2 * DAY, PAID)] })
+    expect(rule.steps[1]).toEqual(late(2 * DAY, PAID))
+    expect(readFollowUpRule({ [FOLLOW_UPS_SETTINGS_KEY]: JSON.parse(JSON.stringify(rule)) })).toEqual(rule)
+    // Telegram ticked beside it: there the step has nothing to say.
+    expect(refused(rule, { channels: ["whatsapp", "telegram"] })).toEqual({ field: "steps", problem: "text_empty", step: 2, language: "az" })
+    // Instagram instead of WhatsApp: a paid template is no use there, and nothing else is ticked.
+    expect(refused(rule, { channels: ["instagram"] })).toEqual({ field: "steps", problem: "nothing", step: 2 })
+  })
+
+  it("refuses a paid step without a template and a task without anybody to do it", () => {
+    const base = { channels: ["whatsapp"], steps: [late(2 * DAY, { template: "" }, "Salam")] }
+    expect(refused(OFF, base)).toEqual({ field: "steps", problem: "template_missing", step: 1 })
+    expect(refused(OFF, { ...base, steps: [late(2 * DAY, { template: "Operator reply!" }, "Salam")] })).toEqual({ field: "steps", problem: "template_missing", step: 1 })
+    const task = { channels: ["instagram"], steps: [late(2 * DAY, { task: true })] }
+    expect(refused(OFF, task)).toEqual({ field: "taskPeople", problem: "empty" })
+    expect(refused(OFF, { ...task, taskPeople: "Aynur" })).toEqual({ field: "taskPeople", problem: "list" })
+    expect(merged(OFF, { ...task, taskPeople: ["u-1", "u-1", "u-2"] }).taskPeople).toEqual(["u-1", "u-2"])
+  })
+
+  it("forgets the ticks of a step that is moved inside the window", () => {
+    expect(merged(OFF, { channels: ["whatsapp"], steps: [late(3 * HOUR, PAID, "Salam")] }).steps).toEqual([step(3 * HOUR, "Salam")])
+  })
+
+  it("holds only for silences that begin after the box was ticked", () => {
+    const first = merged(OFF, { enabled: true, channels: ["whatsapp"], steps: [step(3 * HOUR)] }, at(0))
+    expect(first.lateSince).toBeNull()
+    expect(lateOnFor(first, at(5))).toBe(false)
+    const paid = merged(first, { steps: [step(3 * HOUR), late(2 * DAY, PAID)] }, at(600))
+    expect(paid.lateSince).toBe(at(600).toISOString())
+    // The channel has been on for ten hours, the paid step for none: who was silent before gets no paid message.
+    expect(paid.channels.whatsapp).toBe(at(0).toISOString())
+    expect(lateOnFor(paid, at(599))).toBe(false)
+    expect(lateOnFor(paid, at(600))).toBe(true)
+    // Another text, another template: the same box stays ticked since then.
+    expect(merged(paid, { steps: [step(4 * HOUR), late(2 * DAY, { template: "order_ready" })] }, at(700)).lateSince).toBe(at(600).toISOString())
+    // One more box, another moment of the step, the rule switched off and on: from now.
+    expect(merged(paid, { steps: [late(2 * DAY, PAID), late(4 * DAY, PAID)] }, at(700)).lateSince).toBe(at(700).toISOString())
+    expect(merged(paid, { steps: [late(3 * DAY, PAID)] }, at(700)).lateSince).toBe(at(700).toISOString())
+    expect(merged(merged(paid, { enabled: false }, at(700)), { enabled: true }, at(800)).lateSince).toBe(at(800).toISOString())
+    expect(merged(paid, { steps: [step(3 * HOUR)] }, at(700)).lateSince).toBeNull()
+  })
+
+  it("is not lost with an earlier step that missed the window", () => {
+    // The customer wrote ten hours before our answer: at the twenty-hour step their window is shut.
+    const lastInbound = { createdAt: at(-10 * HOUR), metadata: {} }
+    const due = (steps: FollowUpStep[], now: number, lateOn = true) => dueStep({
+      anchorAt: at(0), sent: [], steps, now: at(now),
+      cannotGo: (one, moment) => stepCannotGo({ step: one, channel: "whatsapp", lastInbound, at: moment, lateOn }),
+    })
+    const steps = [step(20 * HOUR), late(2 * DAY, PAID)]
+    expect(due(steps, 20 * HOUR)).toBeNull()
+    expect(due(steps, 2 * DAY)).toEqual({ step: 2, dueAt: at(2 * DAY), late: false })
+    // Nothing later can go: the lost step itself is due, and the pass writes why.
+    expect(due([step(20 * HOUR), step(2 * DAY)], 20 * HOUR)).toMatchObject({ step: 1 })
+    expect(due(steps, 20 * HOUR, false)).toMatchObject({ step: 1 })
+    // A step that can still go is never passed over for a later one.
+    expect(due([step(12 * HOUR), late(2 * DAY, PAID)], 12 * HOUR)).toMatchObject({ step: 1 })
+    // Due inside the window and held by the night until after it: lost as well.
+    expect(due([step(12 * HOUR), late(2 * DAY, PAID)], 14 * HOUR)).toBeNull()
+  })
+})
+
+describe("the template that goes by itself", () => {
+  const template = (over: Partial<StoredTemplate> = {}): StoredTemplate => ({
+    name: "operator_reply", language: "az", category: "UTILITY", headerType: null, headerText: null, footerText: null, variables: ["1"],
+    bodyText: "Salam, {{1}}! Sorğunuzla bağlı sizə yazırıq.", buttons: null, ...over,
+  })
+
+  it("is plain words with at most the customer's name in them", () => {
+    expect(templateGoesByItself(template())).toBe(true)
+    expect(templateGoesByItself(template({ bodyText: "Sualınız qaldı?", variables: [] }))).toBe(true)
+    expect(templateGoesByItself(template({ headerType: "TEXT", headerText: "Bakı Evləri" }))).toBe(true)
+    expect(templateGoesByItself(template({ buttons: [{ type: "QUICK_REPLY", text: "Bəli" }] }))).toBe(true)
+
+    expect(templateGoesByItself(template({ bodyText: "Salam, {{1}}! {{2}} hazırdır.", variables: ["1", "2"] }))).toBe(false)
+    expect(templateGoesByItself(template({ bodyText: "Salam, {{name}}!", variables: ["name"] }))).toBe(false)
+    expect(templateGoesByItself(template({ headerType: "IMAGE" }))).toBe(false)
+    expect(templateGoesByItself(template({ headerType: "TEXT", headerText: "{{1}} üçün" }))).toBe(false)
+    expect(templateGoesByItself(template({ buttons: [{ type: "URL", text: "Aç", url: "https://example.test/{{1}}" }] }))).toBe(false)
+    expect(templateGoesByItself(template({ category: "AUTHENTICATION" }))).toBe(false)
+    expect(templateGoesByItself(template({ language: "tr" }))).toBe(false)
+    expect(templateGoesByItself(template({ bodyText: "  " }))).toBe(false)
+  })
+
+  it("goes in the customer's language, else in Azerbaijani, else in what there is", () => {
+    const variants = [template({ language: "en_US" }), template({ language: "az" }), template({ language: "ru" })]
+    expect(pickTemplateLanguage(variants, "Есть трёхкомнатные квартиры?")?.language).toBe("ru")
+    expect(pickTemplateLanguage(variants, "Do you have a two-bedroom flat for sale?")?.language).toBe("en_US")
+    expect(pickTemplateLanguage(variants, "👍")?.language).toBe("az")
+    expect(pickTemplateLanguage([variants[2]], "3 otaqlı variant varmı?")?.language).toBe("ru")
+    expect(pickTemplateLanguage([], "Salam")).toBeNull()
+    expect([languageOfTemplate("en_US"), languageOfTemplate("ru"), languageOfTemplate("tr")]).toEqual(["en", "ru", null])
+  })
+
+  it("never leaves the gap empty", () => {
+    expect(templateReminderText(template(), "Orxan Həsənov")).toBe("Salam, Orxan! Sorğunuzla bağlı sizə yazırıq.")
+    expect(templateReminderText(template(), "+994 50 123 45 67")).toBe("Salam, dəyərli müştəri! Sorğunuzla bağlı sizə yazırıq.")
+    expect(templateValues(template({ language: "ru" }), null)).toEqual(["уважаемый клиент"])
+    expect(templateValues(template({ bodyText: "Sualınız qaldı?", variables: [] }), "Orxan")).toEqual([])
+  })
+
+  it("is priced by the category Meta gave it, and an unknown one as the dearer", () => {
+    expect([templatePriceUsd("MARKETING"), templatePriceUsd("UTILITY"), templatePriceUsd(null)]).toEqual([0.086, 0.0212, 0.086])
+    expect([usdText(0.086, "az"), usdText(0.0212, "en"), usdText(1.204, "ru"), usdText(0, "ru")]).toEqual(["$0,086", "$0.021", "$1,20", "$0,00"])
   })
 })
 
