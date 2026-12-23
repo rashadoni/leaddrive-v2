@@ -7236,7 +7236,8 @@ qur» на «Gələnlər analitikası», своего пункта меню не
 
 Владелец по плану `docs/module-plans/ai-agent-sales-gaps.md`, шаг 3 («Давай так»), первый PR из четырёх — механизм.
 Клиент спросил, мы ответили, клиент молчит: через N часов ему снова уходят слова самой компании, до четырёх раз.
-**Выключено у всех; экрана ещё нет — включить можно только маршрутом настройки.**
+**Выключено у всех**, пока администратор не включил на вкладке «Susan müştərilər» страницы «Avtomatik cavablar»
+(`/inbox/chatbot-rules?tab=silent`).
 
 - **Одно правило организации** — `settings.inboxFollowUps` (ключ настроек, не таблица; пишется `jsonb_set`),
   `GET/PUT /api/v1/settings/inbox-follow-ups` (право `settings`): каналы (whatsapp, instagram, facebook, telegram,
@@ -7273,13 +7274,25 @@ qur» на «Gələnlər analitikası», своего пункта меню не
 - **Прежнее напоминание TikTok** (`followup-cron.ts`, флаг `inboxFollowUp`) работает как раньше и **уступает**, когда
   у организации включено новое правило с TikTok. В новое правило его не переносили: у него свой текст на канал и
   «один раз на переписку навсегда».
-- Не сделано: экран правила (PR 2); шаг «шаблон WhatsApp» после 24 часов и шаг «задача менеджеру» для Instagram и
+- **Экран** (`components/inbox/follow-ups/follow-up-rule.tsx`, второй PR): выключатель и «сейчас: …», каналы, шаги (через
+  сколько, текст на az / ru / en, «вставить имя клиента»), остановки, часы — и рядом выдуманная переписка. **Пример ничего
+  не решает сам**: что уйдёт, что не уйдёт и чем кончится, считает `followUpExample` (`follow-ups-example.ts`) функциями
+  прохода (`windowOpen`, `saysNotInterested`, `followUpLanguage`, `followUpText`), задача сотруднику написана той же
+  `silentCustomerTaskNotice`. Форму до отправки проверяет серверная `mergeFollowUpInput`; отказ говорится у шага или поля,
+  место прокручивается в вид, у кнопки — «не сохранено, отмечено выше». Шаг позже 23 часов пишет под собой, в каких
+  каналах не уйдёт (`channelsPastWindow`). Вкладка — состояние адреса (`history.pushState(null, …)`), открытая раз, она
+  остаётся смонтированной: несохранённое правило переживает взгляд на соседнюю. **Новое правило напоминаний — в
+  `follow-ups.ts`, тогда его покажет и пример.**
+- **В переписке напоминание подписано «Xatırlatma»** (`metadata.followUp`; `messageAuthorReminder`), а не именем
+  сотрудника, «AI agent» или «автор не записан».
+- Не сделано: шаг «шаблон WhatsApp» после 24 часов и шаг «задача менеджеру» для Instagram и
   Messenger (PR 3) — пока такой шаг пишет `outside_window`; итог «вернули N клиентов» (PR 4); e-mail, SMS и чат
   сайта; текст пишет компания, не ИИ. На настоящих Meta и Telegram не проверено.
 - Стерегут `inbox-follow-ups-postgres.test.ts` (настоящие маршрут, проход и отправитель под политикой тенанта и CHECK
   миграции, Meta и Telegram — на `fetch`; часы набора идут рядом с настоящими, потому что отправитель WhatsApp читает
   настоящие; гейт «Inbox follow-ups database gate» в `static-checks` и в деплое), `lib-inbox-follow-ups.test.ts`,
-  случай «steps aside» в `lib-inbox-followup.test.ts`.
+  случай «steps aside» в `lib-inbox-followup.test.ts`; экран — `inbox-follow-ups-ui.test.ts` (настоящий экран в jsdom, az и
+  ru, и правила примера), подпись в переписке — `inbox-follow-up-reminder-label-ui.test.ts` (настоящая страница инбокса).
 
 ## Число у «Gələn qutusu» в меню — `src/lib/inbox/unread-conversations.ts` (2026-12-02)
 
