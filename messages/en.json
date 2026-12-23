@@ -328,6 +328,7 @@
     "posShift": "The shift's money, receipts and returns",
     "warehousePanel": "The way into stock: balances, receipts, sales",
     "warehouseReceipts": "Goods from a supplier onto a warehouse",
+    "warehouseSales": "Goods leaving a warehouse for a customer",
     "warehouseNomenclature": "Goods and services of the company: the same list as the CRM product catalog",
     "warehouseNomenclatureGroups": "Groups that split sales revenue",
     "warehouseUnits": "The classifier of units an item is counted in",
@@ -775,6 +776,7 @@
     "posShift": "Shift and receipts",
     "warehousePanel": "Panel",
     "warehouseReceipts": "Receipts (acts, invoices)",
+    "warehouseSales": "Sales (acts, invoices)",
     "warehouseNomenclature": "Nomenclature",
     "warehouseNomenclatureGroups": "Item groups",
     "warehouseUnits": "Units of measure",
@@ -4922,6 +4924,16 @@
     "hintColValidUntil": "Expiration date — after this the offer is no longer valid"
   },
   "invoices": {
+    "shipment": {
+      "title": "Shipment",
+      "hint": "Whether the goods left the warehouse: an invoice is shipped when a posted sale names it",
+      "shipped": "Shipped",
+      "notShipped": "Not shipped",
+      "sale": "Sale {number} of {date}",
+      "basedOn": "Create from this",
+      "makeSale": "Sale (act, invoice)",
+      "keptBySale": "The goods of this invoice have left the warehouse: there is a posted sale. The invoice cannot be deleted."
+    },
     "recurringReadOnly": "Schedules are changed by an administrator, a manager or finance — you can only view them.",
     "titleTemplateLabel": "Invoice title template",
     "titleTemplateHint": "Filled in by itself: {vars}. Left empty, every invoice has the same title.",
@@ -42231,6 +42243,7 @@
   },
   "erpSections": {
     "warehouse": {
+      "openSales": "Sales",
       "title": "Warehouse",
       "subtitle": "Balances, receipts, sales and stocktaking",
       "emptyTitle": "The section is open, its screens are being built",
@@ -44968,6 +44981,10 @@
     "fold": "Hide",
     "groupSetup": "Set-up",
     "groups": {
+      "warehouse": {
+        "documents": "Documents",
+        "directories": "Directories"
+      },
       "sales": {
         "find": "Find a customer",
         "sell": "Run the sale",
@@ -46066,6 +46083,10 @@
       "missingColumns": "The table has no required columns: {columns}"
     },
     "errors": {
+      "NEGATIVE_STOCK_OF": "“{item}” runs short on the warehouse “{warehouse}”: {missing} is missing at {at}. The document is not posted.",
+      "INVOICE_NOT_FOUND": "This invoice is no longer there.",
+      "INVOICE_CURRENCY": "The invoice is not in manats: its lines cannot be taken into the document. Type the lines by hand.",
+      "INVOICES_CLOSED": "The CRM's invoices are not open to you.",
       "NEGATIVE_STOCK": "There is not that much of the goods on the warehouse: the stock would go below zero.",
       "DOCUMENT_MARKED": "The document is marked for deletion: unmark it first.",
       "DOCUMENT_KIND_NOT_POSTED": "This document is not posted yet: its posting comes with its own section.",
@@ -46122,14 +46143,46 @@
     }
   },
   "erpDocuments": {
+    "lists": {
+      "receipt": "Receipts (acts, invoices)",
+      "sale": "Sales (acts, invoices)"
+    },
+    "invoice": {
+      "named": "{number} of {date}",
+      "pick": "Find a CRM invoice by number or customer",
+      "pickOfParty": "Choose an invoice of this customer",
+      "clear": "Remove the invoice",
+      "differs": "The sale comes to {total}, invoice {number} to {invoiceTotal}: the difference is {difference}. The invoice does not change.",
+      "otherCurrency": "Invoice {number} is in {currency}, and the document is kept in manats: the sums are not compared.",
+      "left": {
+        "noItem": "Not taken into the document: “{name}” — the invoice line names no item.",
+        "service": "Not taken into the document: “{name}” — it is a service, and “Goods (invoice)” takes goods only."
+      }
+    },
+    "fill": {
+      "open": "Fill",
+      "byInvoice": "Fill from the customer's invoice",
+      "needsInvoice": "Choose “Invoice for payment” first",
+      "replaces": "The document's lines will be replaced by the invoice's.",
+      "yes": "Fill",
+      "no": "Cancel"
+    },
+    "linked": {
+      "named": "{kind} {number} of {date}"
+    },
     "loading": "Loading",
     "numberOfDate": "{number} of {date}",
     "written": "Written: {number}",
     "posted": "Posted: {number}",
-    "postedHint": "The document is posted: its goods are on the warehouse. Correct it here and post it again — the number and the date stay; «Cancel posting» takes the goods off the warehouse.",
+    "postedHints": {
+      "receipt": "The document is posted: its goods are on the warehouse. Correct it here and post it again — the number and the date stay; «Cancel posting» takes the goods off the warehouse.",
+      "sale": "The document is posted: its goods have left the warehouse. Correct it here and post it again — the number and the date stay; “Cancel posting” brings the goods back.",
+      "transfer": "The document is posted. Correct it here and post it again — the number and the date stay."
+    },
     "panel": "Panel",
     "markedHint": "The document is marked for deletion. It stays in the list; «Unmark» brings it back, not posted.",
     "commands": {
+      "linked": "Linked documents",
       "post": "Post",
       "postAndClose": "Post and close",
       "unpost": "Cancel posting",
@@ -46140,6 +46193,7 @@
       "unmark": "Unmark"
     },
     "kinds": {
+      "invoice": "Customer invoice",
       "receipt": "Receipt (acts, invoices)",
       "sale": "Sale (act, invoice)",
       "transfer": "Goods transfer"
@@ -46158,6 +46212,10 @@
       "needsWarehouse": "Choose the organization and the warehouse first"
     },
     "head": {
+      "invoice": "Invoice for payment",
+      "bank": "Bank account",
+      "settlement": "Settlements",
+      "settlementText": "Due {date}, 211.01, 543.01, the advance is taken automatically",
       "operation": "Kind of operation",
       "incomingNumber": "Invoice No.",
       "incomingDate": "of",
@@ -46183,6 +46241,7 @@
       }
     },
     "lines": {
+      "incomeAccount": "Income account",
       "account": "Account",
       "vatAccount": "VAT account",
       "no": "N",

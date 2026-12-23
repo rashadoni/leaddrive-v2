@@ -6,9 +6,10 @@ import { Warehouse } from "lucide-react"
 import { SectionInProgress } from "@/components/erp/section-in-progress"
 import { Button } from "@/components/ui/button"
 
-/** What is there so far: the directories (ERP cards 012, 013) and «Поступление» (015). The panel leads to them. */
+/** What is there so far: the directories (ERP cards 012, 013), «Поступление» (015) and «Реализация» (016). The panel leads to them. */
 const DIRECTORIES = [
   { href: "/warehouse/receipts", key: "openReceipts" },
+  { href: "/warehouse/sales", key: "openSales" },
   { href: "/warehouse/warehouses", key: "openWarehouses" },
   { href: "/warehouse/counterparties", key: "openCounterparties" },
   { href: "/warehouse/other-income-expenses", key: "openOtherIncomeExpenses" },

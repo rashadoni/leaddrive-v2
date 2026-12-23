@@ -7,9 +7,9 @@ import { z } from "zod"
 import { PRICE_MODES, VAT_RATES, type PriceMode } from "@/lib/erp/document-math"
 
 /**
- * The kinds of documents, each with its own counter of numbers: «Поступление (акты, накладные)», «Реализация (акт,
- * накладная)», «Перемещение товаров». «Поступление» is posted (card 015); a «Реализация» and a «Перемещение» are made
- * «на основании» and written now, and posted by their own cards (016, 018).
+ * The kinds of documents, each with its own counter of numbers: «Поступление (акты, накладные)» (card 015),
+ * «Реализация (акт, накладная)» (016), «Перемещение товаров» — made «на основании» and written now, posted by its own
+ * card (018).
  */
 export const DOCUMENT_KINDS = ["receipt", "sale", "transfer"] as const
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
@@ -17,12 +17,16 @@ export type DocumentKind = (typeof DOCUMENT_KINDS)[number]
 export const WAREHOUSE_DOCUMENT_KINDS: readonly DocumentKind[] = ["receipt", "sale", "transfer"]
 export const isWarehouseKind = (kind: string): kind is DocumentKind => (WAREHOUSE_DOCUMENT_KINDS as readonly string[]).includes(kind)
 /** The kinds whose posting is there so far. */
-export const POSTED_KINDS: readonly DocumentKind[] = ["receipt"]
+export const POSTED_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
+/** Which way a posted document moves the goods of its lines: «Приход» or «Расход». */
+export const STOCK_DIRECTION: Partial<Record<DocumentKind, "in" | "out">> = { receipt: "in", sale: "out" }
+/** The kinds made with «Вид операции» (rules B-401, B-411). */
+export const OPERATION_KINDS: readonly DocumentKind[] = ["receipt", "sale"]
 /** Where a document of each kind is opened. */
 export const DOCUMENT_PAGES: Record<DocumentKind, string> = { receipt: "/warehouse/receipts", sale: "/warehouse/sales", transfer: "/warehouse/transfers" }
 /** «Создать на основании» (rule B-405): what a document makes, in the program's order. The payment — 034, the return to the supplier — 040. */
 export const BASED_ON: Record<DocumentKind, readonly DocumentKind[]> = { receipt: ["transfer", "sale"], sale: [], transfer: [] }
-/** «Вид операции», chosen when the document is made (rule B-401): «Товары (накладная)». */
+/** «Вид операции», chosen when the document is made (rules B-401, B-411): «Товары (накладная)». */
 export const OPERATIONS = ["goods"] as const
 export type Operation = (typeof OPERATIONS)[number]
 
@@ -35,8 +39,9 @@ export type DocumentState = (typeof DOCUMENT_STATES)[number]
 
 /**
  * The commands a document offers so far (rule D-1.1): «Записать», «Пометить на удаление / Снять пометку» (014),
- * «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании» (015). «Связанные документы» — 016,
- * «ДтКт» — 026, «Печать» — 037. A command that is not there is not drawn; a kind not posted yet offers no posting.
+ * «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании» (015). «ДтКт» — 026, «Печать» — 037.
+ * A command that is not there is not drawn; a kind not posted yet offers no posting. «Связанные документы» (016) only
+ * reads: it stands on every written document, for anyone who sees it, and is not in this list.
  */
 export const DOCUMENT_COMMANDS = ["write", "post", "postAndClose", "unpost", "mark", "unmark", "basedOn"] as const
 export type DocumentCommand = (typeof DOCUMENT_COMMANDS)[number]
@@ -94,12 +99,14 @@ export const documentSchema = z.object({
   priceMode: z.enum(PRICE_MODES).optional(),
   comment: z.string().max(DOCUMENT_LIMITS.comment).default(""),
   lines: z.array(documentLineSchema).max(DOCUMENT_LIMITS.lines).default([]),
-  // «Поступление» (card 015): the operation, the counterparty, the warehouse, the supplier's «Накладная №» and «от».
+  // The head of a stock document (cards 015, 016): the operation, the counterparty, the warehouse, «Накладная №» and «от».
   operation: z.enum(OPERATIONS).optional(),
   counterpartyId: id.nullable().optional(),
   warehouseId: id.nullable().optional(),
   incomingNumber: z.string().max(40).optional(),
   incomingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  // «Счет на оплату» of a «Реализация» (card 016): the CRM invoice.
+  invoiceId: id.nullable().optional(),
   /** Write and post in one press: «Провести», «Провести и закрыть». */
   post: z.boolean().optional(),
   /** The press's own key: the same key gets the same answer. */

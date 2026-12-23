@@ -59,6 +59,7 @@ import { defaultCurrencyCode } from "@/lib/currency"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
+import { InvoiceShipment } from "@/components/invoices/invoice-shipment"
 
 // ---------- Types ----------
 
@@ -720,7 +721,7 @@ export default function InvoiceDetailPage() {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      throw new Error(body.error || tc("errorDeleteFailed"))
+      throw new Error(body.code === "INVOICE_IN_POSTED_SALE" ? t("shipment.keptBySale") : body.error || tc("errorDeleteFailed"))
     }
     router.push("/invoices")
   }
@@ -970,6 +971,8 @@ export default function InvoiceDetailPage() {
 
       {/* KPI Cards */}
       <KpiCards invoice={invoice} t={t} />
+
+      <InvoiceShipment invoiceId={invoice.id} />
 
       <AdvisorRecordWidget entityType="invoice" entityId={invoice.id} orgId={orgId} title="Advisor risk" />
 
