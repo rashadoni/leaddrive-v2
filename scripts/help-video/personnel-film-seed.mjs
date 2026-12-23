@@ -32,6 +32,7 @@ const add = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000
 const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay()
 /** A wall-clock time of the company as an instant. */
 const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
+if (CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
 const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
 // ── People: [name, position, section, hire date, how the month goes] ─────────────────────────────────────
@@ -43,7 +44,7 @@ const PEOPLE = [
   ["Rauf Əliyev", "Satış meneceri", "Satış", "2026-04-10", { late: { 1: 25, 5: 40, 9: 32, 0: 47 } }],
   ["Günel Həsənova", "Satış meneceri", "Satış", "2025-08-18", { late: { 7: 12 }, today: "leave" }],
   ["Tural İsmayılov", "Satış meneceri", "Satış", "2026-01-12", { absent: [3], today: "absent" }],
-  ["Sevda Cəfərova", "Baş mühasib", "Mühasibatlıq", "2020-03-02", {}],
+  ["Sevda Cəfərova", "Baş mühasib", "Mühasibatlıq", "2020-03-02", { remote: 4 }],
   ["Elçin Babayev", "Mühasib", "Mühasibatlıq", "2023-11-20", { sick: [8, 6], late: { 0: 14 } }],
   ["Vüsal Kərimov", "Anbar müdiri", "Anbar", "2021-09-01", { over: [2, 3, 7] }],
   ["Zaur Nəbiyev", "Anbardar", "Anbar", "2024-05-13", { unfinished: 1, over: [3, 7] }],
@@ -123,7 +124,7 @@ const away = {} // name → set of days with a recorded reason
 for (const [name, , , hired, how] of PEOPLE) {
   away[name] = new Set()
   const span = (start, length) => { for (let i = 0; i < length; i++) away[name].add(back(start - i)) }
-  if (how.leave) span(how.leave[0], 5); if (how.sick) span(how.sick[0], 3); if (how.trip) span(how.trip[0], 2)
+  if (how.leave) span(how.leave[0], 5); if (how.sick) span(how.sick[0], 3); if (how.trip) span(how.trip[0], 2); if (how.remote) span(how.remote, 1)
   for (const [i, day] of workdays.entries()) {
     const n = workdays.length - i
     if (day < hired || away[name].has(day) || how.absent?.includes(n)) continue
@@ -148,6 +149,8 @@ const record = (names, key, start, end, reason) => hr("/recordings", { method: "
 await record(["Nigar Səfərova"], "ANNUAL_LEAVE", back(6), back(2), "Əmək məzuniyyəti")
 await record(["Elçin Babayev"], "SICK_LEAVE", back(8), back(6), "Xəstəlik vərəqəsi")
 await record(["Lalə Rzayeva"], "BUSINESS_TRIP", back(2), back(1), "Gəncə filialına ezamiyyət")
+// A remote day without marks: together with the trip it fills both «norma üzrə» columns of «Kim az, kim çox işləyib».
+await record(["Sevda Cəfərova"], "REMOTE_WORK", back(4), back(4), "Uzaqdan iş: illik hesabat")
 await record(["Günel Həsənova"], "ANNUAL_LEAVE", TODAY, add(TODAY, 3), "Əmək məzuniyyəti")
 
 const time = async (name) => (await call("/api/v1/mtm/mobile/auth", { method: "POST", token: "none", body: { application: "TIME", phone: `+447700900${200 + PEOPLE.findIndex((x) => x[0] === name)}`, password: PASSWORD, organizationSlug: SLUG } })).data.token

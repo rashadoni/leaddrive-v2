@@ -1,0 +1,96 @@
+name: Publish recorded help videos
+
+# Puts the films of one finished recording run into object storage as a new
+# version of the whole master set (docs/BACKUP_RUNBOOK.md, «Справочные видео»).
+# Nobody sees them yet: the site serves the version its own code names, so the
+# films go live with the pull request that commits this same manifest and raises
+# HELP_VIDEO_ASSET_VERSION. The run prints the manifest's checksum to compare.
+#
+# The bucket's keys live only on the production host, and so does the rest of
+# the set: the films are copied there, joined with hard links to the files it
+# already holds, checked against the manifest and uploaded. The directory the
+# site serves from is only read.
+#
+# It stands in the deploy's own queue, so the set cannot change under it. One
+# place waits in that queue: start it only when no release is waiting there, or
+# that release is pushed out.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Finished run of «Record Personnel video lessons»"
+        required: true
+        type: string
+      version:
+        description: "New HELP_VIDEO_ASSET_VERSION, e.g. 20261223-personnel-reports"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: New version of the master set
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    env:
+      RUN_ID: ${{ inputs.run_id }}
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Require independently protected production environment
+        uses: ./.github/actions/assert-production-environment-protection
+        with:
+          github-token: ${{ github.token }}
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::films are published from main only"; exit 1; }
+          [[ "$RUN_ID" =~ ^[0-9]{6,20}$ ]] || { echo "::error::run_id must be a number"; exit 1; }
+          [[ "$VERSION" =~ ^20[0-9]{6}-[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "::error::version must look like 20261223-name"; exit 1; }
+          ! grep -qF "\"$VERSION\"" src/content/help/video-assets.ts || { echo "::error::the site already uses this version"; exit 1; }
+          said="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '[.path, .head_branch, .conclusion] | join(" ")')"
+          [ "$said" = ".github/workflows/record-personnel-lessons.yml main success" ] || { echo "::error::not a finished recording from main: $said"; exit 1; }
+      - name: The films and the set they make
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --name films --dir films
+          ls -l films
+          node scripts/help-videos/next-manifest.mjs films > masters.sha256
+          diff video/player/masters.sha256 masters.sha256 || true
+          echo "MANIFEST $(sha256sum masters.sha256 | cut -d' ' -f1) $(grep -c . masters.sha256) files"
+      - name: Setup pinned production SSH
+        uses: ./.github/actions/setup-production-ssh
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          server-host: ${{ secrets.SERVER_HOST }}
+          known-hosts: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
+      - name: Upload as a new version
+        env:
+          HOST: ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}
+        run: |
+          set -euo pipefail
+          options=(-i ~/.ssh/deploy_key -o ConnectTimeout=15 -o ServerAliveInterval=15 -o LogLevel=ERROR)
+          stage="$(ssh -T "${options[@]}" "$HOST" 'mktemp -d /var/lib/leaddrive-v2/help-videos/.publish-XXXXXX')"
+          [[ "$stage" =~ ^/var/lib/leaddrive-v2/help-videos/\.publish-[A-Za-z0-9]{6}$ ]] || { echo "::error::no place on the host"; exit 1; }
+          trap 'ssh -T "${options[@]}" "$HOST" rm -rf -- "$stage"' EXIT
+          scp -q -r "${options[@]}" films masters.sha256 scripts/help-videos/assets-sync.sh "$HOST:$stage/"
+          ssh -T "${options[@]}" "$HOST" 'bash -s' -- "$stage" "$VERSION" <<'REMOTE' | tee upload.log
+          set -euo pipefail
+          stage="$1" version="$2" player=/var/lib/leaddrive-v2/help-videos/player
+          while read -r _ name; do
+            [ -e "$stage/films/$name" ] || ln -- "$player/$name" "$stage/films/$name"
+          done < "$stage/masters.sha256"
+          # Quietly: the host serves people while this runs.
+          nice -n 19 ionice -c 3 bash "$stage/assets-sync.sh" --version "$version" --dir "$stage/films" --expect "$stage/masters.sha256" 2>&1
+          REMOTE
+          grep -qE "^SUMMARY help-video-sync version=$VERSION action=(publish|none) " upload.log || { echo "::error::the set was not published"; exit 1; }
