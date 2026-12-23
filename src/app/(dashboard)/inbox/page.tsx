@@ -4173,10 +4173,10 @@ export default function InboxV2Page() {
                               ? t("messageAuthorApp", { app: who.app })
                               : who.kind === "person"
                                 ? who.name
-                                : who.kind === "operator" ? t("messageAuthorOperator") : t("messageAuthorUnknown")
+                                : who.kind === "operator" ? t("messageAuthorOperator") : who.kind === "rule" ? t("messageAuthorRule") : t("messageAuthorUnknown")
                           const badge = (
                             <>
-                              {isAi ? <Sparkles className="h-2.5 w-2.5" /> : reminder ? <Clock className="h-2.5 w-2.5" /> : fromApp ? <Smartphone className="h-2.5 w-2.5" /> : <User className="h-2.5 w-2.5" />}
+                              {isAi ? <Sparkles className="h-2.5 w-2.5" /> : reminder ? <Clock className="h-2.5 w-2.5" /> : who.kind === "rule" ? <Zap className="h-2.5 w-2.5" /> : fromApp ? <Smartphone className="h-2.5 w-2.5" /> : <User className="h-2.5 w-2.5" />}
                               {author}
                             </>
                           )
@@ -4184,7 +4184,7 @@ export default function InboxV2Page() {
                             "inline-flex items-center gap-0.5 rounded-full px-1.5 py-px font-medium",
                             isAi
                               ? "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"
-                              : fromApp || reminder
+                              : fromApp || reminder || who.kind === "rule"
                                 ? "bg-muted text-muted-foreground"
                                 : "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300",
                           )
@@ -4198,7 +4198,7 @@ export default function InboxV2Page() {
                               {badge}
                             </button>
                           ) : (
-                            <span title={isAi ? t("aiGeneratedHint") : reminder ? t("messageAuthorReminderHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author" data-reminder={reminder ? "true" : undefined}>{badge}</span>
+                            <span title={isAi ? t("aiGeneratedHint") : reminder ? t("messageAuthorReminderHint") : who.kind === "rule" ? t("messageAuthorRuleHint") : who.kind === "app" ? t("messageAuthorAppHint", { app: who.app }) : author} className={cls} data-testid="inbox-message-author" data-reminder={reminder ? "true" : undefined}>{badge}</span>
                           )
                           const route = meta?.sentVia === "leaddrive_inbox"
                             ? t("messageSentViaInbox", { channel: channelLabel(m.channelType || "email") })
