@@ -1,0 +1,15 @@
+{
+ "key": "016",
+ "kind": "card",
+ "state": {
+  "taken_by": "erp/016-sale-and-crm-invoice",
+  "taken_at": "2026-12-23",
+  "history": [
+   {
+    "date": "2026-12-23",
+    "what": "take",
+    "branch": "erp/016-sale-and-crm-invoice"
+   }
+  ]
+ }
+}
