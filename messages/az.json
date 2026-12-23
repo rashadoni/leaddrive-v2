@@ -4944,6 +4944,15 @@
     "hintColValidUntil": "Son tarix — bundan sonra təklif etibarsızdır"
   },
   "invoices": {
+    "addColumn": "Sütun",
+    "columnNamePrompt": "Sütunun adı",
+    "removeColumn": "Sütunu sil",
+    "showAdvancedFields": "Əlavə sahələr: VÖEN, imzalayan, müqavilə, dil",
+    "hideAdvancedFields": "Əlavə sahələri gizlət",
+    "noContracts": "Müqavilə yoxdur",
+    "optionalFields": "vacib deyil",
+    "createFailed": "Hesab-faktura yaradılmadı. Yenidən cəhd edin.",
+    "updateFailed": "Hesab-faktura saxlanmadı. Yenidən cəhd edin.",
     "shipment": {
       "title": "Yükləmə",
       "hint": "Mal anbardan çıxıbmı: hesab üzrə keçirilmiş realizasiya varsa, yüklənib",

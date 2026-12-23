@@ -4944,6 +4944,15 @@
     "hintColValidUntil": "Expiration date — after this the offer is no longer valid"
   },
   "invoices": {
+    "addColumn": "Column",
+    "columnNamePrompt": "Column name",
+    "removeColumn": "Remove the column",
+    "showAdvancedFields": "More fields: tax ID, signer, contract, language",
+    "hideAdvancedFields": "Hide the extra fields",
+    "noContracts": "No contracts",
+    "optionalFields": "optional",
+    "createFailed": "The invoice was not created. Try again.",
+    "updateFailed": "The invoice was not saved. Try again.",
     "shipment": {
       "title": "Shipment",
       "hint": "Whether the goods left the warehouse: an invoice is shipped when a posted sale names it",
