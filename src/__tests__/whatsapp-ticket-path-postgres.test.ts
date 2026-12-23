@@ -1170,7 +1170,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
         where: { organizationId: PRICED, direction: "outbound", metadata: { path: ["escalated"], equals: true }, to: { contains: phone } },
       }))
 
-      it("calls nobody while it is only offered, and calls the team on the customer's «Bəli», though the model wrote no marker", async () => {
+      it.each(["Bəli", "Menecerlə danışmaq istəyirəm"])("calls nobody while it is only offered, and calls the team on the customer's «%s», though the model wrote no marker", async (accepts) => {
         const phone = nextPhone()
         scripted = PRICE_AND_OFFER
         await metaDelivers(PRICED_CHAT, phone, ASKS)
@@ -1181,7 +1181,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
         expect(await handedOver(phone)).toBe(0)
 
         scripted = "Məmnuniyyətlə!"
-        await metaDelivers(PRICED_CHAT, phone, "Bəli")
+        await metaDelivers(PRICED_CHAT, phone, accepts)
 
         expect(sentTo(phone)).toEqual([PRICE_AND_OFFER, "Məmnuniyyətlə!"])
         expect(await teamCalled(PRICED)).toBe(true)

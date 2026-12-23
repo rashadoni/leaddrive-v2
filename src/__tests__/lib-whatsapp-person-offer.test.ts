@@ -71,6 +71,8 @@ describe("the customer accepts the person the reply offered", () => {
   it.each([
     "Bəli", "beli", "Hə, zəhmət olmasa", "İstəyirəm", "Bəli, istəyirəm, sağ olun", "Yönləndirin", "Olar", "Əlbəttə",
     "Да", "да, давайте", "Хочу", "Соедините, пожалуйста", "Yes please", "Sure!",
+    // …or taken by asking for the person outright.
+    "Menecerlə danışmaq istəyirəm", "Zəng edin", "Пусть менеджер позвонит", "Call me",
   ])("«%s» to an offer, stated or asked", (says) => {
     expect(mayAcceptAnOffer(says)).toBe(true)
     expect(acceptsOfferedPerson(says, STATED)).toBe(true)

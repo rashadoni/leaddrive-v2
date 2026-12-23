@@ -131,11 +131,14 @@ const THUMBS_UP_RE = /^\s*(?:👍|👌|✅)/u
 
 type Agreement = "yes" | "ok" | null
 
-/** «yes» — do it; «ok» — an agreement only where something was asked; null — neither. */
+/**
+ * «yes» — do it, said outright or by asking for the person («menecerlə danışmaq istəyirəm»);
+ * «ok» — an agreement only where something was asked; null — neither.
+ */
 function agreementIn(customerText: string): Agreement {
   const text = foldForMatch(customerText)
   if (NO_RE.test(text)) return null
-  if (OPENS_WITH_YES_RE.test(text) || TAKES_IT_RE.test(text)) return "yes"
+  if (OPENS_WITH_YES_RE.test(text) || TAKES_IT_RE.test(text) || ASKS_FOR_PERSON_RE.test(text)) return "yes"
   const words = text.match(/[\p{L}\p{N}]+/gu) ?? []
   if (words.length === 0) return THUMBS_UP_RE.test(customerText) ? "ok" : null
   if (!words.every((word) => AGREEMENT_WORDS.has(word))) return null
