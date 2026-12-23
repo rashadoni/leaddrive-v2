@@ -32,12 +32,25 @@ afterEach(async () => {
 })
 
 describe("the consent page", () => {
-  const props = { app: "claude" as const, person: "Leyla", company: "Nümunə MMC", request: { client_id: "x", state: "s" } }
+  const props = { app: "claude" as const, person: "Leyla", company: "Nümunə MMC", mayWrite: false, request: { client_id: "x", state: "s" } }
 
   it.each(["az", "ru", "en"])("says who connects what, what it sees and where it goes (%s)", async (locale) => {
     await show(createElement(ConsentView, props), locale)
     for (const word of ["Claude", "Leyla", "Nümunə MMC", "Anthropic"]) expect(page()).toContain(word)
     expect(page()).not.toContain("mcpConnect.")
+  })
+
+  it("asks for creating apart, not ticked, and only where the company allows it", async () => {
+    const fetched = vi.fn(async (...call: [string, RequestInit]) => answer(call.length ? 403 : 500, { code: "turned_off" }))
+    vi.stubGlobal("fetch", fetched)
+    await show(createElement(ConsentView, props))
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull()
+    await show(createElement(ConsentView, { ...props, mayWrite: true }))
+    const tick = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(tick.checked).toBe(false)
+    await press(tick)
+    await press([...document.querySelectorAll("button")].filter((one) => one.textContent === "İcazə ver").pop()!)
+    expect(JSON.parse(String(fetched.mock.calls[0][1].body)).write).toBe(true)
   })
 
   it("says the reason when the answer is no, and lets the person press again", async () => {
@@ -46,20 +59,20 @@ describe("the consent page", () => {
     await show(createElement(ConsentView, props), "ru")
     await press(button("Разрешить"))
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("не включил MCP Connect")
-    expect(JSON.parse(String(fetched.mock.calls[0][1].body))).toEqual({ request: props.request, allow: true })
+    expect(JSON.parse(String(fetched.mock.calls[0][1].body))).toEqual({ request: props.request, allow: true, write: false })
     expect(button("Разрешить").disabled).toBe(false)
   })
 })
 
 describe("the administrator's page", () => {
-  const one = { id: "c1", person: "Leyla", app: "chatgpt", connectedAt: "2027-01-01T08:00:00.000Z", lastUsedAt: null, calls: 0, expiresAt: "2027-04-01T08:00:00.000Z" }
+  const one = { id: "c1", person: "Leyla", app: "chatgpt", connectedAt: "2027-01-01T08:00:00.000Z", lastUsedAt: null, calls: 0, expiresAt: "2027-04-01T08:00:00.000Z", canWrite: false }
 
   it("switches it, shows the address while it is on, and ends a connection after a second press", async () => {
-    const state = { opened: true, enabled: false, address: "https://app.leaddrivecrm.org/api/mcp", connections: [one] }
+    const state = { opened: true, enabled: false, write: false, address: "https://app.leaddrivecrm.org/api/mcp", connections: [one] }
     const sent: string[] = []
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method) sent.push(`${init.method} ${url}`)
-      if (init?.method === "PUT") state.enabled = JSON.parse(String(init.body)).enabled
+      if (init?.method === "PUT") Object.assign(state, { write: false }, JSON.parse(String(init.body)))
       if (init?.method === "DELETE") state.connections = []
       return answer(200, { data: state })
     }))
@@ -68,11 +81,13 @@ describe("the administrator's page", () => {
     expect(page()).not.toContain(state.address)
     await press(document.querySelector('[role="switch"]')!)
     expect(page()).toContain(state.address)
+    await press(document.querySelectorAll('[role="switch"]')[1])
+    expect(state).toMatchObject({ enabled: true, write: true })
     await press(button("Ayır"))
-    expect(sent).toEqual(["PUT /api/v1/settings/mcp-connect"])
+    expect(sent).toEqual(["PUT /api/v1/settings/mcp-connect", "PUT /api/v1/settings/mcp-connect"])
     await press(button("Bəli, ayır"))
     expect(page()).toContain("Hələ heç kim qoşulmayıb.")
-    expect(sent[1]).toBe("DELETE /api/v1/settings/mcp-connect/connections/c1")
+    expect(sent[2]).toBe("DELETE /api/v1/settings/mcp-connect/connections/c1")
   })
 
   it("offers no switch to a company it is not open for", async () => {

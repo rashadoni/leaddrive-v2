@@ -48,13 +48,16 @@ const scratch = vi.hoisted(() => {
 
 const session = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock("@/lib/auth", () => ({ auth: async () => session.current }))
+vi.mock("@/lib/webhooks", () => ({ fireWebhooks: vi.fn(async () => {}) }))
+vi.mock("@/lib/workflow-engine", () => ({ executeWorkflows: vi.fn(async () => {}) }))
+vi.mock("@/lib/ai/lead-scoring", () => ({ scoreLeadNow: vi.fn(async () => {}) }))
 vi.mock("@/lib/mobile-auth", async () => (await import("./mocks/mobile-auth")).makeMobileAuthMock())
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const ORG = "org-mcp"
 const OTHER = "org-mcp-other"
-const RLS_TABLES = ["users", "deals", "contacts", "companies", "sharing_rules", "audit_logs", "field_permissions"]
+const RLS_TABLES = ["users", "deals", "leads", "tasks", "activities", "contacts", "companies", "sharing_rules", "audit_logs", "field_permissions"]
 const CALLBACK = "https://claude.ai/api/mcp/auth_callback"
 const VERIFIER = "v".repeat(64)
 const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url")
@@ -115,15 +118,15 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     response_type: "code", client_id: clientId, redirect_uri: CALLBACK, code_challenge: CHALLENGE, code_challenge_method: "S256", state: "s1",
     resource: "https://app.leaddrivecrm.org/api/mcp", ...extra,
   })
-  const consent = (request: unknown, allow = true, origin = "https://app.leaddrivecrm.org") =>
-    read(routes.consent(json("/api/v1/mcp-connect/consent", { request, allow }, origin ? { origin } : {})))
-  const codeOf = async () => new URL((await consent(asked())).body.data.redirect).searchParams.get("code")!
+  const consent = (request: unknown, allow = true, origin = "https://app.leaddrivecrm.org", write?: boolean) =>
+    read(routes.consent(json("/api/v1/mcp-connect/consent", { request, allow, write }, origin ? { origin } : {})))
+  const codeOf = async (write?: boolean) => new URL((await consent(asked(), true, undefined, write)).body.data.redirect).searchParams.get("code")!
   const exchange = (code: string, extra: Record<string, string> = {}) =>
     read(routes.token(form("/api/mcp/token", { grant_type: "authorization_code", client_id: clientId, code, redirect_uri: CALLBACK, code_verifier: VERIFIER, ...extra })))
   const refresh = (token: string) => read(routes.token(form("/api/mcp/token", { grant_type: "refresh_token", client_id: clientId, refresh_token: token })))
-  const connect = async (person: string, orgId = ORG): Promise<{ access_token: string; refresh_token: string }> => {
+  const connect = async (person: string, orgId = ORG, write?: boolean): Promise<{ access_token: string; refresh_token: string; scope: string }> => {
     as(person, orgId)
-    const answer = await exchange(await codeOf())
+    const answer = await exchange(await codeOf(write))
     expect(answer.status, JSON.stringify(answer.body)).toBe(200)
     session.current = null
     return answer.body
@@ -154,7 +157,8 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     sql(scratch!.adminDb, organizationForeignKeys())
     // The table exactly as its migration makes it, not as the schema file would.
     const migration = readFileSync(path.join(ROOT, "prisma/migrations/20270314090000_mcp_connect/migration.sql"), "utf8")
-    sql(scratch!.adminDb, `DROP TABLE "mcp_connections";\n${migration}\n${RLS_TABLES.map(tenantPolicy).join("\n")}`)
+      + readFileSync(path.join(ROOT, "prisma/migrations/20270315090000_mcp_connect_write/migration.sql"), "utf8")
+    sql(scratch!.adminDb, `DROP TABLE "mcp_connections", "mcp_writes";\n${migration}\n${RLS_TABLES.map(tenantPolicy).join("\n")}`)
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -390,7 +394,7 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     expect((await settings()).body.data.connections).toEqual([])
     as("admin")
     const seen = (await settings()).body.data
-    expect(seen).toMatchObject({ opened: true, enabled: true, address: "https://app.leaddrivecrm.org/api/mcp", connections: [{ person: "leyla", app: "claude", calls: 1 }] })
+    expect(seen).toMatchObject({ opened: true, enabled: true, write: false, address: "https://app.leaddrivecrm.org/api/mcp", connections: [{ person: "leyla", app: "claude", calls: 1, canWrite: false }] })
     const id = seen.connections[0].id
     as("rauf")
     expect((await end(id)).status).toBe(403)
@@ -428,6 +432,145 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
     expect((await read(routes.revoke(form("/api/mcp/revoke", { token: access_token })))).status).toBe(200)
     expect((await rpc(access_token, "tools/list")).status).toBe(401)
     expect((await read(routes.revoke(form("/api/mcp/revoke", { token: `${access_token}x` })))).status).toBe(200)
+  })
+
+  describe("creating", () => {
+    const WRITE = { mcpConnect: { enabled: true, write: true } }
+    const counts = async () => bypass(async () => ({ tasks: await prisma.task.count(), notes: await prisma.activity.count(), leads: await prisma.lead.count(), writes: await prisma.mcpWrite.count() }))
+    const ask = async (token: string, name: string, args: Record<string, unknown>) => tool(token, name, args)
+    const twice = async (token: string, name: string, args: Record<string, unknown>) => {
+      const first = await ask(token, name, args)
+      expect(first.isError, first.text).toBe(false)
+      expect(first.data.created).toBe(false)
+      return { first: first.data, second: await ask(token, name, { ...args, confirmation: first.data.confirmation }) }
+    }
+    beforeEach(async () => {
+      await company({ settings: WRITE })
+      await bypass(async () => { await prisma.mcpWrite.deleteMany({}); await prisma.task.deleteMany({}); await prisma.activity.deleteMany({}); await prisma.lead.deleteMany({}) })
+    })
+
+    it("is offered only when the company, the person and their role all allow it", async () => {
+      const NAMES = ["create_task", "add_note", "create_lead"]
+      const reader = await connect("rauf")
+      expect(reader.scope).toBe("crm:read")
+      expect(await names(reader.access_token)).not.toEqual(expect.arrayContaining(["create_task"]))
+      expect((await ask(reader.access_token, "create_task", { title: "x" })).error.code).toBe(-32602)
+
+      const writer = await connect("rauf", ORG, true)
+      expect(writer.scope).toBe("crm:read crm:write")
+      expect(await names(writer.access_token)).toEqual(expect.arrayContaining(NAMES))
+      const offered = (await rpc(writer.access_token, "tools/list")).body.result.tools as Array<{ name: string; annotations: Record<string, unknown> }>
+      for (const one of offered) expect(one.annotations.readOnlyHint, one.name).toBe(!NAMES.includes(one.name))
+      // The company takes it back: the same connection reads on and creates nothing.
+      await company({ settings: ON })
+      expect((await ask(writer.access_token, "create_task", { title: "x" })).error.code).toBe(-32602)
+      expect((await tool(writer.access_token, "list_deals")).isError).toBe(false)
+      // Ticked while the company does not allow it: a reader, also after the company allows.
+      const early = await connect("leyla", ORG, true)
+      await company({ settings: WRITE })
+      expect(await names(early.access_token)).not.toContain("create_task")
+
+      await person("aysel", { role: "viewer" })
+      expect((await names((await connect("aysel", ORG, true)).access_token)).filter((name) => NAMES.includes(name))).toEqual([])
+      await person("aysel", { role: "sales" })
+      expect(await names((await connect("nosales", ORG, true)).access_token)).not.toContain("create_lead")
+    })
+
+    it("writes nothing until the person confirms, then exactly what was shown, and once", async () => {
+      const { access_token } = await connect("rauf", ORG, true)
+      const deal = await bypass(() => prisma.deal.findFirst({ where: { organizationId: ORG, assignedTo: `leyla-${ORG}` } }))
+      const args = { title: "Call back", dueDate: "2099-01-05", assignee: "leyla", entity: "deal", id: deal.id }
+      const first = await ask(access_token, "create_task", args)
+      expect(first.data.wouldCreate).toMatchObject({ task: "Call back", due: "2099-01-05", for: "leyla", about: `deal: ${deal.name}` })
+      expect(await counts()).toEqual({ tasks: 0, notes: 0, leads: 0, writes: 0 })
+
+      const { confirmation } = first.data
+      for (const other of [{ ...args, title: "Something else" }, { ...args, assignee: "aysel" }]) {
+        expect((await ask(access_token, "create_task", { ...other, confirmation })).text).toContain("not for these details")
+      }
+      expect((await ask(access_token, "create_task", { ...args, confirmation: `${confirmation}x` })).isError).toBe(true)
+      const elsewhere = await connect("rauf", ORG, true)
+      expect((await ask(elsewhere.access_token, "create_task", { ...args, confirmation })).isError).toBe(true)
+      expect((await counts()).tasks).toBe(0)
+
+      const pressed = await Promise.all([ask(access_token, "create_task", { ...args, confirmation }), ask(access_token, "create_task", { ...args, confirmation })])
+      const again = await ask(access_token, "create_task", { ...args, confirmation })
+      expect(again.isError, again.text + pressed.map((one) => one.text).join()).toBe(false)
+      expect(again.data).toMatchObject({ created: true, alreadyCreated: true, type: "task" })
+      for (const one of pressed.filter((answer) => !answer.isError)) expect(one.data.id).toBe(again.data.id)
+      expect(await counts()).toMatchObject({ tasks: 1, writes: 1 })
+      const task = await bypass(() => prisma.task.findFirst({}))
+      expect(task).toMatchObject({ organizationId: ORG, title: "Call back", assignedTo: `leyla-${ORG}`, createdBy: `rauf-${ORG}`, relatedType: "deal", relatedId: deal.id })
+      expect(again.data.href).toBe(`https://app.leaddrivecrm.org/tasks/${task.id}`)
+      expect(JSON.stringify(await bypass(() => prisma.auditLog.findMany({ where: { entityId: task.id } })))).toContain("mcp_write")
+    })
+
+    it("lets a preview go out of date, and stops at the day's limit", async () => {
+      const { access_token } = await connect("rauf", ORG, true)
+      const old = (await ask(access_token, "create_task", { title: "Late" })).data.confirmation
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 16 * 60_000 })
+      try { expect((await ask(access_token, "create_task", { title: "Late", confirmation: old })).text).toContain("out of date") } finally { vi.useRealTimers() }
+      const me = await bypass(() => prisma.mcpConnection.findFirst({ orderBy: { createdAt: "desc" } }))
+      await bypass(() => prisma.mcpWrite.createMany({ data: Array.from({ length: 100 }, (_, n) => ({ organizationId: ORG, id: `w${n}`, connectionId: me.id, userId: `rauf-${ORG}`, tool: "create_task" })) }))
+      expect((await twice(access_token, "create_task", { title: "One more" })).second.text).toContain("Enough has been created")
+      expect((await counts()).tasks).toBe(0)
+    })
+
+    it("writes a note only on a record this person sees and may change", async () => {
+      const { access_token } = await connect("leyla", ORG, true)
+      const [mine, colleagues, foreign] = await bypass(() => Promise.all([
+        prisma.deal.findFirst({ where: { organizationId: ORG, assignedTo: `leyla-${ORG}` } }), prisma.deal.findFirst({ where: { organizationId: ORG, assignedTo: `aysel-${ORG}` } }),
+        prisma.deal.findFirst({ where: { organizationId: OTHER } }),
+      ]))
+      for (const id of [colleagues.id, foreign.id]) {
+        for (const [name, args] of [["add_note", { subject: "Hello" }], ["create_task", { title: "Hello" }]] as const) {
+          expect((await ask(access_token, name, { ...args, entity: "deal", id })).text, name).toBe("RECORD_NOT_FOUND")
+        }
+      }
+      const { second } = await twice(access_token, "add_note", { entity: "deal", id: mine.id, kind: "call", subject: "Agreed to meet", text: "On Friday" })
+      expect(second.data).toMatchObject({ created: true, href: `https://app.leaddrivecrm.org/deals/${mine.id}` })
+      expect(await bypass(() => prisma.activity.findFirst({}))).toMatchObject({ organizationId: ORG, type: "call", subject: "Agreed to meet", relatedType: "deal", relatedId: mine.id, createdBy: `leyla-${ORG}` })
+    })
+
+    it("creates a lead, warns of one already there, and does not tell whose number it is to who may not know", async () => {
+      const { access_token } = await connect("leyla", ORG, true)
+      const args = { contactName: "Anar", phone: "+994501234567" }
+      expect((await twice(access_token, "create_lead", args)).second.data).toMatchObject({ created: true, type: "lead" })
+      expect(await bypass(() => prisma.lead.findFirst({}))).toMatchObject({ organizationId: ORG, contactName: "Anar", assignedTo: `leyla-${ORG}` })
+      expect((await ask(access_token, "create_lead", args)).data.warning).toContain("already in the CRM")
+      await company({ settings: { ...WRITE, hideCustomerPhoneForOperators: true } })
+      const hidden = await twice(access_token, "create_lead", { ...args, contactName: "Second" })
+      expect(hidden.first.warning).toBeUndefined()
+      expect(hidden.second.data, hidden.second.text).toMatchObject({ created: true })
+      expect((await ask(access_token, "create_lead", { contactName: "X", status: "converted" })).isError).toBe(true)
+    })
+
+    it("keeps to the role's rights on fields, and a refused press may be corrected", async () => {
+      await bypass(() => prisma.fieldPermission.createMany({ data: [
+        { organizationId: ORG, roleId: "manager", entityType: "lead", fieldName: "interest", access: "visible" }] }))
+      try {
+        const { access_token } = await connect("rauf", ORG, true)
+        const { second } = await twice(access_token, "create_lead", { contactName: "Anar", interest: "closed to managers" })
+        expect(second.isError, second.text).toBe(true)
+        expect(await counts()).toMatchObject({ leads: 0, writes: 0 })
+      } finally { await bypass(() => prisma.fieldPermission.deleteMany({})) }
+    })
+
+    it("asks which colleague is meant instead of guessing", async () => {
+      const { access_token } = await connect("rauf", ORG, true)
+      expect((await ask(access_token, "create_task", { title: "x", assignee: "a" })).text).toContain("Several colleagues")
+      expect((await ask(access_token, "create_task", { title: "x", assignee: "nobody-such" })).text).toContain("No colleague")
+      expect((await ask(access_token, "create_task", { title: "x", assignee: "nda" })).text).toContain("No colleague")
+    })
+
+    it("needs the first switch, and is not brought back by it", async () => {
+      as("admin")
+      const turn = (body: unknown) => read(routes.settingsPut(json("/api/v1/settings/mcp-connect", body, {}, "PUT")))
+      expect((await turn({ enabled: true, write: true })).body.data).toEqual({ enabled: true, write: true })
+      expect((await turn({ enabled: false })).body.data).toEqual({ enabled: false, write: false })
+      expect((await turn({ enabled: true })).body.data).toEqual({ enabled: true, write: false })
+      expect((await turn({ enabled: true, write: "yes" })).status).toBe(400)
+    })
   })
 
   it("limits one connection without touching another", async () => {

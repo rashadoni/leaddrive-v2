@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { mcpBaseUrl, mcpResource, MCP_PATH, MCP_SCOPE } from "./config"
+import { mcpBaseUrl, mcpResource, MCP_PATH, MCP_SCOPE, MCP_WRITE_SCOPE } from "./config"
 
 const HEADERS = { "Cache-Control": "no-store", Pragma: "no-cache" }
 
@@ -17,7 +17,7 @@ export function askToSignIn(known: boolean): NextResponse {
 
 export const protectedResource = () => NextResponse.json({
   resource: mcpResource(), resource_name: "LeadDrive CRM", authorization_servers: [mcpBaseUrl()],
-  scopes_supported: [MCP_SCOPE], bearer_methods_supported: ["header"],
+  scopes_supported: [MCP_SCOPE, MCP_WRITE_SCOPE], bearer_methods_supported: ["header"],
 })
 
 export const authorizationServer = () => {
@@ -28,7 +28,7 @@ export const authorizationServer = () => {
     token_endpoint: `${base}${MCP_PATH}/token`,
     registration_endpoint: `${base}${MCP_PATH}/register`,
     revocation_endpoint: `${base}${MCP_PATH}/revoke`,
-    scopes_supported: [MCP_SCOPE, "offline_access"],
+    scopes_supported: [MCP_SCOPE, MCP_WRITE_SCOPE, "offline_access"],
     response_types_supported: ["code"], response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     token_endpoint_auth_methods_supported: ["none"], revocation_endpoint_auth_methods_supported: ["none"],
