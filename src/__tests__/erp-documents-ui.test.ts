@@ -113,15 +113,15 @@ describe("the numbers of a document", () => {
 })
 
 describe("the form of a document", () => {
-  it("u4-D-1.1#014: a new document offers only «Yaz»; the number comes when it is written", async () => {
+  it("u4-D-1.1#014: a new document offers «Yaz» (and, since card 015, «Keçir»); the number comes when it is written", async () => {
     respond = (call) => {
       if (call.url.endsWith("/documents/receipt/new")) return ok({ document: { legalEntityId: "ld", date: "2026-12-22T10:15:30", priceMode: "on_top", commands: commandsOf(null) }, legalEntities: ENTITIES })
       if (call.method === "POST") return { status: 201, body: { success: true, data: { document: { ...CARD, lines: [], totals: { amount: "0.00", vat: "0.00", total: "0.00" } } } } }
       return ok({})
     }
     await show(form(null))
-    expect(buttons()).toEqual(["Yaz"])
-    for (const missing of ["Keçirt", "Çap", "ДтКт", "Əsasında yaratmaq"]) expect(container.textContent).not.toContain(missing)
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir"])
+    for (const missing of ["Çap", "ДтКт", "Əsasında yaratmaq"]) expect(container.textContent).not.toContain(missing)
     expect(at<HTMLInputElement>('[data-testid="document-number"]').placeholder).toBe("Yazılanda veriləcək")
     // A browser shows the seconds; jsdom adds the milliseconds to the value.
     expect(at<HTMLInputElement>('[data-testid="document-date"]').value.slice(0, 19)).toBe("2026-12-22T10:15:30")
@@ -184,14 +184,14 @@ describe("the form of a document", () => {
       return ok({ document: { ...CARD, state, commands: commandsOf(state as "draft" | "marked") }, legalEntities: ENTITIES })
     }
     await show(form("d1"))
-    expect(buttons()).toEqual(["Yaz", "Silinmə üçün işarələ"])
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Silinmə üçün işarələ"])
     await press(at('[data-testid="command-mark"]'))
     expect(calls.some((one) => one.method === "POST" && one.url === "/api/v1/warehouse/documents/receipt/d1/mark")).toBe(true)
     expect(buttons()).toEqual(["Yaz", "İşarəni götür"])
     expect(at("h1 span").className).toContain("line-through")
     expect(container.querySelector('[data-testid="document-marked"]')).toBeTruthy()
     await press(at('[data-testid="command-unmark"]'))
-    expect(buttons()).toEqual(["Yaz", "Silinmə üçün işarələ"])
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Silinmə üçün işarələ"])
   })
 
   it("u2-B-302#014: the list shows a document not posted and one marked struck through — no column «Status»", async () => {

@@ -2,6 +2,7 @@ import { withRlsAuth } from "@/lib/with-rls"
 import { documentSchema, isWarehouseKind } from "@/lib/erp/documents"
 import { listDocuments, writeDocument } from "@/lib/erp/documents-store"
 import { listLegalEntities } from "@/lib/erp/legal-entity-store"
+import { legalEntityFilter } from "@/lib/erp/legal-entity"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { rights } from "@/lib/erp/warehouse-rights"
 
@@ -11,7 +12,9 @@ type Ctx = { params: Promise<{ kind: string }> }
 export const GET = withRlsAuth<Ctx>("warehouse", "read", (req, { orgId, role }, { params }) => answer(async () => {
   const { kind } = await params
   if (!isWarehouseKind(kind)) return refuse("DOCUMENT_KIND_UNKNOWN", 404)
-  const legalEntityId = new URL(req.url).searchParams.get("legalEntityId")?.trim() || undefined
+  // «Организация:» over the list (rule A-04) names it in the address; `legalEntityId` is the frame's own word (card 014).
+  const query = new URL(req.url).searchParams
+  const legalEntityId = legalEntityFilter(query).legalEntityId ?? (query.get("legalEntityId")?.trim() || undefined)
   const [list, legalEntities] = await Promise.all([listDocuments(orgId, kind, { legalEntityId }), listLegalEntities(orgId)])
   return ok({ ...list, legalEntities: legalEntities.map(({ id, name }) => ({ id, name })), mayWrite: rights(orgId, role).mayWrite })
 }))

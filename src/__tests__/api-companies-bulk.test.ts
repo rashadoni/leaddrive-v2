@@ -9,6 +9,9 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    erpDocument: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   },
   logAudit: vi.fn(),
 }))
@@ -59,6 +62,16 @@ describe("POST /api/v1/companies/bulk → action: delete", () => {
     const call = vi.mocked(prisma.company.deleteMany).mock.calls[0][0] as any
     // A company from an outside register comes back with the next load: it is closed there.
     expect(call.where).toEqual({ id: { in: ["c1", "c2"] }, organizationId: "org-1", externalSource: null })
+  })
+
+  it("keeps a company named in a document of the books", async () => {
+    mockAuthSequence([{ role: "admin" }, { role: "admin" }])
+    vi.mocked(prisma.erpDocument.findMany).mockResolvedValueOnce([{ counterpartyId: "c2" }] as never)
+
+    const res = await POST(makeRequest({ ids: ["c1", "c2"], action: "delete" }))
+    expect(res.status).toBe(200)
+    const call = vi.mocked(prisma.company.deleteMany).mock.calls[0][0] as any
+    expect(call.where).toEqual({ id: { in: ["c1"] }, organizationId: "org-1", externalSource: null })
   })
 })
 

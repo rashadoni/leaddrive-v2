@@ -48,7 +48,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
 const sql = (url: string, statement: string) => cli(["db", "execute", "--url", url, "--stdin"], process.env, statement)
 
 const BOOK_TABLES = [
-  "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
+  "erp_posting_receipts", "wh_balances", "wh_stock_moves", "erp_postings", "erp_document_lines", "erp_documents", "erp_document_counters", "erp_accounting_parameters",
   "erp_posting_settings", "erp_cost_items", "erp_other_income_expenses", "erp_warehouse_responsibles", "erp_warehouses",
   "erp_counterparty_folders", "erp_item_vat_rates", "erp_units", "erp_nomenclature_groups", "erp_item_folders",
   "erp_tax_settings", "erp_accounting_policies", "erp_legal_entity_signers", "erp_legal_entities", "erp_accounts",
@@ -119,6 +119,7 @@ ${readFileSync("prisma/migrations/20270305090000_erp_nomenclature/migration.sql"
 ${readFileSync("prisma/migrations/20270306090000_erp_nomenclature_item_links/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270308090000_erp_warehouses_counterparties/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270310090000_erp_document_frame/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270311090000_erp_receipt_posting/migration.sql", "utf8")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -289,9 +290,10 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
 
   it("u4-D-1.1#014: a new document offers «Записать», a written one also the mark — and a reader none", async () => {
     as("admin")
-    expect((await call(fresh.GET(req(WAREHOUSE, "/documents/receipt/new"), ctx({ kind: "receipt" })))).body.data.document.commands).toEqual(["write"])
+    // Posting is card 015's: «Провести» and «Провести и закрыть» stand next to «Записать».
+    expect((await call(fresh.GET(req(WAREHOUSE, "/documents/receipt/new"), ctx({ kind: "receipt" })))).body.data.document.commands).toEqual(["write", "post", "postAndClose"])
     const made = card(await write({ legalEntityId: "ld", date: "2026-04-03T10:00:00", lines: [] }))
-    expect(made.commands).toEqual(["write", "mark"])
+    expect(made.commands).toEqual(["write", "post", "postAndClose", "mark", "basedOn"])
     expect(card(await marking(made.id)).commands).toEqual(["write", "unmark"])
     // Written again while marked: it stays marked.
     const marked = card(await open(made.id))
@@ -321,9 +323,8 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     expect(back.lines).toHaveLength(1)
     // Nothing deletes a document: the database refuses even a statement of its own.
     await expect(rls.runWithTenant(ORG, () => prisma.$executeRawUnsafe(`DELETE FROM erp_documents WHERE id = $1`, made.id))).rejects.toThrow()
-    // A posted one is card 015's: its mark unposts it, not this frame.
+    // A posted one: since card 015 the mark takes its posting off first (erp-receipts-postgres.test.ts, u4-D-1.5#015).
     await rls.runWithTenant(ORG, () => prisma.$executeRawUnsafe(`UPDATE erp_documents SET state = 'posted' WHERE id = $1`, made.id))
-    expect((await marking(made.id)).body.code).toBe("DOCUMENT_POSTED")
-    expect((await rewrite(made.id, { legalEntityId: "bare", lines: [], updatedAt: card(await open(made.id)).updatedAt })).body.code).toBe("DOCUMENT_POSTED")
+    expect(card(await marking(made.id)).state).toBe("marked")
   })
 })

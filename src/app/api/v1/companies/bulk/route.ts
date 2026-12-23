@@ -57,10 +57,14 @@ export const POST = withRlsAuth("companies", "write", async (req: NextRequest, a
             { status: 403 },
           )
         }
-        // A pharmacy from 1C is not deleted here: the next load would bring it back.
-        const result = await prisma.company.deleteMany({ where: { ...where, externalSource: null } })
-        logAudit(orgId, "bulk_delete", "company", ids.join(","), `Deleted ${result.count} companies`)
-        await clearTaskRelationsMany(orgId, "company", ids)
+        // A pharmacy from 1C is not deleted here: the next load would bring it back. A company named in a document of
+        // the books stays too: its key would refuse the whole batch.
+        const inDocuments = (await prisma.erpDocument.findMany({ where: { organizationId: orgId, counterpartyId: { in: ids } }, select: { counterpartyId: true } }) as { counterpartyId: string | null }[])
+          .map((row) => row.counterpartyId).filter((one): one is string => Boolean(one))
+        const deletable = ids.filter((one) => !inDocuments.includes(one))
+        const result = await prisma.company.deleteMany({ where: { ...where, externalSource: null, id: { in: deletable } } })
+        logAudit(orgId, "bulk_delete", "company", deletable.join(","), `Deleted ${result.count} companies`)
+        await clearTaskRelationsMany(orgId, "company", deletable)
         break
       }
 

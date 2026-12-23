@@ -620,6 +620,10 @@ describe("the «Organization» filter", () => {
       "warehouse/other-income-expenses": "one list for the whole company",
       "warehouse/cost-items": "one list for the whole company",
       "warehouse/posting": "one for the whole company",
+      // A document names its organization in its own head; the list of documents shows the filter.
+      "warehouse/receipts/[id]": "a document: its organization is a field of its head",
+      "warehouse/sales/[id]": "a document: its organization is a field of its head",
+      "warehouse/transfers/[id]": "a document: its organization is a field of its head",
     }
     const app = path.join(process.cwd(), "src/app/(dashboard)")
     const pages = (folder: string): string[] => readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) =>
