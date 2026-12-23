@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma"
 import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
 import { verifyUnsubToken } from "@/lib/survey-triggers"
+import { getLocale, getTranslations } from "next-intl/server"
+import type { Locale } from "@/i18n/routing"
+import { organizationLocale } from "@/lib/ticketing/customer-locale"
 
 export const dynamic = "force-dynamic"
 
@@ -16,6 +19,7 @@ export default async function UnsubscribePage({
 
   let status: "ok" | "invalid" | "error" = "invalid"
   let organizationName = ""
+  let locale = (await getLocale()) as Locale
 
   if (surveyId && email && token) {
     // RLS: the survey id from the link is the external identifier → org resolution under bypass.
@@ -23,9 +27,10 @@ export default async function UnsubscribePage({
     const survey = await runWithRlsBypass(() =>
       prisma.survey.findUnique({
         where: { id: surveyId },
-        include: { organization: { select: { id: true, name: true } } },
+        include: { organization: { select: { id: true, name: true, settings: true } } },
       })
     )
+    if (survey) locale = organizationLocale(survey.organization.settings)
     if (survey && verifyUnsubToken(survey.organizationId, survey.id, email, token)) {
       try {
         // RLS: org resolved + token verified — unsubscribe read/write runs tenant-scoped.
@@ -56,6 +61,8 @@ export default async function UnsubscribePage({
     }
   }
 
+  const t = await getTranslations({ locale, namespace: "surveyPage" })
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-card rounded-2xl shadow-xl border p-8 text-center space-y-3">
@@ -66,18 +73,18 @@ export default async function UnsubscribePage({
                 <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
-            <h1 className="text-xl font-semibold">You&rsquo;ve been unsubscribed</h1>
-            <p className="text-sm text-muted-foreground">You will no longer receive survey emails from {organizationName}.</p>
+            <h1 className="text-xl font-semibold">{t("leftTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{t("leftText", { company: organizationName })}</p>
           </>
         ) : status === "error" ? (
           <>
-            <h1 className="text-xl font-semibold">Something went wrong</h1>
-            <p className="text-sm text-muted-foreground">Please try again later or contact support.</p>
+            <h1 className="text-xl font-semibold">{t("leaveFailedTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{t("leaveFailedText")}</p>
           </>
         ) : (
           <>
-            <h1 className="text-xl font-semibold">Invalid unsubscribe link</h1>
-            <p className="text-sm text-muted-foreground">This link is invalid or has expired.</p>
+            <h1 className="text-xl font-semibold">{t("leaveInvalidTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{t("leaveInvalidText")}</p>
           </>
         )}
       </div>

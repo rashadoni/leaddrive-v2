@@ -24,7 +24,7 @@ vi.mock("@/lib/prisma", () => {
     contact: { findFirst: vi.fn() },
     channelConfig: { findFirst: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
     channelMessage: { findFirst: vi.fn().mockResolvedValue(null), findMany: vi.fn() },
-    survey: { findFirst: vi.fn().mockResolvedValue(null) },
+    survey: { findMany: vi.fn().mockResolvedValue([]) },
     entitlementTicketMilestone: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
     entitlementAuditEvent: { create: vi.fn() },
   }
