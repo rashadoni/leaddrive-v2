@@ -1,3 +1,5 @@
+"use client"
+
 import { UPLOAD_PART_SIZE } from "@/lib/upload-part-size"
 
 /**

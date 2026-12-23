@@ -102,8 +102,8 @@ export async function sendTelegramMedia(
   const method = { photo: "sendPhoto", video: "sendVideo", document: "sendDocument" }[field]
   const refKey = `tg:${botToken.split(":")[0]}`
   type Answer = { ok?: boolean; description?: string; result?: { message_id?: number; photo?: Array<{ file_id?: string }>; video?: { file_id?: string }; document?: { file_id?: string } } }
-  const call = async (init: RequestInit): Promise<{ data: Answer | null; ok: boolean; status: number }> => {
-    const res = await fetch(`${TG_API_BASE}/bot${botToken}/${method}`, { method: "POST", ...init })
+  const call = async (init: RequestInit, limitMs: number): Promise<{ data: Answer | null; ok: boolean; status: number }> => {
+    const res = await fetch(`${TG_API_BASE}/bot${botToken}/${method}`, { method: "POST", ...init, signal: AbortSignal.timeout(limitMs) })
     const data = (await res.json()) as Answer
     return { data, ok: res.ok && !!data?.ok, status: res.status }
   }
@@ -113,8 +113,7 @@ export async function sendTelegramMedia(
       const again = await call({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: chatId, [field]: kept, ...(caption ? { caption } : {}) }),
-        signal: AbortSignal.timeout(20_000),
-      })
+      }, 20_000)
       if (again.ok) return { success: true, messageId: String(again.data?.result?.message_id ?? "") }
       await refs?.forget(refKey).catch(() => undefined)
     }
@@ -123,7 +122,7 @@ export async function sendTelegramMedia(
     fd.append("chat_id", chatId)
     fd.append(field, new Blob([new Uint8Array(bytes)], { type: mime }), filename)
     if (caption) fd.append("caption", caption)
-    const sent = await call({ body: fd, signal: AbortSignal.timeout(20_000 + Math.ceil(bytes.byteLength / (1024 * 1024)) * 2_000) })
+    const sent = await call({ body: fd }, 20_000 + Math.ceil(bytes.byteLength / (1024 * 1024)) * 2_000)
     if (!sent.ok) return { success: false, error: sent.data?.description || `HTTP ${sent.status}` }
     const result = sent.data?.result
     const fileId = field === "photo" ? result?.photo?.at(-1)?.file_id : field === "video" ? result?.video?.file_id : result?.document?.file_id
