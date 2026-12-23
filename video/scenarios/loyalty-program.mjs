@@ -18,16 +18,20 @@ const code = () => text("code")
 const keyOf = (sign) => (/[A-Z]/.test(sign) ? `Shift+Key${sign}` : /[a-z]/.test(sign) ? `Key${sign.toUpperCase()}` : /\d/.test(sign) ? `Digit${sign}` : { "-": "Minus", _: "Shift+Minus", ".": "Period" }[sign])
 /** A scanner is a keyboard that types very fast and presses Enter, wherever the cursor stands. */
 const scan = async (p, token = film().seideCard) => {
+  // the till listens once it has come alive and the last customer is put away; a scan before that loses its first signs
+  await p.locator("[data-testid='till-today'], #till-find").first().waitFor({ state: "visible", timeout: 10_000 })
+  await p.waitForTimeout(1200)
   await p.evaluate(() => document.activeElement?.blur())
   for (const sign of token ?? "") await p.keyboard.press(keyOf(sign))
   await p.keyboard.press("Enter")
+  await p.locator("[data-testid='till-member']").first().waitFor({ state: "visible", timeout: 15_000 })
 }
 /** The card a guest has just made, taken from its own address: the till reads this one. */
 let madeCard = ""
 /** The guest's page stands in the frame as a phone does: its own width, on a quiet ground — also on the page it leads to. */
 const PHONE = `
   html, body { background: #3a332b !important; }
-  body > div:has(main[data-testid^='loyalty-']) { max-width: 420px; margin: 8px auto !important; border: 9px solid #14110d; border-radius: 40px; overflow: hidden auto; height: 704px; min-height: 0 !important; scrollbar-width: none; background: #fff; }`
+  body > div[lang], body > div:not([lang]):has(> [lang]) { max-width: 420px; margin: 8px auto !important; border: 9px solid #14110d; border-radius: 40px; overflow: hidden auto; height: 704px; min-height: 0 !important; scrollbar-width: none; background: #fff; }`
 const phone = async (p) => {
   await p.addInitScript((css) => {
     if (!location.pathname.startsWith("/k/")) return
@@ -577,7 +581,7 @@ export default {
           await scan(p)
           await waitFor(p, T("till-member"))
           await h.fill("#till-amount", "24")
-          await h.fill("#till-promo", "SALAM15")
+          await h.fill("#till-promo", l === "az" ? "SALAM15" : "HELLO15") // the ready example is named in the language of the screen
           await h.click("#till-promo + button")
           await waitFor(p, T("till-promo-ok"))
           await h.hover(T("till-promo-ok"))
