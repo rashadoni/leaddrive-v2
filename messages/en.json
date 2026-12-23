@@ -24291,8 +24291,9 @@
     "reportSummaryTitle": "Totals per person",
     "reportSummaryTitleHint": "One row per employee for the period. Attendance is days worked out of planned days.",
     "reportBalanceTitle": "Who worked less, who worked more",
-    "reportBalanceTitleHint": "Difference is worked minus norm: “+” over the norm, “−” short. A business trip day counts as worked by the norm.",
+    "reportBalanceTitleHint": "Difference is worked minus norm: “+” over the norm, “−” short. A business trip day, and a remote day with no marks, count as worked by the norm.",
     "reportTripHours": "Business trip, by norm",
+    "reportRemoteHours": "Remote, by norm",
     "reportAbsenceKindsTitle": "Days away and why",
     "reportAbsenceKindsTitleHint": "Days for each kind of absence.",
     "reportTeamTitle": "Departments compared",
@@ -38732,7 +38733,7 @@
       },
       "balance": {
         "title": "Who worked less, who worked more",
-        "hint": "Compares scheduled hours with hours worked over the period. Minus means short, plus means over.",
+        "hint": "Compares scheduled hours with hours worked over the period. Minus means short, plus means over. A business trip day counts as worked by the norm.",
         "example": "Aygün · scheduled 168 h · worked 160 h · −8 h"
       },
       "late": {
