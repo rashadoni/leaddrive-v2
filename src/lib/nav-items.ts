@@ -18,7 +18,7 @@ import { settingsGrantOpensPage } from "@/lib/settings-sections"
 import { isMtmNavigationItemActive } from "@/lib/mtm/navigation"
 import { PlanogramIcon } from "@/components/mtm/planogram/planogram-icon"
 import {
-  Megaphone,
+  FolderOpen, Megaphone,
   CalendarCheck, Palmtree,
   LayoutDashboard, Building2, Users, Handshake, UserPlus, BookUser,
   CheckSquare, FileText, FileSpreadsheet, Receipt, Calculator, Brain,
@@ -363,6 +363,7 @@ export const navItems: NavItem[] = [
   { module: "omnichannel", href: "/settings/snippets", icon: Hash, tKey: "snippets", group: "Communication" },
   { module: "omnichannel", href: "/inbox/analytics", icon: BarChart3, tKey: "inboxAnalyticsNav", searchKeys: ["inboxAnalyticsNavFormer"], group: "Communication" },
   { module: "omnichannel", href: "/inbox/chatbot-rules", icon: Bot, tKey: "chatbotRulesNav", group: "Communication" },
+  { module: "omnichannel", href: "/inbox/materials", icon: FolderOpen, tKey: "inboxMaterialsNav", group: "Communication" },
   { module: "omnichannel", href: "/inbox/business-hours", icon: Clock, tKey: "businessHoursNav", group: "Communication" },
   { module: "omnichannel", href: "/inbox/voip", icon: Phone, tKey: "voipCalls", searchKeys: ["voipCallsFormer"], group: "Communication", addon: "voip" },
   // ── Social Monitoring («Sosial monitorinq») ────────────────────────────────

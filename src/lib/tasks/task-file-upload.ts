@@ -1,11 +1,11 @@
 import {
   MAX_TASK_FILE_SIZE,
   TASK_FILE_EXTENSIONS,
-  TASK_FILE_PART_SIZE,
   isSystemJunkFile,
   taskFileExtension,
   taskFileStoredType,
 } from "@/lib/tasks/task-file-rules"
+import { sendInParts } from "@/lib/client/send-in-parts"
 
 /**
  * Sending files to a task from the card (Nazrin, 2026-11-15: «papka yükləmək
@@ -108,14 +108,6 @@ export function taskFileRefusal(file: { size: number; type: string }, name: stri
   return null
 }
 
-function newUploadId(): string {
-  const bytes = new Uint8Array(16)
-  globalThis.crypto.getRandomValues(bytes)
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-}
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 /** Sends one file, part after part; `onSent` hears each part's bytes as it lands. */
 export async function sendTaskFile(
   taskId: string,
@@ -124,36 +116,11 @@ export async function sendTaskFile(
 ): Promise<{ ok: true } | { ok: false; refusal: TaskFileRefusal; message?: string }> {
   const refusal = taskFileRefusal(item.file, item.name)
   if (refusal) return { ok: false, refusal }
-  const size = item.file.size
-  const count = Math.ceil(size / TASK_FILE_PART_SIZE)
-  const upload = newUploadId()
-  for (let index = 0; index < count; index += 1) {
-    const part = item.file.slice(index * TASK_FILE_PART_SIZE, Math.min(size, (index + 1) * TASK_FILE_PART_SIZE))
-    const query = new URLSearchParams({
-      upload, index: String(index), count: String(count), size: String(size), name: item.name, type: item.file.type,
-    })
-    let res: Response | null = null
-    // A dropped connection or a server restart mid-folder costs one more try, not the file.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (attempt > 0) await pause(1500 * attempt)
-      res = await fetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/files/parts?${query}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: part,
-      }).catch(() => null)
-      if (res && res.status < 500 && res.status !== 429) break
-    }
-    if (!res) return { ok: false, refusal: "network" }
-    if (!res.ok) {
-      const json = (await res.json().catch(() => null)) as { error?: string; refusal?: string } | null
-      // The server's own words are English; the card says the reason in the person's language.
-      const said = json?.refusal === "too_big" || json?.refusal === "type" || json?.refusal === "content" ? json.refusal : "server"
-      return { ok: false, refusal: said, message: json?.error }
-    }
-    onSent?.(part.size)
-  }
-  return { ok: true }
+  const sent = await sendInParts(`/api/v1/tasks/${encodeURIComponent(taskId)}/files/parts`, item.file, item.name, onSent)
+  if (sent.ok) return { ok: true }
+  // The server's own words are English; the card says the reason in the person's language.
+  const said = sent.refusal === "network" || sent.refusal === "too_big" || sent.refusal === "type" || sent.refusal === "content" ? sent.refusal : "server"
+  return { ok: false, refusal: said, ...(sent.refusal === "network" ? {} : { message: sent.message }) }
 }
 
 /**

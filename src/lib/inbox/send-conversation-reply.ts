@@ -17,6 +17,7 @@ import { missingTemplateValues, renderTemplateMessage } from "@/lib/whatsapp-tem
 import { isIgLogin } from "@/lib/social/tenant-meta-app"
 import { ensureConversation } from "@/lib/inbox-ensure-conversation"
 import { isImageMime } from "@/lib/inbox-attachment"
+import type { ProviderMediaRefs } from "@/lib/inbox/materials/provider-refs"
 import { resolveChannelConnection } from "@/lib/channels/platform-connections"
 import { sendNativeMessagingReply } from "@/lib/tiktok-messaging/send"
 import { TIKTOK_MESSAGING_PROVIDER } from "@/lib/tiktok-messaging/config"
@@ -34,10 +35,15 @@ export type ConversationReplyChannel =
   | "vkontakte"
 
 export interface ConversationReplyAttachment {
-  buffer: Buffer
+  /** The bytes, or how to get them: a channel that already has the file, or fetches it by address, never asks. */
+  buffer: Buffer | (() => Promise<Buffer>)
   mime: string
   filename: string
   url: string
+  /** `filename` is a name made for the customer («Materiallar»), not the random one on disk: it is shown everywhere. */
+  named?: boolean
+  /** Ids the file already has at the channels (lib/inbox/materials/provider-refs). */
+  refs?: ProviderMediaRefs | null
 }
 
 export interface SendConversationReplyOptions {
@@ -344,6 +350,12 @@ async function finalizeChatwootDelivery(
   })
 }
 
+/** «[Документ: Kataloq.pdf]» — the inbox's own placeholder for a file without words (lib/inbox/media-placeholder). */
+function fileLine(attachment: ConversationReplyAttachment): string {
+  const kind = isImageMime(attachment.mime) ? "Изображение" : attachment.mime.startsWith("video/") ? "Видео" : null
+  return kind ? `[${kind}]` : `[Документ: ${attachment.filename.replace(/[[\]]/g, "")}]`
+}
+
 /** Shared outbound pipeline for the inbox composer and conversation automation actions. */
 /**
  * Meta takes one private reply per comment. The comment row remembers it went, so the composer stops
@@ -391,6 +403,9 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
   let recordedMessage: ({ id: string; status: string } & Record<string, unknown>) | null = null
   /** The words of a template send: what the thread shows instead of the template's name. */
   let templateText: string | null = null
+
+  /** What the thread and the list keep. A named file sent without words is named there: the AI reads it as history. */
+  const threadText = body.trim() || !attachment?.named ? body : fileLine(attachment)
 
   /** The quoted message, resolved from this conversation — see SendConversationReplyOptions.replyToMessageId. */
   let quoted: {
@@ -447,7 +462,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
           const target = await resolveTelegramSendTarget({ organizationId: orgId, to, channelConfigId })
           if (!target.success) return { success: false, statusCode: 400, error: target.error }
           resolvedChatId = target.metadataChatId
-          const result = await sendTelegramMedia(target.botToken, target.chatId, attachment.buffer, attachment.mime, attachment.filename, body.trim() || undefined)
+          const result = await sendTelegramMedia(target.botToken, target.chatId, attachment.buffer, attachment.mime, attachment.filename, body.trim() || undefined, attachment.refs)
           status = result.success ? "delivered" : "failed"
           if (!result.success) errorMsg = result.error || "Telegram media send failed"
           break
@@ -530,6 +545,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
             organizationId: orgId,
             channelConfigId,
             replyToMessageId: quoted?.providerId ?? null,
+            refs: attachment.refs,
           })
           status = result.success ? "sent" : "failed"
           whatsAppMessageId = result.messageId
@@ -723,7 +739,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
           if (!type) {
             return { success: false, statusCode: 400, error: "Instagram принимает фото, видео, аудио и PDF" }
           }
-          const link = createOutboundMediaLink(attachment.url, orgId)
+          const link = createOutboundMediaLink(attachment.url, orgId, Date.now(), attachment.named ? attachment.filename : null)
           if (!link) return { success: false, statusCode: 400, error: "Invalid or missing attachment" }
           const file = await sendMetaDmAsPerson(
             (humanAgent) => sendMetaDmAttachment({ igLogin, recipientId: to, token, type, url: link, humanAgent, replyToMid: quoted?.providerId ?? null }),
@@ -824,7 +840,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         from: "system",
         to,
         subject: subject || undefined,
-        body: templateText ?? body,
+        body: templateText ?? threadText,
         mediaUrl: attachment?.url,
         messageType: attachment
           ? isImageMime(attachment.mime) ? "image"
@@ -874,7 +890,7 @@ export async function sendConversationReply(opts: SendConversationReplyOptions):
         where: { id: conversationId, organizationId: orgId },
         // A template send carries no body of its own: the list would show an empty line where the
         // customer got a whole sentence (lib/whatsapp-template-text).
-        data: { lastMessage: templateText ?? body, lastMessageAt: new Date() },
+        data: { lastMessage: templateText ?? threadText, lastMessageAt: new Date() },
       })
     }
     // The customer has an answer: the cards in the employees' Telegram that still offer an AI draft

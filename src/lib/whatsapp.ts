@@ -1,3 +1,4 @@
+import type { ProviderMediaRefs } from "@/lib/inbox/materials/provider-refs"
 import { prisma } from "@/lib/prisma"
 import { isCloudApiPaused } from "@/lib/whatsapp-account-update"
 
@@ -1210,9 +1211,11 @@ export async function sendWhatsAppMedia({
   organizationId,
   channelConfigId,
   replyToMessageId,
+  refs,
 }: {
   to: string
-  buffer: Buffer
+  /** The bytes, or how to get them — read only when Meta does not have the file yet. */
+  buffer: Buffer | (() => Promise<Buffer>)
   mime: string
   filename: string
   caption?: string
@@ -1221,53 +1224,72 @@ export async function sendWhatsAppMedia({
   channelConfigId?: string | null
   /** The `wamid` this answers (lib/inbox/message-quote). */
   replyToMessageId?: string | null
+  /** Ids this file already has at the channel (lib/inbox/materials/provider-refs). */
+  refs?: ProviderMediaRefs | null
 }): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const config = await resolveSendingConfig(organizationId, channelConfigId)
   if (!config) return { success: false, error: "WhatsApp not configured for this tenant" }
+  const refKey = `wa:${config.phoneNumberId}`
   const cleanPhone = to.replace(/[\s\-\(\)]/g, "").replace(/^\+/, "")
   const waType = mime.startsWith("image/") ? "image"
     : mime.startsWith("video/") ? "video"
     : mime.startsWith("audio/") ? "audio"
     : "document"
   try {
-    // 1. Upload the media to WhatsApp (multipart) → media_id.
-    const fd = new FormData()
-    fd.append("messaging_product", "whatsapp")
-    fd.append("type", mime)
-    fd.append("file", new Blob([new Uint8Array(buffer)], { type: mime }), filename)
-    const upRes = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/media`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${config.accessToken}` },
-      body: fd,
-      signal: AbortSignal.timeout(25_000),
-    })
-    const upData = await upRes.json()
-    if (!upRes.ok || !upData?.id) {
-      return { success: false, error: upData?.error?.message || `media upload HTTP ${upRes.status}` }
+    // 1. The media id: kept from an earlier send, or a new upload (multipart).
+    const upload = async (): Promise<{ id: string } | { error: string }> => {
+      const bytes = typeof buffer === "function" ? await buffer() : buffer
+      const fd = new FormData()
+      fd.append("messaging_product", "whatsapp")
+      fd.append("type", mime)
+      fd.append("file", new Blob([new Uint8Array(bytes)], { type: mime }), filename)
+      const upRes = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/media`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.accessToken}` },
+        body: fd,
+        // 25 seconds for a photo; two more for every megabyte of a catalogue.
+        signal: AbortSignal.timeout(25_000 + Math.ceil(bytes.byteLength / (1024 * 1024)) * 2_000),
+      })
+      const upData = await upRes.json()
+      if (!upRes.ok || !upData?.id) return { error: upData?.error?.message || `media upload HTTP ${upRes.status}` }
+      await refs?.put(refKey, upData.id).catch(() => undefined)
+      return { id: upData.id as string }
     }
 
     // 2. Send the message referencing the uploaded media id.
-    const mediaObj: Record<string, unknown> = { id: upData.id }
-    if (caption && waType !== "audio") mediaObj.caption = caption
-    if (waType === "document") mediaObj.filename = filename
-    const sendRes = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: cleanPhone,
-        type: waType,
-        ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
-        [waType]: mediaObj,
-      }),
-      signal: AbortSignal.timeout(15_000),
-    })
-    const sendData = await sendRes.json()
-    if (!sendRes.ok) {
-      return { success: false, error: sendData?.error?.message || `send HTTP ${sendRes.status}` }
+    const send = async (mediaId: string): Promise<{ messageId?: string } | { error: string }> => {
+      const mediaObj: Record<string, unknown> = { id: mediaId }
+      if (caption && waType !== "audio") mediaObj.caption = caption
+      if (waType === "document") mediaObj.filename = filename
+      const sendRes = await fetch(`${GRAPH_API_BASE}/${config.phoneNumberId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: cleanPhone,
+          type: waType,
+          ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
+          [waType]: mediaObj,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      })
+      const sendData = await sendRes.json()
+      return sendRes.ok ? { messageId: sendData?.messages?.[0]?.id } : { error: sendData?.error?.message || `send HTTP ${sendRes.status}` }
     }
-    return { success: true, messageId: sendData?.messages?.[0]?.id }
+
+    const kept = refs?.peek(refKey) ?? null
+    if (kept) {
+      const sent = await send(kept)
+      if (!("error" in sent)) return { success: true, messageId: sent.messageId }
+      // Meta no longer knows this id, or refuses the send for another reason: one upload more tells which.
+      await refs?.forget(refKey).catch(() => undefined)
+    }
+    const uploaded = await upload()
+    if ("error" in uploaded) return { success: false, error: uploaded.error }
+    const sent = await send(uploaded.id)
+    if ("error" in sent) return { success: false, error: sent.error }
+    return { success: true, messageId: sent.messageId }
   } catch (err: any) {
     return { success: false, error: err?.message || "network error" }
   }

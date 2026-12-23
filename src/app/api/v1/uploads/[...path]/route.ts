@@ -61,6 +61,7 @@ import {
   renderMtmPhotoThumbnail,
   resolveDiskMtmPhotoThumbnail,
 } from "@/lib/mtm/photo-thumbnail-server"
+import { MATERIAL_MAX_BYTES } from "@/lib/inbox/materials/limits"
 
 const MAX_SERVED_FILE_SIZE = 50 * 1024 * 1024
 const MAX_PUBLIC_SERVED_FILE_SIZE = 6 * 1024 * 1024
@@ -692,6 +693,8 @@ const authenticatedGET = withRlsSessionAuth(async (req, auth, { params }: RouteC
     // A task takes files up to MAX_TASK_FILE_SIZE (videos from Bordio); the general 50 MB ceiling
     // refused to hand 33 of Zeytun's own files back. The envelope on disk is a little larger.
     ...(taskFile ? { ...taskFile, sizeLimit: MAX_TASK_FILE_SIZE + TASK_FILE_ENVELOPE_ROOM } : {}),
+    // «Materiallar» take files up to the general ceiling itself; sealed, such a file is a little over it.
+    ...(parts[0] === "inbox" ? { sizeLimit: MATERIAL_MAX_BYTES + TASK_FILE_ENVELOPE_ROOM } : {}),
   })
 })
 

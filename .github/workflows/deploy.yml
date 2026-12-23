@@ -1315,6 +1315,21 @@ jobs:
           INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
           INBOX_FOLLOW_UPS_DB_GATE: required
 
+      - name: Inbox materials database gate
+        # «Materiallar» (src/lib/inbox/materials): the files and links a company sends to customers.
+        # A file over the 10 MB the Next proxy lets through arrives whole, in parts, and lies sealed;
+        # what it is comes from its bytes. Only an administrator changes the library; another
+        # organization's material is not seen, sent or put into a rule. A rule's files go after its
+        # words, each its own message; one the channel does not carry is not tried, one it refuses is
+        # red in the thread and the team is told; the second customer costs no second upload. A
+        # deleted one leaves every rule, its file leaves the disk unless a message shows it. Real
+        # routes, auto-reply and sender; FORCE RLS, no BYPASSRLS, the CHECKs of the migration; only
+        # Meta and Telegram are stood in.
+        run: npx vitest run src/__tests__/inbox-materials-postgres.test.ts
+        env:
+          INBOX_MATERIALS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/event_platform_test
+          INBOX_MATERIALS_DB_GATE: required
+
       - name: Inbox AI memory database gate
         # Same gate as in pr-checks: with «AI müştərini xatırlayır» on, the inbox AI reads
         # the conversation itself (an employee's answer marked as a person's), may repeat

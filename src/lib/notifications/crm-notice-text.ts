@@ -336,6 +336,16 @@ export function botHandedOverNotice(input: { platform: string }): NoticeText {
   })
 }
 
+/** A file promised to a customer was refused by the channel (src/lib/inbox/materials/send). */
+export function materialNotDeliveredNotice(input: { material: string; channel: string }): NoticeText {
+  const channel = channelName(input.channel)
+  return say({
+    az: { title: "Fayl müştəriyə çatmadı", message: `«${input.material}» (${channel}) göndərilmədi — faylı əl ilə göndərin` },
+    ru: { title: "Файл не дошёл до клиента", message: `«${input.material}» (${channel}) не отправлен — отправьте файл вручную` },
+    en: { title: "A file did not reach the customer", message: `«${input.material}» (${channel}) was not sent — send the file by hand` },
+  })
+}
+
 export function escalationKeywordNotice(input: { contact: string; keyword: string; platform: string }): NoticeText {
   return say({
     az: { title: "Dialoqa operator lazımdır", message: `Müştəri ${input.contact} «${input.keyword}» açar sözünü yazdı (${input.platform}) — insanın cavabı lazımdır` },
