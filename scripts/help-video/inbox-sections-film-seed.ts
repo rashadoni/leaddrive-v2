@@ -11,6 +11,8 @@
  *   DATABASE_URL=postgresql://…/stand FILM_SEED_PASSWORD=… WHATSAPP_APP_SECRET=<the stand's> \
  *     npx tsx scripts/help-video/inbox-sections-film-seed.ts http://localhost:<port>
  *
+ * FILM_LANG=ru|en — the leader reads the notifications in that language; the customers write in Azerbaijani anyway.
+ *
  * Writes only to a database and a stand on this computer. Run it again before every take: the films switch things
  * on, save them, answer a customer and wipe the AI's memory of one.
  */
@@ -112,7 +114,7 @@ async function company() {
   const passwordHash = await bcrypt.hash(process.env.FILM_SEED_PASSWORD!, 10)
   for (const [id, name, email, role] of [
     [AYNUR, NAME.aynur, LOGIN, "admin"], [RAUF, NAME.rauf, "rauf@numune-ev-inbox.example", "manager"], [GUNEL, "Günel Məmmədova", "gunel@numune-ev-inbox.example", "sales"],
-  ]) await prisma.user.create({ data: { id, organizationId: ORG, name, email, role, isActive: true, passwordHash } })
+  ]) await prisma.user.create({ data: { id, organizationId: ORG, name, email, role, isActive: true, passwordHash, preferredLanguage: process.env.FILM_LANG ?? "az" } })
   // The screens already have films: the window «ilk dəfəsiniz» would stand over them for the whole take.
   await prisma.userPreference.create({ data: { userId: AYNUR, organizationId: ORG, data: { helpVideoSeen: ["inbox", "inbox-ai-agent", "inbox-analytics", "inbox-unanswered-alert", "inbox-silent-customers", "inbox-ai-memory"] } } })
   const pipeline = await prisma.pipeline.create({ data: { organizationId: ORG, name: "Satış", isDefault: true, sortOrder: 0 } })
