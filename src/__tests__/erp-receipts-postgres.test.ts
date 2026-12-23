@@ -442,9 +442,12 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     as("admin")
     await rls.runWithRlsBypass(() => prisma.product.create({ data: { organizationId: ORG, id: "item-pick", name: "Seçilən mal", unit: "ədəd", erpKind: "goods" } }))
     await receipt(`${ORG}-main`, [line("item-pick", "7")], { date: "2026-06-10T10:00:00" })
-    const picked = async (at: string, search = "Seçilən") => (await call(pick.GET(req(`/documents/receipt/pick?organization=ld&warehouse=${ORG}-main&at=${at}&search=${encodeURIComponent(search)}`), ctx({ kind: "receipt" })))).body.data.items as { id: string; stock: string }[]
+    const picked = async (at: string, search = "Seçilən") => (await call(pick.GET(req(`/documents/receipt/pick?organization=ld&warehouse=${ORG}-main&at=${at}&search=${encodeURIComponent(search)}`), ctx({ kind: "receipt" })))).body.data.items as { id: string; stock: string; price: string }[]
     expect((await picked("2026-06-09T23:59:59")).find((one) => one.id === "item-pick")?.stock).toBe("0.000")
-    expect((await picked("2026-06-10T10:00:00")).find((one) => one.id === "item-pick")?.stock).toBe("7.000")
+    // The item's card keeps no purchase price yet: nothing to put into the line; once it does, «Подбор» brings it (rule B-205).
+    expect((await picked("2026-06-10T10:00:00")).find((one) => one.id === "item-pick")).toMatchObject({ stock: "7.000", price: "" })
+    await rls.runWithRlsBypass(() => prisma.productCost.create({ data: { productId: "item-pick", organizationId: ORG, purchasePrice: 4.5, currency: "AZN" } }))
+    expect((await picked("2026-06-10T10:00:00")).find((one) => one.id === "item-pick")?.price).toBe("4.50")
     expect((await picked("2026-06-10T12:00:00", "daşınma")).map((one) => one.id)).not.toContain("service")
     expect((await call(pick.GET(req("/documents/receipt/pick?organization=ld&at=2026-06-10T12:00:00"), ctx({ kind: "receipt" })))).status).toBe(400)
   })

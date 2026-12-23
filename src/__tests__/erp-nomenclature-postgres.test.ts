@@ -314,6 +314,25 @@ GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE
     expect(prices.get(id)).toEqual({ purchase: 8.25, sale: 12.5, currency: "AZN" })
     expect((await change(id, { ...fieldsOf(card.item), price: 13, purchasePrice: 9, updatedAt: card.item.updatedAt })).status).toBe(200)
     expect((await rls.runWithTenant(ORG, () => defaultPrices(ORG, [id]))).get(id)).toEqual({ purchase: 9, sale: 13, currency: "AZN" })
+
+    // What the document asks for a line: «Поступление» — the purchase price, «Реализация» — the sale, the rest — none.
+    const asked = async (kind: string, name = "Sement M400") => (await level(`?search=${encodeURIComponent(name)}&document=${kind}`)).body.data.items.map((one: { price?: string }) => one.price)
+    expect([await asked("receipt"), await asked("sale"), await asked("writeoff"), await asked("")]).toEqual([["9.00"], ["13.00"], [""], [undefined]])
+    as("viewer")
+    expect([await asked("receipt"), await asked("sale")]).toEqual([[""], ["13.00"]])
+    as("admin")
+    // No price, a price in another money and one worked out by quantity are left to the person.
+    const bare = (await create({ name: "Qiymətsiz mal", price: 0, purchasePrice: null })).body.data.id as string
+    const dollars = (await create({ name: "Dollarla mal", price: 20, purchasePrice: 15 })).body.data.id as string
+    const tiered = (await create({ name: "Pilləli mal", price: 30, purchasePrice: 25 })).body.data.id as string
+    await rls.runWithRlsBypass(async () => {
+      await prisma.product.update({ where: { id: dollars }, data: { currency: "USD" } })
+      await prisma.productCost.update({ where: { productId: dollars }, data: { currency: "USD" } })
+      await prisma.product.update({ where: { id: tiered }, data: { priceMode: "tiered" } })
+    })
+    expect(bare).toBeTruthy()
+    for (const name of ["Qiymətsiz mal", "Dollarla mal"]) expect([await asked("receipt", name), await asked("sale", name)]).toEqual([[""], [""]])
+    expect([await asked("receipt", "Pilləli mal"), await asked("sale", "Pilləli mal")]).toEqual([["25.00"], [""]])
   })
 
   it("u2-B-206: «Номенклатура» and the CRM catalog are one list, and «Продажа» is the CRM product's price", async () => {

@@ -111,11 +111,15 @@ const filledLines = (lines: readonly FilledLine[]): FormLine[] => lines.map((lin
   quantity: shown(line.quantity, SCALE.quantity), price: shown(line.price, SCALE.price), vatRate: line.vatRate,
 }))
 
+/** An item as a line takes it; `price` — the price of its card for this kind of document (rule B-205), empty where there is none. */
+interface FoundItem { id: string; name: string; unit: string; vatRate: VatRate | null; price?: string }
+const linePrice = (item: { price?: string }) => (item.price ? shown(item.price, SCALE.price) : "")
+
 /** The item of a line: a search through «Номенклатура». */
-function ItemPicker({ line, disabled, invalid, onPick }: { line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: { id: string; name: string; unit: string; vatRate: VatRate | null }) => void }) {
+function ItemPicker({ kind, line, disabled, invalid, onPick }: { kind: DocumentKind; line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
   const t = useTranslations("erpDocuments")
   const [query, setQuery] = useState(line.itemName)
-  const [found, setFound] = useState<{ id: string; name: string; unit: string; vatRate: VatRate | null }[] | null>(null)
+  const [found, setFound] = useState<FoundItem[] | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => { setQuery(line.itemName) }, [line.itemName])
   const search = (text: string) => {
@@ -124,7 +128,7 @@ function ItemPicker({ line, disabled, invalid, onPick }: { line: FormLine; disab
     if (!text.trim()) { setFound(null); return }
     timer.current = setTimeout(async () => {
       try {
-        const answer = await warehouseRequest<{ items: { id: string; name: string; unit: string; vatRate: VatRate | null }[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}`)
+        const answer = await warehouseRequest<{ items: FoundItem[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}&document=${kind}`)
         setFound(answer.items.slice(0, 20))
       } catch {
         setFound([])
@@ -198,7 +202,7 @@ function CounterpartyPicker({ form, disabled, invalid, onPick }: { form: Form; d
   )
 }
 
-interface Pickable { id: string; name: string; unit: string; vatRate: VatRate | null; stock: string }
+interface Pickable extends FoundItem { stock: string }
 
 /**
  * «Подбор» («Seçmə», rule B-306): the goods with what is on the document's warehouse at its date; a quantity typed next
@@ -527,13 +531,15 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
     const { lines } = await warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?stocktaking=${encodeURIComponent(form!.stocktakingId)}`)
     change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity) })) })
   })
-  /** «Подбор» hands its lines over: a line for each item taken, the price to be typed. */
+  /** The price of a line whose item was just chosen: the card's; without one, another item's price does not stay. */
+  const priceAfter = (line: FormLine, item: FoundItem) => (lineForm !== "vat" ? line.price : linePrice(item) || (line.itemId ? "" : line.price))
+  /** «Подбор» hands its lines over: a line for each item taken, with the price of its card. */
   const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
     setForm((before) => {
       if (!before) return before
       const lines = [...before.lines]
       for (const { item, quantity } of picked) {
-        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, vatRate: item.vatRate ?? "18", accounted: counting ? item.stock : "" })
+        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: linePrice(item), vatRate: item.vatRate ?? "18", accounted: counting ? item.stock : "" })
       }
       return { ...before, lines }
     })
@@ -818,8 +824,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                         <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
                         {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-3 py-1.5">
-                          <ItemPicker line={line} disabled={!editable} invalid={isProblem("itemId", no)}
-                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", accounted: "" })} />
+                          <ItemPicker kind={kind} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
+                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "" })} />
                           {problemLine("itemId", no)}
                         </td>
                         {byWarehouse && (
