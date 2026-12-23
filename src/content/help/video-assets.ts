@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261222-ai-agent-common"
+const HELP_VIDEO_ASSET_VERSION = "20261223-personnel"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -281,6 +281,23 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "mtm-activity", routes: ["/mtm/activity"], helpSlugs: ["mtm-activity"] },
   // Personnel → Leave (filmed 2026-12-20): a request from Time approved, the calendar, balances from the hire date, an order.
   { slug: "personnel-leave", routes: ["/mtm/attendance/leave"] },
+  // Personnel (filmed 2026-12-22 in `demo`): the personal file, documents for signature, «Kabinetim», announcements.
+  { slug: "personnel-dossier", routes: ["/mtm/attendance/people/*"] },
+  { slug: "personnel-kabinet", routes: [] },
+  { slug: "personnel-documents", routes: ["/mtm/attendance/documents"] },
+  { slug: "personnel-announcements", routes: ["/mtm/attendance/announcements"] },
+  // Personnel, the other sections (filmed 2026-12-22 on a stand with an invented company). The first menu entry plays them all.
+  {
+    slug: "personnel-today",
+    routes: ["/mtm/attendance"],
+    tour: true,
+    more: ["personnel-timesheet", "personnel-leave", "personnel-people", "personnel-dossier", "personnel-documents", "personnel-announcements", "personnel-explanations", "personnel-reports", "personnel-settings", "personnel-kabinet"],
+  },
+  { slug: "personnel-timesheet", routes: ["/mtm/attendance/timesheet"] },
+  { slug: "personnel-people", routes: ["/mtm/attendance/people"], more: ["personnel-dossier", "personnel-kabinet"] },
+  { slug: "personnel-explanations", routes: ["/mtm/attendance/explanations"] },
+  { slug: "personnel-reports", routes: ["/mtm/attendance/reports"] },
+  { slug: "personnel-settings", routes: ["/mtm/attendance/settings"] },
   { slug: "mtm-reports", routes: ["/mtm/reports"], helpSlugs: ["mtm-reports"] },
   { slug: "mtm-settings", routes: ["/mtm/settings"], helpSlugs: ["mtm-settings"] },
   // The guided demo's intro clips (src/lib/demo-center/journey). Filmed on the
@@ -401,6 +418,16 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   davinci: "Da Vinci",
   "record-discussion": "Discussion on a Card",
   "personnel-leave": "Personnel · Leave",
+  "personnel-dossier": "Personnel · The Personal File",
+  "personnel-kabinet": "Personnel · My Kabinet",
+  "personnel-documents": "Personnel · Documents",
+  "personnel-announcements": "Personnel · Announcements and Birthdays",
+  "personnel-today": "Personnel · Today",
+  "personnel-timesheet": "Personnel · Timesheet",
+  "personnel-people": "Personnel · Employees",
+  "personnel-explanations": "Personnel · Explanations",
+  "personnel-reports": "Personnel · Reports",
+  "personnel-settings": "Personnel · Settings",
   "skill-routing": "Skill Routing",
   "sla-policies": "SLA Policies",
   "voip-insights": "Conversation Intelligence",
@@ -611,6 +638,16 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },
+  "personnel-dossier": { az: "Şəxsi iş", ru: "Личное дело" },
+  "personnel-kabinet": { az: "Kabinetim", ru: "Кабинет сотрудника" },
+  "personnel-documents": { az: "Sənədlər", ru: "Документы" },
+  "personnel-announcements": { az: "Elanlar və ad günləri", ru: "Объявления и дни рождения" },
+  "personnel-today": { az: "Bu gün", ru: "Сегодня" },
+  "personnel-timesheet": { az: "Tabel", ru: "Табель" },
+  "personnel-people": { az: "Əməkdaşlar", ru: "Сотрудники" },
+  "personnel-explanations": { az: "İzahatlar", ru: "Объяснительные" },
+  "personnel-reports": { az: "Hesabatlar", ru: "Отчёты" },
+  "personnel-settings": { az: "Parametrlər", ru: "Настройки" },
   "loyalty-builder": { az: "Loyallıq konstruktoru", ru: "Конструктор лояльности" },
   "loyalty-dashboard": { az: "Loyallıq paneli", ru: "Панель лояльности" },
   "loyalty-tiers": { az: "Loyallıq səviyyələri", ru: "Уровни лояльности" },

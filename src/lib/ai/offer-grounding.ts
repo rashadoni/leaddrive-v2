@@ -110,6 +110,15 @@ export function offerNumbersIn(raw: string): Set<string> {
   return out
 }
 
+/** Суммы, стоящие у валюты: «145 000 AZN», «₼25». Без процентов и чисел после слова о цене. */
+export function moneyIn(raw: string): Set<string> {
+  const text = fold(raw)
+  const out = new Set<string>()
+  collect(MONEY_AFTER_RE, text, out)
+  collect(MONEY_BEFORE_RE, text, out)
+  return out
+}
+
 const ANY_NUM_RE = new RegExp(NUM, "gu")
 
 /**

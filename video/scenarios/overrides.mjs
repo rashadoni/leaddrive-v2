@@ -42,6 +42,9 @@
  *  - NEVER click «Təsdiqlə» in the queue: approving really executes the action.
  *    The cursor rests on it while the narration explains it — that is enough.
  */
+// «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
+import personnel from "./personnel.mjs";
+import personnelSections from "./personnel-sections.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1088,6 +1091,8 @@ const AG_BELL = ["[data-testid='global-header-actions'] button:has(svg.lucide-be
 const AG_PRICES = "Nümunə Ev — Bakıda yeni tikilidə mənzillər.\nOfis: Nizami küçəsi 100, hər gün 10:00–19:00.\nQiymətlər:\n1 otaqlı mənzil — 98 000 AZN-dən\n2 otaqlı mənzil — 145 000 AZN-dən\nİlkin ödəniş — 20%\nParkinq yeri — 15 000 AZN";
 
 export default {
+  ...personnel,
+  ...personnelSections,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },
