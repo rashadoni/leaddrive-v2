@@ -22,7 +22,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20261223-loyalty"
+const HELP_VIDEO_ASSET_VERSION = "20261224-inbox-materials"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -186,6 +186,8 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "inbox-ai-memory", routes: [] },
   { slug: "inbox-unanswered-alert", routes: ["/inbox/analytics/unanswered-alert"] },
   { slug: "inbox-silent-customers", routes: ["/inbox/chatbot-rules"], helpSlugs: ["chatbot-rules"] },
+  // «Materiallar» (filmed 2026-12-23, the same made-up developer): the library, a file in a reply and a file in a rule.
+  { slug: "inbox-materials", routes: ["/inbox/materials"], helpSlugs: ["inbox-materials"] },
   { slug: "escalation", routes: ["/settings/escalation"], helpSlugs: ["escalation"] },
   { slug: "complaints", routes: ["/complaints"] },
   { slug: "agent-desktop", routes: ["/support/agent-desktop"] },
@@ -381,6 +383,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "inbox-ai-memory": "AI Remembers the Customer",
   "inbox-unanswered-alert": "Unanswered Customer Alert",
   "inbox-silent-customers": "Silent Customers",
+  "inbox-materials": "Materials",
   "inbox-automation": "Inbox Automation",
   "lead-rules": "Lead Rules",
   "loyalty-builder": "Loyalty Builder",
@@ -647,6 +650,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "inbox-ai-memory": { az: "AI müştərini xatırlayır", ru: "ИИ помнит клиента" },
   "inbox-unanswered-alert": { az: "Cavabsız müştəri xəbərdarlığı", ru: "Оповещение о клиенте без ответа" },
   "inbox-silent-customers": { az: "Susan müştərilər", ru: "Молчащие клиенты" },
+  "inbox-materials": { az: "Materiallar", ru: "Материалы" },
   "voip-insights-call": { az: "Zəngin kartı", ru: "Карточка звонка" },
   "voip-insights-people": { az: "Operatorlar və keyfiyyət siyahısı", ru: "Операторы и чек-лист" },
   "personnel-leave": { az: "Məzuniyyətlər", ru: "Отпуска" },
