@@ -26863,6 +26863,36 @@ model ErpDocumentLine {
   @@map("erp_document_lines")
 }
 
+/// «MCP Connect» (src/lib/mcp): one person's CRM connected to their own Claude or ChatGPT. Reads only, as that
+/// person. No secret is stored: the code and the tokens are signatures over this row's id, and the row is asked on
+/// every request, so ending it here ends the access at once.
+model McpConnection {
+  id                 String    @id @default(cuid())
+  organizationId     String
+  userId             String
+  /// Which assistant, told by where its sign-in returns to: `claude`, `chatgpt` or `local`.
+  app                String
+  clientRef          String
+  redirectUri        String
+  codeChallenge      String
+  codeExpiresAt      DateTime
+  codeUsedAt         DateTime?
+  /// The credential state the person approved with: a new password or «log out everywhere» ends the connection.
+  sessionFingerprint String
+  identityClaims     Json?
+  refreshGeneration  Int       @default(0)
+  refreshedAt        DateTime?
+  lastUsedAt         DateTime?
+  callCount          Int       @default(0)
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  revokedById        String?
+  createdAt          DateTime  @default(now())
+
+  @@index([organizationId, userId], map: "mcp_connections_person_idx")
+  @@map("mcp_connections")
+}
+
 /// The head of a posting (ERP card 015): only ever added to.
 model ErpPosting {
   organizationId String

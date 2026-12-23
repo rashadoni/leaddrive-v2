@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { TENANT_AI_SCENARIOS } from "@/lib/tenant-ai-access"
 import { describe, expect, it } from "vitest"
 import { isCrmCapabilityAvailable } from "@/lib/crm-product-availability"
 import { navItems } from "@/lib/nav-items"
@@ -62,7 +63,10 @@ describe("user card and reviewer dialog: every sidebar section has a tick", () =
 
 describe("tenant editor: a page behind its own flag gets a switch from the sidebar", () => {
   it("lists every nav flag on its page row", () => {
-    const flagged = served.filter((item) => item.feature)
+    // A page under Settings has no row in the module card; its flag must have a switch in the AI card instead.
+    const settingsFlags = served.filter((item) => item.feature && item.group === "Settings").map((item) => item.feature)
+    for (const flag of settingsFlags) expect(TENANT_AI_SCENARIOS.map((scenario) => scenario.auto as string), flag).toContain(flag)
+    const flagged = served.filter((item) => item.feature && item.group !== "Settings")
     expect(flagged.length).toBeGreaterThan(0)
     expect(TENANT_PAGE_FEATURES).toEqual([...new Set(flagged.map((item) => item.feature))])
     for (const item of flagged) {
