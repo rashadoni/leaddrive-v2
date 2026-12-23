@@ -704,9 +704,9 @@ export default {
       },
       {
         route: "/warehouse/posting", ready: tid("posting-form"),
-        voice: v("Bir qayda da var: proqram qalıqdan çox malı buraxmır. Bu, söndürülmüş tənzimləmədir və hələ yandırılmır, ona görə qalıq mənfiyə düşmür.",
-          "И ещё одно правило: программа не выпускает товара больше, чем есть. Эта настройка выключена, и включить её пока нельзя, поэтому остаток не уходит в минус.",
-          "And there is one more rule: the program does not let out more goods than there are. This setting is off and cannot be switched on yet, so the balance never goes below zero."),
+        voice: v("Bir qayda da var: proqram anbarda olandan artıq malı buraxmır. Qalığın mənfiyə düşməsinə icazə verən tənzimləmə söndürülüb, birinci versiyada onu yandırmaq olmaz.",
+          "И ещё одно правило: программа не выпускает товара больше, чем есть на складе. Настройка, которая разрешает остатку уйти в минус, выключена, и в первой версии включить её нельзя.",
+          "And there is one more rule: the program does not let out more goods than the warehouse has. The setting that allows a balance below zero is off, and the first version does not let you switch it on."),
         do: async (p, l, h) => { await h.holdUntil(0.3); await h.moveTo([`${tid("posting-form")} label`, tid("posting-form")]); await h.holdUntil(0.65); await h.moveTo([tid("negative-stock-closed")]); },
       },
     ],
@@ -803,9 +803,9 @@ export default {
         do: async (p, l, h) => { await h.holdUntil(0.35); await h.moveTo(["main table tbody tr >> nth=2"]); await h.holdUntil(0.7); await h.moveTo(["main table tbody tr >> nth=5"]); },
       },
       {
-        voice: v("Hesabı kodu və ya adı ilə tapırsınız. Məsələn, iki yüz beş — mallar. Sətrə basanda onun təsviri açılır: nə üçündür və necə işləyir.",
-          "Счёт находите по коду или названию. Например, двести пять — товары. Нажмите на строку, и откроется описание: для чего он и как работает.",
-          "You find an account by its code or name. For example, two hundred and five is goods. Press the row, and its description opens: what it is for and how it works."),
+        voice: v("Hesabı kodu və ya adı ilə tapırsınız. Məsələn, iki yüz beş — mallar. Sətrə basanda onun təsviri açılır: növü, nəyə görə bölündüyü və subhesabları.",
+          "Счёт находите по коду или названию. Например, двести пять — товары. Нажмите на строку, и откроется описание: вид счёта, по чему он делится и его субсчета.",
+          "You find an account by its code or name. For example, two hundred and five is goods. Press the row, and its description opens: its kind, what it is split by, and its sub-accounts."),
         do: async (p, l, h) => { await h.holdUntil(0.2); await type(p, h, "main input[type=search], main input[placeholder]", "205", 0.45); await h.sleep(700); await h.holdUntil(0.62); await h.click(["main table tbody tr:has-text('205') button", "main table tbody tr:has-text('205')"]); },
       },
       {
