@@ -24,9 +24,13 @@ import {
   type MemoryRow,
 } from "@/lib/inbox/ai-memory"
 import { CARD_CHANNELS_MAX, QUOTE_STATES, crmCardBlock, type CrmCard, type QuoteState } from "@/lib/inbox/ai-memory-card"
+import { readStoredMemory, summaryBlock } from "@/lib/inbox/ai-memory-summary"
 
-/** The conversation for the model, and the CRM card that goes into the customer context ("" — nothing to say). */
-export type RememberedConversation = ConversationMemory & { card: string }
+/**
+ * The conversation for the model, and what goes into the customer context beside it ("" — nothing to
+ * say): the summary of what is older than the messages read, and the CRM card.
+ */
+export type RememberedConversation = ConversationMemory & { summary: string; card: string }
 
 const DEFAULT_ZONE = "Asia/Baku"
 type Language = "az" | "ru" | "en"
@@ -210,6 +214,8 @@ export async function loadCustomerCard(input: {
 /**
  * The conversation for the reply to `current`, or null — the switch is off, the conversation has no
  * stored message yet, or it could not be read. Null means «answer as before», never «answer nothing».
+ *
+ * Nothing written before «Yaddaşı sil» was pressed is read: not as a message, not as the summary.
  */
 export async function loadConversationMemory(input: {
   organizationId: string
@@ -228,20 +234,32 @@ export async function loadConversationMemory(input: {
   }
   if (!settings.enabled) return null
   try {
+    const kept: { aiMemory: unknown } | null = await prisma.socialConversation.findFirst({
+      where: { id: conversationId, organizationId },
+      select: { aiMemory: true },
+    })
+    const stored = readStoredMemory(kept?.aiMemory)
+    const forgotten = stored.forgetBefore ? new Date(stored.forgetBefore) : null
     const rows: MemoryRow[] = await prisma.channelMessage.findMany({
-      where: { organizationId, conversationId },
+      where: { organizationId, conversationId, ...(forgotten ? { createdAt: { gt: forgotten } } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: MEMORY_ROWS,
       select: { direction: true, body: true, status: true, metadata: true, createdAt: true },
     })
-    if (rows.length === 0) return null
+    // Without «Yaddaşı sil» an empty conversation is one this path does not know: answer as before.
+    // After it, «nothing to read» is the answer — the old session's history must not come back.
+    if (rows.length === 0 && !forgotten) return null
     const memory = rememberConversation([...rows].reverse(), input.current, {
       render: (row) => messageForModel(row.body ?? "", row.metadata),
       withheld: (text) => !screenInboundCustomerTexts([text]).allowed,
     })
     const now = input.now ?? new Date()
     const card = await loadCustomerCard({ organizationId, conversationId, now, language: settings.language })
-    return { ...memory, card: crmCardBlock(card, { now, timeZone: settings.timeZone }) }
+    // The summary was written from customers' words: it passes the same screen before the model reads it.
+    const summary = stored.text && screenInboundCustomerTexts([stored.text]).allowed
+      ? summaryBlock(stored, { timeZone: settings.timeZone, windowRows: rows.length })
+      : ""
+    return { ...memory, summary, card: crmCardBlock(card, { now, timeZone: settings.timeZone }) }
   } catch (error) {
     console.error("[ai-memory] the conversation could not be read:", error instanceof Error ? error.message : error)
     return null

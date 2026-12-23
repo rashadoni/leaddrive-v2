@@ -783,8 +783,9 @@ export async function generateChannelAiReply(opts: {
     `\nCOMPANY_ADDRESS_REQUESTED=${companyAddressRequested ? "true" : "false"}` +
     `\nAPPROVED_COMPANY_ADDRESS_CONFIGURED=${approvedCompanyAddress ? "true" : "false"}` +
     `\nДата: ${new Date().toISOString().split("T")[0]}` +
-    // What the CRM knows about this person (lib/inbox/ai-memory-card): customer context, never a fact for the price rule.
-    (memory?.card ?? "")
+    // What was said before the messages the model reads (lib/inbox/ai-memory-summary) and what the CRM knows
+    // about this person (lib/inbox/ai-memory-card): customer context, never a fact for the price rule.
+    (memory?.summary ?? "") + (memory?.card ?? "")
   const pii = new PiiMasker()
   if (realName) pii.addKnownNames([realName])
   const maskedSystemPrompt = pii.mask(systemPrompt)

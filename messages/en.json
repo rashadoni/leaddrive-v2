@@ -41486,7 +41486,31 @@
     "meetingSaved": "Meeting booked",
     "customerSince": "since {date}",
     "channelsLabel": "Channels this customer writes on",
-    "openCrmContact": "Open in CRM →"
+    "openCrmContact": "Open in CRM →",
+    "memoryTitle": "What the AI remembers",
+    "memoryEarlier": "What happened earlier",
+    "memoryWritten": "Written on {date}",
+    "memoryReadsAll": "The AI reads every message of this conversation ({count}).",
+    "memoryReadsLast": "The AI reads the last {count, plural, one {# message} other {# messages}} of this conversation.",
+    "memorySummaryLater": "A summary of the earlier messages is written once the conversation goes quiet.",
+    "memoryReadsNothing": "The AI reads nothing of this conversation yet.",
+    "memoryCrm": "It also sees from the CRM",
+    "memoryKind": {
+      "lead": "the lead's status",
+      "deal": "the open deal",
+      "quote": "the quote that was sent",
+      "meeting": "the booked meeting",
+      "task": "a planned task"
+    },
+    "memoryOtherChannel": "the {channel} conversation",
+    "memoryForgotten": "Memory erased on {date}. The AI reads nothing written before that.",
+    "memoryForgottenBy": "Erased by {name}.",
+    "memoryForget": "Erase memory",
+    "memoryForgetTitle": "Erase the AI's memory?",
+    "memoryForgetText": "The AI will no longer read anything written with this customer up to now — neither the messages nor the summary. The conversation itself and the CRM data stay. This cannot be undone.",
+    "memoryForgetting": "Erasing…",
+    "memoryForgetDone": "The AI's memory was erased",
+    "memoryForgetFailed": "The memory could not be erased. Try again a little later."
   },
   "procurement": {
     "suppliers": {

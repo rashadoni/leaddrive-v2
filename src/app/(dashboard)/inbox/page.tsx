@@ -96,6 +96,7 @@ import { QuickActions } from "@/components/inbox/customer-panel/quick-actions"
 import { JourneyCard } from "@/components/inbox/customer-panel/journey-card"
 import { DealCard } from "@/components/inbox/customer-panel/deal-card"
 import { ReminderCard } from "@/components/inbox/customer-panel/reminder-card"
+import { AiMemoryCard } from "@/components/inbox/customer-panel/ai-memory-card"
 import { MeetingDialog } from "@/components/inbox/customer-panel/meeting-dialog"
 import { useConversationPanel } from "@/components/inbox/customer-panel/use-conversation-panel"
 import { ConversationLearningBanner, LearningAnswerMark, useConversationLearning } from "@/components/inbox-learning/conversation-learning"
@@ -4978,6 +4979,15 @@ export default function InboxV2Page() {
                   {panelClient && canWriteTasks ? (
                     <ReminderCard related={panelClient} headers={headers} userId={myUserId} refreshKey={panelRefresh} />
                   ) : null}
+
+                  {/* «AI nəyi xatırlayır» — what the AI reads when it answers this customer, and «Yaddaşı sil».
+                      Draws itself only where the company's AI remembers its customers. */}
+                  <AiMemoryCard
+                    conversationId={selectedConvo.socialConversationId}
+                    threadConversationIds={customerThread.conversationIds}
+                    headers={headers}
+                    refreshKey={panelRefresh}
+                  />
 
                 </>
               )
