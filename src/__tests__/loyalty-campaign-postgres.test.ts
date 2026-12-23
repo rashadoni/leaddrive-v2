@@ -420,6 +420,17 @@ const reading = (over: Record<string, unknown> = {}) => ({
     const waiting = await stateOf(id, "admin")
     expect(waiting.rules.prizes[0].total).toBe(100)
     expect(waiting.pending).toMatchObject({ byName: "rauf", mine: false, changes: [{ what: "prize_total", from: 100, to: 200 }] })
+    expect(waiting.pending.rules.prizes[0].total).toBe(200)
+    // The form goes on from the waiting change. A new name sent with it does not make it the renamer's own: she may
+    // still approve it, and he may not.
+    expect((await save(id, more, "admin")).body.code).toBe("NOTHING_CHANGED")
+    expect((await save(id, { ...more, name: "Başqa ad" }, "admin")).body.data).toMatchObject({ proposed: false })
+    expect(await stateOf(id, "admin")).toMatchObject({ name: "Başqa ad", pending: { byName: "rauf", mine: false }, rules: { prizes: [{ total: 100 }] } })
+    // The old rules put back by hand take the change away.
+    const before = { ...more, name: "Başqa ad", prizes: [{ id: bag, name: "Çanta", total: 100, chance: 10_000, daily: 100 }] }
+    expect((await save(id, before)).body.data).toMatchObject({ proposed: false })
+    expect((await stateOf(id)).pending).toBeNull()
+    expect((await save(id, { ...more, name: "Başqa ad" })).body.data).toMatchObject({ proposed: true })
     expect((await act(id, "approve_change", "rauf")).body.code).toBe("OWN_CHANGE")
     expect((await act(id, "approve_change", "admin")).status).toBe(200)
     expect(await stateOf(id)).toMatchObject({ pending: null, rules: { prizes: [{ id: bag, total: 200 }] } })

@@ -49,7 +49,8 @@ export function draftOf(state: CampaignState | null): Draft {
     const endsOn = addDays(startsOn, FIRST_LENGTH - 1)
     return { name: "", startsOn, endsOn, collectUntil: addDays(endsOn, COLLECT_DAYS), minItems: "3", dailyReceipts: "3", collectNote: "", products: [NEW_PRODUCT], prizes: [NEW_PRIZE], stores: [] }
   }
-  const { rules } = state
+  // A change waiting for approval is what the next one goes on from: read from the old rules, it would silently undo it.
+  const rules = state.pending?.rules ?? state.rules
   return {
     name: state.name,
     startsOn: rules.startsOn,
