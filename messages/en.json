@@ -31307,6 +31307,9 @@
   },
   "mcpConnect": {
     "consent": {
+      "cannotChange": "Quotes, invoices and contracts it only drafts. It cannot delete, send to customers or sign.",
+      "write": "Let it create and change records",
+      "writeHint": "Each time it first shows what it will write and asks you. Without the tick it only reads.",
       "title": "Connect {app} to LeadDrive CRM?",
       "as": "The CRM will be read as you: {person}, {company}.",
       "sees": "It sees only what you see in the CRM: the same sections, records and hidden fields.",
@@ -31339,7 +31342,12 @@
       }
     },
     "settings": {
-      "subtitle": "Employees ask your CRM questions in their own Claude or ChatGPT. Each signs in as themselves and sees only what they may see here. Read only.",
+      "write": "Create and change records",
+      "writeOn": "Allowed to those who ticked it when connecting: customers, deals, tasks, meetings, and drafts of quotes, invoices and contracts. Nothing is deleted or sent to a customer. Whoever connected earlier connects again.",
+      "writeOff": "Not allowed: assistants only read.",
+      "mayWrite": "reads and writes",
+      "readsOnly": "reads only",
+      "subtitle": "Employees ask your CRM questions in their own Claude or ChatGPT. Each signs in as themselves and sees only what they may see here.",
       "switch": "MCP Connect",
       "isOn": "On: employees can connect their assistant.",
       "isOff": "Off: nobody can connect, and connected assistants get no answer.",

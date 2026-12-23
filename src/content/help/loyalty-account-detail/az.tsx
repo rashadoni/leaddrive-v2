@@ -4,7 +4,7 @@
  * D8 Loyalty — fərdi hesab səhifəsi (Azərbaycanca).
  * Loyallıq proqramı idarə panelindəki top siyahıdan açılan drill-down:
  * üzv başlığı (ad, e-poçt, telefon, səviyyə nişanı, mövcud + ümumi
- * ballar), iki admin əməliyyatı (əl ilə bal yazma və silmə, böyük
+ * xallar), iki admin əməliyyatı (əl ilə xal yazma və silmə, böyük
  * əməliyyat üçün təsdiq kartı ilə) və tam əməliyyat tarixçəsi («Daha
  * çox» səhifələmə ilə). Bu səhifənin ilk help məqaləsidir.
  */
@@ -22,12 +22,12 @@ export default function loyaltyaccountdetailHelpAz() {
     <div className="space-y-6">
       <HelpScenario
         persona="Loyallıq proqramı administratoru və ya müştəri xidməti operatorusunuz"
-        goal="Bir üzvün bal balansına baxmaq, əl ilə bal yazmaq və ya silmək və hər dəyişikliyin əməliyyat tarixçəsində iz buraxdığını yoxlamaq"
+        goal="Bir üzvün xal balansına baxmaq, əl ilə xal yazmaq və ya silmək və hər dəyişikliyin əməliyyat tarixçəsində iz buraxdığını yoxlamaq"
       >
         Bu səhifəyə Loyallıq proqramının idarə panelindəki üzv siyahısından bir adın üstünə klikləməklə
         çatırsınız (URL-də hesabın id-si olur). Yuxarı solda{" "}
         <HelpKey>Loyallıq proqramına qayıt</HelpKey> keçidi sizi idarə panelinə geri qaytarır. Bütün hesab,
-        balans və əməliyyatlar yalnız sizin təşkilatınıza aiddir. Etdiyiniz hər bal yazma/silmə dərhal
+        balans və əməliyyatlar yalnız sizin təşkilatınıza aiddir. Etdiyiniz hər xal yazma/silmə dərhal
         yadda saxlanır və yuxarıdakı balans rəqəmləri ilə aşağıdakı tarixçə avtomatik yenilənir.
       </HelpScenario>
 
@@ -36,8 +36,8 @@ export default function loyaltyaccountdetailHelpAz() {
           Səhifə üç hissədən ibarətdir. Yuxarıda <strong>üzv başlığı kartı</strong>: solda mükafat
           ikonası ilə üzvün adı (ad yoxdursa «Naməlum üzv»), altında e-poçt və telefon, sağda isə varsa
           rəngli <strong>səviyyə nişanı</strong> (məs. <em>gold</em>, <em>silver</em>). Kartın aşağısında
-          iki böyük rəqəm: <strong>Mövcud ballar</strong> və <strong>Ümumi ballar</strong>. Ortada iki
-          əməliyyat kartı — solda <strong>Bal yaz</strong>, sağda <strong>Bal sil</strong>. Ən altda{" "}
+          iki böyük rəqəm: <strong>Mövcud xallar</strong> və <strong>Ümumi xallar</strong>. Ortada iki
+          əməliyyat kartı — solda <strong>Xal yaz</strong>, sağda <strong>Xal sil</strong>. Ən altda{" "}
           <strong>Əməliyyat tarixçəsi</strong> siyahısı.
         </p>
         <dl className="rounded-md border p-3">
@@ -45,17 +45,17 @@ export default function loyaltyaccountdetailHelpAz() {
             Üzvün cari səviyyəsi (bronze/silver/gold/platinum/diamond) — yalnız təyin olunubsa görünür;
             altında «Səviyyə yüksəldi …» qeydi ola bilər.
           </HelpDef>
-          <HelpDef term="Mövcud ballar">
-            Üzvün hazırda sərf edə biləcəyi (silinə bilən) balans. Bal silmə bundan çıxır.
+          <HelpDef term="Mövcud xallar">
+            Üzvün hazırda sərf edə biləcəyi (silinə bilən) balans. Xal silmə bundan çıxır.
           </HelpDef>
-          <HelpDef term="Ümumi ballar">
+          <HelpDef term="Ümumi xallar">
             Üzvün bütün vaxt ərzində qazandığı cəm — silmə bunu azaltmır, yalnız səviyyəni müəyyən edir.
           </HelpDef>
-          <HelpDef term="Bal yaz">
-            Hesaba əl ilə bal əlavə etmə forması (yaşıl). Həm mövcud, həm ümumi balansı artırır.
+          <HelpDef term="Xal yaz">
+            Hesaba əl ilə xal əlavə etmə forması (yaşıl). Həm mövcud, həm ümumi balansı artırır.
           </HelpDef>
-          <HelpDef term="Bal sil">
-            Mövcud balansdan bal çıxma forması (mavi). Yalnız mövcud balans qədər silə bilərsiniz.
+          <HelpDef term="Xal sil">
+            Mövcud balansdan xal çıxma forması (mavi). Yalnız mövcud balans qədər silə bilərsiniz.
           </HelpDef>
           <HelpDef term="Əməliyyat tarixçəsi">
             Hər dəyişikliyin sətri: növ (yaz/sil/bitmə/düzəliş), səbəb, ±dəyişiklik və nə qədər əvvəl
@@ -63,7 +63,7 @@ export default function loyaltyaccountdetailHelpAz() {
           </HelpDef>
         </dl>
         <p>
-          Hər iki əməliyyat formasında bir <strong>Ballar</strong> sahəsi (yalnız müsbət tam ədəd), bir{" "}
+          Hər iki əməliyyat formasında bir <strong>Xallar</strong> sahəsi (yalnız müsbət tam ədəd), bir{" "}
           <strong>Səbəb (məcburi deyil)</strong> sahəsi və göndərmə düyməsi var. Tarixçə sətrində dəyişiklik
           müsbətdirsə yaşıl «+», mənfidirsə qırmızı göstərilir; bəzi sətirlərdə yanında <HelpKey>(LT +N)</HelpKey>{" "}
           (ümumi balansa təsir) qeydi olur. Tarixçə altında, daha köhnə əməliyyatlar varsa,{" "}
@@ -71,10 +71,10 @@ export default function loyaltyaccountdetailHelpAz() {
         </p>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: üzvə əl ilə bal yaz">
+      <HelpSection title="Addım-addım: üzvə əl ilə xal yaz">
         <HelpStep n={1}>
           <p>
-            Sol əməliyyat kartında (<strong>Bal yaz</strong>) <strong>Ballar</strong> sahəsinə müsbət bir
+            Sol əməliyyat kartında (<strong>Xal yaz</strong>) <strong>Xallar</strong> sahəsinə müsbət bir
             rəqəm yazın — məsələn 250.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
@@ -96,21 +96,21 @@ export default function loyaltyaccountdetailHelpAz() {
             Yaşıl <HelpKey>Yaz</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Düymədə fırlanan göstərici görünür, sonra sahələr təmizlənir; <strong>Mövcud ballar</strong> və{" "}
-            <strong>Ümumi ballar</strong> rəqəmləri artır və aşağıdakı tarixçənin başında yeni yaşıl «+N»
+            Düymədə fırlanan göstərici görünür, sonra sahələr təmizlənir; <strong>Mövcud xallar</strong> və{" "}
+            <strong>Ümumi xallar</strong> rəqəmləri artır və aşağıdakı tarixçənin başında yeni yaşıl «+N»
             sətri peyda olur.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Addım-addım: üzvün balını sil">
+      <HelpSection title="Addım-addım: üzvün xalını sil">
         <HelpStep n={1}>
           <p>
-            Sağ əməliyyat kartında (<strong>Bal sil</strong>) <strong>Ballar</strong> sahəsinə silinəcək
+            Sağ əməliyyat kartında (<strong>Xal sil</strong>) <strong>Xallar</strong> sahəsinə silinəcək
             rəqəmi yazın. İstəsəniz <strong>Səbəb</strong> də əlavə edin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Mövcud baldan çox rəqəm yazıb göndərsəniz, «N silə bilmərik — yalnız M mövcuddur» qırmızı
+            Mövcud xaldan çox rəqəm yazıb göndərsəniz, «N silə bilmərik — yalnız M mövcuddur» qırmızı
             xəbərdarlığı çıxır və əməliyyat icra olunmur.
           </HelpCallout>
         </HelpStep>
@@ -119,17 +119,17 @@ export default function loyaltyaccountdetailHelpAz() {
             Mavi <HelpKey>Sil</HelpKey> düyməsini basın.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Uğurlu olduqda sahələr təmizlənir, <strong>Mövcud ballar</strong> azalır (<strong>Ümumi
-            ballar</strong> dəyişmir) və tarixçədə qırmızı «−N» sətri görünür.
+            Uğurlu olduqda sahələr təmizlənir, <strong>Mövcud xallar</strong> azalır (<strong>Ümumi
+            xallar</strong> dəyişmir) və tarixçədə qırmızı «−N» sətri görünür.
           </HelpCallout>
         </HelpStep>
         <HelpStep n={3}>
           <p>
-            Əgər rəqəm böyükdürsə (1000 və daha çox bal), göndərəndə dərhal icra olunmur — əvvəlcə təsdiq
+            Əgər rəqəm böyükdürsə (1000 və daha çox xal), göndərəndə dərhal icra olunmur — əvvəlcə təsdiq
             kartı açılır.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Forma yerinə «Böyük əməliyyatı təsdiqləyin» kartı çıxır: «Siz N bal üçün … əməliyyatını icra
+            Forma yerinə «Böyük əməliyyatı təsdiqləyin» kartı çıxır: «Siz N xal üçün … əməliyyatını icra
             etmək üzrəsiniz» mətni, yazmışsınızsa səbəb, və iki düymə — <HelpKey>Ləğv et</HelpKey> (formaya
             qayıdır) və <HelpKey>Təsdiqlə</HelpKey> (əməliyyatı icra edir). Bu, bir hərflik səhvlə böyük
             balansın silinməsinin qarşısını alır.
@@ -190,7 +190,7 @@ export default function loyaltyaccountdetailHelpAz() {
 
       <HelpCallout kind="tip">
         <p>
-          Bal yazma və silmə həmişə tarixçədə <strong>səbəb</strong> ilə birlikdə qalır. Səbəb məcburi
+          Xal yazma və silmə həmişə tarixçədə <strong>səbəb</strong> ilə birlikdə qalır. Səbəb məcburi
           olmasa da, hər əl əməliyyatına qısa izah yazın — sonradan «niyə bu üzvə +500 verilib?» sualına
           cavabı tarixçədə oxumaq asanlaşır.
         </p>
@@ -198,16 +198,16 @@ export default function loyaltyaccountdetailHelpAz() {
 
       <HelpCallout kind="warning">
         <p>
-          <strong>Mövcud ballar</strong> ilə <strong>Ümumi ballar</strong> fərqlidir: silmə yalnız mövcud
+          <strong>Mövcud xallar</strong> ilə <strong>Ümumi xallar</strong> fərqlidir: silmə yalnız mövcud
           balansı azaldır, ümumi balans isə dəyişmir (səviyyə ona görə qalır). Mövcuddan çox sil mümkün
-          deyil — sistem buna icazə vermir. 1000 və daha çox ballıq əməliyyatda mütləq təsdiq tələb olunur.
+          deyil — sistem buna icazə vermir. 1000 və daha çox xallıq əməliyyatda mütləq təsdiq tələb olunur.
         </p>
       </HelpCallout>
 
       <HelpCallout kind="security">
         <p>
           Bu hesab, balans və əməliyyatlar yalnız sizin təşkilatınıza məxsusdur — başqa təşkilatın
-          üzvlərini görə və ya dəyişə bilməzsiniz. Bal yazma/silmə eyni anda iki dəfə icra olunmaqdan
+          üzvlərini görə və ya dəyişə bilməzsiniz. Xal yazma/silmə eyni anda iki dəfə icra olunmaqdan
           qorunur (server tərəfdə təhlükəsiz balans yeniləməsi), yenə də böyük əməliyyatlarda təsdiq
           kartından keçin.
         </p>

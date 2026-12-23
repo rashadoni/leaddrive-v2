@@ -30,6 +30,7 @@ export default async function McpAuthorizePage({ searchParams }: { searchParams:
       app={request.client.app}
       person={read.person.name}
       company={read.person.orgName}
+      mayWrite={read.person.writesOn}
       request={Object.fromEntries(FIELDS.flatMap((name) => typeof query[name] === "string" ? [[name, query[name] as string]] : []))}
     />
   )

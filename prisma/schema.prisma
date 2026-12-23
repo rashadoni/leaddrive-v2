@@ -26905,6 +26905,8 @@ model McpConnection {
   refreshedAt        DateTime?
   lastUsedAt         DateTime?
   callCount          Int       @default(0)
+  /// The person ticked «may create tasks, notes and leads» when they allowed it.
+  canWrite           Boolean   @default(false)
   expiresAt          DateTime
   revokedAt          DateTime?
   revokedById        String?
@@ -26912,6 +26914,23 @@ model McpConnection {
 
   @@index([organizationId, userId], map: "mcp_connections_person_idx")
   @@map("mcp_connections")
+}
+
+/// What a connected assistant created, one row per confirmed preview (src/lib/mcp/write-tools.ts): the id is the
+/// preview's own number, so the same confirmation never creates twice.
+model McpWrite {
+  organizationId String
+  id             String
+  connectionId   String
+  userId         String
+  tool           String
+  entityType     String?
+  entityId       String?
+  createdAt      DateTime @default(now())
+
+  @@id([organizationId, id])
+  @@index([organizationId, userId, createdAt], map: "mcp_writes_person_idx")
+  @@map("mcp_writes")
 }
 
 /// The head of a posting (ERP card 015): only ever added to.

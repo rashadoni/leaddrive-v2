@@ -490,8 +490,10 @@ describe("«Ad günləri»", () => {
     birthdays = { ...birthdays, known: true, items: [GUNAY] }
     await open()
     await press(button(t.birthdaysText))
-    await settle(60)
     const field = () => document.querySelector<HTMLElement & { editor: Editor }>('[data-testid="booking-greeting-text"]')!
+    // The dialog comes in its own chunk and its editor after it: on a slow runner that takes longer than any fixed pause.
+    for (let wait = 0; wait < 100 && !field()?.editor; wait++) await settle(40)
+    await settle(60)
     const preview = () => document.querySelector('[data-testid="booking-greeting-preview"]')?.textContent
     const tag = () => field().querySelector("[data-client-name]")
     expect(tag()?.textContent).toBe(t.birthdaysInsertName)

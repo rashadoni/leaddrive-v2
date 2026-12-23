@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
   const body = await readJsonRequestWithinLimit(req, 64 * 1024)
   if (!body.ok) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: body.reason === "too_large" ? 413 : 400 })
-  const reply = await answerMcp(body.value, req.headers, admitted.person)
+  const reply = await answerMcp(body.value, req.headers, admitted)
   if (reply.called) await noteCall(admitted.person, admitted.connectionId, reply.called.tool, reply.called.entity, reply.called.ok)
   const headers = { "Cache-Control": "no-store" }
   return reply.body === null ? new NextResponse(null, { status: reply.status, headers }) : NextResponse.json(reply.body, { status: reply.status, headers })
