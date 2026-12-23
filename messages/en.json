@@ -536,6 +536,7 @@
     "personnelTimesheet": "Month timesheet, reports and Excel/PDF",
     "personnelLeave": "Requests, the team's calendar, balances and orders",
     "personnelPeople": "Employees, branches and phones",
+    "personnelPositions": "Positions, the staff list, salaries and job descriptions",
     "personnelDocuments": "Orders and documents sent to employees to sign, their files",
     "personnelAnnouncements": "HR's announcements and the coming birthdays",
     "personnelExplanations": "Why someone was late or absent — employees' answers",
@@ -1151,6 +1152,7 @@
     "personnelTimesheet": "Timesheet",
     "personnelLeave": "Leave",
     "personnelPeople": "Employees",
+    "personnelPositions": "Positions",
     "personnelDocuments": "Documents",
     "personnelAnnouncements": "Announcements",
     "personnelExplanations": "Explanations",
@@ -38568,6 +38570,7 @@
       "personnelTimesheet": "The month's timesheet: one letter per employee per day; Excel and PDF.",
       "personnelLeave": "Leave: requests waiting for a decision, the team's calendar, everyone's balance and orders.",
       "personnelPeople": "Employees in time tracking, branches and phones.",
+      "personnelPositions": "Positions: the staff list, who holds each place, salaries and job descriptions.",
       "personnelDocuments": "Documents: orders and documents sent to employees for signature, who signed and whom to remind.",
       "personnelAnnouncements": "Announcements: what HR writes to employees, the pinned ones and the coming birthdays.",
       "personnelExplanations": "Every explanation of the month: asked for or written unasked, with the decision.",
@@ -39026,6 +39029,7 @@
     "employeeCardOpen": "Card",
     "employeeCardTitle": "Card · {name}",
     "employeeCardPosition": "Position",
+    "employeePositionByOrder": "To move a person to another position, do not change this field. The order and the history are in",
     "employeeCardPositionPlaceholder": "For example, accountant",
     "employeeCardDepartment": "Section",
     "employeeCardNoDepartment": "No section",
@@ -44675,6 +44679,7 @@
       "family": "Family",
       "education": "Education and military",
       "main": "Job and contacts",
+      "pay": "Pay and transfer",
       "contract": "Labour contract",
       "leave": "Leave",
       "documents": "Documents",
@@ -44854,12 +44859,15 @@
       "family": "Marital status, children",
       "education": "Education, military duty",
       "main": "Position, department, phone",
+      "pay": "Raise, another position, standing in, history",
       "contract": "Number, date, term",
       "leave": "Balance, history, orders",
       "documents": "Send for signature, keep files"
     },
     "tileLeave": "{count, plural, one {{days} day left} other {{days} days left}}",
     "tileWaiting": "{count, plural, one {# document awaits a signature} other {# documents await a signature}}",
+    "tilePayMissing": "No salary written",
+    "tilePayWaiting": "A change waits to be signed",
     "edit": "Change",
     "cancel": "Cancel",
     "close": "Close",
@@ -46877,5 +46885,338 @@
     "errorNothing": "This step does nothing: turn something on below or remove the step.",
     "errorTaskPeople": "Choose at least one employee to get the task.",
     "errorTaskPerson": "The chosen employee can no longer open the inbox. Choose somebody else."
+  },
+  "personnelPay": {
+    "loading": "Loading…",
+    "loadFailed": "Position and pay could not be opened.",
+    "retry": "Try again",
+    "position": "Position",
+    "noPosition": "not written",
+    "unit": "Department",
+    "salary": "Salary",
+    "noSalary": "not written",
+    "since": "since {date}",
+    "hidden": "Only an administrator sees salaries, and writes the changes.",
+    "own": "Your own position and salary are changed by an administrator, not by you.",
+    "standsIn": "Until {date} stands in for {whom}.",
+    "addition": "{sum} a month on top",
+    "noAddition": "no addition",
+    "firstMissing": "The present salary is not written. Write it once, no order is needed.",
+    "firstWrong": "If the salary was written wrong from the start, correct it. If it went up or down, choose “Change the salary”.",
+    "writeSalary": "Write the salary",
+    "correct": "Correct",
+    "salaryNow": "Present salary, {currency}",
+    "save": "Save",
+    "back": "Back",
+    "firstSaved": "The salary is written.",
+    "whatChanges": "What changes?",
+    "kinds": {
+      "transfer": {
+        "name": "Move to a position",
+        "detail": "New position, department and salary"
+      },
+      "salary": {
+        "name": "Change the salary",
+        "detail": "The position stays the same"
+      },
+      "acting": {
+        "name": "Stands in for somebody",
+        "detail": "For a while, with a monthly addition"
+      }
+    },
+    "oneAtATime": "The change below has to be signed first",
+    "choose": "Choose",
+    "newPosition": "New position",
+    "vacant": "{count, plural, one {# vacant place} other {# vacant places}}",
+    "noVacancy": "no vacant place",
+    "noVacancyWarning": "The staff list has {headcount} places for this position and all are taken. You may go on, but add a place in “Positions” too.",
+    "noPositions": "The list has no other positions.",
+    "openPositions": "Open “Positions”",
+    "actingFor": "Stands in for",
+    "colleagues": "Employees",
+    "emptyPlaces": "Vacant positions",
+    "allowance": "Monthly addition, {currency}",
+    "allowanceHint": "If there is no addition, write 0.",
+    "newSalary": "New salary, {currency}",
+    "nowIs": "Now {sum}",
+    "fromWhichDay": "From which day",
+    "tillWhichDay": "Until which day",
+    "whoProposed": "Who proposed it",
+    "initiative": {
+      "agreed": "We agreed",
+      "company": "The company’s decision"
+    },
+    "monthNotice": "If the company changes the terms itself, the employee is told in writing at least a month ahead. Choose a later day, or “We agreed”.",
+    "consent": "Another position needs the employee’s consent. They give it by signing the additional agreement.",
+    "reason": "Reason",
+    "reasonOptional": "Reason (optional)",
+    "reasonExample": "For example, for good results",
+    "orderNumber": "Order number",
+    "orderDate": "Order date",
+    "companySigner": "Who signs for the company",
+    "withInstruction": "Attach the job description of “{position}”",
+    "contractMissing": "The personal file has no contract number, so the paper will have an empty line.",
+    "openContract": "Write the contract",
+    "unreachable": "The card has neither a mobile number nor an e-mail, so there is nowhere to send the link. The paper can be signed by hand.",
+    "sendToSign": "Send to sign",
+    "sending": "Sending…",
+    "willSignOnPaper": "We will sign on paper",
+    "emas": "Record the change in ƏMAS as well: the CRM writes nothing there.",
+    "paperCaption": "This is how the order will look",
+    "papers": {
+      "order": "Order",
+      "agreement": "Additional agreement to the labour contract",
+      "instruction": "Job description: {position}"
+    },
+    "previewAll": "See the whole document",
+    "sample": "The text is a sample: have your lawyer read it.",
+    "sent": "Sent: {name} has the link. The change comes into force when both sides have signed and its day has come.",
+    "sentNoDelivery": "The document was sent, but the link did not reach {name}. Press “Remind” in “Documents”.",
+    "writtenPaper": "The change is written. Print the document and press “Signed on paper” when it is signed.",
+    "sentAgain": "The document was sent to sign.",
+    "signedPaper": "The signature is recorded.",
+    "cancelled": "The change is cancelled.",
+    "history": "History",
+    "line": {
+      "start": "First salary written",
+      "transfer": "{from} → {to}",
+      "salary": "Salary changed",
+      "acting": "Stands in for {whom}"
+    },
+    "fromDay": "from {date}",
+    "period": "{from} – {to}",
+    "order": "order No. {number}",
+    "state": {
+      "unsigned": "Not signed",
+      "late": "Its day has come, but it is not signed",
+      "scheduled": "Signed, in force from {date}",
+      "active": "In force",
+      "replaced": "Was in force before",
+      "ended": "Ended",
+      "cancelled": "Cancelled",
+      "corrected": "Corrected",
+      "waitingFor": "Waits for {name} to sign",
+      "document": {
+        "declined": "Signing was declined",
+        "recalled": "Taken back",
+        "expired": "The link has run out",
+        "draft": "Not sent"
+      }
+    },
+    "lateHint": "Until it is signed, the position and the salary stay as they were.",
+    "signedOnPaper": "Signed on paper",
+    "whenSigned": "When it was signed",
+    "whyCancel": "Why it is cancelled",
+    "cancelChange": "Cancel",
+    "pdf": "See the document",
+    "problems": {
+      "any": {
+        "required": "Fill this in.",
+        "number": "Write the sum in digits: 1200 or 1200.50.",
+        "range": "This is out of range.",
+        "date": "Write a proper date.",
+        "long": "Too long, make it shorter."
+      },
+      "positionId": {
+        "required": "Choose the new position.",
+        "same": "The employee already has this position.",
+        "gone": "This position is no longer in the list."
+      },
+      "pay": {
+        "required": "Write the salary.",
+        "same": "The new salary is the same as now."
+      },
+      "allowance": {
+        "required": "Write the addition. If there is none, write 0."
+      },
+      "actingFor": {
+        "required": "Choose whom they stand in for.",
+        "gone": "This person or position is no longer in the list."
+      },
+      "effectiveFrom": {
+        "required": "Choose the day.",
+        "order": "This day is before the last change. Choose a later one.",
+        "range": "The day may be at most a year from today. A first salary is not written for a future day."
+      },
+      "effectiveTo": {
+        "required": "Choose the last day.",
+        "order": "The last day is before the first.",
+        "range": "Standing in may not last longer than a year."
+      },
+      "reason": {
+        "required": "Write why the company decided so."
+      },
+      "number": {
+        "required": "Write the order number.",
+        "taken": "This number was already given this year."
+      },
+      "issuedOn": {
+        "range": "The date may not be in the future or more than a year away."
+      },
+      "companySignerId": {
+        "required": "Choose who signs for the company."
+      }
+    },
+    "errors": {
+      "failed": "That did not work. Try again.",
+      "MTM_ATTENDANCE_CHANGE_OPEN": "This employee already has a change that is not signed or not in force yet. Finish or cancel it first.",
+      "MTM_ATTENDANCE_CHANGE_STALE": "The card changed while you were writing. Check and send again.",
+      "MTM_ATTENDANCE_CHANGE_STANDS": "Another change stands on this one. Cancel that first.",
+      "MTM_ATTENDANCE_CHANGE_SIGNED": "This change is already signed.",
+      "MTM_ATTENDANCE_CHANGE_CANCELLED": "This change is already cancelled.",
+      "MTM_ATTENDANCE_CHANGE_ADMIN_ONLY": "Only an administrator cancels a signed change.",
+      "MTM_ATTENDANCE_CHANGE_NOT_FOUND": "The change was not found.",
+      "MTM_ATTENDANCE_CHANGE_UNREADABLE": "The record could not be opened. Tell an administrator.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees and changes salaries.",
+      "MTM_ATTENDANCE_PAY_OWN": "Your own salary is changed by an administrator, not by you.",
+      "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT": "The document is already out to be signed.",
+      "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened."
+    }
+  },
+  "personnelPositions": {
+    "pageTitle": "Positions",
+    "pageHint": "Which positions the company has, who holds them, the salary, and who has signed the job description.",
+    "managersOnly": "Positions are kept by HR and an administrator.",
+    "loading": "Loading…",
+    "loadFailed": "Positions could not be opened. Refresh the page.",
+    "table": "Staff list",
+    "new": "New position",
+    "newTitle": "New position",
+    "tabs": {
+      "list": "Positions",
+      "pay": "Salaries"
+    },
+    "firstTitle": "Let us gather the positions from the cards",
+    "firstText": "The employees’ cards name {count} positions: {names}. Add them with one press, {people} people will take their places at once. Then write the number of places and the salary.",
+    "firstEmptyTitle": "Write the first position",
+    "firstEmptyText": "The employees’ cards name no positions yet. Start here: the position, the department, how many places.",
+    "gather": "Add {count} positions",
+    "gathered": "{count} positions added. Check the number of places and the salaries.",
+    "unlisted": "The cards name {count} positions the list does not have: {names}.",
+    "addToList": "Add to the list",
+    "figures": {
+      "places": "Places on staff",
+      "taken": "Taken",
+      "vacant": "Vacant",
+      "fund": "Monthly fund"
+    },
+    "noUnit": "No department",
+    "full": "{count, plural, one {# place, taken} other {# places, all taken}}",
+    "vacantOf": "{taken} of {count} taken, {vacant} vacant",
+    "over": "{count} places, {taken} people",
+    "noPay": "no salary",
+    "noInstruction": "No job description",
+    "hasInstruction": "Has a job description",
+    "allSigned": "Everyone signed the job description",
+    "signedOf": "Job description: {signed} of {total} signed",
+    "reader": {
+      "signed": "signed the job description",
+      "waiting": "job description waits to be signed",
+      "none": "has not signed the job description"
+    },
+    "nobody": "Nobody holds this position yet.",
+    "sendInstruction": "Send the job description to {count}",
+    "changeInstruction": "Change the job description",
+    "writeInstruction": "Write a job description",
+    "openInstruction": "See the job description",
+    "edit": "Change the position",
+    "remove": "Remove from the list",
+    "removeYes": "Yes, remove",
+    "removed": "The position was removed from the list.",
+    "cancel": "Cancel",
+    "instructionSent": "The job description went to {total} people. They sign with a code.",
+    "instructionSentSome": "The job description went to {total} people, but the link did not reach {missed}. See “Documents”.",
+    "name": "Position",
+    "nameExample": "For example, sales manager",
+    "nameHint": "A new name will also go to the cards of {count} people.",
+    "headcount": "How many places",
+    "pay": "Monthly salary of one place, {currency}",
+    "payHint": "This is the position’s salary. A person’s own salary is on their card.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "savedRenamed": "Saved. The new name went to {count} cards as well.",
+    "added": "The position was added.",
+    "adminOnly": "Only an administrator sees salaries",
+    "adminOnlyHint": "HR will keep the positions and job descriptions but will not see a single sum.",
+    "writeText": "Write the text",
+    "ownPdf": "Our own PDF",
+    "fromSample": "Start from a sample",
+    "ownPdfHint": "The company’s own job description. A page to sign will be added to it.",
+    "pickPdf": "Choose a PDF file.",
+    "sections": {
+      "duties": "What they do",
+      "rights": "What they may do",
+      "responsibility": "What they answer for",
+      "requirements": "Who suits (education, experience)"
+    },
+    "sectionHint": "One point a line.",
+    "sectionExamples": {
+      "duties": "Müştərilərlə danışır\nTəklif hazırlayır",
+      "rights": "5 %-ə qədər güzəşt etmək",
+      "responsibility": "Müştəri məlumatlarının məxfiliyinə görə",
+      "requirements": "Ali təhsil, 2 il satış təcrübəsi"
+    },
+    "instructionNote": "Every change is a new version: it is signed anew, the old one stays as it was. The document is made in Azerbaijani, so write the text in it.",
+    "versions": "Now version {version}, {date}.",
+    "saveInstruction": "Save the job description",
+    "instructionSaved": "Version {version} is saved. You can send it to sign now.",
+    "instructionSame": "The text has not changed, there is no new version.",
+    "rosterTitle": "Who earns what",
+    "rosterMissing": "{count} people have no salary written. Write them all at once, no order is needed.",
+    "rosterFull": "Everyone’s salary is written.",
+    "search": "Name or position",
+    "rosterFrom": "From which day",
+    "fillFromPositions": "Use the position’s salary for {count}",
+    "payOf": "Salary: {name}",
+    "noPosition": "no position written",
+    "since": "since {date}",
+    "notWritten": "not written",
+    "changeWaiting": "a change waits to be signed",
+    "changeScheduled": "a change is signed and waits for its day",
+    "ownRow": "an administrator writes your own salary",
+    "noneFound": "No such employee.",
+    "showAll": "Show all ({count})",
+    "savePays": "Save {count} salaries",
+    "paysSaved": "{count} salaries written.",
+    "rosterLater": "A later raise is made from the employee’s card, with an order.",
+    "problems": {
+      "name": {
+        "required": "Write the position’s name.",
+        "long": "The name is too long.",
+        "taken": "This department already has such a position."
+      },
+      "headcount": {
+        "range": "Write a whole number from 0 to 999."
+      },
+      "pay": {
+        "number": "Write the sum in digits: 1200 or 1200.50.",
+        "range": "The sum is too large."
+      },
+      "duties": {
+        "required": "Write at least one duty.",
+        "long": "The text is too long."
+      },
+      "rights": {
+        "long": "The text is too long."
+      },
+      "responsibility": {
+        "long": "The text is too long."
+      },
+      "requirements": {
+        "long": "The text is too long."
+      }
+    },
+    "errors": {
+      "MTM_ATTENDANCE_POSITION_HELD": "People hold this position. Move them first.",
+      "MTM_ATTENDANCE_POSITION_NOT_FOUND": "This position is no longer in the list. Refresh the page.",
+      "MTM_ATTENDANCE_POSITIONS_FULL": "The list may not have more than 500 positions.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Only an administrator sees and changes salaries.",
+      "MTM_ATTENDANCE_INSTRUCTION_NOBODY": "There is nobody to send it to: everyone has signed or has the link.",
+      "MTM_ATTENDANCE_INSTRUCTION_NOT_FOUND": "This position has no job description.",
+      "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "The job description’s file could not be opened.",
+      "MTM_ATTENDANCE_EMPLOYEE_SECTION_ELSEWHERE": "This section belongs to another department.",
+      "MTM_ATTENDANCE_DOCUMENT_NO_CONTACT": "Some employees’ cards have neither a mobile number nor an e-mail. Fill in the cards and send again."
+    }
   }
 }

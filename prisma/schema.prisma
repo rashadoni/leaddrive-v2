@@ -6872,6 +6872,7 @@ model MtmTeam {
   updatedAt      DateTime     @updatedAt
 
   agents           MtmAgent[]
+  positions        MtmPosition[]
   visitPolicies    MtmVisitPolicy[]
   workCalendarDays MtmWorkCalendarDay[]
   workforcePolicies WorkforcePolicy[]
@@ -6904,6 +6905,7 @@ model MtmDepartment {
   teams  MtmTeam[]
   agents MtmAgent[]
   announcements MtmAnnouncement[]
+  positions MtmPosition[]
 
   @@unique([organizationId, id])
   @@index([organizationId])
@@ -6924,6 +6926,7 @@ model MtmAgent {
   employeeDossier MtmEmployeeDossier?
   employeeFiles MtmEmployeeFile[]
   employeeSignDocuments MtmEmployeeSignDocument[]
+  employmentChanges MtmEmploymentChange[]
   attendanceQrEvidence MtmAttendanceQrEvidence[]
   attendanceBreakLabels MtmAttendanceBreakLabel[]
   attendanceDeskScreens MtmAttendanceBranchScreen[]
@@ -24896,12 +24899,110 @@ model MtmEmployeeSignDocument {
   orderNumber String?
   /** What was filled in, frozen as sent. */
   fields Json?
+  /** A change of position or pay this paper is of (src/lib/mtm/employment-changes.ts). */
+  changeId String?
+  change MtmEmploymentChange? @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  /** The version of a job description this paper carries: who signed the paper read that version. */
+  instructionId String?
+  instruction MtmPositionInstruction? @relation(fields: [instructionId], references: [id], onDelete: SetNull)
   createdBy String?
   createdAt DateTime @default(now())
   @@index([organizationId, agentId, createdAt])
   @@index([organizationId, createdAt])
   @@index([leaveOrderId])
+  @@index([changeId])
+  @@index([instructionId])
   @@map("mtm_employee_sign_documents")
+}
+
+/**
+ * Personnel → «Vəzifələr»: the company's positions (owner 2026-12-23, step 1 of docs/module-plans/hr-pay-and-orders.md;
+ * rules — src/lib/mtm/positions.ts). A card keeps its position as a word (`MtmAgent.position`); who holds a position is
+ * read by that word and the unit, so every path that writes a card stays as it was. `pay` is sealed.
+ */
+model MtmPosition {
+  id String @id @default(cuid())
+  organizationId String
+  name String
+  departmentId String?
+  department MtmDepartment? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  teamId String?
+  team MtmTeam? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  headcount Int @default(1)
+  /// `{"cents":140000,"currency":"AZN"}` sealed with the organization's key; null — not named.
+  pay String?
+  archivedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  instructions MtmPositionInstruction[]
+  @@index([organizationId, archivedAt])
+  @@index([departmentId])
+  @@index([teamId])
+  @@map("mtm_positions")
+}
+
+/** A job description («vəzifə təlimatı»), one row per version, never rewritten: people signed the words that are in it. */
+model MtmPositionInstruction {
+  id String @id @default(cuid())
+  organizationId String
+  positionId String
+  position MtmPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  version Int
+  /** text | file */
+  kind String
+  /** The sections of a text (src/lib/mtm/positions.ts); null for a file. */
+  body Json?
+  /** `position-instructions/<orgId>/<hex>.pdf`, sealed; null for a text. */
+  fileKey String?
+  fileName String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@unique([positionId, version])
+  @@index([organizationId])
+  @@map("mtm_position_instructions")
+}
+
+/**
+ * What changed in a person's work and from which day: the first salary written down, a transfer to another position, a
+ * new salary, standing in for somebody (src/lib/mtm/employment-changes.ts). Rows are not rewritten (a trigger): a change is
+ * signed, comes into force on its day, or is cancelled. Sums and words are sealed in `details`.
+ */
+model MtmEmploymentChange {
+  id String @id @default(cuid())
+  organizationId String
+  agentId String
+  agent MtmAgent @relation(fields: [organizationId, agentId], references: [organizationId, id], onDelete: Cascade)
+  /** start | transfer | salary | acting */
+  kind String
+  effectiveFrom DateTime @db.Date
+  /** The last day of standing in for somebody; null for the others. */
+  effectiveTo DateTime? @db.Date
+  /** agreed | company; null for `start`. */
+  initiative String?
+  issuedOn DateTime? @db.Date
+  orderYear Int?
+  orderNumber String?
+  /** The job description the paper carries; no key, because a row here is never updated by one. */
+  instructionId String?
+  details String
+  /** Signed on paper on this day. */
+  paperSignedOn DateTime? @db.Date
+  /** When both sides had signed, by the code or on paper. */
+  signedAt DateTime?
+  /** When it was written to the card. */
+  appliedAt DateTime?
+  cancelledAt DateTime?
+  cancelledBy String?
+  cancelReason String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  signDocuments MtmEmployeeSignDocument[]
+  @@index([organizationId, agentId, effectiveFrom])
+  @@index([organizationId, appliedAt, effectiveFrom])
+  @@map("mtm_employment_changes")
 }
 
 /** A PDF of the company's own kept to send to employees again — «Sizin şablonlar» (src/lib/mtm/employee-documents-store.ts). */

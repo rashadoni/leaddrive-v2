@@ -536,6 +536,7 @@
     "personnelTimesheet": "Aylıq tabel, hesabatlar və Excel/PDF",
     "personnelLeave": "Müraciətlər, komandanın təqvimi, qalıqlar və əmrlər",
     "personnelPeople": "Əməkdaşlar, filiallar və telefonlar",
+    "personnelPositions": "Vəzifələr, ştat cədvəli, maaşlar və vəzifə təlimatları",
     "personnelDocuments": "İmza üçün göndərilən əmr və sənədlər, əməkdaşların faylları",
     "personnelAnnouncements": "Kadrlar şöbəsinin elanları və yaxın ad günləri",
     "personnelExplanations": "Niyə gecikib və ya gəlməyib — əməkdaşların cavabları",
@@ -1151,6 +1152,7 @@
     "personnelTimesheet": "Tabel",
     "personnelLeave": "Məzuniyyətlər",
     "personnelPeople": "Əməkdaşlar",
+    "personnelPositions": "Vəzifələr",
     "personnelDocuments": "Sənədlər",
     "personnelAnnouncements": "Elanlar",
     "personnelExplanations": "İzahatlar",
@@ -38564,6 +38566,7 @@
       "personnelTimesheet": "Ayın tabeli: hər əməkdaşın hər günü bir hərflə; Excel və PDF.",
       "personnelLeave": "Məzuniyyətlər: qərar gözləyən müraciətlər, komandanın təqvimi, hər kəsin qalığı və əmrlər.",
       "personnelPeople": "Uçotda olan əməkdaşlar, filiallar və telefonlar.",
+      "personnelPositions": "Vəzifələr: ştat, kim hansı yerdədir, maaşlar və vəzifə təlimatları.",
       "personnelDocuments": "Sənədlər: əməkdaşlara imza üçün göndərilən əmr və sənədlər, kim imzalayıb, kimə xatırlatmaq lazımdır.",
       "personnelAnnouncements": "Elanlar: əməkdaşlara yazılan elanlar, sabitlənənlər və yaxın ad günləri.",
       "personnelExplanations": "Ayın bütün izahatları: istənilən və əməkdaşın özü yazdığı, qərarla birlikdə.",
@@ -39022,6 +39025,7 @@
     "employeeCardOpen": "Kart",
     "employeeCardTitle": "Kart · {name}",
     "employeeCardPosition": "Vəzifə",
+    "employeePositionByOrder": "Başqa vəzifəyə keçirmək üçün buranı dəyişməyin: əmr və tarixçə üçün",
     "employeeCardPositionPlaceholder": "Məsələn, mühasib",
     "employeeCardDepartment": "Şöbə",
     "employeeCardNoDepartment": "Şöbəsiz",
@@ -44671,6 +44675,7 @@
       "family": "Ailə",
       "education": "Təhsil və hərbi uçot",
       "main": "Vəzifə və əlaqə",
+      "pay": "Maaş və keçirilmə",
       "contract": "Əmək müqaviləsi",
       "leave": "Məzuniyyət",
       "documents": "Sənədlər",
@@ -44850,12 +44855,15 @@
       "family": "Ailə vəziyyəti, uşaqlar",
       "education": "Təhsil, hərbi mükəlləfiyyət",
       "main": "Vəzifə, şöbə, telefon",
+      "pay": "Artım, başqa vəzifə, əvəzetmə, tarixçə",
       "contract": "Nömrə, tarix, müddət",
       "leave": "Qalıq, tarixçə, əmrlər",
       "documents": "İmzaya göndər, faylları saxla"
     },
     "tileLeave": "{days} gün qalıb",
     "tileWaiting": "{count} sənəd imza gözləyir",
+    "tilePayMissing": "Maaş yazılmayıb",
+    "tilePayWaiting": "Dəyişiklik imza gözləyir",
     "edit": "Dəyiş",
     "cancel": "Ləğv et",
     "close": "Bağla",
@@ -46873,5 +46881,338 @@
     "errorNothing": "Bu addım heç nə etmir: aşağıdakılardan birini yandırın və ya addımı silin.",
     "errorTaskPeople": "Tapşırıq alacaq ən azı bir əməkdaş seçin.",
     "errorTaskPerson": "Seçilmiş əməkdaş artıq mesajlar bölməsini aça bilmir. Başqasını seçin."
+  },
+  "personnelPay": {
+    "loading": "Yüklənir…",
+    "loadFailed": "Vəzifə və maaşı açmaq alınmadı.",
+    "retry": "Yenidən cəhd et",
+    "position": "Vəzifə",
+    "noPosition": "yazılmayıb",
+    "unit": "Şöbə",
+    "salary": "Maaş",
+    "noSalary": "yazılmayıb",
+    "since": "{date} tarixindən",
+    "hidden": "Maaşları yalnız administrator görür. Dəyişikliyi də o yazır.",
+    "own": "Öz vəzifənizi və maaşınızı siz yox, administrator dəyişir.",
+    "standsIn": "{date} tarixinədək əvəz edir: {whom}.",
+    "addition": "ayda əlavə {sum}",
+    "noAddition": "əlavə ödənişsiz",
+    "firstMissing": "Hazırkı maaş yazılmayıb. Onu bir dəfə yazın, əmr lazım deyil.",
+    "firstWrong": "Maaş ilk dəfə səhv yazılıbsa, düzəldin. Artıb və ya azalıbsa, «Maaşı dəyiş» seçin.",
+    "writeSalary": "Maaşı yaz",
+    "correct": "Düzəlt",
+    "salaryNow": "Hazırkı maaş, {currency}",
+    "save": "Yadda saxla",
+    "back": "Geri",
+    "firstSaved": "Maaş yazıldı.",
+    "whatChanges": "Nə dəyişir?",
+    "kinds": {
+      "transfer": {
+        "name": "Başqa vəzifəyə keçir",
+        "detail": "Yeni vəzifə, şöbə və maaş"
+      },
+      "salary": {
+        "name": "Maaşı dəyiş",
+        "detail": "Vəzifə olduğu kimi qalır"
+      },
+      "acting": {
+        "name": "Başqasını əvəz edir",
+        "detail": "Müəyyən müddətə, aylıq əlavə ilə"
+      }
+    },
+    "oneAtATime": "Əvvəlcə aşağıdakı dəyişiklik imzalanmalıdır",
+    "choose": "Seçin",
+    "newPosition": "Yeni vəzifə",
+    "vacant": "{count, plural, one {# boş yer} other {# boş yer}}",
+    "noVacancy": "boş yer yoxdur",
+    "noVacancyWarning": "Ştatda bu vəzifə üçün {headcount} yer var və hamısı tutulub. Davam etmək olar, amma «Vəzifələr»də yer sayını da artırın.",
+    "noPositions": "Siyahıda başqa vəzifə yoxdur.",
+    "openPositions": "«Vəzifələr»i aç",
+    "actingFor": "Kimi əvəz edir",
+    "colleagues": "Əməkdaşlar",
+    "emptyPlaces": "Boş vəzifələr",
+    "allowance": "Aylıq əlavə, {currency}",
+    "allowanceHint": "Əlavə ödəniş yoxdursa, 0 yazın.",
+    "newSalary": "Yeni maaş, {currency}",
+    "nowIs": "İndi {sum}",
+    "fromWhichDay": "Hansı gündən",
+    "tillWhichDay": "Hansı günədək",
+    "whoProposed": "Kim təklif edib",
+    "initiative": {
+      "agreed": "Razılaşdıq",
+      "company": "Şirkətin qərarı"
+    },
+    "monthNotice": "Şərtləri şirkət özü dəyişirsə, əməkdaşa ən azı bir ay əvvəl yazılı bildirilir. Günü irəli çəkin və ya «Razılaşdıq» seçin.",
+    "consent": "Başqa vəzifə üçün əməkdaşın razılığı lazımdır. O, razılığını əlavə razılaşmanı imzalayaraq verir.",
+    "reason": "Səbəb",
+    "reasonOptional": "Səbəb (istəyə görə)",
+    "reasonExample": "Məsələn, işinin nəticələrinə görə",
+    "orderNumber": "Əmrin nömrəsi",
+    "orderDate": "Əmrin tarixi",
+    "companySigner": "Şirkət adından kim imzalayır",
+    "withInstruction": "«{position}» vəzifə təlimatını da əlavə et",
+    "contractMissing": "Şəxsi işdə müqavilənin nömrəsi yoxdur, sənəddə boş xətt qalacaq.",
+    "openContract": "Müqaviləni yaz",
+    "unreachable": "Kartda nə mobil nömrə, nə e-poçt var: keçidi göndərmək olmur. Sənədi kağızda imzalada bilərsiniz.",
+    "sendToSign": "İmzaya göndər",
+    "sending": "Göndərilir…",
+    "willSignOnPaper": "Kağızda imzalanacaq",
+    "emas": "Dəyişikliyi ƏMAS-da da qeyd edin: CRM ora heç nə yazmır.",
+    "paperCaption": "Əmr belə görünəcək",
+    "papers": {
+      "order": "Əmr",
+      "agreement": "Əmək müqaviləsinə əlavə razılaşma",
+      "instruction": "Vəzifə təlimatı: {position}"
+    },
+    "previewAll": "Bütün sənədə bax",
+    "sample": "Mətn nümunədir: hüquqşünasınız oxusun.",
+    "sent": "Göndərildi: {name} keçidi aldı. Hər iki tərəf imzalayanda və günü çatanda dəyişiklik qüvvəyə minəcək.",
+    "sentNoDelivery": "Sənəd göndərildi, amma keçid {name} adlı şəxsə çatmadı. «Sənədlər»də «Xatırlat» basın.",
+    "writtenPaper": "Dəyişiklik yazıldı. Sənədi çap edin, imzalananda «Kağızda imzalanıb» basın.",
+    "sentAgain": "Sənəd imzaya göndərildi.",
+    "signedPaper": "İmza qeyd olundu.",
+    "cancelled": "Dəyişiklik ləğv edildi.",
+    "history": "Tarixçə",
+    "line": {
+      "start": "İlk yazılan maaş",
+      "transfer": "{from} → {to}",
+      "salary": "Maaş dəyişib",
+      "acting": "Əvəz edir: {whom}"
+    },
+    "fromDay": "{date} tarixindən",
+    "period": "{from} – {to}",
+    "order": "əmr № {number}",
+    "state": {
+      "unsigned": "İmzalanmayıb",
+      "late": "Günü çatıb, amma imzalanmayıb",
+      "scheduled": "İmzalanıb, {date} qüvvəyə minəcək",
+      "active": "Qüvvədədir",
+      "replaced": "Əvvəlki",
+      "ended": "Müddəti bitib",
+      "cancelled": "Ləğv edilib",
+      "corrected": "Düzəldilib",
+      "waitingFor": "İmza gözləyir: {name}",
+      "document": {
+        "declined": "İmzadan imtina edilib",
+        "recalled": "İmzadan geri götürülüb",
+        "expired": "Keçidin müddəti bitib",
+        "draft": "Göndərilməyib"
+      }
+    },
+    "lateHint": "İmzalanana qədər vəzifə və maaş əvvəlki kimi qalır.",
+    "signedOnPaper": "Kağızda imzalanıb",
+    "whenSigned": "Nə vaxt imzalanıb",
+    "whyCancel": "Niyə ləğv edilir",
+    "cancelChange": "Ləğv et",
+    "pdf": "Sənədə bax",
+    "problems": {
+      "any": {
+        "required": "Bunu doldurun.",
+        "number": "Məbləği rəqəmlə yazın: 1200 və ya 1200,50.",
+        "range": "Bu dəyər həddən kənardır.",
+        "date": "Tarixi düz yazın.",
+        "long": "Çox uzundur, qısaldın."
+      },
+      "positionId": {
+        "required": "Yeni vəzifəni seçin.",
+        "same": "Əməkdaş onsuz da bu vəzifədədir.",
+        "gone": "Bu vəzifə artıq siyahıda yoxdur."
+      },
+      "pay": {
+        "required": "Maaşı yazın.",
+        "same": "Yeni maaş indikindən fərqlənmir."
+      },
+      "allowance": {
+        "required": "Əlavəni yazın. Yoxdursa, 0 yazın."
+      },
+      "actingFor": {
+        "required": "Kimi əvəz etdiyini seçin.",
+        "gone": "Bu şəxs və ya vəzifə artıq siyahıda yoxdur."
+      },
+      "effectiveFrom": {
+        "required": "Günü seçin.",
+        "order": "Bu gün son dəyişiklikdən əvvəldir. Daha sonrakı günü seçin.",
+        "range": "Gün bu gündən ən çox bir il aralı ola bilər. İlk maaş üçün gələcək gün yazılmır."
+      },
+      "effectiveTo": {
+        "required": "Son günü seçin.",
+        "order": "Son gün başlanğıcdan əvvəldir.",
+        "range": "Əvəzetmə bir ildən uzun ola bilməz."
+      },
+      "reason": {
+        "required": "Şirkətin qərarının səbəbini yazın."
+      },
+      "number": {
+        "required": "Əmrin nömrəsini yazın.",
+        "taken": "Bu nömrə bu il artıq verilib."
+      },
+      "issuedOn": {
+        "range": "Tarix gələcəkdə ola bilməz və ya bir ildən uzaqdır."
+      },
+      "companySignerId": {
+        "required": "Şirkət adından imzalayanı seçin."
+      }
+    },
+    "errors": {
+      "failed": "Alınmadı. Yenidən cəhd edin.",
+      "MTM_ATTENDANCE_CHANGE_OPEN": "Bu əməkdaşın imzalanmamış və ya hələ qüvvəyə minməmiş dəyişikliyi var. Əvvəlcə onu bitirin və ya ləğv edin.",
+      "MTM_ATTENDANCE_CHANGE_STALE": "Siz yazarkən kart dəyişib. Yenidən yoxlayıb göndərin.",
+      "MTM_ATTENDANCE_CHANGE_STANDS": "Bunun üzərində başqa dəyişiklik var, əvvəlcə onu ləğv edin.",
+      "MTM_ATTENDANCE_CHANGE_SIGNED": "Bu dəyişiklik artıq imzalanıb.",
+      "MTM_ATTENDANCE_CHANGE_CANCELLED": "Bu dəyişiklik artıq ləğv edilib.",
+      "MTM_ATTENDANCE_CHANGE_ADMIN_ONLY": "İmzalanmış dəyişikliyi yalnız administrator ləğv edə bilər.",
+      "MTM_ATTENDANCE_CHANGE_NOT_FOUND": "Dəyişiklik tapılmadı.",
+      "MTM_ATTENDANCE_CHANGE_UNREADABLE": "Yazını açmaq alınmadı. Administratora deyin.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşları yalnız administrator görür və dəyişir.",
+      "MTM_ATTENDANCE_PAY_OWN": "Öz maaşınızı siz yox, administrator dəyişir.",
+      "MTM_ATTENDANCE_DOCUMENT_ALREADY_SENT": "Sənəd artıq imzadadır.",
+      "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Vəzifə təlimatının faylını açmaq alınmadı."
+    }
+  },
+  "personnelPositions": {
+    "pageTitle": "Vəzifələr",
+    "pageHint": "Şirkətdə hansı vəzifələr var, kim tutur, maaş nə qədərdir və vəzifə təlimatını kim imzalayıb.",
+    "managersOnly": "Vəzifələri kadrlar şöbəsi və administrator aparır.",
+    "loading": "Yüklənir…",
+    "loadFailed": "Vəzifələri açmaq alınmadı. Səhifəni yeniləyin.",
+    "table": "Ştat cədvəli",
+    "new": "Yeni vəzifə",
+    "newTitle": "Yeni vəzifə",
+    "tabs": {
+      "list": "Vəzifələr",
+      "pay": "Maaşlar"
+    },
+    "firstTitle": "Vəzifələri kartlardan yığaq",
+    "firstText": "Əməkdaşların kartlarında {count} vəzifə yazılıb: {names}. Onları bir toxunuşla siyahıya əlavə edin ({people} nəfər öz yerində görünəcək), sonra yer sayını və maaşı yazın.",
+    "firstEmptyTitle": "İlk vəzifəni yazın",
+    "firstEmptyText": "Əməkdaşların kartlarında hələ vəzifə yazılmayıb. Buradan başlayın: vəzifə, şöbə, neçə yer.",
+    "gather": "{count} vəzifəni əlavə et",
+    "gathered": "{count} vəzifə əlavə olundu. Yer sayını və maaşları yoxlayın.",
+    "unlisted": "Kartlarda siyahıda olmayan {count} vəzifə var: {names}.",
+    "addToList": "Siyahıya əlavə et",
+    "figures": {
+      "places": "Ştat üzrə yer",
+      "taken": "Tutulub",
+      "vacant": "Boş yer",
+      "fund": "Aylıq fond"
+    },
+    "noUnit": "Şöbəsi yazılmayıb",
+    "full": "{count} yer, hamısı tutulub",
+    "vacantOf": "{count} yerdən {taken} tutulub, {vacant} boş",
+    "over": "{count} yer var, {taken} nəfər işləyir",
+    "noPay": "maaş yazılmayıb",
+    "noInstruction": "Təlimat yoxdur",
+    "hasInstruction": "Təlimat var",
+    "allSigned": "Təlimatı hamı imzalayıb",
+    "signedOf": "Təlimat: {total} nəfərdən {signed} imzalayıb",
+    "reader": {
+      "signed": "təlimatı imzalayıb",
+      "waiting": "təlimat imza gözləyir",
+      "none": "təlimatı imzalamayıb"
+    },
+    "nobody": "Bu vəzifədə hələ heç kim işləmir.",
+    "sendInstruction": "Təlimatı {count} nəfərə göndər",
+    "changeInstruction": "Təlimatı dəyiş",
+    "writeInstruction": "Təlimat yaz",
+    "openInstruction": "Təlimata bax",
+    "edit": "Vəzifəni dəyiş",
+    "remove": "Siyahıdan çıxar",
+    "removeYes": "Bəli, çıxar",
+    "removed": "Vəzifə siyahıdan çıxarıldı.",
+    "cancel": "Ləğv et",
+    "instructionSent": "Təlimat {total} nəfərə göndərildi. İmza kodla qoyulur.",
+    "instructionSentSome": "Təlimat {total} nəfərə göndərildi, amma {missed} nəfərə keçid çatmadı. «Sənədlər»də baxın.",
+    "name": "Vəzifənin adı",
+    "nameExample": "Məsələn, satış meneceri",
+    "nameHint": "Adı dəyişsəniz, {count} nəfərin kartında da dəyişəcək.",
+    "headcount": "Neçə yer",
+    "pay": "Bir yerin aylıq maaşı, {currency}",
+    "payHint": "Bu, vəzifənin maaşıdır. Əməkdaşın öz maaşı kartında yazılır.",
+    "save": "Yadda saxla",
+    "saving": "Yadda saxlanılır…",
+    "saved": "Yadda saxlanıldı.",
+    "savedRenamed": "Yadda saxlanıldı. Yeni ad {count} kartda da yazıldı.",
+    "added": "Vəzifə əlavə olundu.",
+    "adminOnly": "Maaşları yalnız administrator görsün",
+    "adminOnlyHint": "Kadrlar şöbəsi vəzifələri və təlimatları aparacaq, amma heç bir məbləğ görməyəcək.",
+    "writeText": "Mətni yaz",
+    "ownPdf": "Öz PDF-im",
+    "fromSample": "Nümunədən başla",
+    "ownPdfHint": "Şirkətin öz təlimatı. Ona imza səhifəsi əlavə olunacaq.",
+    "pickPdf": "PDF faylını seçin.",
+    "sections": {
+      "duties": "Nə iş görür",
+      "rights": "Nəyə hüququ var",
+      "responsibility": "Nəyə cavabdehdir",
+      "requirements": "Kim ola bilər (təhsil, təcrübə)"
+    },
+    "sectionHint": "Hər bənd yeni sətirdə.",
+    "sectionExamples": {
+      "duties": "Müştərilərlə danışır\nTəklif hazırlayır",
+      "rights": "5 %-ə qədər güzəşt etmək",
+      "responsibility": "Müştəri məlumatlarının məxfiliyinə görə",
+      "requirements": "Ali təhsil, 2 il satış təcrübəsi"
+    },
+    "instructionNote": "Hər dəyişiklik yeni redaksiyadır: onu yenidən imzalamaq lazımdır, köhnəsi olduğu kimi qalır. Sənəd azərbaycanca hazırlanır.",
+    "versions": "İndi {version}-ci redaksiyadır, {date}.",
+    "saveInstruction": "Təlimatı saxla",
+    "instructionSaved": "Təlimatın {version}-ci redaksiyası saxlanıldı. İndi imzaya göndərə bilərsiniz.",
+    "instructionSame": "Mətn dəyişməyib, yeni redaksiya yaranmadı.",
+    "rosterTitle": "Kim nə qədər alır",
+    "rosterMissing": "{count} nəfərin maaşı yazılmayıb. Bir dəfəyə yazın, əmr lazım deyil.",
+    "rosterFull": "Hamının maaşı yazılıb.",
+    "search": "Ad və ya vəzifə",
+    "rosterFrom": "Hansı gündən",
+    "fillFromPositions": "{count} nəfərə vəzifənin maaşını qoy",
+    "payOf": "Maaş: {name}",
+    "noPosition": "vəzifə yazılmayıb",
+    "since": "{date} tarixindən",
+    "notWritten": "yazılmayıb",
+    "changeWaiting": "dəyişiklik imza gözləyir",
+    "changeScheduled": "dəyişiklik imzalanıb, günü gözləyir",
+    "ownRow": "öz maaşınızı administrator yazır",
+    "noneFound": "Belə əməkdaş tapılmadı.",
+    "showAll": "Hamısını göstər ({count})",
+    "savePays": "{count} maaşı yadda saxla",
+    "paysSaved": "{count} maaş yazıldı.",
+    "rosterLater": "Sonrakı artım əməkdaşın kartından, əmrlə yazılır.",
+    "problems": {
+      "name": {
+        "required": "Vəzifənin adını yazın.",
+        "long": "Ad çox uzundur.",
+        "taken": "Bu şöbədə belə vəzifə artıq var."
+      },
+      "headcount": {
+        "range": "0-dan 999-a qədər tam rəqəm yazın."
+      },
+      "pay": {
+        "number": "Məbləği rəqəmlə yazın: 1200 və ya 1200,50.",
+        "range": "Məbləğ çox böyükdür."
+      },
+      "duties": {
+        "required": "Ən azı bir iş yazın.",
+        "long": "Mətn çox uzundur."
+      },
+      "rights": {
+        "long": "Mətn çox uzundur."
+      },
+      "responsibility": {
+        "long": "Mətn çox uzundur."
+      },
+      "requirements": {
+        "long": "Mətn çox uzundur."
+      }
+    },
+    "errors": {
+      "MTM_ATTENDANCE_POSITION_HELD": "Bu vəzifədə işləyənlər var. Əvvəlcə onları başqa vəzifəyə keçirin.",
+      "MTM_ATTENDANCE_POSITION_NOT_FOUND": "Bu vəzifə artıq siyahıda yoxdur. Səhifəni yeniləyin.",
+      "MTM_ATTENDANCE_POSITIONS_FULL": "Siyahıda 500-dən çox vəzifə ola bilməz.",
+      "MTM_ATTENDANCE_PAY_FORBIDDEN": "Maaşları yalnız administrator görür və dəyişir.",
+      "MTM_ATTENDANCE_INSTRUCTION_NOBODY": "Göndərməyə adam qalmayıb: hamı imzalayıb və ya keçidi alıb.",
+      "MTM_ATTENDANCE_INSTRUCTION_NOT_FOUND": "Bu vəzifənin təlimatı yoxdur.",
+      "MTM_ATTENDANCE_INSTRUCTION_UNAVAILABLE": "Təlimatın faylını açmaq alınmadı.",
+      "MTM_ATTENDANCE_EMPLOYEE_SECTION_ELSEWHERE": "Bu şöbə başqa departamentə aiddir.",
+      "MTM_ATTENDANCE_DOCUMENT_NO_CONTACT": "Bəzi əməkdaşların kartında nə mobil nömrə, nə e-poçt var. Kartları doldurun və yenidən göndərin."
+    }
   }
 }

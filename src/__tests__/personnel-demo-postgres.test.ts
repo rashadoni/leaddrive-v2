@@ -85,12 +85,12 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
     const pushed = spawnSync(process.execPath, [cli, "db", "push", "--schema", schemaFile, "--skip-generate"], { env: { ...process.env, DATABASE_URL: scratch!.adminDb }, encoding: "utf8", timeout: 180_000, maxBuffer: 1024 * 1024 })
     if (pushed.status !== 0) throw new Error(`Personnel demo fixture schema push failed: ${String(pushed.stderr).slice(-600)}`)
     // What production's migrations add and the schema cannot say: the checks, the triggers and the tenant policies.
-    sql(scratch!.adminDb, `DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE mtm_attendance_explanations; DROP TABLE mtm_announcements;
+    sql(scratch!.adminDb, `DROP TABLE mtm_employee_sign_documents; DROP TABLE mtm_employee_files; DROP TABLE mtm_employee_doc_templates; DROP TABLE mtm_employment_changes; DROP TABLE mtm_position_instructions; DROP TABLE mtm_positions; DROP TABLE mtm_leave_orders; DROP TABLE mtm_leave_entitlements; DROP TABLE mtm_attendance_explanations; DROP TABLE mtm_announcements;
       DROP TABLE workforce_employment_events; DROP TYPE "WorkforceEmploymentEventKind"; DROP TABLE mtm_attendance_attachments; ALTER TABLE mtm_hrm_requests DROP COLUMN "attendanceDetails";
       ALTER TABLE mtm_agents DROP COLUMN "workPhone"; ALTER TABLE workforce_time_corrections DROP COLUMN "requestHash"; ALTER TABLE mtm_employee_dossiers DROP COLUMN "birthday", DROP COLUMN "birthdayRead", DROP COLUMN "birthdayHidden";`)
     const migration = (name: string) => readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8")
     for (const name of ["20260830150000_workforce_employment_history", "20260806120000_mtm_rls_coverage_completion", "20260806160000_mtm_rls_bypass_clause_normalization", "20261013040000_mtm_attendance_requests",
-      "20261013060000_mtm_attendance_hr_recording", "20261016210000_mtm_attendance_explanations", "20270209090000_mtm_leave_entitlements_orders", "20270301090000_mtm_agent_work_phone", "20270302090000_mtm_announcements_birthdays"]) sql(scratch!.adminDb, migration(name))
+      "20261013060000_mtm_attendance_hr_recording", "20261016210000_mtm_attendance_explanations", "20270209090000_mtm_leave_entitlements_orders", "20270301090000_mtm_agent_work_phone", "20270302090000_mtm_announcements_birthdays", "20270225090000_mtm_employee_documents", "20270226090000_mtm_employee_document_templates", "20270318090000_mtm_positions_and_changes"]) sql(scratch!.adminDb, migration(name))
     const foundation = migration("20260828223000_workforce_h3_foundation")
     sql(scratch!.adminDb, foundation.slice(foundation.indexOf("-- Tenant data ships fail-closed."), foundation.indexOf("-- A migration runner may own new tables")))
     // The database's own guard on working time: a finished day is neither rewritten nor deleted.
@@ -214,6 +214,26 @@ pgDescribe("the demonstration company's invented staff on real PostgreSQL", () =
       expect(await prisma.mtmAnnouncement.findMany({ where: { notifiedAt: { not: null } } })).toEqual([])
       expect(await prisma.mtmAnnouncement.count()).toBe(3)
     })
+  }, 60_000)
+
+  it("has a staff list with everybody in their place, salaries, and a raise, a stand-in and an order that waits", async () => {
+    const { readPositionsPage } = await import("@/lib/mtm/positions-store"), { readPayRoster, readEmploymentTerms } = await import("@/lib/mtm/employment-changes-store")
+    const page = await tenant(ORG, () => readPositionsPage(actor, AFTERNOON))
+    expect(page.positions.flatMap(position => position.people)).toHaveLength(PERSONNEL_DEMO_PEOPLE.length); expect(page.unlisted).toEqual([])
+    expect(page.positions.find(position => position.name === "Satış meneceri")).toMatchObject({ headcount: 3, pay: { cents: 95_000 }, instruction: { version: 1 } })
+    const roster = await tenant(ORG, () => readPayRoster(actor, AFTERNOON)), of = (key: string) => PERSONNEL_DEMO_PEOPLE.find(person => person.key === key)!.name
+    expect(roster.people.filter(person => person.name !== "Həqiqi Əməkdaş" && !person.pay)).toEqual([])
+    // The real employee has no salary anybody invented.
+    expect(roster.people.find(person => person.name === "Həqiqi Əməkdaş")?.pay ?? null).toBeNull()
+    expect(roster.people.find(person => person.name === of("p03"))?.pay?.cents).toBe(155_000)
+    const card = (key: string) => roster.people.find(person => person.name === of(key))!.id
+    expect((await tenant(ORG, () => readEmploymentTerms(actor, card("p07"), AFTERNOON))).current.additions).toMatchObject([{ pay: { cents: 15_000 } }])
+    expect((await tenant(ORG, () => readEmploymentTerms(actor, card("p12"), AFTERNOON))).changes[0]).toMatchObject({ kind: "salary", state: "unsigned", document: null })
+    // HR took a position off the list: the next tick does not bring it back.
+    const { archivePosition } = await import("@/lib/mtm/positions-store"), before = await tenant(ORG, () => prisma.mtmEmploymentChange.count())
+    await tenant(ORG, () => prisma.mtmPosition.create({ data: { id: "pdemo-spare", organizationId: ORG, name: "Kuryer", headcount: 1 } })); await tenant(ORG, () => archivePosition(actor, "pdemo-spare"))
+    await run(AFTERNOON)
+    expect(await tenant(ORG, async () => [await prisma.mtmPosition.count({ where: { archivedAt: null } }), await prisma.mtmEmploymentChange.count()])).toEqual([page.positions.length, before])
   }, 60_000)
 
   it("goes home in the evening and comes back the next morning; a weekend stays empty", async () => {
