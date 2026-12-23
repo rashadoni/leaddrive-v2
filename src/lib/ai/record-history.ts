@@ -79,7 +79,8 @@ type Ctx = ReadCtx & { role: Role }
 type Row = Record<string, unknown>
 
 /** The record, if this person's own list would show it; null otherwise — never a hint that it exists. */
-async function openableRecord(entity: Entity, id: string, ctx: Ctx): Promise<Row | null | "denied"> {
+/** The record if its own list would show it to this person; also asked before an assistant writes to it (src/lib/mcp). */
+export async function openableRecord(entity: Entity, id: string, ctx: Ctx): Promise<Row | null | "denied"> {
   if (!canRead(ctx.role, READ_TOOL_PERMISSION[LIST_TOOL[entity]])) return "denied"
   if (!await canUseVoiceDataFields(ctx.orgId, ctx.role, [entity as ReadEntityType]).catch(() => false)) return "denied"
   const where = await recordWhere(entity as ReadEntityType, {}, ctx)
