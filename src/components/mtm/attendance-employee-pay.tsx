@@ -268,7 +268,7 @@ export function EmployeePayPanel({ agentId, name, onChanged }: { agentId: string
           <p className="text-xs text-muted-foreground">{t("emas")}</p>
         </div>
         <div className="min-w-0 space-y-3"><PaperSheet text={paper} signers={{ company: 1, employee: 2 }} caption={t("paperCaption")} />
-          <ul className="m-0 list-none space-y-1 p-0 text-sm" data-testid="pay-papers"><li>1. {t("papers.order")}</li><li>2. {t("papers.agreement")}</li>{place?.instructionVersion && draft.withInstruction ? <li>3. {t("papers.instruction", { position: place.name })}</li> : null}</ul>
+          <ul className="mb-0 mt-3 list-none space-y-1 p-0 text-sm" data-testid="pay-papers"><li>1. {t("papers.order")}</li><li>2. {t("papers.agreement")}</li>{place?.instructionVersion && draft.withInstruction ? <li>3. {t("papers.instruction", { position: place.name })}</li> : null}</ul>
           <div className="flex flex-wrap items-center gap-x-3"><Button type="button" variant="ghost" size="sm" className="min-h-10 rounded-full text-sm" disabled={busy} data-testid="pay-preview" onClick={() => void preview()}><FileText className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("previewAll")}</Button><span className="text-xs text-muted-foreground">{t("sample")}</span></div></div>
       </div></section> : null}
 
