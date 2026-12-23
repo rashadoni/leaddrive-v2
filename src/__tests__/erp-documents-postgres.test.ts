@@ -121,6 +121,7 @@ ${readFileSync("prisma/migrations/20270308090000_erp_warehouses_counterparties/m
 ${readFileSync("prisma/migrations/20270310090000_erp_document_frame/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270311090000_erp_receipt_posting/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270314090000_erp_sale_posting/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270315090000_erp_stock_in_out/migration.sql", "utf8")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma

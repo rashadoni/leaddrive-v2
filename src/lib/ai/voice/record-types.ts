@@ -115,6 +115,10 @@ export const NOT_OPENABLE: Record<string, "internal" | "config" | "nested" | "pe
   // The stock documents (ERP cards 015, 016): «Поступление», «Реализация», and «Перемещение» made «на основании».
   "warehouse/receipts/[id]": "pending",
   "warehouse/sales/[id]": "pending",
+  "warehouse/requisitions/[id]": "pending",
+  "warehouse/surpluses/[id]": "pending",
+  "warehouse/write-offs/[id]": "pending",
+  "warehouse/opening-stock/[id]": "pending",
   "warehouse/transfers/[id]": "pending",
   "settings/channels/connect/[channel]": "config",
   // Reached from the contracts and the personnel section: requisites, a person's own data.

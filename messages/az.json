@@ -303,6 +303,10 @@
     "saved": "Saxlanıldı"
   },
   "navDesc": {
+    "warehouseSurpluses": "Təchizatçısız mədaxil: artıq çıxan mal",
+    "warehouseWriteoffs": "Çatışmayan və ya itən malı anbardan silmək",
+    "warehouseRequisitions": "Şirkətin öz ehtiyacına verilən mal",
+    "warehouseOpeningStock": "Başlanğıcda anbarda olan mal, Excel-dən də",
     "loyaltyCampaigns": "QR, qəbz və hədiyyələr",
     "setupHelper": "Bir neçə qısa addımla şirkət məlumatları, ƏDV, bank hesabı və kanallar",
     "vatDeclaration": "Hər ay büdcəyə nə qədər ƏDV ödəniləcək və bəyannamənin sətirləri",
@@ -737,6 +741,10 @@
     }
   },
   "nav": {
+    "warehouseSurpluses": "Malların mədaxilə yazılması",
+    "warehouseWriteoffs": "Malların silinməsi",
+    "warehouseRequisitions": "Tələbnamə qaiməsi",
+    "warehouseOpeningStock": "Qalıqların daxil edilməsi",
     "loyaltyCampaigns": "Kampaniyalar",
     "setupHelper": "Quraşdırma köməkçisi",
     "vatDeclaration": "ƏDV bəyannaməsi",
@@ -42239,6 +42247,10 @@
   },
   "erpSections": {
     "warehouse": {
+      "openSurpluses": "Malların mədaxilə yazılması",
+      "openWriteoffs": "Malların silinməsi",
+      "openRequisitions": "Tələbnamə qaiməsi",
+      "openOpeningStock": "Qalıqların daxil edilməsi",
       "openSales": "Realizasiya",
       "title": "Anbar",
       "subtitle": "Qalıqlar, mədaxil, satış və sayım",
@@ -44978,6 +44990,7 @@
     "groupSetup": "Tənzimləmə",
     "groups": {
       "warehouse": {
+        "stocktaking": "İnventarlaşdırma və qalıqlar",
         "documents": "Sənədlər",
         "directories": "Məlumat kitabçaları"
       },
@@ -46065,6 +46078,10 @@
       "column": "Sütun",
       "what": "Nə səhvdir",
       "problems": {
+        "unknownItem": "Nomenklaturada belə mal yoxdur",
+        "service": "Bu xidmətdir, onun qalığı olmur",
+        "unknownWarehouse": "Belə anbar yoxdur",
+        "badNumber": "Rəqəm deyil",
         "required": "Boşdur",
         "tooLong": "Çox uzundur",
         "unknownKind": "Naməlum nomenklatura növü",
@@ -46074,11 +46091,12 @@
         "badCode": "Kod üç rəqəmdir",
         "exists": "Məlumat kitabçasında artıq var",
         "duplicate": "Faylda iki dəfə",
-        "ambiguous": "Bu adda bir neçə qrup var"
+        "ambiguous": "Bu ad bir neçə dəfə var"
       },
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },
     "errors": {
+      "TOO_MANY_LINES": "Bir sənəddə bu qədər sətir olmaz: bir neçə sənədə bölün.",
       "NEGATIVE_STOCK_OF": "«{warehouse}» anbarında «{item}» çatmır: {at} tarixinə {missing} əskikdir. Sənəd keçirilmədi.",
       "INVOICE_NOT_FOUND": "Bu hesab artıq yoxdur.",
       "INVOICE_CURRENCY": "Bu hesab manatla deyil: onun sətirlərini sənədə köçürmək olmaz. Sətirləri əl ilə yazın.",
@@ -46139,7 +46157,26 @@
     }
   },
   "erpDocuments": {
+    "tabs": {
+      "surplus": "Mallar",
+      "writeoff": "Mallar",
+      "requisition": "Materiallar"
+    },
+    "openingFile": {
+      "title": "Sətirləri fayldan yükləyin",
+      "text": "Excel cədvəlinin hər sətri: nomenklatura, anbar, miqdar və istəsəniz dəyər (ƏDV-siz).",
+      "replaces": "Sənədin indiki sətirləri faylın sətirləri ilə əvəz olunacaq.",
+      "blank": "Boş cədvəli yüklə",
+      "pick": "Fayl seç",
+      "taken": "Sənədə {count} sətir keçdi. Yoxlayın və keçirin.",
+      "bad": "Keçmədi: {count} sətir",
+      "badMore": "Və daha {count} sətir"
+    },
     "lists": {
+      "surplus": "Malların mədaxilə yazılması",
+      "writeoff": "Malların silinməsi",
+      "requisition": "Tələbnamə qaiməsi",
+      "opening": "Qalıqların daxil edilməsi (Mallar)",
       "receipt": "Daxil olma (aktlar, qaimələr)",
       "sale": "Realizasiya (aktlar, qaimələr)"
     },
@@ -46171,6 +46208,10 @@
     "written": "Yazıldı: {number}",
     "posted": "Keçirildi: {number}",
     "postedHints": {
+      "surplus": "Sənəd keçirilib: mal anbardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
+      "writeoff": "Sənəd keçirilib: mal anbardan silinib. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
+      "requisition": "Sənəd keçirilib: mal anbardan verilib. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
+      "opening": "Sənəd keçirilib: ilkin qalıqlar anbarlardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir.",
       "receipt": "Sənəd keçirilib: mal anbardadır. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbardan çıxarır.",
       "sale": "Sənəd keçirilib: mal anbardan çıxıb. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir; «Keçirilməni ləğv et» malı anbara qaytarır.",
       "transfer": "Sənəd keçirilib. Səhvi elə burada düzəldib yenidən keçirirlər — nömrə və tarix dəyişmir."
@@ -46189,6 +46230,10 @@
       "unmark": "İşarəni götür"
     },
     "kinds": {
+      "surplus": "Malların mədaxilə yazılması",
+      "writeoff": "Malların silinməsi",
+      "requisition": "Tələbnamə qaiməsi",
+      "opening": "Qalıqların daxil edilməsi (Mallar)",
       "invoice": "Alıcıya hesab",
       "receipt": "Daxil olma (aktlar, qaimələr)",
       "sale": "Realizasiya (akt, qaimə)",
@@ -46208,6 +46253,12 @@
       "needsWarehouse": "Əvvəlcə təşkilatı və anbarı seçin"
     },
     "head": {
+      "inventory": "İnventarlaşdırma",
+      "noInventory": "İnventarlaşdırma yoxdur",
+      "priceKind": "Qiymətlərin növü",
+      "noPriceKind": "<yoxdur>",
+      "costAccounts": "«Materiallar» əlfəcinində xərclərin hesabları",
+      "basis": "Əsas",
       "invoice": "Hesab-faktura",
       "bank": "Bank hesabı",
       "settlement": "Hesablaşmalar",
@@ -46237,6 +46288,12 @@
       }
     },
     "lines": {
+      "importLater": "«YGB nömrəsi» və «İstehsal olunduğu yer» birinci versiyada yoxdur.",
+      "openingAccount": "Hesab",
+      "warehouse": "Anbar",
+      "cost": "Dəyər",
+      "costAccount": "Xərclər hesabı",
+      "more": "Daha 100 sətir göstər ({shown} / {all})",
       "incomeAccount": "Gəlirlərin hesabı",
       "account": "Uçot hesabı",
       "vatAccount": "ƏDV hesabı",
@@ -46269,6 +46326,7 @@
       "marked": "Silinmə üçün işarələnib"
     },
     "problems": {
+      "cost": "Dəyəri yazın: sıfırdan az olmayan rəqəm, ya da boş saxlayın",
       "incomingNumber": "«MT» və on iki rəqəm, ya da boş saxlayın",
       "counterpartyId": "Kontragenti seçin",
       "warehouseId": "Anbarı seçin",
