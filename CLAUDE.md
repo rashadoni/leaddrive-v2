@@ -4130,6 +4130,14 @@ Vaxtım» (`/boards/my-time`), полоса идущего таймера и «V
 - Стерегут `mtm-leave-postgres.test.ts` (шаг «MTM attendance database gate» в `static-checks` и в деплое),
   `lib-mtm-leave-year.test.ts`, `mtm-leave-ui.test.ts`; в браузере — `mtm-attendance-e2e.yml`.
 
+## «Kim az, kim çox işləyib»: командировка — отработана по норме (2026-12-23)
+
+Владелец («Да, считать»): день одобренной командировки давал в отчёте минус 8 часов. Теперь он добирается до нормы дня
+(`attendanceBusinessTripCreditSeconds`), и эти часы стоят своим столбцом рядом с разницей — столбца нет, если командировок не
+было. **Только в этом отчёте**: отработанные часы табеля, «Yekun» и Forma N-1t не меняются — этих часов никто не отмечал.
+Удалённый день без отметок по-прежнему в минусе: о нём не решали. Стерегут `attendance-hr-reports.test.ts` и случай «an
+approved business trip» в `mtm-attendance-requests-postgres.test.ts`.
+
 ## Личное дело сотрудника в Kadr uçotu — `src/lib/mtm/employee-dossier.ts`, `employee-dossier-store.ts` (2026-12-20)
 
 Владелец по макету «Панель, карточка сотрудника, SİMA» (`docs/module-plans/mockups/employee-portal-card-sima.html`,
