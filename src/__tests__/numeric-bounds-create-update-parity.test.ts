@@ -30,7 +30,7 @@ const PAIRS: Pair[] = [
     why: "budget/expectedRevenue/maxParticipants were bounded on POST only",
   },
   {
-    create: "src/app/api/v1/invoices/route.ts",
+    create: "src/lib/invoices/create-invoice.ts",
     update: "src/app/api/v1/invoices/[id]/route.ts",
     why: "discountValue/taxRate feed calculateInvoiceTotals",
   },
@@ -41,7 +41,7 @@ const PAIRS: Pair[] = [
   },
   {
     create: "src/app/api/v1/companies/route.ts",
-    update: "src/app/api/v1/companies/[id]/route.ts",
+    update: "src/lib/companies/update-company.ts",
     why: "creditLimit was bounded by finding 14; its neighbours were not",
   },
   {
@@ -146,8 +146,8 @@ describe("create and update schemas agree on numeric bounds", () => {
   // money are pinned by name — on the HEADER schema, which is what the earlier
   // version of this test failed to do.
   it.each([
-    ["src/app/api/v1/invoices/route.ts", "discountValue"],
-    ["src/app/api/v1/invoices/route.ts", "taxRate"],
+    ["src/lib/invoices/create-invoice.ts", "discountValue"],
+    ["src/lib/invoices/create-invoice.ts", "taxRate"],
     ["src/app/api/v1/invoices/[id]/route.ts", "discountValue"],
     ["src/app/api/v1/invoices/[id]/route.ts", "taxRate"],
     ["src/app/api/v1/offers/route.ts", "discount"],

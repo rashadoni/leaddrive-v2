@@ -288,7 +288,8 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
         <>
           {state.pending && state.status !== "finished" && <div ref={banner} className="scroll-mt-4"><CampaignPending state={state} busy={busy} onAct={(action) => void act(action)} /></div>}
           {state.phase === "open" && <div className="mb-5 rounded-2xl border border-border bg-card px-5 py-4 sm:px-6"><Progress from={state.rules.startsOn} to={state.rules.endsOn} today={state.today} /></div>}
-          <div role="tablist" aria-label={state.name} className="mb-5 flex flex-wrap gap-2 *:grow *:basis-[calc(50%-4px)] sm:*:basis-[200px]">
+          {/* Five in a row where the page is wide enough, else three over two: no tile is left alone. */}
+          <div className="@container mb-5"><div role="tablist" aria-label={state.name} className="grid grid-cols-2 gap-2 @max-[620px]:*:last:col-span-2 @[620px]:grid-cols-6 @[620px]:@max-[1030px]:*:col-span-3 @[620px]:@max-[1030px]:*:nth-[-n+3]:col-span-2 @[1030px]:grid-cols-5">
             {TABS.map((key) => (
               <button key={key} type="button" role="tab" aria-selected={tab === key} data-testid={`campaign-tab-${key}`} onClick={() => openAddress(id, key)}
                 className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${tab === key ? "border-primary bg-orange-50 dark:bg-orange-950/30" : "border-border bg-card hover:border-primary/50"}`}>
@@ -299,7 +300,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
                 </span>
               </button>
             ))}
-          </div>
+          </div></div>
 
           {tab === "overview" && <CampaignOverview state={state} onTab={(next) => openAddress(id, next)} />}
           {tab === "receipts" && <CampaignReceipts id={id} mayManage={state.mayManage} waiting={figures.receipts.review} counts={{ ...figures.receipts, winners: figures.won }} onChanged={() => void load()} />}

@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { formatDate } from "@/lib/format-date"
 import type { ConnectionView } from "@/lib/mcp/connections"
 
-type State = { opened: boolean; enabled: boolean; address: string; connections: ConnectionView[] }
+type State = { opened: boolean; enabled: boolean; write: boolean; address: string; connections: ConnectionView[] }
 
 /** «Settings → MCP Connect»: the company's switch, how to connect, and who is connected now. */
 export function McpConnectSettings() {
@@ -47,8 +47,8 @@ export function McpConnectSettings() {
     }
   }
 
-  const turn = (enabled: boolean) => send("/api/v1/settings/mcp-connect", {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }),
+  const turn = (next: { enabled: boolean; write?: boolean }) => send("/api/v1/settings/mcp-connect", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next),
   })
   const end = (id: string) => send(`/api/v1/settings/mcp-connect/connections/${id}`, { method: "DELETE" })
 
@@ -78,8 +78,17 @@ export function McpConnectSettings() {
                 <h2 className="font-semibold">{t("switch")}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{state.enabled ? t("isOn") : t("isOff")}</p>
               </div>
-              <Switch aria-label={t("switch")} checked={state.enabled} disabled={busy} onCheckedChange={(on) => void turn(on)} />
+              <Switch aria-label={t("switch")} checked={state.enabled} disabled={busy} onCheckedChange={(on) => void turn({ enabled: on })} />
             </div>
+            {state.enabled && (
+              <div className="mt-4 flex items-center justify-between gap-4 border-t pt-4">
+                <div>
+                  <h3 className="text-sm font-semibold">{t("write")}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{state.write ? t("writeOn") : t("writeOff")}</p>
+                </div>
+                <Switch aria-label={t("write")} checked={state.write} disabled={busy} onCheckedChange={(on) => void turn({ enabled: true, write: on })} />
+              </div>
+            )}
             <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">{t("privacy")}</p>
           </section>
 
@@ -109,7 +118,7 @@ export function McpConnectSettings() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{one.person} · {apps(one.app as "claude")}</p>
                     <p className="text-xs text-muted-foreground">
-                      {one.lastUsedAt ? t("used", { day: day(one.lastUsedAt), calls: one.calls }) : t("neverUsed")}
+                      {t(one.canWrite ? "mayWrite" : "readsOnly")} · {one.lastUsedAt ? t("used", { day: day(one.lastUsedAt), calls: one.calls }) : t("neverUsed")}
                     </p>
                   </div>
                   {asking === one.id ? (

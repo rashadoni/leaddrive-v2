@@ -288,6 +288,7 @@ BEGIN
     'marketing_accounts',
     'marketing_templates',
     'mcp_connections',
+    'mcp_writes',
     'media_ad_campaigns',
     'media_ad_placements',
     'media_consumption_events',
