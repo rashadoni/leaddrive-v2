@@ -11,6 +11,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { LIVE_INBOUND, utc } from "@/lib/inbox/follow-ups-sql"
 import type { FollowUpResults, RunReason } from "@/lib/inbox/follow-ups"
+import { templatePriceUsd } from "@/lib/whatsapp-price"
 
 export const RESULT_DAYS = 30
 /** How long after a reminder the customer's message still counts as written after it. */
@@ -59,6 +60,23 @@ export async function readFollowUpResults(organizationId: string, now: Date, day
     GROUP BY r.kind, r.status, r.reason
   `)
 
+  // What Meta charges for the paid ones: by the category it gave the template of that number.
+  const paid: Array<{ category: string | null; n: number }> = await prisma.$queryRaw(Prisma.sql`
+    SELECT t.category, count(*)::int AS n
+    FROM inbox_follow_up_runs r
+    LEFT JOIN channel_messages m ON m.id = r."messageId"
+    LEFT JOIN LATERAL (
+      SELECT w.category FROM whatsapp_templates w
+      WHERE w."organizationId" = r."organizationId" AND w."channelConfigId" = m."channelConfigId"
+        AND w.name = m.metadata -> 'template' ->> 'name'
+      ORDER BY (w.language = m.metadata -> 'template' ->> 'language') DESC, w.id
+      LIMIT 1
+    ) t ON true
+    WHERE r."organizationId" = ${organizationId} AND r.kind = 'template' AND r.status = 'sent'
+      AND r."settledAt" >= ${utc(since)} AND r."settledAt" <= ${utc(now)}
+    GROUP BY t.category
+  `)
+
   const people = counted[0]
   const results: FollowUpResults = {
     days,
@@ -68,7 +86,11 @@ export async function readFollowUpResults(organizationId: string, now: Date, day
     answered: people?.answered ?? 0,
     waiting: people?.waiting ?? 0,
     tasks: 0,
-    notSent: { outsideWindow: 0, late: 0, failed: 0 },
+    paid: {
+      messages: paid.reduce((sum, row) => sum + row.n, 0),
+      usd: paid.reduce((sum, row) => sum + row.n * templatePriceUsd(row.category), 0),
+    },
+    notSent: { outsideWindow: 0, late: 0, noTemplate: 0, limit: 0, failed: 0 },
     stopped: 0,
   }
   for (const row of rows) {
@@ -79,6 +101,8 @@ export async function readFollowUpResults(organizationId: string, now: Date, day
     const reason = row.reason as RunReason | null
     if (reason === "outside_window") results.notSent.outsideWindow += row.n
     else if (reason === "too_late") results.notSent.late += row.n
+    else if (reason === "no_template") results.notSent.noTemplate += row.n
+    else if (reason === "template_limit") results.notSent.limit += row.n
     else if (!reason || FAILED.has(reason)) results.notSent.failed += row.n
     else results.stopped += row.n
   }

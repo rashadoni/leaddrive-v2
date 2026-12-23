@@ -34,10 +34,11 @@ export default function ChatbotRulesHelpEn() {
         <dl className="mt-3 rounded-md border p-3">
           <HelpDef term="Which channels">A reminder goes only in the chosen channels, and only to conversations that went quiet after the channel was ticked. Nothing goes to old ones.</HelpDef>
           <HelpDef term="Steps">Four at most: after how many hours or days, and which text. The Azerbaijani text is required; if a Russian or English one is written too, a customer writing in that language gets it.</HelpDef>
+          <HelpDef term="A step later than 23 hours">By then WhatsApp, Instagram and Messenger no longer take ordinary text, so under the step you can turn on what to do instead. “WhatsApp: send a paid template” sends a template Meta has approved; the price is written beside it, and one customer gets no more than two in 30 days. “Give a task to an employee” — they write or call themselves. Both are off until you turn them on.</HelpDef>
           <HelpDef term="When it stops">As soon as the customer writes; when they write «not interested» or STOP; when «AI mode» is off in the conversation. If an employee holds the conversation, they get a task instead of the customer getting a message.</HelpDef>
           <HelpDef term="What the customer sees">The example on the right moves with the rule in the form: pick the channel and what the customer does. In the thread such a message is signed «Reminder».</HelpDef>
         </dl>
-        <HelpCallout kind="warning">WhatsApp, Instagram and Messenger refuse ordinary text once 23 hours have passed since the customer&apos;s last message. A step that late does not go there — the form says so under the step.</HelpCallout>
+        <HelpCallout kind="warning">Meta charges the WhatsApp account of your company for a paid template, not LeadDrive. What you turn on holds for conversations that go silent afterwards: nobody who was already silent gets a paid message.</HelpCallout>
       </HelpSection>
     </div>
   )

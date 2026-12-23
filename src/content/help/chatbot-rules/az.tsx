@@ -34,10 +34,11 @@ export default function ChatbotRulesHelpAz() {
         <dl className="mt-3 rounded-md border p-3">
           <HelpDef term="Hansı kanallarda">Xatırlatma yalnız seçilmiş kanallarda və yalnız kanal işarələnəndən sonra susan söhbətlərə gedir. Köhnə yazışmalara heç nə getmir.</HelpDef>
           <HelpDef term="Addımlar">Ən çox dörd: neçə saat və ya gündən sonra və hansı mətn. Azərbaycanca mətn mütləqdir; rusca və ya ingiliscə mətn də yazılıbsa, o dildə yazan müştəriyə o gedir.</HelpDef>
+          <HelpDef term="23 saatdan sonrakı addım">Bu vaxt WhatsApp, Instagram və Messenger adi mətni daha qəbul etmir, ona görə addımın altında əvəzində nə ediləcəyini yandıra bilərsiniz. «WhatsApp: ödənişli şablon göndər» — Meta-nın təsdiqlədiyi şablon gedir; qiyməti yanında yazılıb, bir müştəriyə 30 gündə ən çoxu iki belə mesaj. «Əməkdaşa tapşırıq ver» — əməkdaş özü yazır və ya zəng edir. Siz yandırana qədər hər ikisi söndürülüb.</HelpDef>
           <HelpDef term="Nə vaxt dayanır">Müştəri yazan kimi; «maraqlı deyil» və ya STOP yazanda; söhbətdə «AI rejimi» söndürüləndə. Söhbət əməkdaşdadırsa, müştəriyə mesaj əvəzinə həmin əməkdaşa tapşırıq gedir.</HelpDef>
           <HelpDef term="Müştəri nə görəcək">Sağdakı nümunə formadakı qayda ilə dəyişir: kanalı və müştərinin nə etdiyini seçin. Yazışmada belə mesaj «Xatırlatma» kimi imzalanır.</HelpDef>
         </dl>
-        <HelpCallout kind="warning">WhatsApp, Instagram və Messenger müştərinin son mesajından 23 saat keçəndən sonra adi mətni qəbul etmir. Belə gec addım o kanallarda getmir — forma bunu addımın altında yazır.</HelpCallout>
+        <HelpCallout kind="warning">Ödənişli şablonun pulunu Meta şirkətinizin WhatsApp hesabından tutur, LeadDrive yox. Yandırdığınız yalnız bundan sonra susan söhbətlərə işləyir: əvvəldən susanlara ödənişli mesaj getmir.</HelpCallout>
       </HelpSection>
     </div>
   )

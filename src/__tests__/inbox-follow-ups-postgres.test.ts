@@ -16,6 +16,9 @@
  *    channel refused on the card; a closed conversation stage; a deal just closed; an answer on another
  *    channel or a call; an employee holding the conversation (a task to them instead); Meta's 24 hours;
  *    a reminder a day late;
+ *  - past those hours only what is ticked on the step: the template approved for the very number the customer
+ *    wrote to, in their language, twice in thirty days at most; a task to one of the people named; and neither
+ *    for a silence that began before the box was ticked;
  *  - what did not go is not tried again, and says why;
  *  - a customer who answers between the claim and the send gets nothing;
  *  - the language of the customer, the customer's name, and no greeting when there is no name;
@@ -39,7 +42,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const adminUrl = process.env.INBOX_FOLLOW_UPS_TEST_DATABASE_URL
 if (!adminUrl && process.env.INBOX_FOLLOW_UPS_DB_GATE === "required") {
@@ -75,14 +78,19 @@ vi.mock("@/lib/push-send", async (importOriginal) => ({
 }))
 
 /** The providers, stood in: what Meta and Telegram were asked to send. Any other address is refused. */
-type Sent = { via: "whatsapp" | "telegram"; to: string; text: string }
+type Sent = { via: "whatsapp" | "telegram"; to: string; text: string; template?: { name: string; language: string; values: string[] } }
+type GraphTemplate = { name: string; language: { code: string }; components?: Array<{ parameters: Array<{ text: string }> }> }
 const network = vi.hoisted(() => ({ sent: [] as Sent[], refuse: false }))
 async function fakeNetwork(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url)
   const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
   if (url.hostname === "graph.facebook.com" && url.pathname.endsWith("/messages")) {
     if (network.refuse) return new Response(JSON.stringify({ error: { message: "(#131026) Message undeliverable" } }), { status: 400 })
-    network.sent.push({ via: "whatsapp", to: String(body.to), text: String((body.text as { body?: string } | undefined)?.body ?? "") })
+    const template = body.template as GraphTemplate | undefined
+    network.sent.push({
+      via: "whatsapp", to: String(body.to), text: String((body.text as { body?: string } | undefined)?.body ?? ""),
+      ...(template ? { template: { name: template.name, language: template.language.code, values: (template.components ?? []).flatMap((part) => part.parameters.map((value) => value.text)) } } : {}),
+    })
     return new Response(JSON.stringify({ messages: [{ id: `wamid.fu-${network.sent.length}` }] }), { status: 200 })
   }
   if (url.hostname === "api.telegram.org" && url.pathname.endsWith("/sendMessage")) {
@@ -97,6 +105,7 @@ const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js
 const RLS_TABLES = [
   "users", "notifications", "social_conversations", "channel_messages", "channel_configs", "inbox_follow_up_runs",
   "tasks", "contacts", "deals", "pipeline_stages", "channel_preferences", "call_logs", "audit_logs",
+  "whatsapp_templates",
 ]
 
 const ORG = "org-fu"
@@ -105,8 +114,13 @@ const NO_MODULE = "org-fu-no-module" // the rule says «on», the organization h
 const ADMIN = "user-fu-admin"
 const AYNUR = "user-fu-aynur" // a seller who reads Russian: conversations are hers
 const GONE = "user-fu-gone" // no longer works here
+const KAMRAN = "user-fu-kamran" // a manager who may not see the Instagram page
+const LEYLA = "user-fu-leyla" // a manager
+const NO_INBOX = "user-fu-no-inbox" // Omni-Channel is hidden from this person
 const WA = "cfg-fu-wa"
+const WA2 = "cfg-fu-wa-2" // the company's second number, with no template of its own
 const TG = "cfg-fu-tg"
+const IG = "cfg-fu-ig"
 
 /** The minute the suite starts. Every message is minutes before it; a pass is run at it unless it says otherwise. */
 const NOW = new Date(Math.floor(Date.now() / 60_000) * 60_000)
@@ -117,6 +131,7 @@ const DAY = 24 * 60
 const AZ = "{{contact.first_name}}, sualınız qaldısa, buradayam."
 const RU = "{{contact.first_name}}, если остались вопросы — я на связи."
 const SECOND = "Hələ də maraqlanırsınız? Yazın, davam edək."
+const TEMPLATE_AZ = "Salam, {{1}}! Sorğunuzla bağlı sizə yazırıq."
 
 function cli(args: string[], env: NodeJS.ProcessEnv, input?: string) {
   const result = spawnSync(process.execPath, [PRISMA_CLI, ...args], { input, encoding: "utf8", env, timeout: 240_000, maxBuffer: 16 * 1024 * 1024 })
@@ -184,12 +199,13 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
    * The channels are stamped with the real moment of saving, and every case's silence began before it. So the
    * stamp is moved back to where the case needs it — the one thing here that is written past the route.
    */
-  async function switchedOn(minutesAgo: number, organizationId = ORG) {
+  async function switchedOn(minutesAgo: number, organizationId = ORG, withLate = true) {
     await bypass(async () => {
       const row = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { settings: true } })
       const settings = row.settings as Record<string, Record<string, unknown>>
-      const stored = settings.inboxFollowUps as { channels: Record<string, string> }
+      const stored = settings.inboxFollowUps as { channels: Record<string, string>; lateSince: string | null }
       for (const channel of Object.keys(stored.channels)) stored.channels[channel] = ago(minutesAgo).toISOString()
+      if (withLate && stored.lateSince) stored.lateSince = ago(minutesAgo).toISOString()
       await prisma.organization.update({ where: { id: organizationId }, data: { settings } })
     })
   }
@@ -295,10 +311,22 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
         user(ADMIN, "admin"),
         user(AYNUR, "sales", ORG, { name: "Aynur", preferredLanguage: "ru" }),
         user(GONE, "sales", ORG, { isActive: false }),
+        user(KAMRAN, "manager", ORG, { name: "Kamran", hiddenChannelConfigIds: [IG] }),
+        user(LEYLA, "manager", ORG, { name: "Leyla" }),
+        user(NO_INBOX, "manager", ORG, { name: "Nigar", hiddenModules: ["omnichannel"] }),
       ] })
       await prisma.channelConfig.createMany({ data: [
         { id: WA, organizationId: ORG, channelType: "whatsapp", configName: "Satış", isActive: true, phoneNumberId: "100200300", accessToken: "token-not-used", settings: {} },
         { id: TG, organizationId: ORG, channelType: "telegram", configName: "Bot", isActive: true, botToken: "777000111:AAH-follow-ups-test-bot", settings: {} },
+      ] })
+      const template = (name: string, language: string, bodyText: string, over: Record<string, unknown> = {}) =>
+        ({ organizationId: ORG, channelConfigId: WA, name, language, bodyText, category: "MARKETING", status: "APPROVED", variables: ["1"], ...over })
+      await prisma.whatsAppTemplate.createMany({ data: [
+        template("still_there", "az", TEMPLATE_AZ),
+        template("still_there", "ru", "Здравствуйте, {{1}}! Пишем по вашему обращению."),
+        template("two_gaps", "az", "Salam, {{1}}! {{2}} hazırdır.", { variables: ["1", "2"] }),
+        template("being_checked", "az", "Salam!", { status: "PENDING", variables: [] }),
+        template("theirs", "az", "Salam!", { organizationId: OTHER, variables: [] }),
       ] })
     })
   }, 300_000)
@@ -343,6 +371,11 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
       signIn(ADMIN, "admin")
       const empty = await (await setting.GET(request(), undefined as never)).json()
       expect(empty.data).toMatchObject({ rule: { enabled: false, steps: [] }, connected: ["whatsapp", "telegram"], timeZone: null })
+      // Offered: what can go by itself, on the organization's own numbers, and the people the inbox is open to.
+      expect(empty.data.numbers.map((number: { id: string }) => number.id)).toEqual([WA])
+      expect(empty.data.templates.map((template: { name: string; language: string }) => `${template.name}:${template.language}`)).toEqual(["still_there:az", "still_there:ru"])
+      expect(empty.data).toMatchObject({ pending: ["being_checked"], otherTemplates: 1 })
+      expect(empty.data.people.map((person: { id: string }) => person.id).sort()).toEqual([ADMIN, AYNUR, KAMRAN, LEYLA].sort())
       expect((await save({ enabled: true, channels: ["whatsapp"], steps: [step(90)] })).body).toMatchObject({ code: "INVALID", field: "steps", problem: "after", step: 1 })
     })
 
@@ -720,6 +753,178 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
     })
   })
 
+  describe("past Meta's window, only what is ticked", () => {
+    const late = (afterMinutes: number, ticks: Record<string, unknown>, az = "") => ({ afterMinutes, kind: "text", text: { az, ru: "", en: "" }, late: { template: null, task: false, ...ticks } })
+    const PAID = { template: "still_there" }
+    /** WhatsApp only: a reminder after three hours, the paid template after two days. */
+    const paidRule = async (over: Record<string, unknown> = {}) => {
+      await usual({ channels: ["whatsapp"], steps: [step(3 * HOUR, AZ, RU), late(2 * DAY, PAID)], ...over })
+      await switchedOn(20 * DAY)
+    }
+    /** The connected pages of these cases beside the usual two. */
+    const page = (id: string, channelType: string) => bypass(() => prisma.channelConfig.create({
+      data: { id, organizationId: ORG, channelType, configName: id, isActive: true, phoneNumberId: channelType === "whatsapp" ? "100200301" : null, accessToken: "token-not-used", settings: {} },
+    }))
+    const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000)
+    const templates = (conversationId: string) => network.sent.filter((sent) => sent.to === phoneOf.get(conversationId) && sent.template).map((sent) => sent.template)
+    const taskOf = async (conversationId: string) => {
+      const [run] = (await runsOf(conversationId)).filter((row) => row.kind === "task")
+      return run?.taskId ? bypass<{ assignedTo: string | null; title: string; description: string | null }>(() => prisma.task.findUniqueOrThrow({ where: { id: run.taskId! }, select: { assignedTo: true, title: true, description: true } })) : null
+    }
+
+    afterEach(async () => {
+      await bypass(() => prisma.channelConfig.deleteMany({ where: { id: { in: [WA2, IG] } } }))
+    })
+
+    it("sends the approved template of that number, in the customer's language, once — and the thread keeps its words", async () => {
+      await paidRule()
+      await silent("c-paid", 2 * DAY + 5, { name: "Orxan Həsənov" })
+      await silent("c-paid-ru", 2 * DAY + 5, { asked: "Есть трёхкомнатные квартиры?" })
+      // The three-hour reminder went at its time; without it the first step would be a day too late.
+      for (const id of ["c-paid", "c-paid-ru"]) {
+        const [anchor] = await bypass<Array<{ id: string }>>(() => prisma.channelMessage.findMany({ where: { conversationId: id, direction: "outbound" }, select: { id: true } }))
+        await bypass(() => prisma.inboxFollowUpRun.create({ data: {
+          organizationId: ORG, conversationId: id, anchorMessageId: anchor.id, step: 1, kind: "text", status: "sent", channel: "whatsapp",
+          messageId: `m-first-${id}`, dueAt: ago(2 * DAY - 3 * HOUR), createdAt: ago(2 * DAY - 3 * HOUR), settledAt: ago(2 * DAY - 3 * HOUR),
+        } }))
+      }
+      expect(await pass()).toMatchObject({ sent: 2, skipped: 0, failed: 0 })
+      expect(templates("c-paid")).toEqual([{ name: "still_there", language: "az", values: ["Orxan"] }])
+      // No name — a polite word: Meta refuses an empty gap.
+      expect(templates("c-paid-ru")).toEqual([{ name: "still_there", language: "ru", values: ["уважаемый клиент"] }])
+      const [run] = (await runsOf("c-paid")).filter((row) => row.step === 2)
+      const [row] = await reminders("c-paid")
+      expect(run).toMatchObject({ kind: "template", status: "sent", reason: null, language: "az", messageId: row.id })
+      expect(row.body).toBe("Salam, Orxan! Sorğunuzla bağlı sizə yazırıq.")
+      expect(row.metadata).toMatchObject({ followUp: true, template: { name: "still_there", language: "az" } })
+      expect(await pass()).toMatchObject({ sent: 0 })
+      expect(await pass(later(DAY))).toMatchObject({ sent: 0 })
+      expect(templates("c-paid")).toHaveLength(1)
+    })
+
+    it("writes for money to nobody who was silent before the box was ticked", async () => {
+      await usual({ channels: ["whatsapp"], steps: [late(2 * DAY, PAID)] })
+      // The channel has been on for weeks, the box for a day.
+      await switchedOn(20 * DAY, ORG, false)
+      await silent("c-old-silence", 2 * DAY + 5)
+      expect(await pass()).toMatchObject({ sent: 0, skipped: 1 })
+      expect((await runsOf("c-old-silence"))[0]).toMatchObject({ status: "skipped", reason: "outside_window" })
+      expect(network.sent).toEqual([])
+    })
+
+    it("does not lose the template with a reminder that missed the window", async () => {
+      await usual({ channels: ["whatsapp"], steps: [step(20 * HOUR, AZ), late(2 * DAY, PAID)] })
+      await switchedOn(20 * DAY)
+      // Answered ten hours after the customer wrote: at the twenty-hour step Meta takes no more words.
+      const answeredLate = async (id: string, silentFor: number) => {
+        await conversation(id)
+        await writes(id, silentFor + 10 * HOUR)
+        await operator(id, silentFor)
+      }
+      await answeredLate("c-answered-late", 20 * HOUR + 5)
+      expect(await pass()).toMatchObject({ sent: 0, skipped: 0 })
+      expect(await runsOf("c-answered-late")).toEqual([])
+      await answeredLate("c-two-days", 2 * DAY + 5)
+      expect(await pass()).toMatchObject({ sent: 1 })
+      expect((await runsOf("c-two-days")).map((row) => [row.step, row.kind, row.status])).toEqual([[2, "template", "sent"]])
+    })
+
+    it("stops at two paid messages to one customer in thirty days", async () => {
+      await usual({ channels: ["whatsapp"], steps: [late(2 * DAY, PAID)] })
+      await switchedOn(60 * DAY)
+      const had = (conversationId: string, minutesAgo: number, status = "sent") => bypass(() => prisma.inboxFollowUpRun.create({ data: {
+        organizationId: ORG, conversationId, anchorMessageId: `older-${conversationId}-${minutesAgo}`, step: 1, kind: "template", status, channel: "whatsapp",
+        ...(status === "sent" ? { messageId: `m-${conversationId}-${minutesAgo}` } : { reason: "send_failed" }),
+        dueAt: ago(minutesAgo), createdAt: ago(minutesAgo), settledAt: ago(minutesAgo),
+      } }))
+      // One lately, one that never left and one from more than a month ago: this is the customer's second.
+      await silent("c-second", 2 * DAY + 5)
+      await had("c-second", 10 * DAY)
+      await had("c-second", 12 * DAY, "failed")
+      await had("c-second", 40 * DAY)
+      await silent("c-enough", 2 * DAY + 5)
+      await had("c-enough", 10 * DAY)
+      await had("c-enough", 20 * DAY)
+      expect(await pass()).toMatchObject({ sent: 1, skipped: 1 })
+      expect(templates("c-second")).toHaveLength(1)
+      expect((await runsOf("c-enough")).filter((row) => row.status === "skipped").map((row) => row.reason)).toEqual(["template_limit"])
+      expect(got("c-enough")).toEqual([])
+    })
+
+    it("sends nothing from a number that has no such approved template — and a task instead when that is ticked", async () => {
+      await page(WA2, "whatsapp")
+      await usual({ channels: ["whatsapp"], steps: [late(2 * DAY, PAID)] })
+      await switchedOn(20 * DAY)
+      await silent("c-other-number", 2 * DAY + 5, { extra: { channelConfigId: WA2 } })
+      expect(await pass()).toMatchObject({ sent: 0, skipped: 1 })
+      expect((await runsOf("c-other-number"))[0]).toMatchObject({ status: "skipped", reason: "no_template" })
+
+      await usual({ channels: ["whatsapp"], steps: [late(2 * DAY, { ...PAID, task: true })], taskPeople: [LEYLA] })
+      await switchedOn(20 * DAY)
+      await silent("c-other-number-2", 2 * DAY + 5, { extra: { channelConfigId: WA2 } })
+      expect(await pass()).toMatchObject({ sent: 0, tasks: 1 })
+      expect(await taskOf("c-other-number-2")).toMatchObject({ assignedTo: LEYLA, description: expect.stringContaining("yazışmadan şablon göndərin") })
+      expect(network.sent).toEqual([])
+    })
+
+    it("gives the task to one of the people named — who sees that page, the least loaded first — or to the owner of the open deal", async () => {
+      await page(IG, "instagram")
+      await usual({ channels: ["instagram"], steps: [late(2 * DAY, { task: true })], taskPeople: [KAMRAN, AYNUR, LEYLA] })
+      await switchedOn(20 * DAY)
+      const instagram = (id: string, over: Parameters<typeof silent>[2] = {}) => silent(id, 2 * DAY + 5, { platform: "instagram", extra: { channelConfigId: IG }, name: "Orxan Həsənov", ...over })
+      await instagram("c-ig-1")
+      expect(await pass()).toMatchObject({ sent: 0, tasks: 1 })
+      // Kamran is named first and may not see this page.
+      expect(await taskOf("c-ig-1")).toMatchObject({ assignedTo: AYNUR, title: "Orxan Həsənov молчит 2 дн. — напишите или позвоните", description: expect.stringContaining("из приложения Instagram") })
+      await instagram("c-ig-2")
+      await pass()
+      expect(await taskOf("c-ig-2")).toMatchObject({ assignedTo: LEYLA })
+
+      await bypass(async () => {
+        await prisma.contact.create({ data: { id: "ct-ig", organizationId: ORG, fullName: "Orxan Həsənov" } })
+        await prisma.deal.create({ data: { id: "d-ig", organizationId: ORG, name: "Mənzil", stage: "LEAD", contactId: "ct-ig", assignedTo: ADMIN } })
+      })
+      await instagram("c-ig-3", { contactId: "ct-ig" })
+      await pass()
+      expect(await taskOf("c-ig-3")).toMatchObject({ assignedTo: ADMIN })
+      expect(network.sent).toEqual([])
+      // Handed over once: the silence is the person's now.
+      expect(await pass(later(DAY))).toMatchObject({ tasks: 0, skipped: 0 })
+    })
+
+    it("refuses a template and a person the organization does not have, and lets a rule with a withdrawn one be switched off", async () => {
+      const body = (ticks: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ enabled: true, channels: ["whatsapp"], steps: [late(2 * DAY, ticks)], ...over })
+      for (const name of ["theirs", "two_gaps", "being_checked", "no_such"]) {
+        expect((await save(body({ template: name }))).body, name).toMatchObject({ code: "INVALID", field: "steps", problem: "template_unknown", step: 1 })
+      }
+      for (const id of [GONE, NO_INBOX, "nobody"]) {
+        expect((await save(body({ task: true }, { taskPeople: [id] }))).body, id).toMatchObject({ code: "INVALID", field: "taskPeople", problem: "person_unknown" })
+      }
+      await rule(body(PAID))
+      await bypass(() => prisma.whatsAppTemplate.updateMany({ where: { name: "still_there" }, data: { status: "PAUSED" } }))
+      try {
+        expect((await rule({ enabled: false })).enabled).toBe(false)
+        await rule(body(PAID))
+        await switchedOn(20 * DAY)
+        await silent("c-withdrawn", 2 * DAY + 5)
+        expect(await pass()).toMatchObject({ sent: 0, skipped: 1 })
+        expect((await runsOf("c-withdrawn"))[0]).toMatchObject({ reason: "no_template" })
+      } finally {
+        await bypass(() => prisma.whatsAppTemplate.updateMany({ where: { name: "still_there" }, data: { status: "APPROVED" } }))
+      }
+    })
+
+    it("is counted with what Meta charges for it", async () => {
+      await usual({ channels: ["whatsapp"], steps: [late(2 * DAY, PAID)] })
+      await switchedOn(20 * DAY)
+      await silent("c-cost", 2 * DAY + 5)
+      await pass()
+      signIn(ADMIN, "admin")
+      const res = await outcome.GET(new NextRequest("http://localhost:3000/api/v1/settings/inbox-follow-ups/results"), undefined as never)
+      expect((await res.json()).data).toMatchObject({ reminded: 1, messages: 1, paid: { messages: 1, usd: 0.086 } })
+    })
+  })
+
   describe("what the reminders did", () => {
     const read = async (who: [string, string, string?] = [ADMIN, "admin"]) => {
       signIn(...who)
@@ -742,7 +947,7 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
       expect(empty.status).toBe(200)
       expect(empty.body.data).toEqual({
         days: 30, answerHours: 48, reminded: 0, messages: 0, answered: 0, waiting: 0, tasks: 0,
-        notSent: { outsideWindow: 0, late: 0, failed: 0 }, stopped: 0,
+        paid: { messages: 0, usd: 0 }, notSent: { outsideWindow: 0, late: 0, noTemplate: 0, limit: 0, failed: 0 }, stopped: 0,
       })
     })
 
@@ -774,6 +979,7 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
       for (const [id, status, reason] of [
         ["c-g", "skipped", "outside_window"], ["c-h", "skipped", "too_late"], ["c-i", "failed", "send_failed"],
         ["c-j", "skipped", "customer_declined"], ["c-k", "skipped", "answered_elsewhere"],
+        ["c-l", "skipped", "no_template"], ["c-m", "skipped", "template_limit"],
       ] as const) {
         await silent(id, 2 * DAY)
         await ran(id, DAY, { status, reason })
@@ -785,7 +991,7 @@ type Rule = import("@/lib/inbox/follow-ups").FollowUpRule
 
       expect((await read()).body.data).toEqual({
         days: 30, answerHours: 48, reminded: 4, messages: 5, answered: 1, waiting: 1, tasks: 1,
-        notSent: { outsideWindow: 1, late: 1, failed: 1 }, stopped: 2,
+        paid: { messages: 0, usd: 0 }, notSent: { outsideWindow: 1, late: 1, noTemplate: 1, limit: 1, failed: 1 }, stopped: 2,
       })
       expect((await read([ADMIN, "admin", OTHER])).body.data).toMatchObject({ reminded: 1, messages: 1, answered: 1, waiting: 0, tasks: 0, stopped: 0 })
     })
