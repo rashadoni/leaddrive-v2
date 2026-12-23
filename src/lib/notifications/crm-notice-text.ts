@@ -378,6 +378,7 @@ export function deliveryBreakdownNotice(input: { platform: string; failures: num
 // «Клиент без ответа N минут»: the three notices live in a small file of their own, because the alert's settings
 // screen shows the very same words in its live example and must not ship this whole file to the browser.
 export { customerUnansweredNotice, customersUnansweredNotice, customersWroteOffHoursNotice } from "@/lib/inbox/unanswered-alert-words"
+export { silentCustomerTaskNotice } from "@/lib/inbox/follow-ups-words"
 
 // ── Monitoring ─────────────────────────────────────────────────────────────
 

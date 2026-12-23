@@ -55,6 +55,10 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   ],
   customersUnansweredNotice: [[notices.customersUnansweredNotice({ count: 7, minutes: 10 }), ["7", "10"]]],
   customersWroteOffHoursNotice: [[notices.customersWroteOffHoursNotice({ count: 7 }), ["7"]]],
+  silentCustomerTaskNotice: [
+    [notices.silentCustomerTaskNotice({ customer: "Kamran", channel: "whatsapp", minutes: 180 }), ["Kamran", "WhatsApp", "3"]],
+    [notices.silentCustomerTaskNotice({ customer: "Kamran", channel: "instagram", minutes: 4320 }), ["Kamran", "Instagram", "3"]],
+  ],
   deliveryBreakdownNotice: [[notices.deliveryBreakdownNotice({ platform: "tiktok", failures: 3, contact: "Kamran", providerError: "40002" }), ["3", "Kamran", "40002"]]],
   coverageBreakageNotice: [[notices.coverageBreakageNotice({ sources: 4, sample: "tiktok" }), ["4", "tiktok"]]],
   visitChangeNotice: (["assigned", "unassigned", "cancelled"] as const).map((change) => [notices.visitChangeNotice(change), []]),

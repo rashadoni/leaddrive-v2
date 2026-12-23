@@ -1411,6 +1411,21 @@ jobs:
           USER_HANDOVER_INBOX_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           USER_HANDOVER_INBOX_DB_GATE: required
 
+      - name: Inbox follow-ups database gate
+        # «Susan müştərilər» (src/lib/inbox/follow-ups, follow-ups-run): reminders to a customer
+        # who went silent after our answer. Off until an administrator switches the rule on,
+        # and switching it on writes to nobody already silent. A reminder goes after its hours
+        # and not before, once however many passes run at once; only after OUR ANSWER; never
+        # past «AI rejimi», «not interested», STOP, a closed deal, an answer on another channel
+        # or Meta's 24 hours; an employee who holds the conversation gets a task instead; a
+        # customer who answers between the claim and the send gets nothing; what did not go
+        # is not tried again. Real setting route, pass and reply sender; FORCE RLS, no
+        # BYPASSRLS, the CHECKs of the migration; only Meta and Telegram are stood in.
+        run: npx vitest run src/__tests__/inbox-follow-ups-postgres.test.ts
+        env:
+          INBOX_FOLLOW_UPS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          INBOX_FOLLOW_UPS_DB_GATE: required
+
       - name: Inbox AI memory database gate
         # «AI müştərini xatırlayır» (src/lib/inbox/ai-memory, ai-memory-store): off until an
         # administrator switches it on; then the reply engine reads the conversation itself —
