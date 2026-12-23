@@ -723,6 +723,16 @@ export function surveyResponseNotice(survey: { name: string }): NoticeText {
   })
 }
 
+/** Somebody would not recommend the company (0–6 of 10). */
+export function surveyLowScoreNotice(answer: { name: string; score: number; client: string | null; comment: string | null }): NoticeText {
+  const tail = answer.comment ? `: ${answer.comment.slice(0, 300)}` : ""
+  return say({
+    az: { title: `Aşağı bal: 10-dan ${answer.score}`, message: `«${answer.name}» sorğusu. ${answer.client || "Adını yazmayan müştəri"}${tail}` },
+    ru: { title: `Низкая оценка: ${answer.score} из 10`, message: `Опрос «${answer.name}». ${answer.client || "Клиент не назвался"}${tail}` },
+    en: { title: `A low score: ${answer.score} of 10`, message: `Survey «${answer.name}». ${answer.client || "The client gave no name"}${tail}` },
+  })
+}
+
 // ── Loyalty ────────────────────────────────────────────────────────────────
 
 export function loyaltyTierNotice(input: { tier: string | null | undefined }): NoticeText {

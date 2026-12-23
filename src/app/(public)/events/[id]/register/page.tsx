@@ -3,20 +3,50 @@
 import { useEffect, useState } from "react"
 import { useParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
-import { formatDate } from "@/lib/format-date"
+import { formatDate, formatDateTime } from "@/lib/format-date"
 
 const TYPE_EMOJI: Record<string, string> = {
   conference: "🎤", webinar: "💻", workshop: "🔧", meetup: "☕", exhibition: "🏛️", other: "📋",
+}
+
+/** What the public route says about an event. */
+type PublicEvent = {
+  name: string
+  description: string | null
+  type: string
+  startDate: string
+  endDate: string | null
+  location: string | null
+  isOnline: boolean
+  maxParticipants: number | null
+  registeredCount: number
+  tags: string[]
+  organizer: string
+  timezone: string
+  canRegister: boolean
+  isFull: boolean
+}
+
+const DATE_LOCALE: Record<string, string> = { az: "az-AZ", ru: "ru-RU", en: "en-GB" }
+
+/** Each refusal of the server in the guest's words; anything else is «try again». */
+const REFUSALS: Record<string, string> = {
+  ALREADY_REGISTERED: "refusedAlready",
+  EVENT_FULL: "refusedFull",
+  REGISTRATION_CLOSED: "registrationClosedDesc",
+  EMAIL_INVALID: "refusedEmail",
+  NAME_INVALID: "refusedName",
+  TOO_MANY_REQUESTS: "refusedTooMany",
 }
 
 export default function EventRegistrationPage() {
   const t = useTranslations("eventRegistration")
   const locale = useLocale()
   const params = useParams()
-  const [event, setEvent] = useState<any>(null)
+  const [event, setEvent] = useState<PublicEvent | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [done, setDone] = useState<{ emailed: boolean; meetingUrl: string | null } | null>(null)
   const [error, setError] = useState("")
 
   const [form, setForm] = useState({
@@ -27,6 +57,7 @@ export default function EventRegistrationPage() {
     fetch(`/api/v1/public/events/${params.id}/register`)
       .then(r => r.json())
       .then(json => { if (json.success) setEvent(json.data) })
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [params.id])
 
@@ -42,11 +73,11 @@ export default function EventRegistrationPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || "Registration failed")
-      setSuccess(true)
-    } catch (e: any) {
-      setError(e.message)
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) return setError(t(REFUSALS[json?.code] ?? "refusedOther"))
+      setDone({ emailed: Boolean(json.data?.emailed), meetingUrl: json.data?.meetingUrl || null })
+    } catch {
+      setError(t("refusedOther"))
     } finally { setSubmitting(false) }
   }
 
@@ -75,7 +106,11 @@ export default function EventRegistrationPage() {
     )
   }
 
-  if (success) {
+  // The hour the doors open: the organizer's clock, wherever the guest is.
+  const zone = { timeZone: event.timezone as string }
+  const moment = (value: string) => formatDateTime(value, DATE_LOCALE[locale] ?? locale, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", ...zone })
+
+  if (done) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 flex items-center justify-center p-4">
         <div className="max-w-md w-full text-center">
@@ -89,7 +124,7 @@ export default function EventRegistrationPage() {
               <span className="text-2xl">📅</span>
               <div>
                 <p className="text-xs text-muted-foreground uppercase">{t("date")}</p>
-                <p className="font-semibold">{new Date(event.startDate).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" })}</p>
+                <p className="font-semibold">{moment(event.startDate)}</p>
               </div>
             </div>
             {event.location && (
@@ -101,22 +136,26 @@ export default function EventRegistrationPage() {
                 </div>
               </div>
             )}
-            {event.isOnline && event.meetingUrl && (
+            {done.meetingUrl && (
               <div className="flex items-center gap-3">
                 <span className="text-2xl">🔗</span>
                 <div>
                   <p className="text-xs text-muted-foreground uppercase">{t("joinOnline")}</p>
-                  <a href={event.meetingUrl} className="font-semibold text-indigo-600 hover:underline" target="_blank">{event.meetingUrl}</a>
+                  <a href={done.meetingUrl} className="break-all font-semibold text-indigo-600 hover:underline" target="_blank" rel="noreferrer">{done.meetingUrl}</a>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Calendar note */}
-          <div className="mt-6 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 text-left">
-            <p className="font-semibold mb-1">{t("checkEmail")}</p>
-            <p className="text-amber-700 text-xs">{t("checkEmailDesc")}</p>
-          </div>
+          {/* Said only when the letter really left. */}
+          {done.emailed ? (
+            <div className="mt-6 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800 text-left">
+              <p className="font-semibold mb-1">{t("checkEmail")}</p>
+              <p className="text-amber-700 text-xs">{t("checkEmailDesc")}</p>
+            </div>
+          ) : (
+            <p className="mt-6 text-sm text-muted-foreground">{t("noLetter")}</p>
+          )}
         </div>
       </div>
     )
@@ -132,12 +171,13 @@ export default function EventRegistrationPage() {
         <div className="max-w-3xl mx-auto px-4 py-12 md:py-16 text-center">
           <div className="text-5xl mb-4">{TYPE_EMOJI[event.type] || "📋"}</div>
           <h1 className="text-3xl md:text-4xl font-bold mb-3">{event.name}</h1>
+          {event.organizer && <p className="-mt-1 mb-3 text-sm opacity-90">{t("organizer", { name: event.organizer })}</p>}
           <div className="flex items-center justify-center gap-4 text-sm opacity-90 flex-wrap">
             <span className="flex items-center gap-1.5">
-              📅 {formatDate(event.startDate, locale, { day: "numeric", month: "long", year: "numeric" })}
+              📅 {formatDate(event.startDate, DATE_LOCALE[locale] ?? locale, { day: "numeric", month: "long", year: "numeric", ...zone })}
             </span>
             {event.location && <span className="flex items-center gap-1.5">📍 {event.location}</span>}
-            {event.isOnline && <span className="flex items-center gap-1.5">🌐 Online</span>}
+            {event.isOnline && <span className="flex items-center gap-1.5">🌐 {t("onlineEvent")}</span>}
           </div>
           {spotsLeft !== null && spotsLeft > 0 && (
             <div className="mt-4 inline-block bg-white/20 rounded-full px-4 py-1.5 text-sm font-medium backdrop-blur-sm">
@@ -180,7 +220,7 @@ export default function EventRegistrationPage() {
                     <input
                       type="email" required value={form.email} onChange={e => set("email", e.target.value)}
                       className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all text-sm"
-                      placeholder="you@company.com"
+                      placeholder="ad@example.az"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -211,7 +251,7 @@ export default function EventRegistrationPage() {
                   </div>
 
                   {error && (
-                    <div className="bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl">
+                    <div className="bg-red-50 text-red-700 text-sm px-4 py-3 rounded-xl" role="alert">
                       {error}
                     </div>
                   )}
@@ -236,10 +276,10 @@ export default function EventRegistrationPage() {
                   <span className="text-lg">📅</span>
                   <div>
                     <p className="text-muted-foreground text-xs">{t("dateTime")}</p>
-                    <p className="font-medium">{new Date(event.startDate).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" })}</p>
+                    <p className="font-medium">{moment(event.startDate)}</p>
                     {event.endDate && (
                       <p className="text-muted-foreground text-xs mt-0.5">
-                        to {new Date(event.endDate).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" })}
+                        {t("until", { moment: moment(event.endDate) })}
                       </p>
                     )}
                   </div>
@@ -267,8 +307,9 @@ export default function EventRegistrationPage() {
                   <div>
                     <p className="text-muted-foreground text-xs">{t("registered")}</p>
                     <p className="font-medium">
-                      {t("participants", { count: event.registeredCount })}
-                      {event.maxParticipants ? ` / ${event.maxParticipants} max` : ""}
+                      {event.maxParticipants
+                        ? t("participantsOf", { count: event.registeredCount, max: event.maxParticipants })
+                        : t("participants", { count: event.registeredCount })}
                     </p>
                   </div>
                 </div>

@@ -11,6 +11,7 @@ import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { zoneDay } from "@/lib/sequence-touch-digest"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
+import { linePrices } from "@/lib/erp/nomenclature-store"
 import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
 import { bringBookTo, stockOn, stockOfWarehouse, type StockLine } from "@/lib/erp/posting-store"
 import { fillFromInvoice, readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
@@ -673,7 +674,7 @@ export async function createBasedOn(orgId: string, userId: string, kind: Documen
 }
 
 /** «Подбор»: items found by name or article with what is on the warehouse at the document's date. */
-export async function pickItems(orgId: string, place: { legalEntityId: string; warehouseId: string; at: string }, search: string): Promise<{ id: string; name: string; unit: string; vatRate: VatRate | null; stock: string }[]> {
+export async function pickItems(orgId: string, kind: DocumentKind, place: { legalEntityId: string; warehouseId: string; at: string }, search: string, seesCost: boolean): Promise<{ id: string; name: string; unit: string; vatRate: VatRate | null; stock: string; price: string }[]> {
   const words = fold(search)
   const rows: { id: string; name: string; sku: string | null; unit: string | null; erpKind: string | null }[] = await prisma.product.findMany({
     where: { organizationId: orgId, isActive: true, OR: [{ erpKind: null }, { erpKind: { not: "services" } }] },
@@ -682,11 +683,13 @@ export async function pickItems(orgId: string, place: { legalEntityId: string; w
     take: 2000,
   })
   const found = rows.filter((row) => !words || fold(row.name).includes(words) || fold(row.sku ?? "").includes(words)).slice(0, 50)
-  const [stock, rates] = await Promise.all([
-    stockOn(prisma, orgId, place, found.map((row) => row.id)),
-    ratesOn(orgId, found.map((row) => row.id), place.at.slice(0, 10)),
+  const ids = found.map((row) => row.id)
+  const [stock, rates, prices] = await Promise.all([
+    stockOn(prisma, orgId, place, ids),
+    ratesOn(orgId, ids, place.at.slice(0, 10)),
+    linePrices(orgId, kind, ids, seesCost),
   ])
-  return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000" }))
+  return found.map((row) => ({ id: row.id, name: row.name, unit: row.unit ?? "", vatRate: rates.get(row.id) ?? null, stock: stock.get(row.id) ?? "0.000", price: prices.get(row.id) ?? "" }))
 }
 
 /** The rows of a table of the opening stock, found in «Номенклатура» and «Склады» (rule A-82): nothing is written. */

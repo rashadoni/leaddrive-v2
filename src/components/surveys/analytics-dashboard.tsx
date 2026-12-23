@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import {
   LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, BarChart, Bar,
@@ -27,9 +27,13 @@ interface AnalyticsData {
 interface Props {
   surveyId: string
   orgId: string | number | undefined
+  surveyType: string
 }
 
-export function SurveyAnalyticsDashboard({ surveyId, orgId }: Props) {
+export function SurveyAnalyticsDashboard({ surveyId, orgId, surveyType }: Props) {
+  // The recommendation index is an NPS survey's alone; the others are read by their average score.
+  const isNps = surveyType === "nps"
+  const format = useFormatter()
   const t = useTranslations("surveys")
   const [data, setData] = useState<AnalyticsData | null>(null)
   const [range, setRange] = useState(30)
@@ -68,7 +72,7 @@ export function SurveyAnalyticsDashboard({ surveyId, orgId }: Props) {
               onClick={() => setRange(d)}
               className={`px-2.5 py-1 rounded-md border ${range === d ? "crm-choice-selected  " : "bg-background hover:bg-muted"}`}
             >
-              {d === 365 ? "1y" : `${d}d`}
+              {d === 365 ? t("rangeYear") : t("rangeDays", { days: d })}
             </button>
           ))}
         </div>
@@ -76,8 +80,8 @@ export function SurveyAnalyticsDashboard({ surveyId, orgId }: Props) {
 
       {/* Summary tiles */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Tile label={t("nps")} value={summary.nps !== null ? String(summary.nps) : "—"} className={npsColor} />
-        <Tile label={t("avgScore")} value={summary.avgScore !== null ? String(summary.avgScore) : "—"} />
+        {isNps && <Tile label={t("nps")} value={summary.nps !== null ? String(summary.nps) : "—"} className={npsColor} />}
+        <Tile label={t("avgScore")} value={summary.avgScore !== null ? format.number(summary.avgScore, { maximumFractionDigits: 1 }) : "—"} />
         <Tile label={t("responses")} value={String(summary.totalResponses)} />
         <Tile label={t("sent")} value={String(summary.totalSent)} />
         <Tile label={t("responseRate")} value={summary.responseRate !== null ? `${summary.responseRate}%` : "—"} />
@@ -99,12 +103,12 @@ export function SurveyAnalyticsDashboard({ surveyId, orgId }: Props) {
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Line type="monotone" dataKey="total" stroke="#3b82f6" strokeWidth={2} dot={false} name={t("allLabel")} />
-                <Line type="monotone" dataKey="detractors" stroke="#ef4444" strokeWidth={1.5} dot={false} name={t("detractorsLine")} />
+                {isNps && <Line type="monotone" dataKey="detractors" stroke="#ef4444" strokeWidth={1.5} dot={false} name={t("detractorsLine")} />}
               </LineChart>
             </ResponsiveContainer>
           </div>
 
-          <div className="rounded-lg border border-border bg-card p-4">
+          {isNps && <div className="rounded-lg border border-border bg-card p-4">
             <h4 className="text-xs font-semibold mb-3 text-muted-foreground">{t("npsDistribution")}</h4>
             <ResponsiveContainer width="100%" height={220}>
               <PieChart>
@@ -115,9 +119,9 @@ export function SurveyAnalyticsDashboard({ surveyId, orgId }: Props) {
                 <Legend wrapperStyle={{ fontSize: 11 }} />
               </PieChart>
             </ResponsiveContainer>
-          </div>
+          </div>}
 
-          <div className="rounded-lg border border-border bg-card p-4">
+          {isNps && <div className="rounded-lg border border-border bg-card p-4">
             <h4 className="text-xs font-semibold mb-3 text-muted-foreground">{t("npsTrend")}</h4>
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={trend.filter(t => t.nps !== null)}>
@@ -128,7 +132,7 @@ export function SurveyAnalyticsDashboard({ surveyId, orgId }: Props) {
                 <Line type="monotone" dataKey="nps" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 3 }} name={t("nps")} />
               </LineChart>
             </ResponsiveContainer>
-          </div>
+          </div>}
 
           <div className="rounded-lg border border-border bg-card p-4">
             <h4 className="text-xs font-semibold mb-3 text-muted-foreground">{t("channels")}</h4>

@@ -30,6 +30,7 @@ function attachmentContentType(filename: string): string | undefined {
   switch (path.extname(filename).toLowerCase()) {
     case ".pdf": return "application/pdf"
     case ".xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    case ".ics": return "text/calendar; charset=utf-8; method=PUBLISH"
     default: return undefined
   }
 }

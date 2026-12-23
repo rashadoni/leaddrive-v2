@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select } from "@/components/ui/select"
@@ -28,6 +28,7 @@ function rid() {
 }
 
 export function QuestionBuilder({ value, onChange }: Props) {
+  const t = useTranslations("surveys.questions")
   const update = (idx: number, patch: Partial<Question>) => {
     const next = value.map((q, i) => (i === idx ? { ...q, ...patch } : q))
     onChange(next)
@@ -46,48 +47,48 @@ export function QuestionBuilder({ value, onChange }: Props) {
     const base: Question = { id: rid(), type, label: "" }
     if (type === "rating") base.max = 5
     if (type === "nps") base.max = 10
-    if (type === "choice") base.options = ["Option 1", "Option 2"]
+    if (type === "choice") base.options = [t("option", { number: 1 }), t("option", { number: 2 })]
     onChange([...value, base])
   }
 
   return (
     <div className="space-y-3">
       {value.length === 0 && (
-        <p className="text-xs text-muted-foreground">No questions yet. Add one below.</p>
+        <p className="text-xs text-muted-foreground">{t("empty")}</p>
       )}
       {value.map((q, idx) => (
         <div key={q.id} className="rounded-lg border border-border bg-card p-3 space-y-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-col gap-0.5">
-              <button onClick={() => move(idx, -1)} disabled={idx === 0} className="disabled:opacity-30 text-muted-foreground hover:text-foreground">
+              <button onClick={() => move(idx, -1)} disabled={idx === 0} className="disabled:opacity-30 text-muted-foreground hover:text-foreground" aria-label={t("up")} title={t("up")}>
                 <GripVertical className="h-3 w-3 rotate-90" />
               </button>
             </div>
             <Select value={q.type} onChange={e => update(idx, { type: e.target.value as QType })} className="h-8 w-32 text-xs">
-              <option value="nps">NPS (0–10)</option>
-              <option value="rating">Rating</option>
-              <option value="text">Text</option>
-              <option value="choice">Choice</option>
-              <option value="yesno">Yes / No</option>
+              <option value="nps">{t("nps")}</option>
+              <option value="rating">{t("rating")}</option>
+              <option value="text">{t("text")}</option>
+              <option value="choice">{t("choice")}</option>
+              <option value="yesno">{t("yesno")}</option>
             </Select>
             <Input
               value={q.label}
               onChange={e => update(idx, { label: e.target.value })}
-              placeholder="Question text"
-              className="h-8 flex-1 text-xs"
+              placeholder={t("label")}
+              className="h-8 text-xs max-sm:order-last max-sm:basis-full sm:flex-1"
             />
             <label className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
               <input type="checkbox" checked={!!q.required} onChange={e => update(idx, { required: e.target.checked })} />
-              Required
+              {t("required")}
             </label>
-            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-500" onClick={() => remove(idx)}>
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-red-500" onClick={() => remove(idx)} aria-label={t("remove")} title={t("remove")}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
 
           {q.type === "rating" && (
             <div className="flex items-center gap-2 pl-8">
-              <Label className="text-xs text-muted-foreground">Max</Label>
+              <Label className="text-xs text-muted-foreground">{t("max")}</Label>
               <Input
                 type="number"
                 min={3}
@@ -129,9 +130,9 @@ export function QuestionBuilder({ value, onChange }: Props) {
                 variant="outline"
                 size="sm"
                 className="h-7 text-xs gap-1"
-                onClick={() => update(idx, { options: [...(q.options || []), `Option ${(q.options?.length || 0) + 1}`] })}
+                onClick={() => update(idx, { options: [...(q.options || []), t("option", { number: (q.options?.length || 0) + 1 })] })}
               >
-                <Plus className="h-3 w-3" /> Add option
+                <Plus className="h-3 w-3" /> {t("addOption")}
               </Button>
             </div>
           )}
@@ -140,19 +141,19 @@ export function QuestionBuilder({ value, onChange }: Props) {
 
       <div className="flex gap-2 flex-wrap">
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => add("nps")}>
-          <Plus className="h-3.5 w-3.5" /> NPS
+          <Plus className="h-3.5 w-3.5" /> {t("nps")}
         </Button>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => add("rating")}>
-          <Plus className="h-3.5 w-3.5" /> Rating
+          <Plus className="h-3.5 w-3.5" /> {t("rating")}
         </Button>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => add("text")}>
-          <Plus className="h-3.5 w-3.5" /> Text
+          <Plus className="h-3.5 w-3.5" /> {t("text")}
         </Button>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => add("choice")}>
-          <Plus className="h-3.5 w-3.5" /> Choice
+          <Plus className="h-3.5 w-3.5" /> {t("choice")}
         </Button>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => add("yesno")}>
-          <Plus className="h-3.5 w-3.5" /> Yes/No
+          <Plus className="h-3.5 w-3.5" /> {t("yesno")}
         </Button>
       </div>
     </div>

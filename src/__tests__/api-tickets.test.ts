@@ -2,6 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 
+// Taking the ticket's invitation is checked on a real Postgres (marketing-surveys-postgres.test.ts).
+vi.mock("@/lib/surveys/invitations", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  claimTicketInvitation: vi.fn(async () => "invitation1"),
+  settleInvitation: vi.fn(async () => undefined),
+  surveyLink: ({ appUrl, slug }: { appUrl: string; slug: string }) => `${appUrl}/s/${slug}?i=signed`,
+}))
 vi.mock("@/lib/prisma", () => {
   const prismaMock = {
     $executeRaw: vi.fn().mockResolvedValue(undefined),
@@ -56,7 +63,7 @@ vi.mock("@/lib/prisma", () => {
       findMany: vi.fn(),
       findFirst: vi.fn(),
     },
-    survey: { findFirst: vi.fn() },
+    survey: { findMany: vi.fn(async () => []) },
     task: {
       updateMany: vi.fn(),
     },
@@ -848,7 +855,10 @@ describe("WhatsApp ticket notification choices", () => {
     vi.mocked(prisma.ticket.updateMany).mockResolvedValue({ count: 1 } as never)
     vi.mocked(prisma.channelMessage.findMany).mockResolvedValue([{ channelConfigId: "wa_b" }] as never)
     vi.mocked(prisma.channelConfig.findFirst).mockResolvedValue({ id: "wa_b", settings } as never)
-    vi.mocked(prisma.survey.findFirst).mockResolvedValue({ id: "survey1", name: "Rate this service", publicSlug: "rating", triggers: { afterTicketResolve: true } } as never)
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([
+      { id: "survey0", name: "After a deal", publicSlug: "deal", triggers: { afterDealWon: true } },
+      { id: "survey1", name: "Rate this service", publicSlug: "rating", triggers: { afterTicketResolve: true } },
+    ] as never)
     const res = await PUT(makeRequest("http://localhost/api/v1/tickets/tkwa", { method: "PUT", body: JSON.stringify({ status: "resolved" }) }), makeParams("tkwa"))
     expect(res.status).toBe(200)
     await vi.waitFor(() => expect(triggerSurveysOnTicketResolved).toHaveBeenCalledWith("org-1", expect.objectContaining({ id: "tkwa" }), { skipWhatsAppChannel: embedded }))
