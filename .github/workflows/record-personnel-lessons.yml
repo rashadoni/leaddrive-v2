@@ -1,0 +1,226 @@
+name: Record Personnel video lessons
+
+# The «Kadr uçotu» lessons (video/scenarios/personnel-sections.mjs) without the
+# filming box (2026-12-23: its sessions could not be reached and the owner asked
+# for one place). The paid Azerbaijani voice is spoken first, on the host that has
+# its key (narrate-help-videos.yml); this run takes that sound and needs no key:
+#   narrate — the voice of every scene, and what speech recognition hears in it;
+#   film    — the site exactly as deployed, on this runner, with the invented
+#             company of scripts/help-video/personnel-film-seed.mjs, seeded again
+#             before every language. No secret and no client data in it.
+# Nothing is published here: read the log, look at the frames, then start
+# publish-help-videos.yml with this run's id.
+
+on:
+  workflow_dispatch:
+    inputs:
+      lessons:
+        description: "Lessons, separated by spaces: personnel-…"
+        required: true
+        default: personnel-reports
+        type: string
+      languages:
+        description: "Languages, separated by commas"
+        required: true
+        default: az,ru,en
+        type: string
+      az_run:
+        description: "Finished run of «Narrate help videos» with the Azerbaijani phrases of these lessons"
+        required: false
+        type: string
+      rehearsal:
+        description: "No voice: check the picture and the pacing only"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: record-personnel-lessons-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LESSONS: ${{ inputs.lessons }}
+  LANGUAGES: ${{ inputs.languages }}
+
+jobs:
+  narrate:
+    name: Voice of every scene
+    if: ${{ !inputs.rehearsal }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      AZ_RUN: ${{ inputs.az_run }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check the request
+        run: |
+          set -euo pipefail
+          [[ "$LESSONS" =~ ^personnel-[a-z]+(\ personnel-[a-z]+)*$ ]] || { echo "::error::lessons must be personnel-… names"; exit 1; }
+          [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
+          [[ "$LANGUAGES" != *az* || "$AZ_RUN" =~ ^[0-9]{6,20}$ ]] || { echo "::error::az needs the run that spoke it: start «Narrate help videos» first"; exit 1; }
+      - name: Tools
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg; }
+          python3 -m venv "$RUNNER_TEMP/voice"
+          "$RUNNER_TEMP/voice/bin/pip" install -q edge-tts faster-whisper
+          echo "$RUNNER_TEMP/voice/bin" >> "$GITHUB_PATH"
+      - name: Narrate
+        run: |
+          read -ra lessons <<<"$LESSONS"
+          if [[ "$LANGUAGES" == *az* ]]; then
+            gh run download "$AZ_RUN" --name phrases-az --dir phrases-az
+            node scripts/help-video/narrate.mjs --take phrases-az az "${lessons[@]}"
+          fi
+          node scripts/help-video/narrate.mjs "$LANGUAGES" "${lessons[@]}"
+      - name: What the voice says
+        run: |
+          read -ra lessons <<<"$LESSONS"
+          python3 scripts/help-video/hear-narration.py "$LANGUAGES" "${lessons[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: narration
+          path: video/.tmp-guides/audio
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  film:
+    name: Film on the deployed build
+    needs: narrate
+    if: ${{ !cancelled() && (needs.narrate.result == 'success' || needs.narrate.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      REHEARSAL: ${{ needs.narrate.result == 'skipped' && '1' || '' }}
+      SITE: http://localhost:4551
+      NEXT_TELEMETRY_DISABLED: '1'
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: film
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d film"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check the request
+        run: |
+          set -euo pipefail
+          [[ "$LESSONS" =~ ^personnel-[a-z]+(\ personnel-[a-z]+)*$ ]] || { echo "::error::lessons must be personnel-… names"; exit 1; }
+          [[ "$LANGUAGES" =~ ^(az|ru|en)(,(az|ru|en))*$ ]] || { echo "::error::languages must be az, ru, en"; exit 1; }
+      - run: npm ci
+        env:
+          PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
+      - uses: actions/cache@v5
+        id: prisma
+        with:
+          path: node_modules/.prisma/client
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('prisma/schema.prisma', 'package-lock.json') }}
+      - name: Generate Prisma client
+        if: steps.prisma.outputs.cache-hit != 'true'
+        run: |
+          node scripts/ci/patch-prisma-generator-queue.mjs
+          npx prisma generate --schema prisma/schema.prisma
+      - name: The site as deployed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          read -r run sha < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.head_sha)"')
+          echo "The site is the deploy $run of $sha"
+          gh run download "$run" --name "leaddrive-prod-$sha" --dir "$RUNNER_TEMP/build"
+          mkdir "$RUNNER_TEMP/site"
+          tar -xzf "$RUNNER_TEMP/build/leaddrive-prod-$sha.tar.gz" -C "$RUNNER_TEMP/site"
+          rm -r "$RUNNER_TEMP/build"
+          server="$(find "$RUNNER_TEMP/site" -maxdepth 4 -name server.js -not -path '*/node_modules/*' | head -1)"
+          test -n "$server"
+          echo "SITE_DIR=$(dirname "$server")" >> "$GITHUB_ENV"
+      - name: Tools
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q; sudo apt-get install -yq ffmpeg; }
+          npx playwright install --with-deps chromium
+      - name: Start the stand
+        run: |
+          set -euo pipefail
+          db=postgresql://postgres:postgres@127.0.0.1:5432/film
+          psql "$db" -X -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS vector'
+          DATABASE_URL="$db" npx prisma db push --skip-generate --schema "$SITE_DIR/prisma/schema.prisma"
+          secret="$(openssl rand -hex 32)"; password="$(openssl rand -hex 16)"
+          echo "::add-mask::$secret"; echo "::add-mask::$password"
+          mkdir -p "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/logs"
+          {
+            echo "DATABASE_URL=$db"
+            echo "REDIS_URL=redis://127.0.0.1:6379"
+            for name in NEXTAUTH_URL AUTH_URL APP_URL NEXT_PUBLIC_APP_URL; do echo "$name=$SITE"; done
+            echo "AUTH_SECRET=$secret"
+            echo "NEXTAUTH_SECRET=$secret"
+            echo "AUTH_TRUST_HOST=true"
+            echo "TENANT_PII_MASTER_KEY=$(openssl rand -hex 32)"
+            echo "FILM_SEED_PASSWORD=$password"
+            echo "HELP_VIDEO_PASSWORD=$password"
+            echo "LEADDRIVE_RUNTIME_DIR=$RUNNER_TEMP/runtime"
+            echo "LEADDRIVE_LOG_DIR=$RUNNER_TEMP/logs"
+          } > "$RUNNER_TEMP/stand.env"
+          cat "$RUNNER_TEMP/stand.env" >> "$GITHUB_ENV"
+          set -a; source "$RUNNER_TEMP/stand.env"; set +a
+          cd "$SITE_DIR"
+          NODE_ENV=production PORT=4551 HOSTNAME=127.0.0.1 nohup node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
+          for _ in $(seq 60); do curl -fsS --max-time 5 "$SITE/api/v1/ping" >/dev/null 2>&1 && exit 0; sleep 2; done
+          tail -40 "$RUNNER_TEMP/site.log"; echo "::error::the site did not start"; exit 1
+      - uses: actions/download-artifact@v7
+        if: ${{ env.REHEARSAL == '' }}
+        with:
+          name: narration
+          path: video/.tmp-guides/audio
+      - name: Film
+        env:
+          HELP_VIDEO_EMAIL: nergiz@numune.example
+          HELP_VIDEO_ORG_SLUG: demo
+          FILM_TZ: Asia/Baku
+          GUIDE_TIMEZONE: Asia/Baku
+          GUIDE_TIGHT: '1'
+          FORCE: '1'
+        run: |
+          set -euo pipefail
+          export GUIDE_OUT_DIR=films
+          if [ -n "$REHEARSAL" ]; then export TTS_ENGINE=rehearsal; else export TTS_ENGINE=prerecorded; fi
+          declare -A locale=([az]=az-AZ [ru]=ru-RU [en]=en-US)
+          read -ra lessons <<<"$LESSONS"
+          for lang in ${LANGUAGES//,/ }; do
+            node scripts/help-video/personnel-film-seed.mjs
+            GUIDE_BROWSER_LOCALE="${locale[$lang]}" node scripts/produce-guides.mjs "$SITE" "$lang" "${lessons[@]}"
+          done
+      - name: The site's own words, if it failed
+        if: ${{ failure() }}
+        run: tail -60 "$RUNNER_TEMP/site.log" || true
+      - name: Check the films and print what they show
+        run: bash scripts/help-video/review-films.sh films ${{ env.REHEARSAL && '--silent' || '' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.REHEARSAL && 'rehearsal' || 'films' }}
+          path: |
+            films/*.VOICE.mp4
+            films/*.poster.jpg
+          if-no-files-found: error
+          retention-days: 30

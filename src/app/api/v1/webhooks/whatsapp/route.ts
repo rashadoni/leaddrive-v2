@@ -9,6 +9,7 @@ import { fetchAndStoreWaMedia } from "@/lib/whatsapp-media"
 import { sanitizeForPrompt, sanitizeLog } from "@/lib/sanitize"
 import { describeWaMessage } from "@/lib/whatsapp-message-text"
 import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
+import { personAnswersFromPhone } from "@/lib/inbox/whatsapp-person-on-phone"
 import { takesOrdersFrom } from "@/lib/pharmacy-orders/whatsapp-orders/setting"
 import { anthropicAvailable, anthropicFor } from "@/lib/ai/gateway"
 import { PiiMasker } from "@/lib/ai/pii-masker"
@@ -1143,8 +1144,9 @@ async function processMessages(
   // message is still stored and still becomes a ticket; the booking agent's deferred turn takes it a
   // minute later if nobody answered (lib/inbox/whatsapp-reply-hold,
   // lib/booking/whatsapp-deferred-turn). The backlog sweep is held on this channel too, so it
-  // cannot answer over that turn.
-  const replyHeld = holdsAutomaticReply(channelConfig.settings)
+  // cannot answer over that turn. A company may switch the hold off for its number («AI agent»); what
+  // stays a person's then is the one conversation they are having from the phone — `replyHeld` below.
+  const numberHeld = holdsAutomaticReply(channelConfig.settings)
 
   for (const msg of messages) {
     const waId = msg.from || msg.from_user_id || msg.from_parent_user_id || "" // sender's phone number or BSUID
@@ -1571,6 +1573,9 @@ async function processMessages(
         },
       }
     }
+    // This message is a person's to answer: every message of a held number, and on a number whose AI
+    // was switched on — the conversations the team is having from the app (whatsapp-person-on-phone).
+    const replyHeld = numberHeld || await personAnswersFromPhone({ organizationId: orgId, conversationId: convId, settings: channelConfig.settings })
     if (!replyHeld && !flowTookOwnership && readsAsText && text.trim()) {
       const { handleDemoWhatsAppInbound } = await import("@/lib/demo-center/demo-whatsapp-agent")
       const demo = await handleDemoWhatsAppInbound({
@@ -1601,7 +1606,9 @@ async function processMessages(
     let bookingName = senderName
     let bookingNote: string | undefined
     let bookingForm: { serviceId?: string | null; hostId?: string | null } | undefined
-    if (!replyId && convId && !replyHeld && !flowTookOwnership && asStringOrNull(msg.interactive?.nfm_reply?.response_json)) {
+    // A tap on a time we offered and a filled booking form are answers to us, not to the person on the
+    // phone: only a held number leaves them, or the customer would press and hear nothing.
+    if (!replyId && convId && !numberHeld && !flowTookOwnership && asStringOrNull(msg.interactive?.nfm_reply?.response_json)) {
       try {
         const { flowTap } = await import("@/lib/booking/whatsapp-flow")
         const tapped = flowTap(msg.interactive)
@@ -1616,7 +1623,7 @@ async function processMessages(
         console.error("[WA Webhook] flow reply unreadable:", err)
       }
     }
-    if (!replyHeld && !flowTookOwnership && convId && text.trim() && (readsAsText || (msg.type === "interactive" && replyId))) {
+    if (!(replyId ? numberHeld : replyHeld) && !flowTookOwnership && convId && text.trim() && (readsAsText || (msg.type === "interactive" && replyId))) {
       try {
         const { handleWhatsAppBookingTurn } = await import("@/lib/booking/whatsapp-agent")
         const booking = await handleWhatsAppBookingTurn({
@@ -1664,7 +1671,7 @@ async function processMessages(
     // but never add a second reply through reopen, rules, demo or native AI.
     if (flowTookOwnership) continue
 
-    // Same rule for a held channel, and after the ticket on purpose: the operator still sees the
+    // Same rule for a held message, and after the ticket on purpose: the operator still sees the
     // message and the request still files it — only the sending stops. Everything below this line
     // writes to the customer (the ticket-reopen notice included), so one guard covers them all.
     if (replyHeld) {

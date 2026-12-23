@@ -237,11 +237,22 @@ export default {
         route: `${BASE}/reports?report=n1t`, ready: [tid("attendance-report-viewer")],
         do: async (p, l, h) => { await waitFor(p, `${tid("attendance-report-viewer")} table`, 15000); await h.hover([`${tid("attendance-report-viewer")} tbody tr >> nth=1`]); } },
       { voice: v(
-        "«Kim az, kim çox işləyib» qrafikdəki saatları işlənmiş saatlarla müqayisə edir. Mənfi rəqəm — adam az işləyib, müsbət — artıq. Əlavə iş üçün ödəniş söhbəti faktla başlayır.",
-        "«Кто недоработал, кто переработал» сравнивает часы по графику с отработанными. Минус — человек недоработал, плюс — переработал. Разговор об оплате переработки начинается с факта.",
-        "«Who worked less, who worked more» compares the scheduled hours with the hours worked. A minus means the person worked less, a plus means more. The talk about overtime pay starts from a fact."),
+        "«Kim az, kim çox işləyib» qrafikdəki saatları işlənmiş saatlarla müqayisə edir: mənfi rəqəm — adam az işləyib, müsbət — artıq. Ezamiyyət günü və giriş-çıxış qeydi olmayan uzaqdan iş günü norma üzrə sayılır, bu saatlar ayrıca sütundadır. Əlavə iş üçün ödəniş söhbəti faktla başlayır.",
+        "«Кто недоработал, кто переработал» сравнивает часы по графику с отработанными: минус — человек недоработал, плюс — переработал. День командировки и удалённый день без отметок считаются по норме, эти часы стоят отдельным столбцом. Разговор об оплате переработки начинается с факта.",
+        "«Who worked less, who worked more» compares the scheduled hours with the hours worked: a minus means the person worked less, a plus means more. A business trip day, and a remote day with no marks, count by the norm, and those hours stand in a column of their own. The talk about overtime pay starts from a fact."),
         route: `${BASE}/reports?report=balance`, ready: [tid("attendance-report-viewer")],
-        do: async (p, l, h) => { await waitFor(p, `${tid("attendance-report-viewer")} table`, 15000); await h.hover([`${tid("attendance-report-viewer")} tbody tr >> nth=1`]); } },
+        do: async (p, l, h) => {
+          const table = `${tid("attendance-report-viewer")} table`;
+          const at = (name, column) => `${table} tbody tr:has-text('${name}') > * >> nth=${column}`;
+          await waitFor(p, at("Sevda Cəfərova", 5), 15000);
+          // The whole table in the frame: the rows the voice speaks about stand at its bottom.
+          await centre(p, table);
+          // Əməkdaş, Şöbə, Norma, İşlənib, Ezamiyyət, Uzaqdan iş, Fərq
+          await h.hover([at("Fərid Abbasov", 6)]); await h.holdUntil(0.32);
+          await h.hover([at("Vüsal Kərimov", 6)]); await h.holdUntil(0.45);
+          await h.hover([at("Lalə Rzayeva", 4)]); await h.holdUntil(0.57);
+          await h.hover([at("Sevda Cəfərova", 5)]); await h.holdUntil(0.7);
+          await h.hover([`${table} thead th >> nth=5`]); } },
       { voice: v(
         "Rəhbər üçün — «Şöbələrin müqayisəsi»: hər şöbə bir sətirdə, neçə nəfər, işlənmiş saatlar, iştirak, gecikmələr. Hansı şöbəyə diqqət lazım olduğu dərhal görünür.",
         "Для руководителя — «Сравнение отделов»: каждый отдел одной строкой, сколько людей, отработанные часы, посещаемость, опоздания. Сразу видно, какому отделу нужно внимание.",

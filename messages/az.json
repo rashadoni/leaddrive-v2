@@ -303,6 +303,10 @@
     "saved": "Saxlanıldı"
   },
   "navDesc": {
+    "warehouseStockReport": "Seçilmiş günə hansı anbarda nə var",
+    "warehouseTurnoverReport": "Dövr ərzində nə gəlib, nə gedib, nə qalıb",
+    "warehouseNegativeReport": "Qalığı sıfırdan aşağı düşən mallar",
+    "accountingEqaime": "Qaimə nömrəsi olmayan sənədlər və müddətləri",
     "warehouseTransfers": "Malı bir anbardan başqasına keçirmək",
     "warehouseStocktakings": "Anbarı saymaq və fərqi tapmaq",
     "warehouseSurpluses": "Təchizatçısız mədaxil: artıq çıxan mal",
@@ -744,6 +748,10 @@
     }
   },
   "nav": {
+    "warehouseStockReport": "Malların qalıqları",
+    "warehouseTurnoverReport": "Anbarlarda mallar üzrə cədvəl",
+    "warehouseNegativeReport": "Mənfi qalıqların nəzarəti",
+    "accountingEqaime": "E-qaimələrin mövcudluğu",
     "warehouseTransfers": "Malların yerdəyişməsi",
     "warehouseStocktakings": "Malların inventarizasiyası",
     "warehouseSurpluses": "Malların mədaxilə yazılması",
@@ -41283,6 +41291,23 @@
     "modeNow_learning": "İndi: AI öyrənir. Müştərilərə əməkdaşlar cavab verir.",
     "modeNow_draft": "İndi: AI qaralama yazır, göndərməzdən əvvəl əməkdaş təsdiqləyir.",
     "modeNow_ai": "İndi: AI müştərilərə özü cavab verir.",
+    "modeNow_held": "İndi: AI seçilib, amma bu nömrədə hələ yazmır. Müştərilərə əməkdaşlar cavab verir.",
+    "modeHeld": "AI gözləyir",
+    "toastHeld": "{name}: AI seçildi, amma hələ yazmır — açarı aşağıda yandırın.",
+    "heldTitle": "AI hələ yazmır",
+    "heldText": "AI aşağıdakı xarakter və biliklərlə cavab verəcək. Yazmağa başlaması üçün yuxarıda «AI bu nömrədə özü cavab versin» açarını yandırın.",
+    "appTitle": "AI bu nömrədə özü cavab versin",
+    "appWhy": "Bu nömrə əməkdaşın telefonunda, WhatsApp Business tətbiqində də açıqdır.",
+    "appOff": "Söndürülüb",
+    "appOn": "Yandırılıb",
+    "appNowOff": "AI yazmır və əməkdaşları gözləyir — müştəri eyni suala iki cavab almasın deyə.",
+    "appNowOn": "AI müştəriyə dərhal cavab verir.",
+    "appNowDraft": "AI dərhal qaralama yazır, əməkdaş təsdiqləyib göndərir.",
+    "appNowNoAi": "Müştərilərə AI yazmır: yuxarıda «AI cavab verir» seçilməyib. Avtomatik cavablar və görüşə yazılış dərhal işləyir.",
+    "appRulePerson": "Əməkdaş müştəriyə telefondan yazıbsa, AI həmin söhbətdə {hours} saat susur.",
+    "appRuleRace": "Əməkdaş və AI eyni anda yazsa, müştəri iki cavab ala bilər.",
+    "appRuleOther": "Açar avtomatik cavabları və görüşə yazılışı da dərhal işə salır.",
+    "toastAppOff": "{name}: AI yazmır, əməkdaşları gözləyir.",
     "handoverWhere": "Kanalı AI-a vermək üçün yuxarıda «AI cavab verir» seçin.",
     "startPick": "Başlamaq üçün yuxarıda «AI öyrənir» seçin.",
     "wordsShared": "bütün kanallar",
@@ -42325,25 +42350,26 @@
   },
   "erpSections": {
     "warehouse": {
-      "openTransfers": "Malların yerdəyişməsi",
-      "openStocktakings": "Malların inventarizasiyası",
-      "openSurpluses": "Malların mədaxilə yazılması",
-      "openWriteoffs": "Malların silinməsi",
-      "openRequisitions": "Tələbnamə qaiməsi",
-      "openOpeningStock": "Qalıqların daxil edilməsi",
-      "openSales": "Realizasiya",
       "title": "Anbar",
-      "subtitle": "Qalıqlar, mədaxil, satış və sayım",
-      "emptyTitle": "Bölmə açıqdır, ekranlar hazırlanır",
-      "emptyText": "Əvvəlcə məhsullar və anbarlar, sonra mədaxil, satış və qalıqlar əlavə olunacaq. Hazır olan hər şey burada açılacaq.",
-      "openNomenclature": "Nomenklaturanı aç",
-      "openReceipts": "Daxil olma",
-      "openWarehouses": "Anbarlar",
-      "openCounterparties": "Kontragentlər",
-      "openOtherIncomeExpenses": "Digər gəlirlər və xərclər",
-      "openCostItems": "Xərc maddələri"
+      "hint": "Bu gün anbarda nə edək? Plitə seçin: hər plitə bir işdir.",
+      "directories": "Məlumat kitabçaları və tənzimləmələr",
+      "blocks": {"in": "Mal gəldi", "out": "Mal gedir", "here": "Anbarda nə var", "control": "Hesabat və nəzarət"},
+      "tiles": {
+        "receive": {"name": "Malı qəbul et", "text": "Təchizatçının gətirdiyi mal: «Daxil olma»"},
+        "surplus": {"name": "Artıq çıxan mal", "text": "Sayımda artıq çıxanı anbara yazın: «Malların mədaxilə yazılması»"},
+        "opening": {"name": "İlk qalıqlar", "text": "Uçota başlayanda anbarda olan mal: «Qalıqların daxil edilməsi»"},
+        "sale": {"name": "Satış", "text": "Müştəriyə buraxılan mal: «Realizasiya»"},
+        "own": {"name": "Öz ehtiyacımıza", "text": "Şirkətin özünə verilən mal: «Tələbnamə qaiməsi»"},
+        "writeoff": {"name": "Silinmə", "text": "Zədə, itki, müddəti bitən mal: «Malların silinməsi»"},
+        "stock": {"name": "Qalıqlar", "text": "Hansı anbarda nə qədər mal var"},
+        "transfer": {"name": "Yerdəyişmə", "text": "Anbardan mağazaya, anbardan anbara"},
+        "count": {"name": "Sayım", "text": "Sayılan malı uçotla tutuşdurun: «Malların inventarizasiyası»"},
+        "turnover": {"name": "Malın hərəkəti", "text": "Nə gəlib, nə gedib, nə qalıb: «Mallar üzrə cədvəl»"},
+        "negative": {"name": "Mənfi qalıqlar", "text": "Harada mal sıfırdan aşağı düşüb"}
+      }
     },
     "accounting": {
+      "openEqaime": "E-qaimələrin mövcudluğu",
       "title": "Mühasibat uçotu",
       "subtitle": "Hesablar planı, sənədlər və hesabatlar",
       "emptyTitle": "Sazlanmalar açıqdır",
@@ -45070,6 +45096,7 @@
     "groupSetup": "Tənzimləmə",
     "groups": {
       "warehouse": {
+        "reports": "Hesabatlar",
         "stocktaking": "İnventarlaşdırma və qalıqlar",
         "documents": "Sənədlər",
         "directories": "Məlumat kitabçaları"
@@ -46176,6 +46203,9 @@
       "missingColumns": "Cədvəldə məcburi sütunlar yoxdur: {columns}"
     },
     "errors": {
+      "REPORT_PERIOD": "Dövrü yoxlayın: tarixlər yazılmalı, başlanğıc sondan gec olmamalıdır.",
+      "REPORT_TOO_LONG": "Bu dövrdə sənədlər çoxdur: dövrü daraldın və ya sənədə qədər detallaşdırmanı söndürün.",
+      "REPORT_UNKNOWN": "Belə hesabat yoxdur.",
       "NO_SURPLUS": "Bu inventarlaşdırmada artıq mal yoxdur.",
       "NO_SHORTAGE": "Bu inventarlaşdırmada çatışmayan mal yoxdur.",
       "STOCKTAKING_NOT_FOUND": "Bu inventarlaşdırma artıq yoxdur.",
@@ -46237,6 +46267,83 @@
       "FIELD_LOCKED": "Bəzi sahələr sizə bağlıdır — onlar qeyd olunub.",
       "SOURCE_MANAGED": "Bu şirkətin adı, ünvanı və telefonu 1C-dən gəlir və orada dəyişir.",
       "INVALID_VOEN": "VÖEN on rəqəmdir."
+    }
+  },
+  "erpReports": {
+    "panel": "Panel",
+    "accountingPanel": "Mühasibat uçotu",
+    "period": "Dövr",
+    "onDate": "Tarixə",
+    "form": "Formalaşdırmaq",
+    "forming": "Hesabat formalaşdırılır",
+    "showSettings": "Tənzimləmələri göstər",
+    "hideSettings": "Tənzimləmələri gizlət",
+    "print": "Çap",
+    "file": "Excel",
+    "printBlocked": "Brauzer çap pəncərəsini bağladı. Bu sayt üçün pəncərələrə icazə verin.",
+    "notFormed": "Hesabat formalaşdırılmayıb. Onu almaq üçün «Formalaşdırmaq» düyməsini basın.",
+    "stale": "Şərtlər dəyişib: ekrandakı əvvəlki şərtlərlədir. Yenisi üçün «Formalaşdırmaq» düyməsini basın.",
+    "empty": "Bu şərtlərlə heç nə yoxdur.",
+    "more": "Daha 200 sətir göstər ({shown} / {all})",
+    "wholeTime": "bütün dövr",
+    "document": "{kind} {number}, {date}",
+    "names": {
+      "stock": "Malların qalıqları",
+      "turnover": "Anbarlarda mallar üzrə cədvəl",
+      "negative": "Mənfi qalıqların nəzarəti",
+      "eqaime": "E-qaimələrin mövcudluğu"
+    },
+    "titles": {
+      "stock": "Malların qalıqları, {period} tarixinə",
+      "turnover": "Anbarlarda mallar üzrə cədvəl, {period}",
+      "negative": "Контроль отрицательных остатков {period}",
+      "eqaime": "E-qaimələrin mövcudluğu, {period}"
+    },
+    "chosen": {
+      "organization": "Təşkilat: {name}",
+      "warehouse": "Anbar: {name}",
+      "item": "Nomenklatura: {name}"
+    },
+    "settings": {
+      "warehouse": "Anbar",
+      "allWarehouses": "Bütün anbarlar",
+      "item": "Nomenklatura",
+      "allItems": "Bütün mallar",
+      "clearItem": "Seçimi götür",
+      "nothingFound": "Heç nə tapılmadı",
+      "detail": "Sənədə qədər detallaşdırma"
+    },
+    "columns": {
+      "item": "Nomenklatura",
+      "warehouseItem": "Anbar / Nomenklatura",
+      "warehouseItemDocument": "Anbar / Nomenklatura / Sənəd",
+      "unit": "Vahid",
+      "quantity": "Miqdar",
+      "opening": "Başlanğıc qalıq",
+      "income": "Mədaxil",
+      "expense": "Məxaric",
+      "closing": "Son qalıq",
+      "document": "Sənəd",
+      "counterparty": "Kontragent",
+      "organization": "Təşkilat",
+      "total": "Məbləğ",
+      "due": "Müddət"
+    },
+    "kinds": {
+      "receipt": "Daxil olma",
+      "sale": "Realizasiya",
+      "transfer": "Yerdəyişmə",
+      "surplus": "Mədaxilə yazılma",
+      "writeoff": "Silinmə",
+      "requisition": "Tələbnamə qaiməsi",
+      "opening": "Qalıqların daxil edilməsi",
+      "stocktaking": "İnventarizasiya"
+    },
+    "eqaime": {
+      "counted": "Qaimə nömrəsi olmayan: {count}, gecikmiş: {late}",
+      "late": "{date}, gecikib",
+      "lateCount": "Gecikmiş e-qaimə: {count}",
+      "more": "Siyahıda ilk {shown} sənəd var, cəmi {all}. Dövrü daraldın."
     }
   },
   "erpDocuments": {
@@ -46346,6 +46453,9 @@
       "needsWarehouse": "Əvvəlcə təşkilatı və anbarı seçin"
     },
     "head": {
+      "signed": "İmzalanmışdır",
+      "originalReceived": "Əsli alınıb",
+      "eqaimeEntry": "Nömrəni {name} yazıb, {at}",
       "sender": "Göndərən",
       "recipient": "Alan",
       "responsible": "Məsul şəxs",

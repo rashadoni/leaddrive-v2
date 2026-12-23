@@ -21,6 +21,7 @@ const bodySchema = z.object({
   aiOn: z.boolean().optional(),
   aiSchedule: z.enum(AI_SCHEDULES).optional(),
   hours: z.object({ timezone: z.string().min(1).max(64), schedule: z.record(z.string(), z.unknown()) }).strict().nullable().optional(),
+  besideApp: z.boolean().optional(),
 }).strict()
 
 /**
@@ -52,6 +53,7 @@ export const PUT = withRlsSessionAuth(async (req, auth, { params }: { params: Pr
       aiOn: parsed.data.aiOn,
       aiSchedule: parsed.data.aiSchedule,
       hours: parsed.data.hours === undefined ? undefined : parsed.data.hours === null ? "removed" : "saved",
+      besideApp: parsed.data.besideApp,
     },
   }).catch(() => {})
   return NextResponse.json({ success: true })

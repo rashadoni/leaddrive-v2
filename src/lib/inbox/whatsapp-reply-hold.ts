@@ -28,7 +28,9 @@
  * The switch is per channel, so the owner can decide differently for a number where the team never
  * touches the phone: `settings.replyHold`
  *   • unset → `auto`: hold exactly when the number also lives in the WhatsApp Business app;
- *   • `"never"` → answer immediately, as on any other number (the owner's explicit choice);
+ *   • `"never"` → answer immediately, as on any other number (the owner's explicit choice, made with
+ *     the switch on «AI agent» — `answersBesideApp`). A conversation a person is having from the
+ *     phone is still theirs: lib/inbox/whatsapp-person-on-phone;
  *   • `"always"` → never answer automatically on this channel, whatever kind of number it is.
  */
 import { isCoexistenceChannel } from "@/lib/whatsapp-number-onboarding"
@@ -40,6 +42,15 @@ export function readReplyHoldSetting(settings: unknown): ReplyHoldSetting {
     ? (settings as Record<string, unknown>).replyHold
     : null
   return value === "never" || value === "always" ? value : "auto"
+}
+
+/**
+ * What the switch of «AI agent» shows for a number that also lives in the WhatsApp Business app: does
+ * the AI answer there itself? Null — the number is not in the app, and there is nothing to switch.
+ */
+export function answersBesideApp(settings: unknown): boolean | null {
+  if (!isCoexistenceChannel(settings)) return null
+  return readReplyHoldSetting(settings) === "never"
 }
 
 /**

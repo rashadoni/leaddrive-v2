@@ -195,6 +195,7 @@ BEGIN
     'erp_document_counters',
     'erp_document_lines',
     'erp_documents',
+    'erp_eqaime_entries',
     'erp_item_folders',
     'erp_item_vat_rates',
     'erp_legal_entities',

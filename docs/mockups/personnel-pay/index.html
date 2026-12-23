@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кадры: зарплата, перевод, увольнение</title>
+<meta name="claude:search" content="Clickable mock-up and gap map for an HR module. Shows which parts of an employee's working life are covered and which are missing, then four build steps with working screens: promotion and transfer, dismissal with the final settlement, a monthly payroll table with deductions, and certificates. White blocks on warm grey with an orange accent, in Russian. All people and sums are invented.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#161412);--card:light-dark(#fff,#211e1b);--row:light-dark(#f6f5f3,#2b2723);--ink:light-dark(#1d1a17,#f5f2ee);--mut:light-dark(#66605a,#b5ada5);--line:light-dark(#e4e0db,#3b3630);--acc:#ea580c;--acct:light-dark(#b8420a,#ff9b63);--soft:light-dark(#fff1e8,#3a2415);--ok:light-dark(#157347,#6fd39f);--okb:light-dark(#e6f5ec,#17322a);--btn:light-dark(#1d1a17,#f5f2ee);--btnt:light-dark(#fff,#1d1a17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 72px;display:grid;gap:18px}
+h1{margin:0;font-size:clamp(30px,4.4vw,46px);line-height:1.07;font-weight:800;max-width:20ch;text-wrap:balance}
+h2{margin:0;font-size:24px;line-height:1.2;font-weight:800}h3{margin:0 0 12px;font-size:17px;font-weight:800}
+p{margin:0}.lead{font-size:18px;max-width:62ch;margin-top:12px}.mut{color:var(--mut)}.sm{font-size:14px}
+.block{background:var(--card);border-radius:22px;padding:24px;box-shadow:0 1px 2px rgb(40 25 10/.06),0 14px 30px -22px rgb(40 25 10/.35)}
+.map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.life{background:var(--row);border-radius:18px;padding:16px}
+.life ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.life li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:9px;line-height:1.35;font-weight:600}
+.life li small{display:block;font-weight:500;color:var(--mut);font-size:14px}
+.life i{width:20px;height:20px;border-radius:50%;margin-top:1px;border:2px solid var(--acc)}
+.life i.y{background:var(--ok);border-color:var(--ok)}.life i.p{background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-weight:700}.key span{display:flex;gap:8px;align-items:center}
+.key i{width:16px;height:16px;border-radius:50%;border:2px solid var(--acc)}.key i.y{background:var(--ok);border-color:var(--ok)}.key i.p{background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.steps button{text-align:left;border:2px solid transparent;border-radius:18px;background:var(--card);padding:16px;min-height:118px;display:flex;flex-direction:column;align-items:flex-start}
+.steps button:not([aria-selected=true]):hover{border-color:var(--line)}.steps [aria-selected=true]{border-color:var(--acc)}
+.steps small{color:var(--acct);font-weight:700;font-size:14px}.steps b{display:block;font-size:17px;line-height:1.25;margin:2px 0 4px}.steps span{font-size:14px;line-height:1.35;color:var(--mut);display:block}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;margin-top:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 16px;border-radius:14px;border:1.5px solid var(--line);background:none;font-weight:700;font-size:15px}
+.chips [aria-pressed=true]{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.f label{font-size:14px;color:var(--mut);display:block;margin-bottom:5px}
+input,select{width:100%;min-height:48px;padding:0 14px;border-radius:13px;border:1.5px solid var(--line);background:var(--card)}
+.side{background:var(--row);border-radius:18px;padding:18px}
+.was{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0 0 16px}.was dt{color:var(--mut)}.was dd{margin:0;font-weight:700}
+.docs{list-style:none;margin:0;padding:0;display:grid;gap:8px}.docs li{background:var(--card);border-radius:13px;padding:11px 14px;font-weight:700}.docs small{display:block;color:var(--mut);font-weight:500;font-size:14px}
+.say{border-radius:14px;padding:12px 15px;margin-top:16px;background:var(--soft);font-size:15px}.say.ok{background:var(--okb)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{text-align:left;font-size:14px;color:var(--mut);font-weight:600}th,td{padding:11px 10px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.n{text-align:right;white-space:nowrap}td.n{font-weight:700}td small{display:block;color:var(--mut);font-size:14px;font-weight:500}
+tr.sum td{font-size:21px;font-weight:800;border-bottom:0}tr.pick{cursor:pointer}tr.pick:hover td{background:var(--row)}tr.on td{background:var(--soft)}
+.who{border:0;background:none;padding:0;font-weight:700;text-align:left}.scroll{overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}.grid div{background:var(--row);border-radius:16px;padding:16px}.grid b{display:block;margin-bottom:3px}.grid span{font-size:15px;color:var(--mut)}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.flow span{background:var(--row);border-radius:12px;padding:9px 14px;font-weight:600;font-size:15px}
+@media(max-width:900px){.map,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){main{padding:20px 16px 56px}.block{padding:17px}.map,.grid,.f{grid-template-columns:minmax(0,1fr)}.steps button{min-height:0;padding:13px}.hide{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section class="block">
+  <h1>Кадры знают часы, но не знают денег</h1>
+  <p class="lead">Раздел хорошо ведёт приход, отпуск и подписи. Дальше пусто: нет должностных инструкций и зарплаты, а перевод и увольнение записываются без приказа и расчёта.</p>
+  <div class="key" id="key"></div>
+  <div class="map" id="map"></div>
+  <p class="mut" style="margin-top:16px;max-width:75ch">Подбора сотрудников и оценки работы тоже нет. Это отдельные разделы, они идут после денег.</p>
+</section>
+<section class="steps" id="steps" role="tablist" aria-label="Шаги"></section>
+<section class="block" id="screen" aria-live="polite"></section>
+<section class="block">
+  <h2>Что проверит бухгалтер</h2>
+  <p style="margin-top:8px;max-width:75ch">Ставки 2026 года и правила компенсаций я сверил по открытым статьям, а не по тексту закона. До включения клиентам бухгалтер подтверждает формулы, а один месяц считается параллельно с его расчётом и должен совпасть до копейки.</p>
+  <p class="mut sm" style="margin-top:10px">Люди и суммы на этой странице выдуманы.</p>
+</section>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id), r2 = (x) => Math.round((x + 1e-9) * 100) / 100, m = (x) => r2(x).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const LIFE = [
+  ['Приём', [['y','Личное дело, FİN, семья'],['y','Приказ о приёме'],['p','Трудовой договор','Есть номер и дата, сам текст делают в Word'],['n','Vəzifə təlimatı','Должностная инструкция под подпись'],['n','Ştat cədvəli','Сколько мест, какой оклад, что свободно']]],
+  ['Работа', [['y','Приход, табель, форма N-1t'],['y','Отпуск: остаток, заявка, приказ'],['y','Объяснительные'],['p','Командировка','Есть приказ, нет суточных'],['p','Больничный','Есть дни, нет денег за них']]],
+  ['Изменения', [['n','Перевод на другую должность','Сейчас должность переписывают, прежняя теряется'],['n','Повышение зарплаты'],['n','Замещение и совмещение'],['p','Конец испытательного срока и договора','Даты есть, напоминаний нет'],['n','Выговор, премия, благодарность']]],
+  ['Деньги', [['n','Оклад и надбавки'],['n','Расчёт зарплаты по табелю'],['n','Налоги и взносы'],['n','Расчётный лист сотруднику'],['n','Ведомость в банк']]],
+  ['Увольнение', [['y','Последний день, вход закрывается'],['n','Xitam əmri с основанием'],['p','Компенсация за отпуск','Остаток дней есть, суммы нет'],['n','Выходное пособие'],['n','Расчёт для бухгалтера'],['n','Обходной лист']]],
+  ['Справки и вещи', [['n','Справка с места работы'],['n','Справка о зарплате'],['n','Выданное имущество','Ноутбук, телефон, форма']]],
+];
+const all = LIFE.flatMap((x) => x[1]), count = (k) => all.filter((x) => x[0] === k).length;
+$('key').innerHTML = [['y','Есть'],['p','Наполовину'],['n','Нет']].map(([k,t]) => `<span><i class="${k}"></i>${t}: ${count(k)}</span>`).join('');
+$('map').innerHTML = LIFE.map(([t,l]) => `<div class="life"><h3>${t}</h3><ul>${l.map(([k,n,s]) => `<li><i class="${k}" role="img" aria-label="${{y:'есть',p:'наполовину',n:'нет'}[k]}"></i><span>${n}${s ? `<small>${s}</small>` : ''}</span></li>`).join('')}</ul></div>`).join('');
+
+const STEPS = [['Должности и изменения','Инструкции, оклады, перевод, повышение'],['Увольнение','Приказ и расчёт для бухгалтера'],['Зарплата','Месяц по табелю, налоги, банк'],['Справки, сроки, вещи','Договор, напоминания, имущество']];
+let step = 0, move = 'job', who = 'both', post = 0, pay = 1400, from = '2027-01-11', why = 'own', days = 26, year = 16500, row = 1;
+const POSTS = [['Satış rəhbəri','Satış',1400],['Marketinq mütəxəssisi','Marketinq',1100],['Baş mühasib','Mühasibatlıq',2200]];
+const tabs = () => { $('steps').innerHTML = STEPS.map(([a,b],i) => `<button role="tab" id="s${i}" data-step="${i}" aria-selected="${i===step}"><small>Шаг ${i+1}</small><b>${a}</b><span>${b}</span></button>`).join(''); };
+const chips = (name, list, now) => `<div class="chips">${list.map(([k,t]) => `<button data-${name}="${k}" aria-pressed="${k===now}">${t}</button>`).join('')}</div>`;
+const day = (d) => d ? d.split('-').reverse().join('.') : '…';
+
+function change() {
+  const p = POSTS[post], job = move === 'job', soon = (Date.parse(from) - Date.parse('2026-12-23')) / 864e5 < 31;
+  const note = who === 'firm' && soon ? '<div class="say">Если условия меняет сама компания, сотрудника предупреждают письменно не позже чем за месяц. Выберите день позже или оформите по согласию.</div>'
+    : job ? '<div class="say ok">Другая должность требует согласия сотрудника. Он даёт его подписью под дополнительным соглашением.</div>' : '<div class="say ok">Подписанное соглашение меняет оклад с этого дня. Зарплата месяца посчитается двумя частями.</div>';
+  return `<h2>Günel Həsənova, Satış meneceri, 900 ₼</h2><div class="two"><div>${chips('move',[['job','Перевести на должность'],['pay','Повысить зарплату'],['act','Замещает другого']],move)}
+  <div class="f">${job ? `<div><label for="post">Новая должность, где есть место</label><select id="post">${POSTS.map((x,i) => `<option value="${i}" ${i===post?'selected':''}>${x[0]}</option>`).join('')}</select></div>` : ''}
+  <div><label for="pay">${move==='act' ? 'Доплата в месяц, ₼' : 'Новый оклад, ₼'}</label><input id="pay" type="number" min="0" value="${pay}"></div><div><label for="from">С какого дня</label><input id="from" type="date" value="${from}"></div></div>
+  <p class="sm mut" style="margin:18px 0 8px">Кто предложил</p>${chips('who',[['both','Договорились'],['firm','Решение компании']],who)}<div id="note">${note}</div></div>
+  <div class="side"><h3>Что получится</h3><dl class="was" id="was">${was()}</dl><ul class="docs"><li>Приказ № 12-D<small>Номер ставится сам</small></li><li>Дополнительное соглашение к договору<small>Подпись кодом в WhatsApp</small></li>${job ? `<li>Vəzifə təlimatı: ${p[0]}<small>Инструкция новой должности под подпись</small></li>` : ''}</ul></div></div>
+  <h3 style="margin-top:28px">Ştat cədvəli: откуда берутся должности</h3><table class="stack"><thead><tr><th>Должность</th><th class="hide">Отдел</th><th class="n">Мест</th><th class="n">Занято</th><th class="n">Оклад, ₼</th></tr></thead><tbody>${[['Satış rəhbəri','Satış',2,1,1400,'Инструкция есть'],['Satış meneceri','Satış',4,4,900,'Инструкция есть'],['Marketinq mütəxəssisi','Marketinq',2,1,1100,'Инструкции нет'],['Baş mühasib','Mühasibatlıq',2,1,2200,'Инструкция есть']].map((x) => `<tr><td><b>${x[0]}</b><small>${x[5]}</small></td><td class="hide">${x[1]}</td><td class="n">${x[2]}</td><td class="n">${x[3]}</td><td class="n">${x[4].toLocaleString('ru-RU')}</td></tr>`).join('')}</tbody></table>`;
+}
+const was = () => `<dt>С ${day(from)}</dt><dd>${move==='act' ? `Замещает руководителя, к окладу 900 ₼ доплата ${(+pay||0).toLocaleString('ru-RU')} ₼` : `900 → ${(+pay||0).toLocaleString('ru-RU')} ₼`}</dd>${move==='job' ? `<dt>Должность</dt><dd>Satış meneceri → ${POSTS[post][0]}</dd><dt>Отдел</dt><dd>${POSTS[post][1]}</dd>` : ''}<dt>В карточке</dt><dd>Прежняя должность и оклад остаются в истории</dd>`;
+
+const WHY = { own:['Сам попросил','Заявление за месяц',0], cut:['Сокращение','Предупредить за 4 недели при стаже 3 года',1.4], end:['Кончился срок договора','Предупреждать не нужно',0], bad:['Грубое нарушение','Нужна объяснительная и доказательства',0] };
+function lines() { const avg = r2(year / 12), one = avg / 30.4, l = [['Зарплата за декабрь','22 рабочих дня из 22, оклад 1 300 ₼',1300],['Компенсация за отпуск',`${days} дн. × ${m(one)} ₼. Средний месяц ${m(year)} : 12 = ${m(avg)} ₼, день: средний месяц : 30,4`,r2(one * days)]]; if (WHY[why][2]) l.push(['Выходное пособие',`${String(WHY[why][2]).replace('.',',')} × 1 300 ₼, стаж от 1 до 5 лет`,WHY[why][2] * 1300]); return l; }
+const settle = () => { const l = lines(); return `<table><thead><tr><th>Начислено</th><th class="n">₼</th></tr></thead><tbody>${l.map((x) => `<tr><td><b>${x[0]}</b><small>${x[1]}</small></td><td class="n">${m(x[2])}</td></tr>`).join('')}<tr class="sum"><td>Всего до налогов</td><td class="n">${m(l.reduce((a,x) => a + x[2],0))}</td></tr></tbody></table>`; };
+function leave() {
+  return `<h2>Elçin Babayev, Mühasib, работает с 20.11.2023</h2><div class="two"><div><p class="sm mut" style="margin-bottom:8px">Почему уходит</p>${chips('why',Object.entries(WHY).map(([k,v]) => [k,v[0]]),why)}
+  <div class="say ok">${WHY[why][1]}. Последний рабочий день: 30.12.2026. Он не в отпуске и не на больничном${why==='cut' ? ', запрета на сокращение нет' : ''}.</div>
+  <div class="f"><div><label for="days">Неиспользованных дней отпуска</label><input id="days" type="number" min="0" max="200" value="${days}"></div><div><label for="year">Заработок за 12 месяцев, ₼</label><input id="year" type="number" min="0" value="${year}"></div></div>
+  <p class="sm mut" style="margin-top:12px">Дни берутся из «Məzuniyyətlər»: 22 основных и 4 дополнительных. С февраля 2026 года компенсируют и дополнительные. Заработок до появления зарплаты в CRM кадровик вводит один раз.</p></div>
+  <div class="side" id="settle">${settle()}</div></div>
+  <h3 style="margin-top:26px">Документы одним нажатием</h3><ul class="docs grid" style="margin-top:0"><li>Xitam əmri<small>С основанием и подписями</small></li><li>Son haqq-hesab<small>Расчёт для бухгалтера: дни, формулы, суммы</small></li><li>Обходной лист<small>Кто что принял: техника, пропуск, дела</small></li></ul>`;
+}
+
+const PEOPLE = [['Elçin Babayev','Mühasib',1300,22,0,0],['Günel Həsənova','Satış meneceri',900,19,4,0],['Vüsal Kərimov','Anbar müdiri',1100,22,0,5],['Sevda Cəfərova','Baş mühasib',2200,22,0,0],['Fərid Abbasov','Anbardar',800,20,0,0]];
+function calc([name,job,s,d,off,over]) {
+  const g = [[`Оклад: ${d} из 22 дней`, r2(s * d / 22)]]; if (off) g.push([`Отпуск: ${off} дн. × ${m(s / 30.4)}`, r2(s / 30.4 * off)]); if (over) g.push([`Сверхурочно: ${over} ч × ${m(s / 176)} × 2`, r2(s / 176 * 2 * over)]);
+  const gross = r2(g.reduce((a,x) => a + x[1], 0));
+  const t = [['Подоходный налог: 3 % сверх 200 ₼', r2(Math.max(0, gross - 200) * .03)],['Соцстрах (DSMF): 3 % до 200 ₼, 10 % сверх', r2(Math.min(gross, 200) * .03 + Math.max(0, gross - 200) * .1)],['От безработицы: 0,5 %', r2(gross * .005)],['Медстрахование: 2 %', r2(gross * .02)]];
+  const off2 = r2(t.reduce((a,x) => a + x[1], 0)); return { name, job, g, gross, t, off: off2, net: r2(gross - off2) };
+}
+function pays() {
+  const l = PEOPLE.map(calc), c = l[row], sum = (k) => l.reduce((a,x) => a + x[k], 0);
+  return `<h2>Əmək haqqı, декабрь 2026</h2><p class="mut" style="margin-top:4px">Дни и часы приходят из табеля. Нажмите на человека, чтобы увидеть, как посчитано.</p><div class="two"><div class="scroll"><table><thead><tr><th>Сотрудник</th><th class="n">Начислено</th><th class="n hide">Удержано</th><th class="n">На руки</th></tr></thead><tbody>${l.map((x,i) => `<tr class="pick ${i===row?'on':''}" data-row="${i}"><td><button class="who" id="r${i}" data-row="${i}">${x.name}</button><small>${x.job}</small></td><td class="n">${m(x.gross)}</td><td class="n hide">${m(x.off)}</td><td class="n">${m(x.net)}</td></tr>`).join('')}<tr><td><b>Всего</b></td><td class="n">${m(sum('gross'))}</td><td class="n hide">${m(sum('off'))}</td><td class="n">${m(sum('net'))}</td></tr></tbody></table></div>
+  <div class="side"><h3>${c.name}</h3><table><tbody>${c.g.map((x) => `<tr><td>${x[0]}</td><td class="n">${m(x[1])}</td></tr>`).join('')}${c.t.map((x) => `<tr><td>${x[0]}</td><td class="n">−${m(x[1])}</td></tr>`).join('')}<tr class="sum"><td>На руки</td><td class="n">${m(c.net)} ₼</td></tr></tbody></table><p class="sm mut">Этот же лист сотрудник видит в Kabinet и в Time.</p></div></div>
+  <div class="flow"><span>Бухгалтер проверил</span><span>→ месяц закрыт</span><span>→ ведомость в банк</span><span>→ расчётные листы</span><span>→ сумма в «Финансы»</span></div>`;
+}
+const rest = () => `<h2>Мелкое, но спрашивают каждый день</h2><div class="grid">${[['Трудовой договор','Текст собирается из карточки и уходит на подпись, без Word'],['Справки','Сотрудник просит в Kabinet: с места работы или о зарплате. Кадровик нажимает «Готово»'],['Напоминания о сроках','За месяц: испытательный срок, срочный договор, удостоверение'],['Имущество','Кому выдали ноутбук и телефон. При увольнении встаёт в обходной лист'],['Выговор и премия','Приказ из объяснительной или одним нажатием, премия идёт в зарплату'],['Суточные','Дни командировки × норма, приказ уже есть']].map(([a,b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>`;
+
+const draw = (focus) => { tabs(); $('screen').innerHTML = [change, leave, pays, rest][step](); if (focus) $(focus)?.focus(); };
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-step],[data-move],[data-who],[data-why],[data-row]'); if (!b) return; const d = b.dataset;
+  if (d.step) { step = +d.step; draw('s' + step); }
+  else if (d.move) { move = d.move; pay = move==='job' ? POSTS[post][2] : move==='pay' ? 1050 : 200; draw(); document.querySelector(`[data-move=${move}]`).focus(); }
+  else if (d.who) { who = d.who; draw(); document.querySelector(`[data-who=${who}]`).focus(); }
+  else if (d.why) { why = d.why; draw(); document.querySelector(`[data-why=${why}]`).focus(); }
+  else if (d.row) { row = +d.row; draw('r' + row); } });
+document.addEventListener('input', (e) => { const v = e.target.value, i = e.target.id;
+  if (i==='post') { post = +v; pay = POSTS[post][2]; draw('post'); } else if (i==='pay') { pay = v; $('was').innerHTML = was(); } else if (i==='from') { from = v; draw('from'); }
+  else if (i==='days' || i==='year') { if (i==='days') days = Math.max(0, +v || 0); else year = Math.max(0, +v || 0); $('settle').innerHTML = settle(); } });
+draw();
+}
+</script>
+</body>
+</html>
