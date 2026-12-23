@@ -16,6 +16,8 @@ import {
 } from "@/lib/erp/nomenclature"
 import type { FileCatalog } from "@/lib/erp/nomenclature-file"
 import { createWarehousesIn, ensureWarehouse } from "@/lib/erp/warehouses-store"
+import { fromUnits, SCALE, toUnits } from "@/lib/erp/document-math"
+import type { DocumentKind } from "@/lib/erp/documents"
 import type { WarehouseKind } from "@/lib/erp/warehouses"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma's transaction client, as the other ERP stores take it
@@ -461,10 +463,30 @@ export async function applyLoad(orgId: string, userId: string, catalog: FileCata
  * CRM product's own price, the purchase price the one procurement keeps — read now, never copied.
  */
 export async function defaultPrices(orgId: string, productIds: string[]): Promise<Map<string, { purchase: number | null; sale: number; currency: string }>> {
-  const [products, costs] = await Promise.all([
-    prisma.product.findMany({ where: { organizationId: orgId, id: { in: productIds } }, select: { id: true, price: true, currency: true } }),
-    prisma.productCost.findMany({ where: { organizationId: orgId, productId: { in: productIds } }, select: { productId: true, purchasePrice: true } }),
-  ]) as [{ id: string; price: number; currency: string }[], { productId: string; purchasePrice: unknown }[]]
+  const [products, costs] = await readPrices(orgId, productIds)
   const purchase = new Map(costs.map((cost) => [cost.productId, cost.purchasePrice == null ? null : Number(cost.purchasePrice)]))
   return new Map(products.map((product) => [product.id, { purchase: purchase.get(product.id) ?? null, sale: product.price, currency: product.currency }]))
+}
+const readPrices = (orgId: string, productIds: string[]) => Promise.all([
+  prisma.product.findMany({ where: { organizationId: orgId, id: { in: productIds } }, select: { id: true, price: true, currency: true, priceMode: true } }),
+  prisma.productCost.findMany({ where: { organizationId: orgId, productId: { in: productIds } }, select: { productId: true, purchasePrice: true, currency: true } }),
+]) as Promise<[{ id: string; price: number; currency: string; priceMode: string }[], { productId: string; purchasePrice: unknown; currency: string | null }[]]>
+
+/** The money of the documents: a price in another one is not put into a line. */
+const DOCUMENT_MONEY = "AZN"
+/** Which of the two prices the lines of a kind of document take: «Поступление» — the purchase, «Реализация» — the sale. */
+export const LINE_PRICE: Partial<Record<DocumentKind, "purchase" | "sale">> = { receipt: "purchase", sale: "sale" }
+/**
+ * The price a line takes when its item is chosen, by item (rule B-205). An item is left out — and the person writes the
+ * price — when its card keeps none, keeps it in another money, works it out by quantity or on request, or when it is a
+ * purchase price this person does not see.
+ */
+export async function linePrices(orgId: string, kind: DocumentKind, productIds: string[], seesCost: boolean): Promise<Map<string, string>> {
+  const which = LINE_PRICE[kind]
+  if (!which || !productIds.length || (which === "purchase" && !seesCost)) return new Map()
+  const [products, costs] = await readPrices(orgId, productIds)
+  const kept = which === "sale"
+    ? products.filter((product) => product.priceMode === "fixed").map((product) => ({ id: product.id, price: product.price as unknown, currency: product.currency as string | null }))
+    : costs.map((cost) => ({ id: cost.productId, price: cost.purchasePrice, currency: cost.currency }))
+  return new Map(kept.filter((one) => one.currency === DOCUMENT_MONEY && Number(one.price) > 0).map((one) => [one.id, fromUnits(toUnits(String(one.price), SCALE.price), SCALE.price)]))
 }

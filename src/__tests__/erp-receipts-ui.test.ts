@@ -201,6 +201,31 @@ describe("the form of «Daxil olma»", () => {
     expect(at<HTMLInputElement>('tr[data-line="1"] input').value).toBe("Un")
   })
 
+  it("a line takes the price of the item's card; without one it waits for the person, and another item's price does not stay", async () => {
+    const found = [{ id: "item-a", name: "Un", unit: "ədəd", vatRate: "18", price: "0.86" }, { id: "item-b", name: "Şəkər", unit: "kq", vatRate: "18", price: "" }]
+    respond = (call) => {
+      if (call.url === "/api/v1/warehouse/documents/receipt/r1") return ok({ document: { ...CARD, lines: [] }, legalEntities: ENTITIES, mayWrite: true })
+      if (call.url.startsWith("/api/v1/warehouse/nomenclature?")) return ok({ items: found.filter((one) => one.name.startsWith(new URL(`http://x${call.url}`).searchParams.get("search")!)) })
+      if (call.url.startsWith("/api/v1/warehouse/documents/receipt/pick?")) return ok({ items: found.map((one) => ({ ...one, stock: "5.000" })) })
+      return null
+    }
+    await show(page("r1"))
+    await press(at('[data-testid="line-add"]'))
+    const choose = async (name: string) => { await type(at<HTMLInputElement>('tr[data-line="1"] input'), name); await settle(300); await press(at('[data-testid="item-results"] button')) }
+    const price = (no: number) => at<HTMLInputElement>(`[data-testid="line-price-${no}"]`).value
+    await choose("Un")
+    expect(calls.at(-1)!.url).toContain("document=receipt")
+    expect(price(1)).toBe("0,86")
+    await choose("Şəkər")
+    expect(price(1)).toBe("")
+    // «Seçmə» brings it the same way.
+    await press(at('[data-testid="line-pick"]'))
+    await settle(250)
+    await type(at<HTMLInputElement>('[data-testid="pick-quantity-item-a"]'), "3")
+    await press(at('[data-testid="pick-take"]'))
+    expect([price(2), at<HTMLInputElement>('[data-testid="line-quantity-2"]').value]).toEqual(["0,86", "3"])
+  })
+
   it("u2-B-306: without the warehouse «Seçmə» waits and says why", async () => {
     respond = (call) => (call.url === "/api/v1/warehouse/documents/receipt/r1" ? ok({ document: { ...CARD, warehouseId: null, warehouseName: "" }, legalEntities: ENTITIES, mayWrite: true }) : null)
     await show(page("r1"))
