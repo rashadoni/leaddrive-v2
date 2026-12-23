@@ -1,13 +1,22 @@
 import { withRlsAuth } from "@/lib/with-rls"
 import { itemCreateSchema } from "@/lib/erp/nomenclature"
-import { createItem, readItems } from "@/lib/erp/nomenclature-store"
+import { createItem, linePrices, readItems } from "@/lib/erp/nomenclature-store"
+import { isWarehouseKind } from "@/lib/erp/documents"
 import { answer, ok, refuse } from "@/lib/erp/http"
 import { rights } from "@/lib/erp/warehouse-rights"
 
-/** «Номенклатура» (ERP card 012): one level of the list — its folders and items — or a search through all of them. */
+/**
+ * «Номенклатура» (ERP card 012): one level of the list — its folders and items — or a search through all of them. Asked
+ * for a line of a document (`document` — its kind), every item brings the price such a line takes (rule B-205).
+ */
 export const GET = withRlsAuth("warehouse", "read", (req, { orgId, role }) => answer(async () => {
   const query = req.nextUrl.searchParams
-  return ok({ ...(await readItems(orgId, { folderId: query.get("folder") || null, search: query.get("search") ?? "" })), ...rights(orgId, role) })
+  const kind = query.get("document") ?? ""
+  const may = rights(orgId, role)
+  const list = await readItems(orgId, { folderId: query.get("folder") || null, search: query.get("search") ?? "" })
+  if (!isWarehouseKind(kind)) return ok({ ...list, ...may })
+  const prices = await linePrices(orgId, kind, list.items.map((item) => item.id), may.seesCost)
+  return ok({ ...list, items: list.items.map((item) => ({ ...item, price: prices.get(item.id) ?? "" })), ...may })
 }))
 
 export const POST = withRlsAuth("warehouse", "write", (req, { orgId, userId, role }) => answer(async () => {

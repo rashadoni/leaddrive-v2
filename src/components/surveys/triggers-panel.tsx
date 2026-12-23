@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Save, Zap } from "lucide-react"
+import { formatTime } from "@/lib/format-date"
 
 interface Props {
   surveyId: string
@@ -15,6 +16,7 @@ const TRIGGER_KEYS = ["afterTicketResolve", "afterDealWon", "afterLeadConverted"
 
 export function SurveyTriggersPanel({ surveyId, orgId, initialTriggers }: Props) {
   const t = useTranslations("surveys")
+  const locale = useLocale()
   const TRIGGER_META = [
     { key: "afterTicketResolve", label: t("triggerTicketResolve"), hint: t("triggerTicketResolveHint") },
     { key: "afterDealWon", label: t("triggerDealWon"), hint: t("triggerDealWonHint") },
@@ -29,6 +31,7 @@ export function SurveyTriggersPanel({ surveyId, orgId, initialTriggers }: Props)
   })
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const toggle = (key: string) => setTriggers(t => ({ ...t, [key]: !t[key] }))
 
@@ -44,6 +47,7 @@ export function SurveyTriggersPanel({ surveyId, orgId, initialTriggers }: Props)
         headers,
         body: JSON.stringify({ triggers }),
       })
+      setFailed(!res.ok)
       if (res.ok) setSavedAt(new Date())
     } finally {
       setSaving(false)
@@ -77,9 +81,10 @@ export function SurveyTriggersPanel({ surveyId, orgId, initialTriggers }: Props)
       </div>
 
       <div className="flex items-center justify-end gap-2 pt-2 border-t">
-        {savedAt && (
+        {failed && <span className="text-xs text-red-700 dark:text-red-300" role="alert">{t("saveFailed")}</span>}
+        {savedAt && !failed && (
           <span className="text-[11px] text-muted-foreground">
-            {t("savedAt", { time: savedAt.toLocaleTimeString() })}
+            {t("savedAt", { time: formatTime(savedAt, locale) })}
           </span>
         )}
         <Button size="sm" onClick={save} disabled={saving} className="gap-1.5">

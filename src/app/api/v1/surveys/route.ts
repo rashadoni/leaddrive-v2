@@ -3,6 +3,8 @@ import { z } from "zod"
 import { randomBytes } from "crypto"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
+import { defaultQuestions, defaultThanks } from "@/lib/surveys/survey-texts"
+import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
 
 export const GET = withRlsAuth("campaigns", "read", async (_req, auth) => {
   const orgId = auth.orgId
@@ -12,24 +14,21 @@ export const GET = withRlsAuth("campaigns", "read", async (_req, auth) => {
     orderBy: { createdAt: "desc" },
   })
 
-  // Attach aggregate NPS score per survey
+  // Each survey's own figure: the recommendation index of an NPS, the average score of the others — until
+  // 2026-12-23 a satisfaction survey showed «NPS 0», whatever its clients answered.
   type R = { category: string | null; score: number | null }
   const enriched = await Promise.all(
-    surveys.map(async (s: { id: string }) => {
-      const responses = await prisma.surveyResponse.findMany({
+    surveys.map(async (s: { id: string; type: string }) => {
+      const responses: R[] = await prisma.surveyResponse.findMany({
         where: { surveyId: s.id },
         select: { category: true, score: true },
       })
-      const promoters = responses.filter((r: R) => r.category === "promoter").length
-      const detractors = responses.filter((r: R) => r.category === "detractor").length
       const total = responses.length
-      const nps = total > 0 ? Math.round(((promoters - detractors) / total) * 100) : null
-      const avgScore =
-        total > 0
-          ? Math.round(
-              (responses.reduce((sum: number, r: R) => sum + (r.score ?? 0), 0) / total) * 10,
-            ) / 10
-          : null
+      const promoters = responses.filter((r) => r.category === "promoter").length
+      const detractors = responses.filter((r) => r.category === "detractor").length
+      const scored = responses.flatMap((r) => (r.score === null ? [] : [r.score]))
+      const nps = s.type === "nps" && total > 0 ? Math.round(((promoters - detractors) / total) * 100) : null
+      const avgScore = scored.length > 0 ? Math.round((scored.reduce((sum, score) => sum + score, 0) / scored.length) * 10) / 10 : null
       return { ...s, stats: { total, promoters, detractors, nps, avgScore } }
     }),
   )
@@ -54,14 +53,8 @@ export const POST = withRlsAuth("campaigns", "write", async (req, auth) => {
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
-  const defaultQuestions =
-    parsed.data.type === "nps"
-      ? [{ id: "score", type: "nps", label: "How likely are you to recommend us?" }]
-      : parsed.data.type === "csat"
-        ? [{ id: "score", type: "rating", label: "How satisfied are you?", max: 5 }]
-        : parsed.data.type === "ces"
-          ? [{ id: "score", type: "rating", label: "How easy was it?", max: 7 }]
-          : []
+  // Written once, in the company's language; staff change the words on the survey's own page.
+  const locale = await loadOrganizationLocale(orgId)
 
   const survey = await prisma.survey.create({
     data: {
@@ -69,8 +62,8 @@ export const POST = withRlsAuth("campaigns", "write", async (req, auth) => {
       name: parsed.data.name,
       description: parsed.data.description,
       type: parsed.data.type,
-      thankYouText: parsed.data.thankYouText || "Thank you for your feedback!",
-      questions: parsed.data.questions && parsed.data.questions.length ? parsed.data.questions : defaultQuestions,
+      thankYouText: parsed.data.thankYouText || defaultThanks(locale),
+      questions: parsed.data.questions && parsed.data.questions.length ? parsed.data.questions : defaultQuestions(parsed.data.type, locale),
       channels: parsed.data.channels || [],
       triggers: parsed.data.triggers || {},
       publicSlug: "sv_" + randomBytes(6).toString("hex"),

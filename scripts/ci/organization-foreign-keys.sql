@@ -601,6 +601,7 @@ BEGIN
     'subscriptions',
     'supplier_quote_items',
     'supplier_quotes',
+    'survey_invitations',
     'survey_responses',
     'survey_unsubscribes',
     'task_activities',

@@ -1,51 +1,39 @@
 "use client"
 
 import { useState } from "react"
+import { useTranslations } from "next-intl"
 import { Check } from "lucide-react"
-
-interface Question {
-  id: string
-  type: "nps" | "rating" | "text" | "choice" | "yesno"
-  label: string
-  required?: boolean
-  max?: number
-  options?: string[]
-}
+import type { SurveyQuestion } from "@/lib/surveys/survey-texts"
 
 interface Props {
   slug: string
-  type: string
-  questions: Question[]
+  questions: SurveyQuestion[]
   thankYouText: string
   primaryColor?: string
   initialScore?: number | null
   initialComment?: string | null
+  /** The client's own link: who they are is known, so nothing about them is asked. */
+  invitation?: string | null
   initialEmail?: string | null
   initialPhone?: string | null
   initialTicketId?: string | null
 }
 
-export function SurveyForm({ slug, type, questions, thankYouText, primaryColor = "#EA580C", initialScore, initialComment, initialEmail, initialPhone, initialTicketId }: Props) {
+type Answer = string | number
+
+/** Each refusal of the server in the client's words; anything else is «try again». */
+const REFUSALS: Record<string, string> = { NOT_AVAILABLE: "closed", LINK_INVALID: "closed", TOO_MANY_REQUESTS: "tooMany" }
+
+export function SurveyForm({ slug, questions, thankYouText, primaryColor = "#EA580C", initialScore, initialComment, invitation, initialEmail, initialPhone, initialTicketId }: Props) {
+  const t = useTranslations("surveyPage")
   const isRevisiting = initialScore !== null && initialScore !== undefined
-  const effective: Question[] = questions && questions.length > 0 ? questions : [
-    {
-      id: "score",
-      type: type === "nps" ? "nps" : type === "ces" ? "rating" : type === "csat" ? "rating" : "text",
-      label:
-        type === "nps" ? "How likely are you to recommend us to a friend or colleague?" :
-        type === "csat" ? "How satisfied are you?" :
-        type === "ces" ? "How easy was it?" :
-        "Your feedback",
-      max: type === "ces" ? 7 : 5,
-    },
-  ]
 
   // Seed the score field from the prior response (so reopening from a second
   // channel shows what they picked last time).
-  const [answers, setAnswers] = useState<Record<string, any>>(() => {
-    const init: Record<string, any> = {}
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() => {
+    const init: Record<string, Answer> = {}
     if (initialScore != null) {
-      const q = effective.find(q => q.type === "nps" || q.type === "rating")
+      const q = questions.find(q => q.type === "nps" || q.type === "rating")
       if (q) init[q.id] = initialScore
     }
     return init
@@ -57,18 +45,19 @@ export function SurveyForm({ slug, type, questions, thankYouText, primaryColor =
   const [error, setError] = useState("")
 
   // The primary score used for type-level category computation is the first nps/rating answer
-  const primaryScoreQuestion = effective.find(q => q.type === "nps" || q.type === "rating")
+  const primaryScoreQuestion = questions.find(q => q.type === "nps" || q.type === "rating")
   const primaryScore = primaryScoreQuestion ? answers[primaryScoreQuestion.id] : undefined
 
   const submit = async () => {
     setError("")
     // Check required
-    for (const q of effective) {
+    for (const q of questions) {
       if (q.required && (answers[q.id] == null || answers[q.id] === "")) {
-        setError(`Please answer: ${q.label || q.id}`)
+        setError(t("required", { question: q.label }))
         return
       }
     }
+    if (Object.keys(answers).length === 0 && !comment.trim()) return setError(t("nothing"))
     setSubmitting(true)
     try {
       const res = await fetch(`/api/v1/public/surveys/${slug}`, {
@@ -77,17 +66,17 @@ export function SurveyForm({ slug, type, questions, thankYouText, primaryColor =
         body: JSON.stringify({
           score: typeof primaryScore === "number" ? primaryScore : undefined,
           comment: comment || undefined,
-          email: email || undefined,
-          phone: initialPhone || undefined,
-          ticketId: initialTicketId || undefined,
+          ...(invitation
+            ? { invitation }
+            : { email: email.trim() || undefined, phone: initialPhone || undefined, ticketId: initialTicketId || undefined }),
           answers,
         }),
       })
-      const data = await res.json()
-      if (!data.success) throw new Error(data.error || "Submission failed")
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.success) return setError(t(REFUSALS[data?.code] ?? "failed"))
       setDone(true)
-    } catch (e: any) {
-      setError(e.message)
+    } catch {
+      setError(t("failed"))
     } finally {
       setSubmitting(false)
     }
@@ -109,14 +98,14 @@ export function SurveyForm({ slug, type, questions, thankYouText, primaryColor =
       {isRevisiting && (
         <div className="rounded-lg border border-orange-200 bg-orange-50 dark:bg-orange-900/20 dark:border-orange-800 p-3 text-sm">
           <p className="font-medium text-orange-900 dark:text-orange-200">
-            You&apos;ve already rated this ({initialScore}).
+            {t("already", { score: initialScore })}
           </p>
           <p className="text-xs text-orange-800/80 dark:text-orange-300/80 mt-0.5">
-            Change your score or comment below and hit Update to revise your response.
+            {t("alreadyHint")}
           </p>
         </div>
       )}
-      {effective.map(q => (
+      {questions.map(q => (
         <QuestionInput
           key={q.id}
           question={q}
@@ -126,28 +115,32 @@ export function SurveyForm({ slug, type, questions, thankYouText, primaryColor =
       ))}
 
       <div>
-        <label className="text-sm font-medium block mb-1">Additional comment (optional)</label>
+        <label htmlFor="survey-comment" className="text-sm font-medium block mb-1">{t("comment")}</label>
         <textarea
+          id="survey-comment"
           value={comment}
           onChange={e => setComment(e.target.value)}
           rows={3}
           className="w-full rounded-lg border px-3 py-2 text-sm bg-background resize-none"
-          placeholder="What's the reason for your feedback?"
+          placeholder={t("commentPlaceholder")}
         />
       </div>
 
-      <div>
-        <label className="text-sm font-medium block mb-1">Email (optional)</label>
-        <input
-          type="email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          className="w-full rounded-lg border px-3 py-2 text-sm bg-background"
-          placeholder="you@example.com"
-        />
-      </div>
+      {!invitation && (
+        <div>
+          <label htmlFor="survey-email" className="text-sm font-medium block mb-1">{t("email")}</label>
+          <input
+            id="survey-email"
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 text-sm bg-background"
+            placeholder="ad@example.az"
+          />
+        </div>
+      )}
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
 
       <button
         onClick={submit}
@@ -155,30 +148,32 @@ export function SurveyForm({ slug, type, questions, thankYouText, primaryColor =
         className="w-full rounded-lg text-white py-2.5 text-sm font-medium disabled:opacity-50"
         style={{ backgroundColor: primaryColor }}
       >
-        {submitting ? "Submitting…" : isRevisiting ? "Update response" : "Submit feedback"}
+        {submitting ? t("sending") : isRevisiting ? t("update") : t("submit")}
       </button>
     </div>
   )
 }
 
 function QuestionInput({ question: q, value, onChange }: {
-  question: Question
-  value: any
-  onChange: (v: any) => void
+  question: SurveyQuestion
+  value: Answer | undefined
+  onChange: (v: Answer) => void
 }) {
+  const t = useTranslations("surveyPage")
   if (q.type === "nps") {
     return (
       <div>
         <p className="text-sm font-medium mb-3">
-          {q.label || "How likely are you to recommend us?"}{q.required && " *"}
+          {q.label}{q.required && " *"}
         </p>
-        <div className="grid grid-cols-11 gap-1 sm:gap-1.5">
+        <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11">
           {Array.from({ length: 11 }).map((_, i) => {
             const selected = value === i
             return (
               <button
                 key={i}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => onChange(i)}
                 className={`aspect-square rounded-lg border text-sm font-medium transition-all ${
                   selected ? "bg-primary text-primary-foreground border-primary scale-105" : "bg-background hover:border-primary/50"
@@ -188,8 +183,8 @@ function QuestionInput({ question: q, value, onChange }: {
           })}
         </div>
         <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-          <span>Not at all likely</span>
-          <span>Extremely likely</span>
+          <span>{t("npsLow")}</span>
+          <span>{t("npsHigh")}</span>
         </div>
       </div>
     )
@@ -199,7 +194,7 @@ function QuestionInput({ question: q, value, onChange }: {
     const max = q.max ?? 5
     return (
       <div>
-        <p className="text-sm font-medium mb-3">{q.label || "Rate your experience"}{q.required && " *"}</p>
+        <p className="text-sm font-medium mb-3">{q.label}{q.required && " *"}</p>
         <div className="flex gap-1.5">
           {Array.from({ length: max }).map((_, i) => {
             const v = i + 1
@@ -208,6 +203,7 @@ function QuestionInput({ question: q, value, onChange }: {
               <button
                 key={v}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => onChange(v)}
                 className={`w-10 h-10 rounded-lg border text-sm font-medium transition-all ${
                   selected ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:border-primary/50"
@@ -248,15 +244,15 @@ function QuestionInput({ question: q, value, onChange }: {
       <div>
         <p className="text-sm font-medium mb-3">{q.label}{q.required && " *"}</p>
         <div className="flex gap-2">
-          {["yes", "no"].map(v => (
+          {(["yes", "no"] as const).map(v => (
             <button
               key={v}
               type="button"
               onClick={() => onChange(v)}
-              className={`flex-1 rounded-lg border px-3 py-2 text-sm capitalize ${
+              className={`flex-1 rounded-lg border px-3 py-2 text-sm ${
                 value === v ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:border-primary/50"
               }`}
-            >{v}</button>
+            >{t(v)}</button>
           ))}
         </div>
       </div>

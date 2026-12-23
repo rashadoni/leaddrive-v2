@@ -1,137 +1,53 @@
+import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { sendSurveyInvite } from "@/lib/survey-triggers"
+import { emailSenderStatus } from "@/lib/email-sender"
+import { previewSurvey, sendSurvey, surveyAudience } from "@/lib/surveys/send-survey"
 
 const schema = z.object({
   channel: z.enum(["email", "sms"]).default("email"),
-  emails: z.array(z.string().email()).optional(),
-  phones: z.array(z.string().min(6)).optional(),
-  contactIds: z.array(z.string()).optional(),
-  segmentId: z.string().optional(),
+  emails: z.array(z.string().trim().max(320).email()).max(1000).optional(),
+  phones: z.array(z.string().trim().min(6).max(60)).max(1000).optional(),
+  contactIds: z.array(z.string().max(64)).max(1000).optional(),
+  segmentId: z.string().max(64).optional(),
   allActiveContacts: z.boolean().optional(),
+  // One press of «send»: its parts carry the same id and never write to the same person twice.
+  batchId: z.string().uuid().optional(),
+  // Says who would be asked and sends nothing.
+  preview: z.boolean().optional(),
 })
 
 export const POST = withRlsAuth("campaigns", "write", async (req, auth, { params }: { params: Promise<{ id: string }> }) => {
   const orgId = auth.orgId
   const { id } = await params
+  const parsed = schema.safeParse(await req.json().catch(() => ({})))
+  if (!parsed.success) {
+    const field = String(parsed.error.issues[0].path[0] ?? "")
+    return NextResponse.json({ error: parsed.error.issues[0].message, code: field === "emails" ? "EMAIL_INVALID" : field === "phones" ? "PHONE_INVALID" : "INVALID" }, { status: 400 })
+  }
 
-  const body = await req.json().catch(() => ({}))
-  const parsed = schema.safeParse(body)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
-
-  const survey = await prisma.survey.findFirst({ where: { id, organizationId: orgId } })
+  const survey = await prisma.survey.findFirst({ where: { id, organizationId: orgId }, select: { status: true } })
   if (!survey) return NextResponse.json({ error: "Not found" }, { status: 404 })
-  if (survey.status !== "active") {
-    return NextResponse.json({ error: "Survey is not active" }, { status: 400 })
-  }
+  if (survey.status !== "active") return NextResponse.json({ error: "Survey is not active", code: "SURVEY_NOT_ACTIVE" }, { status: 409 })
 
-  const channel = parsed.data.channel
-  const recipients: Array<{ email?: string | null; phone?: string | null; contactId?: string | null }> = []
+  const { batchId, preview, ...audienceInput } = parsed.data
+  const audience = await surveyAudience(orgId, audienceInput)
+  if ("refusal" in audience) return NextResponse.json(audience.refusal, { status: 422 })
 
-  if (channel === "email") {
-    if (parsed.data.emails?.length) {
-      for (const e of parsed.data.emails) recipients.push({ email: e })
-    }
-    if (parsed.data.contactIds?.length) {
-      const contacts = await prisma.contact.findMany({
-        where: { id: { in: parsed.data.contactIds }, organizationId: orgId, email: { not: null } },
-        select: { id: true, email: true },
-      })
-      for (const c of contacts) if (c.email) recipients.push({ email: c.email, contactId: c.id })
-    }
-    if (parsed.data.allActiveContacts) {
-      const contacts = await prisma.contact.findMany({
-        where: { organizationId: orgId, isActive: true, email: { not: null } },
-        select: { id: true, email: true },
-        take: 5000,
-      })
-      for (const c of contacts) if (c.email) recipients.push({ email: c.email, contactId: c.id })
-    }
-  } else {
-    // sms
-    if (parsed.data.phones?.length) {
-      for (const p of parsed.data.phones) recipients.push({ phone: p })
-    }
-    if (parsed.data.contactIds?.length) {
-      const contacts = await prisma.contact.findMany({
-        where: { id: { in: parsed.data.contactIds }, organizationId: orgId, phone: { not: null } },
-        select: { id: true, phone: true },
-      })
-      for (const c of contacts) if (c.phone) recipients.push({ phone: c.phone, contactId: c.id })
-    }
-    if (parsed.data.allActiveContacts) {
-      const contacts = await prisma.contact.findMany({
-        where: { organizationId: orgId, isActive: true, phone: { not: null } },
-        select: { id: true, phone: true },
-        take: 5000,
-      })
-      for (const c of contacts) if (c.phone) recipients.push({ phone: c.phone, contactId: c.id })
-    }
-  }
-
-  // De-duplicate by email/phone
-  const seen = new Set<string>()
-  const unique = recipients.filter(r => {
-    const key = ((channel === "email" ? r.email : r.phone) || "").toLowerCase()
-    if (!key || seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-
-  if (unique.length === 0) {
-    return NextResponse.json({ error: "No recipients resolved" }, { status: 400 })
-  }
-
-  // Skip recipients that already responded to this survey (dedup)
-  const recipientKeys = unique
-    .map((r: { email?: string | null; phone?: string | null }) => (channel === "email" ? r.email : r.phone))
-    .filter(Boolean) as string[]
-  const alreadyResponded = await prisma.surveyResponse.findMany({
-    where: {
-      surveyId: id,
-      ...(channel === "email"
-        ? { email: { in: recipientKeys } }
-        : { phone: { in: recipientKeys } }),
-    },
-    select: { email: true, phone: true },
-  })
-  const respondedSet = new Set<string>(
-    alreadyResponded
-      .map((r: { email: string | null; phone: string | null }) => (channel === "email" ? r.email : r.phone))
-      .filter((v: string | null): v is string => !!v)
-      .map((v: string) => v.toLowerCase()),
-  )
-
-  let sent = 0
-  let failed = 0
-  let skipped = 0
-  const errors: string[] = []
-
-  for (const r of unique) {
-    const key = ((channel === "email" ? r.email : r.phone) || "").toLowerCase()
-    if (respondedSet.has(key)) {
-      skipped++
-      continue
-    }
-    const result = await sendSurveyInvite({
-      surveyId: id,
-      organizationId: orgId,
-      email: r.email,
-      phone: r.phone,
-      contactId: r.contactId,
-      channel,
+  if (preview) {
+    const sender = audienceInput.channel === "email" ? await emailSenderStatus(orgId) : null
+    return NextResponse.json({
+      success: true,
+      data: { ...(await previewSurvey(id, audience)), mailReady: sender ? sender.ready : true, from: sender?.ready ? { name: sender.fromName, email: sender.fromEmail } : null },
     })
-    if (result.ok) sent++
-    else {
-      failed++
-      if (result.error && errors.length < 5) errors.push(`${key}: ${result.error}`)
-    }
+  }
+  if (audience.typed.length + audience.listed.length === 0) {
+    return NextResponse.json({ error: "Nobody to ask", code: "NOBODY", refused: audience.refused }, { status: 400 })
   }
 
-  return NextResponse.json({
-    success: true,
-    data: { sent, failed, skipped, total: unique.length, errors },
-  })
+  const result = await sendSurvey({ orgId, surveyId: id, channel: audienceInput.channel, audience, batchId: batchId ?? randomUUID() })
+  if ("refusal" in result) return NextResponse.json(result.refusal, { status: 422 })
+  return NextResponse.json({ success: true, data: result })
 })

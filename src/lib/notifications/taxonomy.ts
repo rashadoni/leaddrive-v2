@@ -353,6 +353,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = (
     { kind: "call_quality.complaint", entityType: "call_quality_complaint" },
     // Phase 2c — Marketing: survey response (gated by campaigns module)
     { kind: "survey.response",     entityType: "survey" },
+    { kind: "survey.low_score",    entityType: "survey" },
     // Phase 2c — Loyalty Program: notable low-volume loyalty events only (NOT per-earn spam)
     { kind: "loyalty.tier_changed", entityType: "loyalty" },
     { kind: "loyalty.redeemed",     entityType: "loyalty" },

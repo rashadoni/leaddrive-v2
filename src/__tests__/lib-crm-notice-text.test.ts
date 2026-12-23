@@ -84,6 +84,10 @@ const SAMPLES: Record<string, Array<[NoticeText, string[]]>> = {
   ],
   scheduledCampaignInterruptedNotice: [[notices.scheduledCampaignInterruptedNotice({ name: "C-1" }), ["C-1"]]],
   surveyResponseNotice: [[notices.surveyResponseNotice({ name: "S-1" }), ["S-1"]]],
+  surveyLowScoreNotice: [
+    [notices.surveyLowScoreNotice({ name: "S-1", score: 3, client: "Aynur", comment: "gec oldu" }), ["S-1", "3", "Aynur", "gec oldu"]],
+    [notices.surveyLowScoreNotice({ name: "S-1", score: 0, client: null, comment: null }), ["S-1", "0"]],
+  ],
   loyaltyTierNotice: [[notices.loyaltyTierNotice({ tier: "Gold" }), ["Gold"]], [notices.loyaltyTierNotice({ tier: null }), []]],
   loyaltyRedeemedNotice: [[notices.loyaltyRedeemedNotice({ points: 120 }), ["120"]]],
   ticketAutoAcknowledgedNotice: [[notices.ticketAutoAcknowledgedNotice({ number: "T-1", subject: "AC-12", slaPercent: 60 }), ["T-1", "AC-12", "60"]]],

@@ -15,6 +15,7 @@ import { ArrowLeft, Plus, Trash2, Save, Send, Package, ChevronDown, ChevronUp } 
 import { toast } from "sonner"
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { useCurrencyField } from "@/lib/use-org-default-currency"
+import { defaultInvoiceTitle } from "@/lib/invoices/default-title"
 import { HelpButton } from "@/components/help/help-button"
 import { CompanyPicker, type PickedCompany } from "@/components/companies/company-picker"
 
@@ -170,7 +171,8 @@ export default function CreateInvoicePage() {
     fetch("/api/v1/invoices/next-number", { headers })
       .then((res) => res.json())
       .then((data) => {
-        if (data.number) setInvoiceNumber(data.number)
+        // The route answers { data: { number } }: read one level up, the field stayed empty.
+        if (data.data?.number) setInvoiceNumber(data.data.number)
       })
       .catch(console.error)
   }, [orgId, headers])
@@ -273,11 +275,11 @@ export default function CreateInvoicePage() {
   }, [])
 
   const addCustomColumn = useCallback(() => {
-    const label = prompt("Column name / Название столбца:")
+    const label = prompt(t("columnNamePrompt"))
     if (!label?.trim()) return
     const key = "col_" + Date.now()
     setCustomColumns((prev) => [...prev, { key, label: label.trim() }])
-  }, [])
+  }, [t])
 
   const removeCustomColumn = useCallback((key: string) => {
     setCustomColumns((prev) => prev.filter((c) => c.key !== key))
@@ -291,19 +293,22 @@ export default function CreateInvoicePage() {
   }, [])
 
   const addFromProduct = useCallback((product: Product) => {
-    setItems((prev) => [
-      ...prev,
-      {
-        id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 8),
+    setItems((prev) => {
+      // The form opens with one empty row: the product takes it instead of standing under it.
+      const empty = prev.findIndex((item) => !item.name.trim() && !item.productId && !item.unitPrice)
+      const kept = empty < 0 ? null : prev[empty]
+      const row: InvoiceItem = {
+        id: kept?.id ?? String(Date.now()) + "-" + Math.random().toString(36).slice(2, 8),
         productId: product.id,
         name: product.name,
         description: product.description || "",
-        quantity: 1,
+        quantity: kept?.quantity || 1,
         unitPrice: product.price || 0,
         discount: 0,
-        customFields: {},
-      },
-    ])
+        customFields: kept?.customFields ?? {},
+      }
+      return kept ? prev.map((item, index) => (index === empty ? row : item)) : [...prev, row]
+    })
     setShowProductDropdown(false)
   }, [])
 
@@ -333,7 +338,7 @@ export default function CreateInvoicePage() {
 
     setSaving(true)
     try {
-      const finalTitle = title || invoiceNumber || `Invoice ${new Date().toLocaleDateString()}`
+      const finalTitle = title.trim() || defaultInvoiceTitle(documentLanguage, issueDate || new Date())
       const payload = {
         title: finalTitle,
         invoiceNumber,
@@ -389,7 +394,7 @@ export default function CreateInvoicePage() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || "Failed to create invoice")
+        throw new Error(err.error || t("createFailed"))
       }
 
       const json = await res.json()
@@ -401,7 +406,7 @@ export default function CreateInvoicePage() {
       }
     } catch (error) {
       console.error("Failed to create invoice:", error)
-      toast.error(error instanceof Error ? error.message : "Failed to create invoice")
+      toast.error(error instanceof Error ? error.message : t("createFailed"))
     } finally {
       setSaving(false)
     }
@@ -529,7 +534,7 @@ export default function CreateInvoicePage() {
                 </CardTitle>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={addCustomColumn} className="h-7 text-xs">
-                    <Plus className="h-3 w-3 mr-1" />Column
+                    <Plus className="h-3 w-3 mr-1" />{t("addColumn")}
                   </Button>
                   <div className="relative" data-dropdown-products>
                     <Button variant="outline" size="sm" onClick={() => setShowProductDropdown(!showProductDropdown)} className="h-7 text-xs">
@@ -567,7 +572,7 @@ export default function CreateInvoicePage() {
                               value={col.label}
                               onChange={(e) => setCustomColumns((prev) => prev.map((c) => c.key === col.key ? { ...c, label: e.target.value } : c))}
                             />
-                            <button onClick={() => removeCustomColumn(col.key)} className="opacity-60 hover:opacity-100 flex-shrink-0" title="Remove column">×</button>
+                            <button onClick={() => removeCustomColumn(col.key)} className="opacity-60 hover:opacity-100 flex-shrink-0" title={t("removeColumn")} aria-label={t("removeColumn")}>×</button>
                           </div>
                         </th>
                       ))}
@@ -661,7 +666,7 @@ export default function CreateInvoicePage() {
                 className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 {showAdvanced ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                {showAdvanced ? "Hide" : "Show"} advanced fields (VOEN, signer, contract, language)
+                {t(showAdvanced ? "hideAdvancedFields" : "showAdvancedFields")}
               </button>
               {showAdvanced && (
                 <div className="space-y-3 border-t pt-3">
@@ -705,7 +710,7 @@ export default function CreateInvoicePage() {
                         }}
                         className="h-8 text-sm"
                       >
-                        <option value="">{contracts.length > 0 ? (t("selectContract") || "Select contract...") : company ? "No contracts" : "Select company first"}</option>
+                        <option value="">{contracts.length > 0 ? (t("selectContract") || "Select contract...") : company ? t("noContracts") : t("selectCompanyFirst")}</option>
                         {contracts.map((c) => {
                           const start = c.startDate ? new Date(c.startDate).toLocaleDateString() : ""
                           const end = c.endDate ? new Date(c.endDate).toLocaleDateString() : ""
@@ -736,7 +741,7 @@ export default function CreateInvoicePage() {
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {notes || terms || footerNote
                   ? <span className="text-amber-500 font-medium">● filled</span>
-                  : <span>optional</span>
+                  : <span>{t("optionalFields")}</span>
                 }
                 {showNotes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </div>
