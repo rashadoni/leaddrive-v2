@@ -427,7 +427,7 @@ const PEOPLE: Array<{ id: string; role: string; hiddenModules?: string[] }> = [
 
     expect((await read(routes.revoke(form("/api/mcp/revoke", { token: access_token })))).status).toBe(200)
     expect((await rpc(access_token, "tools/list")).status).toBe(401)
-    expect((await read(routes.revoke(form("/api/mcp/revoke", { token: "ldm_a_forged.1.x" })))).status).toBe(200)
+    expect((await read(routes.revoke(form("/api/mcp/revoke", { token: `${access_token}x` })))).status).toBe(200)
   })
 
   it("limits one connection without touching another", async () => {
