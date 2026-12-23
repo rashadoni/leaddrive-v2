@@ -39,6 +39,65 @@
     "date": "2026-12-23",
     "what": "step",
     "step": 6
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-421"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-422"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-425"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-431"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-432"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-433"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-434"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u2-B-435"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-23",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-23",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "close",
+    "branch": "erp/018-transfer-and-stocktake"
    }
   ],
   "steps_done": [
@@ -47,7 +106,43 @@
    3,
    4,
    5,
-   6
-  ]
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-23",
+   "branch": "erp/018-transfer-and-stocktake",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u2-B-421",
+    "u2-B-422",
+    "u2-B-425",
+    "u2-B-431",
+    "u2-B-432",
+    "u2-B-433",
+    "u2-B-434",
+    "u2-B-435"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-23",
+   "branch": "erp/018-transfer-and-stocktake"
+  }
  }
 }
