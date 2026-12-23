@@ -18,12 +18,14 @@ import { openTenantFileBytes } from "@/lib/crypto/tenant-file-encryption"
 
 const MIME_BY_EXT: Record<string, string> = {
   jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
-  mp4: "video/mp4", ogg: "audio/ogg", mp3: "audio/mpeg", aac: "audio/aac", m4a: "audio/mp4", amr: "audio/amr",
+  mp4: "video/mp4", mov: "video/quicktime", ogg: "audio/ogg", mp3: "audio/mpeg", aac: "audio/aac", m4a: "audio/mp4", amr: "audio/amr",
   pdf: "application/pdf", txt: "text/plain", csv: "text/csv",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 
 function escapeRegex(s: string): string {

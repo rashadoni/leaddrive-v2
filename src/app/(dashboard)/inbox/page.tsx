@@ -30,6 +30,11 @@ import { readJsonSafely } from "@/lib/http/read-json-safely"
 import { applySnippetVariables, type MessageSnippetLike } from "@/lib/inbox/snippet-vars"
 import { QUOTE_CHANNELS, quotePreview, storedCorrection, storedEdit, storedQuote, storedQuotedExternalId } from "@/lib/inbox/message-quote"
 import { WhatsAppTemplateDialog } from "@/components/inbox/whatsapp-template-dialog"
+import { MaterialPickDialog } from "@/components/inbox/materials/material-picker"
+import { useMaterialWords } from "@/components/inbox/materials/material-words"
+import { lightPicture } from "@/lib/client/material-file"
+import { sendInParts } from "@/lib/client/send-in-parts"
+import { materialTypeOf } from "@/lib/inbox/materials/limits"
 import { whatsappCallAuditLines } from "@/lib/whatsapp-call-audit"
 import { channelAccountLine, channelAccountShortLabel, sameChannelAddress } from "@/lib/inbox/conversation-channel"
 import { callStatusWord, callSummaryLine } from "@/lib/inbox/call-summary"
@@ -463,10 +468,13 @@ function formatCustomerStage(stage: string | null | undefined, locale: string): 
 
 /** Channels whose customers can be sent a file from the composer. */
 const ATTACH_CHANNELS = new Set(["whatsapp", "telegram", "instagram", "facebook"])
+/** Where «Materiallar» are offered: the channels that take a file, and those a link still reaches as words. */
+const MATERIAL_REPLY_CHANNELS = new Set([...ATTACH_CHANNELS, "vkontakte", "sms", "email"])
 /** At most this many files wait in the composer; each leaves as a message of its own. */
 const MAX_ATTACHMENTS = 10
 /** A file uploaded for the next reply; `preview` is the browser's own copy of a picture, for its thumbnail. */
-type ComposerAttachment = { url: string; name: string; type: string; preview: string | null }
+/** `materialId` — taken from «Materiallar»: the server reads the file by the id, `url` is only its key here. */
+type ComposerAttachment = { url: string; name: string; type: string; preview: string | null; materialId?: string }
 /**
  * The message a bubble answers, drawn over it — the same thing WhatsApp and Instagram show their
  * own users. `label` names «düzəliş» when the reply corrects one of ours (lib/inbox/message-quote).
@@ -498,7 +506,7 @@ function previewOf(file: File): string | null {
   try { return URL.createObjectURL(file) } catch { return null }
 }
 function releasePreview(file: ComposerAttachment) {
-  if (file.preview && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(file.preview)
+  if (file.preview?.startsWith("blob:") && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(file.preview)
 }
 
 export default function InboxV2Page() {
@@ -514,6 +522,8 @@ export default function InboxV2Page() {
   const [aiDebug, setAiDebug] = useState<{ logId: string; quality?: Record<string, unknown> | null; draftReason?: string | null } | null>(null)
   const locale = useLocale()
   const t = useTranslations("inboxV2")
+  const materialWords = useMaterialWords()
+  const tm = materialWords.t
   // The linked-lead card borrows «assignee»/«unassigned» from the shared
   // namespace, and its two buttons navigate to the lead. Both were used below
   // without ever being declared here, which threw ReferenceError while
@@ -641,6 +651,7 @@ export default function InboxV2Page() {
   const [quoting, setQuoting] = useState<{ id: string; preview: string; correction: boolean } | null>(null)
   /** The «Şablon» dialog: the only way to answer once Meta's 24 hours are over. */
   const [templateDialog, setTemplateDialog] = useState(false)
+  const [materialDialog, setMaterialDialog] = useState(false)
   /** The last send was refused because that window is closed — the error offers the template. */
   const [sendWindowRefused, setSendWindowRefused] = useState(false)
   const [mentionQuery, setMentionQuery] = useState<string | null>(null) // @-mention autocomplete query (internal/team tab); null = closed
@@ -2222,16 +2233,22 @@ export default function InboxV2Page() {
     if (room <= 0) { setSendError(t("attachLimit", { max: MAX_ATTACHMENTS })); return }
     setUploadingCount((n) => n + 1)
     try {
-      for (const file of files.slice(0, room)) {
-        const fd = new FormData()
-        fd.append("file", file)
-        const res = await fetch("/api/v1/inbox/upload", { method: "POST", headers, body: fd })
-        const json = await res.json().catch(() => ({} as { error?: string; data?: { url: string; name: string; type: string } }))
-        if (!res.ok || !json?.data?.url) {
-          setSendError(json?.error || t("uploadFailed"))
+      for (const chosen of files.slice(0, room)) {
+        const file = await lightPicture(chosen)
+        // What the channel would refuse after the send is said before the upload.
+        const kind = materialTypeOf(file.name)
+        const said = kind && ATTACH_CHANNELS.has(replyChannel) ? materialWords.verdict({ kind: kind.kind, mimeType: kind.mime, sizeBytes: file.size }, replyChannel) : null
+        if (said && !said.goes) {
+          setSendError(`${file.name} — ${said.text}`)
           return
         }
-        const added: ComposerAttachment = { url: json.data.url, name: json.data.name, type: json.data.type, preview: previewOf(file) }
+        // In parts of 8 MB: whole, a file over ten never reached the route (lib/upload-parts).
+        const sent = await sendInParts<{ url: string; name: string; type: string }>("/api/v1/inbox/upload/parts", file, file.name)
+        if (!sent.ok || !sent.data?.url) {
+          setSendError((!sent.ok && sent.message) || t("uploadFailed"))
+          return
+        }
+        const added: ComposerAttachment = { url: sent.data.url, name: sent.data.name, type: sent.data.type, preview: previewOf(file) }
         setAttachments((prev) => {
           if (prev.length < MAX_ATTACHMENTS) return [...prev, added]
           releasePreview(added)
@@ -2309,6 +2326,7 @@ export default function InboxV2Page() {
         to,
         body,
         attachmentUrl: file?.url ?? null,
+        materialId: file?.materialId ?? null,
         replyToMessageId: quoting?.id ?? null,
       })
       const deliveryIdempotencyKey = sendOperationRef.current?.payload === deliveryPayload
@@ -2324,7 +2342,7 @@ export default function InboxV2Page() {
           contactId: convo.contactId,
           conversationId: replyConversationId,
           channel: replyChannel,
-          attachmentUrl: file?.url,
+          ...(file?.materialId ? { materialId: file.materialId } : { attachmentUrl: file?.url }),
           deliveryIdempotencyKey,
           ...(replyComment && commentSendMode ? { commentReply: { messageId: replyComment.messageId, mode: commentSendMode } } : {}),
           ...(quoting ? { replyToMessageId: quoting.id, ...(quoting.correction ? { correction: true } : {}) } : {}),
@@ -4276,6 +4294,18 @@ export default function InboxV2Page() {
               />
             )}
 
+            {/* A file or a link of «Materiallar» joins the reply like an attached one. */}
+            <MaterialPickDialog
+              open={materialDialog}
+              onOpenChange={setMaterialDialog}
+              channel={replyChannel}
+              taken={attachments.flatMap((a) => a.materialId ?? [])}
+              onPick={(material) => setAttachments((prev) => prev.length >= MAX_ATTACHMENTS ? prev : [...prev, {
+                url: `material:${material.id}`, name: material.name, type: material.mimeType ?? "text/uri-list", materialId: material.id,
+                preview: material.kind === "image" ? material.thumbUrl : null,
+              }])}
+            />
+
             {/* Composer */}
             <div ref={composerBoxRef} data-testid="inbox-composer" className="border-t border-border/60 shrink-0">
               <div className="flex items-center gap-1 px-3 pt-2">
@@ -4610,10 +4640,10 @@ export default function InboxV2Page() {
                       </div>
                     )
                   })()}
-                  <div className="mt-2 flex items-center gap-1">
+                  {/* On a phone the row takes a second line: with the buttons said in words there is no width at
+                      which the channel, the buttons and «send» all fit in one. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-1">
                     {composerTab !== "note" && (
-                      // The channel gives way before the send button does: on a 360 px
-                      // phone the row is 28 px short, and the button went past the edge.
                       // Only this customer's own channels; a reply goes through that channel's conversation.
                       <select
                         data-testid="inbox-reply-target"
@@ -4624,7 +4654,7 @@ export default function InboxV2Page() {
                           customerThread.setReplyTargetKey(target.key)
                           setReplyChannel(target.channel)
                         }}
-                        className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs"
+                        className="h-9 min-w-0 max-w-full rounded-md border bg-background px-2 text-xs"
                       >
                         {customerThread.replyTargets.map((target) => {
                           // Two accounts of one platform (two Instagram pages): say which one.
@@ -4696,6 +4726,18 @@ export default function InboxV2Page() {
                         {t("templateButton")}
                       </button>
                     )}
+                    {/* With words, not an icon: the company's ready files are what an operator looks for by name. */}
+                    {composerTab !== "note" && MATERIAL_REPLY_CHANNELS.has(replyChannel) && !filesBarred && (
+                      <button
+                        type="button"
+                        data-testid="inbox-materials-open"
+                        title={tm("pickTitle")}
+                        onClick={() => { setShowEmoji(false); setShowQuickReplies(false); setMaterialDialog(true) }}
+                        className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        {tm("pickButton")}
+                      </button>
+                    )}
                     {/* E3.2 — AI Assist (reply tab only): rewrite/shorten/polite/translate/suggest. */}
                     {composerTab !== "note" && (
                       <div className="relative">
@@ -4741,7 +4783,7 @@ export default function InboxV2Page() {
                     <div className="flex-1" />
                     <Button
                       size="icon"
-                      className="h-9 w-9 shrink-0"
+                      className="ml-auto h-9 w-9 shrink-0"
                       data-testid="inbox-send"
                       onClick={() => (composerTab === "note" ? addNote(replyText) : handleSend())}
                       disabled={composerTab === "note" ? (noteSaving || !replyText.trim()) : (sending || sendDeliveryUnknown || (replyChannel === "whatsapp" && selectedConvo.whatsappReplyBlocked) || (!replyText.trim() && attachments.length === 0))}

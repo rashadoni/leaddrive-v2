@@ -15,6 +15,7 @@ export default function ChatbotRulesHelpAz() {
           <HelpDef term="«Avtomatik cavablar açıqdır» açarı">Əsas açar. Söndürülübsə, bot heç bir qayda ilə cavab vermir. Yanında — botun cavab verdiyi kanallar.</HelpDef>
           <HelpDef term="Yoxlayın: müştəri kimi yazın">Mesaj yazın — hansı qaydanın işləyəcəyini və müştərinin nə alacağını görəcəksiniz. Heç nə göndərilmir.</HelpDef>
           <HelpDef term="Qaydalar">Yuxarıdan aşağı yoxlanılır, ilk uyğun gələn işləyir. Sıra oxlarla dəyişir, qayda açarla söndürülür.</HelpDef>
+          <HelpDef term="Cavabla gedən fayllar">Qaydada «Materiallar»dan üçədək fayl seçmək olar: plan, kataloq, video. Onlar mətndən sonra gedir; faylı qəbul etməyən kanala yalnız mətn gedir.</HelpDef>
           <HelpDef term="Yazışmadan müraciətlər — lövhəyə">Müştəri ciddi maraqlanıb telefon yazıbsa, AI seçilmiş lövhədə lid və tapşırıq yaradır.</HelpDef>
         </dl>
       </HelpSection>

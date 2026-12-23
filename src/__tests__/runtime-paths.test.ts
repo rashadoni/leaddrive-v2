@@ -89,7 +89,7 @@ describe("runtime data paths", () => {
   it("keeps former dual-writers out of the checkout and standalone trees", () => {
     const writers = [
       "src/app/api/v1/contracts/upload-image/route.ts",
-      "src/app/api/v1/inbox/upload/route.ts",
+      "src/lib/inbox/inbox-upload.ts",
       "src/app/api/v1/public/web-chat/upload/route.ts",
       "src/lib/telegram-media.ts",
       "src/lib/whatsapp-media.ts",

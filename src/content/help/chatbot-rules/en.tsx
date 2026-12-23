@@ -15,6 +15,7 @@ export default function ChatbotRulesHelpEn() {
           <HelpDef term="The «Auto-replies are on» switch">The main one. While it is off, the bot answers by no rule. Next to it — the channels the bot answers in.</HelpDef>
           <HelpDef term="Try it: write as a customer">Write a message — see which rule fires and what the customer gets. Nothing is sent.</HelpDef>
           <HelpDef term="Rules">Checked top to bottom; the first that fits fires. Reorder with the arrows, switch a rule off with its switch.</HelpDef>
+          <HelpDef term="Files sent with the reply">A rule can carry up to three files of «Materials»: a plan, a catalogue, a video. They go after the text; a channel that does not take the file gets only the text.</HelpDef>
           <HelpDef term="Leads from conversations — to a board">When a customer is seriously interested and leaves a phone number, the AI creates a lead and a task on the chosen board.</HelpDef>
         </dl>
       </HelpSection>

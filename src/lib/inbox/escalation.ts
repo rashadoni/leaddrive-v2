@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma"
-import { botHandedOverNotice, escalationKeywordNotice, titlesInEveryLanguage } from "@/lib/notifications/crm-notice-text"
+import { botHandedOverNotice, escalationKeywordNotice, titlesInEveryLanguage, type NoticeText } from "@/lib/notifications/crm-notice-text"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 
 /**
@@ -39,6 +39,15 @@ export async function notifyEscalationTeam(opts: {
   keyword: string
   contactName: string
 }): Promise<void> {
+  await notifyInboxTeam({
+    orgId: opts.orgId,
+    conversationId: opts.conversationId,
+    text: escalationKeywordNotice({ contact: opts.contactName, keyword: opts.keyword, platform: opts.platform }),
+  })
+}
+
+/** The bell and the push of the inbox team about one conversation. Best-effort: never blocks a webhook or a reply. */
+export async function notifyInboxTeam(opts: { orgId: string; conversationId: string; text: NoticeText }): Promise<void> {
   try {
     const team = await prisma.user.findMany({
       where: { organizationId: opts.orgId, role: { in: ["admin", "manager", "support"] }, isActive: true },
@@ -48,7 +57,7 @@ export async function notifyEscalationTeam(opts: {
       organizationId: opts.orgId,
       userIds: team.map((u: { id: string }) => u.id),
       type: "warning",
-      text: escalationKeywordNotice({ contact: opts.contactName, keyword: opts.keyword, platform: opts.platform }),
+      text: opts.text,
       entityType: "inbox_message",
       entityId: opts.conversationId,
       kind: "inbox.message",

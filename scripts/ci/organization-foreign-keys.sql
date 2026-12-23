@@ -252,6 +252,7 @@ BEGIN
     'inbox_follow_up_runs',
     'inbox_learned_items',
     'inbox_learning_samples',
+    'inbox_materials',
     'ingest_envelopes',
     'insurance_rating_config',
     'insurance_service_team_members',

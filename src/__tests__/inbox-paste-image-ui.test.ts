@@ -112,8 +112,10 @@ beforeEach(() => {
   URL.revokeObjectURL = ((url: string) => { revoked.push(url) }) as typeof URL.revokeObjectURL
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input)
-    if (init?.method === "POST" && url === "/api/v1/inbox/upload") {
-      const file = (init.body as FormData).get("file") as File
+    if (init?.method === "POST" && url.startsWith("/api/v1/inbox/upload/parts?")) {
+      // Small files are one part; the name and the type travel in the address.
+      const asked = new URLSearchParams(url.split("?")[1])
+      const file = new File([init.body as Blob], asked.get("name")!, { type: asked.get("type")! })
       uploads.push(file)
       return json({ url: `/uploads/inbox-media/org-1/pasted-${uploads.length}.png`, name: file.name, type: file.type })
     }
@@ -128,6 +130,11 @@ beforeEach(() => {
     if (url === "/api/v1/inbox" || url.startsWith("/api/v1/inbox?")) {
       return json({ conversations: CONVERSATIONS, channels: [], stats: { totalMessages: 2, inbound: 2, outbound: 0, conversations: 2 } })
     }
+    if (url === "/api/v1/inbox/materials") return json({ mayEdit: false, materials: [
+      { id: "m-plan", kind: "image", name: "3 otaqlının planı", whenToSend: "", language: "any", fileUrl: "/uploads/inbox/o/a.jpg", thumbUrl: "/uploads/inbox/o/t.jpg", mimeType: "image/jpeg", sizeBytes: 90_000, linkUrl: null },
+      { id: "m-catalogue", kind: "document", name: "Kataloq", whenToSend: "", language: "any", fileUrl: "/uploads/inbox/o/b.pdf", thumbUrl: null, mimeType: "application/pdf", sizeBytes: 38 * 1024 * 1024, linkUrl: null },
+      { id: "m-tour", kind: "link", name: "3D tur", whenToSend: "", language: "any", fileUrl: null, thumbUrl: null, mimeType: null, sizeBytes: null, linkUrl: "https://example.com/tur" },
+    ] })
     if (url.endsWith("/convert-to-lead")) return json({ candidates: [], recommendedAssigneeId: null, draft: null })
     return json([])
   }))
@@ -254,6 +261,7 @@ describe("inbox reply — a picture pasted from the clipboard", () => {
     await renderInbox()
     expect(container.querySelector('[data-testid="inbox-comment-reply"]'), "the reply answers the comment").not.toBeNull()
     expect(container.querySelector('[data-testid="inbox-comment-no-photo"]')).toBeNull()
+    expect(container.querySelector('[data-testid="inbox-materials-open"]'), "nor are the company's files offered").toBeNull()
     expect(container.querySelector('[data-testid="inbox-comment-direct-only-one"]'), "the «only one message» line").not.toBeNull()
 
     const event = await paste("", [screenshot()])
@@ -284,5 +292,42 @@ describe("inbox reply — a picture pasted from the clipboard", () => {
 
     expect(event.defaultPrevented, "the browser pastes the text").toBe(false)
     expect(uploads).toHaveLength(0)
+  })
+})
+
+describe("inbox reply — a file of «Materiallar»", () => {
+  const offered = (id: string) => document.querySelector<HTMLButtonElement>(`[data-testid="material-picker"] [data-material="${id}"]`)!
+  const openMaterials = async () => {
+    await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="inbox-materials-open"]')!.click() })
+    await flush()
+  }
+  const pick = async (id: string) => { await openMaterials(); await act(async () => { offered(id).click() }); await flush() }
+
+  it("is chosen by its name, joins the reply and is sent by its id — the text with the last", async () => {
+    await renderInbox()
+    await openMaterials()
+    expect(offered("m-catalogue").disabled, "Instagram does not take 38 MB").toBe(true)
+    expect(offered("m-catalogue").textContent).toContain("getmir: hədd 25 MB, fayl 38 MB")
+    await act(async () => { offered("m-plan").click() })
+    await flush()
+    expect(thumbnails()).toEqual(["/uploads/inbox/o/t.jpg"])
+    await pick("m-tour")
+    await type("Buyurun")
+    await pressEnter()
+    expect(posts.map((p) => [p.body.materialId, p.body.attachmentUrl, p.body.body])).toEqual([["m-plan", undefined, ""], ["m-tour", undefined, "Buyurun"]])
+    expect(uploads).toHaveLength(0)
+    expect(revoked, "the tile's picture is not the browser's own copy").toEqual([])
+  })
+
+  it("a file the channel does not carry is said before it is uploaded", async () => {
+    await renderInbox()
+    const heavy = new File(["%PDF-1.7"], "Kataloq.pdf", { type: "application/pdf" })
+    Object.defineProperty(heavy, "size", { value: 31 * 1024 * 1024 })
+    const input = container.querySelector<HTMLInputElement>('[data-testid="inbox-composer"] input[type="file"]')!
+    Object.defineProperty(input, "files", { configurable: true, value: [heavy] })
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })) })
+    await flush()
+    expect(uploads).toHaveLength(0)
+    expect(container.querySelector('[data-testid="inbox-composer"]')!.textContent).toContain("Kataloq.pdf — getmir: hədd 25 MB, fayl 31 MB")
   })
 })
