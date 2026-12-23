@@ -4,6 +4,7 @@ import { withRls } from "@/lib/with-rls"
 import { getFieldPermissions, filterEntityFields, stripNeverReturned } from "@/lib/field-filter"
 import { fireWebhooks } from "@/lib/webhooks"
 import { clearTaskRelations } from "@/lib/tasks/clear-task-relations"
+import { forgetConversationsOfContacts } from "@/lib/inbox/ai-memory-view"
 import { createRestActorContext } from "@/lib/crm-commands/actor-context"
 import { updateContactCommand } from "@/lib/crm-commands/contact/contact"
 import { CrmCommandError } from "@/lib/crm-commands/errors"
@@ -67,6 +68,8 @@ export const DELETE = withRls(async (req, { orgId }, { params }: { params: Promi
     if (result.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
     // Null out tasks that linked to this now-deleted contact (no FK → not auto-nulled).
     await clearTaskRelations(orgId, "contact", id)
+    // The inbox AI forgets what this person wrote (lib/inbox/ai-memory-view); the conversations stay.
+    await forgetConversationsOfContacts(orgId, [id])
     logAudit(orgId, "delete", "contact", id, existing?.fullName || "")
     fireWebhooks(orgId, "contact.deleted", { id, fullName: existing?.fullName }).catch(() => {})
     return NextResponse.json({ success: true, data: { deleted: id } })

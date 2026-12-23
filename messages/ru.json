@@ -41488,7 +41488,31 @@
     "meetingSaved": "Встреча записана",
     "customerSince": "с {date}",
     "channelsLabel": "Каналы, где пишет клиент",
-    "openCrmContact": "Открыть в CRM →"
+    "openCrmContact": "Открыть в CRM →",
+    "memoryTitle": "Что ИИ помнит",
+    "memoryEarlier": "Что было раньше",
+    "memoryWritten": "Записано {date}",
+    "memoryReadsAll": "ИИ читает все сообщения этой переписки ({count}).",
+    "memoryReadsLast": "ИИ читает {count, plural, one {последнее # сообщение} few {последние # сообщения} many {последние # сообщений} other {последние # сообщения}} этой переписки.",
+    "memorySummaryLater": "Сводка более ранних сообщений появится, когда переписка затихнет.",
+    "memoryReadsNothing": "ИИ пока ничего не читает из этой переписки.",
+    "memoryCrm": "Видит и из CRM",
+    "memoryKind": {
+      "lead": "статус лида",
+      "deal": "открытую сделку",
+      "quote": "отправленное предложение",
+      "meeting": "назначенную встречу",
+      "task": "запланированную задачу"
+    },
+    "memoryOtherChannel": "переписку в {channel}",
+    "memoryForgotten": "Память стёрта {date}. Написанное до этого ИИ не читает.",
+    "memoryForgottenBy": "Стёр: {name}.",
+    "memoryForget": "Стереть память",
+    "memoryForgetTitle": "Стереть память ИИ?",
+    "memoryForgetText": "ИИ перестанет читать всё, что написано в переписке с этим клиентом до этой минуты, — и сообщения, и сводку. Сама переписка и данные в CRM остаются. Вернуть нельзя.",
+    "memoryForgetting": "Стираем…",
+    "memoryForgetDone": "Память ИИ стёрта",
+    "memoryForgetFailed": "Не удалось стереть память. Попробуйте ещё раз чуть позже."
   },
   "procurement": {
     "suppliers": {
