@@ -38728,7 +38728,7 @@
       },
       "balance": {
         "title": "Who worked less, who worked more",
-        "hint": "Compares scheduled hours with hours worked over the period. Minus means short, plus means over.",
+        "hint": "Compares scheduled hours with hours worked over the period. Minus means short, plus means over. A business trip day counts as worked by the norm.",
         "example": "Aygün · scheduled 168 h · worked 160 h · −8 h"
       },
       "late": {
