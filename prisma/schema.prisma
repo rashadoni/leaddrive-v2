@@ -5359,6 +5359,39 @@ model SocialConversation {
   @@map("social_conversations")
 }
 
+/// «Susan müştərilər» (src/lib/inbox/follow-ups): one reminder of one silence — the conversation, OUR
+/// ANSWER the silence began with and the step. Written BEFORE anything is sent and unique, so two passes
+/// at once give the customer one message; what did not go stays with its reason and is not tried again.
+/// No relation to Organization or to the conversation in the schema: both keys (ON DELETE CASCADE) are in
+/// the migration.
+model InboxFollowUpRun {
+  id              String    @id @default(cuid())
+  organizationId  String
+  conversationId  String
+  /// The answer of ours after which the customer went silent (a channel_messages id).
+  anchorMessageId String
+  step            Int
+  /// text | template | task
+  kind            String
+  /// claimed | sent | failed | unknown | skipped
+  status          String
+  /// Why it is not with the customer (lib/inbox/follow-ups RUN_REASONS); null while claimed or sent.
+  reason          String?
+  channel         String
+  language        String?
+  /// The reminder's own row in the thread.
+  messageId       String?
+  /// The task given to the employee who holds the conversation, instead of a message.
+  taskId          String?
+  dueAt           DateTime
+  createdAt       DateTime  @default(now())
+  settledAt       DateTime?
+
+  @@unique([conversationId, anchorMessageId, step], map: "inbox_follow_up_runs_silence_step_key")
+  @@index([organizationId, createdAt])
+  @@map("inbox_follow_up_runs")
+}
+
 model InboxCustomerStageEvent {
   id             String   @id @default(cuid())
   organizationId String

@@ -248,6 +248,7 @@ BEGIN
     'health_scores',
     'inbox_customer_stage_events',
     'inbox_folders',
+    'inbox_follow_up_runs',
     'inbox_learned_items',
     'inbox_learning_samples',
     'ingest_envelopes',
