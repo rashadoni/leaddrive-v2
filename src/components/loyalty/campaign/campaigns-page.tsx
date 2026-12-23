@@ -20,6 +20,7 @@ import { daysBetween, localDay } from "./campaign-draft"
 import { CampaignForm } from "./campaign-form"
 import { CampaignLog } from "./campaign-log"
 import { CampaignOverview } from "./campaign-overview"
+import { CampaignPending } from "./campaign-pending"
 import { CampaignPrizes } from "./campaign-prizes"
 import { CampaignReceipts } from "./campaign-receipts"
 import { CampaignMark, Notice, ask, dayText } from "./campaign-parts"
@@ -181,6 +182,16 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
     openAddress(id, "setup")
   }
 
+  // A change just sent is not in effect: the page goes up to where it says so, once the campaign is read again.
+  const banner = useRef<HTMLDivElement>(null)
+  const toBanner = useRef(false)
+  const waitingSince = state?.pending?.at
+  useEffect(() => {
+    if (!waitingSince || !toBanner.current) return
+    toBanner.current = false
+    banner.current?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+  }, [waitingSince])
+
   // Only the newest read counts: one the 20-second check began before «Başlat» must not bring the draft back after it.
   const reads = useRef(0)
   const load = useCallback(async () => {
@@ -223,7 +234,8 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
     prizes: t("tabSays.prizes", { won: figures.won, handed: figures.handed }),
     setup: t("tabSays.setup"),
   }
-  const saved = (_: string, start: "started" | "saved" | { failed: string }) => {
+  const saved = (_: string, start: "started" | "saved" | "proposed" | { failed: string }) => {
+    toBanner.current = start === "proposed"
     if (start === "started") setNote({ ok: true, text: t("done.start") })
     else if (typeof start === "object") setNote({ ok: false, text: said(start.failed) })
     void load()
@@ -271,6 +283,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
 
       {draft ? <CampaignForm state={state} onSaved={saved} /> : (
         <>
+          {state.pending && state.status !== "finished" && <div ref={banner} className="scroll-mt-4"><CampaignPending state={state} busy={busy} onAct={(action) => void act(action)} /></div>}
           {state.phase === "open" && <div className="mb-5 rounded-2xl border border-border bg-card px-5 py-4 sm:px-6"><Progress from={state.rules.startsOn} to={state.rules.endsOn} today={state.today} /></div>}
           <div role="tablist" aria-label={state.name} className="mb-5 grid grid-cols-2 gap-2 lg:grid-cols-4">
             {TABS.map((key) => (
@@ -285,7 +298,7 @@ function OneCampaign({ id, tab, greeting }: { id: string; tab: Tab; greeting: Gr
             ))}
           </div>
 
-          {tab === "overview" && <CampaignOverview state={state} busy={busy} onTab={(next) => openAddress(id, next)} onAct={(action) => void act(action)} />}
+          {tab === "overview" && <CampaignOverview state={state} onTab={(next) => openAddress(id, next)} />}
           {tab === "receipts" && <CampaignReceipts id={id} mayManage={state.mayManage} waiting={figures.receipts.review} counts={{ ...figures.receipts, winners: figures.won }} onChanged={() => void load()} />}
           {tab === "prizes" && <CampaignPrizes state={state} onChanged={() => void load()} />}
           {formSeen && (

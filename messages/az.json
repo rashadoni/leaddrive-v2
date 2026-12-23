@@ -28045,11 +28045,32 @@
       "waitingText": "Sistem onlara özü qərar verə bilmədi: şəkli açın, təsdiqləyin və ya rədd edin.",
       "waitingGo": "Qəbzlərə bax",
       "pending": {
-        "title": "Qaydalarda dəyişiklik təsdiq gözləyir",
+        "title": "Yeni qaydalar hələ işləmir",
+        "text": "Alıcılar üçün hələ əvvəlki qaydalar keçərlidir.",
+        "own": "Dəyişikliyi başqa menecer və ya administrator bu səhifədə təsdiqləməlidir, öz dəyişikliyinizi özünüz təsdiqləyə bilməzsiniz.",
+        "others": "Yoxlayın və razısınızsa, təsdiqləyin.",
+        "what": "Qayda",
+        "now": "İndi işləyir",
+        "after": "Təsdiqdən sonra",
         "by": "{name} təklif edib, {at}",
-        "own": "Bunu siz təklif etmisiniz — başqa əməkdaş təsdiqləməlidir.",
         "approve": "Dəyişikliyi təsdiqlə",
-        "withdraw": "Dəyişiklikdən imtina et"
+        "withdraw": "Dəyişiklikdən imtina et",
+        "oldNames": "əvvəlki adlarla",
+        "newNames": "{name}, yeni adlarla",
+        "prizeAdded": "{name}, {count} ədəd",
+        "rows": {
+          "startsOn": "Başlama tarixi",
+          "endsOn": "Bitmə tarixi",
+          "collectUntil": "Hədiyyəni almağın son günü",
+          "minItems": "Qəbzdə ən azı neçə məhsul",
+          "dailyReceipts": "Bir nəfərdən gündə neçə qəbz",
+          "product": "Məhsul",
+          "prize": "Hədiyyə",
+          "prize_name": "Hədiyyənin adı",
+          "prize_total": "{name}: sayı",
+          "prize_chance": "{name}: şans",
+          "prize_daily": "{name}: gündəlik limit"
+        }
       },
       "funnel": {
         "title": "Alıcılar hansı addıma çatır",
@@ -28182,7 +28203,7 @@
         "create": "Qaralama kimi saxla",
         "revert": "Dəyişiklikləri at",
         "saved": "Yadda saxlanıldı.",
-        "proposed": "Dəyişiklik göndərildi. İkinci əməkdaş «İcmal» bölməsində təsdiqləyəndən sonra qüvvəyə minəcək."
+        "proposed": "Dəyişiklik göndərildi, amma hələ işləmir. Başqa menecer və ya administrator onu bu səhifənin yuxarısında təsdiqləməlidir."
       },
       "problems": {
         "name": "Kampaniyanın adını yazın.",

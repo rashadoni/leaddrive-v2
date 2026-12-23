@@ -28049,11 +28049,32 @@
       "waitingText": "The system could not decide: open the photo, accept or reject.",
       "waitingGo": "Open the receipts",
       "pending": {
-        "title": "A change of the rules is waiting for approval",
+        "title": "The new rules are not in effect yet",
+        "text": "Shoppers still go by the old rules.",
+        "own": "Another manager or administrator has to approve the change on this page: you cannot approve your own.",
+        "others": "Look it over and approve it if you agree.",
+        "what": "Rule",
+        "now": "In effect now",
+        "after": "Once approved",
         "by": "Proposed by {name}, {at}",
-        "own": "You proposed this — another colleague has to approve it.",
         "approve": "Approve the change",
-        "withdraw": "Drop the change"
+        "withdraw": "Drop the change",
+        "oldNames": "with the old names",
+        "newNames": "{name}, with new names",
+        "prizeAdded": "{name}, {count}",
+        "rows": {
+          "startsOn": "Start date",
+          "endsOn": "End date",
+          "collectUntil": "Last day to collect a prize",
+          "minItems": "Products needed on a receipt",
+          "dailyReceipts": "Receipts a day from one person",
+          "product": "Product",
+          "prize": "Prize",
+          "prize_name": "Prize name",
+          "prize_total": "{name}: count",
+          "prize_chance": "{name}: chance",
+          "prize_daily": "{name}: daily limit"
+        }
       },
       "funnel": {
         "title": "How far shoppers get",
@@ -28186,7 +28207,7 @@
         "create": "Save as a draft",
         "revert": "Discard changes",
         "saved": "Saved.",
-        "proposed": "The change was sent. It takes effect once a second colleague approves it in Overview."
+        "proposed": "The change was sent but is not in effect yet. Another manager or administrator has to approve it at the top of this page."
       },
       "problems": {
         "name": "Enter the campaign name.",

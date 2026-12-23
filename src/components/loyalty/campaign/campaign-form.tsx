@@ -25,7 +25,7 @@ const LOOK = {
   go: { icon: Rocket, tint: "brand" },
 } as const
 
-export function CampaignForm({ state, onSaved }: { state: CampaignState | null; onSaved: (id: string, start: "started" | "saved" | { failed: string }) => void }) {
+export function CampaignForm({ state, onSaved }: { state: CampaignState | null; onSaved: (id: string, start: "started" | "saved" | "proposed" | { failed: string }) => void }) {
   const t = useTranslations("slice2.loyaltyCampaigns")
   const g = useTranslations("slice2.loyaltyCampaigns.guide")
   const locale = useLocale()
@@ -123,7 +123,7 @@ export function CampaignForm({ state, onSaved }: { state: CampaignState | null; 
     setRestored(false)
     if (!state) keepDraft(null)
     if (!go && state) setNote({ ok: true, text: proposed ? t("form.proposed") : t("form.saved") })
-    onSaved(id, go ? (go.ok ? "started" : { failed: go.code }) : "saved")
+    onSaved(id, go ? (go.ok ? "started" : { failed: go.code }) : proposed ? "proposed" : "saved")
   }
 
   function throwAway() {

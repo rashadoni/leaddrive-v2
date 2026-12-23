@@ -398,4 +398,63 @@ describe("a running campaign is changed from its title", () => {
     await openPage({ status: "finished", phase: "over" })
     expect(at("campaign-edit")).toBeNull()
   })
+
+  const LATER = { ...RUNNING.rules, startsOn: "2027-01-01", products: [...RUNNING.rules.products, { id: "t2", name: "Brend qəhvə", printed: [] }] }
+  const WAITING: NonNullable<CampaignState["pending"]> = {
+    byName: "Rauf", mine: true, at: "2027-01-20T09:00:00Z", rules: LATER,
+    changes: [{ what: "startsOn", from: "2027-01-15", to: "2027-01-01" }, { what: "product_added", name: "Brend qəhvə" }],
+  }
+  const rows = () => [...container.querySelectorAll('[data-testid="pending-row"]')].map((row) => [...row.children].map((cell) => cell.lastChild?.textContent ?? cell.textContent))
+
+  it("a change just saved is said not to work yet, at the top of every tab, beside the rules in effect", async () => {
+    let sent = false
+    window.history.replaceState(null, "", "/loyalty/campaigns?id=c1&tab=setup")
+    await show(createElement(CampaignsPage), (url) => {
+      if (!url.endsWith("/c1")) return [404, {}]
+      if (asked.some((call) => call.body)) sent = true
+      return [200, { success: true, data: asked.at(-1)?.body ? { id: "c1", proposed: true } : { ...RUNNING, pending: sent ? WAITING : null } }]
+    })
+    await vi.waitFor(async () => { await settle(); expect(at("step-products")).toBeTruthy() })
+    expect(at("campaign-pending")).toBeNull()
+    await click(at("step-products"))
+    await click(at("product-add"))
+    await type(container.querySelectorAll<HTMLElement>('[data-testid="product-name"]')[1], "Brend qəhvə")
+    await click(at("campaign-save"))
+
+    const banner = at("campaign-pending")
+    expect(banner?.textContent).toContain("Yeni qaydalar hələ işləmir")
+    expect(banner?.textContent).toContain("özünüz təsdiqləyə bilməzsiniz")
+    expect(rows()).toEqual([["Başlama tarixi", "15.01.2027", "01.01.2027"], ["Məhsul", "—", "Brend qəhvə"]])
+    expect((Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>).mock.contexts.some((node) => (node as Element).contains(banner))).toBe(true)
+    expect(at("campaign-approve-change"), "nobody approves their own change").toBeNull()
+    // The form goes on from what was sent: the product is still there, and so is the new day when the next change is saved.
+    expect(container.querySelectorAll('[data-testid="product-name"]')).toHaveLength(2)
+    await click(at("product-add"))
+    await type(container.querySelectorAll<HTMLElement>('[data-testid="product-name"]')[2], "Brend kakao")
+    await click(at("campaign-save"))
+    const next = asked.filter((call) => call.body).at(-1)?.body as { startsOn: string; products: Array<{ name: string }> }
+    expect(next.startsOn).toBe("2027-01-01")
+    expect(next.products.map((row) => row.name)).toEqual(["Brend çay", "Brend qəhvə", "Brend kakao"])
+    for (const tab of ["overview", "receipts", "prizes"]) {
+      await click(at(`campaign-tab-${tab}`))
+      expect(at("campaign-pending"), tab).toBeTruthy()
+    }
+  })
+
+  it("the second person approves it there; a reader and a finished campaign are offered nothing", async () => {
+    await openPage({ pending: { ...WAITING, mine: false } })
+    expect(at("campaign-quiet"), "«nothing to do» is not said under a waiting change").toBeNull()
+    await click(at("campaign-approve-change"))
+    expect(asked.filter((call) => call.body).at(-1)).toMatchObject({ url: "/api/v1/loyalty-campaigns/c1/action", body: { action: "approve_change" } })
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await openPage({ pending: { ...WAITING, mine: false }, mayManage: false })
+    expect(at("campaign-pending")).toBeTruthy()
+    expect(at("campaign-approve-change")).toBeNull()
+    expect(at("campaign-withdraw-change")).toBeNull()
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await openPage({ pending: WAITING, status: "finished", phase: "over" })
+    expect(at("campaign-pending")).toBeNull()
+  })
 })

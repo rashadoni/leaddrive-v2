@@ -3,21 +3,26 @@
 /** A receipt campaign at a glance: what to do now, the shopper's way in pictures, the days, the prizes, the QR to print. */
 import { useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { ArrowRight, BarChart3, CheckCircle2, CircleX, Copy, Download, ExternalLink, Gift, MapPin, Printer, QrCode, ReceiptText, Smartphone, SlidersHorizontal, type LucideIcon } from "lucide-react"
+import { ArrowRight, BarChart3, CheckCircle2, CircleX, Copy, Download, ExternalLink, Gift, MapPin, Printer, QrCode, ReceiptText, Smartphone, type LucideIcon } from "lucide-react"
 import { IconTile, type Tint } from "@/components/loyalty/guided/guided"
 import { Button } from "@/components/ui/button"
 import type { CampaignState } from "@/lib/loyalty/campaign/admin"
 import { percentText, type RulesChange } from "@/lib/loyalty/campaign/rules"
-import { Block, dayText, momentText } from "./campaign-parts"
+import { Block, dayText } from "./campaign-parts"
+
+/** One side of a change as it is read: a day, a chance in percent, a number, a name. */
+export function useChangeValue() {
+  const locale = useLocale()
+  return (change: RulesChange, side: "from" | "to"): string => {
+    const value = change[side]
+    return value === undefined ? "" : change.what === "prize_chance" ? `${percentText(Number(value), locale)}%` : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? dayText(value) : String(value)
+  }
+}
 
 export function useChangeText() {
   const t = useTranslations("slice2.loyaltyCampaigns")
-  const locale = useLocale()
-  return (change: RulesChange): string => {
-    const show = (value: string | number | undefined) =>
-      value === undefined ? "" : change.what === "prize_chance" ? `${percentText(Number(value), locale)}%` : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? dayText(value) : String(value)
-    return t(`changes.${change.what}`, { name: change.name ?? "", from: show(change.from), to: show(change.to) })
-  }
+  const show = useChangeValue()
+  return (change: RulesChange): string => t(`changes.${change.what}`, { name: change.name ?? "", from: show(change, "from"), to: show(change, "to") })
 }
 
 function Bar({ label, value, share, note, icon }: { label: string; value: number; share: number; note?: string; icon?: React.ReactNode }) {
@@ -54,17 +59,16 @@ const WAY: Array<{ key: "scans" | "players" | "senders" | "accepted" | "winners"
 /** A prize this close to its end is worth saying before it runs out. */
 const FEW_LEFT = 0.1
 
-export function CampaignOverview({ state, busy, onTab, onAct }: { state: CampaignState; busy: boolean; onTab: (tab: "receipts" | "prizes" | "setup") => void; onAct: (action: string) => void }) {
+export function CampaignOverview({ state, onTab }: { state: CampaignState; onTab: (tab: "receipts" | "prizes" | "setup") => void }) {
   const t = useTranslations("slice2.loyaltyCampaigns")
-  const changeText = useChangeText()
   const [copied, setCopied] = useState<"yes" | "no" | null>(null)
-  const { figures, pending } = state
+  const { figures } = state
   const busiest = Math.max(1, ...figures.days.map((row) => row.count))
   const refused = Math.max(1, figures.receipts.rejected)
   const stock = state.rules.prizes.map((prize) => ({ ...prize, left: prize.total - (figures.prizes.find((row) => row.id === prize.id)?.won ?? 0) }))
   const few = state.phase === "open" ? stock.filter((prize) => prize.left <= prize.total * FEW_LEFT) : []
   const review = figures.receipts.review
-  const quiet = !pending && review === 0 && few.length === 0
+  const quiet = review === 0 && few.length === 0
 
   async function copy() {
     try {
@@ -77,24 +81,14 @@ export function CampaignOverview({ state, busy, onTab, onAct }: { state: Campaig
 
   return (
     <div className="space-y-5">
-      <Block title={t("now.title")} testId="campaign-now">
+      {/* A change waiting for approval stands above the tabs: «nothing to do» must not be said under it. */}
+      {!(quiet && state.pending) && <Block title={t("now.title")} testId="campaign-now">
         <ul className="divide-y divide-border">
-          {pending && (
-            <Todo icon={SlidersHorizontal} tint="amber" title={t("pending.title")} testId="campaign-pending" action={state.mayManage && (
-              <>
-                <Button variant="outline" onClick={() => onAct("withdraw_change")} aria-disabled={busy}>{t("pending.withdraw")}</Button>
-                {!pending.mine && <Button onClick={() => onAct("approve_change")} aria-disabled={busy} data-testid="campaign-approve-change">{t("pending.approve")}</Button>}
-              </>
-            )}>
-              <p className="font-medium text-foreground">{pending.changes.map(changeText).join("; ")}</p>
-              <p>{t("pending.by", { name: pending.byName, at: momentText(pending.at) })}{pending.mine && state.mayManage ? ` ${t("pending.own")}` : ""}</p>
-            </Todo>
-          )}
           {review > 0 && <Todo icon={ReceiptText} tint="green" title={t("waiting", { count: review })} testId="campaign-waiting" action={<Button onClick={() => onTab("receipts")}>{t("waitingGo")} <ArrowRight /></Button>}>{t("waitingText")}</Todo>}
           {few.map((prize) => <Todo key={prize.id} icon={Gift} tint="orange" title={prize.left > 0 ? t("now.few", { prize: prize.name, count: prize.left }) : t("now.gone", { prize: prize.name })} testId="campaign-few" action={state.mayManage && <Button variant="outline" onClick={() => onTab("setup")}>{t("now.fewGo")}</Button>}>{t("now.fewText")}</Todo>)}
           {quiet && <Todo icon={CheckCircle2} tint="green" title={figures.receipts.all > 0 ? t("now.quiet") : t("now.first")} testId="campaign-quiet">{figures.receipts.all > 0 ? t("now.quietText") : t("now.firstText")}</Todo>}
         </ul>
-      </Block>
+      </Block>}
 
       {state.url && figures.receipts.all === 0 && <QrBlock state={state} copied={copied} onCopy={() => void copy()} onTab={onTab} />}
 
