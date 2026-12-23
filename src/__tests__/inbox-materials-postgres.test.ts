@@ -556,7 +556,7 @@ type Row = { body: string; status: string; mediaUrl: string | null; messageType:
       network.sent = []
       claude.asked = []
       claude.answer = says
-      const inbound = await bypass(() => prisma.channelMessage.create({ data: { id: `m-mat-${++seq}`, organizationId: ORG, conversationId: thread.id, channelType: platform, channelConfigId: over.config ?? IG, direction: "inbound", body: text, status: "delivered", from: thread.to, to: "business", metadata: {} } }))
+      const inbound: { id: string } = await bypass(() => prisma.channelMessage.create({ data: { id: `m-mat-${++seq}`, organizationId: ORG, conversationId: thread.id, channelType: platform, channelConfigId: over.config ?? IG, direction: "inbound", body: text, status: "delivered", from: thread.to, to: "business", metadata: {} } }))
       // The lease of the answer before is over.
       await bypass(() => prisma.socialConversation.update({ where: { id: thread.id }, data: { aiReplyClaimedAt: null, aiReplyClaimToken: null, aiReplyClaimedUntil: null, aiReplyPendingMessageId: null } }))
       const words: string[] = []
