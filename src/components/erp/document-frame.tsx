@@ -5,7 +5,7 @@
  * with «НДС сверху» / «НДС в сумме», the lines with «% НДС», «НДС», «Всего», the comment — and the list (card 014).
  * A document names the fields of its own head (`fields`): «Накладная №» and «от», «Контрагент», «Договор», «Склад»
  * (card 015), «Счет на оплату», «Банковский счет», «Расчеты» (016), «Инвентаризация», «Тип цен», «Основание» (017),
- * «Получатель», «Ответственный» (018); its kind says what a line holds: a price with VAT, a price alone, nothing, a
+ * «Получатель», «Ответственный» (018), «Подписан», «Оригинал получен» (019); its kind says what a line holds: a price with VAT, a price alone, nothing, a
  * warehouse and «Стоимость», or «Кол-во учет» beside «Кол-во факт». Commands come as the cards bring them: «Записать»,
  * «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании», «Пометить на удаление / Снять
  * пометку», «Связанные документы». No field «Статус»: a marked document is struck through, as in the program.
@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { Check, CheckCheck, ChevronDown, CircleDashed, ListPlus, Network, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
+import { Check, CheckCheck, ChevronDown, CircleDashed, FileCheck, ListPlus, Network, Loader2, Plus, Save, Stamp, Trash2, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { SettingsPage } from "@/components/erp/settings-page"
@@ -55,11 +55,11 @@ interface Form {
   legalEntityId: string; date: string; priceMode: PriceMode; comment: string; lines: FormLine[]
   operation: Operation | null; counterpartyId: string; counterpartyName: string; warehouseId: string
   incomingNumber: string; incomingDate: string; invoiceId: string; basis: string; costAccountsInLines: boolean
-  toWarehouseId: string; responsible: string; stocktakingId: string
+  toWarehouseId: string; responsible: string; stocktakingId: string; signed: boolean; originalReceived: boolean
 }
 /** The fields of a document's own head, in the order the program shows them. */
 export type HeadField = "operation" | "incoming" | "counterparty" | "contract" | "invoice" | "warehouse" | "bank" | "settlement"
-  | "inventory" | "priceKind" | "costAccounts" | "basis" | "toWarehouse" | "responsible"
+  | "inventory" | "priceKind" | "costAccounts" | "basis" | "toWarehouse" | "responsible" | "signed" | "original"
 /** The accounts of a line (rules B-403, B-413): columns that stay empty until the accounts come (cards 023–026). */
 export type AccountColumn = "account" | "vatAccount" | "incomeAccount" | "costAccount" | "senderAccount" | "recipientAccount"
   // The value of a stocktaking's line comes with them (rules B-432, B-435).
@@ -89,6 +89,7 @@ const toForm = (card: DocumentCard): Form => ({
   warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
   invoiceId: card.invoiceId ?? "", basis: card.basis ?? "", costAccountsInLines: card.costAccountsInLines === true,
   toWarehouseId: card.toWarehouseId ?? "", responsible: card.responsible ?? "", stocktakingId: card.stocktaking?.id ?? "",
+  signed: card.signed === true, originalReceived: card.originalReceived === true,
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
     quantity: shown(line.quantity, SCALE.quantity), price: optionalFigure(card.kind, "price", line.price), vatRate: line.vatRate,
@@ -335,7 +336,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? "", counterpartyName: answer.document.counterpartyName ?? "",
           warehouseId: answer.document.warehouseId ?? "", incomingNumber: "", incomingDate: "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false, toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "",
+          basis: "", costAccountsInLines: false, toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "", signed: false, originalReceived: false,
         })
         setInvoice(answer.document.invoice ?? null)
         setLeft(answer.document.left ?? [])
@@ -424,6 +425,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
         ...(has("toWarehouse") ? { toWarehouseId: form.toWarehouseId || null } : {}),
         ...(has("responsible") ? { responsible: form.responsible } : {}),
         ...(has("inventory") ? { stocktakingId: form.stocktakingId || null } : {}),
+        ...(has("signed") ? { signed: form.signed } : {}),
+        ...(has("original") ? { originalReceived: form.originalReceived } : {}),
         ...(posting ? { post: true, key: pressKey() } : {}),
       }
       const answer = card
@@ -559,7 +562,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
 
   return (
-    <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card ? ` ${t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}` : ""}</span>} back={back}
+    <SettingsPage title={<span className={cn(marked && "text-muted-foreground line-through")}>{title}{card && <> <span className="sm:whitespace-nowrap">{t("numberOfDate", { number: card.number, date: documentDateText(card.date) })}</span></>}</span>} back={back}
       actions={(
         <div className="flex flex-wrap gap-2" data-testid="document-commands">
           {commands.includes("postAndClose") && (
@@ -638,6 +641,10 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                     onBlur={() => { const kept = incomingNumberOf(form.incomingNumber); if (kept !== null) change({ incomingNumber: kept }) }}
                     placeholder="MT000000000000" className={cn("mt-1.5 tabular-nums", isProblem("incomingNumber") && PROBLEM_FIELD)} data-testid="document-incoming-number" autoComplete="off" />
                   {problemLine("incomingNumber")}
+                  {/* Who gave the number and when: on a posted document it is the only trace of the change (rule E-06). */}
+                  {card?.eqaimeEntry && (
+                    <p className="mt-1 text-xs text-muted-foreground" data-testid="document-eqaime-entry">{t("head.eqaimeEntry", { name: card.eqaimeEntry.authorName, at: documentDateText(card.eqaimeEntry.at).slice(0, 16) })}</p>
+                  )}
                 </div>
                 <div>
                   <Label htmlFor="document-incoming-date">{t("head.incomingDate")}</Label>
@@ -808,8 +815,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                     const no = index + 1
                     return (
                       <tr key={line.key} className="border-b align-top last:border-b-0" data-line={no}>
-                        <td className="px-3 py-2 tabular-nums text-muted-foreground">{no}</td>
-                        {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 py-2 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
+                        <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
+                        {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-3 py-1.5">
                           <ItemPicker line={line} disabled={!editable} invalid={isProblem("itemId", no)}
                             onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", accounted: "" })} />
@@ -829,13 +836,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                         <td className="px-3 py-1.5">
                           <Input value={line.quantity} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { quantity: event.target.value })}
                             onBlur={() => ok && changeLine(line.key, { quantity: shown(ok.quantity, SCALE.quantity) })}
-                            aria-label={t("lines.quantity")} className={cn("h-8 w-28 text-right tabular-nums", isProblem("quantity", no) && PROBLEM_FIELD)} data-testid={`line-quantity-${no}`} />
+                            aria-label={t("lines.quantity")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", isProblem("quantity", no) && PROBLEM_FIELD)} data-testid={`line-quantity-${no}`} />
                           {problemLine("quantity", no)}
                         </td>
                         {counting && (
                           <>
-                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-accounted-${no}`}>{line.accounted ? shown(line.accounted, SCALE.quantity) : "—"}</td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums" data-testid={`line-deviation-${no}`}>{ok && line.accounted ? shown(deviationOf(ok.quantity, line.accounted), SCALE.quantity) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-accounted-${no}`}>{line.accounted ? shown(line.accounted, SCALE.quantity) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right font-medium tabular-nums" data-testid={`line-deviation-${no}`}>{ok && line.accounted ? shown(deviationOf(ok.quantity, line.accounted), SCALE.quantity) : "—"}</td>
                           </>
                         )}
                         {(lineForm === "vat" || lineForm === "price") && (
@@ -843,10 +850,10 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                             <td className="px-3 py-1.5">
                               <Input value={line.price} disabled={!editable} inputMode="decimal" onChange={(event) => changeLine(line.key, { price: event.target.value })}
                                 onBlur={() => ok && line.price.trim() && changeLine(line.key, { price: shown(ok.price, SCALE.price) })}
-                                aria-label={t("lines.price")} className={cn("h-8 w-28 text-right tabular-nums", isProblem("price", no) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
+                                aria-label={t("lines.price")} className={cn("ml-auto h-8 w-28 text-right tabular-nums", isProblem("price", no) && PROBLEM_FIELD)} data-testid={`line-price-${no}`} />
                               {problemLine("price", no)}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-amount-${no}`}>{ok ? shown(ok.amount, SCALE.money) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-amount-${no}`}>{ok ? shown(ok.amount, SCALE.money) : "—"}</td>
                           </>
                         )}
                         {lineForm === "vat" && (
@@ -857,8 +864,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                                 {VAT_RATES.map((rate) => <option key={rate} value={rate}>{t(`rates.${rate}`)}</option>)}
                               </select>
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-vat-${no}`}>{ok ? shown(ok.vat, SCALE.lineVat) : "—"}</td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right tabular-nums" data-testid={`line-vat-${no}`}>{ok ? shown(ok.vat, SCALE.lineVat) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 pb-2 pt-3 text-right font-medium tabular-nums" data-testid={`line-total-${no}`}>{ok ? shown(ok.total, SCALE.money) : "—"}</td>
                           </>
                         )}
                         {byWarehouse && (
@@ -870,7 +877,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                           </td>
                         )}
                         {/* The accounts come with the slice of value (cards 023–026): empty, not made up. */}
-                        {!byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 py-2 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
+                        {!byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-2 py-1.5 text-right">
                           {editable && (
                             <Button size="icon" variant="ghost" className="size-8" onClick={() => removeLine(line.key)} title={t("lines.remove")} data-testid={`line-remove-${no}`}>
@@ -926,6 +933,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
           {picking && <PickWindow kind={kind} form={form} onClose={() => setPicking(false)} onTake={takePicked} />}
 
           <div className="space-y-4 rounded-xl border bg-card p-4 md:p-5">
+            {(has("signed") || has("original")) && (
+              <label className="flex w-fit items-center gap-2 text-sm">
+                <input type="checkbox" checked={has("signed") ? form.signed : form.originalReceived} disabled={!editable} className="size-4" data-testid={has("signed") ? "document-signed" : "document-original"}
+                  onChange={(event) => change(has("signed") ? { signed: event.target.checked } : { originalReceived: event.target.checked })} />
+                {t(has("signed") ? "head.signed" : "head.originalReceived")}
+              </label>
+            )}
             {has("basis") && (
               <div>
                 <Label htmlFor="document-basis">{t("head.basis")}</Label>
@@ -977,7 +991,13 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
   const cell = (row: DocumentHead, column: ListColumn): ReactNode => {
     switch (column) {
       case "date": return <Link href={pathOf(row.id)} className="hover:underline">{documentDateText(row.date)}</Link>
-      case "number": return <Link href={pathOf(row.id)} className="font-medium hover:underline">{row.number}</Link>
+      case "number": return (
+        <span className="inline-flex items-center gap-1.5">
+          <Link href={pathOf(row.id)} className="font-medium hover:underline">{row.number}</Link>
+          {/* «Подписан» and «Оригинал получен» (rule E-08). */}
+          {(row.signed || row.originalReceived) && <FileCheck className="size-4 text-emerald-600" aria-label={t(row.signed ? "head.signed" : "head.originalReceived")} data-testid="list-mark" />}
+        </span>
+      )
       case "counterparty": return row.counterpartyName
       case "total": return shown(row.totals.total, SCALE.money)
       case "vat": return shown(row.totals.vat, SCALE.money)

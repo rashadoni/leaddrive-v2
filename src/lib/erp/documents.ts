@@ -170,6 +170,9 @@ export const documentSchema = z.object({
   // «Основание» of «Оприходование» and «Списание»; «Счета затрат на закладке «Материалы»» of «Требование-накладная» (card 017).
   basis: z.string().trim().max(DOCUMENT_LIMITS.basis).optional(),
   costAccountsInLines: z.boolean().optional(),
+  // «Подписан» of «Реализация», «Оригинал получен» of «Поступление» (card 019); left out — they stay as they are.
+  signed: z.boolean().optional(),
+  originalReceived: z.boolean().optional(),
   // «Получатель» of «Перемещение», «Məsul şəxs» of «Инвентаризация», the stocktaking of «Оприходование» and «Списание» (card 018).
   toWarehouseId: id.nullable().optional(),
   responsible: z.string().trim().max(DOCUMENT_LIMITS.responsible).optional(),

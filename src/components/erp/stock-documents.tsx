@@ -10,10 +10,10 @@ import { useTranslations } from "next-intl"
 import { DocumentForm, DocumentList, type AccountColumn, type HeadField, type ListColumn } from "@/components/erp/document-frame"
 import { DOCUMENT_PAGES, type DocumentKind } from "@/lib/erp/documents"
 
-/** The head of each kind, in the program's order (rules B-402, E-01, B-412, B-421, B-431, B-444, B-454, B-461). */
+/** The head of each kind, in the program's order (rules B-402, E-01, B-412, B-421, B-431, B-444, B-454, B-461); the marks of E-08 stand at the foot. */
 const HEADS: Record<DocumentKind, readonly HeadField[]> = {
-  receipt: ["operation", "incoming", "counterparty", "contract", "warehouse"],
-  sale: ["operation", "incoming", "counterparty", "contract", "invoice", "warehouse", "bank", "settlement"],
+  receipt: ["operation", "incoming", "counterparty", "contract", "warehouse", "original"],
+  sale: ["operation", "incoming", "counterparty", "contract", "invoice", "warehouse", "bank", "settlement", "signed"],
   transfer: ["warehouse", "toWarehouse"],
   surplus: ["warehouse", "inventory", "priceKind", "basis"],
   writeoff: ["warehouse", "inventory", "basis"],
