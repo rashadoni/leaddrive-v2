@@ -303,6 +303,8 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "warehouseTransfers": "Move goods from one warehouse to another",
+    "warehouseStocktakings": "Count a warehouse and find what differs",
     "warehouseSurpluses": "Goods in without a supplier: a surplus found",
     "warehouseWriteoffs": "Write missing or lost goods off a warehouse",
     "warehouseRequisitions": "Goods issued for the company's own needs",
@@ -741,6 +743,8 @@
     }
   },
   "nav": {
+    "warehouseTransfers": "Goods transfers",
+    "warehouseStocktakings": "Stocktakings",
     "warehouseSurpluses": "Goods surplus",
     "warehouseWriteoffs": "Goods write-off",
     "warehouseRequisitions": "Requisition notes",
@@ -42315,6 +42319,8 @@
   },
   "erpSections": {
     "warehouse": {
+      "openTransfers": "Goods transfers",
+      "openStocktakings": "Stocktakings",
       "openSurpluses": "Goods surplus",
       "openWriteoffs": "Goods write-off",
       "openRequisitions": "Requisition notes",
@@ -46164,6 +46170,9 @@
       "missingColumns": "The table has no required columns: {columns}"
     },
     "errors": {
+      "NO_SURPLUS": "This stocktaking has no surplus.",
+      "NO_SHORTAGE": "This stocktaking has no shortage.",
+      "STOCKTAKING_NOT_FOUND": "This stocktaking is gone.",
       "TOO_MANY_LINES": "One document does not hold that many lines: split it into several.",
       "NEGATIVE_STOCK_OF": "“{item}” runs short on the warehouse “{warehouse}”: {missing} is missing at {at}. The document is not posted.",
       "INVOICE_NOT_FOUND": "This invoice is no longer there.",
@@ -46241,6 +46250,8 @@
       "badMore": "And {count} more"
     },
     "lists": {
+      "transfer": "Goods transfers",
+      "stocktaking": "Stocktakings",
       "surplus": "Goods surplus",
       "writeoff": "Goods write-off",
       "requisition": "Requisition note",
@@ -46261,6 +46272,12 @@
       }
     },
     "fill": {
+      "byStock": "Fill in by the warehouse's stock",
+      "accounted": "Read the book quantities again",
+      "byStocktaking": "Fill in by the stocktaking",
+      "needsStocktaking": "Choose «Stocktaking» first",
+      "replacesByStock": "The document's lines will be replaced by the warehouse's stock.",
+      "replacesByStocktaking": "The document's lines will be replaced by the stocktaking's.",
       "open": "Fill",
       "byInvoice": "Fill from the customer's invoice",
       "needsInvoice": "Choose “Invoice for payment” first",
@@ -46276,13 +46293,14 @@
     "written": "Written: {number}",
     "posted": "Posted: {number}",
     "postedHints": {
+      "stocktaking": "The count is recorded. It changes no stock: for a surplus and a shortage make documents of their own with «Create based on».",
       "surplus": "The document is posted: the goods are in the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
       "writeoff": "The document is posted: the goods are written off the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
       "requisition": "The document is posted: the goods are issued from the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
       "opening": "The document is posted: the opening stock is in the warehouses. A mistake is corrected right here and posted again: the number and the date stay.",
       "receipt": "The document is posted: its goods are on the warehouse. Correct it here and post it again — the number and the date stay; «Cancel posting» takes the goods off the warehouse.",
       "sale": "The document is posted: its goods have left the warehouse. Correct it here and post it again — the number and the date stay; “Cancel posting” brings the goods back.",
-      "transfer": "The document is posted. Correct it here and post it again — the number and the date stay."
+      "transfer": "The document is posted: the goods left one warehouse and came to the other. A mistake is corrected right here and posted again: the number and the date stay."
     },
     "panel": "Panel",
     "markedHint": "The document is marked for deletion. It stays in the list; «Unmark» brings it back, not posted.",
@@ -46298,6 +46316,7 @@
       "unmark": "Unmark"
     },
     "kinds": {
+      "stocktaking": "Stocktakings",
       "surplus": "Goods surplus",
       "writeoff": "Goods write-off",
       "requisition": "Requisition note",
@@ -46321,6 +46340,10 @@
       "needsWarehouse": "Choose the organization and the warehouse first"
     },
     "head": {
+      "sender": "From warehouse",
+      "recipient": "To warehouse",
+      "responsible": "Person in charge",
+      "openInventory": "Open the stocktaking",
       "inventory": "Stocktaking",
       "noInventory": "Without a stocktaking",
       "priceKind": "Price kind",
@@ -46356,6 +46379,14 @@
       }
     },
     "lines": {
+      "fact": "Counted",
+      "accounted": "In the books",
+      "deviation": "Deviation",
+      "countPrice": "Price",
+      "factAmount": "Counted amount",
+      "accountedAmount": "Amount in the books",
+      "senderAccount": "Sender's account",
+      "recipientAccount": "Recipient's account",
       "importLater": "«Customs declaration no.» and «Country of origin» are not in the first version.",
       "openingAccount": "Account",
       "warehouse": "Warehouse",
@@ -46385,6 +46416,8 @@
       "none": "Without VAT"
     },
     "totals": {
+      "fact": "Amount",
+      "accounted": "Amount in the books",
       "vat": "VAT (incl.)",
       "total": "Total"
     },
@@ -46394,6 +46427,8 @@
       "marked": "Marked for deletion"
     },
     "problems": {
+      "toWarehouseId": "Choose the receiving warehouse",
+      "accounted": "The book quantity is not a number",
       "cost": "Enter the value: a number not below zero, or leave it empty",
       "incomingNumber": "«MT» and twelve digits, or leave it empty",
       "counterpartyId": "Choose the counterparty",
@@ -46405,6 +46440,9 @@
       "tooBig": "The amount is too large"
     },
     "list": {
+      "sender": "From",
+      "recipient": "To",
+      "responsible": "Person in charge",
       "counterparty": "Counterparty",
       "vat": "VAT amount",
       "net": "Amount without VAT",

@@ -195,7 +195,7 @@ export async function removeWarehouse(orgId: string, userId: string, id: string)
     if (!row) throw new ErpRefusal("WAREHOUSE_NOT_FOUND", 404)
     if ((await tx.erpWarehouse.count({ where: { organizationId: orgId } })) <= 1) throw new ErpRefusal("LAST_WAREHOUSE", 409)
     // A warehouse a document names stays, as the program keeps a referenced object (ERP card 015).
-    if (await tx.erpDocument.findFirst({ where: { organizationId: orgId, warehouseId: id }, select: { id: true } })
+    if (await tx.erpDocument.findFirst({ where: { organizationId: orgId, OR: [{ warehouseId: id }, { toWarehouseId: id }] }, select: { id: true } })
       || await tx.erpDocumentLine.findFirst({ where: { organizationId: orgId, warehouseId: id }, select: { documentId: true } })) throw new ErpRefusal("WAREHOUSE_IN_USE", 409)
     await tx.erpWarehouse.deleteMany({ where: { organizationId: orgId, id } })
     await logAudit(orgId, "delete", "erp_warehouse", id, row.name, { oldValue: row, userId })
