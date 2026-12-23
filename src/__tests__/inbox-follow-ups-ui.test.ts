@@ -371,6 +371,9 @@ describe("a step past Meta's 23 hours", () => {
     await press(find("follow-up-save"))
     expect(puts()).toEqual([])
     expect(find("field-problem", find("follow-up-late")!)?.textContent).toBe("Şablon seçin və ya bu açarı söndürün.")
+    // The place that is wrong is red, and only it: the step's days are fine.
+    expect(find("follow-up-late-template-name", second())?.className).toContain("border-red-500")
+    expect(find("follow-up-step-n", second())?.className).not.toContain("border-red-500")
 
     await choose(find("follow-up-late-template-name", second()), "operator_reply")
     expect(text("follow-up-late-text")).toBe("«Salam, Orxan! Sorğunuzla bağlı sizə yazırıq.»")

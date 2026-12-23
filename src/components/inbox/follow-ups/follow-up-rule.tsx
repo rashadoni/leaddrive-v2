@@ -69,8 +69,8 @@ type Loaded = FollowUpOptions & { rule: FollowUpRule; timeZone: string | null }
 type Unit = "h" | "d"
 type DraftStep = { key: string; n: number; unit: Unit; text: Record<FollowUpLanguage, string>; late: DraftLate }
 type Draft = { enabled: boolean; channels: FollowUpChannel[]; steps: DraftStep[]; stops: FollowUpStops; from: string; to: string; taskPeople: string[] }
-/** `late` — the refusal is about what the step does past Meta's window, not about its time or its words. */
-type Problem = { where: "form" | "steps" | "hours" | "people"; step?: number; language?: FollowUpLanguage; late?: true; text: string }
+/** `time` — the refusal is about the step's hours or days; `late` — about what it does past Meta's window. */
+type Problem = { where: "form" | "steps" | "hours" | "people"; step?: number; language?: FollowUpLanguage; time?: true; late?: true; text: string }
 
 let keys = 0
 const newKey = () => `step-${++keys}`
@@ -189,8 +189,8 @@ export function FollowUpRuleScreen() {
     switch (error.problem) {
       case "empty": return { where: "steps", text: t("errorNoSteps") }
       case "after":
-      case "after_range": return { ...at, text: t("errorAfterRange") }
-      case "after_order": return { ...at, text: t("errorAfterOrder") }
+      case "after_range": return { ...at, time: true, text: t("errorAfterRange") }
+      case "after_order": return { ...at, time: true, text: t("errorAfterOrder") }
       case "text_empty": return { ...at, text: t("errorTextEmpty") }
       case "text_too_long": return { ...at, text: t("errorTextLong", { max: TEXT_MAX }) }
       case "text_agent_name":
@@ -420,7 +420,7 @@ export function FollowUpRuleScreen() {
                         // An emptied field stays empty while a person types the new number; saving it empty is refused at this step.
                         onChange={(event) => { const value = event.target.value === "" ? 0 : Math.round(Number(event.target.value)); if (Number.isFinite(value) && value >= 0) changeStep(step.key, { n: Math.min(value, step.unit === "d" ? 30 : 720) }) }}
                         aria-label={`${t("stepName", { n: number })}: ${t("stepAmount")}`} data-testid="follow-up-step-n"
-                        className={cn("h-9 w-16 rounded-md border bg-background px-2 text-center font-semibold tabular-nums", mine && !mine.language && "border-red-500")}
+                        className={cn("h-9 w-16 rounded-md border bg-background px-2 text-center font-semibold tabular-nums", mine?.time && "border-red-500")}
                       />
                       <select
                         value={step.unit} onChange={(event) => changeStep(step.key, { unit: event.target.value as Unit, n: event.target.value === "d" ? Math.min(step.n, 30) : step.n })}
