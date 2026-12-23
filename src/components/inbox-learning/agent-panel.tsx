@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
-import { ChevronDown, Copy, GraduationCap, Loader2, Pencil, Sparkles, Undo2, User } from "lucide-react"
+import { ChevronDown, Copy, GraduationCap, Loader2, Pencil, Smartphone, Sparkles, Undo2, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Hint } from "@/components/hint"
@@ -15,6 +16,7 @@ import { InboxFollowupSettings } from "@/components/settings/inbox-followup-sett
 import { InboxEscalationKeywords } from "@/components/settings/inbox-escalation-keywords"
 import { AiAgentKnowledgeSources } from "@/components/settings/ai-agent-knowledge-sources"
 import { cn } from "@/lib/utils"
+import { PERSON_ON_PHONE_HOURS } from "@/lib/inbox/person-on-phone-hours"
 import type { ChannelSummary } from "@/lib/inbox/learning/service"
 
 /**
@@ -40,6 +42,8 @@ type PageRow = {
   channelConfigId: string
   aiSchedule: AiSchedule
   replyHeld?: boolean
+  /** Null or absent: the number is not in the WhatsApp Business app, and there is nothing to switch. */
+  besideApp?: boolean | null
   agent: AgentWords | null
   hours: Hours | null
 }
@@ -58,10 +62,12 @@ async function send(url: string, method: string, body: unknown): Promise<boolean
 
 /* ─────────────── who answers ─────────────── */
 
-export function ModeChooser({ channel, busy, onPick }: {
+export function ModeChooser({ channel, busy, onPick, children }: {
   channel: ChannelSummary
   busy: boolean
   onPick: (mode: ChooserMode) => void
+  /** What else decides who answers here — the switch of a number that is also in the phone's app. */
+  children?: ReactNode
 }) {
   const t = useTranslations("aiTraining")
   const current: ChooserMode = channel.mode === "human" ? "agent" : channel.mode === "learning" ? "learning" : "ai"
@@ -70,7 +76,8 @@ export function ModeChooser({ channel, busy, onPick }: {
     { mode: "learning", icon: <GraduationCap className="h-4 w-4" /> },
     { mode: "ai", icon: <Sparkles className="h-4 w-4" /> },
   ]
-  const now = channel.mode === "human" ? "human" : channel.mode
+  // A number whose automatic replies wait for the people on the phone: «AI answers» is what was chosen, not what happens.
+  const now = channel.replyHeld && (channel.mode === "ai" || channel.mode === "draft") ? "held" : channel.mode
   return (
     <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-sm" data-testid="mode-chooser">
       <div>
@@ -107,14 +114,74 @@ export function ModeChooser({ channel, busy, onPick }: {
         className={cn(
           "rounded-lg px-3 py-2 text-sm font-medium",
           now === "ai" && "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300",
-          now === "draft" && "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300",
+          (now === "draft" || now === "held") && "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300",
           now === "learning" && "bg-violet-50 text-violet-800 dark:bg-violet-950/30 dark:text-violet-300",
           now === "human" && "bg-muted text-muted-foreground",
         )}
       >
         {t(`modeNow_${now}`)}
       </p>
+      {children}
     </section>
+  )
+}
+
+/**
+ * A WhatsApp number that is also open in the WhatsApp Business app on somebody's phone. There the CRM
+ * lets the people answer first and the AI stays silent whatever is chosen above
+ * (lib/inbox/whatsapp-reply-hold) — until the company says otherwise with this switch (owner
+ * 2026-12-23: «Да, сделай»). Drawn under the choice it qualifies, not folded among the extras: the
+ * page used to say «AI answers» on a number where it never wrote a word.
+ *
+ * With the AI not chosen the switch has nothing to add and is not drawn — unless it is on: then the
+ * automatic replies and the booking still go out at once, and it must stay possible to stop them.
+ */
+export function AppNumberSwitch({ channel, agent, onChanged }: {
+  channel: ChannelSummary
+  agent: ChannelAgent
+  onChanged: () => Promise<void>
+}) {
+  const t = useTranslations("aiTraining")
+  const [saving, setSaving] = useState(false)
+  const on = agent.page?.besideApp
+  const aiChosen = channel.mode === "ai" || channel.mode === "draft"
+  if (on === null || on === undefined || (!aiChosen && !on)) return null
+
+  const change = async (next: boolean) => {
+    if (saving) return
+    setSaving(true)
+    const ok = await agent.savePage({ besideApp: next })
+    if (ok) await onChanged()
+    setSaving(false)
+    if (!ok) { toast.error(t("saveFailed")); return }
+    toast.success(!next ? t("toastAppOff", { name: channel.name })
+      : channel.mode === "draft" ? t("toastDraftOn", { name: channel.name })
+        : channel.mode === "ai" ? t("toastAiOn", { name: channel.name }) : t("wordsSaved"))
+  }
+
+  const now = !on ? "appNowOff" : channel.mode === "draft" ? "appNowDraft" : channel.mode === "ai" ? "appNowOn" : "appNowNoAi"
+  return (
+    <div className="space-y-2 rounded-xl border p-3" data-testid="app-number-switch">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-2.5">
+          <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold">{t("appTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t("appWhy")}</p>
+          </div>
+        </div>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-semibold">
+          <Switch id="app-number-switch" checked={on} disabled={saving} onCheckedChange={(next) => void change(next)} aria-label={t("appTitle")} />
+          <span data-testid="app-number-state">{on ? t("appOn") : t("appOff")}</span>
+        </label>
+      </div>
+      <p className="text-sm" data-testid="app-number-now">{t(now)}</p>
+      <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+        <li>{t("appRulePerson", { hours: PERSON_ON_PHONE_HOURS })}</li>
+        <li>{t("appRuleRace")}</li>
+        <li>{t("appRuleOther")}</li>
+      </ul>
+    </div>
   )
 }
 
@@ -141,7 +208,7 @@ export type ChannelAgent = {
   saveWords: (patch: Partial<AgentWords>) => Promise<boolean>
   makeOwn: () => Promise<boolean>
   backToCommon: () => Promise<boolean>
-  savePage: (patch: { aiSchedule?: AiSchedule; hours?: Hours | null }) => Promise<boolean>
+  savePage: (patch: { aiSchedule?: AiSchedule; hours?: Hours | null; besideApp?: boolean }) => Promise<boolean>
   setTelegramDrafts: (on: boolean) => Promise<boolean>
 }
 
@@ -200,7 +267,7 @@ export function useChannelAgent(channelId: string): ChannelAgent {
     if (ok) await load()
     return ok
   }
-  const savePage = async (patch: { aiSchedule?: AiSchedule; hours?: Hours | null }) => {
+  const savePage = async (patch: { aiSchedule?: AiSchedule; hours?: Hours | null; besideApp?: boolean }) => {
     const ok = await send(pageUrl, "PUT", patch)
     if (ok) await load()
     return ok
@@ -392,7 +459,8 @@ export function ChannelExtras({ agent }: { agent: ChannelAgent }) {
               <Button size="sm" variant="outline" onClick={async () => done(await agent.clearLimits())}>{t("extrasLimitsClear")}</Button>
             </div>
           )}
-          {page.replyHeld && (
+          {/* A number in the phone's app has its own switch above (AppNumberSwitch); this is any other held number. */}
+          {page.replyHeld && (page.besideApp ?? null) === null && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
               {t("extrasReplyHeld")}
             </p>

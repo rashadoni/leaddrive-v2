@@ -6565,6 +6565,26 @@ WhatsApp заводил тикет на каждое входящее, без н
   вида, гейт в `static-checks` и в деплое), `chat-ticket-transcript-author.test.ts` (ход ИИ),
   `api-channels-whatsapp-purpose.test.ts`, `whatsapp-number-purpose-ui.test.ts`, `channel-form-whatsapp-purpose-ui.test.ts`.
 
+## Номер WhatsApp, открытый и на телефоне: ИИ включают отдельно — `src/lib/inbox/whatsapp-person-on-phone.ts` (2026-12-23)
+
+Владелец, после того как текст ИИ был вписан в номер «Lead Drive»: карточка номера говорила «AI cavab verir», а ИИ там не
+писал никогда — номер подключён вместе с приложением WhatsApp Business, и автоответы на таком придержаны
+(`whatsapp-reply-hold`). Кнопки, чтобы это снять, не было. «Да, сделай».
+
+- **Переключатель «AI bu nömrədə özü cavab versin»** — на «AI agent» под выбором «кто отвечает», только у такого номера
+  (`besideApp` в `GET/PUT /api/v1/settings/inbox-page-agents`, `null` — не такой номер). Пишет один ключ `replyHold: "never"`
+  в базе (`jsonb_set`), выключение ключ убирает. По умолчанию выключен: выкладка ничьего номера не меняет.
+- **Экран не говорит «ИИ отвечает», пока ответы придержаны**: `replyHeld` у канала (`listLearningChannels`) → «AI gözləyir».
+  Новое место, которое показывает, кто отвечает на канале, спрашивает и его, а не один `mode`.
+- **Сотрудник написал клиенту с телефона — ИИ молчит в этой переписке 24 часа** (`personAnswersFromPhone`; строка
+  `source: business_app`), и автоответы, запись и уведомление о переоткрытом тикете тоже; остальным клиентам номер отвечает.
+  Нажатие на предложенное время и заполненную форму записи бот всё равно обрабатывает. Чтение не удалось — молчим.
+  **Новый автоматический отправитель WhatsApp спрашивает и `holdsAutomaticReply`, и `personAnswersFromPhone`.**
+- Не закрыто: сотрудник, начавший писать в ту же секунду, что и ИИ, — клиент получит два ответа; экран это говорит.
+- Стерегут блок «a number that is also in the WhatsApp Business app» в `whatsapp-ticket-path-postgres.test.ts` (настоящий
+  вебхук и эхо телефона; гейт в `static-checks` и в деплое), `api-whatsapp-webhook-reply-hold.test.ts`,
+  `lib-ai-autoreply.test.ts`, `inbox-ai-agent-one-page-ui.test.ts`.
+
 ## Несколько номеров WhatsApp: отправка без номера — с самого старого (`resolveWhatsAppConfig`)
 
 Владелец 2026-11-27: номер под встречи подключается в «Каналах», а на «Встречи → WhatsApp ilə yazılış» выбирается

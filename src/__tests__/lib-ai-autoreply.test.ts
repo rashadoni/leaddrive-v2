@@ -1907,6 +1907,19 @@ describe("maybeAiAutoReply — a number the team answers from their own phone", 
     expect(r.replied).toBe(true)
   })
 
+  it("leaves the conversation to the person who wrote in it from the phone, even with the hold off", async () => {
+    vi.mocked(prisma.channelConfig.findFirst).mockResolvedValue({ settings: { coexistence: true, replyHold: "never" } } as never)
+    vi.mocked(prisma.channelMessage.findFirst).mockImplementation(((query: { where?: { metadata?: { equals?: unknown } } }) =>
+      Promise.resolve(query?.where?.metadata?.equals === "business_app" ? { id: "typed-on-the-phone" } : null)) as never)
+    const send = vi.fn().mockResolvedValue(true)
+
+    const r = await maybeAiAutoReply({ ...customerAsksForAnAppointment, send })
+
+    expect(send).not.toHaveBeenCalled()
+    expect(anthropicCreate).not.toHaveBeenCalled()
+    expect(r.skipped).toBe("person_on_phone")
+  })
+
   it("obeys the owner holding a number that is not a coexistence one", async () => {
     vi.mocked(prisma.channelConfig.findFirst).mockResolvedValue({ settings: { replyHold: "always" } } as never)
     const send = vi.fn().mockResolvedValue(true)
