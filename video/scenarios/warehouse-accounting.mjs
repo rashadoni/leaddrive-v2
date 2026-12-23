@@ -800,13 +800,13 @@ export default {
         voice: v("Hesablar planı hazır gəlir: Azərbaycan mühasibat uçotunun hesabları doqquz bölmədə. Onu əl ilə yığmaq lazım deyil.",
           "План счетов приходит готовым: счета азербайджанского бухгалтерского учёта в девяти разделах. Собирать его вручную не нужно.",
           "The chart of accounts comes ready: the accounts of Azerbaijani bookkeeping in nine sections. You don't have to build it by hand."),
-        do: async (p, l, h) => { await h.holdUntil(0.35); await h.moveTo(["main table tbody tr >> nth=2"]); await h.holdUntil(0.7); await h.moveTo(["main table tbody tr >> nth=5"]); },
+        do: async (p, l, h) => { await h.holdUntil(0.3); await h.click(["main button:text-matches('^2\\\\s')"]); await h.holdUntil(0.62); await h.click(["main button:text-matches('^6\\\\s')"]); },
       },
       {
         voice: v("Hesabı kodu və ya adı ilə tapırsınız. Məsələn, iki yüz beş — mallar. Sətrə basanda onun təsviri açılır: növü, nəyə görə bölündüyü və subhesabları.",
           "Счёт находите по коду или названию. Например, двести пять — товары. Нажмите на строку, и откроется описание: вид счёта, по чему он делится и его субсчета.",
           "You find an account by its code or name. For example, two hundred and five is goods. Press the row, and its description opens: its kind, what it is split by, and its sub-accounts."),
-        do: async (p, l, h) => { await h.holdUntil(0.2); await type(p, h, "main input[type=search], main input[placeholder]", "205", 0.45); await h.sleep(700); await h.holdUntil(0.62); await h.click(["main table tbody tr:has-text('205') button", "main table tbody tr:has-text('205')"]); },
+        do: async (p, l, h) => { await h.holdUntil(0.05); await type(p, h, "main input[type=search], main input[placeholder]", "205", 0.3); await h.sleep(700); await h.holdUntil(0.55); await h.click(["main table tbody tr:has-text('205') button", "main table tbody tr:has-text('205')"]); },
       },
       {
         voice: v("Subkonto hesabın nəyə görə bölündüyünü deyir: mallar üçün — nomenklatura və partiya. Ona görə hesabda təkcə məbləğ yox, hansı mal olduğu da görünür.",
