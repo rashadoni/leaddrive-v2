@@ -2094,4 +2094,142 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       })
     })
   })
+
+  /**
+   * A number that is also open in the WhatsApp Business app: the AI is silent there until the company
+   * turns on its switch on «AI agent» (owner 2026-12-23: «Да, сделай»), and then it keeps out of a
+   * conversation somebody is having from the phone. The real save, the real webhook — the customer's
+   * messages and the ones typed on the phone alike; only Claude and Meta are stand-ins.
+   */
+  describe("a number that is also in the WhatsApp Business app", () => {
+    const SHOP = "org-app-number"
+    const NEIGHBOUR = "org-app-neighbour"
+    type WaNumber = { id: string; phoneNumberId: string }
+    const APP: WaNumber = { id: "app-number", phoneNumberId: "600000000000001" }
+    const PLAIN: WaNumber = { id: "app-plain", phoneNumberId: "600000000000002" }
+    const ANSWER = "Parkinq yeri 15 000 AZN-dir."
+    const SECRETS = { embeddedSignup: true, coexistence: true, inboundPurpose: "conversations", registrationPin: "keep-me" }
+
+    let page!: typeof import("@/lib/inbox/page-agent-settings")
+    let sentToMeta: { to: string; text: string }[] = []
+    let phoneSequence = 0
+    const nextPhone = () => `99455555${String(++phoneSequence).padStart(4, "0")}`
+    const sentTo = (phone: string) => sentToMeta.filter((message) => message.to.replace(/\D/g, "") === phone).map((message) => message.text)
+    const settingsOf = async (id: string) => (await bypass(() => prisma.channelConfig.findUniqueOrThrow({ where: { id }, select: { settings: true } }))).settings
+    const turn = (on: boolean, organizationId = SHOP, channelConfigId = APP.id) =>
+      tenant(organizationId, () => page.updatePageAgent({ organizationId, channelConfigId, userId: null, update: { besideApp: on } }))
+    const shown = async (id: string) => {
+      const row = (await tenant(SHOP, () => page.listPageAgents(SHOP))).pages.find((p) => p.channelConfigId === id)
+      return { replyHeld: row?.replyHeld, besideApp: row?.besideApp }
+    }
+
+    /** What an employee types in the app on the phone: Meta sends it back as an echo. */
+    async function typedOnPhone(phone: string, text: string, hoursAgo = 0) {
+      const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "waba-1", changes: [{
+        field: "smb_message_echoes",
+        value: {
+          messaging_product: "whatsapp",
+          metadata: { display_phone_number: APP.phoneNumberId, phone_number_id: APP.phoneNumberId },
+          contacts: [{ wa_id: phone }],
+          message_echoes: [{ from: APP.phoneNumberId, to: phone, id: `wamid.phone.${++sequence}`, timestamp: String(Math.floor(Date.now() / 1000) - hoursAgo * 3600), type: "text", text: { body: text } }],
+        },
+      }] }] })
+      const res = await webhook.POST(new NextRequest("http://localhost/api/v1/webhooks/whatsapp", {
+        method: "POST", body,
+        headers: { "content-type": "application/json", "x-hub-signature-256": "sha256=" + createHmac("sha256", process.env.WHATSAPP_APP_SECRET!).update(body).digest("hex") },
+      }))
+      expect(res.status).toBe(200)
+      const stored = await bypass(() => prisma.channelMessage.count({ where: { organizationId: SHOP, direction: "outbound", to: phone, metadata: { path: ["source"], equals: "business_app" } } }))
+      expect(stored).toBeGreaterThan(0)
+    }
+
+    beforeAll(async () => {
+      page = await import("@/lib/inbox/page-agent-settings")
+      process.env.ANTHROPIC_API_KEY = "stand-in-for-the-app-number-block"
+      for (const id of [SHOP, NEIGHBOUR]) await bypass(() => prisma.organization.create({ data: { id, name: `Tenant ${id}`, slug: id } }))
+      const number = (n: WaNumber, settings: Prisma.InputJsonValue) => ({
+        id: n.id, organizationId: SHOP, channelType: "whatsapp", configName: n.id, isActive: true, phoneNumberId: n.phoneNumberId, accessToken: `token-${n.id}`, settings,
+      })
+      await bypass(() => prisma.channelConfig.createMany({ data: [number(APP, SECRETS), number(PLAIN, { inboundPurpose: "conversations" })] }))
+      await bypass(() => prisma.aiAgentConfig.create({ data: {
+        organizationId: SHOP, configName: "Satış", agentType: "inbox_page", channelConfigId: APP.id, isActive: true, knowledgeBase: "- Parkinq yeri: 15 000 AZN",
+      } }))
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        const sent = init?.body ?? (input instanceof Request ? await input.clone().text() : "")
+        if (url === "https://api.anthropic.com/v1/messages") {
+          const system = String((JSON.parse(String(sent)) as { system?: unknown }).system ?? "")
+          const text = system.includes("судья качества") ? '{"grounded":1,"complete":1,"accurate":1,"is_clarifying_question":false}' : ANSWER
+          return new Response(JSON.stringify({
+            id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
+            content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+          }), { status: 200, headers: { "content-type": "application/json" } })
+        }
+        if (/graph\.facebook\.com\/.+\/messages$/.test(url)) {
+          const message = JSON.parse(String(sent)) as { to?: string; text?: { body?: string } }
+          if (message.text?.body) sentToMeta.push({ to: String(message.to), text: message.text.body })
+          return new Response(JSON.stringify({ messaging_product: "whatsapp", messages: [{ id: `wamid.app.${++sequence}` }] }), { status: 200, headers: { "Content-Type": "application/json" } })
+        }
+        throw new Error(`unexpected outbound request to ${url}`)
+      })
+    })
+
+    afterAll(() => {
+      delete process.env.ANTHROPIC_API_KEY
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        throw new Error(`unexpected outbound request to ${String(input instanceof Request ? input.url : input)}`)
+      })
+    })
+
+    beforeEach(() => { sentToMeta = [] })
+
+    it("is silent until the switch is on, answers with it on, and is silent again with it off", async () => {
+      const [before, during, after] = [nextPhone(), nextPhone(), nextPhone()]
+      expect(await shown(APP.id)).toEqual({ replyHeld: true, besideApp: false })
+      await metaDelivers(APP, before, "Parkinq yeri neçəyədir?")
+      expect(sentTo(before)).toEqual([])
+
+      expect(await turn(true)).toEqual({ ok: true })
+      expect(await shown(APP.id)).toEqual({ replyHeld: false, besideApp: true })
+      // One key was written: what the number was connected with is where it was.
+      expect(await settingsOf(APP.id)).toEqual({ ...SECRETS, replyHold: "never" })
+      await metaDelivers(APP, during, "Parkinq yeri neçəyədir?")
+      expect(sentTo(during)).toEqual([ANSWER])
+      // The customer who wrote before is answered when they write again, not behind their back.
+      expect(sentTo(before)).toEqual([])
+
+      expect(await turn(false)).toEqual({ ok: true })
+      expect(await settingsOf(APP.id)).toEqual(SECRETS)
+      await metaDelivers(APP, after, "Parkinq yeri neçəyədir?")
+      expect(sentTo(after)).toEqual([])
+    })
+
+    it("leaves a conversation to the person who writes in it from the phone, for a day, and only that one", async () => {
+      const [negotiating, yesterday, stranger] = [nextPhone(), nextPhone(), nextPhone()]
+      await turn(true)
+      await metaDelivers(APP, negotiating, "Parkinq yeri neçəyədir?")
+      expect(sentTo(negotiating)).toEqual([ANSWER])
+
+      await typedOnPhone(negotiating, "Sizin üçün 14 500 AZN edərik, düşünün.")
+      await metaDelivers(APP, negotiating, "Razıyam, nə vaxt gəlim?")
+      expect(sentTo(negotiating)).toEqual([ANSWER])
+
+      await metaDelivers(APP, stranger, "Parkinq yeri neçəyədir?")
+      expect(sentTo(stranger)).toEqual([ANSWER])
+
+      await typedOnPhone(yesterday, "Salam, buyurun.", 25)
+      await metaDelivers(APP, yesterday, "Parkinq yeri neçəyədir?")
+      expect(sentTo(yesterday)).toEqual([ANSWER])
+    })
+
+    it("has nothing to switch on a number that is not in the app, nor for another organization", async () => {
+      expect(await shown(PLAIN.id)).toEqual({ replyHeld: false, besideApp: null })
+      expect(await turn(true, SHOP, PLAIN.id)).toMatchObject({ ok: false, status: 400 })
+      expect(await settingsOf(PLAIN.id)).toEqual({ inboundPurpose: "conversations" })
+
+      await turn(false)
+      expect(await turn(true, NEIGHBOUR, APP.id)).toMatchObject({ ok: false, status: 404 })
+      expect(await settingsOf(APP.id)).toEqual(SECRETS)
+    })
+  })
 })

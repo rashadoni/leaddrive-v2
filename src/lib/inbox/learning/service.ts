@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { aiReplyEnabled, LEARNING_REPLY_MODE } from "@/lib/inbox/reply-mode"
 import { isDedicatedChannelType } from "@/lib/channels/dedicated-channel-types"
+import { holdsAutomaticReply } from "@/lib/inbox/whatsapp-reply-hold"
 import {
   APPROVED_ANSWER_MAX_CHARS, APPROVED_ANSWER_TYPE, foldTitle,
   COMPARED_VERDICTS, KNOWLEDGE_TYPES, LEARNING_BACKFILL_DAYS, READINESS_MIN_QUESTIONS, TRAIT_TYPES, answerText,
@@ -54,6 +55,8 @@ export type ChannelSummary = {
   channelType: string
   name: string
   mode: ChannelMode
+  /** A WhatsApp number whose automatic replies wait for the people on the phone: whatever the mode says, the AI does not write. */
+  replyHeld: boolean
   startedAt: string | null
   readiness: Pick<Readiness, "compared" | "percent" | "topicPercent" | "topicsKnown"> & { topicsTotal: number }
   waiting: number
@@ -81,6 +84,7 @@ export async function listLearningChannels(organizationId: string): Promise<Chan
       channelType: c.channelType,
       name: channelName(c),
       mode: channelMode(c.settings, c.channelType),
+      replyHeld: c.channelType === "whatsapp" && holdsAutomaticReply(c.settings),
       startedAt: readLearningStart(c.settings)?.toISOString() ?? null,
       readiness: { compared: r.compared, percent: r.percent, topicPercent: r.topicPercent, topicsKnown: r.topicsKnown, topicsTotal: r.topics.length },
       waiting: items.filter((i: { status: string }) => i.status !== "active").length,
