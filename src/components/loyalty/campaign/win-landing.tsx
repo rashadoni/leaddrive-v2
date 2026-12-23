@@ -1,15 +1,16 @@
 "use client"
 
 /** The first page a shopper sees (`/k/win/<token>`). The staff's form draws this same page beside itself, live. */
+import type { ReactNode } from "react"
 import { ArrowRight, Clock, Gift } from "lucide-react"
-import type { ShopperOffer } from "@/lib/loyalty/campaign/store"
+import type { ShopperEntry, ShopperOffer } from "@/lib/loyalty/campaign/store"
 import type { WinWords } from "./win-words"
 
 const day = (value: string) => value.split("-").reverse().join(".")
 
 export type LandingOffer = Pick<ShopperOffer, "phase" | "minItems" | "dailyReceipts" | "startsOn" | "endsOn" | "collectUntil" | "products" | "prizes">
 
-export function WinLanding({ w, sms, offer, signedIn, rules, onRules, onTake, onSignIn }: { w: WinWords; sms: boolean; offer: LandingOffer; signedIn: boolean; rules: boolean; onRules: () => void; onTake: () => void; onSignIn: () => void }) {
+export function WinLanding({ w, sms, offer, signedIn, rules, onRules, onTake, onSignIn, waits, onWaits, mine }: { w: WinWords; sms: boolean; offer: LandingOffer; signedIn: boolean; rules: boolean; onRules: () => void; onTake: () => void; onSignIn: () => void; /** A box not opened yet, or a prize not collected: said first, whoever came back came for it. */ waits?: ShopperEntry | null; onWaits?: () => void; mine?: ReactNode }) {
   return (
     <>
       <section className="lw-hero">
@@ -17,6 +18,11 @@ export function WinLanding({ w, sms, offer, signedIn, rules, onRules, onTake, on
         <Shelf />
       </section>
       <section className="lw-sheet">
+        {waits && (
+          <button type="button" className="lw-waits" onClick={onWaits} data-testid="win-waits">
+            <Gift aria-hidden /><span><b>{waits.state === "box" ? w.boxWaits : w.prizeWaits(waits.prize ?? "")}</b>{waits.state === "box" ? w.open : w.showCode}</span><ArrowRight aria-hidden />
+          </button>
+        )}
         {offer.phase === "open" ? (
           <ol className="lw-how">{w.how(sms).map((line, index) => <li key={line}><b>{index + 1}</b>{line}</li>)}</ol>
         ) : (
@@ -43,6 +49,7 @@ export function WinLanding({ w, sms, offer, signedIn, rules, onRules, onTake, on
           </>
         )}
         <button type="button" className="lw-link" onClick={onRules} aria-expanded={rules}>{rules ? w.hideRules : w.rules}</button>
+        {mine}
       </section>
     </>
   )
