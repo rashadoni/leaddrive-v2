@@ -432,3 +432,37 @@ export type RunReason = (typeof RUN_REASONS)[number]
 export const CLOSED_CUSTOMER_STAGES: ReadonlySet<string> = new Set(["sold", "not_sold", "no_result"])
 /** A deal closed this recently stops reminders, unless the customer has another deal in play. */
 export const DEAL_STOP_DAYS = 30
+
+/**
+ * What the reminders did over the last days — counted by follow-ups-results from the runs the pass wrote
+ * and the conversations' own messages. The shape lives here because the screen reads it too.
+ */
+export type FollowUpResults = {
+  days: number
+  answerHours: number
+  /** Customers (conversations) a reminder text went to. */
+  reminded: number
+  /** The reminder messages themselves: one customer may get several steps. */
+  messages: number
+  /** Of the reminded, those who wrote within `answerHours` after a reminder. */
+  answered: number
+  /** Reminded less than `answerHours` ago and silent so far: their time has not run out. */
+  waiting: number
+  /** Tasks given to the employee who holds the conversation, instead of a message. */
+  tasks: number
+  /** A step that was due and did not go. */
+  notSent: {
+    /** Meta's 23 hours had passed since the customer's message. */
+    outsideWindow: number
+    /** More than a day late (the night, or the job stood still). */
+    late: number
+    /** The channel refused, there was nowhere to write, or the task could not be made. */
+    failed: number
+  }
+  /** The rule held back by itself: the customer declined, wrote elsewhere, the deal is closed… */
+  stopped: number
+}
+
+/** Whether there is anything to show at all. */
+export const hasFollowUpResults = (results: FollowUpResults): boolean =>
+  results.reminded + results.tasks + results.stopped + results.notSent.outsideWindow + results.notSent.late + results.notSent.failed > 0

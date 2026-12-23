@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import az from "../../messages/az.json"
 import ru from "../../messages/ru.json"
 import en from "../../messages/en.json"
-import { mergeFollowUpInput, readFollowUpRule, type FollowUpChannel, type FollowUpRule, type FollowUpStep } from "@/lib/inbox/follow-ups"
+import { mergeFollowUpInput, readFollowUpRule, type FollowUpChannel, type FollowUpResults, type FollowUpRule, type FollowUpStep } from "@/lib/inbox/follow-ups"
 import { channelsPastWindow, followUpExample, type ExampleEvent } from "@/lib/inbox/follow-ups-example"
 import { FollowUpRuleScreen } from "@/components/inbox/follow-ups/follow-up-rule"
 
@@ -30,6 +30,8 @@ let root: Root
 let stored: FollowUpRule
 let connected: FollowUpChannel[]
 let access: "admin" | "manager"
+/** What the reminders did, as the results route answers; null — the route fails. */
+let outcome: FollowUpResults | null
 let calls: Array<{ method: string; body: unknown }>
 
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } })
@@ -47,8 +49,10 @@ beforeEach(() => {
   stored = readFollowUpRule(null)
   connected = ["whatsapp", "instagram", "telegram"]
   access = "admin"
+  outcome = null
   calls = []
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === "/api/v1/settings/inbox-follow-ups/results") return outcome ? json(200, { data: outcome }) : json(500, { error: "no" })
     if (String(input) !== "/api/v1/settings/inbox-follow-ups") return json(404, {})
     const method = init?.method ?? "GET"
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
@@ -242,6 +246,65 @@ describe("the screen of «Susan müştərilər»", () => {
     await open()
     expect(container.textContent).toContain("Bu qaydanı yalnız administrator görür və dəyişir.")
     expect(find("follow-up-save")).toBeNull()
+  })
+})
+
+describe("what the reminders did", () => {
+  const nothing: FollowUpResults = {
+    days: 30, answerHours: 48, reminded: 0, messages: 0, answered: 0, waiting: 0, tasks: 0, notSent: { outsideWindow: 0, late: 0, failed: 0 }, stopped: 0,
+  }
+  const figure = (name: string) => text(`follow-up-result-${name}`)
+  const notes = () => [...(find("follow-up-results-notes")?.querySelectorAll("li") ?? [])].map((node) => node.textContent)
+
+  it("is told in four numbers, with what each is out of", async () => {
+    stored = saved({ enabled: true, channels: ["whatsapp"], steps: [step(3 * HOUR)] })
+    outcome = { ...nothing, reminded: 42, messages: 57, answered: 11, waiting: 3, tasks: 5, notSent: { outsideWindow: 6, late: 0, failed: 1 }, stopped: 9 }
+    await open()
+    expect(find("follow-up-results")?.querySelector("h2")?.textContent).toBe("Nəticə · son 30 gün")
+    expect(figure("reminded")).toBe("Xatırlatma getdi42müştəriyə · 57 mesaj")
+    expect(figure("answered")).toBe("Sonra yazdı1142 müştəridən")
+    expect(figure("tasks")).toBe("Əməkdaşa tapşırıq5mesaj əvəzinə")
+    // Only the reasons that happened are named.
+    expect(figure("not-sent")).toBe("Getmədi723 saat keçib — 6 · göndərilmədi — 1")
+    expect(notes()).toEqual([
+      "3 müştərinin 48 saatı hələ bitməyib — yaza bilərlər.",
+      "Qayda 9 dəfə özü dayandı: müştəri imtina edib, başqa kanalda yazıb və ya sövdələşmə bağlanıb.",
+      "23 saata görə getməyən addımları daha tez qoyun: sonra Meta adi mətni qəbul etmir.",
+    ])
+  })
+
+  it("says so in Russian, and says «everything went» when everything did", async () => {
+    stored = saved({ enabled: true, channels: ["whatsapp"], steps: [step(3 * HOUR)] })
+    outcome = { ...nothing, reminded: 21, messages: 22, answered: 1, tasks: 2 }
+    await open("ru")
+    expect(figure("reminded")).toBe("Напомнили21клиенту · 22 сообщения")
+    expect(figure("answered")).toBe("Потом написали1из 21 клиента")
+    expect(figure("not-sent")).toBe("Не ушло0ушло всё")
+    expect(find("follow-up-results-notes")).toBeNull()
+  })
+
+  it("is a single line before anything happened, and nothing at all while the rule is off or the count is unknown", async () => {
+    stored = saved({ enabled: true, channels: ["whatsapp"], steps: [step(3 * HOUR)] })
+    outcome = nothing
+    await open()
+    expect(find("follow-up-results")).toBeNull()
+    expect(text("follow-up-results-empty")).toBe("Hələ nəticə yoxdur. İlk xatırlatma gedəndən sonra burada görünəcək.")
+
+    act(() => root.unmount())
+    root = createRoot(container)
+    stored = readFollowUpRule(null)
+    await open()
+    expect(find("follow-up-results-empty")).toBeNull()
+
+    // The route failed: the form is whole and says nothing about results.
+    act(() => root.unmount())
+    root = createRoot(container)
+    stored = saved({ enabled: true, channels: ["whatsapp"], steps: [step(3 * HOUR)] })
+    outcome = null
+    await open()
+    expect(find("follow-up-results")).toBeNull()
+    expect(find("follow-up-results-empty")).toBeNull()
+    expect(all("follow-up-step")).toHaveLength(1)
   })
 })
 
