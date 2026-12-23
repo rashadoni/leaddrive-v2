@@ -38716,7 +38716,7 @@
       },
       "balance": {
         "title": "Kim az, kim çox işləyib",
-        "hint": "Dövr üzrə qrafikə görə saatları işlənmiş saatlarla müqayisə edir. Mənfi — az işləyib, müsbət — artıq işləyib.",
+        "hint": "Dövr üzrə qrafikə görə saatları işlənmiş saatlarla müqayisə edir. Mənfi — az işləyib, müsbət — artıq işləyib. Ezamiyyət günü norma üzrə işlənmiş sayılır.",
         "example": "Aygün · qrafiklə 168 saat · işləyib 160 saat · −8 saat"
       },
       "late": {
