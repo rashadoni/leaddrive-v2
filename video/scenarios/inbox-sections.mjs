@@ -51,7 +51,7 @@ export default {
         ready: tid("alert-callout"),
         voice: v(
           "Müştəri yazıb, cavab isə yoxdur. Rəhbər bunu vaxtında bilməlidir. «Gələnlər analitikası» səhifəsində «Xəbərdarlıq qur» düyməsini basın.",
-          "Клиент написал, а ответа нет. Руководитель должен узнать об этом вовремя. На странице «Аналитика входящих» нажмите «Настроить оповещение».",
+          "Клиент написал, а ответа нет. Руководитель должен узнать об этом вовремя. На странице «Аналитика переписки» нажмите «Настроить оповещение».",
           "A customer wrote, and nobody answered. A manager should hear about it in time. On «Inbox analytics», press «Set up the alert»."),
         do: async (p, l, h) => {
           await h.holdUntil(0.35);
