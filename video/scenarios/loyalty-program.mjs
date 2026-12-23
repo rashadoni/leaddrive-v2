@@ -24,10 +24,19 @@ const scan = async (p, token = film().seideCard) => {
 }
 /** The card a guest has just made, taken from its own address: the till reads this one. */
 let madeCard = ""
-/** The guest's page stands in the frame as a phone does: its own width, on a quiet ground. */
-const phone = (p) => p.addStyleTag({ content: `
+/** The guest's page stands in the frame as a phone does: its own width, on a quiet ground — also on the page it leads to. */
+const PHONE = `
   html, body { background: #3a332b !important; }
-  body > div:has(main[data-testid^='loyalty-']) { max-width: 420px; margin: 8px auto !important; border: 9px solid #14110d; border-radius: 40px; overflow: hidden auto; height: 704px; min-height: 0 !important; scrollbar-width: none; background: #fff; }` })
+  body > div:has(main[data-testid^='loyalty-']) { max-width: 420px; margin: 8px auto !important; border: 9px solid #14110d; border-radius: 40px; overflow: hidden auto; height: 704px; min-height: 0 !important; scrollbar-width: none; background: #fff; }`
+const phone = async (p) => {
+  await p.addInitScript((css) => {
+    if (!location.pathname.startsWith("/k/")) return
+    const dress = () => document.documentElement.appendChild(Object.assign(document.createElement("style"), { textContent: css }))
+    if (document.documentElement) dress()
+    else document.addEventListener("readystatechange", dress, { once: true })
+  }, PHONE)
+  await p.addStyleTag({ content: PHONE })
+}
 const settle = (p, ms = 900) => p.waitForTimeout(ms)
 
 export default {
@@ -319,7 +328,6 @@ export default {
           await h.click(T("join-confirm"))
           await waitFor(p, T("loyalty-card"), 40_000)
           madeCard = new URL(p.url()).pathname.split("/").pop() ?? ""
-          await phone(p)
         },
       },
       {
@@ -329,7 +337,6 @@ export default {
           en: "This is the customer's own card: points, tier, gifts and history. At the till they show this QR code. With the link saved, the card is always at hand.",
         },
         do: async (p, l, h) => {
-          await phone(p)
           await h.hover(T("loyalty-card-points"))
           await h.holdUntil(0.55)
           await h.hover("[data-testid='loyalty-card'] svg, [data-testid='loyalty-card'] img >> nth=0")
