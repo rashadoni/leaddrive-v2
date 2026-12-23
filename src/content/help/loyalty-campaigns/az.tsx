@@ -38,6 +38,9 @@ export default function LoyaltyCampaignsHelpAz() {
         <HelpStep n={3}>
           <strong>Qaydaların dəyişməsi.</strong> Kampaniyanın adının yanında <HelpKey>Redaktə et</HelpKey> basın. Başlamış kampaniyada tarix, məhsul və hədiyyə dəyişikliyini başqa menecer və ya administrator kampaniya səhifəsinin yuxarısında təsdiqləyir; o vaxta qədər köhnə qaydalar işləyir. Ad və mağazalar dərhal dəyişir.
         </HelpStep>
+        <HelpStep n={4}>
+          <strong>Qiymətlər.</strong> <HelpKey>Qiymətlər</HelpKey> vərəqi qəbzlərə əsasən məhsulunuzun hansı satış yerində neçəyə satıldığını göstərir. Aşağıdakı siyahıda rəqibin məhsulunu tapıb <HelpKey>Rəqibdir</HelpKey> basın: qiyməti sizinki ilə yanaşı düşəcək. Yalnız bu kampaniyaya göndərilən qəbzlər sayılır, bütün bazar yox.
+        </HelpStep>
       </HelpSection>
 
       <HelpCallout kind="tip" label="Məsləhət">

@@ -10,7 +10,9 @@ import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ShopperEntry, ShopperOffer } from "@/lib/loyalty/campaign/store"
 import type { CampaignState, StaffEntry } from "@/lib/loyalty/campaign/admin"
+import { priceReport, type CampaignRival, type PriceLine } from "@/lib/loyalty/campaign/prices"
 import { CampaignForm } from "@/components/loyalty/campaign/campaign-form"
+import { CampaignPrices } from "@/components/loyalty/campaign/campaign-prices"
 import { CampaignReceipts } from "@/components/loyalty/campaign/campaign-receipts"
 import { CampaignsPage } from "@/components/loyalty/campaign/campaigns-page"
 import { WinView } from "@/components/loyalty/campaign/win-view"
@@ -476,5 +478,79 @@ describe("a running campaign is changed from its title", () => {
     root = createRoot(container)
     await openPage({ pending: WAITING, status: "finished", phase: "over" })
     expect(at("campaign-pending")).toBeNull()
+  })
+})
+
+describe("who sells at what price", () => {
+  const BRAND = { id: "t1", name: "Brend C vitamini", printed: ["BREND C VIT 1000"] }
+  const SECOND = { id: "t2", name: "Brend D3", printed: ["BREND D3"] }
+  const RIVAL: CampaignRival = { id: "r1", name: "VITA C 1000MG", printed: ["VITA C 1000MG"], against: "t1" }
+  const shelf = (entry: string, store: string, items: Array<[string, string | null]>): PriceLine[] => items.map(([text, price]) => ({ entry, store, address: null, day: "2027-01-20", text, quantity: 1, price }))
+  const LINES = [
+    ...shelf("e1", "Zəfəran Aptek", [["BREND C VIT 1000", "12.40"], ["VITA C 1000MG", "9.90"]]),
+    ...shelf("e2", "Aptek 24", [["BREND C VIT 1000", "11.20"], ["VITA C 1000MG", "11.90"], ["TERMOMETR", "6.00"]]),
+  ]
+  const answer = (rivals: CampaignRival[], over: Record<string, unknown> = {}, products = [BRAND], lines = LINES) => ({ success: true, data: { ...priceReport(lines, products, rivals, new Set(lines.map((line) => line.entry)).size), cut: false, mayManage: true, ...over } })
+
+  it("says at once where the competitor is cheaper and by how much, store by store", async () => {
+    await show(createElement(CampaignPrices, { id: "c1", receipts: 2 }), () => [200, answer([RIVAL])])
+    expect(at("prices-shelf")?.querySelector("h2")?.textContent).toBe("«Zəfəran Aptek»: rəqib sizdən 2.50 ₼ ucuzdur")
+    expect(text()).toContain("Sizin məhsul 11.20–12.40 ₼ satılır. 2 satış yerindən 1-də rəqib ucuzdur.")
+    expect([...container.querySelectorAll('[data-testid="price-gap"]')].map((node) => node.textContent)).toEqual(["rəqib −2.50 ₼", "rəqib +0.70 ₼"])
+    // The mark says its figure without colour: the price is written, the product is in the words beside it.
+    const marks = [...container.querySelectorAll('[data-testid="price-store"] [role="img"]')].map((node) => node.getAttribute("aria-label"))
+    expect(marks).toContain("Brend C vitamini — 12.40 ₼ · 1 qəbz · 20.01.2027")
+    expect(marks).toContain("VITA C 1000MG — 9.90 ₼ · 1 qəbz · 20.01.2027")
+  })
+
+  it("one press on a line of the basket makes it the competitor, and another takes it off", async () => {
+    let rivals: CampaignRival[] = []
+    await show(createElement(CampaignPrices, { id: "c1", receipts: 2 }), () => {
+      const body = asked.at(-1)?.body as { text?: string; remove?: string } | undefined
+      if (body?.text) rivals = [RIVAL]
+      if (body?.remove) rivals = []
+      return [200, answer(rivals)]
+    })
+    expect(text()).toContain("Müqayisə üçün aşağıdakı siyahıda rəqibi göstərin.")
+    const row = [...container.querySelectorAll('[data-testid="other-row"]')].find((node) => node.textContent?.includes("VITA C 1000MG"))
+    await click(row?.querySelector('[data-testid="rival-mark"]'))
+    expect(asked.at(-1)).toMatchObject({ url: "/api/v1/loyalty-campaigns/c1/prices", body: { text: "VITA C 1000MG", against: "t1" } })
+    expect(at("prices-note")?.textContent).toContain("rəqib kimi qeyd edildi")
+    expect(at("prices-shelf")?.textContent).toContain("rəqib −2.50 ₼")
+    expect([...container.querySelectorAll('[data-testid="other-row"]')].map((node) => node.textContent).join()).not.toContain("VITA C")
+    await click(at("rival-remove"))
+    expect(asked.at(-1)?.body).toEqual({ remove: "r1" })
+    expect(at("prices-shelf")?.textContent).not.toContain("rəqib −")
+  })
+
+  it("with several products it asks which one the competitor is against, or whose other spelling it is", async () => {
+    await show(createElement(CampaignPrices, { id: "c1", receipts: 2 }), () => [200, answer([RIVAL], {}, [BRAND, SECOND])])
+    await click(at("rival-mark"))
+    expect([...container.querySelectorAll('[data-testid="rival-against"]')].map((node) => node.textContent)).toEqual(["Brend C vitamini", "Brend D3"])
+    await click(at("rival-same"))
+    expect(asked.at(-1)?.body).toEqual({ text: "TERMOMETR", same: "r1" })
+    await click(container.querySelectorAll('[data-testid="prices-product"]')[1])
+    expect(at("prices-shelf")?.textContent).toContain("Brend D3 üçün hələ qiymət yoxdur")
+  })
+
+  it("a reader is offered no mark; receipts of before the prices say why there are none; a campaign without receipts says what will be here", async () => {
+    await show(createElement(CampaignPrices, { id: "c1", receipts: 2 }), () => [200, answer([RIVAL], { mayManage: false })])
+    expect([at("rival-mark"), at("rival-remove")]).toEqual([null, null])
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await show(createElement(CampaignPrices, { id: "c1", receipts: 1 }), () => [200, answer([], {}, [BRAND], shelf("e1", "Aptek 24", [["BREND C VIT 1000", null], ["TERMOMETR", null]]))])
+    expect(at("prices-none")).not.toBeNull()
+    expect(at("prices-shelf")).toBeNull()
+    expect(at("prices-others")?.textContent).toContain("TERMOMETR")
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await show(createElement(CampaignPrices, { id: "c1", receipts: 0 }), () => [200, answer([], {}, [BRAND], [])])
+    expect(at("prices-empty")).not.toBeNull()
+  })
+
+  it("a refusal is said in words, and nothing on the screen changes", async () => {
+    await show(createElement(CampaignPrices, { id: "c1", receipts: 2 }), () => (asked.at(-1)?.body ? [400, { success: false, code: "RIVAL", problem: "ours" }] : [200, answer([])]))
+    await click(at("rival-mark"))
+    expect(at("prices-note")?.textContent).toBe("Bu sizin öz məhsulunuzdur.")
   })
 })

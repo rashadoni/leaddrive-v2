@@ -628,6 +628,7 @@ describe("the «Organization» filter", () => {
       "warehouse/write-offs/[id]": "a document: its organization is a field of its head",
       "warehouse/requisitions/[id]": "a document: its organization is a field of its head",
       "warehouse/opening-stock/[id]": "a document: its organization is a field of its head",
+      "warehouse/stocktakings/[id]": "a document: its organization is a field of its head",
     }
     const app = path.join(process.cwd(), "src/app/(dashboard)")
     const pages = (folder: string): string[] => readdirSync(path.join(app, folder), { withFileTypes: true }).flatMap((entry) =>

@@ -95,7 +95,7 @@ async function readJson<T>(res: Response): Promise<{ error?: string; data?: T }>
   return res.json().catch(() => ({} as { error?: string; data?: T }))
 }
 
-type PermissionCheck = { ok: boolean; json: { error?: string; data?: PermissionPayload } }
+type PermissionCheck = { ok: boolean; notOurs: boolean; json: { error?: string; data?: PermissionPayload } }
 
 /**
  * One permission check per conversation at a time. The inbox shows this
@@ -110,7 +110,7 @@ function checkPermission(conversationId: string, headers: Record<string, string>
   if (pending) return pending
   const query = `conversationId=${encodeURIComponent(conversationId)}${fresh ? "&fresh=1" : ""}`
   const check = fetch(`/api/v1/calls/whatsapp/permissions?${query}`, { headers, cache: "no-store" })
-    .then(async (res) => ({ ok: res.ok, json: await readJson<PermissionPayload>(res) }))
+    .then(async (res) => ({ ok: res.ok, notOurs: res.status === 403, json: await readJson<PermissionPayload>(res) }))
     .finally(() => checksInFlight.delete(key))
   checksInFlight.set(key, check)
   return check
@@ -128,6 +128,8 @@ export function WhatsAppOutboundCallControl({
   const [busy, setBusy] = useState<BusyState>("checking")
   const [permission, setPermission] = useState<PermissionPayload["permission"]>(null)
   const [providerError, setProviderError] = useState<string | null>(null)
+  /** The company has no telephony, or this person may not call: there is no button then, and nothing to report. */
+  const [notOurs, setNotOurs] = useState(false)
   const [activeCallId, setActiveCallId] = useState<string | null>(null)
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
   const rtcRef = useRef<WhatsAppCallOfferSession | null>(null)
@@ -179,7 +181,9 @@ export function WhatsAppOutboundCallControl({
   const refreshPermission = useCallback(async (fresh = false) => {
     setBusy((current) => current ?? "checking")
     try {
-      const { ok, json } = await checkPermission(conversationId, latest.current.headers, fresh)
+      const { ok, notOurs: refused, json } = await checkPermission(conversationId, latest.current.headers, fresh)
+      setNotOurs(refused)
+      if (refused) return
       const normalized = applyPermissionPayload(json.data)
       if (!ok) latest.current.onStatus?.(json.error || normalized.providerError || latest.current.denied, "error")
     } finally {
@@ -275,6 +279,8 @@ export function WhatsAppOutboundCallControl({
       setBusy(null)
     }
   }, [activeCallId, closeRtc, headers, isBusy, onChanged])
+
+  if (notOurs) return null
 
   return (
     <>

@@ -258,12 +258,12 @@ describe("the form of «Daxil olma»", () => {
     expect(nav.pushed).toEqual(["/warehouse/transfers/t1"])
   })
 
-  it("u2-B-405#015: the transfer made on its basis is written now and posted by its own section", async () => {
+  it("u2-B-405#015: the transfer made on its basis is a document of its own section", async () => {
     respond = (call) => (call.url === "/api/v1/warehouse/documents/transfer/t1"
-      ? ok({ document: { ...CARD, id: "t1", kind: "transfer", counterpartyId: null, counterpartyName: "", operation: null, commands: commandsOf("draft", "transfer"), basedOn: [] }, legalEntities: ENTITIES, mayWrite: true })
+      ? ok({ document: { ...CARD, id: "t1", kind: "transfer", counterpartyId: null, counterpartyName: "", operation: null, commands: commandsOf("draft", "transfer"), basedOn: ["requisition"] }, legalEntities: ENTITIES, mayWrite: true })
       : null)
     await show(page("t1", "transfer"))
-    expect(buttons()).toEqual(["Yaz", "Əlaqəli sənədlər", "Silinmə üçün işarələ"])
-    expect(labels()).toEqual(["Nömrə", "Tarix", "Təşkilat", "Anbar"])
+    expect(buttons()).toEqual(["Keçir və bağla", "Yaz", "Keçir", "Əsasında yaratmaq", "Əlaqəli sənədlər", "Silinmə üçün işarələ"])
+    expect(labels()).toEqual(["Nömrə", "Tarix", "Təşkilat", "Göndərən", "Alan"])
   })
 })

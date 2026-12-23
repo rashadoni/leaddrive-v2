@@ -1,5 +1,5 @@
 import { isUngroundedOffer, offerFactsFrom, UNGROUNDED_OFFER_FALLBACK } from "@/lib/ai/offer-grounding"
-import { companyTermsFrom, isEmergencyDirective, withoutCompanyTerms } from "@/lib/inbox/customer-safe-statements"
+import { companyTermsFrom, isEmergencyDirective, withoutCompanyTerms, withoutReportedWords } from "@/lib/inbox/customer-safe-statements"
 
 /**
  * Non-negotiable customer-commitment rules for every omnichannel AI reply.
@@ -444,6 +444,11 @@ export function guardOmnichannelCommitments(
      */
     facts: string
     /**
+     * The AI was shown what employees wrote in this conversation (lib/inbox/ai-memory `employeeWords`),
+     * so «Rauf sizə … yazmışdı» is a report of it. Without memory such a sentence is an invention.
+     */
+    remembersEmployee?: boolean
+    /**
      * Where the company's own hours and terms are read («çatdırılma 3-5 iş günü»), when it is not
      * `facts`: a company that forbade naming prices hands no price facts, but its delivery term
      * may still be named.
@@ -482,13 +487,15 @@ export function guardOmnichannelCommitments(
       kept.push(sentence.trim())
       continue
     }
+    // What an employee already wrote here is a report, not a promise; the rest of the sentence is judged as ever.
+    const said = opts.remembersEmployee ? withoutReportedWords(folded) : folded
     // A sentence that promises a contact keeps its times, so the promise is still seen as timed.
-    const promises = clausesOf(folded).some(
+    const promises = clausesOf(said).some(
       (clause) => PROMISED_ACTION_RE.test(clause)
         || COMPANY_CONTACT_PROMISE_RE.test(clause)
         || CONTACT_PROMISE_FAMILY_RE.test(clause),
     )
-    for (const clause of clausesOf(promises ? folded : withoutCompanyTerms(folded, companyTerms))) {
+    for (const clause of clausesOf(promises ? said : withoutCompanyTerms(said, companyTerms))) {
       if (hasUnconfirmedTimePromise(clause)) {
         offends = true
         if (!violations.includes("unconfirmed_time")) violations.push("unconfirmed_time")

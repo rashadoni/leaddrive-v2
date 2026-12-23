@@ -303,6 +303,8 @@
     "saved": "Saved"
   },
   "navDesc": {
+    "warehouseTransfers": "Move goods from one warehouse to another",
+    "warehouseStocktakings": "Count a warehouse and find what differs",
     "warehouseSurpluses": "Goods in without a supplier: a surplus found",
     "warehouseWriteoffs": "Write missing or lost goods off a warehouse",
     "warehouseRequisitions": "Goods issued for the company's own needs",
@@ -741,6 +743,8 @@
     }
   },
   "nav": {
+    "warehouseTransfers": "Goods transfers",
+    "warehouseStocktakings": "Stocktakings",
     "warehouseSurpluses": "Goods surplus",
     "warehouseWriteoffs": "Goods write-off",
     "warehouseRequisitions": "Requisition notes",
@@ -28001,6 +28005,63 @@
       }
     },
     "loyaltyCampaigns": {
+      "prices": {
+        "product": "Your product",
+        "legend": "Colours",
+        "store": "Where it is sold",
+        "table": "Show as a table",
+        "empty": {
+          "title": "What does your product cost in each pharmacy and shop?",
+          "text": "As shoppers send receipts you will see here your price in every place, the competitor’s price beside it, and what else was in the same basket."
+        },
+        "noPrices": "No prices were read from these receipts. Prices are collected from receipts sent after 23 December 2026.",
+        "says": {
+          "cheaper": "“{store}”: the competitor is {gap} cheaper",
+          "never": "The competitor is nowhere cheaper than you",
+          "notMet": "Your product and the competitor have not met in one place yet",
+          "own": "{product}: {range}",
+          "nowhere": "No price for “{product}” yet"
+        },
+        "facts": {
+          "range": "Your product sells for {range}.",
+          "cheaper": "The competitor is cheaper in {count} of {all} places.",
+          "choose": "To compare, mark the competitor in the list below."
+        },
+        "gap": {
+          "cheaper": "competitor −{gap}",
+          "dearer": "competitor +{gap}",
+          "same": "same price"
+        },
+        "noRivalHere": "no competitor",
+        "noOwnHere": "not your product",
+        "allStores": "All places ({count})",
+        "lastSeen": "Each place shows the price from its latest receipt.",
+        "seen": "{count, plural, one {# receipt} other {# receipts}}",
+        "mark": "A competitor",
+        "unmark": "Not a competitor",
+        "marked": "“{name}” is marked as a competitor.",
+        "unmarked": "“{name}” is no longer a competitor.",
+        "ask": {
+          "against": "Which of your products does it compete with?",
+          "same": "Or is it another spelling of the same competitor?"
+        },
+        "others": {
+          "title": "What else was bought on these receipts",
+          "hint": "See a competitor’s product? Press “A competitor”: its price joins the comparison above.",
+          "hintRead": "From the receipts sent to the campaign.",
+          "none": "There is nothing else on these receipts.",
+          "share": "{count, plural, one {# receipt} other {# receipts}}, {share}%",
+          "all": "Show all ({count})"
+        },
+        "cut": "The latest {count} receipts are counted.",
+        "problems": {
+          "ours": "This is your own product.",
+          "full": "The list is full. Take something off first.",
+          "against": "This product has left the campaign. Refresh the page.",
+          "same": "This competitor has already been removed. Refresh the page.",
+          "text": "This line cannot be marked as a competitor."
+        }
+      },
       "title": "Campaigns",
       "subtitle": "A shopper opens the QR in the store, sends a photo of the receipt and learns at once whether they won.",
       "new": "New campaign",
@@ -28062,6 +28123,7 @@
         "create": "The draft is saved. When you are ready, press “Start the campaign”."
       },
       "tabs": {
+        "prices": "Prices",
         "overview": "Overview",
         "receipts": "Receipts",
         "prizes": "Prizes",
@@ -28170,6 +28232,7 @@
         "onPage": "The answer is on the shopper's page."
       },
       "detail": {
+        "address": "Address",
         "photo": "Photo of the receipt",
         "big": "Open full size",
         "noPhoto": "No photo.",
@@ -28264,6 +28327,8 @@
         "prize_name": "Prize name: {name} → {to}"
       },
       "log": {
+        "mark_rival": "Marked a competitor’s product",
+        "unmark_rival": "Took a product off the competitors",
         "title": "Change log",
         "hint": "Who did what and when. It is never erased.",
         "system": "System",
@@ -28466,6 +28531,7 @@
       "moreActions": "More",
       "finishText": "No new receipts will be accepted. This cannot be undone.",
       "tabSays": {
+        "prices": "What the competitor sells for",
         "overview": "{count, plural, one {# receipt} other {# receipts}}",
         "receipts": "{count, plural, one {# receipt waits for you} other {# receipts wait for you}}",
         "receiptsNone": "All checked",
@@ -42253,6 +42319,8 @@
   },
   "erpSections": {
     "warehouse": {
+      "openTransfers": "Goods transfers",
+      "openStocktakings": "Stocktakings",
       "openSurpluses": "Goods surplus",
       "openWriteoffs": "Goods write-off",
       "openRequisitions": "Requisition notes",
@@ -46102,6 +46170,9 @@
       "missingColumns": "The table has no required columns: {columns}"
     },
     "errors": {
+      "NO_SURPLUS": "This stocktaking has no surplus.",
+      "NO_SHORTAGE": "This stocktaking has no shortage.",
+      "STOCKTAKING_NOT_FOUND": "This stocktaking is gone.",
       "TOO_MANY_LINES": "One document does not hold that many lines: split it into several.",
       "NEGATIVE_STOCK_OF": "“{item}” runs short on the warehouse “{warehouse}”: {missing} is missing at {at}. The document is not posted.",
       "INVOICE_NOT_FOUND": "This invoice is no longer there.",
@@ -46179,6 +46250,8 @@
       "badMore": "And {count} more"
     },
     "lists": {
+      "transfer": "Goods transfers",
+      "stocktaking": "Stocktakings",
       "surplus": "Goods surplus",
       "writeoff": "Goods write-off",
       "requisition": "Requisition note",
@@ -46199,6 +46272,12 @@
       }
     },
     "fill": {
+      "byStock": "Fill in by the warehouse's stock",
+      "accounted": "Read the book quantities again",
+      "byStocktaking": "Fill in by the stocktaking",
+      "needsStocktaking": "Choose «Stocktaking» first",
+      "replacesByStock": "The document's lines will be replaced by the warehouse's stock.",
+      "replacesByStocktaking": "The document's lines will be replaced by the stocktaking's.",
       "open": "Fill",
       "byInvoice": "Fill from the customer's invoice",
       "needsInvoice": "Choose “Invoice for payment” first",
@@ -46214,13 +46293,14 @@
     "written": "Written: {number}",
     "posted": "Posted: {number}",
     "postedHints": {
+      "stocktaking": "The count is recorded. It changes no stock: for a surplus and a shortage make documents of their own with «Create based on».",
       "surplus": "The document is posted: the goods are in the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
       "writeoff": "The document is posted: the goods are written off the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
       "requisition": "The document is posted: the goods are issued from the warehouse. A mistake is corrected right here and posted again: the number and the date stay.",
       "opening": "The document is posted: the opening stock is in the warehouses. A mistake is corrected right here and posted again: the number and the date stay.",
       "receipt": "The document is posted: its goods are on the warehouse. Correct it here and post it again — the number and the date stay; «Cancel posting» takes the goods off the warehouse.",
       "sale": "The document is posted: its goods have left the warehouse. Correct it here and post it again — the number and the date stay; “Cancel posting” brings the goods back.",
-      "transfer": "The document is posted. Correct it here and post it again — the number and the date stay."
+      "transfer": "The document is posted: the goods left one warehouse and came to the other. A mistake is corrected right here and posted again: the number and the date stay."
     },
     "panel": "Panel",
     "markedHint": "The document is marked for deletion. It stays in the list; «Unmark» brings it back, not posted.",
@@ -46236,6 +46316,7 @@
       "unmark": "Unmark"
     },
     "kinds": {
+      "stocktaking": "Stocktakings",
       "surplus": "Goods surplus",
       "writeoff": "Goods write-off",
       "requisition": "Requisition note",
@@ -46259,6 +46340,10 @@
       "needsWarehouse": "Choose the organization and the warehouse first"
     },
     "head": {
+      "sender": "From warehouse",
+      "recipient": "To warehouse",
+      "responsible": "Person in charge",
+      "openInventory": "Open the stocktaking",
       "inventory": "Stocktaking",
       "noInventory": "Without a stocktaking",
       "priceKind": "Price kind",
@@ -46294,6 +46379,14 @@
       }
     },
     "lines": {
+      "fact": "Counted",
+      "accounted": "In the books",
+      "deviation": "Deviation",
+      "countPrice": "Price",
+      "factAmount": "Counted amount",
+      "accountedAmount": "Amount in the books",
+      "senderAccount": "Sender's account",
+      "recipientAccount": "Recipient's account",
       "importLater": "«Customs declaration no.» and «Country of origin» are not in the first version.",
       "openingAccount": "Account",
       "warehouse": "Warehouse",
@@ -46323,6 +46416,8 @@
       "none": "Without VAT"
     },
     "totals": {
+      "fact": "Amount",
+      "accounted": "Amount in the books",
       "vat": "VAT (incl.)",
       "total": "Total"
     },
@@ -46332,6 +46427,8 @@
       "marked": "Marked for deletion"
     },
     "problems": {
+      "toWarehouseId": "Choose the receiving warehouse",
+      "accounted": "The book quantity is not a number",
       "cost": "Enter the value: a number not below zero, or leave it empty",
       "incomingNumber": "«MT» and twelve digits, or leave it empty",
       "counterpartyId": "Choose the counterparty",
@@ -46343,6 +46440,9 @@
       "tooBig": "The amount is too large"
     },
     "list": {
+      "sender": "From",
+      "recipient": "To",
+      "responsible": "Person in charge",
       "counterparty": "Counterparty",
       "vat": "VAT amount",
       "net": "Amount without VAT",
