@@ -9,8 +9,8 @@ import { PiiMasker } from "@/lib/ai/pii-masker"
 import { sanitizeForPrompt } from "@/lib/sanitize"
 import { checkAiBudget, calculateAiCost, getAiLimits, checkConversationAiLimits } from "@/lib/ai/budget"
 import { recordInboundAttack, screenInboundCustomerTexts } from "@/lib/ai/inbound-screen"
-import { AI_MEMORY_RULE, withoutMemoryMarks, type ConversationMemory } from "@/lib/inbox/ai-memory"
-import { loadConversationMemory } from "@/lib/inbox/ai-memory-store"
+import { AI_MEMORY_RULE, withoutMemoryMarks } from "@/lib/inbox/ai-memory"
+import { loadConversationMemory, type RememberedConversation } from "@/lib/inbox/ai-memory-store"
 import { botHandedOverNotice } from "@/lib/notifications/crm-notice-text"
 import { notifyPeopleInLanguage } from "@/lib/notifications/notify-in-language"
 import { buildInboxKbContextDetailed } from "@/lib/inbox/kb-context"
@@ -539,7 +539,7 @@ export async function generateChannelAiReply(opts: {
   // answered, and nothing it produces may become the next live turn's context.
   let session: { id: string } | null = null
   let msgs: Array<{ role: "user" | "assistant"; content: string }>
-  let memory: ConversationMemory | null = null
+  let memory: RememberedConversation | null = null
   if (shadow) {
     msgs = shadow.history
   } else {
@@ -782,7 +782,9 @@ export async function generateChannelAiReply(opts: {
     `\nCOMPANY_PHONE_DISCLOSURE_ALLOWED=${companyPhoneDisclosureAllowed ? "true" : "false"}` +
     `\nCOMPANY_ADDRESS_REQUESTED=${companyAddressRequested ? "true" : "false"}` +
     `\nAPPROVED_COMPANY_ADDRESS_CONFIGURED=${approvedCompanyAddress ? "true" : "false"}` +
-    `\nДата: ${new Date().toISOString().split("T")[0]}`
+    `\nДата: ${new Date().toISOString().split("T")[0]}` +
+    // What the CRM knows about this person (lib/inbox/ai-memory-card): customer context, never a fact for the price rule.
+    (memory?.card ?? "")
   const pii = new PiiMasker()
   if (realName) pii.addKnownNames([realName])
   const maskedSystemPrompt = pii.mask(systemPrompt)

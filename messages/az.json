@@ -28409,6 +28409,7 @@
         "left": "{count} gün qalıb",
         "last": "Son gün"
       },
+      "editHint": "Məhsulları, hədiyyələri, tarixləri və mağazaları dəyişin",
       "moreActions": "Daha çox",
       "finishText": "Yeni qəbz qəbul edilməyəcək. Geri qaytarmaq olmur.",
       "tabSays": {
@@ -28416,7 +28417,7 @@
         "receipts": "{count} qəbz sizi gözləyir",
         "receiptsNone": "Hamısı yoxlanılıb",
         "prizes": "{won} qazanılıb, {handed} verilib",
-        "setup": "{to} tarixinədək"
+        "setup": "Məhsul, hədiyyə, tarix"
       },
       "accepted": "Qəbul edilib",
       "look": {

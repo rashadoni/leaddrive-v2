@@ -3382,7 +3382,7 @@ model AiAgentConfig {
   id                       String   @id @default(cuid())
   organizationId           String
   configName               String
-  model                    String   @default("claude-haiku-4-5-20251001")
+  model                    String   @default("claude-haiku-5-5")
   maxTokens                Int      @default(1024)
   temperature              Float    @default(0.7) // matches the engine fallback + persona editor default; a direct API create without temperature no longer gets the hotter 1.0
   systemPrompt             String?

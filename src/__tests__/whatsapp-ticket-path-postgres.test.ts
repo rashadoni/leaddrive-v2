@@ -1537,7 +1537,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
     const EMPLOYEE_PRICE = "2 otaqlı mənzil 145 000 AZN-dən başlayır."
 
     let memory!: typeof import("@/lib/inbox/ai-memory")
-    let asked: { rules: string; turns: { role: string; content: string }[] }[] = []
+    let asked: { rules: string; context: string; turns: { role: string; content: string }[] }[] = []
     let scripted = FIRST_LINE
     let sentToMeta: { to: string; text: string }[] = []
     let phoneSequence = 0
@@ -1587,6 +1587,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
           if (system.startsWith("Ты — Da Vinci")) {
             asked.push({
               rules: system.split("\n\n[END OF INSTRUCTIONS")[0],
+              context: system.split("\n\n[END OF INSTRUCTIONS").slice(1).join(""),
               turns: request.messages.map((m) => ({ role: m.role, content: String(m.content) })),
             })
             return claudeSays(scripted)
@@ -1657,6 +1658,36 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
       expect(asked[0].rules).toContain(memory.AI_MEMORY_RULE.trim())
       // The price is the employee's word in this conversation: the customer gets it as written.
       expect(sentTo(phone)).toEqual([EMPLOYEE_PRICE])
+    })
+
+    it("is told what the CRM knows about the person — the open deal's stage and owner — as customer context, and nothing of the deal's name or sum", async () => {
+      const phone = nextPhone()
+      await weekOldThread(REMEMBERS, REMEMBERS_CHAT, phone)
+      const thread: { id: string; contactId: string | null } | null = await bypass(() => prisma.socialConversation.findFirst({
+        where: { organizationId: REMEMBERS, channelConfigId: REMEMBERS_CHAT.id, messages: { some: { metadata: { path: ["waPhone"], equals: phone } } } },
+        select: { id: true, contactId: true },
+      }))
+      // The number knows its customer by the phone; where the webhook made no contact, the manager's own link stands in.
+      const contactId = thread!.contactId ?? `contact-remembers-${phone}`
+      if (!thread!.contactId) {
+        await bypass(() => prisma.contact.create({ data: { id: contactId, organizationId: REMEMBERS, fullName: "Leyla", phone: `+${phone}` } }))
+        await bypass(() => prisma.socialConversation.update({ where: { id: thread!.id }, data: { contactId } }))
+      }
+      await bypass(() => prisma.pipelineStage.create({ data: { organizationId: REMEMBERS, name: `viewing-${phone}`, displayName: "Baxış təyin olunub" } }))
+      await bypass(() => prisma.deal.create({ data: {
+        organizationId: REMEMBERS, contactId, name: "GİZLİ sövdələşmə adı", stage: `viewing-${phone}`, valueAmount: 987654, assignedTo: `admin-${REMEMBERS}`,
+      } }))
+
+      await metaDelivers(REMEMBERS_CHAT, phone, "Salam, bir sualım var")
+
+      expect(asked).toHaveLength(1)
+      const cards = await import("@/lib/inbox/ai-memory-card")
+      expect(asked[0].context).toContain(cards.CARD_HEADING)
+      expect(asked[0].context).toContain("- Открытая сделка: этап «Baxış təyin olunub»; ответственный — Admin.")
+      // The card is after the customer-context line, never among the rules the price guard takes its facts from.
+      expect(asked[0].rules).not.toContain("Открытая сделка")
+      expect(JSON.stringify(asked)).not.toContain("GİZLİ")
+      expect(JSON.stringify(asked)).not.toContain("987654")
     })
 
     it("still stops a price that only the customer named", async () => {
@@ -1785,7 +1816,7 @@ pgDescribe("WhatsApp messages and their tickets on a real Postgres with RLS", ()
           const request = JSON.parse(String(sent)) as { system?: unknown }
           const system = typeof request.system === "string" ? request.system : JSON.stringify(request.system ?? "")
           const says = (text: string) => new Response(JSON.stringify({
-            id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-4-5-20251001",
+            id: "msg_stand_in", type: "message", role: "assistant", model: "claude-haiku-5-5",
             content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
           }), { status: 200, headers: { "content-type": "application/json" } })
           if (system.startsWith("Ты — Da Vinci")) {
