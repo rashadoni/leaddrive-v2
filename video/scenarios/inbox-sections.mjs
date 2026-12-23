@@ -364,7 +364,7 @@ export default {
       {
         route: "/inbox", ready: CONVERSATION("Elçin Quliyev"),
         voice: v(
-          "Məsələn, Elçin. Bir həftə əvvəl mənzili Raufla danışıb, və Rauf ona qiymət yazıb: yüz yetmiş iki min manat.",
+          "Bir nümunəyə baxaq. Elçin bir həftə əvvəl mənzili Raufla danışıb, və Rauf ona qiymət yazıb: yüz yetmiş iki min manat.",
           "Например, Эльчин. Неделю назад он обсуждал квартиру с Рауфом, и Рауф написал ему цену: сто семьдесят две тысячи манатов.",
           "Take Elchin. A week ago he discussed a flat with Rauf, and Rauf wrote him the price: one hundred and seventy-two thousand manats."),
         do: async (p, l, h) => {
