@@ -49,7 +49,7 @@ export default {
     scenes: [
       {
         ready: tid("alert-callout"),
-        voice: v("Müştəri yazıb, cavab isə yoxdur. Rəhbər bunu vaxtında bilməlidir. «Gələnlər analitikası» səhifəsində «Xəbərdarlıq qur» basın."),
+        voice: v("Müştəri yazıb, cavab isə yoxdur. Rəhbər bunu vaxtında bilməlidir. «Gələnlər analitikası» səhifəsində «Xəbərdarlıq qur» düyməsini basın."),
         do: async (p, l, h) => {
           await h.holdUntil(0.35);
           await show(p, h, tid("alert-callout"));
@@ -95,7 +95,7 @@ export default {
         },
       },
       {
-        voice: v("Birinci adam da cavab verməsə? İkinci pilləni yandırın: xəbər bir dəfə başqa adama gedəcək. Məsələn, iyirmi dəqiqə sonra Raufa."),
+        voice: v("Bundan sonra da cavab yoxdursa, ikinci pillə işləyir: xəbər bir dəfə başqa adama gedir. Məsələn, iyirmi dəqiqə sonra Raufa."),
         do: async (p, l, h) => {
           await h.holdUntil(0.25);
           await press(p, h, tid("alert-second"));
@@ -113,11 +113,11 @@ export default {
         },
       },
       {
-        voice: v("«Yadda saxla» basın. Bu andan yazan müştərilər sayılır, köhnə yazışmalar üçün xəbər gəlmir."),
+        voice: v("«Yadda saxla» basın. Bu andan sonra yazan müştərilər sayılır, köhnə yazışmalara görə xəbər gəlmir."),
         do: async (p, l, h) => { await press(p, h, tid("alert-save")); },
       },
       {
-        voice: v("İndi baxaq. Murad on dörd dəqiqədir cavab gözləyir, və zəng işarəsində xəbər var. Xəbərə basın — onun yazışması açılır."),
+        voice: v("İndi baxaq. Murad on dörd dəqiqədir cavab gözləyir, və zəng işarəsində bildiriş var. Bildirişə basın — onun yazışması açılır."),
         do: async (p, l, h) => {
           await h.holdUntil(0.3);
           await press(p, h, BELL);

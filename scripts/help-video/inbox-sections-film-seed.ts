@@ -106,7 +106,7 @@ const without = (key: string) => prisma.$executeRaw`UPDATE organizations SET set
 async function company() {
   await prisma.organization.create({ data: {
     id: ORG, name: "Nümunə Ev", slug: SLUG, plan: "enterprise",
-    modules: { omnichannel: true, crm: true, sales: true, settings: true, ai: true, boards: true }, features: ["omnichannel", "crm", "sales", "settings", "ai", "boards"],
+    modules: { omnichannel: true, crm: true, sales: true, voip: true, settings: true, ai: true, boards: true }, features: ["omnichannel", "crm", "sales", "voip", "settings", "ai", "boards"],
     settings: { language: "az", timezone: "Asia/Baku" },
   } })
   const passwordHash = await bcrypt.hash(process.env.FILM_SEED_PASSWORD!, 10)
