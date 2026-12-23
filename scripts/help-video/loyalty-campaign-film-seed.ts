@@ -44,7 +44,7 @@ const PEOPLE = [
 /* ---------- receipts ---------- */
 
 type Line = [printed: string, quantity: number, price: number, product: number]
-interface Receipt { store: string; when: Date; number: number; lines: Line[]; look?: "sharp" | "blurred" | "hand" }
+interface Receipt { store: string; address?: string; when: Date; number: number; lines: Line[]; look?: "sharp" | "blurred" | "hand" }
 
 const fiscalId = (seed: number) => {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
@@ -63,14 +63,14 @@ async function picture(receipt: Receipt): Promise<Buffer> {
   const { total, date, time, fiscal } = facts(receipt)
   const hand = receipt.look === "hand"
   const rows = [
-    [receipt.store.toUpperCase(), "", 30, true], ["VÖEN 1700000001", "", 20, false], [`Çek № ${receipt.number}`, `${date.split("-").reverse().join(".")} ${time}`, 20, false], ["", "", 14, false],
+    [receipt.store.toUpperCase(), "", 30, true], [receipt.address ?? "", "", 20, false], ["VÖEN 1700000001", "", 20, false], [`Çek № ${receipt.number}`, `${date.split("-").reverse().join(".")} ${time}`, 20, false], ["", "", 14, false],
     ...receipt.lines.map(([name, quantity, price]) => [`${name}  x${quantity}`, (quantity * price).toFixed(2), 23, false]),
     ["", "", 14, false], ["CƏMİ", total, 30, true], ["", "", 10, false], [hand ? "" : `Fiskal ID: ${fiscal}`, "", 20, false], ["TƏŞƏKKÜR EDİRİK!", "", 20, false],
   ] as Array<[string, string, number, boolean]>
   let y = 78
   const text = rows.map(([left, right, size, bold], index) => {
     y += size + 16
-    const style = hand && index > 3 && index < rows.length - 2 ? `font-family="Z003, URW Chancery L, DejaVu Serif" font-style="italic" fill="#1f5c9c" font-size="${size + 6}"` : `font-family="DejaVu Sans Mono" fill="#222" font-size="${size}"`
+    const style = hand && index > 4 && index < rows.length - 2 ? `font-family="Z003, URW Chancery L, DejaVu Serif" font-style="italic" fill="#1f5c9c" font-size="${size + 6}"` : `font-family="DejaVu Sans Mono" fill="#222" font-size="${size}"`
     return `<text x="44" y="${y}" ${style} font-weight="${bold ? 700 : 400}">${escape(left)}</text>${right ? `<text x="556" y="${y}" text-anchor="end" ${style} font-weight="${bold ? 700 : 400}">${escape(right)}</text>` : ""}`
   }).join("")
   const height = y + 60
@@ -87,8 +87,8 @@ function reading(receipt: Receipt) {
   const { total, date, time, fiscal } = facts(receipt)
   if (receipt.look === "blurred") return { readable: false, handwritten: false, items: [] }
   return {
-    readable: true, handwritten: receipt.look === "hand", store: receipt.store, date, time, number: String(receipt.number), fiscalId: receipt.look === "hand" ? undefined : fiscal, total,
-    items: receipt.lines.map(([text, quantity, , product]) => ({ text, quantity, product })),
+    readable: true, handwritten: receipt.look === "hand", store: receipt.store, address: receipt.address, date, time, number: String(receipt.number), fiscalId: receipt.look === "hand" ? undefined : fiscal, total,
+    items: receipt.lines.map(([text, quantity, price, product]) => ({ text, quantity, price: price.toFixed(2), sum: (quantity * price).toFixed(2), product })),
   }
 }
 
@@ -116,6 +116,14 @@ function guard() {
 
 const TEA: Line = ["CAY NUMUNE 100Q", 2, 3.2, 1]
 const COFFEE: Line = ["QEHVE NUMUNE 95Q", 1, 7.4, 2]
+/** What each store asks, by the printed name: the same goods, three shelves. Another brand's tea stands beside ours. */
+const SHELF: Array<{ address: string; ask: Record<string, number> }> = [
+  { address: "Bakı ş., Yasamal r., Şərifzadə küç. 118", ask: { "CAY NUMUNE 100Q": 3.6, "QEHVE NUMUNE 95Q": 7.9, "CAY SULTAN 100Q": 2.9 } },
+  { address: "Xırdalan ş., Heydər Əliyev pr. 14", ask: { "CAY NUMUNE 100Q": 3.4, "QEHVE NUMUNE 95Q": 7.4, "CAY SULTAN 100Q": 3.1 } },
+  { address: "Sumqayıt ş., Nizami küç. 32", ask: { "CAY NUMUNE 100Q": 3.2, "QEHVE NUMUNE 95Q": 7.2, "CAY SULTAN 100Q": 3.5 } },
+]
+const RIVAL: Line = ["CAY SULTAN 100Q", 1, 3.1, 0]
+const priced = (store: number, lines: Line[]): Line[] => lines.map(([name, quantity, price, product]) => [name, quantity, SHELF[store].ask[name] ?? price, product])
 const BREAD: Line = ["COREK ZAVOD", 1, 0.7, 0]
 const SUGAR: Line = ["SEKER TOZU 1KQ", 1, 2.1, 0]
 
@@ -133,6 +141,8 @@ async function main() {
     await prisma.auditLog.deleteMany({ where: { organizationId: ORG } })
     // «Konstruktor» is filmed from an empty program.
     for (const table of [prisma.promoCode, prisma.loyaltyEarnRule, prisma.loyaltyReward, prisma.loyaltyTier]) await table.deleteMany({ where: { organizationId: ORG } })
+    await prisma.userPreference.deleteMany({ where: { organizationId: ORG } })
+    await prisma.user.deleteMany({ where: { organizationId: ORG } })
     for (const id of [ORG, SENDER]) await prisma.organization.deleteMany({ where: { id } })
     await prisma.organization.create({ data: { id: SENDER, name: "LeadDrive (stand)", slug: "film-sender" } })
     await prisma.channelConfig.create({ data: { organizationId: SENDER, channelType: "whatsapp", configName: "Film", apiKey: "film", phoneNumberId: "pn-film", isActive: true } })
@@ -142,6 +152,8 @@ async function main() {
     for (const person of PEOPLE) {
       await prisma.user.create({ data: { ...person, organizationId: ORG, preferredLanguage: "az", passwordHash: await bcrypt.hash(person.id === AYNUR.userId ? process.env.FILM_SEED_PASSWORD! : `${person.id}-${process.env.FILM_SEED_PASSWORD}`, 10) } })
     }
+    // «Bu bölmədə ilk dəfəsiniz» must not stand over the screen being filmed.
+    await prisma.userPreference.create({ data: { organizationId: ORG, userId: AYNUR.userId, data: { helpVideoSeen: ["loyalty-campaigns", "loyalty-card", "loyalty-builder"] } } })
   })
 
   const film = await runWithTenant(ORG, async () => {
@@ -171,7 +183,8 @@ async function main() {
       return { session: signed.session, store }
     }
     const send = async (who: Awaited<ReturnType<typeof shopper>>, when: Date, lines: Line[], look: Receipt["look"] = "sharp", bought = when) => {
-      const receipt: Receipt = { store: stores[who.store].name.split(" · ")[0], when: new Date(bought.getTime() - 20 * 60_000), number: (number += 7), lines, look }
+      const basket = number % 3 === 0 && look === "sharp" ? [...lines, RIVAL] : lines
+      const receipt: Receipt = { store: stores[who.store].name.split(" · ")[0], address: SHELF[who.store].address, when: new Date(bought.getTime() - 20 * 60_000), number: (number += 7), lines: priced(who.store, basket), look }
       next = reading(receipt)
       const sent = await submitReceipt(ORG, { campaignId: id, storeId: stores[who.store].id, session: who.session, bytes: await picture(receipt), type: "image/jpeg" }, when)
       if (sent.kind !== "entry") throw new Error(`the receipt was not taken: ${JSON.stringify(sent)}`)
@@ -222,7 +235,7 @@ async function main() {
 
     // What the shopper's film sends: a receipt with enough products, and one without.
     const shown = async (file: string, lines: Line[]) => {
-      const receipt: Receipt = { store: "Nur market", when: at(0, "09:58"), number: (number += 7), lines }
+      const receipt: Receipt = { store: "Nur market", address: SHELF[0].address, when: at(0, "09:58"), number: (number += 7), lines: priced(0, lines) }
       writeFileSync(path.join(DIR, `${file}.jpg`), await picture(receipt))
       return reading(receipt)
     }

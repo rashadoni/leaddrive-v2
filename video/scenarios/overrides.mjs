@@ -45,6 +45,7 @@
 // «Kadr uçotu» films (2026-12-21) live in their own file; see its header for what is needed before a take.
 import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
+import loyaltyProgram from "./loyalty-program.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1091,6 +1092,8 @@ const AG_BELL = ["[data-testid='global-header-actions'] button:has(svg.lucide-be
 const AG_PRICES = "Nümunə Ev — Bakıda yeni tikilidə mənzillər.\nOfis: Nizami küçəsi 100, hər gün 10:00–19:00.\nQiymətlər:\n1 otaqlı mənzil — 98 000 AZN-dən\n2 otaqlı mənzil — 145 000 AZN-dən\nİlkin ödəniş — 20%\nParkinq yeri — 15 000 AZN";
 
 export default {
+  // «Panel», «Kassa», the card, tiers, rules and promo codes of one made-up coffee house.
+  ...loyaltyProgram,
   ...personnel,
   ...personnelSections,
   boards: {
@@ -4096,8 +4099,8 @@ export default {
       },
     ],
   },
-  // «Kampaniyalar» (receipt campaigns), five films on one made-up company: scripts/help-video/loyalty-campaign-film-seed.ts.
-  // 1 of 5: a campaign is made and started for real, in the film.
+  // «Kampaniyalar» (receipt campaigns), six films on one made-up company: scripts/help-video/loyalty-campaign-film-seed.ts.
+  // 1 of 6: a campaign is made and started for real, in the film.
   "loyalty-campaigns": {
     route: "/loyalty/campaigns",
     title: { az: "Kampaniya qurmaq" },
@@ -4193,7 +4196,7 @@ export default {
       },
     ],
   },
-  // 2 of 5: the shopper's phone.
+  // 2 of 6: the shopper's phone.
   "loyalty-campaigns-shopper": {
     get route() { return lcFilm().shopper ?? "/loyalty/campaigns"; },
     title: { az: "Alıcı qəbzi necə göndərir" },
@@ -4251,18 +4254,20 @@ export default {
         },
       },
       {
-        voice: { az: "Alıcı termos qazandı. Bu kodu mağazada satıcıya göstərir. Səhifəni bağlasa da, QR kodu yenidən açanda kod yerindədir." },
+        voice: { az: "Alıcı termos qazandı. Bu kodu mağazada satıcıya göstərir. Səhifəni bağlasa da, QR kodu yenidən açanda birinci səhifədə hədiyyəsi və kodu onu gözləyir." },
         do: async (p, l, h) => {
           await h.hover(LC("win-prize-code"));
-          await h.holdUntil(0.7);
-          await h.moveTo(".lw-where");
+          await h.holdUntil(0.55);
+          await h.click(LC("win-home"));
+          await waitFor(p, LC("win-take"));
+          await h.hover(LC("win-waits"));
         },
       },
       {
         // The answer is waited for at the end of this scene: the recorder cuts a wait only between scenes.
         voice: { az: "Bəs qəbzdə məhsul azdırsa? Başqa qəbz göndəririk: burada kampaniya məhsulundan yalnız biri var." },
         do: async (p, l, h) => {
-          await h.click(LC("win-another"));
+          await h.click(LC("win-take"));
           await waitFor(p, LC("win-shoot"));
           lcReading("few");
           await lcSend(p, "receipt-few.jpg");
@@ -4277,7 +4282,7 @@ export default {
       },
     ],
   },
-  // 3 of 5: receipts the system left to a person.
+  // 3 of 6: receipts the system left to a person.
   "loyalty-campaigns-receipts": {
     get route() { return lcTab("receipts"); },
     title: { az: "Mübahisəli qəbzlər" },
@@ -4294,7 +4299,7 @@ export default {
         },
       },
       {
-        voice: { az: "Solda qəbzin şəkli var. Sağda isə bu qəbzin niyə sizə gəldiyi yazılıb: mağaza məhsulun adını öz bildiyi kimi qısaldıb. Aşağıda sistemin nəyi yoxladığı və qəbzdə nə oxuduğu görünür." },
+        voice: { az: "Solda qəbzin şəkli var. Sağda isə bu qəbzin niyə sizə gəldiyi yazılıb: mağaza məhsulun adını öz bildiyi kimi qısaldıb. Aşağıda sistemin nəyi yoxladığı və qəbzdən nə oxuduğu görünür: məhsullar, sayı və qiymətləri." },
         do: async (p, l, h) => {
           await h.hover("[data-testid='receipt-detail'] img");
           await h.holdUntil(0.25);
@@ -4358,7 +4363,7 @@ export default {
       },
     ],
   },
-  // 4 of 5: a prize is handed over by its code, once.
+  // 4 of 6: a prize is handed over by its code, once.
   "loyalty-campaigns-prizes": {
     get route() { return lcTab("prizes"); },
     title: { az: "Hədiyyəni təhvil vermək" },
@@ -4409,19 +4414,80 @@ export default {
       },
     ],
   },
-  // 5 of 5: figures, and a change of the rules through a second person.
+  // 5 of 6: who sells at what price, from the receipts themselves (owner 2026-12-23).
+  "loyalty-campaigns-prices": {
+    get route() { return lcTab("prices"); },
+    title: { az: "Kim neçəyə satır" },
+    posterAfterScene: 3,
+    scenes: [
+      {
+        ready: LC("price-store"),
+        voice: { az: "Malınızı mağazalar satır və qiyməti onlar qoyur. Bunu öyrənmək üçün mağazaları gəzmək lazım deyil: alıcılar qəbz göndərir, «Qiymətlər» vərəqi isə hər satış yerində çayınızın neçəyə satıldığını göstərir." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-tab-prices"));
+          await h.holdUntil(0.4);
+          await h.hover("[data-testid='prices-shelf'] h2");
+          await h.holdUntil(0.75);
+          await h.moveTo("[data-testid='price-store']:nth-child(1)");
+        },
+      },
+      {
+        voice: { az: "Aşağıda həmin qəbzlərdə başqa nə alındığı yazılıb: neçə qəbzdə var və neçəyədir. Bu siyahıda rəqibin çayı da var. «Rəqibdir» düyməsini basırıq və hansı məhsulumuzla müqayisə olunacağını seçirik." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='prices-others'] h2");
+          await h.holdUntil(0.35);
+          await h.moveTo("[data-testid='other-row']:has-text('CAY SULTAN')");
+          await h.holdUntil(0.66);
+          await h.click("[data-testid='other-row']:has-text('CAY SULTAN') [data-testid='rival-mark']");
+          await waitFor(p, LC("rival-against"));
+          await h.holdUntil(0.9);
+          await h.click(LC("rival-against"));
+          await waitFor(p, LC("prices-note"));
+        },
+      },
+      {
+        voice: { az: "İndi hər mağazada iki qiymət yan-yanadır: göy nöqtə bizim çay, narıncı isə rəqib. Ən yuxarıda rəqibin sizdən ən çox ucuz olduğu yer durur, fərq də sağda yazılıb." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='prices-shelf'] h2");
+          await h.holdUntil(0.35);
+          await h.moveTo("[data-testid='price-store']:nth-child(1) [role='img']");
+          await h.holdUntil(0.75);
+          await h.moveTo("[data-testid='price-store']:nth-child(1) [data-testid='price-gap']");
+        },
+      },
+      {
+        voice: { az: "Başqa yerdə isə rəqib bahadır. Hər yerdə son qəbzdəki qiymət göstərilir. Dəqiq rəqəmləri cədvəl kimi də açmaq olar." },
+        do: async (p, l, h) => {
+          await h.hover("[data-testid='price-store']:nth-child(3) [data-testid='price-gap']");
+          await h.holdUntil(0.6);
+          await h.click("[data-testid='prices-shelf'] summary");
+        },
+      },
+      {
+        voice: { az: "Bütün sətirləri Excel-ə yükləyə bilərsiniz. Yadda saxlayın: burada bütün bazar yox, yalnız bu kampaniyaya qəbz göndərənlərin aldıqları görünür. Qəbz çoxaldıqca şəkil də dəqiqləşir." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-export"));
+          await h.holdUntil(0.5);
+          await h.moveTo(LC("campaign-tab-receipts"));
+        },
+      },
+    ],
+  },
+  // 6 of 6: figures, and a change of the rules through a second person.
   "loyalty-campaigns-rules": {
     get route() { return lcTab("overview"); },
     title: { az: "Nəticələr və qaydaların dəyişməsi" },
     posterAfterScene: 2,
     scenes: [
       {
-        ready: LC("campaign-now"),
-        voice: { az: "«İcmal» açılanda ən yuxarıda indi nə etməli olduğunuz yazılıb. Rauf termosların sayını yüz əllidən iki yüzə qaldırmağı təklif edib. Başlamış kampaniyanın qaydalarını bir nəfər təkbaşına dəyişə bilmir: qərarı ikinci əməkdaş verir." },
+        ready: LC("campaign-pending"),
+        voice: { az: "Kampaniyanı açanda gözləyən dəyişiklik ən yuxarıda görünür. Rauf termosların sayını yüz əllidən iki yüzə qaldırmağı təklif edib. Cədvəldə indi işləyən qayda və təklif olunan yan-yanadır. Başlamış kampaniyanın qaydalarını bir nəfər təkbaşına dəyişə bilmir: qərarı ikinci əməkdaş verir." },
         do: async (p, l, h) => {
-          await h.hover(LC("campaign-now"));
-          await h.holdUntil(0.3);
-          await h.moveTo("[data-testid='campaign-pending'] p");
+          await h.hover("[data-testid='campaign-pending'] h2");
+          await h.holdUntil(0.4);
+          await h.moveTo("[data-testid='campaign-pending'] tbody tr td:nth-child(2)");
+          await h.holdUntil(0.6);
+          await h.moveTo("[data-testid='campaign-pending'] tbody tr td:nth-child(3)");
         },
       },
       {
@@ -4461,6 +4527,17 @@ export default {
           await h.hover("[data-testid='campaign-log'] li:nth-child(1)");
           await h.holdUntil(0.6);
           await h.moveTo("[data-testid='campaign-log'] li:nth-child(4)");
+        },
+      },
+      {
+        voice: { az: "Özünüz nəyisə dəyişmək istəsəniz, adın yanındakı «Redaktə et» düyməsini basın: həmin addımlar açılır. Ad və mağazalar dərhal dəyişir, tarix, məhsul və hədiyyələr isə təsdiqdən sonra." },
+        do: async (p, l, h) => {
+          await h.hover(LC("campaign-edit"));
+          await h.holdUntil(0.35);
+          await h.click(LC("campaign-edit"));
+          await waitFor(p, LC("campaign-form"));
+          await h.holdUntil(0.6);
+          await h.moveTo(LC("step-products"));
         },
       },
       {
