@@ -114,3 +114,28 @@ export function withoutCompanyTerms(foldedSentence: string, company: CompanyTerm
   }
   return text
 }
+
+// ── What a colleague already wrote ──────────────────────────────────────────
+
+/**
+ * «Rauf sizə 172 000 AZN yazmışdı»: with «AI müştərini xatırlayır» on (lib/inbox/ai-memory) the AI reads
+ * what employees wrote in this conversation and may refer to it. The guard knows «write», «answer»,
+ * «inform» only as promises, so the sentence was dropped together with the price in it, and a person was
+ * called for a question the AI had answered (found on 2026-12-23). Past tense only: «yazacaq», «напишет»,
+ * «will write» stay promises, and so does everything else in the same clause.
+ */
+const ALREADY_SAID_RE = new RegExp(
+  [
+    String.raw`${START}yaz(?:mis|ib|di(?!r))\p{L}*`,
+    String.raw`${START}(?:cavab|melumat)\s+ver(?:mis|ib|di(?!r))\p{L}*`,
+    String.raw`${START}(?:написал|писал|ответил|отвечал|сообщил|сообщал)\p{L}*`,
+    // «You will be told» is a promise in a past form.
+    String.raw`${START}(?<!be\s)(?<!being\s)(?:wrote|written|told|messaged|replied)${END}`,
+  ].join("|"),
+  "giu",
+)
+
+/** The clause without its report of what was already written — what is left is judged as before. */
+export function withoutReportedWords(foldedClause: string): string {
+  return foldedClause.replace(ALREADY_SAID_RE, " ")
+}

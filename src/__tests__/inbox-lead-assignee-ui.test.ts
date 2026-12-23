@@ -152,6 +152,8 @@ async function openDialog() {
   expect(open, "the conversation offers to make a lead").toBeTruthy()
   await click(open!)
   expect(create(), "the dialog is open").toBeTruthy()
+  // Opening the conversation marks it read, as opening it from the list does; what follows is the dialog's.
+  sent = []
 }
 
 describe("the lead dialog with nobody in the Sales role", () => {

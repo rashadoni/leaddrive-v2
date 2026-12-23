@@ -665,8 +665,9 @@ export function FollowUpRuleScreen() {
         </aside>
       </div>
 
-      {/* Stays at the bottom of the working area while the form scrolls; never over the menu. */}
-      <div className="sticky bottom-0 z-10 -mx-4 border-t bg-background/95 backdrop-blur sm:-mx-6">
+      {/* Stays at the bottom of the working area while the form scrolls; never over the menu. The negative offsets are
+          the layout's own padding: without them the form shows through in the strip under the bar. */}
+      <div className="sticky -bottom-3 z-10 -mx-4 border-t bg-background/95 backdrop-blur sm:-bottom-4 sm:-mx-6 lg:-bottom-8">
         <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3 sm:px-6">
           <p className={cn("min-w-0 flex-1 text-xs", problem ? "text-red-600" : "text-muted-foreground")} role="status" data-testid="follow-up-state">
             {problem ? (problem.where === "form" ? problem.text : t("fixAbove")) : saving ? t("saving") : dirty ? t("unsaved") : justSaved ? t("saved") : t("noChanges")}
