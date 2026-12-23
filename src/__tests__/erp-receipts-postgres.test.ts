@@ -153,6 +153,7 @@ ${readFileSync("prisma/migrations/20270310090000_erp_document_frame/migration.sq
 ${readFileSync("prisma/migrations/20270311090000_erp_receipt_posting/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270314090000_erp_sale_posting/migration.sql", "utf8")}
 ${readFileSync("prisma/migrations/20270315090000_erp_stock_in_out/migration.sql", "utf8")}
+${readFileSync("prisma/migrations/20270316090000_erp_transfer_stocktaking/migration.sql", "utf8")}
 GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}";
 -- What the migration takes from the application role in production, where it is not the owner.
 REVOKE UPDATE, DELETE, TRUNCATE ON TABLE "erp_postings", "wh_stock_moves", "erp_posting_receipts" FROM "${scratch!.role}";
@@ -397,7 +398,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE "wh_balances" FROM "${scratch!.
     const source = card(await receipt("second", [line("item-a", "4", "2"), line("item-b", "1", "5")]))
     const transfer = card(await call(basedOn.POST(req(`/documents/receipt/${source.id}/based-on`, "POST", { kind: "transfer" }), ctx({ kind: "receipt", id: source.id }))))
     expect([transfer.kind, transfer.state, transfer.legalEntityId, transfer.warehouseId]).toEqual(["transfer", "draft", "ld", "second"])
-    expect(transfer.lines.map(({ itemId, quantity, price }) => [itemId, quantity, price])).toEqual([["item-a", "4.000", "2.00"], ["item-b", "1.000", "5.00"]])
+    // A transfer holds no price (rule B-421).
+    expect(transfer.lines.map(({ itemId, quantity, price }) => [itemId, quantity, price])).toEqual([["item-a", "4.000", "0.00"], ["item-b", "1.000", "0.00"]])
     expect(transfer.number).toBe("LD00-000001")
     const sale = card(await call(basedOn.POST(req(`/documents/receipt/${source.id}/based-on`, "POST", { kind: "sale" }), ctx({ kind: "receipt", id: source.id }))))
     expect([sale.kind, sale.state]).toEqual(["sale", "draft"])

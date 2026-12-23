@@ -11,7 +11,7 @@ import { Check, CircleDashed, FileText, Loader2, Trash2, X } from "lucide-react"
 import { useErpProblem, warehouseRequest } from "@/components/erp/request"
 import { Button } from "@/components/ui/button"
 import { formatFigure, SCALE } from "@/lib/erp/document-math"
-import { DOCUMENT_PAGES, documentDateText, type DocumentKind } from "@/lib/erp/documents"
+import { DOCUMENT_PAGES, documentDateText, hasSums, type DocumentKind } from "@/lib/erp/documents"
 import type { LinkedDocument } from "@/lib/erp/linked-documents-store"
 import { cn } from "@/lib/utils"
 
@@ -50,7 +50,7 @@ export function LinkedDocuments({ kind, id, version, onClose }: { kind: Document
                 {one.current
                   ? <span className="font-semibold" aria-current="true">{name}</span>
                   : <Link href={one.kind === "invoice" ? `/invoices/${one.id}` : `${DOCUMENT_PAGES[one.kind]}/${one.id}`} className="hover:underline">{name}</Link>}
-                <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>
+                {(one.kind === "invoice" || hasSums(one.kind)) && <span className="ml-auto whitespace-nowrap tabular-nums text-muted-foreground">{formatFigure(one.total, SCALE.money)} {one.currency}</span>}
               </li>
             )
           })}

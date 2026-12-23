@@ -414,6 +414,15 @@ CREATE POLICY tenant_isolation ON "${table}"
       expect(res.guardForcedHandoff).toBeFalsy()
     })
 
+    it("may say whose word it was: «yazmışdı» is a report, not a promise to write", async () => {
+      await remember(true)
+      const conv = await pricedThread()
+      claude.answer = "2 otaqlı mənzil üçün əməkdaşımız sizə 145 000 AZN-dən yazmışdı."
+      const res = await answer(conv, "Yekun qiymət nədir?")
+      expect(res.reply).toBe("2 otaqlı mənzil üçün əməkdaşımız sizə 145 000 AZN-dən yazmışdı.")
+      expect(res.escalate).toBe(false)
+    })
+
     it("a price only the customer named is still stopped, and a person is called", async () => {
       await remember(true)
       const conv = await pricedThread()

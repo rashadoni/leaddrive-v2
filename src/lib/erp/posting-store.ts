@@ -206,3 +206,12 @@ export async function stockOn(tx: Tx, orgId: string, place: { legalEntityId: str
      GROUP BY "itemId"`) as { itemId: string; quantity: string }[]
   return new Map(rows.map((row) => [row.itemId, fromUnits(toUnits(row.quantity, SCALE.quantity), SCALE.quantity)]))
 }
+
+/** Everything a warehouse holds of an organization's goods at a moment: the items whose sum is not nothing. */
+export async function stockOfWarehouse(tx: Tx, orgId: string, place: { legalEntityId: string; warehouseId: string; at: string }): Promise<Map<string, string>> {
+  const rows = (await tx.$queryRaw`
+    SELECT "itemId", SUM(CASE "direction" WHEN 'in' THEN "quantity" ELSE -"quantity" END)::text AS "quantity" FROM "wh_stock_moves"
+     WHERE "organizationId" = ${orgId} AND "legalEntityId" = ${place.legalEntityId} AND "warehouseId" = ${place.warehouseId} AND "date" <= ${place.at}::timestamp
+     GROUP BY "itemId" HAVING SUM(CASE "direction" WHEN 'in' THEN "quantity" ELSE -"quantity" END) <> 0`) as { itemId: string; quantity: string }[]
+  return new Map(rows.map((row) => [row.itemId, fromUnits(toUnits(row.quantity, SCALE.quantity), SCALE.quantity)]))
+}

@@ -4,8 +4,9 @@
  * The frame every document of the books shares: the form — organization, number, date with the time, «Цены и валюта»
  * with «НДС сверху» / «НДС в сумме», the lines with «% НДС», «НДС», «Всего», the comment — and the list (card 014).
  * A document names the fields of its own head (`fields`): «Накладная №» and «от», «Контрагент», «Договор», «Склад»
- * (card 015), «Счет на оплату», «Банковский счет», «Расчеты» (016), «Инвентаризация», «Тип цен», «Основание» (017); its
- * kind says what a line holds: a price with VAT, a price alone, nothing, or a warehouse and «Стоимость». Commands come as the cards bring them: «Записать»,
+ * (card 015), «Счет на оплату», «Банковский счет», «Расчеты» (016), «Инвентаризация», «Тип цен», «Основание» (017),
+ * «Получатель», «Ответственный» (018); its kind says what a line holds: a price with VAT, a price alone, nothing, a
+ * warehouse and «Стоимость», or «Кол-во учет» beside «Кол-во факт». Commands come as the cards bring them: «Записать»,
  * «Провести», «Провести и закрыть», «Отменить проведение», «Создать на основании», «Пометить на удаление / Снять
  * пометку», «Связанные документы». No field «Статус»: a marked document is struck through, as in the program.
  */
@@ -18,7 +19,9 @@ import { toast } from "sonner"
 import { FieldProblem, PROBLEM_FIELD } from "@/components/contracts/field-problem"
 import { SettingsPage } from "@/components/erp/settings-page"
 import { ErpError, useErpProblem, warehouseRequest } from "@/components/erp/request"
-import { InvoiceField, InvoiceDifference, FillMenu } from "@/components/erp/sale-invoice-field"
+import { InvoiceField, InvoiceDifference } from "@/components/erp/sale-invoice-field"
+import { FillMenu, type Filling } from "@/components/erp/fill-menu"
+import { StocktakingField } from "@/components/erp/stocktaking-field"
 import { LinkedDocuments } from "@/components/erp/linked-documents"
 import { OpeningFile } from "@/components/erp/opening-file"
 import { useLegalEntityFilter } from "@/components/erp/legal-entity-filter"
@@ -31,7 +34,7 @@ import {
   type LineFigures, type PriceMode, type VatRate,
 } from "@/lib/erp/document-math"
 import {
-  DOCUMENT_LIMITS, DOCUMENT_PAGES, documentDateText, figuresOf, incomingNumberOf, LINE_FORM,
+  deviationOf, DOCUMENT_LIMITS, DOCUMENT_PAGES, documentDateText, figuresOf, hasSums, incomingNumberOf, LINE_FORM,
   type DocumentCommand, type DocumentKind, type Operation,
 } from "@/lib/erp/documents"
 import type { DocumentCard, DocumentHead } from "@/lib/erp/documents-store"
@@ -45,24 +48,34 @@ interface FormLine {
   key: string; itemId: string; itemName: string; unit: string; quantity: string; price: string; vatRate: VatRate
   /** «Склад» and «Стоимость» of a line of the opening stock (rule A-81). */
   warehouseId: string; warehouseName: string; cost: string
+  /** «Кол-во учет» of a stocktaking's line, as the books say it; "" — not read yet (rule B-432). */
+  accounted: string
 }
 interface Form {
   legalEntityId: string; date: string; priceMode: PriceMode; comment: string; lines: FormLine[]
   operation: Operation | null; counterpartyId: string; counterpartyName: string; warehouseId: string
   incomingNumber: string; incomingDate: string; invoiceId: string; basis: string; costAccountsInLines: boolean
+  toWarehouseId: string; responsible: string; stocktakingId: string
 }
 /** The fields of a document's own head, in the order the program shows them. */
 export type HeadField = "operation" | "incoming" | "counterparty" | "contract" | "invoice" | "warehouse" | "bank" | "settlement"
-  | "inventory" | "priceKind" | "costAccounts" | "basis"
+  | "inventory" | "priceKind" | "costAccounts" | "basis" | "toWarehouse" | "responsible"
 /** The accounts of a line (rules B-403, B-413): columns that stay empty until the accounts come (cards 023–026). */
-export type AccountColumn = "account" | "vatAccount" | "incomeAccount" | "costAccount"
-const ACCOUNT_CELL: Record<AccountColumn, string> = { account: "account", vatAccount: "vat-account", incomeAccount: "income-account", costAccount: "cost-account" }
+export type AccountColumn = "account" | "vatAccount" | "incomeAccount" | "costAccount" | "senderAccount" | "recipientAccount"
+  // The value of a stocktaking's line comes with them (rules B-432, B-435).
+  | "countPrice" | "factAmount" | "accountedAmount"
+const ACCOUNT_CELL: Record<AccountColumn, string> = {
+  account: "account", vatAccount: "vat-account", incomeAccount: "income-account", costAccount: "cost-account", senderAccount: "sender-account", recipientAccount: "recipient-account",
+  countPrice: "count-price", factAmount: "fact-amount", accountedAmount: "accounted-amount",
+}
 /** The kinds whose lines stand on a tab of their own name (rules B-444, B-454, B-461); its neighbour, the accounts, comes with card 026. */
 const TABS: readonly DocumentKind[] = ["surplus", "writeoff", "requisition"]
 /** A long opening stock is drawn by parts: thousands of rows of fields at once would hold the page. */
 const LINES_AT_ONCE = 100
 /** The fields a document must have to be posted: said at their place before anything is sent. */
-const POSTING_NEEDS: readonly HeadField[] = ["counterparty", "warehouse"]
+const POSTING_NEEDS: readonly { field: HeadField; id: "counterpartyId" | "warehouseId" | "toWarehouseId" }[] = [
+  { field: "counterparty", id: "counterpartyId" }, { field: "warehouse", id: "warehouseId" }, { field: "toWarehouse", id: "toWarehouseId" },
+]
 const pressKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `press-${Date.now()}-${Math.random().toString(36).slice(2)}`)
 
 let keys = 0
@@ -75,10 +88,12 @@ const toForm = (card: DocumentCard): Form => ({
   operation: card.operation ?? null, counterpartyId: card.counterpartyId ?? "", counterpartyName: card.counterpartyName ?? "",
   warehouseId: card.warehouseId ?? "", incomingNumber: card.incomingNumber ?? "", incomingDate: card.incomingDate ?? "",
   invoiceId: card.invoiceId ?? "", basis: card.basis ?? "", costAccountsInLines: card.costAccountsInLines === true,
+  toWarehouseId: card.toWarehouseId ?? "", responsible: card.responsible ?? "", stocktakingId: card.stocktaking?.id ?? "",
   lines: card.lines.map((line) => ({
     key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit,
     quantity: shown(line.quantity, SCALE.quantity), price: optionalFigure(card.kind, "price", line.price), vatRate: line.vatRate,
     warehouseId: line.warehouseId ?? "", warehouseName: line.warehouseName ?? "", cost: optionalFigure(card.kind, "cost", line.amount),
+    accounted: line.accounted ?? "",
   })),
 })
 /** A price or a cost that may be left empty is shown empty when it is nothing. */
@@ -87,7 +102,7 @@ function optionalFigure(kind: DocumentKind, field: "price" | "cost", value: stri
   const nothing = !/[1-9]/.test(value)
   return nothing && LINE_FORM[kind] !== "vat" ? "" : shown(value, field === "price" ? SCALE.price : SCALE.money)
 }
-const NEW_LINE = { price: "", vatRate: "18" as VatRate, warehouseId: "", warehouseName: "", cost: "" }
+const NEW_LINE = { price: "", vatRate: "18" as VatRate, warehouseId: "", warehouseName: "", cost: "", accounted: "" }
 
 /** The lines an invoice gives, as the form holds them. */
 const filledLines = (lines: readonly FilledLine[]): FormLine[] => lines.map((line) => ({
@@ -298,6 +313,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const lineForm = LINE_FORM[kind]
   /** The opening stock names a warehouse in each line, the program's column «Hesab» standing first (rule A-81). */
   const byWarehouse = lineForm === "cost"
+  const counting = lineForm === "count"
 
   const take = useCallback((next: DocumentCard) => {
     setCard(next)
@@ -311,6 +327,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
         const answer = await warehouseRequest<{ document: {
           legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId?: string | null; operation?: Operation | null; commands: DocumentCommand[]
           counterpartyId?: string | null; counterpartyName?: string; invoice?: InvoiceGlance | null; lines?: FilledLine[]; left?: LeftLine[]
+          responsible?: string
         }; legalEntities: Entity[]; invoicesOpen?: boolean }>(`${base}/new${fromInvoice ? `?invoice=${encodeURIComponent(fromInvoice)}` : ""}`)
         setEntities(answer.legalEntities)
         setCommands(answer.document.commands)
@@ -318,7 +335,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
           legalEntityId: answer.document.legalEntityId ?? "", date: answer.document.date, priceMode: answer.document.priceMode, comment: "", lines: filledLines(answer.document.lines ?? []),
           operation: answer.document.operation ?? null, counterpartyId: answer.document.counterpartyId ?? "", counterpartyName: answer.document.counterpartyName ?? "",
           warehouseId: answer.document.warehouseId ?? "", incomingNumber: "", incomingDate: "", invoiceId: answer.document.invoice?.id ?? "",
-          basis: "", costAccountsInLines: false,
+          basis: "", costAccountsInLines: false, toWarehouseId: "", responsible: answer.document.responsible ?? "", stocktakingId: "",
         })
         setInvoice(answer.document.invoice ?? null)
         setLeft(answer.document.left ?? [])
@@ -362,9 +379,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
     if (!form.legalEntityId) return { field: "legalEntityId", line: 0 }
     if (has("incoming") && incomingNumberOf(form.incomingNumber) === null) return { field: "incomingNumber", line: 0 }
     if (posting) {
-      for (const field of POSTING_NEEDS) {
-        if (has(field) && !(field === "counterparty" ? form.counterpartyId : form.warehouseId)) return { field: `${field}Id`, line: 0 }
-      }
+      for (const { field, id: needed } of POSTING_NEEDS) if (has(field) && !form[needed]) return { field: needed, line: 0 }
     }
     for (const [index, line] of form.lines.entries()) {
       if (!line.itemId) return { field: "itemId", line: index + 1 }
@@ -397,6 +412,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
           ...(lineForm === "vat" ? { price: line.price, vatRate: line.vatRate } : {}),
           ...(lineForm === "price" && line.price.trim() ? { price: line.price } : {}),
           ...(byWarehouse ? { warehouseId: line.warehouseId, ...(line.cost.trim() ? { cost: line.cost } : {}) } : {}),
+          ...(counting && line.accounted ? { accounted: line.accounted } : {}),
         })),
         ...(has("operation") && form.operation ? { operation: form.operation } : {}),
         ...(has("counterparty") ? { counterpartyId: form.counterpartyId || null } : {}),
@@ -405,6 +421,9 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
         ...(has("invoice") ? { invoiceId: form.invoiceId || null } : {}),
         ...(has("basis") ? { basis: form.basis } : {}),
         ...(has("costAccounts") ? { costAccountsInLines: form.costAccountsInLines } : {}),
+        ...(has("toWarehouse") ? { toWarehouseId: form.toWarehouseId || null } : {}),
+        ...(has("responsible") ? { responsible: form.responsible } : {}),
+        ...(has("inventory") ? { stocktakingId: form.stocktakingId || null } : {}),
         ...(posting ? { post: true, key: pressKey() } : {}),
       }
       const answer = card
@@ -474,13 +493,44 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
       setBusy(false)
     }
   }
+  /** What the warehouse of a stocktaking holds at its date (rule B-435). */
+  const readStock = () => {
+    const query = new URLSearchParams({ organization: form!.legalEntityId, warehouse: form!.warehouseId, at: form!.date })
+    return warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?${query.toString()}`)
+  }
+  const filling = async (run: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await run()
+      setFailed("")
+    } catch (error) {
+      setFailed(problemText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** «Anbarda qalıqlar üzrə doldurmaq»: a line for each item the warehouse holds; the count starts from what the books say. */
+  const fillByStock = () => filling(async () => {
+    const { lines } = await readStock()
+    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity), accounted: line.quantity })) })
+  })
+  /** The second item of the menu: «Кол-во учет» of the lines read again; «Кол-во факт» stays as counted. */
+  const refillAccounted = () => filling(async () => {
+    const held = new Map((await readStock()).lines.map((line) => [line.itemId, line.quantity]))
+    setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.itemId ? { ...line, accounted: held.get(line.itemId) ?? "0.000" } : line)) }))
+  })
+  /** «İnventarizasiya üzrə doldurmaq» (rule B-444): what the chosen stocktaking found over. */
+  const fillByStocktaking = () => filling(async () => {
+    const { lines } = await warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?stocktaking=${encodeURIComponent(form!.stocktakingId)}`)
+    change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity) })) })
+  })
   /** «Подбор» hands its lines over: a line for each item taken, the price to be typed. */
   const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
     setForm((before) => {
       if (!before) return before
       const lines = [...before.lines]
       for (const { item, quantity } of picked) {
-        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, vatRate: item.vatRate ?? "18" })
+        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, vatRate: item.vatRate ?? "18", accounted: counting ? item.stock : "" })
       }
       return { ...before, lines }
     })
@@ -495,6 +545,15 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const problemLine = (field: string, line = 0) => (isProblem(field, line) ? <FieldProblem text={t(`problems.${field}` as never)} testId={`problem-${field}-${line}`} /> : null)
   const primaryIs = commands.includes("postAndClose") ? "postAndClose" : "write"
   const canPick = editable && Boolean(form?.legalEntityId && form?.warehouseId)
+  const typed = Boolean(form?.lines.length)
+  const fillings: Filling[] = !form ? [] : [
+    ...(has("invoice") && invoicesOpen ? [{ key: "by-invoice", label: t("fill.byInvoice"), needs: form.invoiceId ? "" : t("fill.needsInvoice"), asks: typed ? t("fill.replaces") : "", onFill: () => void fillByInvoice() }] : []),
+    ...(counting ? [
+      { key: "by-stock", label: t("fill.byStock"), needs: canPick ? "" : t("pick.needsWarehouse"), asks: typed ? t("fill.replacesByStock") : "", onFill: () => void fillByStock() },
+      { key: "accounted", label: t("fill.accounted"), needs: canPick ? "" : t("pick.needsWarehouse"), asks: "", onFill: () => void refillAccounted() },
+    ] : []),
+    ...(kind === "surplus" ? [{ key: "by-stocktaking", label: t("fill.byStocktaking"), needs: form.stocktakingId ? "" : t("fill.needsStocktaking"), asks: typed ? t("fill.replacesByStocktaking") : "", onFill: () => void fillByStocktaking() }] : []),
+  ]
   /** «Счета затрат на закладке «Материалы»»: the tick opens its column in the lines (rule B-461). */
   const accountColumns = form?.costAccountsInLines ? [...accounts, "costAccount" as const] : accounts
   const bankAccount = entities.find((one) => one.id === form?.legalEntityId)?.bankAccount ?? ""
@@ -627,7 +686,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
             )}
             {has("warehouse") && (
               <div>
-                <Label htmlFor="document-warehouse">{t("head.warehouse")}</Label>
+                <Label htmlFor="document-warehouse">{t(has("toWarehouse") ? "head.sender" : "head.warehouse")}</Label>
                 <select id="document-warehouse" value={form.warehouseId} disabled={!editable} onChange={(event) => change({ warehouseId: event.target.value })}
                   className={cn("mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm", isProblem("warehouseId") && PROBLEM_FIELD)} data-testid="document-warehouse">
                   <option value="">{t("head.chooseWarehouse")}</option>
@@ -637,12 +696,27 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                 {problemLine("warehouseId")}
               </div>
             )}
-            {/* The document it is made from; «Инвентаризация товаров» itself comes with card 018. */}
-            {has("inventory") && (
+            {has("toWarehouse") && (
               <div>
-                <Label htmlFor="document-inventory">{t("head.inventory")}</Label>
-                <Input id="document-inventory" value="" readOnly placeholder={t("head.noInventory")} className="mt-1.5 bg-muted/40" data-testid="document-inventory" />
+                <Label htmlFor="document-to-warehouse">{t("head.recipient")}</Label>
+                <select id="document-to-warehouse" value={form.toWarehouseId} disabled={!editable} onChange={(event) => change({ toWarehouseId: event.target.value })}
+                  className={cn("mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm", isProblem("toWarehouseId") && PROBLEM_FIELD)} data-testid="document-to-warehouse">
+                  <option value="">{t("head.chooseWarehouse")}</option>
+                  {warehouses.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
+                  {form.toWarehouseId && !warehouses.some((one) => one.id === form.toWarehouseId) && card?.toWarehouseName && <option value={form.toWarehouseId}>{card.toWarehouseName}</option>}
+                </select>
+                {problemLine("toWarehouseId")}
               </div>
+            )}
+            {has("responsible") && (
+              <div>
+                <Label htmlFor="document-responsible">{t("head.responsible")}</Label>
+                <Input id="document-responsible" value={form.responsible} disabled={!editable} maxLength={DOCUMENT_LIMITS.responsible} onChange={(event) => change({ responsible: event.target.value })} className="mt-1.5" data-testid="document-responsible" autoComplete="off" />
+              </div>
+            )}
+            {has("inventory") && (
+              <StocktakingField chosen={card?.stocktaking ?? null} value={form.stocktakingId} legalEntityId={form.legalEntityId} warehouseId={form.warehouseId} disabled={!editable}
+                onPick={(one) => change({ stocktakingId: one })} />
             )}
             {has("priceKind") && (
               <div>
@@ -699,7 +773,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                     {byWarehouse && accountColumns.map((column) => <th key={column} className="px-3 py-2.5" data-account={column}>{t("lines.openingAccount")}</th>)}
                     <th className="px-3 py-2.5">{t("lines.item")}</th>
                     {byWarehouse && <th className="px-3 py-2.5">{t("lines.warehouse")}</th>}
-                    <th className="px-3 py-2.5 text-right">{t("lines.quantity")}</th>
+                    <th className="px-3 py-2.5 text-right">{t(counting ? "lines.fact" : "lines.quantity")}</th>
+                    {counting && (
+                      <>
+                        <th className="px-3 py-2.5 text-right">{t("lines.accounted")}</th>
+                        <th className="px-3 py-2.5 text-right">{t("lines.deviation")}</th>
+                      </>
+                    )}
                     {(lineForm === "vat" || lineForm === "price") && (
                       <>
                         <th className="px-3 py-2.5 text-right">{t("lines.price")}</th>
@@ -732,7 +812,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                         {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 py-2 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-3 py-1.5">
                           <ItemPicker line={line} disabled={!editable} invalid={isProblem("itemId", no)}
-                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18" })} />
+                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", accounted: "" })} />
                           {problemLine("itemId", no)}
                         </td>
                         {byWarehouse && (
@@ -752,6 +832,12 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                             aria-label={t("lines.quantity")} className={cn("h-8 w-28 text-right tabular-nums", isProblem("quantity", no) && PROBLEM_FIELD)} data-testid={`line-quantity-${no}`} />
                           {problemLine("quantity", no)}
                         </td>
+                        {counting && (
+                          <>
+                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid={`line-accounted-${no}`}>{line.accounted ? shown(line.accounted, SCALE.quantity) : "—"}</td>
+                            <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums" data-testid={`line-deviation-${no}`}>{ok && line.accounted ? shown(deviationOf(ok.quantity, line.accounted), SCALE.quantity) : "—"}</td>
+                          </>
+                        )}
                         {(lineForm === "vat" || lineForm === "price") && (
                           <>
                             <td className="px-3 py-1.5">
@@ -807,7 +893,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
               {editable ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" onClick={addLine} data-testid="line-add"><Plus className="size-4" aria-hidden /> {t("lines.add")}</Button>
-                  {has("invoice") && invoicesOpen && <FillMenu ready={Boolean(form.invoiceId)} replaces={form.lines.length > 0} busy={busy} onFill={() => void fillByInvoice()} />}
+                  {fillings.length > 0 && <FillMenu fillings={fillings} busy={busy} />}
                   {has("warehouse") && (
                     <Button variant="outline" size="sm" onClick={() => setPicking(true)} disabled={!canPick} title={canPick ? undefined : t("pick.needsWarehouse")} data-testid="line-pick">
                       <ListPlus className="size-4" aria-hidden /> {t("pick.open")}
@@ -816,7 +902,14 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                   {has("warehouse") && !canPick && <span className="text-xs text-muted-foreground">{t("pick.needsWarehouse")}</span>}
                 </div>
               ) : <span />}
-              {lineForm !== "quantity" && (
+              {/* The value of what was counted comes with the accounts: the foot of a stocktaking names its two sums (rule B-432). */}
+              {counting && (
+                <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm" data-testid="count-totals">
+                  <dt className="text-muted-foreground">{t("totals.fact")}</dt><dd className="text-right">—</dd>
+                  <dt className="text-muted-foreground">{t("totals.accounted")}</dt><dd className="text-right">—</dd>
+                </dl>
+              )}
+              {hasSums(kind) && (
                 <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm" data-testid="document-totals">
                   {lineForm === "vat" && <><dt className="text-muted-foreground">{t("totals.vat")}</dt><dd className="text-right tabular-nums" data-testid="total-vat">{shown(totals.vat, SCALE.money)}</dd></>}
                   <dt className="font-semibold">{t("totals.total")}</dt><dd className="text-right font-semibold tabular-nums" data-testid="total-total">{shown(totals.total, SCALE.money)}</dd>
@@ -853,12 +946,12 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
 const STATE_ICON = { draft: CircleDashed, posted: Check, marked: Trash2 } as const
 
 /** The columns of a list. The frame's own (card 014) and «Поступление»'s (rules B-401, E-02). */
-export type ListColumn = "date" | "number" | "counterparty" | "total" | "vat" | "net" | "warehouse" | "operation" | "organization" | "incomingDate" | "incomingNumber" | "author" | "comment"
+export type ListColumn = "date" | "number" | "counterparty" | "total" | "vat" | "net" | "warehouse" | "sender" | "recipient" | "responsible" | "operation" | "organization" | "incomingDate" | "incomingNumber" | "author" | "comment"
 const FRAME_COLUMNS: readonly ListColumn[] = ["date", "number", "organization", "total", "author", "comment"]
 const RIGHT: readonly ListColumn[] = ["total", "vat", "net"]
 const NARROW_HIDDEN: Partial<Record<ListColumn, string>> = {
   organization: "max-md:hidden", author: "max-lg:hidden", comment: "max-lg:hidden", vat: "max-lg:hidden", net: "max-lg:hidden",
-  warehouse: "max-md:hidden", operation: "max-xl:hidden", incomingDate: "max-lg:hidden", incomingNumber: "max-lg:hidden",
+  warehouse: "max-md:hidden", responsible: "max-lg:hidden", operation: "max-xl:hidden", incomingDate: "max-lg:hidden", incomingNumber: "max-lg:hidden",
 }
 /** «Сумма без НДС»: what is left of «Сумма» without the VAT. */
 const netOf = (totals: DocumentHead["totals"]) => fromUnits(toUnits(totals.total, SCALE.money) - toUnits(totals.vat, SCALE.money), SCALE.money)
@@ -889,7 +982,9 @@ export function DocumentList({ kind, title, back, pathOf, columns = FRAME_COLUMN
       case "total": return shown(row.totals.total, SCALE.money)
       case "vat": return shown(row.totals.vat, SCALE.money)
       case "net": return shown(netOf(row.totals), SCALE.money)
-      case "warehouse": return row.warehouseName
+      case "warehouse": case "sender": return row.warehouseName
+      case "recipient": return row.toWarehouseName
+      case "responsible": return row.responsible
       case "operation": return row.operation ? t(`operations.${row.operation}`) : ""
       case "organization": return row.legalEntityName
       case "incomingDate": return row.incomingDate ? row.incomingDate.split("-").reverse().join(".") : ""

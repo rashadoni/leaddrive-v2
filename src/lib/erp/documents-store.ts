@@ -3,24 +3,24 @@
  * «Записать», «Пометить на удаление» and «Снять пометку» (card 014); «Провести», «Провести и закрыть», «Отменить
  * проведение», a posted document corrected in place and «Создать на основании» (card 015); «Реализация» — the goods
  * leave the warehouse, the sale names its CRM invoice, «Связанные документы» (card 016); the documents without a
- * counterparty and «Ввод остатков», whose lines name their own warehouses (017). Each document adds its own fields to
- * this frame.
+ * counterparty and «Ввод остатков», whose lines name their own warehouses (017); «Перемещение» between two warehouses
+ * and «Инвентаризация», which only records the count (018). Each document adds its own fields to this frame.
  */
 import { prisma, logAudit } from "@/lib/prisma"
 import { ErpRefusal } from "@/lib/erp/legal-entity-store"
 import { zoneDay } from "@/lib/sequence-touch-digest"
 import { organizationTimezone } from "@/lib/ticketing/customer-locale"
 import { fold, rateOn, type VatRate } from "@/lib/erp/nomenclature"
-import { readWarehouses } from "@/lib/erp/warehouses-store"
-import { bringBookTo, stockOn, type StockLine } from "@/lib/erp/posting-store"
+import { readWarehouses, responsibleOnDay } from "@/lib/erp/warehouses-store"
+import { bringBookTo, stockOn, stockOfWarehouse, type StockLine } from "@/lib/erp/posting-store"
 import { fillFromInvoice, readInvoiceGlance } from "@/lib/erp/sale-invoice-store"
 import {
   documentTotals, fromUnits, SCALE, toUnits,
   type DocumentTotals, type LineFigures, type PriceMode,
 } from "@/lib/erp/document-math"
 import {
-  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, documentNumber, figuresOf, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
-  POSTED_KINDS, STOCK_DIRECTION, WITH_COUNTERPARTY,
+  BASED_ON, commandsOf, DEFAULT_PRICE_MODE, deviationOf, documentNumber, figuresOf, incomingNumberOf, LINE_FORM, linesLimit, OPERATION_KINDS,
+  POSTED_KINDS, STOCK_DIRECTION, WITH_COUNTERPARTY, WITHOUT_MOVES,
   type DocumentCommand, type DocumentInput, type DocumentKind, type DocumentState, type Operation,
 } from "@/lib/erp/documents"
 import type { FilledLine, InvoiceGlance, LeftLine } from "@/lib/erp/sale-invoice"
@@ -37,6 +37,8 @@ export interface DocumentLine extends Omit<LineFigures, "vatEntry"> {
   /** The line's own warehouse (rule A-81); null — the head names it. */
   warehouseId: string | null
   warehouseName: string
+  /** «Кол-во учет» of a stocktaking's line (rule B-432); null — the document has none. */
+  accounted: string | null
 }
 export interface DocumentHead {
   id: string
@@ -65,7 +67,14 @@ export interface DocumentHead {
   basis: string
   /** «Счета затрат на закладке «Материалы»» (rule B-461). */
   costAccountsInLines: boolean
+  /** «Получатель» (rule B-421). */
+  toWarehouseId: string | null
+  toWarehouseName: string
+  /** «Məsul şəxs» (rule B-431). */
+  responsible: string
 }
+/** The stocktaking an «Оприходование» or a «Списание» was made from (rules B-444, B-454). */
+export interface StocktakingGlance { id: string; number: string; date: string }
 export interface DocumentCard extends DocumentHead {
   lines: DocumentLine[]
   commands: DocumentCommand[]
@@ -73,6 +82,7 @@ export interface DocumentCard extends DocumentHead {
   basedOn: DocumentKind[]
   /** The invoice of «Счет на оплату» as it is now; null — none. */
   invoice: InvoiceGlance | null
+  stocktaking: StocktakingGlance | null
   /** «Банковский счет» of the organization, from its card; "" — it has none and the field is not shown (rule B-412). */
   bankAccount: string
   updatedAt: string
@@ -138,16 +148,21 @@ async function ratesOn(orgId: string, ids: readonly string[], day: string): Prom
   return new Map(ids.map((id) => [id, rateOn(history.get(id) ?? [], day) ?? "18"]))
 }
 
-interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null }
+interface CountedLine extends LineFigures { itemId: string; warehouseId: string | null; accounted: string | null }
 
 /** Every line counted, or the first line that cannot be: its place and what is wrong with it. */
-async function countLines(orgId: string, kind: DocumentKind, input: DocumentInput, day: string, mode: PriceMode): Promise<CountedLine[]> {
+async function countLines(orgId: string, kind: DocumentKind, input: DocumentInput, date: string, mode: PriceMode): Promise<CountedLine[]> {
+  const day = date.slice(0, 10)
   if (input.lines.length > linesLimit(kind)) throw new ErpRefusal("TOO_MANY_LINES", 400, { max: linesLimit(kind) })
   const itemIds = input.lines.map((line) => line.itemId)
   const ownWarehouse = LINE_FORM[kind] === "cost"
-  const [items, rates, warehouses] = await Promise.all([
+  const counting = LINE_FORM[kind] === "count"
+  // A line of a stocktaking that came without «Кол-во учет» takes it from the books at the document's date (rule B-432).
+  const unknown = counting && input.warehouseId ? input.lines.filter((line) => line.accounted === undefined).map((line) => line.itemId) : []
+  const [items, rates, warehouses, stock] = await Promise.all([
     itemsOf(orgId, itemIds), LINE_FORM[kind] === "vat" ? ratesOn(orgId, itemIds, day) : new Map<string, VatRate>(),
     ownWarehouse ? warehouseNames(orgId, ids(input.lines.map((line) => line.warehouseId ?? null))) : new Map<string, string>(),
+    unknown.length ? stockOn(prisma, orgId, { legalEntityId: input.legalEntityId, warehouseId: input.warehouseId as string, at: date }, [...new Set(unknown)]) : new Map<string, string>(),
   ])
   return input.lines.map((line, index) => {
     const item = items.get(line.itemId)
@@ -163,7 +178,13 @@ async function countLines(orgId: string, kind: DocumentKind, input: DocumentInpu
       const field = figures.problem === "tooBig" ? (ownWarehouse ? "cost" : "price") : figures.problem
       throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field, problem: figures.problem })
     }
-    return { ...figures, itemId: line.itemId, warehouseId: ownWarehouse ? line.warehouseId ?? null : null }
+    let accounted: string | null = null
+    if (counting) {
+      const counted = figuresOf(kind, { quantity: line.accounted ?? stock.get(line.itemId) ?? "0" }, mode)
+      if ("problem" in counted) throw new ErpRefusal("LINE_PROBLEM", 400, { line: index + 1, field: "accounted", problem: counted.problem })
+      accounted = counted.quantity
+    }
+    return { ...figures, itemId: line.itemId, warehouseId: ownWarehouse ? line.warehouseId ?? null : null, accounted }
   })
 }
 
@@ -177,7 +198,7 @@ async function warehouseNames(orgId: string, warehouseIds: readonly string[]): P
 const lineData = (orgId: string, documentId: string, lines: readonly CountedLine[]) => lines.map((line, index) => ({
   organizationId: orgId, documentId, lineNo: index + 1, itemId: line.itemId,
   quantity: line.quantity, price: line.price, amount: line.amount, vatRate: line.vatRate, vat: line.vat, total: line.total,
-  warehouseId: line.warehouseId,
+  warehouseId: line.warehouseId, accountedQuantity: line.accounted,
 }))
 
 // The number
@@ -208,10 +229,11 @@ interface HeadRow {
   comment: string; authorId: string; updatedAt: Date; operation: string | null; counterpartyId: string | null
   warehouseId: string | null; incomingNumber: string; incomingDate: Date | null; postingNo: number
   invoiceId: string | null; basedOnId: string | null; basis: string; costAccountsInLines: boolean
+  toWarehouseId: string | null; responsible: string
 }
 interface LineRow {
   documentId: string; lineNo: number; itemId: string; warehouseId: string | null
-  quantity: unknown; price: unknown; amount: unknown; vatRate: string; vat: unknown; total: unknown
+  quantity: unknown; price: unknown; amount: unknown; vatRate: string; vat: unknown; total: unknown; accountedQuantity: unknown
 }
 const decimal = (value: unknown, scale: number) => fromUnits(toUnits(String(value), scale), scale)
 
@@ -223,6 +245,7 @@ function linesOf(rows: readonly LineRow[], items: Map<string, { name: string; un
       quantity: decimal(row.quantity, SCALE.quantity), price: decimal(row.price, SCALE.price), amount: decimal(row.amount, SCALE.money),
       vatRate: row.vatRate as VatRate, vat, vatEntry: decimal(vat, SCALE.money), total: decimal(row.total, SCALE.money),
       warehouseId: row.warehouseId, warehouseName: row.warehouseId ? warehouses.get(row.warehouseId) ?? "" : "",
+      accounted: row.accountedQuantity === null || row.accountedQuantity === undefined ? null : decimal(row.accountedQuantity, SCALE.quantity),
     }
   })
 }
@@ -234,7 +257,7 @@ async function namesOf(orgId: string, rows: readonly HeadRow[]) {
     prisma.erpLegalEntity.findMany({ where: { organizationId: orgId, id: { in: ids(rows.map((row) => row.legalEntityId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
     prisma.user.findMany({ where: { organizationId: orgId, id: { in: ids(rows.map((row) => row.authorId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string | null }[]>,
     prisma.company.findMany({ where: { organizationId: orgId, id: { in: ids(rows.map((row) => row.counterpartyId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
-    prisma.erpWarehouse.findMany({ where: { organizationId: orgId, id: { in: ids(rows.map((row) => row.warehouseId)) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
+    prisma.erpWarehouse.findMany({ where: { organizationId: orgId, id: { in: ids(rows.flatMap((row) => [row.warehouseId, row.toWarehouseId])) } }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
   ])
   return {
     entity: new Map(entities.map((row) => [row.id, row.name])), user: new Map(users.map((row) => [row.id, row.name ?? ""])),
@@ -252,6 +275,7 @@ function headOf(row: HeadRow, lines: readonly { amount: string; vatEntry: string
     warehouseId: row.warehouseId, warehouseName: row.warehouseId ? names.warehouse.get(row.warehouseId) ?? "" : "",
     incomingNumber: row.incomingNumber, incomingDate: dayOf(row.incomingDate), invoiceId: row.invoiceId,
     basis: row.basis, costAccountsInLines: row.costAccountsInLines,
+    toWarehouseId: row.toWarehouseId, toWarehouseName: row.toWarehouseId ? names.warehouse.get(row.toWarehouseId) ?? "" : "", responsible: row.responsible,
   }
 }
 
@@ -289,10 +313,11 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
   const row: HeadRow | null = await prisma.erpDocument.findFirst({ where: { organizationId: orgId, kind, id } })
   if (!row) throw new ErpRefusal("DOCUMENT_NOT_FOUND", 404)
   const lineRows: LineRow[] = await prisma.erpDocumentLine.findMany({ where: { organizationId: orgId, documentId: id }, orderBy: { lineNo: "asc" } })
-  const [items, names, invoice, banks, warehouses] = await Promise.all([
+  const [items, names, invoice, banks, warehouses, stocktaking] = await Promise.all([
     itemsOf(orgId, lineRows.map((line) => line.itemId)), namesOf(orgId, [row]),
     row.invoiceId ? readInvoiceGlance(orgId, row.invoiceId) : null, bankAccounts(orgId, [row.legalEntityId]),
     warehouseNames(orgId, ids(lineRows.map((line) => line.warehouseId))),
+    MADE_FROM_STOCKTAKING.includes(kind) && row.basedOnId ? readStocktaking(orgId, row.basedOnId) : null,
   ])
   const lines = linesOf(lineRows, items, warehouses)
   return {
@@ -300,9 +325,18 @@ export async function readDocument(orgId: string, kind: DocumentKind, id: string
     lines: lines.map(({ vatEntry: _entry, ...line }) => line),
     commands: commandsOf(row.state as DocumentState, kind),
     basedOn: [...BASED_ON[kind]],
-    invoice, bankAccount: banks.get(row.legalEntityId) ?? "",
+    invoice, stocktaking, bankAccount: banks.get(row.legalEntityId) ?? "",
     updatedAt: row.updatedAt.toISOString(),
   }
+}
+
+/** The kinds that a stocktaking makes, and that may name one (rule B-434). */
+const MADE_FROM_STOCKTAKING: readonly DocumentKind[] = BASED_ON.stocktaking
+async function readStocktaking(orgId: string, id: string): Promise<StocktakingGlance | null> {
+  const row: { id: string; number: string; date: Date } | null = await prisma.erpDocument.findFirst({
+    where: { organizationId: orgId, kind: "stocktaking", id }, select: { id: true, number: true, date: true },
+  })
+  return row && { id: row.id, number: row.number, date: wallClock(row.date) }
 }
 
 /** What «Создать» opens; a sale made from a CRM invoice comes with its counterparty and its lines (rule CH-01). */
@@ -310,6 +344,8 @@ export interface NewDocument {
   legalEntityId: string | null; date: string; priceMode: PriceMode; warehouseId: string | null; operation: Operation | null; commands: DocumentCommand[]
   counterpartyId: string | null; counterpartyName: string
   invoice: InvoiceGlance | null; lines: FilledLine[]; left: LeftLine[]
+  /** «Məsul şəxs» of a stocktaking: who is in charge of the warehouse on this day. */
+  responsible: string
 }
 
 /**
@@ -324,9 +360,10 @@ export async function newDocument(orgId: string, userId: string, kind: DocumentK
     readWarehouses(orgId, userId),
     kind === "sale" && invoiceId ? fillFromInvoice(orgId, invoiceId) : null,
   ])
+  const warehouseId = warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null
   return {
     legalEntityId: entities.length === 1 ? entities[0].id : null, date, priceMode: filled?.priceMode ?? priceMode,
-    warehouseId: warehouses.mainId ?? warehouses.warehouses[0]?.id ?? null,
+    warehouseId, responsible: kind === "stocktaking" && warehouseId ? (await responsibleOnDay(orgId, warehouseId, date.slice(0, 10))) ?? "" : "",
     operation: OPERATION_KINDS.includes(kind) ? "goods" : null, commands: commandsOf(null, kind),
     counterpartyId: filled?.invoice.counterpartyId ?? null, counterpartyName: filled?.invoice.counterpartyId ? filled.invoice.counterpartyName : "",
     invoice: filled?.invoice ?? null, lines: filled?.lines ?? [], left: filled?.left ?? [],
@@ -350,27 +387,37 @@ async function lockDocument(tx: Tx, orgId: string, kind: DocumentKind, id: strin
 /**
  * Posts the locked document as it is written now: a receipt or an «Оприходование» brings its lines onto the warehouse of
  * its head (rules B-404, B-442), a sale, a «Списание» or a «Требование-накладная» takes them off it (B-414, B-452,
- * B-461), «Ввод остатков» puts each line on the line's own warehouse (A-81); a posted one is corrected by a technical
- * pair (rule D-1.3). The warehouse must be named, and the counterparty where the kind has one.
+ * B-461), «Ввод остатков» puts each line on the line's own warehouse (A-81), «Перемещение» takes a line off one warehouse
+ * and puts it on the other in one posting (B-422), «Инвентаризация» moves nothing (B-433); a posted one is corrected by a
+ * technical pair (rule D-1.3). The warehouse must be named, and the counterparty where the kind has one.
  */
 async function postLocked(tx: Tx, orgId: string, userId: string, kind: DocumentKind, id: string, now: string): Promise<number> {
-  const direction = STOCK_DIRECTION[kind]
-  if (!POSTED_KINDS.includes(kind) || !direction) throw new ErpRefusal("DOCUMENT_KIND_NOT_POSTED", 409)
+  if (!POSTED_KINDS.includes(kind)) throw new ErpRefusal("DOCUMENT_KIND_NOT_POSTED", 409)
   const head = (await tx.erpDocument.findFirst({ where: { organizationId: orgId, id } })) as HeadRow
   if (head.state === "marked") throw new ErpRefusal("DOCUMENT_MARKED", 409)
   const ownWarehouse = LINE_FORM[kind] === "cost"
   if (WITH_COUNTERPARTY.includes(kind) && !head.counterpartyId) throw new ErpRefusal("REQUIRED", 400, { field: "counterpartyId" })
   if (!ownWarehouse && !head.warehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "warehouseId" })
+  if (kind === "transfer" && !head.toWarehouseId) throw new ErpRefusal("REQUIRED", 400, { field: "toWarehouseId" })
+  if (WITHOUT_MOVES.includes(kind)) {
+    await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", updatedAt: new Date() } })
+    return head.postingNo
+  }
+  const direction = STOCK_DIRECTION[kind]
+  if (!direction) throw new ErpRefusal("DOCUMENT_KIND_NOT_POSTED", 409)
   // The invoice of a sale is held while the sale is posted: deleted at the same moment it would pass the check that keeps it.
   if (head.invoiceId) await tx.$queryRaw`SELECT 1 AS "held" FROM "invoices" WHERE "organizationId" = ${orgId} AND "id" = ${head.invoiceId} FOR KEY SHARE`
   const lines: { itemId: string; quantity: unknown; warehouseId: string | null }[] = await tx.erpDocumentLine.findMany({
     where: { organizationId: orgId, documentId: id }, select: { itemId: true, quantity: true, warehouseId: true },
   })
   const date = wallClock(head.date)
-  const wanted: StockLine[] = lines.map((line) => ({
-    legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: (ownWarehouse ? line.warehouseId : head.warehouseId) as string,
-    date, direction, quantity: decimal(line.quantity, SCALE.quantity),
-  }))
+  const wanted: StockLine[] = lines.flatMap((line) => {
+    const move = {
+      legalEntityId: head.legalEntityId, itemId: line.itemId, warehouseId: (ownWarehouse ? line.warehouseId : head.warehouseId) as string,
+      date, direction, quantity: decimal(line.quantity, SCALE.quantity),
+    }
+    return kind === "transfer" ? [move, { ...move, warehouseId: head.toWarehouseId as string, direction: "in" as const }] : [move]
+  })
   const postingNo = await bringBookTo(tx, orgId, userId, { id, postingNo: head.postingNo, date, kind: kind === "opening" ? "opening" : "regular" }, wanted, now)
   await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { state: "posted", postingNo, updatedAt: new Date() } })
   return postingNo
@@ -420,6 +467,11 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
   if (input.warehouseId && !(await prisma.erpWarehouse.findFirst({ where: { organizationId: orgId, id: input.warehouseId }, select: { id: true } }))) {
     throw new ErpRefusal("WAREHOUSE_NOT_FOUND", 404, { field: "warehouseId" })
   }
+  if (kind === "transfer" && input.toWarehouseId && !(await prisma.erpWarehouse.findFirst({ where: { organizationId: orgId, id: input.toWarehouseId }, select: { id: true } }))) {
+    throw new ErpRefusal("WAREHOUSE_NOT_FOUND", 404, { field: "toWarehouseId" })
+  }
+  const stocktakingId = MADE_FROM_STOCKTAKING.includes(kind) ? input.stocktakingId : undefined
+  if (stocktakingId && !(await readStocktaking(orgId, stocktakingId))) throw new ErpRefusal("STOCKTAKING_NOT_FOUND", 404, { field: "stocktakingId" })
   if (input.counterpartyId && !(await prisma.company.findFirst({ where: { organizationId: orgId, id: input.counterpartyId }, select: { id: true } }))) {
     throw new ErpRefusal("COUNTERPARTY_NOT_FOUND", 404, { field: "counterpartyId" })
   }
@@ -433,12 +485,13 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
   const date = input.date ?? now
   const year = Number(date.slice(0, 4))
   const mode = input.priceMode ?? (await readVatCalculation(orgId))
-  const lines = await countLines(orgId, kind, input, date.slice(0, 10), mode)
+  const lines = await countLines(orgId, kind, input, date, mode)
   const fields = {
     date: asWallClock(date), priceMode: mode, comment: input.comment,
     operation: input.operation ?? (OPERATION_KINDS.includes(kind) ? "goods" : null),
     counterpartyId: WITH_COUNTERPARTY.includes(kind) ? input.counterpartyId ?? null : null, warehouseId: LINE_FORM[kind] === "cost" ? null : input.warehouseId ?? null, invoiceId,
     basis: input.basis ?? "", costAccountsInLines: kind === "requisition" && input.costAccountsInLines === true,
+    toWarehouseId: kind === "transfer" ? input.toWarehouseId ?? null : null, responsible: kind === "stocktaking" ? input.responsible ?? "" : "",
     incomingNumber, incomingDate: input.incomingDate ? new Date(`${input.incomingDate}T00:00:00.000Z`) : null,
   }
 
@@ -450,7 +503,7 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
       if (!id) {
         const number = await nextNumber(tx, orgId, input.legalEntityId, kind, year)
         const row: { id: string } = await tx.erpDocument.create({
-          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number, numberYear: year, authorId: userId, basedOnId: basedOnId ?? null, ...fields },
+          data: { organizationId: orgId, kind, legalEntityId: input.legalEntityId, number, numberYear: year, authorId: userId, basedOnId: basedOnId ?? stocktakingId ?? null, ...fields },
           select: { id: true },
         })
         documentId = row.id
@@ -462,7 +515,7 @@ export async function writeDocument(orgId: string, userId: string, kind: Documen
         const renumber = locked.legalEntityId !== input.legalEntityId
           ? { legalEntityId: input.legalEntityId, number: await nextNumber(tx, orgId, input.legalEntityId, kind, year), numberYear: year }
           : {}
-        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, updatedAt: new Date() } })
+        await tx.erpDocument.updateMany({ where: { organizationId: orgId, id }, data: { ...renumber, ...fields, ...(stocktakingId === undefined ? {} : { basedOnId: stocktakingId }), updatedAt: new Date() } })
         await tx.erpDocumentLine.deleteMany({ where: { organizationId: orgId, documentId: id } })
         if (lines.length) await tx.erpDocumentLine.createMany({ data: lineData(orgId, id, lines) })
         documentId = id
@@ -546,10 +599,39 @@ export async function unmarkDocument(orgId: string, userId: string, kind: Docume
 
 // «Создать на основании» (rule B-405) and «Подбор» (rule B-306)
 
+/** The lines of a stocktaking that differ, as the document of one side takes them: «Оприходование» the surplus, «Списание» the shortage (rule B-434). */
+function deviations(lines: readonly DocumentLine[], target: DocumentKind): { itemId: string; quantity: string }[] {
+  return lines.flatMap((line) => {
+    const deviation = deviationOf(line.quantity, line.accounted ?? "0")
+    const short = deviation.startsWith("-")
+    if (!/[1-9]/.test(deviation) || short !== (target === "writeoff")) return []
+    return [{ itemId: line.itemId, quantity: short ? deviation.slice(1) : deviation }]
+  })
+}
+/** «İnventarizasiya üzrə doldurmaq» (rule B-444): the lines a stocktaking gives a document of this kind, with the names the screen shows. */
+export async function fillFromStocktaking(orgId: string, target: DocumentKind, id: string): Promise<{ itemId: string; itemName: string; unit: string; quantity: string }[]> {
+  if (!MADE_FROM_STOCKTAKING.includes(target)) throw new ErpRefusal("BASED_ON_UNKNOWN", 400)
+  const { lines } = await readDocument(orgId, "stocktaking", id)
+  const named = new Map(lines.map((line) => [line.itemId, line]))
+  return deviations(lines, target).map((line) => ({ ...line, itemName: named.get(line.itemId)?.itemName ?? "", unit: named.get(line.itemId)?.unit ?? "" }))
+}
+
 /** A new document of `target` made from this one: the organization, the warehouse, the price mode and the lines. */
 export async function createBasedOn(orgId: string, userId: string, kind: DocumentKind, id: string, target: DocumentKind): Promise<DocumentCard> {
   if (!BASED_ON[kind].includes(target)) throw new ErpRefusal("BASED_ON_UNKNOWN", 400)
   const source = await readDocument(orgId, kind, id)
+  if (kind === "stocktaking") {
+    const lines = deviations(source.lines, target)
+    if (!lines.length) throw new ErpRefusal(target === "surplus" ? "NO_SURPLUS" : "NO_SHORTAGE", 409)
+    return writeDocument(orgId, userId, target, { legalEntityId: source.legalEntityId, comment: "", warehouseId: source.warehouseId, lines }, undefined, source.id)
+  }
+  if (kind === "transfer") {
+    // The goods are where they were moved to: they are given out from there (rule B-425).
+    return writeDocument(orgId, userId, target, {
+      legalEntityId: source.legalEntityId, comment: "", warehouseId: source.toWarehouseId,
+      lines: source.lines.map((line) => ({ itemId: line.itemId, quantity: line.quantity })),
+    }, undefined, source.id)
+  }
   // A sale takes the item's own price; a transfer the price the goods came at.
   const prices = target === "sale"
     ? new Map(((await prisma.product.findMany({ where: { organizationId: orgId, id: { in: source.lines.map((line) => line.itemId) } }, select: { id: true, price: true } })) as { id: string; price: number | null }[])
@@ -585,4 +667,12 @@ export async function readOpeningRows(orgId: string, rows: readonly { row: numbe
     prisma.erpWarehouse.findMany({ where: { organizationId: orgId }, select: { id: true, name: true } }) as Promise<{ id: string; name: string }[]>,
   ])
   return openingLines(rows, items.map((item) => ({ id: item.id, name: item.name, sku: item.sku ?? "", unit: item.unit ?? "", service: item.erpKind === "services" })), warehouses)
+}
+
+/** «Anbarda qalıqlar üzrə doldurmaq» (rule B-435): every item the warehouse holds at the document's date, with how much. */
+export async function warehouseStock(orgId: string, place: { legalEntityId: string; warehouseId: string; at: string }): Promise<{ itemId: string; itemName: string; unit: string; quantity: string }[]> {
+  const stock = await stockOfWarehouse(prisma, orgId, place)
+  const items = await itemsOf(orgId, [...stock.keys()])
+  return [...stock].map(([itemId, quantity]) => ({ itemId, itemName: items.get(itemId)?.name ?? "", unit: items.get(itemId)?.unit ?? "", quantity }))
+    .sort((a, b) => a.itemName.localeCompare(b.itemName, "az"))
 }

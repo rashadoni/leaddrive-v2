@@ -2288,7 +2288,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "29aa67daae168a54682423516aa2dbb31922c4d6d4920f31c1eafbf6a06e1922",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "29aa67daae168a54682423516aa2dbb31922c4d6d4920f31c1eafbf6a06e1922",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-421: the head names the sender and the recipient, the lines the item and the quantity; the list carries both warehouses",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-421: the sender and the recipient in the head, no price in the lines, the two accounts empty; the list"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-422",
@@ -2299,7 +2312,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "4b2f0b4371920b8d6c622d165db0cc29b4af8f73253bf50b9134fd5892b8c368",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "4b2f0b4371920b8d6c622d165db0cc29b4af8f73253bf50b9134fd5892b8c368",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-422: one posting takes the quantity off the sender and puts it on the recipient; the whole of the stock stays; never beyond what the sender has",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-422: without the recipient it is not posted and says so at its place; there is no «sent» and «accepted»"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-423",
@@ -2332,7 +2358,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "6eee3249f80641b37ac1a6d0f3486acb043416977dac7cbcdb915f0b1d9e67b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "6eee3249f80641b37ac1a6d0f3486acb043416977dac7cbcdb915f0b1d9e67b5",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-425: «Требование-накладная» is made from a transfer, on the warehouse the goods came to",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-425: «Əsasında yaratmaq» of a transfer offers «Tələbnamə qaiməsi»"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-431",
@@ -2343,7 +2382,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "d297abac76fc549550f7d346c3464e5441cd9f614dcd3d96f277749fa397dfd5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "d297abac76fc549550f7d346c3464e5441cd9f614dcd3d96f277749fa397dfd5",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-431: the head of a stocktaking — the warehouse, who is in charge of it on this day, the organization, the comment; the list",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-431: the head and the list of a stocktaking; it has no tabs"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-432",
@@ -2354,7 +2406,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "eee4a5bea8d0e6f318df59f4193f2ca8610c63ccc61850d6b54f5a39efc398b5",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "eee4a5bea8d0e6f318df59f4193f2ca8610c63ccc61850d6b54f5a39efc398b5",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-432: a line holds the counted quantity and the one of the books at the document's date; one sent without the latter gets it from the books",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-432: the counted quantity beside the accounted one, and what they differ by; the value is empty until the accounts come"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-433",
@@ -2365,7 +2430,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "91473930a7bf2d2e0953912431afd6116e70e763746a94f85f5197edc4179e45",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "91473930a7bf2d2e0953912431afd6116e70e763746a94f85f5197edc4179e45",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-433: a posted stocktaking changes no stock and leaves nothing in the books",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-433: a posted stocktaking says that it only records the count; it has no entries to show"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-434",
@@ -2376,7 +2454,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "a031ba891509727634e59858ff31be270ca325341bd31005951eee809b4d9607",
-   "status": "not_started"
+   "status": "done",
+   "done": {
+    "hash": "a031ba891509727634e59858ff31be270ca325341bd31005951eee809b4d9607",
+    "date": "2026-12-23",
+    "card": "018",
+    "branch": "erp/018-transfer-and-stocktake",
+    "kind": "tests",
+    "tests": [
+     "transfers and stocktakings on a real Postgres u2-B-434: the surplus and the shortage go into two documents of their own, with the lines that differ",
+     "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-434: «Əsasında yaratmaq» makes the surplus and the shortage documents; when there is nothing of a kind it says so"
+    ],
+    "run_id": "51315300737",
+    "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+   }
   },
   {
    "id": "B-435",
@@ -2387,7 +2478,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
-   "status": "not_started"
+   "status": "in_progress",
+   "parts_done": {
+    "018": {
+     "hash": "0c4f95fa5321a0a73724001c0b267418e7fb7ff59a20e42c156b1ca4c1917653",
+     "date": "2026-12-23",
+     "card": "018",
+     "branch": "erp/018-transfer-and-stocktake",
+     "tests": [
+      "transfers and stocktakings on a real Postgres u2-B-435#018: «Anbarda qalıqlar üzrə doldurmaq» gives what the warehouse holds at the document's date, item by item",
+      "«Malların yerdəyişməsi» and «Malların inventarizasiyası» u2-B-435#018: two items of «Doldurmaq» — by the warehouse's stock at the document's date, and the accounted quantities read again without touch"
+     ],
+     "run_id": "51315300737",
+     "sha": "0711ded5ca8893cb5d46050478e326fcaae48de2"
+    }
+   }
   },
   {
    "id": "B-435а",

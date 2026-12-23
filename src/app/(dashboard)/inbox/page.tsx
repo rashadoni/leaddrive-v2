@@ -16,7 +16,7 @@
  */
 import { nativeTikTokReplyTarget } from "@/lib/tiktok-messaging/identity"
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type ReactNode } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { formatDate } from "@/lib/format-date"
@@ -605,23 +605,32 @@ export default function InboxV2Page() {
   // A channel chip over the thread: only that channel's messages (null — every channel, notes and calls).
   const [threadChannelFilter, setThreadChannelFilter] = useState<string | null>(null)
 
-  // Slice 4 — analytics drill-down deep-link: /inbox?conversation=<socialConversationId> selects
-  // that thread once after the first data load. One-shot (ref) so it never overrides a later manual
-  // selection; key derived with the same precedence as convoKey below. window.location (not
-  // useSearchParams) keeps this page free of a Suspense-boundary requirement.
-  const deepLinkDone = useRef(false)
+  // /inbox?conversation=<socialConversationId> opens that thread: a drill-down from analytics, and every
+  // notification about a customer. The address may change while the page stays — a notification pressed in the
+  // inbox itself (2026-12-23: the address changed and nothing opened) — so each address is answered once, on the
+  // list as it stands or, for a conversation newer than it, on the next one; a later choice in the list is never
+  // overridden. `address` only says that it changed; what it says is read from window.location.
+  const address = useSearchParams()?.toString() ?? ""
+  const deepLink = useRef({ id: "", tries: 0 })
+  const openFromAddress = useRef<(c: InboxConversation) => void>(() => {})
+  const showWholeList = useRef<() => void>(() => {})
   useEffect(() => {
-    if (deepLinkDone.current || loading || conversations.length === 0) return
-    deepLinkDone.current = true
-    const id = new URLSearchParams(window.location.search).get("conversation")
-    if (!id) return
+    if (loading || conversations.length === 0) return
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get("conversation") ?? ""
+    if (id !== deepLink.current.id) deepLink.current = { id, tries: 2 }
+    if (!id || deepLink.current.tries === 0) return
+    deepLink.current.tries -= 1
     const c = conversations.find((x) => x.socialConversationId === id || x.threadConversations?.some((tc) => tc.id === id))
-    if (c) {
-      setSelected(c.webChatSessionId || c.threadKey || c.socialConversationId || c.contactId || c.messages[0]?.id || "")
-      setReplyChannel(c.lastChannel || "email")
-      if (new URLSearchParams(window.location.search).get("tab") === "calls") setThreadTab("calls")
+    if (!c) {
+      // Not in this list: it may be another channel's, or newer than the list — the whole list is asked once.
+      if (deepLink.current.tries > 0) showWholeList.current()
+      return
     }
-  }, [loading, conversations])
+    deepLink.current.tries = 0
+    openFromAddress.current(c)
+    if (params.get("tab") === "calls") setThreadTab("calls")
+  }, [loading, conversations, address])
 
   const [replyText, setReplyText] = useState("")
   /**
@@ -1754,6 +1763,13 @@ export default function InboxV2Page() {
     const deepLinkedCallsTab = !!deepLinked && params.get("tab") === "calls"
       && (deepLinked === scid || customerThreadIdsRef.current.includes(deepLinked))
     setThreadTab(deepLinkedCallsTab ? "calls" : "chats")
+    // The address names a thread that is no longer open: it goes, so that the same notification opens it again.
+    const answered = !!deepLinked && deepLink.current.id === deepLinked && deepLink.current.tries === 0
+    if (answered && deepLinked !== scid && !customerThreadIdsRef.current.includes(deepLinked)) {
+      params.delete("conversation")
+      params.delete("tab")
+      window.history.replaceState(null, "", `${window.location.pathname}${params.size > 0 ? `?${params}` : ""}`)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
   useEffect(() => {
@@ -2154,6 +2170,48 @@ export default function InboxV2Page() {
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ messageIds: ids }),
     }).then(() => { try { window.dispatchEvent(new Event("inbox-notifs-read")) } catch {} }).catch(() => {})
+  }
+
+  /** One way in, from the list and from the address: what was being written to the previous customer stays with him. */
+  const openThread = (c: InboxConversation) => {
+    setImportChannelId(null)
+    setSelected(convoKey(c))
+    setReplyChannel(c.lastChannel || "email")
+    setSendError(null)
+    setSendDeliveryUnknown(false)
+    clearAttachments()
+    setPhotoRefused(false)
+    setReplyText("")
+    setQuoting(null)
+    setMentionedUserIds([])
+    setMentionQuery(null)
+    setShowAddConvLabel(false)
+    setShowAddContactTag(false)
+    markConversationRead(c)
+  }
+  // A thread the list does not show stays closed: a search, a folder or «Bağlı» must not swallow a notification.
+  const clearListFilters = () => {
+    setSearch("")
+    setChannelFilter("all")
+    setAccountFilter(null)
+    setAssigneeChoice(null)
+    setView("all")
+    setFolderFilter(null)
+    setLifecycleFilter("all")
+    setCustomerStageFilter("all")
+    setConversationTagFilter("all")
+    setUnrepliedOnly(false)
+  }
+  showWholeList.current = () => {
+    clearListFilters()
+    void fetchInbox()
+  }
+  openFromAddress.current = (c) => {
+    if (!filtered.some((row) => convoKey(row) === convoKey(c))) {
+      clearListFilters()
+      setStatusTab(convStatusTab(c, Date.now()))
+    }
+    openThread(c)
   }
 
   const handleAttach = async (files: File[]) => {
@@ -3001,7 +3059,7 @@ export default function InboxV2Page() {
               const responder = conversationResponder(c, agents)
               const key = convoKey(c)
               const isChecked = bulkSelected.has(key)
-              const openConversation = () => { setImportChannelId(null); setSelected(key); setReplyChannel(c.lastChannel || "email"); setSendError(null); setSendDeliveryUnknown(false); clearAttachments(); setPhotoRefused(false); setReplyText(""); setQuoting(null); setMentionedUserIds([]); setMentionQuery(null); setShowAddConvLabel(false); setShowAddContactTag(false); markConversationRead(c) }
+              const openConversation = () => openThread(c)
               return (
               <div
                 key={key}

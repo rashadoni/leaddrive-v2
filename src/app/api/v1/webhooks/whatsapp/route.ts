@@ -2050,6 +2050,7 @@ async function handleAiAutoReply(
       locale: replyLocale,
       facts: offerFacts,
       termFacts,
+      remembersEmployee: Boolean(memory?.employeeWords),
     })
     // «Bəli» to a person the previous reply offered: rule 10 asks the model for [ESCALATE] here, and
     // since an offer alone no longer calls anyone (below), the «yes» is read in code as well.
