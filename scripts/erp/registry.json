@@ -1963,7 +1963,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "56275d5e6d3a7d5df00bc9c3ef1d38f435da513dc34965cee8ed7b87216a5202",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "56275d5e6d3a7d5df00bc9c3ef1d38f435da513dc34965cee8ed7b87216a5202",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-312: no more is sold than there is on the warehouse at the document's date and time; the refusal names the goods, and nothing is written",
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-312: opposite sales of the same goods at once — neither takes the stock below zero, none hangs",
+     "«Realizasiya» u2-B-312: a shortage is said in words — the goods, the warehouse, the moment, how much is missing; the form stays as typed"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-313",
@@ -1996,7 +2010,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3ed690bc432148de0b931625672bdead83c7914d15aeb0f06a0cb35bce9ae8d8",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3ed690bc432148de0b931625672bdead83c7914d15aeb0f06a0cb35bce9ae8d8",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-01#016, u2-B-316: a sale is made from the invoice — its customer and its lines; «Заполнить» gives the same; the invoice makes no entries",
+     "«Realizasiya» u2-B-316: «Doldurmaq ▾» waits for «Hesab-faktura»; by the invoice it asks before the typed lines are replaced"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-401",
@@ -2128,7 +2155,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "29005c03c5b35bd517cd10c41feba48fa07e91a74d5f57004567ddc83e975514",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "29005c03c5b35bd517cd10c41feba48fa07e91a74d5f57004567ddc83e975514",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-411, u2-B-412: the list and the head — «Товары (накладная)», the invoice number and day, the customer's invoice, the warehouse, the organizatio",
+     "«Realizasiya» u2-B-411: made with «Mallar (qaimə)»; the list — date, number, counterparty, sum, VAT, sum without VAT, warehouse, kind of operation"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-412",
@@ -2139,7 +2179,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "55c92f750bffcb92b5d8d551e068c2e39d3b22be6bdaf2e5a36026723e062f8b",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "55c92f750bffcb92b5d8d551e068c2e39d3b22be6bdaf2e5a36026723e062f8b",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u2-B-411, u2-B-412: the list and the head — «Товары (накладная)», the invoice number and day, the customer's invoice, the warehouse, the organizatio",
+     "«Realizasiya» u2-B-412: the head — invoice number and day, number, counterparty, contract, «Счет на оплату», organization, warehouse, bank account, «Расчеты»"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-413",
@@ -2150,7 +2203,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "3e6581efd166e358ec3dbf8c2e816af9a20b06bdea905191d26984981b9d5624",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "3e6581efd166e358ec3dbf8c2e816af9a20b06bdea905191d26984981b9d5624",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Realizasiya» u2-B-413: the lines — N, item, quantity, price, sum, % VAT, VAT, total, the account and the income account left empty"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "B-414",
@@ -2161,7 +2226,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "016": {
+     "hash": "21a546c88fbd5d23fa28439ec33509b6a077ef24858a1393ed434c14f103b8f0",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u2-B-414#016: posting takes the quantity off the warehouse of the head; «Отменить проведение» brings it back; a correction leaves one version"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    }
+   }
   },
   {
    "id": "B-415",
@@ -4217,7 +4295,22 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "016": {
+     "hash": "7357473439ea82729abc67b814ddfd874bb01d8aa85ce5ac9bdcd6bc1b1cda13",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u3-CH-01#016, u2-B-316: a sale is made from the invoice — its customer and its lines; «Заполнить» gives the same; the invoice makes no entries",
+      "«Realizasiya» u3-CH-01#016: opened from the invoice it comes filled and not written; «Yaz» sends the invoice with the lines",
+      "the CRM invoice u3-CH-01#016: «Əsasında yaratmaq» offers «Realizasiya (akt, qaimə)» and opens it with the invoice; the sales made stand beside"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    }
+   }
   },
   {
    "id": "Ч-02",
@@ -4228,7 +4321,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "b4b6187f2416abf69bb85ba8c1b0ca47a75f158407bd667a1a35a506ea65d424",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "b4b6187f2416abf69bb85ba8c1b0ca47a75f158407bd667a1a35a506ea65d424",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-02: the sale copies quantity, price and «% НДС» of the invoice's lines and counts the sum, the VAT and the total again"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "Ч-03",
@@ -4239,7 +4344,21 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
-   "status": "in_progress"
+   "status": "in_progress",
+   "parts_done": {
+    "016": {
+     "hash": "c61f4660783efb45b3c16d287d1128744bd51a2b9fe43ce172225a125c820ef9",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u3-CH-03#016: «Отгружен» is an invoice a posted sale names; not posted, cancelled or without a sale — «Не отгружен»",
+      "the CRM invoice u3-CH-03#016: «Yükləmə» says «Yüklənib» or «Yüklənməyib», only where the organization has «Anbar»"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+    }
+   }
   },
   {
    "id": "Ч-04",
@@ -4283,7 +4402,20 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "54e11b8f9a2c84fdcd732bfaad6aa7b6427745fcaa36b04bd66126a09f62ca67",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "54e11b8f9a2c84fdcd732bfaad6aa7b6427745fcaa36b04bd66126a09f62ca67",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-06: a discount that leaves a kopeck — the two totals stand side by side before posting, and the invoice is not rewritten",
+     "«Realizasiya» u3-CH-06: the difference with the invoice's total is on the screen before posting, follows what is typed, and goes when the two agree"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "Ч-07",
@@ -4294,7 +4426,19 @@
    "pre_look_behavior": false,
    "blocked_by": [],
    "text_hash": "bdb9dc4a228f64bb299325f64cf55e358448894fe637b3f37a7b27851f9bd3f2",
-   "status": "in_progress"
+   "status": "done",
+   "done": {
+    "hash": "bdb9dc4a228f64bb299325f64cf55e358448894fe637b3f37a7b27851f9bd3f2",
+    "date": "2026-12-23",
+    "card": "016",
+    "branch": "erp/016-sale-and-crm-invoice",
+    "kind": "tests",
+    "tests": [
+     "«Реализация» and the CRM invoice on a real Postgres u3-CH-07: an invoice paid and shipped is edited whole — the sale, its movements and the stock stay; it is not deleted while the sale is posted"
+    ],
+    "run_id": "51276665655",
+    "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
+   }
   },
   {
    "id": "Ч-07а",
@@ -4441,6 +4585,18 @@
      ],
      "run_id": "51173408708",
      "sha": "245361b8f1f2f7e687237a80a31487b111670633"
+    },
+    "016": {
+     "hash": "41d1216c718283bba36857264e2862856c737e4d59f69f145981f7ea6c94c60d",
+     "date": "2026-12-23",
+     "card": "016",
+     "branch": "erp/016-sale-and-crm-invoice",
+     "tests": [
+      "«Реализация» and the CRM invoice on a real Postgres u4-D-1.1#016: «Связанные документы» — the sale shows the invoice or the receipt it was made from, and the ground shows the sale",
+      "«Realizasiya» u4-D-1.1#016: «Əlaqəli sənədlər» stands on a written document, for a reader too, and shows the tree with links"
+     ],
+     "run_id": "51276665655",
+     "sha": "aa5f36bf1365a557eac547f9209399036dd2e249"
     }
    }
   },

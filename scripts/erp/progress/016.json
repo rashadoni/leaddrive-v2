@@ -39,6 +39,85 @@
     "date": "2026-12-23",
     "what": "step",
     "step": 6
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-411"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-412"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-413"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u2-B-414"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-312"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u2-B-316"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u3-CH-01"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u3-CH-02"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u3-CH-03"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u3-CH-06"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "done",
+    "rule": "u3-CH-07"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "part",
+    "rule": "u4-D-1.1"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "step",
+    "step": 7
+   },
+   {
+    "date": "2026-12-23",
+    "what": "step",
+    "step": 8
+   },
+   {
+    "date": "2026-12-23",
+    "what": "note"
+   },
+   {
+    "date": "2026-12-23",
+    "what": "close",
+    "branch": "erp/016-sale-and-crm-invoice"
    }
   ],
   "steps_done": [
@@ -47,7 +126,47 @@
    3,
    4,
    5,
-   6
-  ]
+   6,
+   7,
+   8
+  ],
+  "note": {
+   "date": "2026-12-23",
+   "branch": "erp/016-sale-and-crm-invoice",
+   "steps_at_note": 8,
+   "steps_done": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "next_step": null,
+   "rules_done": [
+    "u2-B-411",
+    "u2-B-412",
+    "u2-B-413",
+    "u2-B-414",
+    "u2-B-312",
+    "u2-B-316",
+    "u3-CH-01",
+    "u3-CH-02",
+    "u3-CH-03",
+    "u3-CH-06",
+    "u3-CH-07",
+    "u4-D-1.1"
+   ],
+   "rules_open": [],
+   "rules_waiting": [],
+   "blocked": "none",
+   "blocked_rules": []
+  },
+  "closed": {
+   "date": "2026-12-23",
+   "branch": "erp/016-sale-and-crm-invoice"
+  }
  }
 }
