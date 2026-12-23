@@ -1,3 +1,4 @@
+export { MCP_FEATURE } from "./feature"
 import { configuredSigningBaseUrl } from "@/lib/esign/signing-base-url"
 
 /**
@@ -7,7 +8,6 @@ import { configuredSigningBaseUrl } from "@/lib/esign/signing-base-url"
  * card (`MCP_FEATURE`, like any page with a switch of its own), and the company's administrator turns it on
  * (`organizations.settings.mcpConnect.enabled`).
  */
-export const MCP_FEATURE = "mcp_connect"
 export const MCP_SETTING = "mcpConnect"
 export const MCP_PATH = "/api/mcp"
 export const MCP_SCOPE = "crm:read"

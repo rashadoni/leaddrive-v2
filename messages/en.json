@@ -18936,6 +18936,10 @@
           "name": "Da Vinci assistant",
           "desc": "Answers employees' questions about their CRM work, in text and by voice."
         },
+        "mcpConnect": {
+          "name": "MCP Connect",
+          "desc": "The client's employees ask the CRM in their own Claude or ChatGPT. This opens the page; the client's administrator turns it on."
+        },
         "hotLead": {
           "name": "A new hot lead",
           "desc": "Hands the lead to a senior manager."

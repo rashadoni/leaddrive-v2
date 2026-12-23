@@ -18932,6 +18932,10 @@
           "name": "Da Vinci köməkçisi",
           "desc": "Əməkdaşların CRM-dəki işlə bağlı suallarını yazı və səslə cavablandırır."
         },
+        "mcpConnect": {
+          "name": "MCP Connect",
+          "desc": "Müştərinin əməkdaşları CRM-ə sualları öz Claude və ya ChatGPT-lərində verir. Bura səhifəni açır, yandıran müştərinin administratorudur."
+        },
         "hotLead": {
           "name": "Yeni isti lid",
           "desc": "Lidi təcrübəli menecerə ötürür."
