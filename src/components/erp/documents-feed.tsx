@@ -93,7 +93,7 @@ export function DocumentsPage() {
       {!data ? !failed && <div className="flex justify-center py-16"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-label={words("loading")} /></div> : (
         <Block className="@container">
           <div className="mb-3 grid grid-cols-2 gap-2.5 @[56rem]:grid-cols-5" data-testid="document-shelves">
-            {SHELVES.map((one) => <div key={one} className={cn(one === "all" && "@max-[56rem]:col-span-2")}><Tile picture={SHELF_PICTURE[one]} name={<span className="text-2xl font-extrabold tabular-nums leading-none">{data.counts[one]}</span>} text={t(`shelves.${one}`)} on={shelf === one} onPress={() => go({ shelf: one })} testId={`shelf-${one}`} /></div>)}
+            {SHELVES.map((one) => <div key={one} className={cn(one === "all" && "@max-[56rem]:col-span-2")}><Tile picture={SHELF_PICTURE[one]} name={<span className="text-2xl font-extrabold tabular-nums leading-none">{data.counts[one]}</span>} text={t(`shelves.${one}`)} on={shelf === one} onPress={() => go({ shelf: one })} testId={`shelf-${one}`} small /></div>)}
           </div>
           {day && <div className="mb-2"><Pill on onPress={() => router.replace(`/warehouse/documents?shelf=${shelf}`, { scroll: false })} testId="feed-day">{dayText(day)} <X className="ml-1 inline size-4" aria-hidden /></Pill></div>}
           <div data-testid="documents-feed">

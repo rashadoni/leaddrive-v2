@@ -52,15 +52,17 @@ export function Block({ title, side, children, className, testId }: { title?: Re
 
 const TILE = "flex min-h-20 w-full items-center gap-3.5 rounded-2xl border-2 border-transparent bg-muted/60 p-3 text-left transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 /** One job: a drawing, its name, a line of what it is. A link, or a press. */
-export function Tile({ picture, name, text, href, onPress, on, testId, stacked = false }: {
+export function Tile({ picture, name, text, href, onPress, on, testId, stacked = false, small = false }: {
   picture: string; name: ReactNode; text?: ReactNode; href?: string; onPress?: () => void; /** A tile that chooses. */ on?: boolean; testId?: string
   /** On a phone two stand in a row: the drawing over the words. */
   stacked?: boolean
+  /** A shelf with a number: a smaller drawing, so that its word fits on a phone. */
+  small?: boolean
 }) {
-  const className = cn(TILE, stacked && "max-sm:flex-col max-sm:items-start max-sm:gap-2.5", on && "border-primary bg-card hover:border-primary")
+  const className = cn(TILE, stacked && "max-sm:flex-col max-sm:items-start max-sm:gap-2.5", small && "max-sm:gap-2.5 max-sm:p-2.5", on && "border-primary bg-card hover:border-primary")
   const inside = (
     <>
-      <Picture name={picture} />
+      <Picture name={picture} size={small ? "sm" : "md"} />
       <span className="min-w-0">
         <span className="block break-words font-bold leading-snug">{name}</span>
         {text && <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{text}</span>}
@@ -123,9 +125,9 @@ export function StepsBar<S extends string>({ steps, at, reached, onGo }: { steps
         return (
           <li key={one.key} className="min-w-0 flex-1">
             <button type="button" onClick={() => onGo(one.key)} disabled={index > reached} aria-current={index === now ? "step" : undefined} data-testid={`step-${one.key}`}
-              className={cn("flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-[0.95rem] font-semibold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[0.82rem]",
+              className={cn("flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-[0.95rem] font-semibold leading-tight max-sm:gap-1 max-sm:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[0.78rem]",
                 index === now ? "bg-primary/10 text-orange-800 dark:text-orange-300" : done ? "bg-emerald-600/12 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
-              {done && <Check className="size-4 shrink-0" aria-hidden />}{one.name}
+              {done && <Check className="size-4 shrink-0 max-sm:size-3.5" aria-hidden />}{one.name}
             </button>
           </li>
         )

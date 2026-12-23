@@ -171,7 +171,10 @@ function Week({ week, today, chosen, onChoose }: { week: readonly { day: string;
               <span className="w-2.5 rounded-t-[5px] rounded-b-[2px] bg-emerald-600 sm:w-3" style={{ height: `${4 + (one.in / top) * 96}%` }} />
               <span className="w-2.5 rounded-t-[5px] rounded-b-[2px] bg-primary sm:w-3" style={{ height: `${4 + (one.out / top) * 96}%` }} />
             </span>
-            <span className="text-xs font-semibold tabular-nums text-muted-foreground">{one.day === today ? t("today") : Number(one.day.slice(8))}</span>
+            {/* On a phone the word does not fit under its bars: today is its number on the orange. */}
+            <span className={cn("text-xs font-semibold tabular-nums text-muted-foreground", one.day === today && "max-sm:rounded-full max-sm:bg-primary max-sm:px-1.5 max-sm:text-primary-foreground")}>
+              {one.day === today ? <><span className="max-sm:hidden">{t("today")}</span><span className="sm:hidden">{Number(one.day.slice(8))}</span></> : Number(one.day.slice(8))}
+            </span>
             <span className="sr-only">{t("day", { day: dayText(one.day), came: one.in, went: one.out })}</span>
           </button>
         ))}
