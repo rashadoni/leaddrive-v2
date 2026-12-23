@@ -39,6 +39,7 @@ import { appendWhatsAppBotReplyToTicket, syncWhatsAppExchangeToTicket } from "@/
 import { ensureInboundWhatsAppTicket } from "@/lib/inbox/whatsapp-inbound-ticket"
 import { whatsappNumberFilesTickets } from "@/lib/channels/whatsapp-inbound-purpose"
 import { notifyConversationNeedsPerson } from "@/lib/inbox/escalation"
+import { acceptsOfferedPerson, mayAcceptAnOffer, pricedReplyOnlyOffersAPerson, speaksOfBringingAPerson } from "@/lib/inbox/whatsapp-person-offer"
 import { WHATSAPP_CHAT_DESCRIPTION_HEAD, chatTicketDescription } from "@/lib/ticketing/chat-transcript"
 import { transcribeInboundVoice, voiceMessageBody, type VoiceTranscription } from "@/lib/inbox/inbound-voice-transcript"
 import { loadOrganizationLocale } from "@/lib/ticketing/customer-locale"
@@ -1732,6 +1733,21 @@ async function processMessages(
 
 // ─── Da Vinci Auto-Reply for WhatsApp ───────────────────────────────────────────
 
+/**
+ * Whether this message says «yes» to a person the reply before it offered. The reply is read from the
+ * conversation, not from the assistant's session: that one closes after an hour, and a customer who
+ * answers in the evening is owed the person all the same.
+ */
+async function customerAcceptedPerson(organizationId: string, conversationId: string | null | undefined, userMessage: string): Promise<boolean> {
+  if (!conversationId || !mayAcceptAnOffer(userMessage)) return false
+  const previous = await prisma.channelMessage.findFirst({
+    where: { organizationId, conversationId, direction: "outbound", status: { not: "failed" } },
+    orderBy: { createdAt: "desc" },
+    select: { body: true },
+  }).catch(() => null)
+  return acceptsOfferedPerson(userMessage, previous?.body ?? "")
+}
+
 async function handleAiAutoReply(
   organizationId: string,
   waPhone: string,
@@ -2035,9 +2051,12 @@ async function handleAiAutoReply(
       facts: offerFacts,
       termFacts,
     })
+    // «Bəli» to a person the previous reply offered: rule 10 asks the model for [ESCALATE] here, and
+    // since an offer alone no longer calls anyone (below), the «yes» is read in code as well.
+    const acceptedPerson = await customerAcceptedPerson(organizationId, opts.conversationId, userMessage)
     // A post-generation policy violation is itself a deterministic request for
     // human review. This does not trust the model to include [ESCALATE].
-    const shouldEscalate = shouldEscalateMarker || commitmentGuard.forceHandoff
+    const shouldEscalate = shouldEscalateMarker || commitmentGuard.forceHandoff || acceptedPerson
 
     // 2. Customer-text keywords — RU + AZ (native + Latin transliteration) + EN
     const complaintRe    = /(жалоб|пожалов|недоволен|недовольств|некачеств|возмущ|возмутит|shikay[aeə]t|şikay[aeə]t|sikay[aeə]t|naraz[iıoı]|complain|complaint|grievance|unhappy\s+with|dissatisf)/i
@@ -2066,10 +2085,15 @@ async function handleAiAutoReply(
 
     // 3. AI-reply meta-trigger — if the bot already said "I'll forward to a
     // manager / someone will contact you" then the client expects a human
-    // touchpoint. Without a ticket that human never shows up.
-    const aiPromisedHumanRe = /(передам\s+(менедже|специалист|коллег))|(свяжется\s+с\s+вами)|(перезвон(им|ит))|(наш\s+менеджер\s+(свяж|перезвон))|(menecer[eə]\s+(yönl[eə]ndir|ötür))|(sizinl[eə]\s+[eə]laq[eə]\s+(saxlan|yarad))|(will\s+(contact|get\s+back|reach\s+out))|(our\s+(team|manager)\s+will)/i
+    // touchpoint. Without a ticket that human never shows up. The same words after a price that was
+    // asked for and named are an offer («əlavə suallarınız varsa…»), and call nobody until it is taken
+    // (lib/inbox/whatsapp-person-offer).
     const aiAdmittedUnknownRe = /(не\s+знаю|не\s+имею\s+(инф|данн))|(не\s+могу\s+(ответ|помочь))|(bilmirəm|m[əe]lumat(ım)?\s+yoxdur)|(i\s+don'?t\s+know|i\s+can'?t\s+(help|answer))/i
-    const aiPromisedHuman = aiPromisedHumanRe.test(rawReply)
+    const aiPromisedHuman = speaksOfBringingAPerson(customerReplyCandidate) && !pricedReplyOnlyOffersAPerson({
+      reply: customerReplyCandidate,
+      customerText: userMessage,
+      companyPrices: priceRules.forbidden ? "" : `${companyFacts}\n${memory?.employeeWords ?? ""}`,
+    })
     const aiAdmittedUnknown = aiAdmittedUnknownRe.test(rawReply)
 
     // 4. Session-length trigger — >= 10 messages (5 turns) without resolution
@@ -2118,6 +2142,7 @@ async function handleAiAutoReply(
     const shouldCreateTicket =
       shouldCreateTicketMarker ||
       commitmentGuard.forceHandoff ||
+      acceptedPerson ||
       priceQuestionForPerson ||
       isComplaint ||
       keywordFrustration ||
@@ -2261,6 +2286,7 @@ async function handleAiAutoReply(
         if (shouldCreateTicketMarker)  reasons.push("AI marker [CREATE_TICKET]")
         if (shouldEscalateMarker)      reasons.push("AI marker [ESCALATE]")
         if (shouldMarkComplaintMarker) reasons.push("AI marker [COMPLAINT]")
+        if (acceptedPerson)            reasons.push("customer accepted the offered person")
         if (commitmentGuard.forceHandoff) reasons.push(`commitment guard:${commitmentGuard.violations.join("+")}`)
         if (keywordComplaint)          reasons.push("keyword:complaint")
         if (keywordFrustration)        reasons.push("keyword:frustration/SLA-breach")

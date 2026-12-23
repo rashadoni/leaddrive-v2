@@ -66,7 +66,7 @@ const SAFE_FALLBACKS: Record<
 }
 
 /** Fold Azerbaijani diacritics for stable matching while preserving Cyrillic. */
-function foldForMatch(value: string): string {
+export function foldForMatch(value: string): string {
   return value
     .toLocaleLowerCase()
     // NFKD represents Cyrillic й as и + combining breve. Preserve it while
@@ -117,7 +117,7 @@ export function detectOmnichannelReplyLocale(
 /** Sentence boundaries in the ORIGINAL text. clausesOf() folds case and
  * diacritics for matching, so its output cannot be shown to a customer; this
  * keeps the customer-facing wording intact while the folded clauses decide. */
-const SENTENCE_BOUNDARY_RE = /(?<=[.!?…])\s+|\n+/u
+export const SENTENCE_BOUNDARY_RE = /(?<=[.!?…])\s+|\n+/u
 
 function clausesOf(foldedReply: string): string[] {
   return foldedReply
