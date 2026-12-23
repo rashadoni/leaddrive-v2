@@ -20,6 +20,8 @@ type Row = Record<string, any>
 const db = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   created: [] as Row[],
+  /** Somebody wrote to this customer from the WhatsApp Business app today. */
+  typedOnPhone: false,
 }))
 
 const bookingTurn = vi.hoisted(() => vi.fn(async () => ({ handled: true })))
@@ -49,8 +51,9 @@ vi.mock("@/lib/prisma", () => ({
       }),
     },
     channelMessage: {
-      findFirst: vi.fn(async () => null),
+      findFirst: vi.fn(async ({ where }: Row) => (db.typedOnPhone && where?.metadata?.equals === "business_app" ? { id: "phone_1" } : null)),
       findMany: vi.fn(async () => []),
+      update: vi.fn(async () => ({})),
       create: vi.fn(async ({ data }: Row) => {
         const row = { id: `m_${db.created.length + 1}`, ...data }
         db.created.push(row)
@@ -99,7 +102,7 @@ import { POST } from "@/app/api/v1/webhooks/whatsapp/route"
 const URL_T = "https://app.leaddrivecrm.org/api/v1/webhooks/whatsapp?t=acme"
 const sign = (body: string) => "sha256=" + createHmac("sha256", "SECRET").update(body).digest("hex")
 
-function inboundRequest(text: string): NextRequest {
+function inboundRequest(text: string, message: Row = { type: "text", text: { body: text } }): NextRequest {
   const body = JSON.stringify({
     object: "whatsapp_business_account",
     entry: [{
@@ -110,7 +113,7 @@ function inboundRequest(text: string): NextRequest {
           messaging_product: "whatsapp",
           metadata: { phone_number_id: "phone_1", display_phone_number: "994103180049" },
           contacts: [{ profile: { name: "Leyla" }, wa_id: "994501234567" }],
-          messages: [{ id: "wamid.in1", from: "994501234567", timestamp: "1794207600", type: "text", text: { body: text } }],
+          messages: [{ id: "wamid.in1", from: "994501234567", timestamp: "1794207600", ...message }],
         },
       }],
     }],
@@ -127,6 +130,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   db.settings = {}
   db.created = []
+  db.typedOnPhone = false
   ticketHook.mockResolvedValue({ ticketId: "t1", ticketNumber: "TS-1", created: true, reopened: false, commentAdded: true })
 })
 afterEach(() => {
@@ -170,6 +174,24 @@ describe("a message to a number that also lives in the WhatsApp Business app", (
     db.settings = { embeddedSignup: true, coexistence: true, replyHold: "never" }
 
     await POST(inboundRequest("Sabah 11:30 olar?"))
+
+    expect(bookingTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it("with the hold off, still leaves a conversation somebody is having from the phone — but answers a tap on a time we offered", async () => {
+    db.settings = { embeddedSignup: true, coexistence: true, replyHold: "never" }
+    db.typedOnPhone = true
+    bookingTurn.mockResolvedValueOnce({ handled: false })
+
+    await POST(inboundRequest("Razıyam, nə vaxt gəlim?"))
+
+    expect(bookingTurn).not.toHaveBeenCalled()
+    expect(ruleBot).not.toHaveBeenCalled()
+    expect(aiPolicy).not.toHaveBeenCalled()
+    expect(demoHook).not.toHaveBeenCalled()
+    expect(ticketHook).toHaveBeenCalledTimes(1)
+
+    await POST(inboundRequest("", { type: "interactive", interactive: { type: "button_reply", button_reply: { id: "slot:1", title: "11:30" } } }))
 
     expect(bookingTurn).toHaveBeenCalledTimes(1)
   })

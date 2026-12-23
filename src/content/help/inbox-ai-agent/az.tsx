@@ -15,7 +15,7 @@ export default function InboxaiagentHelpAz() {
 
       <HelpSection title="Səhifədə nə var">
         <dl className="rounded-md border p-3">
-          <HelpDef term="Kim cavab verir">Kanalda bir seçim: «Əməkdaşlar», «AI öyrənir» və ya «AI cavab verir». Başqa açar yoxdur — burada nə seçilibsə, o işləyir.</HelpDef>
+          <HelpDef term="Kim cavab verir">Kanalda bir seçim: «Əməkdaşlar», «AI öyrənir» və ya «AI cavab verir». Burada nə seçilibsə, o işləyir. Bir istisna var — əməkdaşın telefonunda da açıq olan WhatsApp nömrəsi: onun haqqında aşağıdakı bölmədə.</HelpDef>
           <HelpDef term="Hazırlıq">AI öyrənərkən müştərilərin suallarına səssizcə cavab yazmağa çalışır və öz cavabını əməkdaşın cavabı ilə müqayisə edir. Dairə neçə sualda eyni cavab verəcəyini göstərir.</HelpDef>
           <HelpDef term="Xarakter">AI necə danışır. Birinci sətir — özünüzün yazdığınız «Sizin qaydalarınız»; aşağıda AI-ın əməkdaşların cavablarından öyrəndikləri: ton, müraciət, uzunluq, dil.</HelpDef>
           <HelpDef term="Biliklər">AI nə bilir. Birinci sətir — «Şirkət haqqında mətn»; aşağıda qiymətlər, xidmətlər, tez-tez verilən suallara cavablar, ünvanlar. Yazışmalardan gələn qiymətləri AI müştərilərə yalnız «Təsdiqlə»-dən sonra deyir.</HelpDef>
@@ -44,6 +44,16 @@ export default function InboxaiagentHelpAz() {
           <p>Hazırlıq yüksək olanda <HelpKey>AI cavab verir</HelpKey> düyməsini basın.</p>
           <HelpCallout kind="see" label="Nə görəcəksiniz">Pəncərə soruşacaq: əvvəlcə əməkdaş üçün qaralama, yoxsa birbaşa müştərilərə. Hazırlıq hədəfdən aşağı olanda qaralama daha təhlükəsizdir.</HelpCallout>
         </HelpStep>
+      </HelpSection>
+
+      <HelpSection title="Telefonda da açıq olan WhatsApp nömrəsi">
+        <p>Nömrə WhatsApp Business tətbiqi ilə birlikdə qoşulubsa, kartında <HelpKey>AI gözləyir</HelpKey> yazılır: AI seçilib, amma müştəri eyni suala iki cavab almasın deyə yazmır. Belə nömrədə «Kim cavab verir» seçiminin altında <HelpKey>AI bu nömrədə özü cavab versin</HelpKey> açarı var. O, basılan kimi yadda saxlanır.</p>
+        <dl className="rounded-md border p-3">
+          <HelpDef term="Söndürülüb">Müştərilərə əməkdaşlar cavab verir — telefondan və ya CRM-dən. Mesajlar həmişəki kimi «Gələnlər»ə düşür.</HelpDef>
+          <HelpDef term="Yandırılıb">AI müştəriyə dərhal cavab verir. Avtomatik cavablar və görüşə yazılış da dərhal işə düşür.</HelpDef>
+          <HelpDef term="Əməkdaş telefondan yazıb">Həmin söhbətdə AI əməkdaşın son mesajından sonra 24 saat susur, qalan müştərilərə cavab verir. AI bu söhbətə sonra da yazmasın deyə «Gələnlər»də onun «AI rejimi»ni söndürün.</HelpDef>
+        </dl>
+        <HelpCallout kind="warning"><p>Əməkdaş və AI eyni saniyədə yazsa, müştəri iki cavab ala bilər. Kimin birinci cavab verdiyini komanda ilə razılaşdırın.</p></HelpCallout>
       </HelpSection>
 
       <HelpSection title="AI müştərini xatırlayır">
