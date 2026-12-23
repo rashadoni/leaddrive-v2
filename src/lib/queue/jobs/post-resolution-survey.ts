@@ -8,32 +8,15 @@
  * leaves the customer without a survey invite. This catch-up routine scans
  * a SHORT window of recent resolutions and re-sends missing invites.
  *
- * IDEMPOTENCY (slice 1 — limited):
- *   - Eligibility check skips (ticket, survey) pairs with an existing
- *     `SurveyResponse` row → blocks customers who replied to the first
- *     invite.
- *   - 30-day "responded recently" suppression skips customers who
- *     responded to ANY survey in the last 30 days → prevents post-reply
- *     re-survey within the throttle window.
- *   - **Known limitation**: there is no on-disk record of an invite that
- *     was sent but not yet responded to. An unresponsive customer can
- *     receive a duplicate invite if the scan window overlaps cron runs.
- *     Slice 2 adds a `SurveyInvite` log model (Salesforce's approach) so
- *     the throttle can block "already invited, no response yet" cases.
- *     Until then, callers MUST keep `lookbackHours <= cronIntervalHours`
- *     to limit damage to at-most-one extra invite per run boundary.
+ * Not twice: the sender takes the ticket's invitation first (`claimTicketInvitation`), and a ticket
+ * that has asked — answered or not — gives none (`null`). Besides, a client who answered any survey in
+ * the last 30 days is left alone here.
  *
  * `minAgeMinutes` ensures we don't race the immediate path — tickets
  * resolved less than `minAgeMinutes` ago are skipped, giving
  * `triggerSurveysOnTicketResolved` time to either succeed or fail visibly.
  *
  * Part of B9 CSAT/NPS auto-surveys (Phase 2 roadmap, slice 1).
- *
- * Slice 2 will add:
- *   - `SurveyInvite` log model for true at-most-once delivery
- *   - `triggers.delayMinutes` so the immediate path can defer to a delayed
- *     queue job instead of firing on the resolve event
- *   - Per-priority filters and per-channel preference overrides
  */
 import type { PrismaClient } from "@prisma/client"
 
@@ -123,7 +106,7 @@ interface PrismaSubset {
  */
 export async function runPostResolutionSurveyScan(
   prisma: PrismaSubset,
-  sendInvite: (target: EligibleSurveyTarget, contact: { email: string | null; phone: string | null }) => Promise<boolean>,
+  sendInvite: (target: EligibleSurveyTarget, contact: { id: string; fullName: string | null; email: string | null; phone: string | null }) => Promise<boolean | null>,
   now: Date = new Date(),
   lookbackHours: number = 2,
   minAgeMinutes: number = 30,
@@ -164,7 +147,7 @@ export async function runPostResolutionSurveyScan(
       source: true,
       sourceMeta: true,
       resolvedAt: true,
-      contact: { select: { id: true, email: true, phone: true } },
+      contact: { select: { id: true, fullName: true, email: true, phone: true } },
     },
   })
   result.ticketsScanned = tickets.length
@@ -241,9 +224,11 @@ export async function runPostResolutionSurveyScan(
               surveyId: survey.id,
               surveyName: survey.name,
             },
-            { email: ticket.contact.email, phone: ticket.contact.phone }
+            { id: ticket.contact.id, fullName: ticket.contact.fullName ?? null, email: ticket.contact.email, phone: ticket.contact.phone }
           )
-          if (ok) {
+          // This ticket has already asked: the first attempt got through.
+          if (ok === null) result.suppressed++
+          else if (ok) {
             result.surveysSent++
             recentResponses.push({ email: ticket.contact.email, phone: ticket.contact.phone })
           } else {

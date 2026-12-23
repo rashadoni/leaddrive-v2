@@ -16,7 +16,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { runPostResolutionSurveyScan, type EligibleSurveyTarget } from "@/lib/queue/jobs/post-resolution-survey"
-import { sendSurveyInvite, pickInviteChannel } from "@/lib/survey-triggers"
+import { askAboutTicket, pickInviteChannel } from "@/lib/survey-triggers"
 import { runWithRlsBypass } from "@/lib/rls-context"
 
 export async function POST(req: NextRequest) {
@@ -39,17 +39,14 @@ export async function POST(req: NextRequest) {
         })
         if (!picked) return false
 
-        const r = await sendSurveyInvite({
+        return askAboutTicket({
+          orgId: target.organizationId,
           surveyId: target.surveyId,
-          organizationId: target.organizationId,
-          email: contact.email,
-          phone: contact.phone,
-          contactId: target.contactId,
           ticketId: target.ticketId,
+          contact,
           channel: picked.channel,
           webChatSessionId: picked.webChatSessionId,
         })
-        return !!r.ok
       }
     )
 

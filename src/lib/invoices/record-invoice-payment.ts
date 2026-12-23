@@ -219,5 +219,10 @@ export function afterInvoicePaymentRecorded(orgId: string, invoice: InvoiceRow, 
       reason: `Invoice ${invoice.invoiceNumber} paid`,
       requireAutoEarnEnabled: true,
     }).catch((e) => console.error("[loyalty auto-earn] invoice-paid", e))
+    // «После оплаты счёта» of the surveys: asks the client once in 90 days, whichever invoice was paid.
+    const payer = invoice.contactId
+    import("@/lib/survey-triggers")
+      .then(({ triggerSurveysOnInvoicePaid }) => triggerSurveysOnInvoicePaid(orgId, payer))
+      .catch((e) => console.error("[survey trigger] invoice-paid", e))
   }
 }

@@ -27,8 +27,8 @@
  */
 import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
 import path from "node:path"
 import { NextRequest } from "next/server"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -193,6 +193,7 @@ type Row = { body: string; status: string; mediaUrl: string | null; messageType:
   let autoreply!: typeof import("@/lib/chatbot-autoreply")
   let sending!: typeof import("@/lib/inbox/materials/send")
   let runtime = ""
+  let logs = ""
   let createdDb = false
   let createdRole = false
   let seq = 0
@@ -259,9 +260,11 @@ type Row = { body: string; status: string; mediaUrl: string | null; messageType:
   }))
 
   beforeAll(async () => {
-    runtime = mkdtempSync(path.join(tmpdir(), "inbox-materials-disk-"))
+    // Not under /tmp: the application refuses to keep customers' files there, and on GitHub that is where tmpdir() is.
+    runtime = mkdtempSync(path.join(homedir(), ".inbox-materials-test-"))
+    logs = mkdtempSync(path.join(homedir(), ".inbox-materials-logs-test-"))
     process.env.LEADDRIVE_RUNTIME_DIR = runtime
-    process.env.LEADDRIVE_LOG_DIR = mkdtempSync(path.join(tmpdir(), "inbox-materials-log-"))
+    process.env.LEADDRIVE_LOG_DIR = logs
     sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
     sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)
     sql(adminUrl!, `CREATE ROLE "${scratch!.role}" LOGIN PASSWORD 'inbox-materials-fixture-only' NOSUPERUSER NOBYPASSRLS`)
@@ -313,6 +316,7 @@ type Row = { body: string; status: string; mediaUrl: string | null; messageType:
 
   afterAll(async () => {
     vi.unstubAllGlobals()
+    for (const dir of [runtime, logs]) if (dir) rmSync(dir, { recursive: true, force: true })
     await prisma?.$disconnect().catch(() => undefined)
     if (createdDb) sql(adminUrl!, `DROP DATABASE IF EXISTS "${scratch!.name}" WITH (FORCE)`)
     if (createdRole) sql(adminUrl!, `DROP ROLE IF EXISTS "${scratch!.role}"`)

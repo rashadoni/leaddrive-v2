@@ -235,11 +235,11 @@ export default function EditInvoicePage() {
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || "Failed to update invoice")
+        throw new Error(err.error || t("updateFailed"))
       }
       router.push(`/invoices/${invoiceId}`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to update invoice")
+      toast.error(error instanceof Error ? error.message : t("updateFailed"))
     } finally {
       setSaving(false)
     }
@@ -505,7 +505,7 @@ export default function EditInvoicePage() {
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {notes || terms || footerNote
                   ? <span className="text-amber-500 font-medium">● filled</span>
-                  : <span>optional</span>
+                  : <span>{t("optionalFields")}</span>
                 }
                 {showNotes ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </div>

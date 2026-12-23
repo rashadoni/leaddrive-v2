@@ -56,6 +56,7 @@ import {
 } from "lucide-react"
 import { CURRENCY_SYMBOLS } from "@/lib/constants"
 import { defaultCurrencyCode } from "@/lib/currency"
+import { invoiceWord } from "@/lib/invoices/default-title"
 import { HelpButton } from "@/components/help/help-button"
 import { AdvisorRecordWidget } from "@/components/ai/advisor-record-widget"
 import { InvoicePayLinkButton } from "@/components/invoices/invoice-pay-link-button"
@@ -436,7 +437,7 @@ export default function InvoiceDetailPage() {
       setSendForm((prev) => ({
         ...prev,
         email: data.recipientEmail || data.contact?.email || "",
-        subject: `Invoice ${data.invoiceNumber}`,
+        subject: `${invoiceWord(data.documentLanguage)} ${data.invoiceNumber}`,
       }))
       // Pre-fill payment amount
       setPaymentForm((prev) => ({

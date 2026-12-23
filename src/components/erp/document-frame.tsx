@@ -111,11 +111,15 @@ const filledLines = (lines: readonly FilledLine[]): FormLine[] => lines.map((lin
   quantity: shown(line.quantity, SCALE.quantity), price: shown(line.price, SCALE.price), vatRate: line.vatRate,
 }))
 
+/** An item as a line takes it; `price` — the price of its card for this kind of document (rule B-205), empty where there is none. */
+interface FoundItem { id: string; name: string; unit: string; vatRate: VatRate | null; price?: string }
+const linePrice = (item: { price?: string }) => (item.price ? shown(item.price, SCALE.price) : "")
+
 /** The item of a line: a search through «Номенклатура». */
-function ItemPicker({ line, disabled, invalid, onPick }: { line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: { id: string; name: string; unit: string; vatRate: VatRate | null }) => void }) {
+function ItemPicker({ kind, line, disabled, invalid, onPick }: { kind: DocumentKind; line: FormLine; disabled: boolean; invalid: boolean; onPick: (item: FoundItem) => void }) {
   const t = useTranslations("erpDocuments")
   const [query, setQuery] = useState(line.itemName)
-  const [found, setFound] = useState<{ id: string; name: string; unit: string; vatRate: VatRate | null }[] | null>(null)
+  const [found, setFound] = useState<FoundItem[] | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => { setQuery(line.itemName) }, [line.itemName])
   const search = (text: string) => {
@@ -124,7 +128,7 @@ function ItemPicker({ line, disabled, invalid, onPick }: { line: FormLine; disab
     if (!text.trim()) { setFound(null); return }
     timer.current = setTimeout(async () => {
       try {
-        const answer = await warehouseRequest<{ items: { id: string; name: string; unit: string; vatRate: VatRate | null }[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}`)
+        const answer = await warehouseRequest<{ items: FoundItem[] }>(`/nomenclature?search=${encodeURIComponent(text.trim())}&document=${kind}`)
         setFound(answer.items.slice(0, 20))
       } catch {
         setFound([])
@@ -198,7 +202,7 @@ function CounterpartyPicker({ form, disabled, invalid, onPick }: { form: Form; d
   )
 }
 
-interface Pickable { id: string; name: string; unit: string; vatRate: VatRate | null; stock: string }
+interface Pickable extends FoundItem { stock: string }
 
 /**
  * «Подбор» («Seçmə», rule B-306): the goods with what is on the document's warehouse at its date; a quantity typed next
@@ -300,7 +304,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
   const [basedOpen, setBasedOpen] = useState(false)
-  const [warehouses, setWarehouses] = useState<Entity[]>([])
+  const [warehouses, setWarehouses] = useState<(Entity & { responsible?: string | null })[]>([])
   const [invoice, setInvoice] = useState<InvoiceGlance | null>(null)
   const [invoicesOpen, setInvoicesOpen] = useState(false)
   /** The lines of the invoice this document does not take, said until the page is left. */
@@ -356,8 +360,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   useEffect(() => {
     if (!has("warehouse") && !byWarehouse) return
     let live = true
-    warehouseRequest<{ warehouses: Entity[] }>("/warehouses")
-      .then((answer) => { if (live) setWarehouses(answer.warehouses.map(({ id: one, name }) => ({ id: one, name }))) })
+    warehouseRequest<{ warehouses: (Entity & { responsible: string | null })[] }>("/warehouses")
+      .then((answer) => { if (live) setWarehouses(answer.warehouses.map(({ id: one, name, responsible }) => ({ id: one, name, responsible }))) })
       .catch(() => { if (live) setWarehouses([]) })
     return () => { live = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the head's fields do not change on a page
@@ -370,6 +374,13 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
   const posted = card?.state === "posted"
 
   const change = (patch: Partial<Form>) => setForm((before) => (before ? { ...before, ...patch } : before))
+  /** «Məsul şəxs» goes with the warehouse while it is the warehouse's own; a name written by hand stays. */
+  const chooseWarehouse = (warehouseId: string) => setForm((before) => {
+    if (!before) return before
+    const inCharge = (one: string) => warehouses.find((warehouse) => warehouse.id === one)?.responsible ?? ""
+    const own = has("responsible") && (!before.responsible.trim() || before.responsible === inCharge(before.warehouseId))
+    return { ...before, warehouseId, ...(own ? { responsible: inCharge(warehouseId) } : {}) }
+  })
   const changeLine = (key: string, patch: Partial<FormLine>) => setForm((before) => before && ({ ...before, lines: before.lines.map((line) => (line.key === key ? { ...line, ...patch } : line)) }))
   const addLine = () => setForm((before) => before && ({ ...before, lines: [...before.lines, { ...NEW_LINE, key: nextKey(), itemId: "", itemName: "", unit: "", quantity: "1", warehouseId: byWarehouse ? before.lines.at(-1)?.warehouseId || before.warehouseId : "" }] }))
   const removeLine = (key: string) => setForm((before) => before && ({ ...before, lines: before.lines.filter((line) => line.key !== key) }))
@@ -527,13 +538,15 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
     const { lines } = await warehouseRequest<{ lines: { itemId: string; itemName: string; unit: string; quantity: string }[] }>(`${base}/fill?stocktaking=${encodeURIComponent(form!.stocktakingId)}`)
     change({ lines: lines.map((line) => ({ ...NEW_LINE, key: nextKey(), itemId: line.itemId, itemName: line.itemName, unit: line.unit, quantity: shown(line.quantity, SCALE.quantity) })) })
   })
-  /** «Подбор» hands its lines over: a line for each item taken, the price to be typed. */
+  /** The price of a line whose item was just chosen: the card's; without one, another item's price does not stay. */
+  const priceAfter = (line: FormLine, item: FoundItem) => (lineForm !== "vat" ? line.price : linePrice(item) || (line.itemId ? "" : line.price))
+  /** «Подбор» hands its lines over: a line for each item taken, with the price of its card. */
   const takePicked = (picked: { item: Pickable; quantity: string }[]) => {
     setForm((before) => {
       if (!before) return before
       const lines = [...before.lines]
       for (const { item, quantity } of picked) {
-        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, vatRate: item.vatRate ?? "18", accounted: counting ? item.stock : "" })
+        lines.push({ ...NEW_LINE, key: nextKey(), itemId: item.id, itemName: item.name, unit: item.unit, quantity, price: linePrice(item), vatRate: item.vatRate ?? "18", accounted: counting ? item.stock : "" })
       }
       return { ...before, lines }
     })
@@ -694,7 +707,7 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
             {has("warehouse") && (
               <div>
                 <Label htmlFor="document-warehouse">{t(has("toWarehouse") ? "head.sender" : "head.warehouse")}</Label>
-                <select id="document-warehouse" value={form.warehouseId} disabled={!editable} onChange={(event) => change({ warehouseId: event.target.value })}
+                <select id="document-warehouse" value={form.warehouseId} disabled={!editable} onChange={(event) => chooseWarehouse(event.target.value)}
                   className={cn("mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm", isProblem("warehouseId") && PROBLEM_FIELD)} data-testid="document-warehouse">
                   <option value="">{t("head.chooseWarehouse")}</option>
                   {warehouses.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
@@ -818,8 +831,8 @@ export function DocumentForm({ kind, id, title, back, pathOf, extra, fields = []
                         <td className="px-3 pb-2 pt-3 tabular-nums text-muted-foreground">{no}</td>
                         {byWarehouse && accountColumns.map((column) => <td key={column} className="px-3 pb-2 pt-3 text-muted-foreground" data-testid={`line-${ACCOUNT_CELL[column]}-${no}`} />)}
                         <td className="px-3 py-1.5">
-                          <ItemPicker line={line} disabled={!editable} invalid={isProblem("itemId", no)}
-                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", accounted: "" })} />
+                          <ItemPicker kind={kind} line={line} disabled={!editable} invalid={isProblem("itemId", no)}
+                            onPick={(item) => changeLine(line.key, { itemId: item.id, itemName: item.name, unit: item.unit, vatRate: item.vatRate ?? "18", price: priceAfter(line, item), accounted: "" })} />
                           {problemLine("itemId", no)}
                         </td>
                         {byWarehouse && (
