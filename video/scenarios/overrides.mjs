@@ -47,6 +47,7 @@ import personnel from "./personnel.mjs";
 import personnelSections from "./personnel-sections.mjs";
 import loyaltyProgram from "./loyalty-program.mjs";
 import inboxSections from "./inbox-sections.mjs";
+import warehouseAccounting from "./warehouse-accounting.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1098,6 +1099,7 @@ export default {
   ...personnel,
   ...personnelSections,
   ...inboxSections,
+  ...warehouseAccounting,
   boards: {
     route: "/boards",
     title: { az: "Lövhələr", en: "Boards", ru: "Доски" },
